@@ -49,16 +49,6 @@ export function queueItemDescription(
 	return `這張訂單的收入明細合計是 ${amountText(recordedAmount)}，應得金額是 ${amountText(expectedAmount)}。款項轉帳不受影響，請工程人員查明原因。`;
 }
 
-export function queueStoreText(item: ReviewQueueItem): string {
-	if (item.storeName) return item.storeName;
-	if (item.storeId) return `店家 ${item.storeId}`;
-	const subject = item.subject;
-	if (subject.case === "authorityTarget" && subject.value.accountId) {
-		return `帳號 ${subject.value.accountId}`;
-	}
-	return "-";
-}
-
 export function itemHref(item: ReviewQueueItem): string | undefined {
 	const subject = item.subject;
 	switch (subject.case) {

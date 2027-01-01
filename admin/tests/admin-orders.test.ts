@@ -11,6 +11,7 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import {
 	AdminOrderListItemSchema,
 	AdminOrderSchema,
@@ -52,6 +53,10 @@ import {
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
+import {
+	accountReferencesById,
+	storesById,
+} from "./fixtures/reference-handlers";
 import { ts, withMessage } from "./fixtures/report-fixtures";
 
 const h = React.createElement;
@@ -104,6 +109,10 @@ function listTransport(handler: (req: Search) => unknown): Transport {
 		service(OrderingAdminService, {
 			searchOrders: (req: Search) => handler(req),
 		} as never);
+		service(SellerAdminService, { batchGetStores: storesById } as never);
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+		} as never);
 	});
 }
 
@@ -139,11 +148,20 @@ test("列表：網址參數帶進查詢，欄位顯示狀態、來源與已刪�
 	assert.deepEqual(req.statuses, [OrderStatus.SHIPPED]);
 	assert.equal(req.pageToken, "");
 	const text = bodyText();
-	for (const expected of ["詢價", "待出貨", "已刪除", "甲店", "買家：b-1"]) {
+	for (const expected of [
+		"詢價",
+		"待出貨",
+		"已刪除",
+		"甲店",
+		"買家：名稱b-1",
+		"商店：名稱s-1",
+	]) {
 		assert.ok(text.includes(expected), expected);
 	}
 	assert.equal(
-		doc().querySelector("tbody a")?.getAttribute("href"),
+		doc()
+			.querySelector('tbody a[href^="/admin/transactions/"]')
+			?.getAttribute("href"),
 		"/admin/transactions/O1",
 	);
 	assert.ok(!buttonByText("載入更多"));

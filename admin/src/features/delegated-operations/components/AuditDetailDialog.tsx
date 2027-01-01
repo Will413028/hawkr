@@ -3,10 +3,16 @@
 import type { AuditLog } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import {
 	AuditAction,
+	AuditResourceType,
 	AuditResult,
 	Capability,
 	RiskLevel,
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import {
+	AccountReference,
+	AdminReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { Dialog } from "@/components/UI";
 import CopyIconButton from "@/components/UI/CopyIconButton";
 import { formatClockTime } from "@/features/delegated-operations/format";
@@ -17,11 +23,11 @@ import {
 	auditResourceTypeText,
 	auditResultText,
 	capabilityText,
-	delegatedAuditResourceDisplay,
 	reasonText,
 	riskLevelText,
 } from "@/features/delegated-operations/labels";
 import { enumClass } from "../governance";
+import { AuditResourceName } from "./AuditResourceName";
 
 interface AuditDetailDialogProps {
 	entry: AuditLog;
@@ -128,25 +134,36 @@ export default function AuditDetailDialog({
 				</span>
 			</DetailRow>
 			<DetailRow label="操作者（Actor）">
-				<strong>{entry.actor?.displayName}（ADM）</strong>
-				<span className="adm-audit-detail-sub">
-					Admin ID · {entry.actor?.adminId}
-				</span>
+				<strong>
+					<AdminReference
+						id={entry.actor?.adminId}
+						name={entry.actor?.displayName}
+					/>
+					（ADM）
+				</strong>
 			</DetailRow>
 			<DetailRow label="目標店家（Target）">
-				<strong>{entry.target?.storeName}</strong>
+				<strong>
+					<StoreReference
+						id={entry.target?.storeId}
+						name={entry.target?.storeName}
+						href={null}
+					/>
+				</strong>
 				<span className="adm-audit-detail-sub">
-					Store ID · {entry.target?.storeId}
-				</span>
-				<span className="adm-audit-detail-sub">
-					Account ID · {entry.target?.sellerAccountId}
+					帳號 · <AccountReference id={entry.target?.sellerAccountId} />
 				</span>
 			</DetailRow>
 			<DetailRow label="目標資源">
-				<strong>{delegatedAuditResourceDisplay(entry)}</strong>
+				<strong>
+					<AuditResourceName entry={entry} />
+				</strong>
 				<span className="adm-audit-detail-sub">
 					{auditResourceTypeText(entry.resourceType)}
-					{entry.resourceId ? ` · ${entry.resourceId}` : ""}
+					{entry.resourceId &&
+					entry.resourceType !== AuditResourceType.STOREFRONT
+						? ` · ${entry.resourceId}`
+						: ""}
 				</span>
 				{(entry.resourceVersionBefore !== undefined ||
 					entry.resourceVersionAfter !== undefined) && (

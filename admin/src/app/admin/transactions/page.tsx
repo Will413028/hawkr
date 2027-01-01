@@ -11,9 +11,16 @@ import { useQueries } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import {
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { StatusBadge } from "@/components/UI";
+import CopyIconButton from "@/components/UI/CopyIconButton";
 import { errorMessage } from "@/lib/error-text";
 import { firstPage, nextPage, type PageTokens } from "@/lib/keyset-pages";
+import { referenceText } from "@/lib/reference/text";
+import { useReferences } from "@/lib/reference/use-references";
 import { amountText } from "../anomalies/payment-lists";
 import {
 	type OrderFilters,
@@ -127,15 +134,19 @@ export default function OrdersPage() {
 			{(filters.buyerId || filters.storeId) && (
 				<div className="header-actions mb-20">
 					{filters.buyerId && (
-						<FilterChip
-							label={`買家：${filters.buyerId}`}
+						<ReferenceChip
+							kind="buyer"
+							prefix="買家"
+							id={filters.buyerId}
 							removeLabel="移除買家篩選"
 							onRemove={() => change({ buyerId: "" })}
 						/>
 					)}
 					{filters.storeId && (
-						<FilterChip
-							label={`商店：${filters.storeId}`}
+						<ReferenceChip
+							kind="store"
+							prefix="商店"
+							id={filters.storeId}
 							removeLabel="移除商店篩選"
 							onRemove={() => change({ storeId: "" })}
 						/>
@@ -208,13 +219,20 @@ function OrderRow({ order }: { order: AdminOrderListItem }) {
 			</td>
 			<td>
 				<div className="cell-main">
-					{order.buyer?.displayName || order.buyer?.buyerId}
+					<BuyerReference
+						id={order.buyer?.buyerId}
+						name={order.buyer?.displayName}
+					/>
 				</div>
 				{order.buyer?.deleted && <div className="cell-sub">已刪除</div>}
 			</td>
 			<td>
 				<div className="cell-main">
-					{order.store?.name || order.store?.storeCode || order.store?.id}
+					<StoreReference
+						id={order.store?.id}
+						name={order.store?.name}
+						code={order.store?.storeCode}
+					/>
 				</div>
 			</td>
 			<td>{orderSourceText(order.source)}</td>
@@ -258,6 +276,37 @@ function OrderNoSearch({
 				onChange={(e) => setDraft(e.target.value)}
 			/>
 		</form>
+	);
+}
+
+function ReferenceChip({
+	kind,
+	prefix,
+	id,
+	removeLabel,
+	onRemove,
+}: {
+	kind: "buyer" | "store";
+	prefix: string;
+	id: string;
+	removeLabel: string;
+	onRemove: () => void;
+}) {
+	const state = useReferences(kind, [id])(id);
+	return (
+		<>
+			<FilterChip
+				label={`${prefix}：${referenceText(kind, state)}`}
+				removeLabel={removeLabel}
+				onRemove={onRemove}
+			/>
+			{state.status === "error" && (
+				<button type="button" className="btn" onClick={state.retry}>
+					重試讀取{prefix}名稱
+				</button>
+			)}
+			<CopyIconButton value={id} label={`${prefix}篩選的 ID`} />
+		</>
 	);
 }
 

@@ -3,6 +3,7 @@
 import type { Session } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
 import { useDelegationClient } from "../client";
@@ -75,7 +76,11 @@ export default function SessionRevokeDialog({
 				<span>工作階段</span>
 				<strong>{session.displayCode}</strong>
 				<span>
-					{session.target?.storeName}（{session.target?.storeId}）
+					<StoreReference
+						id={session.target?.storeId}
+						name={session.target?.storeName}
+						href={null}
+					/>
 				</span>
 				<span>操作者 · {session.actor?.displayName}</span>
 			</div>

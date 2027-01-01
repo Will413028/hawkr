@@ -3,7 +3,19 @@
 import type { ReportedContentSnapshot } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
 import { EvidenceImages } from "@/app/admin/governance/EvidenceImages";
-import { snapshotView } from "../../case-snapshot";
+import {
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
+import { type SnapshotParty, snapshotView } from "../../case-snapshot";
+
+function Party({ party }: { party: SnapshotParty }) {
+	return party.kind === "store" ? (
+		<StoreReference id={party.id} />
+	) : (
+		<BuyerReference id={party.id} />
+	);
+}
 
 function Snapshot({
 	snapshot,
@@ -33,7 +45,10 @@ function Snapshot({
 								),
 							)
 						) : (
-							<span style={{ whiteSpace: "pre-wrap" }}>{field.value}</span>
+							<span style={{ whiteSpace: "pre-wrap" }}>
+								{field.value}
+								{field.party && <Party party={field.party} />}
+							</span>
 						)}
 					</Field>
 				))}
@@ -49,6 +64,12 @@ function Snapshot({
 								data-reported={line.reported}
 							>
 								#{line.seq}・{line.time}・{line.reported && "被檢舉・"}
+								{line.sender && (
+									<>
+										{line.sender.kindText}
+										{line.sender.party && <Party party={line.sender.party} />}：
+									</>
+								)}
 								{line.text}
 								{line.images.length > 0 && (
 									<EvidenceImages images={line.images} />

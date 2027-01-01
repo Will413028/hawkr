@@ -25,7 +25,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/admin/identity/v1alpha1/identity.proto.
  */
 export const file_hawkr_admin_identity_v1alpha1_identity: GenFile = /*@__PURE__*/
-  fileDesc("CixoYXdrci9hZG1pbi9pZGVudGl0eS92MWFscGhhMS9pZGVudGl0eS5wcm90bxIdaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEiEwoRR2V0U2Vzc2lvblJlcXVlc3QicAoSR2V0U2Vzc2lvblJlc3BvbnNlEjMKBWFkbWluGAEgASgLMiQuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQWRtaW4SJQoYYXZhaWxhYmxlX2N1cnJlbmN5X2NvZGVzGAIgAygJQgPgQQMiLAoFQWRtaW4SDwoCaWQYASABKAlCA+BBCBISCgVlbWFpbBgCIAEoCUID4EEDIjoKEUxpc3RBZG1pbnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJImMKEkxpc3RBZG1pbnNSZXNwb25zZRI0CgZhZG1pbnMYASADKAsyJC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BZG1pbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkimQEKE0xpc3RBY2NvdW50c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSKwoEcm9sZRgDIAEoDjIdLmhhd2tyLmlkZW50aXR5LnYxYWxwaGExLlJvbGUSDQoFcXVlcnkYBCABKAkSDQoFZW1haWwYBSABKAkSEAoIYnV5ZXJfaWQYBiABKAkifQoUTGlzdEFjY291bnRzUmVzcG9uc2USOAoIYWNjb3VudHMYASADKAsyJi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BY2NvdW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgp0b3RhbF9zaXplGAMgASgFIiwKEUdldEFjY291bnRSZXF1ZXN0EhcKCmFjY291bnRfaWQYASABKAlCA+BBAiLAAQoSR2V0QWNjb3VudFJlc3BvbnNlEjcKB2FjY291bnQYASABKAsyJi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BY2NvdW50Eh0KEGJ1eWVyX3Jlc3RyaWN0ZWQYAyABKAhCA+BBAxJSChdjcmVhdGFibGVfbWVhc3VyZV9raW5kcxgEIAMoDjIsLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuTWVhc3VyZUtpbmRCA+BBAyLGAQoHQWNjb3VudBIPCgJpZBgBIAEoCUID4EEIEhIKBWVtYWlsGAIgASgJQgPgQQMSMQoFcm9sZXMYAyADKA4yHS5oYXdrci5pZGVudGl0eS52MWFscGhhMS5Sb2xlQgPgQQMSFgoJc3VzcGVuZGVkGAQgASgIQgPgQQMSNAoLY3JlYXRlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSFQoIYnV5ZXJfaWQYBiABKAlCA+BBAyKcAQoZUmV2ZWFsQWNjb3VudEVtYWlsUmVxdWVzdBIXCgphY2NvdW50X2lkGAEgASgJQgPgQQISRQoGcmVhc29uGAIgASgOMjAuaGF3a3IuYWRtaW4uY29tbW9uLnYxYWxwaGExLkNvbnRhY3RSZXZlYWxSZWFzb25CA+BBAhIfCg5jYXNlX3JlZmVyZW5jZRgDIAEoCUIHkrUYAxDIASIwChpSZXZlYWxBY2NvdW50RW1haWxSZXNwb25zZRISCgVlbWFpbBgBIAEoCUID4EEDIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSJEChREZWxldGVBY2NvdW50UmVxdWVzdBIXCgphY2NvdW50X2lkGAEgASgJQgPgQQISEwoGcmVhc29uGAIgASgJQgPgQQIiZAoVRGVsZXRlQWNjb3VudFJlc3BvbnNlEksKBXN0YXRlGAEgASgOMjwuaGF3a3IuaWRlbnRpdHkudjFhbHBoYTEuRGVsZXRlQWNjb3VudFJlc3BvbnNlLkRlbGV0aW9uU3RhdGUy7gYKFElkZW50aXR5QWRtaW5TZXJ2aWNlEnYKCkdldFNlc3Npb24SMC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRTZXNzaW9uUmVxdWVzdBoxLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkdldFNlc3Npb25SZXNwb25zZSIDkAIBEnwKDExpc3RBY2NvdW50cxIyLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkxpc3RBY2NvdW50c1JlcXVlc3QaMy5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5MaXN0QWNjb3VudHNSZXNwb25zZSIDkAIBEnYKCkdldEFjY291bnQSMC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRBY2NvdW50UmVxdWVzdBoxLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkdldEFjY291bnRSZXNwb25zZSIDkAIBEnYKCkxpc3RBZG1pbnMSMC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5MaXN0QWRtaW5zUmVxdWVzdBoxLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkxpc3RBZG1pbnNSZXNwb25zZSIDkAIBEokBChJSZXZlYWxBY2NvdW50RW1haWwSOC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5SZXZlYWxBY2NvdW50RW1haWxSZXF1ZXN0GjkuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuUmV2ZWFsQWNjb3VudEVtYWlsUmVzcG9uc2USegoNRGVsZXRlQWNjb3VudBIzLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkRlbGV0ZUFjY291bnRSZXF1ZXN0GjQuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuRGVsZXRlQWNjb3VudFJlc3BvbnNlEmgKB1NpZ25PdXQSLS5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5TaWduT3V0UmVxdWVzdBouLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLlNpZ25PdXRSZXNwb25zZWIGcHJvdG8z", [file_hawkr_admin_moderation_v1alpha1_measure, file_hawkr_admin_common_v1alpha1_contact_reveal, file_hawkr_common_v1alpha1_limits, file_hawkr_identity_v1alpha1_identity, file_google_api_field_behavior, file_google_protobuf_timestamp]);
+  fileDesc("CixoYXdrci9hZG1pbi9pZGVudGl0eS92MWFscGhhMS9pZGVudGl0eS5wcm90bxIdaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEiEwoRR2V0U2Vzc2lvblJlcXVlc3QicAoSR2V0U2Vzc2lvblJlc3BvbnNlEjMKBWFkbWluGAEgASgLMiQuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQWRtaW4SJQoYYXZhaWxhYmxlX2N1cnJlbmN5X2NvZGVzGAIgAygJQgPgQQMiLAoFQWRtaW4SDwoCaWQYASABKAlCA+BBCBISCgVlbWFpbBgCIAEoCUID4EEDIjoKEUxpc3RBZG1pbnNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJImMKEkxpc3RBZG1pbnNSZXNwb25zZRI0CgZhZG1pbnMYASADKAsyJC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BZG1pbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiKQoVQmF0Y2hHZXRBZG1pbnNSZXF1ZXN0EhAKA2lkcxgBIAMoCUID4EECIk4KFkJhdGNoR2V0QWRtaW5zUmVzcG9uc2USNAoGYWRtaW5zGAEgAygLMiQuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQWRtaW4ijgEKEEFjY291bnRSZWZlcmVuY2USFwoKYWNjb3VudF9pZBgBIAEoCUID4EEDEhUKCGJ1eWVyX2lkGAIgASgJQgPgQQMSGQoMZGlzcGxheV9uYW1lGAMgASgJQgPgQQMSGQoMbWFza2VkX2VtYWlsGAQgASgJQgPgQQMSFAoHZGVsZXRlZBgFIAEoCEID4EEDIkoKIEJhdGNoR2V0QWNjb3VudFJlZmVyZW5jZXNSZXF1ZXN0EhMKC2FjY291bnRfaWRzGAEgAygJEhEKCWJ1eWVyX2lkcxgCIAMoCSJoCiFCYXRjaEdldEFjY291bnRSZWZlcmVuY2VzUmVzcG9uc2USQwoKcmVmZXJlbmNlcxgBIAMoCzIvLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkFjY291bnRSZWZlcmVuY2UimQEKE0xpc3RBY2NvdW50c1JlcXVlc3QSEQoJcGFnZV9zaXplGAEgASgFEhIKCnBhZ2VfdG9rZW4YAiABKAkSKwoEcm9sZRgDIAEoDjIdLmhhd2tyLmlkZW50aXR5LnYxYWxwaGExLlJvbGUSDQoFcXVlcnkYBCABKAkSDQoFZW1haWwYBSABKAkSEAoIYnV5ZXJfaWQYBiABKAkifQoUTGlzdEFjY291bnRzUmVzcG9uc2USOAoIYWNjb3VudHMYASADKAsyJi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BY2NvdW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgp0b3RhbF9zaXplGAMgASgFIiwKEUdldEFjY291bnRSZXF1ZXN0EhcKCmFjY291bnRfaWQYASABKAlCA+BBAiLAAQoSR2V0QWNjb3VudFJlc3BvbnNlEjcKB2FjY291bnQYASABKAsyJi5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5BY2NvdW50Eh0KEGJ1eWVyX3Jlc3RyaWN0ZWQYAyABKAhCA+BBAxJSChdjcmVhdGFibGVfbWVhc3VyZV9raW5kcxgEIAMoDjIsLmhhd2tyLmFkbWluLm1vZGVyYXRpb24udjFhbHBoYTEuTWVhc3VyZUtpbmRCA+BBAyLGAQoHQWNjb3VudBIPCgJpZBgBIAEoCUID4EEIEhIKBWVtYWlsGAIgASgJQgPgQQMSMQoFcm9sZXMYAyADKA4yHS5oYXdrci5pZGVudGl0eS52MWFscGhhMS5Sb2xlQgPgQQMSFgoJc3VzcGVuZGVkGAQgASgIQgPgQQMSNAoLY3JlYXRlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgPgQQMSFQoIYnV5ZXJfaWQYBiABKAlCA+BBAyKcAQoZUmV2ZWFsQWNjb3VudEVtYWlsUmVxdWVzdBIXCgphY2NvdW50X2lkGAEgASgJQgPgQQISRQoGcmVhc29uGAIgASgOMjAuaGF3a3IuYWRtaW4uY29tbW9uLnYxYWxwaGExLkNvbnRhY3RSZXZlYWxSZWFzb25CA+BBAhIfCg5jYXNlX3JlZmVyZW5jZRgDIAEoCUIHkrUYAxDIASIwChpSZXZlYWxBY2NvdW50RW1haWxSZXNwb25zZRISCgVlbWFpbBgBIAEoCUID4EEDIhAKDlNpZ25PdXRSZXF1ZXN0IhEKD1NpZ25PdXRSZXNwb25zZSJEChREZWxldGVBY2NvdW50UmVxdWVzdBIXCgphY2NvdW50X2lkGAEgASgJQgPgQQISEwoGcmVhc29uGAIgASgJQgPgQQIiZAoVRGVsZXRlQWNjb3VudFJlc3BvbnNlEksKBXN0YXRlGAEgASgOMjwuaGF3a3IuaWRlbnRpdHkudjFhbHBoYTEuRGVsZXRlQWNjb3VudFJlc3BvbnNlLkRlbGV0aW9uU3RhdGUymQkKFElkZW50aXR5QWRtaW5TZXJ2aWNlEnYKCkdldFNlc3Npb24SMC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRTZXNzaW9uUmVxdWVzdBoxLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkdldFNlc3Npb25SZXNwb25zZSIDkAIBEnwKDExpc3RBY2NvdW50cxIyLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkxpc3RBY2NvdW50c1JlcXVlc3QaMy5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5MaXN0QWNjb3VudHNSZXNwb25zZSIDkAIBEnYKCkdldEFjY291bnQSMC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5HZXRBY2NvdW50UmVxdWVzdBoxLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkdldEFjY291bnRSZXNwb25zZSIDkAIBEnYKCkxpc3RBZG1pbnMSMC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5MaXN0QWRtaW5zUmVxdWVzdBoxLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkxpc3RBZG1pbnNSZXNwb25zZSIDkAIBEoIBCg5CYXRjaEdldEFkbWlucxI0Lmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkJhdGNoR2V0QWRtaW5zUmVxdWVzdBo1Lmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkJhdGNoR2V0QWRtaW5zUmVzcG9uc2UiA5ACARKjAQoZQmF0Y2hHZXRBY2NvdW50UmVmZXJlbmNlcxI/Lmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLkJhdGNoR2V0QWNjb3VudFJlZmVyZW5jZXNSZXF1ZXN0GkAuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuQmF0Y2hHZXRBY2NvdW50UmVmZXJlbmNlc1Jlc3BvbnNlIgOQAgESiQEKElJldmVhbEFjY291bnRFbWFpbBI4Lmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLlJldmVhbEFjY291bnRFbWFpbFJlcXVlc3QaOS5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5SZXZlYWxBY2NvdW50RW1haWxSZXNwb25zZRJ6Cg1EZWxldGVBY2NvdW50EjMuaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuRGVsZXRlQWNjb3VudFJlcXVlc3QaNC5oYXdrci5hZG1pbi5pZGVudGl0eS52MWFscGhhMS5EZWxldGVBY2NvdW50UmVzcG9uc2USaAoHU2lnbk91dBItLmhhd2tyLmFkbWluLmlkZW50aXR5LnYxYWxwaGExLlNpZ25PdXRSZXF1ZXN0Gi4uaGF3a3IuYWRtaW4uaWRlbnRpdHkudjFhbHBoYTEuU2lnbk91dFJlc3BvbnNlYgZwcm90bzM", [file_hawkr_admin_moderation_v1alpha1_measure, file_hawkr_admin_common_v1alpha1_contact_reveal, file_hawkr_common_v1alpha1_limits, file_hawkr_identity_v1alpha1_identity, file_google_api_field_behavior, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.GetSessionRequest
@@ -133,6 +133,116 @@ export const ListAdminsResponseSchema: GenMessage<ListAdminsResponse> = /*@__PUR
   messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 4);
 
 /**
+ * @generated from message hawkr.admin.identity.v1alpha1.BatchGetAdminsRequest
+ */
+export type BatchGetAdminsRequest = Message<"hawkr.admin.identity.v1alpha1.BatchGetAdminsRequest"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+};
+
+/**
+ * Describes the message hawkr.admin.identity.v1alpha1.BatchGetAdminsRequest.
+ * Use `create(BatchGetAdminsRequestSchema)` to create a new message.
+ */
+export const BatchGetAdminsRequestSchema: GenMessage<BatchGetAdminsRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 5);
+
+/**
+ * @generated from message hawkr.admin.identity.v1alpha1.BatchGetAdminsResponse
+ */
+export type BatchGetAdminsResponse = Message<"hawkr.admin.identity.v1alpha1.BatchGetAdminsResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.identity.v1alpha1.Admin admins = 1;
+   */
+  admins: Admin[];
+};
+
+/**
+ * Describes the message hawkr.admin.identity.v1alpha1.BatchGetAdminsResponse.
+ * Use `create(BatchGetAdminsResponseSchema)` to create a new message.
+ */
+export const BatchGetAdminsResponseSchema: GenMessage<BatchGetAdminsResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 6);
+
+/**
+ * @generated from message hawkr.admin.identity.v1alpha1.AccountReference
+ */
+export type AccountReference = Message<"hawkr.admin.identity.v1alpha1.AccountReference"> & {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string buyer_id = 2;
+   */
+  buyerId: string;
+
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string masked_email = 4;
+   */
+  maskedEmail: string;
+
+  /**
+   * @generated from field: bool deleted = 5;
+   */
+  deleted: boolean;
+};
+
+/**
+ * Describes the message hawkr.admin.identity.v1alpha1.AccountReference.
+ * Use `create(AccountReferenceSchema)` to create a new message.
+ */
+export const AccountReferenceSchema: GenMessage<AccountReference> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 7);
+
+/**
+ * @generated from message hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesRequest
+ */
+export type BatchGetAccountReferencesRequest = Message<"hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesRequest"> & {
+  /**
+   * @generated from field: repeated string account_ids = 1;
+   */
+  accountIds: string[];
+
+  /**
+   * @generated from field: repeated string buyer_ids = 2;
+   */
+  buyerIds: string[];
+};
+
+/**
+ * Describes the message hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesRequest.
+ * Use `create(BatchGetAccountReferencesRequestSchema)` to create a new message.
+ */
+export const BatchGetAccountReferencesRequestSchema: GenMessage<BatchGetAccountReferencesRequest> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 8);
+
+/**
+ * @generated from message hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesResponse
+ */
+export type BatchGetAccountReferencesResponse = Message<"hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesResponse"> & {
+  /**
+   * @generated from field: repeated hawkr.admin.identity.v1alpha1.AccountReference references = 1;
+   */
+  references: AccountReference[];
+};
+
+/**
+ * Describes the message hawkr.admin.identity.v1alpha1.BatchGetAccountReferencesResponse.
+ * Use `create(BatchGetAccountReferencesResponseSchema)` to create a new message.
+ */
+export const BatchGetAccountReferencesResponseSchema: GenMessage<BatchGetAccountReferencesResponse> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 9);
+
+/**
  * @generated from message hawkr.admin.identity.v1alpha1.ListAccountsRequest
  */
 export type ListAccountsRequest = Message<"hawkr.admin.identity.v1alpha1.ListAccountsRequest"> & {
@@ -179,7 +289,7 @@ export type ListAccountsRequest = Message<"hawkr.admin.identity.v1alpha1.ListAcc
  * Use `create(ListAccountsRequestSchema)` to create a new message.
  */
 export const ListAccountsRequestSchema: GenMessage<ListAccountsRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 5);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 10);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.ListAccountsResponse
@@ -208,7 +318,7 @@ export type ListAccountsResponse = Message<"hawkr.admin.identity.v1alpha1.ListAc
  * Use `create(ListAccountsResponseSchema)` to create a new message.
  */
 export const ListAccountsResponseSchema: GenMessage<ListAccountsResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 6);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 11);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.GetAccountRequest
@@ -225,7 +335,7 @@ export type GetAccountRequest = Message<"hawkr.admin.identity.v1alpha1.GetAccoun
  * Use `create(GetAccountRequestSchema)` to create a new message.
  */
 export const GetAccountRequestSchema: GenMessage<GetAccountRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 7);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 12);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.GetAccountResponse
@@ -252,7 +362,7 @@ export type GetAccountResponse = Message<"hawkr.admin.identity.v1alpha1.GetAccou
  * Use `create(GetAccountResponseSchema)` to create a new message.
  */
 export const GetAccountResponseSchema: GenMessage<GetAccountResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 8);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 13);
 
 /**
  * Account 是帳號。
@@ -300,7 +410,7 @@ export type Account = Message<"hawkr.admin.identity.v1alpha1.Account"> & {
  * Use `create(AccountSchema)` to create a new message.
  */
 export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 9);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 14);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.RevealAccountEmailRequest
@@ -327,7 +437,7 @@ export type RevealAccountEmailRequest = Message<"hawkr.admin.identity.v1alpha1.R
  * Use `create(RevealAccountEmailRequestSchema)` to create a new message.
  */
 export const RevealAccountEmailRequestSchema: GenMessage<RevealAccountEmailRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 10);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 15);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.RevealAccountEmailResponse
@@ -344,7 +454,7 @@ export type RevealAccountEmailResponse = Message<"hawkr.admin.identity.v1alpha1.
  * Use `create(RevealAccountEmailResponseSchema)` to create a new message.
  */
 export const RevealAccountEmailResponseSchema: GenMessage<RevealAccountEmailResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 11);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 16);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.SignOutRequest
@@ -357,7 +467,7 @@ export type SignOutRequest = Message<"hawkr.admin.identity.v1alpha1.SignOutReque
  * Use `create(SignOutRequestSchema)` to create a new message.
  */
 export const SignOutRequestSchema: GenMessage<SignOutRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 12);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 17);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.SignOutResponse
@@ -370,7 +480,7 @@ export type SignOutResponse = Message<"hawkr.admin.identity.v1alpha1.SignOutResp
  * Use `create(SignOutResponseSchema)` to create a new message.
  */
 export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 13);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 18);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.DeleteAccountRequest
@@ -394,7 +504,7 @@ export type DeleteAccountRequest = Message<"hawkr.admin.identity.v1alpha1.Delete
  * Use `create(DeleteAccountRequestSchema)` to create a new message.
  */
 export const DeleteAccountRequestSchema: GenMessage<DeleteAccountRequest> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 14);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 19);
 
 /**
  * @generated from message hawkr.admin.identity.v1alpha1.DeleteAccountResponse
@@ -411,7 +521,7 @@ export type DeleteAccountResponse = Message<"hawkr.admin.identity.v1alpha1.Delet
  * Use `create(DeleteAccountResponseSchema)` to create a new message.
  */
 export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*@__PURE__*/
-  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 15);
+  messageDesc(file_hawkr_admin_identity_v1alpha1_identity, 20);
 
 /**
  * IdentityAdminService 只有管理員能呼叫。
@@ -456,6 +566,22 @@ export const IdentityAdminService: GenService<{
     methodKind: "unary";
     input: typeof ListAdminsRequestSchema;
     output: typeof ListAdminsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.BatchGetAdmins
+   */
+  batchGetAdmins: {
+    methodKind: "unary";
+    input: typeof BatchGetAdminsRequestSchema;
+    output: typeof BatchGetAdminsResponseSchema;
+  },
+  /**
+   * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.BatchGetAccountReferences
+   */
+  batchGetAccountReferences: {
+    methodKind: "unary";
+    input: typeof BatchGetAccountReferencesRequestSchema;
+    output: typeof BatchGetAccountReferencesResponseSchema;
   },
   /**
    * @generated from rpc hawkr.admin.identity.v1alpha1.IdentityAdminService.RevealAccountEmail

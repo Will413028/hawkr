@@ -6,11 +6,9 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-
 import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Image from "next/image";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +17,7 @@ import {
 	GovernanceNoticeBanner,
 } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { MEASURE_CREATED_TEXT } from "@/app/admin/merchants/[id]/store-detail";
+import { StoreReference } from "@/components/reference/Reference";
 import StatCard from "@/components/UI/StatCard";
 import { errorMessage } from "@/lib/error-text";
 import { formatIsoDate, formatStat } from "@/lib/format";
@@ -40,10 +39,9 @@ import {
 	parseProductListState,
 	productListRequest,
 	productListSearch,
-	storeLabel,
 	tokensFromCursor,
 } from "./product-list";
-import { useCategoryNames, useStoreNames } from "./use-product-lookups";
+import { useCategoryNames } from "./use-product-lookups";
 
 const COLUMN_COUNT = 6;
 
@@ -51,7 +49,6 @@ interface TakedownTarget {
 	id: string;
 	name: string;
 	storeId: string;
-	storeName: string;
 }
 
 const ProductList: React.FC = () => {
@@ -83,7 +80,6 @@ const ProductList: React.FC = () => {
 	const nextPageToken = list.data?.nextPageToken ?? "";
 	const page = currentPage(tokens);
 	const categories = useCategoryNames();
-	const stores = useStoreNames(products.map((p) => p.storeId));
 
 	useEffect(() => {
 		if (notice) noticeRef.current?.scrollIntoView({ block: "nearest" });
@@ -178,7 +174,7 @@ const ProductList: React.FC = () => {
 		}
 		return products.map((p) => {
 			const cover = imageUri(p.coverImage, "thumb");
-			const storeName = storeLabel(stores.names, p.storeId);
+
 			return (
 				<tr
 					key={p.id}
@@ -219,13 +215,9 @@ const ProductList: React.FC = () => {
 						</div>
 					</td>
 					<td>
-						<Link
-							href={`/admin/merchants/${p.storeId}`}
-							className="cell-main"
-							onClick={(e) => e.stopPropagation()}
-						>
-							{storeName}
-						</Link>
+						<div className="cell-main">
+							<StoreReference id={p.storeId} />
+						</div>
 					</td>
 					<td>
 						<div className="cell-main">
@@ -249,7 +241,6 @@ const ProductList: React.FC = () => {
 										id: p.id,
 										name: p.title,
 										storeId: p.storeId,
-										storeName,
 									}),
 								);
 							}}

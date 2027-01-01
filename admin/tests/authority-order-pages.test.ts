@@ -41,6 +41,11 @@ import {
 	until,
 } from "./fixtures/dom-harness";
 import {
+	accountReferencesById,
+	adminsById,
+	storesById,
+} from "./fixtures/reference-handlers";
+import {
 	T0,
 	ts,
 	versionConflict,
@@ -120,6 +125,7 @@ function transportWith(
 		} as never);
 		service(SellerAdminService, {
 			getStore: () => ({ store: { id: "55", accountId: "101" } }),
+			batchGetStores: storesById,
 			listStores: () => ({ stores: [] }),
 			...seller,
 		} as never);
@@ -128,6 +134,8 @@ function transportWith(
 				account: { id: req.accountId, email: "s***@example.com" },
 			}),
 			listAccounts: () => ({ accounts: [] }),
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
 		} as never);
 	});
 }
@@ -208,7 +216,7 @@ test("清單：處理中分頁的欄位與請求（state OPEN）、指名的店�
 	assert.match(first[4] ?? "", /^(剩|已逾期) /u);
 	assert.equal(
 		rows()[1][3],
-		"帳號 102 的全部店家",
+		"帳號 名稱102 的全部店家",
 		"沒有店家資料：第一個對象的名稱",
 	);
 	const link = dom.window.document.querySelector(
@@ -533,6 +541,7 @@ test("詳情：來函、指名的對象（逐家涵蓋狀態、四個標籤）�
 		}),
 		PARAMS,
 	);
+	await until(() => !bodyText().includes("名稱載入中"), "對象名稱");
 	const text = bodyText();
 	for (const title of ["來函", "指名的對象", "處理", "保存", "導出的措施"]) {
 		assert.ok(
@@ -545,7 +554,7 @@ test("詳情：來函、指名的對象（逐家涵蓋狀態、四個標籤）�
 	assert.doesNotMatch(text, /內部註記/u);
 	assert.match(text, /北衛食字第 1150001 號/u);
 	assert.match(text, /請暫停該帳號/u);
-	assert.match(text, /帳號 101・商品 p1、p2/u);
+	assert.match(text, /帳號 名稱101・商品 p1、p2/u);
 	assert.match(text, /阿里山農場・保存中/u);
 	assert.match(text, /56・登記之前已依保留期限清除/u);
 	assert.match(text, /甲・保存期限已過/u);
@@ -558,7 +567,7 @@ test("詳情：來函、指名的對象（逐家涵蓋狀態、四個標籤）�
 	assert.match(text, /保存到 2027\/04\/21 10:00（保存中）/u);
 	assert.match(
 		text,
-		/9001：保存到 2027\/04\/21 10:00 → 2027\/10\/19 10:00（進入訴訟）/u,
+		/9001@example\.com：保存到 2027\/04\/21 10:00 → 2027\/10\/19 10:00（進入訴訟）/u,
 	);
 	assert.match(text, /（自動延長：提供資料之後 6 個月）/u);
 	assert.ok(
@@ -1044,9 +1053,10 @@ test("多家可建立措施的店：沒有預設，先選（選項「請選擇�
 		PARAMS,
 	);
 	const select = byId<HTMLSelectElement>("authority-measure-store");
+	await until(() => !bodyText().includes("名稱載入中"), "帳號名稱");
 	assert.deepEqual(
 		[...select.options].map((o) => o.textContent),
-		["請選擇", "101・阿里山農場", "102・玉山果園"],
+		["請選擇", "名稱101・阿里山農場", "名稱102・玉山果園"],
 		"已關閉與已清除的店不在選項裡",
 	);
 	assert.equal(select.value, "", "沒有預設");
@@ -1150,11 +1160,12 @@ test("終止合作的選項只列 can_create_termination 的店；選到的店�
 		),
 		PARAMS,
 	);
+	await until(() => !bodyText().includes("名稱載入中"), "帳號名稱");
 	assert.deepEqual(
 		[...byId<HTMLSelectElement>("authority-measure-store").options].map(
 			(o) => o.textContent,
 		),
-		["請選擇", "101・甲", "101・乙", "101・丙"],
+		["請選擇", "名稱101・甲", "名稱101・乙", "名稱101・丙"],
 	);
 	assert.equal(buttonByText("終止合作")?.disabled, true, "還沒選");
 	await fill("authority-measure-store", "55");

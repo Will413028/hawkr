@@ -47,6 +47,12 @@
 	border-radius: var(--admin-radius-control);
 }
 
+.search-select__results li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
 .search-select__text,
 .search-select__option {
 	display: grid;

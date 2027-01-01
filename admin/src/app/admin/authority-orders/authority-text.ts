@@ -3,7 +3,6 @@ import {
 	type AuthorityOrder,
 	AuthorityOrderKind,
 	AuthorityOrderState,
-	type AuthorityOrderTarget,
 	AuthorityStoreCoverage,
 	AuthorityTargetNoticeKind,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
@@ -161,8 +160,6 @@ export const DATA_PROVIDE_NOTE_TEXT = "保存期限會延到提供後 6 個月�
 const AUTO_EXTENSION_TEXT = "自動延長：提供資料之後 6 個月";
 
 export function holdExtensionText(extension: {
-	createTime: string;
-	adminId: string;
 	fromTime: string;
 	toTime: string;
 	cause: AuthorityHoldExtensionCause;
@@ -172,7 +169,7 @@ export function holdExtensionText(extension: {
 		extension.cause === AuthorityHoldExtensionCause.DATA_PROVIDED
 			? AUTO_EXTENSION_TEXT
 			: extension.reason;
-	return `${extension.createTime}・${extension.adminId}：保存到 ${extension.fromTime} → ${extension.toTime}（${why}）`;
+	return `保存到 ${extension.fromTime} → ${extension.toTime}（${why}）`;
 }
 
 export function holdUntilText(
@@ -188,34 +185,10 @@ export function holdUntilText(
 	return `保存到 ${time}（${status}）`;
 }
 
-export function targetLabel(target: AuthorityOrderTarget): string {
-	if (target.storeId === "") return `帳號 ${target.accountId} 的全部店家`;
-	const store = target.coveredStores.find((s) => s.storeId === target.storeId);
-	return store?.storeName || target.storeName || target.storeId;
-}
-
-export function namedStoresText(
-	order: Pick<AuthorityOrder, "targets">,
-): string {
-	const names = new Map<string, string>();
-	for (const target of order.targets) {
-		for (const store of target.coveredStores) {
-			if (!names.has(store.storeId)) {
-				names.set(store.storeId, store.storeName || store.storeId);
-			}
-		}
-	}
-	if (names.size === 0) {
-		return order.targets.length === 0 ? "-" : targetLabel(order.targets[0]);
-	}
-	const [first] = names.values();
-	return names.size === 1 ? first : `${first} 等 ${names.size} 家`;
-}
-
 export interface MeasureStoreOption {
 	storeId: string;
 	accountId: string;
-	label: string;
+	storeName: string;
 }
 
 export type MeasureStoreFlag = "canCreateMeasure" | "canCreateTermination";
@@ -233,7 +206,7 @@ export function measureStoreOptions(
 			out.push({
 				storeId: store.storeId,
 				accountId: target.accountId,
-				label: `${target.accountId}・${store.storeName || store.storeId}`,
+				storeName: store.storeName,
 			});
 		}
 	}

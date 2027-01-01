@@ -132,6 +132,8 @@ type Status = model.Status
 
 type AccountRef = model.AccountRef
 
+type Reference = model.Reference
+
 const MaxLiveAccountsPage = model.MaxLiveAccountsPage
 
 type Gender = model.Gender
@@ -255,6 +257,10 @@ func (module *Module) AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID)
 
 func (module *Module) BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]Display, error) {
 	return module.profile.BatchDisplay(ctx, ids)
+}
+
+func (module *Module) References(ctx context.Context, accountIDs, buyerIDs []uuid.UUID) ([]Reference, error) {
+	return module.profile.References(ctx, accountIDs, buyerIDs)
 }
 
 func (module *Module) BatchMeta(ctx context.Context, ids []uuid.UUID) ([]Profile, error) {

@@ -2,11 +2,11 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { GovernanceNote } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useState } from "react";
 import { noteError } from "@/app/admin/measures/measure-actions";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
+import { AdminReference } from "@/components/reference/Reference";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
@@ -109,7 +109,7 @@ export default function NotesSection({
 						{notes.map((note) => (
 							<li key={note.id} style={{ marginBottom: 12 }}>
 								<div className="adm-operation-field-note">
-									{note.createdByAdminId || "-"}・
+									<AdminReference id={note.createdByAdminId} />・
 									{note.createTime
 										? formatDateTimeShort(timestampDate(note.createTime))
 										: "-"}

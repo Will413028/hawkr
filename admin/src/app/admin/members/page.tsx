@@ -5,10 +5,13 @@ import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1alpha1/buy
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { keepPreviousData } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type React from "react";
 import { useState } from "react";
+import {
+	AccountReference,
+	BuyerReference,
+} from "@/components/reference/Reference";
 import { RevealAccountEmailDialog } from "@/components/reveal/RevealContactDialogs";
 import { formatStat } from "@/lib/format";
 import {
@@ -20,6 +23,8 @@ import {
 	pageCount,
 	previousPage,
 } from "@/lib/keyset-pages";
+import { referenceText } from "@/lib/reference/text";
+import { useReferences } from "@/lib/reference/use-references";
 import { useRevealed } from "@/lib/use-revealed";
 import {
 	accountSearch,
@@ -81,7 +86,7 @@ const MemberList: React.FC = () => {
 		? (enforcedQuery.data?.buyers ?? []).map((buyer) => ({
 				key: buyer.buyerId,
 				accountId: buyer.accountId,
-				label: buyer.accountId || `買家 ${buyer.buyerId}`,
+				buyerId: buyer.buyerId,
 				email: buyer.email,
 				createTime: buyer.createTime,
 				measures: buyer.measures.map((measure) => ({
@@ -92,14 +97,18 @@ const MemberList: React.FC = () => {
 		: (listQuery.data?.accounts ?? []).map((account) => ({
 				key: account.id,
 				accountId: account.id,
-				label: account.id,
+				buyerId: account.buyerId,
 				email: account.email,
 				createTime: account.createTime,
 				measures: [],
 			}));
+	const accountOf = useReferences(
+		"account",
+		rows.map((row) => row.accountId),
+	);
 	const columns = enforced
-		? ["帳號 ID", "Email", "建立時間", "生效中的處分"]
-		: ["帳號 ID", "Email", "建立時間"];
+		? ["帳號", "Email", "建立時間", "生效中的處分"]
+		: ["帳號", "Email", "建立時間"];
 	const page = currentPage(pageTokens);
 	const totalPages = pageCount(
 		enforced
@@ -237,14 +246,14 @@ const MemberList: React.FC = () => {
 								<tr key={row.key}>
 									<td>
 										{row.accountId ? (
-											<Link
-												className="merchant-name"
-												href={buyerHref(row.accountId, listHref)}
-											>
-												{row.label}
-											</Link>
+											<span className="merchant-name">
+												<AccountReference
+													id={row.accountId}
+													href={buyerHref(row.accountId, listHref)}
+												/>
+											</span>
 										) : (
-											row.label
+											<BuyerReference id={row.buyerId} />
 										)}
 									</td>
 									<td>
@@ -257,7 +266,7 @@ const MemberList: React.FC = () => {
 												<button
 													type="button"
 													className="btn-reset"
-													aria-label={`查看帳號 ${row.accountId} 的完整信箱`}
+													aria-label={`查看帳號「${referenceText("account", accountOf(row.accountId))}」的完整信箱`}
 													onClick={() => setRevealId(row.accountId)}
 												>
 													查看完整信箱

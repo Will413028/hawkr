@@ -17,6 +17,10 @@ import {
 	SAMPLES_CHANGED_TEXT,
 } from "@/app/admin/governance/lift-correction";
 import SampleCorrectionsSection from "@/app/admin/governance/SampleCorrectionsSection";
+import {
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { Button, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
@@ -224,13 +228,21 @@ export default function MeasureDetailPage() {
 						<div className="header-meta">
 							{measure.buyerId ? (
 								<>
-									<span>買家 {measure.buyerId}</span>
+									<span>
+										買家 <BuyerReference id={measure.buyerId} />
+									</span>
 									<span className="meta-separator">·</span>
 									<Link href={buyerHref(measure.accountId)}>查看買家</Link>
 								</>
 							) : (
 								<>
-									<span>{measure.storeName || "-"}</span>
+									<span>
+										<StoreReference
+											id={measure.storeId}
+											name={measure.storeName}
+											href={null}
+										/>
+									</span>
 									<span className="meta-separator">·</span>
 									<Link href={`/admin/merchants/${measure.storeId}`}>
 										查看店家

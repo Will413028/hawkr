@@ -1,6 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { ListProductsRequestSchema } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import type { Store } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import {
 	type Category,
 	ProductStatus,
@@ -93,17 +92,4 @@ export function categoryLabel(
 	categoryId: string,
 ): string {
 	return names.get(categoryId) ?? unknownText();
-}
-
-export function storeNames(
-	stores: readonly Pick<Store, "id" | "storeName">[],
-): ReadonlyMap<string, string> {
-	return new Map(stores.map((store) => [store.id, store.storeName]));
-}
-
-export function storeLabel(
-	names: ReadonlyMap<string, string>,
-	storeId: string,
-): string {
-	return names.get(storeId) || storeId;
 }

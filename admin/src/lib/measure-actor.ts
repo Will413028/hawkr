@@ -1,15 +1,9 @@
-export function measureActorText(
+export function measureSystemActorText(
 	actor: MeasureActor | undefined,
 	context: "measure" | "revision" | "table" = "measure",
 ): string {
 	if (!actor) return "-";
 	switch (actor.actor.case) {
-		case "adminId":
-			return actor.actor.value
-				? context === "measure"
-					? `操作者 ID：${actor.actor.value}`
-					: actor.actor.value
-				: "-";
 		case "systemCause":
 			switch (actor.actor.value) {
 				case MeasureSystemCause.CONTENT_MATCH:

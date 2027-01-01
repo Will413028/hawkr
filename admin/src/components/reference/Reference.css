@@ -1,0 +1,23 @@
+.adm-reference {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+
+.adm-reference__name {
+	overflow-wrap: anywhere;
+}
+
+.adm-reference__code {
+	color: var(--admin-muted-aa);
+	font-size: 13px;
+}
+
+.adm-reference__retry {
+	border: 0;
+	background: none;
+	color: var(--admin-primary-strong);
+	cursor: pointer;
+	text-decoration: underline;
+}

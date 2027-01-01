@@ -7,6 +7,7 @@ import { ActorKind } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
 import { useState } from "react";
+import { MeasureActorName } from "@/components/reference/MeasureActor";
 import { Button, StatusBadge } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
@@ -18,7 +19,6 @@ import {
 	type PageTokens,
 	previousPage,
 } from "@/lib/keyset-pages";
-import { measureActorText } from "@/lib/measure-actor";
 import { requestStateText } from "../../measures/measure-inbox";
 import {
 	measureBasisText,
@@ -101,7 +101,9 @@ export default function MeasureHistoryCard({
 												? formatDateTimeShort(timestampDate(m.endTime))
 												: "-"}
 										</td>
-										<td>{measureActorText(m.creator, "table")}</td>
+										<td>
+											<MeasureActorName actor={m.creator} context="table" />
+										</td>
 										<td>
 											<StatusBadge variant={state.variant}>
 												{state.label}
@@ -112,7 +114,10 @@ export default function MeasureHistoryCard({
 														撤銷：{revoked}
 													</div>
 													<div className="adm-operation-field-note">
-														{measureActorText(m.revokedBy, "table")}
+														<MeasureActorName
+															actor={m.revokedBy}
+															context="table"
+														/>
 													</div>
 												</>
 											)}

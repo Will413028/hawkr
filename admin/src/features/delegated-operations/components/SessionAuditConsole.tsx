@@ -10,25 +10,23 @@ import {
 	type AuditResourceType,
 	AuditResult,
 	DelegationStatus,
-	RiskLevel,
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { AdminReference } from "@/components/reference/Reference";
 import { Button, StatCard } from "@/components/UI";
 import CopyIconButton from "@/components/UI/CopyIconButton";
 import {
 	formatClockTime,
 	sessionDurationText,
 	sessionEndText,
-	sessionRevokedByText,
 } from "@/features/delegated-operations/format";
 import {
 	auditActionText,
 	auditDiffSummaryEmptyText,
 	auditResourceTypeText,
 	auditResultText,
-	delegatedAuditResourceDisplay,
 	reasonText,
 	riskBadgeText,
 	sessionStatusText,
@@ -51,6 +49,7 @@ import {
 } from "../governance";
 import { AUDIT_PAGE_SIZE, buildAuditLogsRequest } from "../requests";
 import AuditDetailDialog from "./AuditDetailDialog";
+import { AuditResourceName } from "./AuditResourceName";
 import SessionRevokeDialog from "./SessionRevokeDialog";
 
 const PAGE_SIZE = AUDIT_PAGE_SIZE;
@@ -293,11 +292,16 @@ export default function SessionAuditConsole({
 								<strong>撤銷紀錄</strong>
 
 								<p className="adm-audit-revocation__meta">
-									{sessionRevokedByText(
-										session.revokeTime,
-										session.revokedByDisplayName,
-										session.revokedByAdminId,
-									)}
+									{formatClockTime(session.revokeTime)} 由{" "}
+									{session.revokedByDisplayName || session.revokedByAdminId ? (
+										<AdminReference
+											id={session.revokedByAdminId}
+											name={session.revokedByDisplayName}
+										/>
+									) : (
+										"未記錄操作者"
+									)}{" "}
+									撤銷
 								</p>
 								<p className="adm-audit-revocation__reason">
 									{session.revokeReason ?? "未記錄撤銷理由"}
@@ -460,7 +464,7 @@ export default function SessionAuditConsole({
 												</td>
 												<td>
 													<strong>
-														{delegatedAuditResourceDisplay(entry)}
+														<AuditResourceName entry={entry} />
 													</strong>
 													<span>
 														{auditResourceTypeText(entry.resourceType)}

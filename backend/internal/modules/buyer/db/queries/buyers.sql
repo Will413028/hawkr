@@ -87,6 +87,11 @@ FROM buyer.buyers
 WHERE buyer_id = ANY($1::uuid[])
 ORDER BY buyer_id;
 
+-- name: References :many
+SELECT buyer_id, account_id, display_name
+FROM buyer.buyers
+WHERE buyer_id = ANY(sqlc.arg(buyer_ids)::uuid[]) OR account_id = ANY(sqlc.arg(account_ids)::uuid[]);
+
 -- name: Principals :many
 SELECT buyer_id, account_id
 FROM buyer.buyers

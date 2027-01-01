@@ -2,18 +2,19 @@
 
 import {
 	type CaseInquiry,
-	type CaseInquiryReply,
 	CaseInquiryState,
 	CaseInquiryWithdrawCause,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
+import { ActorTime } from "@/components/reference/ActorTime";
+import { AccountReference } from "@/components/reference/Reference";
 import { Button, DeadlineText, StatusBadge } from "@/components/UI";
 import { deadlineView } from "@/lib/deadline";
 import { documentSrc } from "@/lib/document-src";
 import { connectErrorText } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
-import { actorTimeText, timeText } from "../../case-snapshot";
+import { timeText } from "../../case-snapshot";
 import { INQUIRY_LATE_REPLY_TEXT } from "../../inquiry-actions";
 import {
 	inquiryChannelText,
@@ -28,10 +29,6 @@ export const INQUIRY_SECTION_NOTE =
 
 export function inquiryHeadingText(inquiry: CaseInquiry): string {
 	return `${inquiryKindText(inquiry.kind)}・${inquiryStateText(inquiry.state)}`;
-}
-
-export function inquiryReplierText(reply: CaseInquiryReply): string {
-	return `帳號 ${reply.repliedByAccountId}`;
 }
 
 export function inquiryWithdrawnText(inquiry: CaseInquiry): string {
@@ -92,7 +89,10 @@ function InquiryCard({
 			</div>
 			<div className="info-grid">
 				<Field label="建立">
-					{actorTimeText(inquiry.createdByAdminId, inquiry.createTime)}
+					<ActorTime
+						adminId={inquiry.createdByAdminId}
+						time={timeText(inquiry.createTime)}
+					/>
 				</Field>
 				<Field label="期限">
 					<DeadlineText display={replyView} title={replyView.dueText} />
@@ -105,10 +105,15 @@ function InquiryCard({
 						<Field label="管道">{inquiryChannelText(reply.channel)}</Field>
 						<Field label="收到的時間">{timeText(reply.receiveTime)}</Field>
 						{reply.repliedByAccountId ? (
-							<Field label="回覆的帳號">{inquiryReplierText(reply)}</Field>
+							<Field label="回覆的帳號">
+								<AccountReference id={reply.repliedByAccountId} />
+							</Field>
 						) : (
 							<Field label="記下">
-								{actorTimeText(reply.recordedByAdminId, reply.recordTime)}
+								<ActorTime
+									adminId={reply.recordedByAdminId}
+									time={timeText(reply.recordTime)}
+								/>
 							</Field>
 						)}
 						<Field label="回覆" fullWidth>

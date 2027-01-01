@@ -161,7 +161,7 @@ export default function TargetRow({
 				<option value="">請選擇</option>
 				{stores.stores.map((item) => (
 					<option key={item.store?.id} value={item.store?.id}>
-						{item.store?.storeName || item.store?.id}
+						{item.store?.storeName || `未命名店家（${item.store?.storeCode}）`}
 					</option>
 				))}
 			</select>

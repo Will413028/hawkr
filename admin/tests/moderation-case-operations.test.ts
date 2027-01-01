@@ -6,6 +6,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import {
 	GovernanceNoteSchema,
 	MeasureKind,
@@ -41,6 +42,11 @@ import {
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
+import {
+	accountReferencesById,
+	adminsById,
+	storesById,
+} from "./fixtures/reference-handlers";
 import {
 	CASE_ID,
 	caseReport,
@@ -80,6 +86,10 @@ function transportWith(
 	getStore: () => unknown = () => STORE_READ,
 ): Transport {
 	return createRouterTransport(({ service }) => {
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
+		} as never);
 		service(ModerationAdminService, {
 			listCaseNotes: () => ({ notes: [] }),
 			listCaseInquiries: () => ({ inquiries: [] }),
@@ -88,7 +98,10 @@ function transportWith(
 			listMeasures: () => ({ measures: [] }),
 			...gov,
 		} as never);
-		service(SellerAdminService, { getStore } as never);
+		service(SellerAdminService, {
+			getStore,
+			batchGetStores: storesById,
+		} as never);
 	});
 }
 
@@ -355,7 +368,10 @@ test("標記檢舉：帶案件 etag 設定；已標記的可清除", async () =>
 	await pick("mark-report-choice", ReportMark.DUPLICATE);
 	await click("確認標記");
 	await until(() => maybeById("mark-report-choice") === null, "對話框關閉");
-	await until(() => bodyText().includes("重複檢舉 標記 9001"), "標記顯示");
+	await until(
+		() => bodyText().includes("重複檢舉 標記 9001@example.com"),
+		"標記顯示",
+	);
 	assert.equal(sent[0]?.etag, "c-3");
 	assert.equal(sent[0]?.reportId, REPORT_ID);
 	assert.deepEqual(sent[0]?.change, {

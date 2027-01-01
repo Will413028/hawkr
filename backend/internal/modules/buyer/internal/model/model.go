@@ -76,6 +76,12 @@ type AccountRef struct {
 	AccountID uuid.UUID
 }
 
+type Reference struct {
+	BuyerID     uuid.UUID
+	AccountID   uuid.UUID
+	DisplayName string
+}
+
 const MaxLiveAccountsPage = 1000
 
 type Address struct {

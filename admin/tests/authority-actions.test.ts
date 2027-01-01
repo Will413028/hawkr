@@ -31,8 +31,6 @@ import {
 	holdExtensionText,
 	holdUntilText,
 	measureStoreOptions,
-	namedStoresText,
-	targetLabel,
 } from "../src/app/admin/authority-orders/authority-text";
 
 const at = (local: string) => Date.parse(`${local}:00+08:00`) / 1000;
@@ -265,31 +263,6 @@ test("清單與詳情的句子：指名的店家（L7）、保存（L16）、延
 			},
 		],
 	});
-	assert.equal(targetLabel(order.targets[0]), "阿里山農場");
-	assert.equal(targetLabel(order.targets[1]), "帳號 102 的全部店家");
-	assert.equal(namedStoresText(order), "阿里山農場 等 3 家");
-	assert.equal(namedStoresText({ targets: [order.targets[1]] }), "60 等 2 家");
-	const single = create(AuthorityOrderSchema, {
-		targets: [
-			{
-				accountId: "103",
-				storeId: "",
-				coveredStores: [
-					{
-						storeId: "70",
-						storeName: "梨山茶園",
-						coverage: AuthorityStoreCoverage.HELD,
-					},
-				],
-			},
-		],
-	});
-	assert.equal(namedStoresText(single), "梨山茶園");
-	const none = create(AuthorityOrderSchema, {
-		targets: [{ accountId: "104", storeId: "", noSellerData: true }],
-	});
-	assert.equal(namedStoresText(none), "帳號 104 的全部店家");
-	assert.equal(namedStoresText({ targets: [] }), "-");
 	assert.equal(
 		holdUntilText("2027/04/19 00:00", true),
 		"保存到 2027/04/19 00:00（保存中）",
@@ -303,8 +276,6 @@ test("清單與詳情的句子：指名的店家（L7）、保存（L16）、延
 		"保存到 2027/04/19 00:00（撤銷登記時解除）",
 	);
 	const row = {
-		createTime: "2026/10/19 10:00",
-		adminId: "9001",
 		fromTime: "2027/04/21 00:00",
 		toTime: "2027/10/19 00:00",
 	};
@@ -314,7 +285,7 @@ test("清單與詳情的句子：指名的店家（L7）、保存（L16）、延
 			cause: AuthorityHoldExtensionCause.ADMIN,
 			reason: "進入訴訟",
 		}),
-		"2026/10/19 10:00・9001：保存到 2027/04/21 00:00 → 2027/10/19 00:00（進入訴訟）",
+		"保存到 2027/04/21 00:00 → 2027/10/19 00:00（進入訴訟）",
 	);
 	assert.equal(
 		holdExtensionText({
@@ -322,17 +293,17 @@ test("清單與詳情的句子：指名的店家（L7）、保存（L16）、延
 			cause: AuthorityHoldExtensionCause.DATA_PROVIDED,
 			reason: "",
 		}),
-		"2026/10/19 10:00・9001：保存到 2027/04/21 00:00 → 2027/10/19 00:00（自動延長：提供資料之後 6 個月）",
+		"保存到 2027/04/21 00:00 → 2027/10/19 00:00（自動延長：提供資料之後 6 個月）",
 	);
 	assert.deepEqual(
 		measureStoreOptions(order, "canCreateMeasure").map((o) => [
 			o.storeId,
 			o.accountId,
-			o.label,
+			o.storeName,
 		]),
 		[
-			["55", "101", "101・阿里山農場"],
-			["61", "102", "102・玉山果園"],
+			["55", "101", "阿里山農場"],
+			["61", "102", "玉山果園"],
 		],
 		"只列伺服器說能建立措施的店（60 已清除、旗標為假）",
 	);

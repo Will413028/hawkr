@@ -4,7 +4,6 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
-import { sessionRevokedByText } from "../src/features/delegated-operations/format";
 import { session } from "./fixtures/delegation-fixtures";
 import {
 	bodyText,
@@ -54,31 +53,6 @@ function transportOf(
 	});
 }
 
-test("撤銷者那一行：全形括號結尾不再補半形空格", () => {
-	const line = sessionRevokedByText(
-		REVOKED_AT,
-		"ops-admin@example.com",
-		"2661027599",
-	);
-	assert.match(line, /由 ops-admin@example\.com（2661027599）撤銷$/u);
-	assert.doesNotMatch(line, /）\s撤銷/u);
-});
-
-test("撤銷者缺席時說得出缺了什麼，不是省略整句", () => {
-	assert.match(
-		sessionRevokedByText(REVOKED_AT, undefined, "2661027599"),
-		/由 管理員（2661027599）撤銷$/u,
-	);
-	assert.match(
-		sessionRevokedByText(REVOKED_AT, "ops-admin@example.com", undefined),
-		/由 ops-admin@example\.com 撤銷$/u,
-	);
-	assert.match(
-		sessionRevokedByText(REVOKED_AT, undefined, undefined),
-		/由 未記錄操作者撤銷$/u,
-	);
-});
-
 test("已撤銷的工作階段：畫面上讀得到誰撤的、什麼時候、為什麼", async () => {
 	const view = mount(
 		h(SessionAuditConsole, { sessionId: SESSION_ID }),
@@ -97,7 +71,12 @@ test("已撤銷的工作階段：畫面上讀得到誰撤的、什麼時候、�
 	const text = bodyText();
 	assert.ok(text.includes(REVOKE_REASON));
 	assert.ok(text.includes("ops-admin@example.com"));
-	assert.ok(text.includes("2661027599"));
+	assert.ok(!text.includes("2661027599"));
+	assert.ok(
+		dom.window.document.querySelector(
+			'.adm-audit-revocation button[aria-label="複製管理員「ops-admin@example.com」的 ID"]',
+		),
+	);
 	assert.ok(text.includes("2026/08/14 20:39:29"));
 	assert.ok(text.includes("撤銷紀錄"));
 	assert.ok(dom.window.document.querySelector(".adm-audit-revocation"));

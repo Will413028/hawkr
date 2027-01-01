@@ -533,7 +533,7 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	check("risk suspension again", []uuid.UUID{none.StoreID})
 }
 
-func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
+func TestStoresByIDsKeepsRequestOrderDedupesAndSkipsAMissingID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -556,8 +556,8 @@ func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
 		t.Fatalf("the closed store keeps its closure: %+v", got[1])
 	}
 
-	if _, err := f.module.StoresByIDs(ctx, []uuid.UUID{a.StoreID, idfixture.Store(999999999)}); apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("a missing id fails the whole batch: %v", err)
+	if out, err := f.module.StoresByIDs(ctx, []uuid.UUID{idfixture.Store(999999999), a.StoreID}); err != nil || len(out) != 1 || out[0].StoreID != a.StoreID {
+		t.Fatalf("a missing id is skipped: %+v %v", out, err)
 	}
 	if out, err := f.module.StoresByIDs(ctx, nil); err != nil || len(out) != 0 {
 		t.Fatalf("empty input: %v %v", out, err)

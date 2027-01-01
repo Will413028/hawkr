@@ -2,6 +2,7 @@
 
 import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import { type FormEvent, useState } from "react";
+import { AccountReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { GovernanceNoticeBanner } from "./GovernanceNotice";
@@ -92,7 +93,9 @@ export default function SellerAccountDeleteDialog({
 			<span>刪除對象</span>
 			<strong>{storeName}</strong>
 			{emailRow}
-			<span>Account ID · {accountId}</span>
+			<span>
+				帳號 · <AccountReference id={accountId} />
+			</span>
 		</div>
 	);
 

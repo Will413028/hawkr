@@ -18,7 +18,8 @@ export default function CopyIconButton({
 			type="button"
 			className="adm-audit-copy-button"
 			aria-label={`複製${label}`}
-			onClick={() => {
+			onClick={(event) => {
+				event.stopPropagation();
 				navigator.clipboard
 					?.writeText(value)
 					.then(() => {

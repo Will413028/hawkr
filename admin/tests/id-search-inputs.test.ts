@@ -118,6 +118,19 @@ function transport(
 			getSession: on("getSession", () => ({
 				availableCurrencyCodes: ["TWD"],
 			})),
+			batchGetAccountReferences: on("batchGetAccountReferences", (req) => ({
+				references: accounts
+					.filter(
+						(a) =>
+							(req.accountIds as string[]).includes(a.id) ||
+							(req.buyerIds as string[]).includes(a.buyerId),
+					)
+					.map((a) => ({
+						accountId: a.id,
+						buyerId: a.buyerId,
+						maskedEmail: a.email,
+					})),
+			})),
 			listAccounts: on("listAccounts", (req) => ({
 				accounts: accounts.filter(
 					(a) => !req.buyerId || a.buyerId === req.buyerId,
@@ -283,10 +296,10 @@ test("優惠券活動篩選：以店家名稱搜尋，含已關閉的店，選�
 		return issuer?.value === STORE_B;
 	});
 	assert.match(selectedText("coupon-issuer-store"), /乙店.*1002/u);
-	assert.ok(selectedText("coupon-issuer-store").includes(STORE_B));
+	assert.ok(!selectedText("coupon-issuer-store").includes(STORE_B));
 	assert.ok(
 		byId("coupon-issuer-store-selected").querySelector(
-			'button[aria-label="複製ID"]',
+			'button[aria-label="複製「乙店」的 ID"]',
 		),
 	);
 	await click("清除");
@@ -301,13 +314,18 @@ test("持券查詢：同一個 Email 對到兩個帳號，全部列出、由人�
 	assert.equal(last(log, "listAccounts").email, EMAIL);
 	const options = optionsOf("coupon-buyer").map((o) => o.textContent ?? "");
 	assert.equal(options.length, 2);
-	assert.match(options[0], /建立 2026.*角色 買家ID/u);
+	assert.match(options[0], /建立 2026.*角色 買家$/u);
 	assert.match(options[1], /角色 買家、賣家/u);
 	assert.equal(log.listBuyerVouchers, undefined);
 	assert.equal(log.getAccount, undefined);
-	await pickOption("coupon-buyer", ACCOUNT_B);
+	await pickOption("coupon-buyer", BUYER_B);
 	await called(log, "listBuyerVouchers", (r) => r.buyerId === BUYER_B);
-	assert.ok(selectedText("coupon-buyer").includes(BUYER_B));
+	assert.ok(!selectedText("coupon-buyer").includes(BUYER_B));
+	assert.ok(
+		byId("coupon-buyer-selected").querySelector(
+			'button[aria-label="複製「s***@example.com」的 ID"]',
+		),
+	);
 });
 
 test("持券查詢：完整 ID 原樣送出查帳號，不要求是數字；查不到顯示查無結果", async () => {
@@ -318,7 +336,7 @@ test("持券查詢：完整 ID 原樣送出查帳號，不要求是數字；查�
 	assert.equal(last(log, "getAccount").accountId, "not-an-account");
 	assert.match(byId("coupon-buyer-results").textContent ?? "", /查無結果/u);
 	assert.equal(last(log, "listAccounts").buyerId, "not-an-account");
-	await searchAndPick("coupon-buyer", ACCOUNT_A);
+	await searchAndPick("coupon-buyer", ACCOUNT_A, BUYER_A);
 	await called(log, "listBuyerVouchers", (r) => r.buyerId === BUYER_A);
 });
 
@@ -386,8 +404,8 @@ test("建立指定名單活動：逐一搜尋加入買家，送出各自的買�
 	await React.act(async () => {
 		setValue(target, String(TargetType.DESIGNATED));
 	});
-	await searchAndPick("coupon-designated-buyers", EMAIL, ACCOUNT_A);
-	await searchAndPick("coupon-designated-buyers", EMAIL, ACCOUNT_B);
+	await searchAndPick("coupon-designated-buyers", EMAIL, BUYER_A);
+	await searchAndPick("coupon-designated-buyers", EMAIL, BUYER_B);
 	const form = dom.window.document.querySelector("form") as HTMLFormElement;
 	const inputs = [...form.querySelectorAll("input")];
 	const fill = async (match: (i: HTMLInputElement) => boolean, v: string) => {
@@ -425,9 +443,9 @@ test("指定發放：多位買家各自搜尋加入，可移除，送出買家 I
 	const log: Log = {};
 	await open(CouponDetailPage, log, { params: { id: "c-1" } });
 	await click("指定發放");
-	await searchAndPick("coupon-grant-buyers", EMAIL, ACCOUNT_A);
+	await searchAndPick("coupon-grant-buyers", EMAIL, BUYER_A);
 	await searchFor("coupon-grant-buyers", EMAIL);
-	await pickOption("coupon-grant-buyers", ACCOUNT_B);
+	await pickOption("coupon-grant-buyers", BUYER_B);
 	await clickElement(
 		byId("coupon-grant-buyers-selected").querySelectorAll(
 			"li > button",
@@ -487,7 +505,7 @@ test("來函登記：以店家指定（含已關閉）帶出帳號與店家，�
 		() => selectedText("authority-target-0-account").includes("s***@"),
 		"帳號名稱",
 	);
-	assert.ok(selectedText("authority-target-0-account").includes(ACCOUNT_B));
+	assert.ok(!selectedText("authority-target-0-account").includes(ACCOUNT_B));
 	await choose("authority-target-0-account", "另一個帳號");
 	await click("登記");
 	assertPending("authority-target-0-account");
@@ -516,9 +534,12 @@ test("會員清單：Email 走 email 篩選、完整 ID 原樣走 query，兩個
 	};
 	await run(EMAIL);
 	await called(log, "listAccounts", (r) => r.email === EMAIL);
-	await until(() => bodyText().includes(ACCOUNT_B), "兩個帳號");
+	await until(
+		() => bodyText().split("s***@example.com").length > 2,
+		"兩個帳號",
+	);
 	assert.deepEqual(
-		[...dom.window.document.querySelectorAll("a.merchant-name")].map((a) =>
+		[...dom.window.document.querySelectorAll(".merchant-name a")].map((a) =>
 			a.getAttribute("href"),
 		),
 		[`/admin/members/${ACCOUNT_A}`, `/admin/members/${ACCOUNT_B}`],
@@ -737,10 +758,11 @@ test("來函登記：查不到現存帳號的完整 ID 要明確選了才採用�
 	await click("登記");
 	assertPending("authority-target-0-account");
 	await searchFor("authority-target-0-account", gone);
-	await pickOption(
-		"authority-target-0-account",
-		`使用帳號 ID ${gone}（查不到現存帳號，可能已刪除）`,
+	assert.match(
+		optionTexts("authority-target-0-account")[0],
+		/使用輸入的帳號 ID（查不到現存帳號，可能已刪除）/u,
 	);
+	await pickOption("authority-target-0-account", gone);
 	await click("登記");
 	await called(log, "createAuthorityOrder", () => true);
 	const [target] = last(log, "createAuthorityOrder").targets as Req[];

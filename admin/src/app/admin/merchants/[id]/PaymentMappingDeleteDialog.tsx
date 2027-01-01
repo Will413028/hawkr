@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { GovernanceNoticeBanner } from "./GovernanceNotice";
@@ -68,7 +69,9 @@ export default function PaymentMappingDeleteDialog({
 			}
 		>
 			<div className="adm-audit-revoke-target">
-				<span>店家 ID · {storeId}</span>
+				<span>
+					店家 · <StoreReference id={storeId} href={null} />
+				</span>
 				<span>金流商 · {provider || "-"}</span>
 				<span>外部帳戶 · {externalAccountId || "-"}</span>
 			</div>
