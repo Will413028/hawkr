@@ -13,6 +13,8 @@ import (
 
 	"connectrpc.com/connect"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/metric"
+	metricnoop "go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
@@ -198,6 +200,8 @@ type Deps struct {
 
 	Tracer trace.TracerProvider
 
+	Meter metric.MeterProvider
+
 	restrictions buyerRestrictions
 }
 
@@ -295,7 +299,11 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	if deps.Logger == nil {
 		deps.Logger = slog.New(slog.DiscardHandler)
 	}
-	services, err := connectServices(deps, handlerOptions(deps.Logger)...)
+	opts, err := observedHandlerOptions(deps.Logger, deps.Meter)
+	if err != nil {
+		return nil, err
+	}
+	services, err := connectServices(deps, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -304,6 +312,17 @@ func NewHandler(deps Deps) (http.Handler, error) {
 
 func delegableProcedures() []string {
 	return slices.Concat(httpcatalog.DelegatedDeclaration.Procedures(), httpsocial.DelegatedDeclaration.Procedures(), httpmedia.DelegatedDeclaration.Procedures(), httpseller.DelegatedDeclaration.Procedures(), httpordering.DelegatedDeclaration.Procedures())
+}
+
+func observedHandlerOptions(log *slog.Logger, meters metric.MeterProvider) ([]connect.HandlerOption, error) {
+	if meters == nil {
+		meters = metricnoop.NewMeterProvider()
+	}
+	measured, err := rpc.NewMetricsInterceptor(meters)
+	if err != nil {
+		return nil, err
+	}
+	return append([]connect.HandlerOption{connect.WithInterceptors(measured)}, handlerOptions(log)...), nil
 }
 
 func handlerOptions(log *slog.Logger) []connect.HandlerOption {
@@ -765,6 +784,7 @@ func withTracing(tp trace.TracerProvider, next http.Handler) http.Handler {
 	})
 	traced := otelhttp.NewHandler(restoreURL(h), "hawkr",
 		otelhttp.WithTracerProvider(tp),
+		otelhttp.WithMeterProvider(metricnoop.NewMeterProvider()),
 		otelhttp.WithPropagators(propagation.NewCompositeTextMapPropagator()),
 		otelhttp.WithSpanNameFormatter(spanName))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

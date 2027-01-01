@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -38,6 +40,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/platform/telemetry"
 )
 
 const shutdownTimeout = 30 * time.Second
@@ -230,12 +233,16 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	var stopProcurementHub func()
 	var assistantModule *assistant.Module
 	var listeners []net.Listener
+	var tel *telemetry.Providers
 	transferred := false
 	cleanup := func() {
 		if stopProcurementHub != nil {
 			stopProcurementHub()
 		}
 		stopVerifiers()
+		if tel != nil {
+			tel.Shutdown(context.Background())
+		}
 		if d != nil {
 			d.Close()
 		}
@@ -266,7 +273,12 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	llmConfig := llm.ReadConfig(e)
 	requireApprovedLLMProviders(e, llmConfig)
 	imageAIConfig := imageai.ReadConfig(e)
+	telemetryConfig := readTelemetry(e)
 	if err := e.Err(); err != nil {
+		return nil, err
+	}
+	tel, err := telemetry.Open(ctx, telemetryConfig, telemetry.RoleServe, log)
+	if err != nil {
 		return nil, err
 	}
 	images, err := options.newImages(mediaOrigin)
@@ -372,6 +384,8 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		LegacyPrefixes:        gatewayproxy.Prefixes,
 		Now:                   time.Now,
 		Logger:                log,
+		Tracer:                tel.Tracer,
+		Meter:                 tel.Meter,
 	}
 	serveGraph, err := assembleServeGraph(shared, serveModules, handlerDeps, func(mux *http.ServeMux) {
 		mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(shared.Identity, log)))
@@ -538,10 +552,14 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	log := options.logger
 	verifierCtx, stopVerifiers := context.WithCancel(context.WithoutCancel(ctx))
 	var d *db.DB
+	var tel *telemetry.Providers
 	transferred := false
 	defer func() {
 		if transferred {
 			return
+		}
+		if tel != nil {
+			tel.Shutdown(context.Background())
 		}
 		if d != nil {
 			d.Close()
@@ -559,7 +577,12 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	llmConfig := llm.ReadConfig(e)
 	requireApprovedLLMProviders(e, llmConfig)
 	imageAIConfig := imageai.ReadConfig(e)
+	telemetryConfig := readTelemetry(e)
 	if err := e.Err(); err != nil {
+		return nil, err
+	}
+	tel, err = telemetry.Open(ctx, telemetryConfig, telemetry.RoleWorker, log)
+	if err != nil {
 		return nil, err
 	}
 	images, err := options.newImages(mediaOrigin)
@@ -597,11 +620,15 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
+	if err := jobs.RegisterQueueMetrics(tel.Meter, d, slices.Collect(maps.Keys(queues))); err != nil {
+		return nil, err
+	}
 	transferred = true
 	return &WorkerApp{
 		graph:  workerGraph,
 		client: c,
 		cleanup: func() {
+			tel.Shutdown(context.Background())
 			d.Close()
 			stopVerifiers()
 		},
@@ -620,6 +647,11 @@ func prepareKYCIdentities(ctx context.Context, sellers *seller.Module, log *slog
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
 	return nil
+}
+
+func readTelemetry(e *config.Env) telemetry.Config {
+	dev, _ := devMode(e)
+	return telemetry.ReadConfig(e, dev)
 }
 
 func newLogger() *slog.Logger {

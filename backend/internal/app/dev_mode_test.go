@@ -51,7 +51,8 @@ func deployedProviderEnv(t *testing.T) map[string]string {
 	return map[string]string{
 		"FCM_PROJECT_ID": "p", "FCM_SERVICE_ACCOUNT_JSON": string(account),
 		"RESEND_API_KEY": "k", "RESEND_FROM": "Hawkr <noreply@mail.example>",
-		"EMAIL_SUPPRESSION_HMAC_KEY": strings.Repeat("a", 32),
+		"EMAIL_SUPPRESSION_HMAC_KEY":  strings.Repeat("a", 32),
+		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:4318",
 	}
 }
 
@@ -196,5 +197,24 @@ func TestFakesNeedTheDevSwitch(t *testing.T) {
 	}
 	if p, err := readProviders(on); p.push == nil || p.mail == nil || err != nil {
 		t.Errorf("開 dev 可選通知替身：%+v %v", p, err)
+	}
+}
+
+func TestTelemetryEndpointIsRequiredOutsideDev(t *testing.T) {
+	deployed := mergeEnv(baseRoleEnv(), accessEnv(), map[string]string{"ORIGIN_AUTH_SECRET": "origin-secret"}, deployedProviderEnv(t))
+	for name, tc := range map[string]struct {
+		endpoint string
+		want     []string
+	}{
+		"沒設端點":   {want: []string{"缺少必填的環境變數 OTEL_EXPORTER_OTLP_ENDPOINT"}},
+		"不是 URL": {endpoint: "alloy:4318", want: []string{"環境變數 OTEL_EXPORTER_OTLP_ENDPOINT 必須是"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := mergeEnv(deployed, map[string]string{"OTEL_EXPORTER_OTLP_ENDPOINT": tc.endpoint})
+			_, serveErr := buildServeApp(t.Context(), stubbedOptions(env))
+			assertStartup(t, serveErr, tc.want)
+			_, workerErr := buildWorkerApp(t.Context(), stubbedOptions(env))
+			assertStartup(t, workerErr, tc.want)
+		})
 	}
 }

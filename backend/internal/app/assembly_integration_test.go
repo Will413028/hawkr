@@ -32,11 +32,11 @@ type assemblyJobArgs struct{ name string }
 
 func (a assemblyJobArgs) Kind() string { return a.name }
 
-func builderTestOptions(t *testing.T) appOptions {
+func builderTestOptions(t *testing.T, extra ...map[string]string) appOptions {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	key := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-	env := config.FromMap(map[string]string{
+	env := config.FromMap(mergeEnv(append([]map[string]string{{
 		"DATABASE_URL":               pg.NewURL(t, testdb.Jobs(), testdb.Migrations(migrations()...)),
 		"HAWKR_DEV":                  "1",
 		"DEV_AUTH_KEY_FILE":          writeDevKey(t),
@@ -52,7 +52,7 @@ func builderTestOptions(t *testing.T) appOptions {
 		"MEDIA_S3_ACCESS_KEY_ID":     "id",
 		"MEDIA_S3_SECRET_ACCESS_KEY": "secret",
 		"MEDIA_KEKS":                 "test1:" + key,
-	})
+	}}, extra...)...))
 	options := productionAppOptions(env)
 	options.logger = logger
 	options.bus = events.NewBus()
