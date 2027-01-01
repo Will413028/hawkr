@@ -37,3 +37,42 @@ integration 測試的 schema 由 `pg.NewDB(t, testdb.Jobs(), testdb.Migrations(�
 - 預算：寫在模組規格裡的用量估計、上限與單位成本。
 
 不能失敗的狀態（例如 session）不放在按次計費的服務上。
+
+## 5. 實體 ID
+
+決策見 `docs/adr/2026-09-25-row-identity-by-data-kind.md`；哪些資料是實體、哪些用複合鍵見 PostgreSQL 設計規範 §二。把一個 `bigint` ID 換成 uuid 時逐項做。
+
+### 欄位與產生
+
+- `schema.sql`：實體是 `uuid PRIMARY KEY`，不設 DEFAULT；大量、只追加的紀錄（如 `adminaudit.records`）是 `uuid PRIMARY KEY DEFAULT uuidv7()`。引用欄、`objects.sql` 與 `pub.sql` 的複合型別與函式參數一起改。拿掉 identity 與 `_id > 0` 的 CHECK；兩個 ID 成對的 `low < high` CHECK 保留。改完跑 `scripts/rebaseline.sh`。
+- 產生：模組的 `Deps` 收 `NewID func() uuid.UUID`，列進 `required.Deps`（與它的 `TestNewNamesEveryMissingDependency`），組裝點給 `uuid.NewV7`。
+- SQL 裡直接寫列（測試、backfill）用 `uuidv7()`；seed 要固定值時寫版本欄是 7 的常數。拿掉 `OVERRIDING SYSTEM VALUE` 與序號的 `setval`。
+
+### Go
+
+- 型別是標準庫的 `uuid.UUID`，可為 NULL 的是 `*uuid.UUID`（`sqlc.yaml` 的 `uuid` override）。
+- 「沒有 ID」是 `uuid.Nil()`：檢查用 `== uuid.Nil()`，不是 `<= 0`；分頁游標解出來的 ID 是 `uuid.Nil()` 要拒絕；JSON 標籤用 `omitzero`（`omitempty` 對陣列型別無效）。
+- 輸出用 `id.String()`。
+- 解析：`internal/httpapi` 一律 `rpc.ParseUUID`（只收 36 字元的標準寫法），不直接呼叫 `uuid.Parse`。格式不合法是 `InvalidArgument`；格式合法但不存在、與別人的資源，回同一個答案。
+
+### 排序、分頁與鎖
+
+- ID 不當時間用：`ORDER BY <時間欄>, <id>`，索引與游標帶同樣兩欄。不以 `id + 1` 接續批次，改用 `(時間欄, id) > (…)`。
+- PostgreSQL 18 沒有 uuid 的 `min`、`max`（[Aggregate Functions](https://www.postgresql.org/docs/18/functions-aggregate.html) 的適用型別清單沒有 uuid）：「最新的一筆」依時間欄取，群組內唯一值用 `(array_agg(x))[1]`。
+- 依 ID 鎖多列或成對時，SQL 的 `ORDER BY`、`LEAST`、`GREATEST` 與 Go 的 `slices.SortFunc(ids, uuid.UUID.Compare)` 都是位元組序。
+
+### 換型別時一起查
+
+- 以 ID 組成的字串：`hashtextextended` 鎖名、冪等鍵、扣庫存鍵。
+- 帶 ID 的 JSON：job 參數（含 `river:"unique"`）、通知參數。
+- 文案目錄裡型別是 `integer` 的 ID 參數。使用者看不懂 uuid，句子改用名稱。
+
+### 測試
+
+- 要一個存在過以外的 ID 用 `uuid.NewV7()`；拒絕測試（`internal/httpapi/refusal`）的假 ID 必須是合法的 uuid，否則在解析就被擋下，沒有測到授權。
+- 鎖住排序的測試要讓建立時間與 ID 順序相反（注入的 clock 往回撥）。
+
+### Client
+
+- ID 是不透明字串：只比相等，不用 `Number`、`BigInt` 或數字的正規表示式解析；要排序用明確的欄位（如 `create_time`），ID 只當最後的 tiebreaker。
+- TypeScript 不會因為換型別編譯失敗，在 repo 根目錄搜尋並逐筆判定：`rg -n 'BigInt\(|Number\(|\\d[+*]?\$/|\\d\{' website admin/src -g '*.ts' -g '*.tsx'`。

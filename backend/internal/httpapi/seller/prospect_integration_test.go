@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/api/annotations"
@@ -131,7 +132,7 @@ func TestProspectCreatePreviewMatchAndConfirmThroughTheWire(t *testing.T) {
 	if n := f.dbCountProspects(t); n != 1 {
 		t.Fatalf("撞到比對時不能寫入：%d 筆", n)
 	}
-	_, err = f.prospects.CreateProspect(ctx, connect.NewRequest(&adminsellerpb.CreateProspectRequest{Prospect: b, ConfirmedDistinctProspectIds: []string{"999999"}}))
+	_, err = f.prospects.CreateProspect(ctx, connect.NewRequest(&adminsellerpb.CreateProspectRequest{Prospect: b, ConfirmedDistinctProspectIds: []string{uuid.NewV7().String()}}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "PROSPECT_MATCH_FOUND")
 	_, err = f.prospects.CreateProspect(ctx, connect.NewRequest(&adminsellerpb.CreateProspectRequest{Prospect: b, ConfirmedDistinctProspectIds: []string{"abc"}}))
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "confirmed_distinct_prospect_ids[0]" {
@@ -447,10 +448,10 @@ func TestProspectRequiredFieldsAreEnforced(t *testing.T) {
 		},
 		"RestoreProspect": func() proto.Message { return &adminsellerpb.RestoreProspectRequest{Id: existing.GetId()} },
 		"MarkProspectsDistinct": func() proto.Message {
-			return &adminsellerpb.MarkProspectsDistinctRequest{FirstProspectId: existing.GetId(), SecondProspectId: "9999"}
+			return &adminsellerpb.MarkProspectsDistinctRequest{FirstProspectId: existing.GetId(), SecondProspectId: uuid.NewV7().String()}
 		},
 		"MergeProspects": func() proto.Message {
-			return &adminsellerpb.MergeProspectsRequest{WinnerId: existing.GetId(), WinnerEtag: "1", LoserId: "9999", LoserEtag: "1"}
+			return &adminsellerpb.MergeProspectsRequest{WinnerId: existing.GetId(), WinnerEtag: "1", LoserId: uuid.NewV7().String(), LoserEtag: "1"}
 		},
 		"ConvertProspect": func() proto.Message {
 			return &adminsellerpb.ConvertProspectRequest{Id: existing.GetId(), StoreId: "9999", Etag: existing.GetEtag()}
@@ -609,7 +610,7 @@ func TestMarkProspectsDistinctRemovesTheNameOnlyPairFromTheDuplicatesList(t *tes
 	if field := wantCode(t, mark(a.GetId(), a.GetId()), connect.CodeInvalidArgument, ""); field != "second_prospect_id" {
 		t.Fatalf("field=%q", field)
 	}
-	wantCode(t, mark(a.GetId(), "999999"), connect.CodeNotFound, "")
+	wantCode(t, mark(a.GetId(), uuid.NewV7().String()), connect.CodeNotFound, "")
 	wantCode(t, mark("abc", a.GetId()), connect.CodeInvalidArgument, "")
 	archived, err := f.prospects.ArchiveProspect(ctx, connect.NewRequest(&adminsellerpb.ArchiveProspectRequest{Id: b.GetId(), Etag: b.GetEtag()}))
 	if err != nil {

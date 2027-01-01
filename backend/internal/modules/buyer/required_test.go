@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
@@ -21,6 +22,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			Events:       events.NewBus(),
 			Media:        &media.Module{},
 			Jobs:         &jobs.Client{},
+			NewID:        uuid.NewV7,
 			Now:          time.Now,
 		}
 	}
@@ -31,6 +33,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"Events":       func(d *Deps) { d.Events = nil },
 		"Media":        func(d *Deps) { d.Media = nil },
 		"Jobs":         func(d *Deps) { d.Jobs = nil },
+		"NewID":        func(d *Deps) { d.NewID = nil },
 		"Now":          func(d *Deps) { d.Now = nil },
 	} {
 		t.Run(name, func(t *testing.T) {

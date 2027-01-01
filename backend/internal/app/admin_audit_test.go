@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 )
@@ -48,7 +49,7 @@ func (l *fakeLister) List(_ context.Context, f adminaudit.Filter) ([]adminaudit.
 }
 
 func TestPrintAdminAuditListsOneLinePerRecordAndPassesTheFilter(t *testing.T) {
-	l := &fakeLister{recs: []adminaudit.Record{{ID: 3, OccurredAt: time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC), AdminID: 7, Action: "/svc/A", TargetType: "payment_account", TargetID: "11", Detail: json.RawMessage(`{"outcome":"requested"}`)}}}
+	l := &fakeLister{recs: []adminaudit.Record{{ID: uuid.MustParse("00000000-0000-7000-8000-000000000003"), OccurredAt: time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC), AdminID: 7, Action: "/svc/A", TargetType: "payment_account", TargetID: "11", Detail: json.RawMessage(`{"outcome":"requested"}`)}}}
 	var out bytes.Buffer
 	f := adminaudit.Filter{AdminID: 7}
 	if err := printAdminAudit(context.Background(), l, f, &out); err != nil {
@@ -58,7 +59,7 @@ func TestPrintAdminAuditListsOneLinePerRecordAndPassesTheFilter(t *testing.T) {
 		t.Fatalf("篩選條件沒有傳下去：%+v", l.got)
 	}
 	got := out.String()
-	for _, want := range []string{"3\t2026-11-14T04:00:00Z\tadmin=7\t/svc/A\tpayment_account/11\t{\"outcome\":\"requested\"}\n", "共 1 筆\n"} {
+	for _, want := range []string{"00000000-0000-7000-8000-000000000003\t2026-11-14T04:00:00Z\tadmin=7\t/svc/A\tpayment_account/11\t{\"outcome\":\"requested\"}\n", "共 1 筆\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("輸出缺 %q：%q", want, got)
 		}

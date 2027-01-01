@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
@@ -169,7 +170,7 @@ func ContactMatchKeys(contacts []ContactPoint) []string {
 }
 
 type Prospect struct {
-	ID               int64
+	ID               uuid.UUID
 	Version          int64
 	DisplayName      string
 	VendorType       VendorType
@@ -178,7 +179,7 @@ type Prospect struct {
 	TaxID            *string
 	ConvertedStore   *int64
 	ConvertedAt      *time.Time
-	MergedInto       *int64
+	MergedInto       *uuid.UUID
 	Category         *string
 	Region           *string
 	ProductSummary   *string
@@ -218,7 +219,7 @@ type CreateProspectInput struct {
 	Fields            ProspectFields
 	Contacts          []ContactPoint
 	CategoryIDs       []string
-	ConfirmedDistinct []int64
+	ConfirmedDistinct []uuid.UUID
 }
 
 type ProspectImageUpload struct {
@@ -227,7 +228,7 @@ type ProspectImageUpload struct {
 }
 
 type UpdateProspectInput struct {
-	ProspectID        int64
+	ProspectID        uuid.UUID
 	ExpectedVersion   int64
 	AdminID           int64
 	DisplayName       *string
@@ -245,7 +246,7 @@ type UpdateProspectInput struct {
 	CategoryIDs       *[]string
 	Logo              *ProspectImageUpload
 	Cover             *ProspectImageUpload
-	ConfirmedDistinct []int64
+	ConfirmedDistinct []uuid.UUID
 }
 
 type ProspectPreviewInput struct {
@@ -292,7 +293,7 @@ type ProspectMatch struct {
 
 type ProspectCursor struct {
 	UpdatedAt  time.Time
-	ProspectID int64
+	ProspectID uuid.UUID
 }
 
 type ProspectListInput struct {
@@ -311,7 +312,12 @@ type ProspectPage struct {
 	Next  *ProspectCursor
 }
 
-type DuplicateCursor struct{ LeftID, RightID int64 }
+type DuplicateCursor struct {
+	LeftCreatedAt  time.Time
+	LeftID         uuid.UUID
+	RightCreatedAt time.Time
+	RightID        uuid.UUID
+}
 
 type DuplicatePair struct {
 	Left, Right Prospect
@@ -324,7 +330,11 @@ type DuplicatePage struct {
 	Next  *DuplicateCursor
 }
 
-type TaxIDMatchCursor struct{ ProspectID, StoreID int64 }
+type TaxIDMatchCursor struct {
+	CreatedAt  time.Time
+	ProspectID uuid.UUID
+	StoreID    int64
+}
 
 type TaxIDMatch struct {
 	Prospect    Prospect
@@ -339,27 +349,40 @@ type TaxIDMatchPage struct {
 	Next  *TaxIDMatchCursor
 }
 
-type ArchiveProspectInput struct{ ProspectID, AdminID, ExpectedVersion int64 }
-
-type RestoreProspectInput struct {
-	ProspectID, AdminID int64
-	ConfirmedDistinct   []int64
+type ArchiveProspectInput struct {
+	ProspectID               uuid.UUID
+	AdminID, ExpectedVersion int64
 }
 
-type MarkProspectsDistinctInput struct{ FirstID, SecondID, AdminID int64 }
+type RestoreProspectInput struct {
+	ProspectID        uuid.UUID
+	AdminID           int64
+	ConfirmedDistinct []uuid.UUID
+}
 
-type MergeProspectsInput struct{ WinnerID, LoserID, AdminID, WinnerVersion, LoserVersion int64 }
+type MarkProspectsDistinctInput struct {
+	FirstID, SecondID uuid.UUID
+	AdminID           int64
+}
 
-type ConvertProspectInput struct{ ProspectID, StoreID, AdminID, ExpectedVersion int64 }
+type MergeProspectsInput struct {
+	WinnerID, LoserID                    uuid.UUID
+	AdminID, WinnerVersion, LoserVersion int64
+}
+
+type ConvertProspectInput struct {
+	ProspectID                        uuid.UUID
+	StoreID, AdminID, ExpectedVersion int64
+}
 
 const ProspectIDsMetadataKey = "prospectIds"
 
-func NewProspectMatchFound(ids []int64) *apperr.Error {
+func NewProspectMatchFound(ids []uuid.UUID) *apperr.Error {
 	sorted := slices.Clone(ids)
-	slices.Sort(sorted)
+	slices.SortFunc(sorted, uuid.UUID.Compare)
 	labels := make([]string, len(sorted))
 	for i, id := range sorted {
-		labels[i] = strconv.FormatInt(id, 10)
+		labels[i] = id.String()
 	}
 	joined := strings.Join(labels, ",")
 	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "contact points match prospects "+joined).

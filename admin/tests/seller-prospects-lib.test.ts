@@ -17,13 +17,14 @@ import {
 	type ContactRow,
 	canReuseEtag,
 	changeContactKind,
-	compareIds,
+	compareByCreation,
 	contactKindText,
 	defaultWinnerId,
 	EDITABLE_OUTREACH_STATUSES,
 	emptyProspectForm,
 	filterParam,
 	hasActiveFilter,
+	idsByCreation,
 	listProspectsFields,
 	MAX_CONTACTS,
 	matchReasonsText,
@@ -43,7 +44,6 @@ import {
 	readProspectFilters,
 	removeContact,
 	setPrimaryContact,
-	sortIdsNumerically,
 	updateMaskPaths,
 	vendorTypeText,
 } from "../src/lib/seller-prospects";
@@ -464,30 +464,40 @@ test("合併的完整度：聯絡方式以類型數計入，同類型多筆只�
 	);
 });
 
-test("合併的預設勝方：指定的優先；否則完整度高的；平手取 ID 數值小的", () => {
-	const rich = mergeSide({ id: "20", taxId: "12345678", region: "嘉義" });
-	const poor = mergeSide({ id: "3" });
-	assert.equal(defaultWinnerId(poor, rich), "20", "完整度高的一邊");
-	assert.equal(defaultWinnerId(rich, poor), "20");
-	assert.equal(defaultWinnerId(poor, rich, "3"), "3", "指定的勝方優先");
+test("合併的預設勝方：指定的優先；否則完整度高的；平手取先建立的", () => {
+	const rich = mergeSide({ id: "b", taxId: "12345678", region: "嘉義" });
+	const poor = mergeSide({ id: "a" });
+	assert.equal(defaultWinnerId(poor, rich), "b", "完整度高的一邊");
+	assert.equal(defaultWinnerId(rich, poor), "b");
+	assert.equal(defaultWinnerId(poor, rich, "a"), "a", "指定的勝方優先");
 	assert.equal(
-		defaultWinnerId(poor, rich, "99"),
-		"20",
+		defaultWinnerId(poor, rich, "z"),
+		"b",
 		"指定的不是兩邊之一就忽略",
 	);
-	const a = mergeSide({ id: "9", region: "A" });
-	const b = mergeSide({ id: "10", region: "B" });
-	assert.equal(defaultWinnerId(b, a), "9", "平手取數值小的，不是字串較小的");
-	assert.equal(defaultWinnerId(a, b), "9");
+	const older = mergeSide({
+		id: "z",
+		region: "A",
+		createTime: { seconds: BigInt(100) },
+	});
+	const newer = mergeSide({
+		id: "a",
+		region: "B",
+		createTime: { seconds: BigInt(200) },
+	});
+	assert.equal(
+		defaultWinnerId(newer, older),
+		"z",
+		"平手取先建立的，不是 ID 較小的",
+	);
+	assert.equal(defaultWinnerId(older, newer), "z");
 });
 
-test("ID 以數值比較與排序，超過 Number.MAX_SAFE_INTEGER 也不失精", () => {
-	assert.ok(compareIds("9", "10") < 0);
-	assert.equal(compareIds("7", "7"), 0);
-	assert.ok(
-		compareIds("9007199254740993", "9007199254740992") > 0,
-		"相差 1 的兩個大數",
-	);
-	assert.deepEqual(sortIdsNumerically("10", "9"), ["9", "10"]);
-	assert.deepEqual(sortIdsNumerically("9", "10"), ["9", "10"]);
+test("兩家業者依建立時間排序，同一時間才比 ID", () => {
+	const at = (id: string, seconds: number, nanos = 0) =>
+		mergeSide({ id, createTime: { seconds: BigInt(seconds), nanos } });
+	assert.deepEqual(idsByCreation(at("a", 2), at("b", 1)), ["b", "a"]);
+	assert.deepEqual(idsByCreation(at("a", 1, 2), at("b", 1, 1)), ["b", "a"]);
+	assert.deepEqual(idsByCreation(at("b", 1), at("a", 1)), ["a", "b"]);
+	assert.equal(compareByCreation(at("a", 1), at("a", 1)), 0);
 });

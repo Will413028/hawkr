@@ -140,11 +140,11 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{Preservation: sellerfixture.Preservation(d, time.Now), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
-	b := buyer.New(buyer.Deps{Preservation: sellerfixture.Preservation(d, time.Now), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	b := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: sellerfixture.Preservation(d, time.Now), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := seller.New(seller.Deps{Preservation: sellerfixture.Preservation(d, time.Now), Buyer: b, KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: sellerfixture.Preservation(d, time.Now), Buyer: b, KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	m := newModule(ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }

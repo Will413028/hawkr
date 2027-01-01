@@ -75,7 +75,8 @@ type AccountRef struct{ BuyerID, AccountID int64 }
 const MaxLiveAccountsPage = 1000
 
 type Address struct {
-	AddressID, BuyerID          int64
+	AddressID                   uuid.UUID
+	BuyerID                     int64
 	Version                     int64
 	ReceiverName, ReceiverPhone string
 	Postal                      postaladdr.Address
@@ -84,7 +85,8 @@ type Address struct {
 }
 
 type AddressInput struct {
-	BuyerID, AddressID          int64
+	BuyerID                     int64
+	AddressID                   uuid.UUID
 	ExpectedVersion             int64
 	ReceiverName, ReceiverPhone string
 	Postal                      postaladdr.Address
@@ -108,7 +110,7 @@ func (c ProductCursor) Valid() bool { return c.ID != (uuid.UUID{}) && !c.Time.Is
 type AddressCursor struct {
 	Default bool
 	Time    time.Time
-	ID      int64
+	ID      uuid.UUID
 }
 
 type AddressListInput struct {

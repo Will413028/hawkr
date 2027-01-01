@@ -892,12 +892,12 @@ func TestAccountSeedIsAnIdempotentUpsert(t *testing.T) {
 
 	newAccount(t, d, 2050)
 	mustExec(t, d, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) OVERRIDING SYSTEM VALUE VALUES (52050, 2050, '使用者', now(), now())`)
-	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (52050, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路1號', true, now(), now())`)
-	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路2號', false, now(), now())`)
+	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52050, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路1號', true, now(), now())`)
+	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路2號', false, now(), now())`)
 	other := rowJSON(t, d, `SELECT jsonb_agg(to_jsonb(b))::text FROM buyer.buyers b WHERE buyer_id = 52050`)
 	mustExec(t, d, `UPDATE buyer.buyers SET display_name = '改過', version = version + 1 WHERE buyer_id = 52001`)
-	mustExec(t, d, `UPDATE buyer.shipping_addresses SET is_default = false, address_line1 = '改過的地址' WHERE address_id = 5200101`)
-	mustExec(t, d, `DELETE FROM buyer.shipping_addresses WHERE address_id = 5200102`)
+	mustExec(t, d, `UPDATE buyer.shipping_addresses SET is_default = false, address_line1 = '改過的地址' WHERE address_id = '019a0000-0000-7000-8000-000005200101'`)
+	mustExec(t, d, `DELETE FROM buyer.shipping_addresses WHERE address_id = '019a0000-0000-7000-8000-000005200102'`)
 	var seqBefore int64
 	if err := d.Pool().QueryRow(context.Background(), `SELECT last_value FROM pg_sequences WHERE sequencename = 'buyers_buyer_id_seq'`).Scan(&seqBefore); err != nil {
 		t.Fatal(err)
@@ -912,7 +912,7 @@ func TestAccountSeedIsAnIdempotentUpsert(t *testing.T) {
 	if n := count(t, d, `SELECT count(*) FROM buyer.shipping_addresses WHERE buyer_id = 52001 AND is_default AND address_line1 = '松仁路100號12樓'`); n != 1 {
 		t.Errorf("種子預設地址沒有還原")
 	}
-	if n := count(t, d, `SELECT count(*) FROM buyer.shipping_addresses WHERE address_id = 5200102 AND address_line1 = '南京東路三段50號8樓'`); n != 1 {
+	if n := count(t, d, `SELECT count(*) FROM buyer.shipping_addresses WHERE address_id = '019a0000-0000-7000-8000-000005200102' AND address_line1 = '南京東路三段50號8樓'`); n != 1 {
 		t.Errorf("被刪的種子地址沒有補回")
 	}
 	if n := count(t, d, `SELECT count(*) FROM buyer.shipping_addresses WHERE address_line1 LIKE '使用者路%'`); n != 2 {
@@ -938,12 +938,12 @@ func TestAccountSeedRefusesStateItWouldHaveToRevert(t *testing.T) {
 		{"買家等待刪除", `UPDATE buyer.buyers SET status = 'PENDING_DELETION' WHERE buyer_id = 52002`, "種子買家 52002"},
 		{"沒有種子店家的帳號有 SELLER 角色", `INSERT INTO identity.account_roles (account_id, role) VALUES (3001, 'SELLER')`, "種子帳號 3001"},
 		{"買家 ID 對不上", `UPDATE buyer.buyers SET account_id = 2999 WHERE buyer_id = 52001`, "52001"},
-		{"種子以外的預設地址", `UPDATE buyer.shipping_addresses SET is_default = false WHERE address_id = 5200101;
-			INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者預設路1號', true, now(), now())`, "種子買家 52001 有不在 fixture 內的預設地址"},
-		{"補回種子地址會超過上限", `DELETE FROM buyer.shipping_addresses WHERE address_id = 5200102;
-			INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at)
-			SELECT 52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路' || g, false, now(), now() FROM generate_series(1, 19) g`, "種子買家 52001（補回後 21 筆）"},
-		{"種子地址 ID 被別的買家佔用", `UPDATE buyer.shipping_addresses SET buyer_id = 52002 WHERE address_id = 5200102`, "5200102（買家52002）"},
+		{"種子以外的預設地址", `UPDATE buyer.shipping_addresses SET is_default = false WHERE address_id = '019a0000-0000-7000-8000-000005200101';
+			INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者預設路1號', true, now(), now())`, "種子買家 52001 有不在 fixture 內的預設地址"},
+		{"補回種子地址會超過上限", `DELETE FROM buyer.shipping_addresses WHERE address_id = '019a0000-0000-7000-8000-000005200102';
+			INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at)
+			SELECT uuidv7(), 52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路' || g, false, now(), now() FROM generate_series(1, 19) g`, "種子買家 52001（補回後 21 筆）"},
+		{"種子地址 ID 被別的買家佔用", `UPDATE buyer.shipping_addresses SET buyer_id = 52002 WHERE address_id = '019a0000-0000-7000-8000-000005200102'`, "019a0000-0000-7000-8000-000005200102（買家52002）"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := devSeedEnv(t)

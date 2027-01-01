@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func loadContacts(ctx context.Context, q *store.Queries, prospectID int64) ([]model.ContactPoint, error) {
+func loadContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID) ([]model.ContactPoint, error) {
 	rows, err := q.ProspectContacts(ctx, prospectID)
 	if err != nil {
 		return nil, err
@@ -28,14 +28,14 @@ func loadContacts(ctx context.Context, q *store.Queries, prospectID int64) ([]mo
 	return out, nil
 }
 
-func replaceContacts(ctx context.Context, q *store.Queries, prospectID int64, contacts []model.ContactPoint) error {
+func replaceContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID, contacts []model.ContactPoint) error {
 	if err := q.ClearProspectContacts(ctx, prospectID); err != nil {
 		return err
 	}
 	return addContacts(ctx, q, prospectID, contacts)
 }
 
-func addContacts(ctx context.Context, q *store.Queries, prospectID int64, contacts []model.ContactPoint) error {
+func addContacts(ctx context.Context, q *store.Queries, prospectID uuid.UUID, contacts []model.ContactPoint) error {
 	if len(contacts) == 0 {
 		return nil
 	}
@@ -49,12 +49,12 @@ func addContacts(ctx context.Context, q *store.Queries, prospectID int64, contac
 	return q.AddProspectContacts(ctx, p)
 }
 
-func resolveMatches(ctx context.Context, q *store.Queries, self int64, keys []string, confirmed []int64) ([]int64, error) {
+func resolveMatches(ctx context.Context, q *store.Queries, self uuid.UUID, keys []string, confirmed []uuid.UUID) ([]uuid.UUID, error) {
 	holders, err := sharedHolders(ctx, q, self, keys)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, 0, len(holders))
+	ids := make([]uuid.UUID, 0, len(holders))
 	for _, h := range holders {
 		if len(ids) == 0 || ids[len(ids)-1] != h.ProspectID {
 			ids = append(ids, h.ProspectID)
@@ -68,21 +68,21 @@ func resolveMatches(ctx context.Context, q *store.Queries, self int64, keys []st
 	return ids, nil
 }
 
-func sharedHolders(ctx context.Context, q *store.Queries, self int64, keys []string) ([]store.SharedKeyHoldersRow, error) {
+func sharedHolders(ctx context.Context, q *store.Queries, self uuid.UUID, keys []string) ([]store.SharedKeyHoldersRow, error) {
 	if len(keys) == 0 {
 		return nil, nil
 	}
 	return q.SharedKeyHolders(ctx, store.SharedKeyHoldersParams{SelfID: self, Keys: keys})
 }
 
-func confirmDistinct(ctx context.Context, q *store.Queries, prospectID, adminID int64, now time.Time, others []int64) error {
+func confirmDistinct(ctx context.Context, q *store.Queries, prospectID uuid.UUID, adminID int64, now time.Time, others []uuid.UUID) error {
 	if len(others) == 0 {
 		return nil
 	}
 	return q.ConfirmDistinctProspects(ctx, store.ConfirmDistinctProspectsParams{ProspectID: prospectID, AdminID: adminID, Now: now, Others: others})
 }
 
-func taxIDHolder(ctx context.Context, q *store.Queries, self int64, taxID *string) (holder store.LiveProspectByTaxIDRow, ok bool, err error) {
+func taxIDHolder(ctx context.Context, q *store.Queries, self uuid.UUID, taxID *string) (holder store.LiveProspectByTaxIDRow, ok bool, err error) {
 	if taxID == nil {
 		return store.LiveProspectByTaxIDRow{}, false, nil
 	}
@@ -110,17 +110,17 @@ const (
 )
 
 func errTaxIDHeld(holder store.LiveProspectByTaxIDRow, op taxIDOp) error {
-	id := strconv.FormatInt(holder.ProspectID, 10)
+	id := holder.ProspectID.String()
 	var e *apperr.Error
 	switch {
 	case op == opCreate:
-		e = apperr.DeveloperOnly(apperr.KindAlreadyExists, fmt.Sprintf("tax id is held by prospect %d", holder.ProspectID))
+		e = apperr.DeveloperOnly(apperr.KindAlreadyExists, fmt.Sprintf("tax id is held by prospect %s", holder.ProspectID))
 	case op == opRestore:
-		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by prospect %d, restoring is not needed if it is the same business", holder.ProspectID))
+		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by prospect %s, restoring is not needed if it is the same business", holder.ProspectID))
 	case model.ProspectStatus(holder.Status) == model.ProspectStatusConverted:
-		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by converted prospect %d, archive this one if it is the same business", holder.ProspectID))
+		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by converted prospect %s, archive this one if it is the same business", holder.ProspectID))
 	default:
-		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by prospect %d, merge them", holder.ProspectID))
+		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by prospect %s, merge them", holder.ProspectID))
 	}
 	return e.WithReason(apperr.ReasonProspectTaxIDHeld).WithMetadata("prospectIds", id)
 }

@@ -3,7 +3,7 @@ SELECT *
 FROM buyer.shipping_addresses
 WHERE buyer_id = @buyer_id
   AND (NOT @has_cursor::boolean OR
-       (is_default, updated_at, address_id) < (@cursor_default::boolean, @cursor_time::timestamptz, @cursor_id::bigint))
+       (is_default, updated_at, address_id) < (@cursor_default::boolean, @cursor_time::timestamptz, @cursor_id::uuid))
 ORDER BY is_default DESC, updated_at DESC, address_id DESC
 LIMIT @page_limit;
 
@@ -24,8 +24,8 @@ SET is_default = false
 WHERE buyer_id = $1 AND is_default AND address_id <> $2;
 
 -- name: AddAddress :one
-INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
+VALUES (@address_id, @buyer_id, @receiver_name, @receiver_phone, @region_code, @postal_code, @administrative_area, @locality, @address_line1, @address_line2, @is_default, @now, @now)
 RETURNING *;
 
 -- name: UpdateAddress :one

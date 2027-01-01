@@ -11,7 +11,7 @@ import (
 )
 
 type ProspectProspect struct {
-	ProspectID       int64
+	ProspectID       uuid.UUID
 	Version          int64
 	DisplayName      string
 	VendorType       string
@@ -21,7 +21,7 @@ type ProspectProspect struct {
 	TaxID            *string
 	ConvertedStoreID *int64
 	ConvertedAt      *time.Time
-	MergedInto       *int64
+	MergedInto       *uuid.UUID
 	Category         *string
 	Region           *string
 	ProductSummary   *string
@@ -42,12 +42,12 @@ type ProspectProspect struct {
 }
 
 type ProspectProspectCategory struct {
-	ProspectID int64
+	ProspectID uuid.UUID
 	CategoryID string
 }
 
 type ProspectProspectContact struct {
-	ProspectID    int64
+	ProspectID    uuid.UUID
 	Kind          string
 	Value         string
 	MatchKey      *string
@@ -57,8 +57,8 @@ type ProspectProspectContact struct {
 }
 
 type ProspectProspectDistinctPair struct {
-	LowProspectID      int64
-	HighProspectID     int64
+	LowProspectID      uuid.UUID
+	HighProspectID     uuid.UUID
 	ConfirmedByAdminID int64
 	ConfirmedAt        time.Time
 }

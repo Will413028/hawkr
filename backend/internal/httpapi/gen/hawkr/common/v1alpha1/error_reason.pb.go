@@ -42,11 +42,11 @@ const (
 	// 顯示停權通知，並以 GetMyStore 讀停權的來源與原因。
 	ErrorReason_SELLER_SUSPENDED ErrorReason = 2
 	// 商家名單的聯絡方式與其他未封存（進行中或已入駐）的業者相同、而且沒有標記為不是同一家（搭配 failed_precondition）。ErrorInfo.metadata 的
-	// prospectIds 是相符的業者 ID（十進位，由小到大以逗號連接）。client 顯示相符的業者，讓管理員選擇合併，或確認不是同一家後
+	// prospectIds 是相符的業者 ID（由小到大以逗號連接）。client 顯示相符的業者，讓管理員選擇合併，或確認不是同一家後
 	// 在請求帶上 confirmed_distinct_prospect_ids 再送一次（ADR 2026-10-04-prospect-contact-points-and-matching）。
 	ErrorReason_PROSPECT_MATCH_FOUND ErrorReason = 3
 	// 商家名單的統一編號已由另一筆未封存（進行中或已入駐）的業者持有：建立搭配 already_exists，修改與還原搭配
-	// failed_precondition。ErrorInfo.metadata 的 prospectIds 是持有者的 ID（十進位，只有一筆，格式同
+	// failed_precondition。ErrorInfo.metadata 的 prospectIds 是持有者的 ID（只有一筆，格式同
 	// PROSPECT_MATCH_FOUND）。修改時持有者是進行中的，client 可以讓管理員與它合併；還原時是同一家就不需要還原
 	// （ADR 2026-10-04-prospect-contact-points-and-matching）。
 	ErrorReason_PROSPECT_TAX_ID_HELD ErrorReason = 4

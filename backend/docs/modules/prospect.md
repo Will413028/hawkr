@@ -4,7 +4,7 @@
 
 ## 資料
 
-schema `prospect`：`prospects`（`prospect_id` 是 IDENTITY；稽核欄是 `created_by_admin_id`、`updated_by_admin_id`）、`prospect_contacts`（聯絡方式）、`prospect_distinct_pairs`（標記為不是同一家的配對）、`prospect_categories`（分類樹 ID）。
+schema `prospect`：`prospects`（`prospect_id` 是 UUIDv7；稽核欄是 `created_by_admin_id`、`updated_by_admin_id`）、`prospect_contacts`（聯絡方式）、`prospect_distinct_pairs`（標記為不是同一家的配對）、`prospect_categories`（分類樹 ID）。
 
 ## 行為
 
@@ -14,13 +14,13 @@ schema `prospect`：`prospects`（`prospect_id` 是 IDENTITY；稽核欄是 `cre
 
 - 合併：輸家與贏家都必須是 ACTIVE，兩列依 ID 順序鎖，兩邊的版本都要相符；輸家的聯絡方式併入贏家（同一個比對鍵、或同類型同一個值只留一列，贏家的主要聯絡方式不變；贏家在某類型沒有聯絡方式時，輸家那個類型的主要的成為主要的）、輸家的聯絡方式移走、輸家的「不是同一家」配對改掛贏家（變成自己對自己或重複的刪除，明確合併一對標記為不是同一家的業者就是撤銷那個標記）、分類補進贏家、已被輸家吸收的列改指贏家（`merged_into` 的鏈永遠一層）、統編只在贏家沒有時搬過去、輸家的統編一律釋放，輸家封存並記 `merged_into`（不可還原），贏家版本加一；輸家的聯絡方式之後再被建立會撞到贏家，建立前的比對也指向贏家。`TestMergeUnionsContactsAndRepointsDistinctPairs`、`TestMergeKeepsExactlyOnePrimaryPerKind`、`TestMergeTaxIDAndPathCompression` 驗證。
 
-- 疑似重複清單是尚未處理的候選配對：ACTIVE 的業者之間名稱（忽略大小寫與前後空白）相同、或比對鍵相同（並行建立漏網的），排除已標記為不是同一家的；keyset 分頁（不是 LIMIT 501 截斷），永不自動合併；候選配對的處理方式是合併，或 `MarkProspectsDistinct`（直接標記不是同一家：不帶版本，只限兩個進行中的業者，冪等，不改寫第一次的管理員與時間；`TestMarkProspectsDistinctDismissesACandidatePair`）。`TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey` 驗證。
+- 疑似重複清單是尚未處理的候選配對：ACTIVE 的業者之間名稱（忽略大小寫與前後空白）相同、或比對鍵相同（並行建立漏網的），排除已標記為不是同一家的；依兩邊業者的建立時間（同時間比 ID）排序，keyset 分頁（不是 LIMIT 501 截斷），永不自動合併；候選配對的處理方式是合併，或 `MarkProspectsDistinct`（直接標記不是同一家：不帶版本，只限兩個進行中的業者，冪等，不改寫第一次的管理員與時間；`TestMarkProspectsDistinctDismissesACandidatePair`）。`TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey` 驗證。
 
 - 業者的寫入以 `prospects.version`（整列，文字、聯絡方式與圖片共用）做樂觀鎖：`UpdateProspect` 必帶讀到的版本，只有 ACTIVE 的業者可以改，沒有任何改變時不寫入（版本不變，過期的版本照樣衝突）；`OutreachStatus` 的 `CONVERTED` 只由轉成店家寫入，管理員不能手動設。合併（兩邊）、轉成店家、封存同樣必帶版本（etag ADR `2026-09-25-optimistic-concurrency-etag` 的判準）：沒帶回 InvalidInput，不符回 VersionConflict、什麼都不寫；版本檢查先於狀態檢查，不推斷重送：命令生效後帶舊版本再送一次一律 VersionConflict、不寫入（`TestStaleEtagAfterArchiveMergeAndConvertConflicts`）；已經封存的業者帶目前的版本再封存，回傳目前的列、不寫入；還原不帶版本（依據的是封存這個狀態）。`TestUpdateProspectOptimisticLock`、`TestConcurrentProspectUpdatesConflict`、`TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting` 驗證。
 
 - 手動轉成店家（`ConvertProspect`，帶 `ExpectedVersion`）：店家必須是目前的 stint（`status <> CLOSED`，`seller.CurrentStoreExists`；不存在或已關閉回 NotFound），只有 ACTIVE 的業者可以轉（二次轉換、封存與被合併的回 FailedPrecondition），同一個店家只能被一個業者認領（`prospects_converted_store`，AlreadyExists）；`converted_store_id` 記 `store_id`（沒有跨 schema 外鍵，寫入前檢查），`prospects_converted_check` 綁 CONVERTED、`converted_store_id`、`converted_at` 與 `outreach_status`。`TestConvertProspectToStore`、`TestConcurrentConversionOfOneProspectSucceedsOnce` 驗證。
 
-- 統編對帳：以 (業者, 店家) 排序分頁，只看 ACTIVE 且有統編的業者；`prospect` 一批 500 筆取自己的名單，向 `seller.TaxIDStores` 問這一批統編的未關閉店家（公司名稱與狀態取該店符合該統編的申請中最新一筆），排除已被任何業者認領的店家。湊滿一頁或名單結束才回傳，所以有下一頁時這一頁一定是滿的。整次讀取在同一個快照內。`TestTaxIDMatchesAreKeyedByStoreID`、`TestTaxIDMatchesExcludeStoresClaimedByAnotherProspect`、`TestTaxIDMatchesPageAcrossBatches` 驗證。
+- 統編對帳：以 (業者建立時間, 業者 ID, 店家) 排序分頁，只看 ACTIVE 且有統編的業者；`prospect` 一批 500 筆取自己的名單，向 `seller.TaxIDStores` 問這一批統編的未關閉店家（公司名稱與狀態取該店符合該統編的申請中最新一筆），排除已被任何業者認領的店家。湊滿一頁或名單結束才回傳，所以有下一頁時這一頁一定是滿的。整次讀取在同一個快照內。`TestTaxIDMatchesAreKeyedByStoreID`、`TestTaxIDMatchesExcludeStoresClaimedByAnotherProspect`、`TestTaxIDMatchesPageAcrossBatches` 驗證。
 
 - 業者圖片：換圖在鎖住業者列的 transaction 內確認新圖（必須是公開圖片）並把被換掉的那一張 `MarkDeleted`；封存與合併把圖片欄位清成 NULL（`prospects_images_check`）並在同一個 transaction 把清掉的圖 `MarkDeleted`，封存之後的還原不會把圖帶回來。換圖併進 `UpdateProspect`（`Logo`、`Cover` 上傳 {暫存 token、選填且只收 https 的來源網址}）：在鎖住業者列的同一個版本條件 transaction 內，通過狀態、版本、驗證、統編與比對之後才確認 token（被拒絕的請求不消耗 token），一次寫文字、聯絡方式與圖片（版本只加一）。`TestProspectImagesAreConfirmedWithTheProspectAndUseVersion`、`TestProspectImageUploadValidation`、`TestRejectedProspectUpdateDoesNotConsumeTheStagedToken`、`TestProspectImageWriteLosesToAConcurrentEdit`、`TestArchiveAndMergeMarkImagesDeleted` 驗證。
 

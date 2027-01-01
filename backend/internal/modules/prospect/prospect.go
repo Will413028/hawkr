@@ -5,6 +5,7 @@ import (
 	"embed"
 	"io/fs"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/lead"
@@ -29,6 +30,7 @@ type Deps struct {
 	DB     *db.DB
 	Stores *seller.Module
 	Media  *media.Module
+	NewID  func() uuid.UUID
 	Now    func() time.Time
 }
 
@@ -36,6 +38,7 @@ type ports struct {
 	DB     *db.DB
 	Stores lead.Stores
 	Media  model.Media
+	NewID  func() uuid.UUID
 	Now    func() time.Time
 }
 
@@ -44,12 +47,12 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("prospect.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Media": d.Media == nil, "Now": d.Now == nil})
-	return newModule(ports{DB: d.DB, Stores: d.Stores, Media: d.Media, Now: d.Now})
+	required.Deps("prospect.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Media": d.Media == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(ports{DB: d.DB, Stores: d.Stores, Media: d.Media, NewID: d.NewID, Now: d.Now})
 }
 
 func newModule(p ports) *Module {
-	return &Module{lead: lead.New(lead.Deps{DB: p.DB, Stores: p.Stores, Media: p.Media, Now: p.Now})}
+	return &Module{lead: lead.New(lead.Deps{DB: p.DB, Stores: p.Stores, Media: p.Media, NewID: p.NewID, Now: p.Now})}
 }
 
 type ProspectStatus = model.ProspectStatus
@@ -176,7 +179,7 @@ func (m *Module) PreviewProspect(ctx context.Context, in ProspectPreviewInput) (
 	return m.lead.Preview(ctx, in)
 }
 
-func (m *Module) Prospect(ctx context.Context, id int64) (Prospect, error) {
+func (m *Module) Prospect(ctx context.Context, id uuid.UUID) (Prospect, error) {
 	return m.lead.Get(ctx, id)
 }
 

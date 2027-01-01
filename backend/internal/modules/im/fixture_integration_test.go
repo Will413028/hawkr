@@ -276,7 +276,7 @@ func setup(t *testing.T) *fixture {
 	sellerfixture.FillStoreSubscribers(bus)
 	identityModule := sellerfixture.NewIdentity(database, bus, jobs.NewDiscard(), f.clock, logger)
 	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
-	f.stores.owner = seller.New(seller.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), Buyer: buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media}), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, owners.Jobs, f.clock, logger), Jobs: owners.Jobs, Media: f.media, Registry: owners.Registry})
+	f.stores.owner = seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), Buyer: buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media}), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, owners.Jobs, f.clock, logger), Jobs: owners.Jobs, Media: f.media, Registry: owners.Registry})
 	seedBuyers(t, database, []int64{b1, b2, 5, 7})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())
@@ -296,7 +296,7 @@ func setup(t *testing.T) *fixture {
 			f.s2 = store.StoreID
 		}
 	}
-	f.buyers.owner = buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
+	f.buyers.owner = buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
 	ports := im.PortsOf(im.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	ports.Jobs, ports.Media, ports.Buyers, ports.Stores, ports.Orders, ports.Parties = f.jobs, f.media, f.buyers, f.stores, f.orders, partyfixture.DB(database)
 	f.m = im.NewForTest(ports)

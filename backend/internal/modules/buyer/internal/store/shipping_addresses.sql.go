@@ -8,15 +8,18 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const addAddress = `-- name: AddAddress :one
-INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 RETURNING address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, version, created_at, updated_at
 `
 
 type AddAddressParams struct {
+	AddressID          uuid.UUID
 	BuyerID            int64
 	ReceiverName       string
 	ReceiverPhone      string
@@ -27,11 +30,12 @@ type AddAddressParams struct {
 	AddressLine1       string
 	AddressLine2       *string
 	IsDefault          bool
-	CreatedAt          time.Time
+	Now                time.Time
 }
 
 func (q *Queries) AddAddress(ctx context.Context, arg AddAddressParams) (BuyerShippingAddress, error) {
 	row := q.db.QueryRow(ctx, addAddress,
+		arg.AddressID,
 		arg.BuyerID,
 		arg.ReceiverName,
 		arg.ReceiverPhone,
@@ -42,7 +46,7 @@ func (q *Queries) AddAddress(ctx context.Context, arg AddAddressParams) (BuyerSh
 		arg.AddressLine1,
 		arg.AddressLine2,
 		arg.IsDefault,
-		arg.CreatedAt,
+		arg.Now,
 	)
 	var i BuyerShippingAddress
 	err := row.Scan(
@@ -72,7 +76,7 @@ WHERE buyer_id = $1 AND address_id = $2
 
 type AddressParams struct {
 	BuyerID   int64
-	AddressID int64
+	AddressID uuid.UUID
 }
 
 func (q *Queries) Address(ctx context.Context, arg AddressParams) (BuyerShippingAddress, error) {
@@ -102,7 +106,7 @@ SELECT address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_
 FROM buyer.shipping_addresses
 WHERE buyer_id = $1
   AND (NOT $2::boolean OR
-       (is_default, updated_at, address_id) < ($3::boolean, $4::timestamptz, $5::bigint))
+       (is_default, updated_at, address_id) < ($3::boolean, $4::timestamptz, $5::uuid))
 ORDER BY is_default DESC, updated_at DESC, address_id DESC
 LIMIT $6
 `
@@ -112,7 +116,7 @@ type AddressesParams struct {
 	HasCursor     bool
 	CursorDefault bool
 	CursorTime    time.Time
-	CursorID      int64
+	CursorID      uuid.UUID
 	PageLimit     int32
 }
 
@@ -208,7 +212,7 @@ WHERE buyer_id = $1 AND is_default AND address_id <> $2
 
 type ClearDefaultParams struct {
 	BuyerID   int64
-	AddressID int64
+	AddressID uuid.UUID
 	UpdatedAt time.Time
 }
 
@@ -226,19 +230,19 @@ RETURNING address_id
 
 type DeleteAddressParams struct {
 	BuyerID         int64
-	AddressID       int64
+	AddressID       uuid.UUID
 	CheckVersion    bool
 	ExpectedVersion int64
 }
 
-func (q *Queries) DeleteAddress(ctx context.Context, arg DeleteAddressParams) (int64, error) {
+func (q *Queries) DeleteAddress(ctx context.Context, arg DeleteAddressParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, deleteAddress,
 		arg.BuyerID,
 		arg.AddressID,
 		arg.CheckVersion,
 		arg.ExpectedVersion,
 	)
-	var address_id int64
+	var address_id uuid.UUID
 	err := row.Scan(&address_id)
 	return address_id, err
 }
@@ -297,7 +301,7 @@ RETURNING address_id, buyer_id, receiver_name, receiver_phone, region_code, post
 
 type UpdateAddressParams struct {
 	BuyerID            int64
-	AddressID          int64
+	AddressID          uuid.UUID
 	ReceiverName       string
 	ReceiverPhone      string
 	RegionCode         string

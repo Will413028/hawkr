@@ -5,7 +5,7 @@ syntax = "proto3";
 //
 // 識別與比對：統編是權威識別碼，未封存（進行中或已入駐）的業者之間唯一；聯絡方式的比對鍵相同只是比對訊號，確認不是同一家才寫入。建立、改到
 // 聯絡方式的修改與還原撞到比對鍵時回 failed_precondition，ErrorInfo.reason 是 PROSPECT_MATCH_FOUND，metadata 的 prospectIds
-// 是相符的業者（十進位 ID 以逗號連接、由小到大）；管理員確認它們都不是同一家之後，在請求的 confirmed_distinct_prospect_ids
+// 是相符的業者（ID 以逗號連接、由小到大）；管理員確認它們都不是同一家之後，在請求的 confirmed_distinct_prospect_ids
 // 帶上這些 ID 再送一次，才會寫入並記下這些配對；要當成同一家則改用 MergeProspects。統編已被別家持有時，ErrorInfo.reason 是
 // PROSPECT_TAX_ID_HELD，metadata 的 prospectIds 是持有者的 ID；其他衝突（轉成已被認領的店家）只在錯誤訊息裡說明，不帶 reason。
 //

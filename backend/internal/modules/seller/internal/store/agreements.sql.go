@@ -14,12 +14,13 @@ import (
 )
 
 const insertAgreementAcceptance = `-- name: InsertAgreementAcceptance :exec
-INSERT INTO seller.agreement_acceptances (store_id, kind, version, account_id, accepted_at, submission_review_id, client_ip, user_agent)
-VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8)
+INSERT INTO seller.agreement_acceptances (acceptance_id, store_id, kind, version, account_id, accepted_at, submission_review_id, client_ip, user_agent)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8, $9)
 `
 
 type InsertAgreementAcceptanceParams struct {
+	AcceptanceID       uuid.UUID
 	StoreID            int64
 	Kind               string
 	Version            string
@@ -32,6 +33,7 @@ type InsertAgreementAcceptanceParams struct {
 
 func (q *Queries) InsertAgreementAcceptance(ctx context.Context, arg InsertAgreementAcceptanceParams) error {
 	_, err := q.db.Exec(ctx, insertAgreementAcceptance,
+		arg.AcceptanceID,
 		arg.StoreID,
 		arg.Kind,
 		arg.Version,

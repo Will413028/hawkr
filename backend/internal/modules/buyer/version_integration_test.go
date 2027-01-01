@@ -88,14 +88,14 @@ func TestAddressKeysetPaging(t *testing.T) {
 		_, err := f.module.AddAddress(ctx, input)
 		must(t, err)
 	}
-	seen := map[int64]bool{}
+	seen := map[uuid.UUID]bool{}
 	var after *buyer.AddressCursor
 	for {
 		page, err := f.module.PageAddresses(ctx, buyer.AddressListInput{BuyerID: p.BuyerID, PageSize: 7, After: after})
 		must(t, err)
 		for _, address := range page.Items {
 			if seen[address.AddressID] {
-				t.Fatalf("duplicate address %d", address.AddressID)
+				t.Fatalf("duplicate address %s", address.AddressID)
 			}
 			seen[address.AddressID] = true
 			if len(seen) == 1 && !address.IsDefault {

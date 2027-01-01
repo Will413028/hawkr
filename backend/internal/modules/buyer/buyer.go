@@ -47,6 +47,7 @@ type Deps struct {
 
 	Media        *media.Module
 	Jobs         *jobs.Client
+	NewID        func() uuid.UUID
 	Now          func() time.Time
 	Logger       *slog.Logger
 	Preservation *preservation.Module
@@ -58,6 +59,7 @@ type ports struct {
 
 	Media          model.Media
 	Jobs           jobs.Enqueuer
+	NewID          func() uuid.UUID
 	Now            func() time.Time
 	NicknameNumber func() int
 	Logger         *slog.Logger
@@ -79,12 +81,12 @@ type Module struct {
 }
 
 func New(deps Deps) *Module {
-	required.Deps("buyer.New", map[string]bool{"DB": deps.DB == nil, "Events": deps.Events == nil, "Media": deps.Media == nil, "Jobs": deps.Jobs == nil, "Now": deps.Now == nil, "Preservation": deps.Preservation == nil})
+	required.Deps("buyer.New", map[string]bool{"DB": deps.DB == nil, "Events": deps.Events == nil, "Media": deps.Media == nil, "Jobs": deps.Jobs == nil, "NewID": deps.NewID == nil, "Now": deps.Now == nil, "Preservation": deps.Preservation == nil})
 	return newModule(portsOf(deps))
 }
 
 func portsOf(d Deps) ports {
-	return ports{Preservation: d.Preservation, DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}
+	return ports{Preservation: d.Preservation, DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger}
 }
 
 func newModule(deps ports) *Module {
@@ -106,7 +108,7 @@ func newModule(deps ports) *Module {
 	restrictions := restriction.New(restriction.Deps{DB: deps.DB, Now: deps.Now})
 	return &Module{
 		profile:    profiles,
-		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
+		address:    address.New(address.Deps{DB: deps.DB, NewID: deps.NewID, Now: deps.Now}),
 		membership: membership.New(membership.Deps{DB: deps.DB, Now: deps.Now}),
 		deletion: deletion.New(deletion.Deps{
 			Preservation: deps.Preservation,
@@ -284,7 +286,7 @@ func (module *Module) PageAddresses(ctx context.Context, input AddressListInput)
 	return module.address.Page(ctx, input)
 }
 
-func (module *Module) GetAddress(ctx context.Context, buyerID, addressID int64) (Address, error) {
+func (module *Module) GetAddress(ctx context.Context, buyerID int64, addressID uuid.UUID) (Address, error) {
 	return module.address.Get(ctx, buyerID, addressID)
 }
 
@@ -296,7 +298,7 @@ func (module *Module) UpdateAddress(ctx context.Context, input AddressInput) (Ad
 	return module.address.Update(ctx, input)
 }
 
-func (module *Module) DeleteAddress(ctx context.Context, buyerID, addressID, expectedVersion int64) error {
+func (module *Module) DeleteAddress(ctx context.Context, buyerID int64, addressID uuid.UUID, expectedVersion int64) error {
 	return module.address.Delete(ctx, buyerID, addressID, expectedVersion)
 }
 

@@ -15,7 +15,8 @@ func (s *Service) Duplicates(ctx context.Context, pageSize int32, after *model.D
 	}
 	params := store.DuplicateProspectPairsParams{PageSize: size + 1}
 	if after != nil {
-		params.AfterLeftID, params.AfterRightID = &after.LeftID, &after.RightID
+		params.AfterLeftCreatedAt, params.AfterLeftID = &after.LeftCreatedAt, &after.LeftID
+		params.AfterRightCreatedAt, params.AfterRightID = &after.RightCreatedAt, &after.RightID
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).DuplicateProspectPairs(ctx, params)
 	if err != nil {
@@ -31,7 +32,7 @@ func (s *Service) Duplicates(ctx context.Context, pageSize int32, after *model.D
 	}
 	if hasMore {
 		last := page.Items[len(page.Items)-1]
-		page.Next = &model.DuplicateCursor{LeftID: last.Left.ID, RightID: last.Right.ID}
+		page.Next = &model.DuplicateCursor{LeftCreatedAt: last.Left.CreatedAt, LeftID: last.Left.ID, RightCreatedAt: last.Right.CreatedAt, RightID: last.Right.ID}
 	}
 	return page, nil
 }

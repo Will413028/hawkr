@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -22,7 +22,7 @@ type ProspectModule interface {
 	Prospects(context.Context, model.ProspectListInput) (model.ProspectPage, error)
 	CreateProspect(context.Context, model.CreateProspectInput) (model.Prospect, error)
 	PreviewProspect(context.Context, model.ProspectPreviewInput) ([]model.ProspectMatch, error)
-	Prospect(ctx context.Context, id int64) (model.Prospect, error)
+	Prospect(ctx context.Context, id uuid.UUID) (model.Prospect, error)
 	UpdateProspect(context.Context, model.UpdateProspectInput) (model.Prospect, error)
 	ArchiveProspect(context.Context, model.ArchiveProspectInput) (model.Prospect, error)
 	RestoreProspect(context.Context, model.RestoreProspectInput) (model.Prospect, error)
@@ -69,7 +69,7 @@ var (
 
 func (h *Prospects) toProspect(p model.Prospect) (*adminpb.Prospect, error) {
 	out := &adminpb.Prospect{
-		Id: rpc.FormatID(p.ID), DisplayName: p.DisplayName, VendorType: rpc.EnumToProto[adminpb.VendorType](p.VendorType),
+		Id: p.ID.String(), DisplayName: p.DisplayName, VendorType: rpc.EnumToProto[adminpb.VendorType](p.VendorType),
 		Status: rpc.EnumToProto[adminpb.ProspectStatus](p.Status), OutreachStatus: rpc.EnumToProto[adminpb.OutreachStatus](p.OutreachStatus),
 		TaxId: deref(p.TaxID), Category: deref(p.Category), Region: deref(p.Region), ProductSummary: deref(p.ProductSummary),
 		Positioning: deref(p.Positioning), ResearchSummary: deref(p.ResearchSummary), PriorityLetter: deref(p.PriorityLetter),
@@ -85,7 +85,7 @@ func (h *Prospects) toProspect(p model.Prospect) (*adminpb.Prospect, error) {
 		out.ConvertTime = timestamppb.New(*p.ConvertedAt)
 	}
 	if p.MergedInto != nil {
-		out.MergedIntoId = rpc.FormatID(*p.MergedInto)
+		out.MergedIntoId = p.MergedInto.String()
 	}
 	for _, c := range p.Contacts {
 		out.Contacts = append(out.Contacts, &adminpb.ProspectContact{Kind: rpc.EnumToProto[adminpb.ContactKind](c.Kind), Value: c.Value, Primary: c.Primary})
@@ -113,12 +113,12 @@ func toContacts(in []*adminpb.ProspectContact) []model.ContactPoint {
 	return out
 }
 
-func confirmedDistinct(raw []string, path string) ([]int64, error) {
-	var out []int64
+func confirmedDistinct(raw []string, path string) ([]uuid.UUID, error) {
+	var out []uuid.UUID
 	for i, s := range raw {
-		id, err := strconv.ParseInt(s, 10, 64)
-		if err != nil || id <= 0 {
-			element := fmt.Sprintf("%s[%d]", path, i)
+		element := fmt.Sprintf("%s[%d]", path, i)
+		id, err := rpc.ParseUUID(element, s)
+		if err != nil {
 			return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, element+" must be a valid ID").On(element), rpc.FieldPaths{path + "[]": path + "[]"})
 		}
 		out = append(out, id)
@@ -151,7 +151,7 @@ func (h *Prospects) ListProspects(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.ProspectID <= 0 || after.UpdatedAt.IsZero()) {
+	if after != nil && (after.ProspectID == uuid.Nil() || after.UpdatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	in.After = after
@@ -231,7 +231,7 @@ func (h *Prospects) PreviewProspect(ctx context.Context, req *connect.Request[ad
 }
 
 func (h *Prospects) GetProspect(ctx context.Context, req *connect.Request[adminpb.GetProspectRequest]) (*connect.Response[adminpb.GetProspectResponse], error) {
-	id, err := rpc.ParseID("id", req.Msg.GetId())
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("prospect", "prospect is required")
 	}
-	id, err := rpc.ParseID("prospect.id", msg.GetId())
+	id, err := rpc.ParseUUID("prospect.id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +341,7 @@ func (h *Prospects) ArchiveProspect(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("id", req.Msg.GetId())
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -365,7 +365,7 @@ func (h *Prospects) RestoreProspect(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("id", req.Msg.GetId())
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -390,11 +390,11 @@ func (h *Prospects) MergeProspects(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	msg := req.Msg
-	winnerID, err := rpc.ParseID("winner_id", msg.GetWinnerId())
+	winnerID, err := rpc.ParseUUID("winner_id", msg.GetWinnerId())
 	if err != nil {
 		return nil, err
 	}
-	loserID, err := rpc.ParseID("loser_id", msg.GetLoserId())
+	loserID, err := rpc.ParseUUID("loser_id", msg.GetLoserId())
 	if err != nil {
 		return nil, err
 	}
@@ -424,7 +424,7 @@ func (h *Prospects) ConvertProspect(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("id", req.Msg.GetId())
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -453,7 +453,7 @@ func (h *Prospects) ListProspectDuplicates(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.LeftID <= 0 || after.RightID <= 0) {
+	if after != nil && (after.LeftID == uuid.Nil() || after.RightID == uuid.Nil() || after.LeftCreatedAt.IsZero() || after.RightCreatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.DuplicateProspects(ctx, req.Msg.GetPageSize(), after)
@@ -484,7 +484,7 @@ func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.ProspectID <= 0 || after.StoreID <= 0) {
+	if after != nil && (after.ProspectID == uuid.Nil() || after.StoreID <= 0 || after.CreatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.ProspectTaxIDMatches(ctx, req.Msg.GetPageSize(), after)
@@ -513,11 +513,11 @@ func (h *Prospects) MarkProspectsDistinct(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	first, err := rpc.ParseID("first_prospect_id", req.Msg.GetFirstProspectId())
+	first, err := rpc.ParseUUID("first_prospect_id", req.Msg.GetFirstProspectId())
 	if err != nil {
 		return nil, err
 	}
-	second, err := rpc.ParseID("second_prospect_id", req.Msg.GetSecondProspectId())
+	second, err := rpc.ParseUUID("second_prospect_id", req.Msg.GetSecondProspectId())
 	if err != nil {
 		return nil, err
 	}

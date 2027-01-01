@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -131,10 +132,11 @@ func TestSameContactsIgnoresOrderButNotThePrimary(t *testing.T) {
 }
 
 func TestProspectMatchFoundCarriesTheReasonAndSortedIDs(t *testing.T) {
-	err := error(NewProspectMatchFound([]int64{12, 3, 9}))
+	id := func(s string) uuid.UUID { return uuid.MustParse("00000000-0000-7000-8000-00000000000" + s) }
+	err := error(NewProspectMatchFound([]uuid.UUID{id("c"), id("3"), id("9")}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonProspectMatchFound ||
-		ae.Metadata[ProspectIDsMetadataKey] != "3,9,12" || len(ae.Metadata) != 1 {
+		ae.Metadata[ProspectIDsMetadataKey] != id("3").String()+","+id("9").String()+","+id("c").String() || len(ae.Metadata) != 1 {
 		t.Fatalf("err=%+v", ae)
 	}
 	if ProspectIDsMetadataKey != "prospectIds" {

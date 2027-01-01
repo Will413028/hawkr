@@ -448,8 +448,8 @@ func TestShippingAddressTableChecksTheTaiwanShape(t *testing.T) {
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
-	const insert = `INSERT INTO buyer.shipping_addresses (buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
-		VALUES ($1, 'n', '0912345678', $2, $3, $4, $5, $6, $7, false, now(), now())`
+	const insert = `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
+		VALUES (uuidv7(), $1, 'n', '0912345678', $2, $3, $4, $5, $6, $7, false, now(), now())`
 	for name, args := range map[string][]any{
 		"locality outside the county":  {"TW", "110", "65000", "63000050", "路", nil},
 		"postal code not three digits": {"TW", "11", "63000", "63000050", "路", nil},

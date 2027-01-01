@@ -36,6 +36,7 @@ type Buyers interface {
 }
 
 type Deps struct {
+	NewID     func() uuid.UUID
 	DB        *db.DB
 	Events    *events.Bus
 	Jobs      jobs.Enqueuer
@@ -106,7 +107,7 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 		if created, err = s.insert(ctx, q, in.AccountID, profile, now); err != nil {
 			return err
 		}
-		if err := agreement.Record(ctx, q, created.StoreID, in.AccountID, in.AcceptedAgreements, now, agreement.Subject{},
+		if err := agreement.Record(ctx, q, s.d.NewID, created.StoreID, in.AccountID, in.AcceptedAgreements, now, agreement.Subject{},
 			agreement.Source{ClientIP: in.ClientIP, UserAgent: in.UserAgent}); err != nil {
 			return err
 		}

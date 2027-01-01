@@ -70,7 +70,7 @@ func setup(t *testing.T) *fixture {
 		DB: d, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7,
 		Now: clock, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	f.module = New(Deps{DB: d, Stores: f.sellers, Media: f.media, Now: clock})
+	f.module = New(Deps{DB: d, Stores: f.sellers, Media: f.media, NewID: uuid.NewV7, Now: clock})
 	return f
 }
 
@@ -214,7 +214,7 @@ func contactsOf(p Prospect) []string {
 	return out
 }
 
-func (f *fixture) matchKeys(t *testing.T, id int64) []string {
+func (f *fixture) matchKeys(t *testing.T, id uuid.UUID) []string {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT match_key FROM prospect.prospect_contacts WHERE prospect_id = $1 AND match_key IS NOT NULL ORDER BY match_key", id)
@@ -230,46 +230,46 @@ func (f *fixture) matchKeys(t *testing.T, id int64) []string {
 	return keys
 }
 
-func (f *fixture) prospectRow(t *testing.T, id int64) Prospect {
+func (f *fixture) prospectRow(t *testing.T, id uuid.UUID) Prospect {
 	t.Helper()
 	p, err := f.module.Prospect(context.Background(), id)
 	must(t, err)
 	return p
 }
 
-func (f *fixture) archive(t *testing.T, id int64) Prospect {
+func (f *fixture) archive(t *testing.T, id uuid.UUID) Prospect {
 	t.Helper()
 	p, err := f.module.ArchiveProspect(context.Background(), ArchiveProspectInput{ProspectID: id, AdminID: prospectAdmin, ExpectedVersion: f.prospectRow(t, id).Version})
 	must(t, err)
 	return p
 }
 
-func (f *fixture) merge(t *testing.T, winner, loser int64) Prospect {
+func (f *fixture) merge(t *testing.T, winner, loser uuid.UUID) Prospect {
 	t.Helper()
 	p, err := f.module.MergeProspects(context.Background(), f.mergeInput(t, winner, loser))
 	must(t, err)
 	return p
 }
 
-func (f *fixture) mergeInput(t *testing.T, winner, loser int64) MergeProspectsInput {
+func (f *fixture) mergeInput(t *testing.T, winner, loser uuid.UUID) MergeProspectsInput {
 	t.Helper()
 	return MergeProspectsInput{WinnerID: winner, LoserID: loser, AdminID: prospectAdmin, WinnerVersion: f.prospectRow(t, winner).Version, LoserVersion: f.prospectRow(t, loser).Version}
 }
 
-func (f *fixture) restore(t *testing.T, id int64, confirmed ...int64) (Prospect, error) {
+func (f *fixture) restore(t *testing.T, id uuid.UUID, confirmed ...uuid.UUID) (Prospect, error) {
 	t.Helper()
 	return f.module.RestoreProspect(context.Background(), RestoreProspectInput{ProspectID: id, AdminID: prospectAdmin, ConfirmedDistinct: confirmed})
 }
 
-func (f *fixture) distinctPairs(t *testing.T) [][2]int64 {
+func (f *fixture) distinctPairs(t *testing.T) [][2]uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT low_prospect_id, high_prospect_id FROM prospect.prospect_distinct_pairs ORDER BY 1, 2")
 	must(t, err)
 	defer rows.Close()
-	var out [][2]int64
+	var out [][2]uuid.UUID
 	for rows.Next() {
-		var p [2]int64
+		var p [2]uuid.UUID
 		must(t, rows.Scan(&p[0], &p[1]))
 		out = append(out, p)
 	}
@@ -277,9 +277,9 @@ func (f *fixture) distinctPairs(t *testing.T) [][2]int64 {
 	return out
 }
 
-func (f *fixture) duplicatePairs(t *testing.T) [][2]int64 {
+func (f *fixture) duplicatePairs(t *testing.T) [][2]uuid.UUID {
 	t.Helper()
-	var pairs [][2]int64
+	var pairs [][2]uuid.UUID
 	var after *DuplicateCursor
 	for pages := 0; ; pages++ {
 		page, err := f.module.DuplicateProspects(context.Background(), 1, after)
@@ -288,7 +288,7 @@ func (f *fixture) duplicatePairs(t *testing.T) [][2]int64 {
 			t.Fatalf("page size 1 returned %d", len(page.Items))
 		}
 		for _, p := range page.Items {
-			pairs = append(pairs, [2]int64{p.Left.ID, p.Right.ID})
+			pairs = append(pairs, [2]uuid.UUID{p.Left.ID, p.Right.ID})
 		}
 		if page.Next == nil {
 			return pairs
@@ -300,7 +300,7 @@ func (f *fixture) duplicatePairs(t *testing.T) [][2]int64 {
 	}
 }
 
-func (f *fixture) insertContact(t *testing.T, prospectID int64, kind, value, matchKey string, primary bool) {
+func (f *fixture) insertContact(t *testing.T, prospectID uuid.UUID, kind, value, matchKey string, primary bool) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary) VALUES ($1, $2, $3, NULLIF($4, ''), $5)`, prospectID, kind, value, matchKey, primary)
@@ -322,11 +322,11 @@ func wantKind(t *testing.T, err error, kind apperr.Kind) {
 	}
 }
 
-func wantMatchFound(t *testing.T, err error, ids ...int64) {
+func wantMatchFound(t *testing.T, err error, ids ...uuid.UUID) {
 	t.Helper()
 	labels := make([]string, len(ids))
 	for i, id := range ids {
-		labels[i] = strconv.FormatInt(id, 10)
+		labels[i] = id.String()
 	}
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonProspectMatchFound ||
@@ -406,13 +406,13 @@ func TestTaxIDIsUniqueAmongLiveProspects(t *testing.T) {
 	first := f.newProspect(t, "甲", func(in *CreateProspectInput) { in.Fields.TaxID = text("12345678") })
 	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness, TaxID: text("12345678")}})
 	wantKind(t, err, apperr.KindAlreadyExists)
-	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO prospect.prospects (display_name, vendor_type, tax_id, created_at, updated_at) VALUES ('丙', 'BUSINESS', '12345678', now(), now())`)
+	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO prospect.prospects (prospect_id, display_name, vendor_type, tax_id, created_at, updated_at) VALUES (uuidv7(), '丙', 'BUSINESS', '12345678', now(), now())`)
 	wantUniqueViolation(t, err, "prospects_tax_id")
 	if _, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "丁", VendorType: VendorBusiness, TaxID: text("1234567")}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("bad format: %v", err)
 	}
 	other := f.newProspect(t, "戊", nil)
-	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: other.ID, ExpectedVersion: other.Version, AdminID: prospectAdmin, TaxID: ptr("12345678"), ConfirmedDistinct: []int64{first.ID}})
+	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: other.ID, ExpectedVersion: other.Version, AdminID: prospectAdmin, TaxID: ptr("12345678"), ConfirmedDistinct: []uuid.UUID{first.ID}})
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	f.archive(t, first.ID)
 	f.newProspect(t, "乙", func(in *CreateProspectInput) { in.Fields.TaxID = text("12345678") })
@@ -441,11 +441,11 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 		t.Fatalf("a rejected create wrote something: prospects %d -> %d pairs=%v", before, n, f.distinctPairs(t))
 	}
 	stranger := f.newProspect(t, "路人", nil)
-	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness}, Contacts: contactList("sales@example.com", "", "", ""), ConfirmedDistinct: []int64{stranger.ID}})
+	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness}, Contacts: contactList("sales@example.com", "", "", ""), ConfirmedDistinct: []uuid.UUID{stranger.ID}})
 	wantMatchFound(t, err, holder.ID)
-	second, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness}, Contacts: contactList("sales@example.com", "", "", ""), ConfirmedDistinct: []int64{holder.ID, stranger.ID}})
+	second, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness}, Contacts: contactList("sales@example.com", "", "", ""), ConfirmedDistinct: []uuid.UUID{holder.ID, stranger.ID}})
 	must(t, err)
-	if got := f.distinctPairs(t); !slices.Equal(got, [][2]int64{{holder.ID, second.ID}}) {
+	if got := f.distinctPairs(t); !slices.Equal(got, [][2]uuid.UUID{{holder.ID, second.ID}}) {
 		t.Fatalf("pairs=%v", got)
 	}
 	var admin int64
@@ -456,11 +456,11 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	if pairs := f.duplicatePairs(t); len(pairs) != 0 {
 		t.Fatalf("a confirmed pair is still listed: %v", pairs)
 	}
-	_, err = f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "丁", VendorType: VendorBusiness}, Contacts: contactList("SALES@example.com", "", "", ""), ConfirmedDistinct: []int64{holder.ID}})
+	_, err = f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "丁", VendorType: VendorBusiness}, Contacts: contactList("SALES@example.com", "", "", ""), ConfirmedDistinct: []uuid.UUID{holder.ID}})
 	wantMatchFound(t, err, holder.ID, second.ID)
 	f.newProspect(t, "丁", func(in *CreateProspectInput) {
 		withContact("SALES@example.com", "", "", "")(in)
-		in.ConfirmedDistinct = []int64{second.ID, holder.ID}
+		in.ConfirmedDistinct = []uuid.UUID{second.ID, holder.ID}
 	})
 	loose := f.newProspect(t, "戊", nil)
 	f.insertContact(t, loose.ID, "EMAIL", "sales@example.com", "EMAIL:sales@example.com", true)
@@ -482,26 +482,26 @@ func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 	e := f.newProspect(t, "東", withContact("shared@example.com", "", "", ""))
 	g := f.newProspect(t, "西", nil)
 	f.insertContact(t, g.ID, "EMAIL", "Shared@Example.com", "EMAIL:shared@example.com", true)
-	want := [][2]int64{{a.ID, b.ID}, {a.ID, c.ID}, {b.ID, c.ID}, {e.ID, g.ID}}
+	want := [][2]uuid.UUID{{a.ID, b.ID}, {a.ID, c.ID}, {b.ID, c.ID}, {e.ID, g.ID}}
 	if got := f.duplicatePairs(t); !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
 	h := f.newProspect(t, "雙重", withContact("both@example.com", "", "", ""))
 	i := f.newProspect(t, "雙重", nil)
 	f.insertContact(t, i.ID, "EMAIL", "both@example.com", "EMAIL:both@example.com", true)
-	reasons := map[[2]int64][]MatchReason{}
+	reasons := map[[2]uuid.UUID][]MatchReason{}
 	for after := (*DuplicateCursor)(nil); ; {
 		page, err := f.module.DuplicateProspects(ctx, 2, after)
 		must(t, err)
 		for _, p := range page.Items {
-			reasons[[2]int64{p.Left.ID, p.Right.ID}] = p.MatchedOn
+			reasons[[2]uuid.UUID{p.Left.ID, p.Right.ID}] = p.MatchedOn
 		}
 		if page.Next == nil {
 			break
 		}
 		after = page.Next
 	}
-	for pair, on := range map[[2]int64][]MatchReason{{a.ID, b.ID}: {ReasonName}, {e.ID, g.ID}: {ReasonEmail}, {h.ID, i.ID}: {ReasonEmail, ReasonName}} {
+	for pair, on := range map[[2]uuid.UUID][]MatchReason{{a.ID, b.ID}: {ReasonName}, {e.ID, g.ID}: {ReasonEmail}, {h.ID, i.ID}: {ReasonEmail, ReasonName}} {
 		if !slices.Equal(reasons[pair], on) {
 			t.Fatalf("pair %v matched_on=%v, want %v", pair, reasons[pair], on)
 		}
@@ -512,9 +512,9 @@ func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 	must(t, err)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: e.ID, ExpectedVersion: e.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "shared@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}})
 	wantMatchFound(t, err, g.ID)
-	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: e.ID, ExpectedVersion: e.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "shared@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}, ConfirmedDistinct: []int64{g.ID}})
+	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: e.ID, ExpectedVersion: e.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "shared@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}, ConfirmedDistinct: []uuid.UUID{g.ID}})
 	must(t, err)
-	if got, want := f.duplicatePairs(t), [][2]int64{{a.ID, c.ID}, {b.ID, c.ID}}; !slices.Equal(got, want) {
+	if got, want := f.duplicatePairs(t), [][2]uuid.UUID{{a.ID, c.ID}, {b.ID, c.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
 	f.archive(t, c.ID)
@@ -584,13 +584,13 @@ func TestUpdateProspectContactMatchNeedsConfirmation(t *testing.T) {
 	if after.Version != p.Version || after.DisplayName != "乙" || !slices.Equal(contactsOf(after), []string{"EMAIL:mine@example.com*"}) || len(f.distinctPairs(t)) != 0 {
 		t.Fatalf("after=%+v pairs=%v", after, f.distinctPairs(t))
 	}
-	in.ConfirmedDistinct = []int64{taken.ID}
+	in.ConfirmedDistinct = []uuid.UUID{taken.ID}
 	moved, err := f.module.UpdateProspect(ctx, in)
 	must(t, err)
 	if moved.Version != p.Version+1 || moved.DisplayName != "改名" || !slices.Equal(contactsOf(moved), []string{"EMAIL:Taken@example.com*"}) {
 		t.Fatalf("moved=%+v", moved)
 	}
-	if got := f.distinctPairs(t); !slices.Equal(got, [][2]int64{{taken.ID, p.ID}}) {
+	if got := f.distinctPairs(t); !slices.Equal(got, [][2]uuid.UUID{{taken.ID, p.ID}}) {
 		t.Fatalf("pairs=%v", got)
 	}
 	next, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: moved.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "Taken@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}})
@@ -675,7 +675,7 @@ func TestArchiveNeedsTheCurrentVersionAndYieldsTaxIDAndMatching(t *testing.T) {
 	}
 	restored, err := f.restore(t, a.ID, b.ID)
 	must(t, err)
-	if restored.Status != ProspectStatusActive || restored.Version != archived.Version+1 || !slices.Equal(f.distinctPairs(t)[0][:], []int64{a.ID, b.ID}) {
+	if restored.Status != ProspectStatusActive || restored.Version != archived.Version+1 || !slices.Equal(f.distinctPairs(t)[0][:], []uuid.UUID{a.ID, b.ID}) {
 		t.Fatalf("restored=%+v pairs=%v", restored, f.distinctPairs(t))
 	}
 	resent, err := f.restore(t, a.ID)
@@ -697,7 +697,7 @@ func TestWritesRequireAnActiveProspect(t *testing.T) {
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: p.ID, StoreID: 1, AdminID: prospectAdmin, ExpectedVersion: archived.Version})
 	wantKind(t, err, apperr.KindFailedPrecondition)
-	_, err = f.module.Prospect(ctx, p.ID+999)
+	_, err = f.module.Prospect(ctx, uuid.NewV7())
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -715,12 +715,12 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 			{Kind: ContactPhone, Value: "+886-2-3333-4444", Primary: true}, {Kind: ContactWebsite, Value: "https://www.loser.tw", Primary: true},
 		}
 		in.CategoryIDs = []string{"fruit", "veg"}
-		in.ConfirmedDistinct = []int64{winner.ID}
+		in.ConfirmedDistinct = []uuid.UUID{winner.ID}
 	})
 	other := f.newProspect(t, "旁人", nil)
 	third := f.newProspect(t, "第三人", nil)
-	for _, pair := range [][2]int64{{winner.ID, other.ID}, {loser.ID, other.ID}, {loser.ID, third.ID}} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO prospect.prospect_distinct_pairs VALUES (LEAST($1::bigint, $2), GREATEST($1::bigint, $2), $3, now())", pair[0], pair[1], prospectAdmin)
+	for _, pair := range [][2]uuid.UUID{{winner.ID, other.ID}, {loser.ID, other.ID}, {loser.ID, third.ID}} {
+		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO prospect.prospect_distinct_pairs VALUES (LEAST($1::uuid, $2), GREATEST($1::uuid, $2), $3, now())", pair[0], pair[1], prospectAdmin)
 		must(t, err)
 	}
 	merged := f.merge(t, winner.ID, loser.ID)
@@ -734,7 +734,7 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	if gone.Status != ProspectStatusArchived || gone.MergedInto == nil || *gone.MergedInto != winner.ID || len(gone.Contacts) != 0 || len(gone.CategoryIDs) != 0 {
 		t.Fatalf("loser=%+v", gone)
 	}
-	if got, want := f.distinctPairs(t), [][2]int64{{winner.ID, other.ID}, {winner.ID, third.ID}}; !slices.Equal(got, want) {
+	if got, want := f.distinctPairs(t), [][2]uuid.UUID{{winner.ID, other.ID}, {winner.ID, third.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
 	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "再匯入", VendorType: VendorBusiness}, Contacts: contactList("L@example.com", "", "", "")})
@@ -876,9 +876,9 @@ func TestMergeTaxIDAndPathCompression(t *testing.T) {
 	must(t, err)
 	_, err = f.module.MergeProspects(ctx, f.mergeInput(t, top.ID, mid.ID))
 	must(t, err)
-	for _, id := range []int64{mid.ID, absorbed.ID} {
+	for _, id := range []uuid.UUID{mid.ID, absorbed.ID} {
 		if got := f.prospectRow(t, id); got.MergedInto == nil || *got.MergedInto != top.ID {
-			t.Fatalf("prospect %d merged_into=%v, want %d", id, got.MergedInto, top.ID)
+			t.Fatalf("prospect %s merged_into=%v, want %s", id, got.MergedInto, top.ID)
 		}
 	}
 }
@@ -992,7 +992,7 @@ func TestRejectedProspectUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	}
 	updated, err := f.module.UpdateProspect(ctx, UpdateProspectInput{
 		ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Logo: logo,
-		Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "Taken@example.com", Primary: true}}, ConfirmedDistinct: []int64{taken.ID},
+		Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "Taken@example.com", Primary: true}}, ConfirmedDistinct: []uuid.UUID{taken.ID},
 	})
 	must(t, err)
 	f.wantAsset(t, logoAsset, "ACTIVE")
@@ -1231,7 +1231,7 @@ func TestArchiveAndMergeRollBackWhenTheImagesCannotBeRetired(t *testing.T) {
 	}
 	archived, loser, winner := withLogo("封存"), withLogo("輸家"), f.newProspect(t, "贏家", nil)
 	reject := errors.New("reject")
-	failing := NewForTest(Ports{DB: f.db, Stores: f.sellers, Media: failingRetire{f.media, reject}, Now: func() time.Time { return f.now }})
+	failing := NewForTest(Ports{DB: f.db, Stores: f.sellers, Media: failingRetire{f.media, reject}, NewID: uuid.NewV7, Now: func() time.Time { return f.now }})
 	if _, err := failing.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: archived.ID, AdminID: prospectAdmin, ExpectedVersion: archived.Version}); !errors.Is(err, reject) {
 		t.Fatalf("archive err=%v", err)
 	}
@@ -1253,7 +1253,10 @@ func TestTaxIDMatchesPageAcrossBatches(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	type pair struct{ prospect, store int64 }
+	type pair struct {
+		prospect uuid.UUID
+		store    int64
+	}
 	var want []pair
 	for i := range 9 {
 		taxID := fmt.Sprintf("3000000%d", i)
@@ -1326,7 +1329,7 @@ func TestProspectReturnsTheMarkedPrimaryContactAsEntered(t *testing.T) {
 	}})
 	must(t, err)
 	wantPrimary("z@example.com")
-	_, err = f.module.Prospect(ctx, p.ID+999)
+	_, err = f.module.Prospect(ctx, uuid.NewV7())
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -1334,7 +1337,7 @@ func TestListProspectsFiltersAndPaginates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []int64
+	var ids []uuid.UUID
 	for i := range 5 {
 		f.now = f.now.Add(time.Minute)
 		p := f.newProspect(t, "業者"+strconv.Itoa(i), func(in *CreateProspectInput) {
@@ -1349,7 +1352,7 @@ func TestListProspectsFiltersAndPaginates(t *testing.T) {
 	f.now = f.now.Add(time.Minute)
 	_, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: ids[4], AdminID: prospectAdmin, ExpectedVersion: 1})
 	must(t, err)
-	var got []int64
+	var got []uuid.UUID
 	var after *ProspectCursor
 	for range 5 {
 		page, err := f.module.Prospects(ctx, ProspectListInput{PageSize: 2, After: after})
@@ -1362,7 +1365,7 @@ func TestListProspectsFiltersAndPaginates(t *testing.T) {
 		}
 		after = page.Next
 	}
-	if want := []int64{ids[3], ids[2], ids[1], ids[0]}; !slices.Equal(got, want) {
+	if want := []uuid.UUID{ids[3], ids[2], ids[1], ids[0]}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 	archived := ProspectStatusArchived
@@ -1432,7 +1435,7 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	version := func(id int64) int64 { return f.prospectRow(t, id).Version }
+	version := func(id uuid.UUID) int64 { return f.prospectRow(t, id).Version }
 
 	a := f.newProspect(t, "封存", nil)
 	archiveIn := ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: a.Version}
@@ -1515,7 +1518,7 @@ func TestCrossedDistinctConfirmationsDoNotDeadlock(t *testing.T) {
 				defer wg.Done()
 				self, other := f.prospectRow(t, pair[0].ID), pair[1]
 				contacts := append(slices.Clone(self.Contacts), ContactPoint{Kind: ContactPhone, Value: "02-" + strconv.Itoa(round+1000) + "-" + map[bool]string{true: "1", false: "2"}[pair[0].ID == a.ID], Primary: true})
-				_, results[i] = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: self.ID, ExpectedVersion: self.Version, AdminID: prospectAdmin, Contacts: &contacts, ConfirmedDistinct: []int64{other.ID}})
+				_, results[i] = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: self.ID, ExpectedVersion: self.Version, AdminID: prospectAdmin, Contacts: &contacts, ConfirmedDistinct: []uuid.UUID{other.ID}})
 			}()
 		}
 		wg.Wait()
@@ -1579,10 +1582,10 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	e := f.newProspect(t, "東", withContact("shared@example.com", "", "", ""))
 	g := f.newProspect(t, "西", nil)
 	f.insertContact(t, g.ID, "EMAIL", "Shared@Example.com", "EMAIL:shared@example.com", true)
-	if got, want := f.duplicatePairs(t), [][2]int64{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
+	if got, want := f.duplicatePairs(t), [][2]uuid.UUID{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	mark := func(admin, x, y int64) error {
+	mark := func(admin int64, x, y uuid.UUID) error {
 		return f.module.MarkProspectsDistinct(ctx, MarkProspectsDistinctInput{FirstID: x, SecondID: y, AdminID: admin})
 	}
 	must(t, mark(prospectAdmin, b.ID, a.ID))
@@ -1590,7 +1593,7 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	if got := f.duplicatePairs(t); len(got) != 0 {
 		t.Fatalf("標記之後清單應該是空的：%v", got)
 	}
-	if got, want := f.distinctPairs(t), [][2]int64{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
+	if got, want := f.distinctPairs(t), [][2]uuid.UUID{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
 	var firstAdmin int64
@@ -1611,8 +1614,8 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	}
 	before := len(f.distinctPairs(t))
 	wantKind(t, mark(prospectAdmin, a.ID, a.ID), apperr.KindInvalidInput)
-	wantKind(t, mark(prospectAdmin, a.ID, 999999), apperr.KindNotFound)
-	wantKind(t, mark(prospectAdmin, 0, a.ID), apperr.KindInvalidInput)
+	wantKind(t, mark(prospectAdmin, a.ID, uuid.NewV7()), apperr.KindNotFound)
+	wantKind(t, mark(prospectAdmin, uuid.Nil(), a.ID), apperr.KindInvalidInput)
 	wantKind(t, mark(0, a.ID, e.ID), apperr.KindInvalidInput)
 	archived := f.archive(t, g.ID)
 	c := f.newProspect(t, "丙", nil)
@@ -1622,11 +1625,11 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	}
 }
 
-func wantTaxIDHeld(t *testing.T, err error, kind apperr.Kind, holder int64, message string) {
+func wantTaxIDHeld(t *testing.T, err error, kind apperr.Kind, holder uuid.UUID, message string) {
 	t.Helper()
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != kind || ae.Reason != apperr.ReasonProspectTaxIDHeld ||
-		ae.Metadata["prospectIds"] != strconv.FormatInt(holder, 10) || ae.DeveloperMessage() != message {
+		ae.Metadata["prospectIds"] != holder.String() || ae.DeveloperMessage() != message {
 		t.Fatalf("err=%v (kind=%v reason=%v metadata=%v), want %v PROSPECT_TAX_ID_HELD holder %d %q", err, apperr.KindOf(err), reasonOf(err), metadataOf(err), kind, holder, message)
 	}
 }
@@ -1670,9 +1673,9 @@ func TestTaxIDHeldCarriesTheReasonHolderAndASentencePerOperationAndHolderStatus(
 		revive string
 	}{
 		{"進行中的持有者", active,
-			"tax id is held by prospect %d", "tax id is held by prospect %d, merge them", "tax id is held by prospect %d, restoring is not needed if it is the same business"},
+			"tax id is held by prospect %s", "tax id is held by prospect %s, merge them", "tax id is held by prospect %s, restoring is not needed if it is the same business"},
 		{"已入駐的持有者", converted,
-			"tax id is held by prospect %d", "tax id is held by converted prospect %d, archive this one if it is the same business", "tax id is held by prospect %d, restoring is not needed if it is the same business"},
+			"tax id is held by prospect %s", "tax id is held by converted prospect %s, archive this one if it is the same business", "tax id is held by prospect %s, restoring is not needed if it is the same business"},
 	}
 	for i, c := range cases {
 		taxID := *c.holder.TaxID
@@ -1699,10 +1702,10 @@ func TestTaxIDHeldCarriesTheReasonHolderAndASentencePerOperationAndHolderStatus(
 	}
 }
 
-func raceOnTaxID(t *testing.T, f *fixture, taxID string, op func() error) (holder int64, err error) {
+func raceOnTaxID(t *testing.T, f *fixture, taxID string, op func() error) (holder uuid.UUID, err error) {
 	t.Helper()
 	ctx := context.Background()
-	inserted := make(chan int64)
+	inserted := make(chan uuid.UUID)
 	release := make(chan struct{})
 	holderDone := make(chan error, 1)
 	var releaseOnce sync.Once
@@ -1713,8 +1716,8 @@ func raceOnTaxID(t *testing.T, f *fixture, taxID string, op func() error) (holde
 			if err := store.New(f.db.Conn(ctx)).LockProspectTaxID(ctx, taxID); err != nil {
 				return err
 			}
-			var id int64
-			if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO prospect.prospects (display_name, vendor_type, tax_id, created_at, updated_at) VALUES ('並行的持有者', 'BUSINESS', $1, now(), now()) RETURNING prospect_id`, taxID).Scan(&id); err != nil {
+			var id uuid.UUID
+			if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO prospect.prospects (prospect_id, display_name, vendor_type, tax_id, created_at, updated_at) VALUES (uuidv7(), '並行的持有者', 'BUSINESS', $1, now(), now()) RETURNING prospect_id`, taxID).Scan(&id); err != nil {
 				return err
 			}
 			inserted <- id
@@ -1754,7 +1757,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "建立", VendorType: VendorBusiness, TaxID: text("11112222")}})
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindAlreadyExists, holder, fmt.Sprintf("tax id is held by prospect %d", holder))
+		wantTaxIDHeld(t, err, apperr.KindAlreadyExists, holder, fmt.Sprintf("tax id is held by prospect %s", holder))
 		if n := f.count(t, `SELECT count(*) FROM prospect.prospects WHERE display_name = '建立'`); n != 0 {
 			t.Fatalf("rejected create left %d rows", n)
 		}
@@ -1767,7 +1770,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, TaxID: ptr("11112222")})
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %d, merge them", holder))
+		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %s, merge them", holder))
 		if got := f.prospectRow(t, p.ID); got.Version != p.Version || got.TaxID != nil {
 			t.Fatalf("rejected update wrote: %+v", got)
 		}
@@ -1781,9 +1784,62 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			_, err := f.restore(t, p.ID)
 			return err
 		})
-		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %d, restoring is not needed if it is the same business", holder))
+		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, holder, fmt.Sprintf("tax id is held by prospect %s, restoring is not needed if it is the same business", holder))
 		if got := f.prospectRow(t, p.ID); got.Status != ProspectStatusArchived || got.Version != archived.Version {
 			t.Fatalf("rejected restore wrote: %+v", got)
 		}
 	})
+}
+
+func TestProspectsCreatedEarlierSortFirstEvenWithALaterID(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	base := f.now
+	create := func(at time.Time, taxID string) Prospect {
+		f.now = at
+		p := f.newProspect(t, "同名商行", func(in *CreateProspectInput) { in.Fields.TaxID = text(taxID) })
+		_, s := f.open(t)
+		f.insertApplication(t, s.StoreID, taxID, "DRAFT")
+		return p
+	}
+	later := create(base.Add(2*time.Hour), "40000001")
+	earlier := create(base.Add(time.Hour), "40000002")
+	earliest := create(base, "40000003")
+	if later.ID.Compare(earlier.ID) >= 0 || earlier.ID.Compare(earliest.ID) >= 0 {
+		t.Fatalf("ID 應依產生順序遞增：%s %s %s", later.ID, earlier.ID, earliest.ID)
+	}
+	want := []uuid.UUID{earliest.ID, earlier.ID, later.ID}
+
+	matches, err := f.module.PreviewProspect(ctx, ProspectPreviewInput{DisplayName: "同名商行"})
+	must(t, err)
+	var named []uuid.UUID
+	for _, m := range matches {
+		named = append(named, m.Prospect.ID)
+	}
+	if !slices.Equal(named, want) {
+		t.Fatalf("preview=%v want=%v", named, want)
+	}
+
+	f.module.SetTaxIDBatch(1)
+	var taxed []uuid.UUID
+	var after *TaxIDMatchCursor
+	for range 5 {
+		page, err := f.module.ProspectTaxIDMatches(ctx, 1, after)
+		must(t, err)
+		for _, m := range page.Items {
+			taxed = append(taxed, m.Prospect.ID)
+		}
+		if after = page.Next; after == nil {
+			break
+		}
+	}
+	if !slices.Equal(taxed, want) {
+		t.Fatalf("taxID matches=%v want=%v", taxed, want)
+	}
+
+	wantPairs := [][2]uuid.UUID{{earlier.ID, earliest.ID}, {later.ID, earliest.ID}, {later.ID, earlier.ID}}
+	if pairs := f.duplicatePairs(t); !slices.Equal(pairs, wantPairs) {
+		t.Fatalf("pairs=%v want=%v", pairs, wantPairs)
+	}
 }

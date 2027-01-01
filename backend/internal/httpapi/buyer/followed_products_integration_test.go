@@ -94,7 +94,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 		t.Fatal(err)
 	}
 	ports := httpbuyer.Ports{Followed: httpbuyer.FollowedProducts{
-		Follows: buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: w.DB, Now: time.Now}), Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: w.DB, Now: time.Now, Logger: log}), Catalog: w.Module, Cards: presenter, Now: w.Now,
+		Follows: buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: w.DB, Now: time.Now}), Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: w.DB, Now: time.Now, Logger: log}), Catalog: w.Module, Cards: presenter, Now: w.Now,
 	}}
 	var u nothing
 	app, err := httpbuyer.NewApp(feedModule{account: account, buyerID: buyerID}, rpc.NewCaller(feedModule{account: account, buyerID: buyerID}, nil), characterize.Images(t), ports, characterize.Stats(t),

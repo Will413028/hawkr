@@ -1,12 +1,14 @@
 package address
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -23,8 +25,9 @@ import (
 )
 
 type Deps struct {
-	DB  *db.DB
-	Now func() time.Time
+	DB    *db.DB
+	NewID func() uuid.UUID
+	Now   func() time.Time
 }
 
 type Service struct {
@@ -151,8 +154,8 @@ func (service *Service) Page(ctx context.Context, input model.AddressListInput) 
 	return page, nil
 }
 
-func (service *Service) Get(ctx context.Context, buyerID, addressID int64) (model.Address, error) {
-	if err := model.Positive(buyerID, addressID); err != nil {
+func (service *Service) Get(ctx context.Context, buyerID int64, addressID uuid.UUID) (model.Address, error) {
+	if err := cmp.Or(model.Positive(buyerID), model.NonNil(addressID)); err != nil {
 		return model.Address{}, err
 	}
 	addressRow, err := store.New(service.deps.DB.Conn(ctx)).Address(ctx, store.AddressParams{BuyerID: buyerID, AddressID: addressID})
@@ -190,6 +193,7 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 			}
 		}
 		result, err = queries.AddAddress(ctx, store.AddAddressParams{
+			AddressID:          service.deps.NewID(),
 			BuyerID:            input.BuyerID,
 			ReceiverName:       input.ReceiverName,
 			ReceiverPhone:      input.ReceiverPhone,
@@ -200,7 +204,7 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 			AddressLine1:       input.Postal.Lines[0],
 			AddressLine2:       lineTwo(input.Postal.Lines),
 			IsDefault:          def,
-			CreatedAt:          service.deps.Now().UTC(),
+			Now:                service.deps.Now().UTC(),
 		})
 		return err
 	})
@@ -211,7 +215,7 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 }
 
 func (service *Service) Update(ctx context.Context, input model.AddressInput) (model.Address, error) {
-	if err := model.Positive(input.BuyerID, input.AddressID); err != nil {
+	if err := cmp.Or(model.Positive(input.BuyerID), model.NonNil(input.AddressID)); err != nil {
 		return model.Address{}, err
 	}
 	if input.ExpectedVersion <= 0 {
@@ -273,8 +277,8 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 	return toAddress(result), nil
 }
 
-func (service *Service) Delete(ctx context.Context, buyerID, addressID, expectedVersion int64) error {
-	if err := model.Positive(buyerID, addressID); err != nil {
+func (service *Service) Delete(ctx context.Context, buyerID int64, addressID uuid.UUID, expectedVersion int64) error {
+	if err := cmp.Or(model.Positive(buyerID), model.NonNil(addressID)); err != nil {
 		return err
 	}
 	return service.deps.DB.InTx(ctx, func(ctx context.Context) error {

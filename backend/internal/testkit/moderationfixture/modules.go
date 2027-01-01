@@ -69,8 +69,8 @@ func New(c Config) (Modules, error) {
 	}
 	identity := sellerfixture.NewIdentity(c.DB, c.Events, c.Jobs, c.Now, c.Logger)
 	matches := contentmatch.New(contentmatch.Deps{DB: c.DB, Now: c.Now, NewID: uuid.NewV7})
-	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
-	sellers := seller.New(seller.Deps{
+	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
+	sellers := seller.New(seller.Deps{NewID: uuid.NewV7,
 		Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}),
 		DB:           c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Buyer: buyers, Media: media, KYCMAC: c.KYCMAC,
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),

@@ -75,7 +75,7 @@ func New(r Resources) *Modules {
 	m.Idempotency = idempotency.NewStore(idempotency.Deps{DB: d, Now: now})
 	m.ViewerKeys = viewerkey.NewStore(viewerkey.Deps{DB: d, Now: now})
 	m.ImageAI = imageai.New(imageai.Deps{DB: d, Now: now, Seller: m.Seller, Images: r.Images, Log: log, MaxConcurrent: r.ImageMaxConcurrent, Media: m.Media, NewID: uuid.NewV7})
-	m.Prospect = prospect.New(prospect.Deps{DB: d, Stores: m.Seller, Media: m.Media, Now: now})
+	m.Prospect = prospect.New(prospect.Deps{DB: d, Stores: m.Seller, Media: m.Media, NewID: uuid.NewV7, Now: now})
 	m.Notification = notification.New(notification.Deps{
 		Preservation: m.Preservation,
 		DB:           d, Identity: m.Identity, Buyer: m.Buyer, Seller: m.Seller, Coupons: m.Coupon, Cases: moderation.NewCaseReader(d), Jobs: queue, Now: now, NewID: uuid.NewV7, Logger: log,

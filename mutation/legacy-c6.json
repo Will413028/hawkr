@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "address-read-drops-owner",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/store/shipping_addresses.sql.go",
+      "old": "FROM buyer.shipping_addresses\nWHERE buyer_id = $1 AND address_id = $2\n`",
+      "new": "FROM buyer.shipping_addresses\nWHERE $1::bigint IS NOT NULL AND address_id = $2\n`",
+      "test": "internal/httpapi/buyer ^TestConnectAddressOwnershipAndPaging$",
+      "why": "讀地址不再限定擁有者，別的買家讀得到"
+    },
+    {
+      "id": "prospect-matches-order-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/store/prospects.sql.go",
+      "old": "WHERE prospect_id = ANY($1::uuid[]) ORDER BY created_at, prospect_id",
+      "new": "WHERE prospect_id = ANY($1::uuid[]) ORDER BY prospect_id",
+      "test": "internal/modules/prospect ^TestProspectsCreatedEarlierSortFirstEvenWithALaterID$",
+      "why": "比對結果改以 ID 當時間排序"
+    },
+    {
+      "id": "tax-id-scan-order-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/store/prospects.sql.go",
+      "old": "($3::boolean AND prospect_id = $2::uuid)\n  )\nORDER BY created_at, prospect_id",
+      "new": "($3::boolean AND prospect_id = $2::uuid)\n  )\nORDER BY prospect_id",
+      "test": "internal/modules/prospect ^TestProspectsCreatedEarlierSortFirstEvenWithALaterID$",
+      "why": "統編配對的掃描改以 ID 當時間排序"
+    }
+  ]
+}

@@ -74,7 +74,7 @@ func printAdminAudit(ctx context.Context, l auditLister, f adminaudit.Filter, ou
 		return err
 	}
 	for _, r := range recs {
-		if _, err := fmt.Fprintf(out, "%d\t%s\tadmin=%d\t%s\t%s/%s\t%s\n", r.ID, r.OccurredAt.UTC().Format(time.RFC3339), r.AdminID, r.Action, r.TargetType, r.TargetID, r.Detail); err != nil {
+		if _, err := fmt.Fprintf(out, "%s\t%s\tadmin=%d\t%s\t%s/%s\t%s\n", r.ID, r.OccurredAt.UTC().Format(time.RFC3339), r.AdminID, r.Action, r.TargetType, r.TargetID, r.Detail); err != nil {
 			return err
 		}
 	}

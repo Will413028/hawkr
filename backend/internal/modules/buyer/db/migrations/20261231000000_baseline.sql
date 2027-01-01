@@ -53,7 +53,7 @@ CREATE TABLE buyer.evidence_snapshots (
 CREATE INDEX evidence_snapshots_buyer ON buyer.evidence_snapshots (buyer_id, id);
 
 CREATE TABLE buyer.shipping_addresses (
-    address_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    address_id     UUID PRIMARY KEY,
     buyer_id       BIGINT NOT NULL REFERENCES buyer.buyers (buyer_id),
     receiver_name  TEXT NOT NULL,
     receiver_phone TEXT NOT NULL,

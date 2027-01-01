@@ -3,6 +3,7 @@ package buyer
 import (
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -10,7 +11,7 @@ import (
 
 func TestBuyerCursorCodec(t *testing.T) {
 	at := time.Date(2026, 9, 30, 1, 2, 3, 0, time.UTC)
-	address := &model.AddressCursor{Default: true, Time: at, ID: 7}
+	address := &model.AddressCursor{Default: true, Time: at, ID: uuid.NewV7()}
 	decodedAddress, err := addressCursor("address", encodeAddressCursor("address", address))
 	if err != nil || decodedAddress == nil || *decodedAddress != *address {
 		t.Fatalf("address=%+v err=%v", decodedAddress, err)

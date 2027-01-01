@@ -76,7 +76,7 @@ type BuyerSellerSubscription struct {
 }
 
 type BuyerShippingAddress struct {
-	AddressID          int64
+	AddressID          uuid.UUID
 	BuyerID            int64
 	ReceiverName       string
 	ReceiverPhone      string

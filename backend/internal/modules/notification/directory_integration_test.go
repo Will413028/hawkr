@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -42,12 +43,12 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	sellerfixture.FillStoreSubscribers(bus)
 	id := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
-	b := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	b := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	if _, err := id.DevNewAccount(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	events.Subscribe(bus, b.OnAccountCreated)
-	sl := seller.New(seller.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Buyer: b, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Buyer: b, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	dir := newDirectory(b, sl)
 	ctx := context.Background()
 

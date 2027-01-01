@@ -65,10 +65,10 @@ func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup [
 	if err != nil {
 		return nil, err
 	}
-	deps := seller.Deps{
+	deps := seller.Deps{NewID: uuid.NewV7,
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: now}),
 		DB:           d, Events: bus, Identity: identityModule, Jobs: queue, Media: media, Registry: registry,
-		Buyer:  buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Media: media, Jobs: queue, Now: now, Logger: discardLogger()}),
+		Buyer:  buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Media: media, Jobs: queue, Now: now, Logger: discardLogger()}),
 		KYCMAC: mac, Payment: NewPayment(d, bus, queue, now, discardLogger()), Now: now,
 	}
 	for _, c := range configure {

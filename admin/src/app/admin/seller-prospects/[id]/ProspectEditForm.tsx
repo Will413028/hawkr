@@ -21,6 +21,7 @@ import { runAction } from "@/lib/connect-action";
 import {
 	canReuseEtag,
 	EDITABLE_OUTREACH_STATUSES,
+	idsByCreation,
 	mergeDraftOntoIncoming,
 	outreachStatusText,
 	type ProspectForm,
@@ -29,7 +30,6 @@ import {
 	prospectFormError,
 	prospectInit,
 	prospectToForm,
-	sortIdsNumerically,
 	taxIdFormatError,
 	updateMaskPaths,
 	VENDOR_TYPE_OPTIONS,
@@ -120,7 +120,7 @@ export default function ProspectEditForm({
 	).data?.prospect;
 
 	const openMerge = (other: Prospect, defaultWinnerId?: string) => {
-		const [leftId, rightId] = sortIdsNumerically(prospect.id, other.id);
+		const [leftId, rightId] = idsByCreation(prospect, other);
 		setMergeTarget({ leftId, rightId, defaultWinnerId });
 	};
 

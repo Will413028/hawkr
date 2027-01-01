@@ -48,10 +48,10 @@
       "description": "手動把招商狀態設成已入駐。"
     },
     "distinct_active_only": {
-      "message": "只有進行中的業者可以標記，業者 {id} 不是進行中",
+      "message": "只有進行中的業者可以標記，業者「{name}」不是進行中",
       "params": {
-        "id": {
-          "type": "integer"
+        "name": {
+          "type": "string"
         }
       },
       "description": "標記不是同一家：業者非進行中。"
@@ -77,10 +77,10 @@
       "description": "業者圖片上傳缺少圖片。"
     },
     "merge_active_only": {
-      "message": "業者 {id} 不是進行中，只有進行中的業者可以合併",
+      "message": "業者「{name}」不是進行中，只有進行中的業者可以合併",
       "params": {
-        "id": {
-          "type": "integer"
+        "name": {
+          "type": "string"
         }
       },
       "description": "合併：業者非進行中。"

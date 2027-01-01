@@ -401,7 +401,7 @@ CREATE TABLE seller.kyc_document_accesses (
 CREATE INDEX kyc_document_accesses_application ON seller.kyc_document_accesses (application_id, accessed_at DESC, access_id DESC);
 
 CREATE TABLE seller.agreement_acceptances (
-    acceptance_id        BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    acceptance_id        UUID        PRIMARY KEY,
     store_id             BIGINT      NOT NULL REFERENCES seller.stores (store_id),
     kind                 TEXT        NOT NULL,
     version              TEXT        NOT NULL,

@@ -30,6 +30,15 @@ func Positive(ids ...int64) error {
 	return nil
 }
 
+func NonNil(ids ...uuid.UUID) error {
+	for _, id := range ids {
+		if id == uuid.Nil() {
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID is required")
+		}
+	}
+	return nil
+}
+
 func Text(value string) *string {
 	value = trimtext.Trim(value)
 	if value == "" {

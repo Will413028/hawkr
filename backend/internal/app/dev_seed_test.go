@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -132,7 +133,11 @@ func TestAccountSeedAddressesMatchTheBuyerModule(t *testing.T) {
 	}
 	defaults := map[int64]int{}
 	for _, r := range seedTable(t, sql, "seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default)") {
-		id, buyer := mustInt(t, r[0]), mustInt(t, r[1])
+		serial, ok := strings.CutPrefix(r[0], "019a0000-0000-7000-8000-")
+		if _, err := uuid.Parse(r[0]); err != nil || !ok {
+			t.Errorf("種子地址 %s 不是固定前綴的 UUIDv7", r[0])
+		}
+		id, buyer := mustInt(t, strings.TrimLeft(serial, "0")), mustInt(t, r[1])
 		if !buyers[buyer] || id/100 != buyer {
 			t.Errorf("種子地址 %d 的買家 %d 不在種子買家內或不符 address_id = buyer_id * 100 + 序號", id, buyer)
 		}

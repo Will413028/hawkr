@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -133,7 +134,7 @@ func setup(t *testing.T) *fixture {
 		Identity: f.identity, Now: clock, Logger: log,
 	})
 	f.media = f.newMedia(t)
-	f.buyers = buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Media: f.media.Module, Jobs: river, Now: clock, Logger: log})
+	f.buyers = buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Media: f.media.Module, Jobs: river, Now: clock, Logger: log})
 	f.module = f.newModule(t, f.jobs)
 	events.SubscribeNamed(f.bus, StoreOpenedShippingSubscriber, func(context.Context, StoreOpened) error { return nil })
 	events.SubscribeNamed(f.bus, StoreOpenedMeasureSubscriber, func(context.Context, StoreOpened) error { return nil })

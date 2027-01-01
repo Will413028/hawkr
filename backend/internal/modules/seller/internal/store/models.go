@@ -43,7 +43,7 @@ type SellerAccountIdentityHash struct {
 }
 
 type SellerAgreementAcceptance struct {
-	AcceptanceID       int64
+	AcceptanceID       uuid.UUID
 	StoreID            int64
 	Kind               string
 	Version            string

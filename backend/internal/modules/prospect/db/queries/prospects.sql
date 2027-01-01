@@ -1,11 +1,11 @@
 -- name: CreateProspect :one
 INSERT INTO prospect.prospects (
-    display_name, vendor_type, outreach_status, tax_id,
+    prospect_id, display_name, vendor_type, outreach_status, tax_id,
     category, region, product_summary, positioning, research_summary, priority_letter, priority_stars,
     created_by_admin_id, updated_by_admin_id, created_at, updated_at
 )
 VALUES (
-    sqlc.arg(display_name), sqlc.arg(vendor_type), sqlc.arg(outreach_status), sqlc.narg(tax_id),
+    sqlc.arg(prospect_id), sqlc.arg(display_name), sqlc.arg(vendor_type), sqlc.arg(outreach_status), sqlc.narg(tax_id),
     sqlc.narg(category), sqlc.narg(region), sqlc.narg(product_summary), sqlc.narg(positioning), sqlc.narg(research_summary),
     sqlc.narg(priority_letter), sqlc.arg(priority_stars),
     sqlc.arg(admin_id), sqlc.arg(admin_id), sqlc.arg(now), sqlc.arg(now)
@@ -16,7 +16,7 @@ RETURNING *;
 SELECT * FROM prospect.prospects WHERE prospect_id = $1;
 
 -- name: LockProspects :many
-SELECT * FROM prospect.prospects WHERE prospect_id = ANY(sqlc.arg(prospect_ids)::bigint[]) ORDER BY prospect_id FOR NO KEY UPDATE;
+SELECT * FROM prospect.prospects WHERE prospect_id = ANY(sqlc.arg(prospect_ids)::uuid[]) ORDER BY prospect_id FOR NO KEY UPDATE;
 
 -- name: UpdateProspect :one
 UPDATE prospect.prospects
@@ -83,19 +83,19 @@ DELETE FROM prospect.prospect_contacts WHERE prospect_id = $1;
 
 -- name: AddProspectContacts :exec
 INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
-SELECT sqlc.arg(prospect_id)::bigint, (sqlc.arg(kinds)::text[])[i], (sqlc.arg(values)::text[])[i],
+SELECT sqlc.arg(prospect_id)::uuid, (sqlc.arg(kinds)::text[])[i], (sqlc.arg(values)::text[])[i],
        NULLIF((sqlc.arg(match_keys)::text[])[i], ''), (sqlc.arg(primaries)::boolean[])[i]
 FROM generate_series(1, cardinality(sqlc.arg(kinds)::text[])) AS i;
 
 -- name: UnionProspectContacts :exec
 INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
-SELECT sqlc.arg(winner_id)::bigint, c.kind, c.value, c.match_key,
-       c.is_primary AND NOT EXISTS (SELECT 1 FROM prospect.prospect_contacts w WHERE w.prospect_id = sqlc.arg(winner_id)::bigint AND w.kind = c.kind)
+SELECT sqlc.arg(winner_id)::uuid, c.kind, c.value, c.match_key,
+       c.is_primary AND NOT EXISTS (SELECT 1 FROM prospect.prospect_contacts w WHERE w.prospect_id = sqlc.arg(winner_id)::uuid AND w.kind = c.kind)
 FROM prospect.prospect_contacts c
-WHERE c.prospect_id = sqlc.arg(loser_id)::bigint
+WHERE c.prospect_id = sqlc.arg(loser_id)::uuid
   AND NOT EXISTS (
       SELECT 1 FROM prospect.prospect_contacts w
-      WHERE w.prospect_id = sqlc.arg(winner_id)::bigint
+      WHERE w.prospect_id = sqlc.arg(winner_id)::uuid
         AND ((c.match_key IS NOT NULL AND w.match_key = c.match_key) OR (w.kind = c.kind AND w.value = c.value)));
 
 -- name: EnsureProspectPrimaries :exec
@@ -114,34 +114,34 @@ WHERE c.prospect_id = $1 AND c.kind = pick.kind AND c.value = pick.value;
 SELECT DISTINCT c.prospect_id, c.match_key::text AS match_key
 FROM prospect.prospect_contacts c
 JOIN prospect.prospects p ON p.prospect_id = c.prospect_id AND p.live
-WHERE c.prospect_id <> sqlc.arg(self_id)::bigint
+WHERE c.prospect_id <> sqlc.arg(self_id)::uuid
   AND c.match_key = ANY(sqlc.arg(keys)::text[])
   AND NOT EXISTS (
       SELECT 1 FROM prospect.prospect_distinct_pairs d
-      WHERE d.low_prospect_id = LEAST(c.prospect_id, sqlc.arg(self_id)::bigint) AND d.high_prospect_id = GREATEST(c.prospect_id, sqlc.arg(self_id)::bigint))
+      WHERE d.low_prospect_id = LEAST(c.prospect_id, sqlc.arg(self_id)::uuid) AND d.high_prospect_id = GREATEST(c.prospect_id, sqlc.arg(self_id)::uuid))
 ORDER BY c.prospect_id, match_key;
 
 -- name: ConfirmDistinctProspects :exec
 INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
-SELECT LEAST(sqlc.arg(prospect_id)::bigint, o.id), GREATEST(sqlc.arg(prospect_id)::bigint, o.id), sqlc.arg(admin_id), sqlc.arg(now)
-FROM unnest(sqlc.arg(others)::bigint[]) AS o (id)
+SELECT LEAST(sqlc.arg(prospect_id)::uuid, o.id), GREATEST(sqlc.arg(prospect_id)::uuid, o.id), sqlc.arg(admin_id), sqlc.arg(now)
+FROM unnest(sqlc.arg(others)::uuid[]) AS o (id)
 ON CONFLICT DO NOTHING;
 
 -- name: MarkDistinctPair :exec
 INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
-VALUES (LEAST(sqlc.arg(first_id)::bigint, sqlc.arg(second_id)::bigint), GREATEST(sqlc.arg(first_id)::bigint, sqlc.arg(second_id)::bigint), sqlc.arg(admin_id), sqlc.arg(now))
+VALUES (LEAST(sqlc.arg(first_id)::uuid, sqlc.arg(second_id)::uuid), GREATEST(sqlc.arg(first_id)::uuid, sqlc.arg(second_id)::uuid), sqlc.arg(admin_id), sqlc.arg(now))
 ON CONFLICT DO NOTHING;
 
 -- name: RepointDistinctPairs :exec
 INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
-SELECT LEAST(sqlc.arg(winner_id)::bigint, m.other_id), GREATEST(sqlc.arg(winner_id)::bigint, m.other_id), m.confirmed_by_admin_id, m.confirmed_at
+SELECT LEAST(sqlc.arg(winner_id)::uuid, m.other_id), GREATEST(sqlc.arg(winner_id)::uuid, m.other_id), m.confirmed_by_admin_id, m.confirmed_at
 FROM (
-    SELECT CASE WHEN low_prospect_id = sqlc.arg(loser_id)::bigint THEN high_prospect_id ELSE low_prospect_id END AS other_id,
+    SELECT CASE WHEN low_prospect_id = sqlc.arg(loser_id)::uuid THEN high_prospect_id ELSE low_prospect_id END AS other_id,
            confirmed_by_admin_id, confirmed_at
     FROM prospect.prospect_distinct_pairs
-    WHERE low_prospect_id = sqlc.arg(loser_id)::bigint OR high_prospect_id = sqlc.arg(loser_id)::bigint
+    WHERE low_prospect_id = sqlc.arg(loser_id)::uuid OR high_prospect_id = sqlc.arg(loser_id)::uuid
 ) m
-WHERE m.other_id <> sqlc.arg(winner_id)::bigint
+WHERE m.other_id <> sqlc.arg(winner_id)::uuid
 ON CONFLICT DO NOTHING;
 
 -- name: DeleteDistinctPairsOf :exec
@@ -209,7 +209,7 @@ WHERE (CASE WHEN sqlc.narg(status)::text IS NULL THEN status = 'ACTIVE' ELSE sta
        research_summary ILIKE sqlc.narg(keyword_pattern)::text ESCAPE '\')
   AND (
     sqlc.narg(after_updated_at)::timestamptz IS NULL OR
-    (updated_at, prospect_id) < (sqlc.narg(after_updated_at)::timestamptz, sqlc.narg(after_id)::bigint)
+    (updated_at, prospect_id) < (sqlc.narg(after_updated_at)::timestamptz, sqlc.narg(after_id)::uuid)
   )
 ORDER BY updated_at DESC, prospect_id DESC
 LIMIT sqlc.arg(page_size);
@@ -217,7 +217,7 @@ LIMIT sqlc.arg(page_size);
 -- name: ProspectsByName :many
 SELECT * FROM prospect.prospects
 WHERE status = 'ACTIVE' AND lower(display_name) = lower(sqlc.arg(display_name)::text)
-ORDER BY prospect_id
+ORDER BY created_at, prospect_id
 LIMIT 20;
 
 -- name: DuplicateProspectPairs :many
@@ -245,10 +245,11 @@ JOIN prospect.prospects b ON b.prospect_id = c.right_id
 WHERE NOT EXISTS (
     SELECT 1 FROM prospect.prospect_distinct_pairs d WHERE d.low_prospect_id = c.left_id AND d.high_prospect_id = c.right_id)
   AND (
-    sqlc.narg(after_left_id)::bigint IS NULL OR
-    (c.left_id, c.right_id) > (sqlc.narg(after_left_id)::bigint, sqlc.narg(after_right_id)::bigint)
+    sqlc.narg(after_left_id)::uuid IS NULL OR
+    (a.created_at, c.left_id, b.created_at, c.right_id) >
+    (sqlc.narg(after_left_created_at)::timestamptz, sqlc.narg(after_left_id)::uuid, sqlc.narg(after_right_created_at)::timestamptz, sqlc.narg(after_right_id)::uuid)
   )
-ORDER BY c.left_id, c.right_id
+ORDER BY a.created_at, c.left_id, b.created_at, c.right_id
 LIMIT sqlc.arg(page_size);
 
 -- name: LiveProspectByTaxID :one
@@ -258,12 +259,17 @@ SELECT prospect_id, status FROM prospect.prospects WHERE tax_id = $1 AND live;
 SELECT pg_advisory_xact_lock(hashtextextended('prospect.prospect_tax_id:' || sqlc.arg(tax_id)::text, 0));
 
 -- name: ProspectsByIDs :many
-SELECT * FROM prospect.prospects WHERE prospect_id = ANY(sqlc.arg(prospect_ids)::bigint[]) ORDER BY prospect_id;
+SELECT * FROM prospect.prospects WHERE prospect_id = ANY(sqlc.arg(prospect_ids)::uuid[]) ORDER BY created_at, prospect_id;
 
 -- name: ProspectsWithTaxID :many
 SELECT * FROM prospect.prospects
-WHERE status = 'ACTIVE' AND tax_id IS NOT NULL AND prospect_id >= sqlc.arg(from_id)::bigint
-ORDER BY prospect_id
+WHERE status = 'ACTIVE' AND tax_id IS NOT NULL
+  AND (
+    sqlc.narg(from_created_at)::timestamptz IS NULL OR
+    (created_at, prospect_id) > (sqlc.narg(from_created_at)::timestamptz, sqlc.narg(from_id)::uuid) OR
+    (sqlc.arg(include_from)::boolean AND prospect_id = sqlc.narg(from_id)::uuid)
+  )
+ORDER BY created_at, prospect_id
 LIMIT sqlc.arg(row_limit);
 
 -- name: ClaimedStores :many

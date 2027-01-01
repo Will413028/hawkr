@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
@@ -27,10 +28,10 @@ type Module interface {
 	Profile(context.Context, int64) (model.Profile, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error)
 	PageAddresses(context.Context, model.AddressListInput) (model.AddressPage, error)
-	GetAddress(context.Context, int64, int64) (model.Address, error)
+	GetAddress(context.Context, int64, uuid.UUID) (model.Address, error)
 	AddAddress(context.Context, model.AddressInput) (model.Address, error)
 	UpdateAddress(context.Context, model.AddressInput) (model.Address, error)
-	DeleteAddress(context.Context, int64, int64, int64) error
+	DeleteAddress(context.Context, int64, uuid.UUID, int64) error
 }
 
 type App struct {
@@ -82,7 +83,7 @@ func (h *App) toProfile(p model.Profile) *pb.Profile {
 
 func (h *App) toAddress(a model.Address) *pb.Address {
 	return &pb.Address{
-		Id:             rpc.FormatID(a.AddressID),
+		Id:             a.AddressID.String(),
 		ReceiverName:   a.ReceiverName,
 		ReceiverPhone:  a.ReceiverPhone,
 		PostalAddress:  postal.ToProto(a.Postal),
@@ -130,7 +131,7 @@ func genderModel(g pb.Gender) (model.Gender, error) {
 	return "", rpc.DeveloperError(connect.CodeInvalidArgument, "gender is not valid")
 }
 
-func addressInput(buyerID, addressID, expected int64, a *pb.Address) model.AddressInput {
+func addressInput(buyerID int64, addressID uuid.UUID, expected int64, a *pb.Address) model.AddressInput {
 	return model.AddressInput{
 		BuyerID:         buyerID,
 		AddressID:       addressID,
@@ -270,7 +271,7 @@ func addressCursor(scope, token string) (*model.AddressCursor, error) {
 	if err != nil || c == nil {
 		return nil, err
 	}
-	if c.ID <= 0 || c.Time.IsZero() {
+	if c.ID == uuid.Nil() || c.Time.IsZero() {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	return c, nil
@@ -281,7 +282,7 @@ func (h *App) GetAddress(ctx context.Context, req *connect.Request[pb.GetAddress
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("id", req.Msg.GetId())
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +304,7 @@ func (h *App) CreateAddress(ctx context.Context, req *connect.Request[pb.CreateA
 	if req.Msg.GetAddress().GetPostalAddress() == nil {
 		return nil, rpc.DeveloperFieldError("address.postal_address", "address.postal_address is required")
 	}
-	a, err := h.m.AddAddress(ctx, addressInput(buyerID, 0, 0, req.Msg.GetAddress()))
+	a, err := h.m.AddAddress(ctx, addressInput(buyerID, uuid.Nil(), 0, req.Msg.GetAddress()))
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, addressPaths)
 	}
@@ -319,7 +320,7 @@ func (h *App) UpdateAddress(ctx context.Context, req *connect.Request[pb.UpdateA
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("address", "address is required")
 	}
-	id, err := rpc.ParseID("id", msg.GetId())
+	id, err := rpc.ParseUUID("id", msg.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -350,7 +351,7 @@ func (h *App) DeleteAddress(ctx context.Context, req *connect.Request[pb.DeleteA
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("id", req.Msg.GetId())
+	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,6 @@
 -- name: InsertAgreementAcceptance :exec
-INSERT INTO seller.agreement_acceptances (store_id, kind, version, account_id, accepted_at, submission_review_id, client_ip, user_agent)
-VALUES (sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(version), sqlc.arg(account_id), sqlc.arg(accepted_at), sqlc.narg(submission_review_id),
+INSERT INTO seller.agreement_acceptances (acceptance_id, store_id, kind, version, account_id, accepted_at, submission_review_id, client_ip, user_agent)
+VALUES (sqlc.arg(acceptance_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(version), sqlc.arg(account_id), sqlc.arg(accepted_at), sqlc.narg(submission_review_id),
         sqlc.narg(client_ip), sqlc.narg(user_agent));
 
 -- name: PurgeAgreementSources :execrows

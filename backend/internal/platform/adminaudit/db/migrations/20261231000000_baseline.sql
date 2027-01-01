@@ -4,7 +4,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA adminaudit;
 
 CREATE TABLE adminaudit.records (
-    id          BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id          UUID        PRIMARY KEY DEFAULT uuidv7(),
     occurred_at TIMESTAMPTZ NOT NULL,
     admin_id    BIGINT      NOT NULL,
     action      TEXT        NOT NULL,

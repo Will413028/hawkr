@@ -1,12 +1,14 @@
 package lead
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"reflect"
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -35,6 +37,7 @@ type Deps struct {
 	DB     *db.DB
 	Stores Stores
 	Media  model.Media
+	NewID  func() uuid.UUID
 	Now    func() time.Time
 }
 
@@ -113,7 +116,7 @@ func (s *Service) Create(ctx context.Context, in model.CreateProspectInput) (mod
 	if err := model.Positive(in.AdminID); err != nil {
 		return model.Prospect{}, err
 	}
-	if err := model.Positive(in.ConfirmedDistinct...); err != nil {
+	if err := model.NonNil(in.ConfirmedDistinct...); err != nil {
 		return model.Prospect{}, err
 	}
 	fields := in.Fields
@@ -131,17 +134,18 @@ func (s *Service) Create(ctx context.Context, in model.CreateProspectInput) (mod
 	var out model.Prospect
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if holder, held, err := taxIDHolder(ctx, q, 0, fields.TaxID); err != nil {
+		if holder, held, err := taxIDHolder(ctx, q, uuid.Nil(), fields.TaxID); err != nil {
 			return err
 		} else if held {
 			return errTaxIDHeld(holder, opCreate)
 		}
-		confirmed, err := resolveMatches(ctx, q, 0, model.ContactMatchKeys(contacts), in.ConfirmedDistinct)
+		confirmed, err := resolveMatches(ctx, q, uuid.Nil(), model.ContactMatchKeys(contacts), in.ConfirmedDistinct)
 		if err != nil {
 			return err
 		}
 		now := s.d.Now().UTC()
 		row, err := q.CreateProspect(ctx, store.CreateProspectParams{
+			ProspectID:  s.d.NewID(),
 			DisplayName: fields.DisplayName, VendorType: string(fields.VendorType), OutreachStatus: string(fields.OutreachStatus),
 			TaxID: fields.TaxID, Category: fields.Category, Region: fields.Region,
 			ProductSummary: fields.ProductSummary, Positioning: fields.Positioning, ResearchSummary: fields.ResearchSummary,
@@ -179,8 +183,8 @@ func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([
 		tier      model.ProspectMatchTier
 		matchedOn []model.MatchReason
 	}
-	byID := map[int64]*found{}
-	note := func(id int64, tier model.ProspectMatchTier, on model.MatchReason) {
+	byID := map[uuid.UUID]*found{}
+	note := func(id uuid.UUID, tier model.ProspectMatchTier, on model.MatchReason) {
 		f := byID[id]
 		if f == nil {
 			f = &found{tier: tier}
@@ -201,7 +205,7 @@ func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([
 			note(holder.ProspectID, model.MatchTaxID, model.ReasonTaxID)
 		}
 	}
-	holders, err := sharedHolders(ctx, q, 0, model.ContactMatchKeys(in.Contacts))
+	holders, err := sharedHolders(ctx, q, uuid.Nil(), model.ContactMatchKeys(in.Contacts))
 	if err != nil {
 		return nil, err
 	}
@@ -218,7 +222,7 @@ func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([
 			note(row.ProspectID, model.MatchName, model.ReasonName)
 		}
 	}
-	ids := make([]int64, 0, len(byID))
+	ids := make([]uuid.UUID, 0, len(byID))
 	for id := range byID {
 		ids = append(ids, id)
 	}
@@ -246,8 +250,8 @@ func tierRank(t model.ProspectMatchTier) int {
 	return 2
 }
 
-func (s *Service) Get(ctx context.Context, id int64) (model.Prospect, error) {
-	if err := model.Positive(id); err != nil {
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (model.Prospect, error) {
+	if err := model.NonNil(id); err != nil {
 		return model.Prospect{}, err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
@@ -311,7 +315,7 @@ type updatePlan struct {
 	contactsChanged   bool
 	categories        []string
 	categoriesChanged bool
-	confirmed         []int64
+	confirmed         []uuid.UUID
 	noop              bool
 }
 
@@ -362,10 +366,10 @@ func planUpdate(ctx context.Context, q *store.Queries, row store.ProspectProspec
 }
 
 func (s *Service) Update(ctx context.Context, in model.UpdateProspectInput) (model.Prospect, error) {
-	if err := model.Positive(in.ProspectID, in.AdminID); err != nil {
+	if err := cmp.Or(model.NonNil(in.ProspectID), model.Positive(in.AdminID)); err != nil {
 		return model.Prospect{}, err
 	}
-	if err := model.Positive(in.ConfirmedDistinct...); err != nil {
+	if err := model.NonNil(in.ConfirmedDistinct...); err != nil {
 		return model.Prospect{}, err
 	}
 	if in.ExpectedVersion <= 0 {
@@ -462,8 +466,8 @@ func (s *Service) Update(ctx context.Context, in model.UpdateProspectInput) (mod
 	return out, nil
 }
 
-func lockOne(ctx context.Context, q *store.Queries, id int64) (store.ProspectProspect, error) {
-	rows, err := q.LockProspects(ctx, []int64{id})
+func lockOne(ctx context.Context, q *store.Queries, id uuid.UUID) (store.ProspectProspect, error) {
+	rows, err := q.LockProspects(ctx, []uuid.UUID{id})
 	if err != nil {
 		return store.ProspectProspect{}, err
 	}

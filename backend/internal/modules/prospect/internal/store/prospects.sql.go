@@ -19,7 +19,7 @@ ON CONFLICT DO NOTHING
 `
 
 type AddProspectCategoriesParams struct {
-	ProspectID  int64
+	ProspectID  uuid.UUID
 	CategoryIds []string
 }
 
@@ -30,13 +30,13 @@ func (q *Queries) AddProspectCategories(ctx context.Context, arg AddProspectCate
 
 const addProspectContacts = `-- name: AddProspectContacts :exec
 INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
-SELECT $1::bigint, ($2::text[])[i], ($3::text[])[i],
+SELECT $1::uuid, ($2::text[])[i], ($3::text[])[i],
        NULLIF(($4::text[])[i], ''), ($5::boolean[])[i]
 FROM generate_series(1, cardinality($2::text[])) AS i
 `
 
 type AddProspectContactsParams struct {
-	ProspectID int64
+	ProspectID uuid.UUID
 	Kinds      []string
 	Values     []string
 	MatchKeys  []string
@@ -69,10 +69,10 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type ArchiveMergedLoserParams struct {
-	WinnerID *int64
+	WinnerID *uuid.UUID
 	AdminID  *int64
 	Now      time.Time
-	LoserID  int64
+	LoserID  uuid.UUID
 }
 
 func (q *Queries) ArchiveMergedLoser(ctx context.Context, arg ArchiveMergedLoserParams) (ProspectProspect, error) {
@@ -131,7 +131,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 type ArchiveProspectParams struct {
 	AdminID    *int64
 	Now        time.Time
-	ProspectID int64
+	ProspectID uuid.UUID
 }
 
 func (q *Queries) ArchiveProspect(ctx context.Context, arg ArchiveProspectParams) (ProspectProspect, error) {
@@ -184,7 +184,7 @@ type CarryProspectTaxIDParams struct {
 	TaxID    *string
 	AdminID  *int64
 	Now      time.Time
-	WinnerID int64
+	WinnerID uuid.UUID
 }
 
 func (q *Queries) CarryProspectTaxID(ctx context.Context, arg CarryProspectTaxIDParams) (ProspectProspect, error) {
@@ -256,7 +256,7 @@ const clearProspectCategories = `-- name: ClearProspectCategories :exec
 DELETE FROM prospect.prospect_categories WHERE prospect_id = $1
 `
 
-func (q *Queries) ClearProspectCategories(ctx context.Context, prospectID int64) error {
+func (q *Queries) ClearProspectCategories(ctx context.Context, prospectID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearProspectCategories, prospectID)
 	return err
 }
@@ -265,23 +265,23 @@ const clearProspectContacts = `-- name: ClearProspectContacts :exec
 DELETE FROM prospect.prospect_contacts WHERE prospect_id = $1
 `
 
-func (q *Queries) ClearProspectContacts(ctx context.Context, prospectID int64) error {
+func (q *Queries) ClearProspectContacts(ctx context.Context, prospectID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, clearProspectContacts, prospectID)
 	return err
 }
 
 const confirmDistinctProspects = `-- name: ConfirmDistinctProspects :exec
 INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
-SELECT LEAST($1::bigint, o.id), GREATEST($1::bigint, o.id), $2, $3
-FROM unnest($4::bigint[]) AS o (id)
+SELECT LEAST($1::uuid, o.id), GREATEST($1::uuid, o.id), $2, $3
+FROM unnest($4::uuid[]) AS o (id)
 ON CONFLICT DO NOTHING
 `
 
 type ConfirmDistinctProspectsParams struct {
-	ProspectID int64
+	ProspectID uuid.UUID
 	AdminID    int64
 	Now        time.Time
-	Others     []int64
+	Others     []uuid.UUID
 }
 
 func (q *Queries) ConfirmDistinctProspects(ctx context.Context, arg ConfirmDistinctProspectsParams) error {
@@ -311,7 +311,7 @@ type ConvertProspectParams struct {
 	StoreID    *int64
 	Now        *time.Time
 	AdminID    *int64
-	ProspectID int64
+	ProspectID uuid.UUID
 }
 
 func (q *Queries) ConvertProspect(ctx context.Context, arg ConvertProspectParams) (ProspectProspect, error) {
@@ -362,8 +362,8 @@ ON CONFLICT DO NOTHING
 `
 
 type CopyProspectCategoriesParams struct {
-	WinnerID int64
-	LoserID  int64
+	WinnerID uuid.UUID
+	LoserID  uuid.UUID
 }
 
 func (q *Queries) CopyProspectCategories(ctx context.Context, arg CopyProspectCategoriesParams) error {
@@ -373,20 +373,21 @@ func (q *Queries) CopyProspectCategories(ctx context.Context, arg CopyProspectCa
 
 const createProspect = `-- name: CreateProspect :one
 INSERT INTO prospect.prospects (
-    display_name, vendor_type, outreach_status, tax_id,
+    prospect_id, display_name, vendor_type, outreach_status, tax_id,
     category, region, product_summary, positioning, research_summary, priority_letter, priority_stars,
     created_by_admin_id, updated_by_admin_id, created_at, updated_at
 )
 VALUES (
-    $1, $2, $3, $4,
-    $5, $6, $7, $8, $9,
-    $10, $11,
-    $12, $12, $13, $13
+    $1, $2, $3, $4, $5,
+    $6, $7, $8, $9, $10,
+    $11, $12,
+    $13, $13, $14, $14
 )
 RETURNING prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at
 `
 
 type CreateProspectParams struct {
+	ProspectID      uuid.UUID
 	DisplayName     string
 	VendorType      string
 	OutreachStatus  string
@@ -404,6 +405,7 @@ type CreateProspectParams struct {
 
 func (q *Queries) CreateProspect(ctx context.Context, arg CreateProspectParams) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, createProspect,
+		arg.ProspectID,
 		arg.DisplayName,
 		arg.VendorType,
 		arg.OutreachStatus,
@@ -456,7 +458,7 @@ const deleteDistinctPairsOf = `-- name: DeleteDistinctPairsOf :exec
 DELETE FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1 OR high_prospect_id = $1
 `
 
-func (q *Queries) DeleteDistinctPairsOf(ctx context.Context, lowProspectID int64) error {
+func (q *Queries) DeleteDistinctPairsOf(ctx context.Context, lowProspectID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteDistinctPairsOf, lowProspectID)
 	return err
 }
@@ -486,17 +488,20 @@ JOIN prospect.prospects b ON b.prospect_id = c.right_id
 WHERE NOT EXISTS (
     SELECT 1 FROM prospect.prospect_distinct_pairs d WHERE d.low_prospect_id = c.left_id AND d.high_prospect_id = c.right_id)
   AND (
-    $1::bigint IS NULL OR
-    (c.left_id, c.right_id) > ($1::bigint, $2::bigint)
+    $1::uuid IS NULL OR
+    (a.created_at, c.left_id, b.created_at, c.right_id) >
+    ($2::timestamptz, $1::uuid, $3::timestamptz, $4::uuid)
   )
-ORDER BY c.left_id, c.right_id
-LIMIT $3
+ORDER BY a.created_at, c.left_id, b.created_at, c.right_id
+LIMIT $5
 `
 
 type DuplicateProspectPairsParams struct {
-	AfterLeftID  *int64
-	AfterRightID *int64
-	PageSize     int32
+	AfterLeftID         *uuid.UUID
+	AfterLeftCreatedAt  *time.Time
+	AfterRightCreatedAt *time.Time
+	AfterRightID        *uuid.UUID
+	PageSize            int32
 }
 
 type DuplicateProspectPairsRow struct {
@@ -506,7 +511,13 @@ type DuplicateProspectPairsRow struct {
 }
 
 func (q *Queries) DuplicateProspectPairs(ctx context.Context, arg DuplicateProspectPairsParams) ([]DuplicateProspectPairsRow, error) {
-	rows, err := q.db.Query(ctx, duplicateProspectPairs, arg.AfterLeftID, arg.AfterRightID, arg.PageSize)
+	rows, err := q.db.Query(ctx, duplicateProspectPairs,
+		arg.AfterLeftID,
+		arg.AfterLeftCreatedAt,
+		arg.AfterRightCreatedAt,
+		arg.AfterRightID,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +607,7 @@ FROM (
 WHERE c.prospect_id = $1 AND c.kind = pick.kind AND c.value = pick.value
 `
 
-func (q *Queries) EnsureProspectPrimaries(ctx context.Context, prospectID int64) error {
+func (q *Queries) EnsureProspectPrimaries(ctx context.Context, prospectID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, ensureProspectPrimaries, prospectID)
 	return err
 }
@@ -616,7 +627,7 @@ WHERE (CASE WHEN $1::text IS NULL THEN status = 'ACTIVE' ELSE status = $1::text 
        research_summary ILIKE $6::text ESCAPE '\')
   AND (
     $7::timestamptz IS NULL OR
-    (updated_at, prospect_id) < ($7::timestamptz, $8::bigint)
+    (updated_at, prospect_id) < ($7::timestamptz, $8::uuid)
   )
 ORDER BY updated_at DESC, prospect_id DESC
 LIMIT $9
@@ -630,7 +641,7 @@ type ListProspectsParams struct {
 	Region         *string
 	KeywordPattern *string
 	AfterUpdatedAt *time.Time
-	AfterID        *int64
+	AfterID        *uuid.UUID
 	PageSize       int32
 }
 
@@ -698,7 +709,7 @@ SELECT prospect_id, status FROM prospect.prospects WHERE tax_id = $1 AND live
 `
 
 type LiveProspectByTaxIDRow struct {
-	ProspectID int64
+	ProspectID uuid.UUID
 	Status     string
 }
 
@@ -719,10 +730,10 @@ func (q *Queries) LockProspectTaxID(ctx context.Context, taxID string) error {
 }
 
 const lockProspects = `-- name: LockProspects :many
-SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = ANY($1::bigint[]) ORDER BY prospect_id FOR NO KEY UPDATE
+SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = ANY($1::uuid[]) ORDER BY prospect_id FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockProspects(ctx context.Context, prospectIds []int64) ([]ProspectProspect, error) {
+func (q *Queries) LockProspects(ctx context.Context, prospectIds []uuid.UUID) ([]ProspectProspect, error) {
 	rows, err := q.db.Query(ctx, lockProspects, prospectIds)
 	if err != nil {
 		return nil, err
@@ -773,13 +784,13 @@ func (q *Queries) LockProspects(ctx context.Context, prospectIds []int64) ([]Pro
 
 const markDistinctPair = `-- name: MarkDistinctPair :exec
 INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
-VALUES (LEAST($1::bigint, $2::bigint), GREATEST($1::bigint, $2::bigint), $3, $4)
+VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid), $3, $4)
 ON CONFLICT DO NOTHING
 `
 
 type MarkDistinctPairParams struct {
-	FirstID  int64
-	SecondID int64
+	FirstID  uuid.UUID
+	SecondID uuid.UUID
 	AdminID  int64
 	Now      time.Time
 }
@@ -798,7 +809,7 @@ const prospectByID = `-- name: ProspectByID :one
 SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = $1
 `
 
-func (q *Queries) ProspectByID(ctx context.Context, prospectID int64) (ProspectProspect, error) {
+func (q *Queries) ProspectByID(ctx context.Context, prospectID uuid.UUID) (ProspectProspect, error) {
 	row := q.db.QueryRow(ctx, prospectByID, prospectID)
 	var i ProspectProspect
 	err := row.Scan(
@@ -838,7 +849,7 @@ const prospectCategories = `-- name: ProspectCategories :many
 SELECT category_id FROM prospect.prospect_categories WHERE prospect_id = $1 ORDER BY category_id
 `
 
-func (q *Queries) ProspectCategories(ctx context.Context, prospectID int64) ([]string, error) {
+func (q *Queries) ProspectCategories(ctx context.Context, prospectID uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, prospectCategories, prospectID)
 	if err != nil {
 		return nil, err
@@ -868,7 +879,7 @@ type ProspectContactsRow struct {
 	IsPrimary bool
 }
 
-func (q *Queries) ProspectContacts(ctx context.Context, prospectID int64) ([]ProspectContactsRow, error) {
+func (q *Queries) ProspectContacts(ctx context.Context, prospectID uuid.UUID) ([]ProspectContactsRow, error) {
 	rows, err := q.db.Query(ctx, prospectContacts, prospectID)
 	if err != nil {
 		return nil, err
@@ -889,10 +900,10 @@ func (q *Queries) ProspectContacts(ctx context.Context, prospectID int64) ([]Pro
 }
 
 const prospectsByIDs = `-- name: ProspectsByIDs :many
-SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = ANY($1::bigint[]) ORDER BY prospect_id
+SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects WHERE prospect_id = ANY($1::uuid[]) ORDER BY created_at, prospect_id
 `
 
-func (q *Queries) ProspectsByIDs(ctx context.Context, prospectIds []int64) ([]ProspectProspect, error) {
+func (q *Queries) ProspectsByIDs(ctx context.Context, prospectIds []uuid.UUID) ([]ProspectProspect, error) {
 	rows, err := q.db.Query(ctx, prospectsByIDs, prospectIds)
 	if err != nil {
 		return nil, err
@@ -944,7 +955,7 @@ func (q *Queries) ProspectsByIDs(ctx context.Context, prospectIds []int64) ([]Pr
 const prospectsByName = `-- name: ProspectsByName :many
 SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects
 WHERE status = 'ACTIVE' AND lower(display_name) = lower($1::text)
-ORDER BY prospect_id
+ORDER BY created_at, prospect_id
 LIMIT 20
 `
 
@@ -999,18 +1010,30 @@ func (q *Queries) ProspectsByName(ctx context.Context, displayName string) ([]Pr
 
 const prospectsWithTaxID = `-- name: ProspectsWithTaxID :many
 SELECT prospect_id, version, display_name, vendor_type, status, outreach_status, live, tax_id, converted_store_id, converted_at, merged_into, category, region, product_summary, positioning, research_summary, priority_letter, priority_stars, logo_key, logo_asset_id, logo_source_url, cover_key, cover_asset_id, cover_source_url, created_by_admin_id, updated_by_admin_id, created_at, updated_at FROM prospect.prospects
-WHERE status = 'ACTIVE' AND tax_id IS NOT NULL AND prospect_id >= $1::bigint
-ORDER BY prospect_id
-LIMIT $2
+WHERE status = 'ACTIVE' AND tax_id IS NOT NULL
+  AND (
+    $1::timestamptz IS NULL OR
+    (created_at, prospect_id) > ($1::timestamptz, $2::uuid) OR
+    ($3::boolean AND prospect_id = $2::uuid)
+  )
+ORDER BY created_at, prospect_id
+LIMIT $4
 `
 
 type ProspectsWithTaxIDParams struct {
-	FromID   int64
-	RowLimit int32
+	FromCreatedAt *time.Time
+	FromID        *uuid.UUID
+	IncludeFrom   bool
+	RowLimit      int32
 }
 
 func (q *Queries) ProspectsWithTaxID(ctx context.Context, arg ProspectsWithTaxIDParams) ([]ProspectProspect, error) {
-	rows, err := q.db.Query(ctx, prospectsWithTaxID, arg.FromID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, prospectsWithTaxID,
+		arg.FromCreatedAt,
+		arg.FromID,
+		arg.IncludeFrom,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1060,20 +1083,20 @@ func (q *Queries) ProspectsWithTaxID(ctx context.Context, arg ProspectsWithTaxID
 
 const repointDistinctPairs = `-- name: RepointDistinctPairs :exec
 INSERT INTO prospect.prospect_distinct_pairs (low_prospect_id, high_prospect_id, confirmed_by_admin_id, confirmed_at)
-SELECT LEAST($1::bigint, m.other_id), GREATEST($1::bigint, m.other_id), m.confirmed_by_admin_id, m.confirmed_at
+SELECT LEAST($1::uuid, m.other_id), GREATEST($1::uuid, m.other_id), m.confirmed_by_admin_id, m.confirmed_at
 FROM (
-    SELECT CASE WHEN low_prospect_id = $2::bigint THEN high_prospect_id ELSE low_prospect_id END AS other_id,
+    SELECT CASE WHEN low_prospect_id = $2::uuid THEN high_prospect_id ELSE low_prospect_id END AS other_id,
            confirmed_by_admin_id, confirmed_at
     FROM prospect.prospect_distinct_pairs
-    WHERE low_prospect_id = $2::bigint OR high_prospect_id = $2::bigint
+    WHERE low_prospect_id = $2::uuid OR high_prospect_id = $2::uuid
 ) m
-WHERE m.other_id <> $1::bigint
+WHERE m.other_id <> $1::uuid
 ON CONFLICT DO NOTHING
 `
 
 type RepointDistinctPairsParams struct {
-	WinnerID int64
-	LoserID  int64
+	WinnerID uuid.UUID
+	LoserID  uuid.UUID
 }
 
 func (q *Queries) RepointDistinctPairs(ctx context.Context, arg RepointDistinctPairsParams) error {
@@ -1086,8 +1109,8 @@ UPDATE prospect.prospects SET merged_into = $1 WHERE merged_into = $2
 `
 
 type RepointMergedProspectsParams struct {
-	WinnerID *int64
-	LoserID  *int64
+	WinnerID *uuid.UUID
+	LoserID  *uuid.UUID
 }
 
 func (q *Queries) RepointMergedProspects(ctx context.Context, arg RepointMergedProspectsParams) error {
@@ -1108,7 +1131,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 type RestoreProspectParams struct {
 	AdminID    *int64
 	Now        time.Time
-	ProspectID int64
+	ProspectID uuid.UUID
 }
 
 func (q *Queries) RestoreProspect(ctx context.Context, arg RestoreProspectParams) (ProspectProspect, error) {
@@ -1151,21 +1174,21 @@ const sharedKeyHolders = `-- name: SharedKeyHolders :many
 SELECT DISTINCT c.prospect_id, c.match_key::text AS match_key
 FROM prospect.prospect_contacts c
 JOIN prospect.prospects p ON p.prospect_id = c.prospect_id AND p.live
-WHERE c.prospect_id <> $1::bigint
+WHERE c.prospect_id <> $1::uuid
   AND c.match_key = ANY($2::text[])
   AND NOT EXISTS (
       SELECT 1 FROM prospect.prospect_distinct_pairs d
-      WHERE d.low_prospect_id = LEAST(c.prospect_id, $1::bigint) AND d.high_prospect_id = GREATEST(c.prospect_id, $1::bigint))
+      WHERE d.low_prospect_id = LEAST(c.prospect_id, $1::uuid) AND d.high_prospect_id = GREATEST(c.prospect_id, $1::uuid))
 ORDER BY c.prospect_id, match_key
 `
 
 type SharedKeyHoldersParams struct {
-	SelfID int64
+	SelfID uuid.UUID
 	Keys   []string
 }
 
 type SharedKeyHoldersRow struct {
-	ProspectID int64
+	ProspectID uuid.UUID
 	MatchKey   string
 }
 
@@ -1199,7 +1222,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 type TouchProspectParams struct {
 	AdminID    *int64
 	Now        time.Time
-	ProspectID int64
+	ProspectID uuid.UUID
 }
 
 func (q *Queries) TouchProspect(ctx context.Context, arg TouchProspectParams) (ProspectProspect, error) {
@@ -1240,19 +1263,19 @@ func (q *Queries) TouchProspect(ctx context.Context, arg TouchProspectParams) (P
 
 const unionProspectContacts = `-- name: UnionProspectContacts :exec
 INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary)
-SELECT $1::bigint, c.kind, c.value, c.match_key,
-       c.is_primary AND NOT EXISTS (SELECT 1 FROM prospect.prospect_contacts w WHERE w.prospect_id = $1::bigint AND w.kind = c.kind)
+SELECT $1::uuid, c.kind, c.value, c.match_key,
+       c.is_primary AND NOT EXISTS (SELECT 1 FROM prospect.prospect_contacts w WHERE w.prospect_id = $1::uuid AND w.kind = c.kind)
 FROM prospect.prospect_contacts c
-WHERE c.prospect_id = $2::bigint
+WHERE c.prospect_id = $2::uuid
   AND NOT EXISTS (
       SELECT 1 FROM prospect.prospect_contacts w
-      WHERE w.prospect_id = $1::bigint
+      WHERE w.prospect_id = $1::uuid
         AND ((c.match_key IS NOT NULL AND w.match_key = c.match_key) OR (w.kind = c.kind AND w.value = c.value)))
 `
 
 type UnionProspectContactsParams struct {
-	WinnerID int64
-	LoserID  int64
+	WinnerID uuid.UUID
+	LoserID  uuid.UUID
 }
 
 func (q *Queries) UnionProspectContacts(ctx context.Context, arg UnionProspectContactsParams) error {
@@ -1308,7 +1331,7 @@ type UpdateProspectParams struct {
 	CoverSourceUrl  *string
 	AdminID         *int64
 	Now             time.Time
-	ProspectID      int64
+	ProspectID      uuid.UUID
 	ExpectedVersion int64
 }
 

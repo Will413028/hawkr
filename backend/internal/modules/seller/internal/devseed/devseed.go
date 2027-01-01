@@ -33,6 +33,7 @@ type Store struct {
 }
 
 type Deps struct {
+	NewID  func() uuid.UUID
 	DB     *db.DB
 	KYC    *kyc.Service
 	Events *events.Bus
@@ -469,10 +470,10 @@ func (s *Service) seedOne(ctx context.Context, q *store.Queries, st Store, now t
 	if err != nil {
 		return err
 	}
-	if err := agreement.Record(ctx, q, st.StoreID, st.AccountID, current(model.ApplyAgreements), now, agreement.Subject{}, agreement.Source{}); err != nil {
+	if err := agreement.Record(ctx, q, s.d.NewID, st.StoreID, st.AccountID, current(model.ApplyAgreements), now, agreement.Subject{}, agreement.Source{}); err != nil {
 		return err
 	}
-	if err := agreement.Record(ctx, q, st.StoreID, st.AccountID, current(model.SubmitKYCAgreements), now, agreement.Subject{SubmissionReviewID: &submitID}, agreement.Source{}); err != nil {
+	if err := agreement.Record(ctx, q, s.d.NewID, st.StoreID, st.AccountID, current(model.SubmitKYCAgreements), now, agreement.Subject{SubmissionReviewID: &submitID}, agreement.Source{}); err != nil {
 		return err
 	}
 	return nil

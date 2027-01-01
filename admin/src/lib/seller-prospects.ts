@@ -567,14 +567,18 @@ export function previewRequest(
 	};
 }
 
-export function compareIds(a: string, b: string): number {
-	const x = BigInt(a);
-	const y = BigInt(b);
-	return x < y ? -1 : x > y ? 1 : 0;
+export function compareByCreation(a: Prospect, b: Prospect): number {
+	const seconds = Number(
+		(a.createTime?.seconds ?? BigInt(0)) - (b.createTime?.seconds ?? BigInt(0)),
+	);
+	const nanos = (a.createTime?.nanos ?? 0) - (b.createTime?.nanos ?? 0);
+	const byTime = Math.sign(seconds || nanos);
+	if (byTime !== 0) return byTime;
+	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-export function sortIdsNumerically(a: string, b: string): [string, string] {
-	return compareIds(a, b) <= 0 ? [a, b] : [b, a];
+export function idsByCreation(a: Prospect, b: Prospect): [string, string] {
+	return compareByCreation(a, b) <= 0 ? [a.id, b.id] : [b.id, a.id];
 }
 
 export function profileCompleteness(prospect: Prospect): number {
@@ -600,5 +604,5 @@ export function defaultWinnerId(
 	if (preferredId === left.id || preferredId === right.id) return preferredId;
 	const diff = profileCompleteness(right) - profileCompleteness(left);
 	if (diff !== 0) return diff > 0 ? right.id : left.id;
-	return compareIds(left.id, right.id) <= 0 ? left.id : right.id;
+	return compareByCreation(left, right) <= 0 ? left.id : right.id;
 }

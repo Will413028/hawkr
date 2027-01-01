@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -33,5 +34,5 @@ func TestBlockingYourselfAnswersInTheRequestLocale(t *testing.T) {
 }
 
 func unbackedModule() *Module {
-	return New(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now})
+	return New(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), NewID: uuid.NewV7, Now: time.Now})
 }

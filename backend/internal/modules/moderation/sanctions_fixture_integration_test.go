@@ -351,9 +351,9 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
 	registry, err := sellerfixture.NewRegistry()
 	must(t, err)
-	buyers := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log})
+	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log})
 	f.buyer = buyers
-	sellers := seller.New(seller.Deps{
+	sellers := seller.New(seller.Deps{NewID: uuid.NewV7,
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
 		DB:           d, Events: f.bus, Jobs: river, Identity: f.identity, Media: f.probe.Module, Buyer: buyers, KYCMAC: mac, Payment: f.payments, Registry: registry,
 		Now: clock, Logger: log, Audit: audit,

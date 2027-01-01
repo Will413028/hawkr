@@ -155,7 +155,7 @@ func TestMissingAddressNamesCorrectEntity(t *testing.T) {
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
 	input := addressInput(buyer.BuyerID)
-	input.AddressID = 999999
+	input.AddressID = uuid.NewV7()
 	input.ExpectedVersion = 1
 	checks := []func() error{
 		func() error { _, err := fixture.module.GetAddress(ctx, buyer.BuyerID, input.AddressID); return err },

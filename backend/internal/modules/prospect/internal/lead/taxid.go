@@ -27,15 +27,16 @@ func (s *Service) TaxIDMatches(ctx context.Context, pageSize int32, after *model
 
 func (s *Service) scanTaxIDMatches(ctx context.Context, size int, after *model.TaxIDMatchCursor) (model.TaxIDMatchPage, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	var from int64
+	var from store.ProspectsWithTaxIDParams
 	if after != nil {
-		from = after.ProspectID
+		from = store.ProspectsWithTaxIDParams{FromCreatedAt: &after.CreatedAt, FromID: &after.ProspectID, IncludeFrom: true}
 	}
 	var items []model.TaxIDMatch
 	var next *model.TaxIDMatchCursor
 	for {
 		limit := s.taxIDBatch
-		rows, err := q.ProspectsWithTaxID(ctx, store.ProspectsWithTaxIDParams{FromID: from, RowLimit: limit + 1})
+		from.RowLimit = limit + 1
+		rows, err := q.ProspectsWithTaxID(ctx, from)
 		if err != nil {
 			return model.TaxIDMatchPage{}, err
 		}
@@ -51,13 +52,14 @@ func (s *Service) scanTaxIDMatches(ctx context.Context, size int, after *model.T
 		if len(items) > size {
 			items = items[:size]
 			last := items[size-1]
-			next = &model.TaxIDMatchCursor{ProspectID: last.Prospect.ID, StoreID: last.StoreID}
+			next = &model.TaxIDMatchCursor{CreatedAt: last.Prospect.CreatedAt, ProspectID: last.Prospect.ID, StoreID: last.StoreID}
 			break
 		}
 		if !more {
 			break
 		}
-		from = rows[len(rows)-1].ProspectID + 1
+		last := rows[len(rows)-1]
+		from = store.ProspectsWithTaxIDParams{FromCreatedAt: &last.CreatedAt, FromID: &last.ProspectID}
 	}
 	return model.TaxIDMatchPage{Items: items, Next: next}, nil
 }

@@ -3,7 +3,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA prospect;
 
 CREATE TABLE prospect.prospects (
-    prospect_id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    prospect_id             UUID PRIMARY KEY,
     version                 BIGINT NOT NULL DEFAULT 1,
     display_name            TEXT NOT NULL,
     vendor_type             TEXT NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE prospect.prospects (
     tax_id                  TEXT,
     converted_store_id      BIGINT,
     converted_at            TIMESTAMPTZ,
-    merged_into             BIGINT REFERENCES prospect.prospects (prospect_id),
+    merged_into             UUID REFERENCES prospect.prospects (prospect_id),
     category                TEXT,
     region                  TEXT,
     product_summary         TEXT,
@@ -58,11 +58,12 @@ CREATE TABLE prospect.prospects (
 CREATE UNIQUE INDEX prospects_tax_id ON prospect.prospects (tax_id) WHERE tax_id IS NOT NULL AND live;
 CREATE UNIQUE INDEX prospects_converted_store ON prospect.prospects (converted_store_id) WHERE converted_store_id IS NOT NULL;
 CREATE INDEX prospects_list ON prospect.prospects (updated_at DESC, prospect_id DESC);
-CREATE INDEX prospects_active_name ON prospect.prospects (lower(display_name), prospect_id) WHERE status = 'ACTIVE';
+CREATE INDEX prospects_active_name ON prospect.prospects (lower(display_name), created_at, prospect_id) WHERE status = 'ACTIVE';
+CREATE INDEX prospects_tax_id_scan ON prospect.prospects (created_at, prospect_id) WHERE status = 'ACTIVE' AND tax_id IS NOT NULL;
 CREATE INDEX prospects_merged_into ON prospect.prospects (merged_into) WHERE merged_into IS NOT NULL;
 
 CREATE TABLE prospect.prospect_contacts (
-    prospect_id    BIGINT NOT NULL REFERENCES prospect.prospects (prospect_id),
+    prospect_id    UUID NOT NULL REFERENCES prospect.prospects (prospect_id),
     kind           TEXT NOT NULL,
     value          TEXT NOT NULL,
     match_key      TEXT,
@@ -90,8 +91,8 @@ CREATE TABLE prospect.prospect_contacts (
 CREATE INDEX prospect_contacts_match_key ON prospect.prospect_contacts (match_key, prospect_id) WHERE match_key IS NOT NULL;
 
 CREATE TABLE prospect.prospect_distinct_pairs (
-    low_prospect_id       BIGINT NOT NULL REFERENCES prospect.prospects (prospect_id),
-    high_prospect_id      BIGINT NOT NULL REFERENCES prospect.prospects (prospect_id),
+    low_prospect_id       UUID NOT NULL REFERENCES prospect.prospects (prospect_id),
+    high_prospect_id      UUID NOT NULL REFERENCES prospect.prospects (prospect_id),
     confirmed_by_admin_id BIGINT NOT NULL,
     confirmed_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (low_prospect_id, high_prospect_id),
@@ -101,7 +102,7 @@ CREATE TABLE prospect.prospect_distinct_pairs (
 CREATE INDEX prospect_distinct_pairs_high ON prospect.prospect_distinct_pairs (high_prospect_id);
 
 CREATE TABLE prospect.prospect_categories (
-    prospect_id BIGINT NOT NULL REFERENCES prospect.prospects (prospect_id),
+    prospect_id UUID NOT NULL REFERENCES prospect.prospects (prospect_id),
     category_id TEXT NOT NULL,
     PRIMARY KEY (prospect_id, category_id),
     CONSTRAINT prospect_categories_category_check CHECK (char_length(category_id) BETWEEN 1 AND 64)

@@ -31,6 +31,7 @@ type Identity interface {
 }
 
 type Deps struct {
+	NewID  func() uuid.UUID
 	DB     *db.DB
 	Events *events.Bus
 	Jobs   jobs.ReportingEnqueuer
@@ -353,7 +354,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 		if err != nil {
 			return err
 		}
-		if err := agreement.Record(ctx, q, row.StoreID, locked.AccountID, in.AcceptedAgreements, now, agreement.Subject{SubmissionReviewID: &review.ReviewID},
+		if err := agreement.Record(ctx, q, s.d.NewID, row.StoreID, locked.AccountID, in.AcceptedAgreements, now, agreement.Subject{SubmissionReviewID: &review.ReviewID},
 			agreement.Source{ClientIP: in.ClientIP, UserAgent: in.UserAgent}); err != nil {
 			return err
 		}

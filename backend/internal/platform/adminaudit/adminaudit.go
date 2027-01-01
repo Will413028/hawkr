@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"regexp"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -51,7 +52,7 @@ type Entry struct {
 }
 
 type Record struct {
-	ID         int64
+	ID         uuid.UUID
 	OccurredAt time.Time
 	AdminID    int64
 	Action     string

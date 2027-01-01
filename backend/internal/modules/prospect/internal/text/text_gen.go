@@ -54,11 +54,11 @@ func ConvertedStatusManual() uitext.Message {
 }
 
 type DistinctActiveOnlyArgs struct {
-	Id int
+	Name string
 }
 
 func DistinctActiveOnly(a DistinctActiveOnlyArgs) uitext.Message {
-	return uitext.CatalogMessage("prospect.distinct_active_only", uitext.ZhTW, "只有進行中的業者可以標記，業者 "+strconv.Itoa(a.Id)+" 不是進行中")
+	return uitext.CatalogMessage("prospect.distinct_active_only", uitext.ZhTW, "只有進行中的業者可以標記，業者「"+a.Name+"」不是進行中")
 }
 
 func DistinctSelf() uitext.Message {
@@ -79,11 +79,11 @@ func ImageRequired() uitext.Message {
 }
 
 type MergeActiveOnlyArgs struct {
-	Id int
+	Name string
 }
 
 func MergeActiveOnly(a MergeActiveOnlyArgs) uitext.Message {
-	return uitext.CatalogMessage("prospect.merge_active_only", uitext.ZhTW, "業者 "+strconv.Itoa(a.Id)+" 不是進行中，只有進行中的業者可以合併")
+	return uitext.CatalogMessage("prospect.merge_active_only", uitext.ZhTW, "業者「"+a.Name+"」不是進行中，只有進行中的業者可以合併")
 }
 
 func MergeSelf() uitext.Message {

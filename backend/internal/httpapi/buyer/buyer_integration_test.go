@@ -204,7 +204,7 @@ func setup(t *testing.T) *fixture {
 	if _, err := d.Pool().Exec(ctx, `ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`); err != nil {
 		t.Fatal(err)
 	}
-	m := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
+	m := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, m.OnAccountCreated)
 	_, buyerToken, err := id.DevNewSession(ctx)
 	if err != nil {
@@ -459,7 +459,7 @@ func TestConnectAddressOwnershipAndPaging(t *testing.T) {
 		},
 	} {
 		owned := action(rows[0].GetId())
-		missing := action("999999999")
+		missing := action(uuid.NewV7().String())
 		wantCode(t, owned, connect.CodeNotFound, "")
 		wantCode(t, missing, connect.CodeNotFound, "")
 		if owned.Error() != missing.Error() || errsentence.Of(owned) != errsentence.Of(missing) {

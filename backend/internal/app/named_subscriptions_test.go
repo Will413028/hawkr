@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 
@@ -71,7 +72,7 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 	subscribeAppEvents(&assembly.Modules{
 		Core: assembly.Core{
 			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{},
-			Buyer: &buyer.Module{}, Seller: seller.New(seller.Deps{
+			Buyer: &buyer.Module{}, Seller: seller.New(seller.Deps{NewID: uuid.NewV7,
 				Preservation: &preservation.Module{},
 				DB:           &db.DB{}, Events: bus, Jobs: jobs.NewDiscard(), Identity: &identity.Module{}, Media: &media.Module{}, Buyer: &buyer.Module{}, KYCMAC: &seal.MAC{},
 				Payment: &payment.Module{}, Registry: seller.NewRegistry(&gcis.Client{}), Now: time.Now,

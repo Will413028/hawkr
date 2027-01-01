@@ -51,7 +51,7 @@ func addressProbe(t *testing.T, w *world, call func(who actor, id string, addres
 	receiver := "甲" + nonce()
 	address := w.address(t, a, receiver)
 	return probe{
-		target: address.GetId(), absent: missingNumber,
+		target: address.GetId(), absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return call(b, sent, address) },
 		owner: func(t *testing.T) {
 			if _, err := call(a, address.GetId(), address); err != nil {

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -31,6 +32,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			KYCMAC:       &seal.MAC{},
 			Payment:      &payment.Module{},
 			Registry:     NewRegistry(&gcis.Client{}),
+			NewID:        uuid.NewV7,
 			Now:          time.Now,
 		}
 	}
@@ -46,6 +48,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"KYCMAC":       func(d *Deps) { d.KYCMAC = nil },
 		"Payment":      func(d *Deps) { d.Payment = nil },
 		"Registry":     func(d *Deps) { d.Registry = nil },
+		"NewID":        func(d *Deps) { d.NewID = nil },
 		"Now":          func(d *Deps) { d.Now = nil },
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -1,8 +1,5 @@
 BEGIN;
 
-CREATE TEMP TABLE seed_reserved (max_buyer_id BIGINT NOT NULL) ON COMMIT DROP;
-INSERT INTO seed_reserved VALUES (53099);
-
 CREATE TEMP TABLE seed_accounts (id BIGINT PRIMARY KEY, email TEXT NOT NULL, seller_store_id BIGINT) ON COMMIT DROP;
 INSERT INTO seed_accounts (id, email, seller_store_id) VALUES
   (9,    'seller1@hawkr.test', 1009),
@@ -23,15 +20,15 @@ INSERT INTO seed_buyers (buyer_id, account_id, display_name, phone, gender, city
   (53001, 3001, '陳大偉',       '0933555666', 'MALE',   '臺中市');
 
 CREATE TEMP TABLE seed_addresses (
-  address_id BIGINT PRIMARY KEY, buyer_id BIGINT NOT NULL, receiver_name TEXT NOT NULL, receiver_phone TEXT NOT NULL,
+  address_id UUID PRIMARY KEY, buyer_id BIGINT NOT NULL, receiver_name TEXT NOT NULL, receiver_phone TEXT NOT NULL,
   region_code TEXT NOT NULL, postal_code TEXT NOT NULL, administrative_area TEXT NOT NULL, locality TEXT NOT NULL,
   address_line1 TEXT NOT NULL, is_default BOOLEAN NOT NULL
 ) ON COMMIT DROP;
 INSERT INTO seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default) VALUES
-  (5200101, 52001, '王小明', '0933111222', 'TW', '110', '63000', '63000020', '松仁路100號12樓',      true),
-  (5200102, 52001, '王小明', '0933111222', 'TW', '104', '63000', '63000040', '南京東路三段50號8樓', false),
-  (5200201, 52002, '林美玲', '0933333444', 'TW', '220', '65000', '65000010', '文化路一段200號5樓',  true),
-  (5300101, 53001, '陳大偉', '0933555666', 'TW', '407', '66000', '66000060', '台灣大道四段300號',   true);
+  ('019a0000-0000-7000-8000-000005200101', 52001, '王小明', '0933111222', 'TW', '110', '63000', '63000020', '松仁路100號12樓',      true),
+  ('019a0000-0000-7000-8000-000005200102', 52001, '王小明', '0933111222', 'TW', '104', '63000', '63000040', '南京東路三段50號8樓', false),
+  ('019a0000-0000-7000-8000-000005200201', 52002, '林美玲', '0933333444', 'TW', '220', '65000', '65000010', '文化路一段200號5樓',  true),
+  ('019a0000-0000-7000-8000-000005300101', 53001, '陳大偉', '0933555666', 'TW', '407', '66000', '66000060', '台灣大道四段300號',   true);
 
 SELECT 1 FROM identity.accounts WHERE id IN (SELECT id FROM seed_accounts) ORDER BY id FOR UPDATE;
 SELECT 1 FROM buyer.buyers WHERE buyer_id IN (SELECT buyer_id FROM seed_buyers) OR account_id IN (SELECT id FROM seed_accounts) ORDER BY buyer_id FOR UPDATE;
@@ -131,7 +128,7 @@ SET is_default = false, version = d.version + 1, updated_at = now()
 FROM seed_addresses a
 WHERE a.address_id = d.address_id AND d.is_default AND NOT a.is_default;
 
-INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) OVERRIDING SYSTEM VALUE
+INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at)
 SELECT address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, now(), now() FROM seed_addresses
 ON CONFLICT (address_id) DO UPDATE
 SET receiver_name = EXCLUDED.receiver_name, receiver_phone = EXCLUDED.receiver_phone, region_code = EXCLUDED.region_code,
@@ -150,9 +147,5 @@ FROM (SELECT pg_get_serial_sequence('identity.accounts', 'id') AS seq) q;
 SELECT setval(seq, GREATEST(COALESCE(pg_sequence_last_value(seq::regclass), 0),
   COALESCE((SELECT max(buyer_id) FROM buyer.buyers), 0), 9999))
 FROM (SELECT pg_get_serial_sequence('buyer.buyers', 'buyer_id') AS seq) q;
-SELECT setval(seq, GREATEST(COALESCE(pg_sequence_last_value(seq::regclass), 0),
-  COALESCE((SELECT max(address_id) FROM buyer.shipping_addresses), 0), 9999,
-  (SELECT max_buyer_id * 100 + 99 FROM seed_reserved)))
-FROM (SELECT pg_get_serial_sequence('buyer.shipping_addresses', 'address_id') AS seq) q;
 
 COMMIT;

@@ -52,7 +52,7 @@ func TestABuyerLeavingAfterTheEntryCheckDoesNotWaitAndTheWriteStands(t *testing.
 	bus := events.NewBus()
 	events.Subscribe(bus, f.m.OnBuyerDeleted)
 	now := func() time.Time { return f.now }
-	buyers := buyer.New(buyer.Deps{
+	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7,
 		DB: f.d, Events: bus, Jobs: queue, Now: now, Preservation: preservation.New(preservation.Deps{DB: f.d, Now: now}),
 		Media: media.New(media.Deps{DB: f.d, Jobs: queue, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: now}),
 	})

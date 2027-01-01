@@ -8,7 +8,7 @@
 - 額度週期與預設額度（ADR `2026-09-18-buyer-membership-entitlement-model`）。
 - 業務事件在同一個 transaction 內發布（含進入刪除中時的 `BuyerDeletionRequested`、關閉時的 `BuyerDeleted`、放行清除時的 `BuyerErasable`）；River 清除個資與釋放頭像。
 - 買家不是 identity 的角色：建立與關閉買家都不授予、移除角色，也不自己鎖帳號。
-- buyer_id、address_id 是資料庫發號的 IDENTITY 整數；membership 是 UUIDv7；收藏、追蹤等關聯用複合自然鍵；商品與 SKU 在 catalog，ID 是 UUIDv7（`favorites`、`visit_history`、的 `product_id`，不建跨 schema FK）（ADR `2026-09-25-row-identity-by-data-kind`）。
+- buyer_id 是資料庫發號的 IDENTITY 整數；address_id、membership 是 UUIDv7；收藏、追蹤等關聯用複合自然鍵；商品與 SKU 在 catalog，ID 是 UUIDv7（`favorites`、`visit_history`、的 `product_id`，不建跨 schema FK）（ADR `2026-09-25-row-identity-by-data-kind`）。
 - HTTP 路由屬於 httpapi。
 
 ## 2. 買家的建立與生命週期
@@ -106,6 +106,6 @@ ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買�
 
 ## 11. 已知限制
 
-- buyer_id 與 address_id 是數字 ID，不是 UUID。
+- buyer_id 是數字 ID，address_id 是 UUID。
 - 換圖與關閉都在呼叫者的 transaction 內呼叫 media 的 `Confirm`、`MarkDeleted`（同一個 Postgres）。
 - 預設額度是 placeholder 常數。

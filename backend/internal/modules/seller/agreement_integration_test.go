@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -18,7 +19,7 @@ import (
 )
 
 type acceptanceRow struct {
-	ID                 int64
+	ID                 uuid.UUID
 	Kind, Version      string
 	AccountID          int64
 	AcceptedAt         time.Time
@@ -32,7 +33,7 @@ func (f *fixture) acceptances(t *testing.T, storeID int64) []acceptanceRow {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT acceptance_id, kind, version, account_id, accepted_at, submission_review_id::text, host(client_ip), user_agent, pii_purged_at
-		FROM seller.agreement_acceptances WHERE store_id = $1 ORDER BY acceptance_id`, storeID)
+		FROM seller.agreement_acceptances WHERE store_id = $1 ORDER BY accepted_at, acceptance_id`, storeID)
 	must(t, err)
 	defer rows.Close()
 	var out []acceptanceRow
@@ -314,8 +315,8 @@ func TestAgreementAcceptanceTableConstraints(t *testing.T) {
 	ctx := context.Background()
 	reviews := f.submitReviewIDs(t, s.StoreID)
 	insert := func(kind, version string, review *string, ua *string) error {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.agreement_acceptances (store_id, kind, version, account_id, accepted_at, submission_review_id, user_agent)
-			VALUES ($1, $2, $3, $4, now(), $5::uuid, $6)`, s.StoreID, kind, version, accountID, review, ua)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.agreement_acceptances (acceptance_id, store_id, kind, version, account_id, accepted_at, submission_review_id, user_agent)
+			VALUES (uuidv7(), $1, $2, $3, $4, now(), $5::uuid, $6)`, s.StoreID, kind, version, accountID, review, ua)
 		return err
 	}
 	empty := ""
@@ -430,8 +431,8 @@ func TestAgreementAcceptancesBindExactlyOneSourceByKind(t *testing.T) {
 	review := f.submitReviewIDs(t, s.StoreID)[0]
 	_, err := f.db.Conn(ctx).Exec(ctx, "DELETE FROM seller.agreement_acceptances WHERE store_id = $1 AND kind = 'SELLER_TERMS'", s.StoreID)
 	must(t, err)
-	const insert = `INSERT INTO seller.agreement_acceptances (store_id, kind, version, account_id, accepted_at, submission_review_id)
-		VALUES ($1, $2, 'v', $3, now(), $4::uuid)`
+	const insert = `INSERT INTO seller.agreement_acceptances (acceptance_id, store_id, kind, version, account_id, accepted_at, submission_review_id)
+		VALUES (uuidv7(), $1, $2, 'v', $3, now(), $4::uuid)`
 	for _, c := range []struct {
 		name, kind string
 		review     *string

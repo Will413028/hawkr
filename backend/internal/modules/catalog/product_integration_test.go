@@ -75,7 +75,7 @@ func newProductFixture(t *testing.T) *productFixture {
 	f.bus = events.NewBus()
 	events.Subscribe(f.bus, f.rn.handle)
 	events.SubscribeNamed(f.bus, ContentSubscriber, f.content.contentChanged)
-	f.buyers = buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
+	f.buyers = buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
 	f.m = newModule(f.deps(d, f.media))
 	return f
 }
