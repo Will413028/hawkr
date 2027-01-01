@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -193,3 +194,7 @@ func (s *Service) RemoveHardBounce(ctx context.Context, address string) (bool, e
 	})
 	return removed && err == nil, err
 }
+
+func (Keys) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (Deps) LogValue() slog.Value { return slog.StringValue("***") }

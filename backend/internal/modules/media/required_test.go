@@ -1,6 +1,7 @@
 package media_test
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -16,11 +17,12 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() media.Deps {
 		return media.Deps{
-			DB:    &db.DB{},
-			Jobs:  &jobs.Client{},
-			Store: mediatest.NewMemoryStore().ObjectStore(),
-			NewID: uuid.NewV7,
-			Now:   time.Now,
+			Logger: slog.New(slog.DiscardHandler),
+			DB:     &db.DB{},
+			Jobs:   &jobs.Client{},
+			Store:  mediatest.NewMemoryStore().ObjectStore(),
+			NewID:  uuid.NewV7,
+			Now:    time.Now,
 		}
 	}
 	media.New(complete())

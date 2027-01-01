@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -12,7 +13,7 @@ import (
 
 func TestEnqueueEraseRejectsInvalidParties(t *testing.T) {
 	t.Parallel()
-	s := New(Deps{Preservation: &preservation.Module{}, Parties: unitParties()})
+	s := New(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Parties: unitParties()})
 	for _, c := range []struct {
 		kind model.PartyKind
 		id   int64

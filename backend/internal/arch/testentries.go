@@ -103,7 +103,7 @@ func isModuleObject(t types.Type, platformModules []string) bool {
 	}
 	set := types.NewMethodSet(types.NewPointer(n))
 	for m := range set.Methods() {
-		if m.Obj().Exported() {
+		if m.Obj().Exported() && m.Obj().Name() != "LogValue" {
 			return inModule
 		}
 	}

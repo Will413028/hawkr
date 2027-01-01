@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -424,3 +425,9 @@ func NormalizeLandline(raw string) (string, bool) {
 	p := phone.NormalizeToLocal(raw)
 	return p, phone.Valid(p)
 }
+
+func (KYCApplication) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (KYCAdminApplication) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (KYCDraftInput) LogValue() slog.Value { return slog.StringValue("***") }

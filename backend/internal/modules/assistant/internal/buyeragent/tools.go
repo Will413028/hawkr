@@ -158,7 +158,7 @@ func newTool[In, Out any](d Deps, id model.Tool, name, description string, run f
 	if !ok {
 		return nil, fmt.Errorf("buyeragent：tool %s 不能執行（%T）", name, t)
 	}
-	return &guardedTool{inner: c, id: id, out: d.OnTool}, nil
+	return &guardedTool{inner: c, id: id, out: d.OnTool, log: d.Log}, nil
 }
 
 func (d Deps) myOrdersTool() (*guardedTool, error) {

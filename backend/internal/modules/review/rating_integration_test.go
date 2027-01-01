@@ -5,6 +5,7 @@ package review_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -308,7 +309,7 @@ func TestStaleLeaseOwnerCannotFinishOrFailTheRow(t *testing.T) {
 func TestRatingRunJobIsUniqueWhileUnfinished(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs())
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

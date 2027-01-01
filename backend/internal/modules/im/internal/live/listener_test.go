@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -56,8 +57,9 @@ func TestListenLoopBacksOffResetsAndSignalsEpoch(t *testing.T) {
 	attempts := 0
 	t1, t2 := time.Unix(1000, 0), time.Unix(2000, 0)
 	h := newTestHub(t, newFakeReader(), Config{
-		Rand:  func() float64 { return 0.999999999 },
-		Sleep: func(_ context.Context, d time.Duration) error { sleeps = append(sleeps, d); return nil },
+		Logger: slog.New(slog.DiscardHandler),
+		Rand:   func() float64 { return 0.999999999 },
+		Sleep:  func(_ context.Context, d time.Duration) error { sleeps = append(sleeps, d); return nil },
 		NewTicker: func(time.Duration) (<-chan time.Time, func()) {
 			return make(chan time.Time), func() {}
 		},
@@ -108,6 +110,7 @@ func TestFirstConnectionEpochCarriesTheStartupDatabaseTime(t *testing.T) {
 	start := time.Unix(777, 0)
 	streams := &fakeStreams{now: start}
 	h := newTestHubStreams(t, newFakeReader(), streams, Config{
+		Logger:    slog.New(slog.DiscardHandler),
 		Sleep:     func(context.Context, time.Duration) error { return nil },
 		NewTicker: func(time.Duration) (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
 	})
@@ -138,6 +141,7 @@ func TestListenLoopRetriesTheStartupTimeBeforeDialing(t *testing.T) {
 	streams := &fakeStreams{now: time.Unix(777, 0), nowErrs: 2}
 	sleeps := 0
 	h := newTestHubStreams(t, newFakeReader(), streams, Config{
+		Logger:    slog.New(slog.DiscardHandler),
 		Sleep:     func(context.Context, time.Duration) error { sleeps++; return nil },
 		NewTicker: func(time.Duration) (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
 	})

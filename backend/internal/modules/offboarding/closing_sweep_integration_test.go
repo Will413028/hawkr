@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -134,7 +135,8 @@ func (s terminating) CancelsUnshippedOrders(context.Context, int64) (bool, error
 
 func (f *fixture) terminatingService(wanted func() bool) *processrequest.Service {
 	return processrequest.New(processrequest.Deps{
-		DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: terminating{Module: f.seller, wanted: wanted},
+		Logger: slog.New(slog.DiscardHandler),
+		DB:     f.db, Identity: f.identity, Buyer: f.buyer, Seller: terminating{Module: f.seller, wanted: wanted},
 		HasUnsettledOrders: f.orders.HasUnsettledOrders, Ordering: f.orders, Events: f.bus, Jobs: f.queue, Now: time.Now, NewID: uuid.NewV7,
 	})
 }

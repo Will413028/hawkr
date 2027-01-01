@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -120,7 +121,7 @@ func newBlockEnv(t *testing.T) *blockEnv {
 	}
 	msgs := &messagesFake{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
 	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{Buyers: accountsOf{70: 7, 80: 8, 81: 9}, Stores: storesOf{11: 7}}}
-	h, err := NewApp(m, rpc.Caller{}, m, m, noProfileProducts{}, &paymentModule{}, &closingOrders{}, f, images, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), src, &delegationRunner{}, newMemIdem(), nil)
+	h, err := NewApp(m, rpc.Caller{}, m, m, noProfileProducts{}, &paymentModule{}, &closingOrders{}, f, images, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), src, &delegationRunner{}, newMemIdem(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

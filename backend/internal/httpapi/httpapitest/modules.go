@@ -4,7 +4,6 @@ package httpapitest
 
 import (
 	"encoding/base64"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -159,7 +158,7 @@ func defaults(t testing.TB, o Options) Options {
 		o.IdentityNow = o.Now
 	}
 	if o.Logger == nil {
-		o.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	if o.Objects == nil {
 		o.Objects = sellerfixture.NewMemoryStore()
@@ -188,7 +187,7 @@ func defaults(t testing.TB, o Options) Options {
 func New(t testing.TB, d *db.DB, bus *events.Bus, options Options) *Modules {
 	t.Helper()
 	o := defaults(t, options)
-	queue, err := jobs.NewInsertOnly(d)
+	queue, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

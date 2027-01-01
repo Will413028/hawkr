@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -104,9 +105,7 @@ func New(d Deps) *Service {
 	case d.Now == nil:
 		panic("ordering/fulfillment: missing Now")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("fulfillment.New", map[string]bool{"Logger": d.Logger == nil})
 	if d.SweepBatchSize <= 0 {
 		d.SweepBatchSize = sweepBatchSize
 	}

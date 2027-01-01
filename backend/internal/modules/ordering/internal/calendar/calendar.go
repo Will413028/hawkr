@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -38,9 +39,7 @@ func New(d Deps) *Service {
 	if d.Now == nil {
 		panic("ordering/calendar: missing Now")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("calendar.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d}
 }
 

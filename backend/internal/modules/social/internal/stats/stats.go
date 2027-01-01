@@ -40,6 +40,10 @@ type Drift struct {
 	Before, After []int64
 }
 
+func (d Drift) String() string {
+	return fmt.Sprintf("%s %s %v->%v", d.Kind, d.ID, d.Before, d.After)
+}
+
 type Report struct {
 	Posts, Comments, ForumEntries int
 	FlagsFixed                    int
@@ -412,7 +416,7 @@ func (s *Service) Reconcile(ctx context.Context) (Report, error) {
 		return rep, err
 	}
 	if rep.Drifted > 0 {
-		s.d.Logger.WarnContext(ctx, "social 計數對帳發現漂移並已覆寫", "drifted", rep.Drifted, "flags_fixed", rep.FlagsFixed, "authors_added", rep.AuthorsAdded, "examples", rep.Drifts)
+		s.d.Logger.WarnContext(ctx, "social.count_drift_repaired", "drifted", rep.Drifted, "flags_fixed", rep.FlagsFixed, "authors_added", rep.AuthorsAdded, "examples", rep.Drifts)
 	}
 	return rep, nil
 }

@@ -4,6 +4,7 @@ package catalog
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -71,7 +72,7 @@ func TestRetiredStoreSweepQueuesOnlyRetiredStoresThatStillHaveProducts(t *testin
 		reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
 			SELECT store_id, closed_at, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', closed_at, FALSE FROM closure)
 		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, retired, f.clock())
-	jc, err := jobs.NewInsertOnly(f.d)
+	jc, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

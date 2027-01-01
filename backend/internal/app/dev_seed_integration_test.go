@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -82,7 +83,7 @@ func devSeedEnv(t *testing.T) *db.DB {
 			t.Fatal(err)
 		}
 	}
-	identityModule := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
+	identityModule := identity.New(identity.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)

@@ -87,7 +87,7 @@ func New(c Config) (Modules, error) {
 		Buyer:        buyers,
 		Catalog:      products,
 		Seller:       sellers,
-		SellerReader: seller.NewReader(c.DB, c.Now),
+		SellerReader: seller.NewReader(c.DB, c.Now, slog.New(slog.DiscardHandler)),
 		Social:       social.New(social.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, ContentMatch: matches, Jobs: c.Jobs, Buyers: buyers, Sellers: sellers, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
 		Review:       review.New(review.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Buyers: buyers, Stores: sellers, Orders: orders, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
 		IM:           im.New(im.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, Buyers: buyers, Stores: sellers, Orders: orders, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),

@@ -5,7 +5,6 @@ package search_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -198,14 +197,14 @@ func (f *fixture) mustStart() search.Started {
 func (f *fixture) executor() search.Executor {
 	return search.Executor{
 		DB: f.d, Ledger: ledger(f.d), Searcher: f.fakes, Open: f.fakes, Blocks: f.fakes, Resolver: f.fakes,
-		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	}
 }
 
 func (f *fixture) dispatch(id uuid.UUID) error {
 	return run.Dispatcher{
 		DB: f.d, Ledger: ledger(f.d), Executors: map[string]run.Executor{run.RunTypeCandidateSearch: f.executor()},
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}.Run(context.Background(), run.RunArgs{RunID: id})
 }
 

@@ -80,7 +80,7 @@ func (s *Service) CheckEarnings(ctx context.Context) (mismatched int, err error)
 		return 0, fmt.Errorf("charge：核對賣家收入明細：%w", err)
 	}
 	for _, r := range rows {
-		s.d.Logger.ErrorContext(ctx, "payment：賣家收入明細合計與已確定應得不一致，待人工核對",
+		s.d.Logger.ErrorContext(ctx, "payment.seller_ledger_mismatch",
 			"payment_order_id", r.PaymentOrderID.String(), "order_no", r.OrderNo, "store_id", r.StoreID, "recorded", r.Recorded, "expected", r.Expected)
 		mismatched = int(r.Total)
 	}

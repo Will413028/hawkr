@@ -423,7 +423,7 @@ func (m *Service) deleteAccount(ctx context.Context, q *store.Queries, a store.I
 	if err := m.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
 		return fmt.Errorf("identity：排入放行清除：%w", err)
 	}
-	m.d.Logger.InfoContext(ctx, "identity：刪除帳號", "account_id", a.ID)
+	m.d.Logger.InfoContext(ctx, "identity.account_deleted", "account_id", a.ID)
 	return events.Publish(ctx, m.d.Events, model.AccountDeleted{AccountID: a.ID, DeletedAt: now})
 }
 

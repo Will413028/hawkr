@@ -5,7 +5,6 @@ package media_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"strings"
 	"sync"
@@ -58,7 +57,7 @@ func recordedModule(t *testing.T, f *fixture) (*media.Module, *db.DB, *sqlRecord
 	t.Cleanup(d.Close)
 	m := media.New(media.Deps{
 		DB: d, Jobs: f.jobs, Store: mediatest.NewStore(f.store), NewID: uuid.NewV7, Now: f.clock.Now, Keyring: f.keyring,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	})
 	return m, d, rec
 }

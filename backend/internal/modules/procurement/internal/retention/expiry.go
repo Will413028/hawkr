@@ -40,7 +40,7 @@ type expireConversationsSweepWorker struct {
 }
 
 func (w *expireConversationsSweepWorker) Work(ctx context.Context, job *river.Job[ExpireConversationsSweepArgs]) error {
-	return jobs.WorkPages(ctx, w.s.logger, job.JobRow, w.s.ExpirePage)
+	return jobs.WorkPages(ctx, w.s.logger, w.s.ExpirePage)
 }
 
 type ExpiryCursor struct {

@@ -5,7 +5,6 @@ package imageai_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -55,7 +54,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	f := &adminFixture{d: d, media: mediatest.NewFake(), stores: stubStores{missing: map[int64]bool{404: true}}}
 	f.m = imageai.NewForTest(imageai.Ports{
 		DB: d, Now: func() time.Time { return wednesday }, Seller: f.stores, Stores: f.stores, Media: f.media, NewID: uuid.NewV7,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Log: slog.New(slog.DiscardHandler),
 	})
 	return f
 }

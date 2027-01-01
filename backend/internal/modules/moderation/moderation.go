@@ -4,7 +4,6 @@ import (
 	"context"
 	"embed"
 	"io/fs"
-	"log/slog"
 
 	"uuid"
 
@@ -199,9 +198,7 @@ func newModule(d ports, content measure.Content, evidence governance.OrderEviden
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("moderation.newModule", map[string]bool{"Logger": d.Logger == nil})
 	sanctions := newSanctions(sanctionsPorts{
 		Preservation: d.Preservation,
 		Jobs:         d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity,

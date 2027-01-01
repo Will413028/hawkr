@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"os"
 	"slices"
@@ -23,7 +22,7 @@ import (
 )
 
 func newTestHub(max int) *Hub {
-	return NewHub(nil, max, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return NewHub(nil, max, slog.New(slog.DiscardHandler))
 }
 
 func TestSubscribeRejectsBeyondTheCap(t *testing.T) {
@@ -135,7 +134,7 @@ func (runProbe) Work(context.Context, *river.Job[RunArgs]) error { return nil }
 
 func TestAddWorkersRegistersTheReconcilerAndThePurger(t *testing.T) {
 	workers := river.NewWorkers()
-	AddWorkers(workers, Reconciler{}, Purger{Preservation: &preservation.Module{}})
+	AddWorkers(workers, Reconciler{Logger: slog.New(slog.DiscardHandler)}, Purger{Preservation: &preservation.Module{}})
 	if err := river.AddWorkerSafely(workers, &reconcileProbe{}); err == nil {
 		t.Error("reconciler 沒有登記")
 	}
@@ -149,7 +148,7 @@ func TestAddWorkersRegistersTheReconcilerAndThePurger(t *testing.T) {
 
 func TestDispatcherRegistersTheRunWorker(t *testing.T) {
 	workers := river.NewWorkers()
-	Dispatcher{}.AddWorker(workers)
+	Dispatcher{Logger: slog.New(slog.DiscardHandler)}.AddWorker(workers)
 	if err := river.AddWorkerSafely(workers, &runProbe{}); err == nil {
 		t.Error("run worker 沒有登記")
 	}

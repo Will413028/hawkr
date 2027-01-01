@@ -2,6 +2,7 @@ package storage
 
 import (
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strings"
 
@@ -88,3 +89,5 @@ func (c Config) validate() error {
 	}
 	return nil
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }

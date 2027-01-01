@@ -51,12 +51,12 @@ func (s *Service) abortDirect(ctx context.Context, uploadID uuid.UUID, finalKey 
 	reason := string(model.RejectProcessingFailed)
 	n, err := s.q(ctx).MarkUploadRejected(ctx, store.MarkUploadRejectedParams{ID: uploadID, Reason: &reason, Now: s.d.Now()})
 	if err != nil {
-		s.d.Logger.ErrorContext(ctx, "media：直接上傳失敗後標記拒絕失敗，留給 GC", "upload_id", uploadID, "error", err)
+		s.d.Logger.WarnContext(ctx, "media.direct_upload_reject_failed", "upload_id", uploadID, "error", err)
 		return cause
 	}
 	if n == 1 {
 		if err := s.d.Store.Delete(ctx, finalKey); err != nil {
-			s.d.Logger.WarnContext(ctx, "media：刪除失敗的物件失敗，留給 GC", "upload_id", uploadID, "error", err)
+			s.d.Logger.WarnContext(ctx, "media.failed_object_delete_failed", "upload_id", uploadID, "error", err)
 		}
 		return cause
 	}

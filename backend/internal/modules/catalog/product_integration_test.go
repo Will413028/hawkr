@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -75,7 +76,7 @@ func newProductFixture(t *testing.T) *productFixture {
 	f.bus = events.NewBus()
 	events.Subscribe(f.bus, f.rn.handle)
 	events.SubscribeNamed(f.bus, ContentSubscriber, f.content.contentChanged)
-	f.buyers = buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
+	f.buyers = buyer.New(buyer.Deps{NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
 	f.m = newModule(f.deps(d, f.media))
 	return f
 }
@@ -85,7 +86,7 @@ func (f *productFixture) deps(d *db.DB, m Media) ports {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withMatchStubs(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, RequireStoreNotRetired: sellers.RequireNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withMatchStubs(ports{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: f.clock}), StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, RequireStoreNotRetired: sellers.RequireNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) buyerNotClosed(ctx context.Context, buyerID int64) error {

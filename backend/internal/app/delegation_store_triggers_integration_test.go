@@ -63,7 +63,7 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 			target, other := session(adminA, 1, "OPS-0000000000011"), session(adminB, 2, "OPS-0000000000012")
 
 			bus := events.NewBus()
-			log := newLogger()
+			log := newLogger("test")
 			subscribeTriggeredDelegation(t, d, bus, log)
 			if err := d.InTx(ctx, func(ctx context.Context) error { return publish(ctx, bus, 1) }); err != nil {
 				t.Fatalf("publish：%v", err)

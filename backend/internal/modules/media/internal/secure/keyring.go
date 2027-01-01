@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"strings"
 	"uuid"
 )
@@ -87,3 +88,5 @@ func (k *Keyring) Unwrap(assetID uuid.UUID, kekID string, wrapped []byte) ([]byt
 	}
 	return dek, nil
 }
+
+func (Keyring) LogValue() slog.Value { return slog.StringValue("***") }

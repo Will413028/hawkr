@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -23,7 +22,7 @@ func job(tags ...string) *river.Job[Args] {
 	return &river.Job[Args]{JobRow: &rivertype.JobRow{Attempt: 1}, Args: Args{Tags: tags}}
 }
 
-func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+func quietLogger() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 func isCancel(err error) bool {
 	var c *river.JobCancelError

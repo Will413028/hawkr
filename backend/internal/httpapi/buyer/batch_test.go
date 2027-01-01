@@ -2,6 +2,7 @@ package buyer
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -24,7 +25,7 @@ func TestBatchIDsParsesAndModuleOwnsTheLimit(t *testing.T) {
 	if err != nil || len(parsed) != buyer.MaxBatchSize+1 {
 		t.Fatalf("parse %d ids: len=%d err=%v", len(ids), len(parsed), err)
 	}
-	if _, err := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: &preservation.Module{}, DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now}).BatchCheckFavorites(context.Background(), 1, parsed); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := buyer.New(buyer.Deps{NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now}).BatchCheckFavorites(context.Background(), 1, parsed); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("module limit err=%v", err)
 	}
 	for _, bad := range []string{"0", "1", "00000000000000000000000000000001", "urn:uuid:0190a000-0000-7000-8000-000000000001"} {

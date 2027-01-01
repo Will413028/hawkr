@@ -26,7 +26,7 @@ func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	steps := []testdb.Step{testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()})}
 	f := &chargeFixture{db: pg.NewDB(t, steps...), jobs: &queue{}, fake: paymenttest.NewChargeFake(), orders: &chargeOrders{orders: map[string]PaymentOrder{}}, now: time.Now().UTC()}
 	must(t, jobs.Migrate(context.Background(), f.db))
-	insert, err := jobs.NewInsertOnly(f.db)
+	insert, err := jobs.NewInsertOnly(f.db, slog.New(slog.DiscardHandler))
 	must(t, err)
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return time.Now().UTC() }

@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { allRoutableLocales, defaultLocale } from "../lib/intl/locales";
 import { PRIVATE_PREFIXES } from "../lib/seo/indexability";
-import nextConfig from "../next.config.ts";
+import config from "../next.config.ts";
 
 const NO_CACHE = "private, no-cache, max-age=0, must-revalidate";
 const NO_STORE = "private, no-cache, no-store, max-age=0, must-revalidate";
@@ -19,7 +20,7 @@ type HeaderRule = {
 };
 
 async function loadRules(): Promise<HeaderRule[]> {
-	const headers = nextConfig.headers;
+	const headers = config(PHASE_PRODUCTION_BUILD).headers;
 	assert.ok(typeof headers === "function", "next.config must define headers()");
 	return (await headers()) as unknown as HeaderRule[];
 }

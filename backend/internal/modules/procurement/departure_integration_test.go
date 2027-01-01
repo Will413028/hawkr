@@ -4,6 +4,7 @@ package procurement
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -45,16 +46,18 @@ func TestABuyerLeavingAfterTheEntryCheckDoesNotWaitAndTheWriteStands(t *testing.
 	insertBuyer(ctx, t, f, 41, "ACTIVE")
 	exec(ctx, t, f.d, `UPDATE procurement.agent_runs SET status = 'SUCCEEDED', run_type = 'CANDIDATE_SEARCH', conversation_id = NULL, quota_period_start = NULL, candidate_set_id = $2 WHERE id = $1`, c.run, c.candidateSet)
 	exec(ctx, t, f.d, `UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, c.request)
-	queue, err := jobs.NewInsertOnly(f.d)
+	queue, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	bus := events.NewBus()
 	events.Subscribe(bus, f.m.OnBuyerDeleted)
 	now := func() time.Time { return f.now }
-	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7,
-		DB: f.d, Events: bus, Jobs: queue, Now: now, Preservation: preservation.New(preservation.Deps{DB: f.d, Now: now}),
-		Media: media.New(media.Deps{DB: f.d, Jobs: queue, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: now}),
+	buyers := buyer.New(buyer.Deps{
+		NewID:  uuid.NewV7,
+		Logger: slog.New(slog.DiscardHandler),
+		DB:     f.d, Events: bus, Jobs: queue, Now: now, Preservation: preservation.New(preservation.Deps{DB: f.d, Now: now}),
+		Media: media.New(media.Deps{Logger: slog.New(slog.DiscardHandler), DB: f.d, Jobs: queue, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: now}),
 	})
 	f.m.buyers = departingBuyers{Module: buyers, leave: func() {
 		leaving, cancel := context.WithTimeout(context.Background(), 5*time.Second)

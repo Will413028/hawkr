@@ -3,6 +3,7 @@ package charge
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -342,7 +343,7 @@ func TestTheStartupCheckFailsWhenAStripeAmountDoesNotConvertToBookingUnitsByWhol
 	if err := checkExponents(); err == nil {
 		t.Fatal("a booking exponent finer than Stripe's must stop the start")
 	}
-	client, err := stripe.New(stripe.Config{BaseURL: "http://127.0.0.1:1", SecretKey: stripeTestKey, WebhookSecret: stripeTestWebhook, AccountNamespace: "unit"})
+	client, err := stripe.New(stripe.Config{Logger: slog.New(slog.DiscardHandler), BaseURL: "http://127.0.0.1:1", SecretKey: stripeTestKey, WebhookSecret: stripeTestWebhook, AccountNamespace: "unit"})
 	if err != nil {
 		t.Fatal(err)
 	}

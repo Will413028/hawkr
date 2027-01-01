@@ -2,6 +2,7 @@ package charge
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -67,7 +68,7 @@ func TestCreatePaymentRefusesAnOrderListItCannotChargeBeforeTouchingTheDatabase(
 		"duplicate":             {orders: []Order{order, order}, kind: apperr.KindInvalidInput},
 		"another buyer's order": {orders: []Order{order, foreign}, kind: apperr.KindNotFound},
 	} {
-		s := &Service{d: Deps{Provider: NewFake()}}
+		s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Provider: NewFake()}}
 		if _, err := s.CreatePayment(context.Background(), 11, tc.orders); apperr.KindOf(err) != tc.kind {
 			t.Errorf("%s: err = %v, want %v", name, err, tc.kind)
 		}

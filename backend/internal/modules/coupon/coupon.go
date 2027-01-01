@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"log/slog"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -41,6 +42,8 @@ func Migrations() fs.FS {
 }
 
 type Deps struct {
+	Logger *slog.Logger
+
 	DB     *db.DB
 	Stores *seller.Module
 	Buyers *buyer.Module
@@ -56,6 +59,8 @@ type Deps struct {
 }
 
 type ports struct {
+	Logger *slog.Logger
+
 	DB         *db.DB
 	StoreFacts qualify.StoreFacts
 	Buyers     voucher.Buyers
@@ -187,12 +192,13 @@ func NewMemberStores(buyerID int64, members []int64) MemberStores {
 }
 
 func New(d Deps) *Module {
-	required.Deps("coupon.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Buyers": d.Buyers == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
+	required.Deps("coupon.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Buyers": d.Buyers == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil, "Logger": d.Logger == nil})
 	return newModule(portsOf(d))
 }
 
 func portsOf(d Deps) ports {
 	return ports{
+		Logger:       d.Logger,
 		Preservation: d.Preservation,
 		DB:           d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now,
 		StoreFacts: couponStores{d.Stores}, Buyers: couponBuyers{d.Buyers},
@@ -216,7 +222,7 @@ func newModule(d ports) *Module {
 		voucher:     vouch,
 		storeFacts:  d.StoreFacts,
 		read:        read.New(read.Deps{DB: d.DB, Qualify: q, StoreFacts: d.StoreFacts, Now: d.Now}),
-		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize}),
+		expiry:      expiry.New(expiry.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, BatchSize: d.ExpiryBatchSize, Logger: d.Logger}),
 		expiryReady: d.Events != nil,
 		purge:       purge.New(purge.Deps{Preservation: d.Preservation, DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now}),
 	}

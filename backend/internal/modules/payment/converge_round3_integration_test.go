@@ -83,14 +83,14 @@ func TestAnAnomalousPaymentThatReceivesASnapshotWithAnExternalIDLogsAnError(t *t
 	must(t, f.fake.SetAmount(ext, 1))
 	f.pastResendWindow()
 	must(t, f.module.CreatePaymentIntent(ctx, p.ID, false))
-	if f.statusOf(t, "R4") != PaymentAnomaly || !strings.Contains(f.logs.String(), "付款進 ANOMALY") {
+	if f.statusOf(t, "R4") != PaymentAnomaly || !strings.Contains(f.logs.String(), "payment.anomaly") {
 		t.Fatalf("狀態=%s，log %s", f.statusOf(t, "R4"), f.logs.String())
 	}
 	must(t, f.fake.SetAmount(ext, 100))
 	must(t, f.fake.Settle(ext, PaymentStateSucceeded, f.now))
 	f.exec(t, "UPDATE payment.payment_attempts SET external_payment_id = $1 WHERE payment_id = $2 AND superseded_at IS NULL", ext, p.ID)
 	f.sync(t, p.ID)
-	if f.statusOf(t, "R4") != PaymentAnomaly || !strings.Contains(f.logs.String(), "ANOMALY 付款收到 provider 快照") || !strings.Contains(f.logs.String(), ext) {
+	if f.statusOf(t, "R4") != PaymentAnomaly || !strings.Contains(f.logs.String(), "payment.anomaly_snapshot_received") || !strings.Contains(f.logs.String(), ext) {
 		t.Fatalf("狀態=%s，log %s", f.statusOf(t, "R4"), f.logs.String())
 	}
 }

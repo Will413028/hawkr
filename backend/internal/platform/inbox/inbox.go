@@ -358,7 +358,7 @@ type sweepWorker struct {
 func (w *sweepWorker) Work(ctx context.Context, _ *river.Job[SweepArgs]) error {
 	dead, err := w.inbox.Bury(ctx)
 	for p, n := range dead {
-		w.inbox.d.Logger.ErrorContext(ctx, "inbox：事件超過期限仍沒有處理，標成死信", "provider", p, "events", n)
+		w.inbox.d.Logger.ErrorContext(ctx, "inbox.events_dead_lettered", "provider", p, "event_count", n)
 	}
 	if err != nil {
 		return err
@@ -368,7 +368,7 @@ func (w *sweepWorker) Work(ctx context.Context, _ *river.Job[SweepArgs]) error {
 		return err
 	}
 	if n > 0 {
-		w.inbox.d.Logger.WarnContext(ctx, "inbox：補掃重派了沒有派送成功的事件", "events", n)
+		w.inbox.d.Logger.WarnContext(ctx, "inbox.events_redispatched", "event_count", n)
 	}
 	_, err = w.inbox.Purge(ctx)
 	return err

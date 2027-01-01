@@ -3,6 +3,7 @@ package write
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
@@ -119,7 +120,7 @@ func newFixture() *fixture {
 		buyers: &fakeBuyers{account: buyerAcct}, stores: &fakeStores{store: activeStore()}, orders: &fakeOrders{paid: true},
 		gone: map[string]bool{},
 	}
-	f.s = New(Deps{Buyers: f.buyers, Stores: f.stores, Orders: f.orders, Now: time.Now, NewID: uuid.New})
+	f.s = New(Deps{Logger: slog.New(slog.DiscardHandler), Buyers: f.buyers, Stores: f.stores, Orders: f.orders, Now: time.Now, NewID: uuid.New})
 	f.s.inactive = func(_ context.Context, kind model.PartyKind, id int64) (bool, error) {
 		return f.gone[string(kind)+":"+itoa(id)], f.goneErr
 	}

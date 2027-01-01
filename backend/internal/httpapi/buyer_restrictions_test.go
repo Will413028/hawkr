@@ -77,7 +77,7 @@ func restrictionMux(services []service) http.Handler {
 	for _, s := range services {
 		mux.Handle(s.path, s.handler)
 	}
-	return withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), mux)
+	return withSession(suspendedAuth{}, mux)
 }
 
 func TestOnlyBlockedProceduresLookUpTheBuyerRestriction(t *testing.T) {

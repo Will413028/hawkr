@@ -364,9 +364,7 @@ func portsOf(d Deps) ports {
 }
 
 func newModule(d ports) *Module {
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("ordering.newModule", map[string]bool{"Logger": d.Logger == nil})
 	lifecycleService := lifecycle.New(lifecycle.Deps{
 		DB:       d.DB,
 		Events:   d.Events,

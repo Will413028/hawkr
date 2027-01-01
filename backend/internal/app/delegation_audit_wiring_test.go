@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -20,7 +21,7 @@ import (
 
 func TestNewDelegationSubscribesEveryDelegatedWriteEvent(t *testing.T) {
 	bus := events.NewBus()
-	m := delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: bus, Seller: &seller.Reader{}, Social: &social.Module{}, NewID: uuid.NewV7})
+	m := delegation.New(delegation.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: bus, Seller: &seller.Reader{}, Social: &social.Module{}, NewID: uuid.NewV7})
 	subscribeDelegation(bus, m)
 	assertAuditHandlers(t, bus)
 }

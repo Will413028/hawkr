@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -20,7 +19,7 @@ func TestANewAssistantChatAfterAccountDeletionAddsNoSession(t *testing.T) {
 	defer cancel()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	m := assembleQuoteModules(t, ctx, d)
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.DiscardHandler)
 	chat := newTestServe(t, m.all, llm.New(llm.Assistant, llm.Config{}, logger)).Assistant
 	profile, err := m.buyers.Profile(ctx, lifecycleAccount(t, ctx, m.accounts, "chat-buyer"))
 	if err != nil {

@@ -3,6 +3,7 @@ package seller
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
@@ -111,7 +112,7 @@ func TestSellerMeasureOutputsCascadeRoots(t *testing.T) {
 func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := measureFixture()
 	m := &kycModule{measure: v, listOut: moderation.MeasurePage{Items: []moderation.Measure{v}, Next: &moderation.MeasureCursor{SortAt: v.CreatedAt, ID: v.ID}}}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
 	list, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageSize: 5, State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE}))
 	if err != nil || len(list.Msg.GetMeasures()) != 1 || m.listIn.AccountID != 7 || m.listIn.PageSize != 5 || list.Msg.GetNextPageToken() == "" ||
@@ -188,7 +189,7 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	}
 
 	m := &kycModule{measure: v}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	if _, err := h.RequestRemediation(declared(accountContext(7), "RequestRemediation"), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Etag: "2", Reason: "已改善", EvidenceStagedTokens: []string{"t1"}})); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +205,7 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 
 func TestSubmitAppealRequiresAnEtag(t *testing.T) {
 	m := &kycModule{}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	_, err := h.SubmitAppeal(declared(accountContext(7), "SubmitAppeal"), connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: uuid.NewV7().String(), Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("err=%v", err)
@@ -215,7 +216,7 @@ func TestSubmitAppealRequiresAnEtag(t *testing.T) {
 }
 
 func TestMeasureMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
-	h := mustApp(t, &kycModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, &kycModule{}, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	for name, call := range map[string]func(context.Context) error{
 		"get": func(ctx context.Context) error {
 			_, err := h.GetMyMeasure(declared(ctx, "GetMyMeasure"), connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: "not-a-uuid"}))

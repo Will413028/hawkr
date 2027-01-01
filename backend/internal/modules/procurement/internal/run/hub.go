@@ -130,7 +130,7 @@ func (h *Hub) Run(ctx context.Context) error {
 			return ctx.Err()
 		default:
 		}
-		h.logger.WarnContext(ctx, "procurement：run 的 LISTEN 連線中斷，稍後重連", "error", err, "retryIn", backoff)
+		h.logger.WarnContext(ctx, "procurement.listener_interrupted", "error", err, "retry_in_ms", backoff.Milliseconds())
 		if err := h.sleep(ctx, backoff); err != nil {
 			return err
 		}

@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -86,9 +87,7 @@ func (c Config) withDefaults() Config {
 	if c.Rand == nil {
 		c.Rand = rand.Float64
 	}
-	if c.Logger == nil {
-		c.Logger = slog.Default()
-	}
+	required.Deps("live.withDefaults", map[string]bool{"Logger": c.Logger == nil})
 	return c
 }
 
@@ -183,7 +182,7 @@ func (h *Hub) deleteRows(ctx context.Context, ids []uuid.UUID) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if err := h.streams.Delete(ctx, ids); err != nil {
-		h.cfg.Logger.Error("im：刪除串流存活標記失敗", "error", err, "streams", len(ids))
+		h.cfg.Logger.WarnContext(ctx, "im.presence_delete_failed", "error", err, "stream_count", len(ids))
 	}
 }
 
@@ -226,7 +225,7 @@ func (h *Hub) dispatch(raw string) {
 	p, conv, err := Decode(raw)
 	if err != nil {
 		h.dropped.Add(1)
-		h.cfg.Logger.Warn("im：丟棄不合法的通知", "error", err)
+		h.cfg.Logger.Warn("im.notification_invalid", "error", err)
 		return
 	}
 	h.mu.RLock()
@@ -303,7 +302,7 @@ func (h *Hub) beatLoop(ctx context.Context) {
 				return
 			}
 			fails++
-			h.cfg.Logger.Error("im：延長串流存活標記失敗", "error", err, "consecutive", fails)
+			h.cfg.Logger.ErrorContext(ctx, "im.presence_extend_failed", "error", err, "consecutive", fails)
 			if fails >= 2 {
 				h.endAll(EndShutdown)
 				fails = 0

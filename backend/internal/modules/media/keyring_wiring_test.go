@@ -2,6 +2,7 @@ package media_test
 
 import (
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -16,7 +17,8 @@ import (
 
 func wiringDeps(ring *media.Keyring) media.Deps {
 	return media.Deps{
-		DB: &db.DB{}, Jobs: jobs.NewDiscard(), Store: mediatest.NewStore(storage.NewFake()), NewID: uuid.NewV7, Now: time.Now, Keyring: ring,
+		Logger: slog.New(slog.DiscardHandler),
+		DB:     &db.DB{}, Jobs: jobs.NewDiscard(), Store: mediatest.NewStore(storage.NewFake()), NewID: uuid.NewV7, Now: time.Now, Keyring: ring,
 	}
 }
 

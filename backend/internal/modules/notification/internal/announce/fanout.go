@@ -122,7 +122,7 @@ func (s *Service) page(ctx context.Context, p pageSpec) error {
 		switch {
 		case err == nil:
 		case permanent(err):
-			s.d.Logger.ErrorContext(ctx, "公告收件人寫入失敗（永久性），略過", "announcement_id", ann.ID, "audience", p.audience, "account_id", r.AccountID, "store_id", r.StoreID, "error", err)
+			s.d.Logger.ErrorContext(ctx, "notification.announcement_recipient_failed", "announcement_id", ann.ID, "audience", p.audience, "account_id", r.AccountID, "store_id", r.StoreID, "error", err)
 		default:
 			return err
 		}

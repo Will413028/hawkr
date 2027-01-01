@@ -4,6 +4,7 @@ package kyc_test
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -57,7 +58,7 @@ func TestRehashCursorComesFromTheAttemptThatCommitted(t *testing.T) {
 	mac := sealtest.MAC(t)
 	var failed func() bool
 	interfered := false
-	s := kyc.NewForRehashTest(kyc.Deps{DB: d, MAC: mac, Now: func() time.Time {
+	s := kyc.NewForRehashTest(kyc.Deps{Logger: slog.New(slog.DiscardHandler), DB: d, MAC: mac, Now: func() time.Time {
 		if failed != nil && !interfered && failed() {
 			interfered = true
 			if _, err := d.Pool().Exec(ctx, "UPDATE seller.kyc_applications SET tax_id = NULL WHERE store_id = $1", high); err != nil {

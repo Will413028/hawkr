@@ -86,7 +86,7 @@ func TestAnAuthRejectionIsAlertedAtErrorLevelAndStaysUnknown(t *testing.T) {
 		t.Fatalf("classify = %v，預期 callUnknown", got)
 	}
 	out := logs.String()
-	for _, want := range []string{"level=ERROR", "op=create_transfer", "http_status=401", "provider_error_code=invalid_api_key", "provider=" + FakeName} {
+	for _, want := range []string{"level=ERROR", "operation=create_transfer", "http_status=401", "provider_error_code=invalid_api_key", "provider=" + FakeName} {
 		if !strings.Contains(out, want) {
 			t.Errorf("告警 log 缺少 %q：%s", want, out)
 		}

@@ -8,7 +8,6 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -89,7 +88,7 @@ func setup(t *testing.T, o options) *fixture {
 	if o.access != nil {
 		providers.Admin = o.access
 	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{Providers: providers, Logger: log})
 	m, buyers := stack.Identity, stack.Buyer

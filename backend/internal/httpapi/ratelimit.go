@@ -146,7 +146,9 @@ func withRateLimit(l *rateLimiter, next http.Handler) http.Handler {
 		subject := rpc.SubjectFrom(r.Context())
 		tier := tierOf(r.URL.Path)
 		if ok, wait := l.allowAll(rateRequest{key: tier.name + "|" + subject, limit: tier.limit(subject), window: rateWindow}); !ok {
-			_ = connect.NewErrorWriter().Write(w, r, rpc.NegotiatedRetryLater(w, r, wait))
+			ce := rpc.NegotiatedRetryLater(w, r, wait)
+			rpc.RecordFrom(r.Context()).Reject(ce, nil)
+			_ = connect.NewErrorWriter().Write(w, r, ce)
 			return
 		}
 		next.ServeHTTP(w, r)

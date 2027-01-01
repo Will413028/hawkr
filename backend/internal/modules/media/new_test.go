@@ -1,6 +1,7 @@
 package media_test
 
 import (
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -14,7 +15,7 @@ import (
 func TestNewRefusesMissingOrUnbuiltDependencies(t *testing.T) {
 	t.Parallel()
 	complete := func() media.Deps {
-		return media.Deps{DB: &db.DB{}, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: time.Now}
+		return media.Deps{Logger: slog.New(slog.DiscardHandler), DB: &db.DB{}, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: time.Now}
 	}
 	for name, breakIt := range map[string]func(*media.Deps){
 		"沒有 Jobs":  func(d *media.Deps) { d.Jobs = nil },

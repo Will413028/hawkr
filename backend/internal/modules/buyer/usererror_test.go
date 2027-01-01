@@ -3,6 +3,7 @@ package buyer_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -34,5 +35,5 @@ func TestBlockingYourselfAnswersInTheRequestLocale(t *testing.T) {
 }
 
 func unbackedModule() *Module {
-	return New(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), NewID: uuid.NewV7, Now: time.Now})
+	return New(Deps{NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now})
 }

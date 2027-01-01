@@ -43,7 +43,7 @@ func rateOrIdentity(rate, from, to string) (string, error) {
 func (s *Service) recordPaymentSettlement(ctx context.Context, q *store.Queries, pay store.PaymentPayment, snap Snapshot) error {
 	st := snap.Settlement
 	if st == nil && snap.SettlementErr != nil && pay.SettlementCurrency == nil {
-		s.d.Logger.WarnContext(ctx, "payment：provider 的入帳事實無法解析，付款照常成功，對平等入帳事實", "payment_id", pay.ID.String(), "err", snap.SettlementErr)
+		s.d.Logger.WarnContext(ctx, "payment.settlement_facts_unparseable", "payment_id", pay.ID.String(), "error", snap.SettlementErr)
 	}
 	if st == nil || pay.SettlementCurrency != nil || pay.Status != string(model.PaymentSucceeded) {
 		return nil
@@ -139,7 +139,7 @@ func (s *Service) SettlementWait(ctx context.Context, paymentID uuid.UUID) (time
 		return 0, err
 	}
 	if marked {
-		s.d.Logger.ErrorContext(ctx, "payment：付款成功超過 24 小時仍讀不到入帳事實，改為每小時重讀", "payment_id", paymentID.String())
+		s.d.Logger.ErrorContext(ctx, "payment.settlement_facts_overdue", "payment_id", paymentID.String())
 	}
 	return settlementOverdueDelay, nil
 }
@@ -147,23 +147,23 @@ func (s *Service) SettlementWait(ctx context.Context, paymentID uuid.UUID) (time
 func (s *Service) recordRefundSettlement(ctx context.Context, q *store.Queries, refundCurrency string, attempt store.PaymentRefundAttempt, order store.PaymentPaymentOrder, snap RefundSnapshot) (bool, error) {
 	st := snap.Settlement
 	if st == nil && snap.SettlementErr != nil && attempt.SettlementAmount == nil {
-		s.d.Logger.WarnContext(ctx, "payment：provider 的退款入帳金額無法解析，退款照常處理，對平等入帳金額", "refund_id", attempt.RefundID.String(), "attempt_id", attempt.ID.String(), "err", snap.SettlementErr)
+		s.d.Logger.WarnContext(ctx, "payment.refund_amount_unparseable", "refund_id", attempt.RefundID.String(), "attempt_id", attempt.ID.String(), "error", snap.SettlementErr)
 	}
 	if st == nil || attempt.SettlementAmount != nil || order.SettlementCurrency == nil {
 		return false, nil
 	}
 	if st.Currency == "" || st.Currency != *order.SettlementCurrency || st.Amount < 0 {
-		s.d.Logger.WarnContext(ctx, "payment：退款的入帳事實與付款的入帳幣別不符，不寫入", "refund_id", attempt.RefundID.String(), "payment_order_id", order.ID.String(), "refund_currency", st.Currency)
+		s.d.Logger.WarnContext(ctx, "payment.refund_currency_mismatch", "refund_id", attempt.RefundID.String(), "payment_order_id", order.ID.String(), "refund_currency", st.Currency)
 		return false, nil
 	}
 	literal, err := rateOrIdentity(st.ExchangeRate, refundCurrency, st.Currency)
 	if err != nil {
-		s.d.Logger.WarnContext(ctx, "payment：退款的入帳事實沒有匯率，不寫入", "refund_id", attempt.RefundID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.refund_rate_missing", "refund_id", attempt.RefundID.String(), "error", err)
 		return false, nil
 	}
 	rate, err := numericOf(literal)
 	if err != nil {
-		s.d.Logger.WarnContext(ctx, "payment：退款的匯率不是十進位數字，不寫入", "refund_id", attempt.RefundID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.refund_rate_invalid", "refund_id", attempt.RefundID.String(), "error", err)
 		return false, nil
 	}
 	_, err = q.RecordRefundSettlement(ctx, store.RecordRefundSettlementParams{
@@ -223,7 +223,7 @@ func (s *Service) markRefundSettlementOverdue(ctx context.Context, refundID, att
 		return err
 	}
 	if marked {
-		s.d.Logger.ErrorContext(ctx, "payment：退款超過 24 小時仍讀不到入帳金額，改為每小時重讀", "refund_id", refundID.String(), "attempt_id", attemptID.String())
+		s.d.Logger.ErrorContext(ctx, "payment.refund_amount_overdue", "refund_id", refundID.String(), "attempt_id", attemptID.String())
 	}
 	return nil
 }

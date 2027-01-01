@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"slices"
 	"testing"
@@ -144,9 +143,9 @@ func (w *repostWorld) disabledSamples() int {
 
 func (w *repostWorld) worker() *Repost {
 	w.tt.Helper()
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	return NewRepost(RepostDeps{
-		DB: w.db, Jobs: mustV[*jobs.Client](w.tt)(jobs.NewInsertOnly(w.db)), Catalog: w.catalog, Social: w.social,
+		DB: w.db, Jobs: mustV[*jobs.Client](w.tt)(jobs.NewInsertOnly(w.db, slog.New(slog.DiscardHandler))), Catalog: w.catalog, Social: w.social,
 		ContentMatch: contentmatch.New(contentmatch.Deps{DB: w.db, Now: w.clock, NewID: uuid.NewV7}), Sanctions: w.module.Sanctions(), Logger: log,
 	})
 }

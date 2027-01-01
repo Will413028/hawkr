@@ -152,7 +152,7 @@ func (q *Queue[K]) process(parent context.Context, it Item[K], token uuid.UUID, 
 		return fmt.Errorf("%s：開始處理：%w", q.cfg.Name, err)
 	}
 	if n == 0 {
-		q.d.Logger.WarnContext(parent, q.cfg.Name+"：租約已被接手，略過", "key", it.Key)
+		q.d.Logger.WarnContext(parent, "workqueue.lease_lost_skipped", "queue", q.cfg.Name, "item_key", it.Key)
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(parent, q.cfg.ItemTimeout)
@@ -172,7 +172,7 @@ func (q *Queue[K]) process(parent context.Context, it Item[K], token uuid.UUID, 
 		return nil
 	}
 	if errors.Is(err, errClaimLost) {
-		q.d.Logger.WarnContext(parent, q.cfg.Name+"：租約已被接手，回復這次處理", "key", it.Key)
+		q.d.Logger.WarnContext(parent, "workqueue.lease_lost_released", "queue", q.cfg.Name, "item_key", it.Key)
 		return nil
 	}
 	if parent.Err() != nil {
@@ -217,7 +217,7 @@ func (q *Queue[K]) rearm(ctx context.Context, it Item[K], token uuid.UUID, due t
 		return err
 	}
 	if n == 0 {
-		q.d.Logger.WarnContext(ctx, q.cfg.Name+"：租約已被接手，不動該列", "key", it.Key)
+		q.d.Logger.WarnContext(ctx, "workqueue.lease_lost_untouched", "queue", q.cfg.Name, "item_key", it.Key)
 	}
 	return nil
 }
@@ -237,6 +237,6 @@ func (q *Queue[K]) fail(ctx context.Context, it Item[K], token uuid.UUID, procEr
 	if n == 0 {
 		return q.rearm(ctx, it, token, now.Add(q.cfg.RerunDelay))
 	}
-	q.d.Logger.WarnContext(ctx, q.cfg.Name+"：處理失敗", "key", it.Key, "attempts", it.Attempts+1, "error", procErr)
+	q.d.Logger.WarnContext(ctx, "workqueue.item_failed", "queue", q.cfg.Name, "item_key", it.Key, "attempts", it.Attempts+1, "error", procErr)
 	return nil
 }

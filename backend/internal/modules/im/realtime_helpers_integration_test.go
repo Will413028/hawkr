@@ -30,7 +30,7 @@ func (f *fixture) newModule(cfg im.LiveConfig) *im.Module {
 }
 
 func fastBackoff() im.LiveConfig {
-	return im.LiveConfig{BackoffBase: time.Millisecond, BackoffMax: 5 * time.Millisecond}
+	return im.LiveConfig{Logger: slog.New(slog.DiscardHandler), BackoffBase: time.Millisecond, BackoffMax: 5 * time.Millisecond}
 }
 
 func (f *fixture) run(t *testing.T, m *im.Module) (stop func()) {

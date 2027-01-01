@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -20,7 +20,6 @@ const (
 )
 
 type Webhook struct {
-	Label    string
 	MaxBytes int64
 }
 
@@ -28,11 +27,11 @@ type Events interface {
 	ReceiveEvent(ctx context.Context, header http.Header, body []byte) error
 }
 
-func NewWebhook(events Events, log *slog.Logger) http.Handler {
-	return Webhook{Label: "收款帳戶 webhook", MaxBytes: maxAccountWebhookBytes}.Handler(events, log)
+func NewWebhook(events Events) http.Handler {
+	return Webhook{MaxBytes: maxAccountWebhookBytes}.Handler(events)
 }
 
-func (c Webhook) Handler(events Events, log *slog.Logger) http.Handler {
+func (c Webhook) Handler(events Events) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, c.MaxBytes))
 		if err != nil {
@@ -45,6 +44,9 @@ func (c Webhook) Handler(events Events, log *slog.Logger) http.Handler {
 			return
 		}
 		err = events.ReceiveEvent(r.Context(), r.Header, body)
+		if err != nil {
+			rpc.RecordFrom(r.Context()).Fail(err)
+		}
 		switch {
 		case err == nil:
 			w.WriteHeader(http.StatusNoContent)
@@ -53,7 +55,6 @@ func (c Webhook) Handler(events Events, log *slog.Logger) http.Handler {
 		case apperr.KindOf(err) == apperr.KindFailedPrecondition:
 			http.Error(w, "payment provider not configured", http.StatusServiceUnavailable)
 		default:
-			log.ErrorContext(r.Context(), c.Label+" 處理失敗", "err", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
 		}
 	})
@@ -69,6 +70,6 @@ func (c chargeEvents) ReceiveEvent(ctx context.Context, header http.Header, body
 	return c.e.ReceivePaymentEvent(ctx, header, body)
 }
 
-func NewChargeWebhook(events ChargeEvents, log *slog.Logger) http.Handler {
-	return Webhook{Label: "付款 webhook", MaxBytes: maxChargeWebhookBytes}.Handler(chargeEvents{events}, log)
+func NewChargeWebhook(events ChargeEvents) http.Handler {
+	return Webhook{MaxBytes: maxChargeWebhookBytes}.Handler(chargeEvents{events})
 }

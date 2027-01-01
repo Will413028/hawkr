@@ -174,7 +174,7 @@ func (h *App) partyOf(ctx context.Context, conversationID uuid.UUID) (im.Party, 
 	party, err := rpc.ChatPartyOf(buyerID, store, parties)
 	switch {
 	case errors.Is(err, rpc.ErrBothChatParties):
-		h.log.Error("聊天對話的兩方是同一個帳號（不變量被破壞）", "accountID", acct.ID, "conversationID", conversationID.String())
+		h.log.ErrorContext(ctx, "chat.same_account_conversation", "account_id", acct.ID, "conversation_id", conversationID.String())
 		return im.Party{}, fmt.Errorf("對話 %s 的買家方與店家方都是帳號 %d（不變量被破壞）", conversationID, acct.ID)
 	case errors.Is(err, rpc.ErrNotChatParty):
 		return im.Party{}, conversationNotFound(uitext.LocaleFrom(ctx))

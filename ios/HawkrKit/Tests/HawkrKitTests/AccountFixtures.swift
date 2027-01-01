@@ -76,7 +76,8 @@ final class FakeProvider: LoginProviderSDK {
 
 func client(_ server: TestServer, _ session: CurrentSession) -> HawkrClient {
   HawkrClient(
-    baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", httpClient: server,
+    baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", appVersion: "1.2.0",
+    httpClient: server,
     token: session.bearer, sleep: { _ in })
 }
 

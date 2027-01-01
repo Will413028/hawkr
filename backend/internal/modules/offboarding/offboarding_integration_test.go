@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -137,7 +136,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	bus := events.NewBus()
 	sellerfixture.FillStoreSubscribers(bus)
 	queue := &testQueue{}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	id := identity.New(identity.Deps{Preservation: sellerfixture.Preservation(d, time.Now), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
 	b := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: sellerfixture.Preservation(d, time.Now), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
@@ -145,7 +144,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
 	sl := seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: sellerfixture.Preservation(d, time.Now), Buyer: b, KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
-	m := newModule(ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
+	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 
@@ -417,7 +416,7 @@ func (b *beforeAccountLock) LockAccount(ctx context.Context, id int64) (bool, er
 }
 
 func (f *fixture) requestWithHook(hook func()) *processrequest.Service {
-	return processrequest.New(processrequest.Deps{DB: f.db, Identity: &beforeAccountLock{Module: f.identity, hook: hook}, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, Ordering: f.orders, Events: f.bus, Jobs: f.queue, Now: time.Now, NewID: uuid.NewV7})
+	return processrequest.New(processrequest.Deps{Logger: slog.New(slog.DiscardHandler), DB: f.db, Identity: &beforeAccountLock{Module: f.identity, hook: hook}, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, Ordering: f.orders, Events: f.bus, Jobs: f.queue, Now: time.Now, NewID: uuid.NewV7})
 }
 
 func TestStoreOpenedBetweenSnapshotAndTransactionWritesNothing(t *testing.T) {
@@ -461,7 +460,7 @@ func TestSellerGrantedBeforeTransactionLockIsNotDeleted(t *testing.T) {
 	f := setup(t)
 	id, _ := f.account(t)
 	identityWithHook := &grantSellerBeforeLock{inner: f.identity, accountID: id}
-	s := processrequest.New(processrequest.Deps{DB: f.db, Identity: identityWithHook, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, Ordering: f.orders, Events: f.bus, Jobs: f.queue, Now: time.Now, NewID: uuid.NewV7})
+	s := processrequest.New(processrequest.Deps{Logger: slog.New(slog.DiscardHandler), DB: f.db, Identity: identityWithHook, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, Ordering: f.orders, Events: f.bus, Jobs: f.queue, Now: time.Now, NewID: uuid.NewV7})
 	_, err := s.Request(context.Background(), RequestInput{AccountID: id, Requester: AccountOwner})
 	if apperr.KindOf(err) != apperr.KindInternal || f.count(t, id) != 0 {
 		t.Fatalf("err=%v rows=%d", err, f.count(t, id))

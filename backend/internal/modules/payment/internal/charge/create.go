@@ -26,7 +26,7 @@ func (s *Service) Create(ctx context.Context, paymentID uuid.UUID, final bool) e
 	}
 	_, err := s.create(ctx, paymentID, callTimeout)
 	if err != nil && final {
-		s.d.Logger.WarnContext(ctx, "payment：補做建立 PaymentIntent 用完重試，留給週期掃描", "payment_id", paymentID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.intent_retries_exhausted", "payment_id", paymentID.String(), "error", err)
 		return nil
 	}
 	return err
@@ -92,23 +92,23 @@ func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.
 	})
 	switch s.classify(ctx, "create_payment", err) {
 	case callRefused:
-		s.d.Logger.WarnContext(ctx, "payment：provider 永久拒絕建立 PaymentIntent", "payment_id", paymentID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.intent_refused", "payment_id", paymentID.String(), "error", err)
 		if errors.Is(err, ErrAmountTooSmall) {
 			return s.failCreate(ctx, paymentID, failedAmountTooSmall)
 		}
 		return s.failCreate(ctx, paymentID, failedRefused)
 	case callRetryable:
 		if !firstCall(current.CalledAt, attempt.CalledAt, now) {
-			s.d.Logger.WarnContext(ctx, "payment：重送建立 PaymentIntent 被拒絕，但這把鍵之前的呼叫結果不明，不換鍵", "payment_id", paymentID.String(), "err", err)
+			s.d.Logger.WarnContext(ctx, "payment.intent_retry_refused_outcome_unknown", "payment_id", paymentID.String(), "error", err)
 			return createResult{}, err
 		}
-		s.d.Logger.WarnContext(ctx, "payment：provider 拒絕建立 PaymentIntent、沒有執行，換新冪等鍵重試", "payment_id", paymentID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.intent_rejected_key_rotated", "payment_id", paymentID.String(), "error", err)
 		if rerr := s.rotateCreateKey(ctx, paymentID, attempt.ID, now); rerr != nil {
 			return createResult{}, errors.Join(err, rerr)
 		}
 		return createResult{}, err
 	case callThrottled:
-		s.d.Logger.WarnContext(ctx, "payment：provider 對建立 PaymentIntent 限流，沒有執行，同一把鍵稍後重送", "payment_id", paymentID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.intent_throttled", "payment_id", paymentID.String(), "error", err)
 		return createResult{}, err
 	case callUnknown:
 		return createResult{}, err
@@ -157,7 +157,7 @@ func (s *Service) lookupCreate(ctx context.Context, row store.PaymentPayment, at
 	if now.Sub(*attempt.CalledAt) < NotFoundAfter {
 		return createResult{}, fmt.Errorf("%w：付款 %s", errNotFoundYet, row.ID)
 	}
-	s.d.Logger.WarnContext(ctx, "payment：查回證明 provider 沒有這個 PaymentIntent，進 CREATE_FAILED", "payment_id", row.ID.String())
+	s.d.Logger.WarnContext(ctx, "payment.intent_absent_at_provider", "payment_id", row.ID.String())
 	return s.failCreate(ctx, row.ID, failedNotFound)
 }
 
@@ -219,7 +219,7 @@ func (s *Service) renewAttempt(ctx context.Context, q *store.Queries, paymentID 
 }
 
 func (s *Service) anomalyPayment(ctx context.Context, paymentID uuid.UUID, reason, detail string) (createResult, error) {
-	s.d.Logger.ErrorContext(ctx, "payment：建立付款進 ANOMALY，待人工核對 provider", "payment_id", paymentID.String(), "reason", reason, "external_id", detail)
+	s.d.Logger.ErrorContext(ctx, "payment.creation_anomaly", "payment_id", paymentID.String(), "reason", reason, "external_id", detail)
 	var row store.PaymentPayment
 	err := s.inShortTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -232,7 +232,7 @@ func (s *Service) anomalyPayment(ctx context.Context, paymentID uuid.UUID, reaso
 			return err
 		}
 		row = r
-		s.d.Logger.ErrorContext(ctx, "payment：付款進 ANOMALY，待人工核對 provider", "payment_id", r.ID.String(), "reason", withDetail(reason, detail))
+		s.d.Logger.ErrorContext(ctx, "payment.anomaly", "payment_id", r.ID.String(), "reason", withDetail(reason, detail))
 		return nil
 	})
 	return createResult{row: row}, err
@@ -323,7 +323,7 @@ func (s *Service) applySnapshot(ctx context.Context, paymentID, attemptID uuid.U
 		return applyResult{}, err
 	}
 	if att.Provider != provider {
-		s.d.Logger.WarnContext(ctx, "payment：快照來自另一個 provider 設定，丟棄", "payment_id", paymentID.String(), "attempt_provider", att.Provider, "snapshot_provider", provider)
+		s.d.Logger.WarnContext(ctx, "payment.snapshot_provider_mismatch", "payment_id", paymentID.String(), "attempt_provider", att.Provider, "snapshot_provider", provider)
 		return applyResult{row: locked}, nil
 	}
 	if snap.ExternalID == "" || (att.ExternalPaymentID != nil && *att.ExternalPaymentID != snap.ExternalID) {
@@ -361,9 +361,9 @@ func (s *Service) writeRow(ctx context.Context, q *store.Queries, locked store.P
 	}
 	if keep {
 		if locked.Status == string(model.PaymentAnomaly) {
-			s.d.Logger.ErrorContext(ctx, "payment：ANOMALY 付款收到 provider 快照，待人工核對", "payment_id", locked.ID.String(), "reason", withDetail("snapshot_on_anomaly_"+string(snap.State), snap.ExternalID))
+			s.d.Logger.ErrorContext(ctx, "payment.anomaly_snapshot_received", "payment_id", locked.ID.String(), "reason", withDetail("snapshot_on_anomaly_"+string(snap.State), snap.ExternalID))
 		}
-		s.d.Logger.WarnContext(ctx, "payment：provider 的快照與付款列的終局狀態衝突，不覆蓋", "payment_id", locked.ID.String(), "status", locked.Status, "snapshot_state", string(snap.State))
+		s.d.Logger.WarnContext(ctx, "payment.snapshot_conflicts_terminal", "payment_id", locked.ID.String(), "status", locked.Status, "snapshot_state", string(snap.State))
 		return applyResult{row: locked, judged: true}, nil
 	}
 	params := store.ApplyPaymentIntentSnapshotParams{
@@ -385,7 +385,7 @@ func (s *Service) writeRow(ctx context.Context, q *store.Queries, locked store.P
 			if !errors.Is(err, ErrAnomaly) {
 				return applyResult{}, err
 			}
-			s.d.Logger.WarnContext(ctx, "payment：入帳事實不可用，付款照常成功，對平等入帳事實", "payment_id", written.ID.String(), "err", err)
+			s.d.Logger.WarnContext(ctx, "payment.settlement_facts_unavailable", "payment_id", written.ID.String(), "error", err)
 		}
 	}
 	if next != model.PaymentStatus(locked.Status) {

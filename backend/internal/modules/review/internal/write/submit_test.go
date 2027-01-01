@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +30,7 @@ func (o *orders) OrderForReview(context.Context, string) (model.OrderForReview, 
 var now = time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 
 func service(o *orders) *Service {
-	return New(Deps{Orders: o, Now: func() time.Time { return now }})
+	return New(Deps{Logger: slog.New(slog.DiscardHandler), Orders: o, Now: func() time.Time { return now }})
 }
 
 func valid() model.SubmitInput {

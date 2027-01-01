@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -78,6 +79,7 @@ func stripeProvider(t *testing.T, collection model.RequirementCollection, h http
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	c, err := stripe.New(stripe.Config{
+		Logger:  slog.New(slog.DiscardHandler),
 		BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: whsecret, AccountNamespace: "env-a",
 		Wait: func(context.Context, time.Duration) error { return nil },
 	})
@@ -92,7 +94,7 @@ func stripeProvider(t *testing.T, collection model.RequirementCollection, h http
 }
 
 func TestStripeCapabilitiesFollowTheCollectionMode(t *testing.T) {
-	c, _ := stripe.New(stripe.Config{SecretKey: "k", WebhookSecret: "w", AccountNamespace: "env-a"})
+	c, _ := stripe.New(stripe.Config{Logger: slog.New(slog.DiscardHandler), SecretKey: "k", WebhookSecret: "w", AccountNamespace: "env-a"})
 	embedded := []model.EmbeddedRuntime{model.RuntimeStripeConnectJS}
 	for mode, want := range map[model.RequirementCollection]Capabilities{
 		model.CollectionProvider: {RequirementCollection: model.CollectionProvider, EmbeddedRuntimes: embedded},
@@ -224,7 +226,7 @@ func TestStripeAcquireAccountClassifiesErrors(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	url := srv.URL
 	srv.Close()
-	c, _ := stripe.New(stripe.Config{BaseURL: url, SecretKey: "k", WebhookSecret: "w", AccountNamespace: "env-a"})
+	c, _ := stripe.New(stripe.Config{Logger: slog.New(slog.DiscardHandler), BaseURL: url, SecretKey: "k", WebhookSecret: "w", AccountNamespace: "env-a"})
 	p, _ := NewStripe(c, model.CollectionProvider, "pk_test_x")
 	if _, err := p.AcquireAccount(context.Background(), AcquireInput{IdempotencyKey: "5"}); err == nil || errors.Is(err, ErrPermanent) {
 		t.Errorf("傳輸錯誤：%v，預期一般錯誤", err)

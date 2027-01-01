@@ -5,7 +5,6 @@ package shipping_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"sync"
 	"testing"
@@ -139,7 +138,7 @@ func (f *fixture) suspend(t *testing.T, storeID int64) {
 
 func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
 	t.Helper()
-	accounts := sellerfixture.NewIdentity(f.db, events.NewBus(), jobs.NewDiscard(), func() time.Time { return f.now }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	accounts := sellerfixture.NewIdentity(f.db, events.NewBus(), jobs.NewDiscard(), func() time.Time { return f.now }, slog.New(slog.DiscardHandler))
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
 		if _, err := accounts.LockAccount(ctx, accountID); err != nil {
 			return err

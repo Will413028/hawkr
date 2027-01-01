@@ -2,6 +2,7 @@ package buyeragent
 
 import (
 	"encoding/json"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -69,16 +70,16 @@ func TestEveryOrderOutputFieldIsFilledFromAFullOrder(t *testing.T) {
 		o.AfterSale = fullAfterSale(c[1])
 		list := OrderList{Orders: []Order{o}, More: true}
 		outputs["get_my_orders"] = append(outputs["get_my_orders"], asJSON(t, summarize(list)))
-		outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{}.describe(o)))
-		outputs["track_my_package"] = append(outputs["track_my_package"], asJSON(t, Deps{}.track(list)))
+		outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{Log: slog.New(slog.DiscardHandler)}.describe(o)))
+		outputs["track_my_package"] = append(outputs["track_my_package"], asJSON(t, Deps{Log: slog.New(slog.DiscardHandler)}.track(list)))
 	}
 	canceled := fullOrder(statusShipped)
 	canceled.AfterSale = fullAfterSale(afterSaleReceived)
 	canceled.AfterSale.RefundCanceled = true
 	list := OrderList{Orders: []Order{canceled}, More: true}
 	outputs["get_my_orders"] = append(outputs["get_my_orders"], asJSON(t, summarize(list)))
-	outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{}.describe(canceled)))
-	outputs["track_my_package"] = append(outputs["track_my_package"], asJSON(t, Deps{}.track(list)))
+	outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{Log: slog.New(slog.DiscardHandler)}.describe(canceled)))
+	outputs["track_my_package"] = append(outputs["track_my_package"], asJSON(t, Deps{Log: slog.New(slog.DiscardHandler)}.track(list)))
 	for name, typ := range map[string]reflect.Type{
 		"get_my_orders":          reflect.TypeFor[orderQueryOutput](),
 		"get_buyer_order_detail": reflect.TypeFor[orderDetailOutput](),
@@ -98,12 +99,12 @@ func TestEveryOrderOutputFieldIsFilledFromAFullOrder(t *testing.T) {
 
 func TestShipmentShowsTheCarrierNameAndTaipeiTime(t *testing.T) {
 	o := fullOrder(statusShipped)
-	got := Deps{Locale: uitext.EN}.shipments(o)
+	got := Deps{Log: slog.New(slog.DiscardHandler), Locale: uitext.EN}.shipments(o)
 	if want := []shipment{{Carrier: "Black Cat", TrackingNo: "T-1", ShippedAt: "2026-11-04T00:00:00+08:00"}}; !slices.Equal(got, want) {
 		t.Fatalf("shipments = %+v，要 %+v", got, want)
 	}
 	o.Shipments[0].Carrier, o.Shipments[0].CarrierName = "OTHER", "自家車隊"
-	if got := (Deps{}).shipments(o)[0].Carrier; got != "自家車隊" {
+	if got := (Deps{Log: slog.New(slog.DiscardHandler)}).shipments(o)[0].Carrier; got != "自家車隊" {
 		t.Fatalf("自填物流商 = %q", got)
 	}
 }

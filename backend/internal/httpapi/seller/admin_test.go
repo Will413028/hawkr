@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +44,7 @@ func adminCtx(id int64) context.Context {
 
 func newTestAdmin(m AdminModule) *Admin {
 	sanctions, _ := m.(AdminSanctions)
-	return NewAdmin(m, sanctions, &fakeModule{}, rpc.Images{}, nil, fakeLinks{}, nil)
+	return NewAdmin(m, sanctions, &fakeModule{}, rpc.Images{}, nil, fakeLinks{}, slog.New(slog.DiscardHandler))
 }
 
 func wantInvalidArgument(t *testing.T, err error) {

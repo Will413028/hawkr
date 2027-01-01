@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -86,7 +87,7 @@ func (f *fakeShippingProfileModule) DeleteShippingProfile(_ context.Context, sto
 
 func profileApp(t *testing.T, m Module) *App {
 	t.Helper()
-	app := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	app := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	if counts, ok := m.(ProfileProductCounts); ok {
 		app.counts = counts
 	}

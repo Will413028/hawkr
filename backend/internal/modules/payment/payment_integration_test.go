@@ -450,7 +450,7 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t, testdb.Jobs())
-	jc, err := jobs.NewInsertOnly(f.db)
+	jc, err := jobs.NewInsertOnly(f.db, slog.New(slog.DiscardHandler))
 	must(t, err)
 	f.fake = paymenttest.NewFake()
 	f.build(t, jc)
@@ -924,7 +924,7 @@ func stripeSessionCalls(t *testing.T) (client *stripe.Client, paths func() []str
 		_, _ = w.Write([]byte(`{"object":"v2.core.account_link","url":"https://connect.stripe.com/x","expires_at":"2026-11-04T01:02:03Z"}`))
 	}))
 	t.Cleanup(srv.Close)
-	c, err := stripe.New(stripe.Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: "whsec_test", AccountNamespace: "env-a"})
+	c, err := stripe.New(stripe.Config{Logger: slog.New(slog.DiscardHandler), BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: "whsec_test", AccountNamespace: "env-a"})
 	must(t, err)
 	return c, func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(got) }
 }
@@ -946,7 +946,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	client, paths := stripeSessionCalls(t)
 	configured, err := NewStripe(client, CollectionProvider, "pk_test_x")
 	must(t, err)
-	f.module = NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Logger: slog.New(slog.DiscardHandler), Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err := f.module.CreateOnboardingSession(ctx, platformRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if e, ok := got.(StripeEmbeddedSession); !ok || e.ClientSecret == "" || e.PublishableKey != "pk_test_x" {
@@ -954,7 +954,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	}
 	configured, err = NewStripe(client, CollectionPlatform, "pk_test_x")
 	must(t, err)
-	f.module = NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Logger: slog.New(slog.DiscardHandler), Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err = f.module.CreateOnboardingSession(ctx, providerRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if h, ok := got.(HostedSession); !ok || h.URL == "" {
@@ -2232,7 +2232,7 @@ func TestAnAdminReplayIsNotAbsorbedByAPendingSweepResolveJob(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t, testdb.Jobs())
-	jc, err := jobs.NewInsertOnly(f.db)
+	jc, err := jobs.NewInsertOnly(f.db, slog.New(slog.DiscardHandler))
 	must(t, err)
 	f.build(t, jc)
 	s, id := f.calledRow(t)

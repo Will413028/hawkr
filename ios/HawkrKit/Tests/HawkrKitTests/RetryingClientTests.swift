@@ -68,7 +68,7 @@ private func client(
           host: baseURL.absoluteString, codec: ProtoCodec(), unaryGET: .alwaysEnabled,
           timeout: remaining))
     },
-    timeout: timeout, language: language, token: token,
+    timeout: timeout, language: language, appVersion: "1.2.0", token: token,
     sleep: {
       slept.record($0)
       clock.advance(by: $0)
@@ -224,6 +224,25 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
     #expect(stub.requests.map { $0.headers["accept-language"] } == [[language], [language]])
   }
 
+  @Test func namesTheAppAndItsVersionOnEveryAttempt() async throws {
+    let stub = StubHTTPClient(sequence: [unavailable(), try succeeding()])
+
+    _ = await read(client(stub))
+
+    #expect(stub.requests.map { $0.headers["x-hawkr-client"] } == [["ios/1.2.0"], ["ios/1.2.0"]])
+  }
+
+  @Test func namesTheAppOnAStream() {
+    let stub = StreamCountingHTTPClient()
+
+    let _: any ServerOnlyStreamInterface<Hawkr_Discovery_V1alpha1_ListHomeBlocksRequest> =
+      client(stub).serverOnlyStream(path: "/x", headers: [:]) {
+        (_: StreamResult<Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse>) in
+      }
+
+    #expect(stub.opened.values.map { $0["x-hawkr-client"] } == [["ios/1.2.0"]])
+  }
+
   @Test func sendsNoAuthorizationWithoutASession() async throws {
     let stub = try succeeding()
 
@@ -290,7 +309,7 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
     let (sleeping, signal) = AsyncStream.makeStream(of: Void.self)
     var retrying = client(limited)
     retrying = RetryingClient(
-      base: retrying.base, timeout: 15, language: "zh-TW", token: { nil },
+      base: retrying.base, timeout: 15, language: "zh-TW", appVersion: "1.2.0", token: { nil },
       sleep: {
         signal.yield()
         try await Task.sleep(for: $0)
@@ -319,7 +338,7 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
 }
 
 private final class StreamCountingHTTPClient: HTTPClientInterface {
-  let opened = Recorder<Void>()
+  let opened = Recorder<Headers>()
 
   func unary(
     request: HTTPRequest<Data?>,
@@ -333,7 +352,7 @@ private final class StreamCountingHTTPClient: HTTPClientInterface {
     request: HTTPRequest<Data?>,
     responseCallbacks: ResponseCallbacks
   ) -> RequestCallbacks<Data> {
-    opened.record(())
+    opened.record(request.headers)
     responseCallbacks.receiveClose(.unavailable, [:], nil)
     return RequestCallbacks(cancel: {}, sendData: { _ in }, sendClose: {})
   }

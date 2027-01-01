@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -59,7 +58,7 @@ type Worker struct {
 
 func NewWorker(cfg Config, log *slog.Logger) *Worker {
 	if !cfg.Enabled() {
-		log.Warn("revalidate 未啟用：WEB_REVALIDATE_BASE_URL 或 WEB_REVALIDATE_SECRET 沒有設定，website 的快取不會失效")
+		log.Warn("revalidate.disabled")
 	}
 	return &Worker{cfg: cfg, http: &http.Client{}, log: log}
 }
@@ -74,7 +73,6 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	if err == nil {
 		return nil
 	}
-	w.log.WarnContext(ctx, "revalidate 送出失敗", "tags", job.Args.Tags, "attempt", job.Attempt, "error", err)
 	if retryable(err) {
 		return err
 	}
@@ -100,17 +98,15 @@ func (w *Worker) send(ctx context.Context, tags []string) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
-	preview, _ := io.ReadAll(io.LimitReader(resp.Body, 200))
-	return &statusError{code: resp.StatusCode, body: string(preview)}
+	return &statusError{code: resp.StatusCode}
 }
 
 type statusError struct {
 	code int
-	body string
 }
 
 func (e *statusError) Error() string {
-	return fmt.Sprintf("revalidate：status %d：%s", e.code, e.body)
+	return fmt.Sprintf("revalidate：status %d", e.code)
 }
 
 type transportError struct{ err error }
@@ -126,3 +122,5 @@ func retryable(err error) bool {
 	var se *statusError
 	return errors.As(err, &se) && (se.code >= 500 || se.code == http.StatusTooManyRequests)
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }

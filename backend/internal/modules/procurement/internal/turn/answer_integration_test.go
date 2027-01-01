@@ -5,7 +5,6 @@ package turn_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -25,7 +24,7 @@ import (
 func (f *fixture) answerExecutor() turn.AnswerExecutor {
 	return turn.AnswerExecutor{
 		DB: f.d, Ledger: f.ledger(), Resolver: resolver.New(taxonomy{}, resolver.Synonyms{}, func() time.Time { return now }),
-		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -59,7 +58,7 @@ func (f *fixture) resume(irq uuid.UUID, optionID, text string) uuid.UUID {
 
 func (f *fixture) runAnswer(ctx context.Context, id uuid.UUID) error {
 	f.t.Helper()
-	return run.Dispatcher{DB: f.d, Ledger: f.ledger(), Executors: map[string]run.Executor{run.RunTypeResume: f.answerExecutor()}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}.
+	return run.Dispatcher{DB: f.d, Ledger: f.ledger(), Executors: map[string]run.Executor{run.RunTypeResume: f.answerExecutor()}, Logger: slog.New(slog.DiscardHandler)}.
 		Run(ctx, run.RunArgs{RunID: id})
 }
 

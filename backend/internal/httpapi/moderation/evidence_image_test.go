@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -42,7 +43,7 @@ func (m *imageModule) ReadSnapshotImage(_ context.Context, in moderation.ReadSna
 
 func serveImage(m *imageModule, ctx context.Context, path string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	mux.Handle(EvidenceImageRoute, NewAdminEvidenceImage(m, nil))
+	mux.Handle(EvidenceImageRoute, NewAdminEvidenceImage(m, slog.New(slog.DiscardHandler)))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
 	return rec

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const batchSize = 200
@@ -48,9 +49,7 @@ func New(d Deps) *Service {
 	if d.DB == nil || d.Store == nil || d.Now == nil {
 		panic("media/reclaim：DB、Store 與 Now 是必要的")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("reclaim.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d}
 }
 
@@ -217,7 +216,7 @@ func (s *Service) reclaimUpload(ctx context.Context, id uuid.UUID, now, uploaded
 		return false, nil
 	}
 	if isLockUnavailable(err) {
-		s.d.Logger.Info("media：GC 撞上擁有者未提交的認領，跳過", "upload_id", id)
+		s.d.Logger.InfoContext(ctx, "media.gc_claim_conflict", "upload_id", id)
 		return false, nil
 	}
 	if err != nil {

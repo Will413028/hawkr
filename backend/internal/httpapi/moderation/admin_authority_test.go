@@ -282,7 +282,7 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 				return nil, c.call(ctx)
 			})
 			_, err := wrapped(adminCtx(42), fakeRequest{procedure: c.procedure, msg: c.req})
-			if got := reportErrFields(t, err); !slices.Equal(got, []string{path}) || strings.Contains(logs.String(), "欄位沒有附給 client") {
+			if got := reportErrFields(t, err); !slices.Equal(got, []string{path}) || strings.Contains(logs.String(), "rpc.field_unmapped") {
 				t.Errorf("%s %s：BadRequest 的欄位 %v，要 [%s]；log=%s", c.procedure, module, got, path, logs.String())
 			}
 		}

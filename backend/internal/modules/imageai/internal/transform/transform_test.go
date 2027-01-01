@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -106,6 +107,7 @@ func newRig(guardErr error, results ...llm.ImageResult) *rig {
 	r.quota = &fakeQuota{order: &r.order}
 	r.gen = &fakeGen{results: results, order: &r.order}
 	r.svc = New(Deps{
+		Log:   slog.New(slog.DiscardHandler),
 		Slots: r.limiter, Quota: r.quota, Guard: fakeGuard{err: guardErr, order: &r.order}, Generator: r.gen,
 		Tx: func(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) },
 	})

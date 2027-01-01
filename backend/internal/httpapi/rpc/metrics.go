@@ -3,7 +3,6 @@ package rpc
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -29,8 +28,10 @@ func NewMetricsInterceptor(mp metric.MeterProvider) (connect.Interceptor, error)
 		return nil, fmt.Errorf("rpc：建立指標 %s：%w", telemetry.RPCUnaryRequests.Name, err)
 	}
 	i := &metricsInterceptor{duration: duration, requests: requests}
-	for _, failed := range []bool{false, true} {
-		i.countUnary(context.Background(), failed, 0)
+	for _, client := range clientLabels() {
+		for _, failed := range []bool{false, true} {
+			i.countUnary(context.Background(), client, failed, 0)
+		}
 	}
 	return i, nil
 }
@@ -40,12 +41,12 @@ type metricsInterceptor struct {
 	requests metric.Int64Counter
 }
 
-func (i *metricsInterceptor) countUnary(ctx context.Context, failed bool, n int64) {
+func (i *metricsInterceptor) countUnary(ctx context.Context, client string, failed bool, n int64) {
 	outcome := telemetry.OutcomeOK
 	if failed {
 		outcome = telemetry.OutcomeError
 	}
-	i.requests.Add(ctx, n, metric.WithAttributes(attribute.String(telemetry.AttrRPCOutcome, outcome)))
+	i.requests.Add(ctx, n, metric.WithAttributes(attribute.String(telemetry.AttrRPCOutcome, outcome), attribute.String(telemetry.AttrClient, client)))
 }
 
 func (i *metricsInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
@@ -53,8 +54,9 @@ func (i *metricsInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc
 		start := time.Now()
 		returned := false
 		defer func() {
-			failed := i.record(ctx, req.Spec().Procedure, start, err, returned)
-			i.countUnary(ctx, failed, 1)
+			client := clientLabel(req.Header())
+			failed := i.record(ctx, req.Spec().Procedure, client, start, err, returned)
+			i.countUnary(ctx, client, failed, 1)
 		}()
 		resp, err = next(ctx, req)
 		returned = true
@@ -71,7 +73,7 @@ func (i *metricsInterceptor) WrapStreamingHandler(next connect.StreamingHandlerF
 		start := time.Now()
 		returned := false
 		defer func() {
-			i.record(ctx, conn.Spec().Procedure, start, err, returned, attribute.Bool(telemetry.AttrRPCStreaming, true))
+			i.record(ctx, conn.Spec().Procedure, clientLabel(conn.RequestHeader()), start, err, returned, attribute.Bool(telemetry.AttrRPCStreaming, true))
 		}()
 		err = next(ctx, conn)
 		returned = true
@@ -79,18 +81,19 @@ func (i *metricsInterceptor) WrapStreamingHandler(next connect.StreamingHandlerF
 	}
 }
 
-func (i *metricsInterceptor) record(ctx context.Context, procedure string, start time.Time, err error, returned bool, extra ...attribute.KeyValue) bool {
+func (i *metricsInterceptor) record(ctx context.Context, procedure, client string, start time.Time, err error, returned bool, extra ...attribute.KeyValue) bool {
 	code, failed := codeOK, false
 	switch {
 	case !returned:
 		code, failed = connect.CodeInternal.String(), true
 	case err != nil:
 		c := connect.CodeOf(err)
-		code, failed = c.String(), slices.Contains(serverErrorCodes, c)
+		code, failed = c.String(), IsServerError(c)
 	}
 	attrs := append([]attribute.KeyValue{
 		semconv.RPCMethod(strings.TrimPrefix(procedure, "/")),
 		semconv.RPCStatusCode(code),
+		attribute.String(telemetry.AttrClient, client),
 	}, extra...)
 	if failed {
 		attrs = append(attrs, semconv.ErrorTypeKey.String(code))

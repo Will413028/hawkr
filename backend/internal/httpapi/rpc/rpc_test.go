@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -96,7 +97,7 @@ func TestADelegationHeaderIsAcceptedOnlyFromAnAdminOnADelegableMethod(t *testing
 	)
 	owner := &identity.Principal{Kind: identity.PrincipalAccount, ID: 7}
 	staff := &identity.Principal{Kind: identity.PrincipalAdmin, ID: 7}
-	i := &interceptor{delegable: NewDelegable(delegable)}
+	i := &interceptor{log: slog.New(slog.DiscardHandler), delegable: NewDelegable(delegable)}
 	header := http.Header{}
 	header.Set(DelegationSessionHeader, "1")
 	cases := []struct {

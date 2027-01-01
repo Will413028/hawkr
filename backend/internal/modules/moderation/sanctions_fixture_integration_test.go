@@ -5,7 +5,6 @@ package moderation
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"maps"
 	"slices"
@@ -171,14 +170,14 @@ func setupSanctions(t *testing.T) *fixture {
 		migrate.Module{Name: "moderation", Dir: Migrations()},
 	))
 	f := &fixture{db: d, bus: events.NewBus(), content: &contentRecorder{}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	clock := func() time.Time { return f.now }
 	f.matcher = contentmatch.New(contentmatch.Deps{DB: d, Now: clock, NewID: uuid.NewV7})
 	_, err := d.Conn(context.Background()).Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) AS d`)
 	must(t, err)
-	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
+	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler)))
 	f.paymentFake = paymenttest.NewFake()
 	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: log})
 	f.payments = payment.New(payment.Deps{
@@ -270,7 +269,7 @@ func (j rawJob) MarshalJSON() ([]byte, error) { return j.args, nil }
 
 func (f *fixture) enqueueSkipped(t *testing.T, kind string, args []byte) bool {
 	t.Helper()
-	client, err := jobs.NewInsertOnly(f.db)
+	client, err := jobs.NewInsertOnly(f.db, slog.New(slog.DiscardHandler))
 	must(t, err)
 	rollback := errors.New("rollback the probe")
 	var inserted bool
@@ -339,16 +338,16 @@ func (f *fixture) buildModules(t *testing.T, mac *seal.MAC) {
 	t.Helper()
 	clock := func() time.Time { return f.now }
 	f.seller, f.module = f.newModulesAt(t, mac, clock)
-	f.sellerRd = seller.NewReader(f.db, clock)
+	f.sellerRd = seller.NewReader(f.db, clock, slog.New(slog.DiscardHandler))
 }
 
 func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Time) (*seller.Module, *Module) {
 	t.Helper()
 	d := f.db
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
-	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
+	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler)))
 	registry, err := sellerfixture.NewRegistry()
 	must(t, err)
 	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Media: f.probe.Module, Jobs: river, Now: clock, Logger: log})

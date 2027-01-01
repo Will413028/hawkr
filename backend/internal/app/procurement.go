@@ -22,7 +22,7 @@ func startProcurementHub(ctx context.Context, m procurementHubRunner, log *slog.
 	go func() {
 		defer close(done)
 		if err := m.RunHub(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			log.Error("procurement：run 的 LISTEN 連線結束", "error", err)
+			log.ErrorContext(ctx, "procurement.listener_stopped", "error", err)
 		}
 	}()
 	return func() {

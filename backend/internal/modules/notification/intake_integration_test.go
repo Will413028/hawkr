@@ -748,7 +748,7 @@ func TestSkippedIntentsAreLogged(t *testing.T) {
 	acct := f.newAccount(t)
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "self", PostID: "p1", ActorID: acct})
 	f.run(t)
-	if !strings.Contains(f.logs.String(), "收件人就是 actor") || !strings.Contains(f.logs.String(), "type=test_like") || !strings.Contains(f.logs.String(), "intent_id=") {
+	if !strings.Contains(f.logs.String(), "notification.skipped_self") || !strings.Contains(f.logs.String(), "type=test_like") || !strings.Contains(f.logs.String(), "intent_id=") {
 		t.Fatalf("自我略過沒有記錄：%q", f.logs.String())
 	}
 	gone := f.newAccount(t)
@@ -757,7 +757,7 @@ func TestSkippedIntentsAreLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.run(t)
-	if !strings.Contains(f.logs.String(), "收件帳號已刪除") {
+	if !strings.Contains(f.logs.String(), "notification.skipped_account_deleted") {
 		t.Fatalf("帳號已刪除的略過沒有記錄：%q", f.logs.String())
 	}
 	noBuyer := f.newAccount(t)
@@ -766,7 +766,7 @@ func TestSkippedIntentsAreLogged(t *testing.T) {
 	f.run(t)
 	warned := false
 	for _, line := range strings.Split(f.logs.String(), "\n") {
-		if strings.Contains(line, "level=WARN") && strings.Contains(line, "收件帳號沒有買家列") {
+		if strings.Contains(line, "level=WARN") && strings.Contains(line, "notification.skipped_buyer_missing") {
 			warned = true
 		}
 	}

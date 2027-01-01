@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -21,7 +20,7 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (identity.Authenticated, error)
 }
 
-func withSession(auth Authenticator, log *slog.Logger, next http.Handler) http.Handler {
+func withSession(auth Authenticator, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, source := rpc.Credential(r)
 		if token == "" {
@@ -38,14 +37,15 @@ func withSession(auth Authenticator, log *slog.Logger, next http.Handler) http.H
 			case apperr.KindInternal, apperr.KindInvalidInput, apperr.KindNotFound,
 				apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindFailedPrecondition,
 				apperr.KindUnavailable, apperr.KindResourceExhausted:
-				log.ErrorContext(r.Context(), "httpapi：驗證 session token 失敗", "error", err)
+				rpc.RecordFrom(r.Context()).Fail(err)
 				writeUnavailable(w, r)
 			default:
-				log.ErrorContext(r.Context(), "httpapi：驗證 session token 失敗", "error", err)
+				rpc.RecordFrom(r.Context()).Fail(err)
 				writeUnavailable(w, r)
 			}
 			return
 		}
+		rpc.RecordFrom(r.Context()).SetPrincipal(a.Principal)
 		ctx := rpc.WithPrincipal(r.Context(), a.Principal)
 		if a.Session != nil {
 			ctx = rpc.WithSession(ctx, rpc.Session{ID: a.Session.ID, Client: a.Session.Client, Source: source})
@@ -110,7 +110,9 @@ func asksForUpgrade(r *http.Request) bool {
 
 func writeUnavailable(w http.ResponseWriter, r *http.Request) {
 	if _, ok := rpc.AudienceOf(r.URL.Path); ok {
-		_ = connect.NewErrorWriter().Write(w, r, rpc.NegotiatedCommonError(w, r, connect.CodeUnavailable))
+		ce := rpc.NegotiatedCommonError(w, r, connect.CodeUnavailable)
+		rpc.RecordFrom(r.Context()).Reject(ce, nil)
+		_ = connect.NewErrorWriter().Write(w, r, ce)
 		return
 	}
 	text := rpc.NegotiatedCommonText(w, r, connect.CodeUnavailable).String()
@@ -136,9 +138,11 @@ func writePermissionDenied(w http.ResponseWriter, r *http.Request, err error) {
 		return rpc.CommonError(ctx, connect.CodePermissionDenied)
 	})
 	if _, ok := rpc.AudienceOf(r.URL.Path); ok {
+		rpc.RecordFrom(r.Context()).Reject(ce, err)
 		_ = connect.NewErrorWriter().Write(w, r, ce)
 		return
 	}
+	rpc.RecordFrom(r.Context()).Fail(err)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
 	envelope := map[string]any{"code": http.StatusForbidden, "message": userMessage(ce, generic)}

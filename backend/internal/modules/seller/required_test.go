@@ -1,6 +1,7 @@
 package seller
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Events:       events.NewBus(),

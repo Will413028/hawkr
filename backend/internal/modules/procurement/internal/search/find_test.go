@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -59,7 +60,7 @@ func (noBlocks) StoreIDsBlockingBuyer(context.Context, int64, []int64) (map[int6
 }
 
 func executorOf(l *stubLeaf, s *stubSearch) Executor {
-	return Executor{Searcher: s, Open: allOpen{}, Blocks: noBlocks{}, Resolver: l}
+	return Executor{Logger: slog.New(slog.DiscardHandler), Searcher: s, Open: allOpen{}, Blocks: noBlocks{}, Resolver: l}
 }
 
 var byCategory = candidate.Query{CategoryID: categoryID(18)}

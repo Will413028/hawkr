@@ -64,7 +64,7 @@ func (s *Service) SendMovement(ctx context.Context, movementID uuid.UUID, final 
 	}
 	err := s.sendMovement(ctx, movementID)
 	if err != nil && final && !errors.Is(err, ErrPermanent) {
-		s.d.Logger.WarnContext(ctx, "payment：移動用完重試，留給週期掃描", "movement_id", movementID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.movement_retries_exhausted", "movement_id", movementID.String(), "error", err)
 		return nil
 	}
 	return err
@@ -94,7 +94,7 @@ func (s *Service) sendMovement(ctx context.Context, movementID uuid.UUID) error 
 		return err
 	}
 	if exceeds {
-		s.d.Logger.WarnContext(ctx, "payment：撤回金額超過轉帳剩餘額度，沒有呼叫 provider，這一列記為失敗，由對平重算", "movement_id", movementID.String(), "order_no", order.OrderNo)
+		s.d.Logger.WarnContext(ctx, "payment.reversal_exceeds_transfer", "movement_id", movementID.String(), "order_no", order.OrderNo)
 		return s.failMovement(ctx, row.ID, failedMoveExceeds, "")
 	}
 	now := s.d.Now().UTC()
@@ -111,8 +111,8 @@ func (s *Service) sendMovement(ctx context.Context, movementID uuid.UUID) error 
 	outcome, code := classifyMovementCall(err)
 	var rejected *AuthRejectedError
 	if errors.As(err, &rejected) {
-		s.d.Logger.ErrorContext(ctx, "payment：provider 拒絕認證或權限（金鑰或權限壞了，需要人修；結果視為不明，同鍵重送或查回）",
-			"op", "movement", "provider", s.d.Provider.Name(), "http_status", rejected.Status, "provider_error_code", rejected.Code)
+		s.d.Logger.ErrorContext(ctx, "payment.provider_auth_rejected",
+			"operation", "movement", "provider", s.d.Provider.Name(), "http_status", rejected.Status, "provider_error_code", rejected.Code)
 	}
 	if outcome == moveSucceeded {
 		return s.acceptMovement(ctx, *called, snap)
@@ -121,7 +121,7 @@ func (s *Service) sendMovement(ctx context.Context, movementID uuid.UUID) error 
 		return err
 	}
 	if called.SendCount > 1 {
-		s.d.Logger.WarnContext(ctx, "payment：重送移動被拒絕，但這把鍵之前的呼叫結果不明，不下結論，改用鍵查回", "movement_id", movementID.String(), "order_no", order.OrderNo, "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.movement_retry_refused_outcome_unknown", "movement_id", movementID.String(), "order_no", order.OrderNo, "error", err)
 		if lerr := s.lookupMovement(ctx, *called, pay, target, now); lerr != nil {
 			return errors.Join(err, lerr)
 		}
@@ -129,13 +129,13 @@ func (s *Service) sendMovement(ctx context.Context, movementID uuid.UUID) error 
 	}
 	switch outcome {
 	case moveRefused:
-		s.d.Logger.ErrorContext(ctx, "payment：provider 永久拒絕移動，不自動重試，等後台重新嘗試", "movement_id", movementID.String(), "order_no", order.OrderNo, "kind", row.Kind, "provider_error_code", code, "err", err)
+		s.d.Logger.ErrorContext(ctx, "payment.movement_refused", "movement_id", movementID.String(), "order_no", order.OrderNo, "kind", row.Kind, "provider_error_code", code, "error", err)
 		return s.failMovement(ctx, row.ID, failedMoveRefused, code)
 	case moveThrottled:
-		s.d.Logger.WarnContext(ctx, "payment：provider 限流，移動沒有執行，延後重送", "movement_id", movementID.String(), "order_no", order.OrderNo, "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.movement_throttled", "movement_id", movementID.String(), "order_no", order.OrderNo, "error", err)
 		return s.failMovement(ctx, row.ID, failedThrottled, code)
 	case movePlatformBalance:
-		s.d.Logger.WarnContext(ctx, "payment：平台餘額不足，移動沒有執行，延後重送", "movement_id", movementID.String(), "order_no", order.OrderNo, "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.movement_balance_insufficient", "movement_id", movementID.String(), "order_no", order.OrderNo, "error", err)
 		return s.failMovement(ctx, row.ID, failedPlatformBalance, code)
 	case moveSucceeded, moveUnknown:
 	}
@@ -204,7 +204,7 @@ func (s *Service) lookupMovement(ctx context.Context, row store.PaymentMovement,
 	if row.CalledAt == nil || now.Sub(*row.CalledAt) < NotFoundAfter {
 		return fmt.Errorf("%w：移動 %s", errNotFoundYet, row.ID)
 	}
-	s.d.Logger.WarnContext(ctx, "payment：查回證明 provider 沒有這次移動，進 FAILED", "movement_id", row.ID.String())
+	s.d.Logger.WarnContext(ctx, "payment.movement_absent_at_provider", "movement_id", row.ID.String())
 	return s.failMovement(ctx, row.ID, failedMoveNotFound, "")
 }
 
@@ -253,7 +253,7 @@ func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement,
 		return s.requestSettleAfterMovement(ctx, q, row)
 	})
 	if err == nil && late {
-		s.d.Logger.ErrorContext(ctx, "payment：provider 其實執行了這次移動，列已改記成功並排進對平",
+		s.d.Logger.ErrorContext(ctx, "payment.movement_executed_after_failure",
 			"movement_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "movement_external_id", snap.externalID)
 	}
 	return err
@@ -330,7 +330,7 @@ func (s *Service) clearMovementLookupFailures(ctx context.Context, row store.Pay
 }
 
 func (s *Service) anomalyMovement(ctx context.Context, row store.PaymentMovement, reason, detail string) error {
-	s.d.Logger.ErrorContext(ctx, "payment：移動進 ANOMALY，待人工核對 provider", "movement_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "kind", row.Kind, "reason", reason, "external_id", detail)
+	s.d.Logger.ErrorContext(ctx, "payment.movement_anomaly", "movement_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "kind", row.Kind, "reason", reason, "external_id", detail)
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {

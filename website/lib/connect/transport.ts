@@ -7,6 +7,7 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
+import { clientIdentityInterceptor } from "@hawkr/api/connect/client-identity";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
 import { retryInterceptor } from "@hawkr/api/connect/retry";
 import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
@@ -25,6 +26,7 @@ import {
 	DELEGATED_SESSION_HEADER,
 	pageSessionId,
 } from "@/lib/api/delegated-session-id";
+import { webClientHeaders } from "@/lib/config/app-version";
 import { getEnv } from "@/lib/config/env";
 import { activeLocale } from "@/lib/intl/active-locale";
 import type { AppLocale } from "@/lib/intl/locales";
@@ -69,6 +71,10 @@ function languageInterceptor(opts: TransportOptions): Interceptor {
 	return acceptLanguageInterceptor(() => transportLocale(opts));
 }
 
+function clientInterceptor(): Interceptor {
+	return clientIdentityInterceptor(() => webClientHeaders());
+}
+
 export function publicTransport(opts: PublicTransportOptions = {}): Transport {
 	const isBrowser = typeof window !== "undefined";
 	return createConnectTransport({
@@ -78,6 +84,7 @@ export function publicTransport(opts: PublicTransportOptions = {}): Transport {
 		fetch: publicFetch(isBrowser, opts.visitorIp, opts.noStore),
 		interceptors: [
 			languageInterceptor(opts),
+			clientInterceptor(),
 			reportInterceptor(),
 			retryInterceptor({ server: !isBrowser }),
 		],
@@ -95,6 +102,7 @@ export function optionalAuthTransport(
 		fetch: optionalAuthFetch(isBrowser, opts.visitorIp),
 		interceptors: [
 			languageInterceptor(opts),
+			clientInterceptor(),
 			reportInterceptor(),
 			retryInterceptor({ server: !isBrowser }),
 		],
@@ -124,6 +132,7 @@ export function authedTransport(opts: TransportOptions = {}): Transport {
 			fetch: authedFetch(isBrowser, opts.cookie),
 			interceptors: [
 				languageInterceptor(opts),
+				clientInterceptor(),
 				reportInterceptor(sentryCapture("authed")),
 				authExpiredInterceptor(),
 				suspensionInterceptor(),
@@ -147,6 +156,7 @@ export function delegatedTransport(opts: TransportOptions = {}): Transport {
 		fetch: delegatedFetch(),
 		interceptors: [
 			languageInterceptor({ locale: "zh-TW", ...opts }),
+			clientInterceptor(),
 			reportInterceptor(sentryCapture("authed")),
 			retryInterceptor({ server: false }),
 		],
@@ -201,6 +211,7 @@ export function streamTransport(opts: TransportOptions = {}): Transport {
 			fetch: authedFetch(isBrowser, opts.cookie),
 			interceptors: [
 				languageInterceptor(opts),
+				clientInterceptor(),
 				reportInterceptor(sentryCapture("authed")),
 				authExpiredInterceptor(),
 				suspensionInterceptor(),

@@ -70,7 +70,7 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	clock := newSteppingClock()
-	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: clock.Now}).Notification
+	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Logger: slog.New(slog.DiscardHandler), Now: clock.Now}).Notification
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -155,7 +155,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	clock := newSteppingClock()
-	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: clock.Now}).Notification
+	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Logger: slog.New(slog.DiscardHandler), Now: clock.Now}).Notification
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
