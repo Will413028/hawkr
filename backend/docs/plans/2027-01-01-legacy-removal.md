@@ -129,7 +129,7 @@
   - 範圍：（新）`internal/app` 的 integration 檢查（讀資料庫目錄，不解析 SQL 文字）：`BIGINT`、`BIGINT[]` 預設不准，金額、版本、序號、計數以完整欄名的名單放行（搬自 `list-id-columns.py`，`objects.sql` 另補名單），陣列一律不放行；ID 的例外只有 `assistant.events.seq`（排序欄）與 `procurement.agent_runs.job_id`（River 的 job 編號）。（刪）ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡列：寫一份修訂，照 `docs/adr` 的規定。
   - 消費端：無。
   - 驗收：在複本加一個 `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY` 、`foo_id BIGINT`、`merged_into BIGINT`、`foo_ids BIGINT[]`、`blocked_buyers BIGINT[]`，各要失敗；`list-id-columns.py` 只剩「不換」的列。
-- [ ] **12. 對外 API 改名為 `v1`**（被擋於：步驟 10；開工時沒有其他分支在改 `api/`）
+- [x] **12. 對外 API 改名為 `v1`**（被擋於：步驟 10；開工時沒有其他分支在改 `api/`）
   - 範圍：`api/hawkr/**/v1alpha1` 目錄與 package、四端生成物與引用、`connectServices`、iOS 測試的固定回應、uitext 生成器、文件。由一支腳本改名後重新生成，不手改。`buf breaking` 拿掉 `ignore_unstable_packages`。
   - 消費端：`rg --hidden -g '!.git' -l 'v1alpha1' . -g '!**/node_modules/**' -g '!docs/adr/**' -g '!**/plans/**'`
   - 不能動：message、欄位編號、RPC 名稱與行為。
@@ -172,5 +172,5 @@
 | 9c uuid 帳號 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #696） | 無 | `43751bf82` |
 | 10 uuid 店家、買家 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #697） | 無 | `ad06992dc` |
 | 11 守門 | 完成（`493dad111`） | 檢查的查詢對本機套完 migration 的資料庫跑過：11 種壞案例都抓到、現有欄位沒有誤報、名單沒有多餘；本機 lint、單元測試；`list-id-columns.py` 只剩兩個「不換」的欄位 | integration（CI） | |
-| 12 `v1` | 程式完成待驗收 | 改名前後的 descriptor 換掉版本後完全相同（63 個檔）；複本刪掉一個欄位時 `buf breaking` 失敗；四端的 lint、單元測試與 build；iOS 測試與編譯在本機跑過 | integration、e2e（CI）；`ignore_unstable_packages` 要等改名進 `dev` 才能拿掉：改名本身會被它擋（兩個自訂選項換了名字） | |
+| 12 `v1` | 完成（`9206f9785`） | 改名前後的 descriptor 換掉版本後完全相同（63 個檔）；複本刪掉一個欄位時 `buf breaking` 失敗；四端的 lint、單元測試與 build；iOS 測試與編譯在本機跑過；integration、e2e（CI） | iOS 的 UI 測試（`ios.yml` 只手動） | |
 | 13 收尾 | 未開始 | | | |
