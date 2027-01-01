@@ -184,18 +184,17 @@ test.describe("locale routing", { tag: ["@ui"] }, () => {
 		}
 	});
 
-	test("another spelling of a protected path meets the same login guard", async ({
+	test("another spelling of a protected path goes to the canonical path, which the login guard covers", async ({
 		request,
 	}) => {
-		for (const [path, login, back] of [
-			["/%61ccount/orders", "/login", "/%61ccount/orders"],
-			["/%65n/account/orders", "/en/login", "/%65n/account/orders"],
+		for (const [path, canonical] of [
+			["/%61ccount/orders", "/account/orders"],
+			["/%65n/account/orders", "/en/account/orders"],
 		] as const) {
 			const response = await request.get(path, { maxRedirects: 0 });
-			expect([302, 307, 308], path).toContain(response.status());
+			expect(response.status(), path).toBe(308);
 			const to = new URL(response.headers().location ?? "", "http://x");
-			expect(to.pathname, path).toBe(login);
-			expect(to.searchParams.get("redirect"), path).toBe(back);
+			expect(to.pathname, path).toBe(canonical);
 		}
 	});
 

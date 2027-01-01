@@ -69,6 +69,13 @@ export function isMetadataImagePath(pathname: string): boolean {
 	return METADATA_IMAGE_PATHS.some((pattern) => pattern.test(pathname));
 }
 
+export function canonicalPathname(rawPathname: string): string {
+	return rawPathname.replace(/%[2-7][\dA-F]/gi, (encoded) => {
+		const char = decodeURIComponent(encoded);
+		return /[\w.~-]/.test(char) ? char : encoded;
+	});
+}
+
 export function routingPathname(rawPathname: string): string | null {
 	let decoded: string;
 	try {
