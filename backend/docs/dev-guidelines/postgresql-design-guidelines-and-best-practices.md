@@ -34,7 +34,7 @@
 | 大量、只追加的紀錄 | `id uuid PRIMARY KEY DEFAULT uuidv7()`；只有量測證明鍵寬是瓶頸時才改 identity，另立 ADR |
 | 給人看的編號（訂單號、售後案號） | 不是主鍵：另開 `UNIQUE` 欄，由擁有的模組設計格式，不得由 ID 截斷或取模 |
 | 持有即授權的 token | 不是 ID：至少 128 bit 的 CSPRNG，只存雜湊（UUID 不能當權限憑證） |
-| 過渡：ID 仍被 Java 服務存成 `BIGINT` 的模組（identity、buyer、seller 等） | `id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY`；最後一個 Java 消費者改寫後，以一個 migration 換成 uuid |
+| 尚未換成 uuid 的模組（identity、buyer、seller 等） | `id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY` |
 
 注意事項：
 
@@ -43,8 +43,6 @@
 - 禁用 `bigserial`／`serial`：需要整數主鍵時用 `GENERATED ALWAYS AS IDENTITY`。禁用 UUIDv4（`gen_random_uuid()`）當主鍵：隨機插入破壞索引的 locality。
 - Go 的型別是標準庫的 `uuid.UUID`（Go 1.27），sqlc 以 `db_type: "uuid"` 的 override（`import: "uuid"`、`type: "UUID"`）對應，不用 `pgtype.UUID` 或第三方套件。
 - 對外 JSON 的 ID 是 uuid 格式的字串，前端當成不透明字串，不解析。
-
-舊服務在改寫前照舊，只做維持運作所需的修改：Java 用 TSID（`java-microservices-development-guidelines.md` §3），Go 舊服務用 `pkg/tsid`，內部表用 `bigserial`。
 
 金額與其他數字欄位一律 `bigint` / `integer`，對外 API 以 string 傳遞、在邊界轉換（見 `backend/AGENTS.md`「型別、金額與時間」）。
 
@@ -62,10 +60,7 @@
 | --- | --- |
 | DB 欄位型別 | `TIMESTAMPTZ`（一律含時區，禁止 `TIMESTAMP`） |
 | DB DEFAULT / Trigger | `NOW()`（TIMESTAMPTZ 下自動含時區） |
-| Java 型別 | `LocalDateTime`（值語意為 UTC） |
-| Java 取得當前時間 | `DateTimeUtils.nowUtc()`（禁止裸用 `LocalDateTime.now()`） |
 | Proto / API 傳輸 | ISO 8601 字串（`YYYY-MM-DDTHH:mm:ssZ`） |
-| JDBC Session | `SET timezone = 'UTC'`（由 common-core 統一設定） |
 
 每一張業務表必須包含：
 
@@ -79,88 +74,15 @@
 
 ## **四、updated_at 的更新方式**
 
-**單體（`internal/modules/`）**：在每個修改內容的 UPDATE 語句明寫 `updated_at = NOW()`，不用 trigger。`updated_at` 的意思是「內容最後被修改的時間」；計數、狀態旗標這類與內容無關的更新（例如食譜的 `view_count`）不刷新它，而 trigger 分不出這兩種更新。sqlc 的每個 UPDATE 都是明寫的 query，漏寫會在 review 與測試裡看到。
-
-**舊服務（改寫前）**：照下面的 trigger 規範。
-
-### （以下用 product 表的 updated_at 為例）
-
-舊服務的所有表統一使用以下 trigger 函數（每個服務的 V1 migration 各自建立一次，同服務後續 migration 直接重用）：
-
-```sql
-CREATE OR REPLACE FUNCTION update_updated_at_column()
-RETURNS TRIGGER AS $$
-BEGIN
-    NEW.updated_at = NOW();
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-```
-
-套用到資料表（trigger 命名一律 `update_<table>_updated_at`）：
-
-```sql
-DROP TRIGGER IF EXISTS update_product_updated_at ON product;
-CREATE TRIGGER update_product_updated_at
-    BEFORE UPDATE ON product
-    FOR EACH ROW
-    EXECUTE FUNCTION update_updated_at_column();
-```
+在每個修改內容的 UPDATE 語句明寫 `updated_at = NOW()`，不用 trigger。`updated_at` 的意思是「內容最後被修改的時間」；計數、狀態旗標這類與內容無關的更新（例如 `view_count`）不刷新它，而 trigger 分不出這兩種更新。sqlc 的每個 UPDATE 都是明寫的 query，漏寫會在 review 與測試裡看到。
 
 ---
 
 ## **五、狀態 / 類型欄位規範（禁用 PostgreSQL native enum）**
 
-> **單體的規則**（ADR `docs/adr/2026-09-25-codemeta-retirement.md` D3）：碼值由擁有資料的模組以 Go 具名字串型別加常數定義，欄位是 `text` 加 `CHECK`，值＝Go 常數＝對外 proto enum 的值名去掉型別前綴（UPPER_SNAKE），不分配數字號段；測試比對 CHECK 的值集合與 Go 的 `Values()`。仍然不用 native enum。本章以下以 CodeMeta 為唯一來源的規則，只適用還沒搬進單體的舊服務，隨各模組搬遷退場。
+狀態數量有限、業務語意明確、會影響流程判斷的欄位，不得存自由文字。碼值由擁有資料的模組以 Go 具名字串型別加常數定義，欄位是 `text` 加 `CHECK`，值＝Go 常數＝對外 proto enum 的值名去掉型別前綴（UPPER_SNAKE），不分配數字號段；測試比對 CHECK 的值集合與 Go 的 `Values()`（ADR `docs/adr/2026-09-25-codemeta-retirement.md` D3）。
 
-### **1. 原則**
-
-以下條件的欄位必須是登記過的碼值，不得存自由文字：
-
-- 狀態數量有限
-- 業務語意明確
-- 會影響流程判斷
-- 不允許自由輸入
-
-**但一律不使用 PostgreSQL native enum（`CREATE TYPE ... AS ENUM`）**。全 repo 零個 `CREATE TYPE`，欄位一律宣告為 `VARCHAR(n)`，存 CodeMeta 定義的碼值（Value）。
-
-理由：
-
-- 碼值要跨 Java / Go / Flutter / Web / proto / MQ 共享，**SSOT 在 `backend/docs/codemeta/`**，由 `backend/docs/codemeta/scripts/generate.sh` 生成各語言常數；DB type 若也持有一份定義就變成第二份真實來源，必然漂移。
-- PG native enum 新增值要跑 DDL（`ALTER TYPE ... ADD VALUE`），且無法在同一交易內立即使用；碼值增修應該只改 Markdown + 重新生成，不該綁 migration。
-- 合法值在**寫入前**由應用層守：Java `CodeMetaValidator.requireValidValue(XxxEnum.class, value, "field")`（選填欄位用 `validateValueIfPresent`；`services/java/shared/common-core/src/main/java/io/github/will413028/hawkr/common/utils/code/CodeMetaValidator.java`），詳見 [Java 微服務開發規範](java-microservices-development-guidelines.md) §6。
-
----
-
-### **2. 欄位定義範例**
-
-碼值型狀態欄（跨服務／對外可見，走 CodeMeta）：
-
-```sql
--- orders.status，對應 OrderStatus（0=待付款, 10=已付款, …）
-status VARCHAR(4) NOT NULL DEFAULT '0'
-
--- product.status，對應 ProductStatus（4001=草稿, 4004=已上架）
-status VARCHAR(4) NOT NULL DEFAULT '4002'
-
--- upload_session.status，對應 MediaUploadSessionStatus
-status VARCHAR(4) NOT NULL
-```
-
-欄位語意必須以 `COMMENT ON COLUMN` 標明對應的 CodeMeta Enum 名，例如：
-
-```sql
-COMMENT ON COLUMN category.status IS '分類狀態 - CommonStatus（9003=軟刪除, 9004=啟用）';
-```
-
-**碼表本身不在本文件複製**——Enum 名與完整碼值一律查 `backend/docs/codemeta/`：[業務狀態碼.md](../codemeta/business-status-codes.md)、[業務類型碼.md](../codemeta/business-type-codes.md)、[內部技術碼.md](../codemeta/internal-technical-codes.md)，維護流程見 [README.md](../codemeta/README.md)。
-
-**純服務內部、不跨服務也不對前端暴露的狀態**（例：`buyers.status`、outbox 的 `pending`/`done`）可不進 CodeMeta，但仍為 `VARCHAR`，並以 `CHECK` 約束把合法值釘在 DB：
-
-```sql
-"status" varchar(20) NOT NULL DEFAULT 'active',
-CONSTRAINT "chk_buyers_status" CHECK (status IN ('active', 'pending_deletion', 'closed'))
-```
+不使用 PostgreSQL native enum（`CREATE TYPE ... AS ENUM`）。
 
 ---
 
@@ -311,18 +233,13 @@ catch `23505` 本身不違規，**在同一個交易裡繼續下 SQL 才違規**
 | 交易外回查 | 讓交易 rollback，回查跑在 `WithTx` 之外、用外層 `ctx` |
 | 立刻中止 | 交易內偵測到衝突即回業務錯誤，放棄該筆 |
 
-### **3. 守門**
-
-`scripts/check-idempotent-write.py` 偵測 `23505` 判定的 if-block 內是否還有帶 `ctx` 的呼叫。靜態檢查看不出 `ctx` 上有沒有交易，合法例外登記在 `scripts/idempotent-write-allowlist.txt`。目前手動執行，尚未掛進 CI。
-
 ---
 
 ## **十三、禁止事項**
 
-- 禁止 status 存自由文字：單體是模組定義的碼值＋`CHECK`；舊服務是 CodeMeta 登記的碼值（或服務內部狀態＋`CHECK`），見第五章
+- 禁止 status 存自由文字：用模組定義的碼值＋`CHECK`，見第五章
 - 禁止使用 PostgreSQL native enum（`CREATE TYPE ... AS ENUM`）
 - 禁止金額用 float
 - 禁止時間用 timestamp（無時區）
 - 禁止在 JSON 中塞可正規化的資料
-- 舊服務：禁止在 API / 程式碼自行定義碼值而未登記到 `backend/docs/codemeta/`（單體的碼值由擁有的模組定義，見第五章）
 - 禁止以「讓 DB 拋唯一鍵違反再 catch」實作冪等分流，禁止在 catch 到 `23505` 之後於同一交易內繼續下 SQL，見第十二章

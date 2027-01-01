@@ -138,7 +138,7 @@ func HTTPTestKitImportProblems(filename string, src []byte) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	allowed := strings.HasSuffix(filename, "_test.go") && (strings.HasPrefix(filename, "internal/httpapi/") || strings.HasPrefix(filename, "internal/legacy/"))
+	allowed := strings.HasSuffix(filename, "_test.go") && strings.HasPrefix(filename, "internal/httpapi/")
 	var problems []string
 	for _, imp := range f.Imports {
 		path, err := strconv.Unquote(imp.Path.Value)
@@ -146,7 +146,7 @@ func HTTPTestKitImportProblems(filename string, src []byte) ([]string, error) {
 			return nil, err
 		}
 		if path == ModulePath+"/"+httpTestKitDir && !allowed {
-			problems = append(problems, fmt.Sprintf("%s：%s 只有 internal/httpapi 與 internal/legacy 的測試可以 import", filename, httpTestKitDir))
+			problems = append(problems, fmt.Sprintf("%s：%s 只有 internal/httpapi 的測試可以 import", filename, httpTestKitDir))
 		}
 	}
 	return problems, nil

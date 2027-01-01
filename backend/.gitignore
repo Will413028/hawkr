@@ -19,7 +19,6 @@ BOOT-INF/
 .env
 .env.*
 .dev/
-!.env.template
 *.env.local
 application-local.yml
 services_env.json
@@ -54,9 +53,6 @@ builds/
 
 infra/postgresql_data/
 infra/redis_data/
-infra/rabbitmq_data/
-infra/rabbitmq_dev_data/
-infra/rabbitmq_local_data/
 
 docker-compose.override.yml
 .worktrees/

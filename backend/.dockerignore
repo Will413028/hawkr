@@ -31,13 +31,10 @@
 !README.md
 
 scripts/
-monitoring/
 infra/
 docker/
 .github/
 .claude/
-buf.gen.yaml
-buf.work.yaml
 **/Makefile
 
 **/Dockerfile*

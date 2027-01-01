@@ -1,5 +1,10 @@
 {
   "//": "被 skip 的測試白名單。key = <package>::<TestName>，value = 為什麼它可以不跑。",
   "//規則": "規則不是『不准 skip』，是『不准未宣告的 skip』。加一行之前先問：它為什麼跳過？如果是環境不符（連不到某個服務、缺某個變數），那多半代表這支測試從來沒有真的跑過——本 repo 已經有五批這種測試，其中兩批一跑就 FAIL。正解是讓它能跑，不是登記進來。",
-  "//維護": "雙向檢查：未登記的 skip 會紅；登記了卻不再發生的也會紅（防止清單腐化成墳場）。"
+  "//維護": "雙向檢查：未登記的 skip 會紅；登記了卻不再發生的也會紅（防止清單腐化成墳場）。",
+  "github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn::TestCharacterizationBuyerAssistantMatchesRecordedOldBehavior/latest_session_after_chat": "這份 fixture 讀 session 歷史，不在輪次執行器；由 internal/history 的測試比對",
+  "github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn::TestCharacterizationBuyerAssistantMatchesRecordedOldBehavior/latest_session_empty": "這份 fixture 讀 session 歷史，不在輪次執行器；由 internal/history 的測試比對",
+  "github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn::TestCharacterizationBuyerAssistantMatchesRecordedOldBehavior/return_policy_fixed_text": "退貨規則已改，舊固定文案不再適用；由 TestReturnPolicyTextFollowsTheRequestLocale 守住",
+  "github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn::TestCharacterizationBuyerAssistantMatchesRecordedOldBehavior/tracking_partial_detail_failure": "追蹤改成一次查詢，沒有部分失敗這個狀態；整次失敗由 TestTrackingLookupFailureIsUpstreamUnavailableAndLoggedOnce 守住",
+  "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/extract::TestGeneralGoodsExtractionAgainstTheRealModel": "呼叫真實付費模型的評測，要設 HAWKR_EXTRACT_EVAL 才跑；CI 不放模型金鑰"
 }

@@ -25,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
-	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -310,7 +309,6 @@ func inInputOrder(storeIDs []int64, rows []store.SellerStore) []store.SellerStor
 type classified struct {
 	exposedStore
 	exposable     bool
-	firstExposed  bool
 	hasPublicCard bool
 	card          model.StoreCard
 }
@@ -330,7 +328,6 @@ func (s *Service) classify(ctx context.Context, q *store.Queries, rows []store.S
 		out = append(out, classified{
 			exposedStore:  exposedStore{store: verdicts[i].Store, publishedAt: published},
 			exposable:     verdicts[i].Exposable,
-			firstExposed:  model.HasPublicCard(row.FirstExposedAt, verdicts[i].Exposable),
 			hasPublicCard: model.HasPublicCard(row.FirstExposedAt, verdicts[i].Exposable),
 			card:          storeCard(row, verdicts[i].Exposable),
 		})
@@ -684,60 +681,6 @@ func (s *Service) CompleteOnboarding(ctx context.Context, storeID, expectedVersi
 	return updated, err
 }
 
-func (s *Service) BatchStores(ctx context.Context, storeIDs []int64) ([]model.Store, error) {
-	if err := model.BatchIDs(storeIDs); err != nil {
-		return nil, err
-	}
-	if len(storeIDs) == 0 {
-		return []model.Store{}, nil
-	}
-	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := q.StoresByIDs(ctx, storeIDs)
-	if err != nil {
-		return nil, err
-	}
-	stores, err := s.loadMany(ctx, q, inInputOrder(storeIDs, rows))
-	if err != nil {
-		return nil, err
-	}
-	return stores, nil
-}
-
-func (s *Service) loadMany(ctx context.Context, q *store.Queries, rows []store.SellerStore) ([]model.Store, error) {
-	accountIDs := make([]int64, len(rows))
-	for i, row := range rows {
-		accountIDs[i] = row.AccountID
-	}
-	suspensions, err := stint.EffectiveMany(ctx, q, accountIDs, s.d.Now().UTC())
-	if err != nil {
-		return nil, err
-	}
-	out := make([]model.Store, len(rows))
-	for i, row := range rows {
-		out[i] = stint.ToStore(row)
-		out[i].Sanctions = suspensions[row.AccountID]
-	}
-	if err := stint.WithConditions(ctx, q, out); err != nil {
-		return nil, err
-	}
-	if err := stint.WithClosures(ctx, q, out); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (s *Service) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]model.StoreExposure, error) {
-	all, err := s.classifiedStores(ctx, storeIDs)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]model.StoreExposure, len(all))
-	for i, c := range all {
-		out[i] = model.StoreExposure{Store: c.store, Exposable: c.exposable, HasPublicCard: c.hasPublicCard}
-	}
-	return out, nil
-}
-
 func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFacts, error) {
 	all, err := s.classifiedStores(ctx, []int64{storeID})
 	if err != nil {
@@ -749,32 +692,11 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFac
 		facts.Exists = true
 		facts.Currency = c.store.Currency
 		facts.Closed = c.store.Status == model.Closed
-		facts.FirstExposed = c.firstExposed
+		facts.FirstExposed = c.hasPublicCard
 		facts.Suspended = c.store.Suspended()
 		facts.Closing = !c.store.Conditions.NotClosing
 	}
 	return facts, nil
-}
-
-func (s *Service) ResolvePrincipals(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
-	if err := model.BatchIDs(storeIDs); err != nil {
-		return nil, err
-	}
-	out := make(map[int64]int64, len(storeIDs))
-	if len(storeIDs) == 0 {
-		return out, nil
-	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).StoresByIDs(ctx, storeIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range rows {
-		if row.Status == string(model.Closed) {
-			continue
-		}
-		out[row.StoreID] = row.AccountID
-	}
-	return out, nil
 }
 
 func (s *Service) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error) {
@@ -789,31 +711,6 @@ func (s *Service) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int
 		ids = []int64{}
 	}
 	return ids, nil
-}
-
-func (s *Service) ExposableStoreIDsByCounty(ctx context.Context, countyCodes []string) (map[string][]int64, error) {
-	known := make(map[string]bool)
-	for _, c := range twaddr.Counties() {
-		known[c.Code] = true
-	}
-	out := make(map[string][]int64, len(countyCodes))
-	for _, code := range countyCodes {
-		if !known[code] {
-			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "not a current county code: "+code)
-		}
-		out[code] = []int64{}
-	}
-	if len(countyCodes) == 0 {
-		return out, nil
-	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).ExposableStoresByCounty(ctx, store.ExposableStoresByCountyParams{CountyCodes: countyCodes, At: s.d.Now().UTC()})
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		out[r.CountyCode] = append(out[r.CountyCode], r.StoreID)
-	}
-	return out, nil
 }
 
 func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {

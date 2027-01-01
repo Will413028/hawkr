@@ -6,7 +6,6 @@
 > 制定：2026-08-05。
 > 源起：2026-06-08 連續 4 個 PR base=`main` 造成 dev 部署 baseline drift ＋ prod 付款 down 9 分鐘。
 > 本檔為最終權威。
-> 相關：[開發工作流程](../../backend/docs/dev-guidelines/development-workflow.md)、[Cloudflare Worker 與 Serverless 部署治理規範](../../backend/docs/dev-guidelines/cloudflare-workers-and-serverless-deployment-governance.md)
 
 ## 1. 分支策略（backend-payuni）
 

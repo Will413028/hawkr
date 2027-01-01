@@ -83,16 +83,14 @@ func TestTestKitsCannotBuildModulesFromInterfaces(t *testing.T) {
 	}
 }
 
-func TestHTTPTestKitIsImportedOnlyByHTTPAndLegacyTests(t *testing.T) {
+func TestHTTPTestKitIsImportedOnlyByHTTPTests(t *testing.T) {
 	const src = "package x\n\nimport _ \"" + ModulePath + "/" + httpTestKitDir + "\"\n"
 	for name, c := range map[string]struct {
 		file string
 		want bool
 	}{
 		"httpapi 的測試":   {"internal/httpapi/seller/x_test.go", false},
-		"legacy 的測試":    {"internal/legacy/sellerserver/x_test.go", false},
 		"httpapi 的正式程式": {"internal/httpapi/seller/x.go", true},
-		"legacy 的正式程式":  {"internal/legacy/sellerserver/x.go", true},
 		"app 的測試":       {"internal/app/x_test.go", true},
 		"模組的測試":         {"internal/modules/seller/x_test.go", true},
 		"testkit":       {"internal/testkit/sellerfixture/x.go", true},

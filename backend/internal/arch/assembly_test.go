@@ -117,7 +117,6 @@ func TestAssemblyImportDirection(t *testing.T) {
 		{"模組依賴 assembly", Package{m + "low", []string{assembly}}, "模組只能依賴 platform"},
 		{"platform 依賴 assembly", Package{ModulePath + "/internal/platform/db", []string{assembly}}, "platform 只能依賴 platform"},
 		{"httpapi 正式程式依賴 assembly", Package{ModulePath + "/internal/httpapi/rpc", []string{assembly}}, "httpapi 只能依賴"},
-		{"legacy 依賴 assembly", Package{ModulePath + "/internal/legacy/accountservice", []string{assembly}}, "legacy 只能依賴"},
 		{"命令列工具依賴 assembly", Package{ModulePath + "/cmd/new-module", []string{assembly}}, "能 import internal/assembly"},
 		{"assembly 依賴 httpapi", Package{assembly, []string{ModulePath + "/internal/httpapi/rpc"}}, "internal/assembly 只能依賴"},
 		{"assembly 依賴 app", Package{assembly, []string{ModulePath + "/internal/app"}}, "internal/assembly 只能依賴"},

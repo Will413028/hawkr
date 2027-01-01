@@ -1,7 +1,6 @@
 # image-gateway
 
-全平台圖片唯一公開出口（Cloudflare Worker）。對應
-[49 號設計書：多媒體儲存與圖片服務（Cloudflare R2 & Image Gateway）](../../docs/detailed-design/49-cloudflare-r2-and-image-gateway-detailed-design.md)。
+全平台圖片唯一公開出口（Cloudflare Worker）。圖片 URL 的規則見 `backend/docs/modules/media.md` §1a。
 
 ## 職責
 
@@ -15,7 +14,7 @@
 - Images binding 轉換失敗（來源不可解碼、binding 回空輸出）時 degrade 直出原檔，不破圖，且只快取 60 秒
   （ADR `docs/adr/2026-12-23-ios-image-loading-with-nuke.md`）。
 
-不做：驗權、R2→OSS fallback、任意尺寸參數。詳見設計書 §2.2 邊界表。
+不做：驗權、R2→OSS fallback、任意尺寸參數。
 
 ## URL 契約
 

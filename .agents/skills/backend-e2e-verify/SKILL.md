@@ -1,14 +1,14 @@
 ---
 name: backend-e2e-verify
-description: Proves a backend change end-to-end on the local stack (monolith, local Postgres and RabbitMQ) with a dev token instead of a real login, reading results back from the DB and capturing the RabbitMQ wire payload. Use when a backend change needs live evidence beyond unit and integration tests, when an event's wire shape or absence must be proven, or when designing the scenario list for a characterization test.
+description: Proves a backend change end-to-end on the local stack (monolith, local Postgres) with a dev token instead of a real login, reading results back from the DB. Use when a backend change needs live evidence beyond unit and integration tests, or when designing the scenario list for a characterization test.
 ---
 
 # backend-e2e-verify
 
-單元與 integration 測試證明程式碼的意圖；這份 skill 證明組裝起來的系統真的這樣做：請求經過單體的認證、寫進 DB 的是哪個身分、送上 RabbitMQ 的欄位長什麼樣。只在本機跑，不連任何外部環境（`backend/AGENTS.md`
+單元與 integration 測試證明程式碼的意圖；這份 skill 證明組裝起來的系統真的這樣做：請求經過單體的認證、寫進 DB 的是哪個身分。只在本機跑，不連任何外部環境（`backend/AGENTS.md`
 單體規則 7：不得出現舊公司的端點）。
 
-這份 skill 是探索與設計特性測試情境的工具，不是任何步驟的驗收：特性測試以 CI `backend-monolith.yml` integration job 的結論為證據，broker 路由以 `backend-monolith.yml` integration job 的 `internal/legacy/rabbitmq` 測試為證據。
+這份 skill 是探索與設計特性測試情境的工具，不是任何步驟的驗收：特性測試以 CI `backend-monolith.yml` integration job 的結論為證據。
 
 ## 1. 起環境
 
@@ -16,10 +16,10 @@ description: Proves a backend change end-to-end on the local stack (monolith, lo
 
 ```bash
 cd backend
-make infra-up            # Postgres、RabbitMQ、Garage、OTel collector
+make infra-up            # Postgres、Garage、OTel collector
 make migrate             # 單體的 schema
 make serve               # 入口 :8080；Connect 在根路徑（/hawkr.<package>.<Service>/…）
-make worker              # River job 與 legacy 事件轉送；驗事件時必須起，只起 serve 驗不到
+make worker              # River job；驗非同步結果時必須起，只起 serve 驗不到
 ```
 
 `curl -fsS localhost:8080/readyz` 回 204 才開始。
@@ -50,17 +50,7 @@ Connect 的路徑與欄位以根目錄 `api/` 的 proto 為準。
 - 查 DB：`docker exec -i hawkr-postgres psql -U dbadmin -d hawkr -c '<SQL>'`。表寫完整名稱（`identity.accounts`、`buyer.buyers`）。
 - 業務表用業務鍵（`buyer_id`、`store_id`），`account_id` 只是登入 principal。斷言讀回的值落在哪個 ID 空間。
 
-## 4. 擷取 RabbitMQ 事件
-
-證明「事件真的送出、欄位形狀正確」，或「這個操作什麼都不送」。
-
-1. 找 exchange 與 routing key：grep 發布端（單體的 legacy 轉送在 `internal/legacy/rabbitmq`）。不要從事件名稱猜：多個邏輯事件可能共用一個 routing key，靠 payload 欄位區分。
-2. 把 [mq_capture.go.tmpl](mq_capture.go.tmpl) 複製到 `backend/cmd/mq-capture-<隨機 6 碼>/main.go`（每個 session 自己的路徑），填 exchange 與 routing key，在 `backend/` 背景執行 `GOWORK=off go run ./cmd/mq-capture-<碼>`。
-3. 驅動會發事件的真實流程，讀擷取輸出，檢查受測欄位與 ID 空間。
-4. 證明「不送」：routing key 用 `#` 綁整個 exchange，擷取期間驅動該操作，同時驅動一個**會送**的操作當正對照；正對照沒抓到，整輪不算數。
-5. 結束後停掉程式、刪除 `backend/cmd/mq-capture-<碼>`，確認 `git status` 乾淨。
-
-## 5. 情境矩陣
+## 4. 情境矩陣
 
 每個斷言都要有這一輪的實際回應作證據（HTTP 狀態、錯誤原因、必要時 DB 讀回），不沿用以前的結果。最少覆蓋：
 
@@ -68,11 +58,11 @@ Connect 的路徑與欄位以根目錄 `api/` 的 proto 為準。
 - 改動新增或修改的每個分支與錯誤原因，各自的觸發條件；
 - 權限邊界：跨帳號存取（IDOR）、缺角色或 capability、管理員與一般帳號；
 - 冪等與重放：同一個冪等鍵重送、重複確認、first-accept-wins；
-- 事件側：有沒有送、欄位形狀、ID 空間（`account_id`／`buyer_id`／`store_id`）；
+- 非同步側：worker 跑完後的 DB 狀態與 ID 空間（`account_id`／`buyer_id`／`store_id`）；
 
 沒跑的情境寫「未跑（原因）」，不留空白。
 
-## 6. 從手動到測試
+## 5. 從手動到測試
 
 同一組情境需要第二次手動重跑時，改寫成特性測試，讓 CI 重用：`make new-characterization name=<模組>`
-產生骨架（integration 測試，見 `backend/AGENTS.md`）。手動驗證只留給還沒有測試骨架、或需要看 wire 的情況。
+產生骨架（integration 測試，見 `backend/AGENTS.md`）。手動驗證只留給還沒有測試骨架的情況。

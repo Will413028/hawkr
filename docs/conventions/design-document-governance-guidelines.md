@@ -2,7 +2,7 @@
 
 > **這份規範回答一個問題：一句話該寫進哪一份文件。**
 >
-> 它是本 repo 所有設計文件的 taxonomy SSOT。與任何 template、既有文件或個別設計書
+> 它是本 repo 所有設計文件的 taxonomy SSOT。與任何 template、既有文件或個別模組規格
 > 的慣例衝突時，以本檔為準。
 
 ---
@@ -12,8 +12,7 @@
 這四句是本規範的公理。本檔任何一節、任何 template 與它們衝突時，**以這四句為準**：
 
 ```
-基本設計書  回答  WHAT / WHY / ARCHITECTURE
-詳細設計書  回答  CURRENT HOW EXACTLY
+模組規格    回答  CURRENT HOW EXACTLY
 ADR         保存  DECISION RATIONALE / ALTERNATIVES
 Git / PR / Issue / Review  保存  HISTORY / PROGRESS / EVIDENCE
 ```
@@ -29,54 +28,35 @@ Git / PR / Issue / Review  保存  HISTORY / PROGRESS / EVIDENCE
 
 | Artifact | 回答什麼 | 位置 | **不准**裝什麼 |
 |---|---|---|---|
-| **基本設計書** | 這個系統為什麼存在、邊界在哪、高階架構長什麼樣 | `backend/docs/basic-design/` | 欄位、端點簽章、狀態值域、實作陷阱（→ 詳細設計書） |
-| **詳細設計書** | **現在**要怎麼實作，精確到可驗收 | `backend/docs/detailed-design/` | 歷史、進度、ADR、review 證據、PR／輪次追蹤、roadmap、open questions |
-| **模組規格** | 單體模組**現在**的行為，精確到可驗收；是該模組行為規格的唯一來源，同名的舊詳細設計書依 §7「舊設計書的處置」：內容已被完整涵蓋且系統已不在運作就刪除，否則標成該服務的現行規格、搬進單體時刪除 | `backend/docs/modules/<模組>.md` | 與詳細設計書相同（§3 的 PURE SPEC 規則）；也不放改程式前的規則摘要（→ 模組 `AGENTS.md`） |
-| **ADR** | 為什麼選這個設計、否決了什麼、代價是什麼 | `docs/adr/` | 逐欄規格（→ 詳細設計書） |
+| **模組規格** | 單體模組**現在**的行為，精確到可驗收；是該模組行為規格的唯一來源 | `backend/docs/modules/<模組>.md` | 歷史、進度、決策理由、review 證據、PR／輪次追蹤、roadmap、open questions（§2 的 PURE SPEC 規則）；改程式前的規則摘要（→ 模組 `AGENTS.md`） |
+| **ADR** | 為什麼選這個設計、否決了什麼、代價是什麼 | `docs/adr/` | 逐欄規格（→ 模組規格） |
 | **共通規範** | 四端共用的開發規則 | `docs/conventions/` | 只有單一子專案用的規則（→ 該子專案的 `docs/`，例如 `backend/docs/dev-guidelines/`） |
 | **Issue** | 還沒做的事、待裁決、缺口、追蹤 | GitHub | 規格本身（issue 是入口不是 SSOT） |
 | **PR** | 這次改了什麼、為什麼、驗證證據 | GitHub | 長期規格（PR 會沉底） |
-| **Review report** | 這一輪審查發現什麼、判定什麼 | **PR comment**（可分享）／`backend/docs/review/`（⚠️ gitignore，本機工作區） | 規格修訂（結論要回灌對應設計書） |
+| **Review report** | 這一輪審查發現什麼、判定什麼 | **PR comment**（可分享）／`backend/docs/review/`（⚠️ gitignore，本機工作區） | 規格修訂（結論要回灌對應模組規格） |
 | **Git history** | A 怎麼變成 B、誰改的、何時 | git | — |
-| **Postmortem** | 事故怎麼發生、學到什麼 | `backend/docs/postmortems/` | 規格（結論要回灌設計書或規範） |
+| **Postmortem** | 事故怎麼發生、學到什麼 | `backend/docs/postmortems/` | 規格（結論要回灌模組規格或規範） |
 | **Runbook** | 出事了怎麼操作 | `backend/docs/runbooks/` | 設計理由 |
 
 根目錄 `docs/` 與子專案 `docs/` 的分界、路徑寫法見 `docs/README.md`。
 
 **判準一句話**：問「**這句話什麼時候會變成假的**」。
 
-- 永遠不會變假（現在的契約） → 詳細設計書
+- 永遠不會變假（現在的契約） → 模組規格
 - 會隨實作進度變假（做到哪了、誰在做） → **Issue / PR**
 - 已經是過去式（以前是 A） → **Git history**
 - 是一次性的判斷過程（那天查到什麼） → **Review report / PR**
 
 ---
 
-## 2. 基本設計書責任
+## 2. 模組規格責任（PURE SPEC 紅線）
 
-**回答**：`WHAT` / `WHY` / `SYSTEM BOUNDARY` / `ARCHITECTURE` / `RESPONSIBILITY` /
-`HIGH-LEVEL DESIGN PRINCIPLE`。
-
-可以寫：系統目的、高階架構、responsibility boundary、architecture rationale、
-系統級取捨、capability boundary、Non-Goal、高階 failure strategy、高階資料流。
-
-公版章節與分際見 `backend/docs/basic-design/00-overview.md`（該檔是基本設計書的操作層規範，
-本節只定義它在 taxonomy 裡的位置）。
-
-⚠️ **架構理由的深度分工**：「為什麼這樣切」寫在基本設計書；
-「**考慮過哪些方案、為什麼否決**」寫 ADR。基本設計書只留結論與一句話理由，
-不展開 alternatives 比較表。
-
----
-
-## 3. 詳細設計書責任（PURE SPEC 紅線）
-
-`backend/docs/detailed-design/**` 從現在起視為 **Current Executable Specification**。
+`backend/docs/modules/**` 是 **Current Executable Specification**。
 
 它**不是**歷史文件、工作日誌、review report、ADR、issue tracker、施工清單、
 PM decision log。
 
-### 3.1 ALLOWED（逐字）
+### 2.1 ALLOWED（逐字）
 
 ```
 current data model
@@ -108,7 +88,7 @@ observability contract
 可直接驗證的 acceptance behavior
 ```
 
-### 3.2 FORBIDDEN（逐字）
+### 2.2 FORBIDDEN（逐字）
 
 ```
 history            歷史描述、被取代的舊規格、原文引用
@@ -123,24 +103,24 @@ open questions     未決問題
 施工狀態            本輪／本波／下一輪／實作階段必辦／本設計階段不施作
 ```
 
-### 3.3 不保存歷史（最常違反的一條）
+### 2.3 不保存歷史（最常違反的一條）
 
-規格從 A 改成 B 時，**詳細設計書必須變成 B**：
+規格從 A 改成 B 時，**模組規格必須變成 B**：
 
 ```
 ✅ 正確            ❌ 錯誤
 B                 以前是 A。後來改成 B。現在是 B。
 ```
 
-Git 已經保存 A → B。詳細設計書**不得建立第二套 history database**——
+Git 已經保存 A → B。模組規格**不得建立第二套 history database**——
 第二套必然與 git 漂移，而漂移的那一份不會告訴讀者它漂了。
 
 ⚠️ 具體形狀：**不要寫「某某敘述已失效」**。正確做法是把那段敘述**刪掉**，
 直接寫現在成立的規格。保留一句「它已失效」等於要求每個讀者自己做一次考證。
 
-### 3.4 不承擔 WHY
+### 2.4 不承擔 WHY
 
-詳細設計書只留**結果**，不留理由：
+模組規格只留**結果**，不留理由：
 
 ```
 ✅ 事件發布使用 transactional outbox。
@@ -151,20 +131,20 @@ Git 已經保存 A → B。詳細設計書**不得建立第二套 history databa
 ❌ 本設計選擇 Outbox 而不是直接 publish，因為……
 ```
 
-屬架構理由 → 基本設計書；需要保存 alternatives → ADR；
-詳細設計書可以寫 `參照 ADR-xxx`，但**不得複製 rationale**。
+理由與 alternatives → ADR；
+模組規格可以寫 `參照 ADR-xxx`，但**不得複製 rationale**。
 
 ⚠️ **例外（不是 WHY，不要誤刪）**：描述**runtime 行為成因**的句子是規格本身。
 「`rows=0` 時必須 rollback，因為單號與金額掛在這一列上」講的是**現在的失敗語意**，
 不是當初的選型理由。判準：拿掉這句，實作者會不會做錯？會 ⇒ 留。
 
-### 3.5 enablement gate（留）vs project chronology（刪）
+### 2.5 enablement gate（留）vs project chronology（刪）
 
 `Phase 0`／`P711-3`／`第 2 波` 這類標籤底下，**同時**住著兩種完全不同的東西：
 一種是**實作者不照著做就會出事的約束**，一種只是**當初怎麼排工的痕跡**。
 兩者的標籤長得一模一樣 ⇒ **只能逐處看內容判**，不可整批留也不可整批刪。
 
-#### 3.5.1 判準（對每一段各問一次；四問全部答不出 ⇒ 刪）
+#### 2.5.1 判準（對每一段各問一次；四問全部答不出 ⇒ 刪）
 
 | # | 問 | 答得出 ⇒ 屬哪一類（留） |
 |---|---|---|
@@ -175,12 +155,12 @@ Git 已經保存 A → B。詳細設計書**不得建立第二套 history databa
 
 四問全答不出，它就只是 **project chronology** —— 典型形狀：
 「先做 A」「下一階段 B」「第 N 波」「Phase 1」「Phase 2」。
-⇒ **從詳細設計書刪除**。
-⚠️ **歸宿要走 §7.1 的 truth-first，不是一律開票**：先驗它現在還成不成立——
+⇒ **從模組規格刪除**。
+⚠️ **歸宿要走 §6.1 的 truth-first，不是一律開票**：先驗它現在還成不成立——
 已完成／已取代／已取消 ⇒ **不開票**，直接收斂成 current spec；
 確認仍 pending 才 reuse 既有 issue 或開一張。
 
-#### 3.5.2 內容合格 ≠ 標籤合格
+#### 2.5.2 內容合格 ≠ 標籤合格
 
 🔴 **四問答得出，只代表內容要留；`Phase N`／`P711-N` 這個標籤本身仍要換掉。**
 原因：它的意義**不住在這份文件裡** —— `N` 對應的是某張排程表，而那張表不在 repo
@@ -194,7 +174,7 @@ Git 已經保存 A → B。詳細設計書**不得建立第二套 history databa
 | 外部書面確認、sandbox 憑證、真實樣本量測 | `External Verification Gate` |
 | 技術上不可顛倒的部署依賴 | `Deployment / Migration Order`；步驟編號只保留**依賴序**，不保留波次身分 |
 
-#### 3.5.3 正例／反例
+#### 2.5.3 正例／反例
 
 **正例（內容留、標籤改名）**
 
@@ -228,13 +208,13 @@ Git 已經保存 A → B。詳細設計書**不得建立第二套 history databa
 ```
 
 ⚠️ **最常見的誤判方向是「看到標籤就整段刪」**：`Phase 0` 底下往往躺著整份 fail-closed
-契約（哪些 flag 預設關、allowlist 為什麼是空的、解除條件是什麼）。那些是 §3.1 ALLOWED
+契約（哪些 flag 預設關、allowlist 為什麼是空的、解除條件是什麼）。那些是 §2.1 ALLOWED
 的 `failure behavior` 與 `current implementation invariant`，
 **刪掉它們會讓實作者做出一個預設就開著的系統**。
 
 ---
 
-## 4. ADR 責任
+## 3. ADR 責任
 
 **回答**：`WHY THIS DESIGN` / `WHY NOT THE ALTERNATIVES`。
 
@@ -251,16 +231,16 @@ ADR 一旦寫下就**不改結論**（決策是歷史事實）。決策被推翻
 
 ---
 
-## 5. Issue / PR / Review / Git / Postmortem / Runbook 責任
+## 4. Issue / PR / Review / Git / Postmortem / Runbook 責任
 
-### 5.1 Issue
-還沒做的事、待裁決、已知缺口、跨團隊依賴。**設計書裡任何「還沒做」的內容都屬這裡。**
+### 4.1 Issue
+還沒做的事、待裁決、已知缺口、跨團隊依賴。**規格裡任何「還沒做」的內容都屬這裡。**
 Issue 是狀態的家：狀態會變，而會變的東西不能寫進規格。
 
-### 5.2 PR
+### 4.2 PR
 這次改了什麼、契約影響、migration／rollout 順序、驗證證據、已知未驗證項。
 
-### 5.3 Review report
+### 4.3 Review report
 一輪審查的發現與判定。
 
 🔴 **`backend/docs/review/` 整個目錄在 gitignore（`.gitignore:190`，實查 0 個檔案進版控）** ——
@@ -270,21 +250,21 @@ Issue 是狀態的家：狀態會變，而會變的東西不能寫進規格。
 `backend/docs/review/` 留給過程稿與本機留存。
 
 🔴 **review 的結論必須回灌**：審查發現「規格 A 其實已經是 B」時，
-正確動作是**把詳細設計書改成 B**，不是在詳細設計書裡加一段「審查發現 A 已失效」。
+正確動作是**把模組規格改成 B**，不是在模組規格裡加一段「審查發現 A 已失效」。
 後者正是本規範要消滅的污染來源。
 
-### 5.4 Git history
+### 4.4 Git history
 `A → B` 的事實。不需要在任何文件裡重述。
 
-### 5.5 Postmortem
+### 4.5 Postmortem
 `backend/docs/postmortems/`。事故經過與教訓。教訓若是通則，回灌對應規範或 `.claude/rules/`。
 
-### 5.6 Runbook
+### 4.6 Runbook
 `backend/docs/runbooks/`。故障時的操作步驟。不寫設計理由，只寫動作與判準。
 
 ---
 
-## 6. Evidence boundary（證據分層，禁止跨層推論）
+## 5. Evidence boundary（證據分層，禁止跨層推論）
 
 四層證據互不蘊含：
 
@@ -308,29 +288,27 @@ Issue 是狀態的家：狀態會變，而會變的東西不能寫進規格。
    （兩個環境是兩個獨立的可測性問題。「不可行」和「已通過」一樣需要證據。）
 ```
 
-⚠️ **詳細設計書尤其禁止寫這種 forensic inference** ——
+⚠️ **模組規格尤其禁止寫這種 forensic inference** ——
 它把「某天某人查到的東西」凍結成規格，而那句話隔天就可能變假。
 
 ---
 
-## 7. 文件 relocation rule（發現污染時搬去哪）
+## 6. 文件 relocation rule（發現污染時搬去哪）
 
-發現詳細設計書裡有不該在的內容時，**不要就地刪掉**，先判斷它的 owner：
+發現模組規格裡有不該在的內容時，**不要就地刪掉**，先判斷它的 owner：
 
-| 看到的內容 | 搬去哪 | 詳細設計書裡留什麼 |
+| 看到的內容 | 搬去哪 | 模組規格裡留什麼 |
 |---|---|---|
 | 舊規格 ＋「已失效」 | 什麼都不用搬（git 已有） | **只留新規格**，刪掉整段考古 |
-| 整份舊詳細設計書：內容已被新規格（`backend/docs/modules/<模組>.md` 或其他現行規格）完整涵蓋，且它描述的系統已不在運作 | 有理由要留的先搬進 ADR；其餘不搬（git 保存歷史） | 整份刪除（舊設計書沒有「只當歷史參考」的中間狀態） |
-| 整份舊詳細設計書：描述的服務仍在運作，或內容未被完整涵蓋 | 不搬 | 保留，檔頭標成「<服務名> 的現行規格」與單體模組規格的位置；該服務搬進單體時刪除 |
-| 「為什麼選 A 不選 B」 | ADR（或基本設計書一句話） | `參照 ADR-xxx` |
+| 「為什麼選 A 不選 B」 | ADR | `參照 ADR-xxx` |
 | 「哪一輪做了什麼」 | PR／Issue | 刪除 |
-| 「還沒做」「待某波」 | Issue（**先驗現況**，見 §7.1） | 刪除；只有「現在還真的 pending」才需要票 |
+| 「還沒做」「待某波」 | Issue（**先驗現況**，見 §6.1） | 刪除；只有「現在還真的 pending」才需要票 |
 | 稽核證據（實查／命中數／CI run） | Review report／PR | 刪除；若結論改變了規格，把**規格**改掉 |
 | Roadmap／演進路線 | Issue / Milestone | 刪除 |
 | Open Questions | Issue（或 `decision` 流程） | 刪除；裁決後把**結果**寫進正確的 owner |
 | Changelog | git | 刪除 |
 
-### 7.1 `pending` / 「尚未完成」：truth-first，不是 ticket-first
+### 6.1 `pending` / 「尚未完成」：truth-first，不是 ticket-first
 
 **不要看到「尚未完成」就開票。** 先去驗它現在還是不是真的。
 
@@ -345,26 +323,26 @@ Issue 是狀態的家：狀態會變，而會變的東西不能寫進規格。
    ├─ YES ──→ 有既有 issue 嗎？
    │           ├─ 有 → reuse，不要開新票
    │           └─ 沒有 → 開一張
-   │          然後把 progress tracking 從詳細設計書移除
+   │          然後把 progress tracking 從模組規格移除
    │
    └─ NO ───→ 已完成 ／ 已被取代 ／ 已取消 ／ 已過時
               → **不開任何新 issue**
               → 直接把該節收斂成 current spec
 ```
 
-⚠️ **為什麼是 truth-first**：設計書裡的「尚未完成」記錄的是**寫下那天**的狀態，
+⚠️ **為什麼是 truth-first**：規格裡的「尚未完成」記錄的是**寫下那天**的狀態，
 而它從那天起就沒有人維護。清整時一律先開票，會為一堆早就做完或早就取消的東西
 建立大量**假 issue** —— 那不是歸宿，是把垃圾換個地方堆，而且每一張都會有人去追。
 
 ⚠️ **反向的錯也要防**：確認「現在還真的 pending」之後才可以刪。
 沒有歸宿的刪除會讓真實缺口消失，那比留著污染更糟。
 
-⚠️ **「文件說它沒做」不是證據**（§6 evidence boundary）：那是 repo evidence 裡
+⚠️ **「文件說它沒做」不是證據**（§5 evidence boundary）：那是 repo evidence 裡
 最容易過期的一種。要判定現況，去看 code／DB／部署，不是去看另一份文件。
 
 ---
 
-## 8. Review / Acceptance checklist
+## 7. Review / Acceptance checklist
 
 寫完或改完一份設計文件，逐項自問（答不出＝還沒完成）：
 
@@ -373,18 +351,15 @@ Issue 是狀態的家：狀態會變，而會變的東西不能寫進規格。
 - [ ] 有沒有任何一句話，會因為「時間經過」而變成假的？
 - [ ] 有沒有任何一句話，是可以用一支腳本從 repo 生成出來的？（是 ⇒ 給連結，不要複述）
 
-**詳細設計書專用**
+**模組規格專用**
 - [ ] 一個沒跟過這個專案的實作者，照這份文件施工，做得出**現在要的東西**嗎？
 - [ ] 文件裡還有沒有「曾經／原本／已失效／某輪改成」這類考證？
 - [ ] 進度、PR、review 判定、輪次編號是不是都不在了？
-- [ ] 每一處「尚未完成」，是不是**先驗過現況**再決定歸宿？（§7.1 truth-first）
+- [ ] 每一處「尚未完成」，是不是**先驗過現況**再決定歸宿？（§6.1 truth-first）
 - [ ] 確認仍 pending 的那些，是不是都有一張**真的存在**的 issue（優先 reuse 既有票）？
 - [ ] 已完成／已取代／已取消的那些，是不是**沒有**被開成新票，而是直接收斂成 current spec？
 - [ ] 有沒有 `Phase N`／`P711-N`／「第 N 批」「第 N 波」這類**排程標籤**？
-      逐處跑 **§3.5 四問**：答得出 ⇒ 內容留、標籤換成那個條件的名字；全答不出 ⇒ 移除。
-
-**基本設計書專用**
-- [ ] 有沒有複製詳細設計書的欄位／端點／狀態值域？（應該只指向）
+      逐處跑 **§2.5 四問**：答得出 ⇒ 內容留、標籤換成那個條件的名字；全答不出 ⇒ 移除。
 
 **ADR 專用**
 - [ ] alternatives 與否決理由寫清楚了嗎？結論有沒有被後來的決策推翻而沒標 superseded？

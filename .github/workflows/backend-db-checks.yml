@@ -1,0 +1,50 @@
+name: backend db checks
+
+on:
+  pull_request:
+    paths: &db_paths
+      - 'backend/internal/modules/*/db/**'
+      - 'backend/internal/platform/*/db/**'
+      - '.github/workflows/backend-db-checks.yml'
+  push:
+    branches: [main, dev]
+    paths: *db_paths
+  workflow_dispatch:
+
+concurrency:
+  group: backend-db-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  atlas-validate:
+    name: Atlas migration 目錄完整性
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 安裝 Atlas v1.3.3（驗證雜湊）
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/atlas" https://release.ariga.io/atlas/atlas-linux-amd64-v1.3.3
+          echo "a41ea66b5aaad1e363fd829613a6725c3934378792d0be5591269c041c112b96  $RUNNER_TEMP/atlas" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/atlas"
+      - name: atlas migrate validate
+        working-directory: backend
+        env:
+          ATLAS_NO_UPDATE_NOTIFIER: '1'
+        run: |
+          set -euo pipefail
+          count=0
+          for hcl in internal/modules/*/db/atlas.hcl internal/platform/*/db/atlas.hcl; do
+            dir=$(dirname "$hcl")
+            echo "=== $dir ==="
+            (cd "$dir" && "$RUNNER_TEMP/atlas" migrate validate --dir file://migrations)
+            count=$((count + 1))
+          done
+          echo "validated $count migration directories"
+          test "$count" -gt 0

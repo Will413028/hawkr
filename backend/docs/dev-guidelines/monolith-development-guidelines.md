@@ -5,11 +5,10 @@ Go modular monolith（`go.mod`、`cmd/`、`internal/`）的結構與規則全文
 ## 1. 單體的結構
 
 - `cmd/hawkr`：唯一部署的 binary，子命令 `serve`、`worker`、`migrate`、`dev-token`、`dev-seed`、`admin-role`、`admin-audit`。它只負責命令列進入；`internal/app` 是 composition root，建立模組並接事件、HTTP handlers、worker、consumer 與週期工作。`cmd/new-module` 是開發時產生模組骨架的工具（`make new-module`），不部署。
-- `internal/app`：單體 composition root，只依賴 platform、模組公開 API、legacy 與 httpapi；模組不可依賴它，`cmd/hawkr` 也不可直接依賴模組。
+- `internal/app`：單體 composition root，只依賴 platform、模組公開 API 與 httpapi；模組不可依賴它，`cmd/hawkr` 也不可直接依賴模組。
 - `internal/platform`：跨模組的基礎設施（`db` 的 `InTx`／`InReadSnapshot`、`events`、`jobs`（River）、`apperr`、`adminperm`、`seal`、`viewerkey`（瀏覽去重的訪客雜湊，自己的 schema 放每日 salt，過期的由每小時的 job 刪除；不記錄、不儲存原始 IP 與 User-Agent）、`twtime`（單體唯一的台北時區）、`uitext`（共用文案目錄的 Go 執行期，`catalog/` 是來源、`catalog_gen.go` 由 `cmd/uitext-gen` 生成）等，完整清單看目錄）。platform 不得依賴任何模組。
 - `internal/modules/<名稱>`：業務模組。根套件是它的公開 API，實作放在自己的 `internal/`。`db/` 放 `schema.sql`、`objects.sql`、`queries/`、`migrations/` 與 `atlas.hcl`；sqlc 生成到 `internal/store`，不得手改（go-jet 的例外見規則 2）。新模組以 `make new-module` 產生骨架。
 - `internal/httpapi`：對外的入口（遷移計畫 A2）：認證（顧客 Google、LINE 聯合登入與 opaque session、後台 Cloudflare Access，見根目錄 `AGENTS.md` 與 ADR `docs/adr/2026-12-06-identity-self-hosted-federated-login-consolidated.md`；沒有帳號的供應商用 agent 邀請的 session cookie，見 API 規範 §二）、CORS、CSRF、限流，只做傳輸與畫面需要的讀取組裝。`rpc.ClientIPFrom` 在來源簽章驗過且身分是 visitor 時是簽章裡的訪客 IP，否則是連線 IP；登入端點的限流用連線 IP（`rpc.ConnectionIPFrom`）。`rpc` 是共用的授權、錯誤轉換、逾時、log、分頁 token 與 field mask，各模組的 handler 在同名子套件，`server.go` 掛上每個 service。`adminauth`：每支 `*AdminService` 方法與 `/api/files/admin/…` 路由都要宣告一個權限（`platform/adminperm`）或明列豁免，缺漏時單體不能啟動，未宣告的一律拒絕（ADR `docs/adr/2026-10-04-admin-roles.md`）。`internal/httpapi/gen` 由 `api/` 生成，不得手改。
-- `internal/legacy`：遷移期的暫時轉接，每個子套件對應一個還在舊服務的功能（現有子套件以目錄為準），對應模組搬進單體後刪除。`gen/` 是 `make connect` 生成的舊服務 client。
 - `internal/arch`：依賴方向檢查。
 
 ## 2. 單體規則（都由測試或 CI 強制）
@@ -25,6 +24,16 @@ Go modular monolith（`go.mod`、`cmd/`、`internal/`）的結構與規則全文
 
 ## 3. 本機環境與測試
 
-`GOWORK=off` 確保單體不依賴 `go.work` 裡的其他 module。單體的本機設定值集中在 `Makefile`，指向 `docker-compose-infra.yml`；連別的 database 用 `make migrate DATABASE_URL=…`。`make serve`／`make worker` 帶上 `HAWKR_DEV=1` 與 `DEV_AUTH_KEY_FILE`（`make dev-key` 產生的本機 dev 金鑰）。dev 環境只由 `HAWKR_DEV=1` 決定：它與 `CF_ACCESS_*` 啟動時互斥；沒開時不接受 dev key，`serve` 必填 `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_ADMIN_AUD`、`ORIGIN_AUTH_SECRET`。顧客登入用的 Google、LINE 設定是 shell 環境變數（見 `backend/docs/modules/identity.md` §7），Makefile 不讀檔。
+單體的本機設定值集中在 `Makefile`，指向 `docker-compose-infra.yml`；連別的 database 用 `make migrate DATABASE_URL=…`。`make serve`／`make worker` 帶上 `HAWKR_DEV=1` 與 `DEV_AUTH_KEY_FILE`（`make dev-key` 產生的本機 dev 金鑰）。dev 環境只由 `HAWKR_DEV=1` 決定：它與 `CF_ACCESS_*` 啟動時互斥；沒開時不接受 dev key，`serve` 必填 `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_ADMIN_AUD`、`ORIGIN_AUTH_SECRET`。顧客登入用的 Google、LINE 設定是 shell 環境變數（見 `backend/docs/modules/identity.md` §7），Makefile 不讀檔。
 
 integration 測試的 schema 由 `pg.NewDB(t, testdb.Jobs(), testdb.Migrations(…))` 給，不在測試裡套 migration（測 migration 本身的除外），獨立的測試加 `t.Parallel()`（`internal/platform/testdb`）。
+
+## 4. 有硬上限的外部依賴
+
+用滿時會回錯、拒絕服務或丟資料的依賴（API 配額、免費層額度、連線數、磁碟與物件儲存容量、第三方 rate limit），接上正式路徑之前要有三樣：
+
+- 指標：同時量得到目前用量與上限值，算得出佔比。
+- 告警：逼近上限一條，已碰到上限的失敗計數一條；「服務掛了」的告警不算，上限用盡時服務通常還活著。
+- 預算：寫在模組規格裡的用量估計、上限與單位成本。
+
+不能失敗的狀態（例如 session）不放在按次計費的服務上。

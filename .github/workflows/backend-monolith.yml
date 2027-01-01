@@ -6,7 +6,7 @@ on:
       - 'backend/go.mod'
       - 'backend/go.sum'
       - 'backend/.go-version'
-      - 'backend/.golangci.monolith.yml'
+      - 'backend/.golangci.yml'
       - 'backend/.golangci-version'
       - 'backend/cmd/**'
       - 'backend/internal/**'
@@ -14,14 +14,12 @@ on:
       - 'backend/scripts/gen-sqlc.sh'
       - 'backend/scripts/integration-packages.py'
       - 'backend/scripts/test_integration_packages.py'
+      - 'backend/scripts/check-test-skips.py'
+      - 'backend/scripts/expected-skips.json'
       - 'backend/docs/codemeta/**'
-      - 'backend/pkg/media/ref_type.go'
       - 'website/lib/codemeta/generated.ts'
       - 'admin/src/lib/codemeta/generated.ts'
       - 'backend/buf.gen.connect.yaml'
-      - 'backend/buf.gen.legacy.yaml'
-      - 'backend/api/proto/media/**'
-      - 'backend/infra/mq/topology/topology.yaml'
       - 'api/**'
       - '.github/actions/libvips/**'
       - '.github/workflows/backend-monolith.yml'
@@ -44,9 +42,6 @@ permissions:
 defaults:
   run:
     working-directory: backend
-
-env:
-  GOWORK: 'off'
 
 jobs:
   lint:
@@ -75,7 +70,7 @@ jobs:
         with:
           version: ${{ steps.golangci.outputs.version }}
           working-directory: backend
-          args: --config=.golangci.monolith.yml --build-tags=${{ matrix.tags }} ./cmd/... ./internal/...
+          args: --build-tags=${{ matrix.tags }} ./cmd/... ./internal/...
 
   integration:
     name: integration test（testcontainers）
@@ -216,9 +211,11 @@ jobs:
           go vet ./...
           go vet -tags integration ./...
 
-      - name: go test（含依賴方向檢查）
+      - name: go test（含依賴方向檢查與未登記 skip 檢查）
         if: always()
-        run: go test -race ./...
+        run: |
+          set -o pipefail
+          go test -race -json ./... | python3 scripts/check-test-skips.py
 
       - name: 讀取 buf 的版本
         if: always()
@@ -233,10 +230,10 @@ jobs:
         if: always()
         run: |
           make connect
-          paths=(internal/httpapi/gen internal/legacy/gen)
+          paths=(internal/httpapi/gen)
           if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
             git status --short -- "${paths[@]}"
-            echo "::error::internal/httpapi/gen 或 internal/legacy/gen 與 proto 不一致，請在本機跑 make connect 後 commit"
+            echo "::error::internal/httpapi/gen 與 proto 不一致，請在本機跑 make connect 後 commit"
             exit 1
           fi
 
@@ -270,13 +267,13 @@ jobs:
       - name: CodeMeta 生成物 drift
         if: always()
         run: |
-          "./docs/codemeta/scripts/generate.sh" --go --go-media --web --admin
-          paths=(internal/platform/codemeta internal/modules/media pkg/media
+          "./docs/codemeta/scripts/generate.sh" --go --web --admin
+          paths=(internal/platform/codemeta internal/modules/media
             ../website/lib/codemeta/generated.ts ../admin/src/lib/codemeta/generated.ts)
           if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
             git status --short -- "${paths[@]}"
             git diff --stat -- "${paths[@]}"
-            echo "::error::CodeMeta 生成物與 docs/codemeta不一致，請在本機跑 generate.sh --go --go-media --web --admin 後 commit"
+            echo "::error::CodeMeta 生成物與 docs/codemeta不一致，請在本機跑 generate.sh --go --web --admin 後 commit"
             exit 1
           fi
 

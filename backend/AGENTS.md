@@ -1,14 +1,11 @@
 # backend
 
-後端是 Go modular monolith；`pkg/` 與 `internal/legacy` 是還沒刪除的舊系統程式。
+後端是 Go modular monolith。
 
 - 決策與理由：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D1–D9）
 - 步驟、驗收與進度：`backend/docs/plans/2026-09-24-go-modular-monolith.md`；搬遷清單在同名目錄
 
-遷移期間的程式碼分布：
-
-- 單體（新）：`go.mod`、`cmd/`、`internal/`，新功能寫在這裡，遵守下方規則。
-- 舊系統：`pkg/`，待刪除；只做維持運作所需的修改。
+程式碼在 `go.mod`、`cmd/`、`internal/`，遵守下方規則。
 
 ## 單體的結構
 
@@ -18,7 +15,6 @@
 - `internal/platform`：跨模組的基礎設施（`db`、`events`、`jobs`、`workqueue`、`apperr`、`adminperm`、`twtime`、`uitext` 等），不得依賴任何模組。
 - `internal/modules/<名稱>`：業務模組。根套件是公開 API，實作放在自己的 `internal/`；`db/` 放 `schema.sql`、`objects.sql`、`queries/`、`migrations/`，sqlc 生成到 `internal/store`，不得手改。
 - `internal/httpapi`：對外的入口，只做傳輸與畫面需要的讀取組裝。每支 `*AdminService` 方法與 `/api/files/admin/…` 路由都要宣告權限或明列豁免，缺漏時單體不能啟動（`adminauth`）。新後台寫入 RPC 宣告 `audited`，同 transaction 呼叫 `adminaudit.Record`（ADR `2026-11-14-platform-admin-audit-log`）；`gen` 由 `api/` 生成，不得手改。
-- `internal/legacy`：遷移期轉接還在舊服務的功能，模組搬進單體後刪除。
 - `internal/arch`：依賴方向檢查。
 
 ## 單體規則（都由測試或 CI 強制）
@@ -40,8 +36,8 @@
 
 ```bash
 cd backend
-GOWORK=off go test -race ./...  # unit，含依賴方向檢查
-GOWORK=off go test -race -tags integration ./...  # integration，需要 Docker
+go test -race ./...  # unit，含依賴方向檢查
+go test -race -tags integration ./...  # integration，需要 Docker
 make lint-monolith
 make infra-up && make migrate && make serve  # 本機環境（:8080）；make worker 跑 River job
 make dev-token args='-account 2001'  # 本機登入（顧客以帳號 ID 識別；不帶 -account 建立新帳號）；管理員用 args='-admin -user dev_ops'
@@ -55,11 +51,11 @@ make atlas-diff module=<名稱> name=<名>  # 改 schema.sql 後；objects.sql �
 
 營運子命令：`go run ./cmd/hawkr` 不帶參數列出全部（營運用的要 `DATABASE_URL`）。搬模組時的工具（`make new-module`、`make new-characterization`）見遷移計畫。
 
-`GOWORK=off` 確保單體不依賴 `go.work` 裡的其他 module。dev 環境只由 `HAWKR_DEV=1` 決定（`make` 預設帶上），與 `CF_ACCESS_*` 互斥。細節見單體開發規範 §3。
+dev 環境只由 `HAWKR_DEV=1` 決定（`make` 預設帶上），與 `CF_ACCESS_*` 互斥。細節見單體開發規範 §3。
 
 ## 契約規則
 
-- **SSOT 的優先序**：契約的唯一來源（`backend/docs/dev-guidelines/`、根目錄 `api/` 與 `api/proto/`、DB schema，與舊契約的 CodeMeta）→ 對應的設計書（單體模組是 `backend/docs/modules/<模組>.md`，其餘 `backend/docs/detailed-design/`）→ 現有實作 → issue、畫面、口頭建議。唯一來源互相矛盾時，先指出矛盾，不做會讓契約漂移的修改。
+- **SSOT 的優先序**：契約的唯一來源（`backend/docs/dev-guidelines/`、根目錄 `api/`、DB schema）→ 模組規格 `backend/docs/modules/<模組>.md`→ 現有實作 → issue、畫面、口頭建議。唯一來源互相矛盾時，先指出矛盾，不做會讓契約漂移的修改。
 - **對外 API**：根目錄 `api/` 的 proto 是唯一來源，慣例依 `docs/conventions/api-design-guidelines-connect.md`；改 API 先改 proto，再 `make connect`。上線前的 package 是 `v1alpha1`，契約可以直接改；上線時改成 `v1`，之後 `buf breaking`（`WIRE_JSON`）生效。
 - **型別、金額與時間**：Connect 依〈API 設計規範（Connect）〉§四（proto3 JSON：`int64` 是字串、`int32` 是數字；ID 是不透明字串）。內部用語意正確的原生型別，只在邊界轉換。金額是新台幣「元」的整數，禁止浮點。時間以 UTC 為準；測試注入 clock，不用 sleep 或本機時區。
 - **身分**：`account_id` 是登入 principal；`buyer_id`、`store_id` 是業務鍵，不可互換，業務表一律用業務鍵。
@@ -72,5 +68,4 @@ make atlas-diff module=<名稱> name=<名>  # 改 schema.sql 後；objects.sql �
 
 - 模組規格、設計、開發規範與計畫見 `backend/docs/`；ADR、共通規範與跨專案計畫見根目錄 `docs/`。
 - 模組 `AGENTS.md` 固定七節；模組成長時，單一子領域的不變量放進 `internal/<子領域>/AGENTS.md`（選用，上限 6,000 bytes），模組根只留跨子領域的規則與一行指向（ADR `docs/adr/2026-10-31-agents-md-layering-consolidated.md`）。
-- `backend/docs/dev-guidelines/` 裡只適用舊服務或已不適用的規範，檔頭有「適用範圍」標註與退場時間。
 - 舊文件中的「`CLAUDE.md` §N」是公司時期指令；仍有效的規則已併入本檔。

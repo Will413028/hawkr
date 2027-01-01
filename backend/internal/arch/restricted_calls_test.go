@@ -62,7 +62,6 @@ func TestCheckRestrictedCallsFlagsEveryCallerOutsideTheAllowedDirs(t *testing.T)
 	}{
 		{"其他模組呼叫 SuspendAccount", "internal/modules/seller/internal/case/case.go", call, 1},
 		{"其他模組呼叫 UnsuspendAccount", "internal/modules/buyer/buyer.go", unsuspend, 1},
-		{"legacy 直接呼叫", "internal/legacy/accountservice/server.go", call, 1},
 		{"httpapi 取方法值", "internal/httpapi/identity/admin.go", value, 1},
 		{"cmd 直接呼叫", "cmd/hawkr/main.go", call, 1},
 		{"composition root 直接呼叫", "internal/app/identity.go", call, 1},

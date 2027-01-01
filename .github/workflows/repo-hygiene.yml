@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           mod=zzlintprobe
           sed -i "s/^var Dependencies = map\[string\]\[\]string{$/&\n\t\"${mod}\": {},/" backend/internal/arch/modules.go
-          (cd backend && GOWORK=off go run ./cmd/new-module module "$mod")
+          (cd backend && go run ./cmd/new-module module "$mod")
           git add -N "backend/internal/modules/${mod}"
           spec="backend/docs/modules/${mod}.md"
           touch "$spec"

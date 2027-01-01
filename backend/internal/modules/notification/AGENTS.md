@@ -45,7 +45,7 @@ schema `notification`（`db/schema.sql`）：`intents`（意圖，冪等鍵 UNIQ
 
 - 停權的 token 清除事件 `AccountSuspended`：identity；買家措施通知的事件：moderation。
 - 治理與交易側事件的發布與來源模組的流程（seller、moderation、social、review、im、payment、delegation、procurement）：各擁有模組；notification 只訂閱、登記意圖。
-- 還沒搬進單體的服務（Java、ai）的通知型別：隨各發送端搬遷時定義，不經 `internal/legacy`（D13）。
+- 還沒搬進單體的服務（Java、ai）的通知型別：隨各發送端搬遷時定義（D13）。
 
 ## 決策紀錄
 

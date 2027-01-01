@@ -77,7 +77,6 @@ func listPackages(t *testing.T, root string) []Package {
 			`{{.ImportPath}}{{range .Imports}} {{.}}{{end}}{{range .TestImports}} {{.}}{{end}}{{range .XTestImports}} {{.}}{{end}}`,
 			"./...")
 		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "GOWORK=off")
 		listOutput, listErr = cmd.CombinedOutput()
 		if listErr != nil {
 			return
@@ -188,10 +187,8 @@ func TestCheckFlagsViolations(t *testing.T) {
 	}{
 		{"下層依賴上層", Package{m + "low", []string{m + "high"}}, nil, "依賴表不允許模組 low 依賴 high"},
 		{"import 別的模組的子套件", Package{m + "high", []string{m + "low/store"}}, nil, "只能 import 模組 low 的根套件"},
-		{"模組依賴 legacy", Package{m + "high/app", []string{ModulePath + "/internal/legacy/lowgrpc"}}, nil, "模組只能依賴 platform"},
 		{"模組依賴 httpapi", Package{m + "high", []string{ModulePath + "/internal/httpapi"}}, nil, "模組只能依賴 platform"},
 		{"platform 依賴模組", Package{ModulePath + "/internal/platform/db", []string{m + "low"}}, nil, "platform 只能依賴 platform"},
-		{"legacy 依賴 httpapi", Package{ModulePath + "/internal/legacy/lowgrpc", []string{ModulePath + "/internal/httpapi"}}, nil, "legacy 只能依賴"},
 		{"httpapi 依賴模組實作", Package{ModulePath + "/internal/httpapi", []string{m + "low/store"}}, nil, "httpapi 只能依賴"},
 		{"模組依賴 app 組裝層", Package{m + "low", []string{ModulePath + "/internal/app"}}, nil, "模組只能依賴 platform"},
 		{"app 依賴 cmd", Package{ModulePath + "/internal/app", []string{ModulePath + "/cmd/hawkr"}}, nil, "internal/app 只能依賴"},
@@ -211,9 +208,8 @@ func TestCheckFlagsViolations(t *testing.T) {
 	allowed := []Package{
 		{m + "high", []string{m + "low", m + "high/store", ModulePath + "/internal/platform/db", "context"}},
 		{m + "high/store", []string{ModulePath + "/internal/platform/db"}},
-		{ModulePath + "/internal/legacy/lowgrpc", []string{m + "low", ModulePath + "/internal/platform/db"}},
-		{ModulePath + "/internal/httpapi", []string{m + "high", ModulePath + "/internal/legacy/lowgrpc"}},
-		{ModulePath + "/internal/app", []string{m + "low", ModulePath + "/internal/legacy/lowgrpc", ModulePath + "/internal/httpapi", ModulePath + "/internal/platform/db"}},
+		{ModulePath + "/internal/httpapi", []string{m + "high"}},
+		{ModulePath + "/internal/app", []string{m + "low", ModulePath + "/internal/httpapi", ModulePath + "/internal/platform/db"}},
 		{ModulePath + "/cmd/hawkr", []string{ModulePath + "/internal/app"}},
 	}
 	if got := Check(allowed, deps, []string{"low", "high"}); len(got) != 0 {

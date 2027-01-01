@@ -61,16 +61,3 @@ updates:
         update-types:
           - "minor"
           - "patch"
-  - package-ecosystem: "gomod"
-    target-branch: "dev"
-    directory: "/backend/pkg"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 14
-      semver-major-days: 30
-    groups:
-      gomod-pkg-minor-patch:
-        update-types:
-          - "minor"
-          - "patch"

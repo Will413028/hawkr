@@ -25,7 +25,4 @@
 
 ## 遺留基準
 
-以下目錄隨單體遷移刪除，保留相對 backend 的舊寫法，不受路徑檢查；刪除時從清單移除。
-
-- `backend/pkg/`
-- `backend/docs/detailed-design/`
+目前沒有。列在這裡的目錄不受路徑檢查。

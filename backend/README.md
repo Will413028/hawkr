@@ -40,8 +40,8 @@ make dev-token args='-admin -user dev_ops'   # admin token
 ## Test and check
 
 ```bash
-GOWORK=off go test -race ./...                     # unit tests, including dependency checks
-GOWORK=off go test -race -tags integration ./...   # integration tests (Docker)
+go test -race ./...                     # unit tests, including dependency checks
+go test -race -tags integration ./...   # integration tests (Docker)
 make lint-monolith
 ```
 

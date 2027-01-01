@@ -5,11 +5,11 @@
 ## 1. 範圍與公開面
 
 - 買家 stint、profile、頭像、收貨地址、收藏、追蹤（賣家訂閱）、個人封鎖、瀏覽與刪除。補貨訂閱在 catalog（`backend/docs/modules/catalog.md` §7）。stint 換新一律插入新列、不在同列重發（ADR `docs/adr/2026-07-11-identity-store-stint-symmetry.md`）。
-- 額度週期與預設額度（設計書 59、ADR `2026-09-18-buyer-membership-entitlement-model`）。
+- 額度週期與預設額度（ADR `2026-09-18-buyer-membership-entitlement-model`）。
 - 業務事件在同一個 transaction 內發布（含進入刪除中時的 `BuyerDeletionRequested`、關閉時的 `BuyerDeleted`、放行清除時的 `BuyerErasable`）；River 清除個資與釋放頭像。
 - 買家不是 identity 的角色：建立與關閉買家都不授予、移除角色，也不自己鎖帳號。
 - buyer_id、address_id 是資料庫發號的 IDENTITY 整數；membership 是 UUIDv7；收藏、追蹤等關聯用複合自然鍵；商品與 SKU 在 catalog，ID 是 UUIDv7（`favorites`、`visit_history`、的 `product_id`，不建跨 schema FK）（ADR `2026-09-25-row-identity-by-data-kind`）。
-- HTTP 路由屬於 httpapi。legacy gRPC（`internal/legacy/buyerserver`）在 `internal/legacy`，服務還沒搬進單體的舊服務經它們呼叫 buyer。
+- HTTP 路由屬於 httpapi。
 
 ## 2. 買家的建立與生命週期
 
@@ -90,8 +90,8 @@ ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買�
 ## 9. 讀取模型與輸入邊界
 
 - 清單只回 ID 與時間。`BatchDisplay` 對 CLOSED 回 `Deleted=true`、名稱、頭像與頭像資產 ID 為 nil；`BatchMeta` 與單筆 profile 不曝露 CLOSED 的 PII。
-- `ResolvePrincipals` 只回存活 stint；CLOSED 與未知 ID 不在 map，legacy adapter 由差集產生 `unresolved_ids`。`BuyerIDsByAccount` 最多回一個（含已關閉）。
-- 墓碑文字由 client（Connect 卡片的 `deleted`）與 legacy adapter 呈現，模組不存或回傳墓碑字串。
+- `ResolvePrincipals` 只回存活 stint；CLOSED 與未知 ID 不在 map。`BuyerIDsByAccount` 最多回一個（含已關閉）。
+- 墓碑文字由 client（Connect 卡片的 `deleted`）呈現，模組不存或回傳墓碑字串。
 - 公開 ID 必須為正數；批次 ID 上限 `MaxBatchSize`（100），空批次允許，只在模組檢查（handler 只解析 ID）；清單上限 100。檢查在存取資料庫之前。
 - 事件原子發布，帶 UUIDv7 與注入 clock 的 `OccurredAt`。
 
@@ -107,6 +107,5 @@ ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買�
 ## 11. 已知限制
 
 - buyer_id 與 address_id 是數字 ID，不是 UUID。
-- social-service 的 `GetSubscribersList` 由 legacy adapter 以有界 offset 轉接（`SubscribersOffset`）。legacy server 不提供 offset 或 `GetSavedItems` 形狀。
 - 換圖與關閉都在呼叫者的 transaction 內呼叫 media 的 `Confirm`、`MarkDeleted`（同一個 Postgres）。
 - 預設額度是 placeholder 常數。

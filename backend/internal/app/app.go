@@ -21,12 +21,6 @@ import (
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/legacy/accountservice"
-	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
-	"github.com/Will413028/hawkr/backend/internal/legacy/sellerserver"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
@@ -72,12 +66,11 @@ func newServeRunners(imRun, notificationRun func(context.Context) error) []serve
 
 type serveGraph struct {
 	handler     http.Handler
-	legacyMux   *http.ServeMux
 	hub         procurementHubRunner
 	composition serveComposition
 }
 
-func assembleServeGraph(deps *assembly.Modules, serve *assembly.Serve, handlerDeps httpapi.Deps, mountLegacy func(*http.ServeMux)) (serveGraph, error) {
+func assembleServeGraph(deps *assembly.Modules, serve *assembly.Serve, handlerDeps httpapi.Deps) (serveGraph, error) {
 	subscribeAppEvents(deps, serve.Moderation.Retention(), serve.Moderation.Sanctions())
 	if handlerDeps.BuyerPorts.Restocks == nil {
 		return serveGraph{}, errors.New("app: missing required serve dependency HandlerDeps.BuyerPorts.Restocks")
@@ -89,10 +82,8 @@ func assembleServeGraph(deps *assembly.Modules, serve *assembly.Serve, handlerDe
 	if err != nil {
 		return serveGraph{}, err
 	}
-	legacyMux := http.NewServeMux()
-	mountLegacy(legacyMux)
 	return serveGraph{
-		handler: handler, legacyMux: legacyMux, hub: serve.Procurement,
+		handler: handler, hub: serve.Procurement,
 		composition: serveComposition{
 			runners: newServeRunners(deps.IM.Run, deps.Notification.Run),
 		},
@@ -217,7 +208,6 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	dbc := serveDBConfig(e)
 	mediaOrigin := e.String("MEDIA_ORIGIN")
 	webOrigin := e.String("PUBLIC_WEB_ORIGIN")
-	legacyAddr := e.String("LEGACY_GRPC_ADDR")
 	origins := e.List("CORS_ALLOWED_ORIGINS")
 	originAuth := httpapi.OriginAuth{
 		Main: []byte(e.StringOr("ORIGIN_AUTH_SECRET", "")),
@@ -322,8 +312,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	serveModules := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: options.newLLMModel(llm.Assistant, llmConfig, log)})
 	assistantModule = serveModules.Assistant
-	ratingPorts := newAppRatingPorts(shared.Review)
-	stats, err := httpseller.NewStatsSource(shared.Buyer, ratingPorts.seller, log)
+	stats, err := httpseller.NewStatsSource(shared.Buyer, sellerRatings{client: shared.Review}, log)
 	if err != nil {
 		return nil, err
 	}
@@ -376,11 +365,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Tracer:                tel.Tracer,
 		Meter:                 tel.Meter,
 	}
-	serveGraph, err := assembleServeGraph(shared, serveModules, handlerDeps, func(mux *http.ServeMux) {
-		mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(shared.Identity, log)))
-		mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(shared.Buyer, shared.Catalog)))
-		mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(shared.Seller, ratingPorts.legacy, shared.Buyer, log)))
-	})
+	serveGraph, err := assembleServeGraph(shared, serveModules, handlerDeps)
 	if err != nil {
 		return nil, err
 	}
@@ -393,13 +378,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			return err
 		}
 		listeners = append(listeners, ln)
-		legacyLn, err := options.listen(ctx, "tcp", legacyAddr)
-		if err != nil {
-			return err
-		}
-		listeners = append(listeners, legacyLn)
-		servers := []listening{{ln, newServer(serveApp.graph.handler)}, {legacyLn, newServer(serveApp.graph.legacyMux)}}
-		return serveWithRun(ctx, func(ctx context.Context) error { return runServeRunners(ctx, serveApp.graph.composition.runners) }, servers...)
+		return serveWithRun(ctx, func(ctx context.Context) error { return runServeRunners(ctx, serveApp.graph.composition.runners) }, listening{ln, newServer(serveApp.graph.handler)})
 	}
 	return serveApp, nil
 }

@@ -40,7 +40,6 @@ func listSources(t *testing.T) []listedSource {
 		cmd := exec.CommandContext(t.Context(), "go", "list", "-export", "-deps",
 			"-json=ImportPath,Dir,Export,GoFiles,CgoFiles,DepOnly", "./cmd/...", "./internal/...")
 		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "GOWORK=off")
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()

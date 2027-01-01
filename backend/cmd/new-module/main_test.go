@@ -17,7 +17,7 @@ const sampleModule = "sample"
 
 var testDeps = map[string][]string{sampleModule: {}}
 
-func scaffold(t *testing.T, legacy string) string {
+func scaffold(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	modules, err := os.ReadFile("../../internal/app/modules.go")
@@ -40,7 +40,7 @@ func scaffold(t *testing.T, legacy string) string {
 	if err := os.WriteFile(filepath.Join(root, "internal", "arch", "modules.go"), archSource, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	d := data{Name: sampleModule, Legacy: legacy, Module: arch.ModulePath}
+	d := data{Name: sampleModule, Module: arch.ModulePath}
 	if err := newModuleWith(root, d, testDeps); err != nil {
 		t.Fatal(err)
 	}
@@ -53,38 +53,36 @@ func scaffold(t *testing.T, legacy string) string {
 var templateAction = regexp.MustCompile(`\{\{(\.|if |end|else|")`)
 
 func TestGeneratedFilesAreValid(t *testing.T) {
-	for _, legacy := range []string{"", "account-service"} {
-		root := scaffold(t, legacy)
-		var goFiles []string
-		err := filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
-			if err == nil && strings.HasSuffix(path, ".go") {
-				goFiles = append(goFiles, path)
-			}
-			return err
-		})
+	root := scaffold(t)
+	var goFiles []string
+	err := filepath.WalkDir(root, func(path string, e os.DirEntry, err error) error {
+		if err == nil && strings.HasSuffix(path, ".go") {
+			goFiles = append(goFiles, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range goFiles {
+		src, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, f := range goFiles {
-			src, err := os.ReadFile(f)
-			if err != nil {
-				t.Fatal(err)
-			}
-			formatted, err := format.Source(src)
-			if err != nil {
-				t.Errorf("%s：%v", f, err)
-			} else if string(formatted) != string(src) {
-				t.Errorf("%s 沒有 gofmt", f)
-			}
-			if templateAction.Match(src) {
-				t.Errorf("%s 留著沒有渲染的模板語法", f)
-			}
+		formatted, err := format.Source(src)
+		if err != nil {
+			t.Errorf("%s：%v", f, err)
+		} else if string(formatted) != string(src) {
+			t.Errorf("%s 沒有 gofmt", f)
+		}
+		if templateAction.Match(src) {
+			t.Errorf("%s 留著沒有渲染的模板語法", f)
 		}
 	}
 }
 
 func TestGeneratedSkeletonCompiles(t *testing.T) {
-	root := scaffold(t, "")
+	root := scaffold(t)
 	archCheck, err := os.ReadFile(filepath.Join("..", "..", "internal", "arch", "check.go"))
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +135,7 @@ func TestGeneratedGraph(t *testing.T) {
 	}
 	cmd := exec.CommandContext(t.Context(), "go", "test", "./internal/arch", "./internal/modules/"+sampleModule+"/...")
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOCACHE="+t.TempDir())
+	cmd.Env = append(os.Environ(), "GOCACHE="+t.TempDir())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("產生的模組無法編譯：%v\n%s", err, out)
 	}
@@ -164,7 +162,6 @@ func buildGeneratedCharacterization(t *testing.T) (bin, dir string) {
 	bin = filepath.Join(root, "characterization.test")
 	cmd := exec.CommandContext(t.Context(), "go", "test", "-c", "-mod=mod", "-tags", "integration", "-o", bin, ".")
 	cmd.Dir = chDir
-	cmd.Env = append(os.Environ(), "GOWORK=off")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("產生的特性測試無法編譯：%v\n%s", err, out)
 	}
@@ -209,7 +206,7 @@ func TestNewModulePreparesRegistrationsBeforeWriting(t *testing.T) {
 }
 
 func TestGeneratedAgentsLeavesTheAuditToFill(t *testing.T) {
-	dir := filepath.Join(scaffold(t, "account-service"), "internal", "modules", sampleModule)
+	dir := filepath.Join(scaffold(t), "internal", "modules", sampleModule)
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
@@ -219,7 +216,7 @@ func TestGeneratedAgentsLeavesTheAuditToFill(t *testing.T) {
 	}
 	carry, agents := read("CARRYOVER.md"), read("AGENTS.md")
 	for _, want := range []string{
-		"## 沿用盤點", "## 傳輸層的沿用盤點", "## 與 account-service 的差異",
+		"## 沿用盤點", "## 傳輸層的沿用盤點", "## 與舊服務的差異",
 		"| 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |\n|---|---|---|---|---|\n|  |  |  |  |  |",
 	} {
 		if !strings.Contains(carry, want) {
@@ -239,7 +236,7 @@ func TestGeneratedAgentsLeavesTheAuditToFill(t *testing.T) {
 }
 
 func TestGeneratedAgentsPointsToTheSpec(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(scaffold(t, ""), "internal", "modules", sampleModule, "AGENTS.md"))
+	b, err := os.ReadFile(filepath.Join(scaffold(t), "internal", "modules", sampleModule, "AGENTS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,14 +248,14 @@ func TestGeneratedAgentsPointsToTheSpec(t *testing.T) {
 	if !strings.Contains(agents, "`internal/<子領域>/AGENTS.md`（選用") {
 		t.Error("不變量節的註解要說明子領域 AGENTS.md 的規則")
 	}
-	nested, err := filepath.Glob(filepath.Join(scaffold(t, ""), "internal", "modules", sampleModule, "internal", "*", "AGENTS.md"))
+	nested, err := filepath.Glob(filepath.Join(scaffold(t), "internal", "modules", sampleModule, "internal", "*", "AGENTS.md"))
 	if err != nil || len(nested) != 0 {
 		t.Errorf("骨架不該產生子領域的 AGENTS.md：%v %v", nested, err)
 	}
 }
 
 func TestRegisterAppendsTheModule(t *testing.T) {
-	root := scaffold(t, "")
+	root := scaffold(t)
 	src, err := os.ReadFile(filepath.Join(root, "internal", "app", "modules.go"))
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +306,7 @@ func TestRegisterAppendsTheModule(t *testing.T) {
 }
 
 func TestRefusesUnknownOrExistingModules(t *testing.T) {
-	root := scaffold(t, "")
+	root := scaffold(t)
 	if err := newModuleWith(root, data{Name: sampleModule, Module: arch.ModulePath}, testDeps); err == nil {
 		t.Error("已經存在的模組被覆寫了")
 	}

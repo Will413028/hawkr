@@ -4,7 +4,7 @@
 
 ## 職責
 
-優惠券：活動（折抵規則、總量、資格）與買家持有的券（領券、指定發放、鎖定、核銷、釋放、作廢、提前結束活動）。給 httpapi（買家、賣家、admin）與 `ordering`用。行為規格的唯一來源是 ADR `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`；BD 編號取回見 `CARRYOVER.md` 檔頭。
+優惠券：活動（折抵規則、總量、資格）與買家持有的券（領券、指定發放、鎖定、核銷、釋放、作廢、提前結束活動）。給 httpapi（買家、賣家、admin）與 `ordering`用。模組規格在 `backend/docs/modules/coupon.md`，決策在 ADR `docs/adr/2026-12-05-coupon-b7-execution-decisions.md`；BD 編號取回見 `CARRYOVER.md` 檔頭。
 
 ## 擁有的資料
 
@@ -39,7 +39,7 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 ## 不負責
 
 - 結帳與訂單狀態：`ordering`。
-- 店家事實：`*seller.Module`；店家檢查只在 `qualify.RequireCampaignStore`（建立、領券共用）；MEMBER 資格的消費紀錄由呼叫端以 `MemberStores` 帶入（零值、買家不符回錯）；本模組不 import `ordering`、不讀 `ordering.pub_*`，也不 import `internal/legacy`。
+- 店家事實：`*seller.Module`；店家檢查只在 `qualify.RequireCampaignStore`（建立、領券共用）；MEMBER 資格的消費紀錄由呼叫端以 `MemberStores` 帶入（零值、買家不符回錯）；本模組不 import `ordering`、不讀 `ordering.pub_*`。
 - 刪帳訂閱（`OnBuyerDeleted`）只作廢券；指定名單到 `BuyerErasable` 才清，保留中的買家或店家不清。到期提醒 job 與訂閱由 `internal/app` 接線。通知：notification 模組訂閱事件。
 - Connect handler 在 `internal/httpapi/coupon`（賣家能力宣告表、顯示資料組裝）。
 

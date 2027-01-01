@@ -99,13 +99,6 @@ func met(r Requirement, s Store) bool {
 	return false
 }
 
-type StoreExposure struct {
-	Store     Store
-	Exposable bool
-
-	HasPublicCard bool
-}
-
 type StoreFacts struct {
 	StoreID      int64
 	Currency     string

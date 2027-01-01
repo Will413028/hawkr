@@ -67,8 +67,7 @@
 ## 6. 視角
 
 - Connect 沒有視角（ADR `docs/adr/2026-10-07-connect-without-perspective.md`）；「正在看哪個工作區」是 client 的 UI 狀態，本模組不認識視角。
-- 舊契約的 `account_type` bitmask（買家 1、賣家 2、管理員 4）只在 `internal/legacy/accounttype` 合成：存活的帳號一定有買家位元，有 `SELLER` 時加賣家位元；`X-Account-Type`、`X-Login-Role` 與 legacy `AccountService` 回傳的 `account_type` 都來自它。單體內只有角色。
-- legacy `AccountService.RemoveRole` 與 `BindSeller`（`internal/legacy/accountservice`）回 Unimplemented，`BindBuyer` 亦同：只有 seller 模組隨店家開關授予與移除 `SELLER`，舊契約的呼叫不能繞過店家改角色。
+- 帳號只有角色：存活的帳號一定有買家身分，`SELLER` 角色由 seller 模組隨店家開關授予與移除。
 
 ### 6.1 後台的帳號讀取、搜尋與揭露
 
@@ -120,10 +119,10 @@ schema `identity`（`db/schema.sql`）：
 
 ## 10. 已知限制
 
-- 帳號與管理員的主鍵是 IDENTITY，對外可列舉；舊 Java 服務仍存成 `BIGINT`。代行 session 的過渡 ID 記在 delegation。
+- 帳號與管理員的主鍵是 IDENTITY，對外可列舉。代行 session 的過渡 ID 記在 delegation。
 - 帳號的 email 只在登入時以 provider 回報的已驗證 email 更新（LINE 使用者可以拒給）；後台的清單與詳情以它的遮罩值顯示，只能以完整 email 搜尋（§6.1）。
 - Google 自動連結信任 `hd`：Workspace 管理員刪除使用者後，同一個地址的新 `sub` 會自動連到舊帳號（ADR 自建登入「已知限制」）。
-- 賣家 CRM 以手機找顧客（legacy 的 `GetAccountByPhone`）一律回「找不到」：帳號沒有手機。
+- 賣家 CRM 以手機找顧客一律回「找不到」：帳號沒有手機。
 - 外部 Access 登出不會自動撤銷代行。
 - 能否代行看角色權限；撤銷角色時的工作階段撤銷由 delegation 處理（`backend/docs/modules/delegation.md` §3）。
 

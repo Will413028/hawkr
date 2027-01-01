@@ -43,7 +43,8 @@ website/lib/codemeta/、admin/src/lib/codemeta/,CodeMeta 的 TS 生成物,websit
 scripts/payuni-residue-baseline.json,PayUni 殘留基準,website/admin 的檢查,每一步刪到列在基準裡的檔就執行 check-payuni-residue.py --update；是否整個退場在收尾判斷,2;4;5;13
 backend/docs/dev-guidelines/ 的 gRPC、MQ、proto、swagger、java 規範,舊服務的規範,AGENTS.md 與文件連結,刪除,3
 backend/docs/detailed-design/、basic-design/、quick-reference/,公司時期設計書,模組規格與 ADR 的連結,逐份判定：現行行為不在模組規格的先併入再刪；36 號 MQ 事件總覽直接刪,3
-backend/scripts/init-databases.sh、local-testdb.sh,舊服務各自的資料庫,docker-compose-infra.yml;Makefile,刪除；單體的資料庫由 compose 的 POSTGRES_DB 建,2
+backend/scripts/init-databases.sh,舊服務各自的資料庫,docker-compose-infra.yml;Makefile,刪除；單體的資料庫由 compose 的 POSTGRES_DB 建,2
+backend/scripts/local-testdb.sh,本機整合測試用的 Postgres,internal/platform/testdb;mutation/README.md,保留：單體的 `internal/platform/testdb` 與 `mutation/README.md` 使用,2
 backend/workers/image-gateway/,圖片轉換 worker,website;admin;ios,保留（名稱相似，不是舊 gateway）,保留
 backend/infra/seed-data/、infra/seed-test-data.sh,單體現行的 dev seed,Makefile dev-seed;internal/app 的三個測試檔,保留；ID 在步驟 9、10 換成固定 uuid,保留
 backend/Makefile 的 GO_SERVICES 與 build-all、test-all、lint-all、lint-staged、deadcode,舊服務的批次目標,pre-commit;文件,刪除；有人用的名稱改指單體,1

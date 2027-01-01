@@ -1,11 +1,9 @@
 package app
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/sellerserver"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
@@ -36,10 +34,4 @@ func readGCIS(e *config.Env) *gcis.Client {
 		e.Fail("GCIS：%v", err)
 	}
 	return client
-}
-
-type legacySellerRatings struct{ client storeRatings }
-
-func (r legacySellerRatings) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]sellerserver.RatingStats, error) {
-	return ratingStats[sellerserver.RatingStats](ctx, r.client, storeIDs)
 }

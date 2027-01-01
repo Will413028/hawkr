@@ -15,7 +15,7 @@ schema `discovery`（`db/schema.sql`）：
 
 - `seller_scores`：一家合格店家一列。欄位有 `store_id`（業務鍵）、分數與四個成分、各成分的原始輸入、評價數與平均、`published_at`、公式版本、`computed_at`。索引 `seller_scores_rank_idx` 與讀取的排序一致。
 - `recompute_state`：每個排程工作一列，目前只有 `seller_scores`。欄位有最近一次嘗試的開始時間、目前快照那次重算的開始與結束時間、最近一次失敗的時間與有界的錯誤文字。
-- `store_id` 是 Java 期間的店家 ID，不建 FK。
+- `store_id` 是 店家 ID，不建 FK。
 - `seller_scores` 本身是讀取模型：由排程從 order、review、product、seller 整批重建，不由事件維護（時間窗統計用事件增量會漏收與漂移）。
 
 ## 3. 推薦排行重算

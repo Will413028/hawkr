@@ -1,5 +1,0 @@
-.env
-alertmanager/smtp_password
-
-prometheus/targets/*.json
-!prometheus/targets/*.json.example

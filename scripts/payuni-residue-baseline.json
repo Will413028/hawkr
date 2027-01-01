@@ -1,7 +1,4 @@
 {
-  "backend/internal/legacy/gen/seller/seller.pb.go": 5,
-  "backend/internal/legacy/sellerserver/server_integration_test.go": 1,
-  "backend/internal/legacy/sellerserver/server_test.go": 4,
   "backend/internal/modules/buyer/CARRYOVER.md": 1,
   "backend/internal/modules/content/CARRYOVER.md": 1,
   "backend/internal/modules/discovery/CARRYOVER.md": 2,

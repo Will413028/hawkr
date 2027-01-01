@@ -164,12 +164,6 @@ func (m *Module) StoreKYC(ctx context.Context, storeID int64) (application KYCAp
 	return m.kyc.ForStore(ctx, storeID)
 }
 
-type CertHolderMatch = model.CertHolderMatch
-
-func (m *Module) MatchCertificateHolder(ctx context.Context, storeID int64, holderName string) (CertHolderMatch, error) {
-	return m.kyc.MatchCertHolder(ctx, storeID, holderName)
-}
-
 func (m *Module) AdminKYCApplication(ctx context.Context, applicationID uuid.UUID) (KYCAdminApplication, error) {
 	return m.kyc.AdminGet(ctx, applicationID)
 }

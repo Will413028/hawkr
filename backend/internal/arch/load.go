@@ -28,7 +28,6 @@ type listedPackage struct {
 
 func decodeList(root string, cmd *exec.Cmd) ([]listedPackage, error) {
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GOWORK=off")
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

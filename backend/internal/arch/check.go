@@ -36,7 +36,6 @@ const (
 	layerPlatform
 	layerModuleAPI
 	layerModuleImpl
-	layerLegacy
 	layerHTTPAPI
 	layerHTTPTestKit
 	layerArch
@@ -70,8 +69,6 @@ func locate(importPath string) location {
 		return location{layer: layerAssembly}
 	case "platform":
 		return location{layer: layerPlatform}
-	case "legacy":
-		return location{layer: layerLegacy}
 	case "httpapi":
 		if len(parts) > 2 && parts[2] == "httpapitest" {
 			return location{layer: layerHTTPTestKit}
@@ -105,7 +102,7 @@ func Check(pkgs []Package, deps map[string][]string, modulesOnDisk []string) []V
 	for _, p := range pkgs {
 		from := locate(p.ImportPath)
 		if from.layer == layerUnknown {
-			out = append(out, Violation{Package: p.ImportPath, Rule: "套件不在任何已知的層：cmd、internal/{app,assembly,platform,modules/<名稱>,legacy,httpapi,arch}"})
+			out = append(out, Violation{Package: p.ImportPath, Rule: "套件不在任何已知的層：cmd、internal/{app,assembly,platform,modules/<名稱>,httpapi,arch}"})
 			continue
 		}
 		for _, imp := range p.Imports {
@@ -229,10 +226,10 @@ func forbidden(from, to location, deps map[string][]string) string {
 		}
 	case layerApp:
 		switch to.layer {
-		case layerAssembly, layerPlatform, layerModuleAPI, layerLegacy, layerHTTPAPI:
+		case layerAssembly, layerPlatform, layerModuleAPI, layerHTTPAPI:
 			return ""
 		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerModuleImpl, layerHTTPTestKit, layerArch, layerTestDouble, layerUnknown:
-			return "internal/app 只能依賴 assembly、platform、模組公開 API、legacy 與 httpapi"
+			return "internal/app 只能依賴 assembly、platform、模組公開 API 與 httpapi"
 		}
 	case layerAssembly:
 		if to.layer != layerAssembly && to.layer != layerPlatform && to.layer != layerModuleAPI {
@@ -257,21 +254,17 @@ func forbidden(from, to location, deps map[string][]string) string {
 				return fmt.Sprintf("依賴表不允許模組 %s 依賴 %s", from.module, to.module)
 			}
 			return ""
-		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerAssembly, layerLegacy, layerHTTPAPI, layerHTTPTestKit, layerArch, layerTestDouble, layerUnknown:
+		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerAssembly, layerHTTPAPI, layerHTTPTestKit, layerArch, layerTestDouble, layerUnknown:
 			return "模組只能依賴 platform 與依賴表允許的模組"
 		default:
 			return "模組只能依賴 platform 與依賴表允許的模組"
-		}
-	case layerLegacy:
-		if to.layer != layerPlatform && to.layer != layerModuleAPI && to.layer != layerLegacy {
-			return "legacy 只能依賴 platform、模組的公開 API 與 legacy"
 		}
 	case layerHTTPAPI, layerHTTPTestKit:
 		if to.layer == layerAssembly && from.layer == layerHTTPTestKit {
 			return ""
 		}
-		if to.layer != layerPlatform && to.layer != layerModuleAPI && to.layer != layerLegacy && to.layer != layerHTTPAPI {
-			return "httpapi 只能依賴 platform、模組的公開 API、legacy 與 httpapi"
+		if to.layer != layerPlatform && to.layer != layerModuleAPI && to.layer != layerHTTPAPI {
+			return "httpapi 只能依賴 platform、模組的公開 API 與 httpapi"
 		}
 	case layerExternal, layerTestDouble, layerUnknown:
 	}

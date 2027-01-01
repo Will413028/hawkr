@@ -31,18 +31,6 @@ func ratingStats[T ~struct {
 
 type sellerRatings struct{ client storeRatings }
 
-type appRatingPorts struct {
-	seller sellerRatings
-	legacy legacySellerRatings
-}
-
-func newAppRatingPorts(reviews storeRatings) appRatingPorts {
-	return appRatingPorts{
-		seller: sellerRatings{client: reviews},
-		legacy: legacySellerRatings{client: reviews},
-	}
-}
-
 func (r sellerRatings) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]httpseller.RatingStats, error) {
 	return ratingStats[httpseller.RatingStats](ctx, r.client, storeIDs)
 }

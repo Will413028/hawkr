@@ -28,8 +28,9 @@ FRAMEWORK_TIMEOUT_SECONDS = TIMEOUT_SECONDS + 5 * 60
 REQUIRED = ("id", "stack", "file", "old", "new", "test", "why")
 TS_PACKAGE_PREFIX = "ts-package:"
 SWIFT_PACKAGE_PREFIX = "swift-package:"
-FIXED_STACKS = ("go-integration", "go", "website", "admin", "ts-package:hawkr-api-ts", "swift-package:HawkrKit")
-GO_MODULE_PREFIXES = ("go-integration:", "go:")
+GO_STACKS = ("go-integration", "go")
+GO_MODULE_DIR = "backend"
+FIXED_STACKS = (*GO_STACKS, "website", "admin", "ts-package:hawkr-api-ts", "swift-package:HawkrKit")
 
 KILLED = "KILLED"
 PASS = "PASS"
@@ -67,27 +68,8 @@ class Command:
     stack: str = ""
 
 
-def go_stack(stack: str) -> tuple[bool, str] | None:
-    """Go 的 stack 解成 (是否 integration, 模組目錄，相對 repo 根目錄)。
-    `go`／`go-integration` 是 backend 單體；`go:<dir>`／`go-integration:<dir>` 是 <dir> 這個獨立模組。"""
-    if stack in ("go", "go-integration"):
-        return stack == "go-integration", "backend"
-    for prefix in GO_MODULE_PREFIXES:
-        if stack.startswith(prefix):
-            return prefix == "go-integration:", stack[len(prefix):]
-    return None
-
-
-def valid_module_dir(d: str) -> bool:
-    parts = d.split("/")
-    return d != "" and not d.startswith("/") and all(x not in ("", ".", "..") for x in parts)
-
-
 def valid_stack(stack: str) -> bool:
-    if stack in FIXED_STACKS:
-        return True
-    g = go_stack(stack)
-    return g is not None and valid_module_dir(g[1])
+    return stack in FIXED_STACKS
 
 
 def package_dir(stack: str, repo: Path) -> Path:
@@ -217,17 +199,14 @@ def package_script(repo: Path, app: str, name: str) -> list[str]:
 def build_command(stack: str, selector: str, repo: Path = REPO) -> Command:
     head, rest = split_selector(selector)
     env = dict(os.environ)
-    g = go_stack(stack)
-    if g is not None:
-        integration, moddir = g
+    if stack in GO_STACKS:
         if not rest:
             raise ManifestError("go 選擇器必須是「<套件> <regex>」")
         argv = ["go", "test", "-json", "-count=1", "-vet=off", "-timeout", f"{FRAMEWORK_TIMEOUT_SECONDS}s"]
-        if integration:
+        if stack == "go-integration":
             argv += ["-tags", "integration"]
         argv += [f"./{head.strip('/')}/", "-run", rest]
-        env["GOWORK"] = "off"
-        return Command(argv, repo / moddir, env, stack)
+        return Command(argv, repo / GO_MODULE_DIR, env, stack)
     if stack == "admin":
         argv = package_script(repo, "admin", "test:file") + ["--test-reporter=tap"]
         if rest:
@@ -254,16 +233,13 @@ def build_command(stack: str, selector: str, repo: Path = REPO) -> Command:
 def build_check_command(stack: str, selector: str, file: str, repo: Path = REPO) -> Command | None:
     """變更後先確認還編譯得過；website 沒有便宜的逐 mutant 編譯，改看測試輸出（ran_no_tests）。"""
     env = dict(os.environ)
-    g = go_stack(stack)
-    if g is not None:
-        integration, moddir = g
+    if stack in GO_STACKS:
         head, _ = split_selector(selector)
         argv = ["go", "test", "-c", "-o", os.devnull]
-        if integration:
+        if stack == "go-integration":
             argv += ["-tags", "integration"]
         argv.append(f"./{head.strip('/')}/")
-        env["GOWORK"] = "off"
-        return Command(argv, repo / moddir, env, stack)
+        return Command(argv, repo / GO_MODULE_DIR, env, stack)
     if stack.startswith(SWIFT_PACKAGE_PREFIX):
         return Command(swift_argv(stack, "build", "--build-tests"), repo / "ios", env, stack)
     return None
@@ -271,9 +247,8 @@ def build_check_command(stack: str, selector: str, file: str, repo: Path = REPO)
 
 def test_file(stack: str, selector: str, repo: Path = REPO) -> Path:
     head, _ = split_selector(selector)
-    g = go_stack(stack)
-    if g is not None:
-        return repo / g[1] / head
+    if stack in GO_STACKS:
+        return repo / GO_MODULE_DIR / head
     if stack == "website":
         return repo / "website" / head
     if stack == "admin":
@@ -314,11 +289,6 @@ def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
         return f"old 在 {m.file} 出現 {count} 次（必須剛好 1 次）"
     if (stale := superseding_migration(m, path)) is not None:
         return stale
-    g = go_stack(m.stack)
-    if g is not None and ":" in m.stack:
-        moddir = repo / g[1]
-        if not inside(repo, moddir) or not (moddir / "go.mod").is_file():
-            return f"Go 模組目錄不存在或沒有 go.mod：{g[1]}"
     if m.stack.startswith(SWIFT_PACKAGE_PREFIX) and not split_selector(m.test)[1]:
         return "swift 選擇器必須是「<測試檔> <regex>」"
     target = test_file(m.stack, m.test, repo)
@@ -330,8 +300,7 @@ def check_mutant(m: Mutant, repo: Path = REPO) -> str | None:
 
 
 def go_test_stack_problem(m: Mutant, repo: Path) -> str | None:
-    g = go_stack(m.stack)
-    if g is None:
+    if m.stack not in GO_STACKS:
         return None
     package = test_file(m.stack, m.test, repo)
     pattern = split_selector(m.test)[1].split("/")[0]
@@ -339,7 +308,7 @@ def go_test_stack_problem(m: Mutant, repo: Path) -> str | None:
         wanted = re.compile(pattern)
     except re.error:
         return f"{m.source}: mutant {m.id}: test selector {pattern!r} is not a valid regex"
-    with_integration = g[0]
+    with_integration = m.stack == "go-integration"
 
     def matches_build_constraint(expression: str) -> bool:
         tokens = re.findall(r"&&|\|\||[!()]|[A-Za-z0-9_.]+", expression)
@@ -404,7 +373,7 @@ def go_test_stack_problem(m: Mutant, repo: Path) -> str | None:
 
 
 def test_counts(stack: str, output: str) -> tuple[int, int] | None:
-    if go_stack(stack) is not None:
+    if stack in GO_STACKS:
         passed = failed = 0
         found = False
         for line in output.splitlines():
@@ -656,19 +625,18 @@ def execute_baseline(mutants: list[Mutant], repo: Path = REPO, builder=build_com
 
 
 def vet_command(m: Mutant, repo: Path, overlay: Path | None = None) -> Command:
-    integration, moddir = go_stack(m.stack)
     argv = ["go", "vet", "-atomic"]
     if overlay is not None:
         argv += ["-overlay", str(overlay)]
-    if integration:
+    if m.stack == "go-integration":
         argv += ["-tags", "integration"]
     head, _ = split_selector(m.test)
     argv.append(f"./{head.strip('/')}/")
-    return Command(argv, repo / moddir, {**os.environ, "GOWORK": "off"}, m.stack)
+    return Command(argv, repo / GO_MODULE_DIR, dict(os.environ), m.stack)
 
 
 def compile_mutant(m: Mutant, repo: Path, runner, tmp: Path) -> str:
-    if go_stack(m.stack) is None or not m.file.endswith(".go"):
+    if m.stack not in GO_STACKS or not m.file.endswith(".go"):
         return SKIPPED
     path = (repo / m.file).resolve()
     text = path.read_text(encoding="utf-8")

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"embed"
 	"errors"
-	"flag"
 	"fmt"
 	"go/format"
 	"io/fs"
@@ -22,7 +21,6 @@ var templates embed.FS
 
 type data struct {
 	Name   string
-	Legacy string
 	Module string
 }
 
@@ -36,21 +34,16 @@ func main() {
 }
 
 func run(args []string) error {
-	if len(args) < 2 {
-		return errors.New("用法：new-module module <模組> [-from <舊服務>]｜new-module characterization <模組>")
+	if len(args) != 2 {
+		return errors.New("用法：new-module module <模組>｜new-module characterization <模組>")
 	}
 	kind, name := args[0], args[1]
-	fl := flag.NewFlagSet(kind, flag.ContinueOnError)
-	from := fl.String("from", "", "舊服務的名稱")
-	if err := fl.Parse(args[2:]); err != nil {
-		return err
-	}
 	if !validName.MatchString(name) {
 		return fmt.Errorf("模組名稱 %q 必須是小寫英文字母開頭、只有小寫英文字母與數字（它也是 Go package 與 DB schema 的名稱）", name)
 	}
 	switch kind {
 	case "module":
-		if err := newModule(".", data{Name: name, Legacy: *from, Module: arch.ModulePath}); err != nil {
+		if err := newModule(".", data{Name: name, Module: arch.ModulePath}); err != nil {
 			return err
 		}
 		fmt.Printf(`已產生 internal/modules/%s，並登記到 internal/app/modules.go 與 internal/arch/modules.go。接下來（遷移計畫「模組完成的定義」）：

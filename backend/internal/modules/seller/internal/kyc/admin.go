@@ -471,29 +471,3 @@ func (s *Service) ReadOwnDocument(ctx context.Context, in model.ReadOwnKYCDocume
 	}
 	return model.ReadSecure(ctx, s.d.Media, docs[i].AssetID)
 }
-
-func (s *Service) MatchCertHolder(ctx context.Context, storeID int64, holderName string) (model.CertHolderMatch, error) {
-	if err := model.Positive(storeID); err != nil {
-		return model.CertHolderMatch{}, err
-	}
-	none := model.CertHolderMatch{Field: model.CertHolderNone}
-	q := store.New(s.d.DB.Conn(ctx))
-	owner, err := q.StoreByID(ctx, storeID)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && owner.Status == string(model.Closed)) {
-		return none, nil
-	}
-	if err != nil {
-		return model.CertHolderMatch{}, err
-	}
-	row, err := q.CurrentKYCApplication(ctx, storeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return none, nil
-	}
-	if err != nil {
-		return model.CertHolderMatch{}, err
-	}
-	if row.Status != string(model.KYCStatusApproved) {
-		return none, nil
-	}
-	return model.MatchCertHolder(holderName, row.CompanyName), nil
-}

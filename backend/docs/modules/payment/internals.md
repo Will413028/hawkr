@@ -19,7 +19,7 @@
 - 零元訂單不經 provider（`CreatePayment` 回 FailedPrecondition），怎麼完成由訂單一方決定。觸發：步驟 4。
 - 付款事件的 handler 涵蓋付款（PaymentIntent）、退款（`refund.*`，路由鍵是 provider 的退款 ID）與爭議（`charge.dispute.*`，路由鍵是 `dispute/` 加爭議 ID，§14）；轉帳的事件 `ParseEvent` 回 ErrIgnoredEvent。
 
-## 13. 過渡期給舊服務的介面（計畫 B2 步驟 4）
+## 13. 依訂單編號的讀取與關閉
 
 - 讀取（不驗呼叫者，不回 `client_secret`）：`PaymentByOrderNo`（沒有回 NotFound）、`PaymentsByOrderNos`（兩者回付款群組加被問到的那張訂單應收，`OrderPayment`）、`RefundByRequestKey`（鍵對到多張訂單應收的退款回 FailedPrecondition）、`RefundsByRequestKeys`、`LatestRefundsByOrderNos`（每張訂單建立時間最新的一筆）；批次一次最多 500 筆、鍵不得為空。退款的 `OrderNo` 在建立與這些讀取都帶上。
 - 關閉：`CloseOrderPayment(orderNo)` 回是否排入 `payment.charge_close`；job 與狀態規則見 `internal/charge/AGENTS.md`。鎖順序：付款列（`LockPaymentByOrderNo`），之後不再鎖別的列。建立中的付款先等建立收斂（job snooze、不放棄）才取消（D-G）。關閉以整筆付款為單位；`ordering` 取消待付款訂單時以整個結帳群組為單位（`backend/docs/modules/ordering/aftersales.md` §6.1）。

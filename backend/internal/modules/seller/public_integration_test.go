@@ -699,7 +699,7 @@ func TestPublicStoreUpdateTimeIsTheLastPublicEditOrTheCreation(t *testing.T) {
 	}
 }
 
-func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
+func TestStoreCardsAndStoreFactsAgreeOnTheSameStores(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -709,11 +709,12 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 	f.now = f.now.Add(time.Hour)
 	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
 	ids := slices.Concat(visible, hidden, []int64{rejected.StoreID})
-	exposures, err := f.module.StoresWithExposure(ctx, ids)
+	stores, err := f.module.StoresByIDs(ctx, ids)
 	must(t, err)
-	if len(exposures) != len(ids) {
-		t.Fatalf("exposures=%d, want %d", len(exposures), len(ids))
+	if len(stores) != len(ids) {
+		t.Fatalf("stores=%d, want %d", len(stores), len(ids))
 	}
+	exposed := f.exposed(t, ids...)
 	cards, err := f.module.StoreCards(ctx, ids)
 	must(t, err)
 	missingID := int64(9_999_999_999)
@@ -731,14 +732,15 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 		byID[c.StoreID] = c
 	}
 	var withCard, withoutCard int
-	for _, e := range exposures {
-		card, hasCard := byID[e.Store.StoreID]
-		facts := factsByID[e.Store.StoreID]
-		if e.HasPublicCard != hasCard || e.Exposable != (hasCard && card.Status == CardOpen) {
-			t.Errorf("store %d：HasPublicCard=%v Exposable=%v，card=%+v（有卡片 %v）", e.Store.StoreID, e.HasPublicCard, e.Exposable, card, hasCard)
+	for _, st := range stores {
+		card, hasCard := byID[st.StoreID]
+		facts := factsByID[st.StoreID]
+		exposable := slices.Contains(exposed, st.StoreID)
+		if exposable != (hasCard && card.Status == CardOpen) {
+			t.Errorf("store %d：Exposable=%v，card=%+v（有卡片 %v）", st.StoreID, exposable, card, hasCard)
 		}
-		if !facts.Exists || facts.Closed != (e.Store.Status == Closed) || facts.Suspended != e.Store.Suspended() || facts.Closing != !e.Store.Conditions.NotClosing || facts.FirstExposed != hasCard {
-			t.Errorf("store %d：facts=%+v，exposure=%+v card=%v", e.Store.StoreID, facts, e, hasCard)
+		if !facts.Exists || facts.Closed != (st.Status == Closed) || facts.Suspended != st.Suspended() || facts.Closing != !st.Conditions.NotClosing || facts.FirstExposed != hasCard {
+			t.Errorf("store %d：facts=%+v，store=%+v card=%v", st.StoreID, facts, st, hasCard)
 		}
 		if hasCard {
 			withCard++

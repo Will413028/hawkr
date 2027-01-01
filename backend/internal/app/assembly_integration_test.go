@@ -8,14 +8,10 @@ import (
 	"io"
 	"log/slog"
 	"net"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -43,7 +39,6 @@ func builderTestOptions(t *testing.T, extra ...map[string]string) appOptions {
 		"KYC_HASH_KEYS":              "test1:" + key,
 		"MEDIA_ORIGIN":               "https://media.example.test",
 		"PUBLIC_WEB_ORIGIN":          "https://web.example.test",
-		"LEGACY_GRPC_ADDR":           "127.0.0.1:0",
 		"MEDIA_STORAGE":              "s3compat",
 		"MEDIA_S3_ENDPOINT":          "http://127.0.0.1:9000",
 		"MEDIA_S3_REGION":            "test",
@@ -68,7 +63,7 @@ func builderTestOptions(t *testing.T, extra ...map[string]string) appOptions {
 	return options
 }
 
-func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
+func TestServeAppBuilderRegistersSubscriptions(t *testing.T) {
 	options := builderTestOptions(t)
 	app, err := buildServeApp(t.Context(), options)
 	if err != nil {
@@ -97,14 +92,6 @@ func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
 		!events.HasNamed[seller.StoreRetired](options.bus, "moderation.measure_store_retired") ||
 		!events.HasNamed[identity.AccountDeleted](options.bus, "moderation.account_deleted") {
 		t.Fatal("serve app is missing the disposition subscribers")
-	}
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, accountconnect.AccountServiceGetAccountInfoProcedure, strings.NewReader("{"))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Connect-Protocol-Version", "1")
-	response := httptest.NewRecorder()
-	app.graph.legacyMux.ServeHTTP(response, request)
-	if response.Code == http.StatusNotFound || response.Code == http.StatusOK {
-		t.Fatalf("account Connect procedure returned %d: %s", response.Code, response.Body.String())
 	}
 	if app.graph.handler == nil || app.graph.hub == nil {
 		t.Fatalf("serve graph handler=%T hub=%T", app.graph.handler, app.graph.hub)

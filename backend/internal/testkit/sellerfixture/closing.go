@@ -4,7 +4,6 @@ package sellerfixture
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -18,14 +17,7 @@ func Close(ctx context.Context, d *db.DB, m *seller.Module, accountID int64) (se
 	if err := Finish(ctx, d, m, entered.StoreID); err != nil {
 		return seller.Store{}, err
 	}
-	stores, err := m.BatchStores(ctx, []int64{entered.StoreID})
-	if err != nil {
-		return seller.Store{}, err
-	}
-	if len(stores) != 1 {
-		return seller.Store{}, fmt.Errorf("sellerfixture: store %d not found after closing", entered.StoreID)
-	}
-	return stores[0], nil
+	return m.Store(ctx, entered.StoreID)
 }
 
 func Finish(ctx context.Context, d *db.DB, m *seller.Module, storeID int64) error {

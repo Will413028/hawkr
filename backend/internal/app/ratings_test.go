@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/legacy/sellerserver"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 )
@@ -49,21 +48,5 @@ func TestRatingStatsPropagatesSourceErrors(t *testing.T) {
 	boom := errors.New("讀取失敗")
 	if _, err := ratingStats[discovery.RatingStats](t.Context(), &fakeRatings{err: boom}, []int64{1}); !errors.Is(err, boom) {
 		t.Fatalf("錯誤要原樣回傳，不推定為沒有評價：%v", err)
-	}
-}
-
-func TestRatingPortsShareTheReviewSource(t *testing.T) {
-	src := &fakeRatings{out: map[int64]review.StoreRating{7: {Count: 3, Average: 4.5}}}
-	ports := newAppRatingPorts(src)
-	sellerStats, err := ports.seller.StoreRatingStats(t.Context(), []int64{7})
-	if err != nil || sellerStats[7] != (httpseller.RatingStats{Count: 3, Average: 4.5}) {
-		t.Fatalf("seller rating stats = %v %v", sellerStats, err)
-	}
-	legacyStats, err := ports.legacy.StoreRatingStats(t.Context(), []int64{7})
-	if err != nil || legacyStats[7] != (sellerserver.RatingStats{Count: 3, Average: 4.5}) {
-		t.Fatalf("legacy rating stats = %v %v", legacyStats, err)
-	}
-	if src.calls != 2 {
-		t.Fatalf("review rating source calls = %d, want 2", src.calls)
 	}
 }

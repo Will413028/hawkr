@@ -18,7 +18,7 @@ for _ in $(seq 60); do
 done
 port="$(docker port "$container" 5432/tcp | head -1 | sed 's/.*://')"
 
-ext_sql="$(cd "$root" && GOWORK=off go run ./cmd/atlas-extensions)"
+ext_sql="$(cd "$root" && go run ./cmd/atlas-extensions)"
 docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 -q <<SQL
 $ext_sql
 CREATE FUNCTION information_schema.atlas_dev_install_extensions() RETURNS event_trigger LANGUAGE plpgsql AS \$fn\$

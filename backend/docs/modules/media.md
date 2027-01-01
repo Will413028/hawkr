@@ -5,10 +5,18 @@
 ## 1. 範圍與公開介面
 
 - 實作在 `internal/modules/media`，自己的 `media` schema 與 migration，登記在 `internal/app/modules.go` 的 `modules()`。組裝點（`internal/app/media.go`）提供物件儲存（`MEDIA_STORAGE`）與 KEK 金鑰環（`MEDIA_KEKS`），把 `media.Queues()`、`AddWorkers`、`PeriodicJobs` 接進 worker；缺設定或 KEK 格式錯誤時啟動失敗，不退回 fake。
-- 擁有媒體的模組（buyer、seller、content、social、review、im、moderation）直接依賴 `*media.Module` 的方法子集，不經轉接層。Java media-service 已刪除（B1-10）；`pkg/media` 只剩還沒搬進單體的舊 Go 服務（ai）使用。
+- 擁有媒體的模組（buyer、seller、content、social、review、im、moderation）直接依賴 `*media.Module` 的方法子集，不經轉接層。
 - 根套件公開 `Uploader`、`ConfirmedAsset`、`PutPublicResult` 等別名與 `ErrNotSecure`、`ErrNoTransaction`、`ErrInTransaction`、`ErrNoKeyring`；`ConfirmFields`、`ConfirmField` 是擁有者確認 token 時把不合格的 token 指到欄位錯誤的共用函式；`RetiredAssets`、`AssetIDs` 是擁有者算「寫入前的資產減寫入後的資產」交給 `MarkDeleted` 的共用 helper（B1-D23）。`ImageFingerprints(ctx, q, assetIDs)` 用呼叫端的 `db.DBTX` 唯讀取已確認且未刪除的 PUBLIC 指紋，可在呼叫端 transaction 內使用。
 - 測試用的記憶體內替身（`mediatest/`）：`Fake`（`mediatest.NewFake`，擁有者模組的 `Confirm`、`MarkDeleted`、`ReadSecure`、`CopyPublic`）與 `MemoryStore`（物件儲存）。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
+
+## 1a. object key 與圖片 URL
+
+- 圖片與檔案欄位只存資產 ID 或 object key；完整 URL、預簽 URL、staged token 不寫進資料庫、事件、job 參數或快取。第三方的外部圖片（例如登入供應商的頭像）存它的外部 URL。
+- 對外 API 的圖片一律由傳輸層（`internal/httpapi`）組成 `Image.uri_template`（`{MEDIA_ORIGIN}/i/{preset}/{key}`），模組只處理 key（ADR `docs/adr/2026-09-25-api-image-uri-template.md`）。
+- client 只把樣板的 `{preset}` 換成 preset 名稱，不持有媒體網域、不從 URL 反推 key、不另拼 URL 或加參數。
+- preset 只定義在 `backend/workers/image-gateway/src/presets.ts`，URL 契約見 `backend/workers/image-gateway/README.md`；不接受 width、height、quality、format 等自由參數。
+- 機敏資產沒有公開 URL，只經擁有者授權的端點讀取（§4）。
 
 ## 2. 暫存與確認
 

@@ -43,45 +43,6 @@ func (q *Queries) ExposableStoreIDs(ctx context.Context, arg ExposableStoreIDsPa
 	return items, nil
 }
 
-const exposableStoresByCounty = `-- name: ExposableStoresByCounty :many
-SELECT s.store_id, s.administrative_area::text AS county_code
-FROM seller.stores s
-WHERE s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)
-  AND s.region_code = 'TW'
-  AND s.administrative_area = ANY($2::text[])
-ORDER BY s.store_id
-`
-
-type ExposableStoresByCountyParams struct {
-	At          time.Time
-	CountyCodes []string
-}
-
-type ExposableStoresByCountyRow struct {
-	StoreID    int64
-	CountyCode string
-}
-
-func (q *Queries) ExposableStoresByCounty(ctx context.Context, arg ExposableStoresByCountyParams) ([]ExposableStoresByCountyRow, error) {
-	rows, err := q.db.Query(ctx, exposableStoresByCounty, arg.At, arg.CountyCodes)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ExposableStoresByCountyRow{}
-	for rows.Next() {
-		var i ExposableStoresByCountyRow
-		if err := rows.Scan(&i.StoreID, &i.CountyCode); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const firstExposedCandidates = `-- name: FirstExposedCandidates :many
 SELECT s.store_id
 FROM seller.stores s

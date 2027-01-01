@@ -453,26 +453,8 @@ func (m *Module) StoreFacts(ctx context.Context, storeID int64) (StoreFacts, err
 	return m.profile.StoreFacts(ctx, storeID)
 }
 
-type StoreExposure = model.StoreExposure
-
-func (m *Module) BatchStores(ctx context.Context, storeIDs []int64) ([]Store, error) {
-	return m.profile.BatchStores(ctx, storeIDs)
-}
-
-func (m *Module) StoresWithExposure(ctx context.Context, storeIDs []int64) ([]StoreExposure, error) {
-	return m.profile.StoresWithExposure(ctx, storeIDs)
-}
-
-func (m *Module) ResolvePrincipals(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
-	return m.profile.ResolvePrincipals(ctx, storeIDs)
-}
-
 func (m *Module) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error) {
 	return m.profile.StoreIDsByAccount(ctx, accountID)
-}
-
-func (m *Module) ExposableStoreIDsByCounty(ctx context.Context, countyCodes []string) (map[string][]int64, error) {
-	return m.profile.ExposableStoreIDsByCounty(ctx, countyCodes)
 }
 
 func (m *Module) ActingStore(ctx context.Context, accountID int64, c Capability) (Store, error) {

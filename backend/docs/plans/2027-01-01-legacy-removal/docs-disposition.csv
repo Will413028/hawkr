@@ -1,0 +1,58 @@
+檔,主題,仍成立的現行行為,現在由哪份文件涵蓋,處置,依據
+backend/docs/basic-design/00-overview.md,基本設計書寫法,無,`docs/conventions/design-document-governance-guidelines.md`,刪除,backend/internal/app/modules.go:1
+backend/docs/basic-design/65-fulfillment-platform-basic-design.md,物流履約平台業務面,履約與運費行為,`backend/docs/modules/ordering/checkout-fulfillment.md`、`backend/docs/modules/shipping.md`,刪除,backend/internal/modules/shipping/shipping.go:1
+backend/docs/detailed-design/00-detailed-design-template.md,舊服務詳細設計書範本,無,`docs/conventions/design-document-governance-guidelines.md`（模組規格的寫法）,刪除,backend/internal/app/modules.go:1
+backend/docs/detailed-design/00-overview.md,舊服務設計書索引,無,backend/docs/modules/ 下的模組規格,刪除,backend/internal/app/modules.go:1
+backend/docs/detailed-design/01-gateway-detailed-design.md,舊 gateway,無,根目錄 AGENTS.md（身分驗證與對外 API）,刪除,backend/internal/httpapi/rpc/session.go:1
+backend/docs/detailed-design/02-product-service-detailed-design.md,Java 商品服務,商品、SKU、庫存由 catalog 模組負責,`backend/docs/modules/catalog.md`,刪除,backend/internal/modules/catalog/catalog.go:1
+backend/docs/detailed-design/03-order-service-detailed-design.md,Java 訂單服務,訂單狀態、付款期限與取消由 ordering 模組負責,`backend/docs/modules/ordering.md`,刪除,backend/internal/modules/ordering/ordering.go:1
+backend/docs/detailed-design/04-cart-service-detailed-design.md,Go 購物車服務,購物車只存 SKU 與件數，其餘讀取時查 catalog,`backend/docs/modules/cart.md`,刪除,backend/internal/modules/cart/cart.go:1
+backend/docs/detailed-design/09-aftersales-service-detailed-design.md,Java 售後服務,售後、退貨與退款流程由 ordering 模組負責,`backend/docs/modules/ordering/aftersales.md`,刪除,backend/internal/modules/ordering/ordering.go:1
+backend/docs/detailed-design/19-certification-verification-detailed-design.md,農業認證申請與審核,無,`docs/adr/2026-10-27-general-ecommerce-scope-cut.md`（已裁切）,刪除,backend/internal/modules/catalog/CARRYOVER.md:53
+backend/docs/detailed-design/20-checkout-module-detailed-design.md,跨服務結帳,一次結帳依店家拆單並以群組付款,`backend/docs/modules/ordering/checkout-fulfillment.md`,刪除,backend/internal/modules/ordering/ordering.go:1
+backend/docs/detailed-design/26-java-inputvalidator-detailed-design.md,Java 輸入驗證,頭尾空白只有 trimtext 一個定義,`backend/docs/dev-guidelines/monolith-development-guidelines.md` §2 規則 8,刪除,backend/internal/platform/trimtext/trimtext.go:1
+backend/docs/detailed-design/29-admin-anomalous-order-management-api-detailed-design.md,後台異常訂單 API,付款、退款與移動的 ANOMALY 由後台人工結案,`backend/docs/modules/payment/charges.md`、`backend/docs/modules/payment/refunds.md`,刪除,api/hawkr/admin/payment/v1alpha1/payment.proto:67
+backend/docs/detailed-design/31-content-reporting-and-block-detailed-design.md,內容檢舉與封鎖入口頁,行為在各模組規格,`backend/docs/modules/moderation.md`、`backend/docs/modules/buyer.md`、`backend/docs/modules/seller.md`、`backend/docs/modules/social.md`,刪除,backend/internal/modules/moderation/moderation.go:1
+backend/docs/detailed-design/32-seller-governance-and-food-safety-detailed-design.md,審核與處分的後台畫面,後台有案件、措施、主管機關來函、買家管理畫面,admin/src 路由與 `backend/docs/modules/moderation.md` §10、`backend/docs/runbooks/seller-violation-management-runbook.md`,刪除,api/hawkr/admin/moderation/v1alpha1/moderation.proto:1
+backend/docs/detailed-design/33-product-hashtag-detailed-design.md,商品 hashtag,hashtag 由 platform/hashtag 正規化、各擁有模組保存,`backend/docs/modules/catalog.md`、`backend/docs/modules/social.md`,刪除,backend/internal/platform/hashtag/hashtag.go:1
+backend/docs/detailed-design/35-product-sort-and-sales-count-detailed-design.md,商品排序與銷量,公開商品清單的排序與銷量,`backend/docs/modules/catalog/public-lists.md`、`backend/docs/modules/catalog.md`,刪除,backend/internal/modules/catalog/catalog.go:1
+backend/docs/detailed-design/36-mq-and-event-catalog.md,RabbitMQ 事件總覽,無,`backend/docs/dev-guidelines/monolith-development-guidelines.md` §2 規則 4（行程內事件與 River）,刪除,backend/internal/platform/events/bus.go:1
+backend/docs/detailed-design/38-flyway-auto-sync-and-db-auto-init-detailed-design.md,Flyway 與多資料庫初始化,無,`backend/docs/dev-guidelines/monolith-development-guidelines.md` §2 規則 6,刪除,backend/internal/platform/migrate/migrate.go:1
+backend/docs/detailed-design/44-account-and-seller-buyer-identity-detailed-design.md,帳號與買賣家身分,account_id、buyer_id、store_id 分開,`backend/docs/modules/identity.md`、`backend/docs/modules/seller.md`、backend/AGENTS.md,刪除,backend/internal/modules/identity/identity.go:1
+backend/docs/detailed-design/46-seller-capability-authorization-detailed-design.md,賣家能力權限層,能力只由 seller 模組推導,`backend/docs/modules/seller/lifecycle.md`、`backend/docs/modules/seller/restrictions.md`、`backend/docs/dev-guidelines/seller-capability-authorization-guidelines.md`,刪除,backend/internal/modules/seller/internal/model/capability.go:40
+backend/docs/detailed-design/47-ga4-cross-platform-analytics-detailed-design.md,GA4 分析追蹤,website 由瀏覽器直接送 GA4 事件,website/`docs/analytics-events.md`,刪除,website/lib/analytics/events.ts:1
+backend/docs/detailed-design/48-seo-optimization-detailed-design.md,SEO,sitemap、robots、noindex 與 canonical 由 website 決定,website/README.md「SEO & 結構化資料」、website/AGENTS.md,刪除,website/app/sitemap.ts:1
+backend/docs/detailed-design/49-cloudflare-r2-and-image-gateway-detailed-design.md,R2 與 image gateway,公開圖經 image-gateway 的 preset URL，DB 只存 key,`backend/docs/modules/media.md`、backend/workers/image-gateway/README.md,刪除,backend/workers/image-gateway/src/presets.ts:1
+backend/docs/detailed-design/52-internal-service-authorization-detailed-design.md,微服務間 HMAC 授權,無,根目錄 AGENTS.md（身分驗證）,刪除,backend/internal/httpapi/rpc/session.go:1
+backend/docs/detailed-design/53-web-frontend-cache-and-deployment-consistency-detailed-design.md,網頁快取與版本一致性,website 以 tag 快取，後端寫入後經 /api/revalidate 失效,website/README.md §5、`backend/docs/modules/seller/lifecycle.md`、`backend/docs/modules/social.md`,刪除,backend/internal/platform/revalidate/revalidate.go:28
+backend/docs/detailed-design/65-fulfillment-platform-detailed-design.md,物流履約平台（訂單政策快照與收貨確認）,訂單凍結出貨與收貨政策,`backend/docs/modules/ordering/checkout-fulfillment.md`、`backend/docs/modules/ordering/model.md`、`backend/docs/modules/shipping.md`,刪除,backend/internal/modules/ordering/ordering.go:1
+backend/docs/dev-guidelines/api-design-guidelines.md,舊 REST API 規範,無,`docs/conventions/api-design-guidelines-connect.md`,刪除,api/buf.yaml:1
+backend/docs/dev-guidelines/backend-service-responsibility-boundaries.md,application code 與維運的責任邊界、快取失效契約,無,`backend/docs/dev-guidelines/monolith-development-guidelines.md`,刪除,Flyway、Java job 與 kubectl 的分工都已不存在；單體以 River 的週期工作清掃，見 backend/internal/app/modules.go
+backend/docs/dev-guidelines/cloudflare-workers-and-serverless-deployment-governance.md,公司時期 Worker 部署治理,無,backend/workers/image-gateway/README.md；部署設定待部署計畫重寫,刪除,.github/workflows/backend-image-gateway.yml:1
+backend/docs/dev-guidelines/db-migration-compatibility-expand-contract.md,schema 變更相容性,上線後 migration 要與舊版程式相容,`backend/docs/dev-guidelines/db-migration-compatibility-expand-contract.md`,保留並改寫,backend/internal/platform/migrate/migrate.go:1
+backend/docs/dev-guidelines/development-workflow.md,舊服務開發流程,無,根目錄 AGENTS.md、backend/AGENTS.md,刪除,backend/internal/modules/content/db/sqlc.yaml:12
+backend/docs/dev-guidelines/fixed-ip-egress-proxy-guidelines.md,固定 IP 出口 proxy,無,無需涵蓋（proxy 與簡訊已刪除）,刪除,backend/internal/app/modules.go:1
+backend/docs/dev-guidelines/gateway-swagger-annotation-guidelines.md,gateway swagger 註解,無,`docs/conventions/api-design-guidelines-connect.md`,刪除,api/buf.yaml:1
+backend/docs/dev-guidelines/go-grpc-error-handling-guidelines.md,內部 gRPC 錯誤處理,無,`docs/conventions/api-design-guidelines-connect.md`,刪除,backend/internal/platform/apperr/apperr.go:1
+backend/docs/dev-guidelines/hard-limit-dependency-governance-quota-and-capacity-guidelines.md,硬上限依賴的配額與容量治理,有硬上限的依賴上線前要有用量指標、告警與預算,`backend/docs/dev-guidelines/monolith-development-guidelines.md` §4,併入 `backend/docs/dev-guidelines/monolith-development-guidelines.md` 後刪除,Redis 與其監控已刪除，只剩通用原則
+backend/docs/dev-guidelines/java-grpc-error-handling-guidelines.md,Java gRPC 錯誤處理,無,無需涵蓋（無 Java）,刪除,backend/go.mod:1
+backend/docs/dev-guidelines/java-microservices-development-guidelines.md,Java 微服務開發,無,無需涵蓋（無 Java）,刪除,backend/go.mod:1
+backend/docs/dev-guidelines/media-and-image-url-guidelines.md,媒體與圖片 URL,只存 key、URL 只在傳輸層組、尺寸用 preset,`backend/docs/modules/media.md` §1a,併入 backend/docs/modules/media.md 後刪除,backend/internal/httpapi/rpc/images.go:48
+backend/docs/dev-guidelines/monolith-development-guidelines.md,單體結構與規則,單體的結構與規則,`backend/docs/dev-guidelines/monolith-development-guidelines.md`,保留並改寫,backend/internal/arch/modules.go:1
+backend/docs/dev-guidelines/mq-and-event-management-guidelines.md,RabbitMQ 事件管理,無,`backend/docs/dev-guidelines/monolith-development-guidelines.md` §2 規則 4、5,刪除,backend/internal/platform/events/bus.go:1
+backend/docs/dev-guidelines/multi-replica-scheduling-preemption-guidelines.md,舊服務自建排程搶佔,無,`docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D6（River）,刪除,backend/internal/platform/jobs/jobs.go:1
+backend/docs/dev-guidelines/postgresql-design-guidelines-and-best-practices.md,PostgreSQL 設計規範,主鍵、時間、碼值與冪等寫入規則,`backend/docs/dev-guidelines/postgresql-design-guidelines-and-best-practices.md`,保留並改寫,backend/internal/modules/content/db/schema.sql:38
+backend/docs/dev-guidelines/proto-management-guidelines.md,內部 gRPC proto 管理,無,`docs/conventions/api-design-guidelines-connect.md`,刪除,api/buf.yaml:1
+backend/docs/dev-guidelines/seller-capability-authorization-guidelines.md,賣家能力權限層規範,新入口必宣告能力、停權 deny-by-default、fail-closed,`backend/docs/dev-guidelines/seller-capability-authorization-guidelines.md`,保留並改寫,backend/internal/httpapi/seller/declaration.go:1
+backend/docs/dev-guidelines/web-frontend-contract-synchronization-guidelines.md,swagger 到 TS 型別同步,無,`docs/conventions/api-design-guidelines-connect.md`、根目錄 AGENTS.md「跨專案契約」,刪除,api/buf.yaml:1
+backend/docs/postmortems/food-safety/_template.md,食安事件檢討範本,事故檢討範本,`backend/docs/postmortems/food-safety/_template.md`,保留,backend/internal/modules/moderation/moderation.go:1
+backend/docs/quick-reference/common-commands.md,舊服務常用指令,本機以 make 目標啟動,backend/Makefile、backend/AGENTS.md,刪除,backend/Makefile:1
+backend/docs/quick-reference/database-management-command-reference.md,舊服務各資料庫指令,單一資料庫，migration 用 hawkr migrate,`backend/docs/dev-guidelines/monolith-development-guidelines.md` §1、§3,刪除,backend/internal/platform/migrate/migrate.go:1
+backend/docs/quick-reference/frontend-screens-and-api-mapping.md,畫面與 /api/v1 對照,無,api/ 的 proto,刪除,api/buf.yaml:1
+backend/docs/quick-reference/redis-cache-management.md,Redis 快取管理,無,無需涵蓋（單體不使用 Redis）,刪除,backend/go.mod:1
+backend/docs/runbooks/app-version-gate.md,App 版本門檻排查,版本門檻由 content 模組提供,`backend/docs/modules/content.md` §5,保留並改寫,backend/internal/modules/content/db/schema.sql:38
+backend/docs/runbooks/food-safety-incident-runbook.md,食安事件處理,檢舉案件處理步驟,`backend/docs/runbooks/food-safety-incident-runbook.md`,保留,backend/internal/modules/moderation/moderation.go:1
+backend/docs/runbooks/product-rekey-backfill-gate.md,舊服務雙資料庫一次性回填,無,無（對象系統已刪除）,刪除,一次性搬資料程序，product-service 與 Flyway 已不存在
+backend/docs/runbooks/seller-governance-shared.md,處分共用判斷標準,措施選用與申覆標準,`backend/docs/runbooks/seller-governance-shared.md`,保留,backend/internal/modules/moderation/moderation.go:1
+backend/docs/runbooks/seller-notification-identity-store-id-backfill.md,舊服務通知身分一次性回填,無,無（對象系統已刪除）,刪除,一次性搬資料程序，兩個服務各自的資料庫已不存在
+backend/docs/runbooks/seller-violation-management-runbook.md,商品與店家檢舉處理,檢舉案件處理步驟,`backend/docs/runbooks/seller-violation-management-runbook.md`,保留,backend/internal/modules/moderation/moderation.go:1

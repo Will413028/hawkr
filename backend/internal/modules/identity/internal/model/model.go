@@ -34,8 +34,6 @@ type Principal struct {
 	AdminRoles []adminperm.Role
 }
 
-func (p Principal) HasRole(r Role) bool { return slices.Contains(p.Roles, r) }
-
 func (p Principal) AdminAllows(perm adminperm.Permission) bool {
 	return p.Kind == PrincipalAdmin && adminperm.Allows(p.AdminRoles, perm)
 }
