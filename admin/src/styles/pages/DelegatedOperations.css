@@ -1068,7 +1068,7 @@
 
 .adm-audit-filters {
 	display: flex;
-	align-items: flex-end;
+	align-items: flex-start;
 	gap: 12px;
 	flex-wrap: wrap;
 	padding: 16px;
@@ -1079,6 +1079,10 @@
 
 .adm-audit-filters .adm-operation-field {
 	min-width: 160px;
+}
+
+.adm-audit-filters > button {
+	align-self: flex-end;
 }
 
 .adm-audit-table-wrap {
