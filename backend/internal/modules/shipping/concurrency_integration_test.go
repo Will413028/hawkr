@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -174,7 +175,7 @@ func TestAQuoteIsReadWithOneStatement(t *testing.T) {
 	traced, err := db.Open(ctx, db.Config{URL: cfg.ConnString(), MaxConns: 2, ConnectRetryBudget: 10 * time.Second, Tracer: counter})
 	must(t, err)
 	t.Cleanup(traced.Close)
-	quoting := New(Deps{DB: traced, Events: f.bus, Stores: f.sellers, Now: func() time.Time { return f.now }})
+	quoting := New(Deps{DB: traced, Events: f.bus, Stores: f.sellers, NewID: uuid.NewV7, Now: func() time.Time { return f.now }})
 	counter.queries.Store(0)
 	q, err := quoting.QuoteStoreShippingFee(ctx, s.StoreID, []ShippingQuoteLine{{Quantity: 1, Subtotal: 100}, {ShippingProfileID: &big.ID, Quantity: 1, Subtotal: 100}}, taipei)
 	must(t, err)
