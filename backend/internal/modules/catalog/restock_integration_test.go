@@ -401,7 +401,7 @@ func TestRestockAfterNotifyingAndSellingOutNotifiesNewSubscribers(t *testing.T) 
 	for _, e := range f.rn.notified {
 		got = append(got, e.BuyerID)
 	}
-	if !slices.Equal(got, []uuid.UUID{idfixture.Store(1), idfixture.Store(2)}) {
+	if !slices.Equal(got, []uuid.UUID{idfixture.Buyer(1), idfixture.Buyer(2)}) {
 		t.Fatalf("each subscription is notified exactly once, got %v", got)
 	}
 }

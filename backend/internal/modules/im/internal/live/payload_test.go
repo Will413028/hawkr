@@ -46,20 +46,33 @@ func TestPayloadRoundTrip(t *testing.T) {
 func TestUnknownVersionBadJSONAndMissingFieldsAreDroppedAndCountedWithoutBreakingTheHub(t *testing.T) {
 	t.Parallel()
 	c := uuid.NewV7().String()
+	b, s := idfixture.Buyer(1).String(), idfixture.Store(2).String()
+	party := `"b":"` + b + `","s":"` + s + `"`
+	for _, good := range []string{
+		`{"v":1,"k":"m","c":"` + c + `",` + party + `,"q":3}`,
+		`{"v":1,"k":"r","c":"` + c + `",` + party + `,"q":3,"d":"` + SideBuyer + `"}`,
+		`{"v":1,"k":"u","b":"` + b + `"}`,
+	} {
+		if _, _, err := Decode(good); err != nil {
+			t.Fatalf("%q 要能解開：%v", good, err)
+		}
+	}
 	bad := []string{
 		"",
 		"not json",
-		`{"v":2,"k":"m","c":"` + c + `","b":1,"s":2,"q":3}`,
-		`{"v":1,"k":"x","c":"` + c + `","b":1,"s":2,"q":3}`,
-		`{"v":1,"k":"m","c":"` + c + `","b":1,"s":2}`,
-		`{"v":1,"k":"m","c":"` + c + `","s":2,"q":3}`,
-		`{"v":1,"k":"m","c":"not-a-uuid","b":1,"s":2,"q":3}`,
-		`{"v":1,"k":"m","b":1,"s":2,"q":3}`,
-		`{"v":1,"k":"r","c":"` + c + `","b":1,"s":2,"q":3}`,
-		`{"v":1,"k":"r","c":"` + c + `","b":1,"s":2,"q":3,"d":"X"}`,
-		`{"v":1,"k":"u","b":1,"s":2}`,
+		`{"v":2,"k":"m","c":"` + c + `",` + party + `,"q":3}`,
+		`{"v":1,"k":"x","c":"` + c + `",` + party + `,"q":3}`,
+		`{"v":1,"k":"m","c":"` + c + `",` + party + `}`,
+		`{"v":1,"k":"m","c":"` + c + `","s":"` + s + `","q":3}`,
+		`{"v":1,"k":"m","c":"` + c + `","b":"` + b + `","q":3}`,
+		`{"v":1,"k":"m","c":"not-a-uuid",` + party + `,"q":3}`,
+		`{"v":1,"k":"m",` + party + `,"q":3}`,
+		`{"v":1,"k":"r","c":"` + c + `",` + party + `,"q":3}`,
+		`{"v":1,"k":"r","c":"` + c + `",` + party + `,"q":3,"d":"X"}`,
+		`{"v":1,"k":"u",` + party + `}`,
 		`{"v":1,"k":"u"}`,
-		`{"v":1,"k":"u","b":-1}`,
+		`{"v":1,"k":"u","b":"` + uuid.Nil().String() + `"}`,
+		`{"v":1,"k":"u","b":"not-a-uuid"}`,
 	}
 	for _, s := range bad {
 		if _, _, err := Decode(s); !errors.Is(err, ErrPayload) {

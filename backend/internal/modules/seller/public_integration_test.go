@@ -134,7 +134,7 @@ func TestPublicStoreByCodeDoesNotAcceptTheStoreID(t *testing.T) {
 	if s.StoreID == idfixture.Store(s.StoreCode) {
 		t.Fatal("測試需要 store_id 與 store_code 不同值")
 	}
-	if _, err := f.module.PublicStoreByCode(context.Background(), idfixture.Number(s.StoreID)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.PublicStoreByCode(context.Background(), 1); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("以 store_id 讀取 err=%v, want NotFound", err)
 	}
 	for _, bad := range []int64{0, -1} {

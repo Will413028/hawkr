@@ -116,13 +116,13 @@ func TestListCustomersFilters(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.seedKeysetStore(buyer1, 10)
-	for _, b := range []uuid.UUID{buyer1, idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(3)))), idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(7))))} {
+	for _, b := range []uuid.UUID{buyer1, idfixture.Offset(buyer1, int64(3)), idfixture.Offset(buyer1, int64(7))} {
 		if _, err := f.m.SetCustomerType(ctx, f.storeA, b, crm.TypeVIP); err != nil {
 			t.Fatal(err)
 		}
 	}
-	f.mustAddTags(f.storeA, idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(3)))), "常客")
-	f.mustAddTags(f.storeA, idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(4)))), "常客", "團購")
+	f.mustAddTags(f.storeA, idfixture.Offset(buyer1, int64(3)), "常客")
+	f.mustAddTags(f.storeA, idfixture.Offset(buyer1, int64(4)), "常客", "團購")
 	tags, _ := f.m.ListTags(ctx, f.storeA)
 	var regular crm.Tag
 	for _, tg := range tags {
@@ -132,15 +132,15 @@ func TestListCustomersFilters(t *testing.T) {
 	}
 	vip := crm.TypeVIP
 	got := f.allCustomers(crm.CustomerListInput{Type: &vip, Sort: crm.SortFirstOrderAt})
-	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{buyer1, idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(3)))), idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(7))))}) {
+	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{buyer1, idfixture.Offset(buyer1, int64(3)), idfixture.Offset(buyer1, int64(7))}) {
 		t.Fatalf("VIP 篩選 %v", ids)
 	}
 	got = f.allCustomers(crm.CustomerListInput{TagID: &regular.ID, Sort: crm.SortFirstOrderAt})
-	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(3)))), idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(4))))}) {
+	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Offset(buyer1, int64(3)), idfixture.Offset(buyer1, int64(4))}) {
 		t.Fatalf("標籤篩選 %v", ids)
 	}
 	got = f.allCustomers(crm.CustomerListInput{TagID: &regular.ID, Type: &vip, Sort: crm.SortFirstOrderAt})
-	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(3))))}) {
+	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Offset(buyer1, int64(3))}) {
 		t.Fatalf("標籤加 VIP 篩選 %v", ids)
 	}
 	all := f.allCustomers(crm.CustomerListInput{Sort: crm.SortFirstOrderAt})
@@ -148,7 +148,7 @@ func TestListCustomersFilters(t *testing.T) {
 		if c.Tags == nil {
 			t.Fatalf("買家 %s 的 Tags 是 nil", c.BuyerID)
 		}
-		if c.BuyerID == idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(4)))) && (len(c.Tags) != 2 || c.Tags[0].Name != "團購" && c.Tags[0].Name != "常客") {
+		if c.BuyerID == idfixture.Offset(buyer1, int64(4)) && (len(c.Tags) != 2 || c.Tags[0].Name != "團購" && c.Tags[0].Name != "常客") {
 			t.Fatalf("買家 %s 的標籤 %+v", c.BuyerID, c.Tags)
 		}
 	}

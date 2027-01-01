@@ -1066,9 +1066,9 @@ func TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart(t *testi
 	}
 	_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handleOf(99), selected)
 	wantErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
-	_, err = f.m.SetShippingSelection(ctx, buyerA, idfixture.Store(idfixture.Number(idfixture.Offset(storeX, int64(1000)))), handleOf(4), selected)
+	_, err = f.m.SetShippingSelection(ctx, buyerA, idfixture.Offset(storeX, int64(1000)), handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
-	_, err = f.m.SetShippingSelection(ctx, idfixture.Buyer(idfixture.Number(idfixture.Offset(buyerA, int64(1)))), storeX, handleOf(4), selected)
+	_, err = f.m.SetShippingSelection(ctx, idfixture.Offset(buyerA, int64(1)), storeX, handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 	var rows int
 	if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM cart.cart_shipping_selections").Scan(&rows); err != nil || rows != 0 {
@@ -1081,7 +1081,7 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	f.twoOptions()
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
-	other := cart.Owner{BuyerID: idfixture.Buyer(idfixture.Number(idfixture.Offset(buyerA, int64(1)))), AccountID: idfixture.Offset(accountA, 1)}
+	other := cart.Owner{BuyerID: idfixture.Offset(buyerA, int64(1)), AccountID: idfixture.Offset(accountA, 1)}
 	f.add(other, sku, 1)
 	selected := []uuid.UUID{sku}
 	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected); err != nil {

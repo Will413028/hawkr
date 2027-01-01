@@ -45,7 +45,7 @@ func TestRiverAcceptsInsertOpts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, args := range map[string]river.JobArgs{"erase": ErasePartyArgs{PartyKind: "BUYER", PartyID: idfixture.Store(1)}, "sweep": SweepArgs{}} {
+	for name, args := range map[string]river.JobArgs{"erase": ErasePartyArgs{PartyKind: "BUYER", PartyID: idfixture.Buyer(1)}, "sweep": SweepArgs{}} {
 		_, err := c.Insert(context.Background(), args, nil)
 		if err != nil && (strings.Contains(err.Error(), "UniqueOpts") || strings.Contains(err.Error(), "InsertOpts")) {
 			t.Fatalf("%s：River 拒絕排入選項：%v", name, err)

@@ -1082,7 +1082,7 @@ func TestConvertProspectToStore(t *testing.T) {
 	q := f.newProspect(t, "乙", nil)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindAlreadyExists)
-	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: idfixture.Offset(s.StoreID, 9999), AdminID: prospectAdmin, ExpectedVersion: q.Version})
+	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: uuid.NewV7(), AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = sellerfixture.Close(ctx, f.db, f.sellers, accountID)
 	must(t, err)

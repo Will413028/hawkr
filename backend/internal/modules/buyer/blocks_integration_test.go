@@ -96,7 +96,7 @@ func TestBlockRejectsSelfAndInvalidTargets(t *testing.T) {
 			t.Fatalf("%s：要 InvalidInput，得到 %v", name, err)
 		}
 	}
-	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, idfixture.Offset(a.BuyerID, 9999)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, uuid.NewV7()); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("封鎖不存在的買家要 NotFound：%v", err)
 	}
 	if _, err := f.database.Conn(ctx).Exec(ctx, "INSERT INTO buyer.blocked_buyers (blocker_buyer_id, blocked_buyer_id, created_at) VALUES ($1, $1, now())", a.BuyerID); err == nil {

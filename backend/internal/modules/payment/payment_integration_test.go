@@ -491,8 +491,11 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	if n := jobCount(kindPurge, idfixture.Store(2)); n != 1 {
 		t.Fatalf("同一擁有者的清理 job=%d，應該合併成一個", n)
 	}
-	_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state='running', attempted_at=now() WHERE kind=$1 AND args->>'store_id'='1'", kindSync)
+	tag, err := f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state='running', attempted_at=now() WHERE kind=$1 AND args->>'store_id'=$2", kindSync, idfixture.Store(1).String())
 	must(t, err)
+	if tag.RowsAffected() != 1 {
+		t.Fatalf("要剛好改到店家 1 的一個同步 job：%d", tag.RowsAffected())
+	}
 	h, body := event("evt_while_running", external)
 	must(t, f.module.ReceiveEvent(ctx, h, body))
 	must(t, f.inbox.Dispatch(ctx, FakeName, "evt_while_running"))

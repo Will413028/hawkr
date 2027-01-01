@@ -306,7 +306,7 @@ func TestAdminIssueDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	c := f.platformDesignated(buyer1)
 	ids := make([]uuid.UUID, 0, coupon.MaxIssueBatch+1)
 	for i := range coupon.MaxIssueBatch {
-		ids = append(ids, idfixture.Store(int64(10000+i)))
+		ids = append(ids, idfixture.Buyer(int64(10000+i)))
 	}
 	res, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: append(slices.Clone(ids), ids[0])})
 	if err != nil || res.Issued != coupon.MaxIssueBatch {
@@ -315,7 +315,7 @@ func TestAdminIssueDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); n != coupon.MaxIssueBatch {
 		t.Fatalf("券 %d 張，預期 %d", n, coupon.MaxIssueBatch)
 	}
-	_, err = f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: append(slices.Clone(ids), idfixture.Store(99999))})
+	_, err = f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: append(slices.Clone(ids), idfixture.Buyer(99999))})
 	if err == nil {
 		t.Fatal("501 個不重複要被拒")
 	}

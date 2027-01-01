@@ -99,13 +99,13 @@ func TestLateRowsOfAnErasableBuyerAreSweptAway(t *testing.T) {
 		}
 		exec(ctx, t, f.d, `UPDATE procurement.requests SET buyer_id = NULL WHERE id = $1`, anonymized.c.request)
 	}
-	for _, buyerID := range []uuid.UUID{idfixture.Store(51), idfixture.Store(52), idfixture.Store(53)} {
+	for _, buyerID := range []uuid.UUID{idfixture.Buyer(51), idfixture.Buyer(52), idfixture.Buyer(53)} {
 		insertBuyer(ctx, t, f, buyerID, "CLOSED")
 	}
 	if n, err := f.m.retention.SweepErase(ctx); err != nil || n != 3 {
 		t.Fatalf("補掃要排入三位晚寫入的買家 = %d, %v", n, err)
 	}
-	for _, buyerID := range []uuid.UUID{idfixture.Store(51), idfixture.Store(52), idfixture.Store(53)} {
+	for _, buyerID := range []uuid.UUID{idfixture.Buyer(51), idfixture.Buyer(52), idfixture.Buyer(53)} {
 		f.erase(buyerID)
 	}
 	f.want("晚寫入的需求", "requests", "id = $1", 0, demand.request)

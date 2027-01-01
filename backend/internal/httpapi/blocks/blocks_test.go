@@ -154,7 +154,7 @@ func TestLiveBuyerRejectsClosedAndMissingBuyers(t *testing.T) {
 	if err := LiveBuyer(context.Background(), d, idfixture.Buyer(1)); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []uuid.UUID{idfixture.Store(2), idfixture.Store(3)} {
+	for _, id := range []uuid.UUID{idfixture.Buyer(2), idfixture.Buyer(3)} {
 		if err := LiveBuyer(context.Background(), d, id); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("買家 %s：%v", id, err)
 		}
@@ -262,7 +262,7 @@ func TestResolveAuthorOfAMessageTheCallerIsNotPartyToIsNotFoundLikeAMissingOne(t
 	for name, c := range map[string]social.Caller{
 		"別的買家":            {BuyerID: idfixture.Buyer(4)},
 		"別家店":             {Store: &seller.Store{StoreID: idfixture.Store(21)}},
-		"買家 ID 等於對話的店 ID": {BuyerID: idfixture.Buyer(20)},
+		"買家 ID 等於對話的店 ID": {BuyerID: idfixture.Store(20)},
 	} {
 		_, err := (Sources{Messages: f}).ResolveAuthor(context.Background(), c, ref)
 		if apperr.KindOf(err) != apperr.KindNotFound {

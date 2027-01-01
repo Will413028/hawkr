@@ -110,7 +110,7 @@ func TestRestrictionInputsAndBuyerStates(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	b := profile(t, f, idfixture.Account(1))
-	if err := f.module.RestrictBuyer(ctx, restrictInput(f, idfixture.Offset(b.BuyerID, 1000), nil)); apperr.KindOf(err) != apperr.KindNotFound {
+	if err := f.module.RestrictBuyer(ctx, restrictInput(f, uuid.NewV7(), nil)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的買家：%v", err)
 	}
 

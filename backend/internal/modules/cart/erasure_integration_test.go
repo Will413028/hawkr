@@ -84,7 +84,7 @@ func TestPurgeSweepQueuesOnlyErasableBuyersThatStillHaveACart(t *testing.T) {
 	f.add(ownerA, id, 1)
 	f.add(cart.Owner{BuyerID: buyerB, AccountID: idfixture.Account(9002)}, id, 1)
 	f.erasableBuyer(buyerA)
-	f.erasableBuyer(idfixture.Buyer(idfixture.Number(idfixture.Offset(buyerA, int64(100)))))
+	f.erasableBuyer(idfixture.Offset(buyerA, int64(100)))
 	n, err := f.m.SweepPurge(ctx)
 	if err != nil || n != 1 || len(f.jobs.args) != 1 || f.jobs.args[0].Kind() != "cart.purge_buyer" {
 		t.Fatalf("SweepPurge = %d %v %v", n, err, f.jobs.args)
@@ -137,7 +137,7 @@ func TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem(t *testing.T
 	}
 	release := f.holdBuyer(held)
 	n, err := f.m.Expire(ctx)
-	if err != nil || n != 1 || f.hasCart(buyerB) || !f.hasCart(held) || !f.hasCart(idfixture.Buyer(idfixture.Number(idfixture.Offset(idfixture.Offset(held, int64(batch)), -int64(1))))) {
+	if err != nil || n != 1 || f.hasCart(buyerB) || !f.hasCart(held) || !f.hasCart(idfixture.Offset(idfixture.Offset(held, int64(batch)), -int64(1))) {
 		t.Fatalf("Expire = %d, %v：保留的要留著、後面的要刪掉", n, err)
 	}
 	release()

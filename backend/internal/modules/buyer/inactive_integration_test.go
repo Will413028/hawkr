@@ -71,7 +71,7 @@ func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	for _, c := range []struct {
 		id   uuid.UUID
 		kind apperr.Kind
-	}{{pending.BuyerID, apperr.KindFailedPrecondition}, {closed.BuyerID, apperr.KindNotFound}, {idfixture.Store(999999), apperr.KindNotFound}} {
+	}{{pending.BuyerID, apperr.KindFailedPrecondition}, {closed.BuyerID, apperr.KindNotFound}, {idfixture.Buyer(999999), apperr.KindNotFound}} {
 		err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockActive(ctx, c.id) })
 		if apperr.KindOf(err) != c.kind {
 			t.Fatalf("買家 %s：要 %v，得到 %v", c.id, c.kind, err)
@@ -131,7 +131,7 @@ func TestClosedBuyersAndRequireNotClosed(t *testing.T) {
 	isClosed := func(id uuid.UUID) int64 {
 		return count(t, f, "SELECT count(*) FROM buyer.pub_closed_buyers() b WHERE b.buyer_id = $1", id)
 	}
-	if isClosed(active.BuyerID) != 0 || isClosed(pending.BuyerID) != 0 || isClosed(idfixture.Store(999999)) != 0 {
+	if isClosed(active.BuyerID) != 0 || isClosed(pending.BuyerID) != 0 || isClosed(idfixture.Buyer(999999)) != 0 {
 		t.Fatal("營運中、刪除中與不存在的買家不該在 pub_closed_buyers")
 	}
 	if isClosed(closed.BuyerID) != 1 {
@@ -140,7 +140,7 @@ func TestClosedBuyersAndRequireNotClosed(t *testing.T) {
 	for _, c := range []struct {
 		id uuid.UUID
 		ok bool
-	}{{active.BuyerID, true}, {pending.BuyerID, true}, {closed.BuyerID, false}, {idfixture.Store(999999), false}} {
+	}{{active.BuyerID, true}, {pending.BuyerID, true}, {closed.BuyerID, false}, {idfixture.Buyer(999999), false}} {
 		err := f.module.RequireNotClosed(ctx, c.id)
 		if c.ok {
 			must(t, err)
@@ -214,7 +214,7 @@ func TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive(t *testing
 		"deleting": func(id uuid.UUID) { must(t, f.module.BeginDeletion(ctx, id)) },
 		"closed":   func(id uuid.UUID) { must(t, f.module.CloseForDeletion(ctx, id)) },
 	}
-	ids := map[string]uuid.UUID{"missing": idfixture.Store(999999)}
+	ids := map[string]uuid.UUID{"missing": idfixture.Buyer(999999)}
 	account := idfixture.Account(7100)
 	for name, move := range states {
 		account = idfixture.Offset(account, 1)

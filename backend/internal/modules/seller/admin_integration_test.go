@@ -607,7 +607,7 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 	if err == nil || failed.ContactName != nil {
 		t.Fatalf("unrecorded reveal = %+v, %v", failed, err)
 	}
-	_, err = f.module.AdminRevealContact(ctx, actor, idfixture.Offset(opened.StoreID, 999), grounds)
+	_, err = f.module.AdminRevealContact(ctx, actor, uuid.NewV7(), grounds)
 	if apperr.KindOf(err) != apperr.KindNotFound || len(records()) != 1 {
 		t.Fatalf("missing store = %v, records %v", err, records())
 	}

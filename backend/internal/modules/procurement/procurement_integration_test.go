@@ -159,7 +159,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if err != nil || req.Status != "CLARIFYING" {
 		t.Fatalf("GetRequestForBuyer = %+v, %v", req, err)
 	}
-	other := idfixture.Store(12)
+	other := idfixture.Buyer(12)
 	if _, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: c.request, BuyerID: &other}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("別的買家讀不到：%v", err)
 	}

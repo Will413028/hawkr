@@ -137,7 +137,7 @@ func TestOwnAndNeverPublicTargetsCannotBeReported(t *testing.T) {
 		"店家身分檢舉商品": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: productTarget(s.product), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"店家身分檢舉店家": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: storeTarget(s.storeID), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"從沒公開過的店":  {storeReport(reporter, storeTarget(hidden.StoreID), policy.Fraud), apperr.KindNotFound},
-		"不存在的店":    {storeReport(reporter, storeTarget(idfixture.Offset(hidden.StoreID, 1000)), policy.Fraud), apperr.KindNotFound},
+		"不存在的店":    {storeReport(reporter, storeTarget(uuid.NewV7()), policy.Fraud), apperr.KindNotFound},
 		"沒上架過的商品":  {storeReport(reporter, productTarget(draft), policy.Fraud), apperr.KindNotFound},
 		"沒有說明":     {SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(s.storeID), Category: policy.Fraud}, apperr.KindInvalidInput},
 		"不認得的類別":   {storeReport(reporter, storeTarget(s.storeID), policy.Category("NOT_A_CATEGORY")), apperr.KindInvalidInput},

@@ -181,16 +181,16 @@ func TestStoreRetiredDeletesThatStoresQuotaAndUsageOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	count := func(table string, id int64) (n int) {
+	count := func(table string, id uuid.UUID) (n int) {
 		if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM imageai.`+table+` WHERE store_id = $1`, id).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
 	}
-	if count("quotas", 20) != 0 || count("usage", 20) != 0 {
+	if count("quotas", idfixture.Store(20)) != 0 || count("usage", idfixture.Store(20)) != 0 {
 		t.Fatal("退場的店家還有額度或用量")
 	}
-	if count("quotas", 21) != 1 || count("usage", 21) != 1 {
+	if count("quotas", idfixture.Store(21)) != 1 || count("usage", idfixture.Store(21)) != 1 {
 		t.Fatal("別家店的額度或用量被刪了")
 	}
 }

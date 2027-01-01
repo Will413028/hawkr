@@ -72,7 +72,7 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	now := func() time.Time { return retentionNow }
-	closed := closedBuyers{closed: map[uuid.UUID]bool{idfixture.Store(99): true}, after: map[uuid.UUID]func(){}}
+	closed := closedBuyers{closed: map[uuid.UUID]bool{idfixture.Buyer(99): true}, after: map[uuid.UUID]func(){}}
 	jobs := &recorder{}
 	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
@@ -120,7 +120,7 @@ func countRows(t *testing.T, d *db.DB, sql string, args ...any) int {
 func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 	d, _, r, _, jobs := retentionWorldWith(t)
 	ctx := context.Background()
-	for _, buyerID := range []uuid.UUID{idfixture.Store(7), idfixture.Store(8)} {
+	for _, buyerID := range []uuid.UUID{idfixture.Buyer(7), idfixture.Buyer(8)} {
 		insertSession(t, d, buyerID, "s", retentionNow, retentionNow)
 		if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, $2, '{"note":"x"}', $3)`, app, buyerID.String(), retentionNow); err != nil {
 			t.Fatal(err)
@@ -181,11 +181,11 @@ func TestAClosedBuyersSessionTakesNoMoreEvents(t *testing.T) {
 	d, m, _, closed, _ := retentionWorldWith(t)
 	ctx := context.Background()
 	insertSession(t, d, idfixture.Buyer(7), "s", retentionNow, retentionNow)
-	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: app, UserID: "7", SessionID: "s", ExcludeEvents: true})
+	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: app, UserID: idfixture.Buyer(7).String(), SessionID: "s", ExcludeEvents: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	closed.closed[idfixture.Store(7)] = true
+	closed.closed[idfixture.Buyer(7)] = true
 	err = m.sessions.AppendEvent(ctx, got.Session, &session.Event{ID: "e2", Author: "user", InvocationID: "i", Timestamp: retentionNow})
 	if n := countRows(t, d, "assistant.events"); n != 1 || apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已關閉買家的對話多寫了事件：%d 個，err = %v", n, err)
@@ -233,7 +233,7 @@ func TestChatsExpireNinetyDaysAfterTheLastActivity(t *testing.T) {
 	insertSession(t, d, idfixture.Buyer(7), "not-yet", edge.Add(-time.Hour), edge.Add(time.Second))
 	insertSession(t, d, idfixture.Buyer(7), "old-but-active", edge.AddDate(-1, 0, 0), retentionNow)
 	insertSession(t, d, idfixture.Buyer(7), "resumed", edge.AddDate(-1, 0, 0), edge.Add(-time.Hour))
-	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: app, UserID: "7", SessionID: "resumed", ExcludeEvents: true})
+	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: app, UserID: idfixture.Buyer(7).String(), SessionID: "resumed", ExcludeEvents: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestExpiredChatsAreClearedAcrossPages(t *testing.T) {
 
 func TestNoSessionIsCreatedForAClosedBuyer(t *testing.T) {
 	d, m, _ := retentionWorld(t)
-	_, err := m.sessions.Create(context.Background(), &session.CreateRequest{AppName: app, UserID: "99"})
+	_, err := m.sessions.Create(context.Background(), &session.CreateRequest{AppName: app, UserID: idfixture.Buyer(99).String()})
 	if n := countRows(t, d, "assistant.sessions"); n != 0 || apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已關閉的買家建出 %d 段對話，err = %v", n, err)
 	}
@@ -313,9 +313,9 @@ func TestAChatCommittedAfterTheBuyerClosedIsErasedByTheSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 	var closeErr error
-	closed.after[idfixture.Store(7)] = func() { closeErr = closeBuyerOutside(d, idfixture.Buyer(7)) }
+	closed.after[idfixture.Buyer(7)] = func() { closeErr = closeBuyerOutside(d, idfixture.Buyer(7)) }
 
-	if _, err := m.sessions.Create(ctx, &session.CreateRequest{AppName: app, UserID: "7"}); err != nil || closeErr != nil {
+	if _, err := m.sessions.Create(ctx, &session.CreateRequest{AppName: app, UserID: idfixture.Buyer(7).String()}); err != nil || closeErr != nil {
 		t.Fatalf("關閉不等對話寫入：create=%v close=%v", err, closeErr)
 	}
 	if n := countRows(t, d, "assistant.sessions"); n != 1 {

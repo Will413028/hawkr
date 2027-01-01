@@ -401,7 +401,7 @@ func TestDefaultAddressFollowsTheDefaultFlag(t *testing.T) {
 	if err != nil || !ok || got.AddressID != second.AddressID || got.Postal.Locality != "63000040" {
 		t.Fatalf("after switching: got=%+v ok=%v err=%v; want the second address", got, ok, err)
 	}
-	if _, ok, err := fixture.module.DefaultAddress(ctx, idfixture.Offset(buyer.BuyerID, 1000)); err != nil || ok {
+	if _, ok, err := fixture.module.DefaultAddress(ctx, uuid.NewV7()); err != nil || ok {
 		t.Fatalf("other buyer: ok=%v err=%v; want no default", ok, err)
 	}
 }

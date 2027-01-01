@@ -145,7 +145,7 @@ func TestGoldenGovernanceIdempotencyKeys(t *testing.T) {
 
 func TestGovernanceSpawnedKeysFollowTheParentAndTheTarget(t *testing.T) {
 	parent := uuid.MustParse("0190a000-0000-7000-8000-000000000002").String()
-	if got, want := SpawnedKey("report_resolved", "moderation_case_closed_buyers:"+parent, idfixture.Store(3)), "report_resolved:moderation_case_closed_buyers:"+parent+"/"+idfixture.Store(3).String(); got != want {
+	if got, want := SpawnedKey("report_resolved", "moderation_case_closed_buyers:"+parent, idfixture.Buyer(3)), "report_resolved:moderation_case_closed_buyers:"+parent+"/"+idfixture.Buyer(3).String(); got != want {
 		t.Fatalf("子意圖的鍵 = %q，預期 %q", got, want)
 	}
 	for _, name := range []string{"report_resolved", "store_report_resolved"} {

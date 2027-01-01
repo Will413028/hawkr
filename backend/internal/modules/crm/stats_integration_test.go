@@ -62,8 +62,8 @@ func TestFullyRefundedAndNotReceivedOrdersKeepTheCustomerWithNoSpending(t *testi
 	ctx := context.Background()
 	f.refund(f.mustOrder(f.storeA, buyer1, 1000), 1000)
 	f.notReceived(f.mustOrder(f.storeA, buyer2, 500), "APPROVED")
-	f.notReceived(f.mustOrder(f.storeA, idfixture.Buyer(idfixture.Number(idfixture.Offset(buyer1, int64(5)))), 500), "REJECTED")
-	for buyerID, want := range map[uuid.UUID]int64{buyer1: 0, buyer2: 0, idfixture.Store(idfixture.Number(idfixture.Offset(buyer1, int64(5)))): 500} {
+	f.notReceived(f.mustOrder(f.storeA, idfixture.Offset(buyer1, int64(5)), 500), "REJECTED")
+	for buyerID, want := range map[uuid.UUID]int64{buyer1: 0, buyer2: 0, idfixture.Offset(buyer1, 5): 500} {
 		c, err := f.m.GetCustomer(ctx, f.storeA, buyerID)
 		if err != nil || c.TotalSpent != want || c.OrderCount != 1 {
 			t.Errorf("買家 %s：%+v err=%v，預期消費 %d、1 筆", buyerID, c, err, want)

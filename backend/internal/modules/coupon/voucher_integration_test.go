@@ -448,15 +448,15 @@ func TestConcurrentIssueAndClaimRespectTheLimit(t *testing.T) {
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.TotalLimit = coupon.TargetDesignated, 4 })
 	errs := parallel(10, func(i int) error {
-		b := idfixture.Store(3000 + int64(i))
+		b := idfixture.Buyer(3000 + int64(i))
 		if i%2 == 0 {
 			_, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{b}, AdminID: adminID})
 			return err
 		}
-		if _, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{idfixture.Store(idfixture.Number(idfixture.Offset(b, -1000)))}, AdminID: adminID}); err != nil {
+		if _, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{idfixture.Offset(b, -1000)}, AdminID: adminID}); err != nil {
 			return err
 		}
-		_, err := f.m.Claim(context.Background(), c.ID, idfixture.Buyer(idfixture.Number(idfixture.Offset(b, -1000))), f.facts(idfixture.Buyer(idfixture.Number(idfixture.Offset(b, -1000)))))
+		_, err := f.m.Claim(context.Background(), c.ID, idfixture.Offset(b, -1000), f.facts(idfixture.Offset(b, -1000)))
 		return err
 	})
 	for _, err := range errs {

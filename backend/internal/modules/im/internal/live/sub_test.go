@@ -99,7 +99,7 @@ func TestPartyKeyIncludesKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store5, err := h.Subscribe(t.Context(), storeParty(idfixture.Store(5)), nil)
+	store5, err := h.Subscribe(t.Context(), storeParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

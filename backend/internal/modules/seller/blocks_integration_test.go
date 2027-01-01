@@ -39,7 +39,7 @@ func TestStoreBlockAndUnblockAreIdempotent(t *testing.T) {
 	if changed, err := f.module.UnblockBuyer(ctx, s.StoreID, idfixture.Buyer(31)); err != nil || changed {
 		t.Fatalf("重複解除要回 false：%v %v", changed, err)
 	}
-	if _, err := f.module.BlockBuyer(ctx, idfixture.Offset(s.StoreID, 1000), idfixture.Buyer(31)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.BlockBuyer(ctx, uuid.NewV7(), idfixture.Buyer(31)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("店家不存在要 NotFound：%v", err)
 	}
 	for _, c := range [][2]uuid.UUID{{uuid.Nil(), idfixture.Store(1)}, {idfixture.Store(1), uuid.Nil()}} {
@@ -75,7 +75,7 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	if !check(a.StoreID, buyer) || check(b.StoreID, buyer) || check(a.StoreID, idfixture.Buyer(78)) {
 		t.Fatal("只有封鎖了該買家的店成立")
 	}
-	if check(idfixture.Store(77), a.StoreID) {
+	if check(buyer, a.StoreID) {
 		t.Fatal("店與買家的號碼空間不互換：買家 77 封鎖不是店 77")
 	}
 
@@ -112,7 +112,7 @@ func TestBuyersBlockedByStoreReturnsOnlyThisStoresBlocks(t *testing.T) {
 	}
 	got, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, []uuid.UUID{idfixture.Buyer(11), idfixture.Buyer(12), idfixture.Buyer(13), idfixture.Buyer(999999)})
 	must(t, err)
-	if len(got) != 2 || !got[idfixture.Store(11)] || !got[idfixture.Store(13)] || got[idfixture.Store(12)] {
+	if len(got) != 2 || !got[idfixture.Buyer(11)] || !got[idfixture.Buyer(13)] || got[idfixture.Buyer(12)] {
 		t.Fatalf("批次要只含被該店封鎖的買家：%v", got)
 	}
 	if got, err = f.module.BuyersBlockedByStore(ctx, a.StoreID, nil); err != nil || len(got) != 0 {
@@ -149,7 +149,7 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	if _, err := f.module.BlockBuyer(ctx, other.StoreID, idfixture.Buyer(99)); err != nil {
 		t.Fatal(err)
 	}
-	want := []uuid.UUID{idfixture.Store(1), idfixture.Store(8), idfixture.Store(3), idfixture.Store(9), idfixture.Store(5)}
+	want := []uuid.UUID{idfixture.Buyer(1), idfixture.Buyer(8), idfixture.Buyer(3), idfixture.Buyer(9), idfixture.Buyer(5)}
 	var got []uuid.UUID
 	var after *BlockedBuyerCursor
 	pages := 0
@@ -187,7 +187,7 @@ func TestClearErasableBuyerBlocksDeletesOnlyThatBuyersRows(t *testing.T) {
 	ctx := context.Background()
 	_, a := f.open(t)
 	_, b := f.open(t)
-	for _, c := range [][2]uuid.UUID{{a.StoreID, idfixture.Store(91)}, {b.StoreID, idfixture.Store(91)}, {a.StoreID, idfixture.Store(92)}} {
+	for _, c := range [][2]uuid.UUID{{a.StoreID, idfixture.Buyer(91)}, {b.StoreID, idfixture.Buyer(91)}, {a.StoreID, idfixture.Buyer(92)}} {
 		if _, err := f.module.BlockBuyer(ctx, c[0], c[1]); err != nil {
 			t.Fatal(err)
 		}

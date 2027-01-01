@@ -375,7 +375,7 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name, avatar := "小明", "https://cdn.example.com/a.png"
 	f := &fakeFollowers{
-		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Store(5), Time: at}}},
+		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5), Time: at}}},
 		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name, Avatar: &avatar}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))

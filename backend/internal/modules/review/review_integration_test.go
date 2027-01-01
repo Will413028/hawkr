@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -123,7 +124,12 @@ func TestViewerBlockPredicateInlinesThePubFunctions(t *testing.T) {
 	if m == "" {
 		t.Fatal("在 public.sql 找不到觀看者的封鎖子句")
 	}
-	clause := strings.ReplaceAll(regexp.MustCompile(`(?m)--.*$`).ReplaceAllString(m, ""), "sqlc.arg(viewer_buyer_id)::bigint", "1")
+	const placeholder = "sqlc.arg(viewer_buyer_id)::uuid"
+	stripped := regexp.MustCompile(`(?m)--.*$`).ReplaceAllString(m, "")
+	if !strings.Contains(stripped, placeholder) {
+		t.Fatal("封鎖子句沒有觀看者的參數：" + stripped)
+	}
+	clause := strings.ReplaceAll(stripped, placeholder, "'"+idfixture.Buyer(1).String()+"'")
 	var plan []string
 	rows, err := f.db.Conn(context.Background()).Query(context.Background(), "EXPLAIN SELECT r.id FROM review.reviews AS r WHERE r.product_id = '"+pid(700).String()+"' "+clause)
 	if err != nil {

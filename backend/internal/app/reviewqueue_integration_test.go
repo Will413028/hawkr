@@ -371,7 +371,7 @@ func TestOrderingIsBytewiseNotLocale(t *testing.T) {
 		LANGUAGE sql STABLE
 		BEGIN ATOMIC
 		    SELECT 'KYC_APPLICATION'::text, v.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::uuid,
-		           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, NULL::text, at, at
+		           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::text, at, at
 		    FROM (VALUES ('B'), ('a'), ('A'), ('b'), ('a-1'), ('a/1'), ('ab'), ('Ab'), ('_x'), ('1')) AS v(id);
 		END`)
 	reviewQueueMust(t, err)

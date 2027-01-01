@@ -30,7 +30,7 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 	_, byOwner := f.open(t)
 	_, free := f.open(t)
 	for _, s := range []Store{byStore, byOwner, free} {
-		for _, buyerID := range []uuid.UUID{idfixture.Store(91), idfixture.Store(92)} {
+		for _, buyerID := range []uuid.UUID{idfixture.Buyer(91), idfixture.Buyer(92)} {
 			_, err := f.module.BlockBuyer(ctx, s.StoreID, buyerID)
 			must(t, err)
 		}

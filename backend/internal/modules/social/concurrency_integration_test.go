@@ -342,7 +342,7 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 		return f.scalar(t, "SELECT count(*) FROM river.river_job WHERE kind = $1", kind)
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		for _, id := range []uuid.UUID{idfixture.Store(7), idfixture.Store(7), idfixture.Store(8)} {
+		for _, id := range []uuid.UUID{idfixture.Buyer(7), idfixture.Buyer(7), idfixture.Buyer(8)} {
 			if err := purge.EnqueueBuyer(ctx, client, id); err != nil {
 				return err
 			}
@@ -360,12 +360,20 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 	if n := count("social.purge_store_content"); n != 2 {
 		t.Fatalf("店家 3 排三次、店家 4 一次，要 2 個 job：%d", n)
 	}
-	f.exec(t, "UPDATE river.river_job SET state = 'running', attempted_at = now(), attempt = 1, attempted_by = ARRAY['w'] WHERE kind = 'social.purge_buyer_content' AND args->>'buyer_id' = '7'")
+	tag, err := f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state = 'running', attempted_at = now(), attempt = 1, attempted_by = ARRAY['w'] WHERE kind = 'social.purge_buyer_content' AND args->>'buyer_id' = $1", idfixture.Buyer(7).String())
+	must(t, err)
+	if tag.RowsAffected() != 1 {
+		t.Fatalf("要剛好改到買家 7 的一個 job：%d", tag.RowsAffected())
+	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return purge.EnqueueBuyer(ctx, client, idfixture.Buyer(7)) }))
 	if n := count("social.purge_buyer_content"); n != 2 {
 		t.Fatalf("執行中的 job 也算重複：%d", n)
 	}
-	f.exec(t, "UPDATE river.river_job SET state = 'completed', finalized_at = now() WHERE kind = 'social.purge_buyer_content' AND args->>'buyer_id' = '7'")
+	tag, err = f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state = 'completed', finalized_at = now() WHERE kind = 'social.purge_buyer_content' AND args->>'buyer_id' = $1", idfixture.Buyer(7).String())
+	must(t, err)
+	if tag.RowsAffected() != 1 {
+		t.Fatalf("要剛好改到買家 7 的一個 job：%d", tag.RowsAffected())
+	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return purge.EnqueueBuyer(ctx, client, idfixture.Buyer(7)) }))
 	if n := count("social.purge_buyer_content"); n != 3 {
 		t.Fatalf("已完成的不算重複，之後的申請要再排一個：%d", n)

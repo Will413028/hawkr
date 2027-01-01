@@ -207,7 +207,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	wantNotFound(t, err)
 	_, err = f.ordering.ReportNotReceived(ctx, ReportNotReceivedInput{Owner: other, OrderNo: o.No, RequestID: uuid.NewV4()})
 	wantNotFound(t, err)
-	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: idfixture.Offset(o.StoreID, 1000), OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
+	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: uuid.NewV7(), OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantNotFound(t, err)
 
 	first := f.requestReturn(t, o, ReturnReasonChangeOfMind)
@@ -216,8 +216,8 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
 	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first))
-	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, idfixture.Offset(o.StoreID, 1000), first, "不"))
-	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, idfixture.Offset(o.StoreID, 1000), first))
+	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, uuid.NewV7(), first, "不"))
+	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, uuid.NewV7(), first))
 	for range 2 {
 		if err := f.ordering.RejectReturnRequest(ctx, o.StoreID, first, "超過約定"); err != nil {
 			t.Fatal(err)

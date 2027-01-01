@@ -41,7 +41,7 @@ func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	var mine = idfixture.Buyer(71)
-	buyerID := idfixture.Buyer(idfixture.Number(mine))
+	buyerID := mine
 	request, revision, conversation := id(), id(), id()
 	q := store.New(d.Pool())
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: request, BuyerID: &buyerID, Now: epoch}); err != nil {
