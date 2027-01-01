@@ -92,7 +92,7 @@
   - 不能動：`schema.sql`、`objects.sql` 的內容；`platform.schema_migrations` 的格式；種子資料的內容。
   - 驗收：一次性比對：在這一步的分支加一個暫時的 workflow `rebaseline-compare.yml`，以 `git archive <基底 commit>` 取出舊 migration，新舊各建一個資料庫，以 `migrate.DescribeSchema` 比對無差異（欄位順序不算差異：舊鏈以 `ADD COLUMN` 加在表尾），view、函式、型別、觸發器的定義另以 `pg_get_viewdef`、`pg_get_functiondef` 等逐項相同、種子表的列逐列相同，輸出存成 artifact；合併前刪掉這個 workflow，結果的連結寫進 PR。只在 CI 跑，不在本機起資料庫。常設的守門沿用 `TestSchemaFileMatchesMigrations`；mutation：拿掉 baseline 裡一個函式、一條 CHECK，它要失敗。PayUni 殘留基準已 `--update`。
   - 停止條件：比對有差異而且說不出原因。
-- [ ] **6. 換 uuid 的試點：prospect、地址、入駐同意、後台稽核**（被擋於：步驟 5）
+- [x] **6. 換 uuid 的試點：prospect、地址、入駐同意、後台稽核**（被擋於：步驟 5）
   - 範圍：`id-columns.csv` 步驟 6 的 9 個欄位（含 `prospect.prospects.merged_into`）與它們的 Go 型別、查詢、HTTP 解析、seed。website 的地址編輯頁目前以 `Number(id)` 解析，改成不透明字串。`admin/src/lib/seller-prospects.ts` 以 `BigInt` 排序業者 ID，改用明確的排序鍵。同時修掉 ID 早已是 uuid、client 仍只認數字的兩處：優惠券編輯頁（`website/app/[locale]/(seller)/seller-center/coupons/[id]/edit/page.tsx`，現在一律落到新增）與 `storefrontProductPreview.ts`；各加一個 uuid 的測試。把做法寫成 `backend/docs/dev-guidelines/monolith-development-guidelines.md` 的一節（零值、`omitzero`、排序、解析錯誤），步驟 7–10 照用。
   - 消費端：`rg -n 'prospect_?id|address_?id|acceptance_?id|merged_into' -i backend/internal api website admin ios -g '!**/gen/**'`
   - 不能動：格式不合法的 ID 與不存在的 ID 對外的錯誤碼，照 `docs/conventions/api-design-guidelines-connect.md` 現行規定；稽核列的內容。
@@ -103,7 +103,7 @@
   - 消費端：`rg -n 'profile_?id|zone_?id|option_?id' -i backend/internal api website admin ios -g '!**/gen/**'`
   - 不能動：運費計算與運送選項的顯示順序。順序若靠 ID，補明確的位置欄。
   - 驗收：運費計算的既有 integration 全過；新增一案：同一毫秒建立的兩個選項，順序仍依位置欄；mutation：拿掉排序的位置欄要失敗。
-- [ ] **8. 後台改用搜尋指定店家、買家、帳號**（被擋於：無；可以和步驟 1–7 平行）
+- [x] **8. 後台改用搜尋指定店家、買家、帳號**（被擋於：無；可以和步驟 1–7 平行）
   - 範圍：`admin-id-inputs.csv` 的每一個畫面。店家以名稱或 `store_code` 搜尋，買家與帳號以 Email 搜尋；選定後顯示名稱，完整 ID 可複製。同一個 Email 可能對到多個帳號：列出全部，附建立時間與角色讓人選，不自動選第一個。買家與帳號的搜尋框也接受完整 ID，因為以 LINE 登入的帳號可能沒有 Email。（新）`IdentityAdminService.ListAdmins`：管理員沒有可列出的 API；權限與稽核紀錄的讀取相同，只回 ID 與 Email。先重用後台既有的搜尋元件，沒有才新建一個共用元件。
   - 消費端：`rg -n '(店家|買家|帳號|管理員|賣家)[^"<]{0,4} ?ID|Store ID' admin/src`
   - 不能動：Email 的遮蔽與揭露規則（`RevealAccountEmail`）；各畫面送出的請求內容。
@@ -164,9 +164,9 @@
 | 3 監控與文件 | 完成 | 文件路徑、註解檢查；PR #686 觸發到的 workflow 全過 | 無 | `ccc6070f2` |
 | 4 CodeMeta | 完成 | 本機 lint、vet、單元測試、build；消費端搜尋只剩歷史紀錄與現行 ADR 檔名；CI 的 integration、e2e（PR #689） | 無 | `d483148b0` |
 | 5 baseline | 完成 | 本機 lint、vet、單元測試、sqlc 無差異、`rebaseline.sh` 重跑無差異；CI 的新舊資料庫比對無差異（231 表、2147 欄、2885 約束、670 索引、45 函式、13 觸發器、89 筆種子；GitHub Actions run 53120155888）；CI 的 integration、mutation、e2e（PR #690） | 無 | `942a0b6bf` |
-| 6 uuid 試點 | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build | integration、mutation、website e2e：CI | |
+| 6 uuid 試點 | 完成 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build；CI 的 integration、mutation、website e2e（PR #692） | 無 | `78c952e7d` |
 | 7 uuid 運送設定 | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build | integration、mutation：CI | |
-| 8 後台改用搜尋 | 未開始 | | | |
+| 8 後台改用搜尋 | 完成 | 本機 lint、單元測試、admin 1,118 個測試與 build；CI 的 integration、mutation（PR #691） | 畫面未以瀏覽器看過 | `a41920540` |
 | 9a 拿掉 ID 當數字、當時間的用法 | 未開始 | | | |
 | 9 uuid 帳號、管理員 | 未開始 | | | |
 | 10 uuid 店家、買家 | 未開始 | | | |
