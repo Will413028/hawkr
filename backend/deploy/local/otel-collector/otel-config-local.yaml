@@ -4,10 +4,6 @@ receivers:
       http:
         endpoint: 0.0.0.0:4318
 
-processors:
-  batch:
-    timeout: 5s
-
 exporters:
   debug:
     verbosity: basic
@@ -16,14 +12,12 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
       exporters: [debug]
 
     metrics:
       receivers: [otlp]
-      processors: [batch]
       exporters: [debug]
 
   telemetry:
     logs:
-      level: warn
+      level: info
