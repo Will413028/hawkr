@@ -29,7 +29,7 @@
 - River 的 `HandleError` 每次失敗都會被呼叫，panic 走 `HandlePanic`；被丟棄的 job 保留一段時間後會被清掉，不能當死信佇列。已確認前半（讀 v0.51.2 原始碼）；保留期**未確認**。
 - 模組之間的執行期呼叫有三處接線：`internal/app/app.go:376-418`（serve）、`app.go:850-886`（worker）、`internal/app/seller_commands.go:77-83`。已確認。
 - 依賴表有 11 條邊沒有 Go import，但至少 6 條經 `internal/app` 的轉接器在執行期使用。所以依賴表目前既不等於 import，也不等於執行期呼叫。已確認。
-- 單體部署在 OCI 東京 `oci-a1`，和交易 bot 同機、以容器資源上限隔離（ADR `docs/adr/2026-11-01-website-hosting-vercel.md` 決定 2）。已確認。`oci-a1` 的剩餘 CPU 與記憶體：**未確認**，只有 Will 能查，擋住步驟 15 的資源上限數值。
+- 單體部署在 OCI 東京 `oci-a1`，和交易 bot 同機、以容器資源上限隔離（ADR `docs/adr/2026-11-01-website-hosting-vercel.md` 決定 2）。已確認。`oci-a1` 的資源（2027-01-01 實測）：4 OCPU／23 GiB；30 天 CPU 平均 4.8%、p95 5.2%、5 分鐘平均的峰值 57.5%；可用記憶體最低 15.4 GiB；磁碟剩 131 GB。
 - 交易閉包可以安全地整個重跑（死結自動重試的前提）：步驟 5a 到 5c 修完後成立（2026-12-24；arch 測試擋住累加與 goroutine，條件賦值留下的舊值仍靠審查）。修之前的盤點（附件 `intx-side-effects.md`，2026-12-24）：交易內沒有外部呼叫，入列都走交易的連線；但 11 個閉包重跑會重複累加或沿用第一次算的值，34 列可能留下回滾那次的舊值，`httpapi/social` 的 `toPosts` 在交易內開 goroutine 共用同一條交易連線。
 - 單一交易實際鎖了幾個模組的業務列：已量（2026-12-24，CI run 51501371597，程式 `788732778`）。整合測試走過的 348 個開交易位置中，24 個在單一交易裡鎖到三個以上模組；沒有發現計畫以外的切錯邊界（`module-map.csv` 的 `transaction` 列）。只涵蓋測試走過的路徑。 步驟 12 後重量（2026-12-30，CI run 52666278787，程式 `58bbc1e39`，`transaction` 列已換成這次的）：387 個起點中 36 個鎖到三個以上模組，最多 8 個。舊資料換算成現在的擁有模組後是 345 個起點中 34 個，最多 11 個，所以總數沒有變少：治理以外從 24 個降到 12 個（`crm`、`im`、`notification`、結帳預覽等狀態檢查鎖拿掉），治理流程從 10 個升到 24 個；鎖到四個以上的從 7 個升到 21 個。治理的 24 個已逐一拆解（2026-12-31，比對兩份資料與程式，未做並行實驗）：9 個本來就鎖三個以上（舊的 10 個中兩個比對入口併成一個）；9 個是新流程或重做的流程（買家處分 6、停用樣本後重新比對 3）；3 個是同一筆寫入以前由 `internal/app` 的事件訂閱者做，模組測試沒接所以沒量到（措施改期、結束、接受改善，推論）；3 個是既有流程多了鎖（建立處分、送出申覆、撤銷來函）。確認多餘而拿掉的有兩種：來函的完成與延長仍鎖帳號與店家列，登記鎖取代同列鎖之後不再需要，兩者之間由版本比對擋下（撤銷要留兩把鎖：和引用該來函的處分互斥，對象還沒開店時只有帳號列可以排隊）；買家處分的 `LockNotClosed`，帳號鎖已擋住刪帳。建立處分與送出申覆的帳號鎖要留：同時開新店時，新店才不會漏掉限制或保留。拿掉多餘的鎖之後，起點數大致不變，只有來函的完成與延長各少兩個模組。
 
@@ -92,12 +92,13 @@
   - 消費端：`rg -n "RunJob\(|job_discarded" backend mutation docs`
   - 不能動：各模組 job 的重試上限與唯一鍵；上述 9 處。
   - 驗收：unit 測試直接以 `rivertype.JobRow` 呼叫 handler：`Attempt < MaxAttempts` 不寫事件，`Attempt == MaxAttempts` 寫一筆且帶 kind；`HandlePanic` 同樣兩案。mutation：拿掉 `ErrorHandler` 的設定、拿掉次數判斷，各要失敗。`python3 scripts/mutation/run.py --validate mutation/*.json` 通過。
-- [ ] **3. 觀測資料以 OTLP 送出**（被擋於：Will 同意新增的依賴；Grafana Cloud 帳號）
-  - 範圍：（改）`internal/app`、`internal/httpapi/server.go`：trace、指標、log 以 OTLP 送出，端點與金鑰由環境變數給；指標至少有 RPC 的次數、錯誤、延遲，以及 job 的丟棄數、重試中數量、佇列最老一筆的等待時間。job 的丟棄數以 `river.river_job` 的狀態計數，不從 `jobs.job_discarded` 事件推算：程序當掉後由 River 的 rescuer 丟棄的 job 不經過 `ErrorHandler`，沒有這筆事件。`backend/monitoring/` 還被 `backend/docker-compose-infra.yml:81,97`、`backend/go.work:6`、`.github/dependabot.yml:77`、`.github/workflows/backend-characterization.yml:19` 引用，這一步不刪；本機的 otel-collector 設定沿用，公司時期的儀表板與告警在步驟 14 隨 legacy 一起處理。告警規則寫成檔案進 repo。錯誤回報不另接服務，用 log 告警。
-  - 消費端：`rg -n "Tracer|otel" backend/internal backend/cmd backend/docker-compose-infra.yml`
-  - 不能動：本機 compose 的 otel-collector 與特性測試 workflow 的啟動方式。
-  - 驗收：unit 測試以記憶體 exporter 斷言一個請求產生 span 與指標、佇列三個指標各有值（丟棄數另驗 rescuer 丟棄的 job 也算進去）；告警規則檔由一個測試檢查它引用的指標名都存在於程式註冊的清單；沒設端點且沒有 dev 開關時啟動失敗（依賴步驟 4 的開關，這一條在步驟 4 完成後補）。
-  - 需要人做的事：同意套件清單（開工時列出名稱、版本、發佈日期）；建立 Grafana Cloud 帳號並把 OTLP 端點與金鑰放進本機 secret。
+- [ ] **3. 觀測資料以 OTLP 送出**（進行中；套件與 Grafana 位置 Will 2027-01-01 同意）
+  - 前提改變（2027-01-01，Will）：不用 Grafana Cloud，用 `oci-a1` 上自架的 Grafana、Prometheus、Tempo、Loki。log 由同機的 Alloy 從容器輸出收，程式維持 JSON 寫到 stderr，不以 OTLP 送，因此不加 log 的 exporter。整台機器停掉時監控一起停，由既有的 healthchecks.io 從外部發現。
+  - 新增依賴（都在 `go.opentelemetry.io/otel/` 之下、v1.48.0、2026-12-03 發佈）：`exporters/otlp/otlptrace/otlptracehttp`、`exporters/otlp/otlpmetric/otlpmetrichttp`、`sdk/metric`、`metric`。不加 `otelconnect`。
+  - 範圍：（新）`internal/platform/telemetry`：由環境變數 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`、`OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` 建 trace 與指標的 provider，結束時送完；兩個端點只有 `HAWKR_DEV=1` 時可省略，其餘情況缺了就啟動失敗。（改）`internal/app`：`serve` 與 `worker` 接上。（改）`internal/httpapi`：trace 用傳入的 provider；RPC 以一個延遲 histogram `rpc.server.call.duration` 記方法與結果碼，次數與錯誤由它推導。（改）`internal/platform/jobs`：worker 回報丟棄數、重試中數量、每個佇列最老一筆可執行 job 的等待時間，都在收集時查 `river.river_job`；丟棄數不從 `jobs.job_discarded` 事件推算，因為程序當掉後由 River 的 rescuer 丟棄的 job 沒有這筆事件。（新）`backend/deploy/grafana/hawkr-rules.yml`：告警規則，部署時放進 Grafana。
+  - 不在這一步：`backend/monitoring/` 與它的引用（步驟 14）；`oci-a1` 上 Tempo 開 OTLP HTTP、Prometheus 開 OTLP 接收、放告警規則，隨步驟 15 第一次部署一起做。
+  - 不能動：本機 compose 的 otel-collector；每個請求各自一條 trace、不接受 client 的 `traceparent`；機敏上傳 token 的遮蔽。
+  - 驗收：unit 測試以記憶體 reader 斷言一個請求產生 span 與指標、錯誤帶結果碼、機敏 token 不進 span；沒設端點且沒開 `HAWKR_DEV` 時啟動失敗；端點收得到資料且關閉時送完；告警規則引用的指標名都存在於程式註冊的清單。integration 測試斷言佇列三個指標各有值，含 rescuer 丟棄的 job（待 CI）。
 - [x] **4. dev 模式要明確開關**（被擋於：無）
   - 範圍：（改）`internal/app/identity.go`：新增明確的 dev 開關（環境變數），取代 `requireDevEnvironment` 現在的判斷（有 dev 金鑰且沒設 Cloudflare Access）與它的 5 個呼叫點（`identity.go:131`、`payment.go:31`、`notification.go:39,59,104`）。沒開 dev 卻給了 dev 金鑰，啟動失敗；沒開 dev 時 `ORIGIN_AUTH_SECRET` 必填。`CLIENT_IP_HEADER` 必填的值取決於反向代理，留到步驟 15。（改）`backend/Makefile`、`backend/scripts/characterize.sh`、`backend/.env.template`、`backend/AGENTS.md`、`backend/docs/modules/identity.md`、`admin/README.md`、用到 `DEV_AUTH_KEY_FILE` 的測試檔。
   - 消費端：`rg -n "DEV_AUTH_KEY_FILE|requireDevEnvironment|ORIGIN_AUTH_SECRET" --hidden -g '!node_modules' .`
@@ -403,10 +404,10 @@
 - [ ] **14. 階段 C 寫成自己的計畫**（被擋於：步驟 9、11、11b、12；B8 步驟 11-3 刪掉 website 5 個、admin 3 個舊 REST 呼叫點）
   - 範圍：上層計畫的階段 C 是一串清單，沒有逐項驗收，而且它的驗收句「repo 裡不再有 `.proto`」和對外契約用 proto 相反（原意是內部 gRPC 的 proto）。這一步不執行階段 C，而是把它寫成一份獨立的階段計畫：刪 `internal/legacy`、gateway、`pkg/`、OpenAPI 清單與兩個 gateway 檢查、特性測試 workflow、搬遷清單檢查、`backend/monitoring/` 的公司時期設定（先處理步驟 3 列的四個引用）；IDENTITY 換 uuid；migration baseline；`v1alpha1` 改 `v1`。順序固定：本計畫步驟 9–12 之後（每張表只在最終位置改一次）→ 刪 legacy → 換 uuid → baseline → 改名。（改）上層計畫階段 C 的驗收句。
   - 驗收：新計畫檔存在、通過一輪獨立審查、每一項有可執行的驗收；上層計畫的驗收句已更正。
-- [ ] **15. 部署產物**（被擋於：步驟 3、4、步驟 14 產出的階段 C 計畫執行完；資源上限數值被擋於 Will 查 `oci-a1` 的剩餘資源；映像基底與反向代理的選擇要 Will 同意）
+- [ ] **15. 部署產物**（被擋於：步驟 3、4、步驟 14 產出的階段 C 計畫執行完；映像基底與反向代理的選擇要 Will 同意）
   - 範圍：（新）單體的 Dockerfile（arm64，一個映像，`migrate`、`serve`、`worker` 三個進入點）；（新）compose：Postgres 自架在同一台、`migrate` 是一次性服務、`serve` 與 `worker` 等它成功才起、反向代理在前、容器資源上限；`CLIENT_IP_HEADER` 依反向代理設為必填；（新）CI 建映像並推到映像倉庫、手動觸發的部署 workflow；（新）Postgres 每日異地備份與還原程序文件。新 ADR 補上 2026-11-01 留下的「部署方式與資源上限」。
   - 驗收：CI 的映像建置 job 綠；CI 內以 compose 啟動後 `/readyz` 回 200；還原演練在第一次部署前、於 `oci-a1` 上做一次：從異地備份還原到空的資料庫，`hawkr migrate` 回報無待套用、抽查三張表的列數與備份時一致，結果記在還原程序文件（需要人做）。
-  - 需要人做的事：`oci-a1` 的剩餘資源、映像倉庫與部署金鑰、備份的異地儲存位置、網域。
+  - 需要人做的事：映像倉庫與部署金鑰、備份的異地儲存位置、網域。
 - [x] **16. 守門減量：先量再砍**（被擋於：無）
   - 範圍：對每個 workflow 與 arch 測試記三件事：防的是哪一種失敗、過去三個月有沒有因真缺陷變紅（從 CI 紀錄統計）、跑一次多久。產出附件 `gates.csv`。三個月沒紅過而且防的是慣例的，列成建議清單交 Will；手寫 mutation 清單只要求金流、授權、鎖與不變量的步驟，其餘不再要求（改 `mutation/README.md`）。「不寫註解」與 commit 訊息格式是 Will 訂的規則，不列入。
   - 驗收：`gates.csv` 每個 workflow 與每個 arch 測試各一列、三欄不空。
@@ -456,7 +457,7 @@
   - 替代方案：照原 ADR 逐處補鎖（新的清除程式會再漏）；不鎖、接受極短空窗；先軟刪再硬刪（每張個資表多一個狀態，刪帳承諾期限變長）。
 - **D5 守門要砍哪些**（已決 2027-01-01，Will；事實在 `gates.csv`）：刪 `backend-characterization`、`backend-sqlc-generated-diff` 兩個已沒有檢查對象的 workflow；刪已結案步驟的 mutation 清單 338 份（只在清單改動時跑，不是回歸防線，卻要跟著每次重構更新），留還沒結案的 `mutation/ios-6.json`，以後步驟結案時就刪；架構測試不刪（整包 31 秒）。
 
-執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 11c → 11d → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
+執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 11c → 11d → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 進行中。
 
 ## 進度
 
