@@ -76,18 +76,6 @@ func (q *Queries) CompleteCopyRequest(ctx context.Context, arg CompleteCopyReque
 	return result.RowsAffected(), nil
 }
 
-const deleteClaimsOfAsset = `-- name: DeleteClaimsOfAsset :execrows
-DELETE FROM media.upload_claims WHERE asset_id = $1::uuid
-`
-
-func (q *Queries) DeleteClaimsOfAsset(ctx context.Context, assetID uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteClaimsOfAsset, assetID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteRequestOfAsset = `-- name: DeleteRequestOfAsset :execrows
 DELETE FROM media.asset_deletion_requests WHERE asset_id = $1
 `
@@ -602,6 +590,18 @@ func (q *Queries) RequestDeletions(ctx context.Context, arg RequestDeletionsPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const retireClaimOfAsset = `-- name: RetireClaimOfAsset :execrows
+UPDATE media.upload_claims SET kind = 'RECLAIMED' WHERE asset_id = $1::uuid AND kind = 'CONFIRMED'
+`
+
+func (q *Queries) RetireClaimOfAsset(ctx context.Context, assetID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, retireClaimOfAsset, assetID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const rewrapAsset = `-- name: RewrapAsset :execrows

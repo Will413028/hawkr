@@ -88,8 +88,8 @@ UPDATE media.staged_uploads SET state = 'DELETED', updated_at = sqlc.arg(now)
 WHERE id IN (SELECT c.upload_id FROM media.upload_claims AS c WHERE c.asset_id = sqlc.arg(asset_id)::uuid AND c.kind = 'CONFIRMED')
   AND state IN ('READY', 'CONFIRMED');
 
--- name: DeleteClaimsOfAsset :execrows
-DELETE FROM media.upload_claims WHERE asset_id = sqlc.arg(asset_id)::uuid;
+-- name: RetireClaimOfAsset :execrows
+UPDATE media.upload_claims SET kind = 'RECLAIMED' WHERE asset_id = sqlc.arg(asset_id)::uuid AND kind = 'CONFIRMED';
 
 -- name: DeleteRequestOfAsset :execrows
 DELETE FROM media.asset_deletion_requests WHERE asset_id = sqlc.arg(asset_id);

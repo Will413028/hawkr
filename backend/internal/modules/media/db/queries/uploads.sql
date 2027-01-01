@@ -127,9 +127,6 @@ LIMIT sqlc.arg(max_rows);
 UPDATE media.staged_uploads SET state = 'DELETED', updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND state = 'DELETING';
 
--- name: DeleteClaimOfUpload :execrows
-DELETE FROM media.upload_claims WHERE upload_id = sqlc.arg(upload_id) AND kind = 'RECLAIMED';
-
 -- name: SettleConfirmedUploads :execrows
 UPDATE media.staged_uploads AS u SET state = 'CONFIRMED', updated_at = sqlc.arg(now)
 WHERE u.id IN (
