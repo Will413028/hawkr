@@ -733,6 +733,17 @@ extension Hawkr_Discovery_V1alpha1_HomeBlockKind {
   }
 }
 
+extension Hawkr_Identity_V1alpha1_Role {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1), (.en, 1):
+      return "賣家"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Media_V1alpha1_RejectReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {

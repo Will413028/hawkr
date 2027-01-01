@@ -18,6 +18,7 @@ import {
 	minorToMoney,
 	moneyToMinor,
 } from "@hawkr/api/proto/money";
+import type { Choice } from "@/components/search-select/types";
 import { requireCurrency } from "@/lib/currency-choice";
 
 export type CouponCampaignForm = {
@@ -28,7 +29,7 @@ export type CouponCampaignForm = {
 	threshold: string;
 	currency: string | undefined;
 	targetType: TargetType.ALL | TargetType.DESIGNATED;
-	designatedBuyerIds: string;
+	designatedBuyers: readonly Choice[];
 	startTime: string;
 	endTime: string;
 	issueLimit: { kind: "unlimited" } | { kind: "limited"; amount: string };
@@ -84,10 +85,7 @@ export function buildCreateCampaignRequest(form: CouponCampaignForm) {
 		startTime: timestampFromDate(new Date(form.startTime)),
 		endTime: timestampFromDate(new Date(form.endTime)),
 		designatedBuyerIds: isDesignatedTarget(form.targetType)
-			? form.designatedBuyerIds
-					.split(/[\s,]+/)
-					.map((id) => id.trim())
-					.filter(Boolean)
+			? form.designatedBuyers.map((buyer) => buyer.id)
 			: [],
 		totalIssueLimit:
 			form.issueLimit.kind === "limited"

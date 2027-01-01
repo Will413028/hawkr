@@ -453,6 +453,32 @@ func adminRoleValues() []string {
 	return out
 }
 
+func TestListAdminsPagesNewestFirst(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	var ids []int64
+	for i := range 3 {
+		var id int64
+		if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email, created_at, updated_at) VALUES ($1, $2, $3, $3) RETURNING id`,
+			"admin_"+strconv.Itoa(i), "admin"+strconv.Itoa(i)+"@example.test", f.now.Add(time.Duration(i)*time.Minute)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	first, err := f.m.ListAdmins(ctx, ListAdminsInput{Size: 2})
+	if err != nil || len(first.Admins) != 2 || first.Admins[0].ID != ids[2] || first.Admins[1].ID != ids[1] || first.Next == nil {
+		t.Fatalf("first page = %+v, %v", first, err)
+	}
+	last, err := f.m.ListAdmins(ctx, ListAdminsInput{After: first.Next, Size: 2})
+	if err != nil || len(last.Admins) != 1 || last.Admins[0].ID != ids[0] || last.Admins[0].Email != "admin0@example.test" || last.Next != nil {
+		t.Fatalf("last page = %+v, %v", last, err)
+	}
+	if _, err := f.m.ListAdmins(ctx, ListAdminsInput{Size: -1}); err == nil {
+		t.Fatal("negative page size was accepted")
+	}
+}
+
 func TestListAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -547,6 +573,28 @@ func TestListAccountsByID(t *testing.T) {
 	page, err = f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Query: q + "9"}, After: nil, Size: 0})
 	if err != nil || len(page.Accounts) != 0 || page.Total != 0 {
 		t.Fatalf("ID 只比對完全相符 = %+v, %v", page, err)
+	}
+}
+
+func TestListAccountsOfABuyerOwnerIncludesADeletedAccount(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.emails["user_1"] = "x@example.com"
+	f.emails["user_2"] = "y@example.com"
+	gone, other := f.account(t, "user_1"), f.account(t, "user_2")
+	if err := f.m.DeleteAccount(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []int64{gone, other} {
+		page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: owner}})
+		if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != owner || page.Total != 1 {
+			t.Fatalf("owner %d = %+v, %v", owner, page, err)
+		}
+	}
+	page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: gone, Query: strconv.FormatInt(other, 10)}})
+	if err != nil || len(page.Accounts) != 0 || page.Total != 0 {
+		t.Fatalf("owner and query must both match = %+v, %v", page, err)
 	}
 }
 

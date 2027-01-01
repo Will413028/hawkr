@@ -16,7 +16,11 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import type React from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import { currentStoreSource } from "@/components/search-select/store-source";
+import type { Choice } from "@/components/search-select/types";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import { Dialog } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
 import { useEnvironment } from "@/services/environment";
@@ -85,6 +89,163 @@ const CATEGORY_LABELS: Record<CategoryFilter, string> = {
 	post: "貼文",
 };
 
+function QuotaCard({
+	data,
+	name,
+	busy,
+	onSave,
+	onReset,
+}: {
+	data: QuotaData;
+	name: string;
+	busy: boolean;
+	onSave: (data: QuotaData, limit: string, memo: string) => Promise<void>;
+	onReset: (data: QuotaData) => Promise<void>;
+}) {
+	const [limit, setLimit] = useState(data.weeklyLimit);
+	const [memo, setMemo] = useState(data.memo);
+	return (
+		<div
+			style={{
+				background: "white",
+				border: "1px solid #e5e7eb",
+				borderRadius: "12px",
+				padding: "24px",
+				maxWidth: "500px",
+			}}
+		>
+			<h3
+				style={{
+					fontSize: "16px",
+					fontWeight: 600,
+					marginBottom: "16px",
+				}}
+			>
+				{name}
+			</h3>
+
+			<div style={{ display: "grid", gap: "12px", marginBottom: "20px" }}>
+				<div style={{ display: "flex", justifyContent: "space-between" }}>
+					<span style={{ color: "#666" }}>本週已使用</span>
+					<span style={{ fontWeight: 600 }}>{data.weeklyUsage} 次</span>
+				</div>
+				<div style={{ display: "flex", justifyContent: "space-between" }}>
+					<span style={{ color: "#666" }}>額度類型</span>
+					<span
+						style={{
+							padding: "2px 8px",
+							borderRadius: "8px",
+							fontSize: "12px",
+							background: data.isCustom ? "#FEF3C7" : "var(--color-ink-100)",
+							color: data.isCustom ? "#D97706" : "var(--admin-primary-strong)",
+						}}
+					>
+						{data.isCustom ? "自訂" : "預設"}
+					</span>
+				</div>
+			</div>
+
+			<div style={{ display: "grid", gap: "12px" }}>
+				<div>
+					<label
+						htmlFor="quota-weekly-limit"
+						style={{
+							display: "block",
+							fontSize: "13px",
+							color: "#666",
+							marginBottom: "4px",
+						}}
+					>
+						每週額度
+					</label>
+					<input
+						id="quota-weekly-limit"
+						type="number"
+						value={limit}
+						onChange={(e) => setLimit(e.target.value)}
+						min={0}
+						max={1000}
+						style={{
+							width: "100%",
+							padding: "8px 12px",
+							border: "1px solid #ddd",
+							borderRadius: "8px",
+							fontSize: "14px",
+						}}
+					/>
+					<span style={{ fontSize: "12px", color: "#999" }}>
+						0 = 禁用，預設 10，最高 1000
+					</span>
+				</div>
+				<div>
+					<label
+						htmlFor="quota-memo"
+						style={{
+							display: "block",
+							fontSize: "13px",
+							color: "#666",
+							marginBottom: "4px",
+						}}
+					>
+						備註
+					</label>
+					<input
+						id="quota-memo"
+						type="text"
+						value={memo}
+						onChange={(e) => setMemo(e.target.value)}
+						placeholder="調整原因..."
+						style={{
+							width: "100%",
+							padding: "8px 12px",
+							border: "1px solid #ddd",
+							borderRadius: "8px",
+							fontSize: "14px",
+						}}
+					/>
+				</div>
+			</div>
+
+			<div style={{ display: "flex", gap: "8px", marginTop: "20px" }}>
+				<button
+					type="button"
+					onClick={() => void onSave(data, limit, memo)}
+					disabled={busy}
+					style={{
+						padding: "8px 20px",
+						background: "var(--admin-primary-strong)",
+						color: "white",
+						border: "none",
+						borderRadius: "8px",
+						cursor: "pointer",
+						fontSize: "14px",
+					}}
+				>
+					{busy ? "儲存中..." : "儲存"}
+				</button>
+				{data.isCustom && (
+					<button
+						type="button"
+						onClick={() => void onReset(data)}
+						disabled={busy}
+						style={{
+							padding: "8px 20px",
+							background: "white",
+							color: "#666",
+							border: "1px solid #ddd",
+							borderRadius: "8px",
+							cursor: "pointer",
+							fontSize: "14px",
+						}}
+					>
+						恢復預設
+					</button>
+				)}
+			</div>
+		</div>
+	);
+}
+
 const AiStyleManagement: React.FC = () => {
 	const { environment } = useEnvironment();
 	const queryClient = useQueryClient();
@@ -109,12 +270,27 @@ const AiStyleManagement: React.FC = () => {
 	const [formEnabled, setFormEnabled] = useState(true);
 	const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
-	const [quotaStoreId, setQuotaStoreId] = useState("");
-	const [quotaData, setQuotaData] = useState<QuotaData | null>(null);
-	const [quotaLoading, setQuotaLoading] = useState(false);
-	const [quotaLimit, setQuotaLimit] = useState("");
-	const [quotaMemo, setQuotaMemo] = useState("");
-	const [quotaSaving, setQuotaSaving] = useState(false);
+	const [quotaStore, setQuotaStore] = useState<Choice[]>([]);
+	const quotaStoreId = quotaStore[0]?.id ?? "";
+	const [quotaBusy, setQuotaBusy] = useState(false);
+	const quota = useQuery({
+		queryKey: ["ai_quota", quotaStoreId],
+		enabled: quotaStoreId !== "",
+		staleTime: 0,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+		queryFn: async () => {
+			const res = await client.getAiQuota({ storeId: quotaStoreId });
+			return res.aiQuota ? toQuotaData(res.aiQuota) : null;
+		},
+	});
+	const quotaData = quota.data;
+	const quotaError = quota.error;
+	useEffect(() => {
+		if (quotaError) alert(`查詢失敗：${errorMessage(quotaError)}`);
+	}, [quotaError]);
+	const search = useSearchTexts();
 
 	const [activeTab, setActiveTab] = useState<"styles" | "quotas">("styles");
 
@@ -275,64 +451,50 @@ const AiStyleManagement: React.FC = () => {
 		}
 	};
 
-	const handleQueryQuota = async () => {
-		if (!quotaStoreId.trim()) return;
-		setQuotaLoading(true);
-		setQuotaData(null);
-		try {
-			const res = await client.getAiQuota({ storeId: quotaStoreId.trim() });
-			if (res.aiQuota) {
-				const data = toQuotaData(res.aiQuota);
-				setQuotaData(data);
-				setQuotaLimit(data.weeklyLimit);
-				setQuotaMemo(data.memo);
-			}
-		} catch (err: unknown) {
-			alert(`查詢失敗：${errorMessage(err)}`);
-		} finally {
-			setQuotaLoading(false);
-		}
-	};
-
-	const handleSaveQuota = async () => {
-		if (!quotaStoreId.trim()) return;
+	const handleSaveQuota = async (
+		shown: QuotaData,
+		quotaLimit: string,
+		memo: string,
+	) => {
 		const limit = Number.parseInt(quotaLimit, 10);
 		if (Number.isNaN(limit) || limit < 0 || limit > 1000) {
 			alert("額度必須為 0~1000 的整數");
 			return;
 		}
-		setQuotaSaving(true);
+		setQuotaBusy(true);
 		try {
 			await client.updateAiQuota({
 				aiQuota: create(AiQuotaSchema, {
-					storeId: quotaStoreId.trim(),
+					storeId: shown.storeId,
 					weeklyLimit: limit,
-					memo: quotaMemo,
-					etag: quotaData?.etag ?? "",
+					memo,
+					etag: shown.etag,
 				}),
 				updateMask: fieldMask(AiQuotaSchema, ["weekly_limit", "memo"]),
 			});
 			alert("儲存成功");
-			handleQueryQuota();
+			await quota.refetch();
 		} catch (err: unknown) {
 			alert(`儲存失敗：${errorMessage(err)}`);
 		} finally {
-			setQuotaSaving(false);
+			setQuotaBusy(false);
 		}
 	};
 
-	const handleResetQuota = async () => {
-		if (!quotaStoreId.trim()) return;
+	const handleResetQuota = async (shown: QuotaData) => {
 		if (!confirm("確定要恢復預設額度（10 次/週）？")) return;
+		setQuotaBusy(true);
 		try {
 			await client.deleteAiQuota({
-				storeId: quotaStoreId.trim(),
-				etag: quotaData?.etag ?? "",
+				storeId: shown.storeId,
+				etag: shown.etag,
 			});
 			alert("已恢復預設");
-			handleQueryQuota();
+			await quota.refetch();
 		} catch (err: unknown) {
 			alert(`操作失敗：${errorMessage(err)}`);
+		} finally {
+			setQuotaBusy(false);
 		}
 	};
 
@@ -609,201 +771,30 @@ const AiStyleManagement: React.FC = () => {
 				</div>
 			)}
 
-			{activeTab === "quotas" && (
-				<div>
-					<div
-						style={{
-							display: "flex",
-							gap: "8px",
-							marginBottom: "24px",
-							alignItems: "center",
-						}}
-					>
-						<input
-							type="text"
-							value={quotaStoreId}
-							onChange={(e) => setQuotaStoreId(e.target.value)}
-							placeholder="輸入 Store ID（賣家管理頁面可查）..."
-							onKeyDown={(e) => e.key === "Enter" && handleQueryQuota()}
-							style={{
-								padding: "8px 12px",
-								border: "1px solid #ddd",
-								borderRadius: "8px",
-								fontSize: "14px",
-								width: "240px",
-							}}
-						/>
-						<button
-							type="button"
-							onClick={handleQueryQuota}
-							disabled={quotaLoading}
-							style={{
-								padding: "8px 16px",
-								background: "var(--admin-primary-strong)",
-								color: "white",
-								border: "none",
-								borderRadius: "8px",
-								cursor: "pointer",
-								fontSize: "14px",
-							}}
-						>
-							{quotaLoading ? "查詢中..." : "查詢"}
-						</button>
-					</div>
-
-					{quotaData && (
-						<div
-							style={{
-								background: "white",
-								border: "1px solid #e5e7eb",
-								borderRadius: "12px",
-								padding: "24px",
-								maxWidth: "500px",
-							}}
-						>
-							<h3
-								style={{
-									fontSize: "16px",
-									fontWeight: 600,
-									marginBottom: "16px",
-								}}
-							>
-								Store {quotaData.storeId}
-							</h3>
-
-							<div
-								style={{ display: "grid", gap: "12px", marginBottom: "20px" }}
-							>
-								<div
-									style={{ display: "flex", justifyContent: "space-between" }}
-								>
-									<span style={{ color: "#666" }}>本週已使用</span>
-									<span style={{ fontWeight: 600 }}>
-										{quotaData.weeklyUsage} 次
-									</span>
-								</div>
-								<div
-									style={{ display: "flex", justifyContent: "space-between" }}
-								>
-									<span style={{ color: "#666" }}>額度類型</span>
-									<span
-										style={{
-											padding: "2px 8px",
-											borderRadius: "8px",
-											fontSize: "12px",
-											background: quotaData.isCustom
-												? "#FEF3C7"
-												: "var(--color-ink-100)",
-											color: quotaData.isCustom
-												? "#D97706"
-												: "var(--admin-primary-strong)",
-										}}
-									>
-										{quotaData.isCustom ? "自訂" : "預設"}
-									</span>
-								</div>
-							</div>
-
-							<div style={{ display: "grid", gap: "12px" }}>
-								<div>
-									<label
-										htmlFor="quota-weekly-limit"
-										style={{
-											display: "block",
-											fontSize: "13px",
-											color: "#666",
-											marginBottom: "4px",
-										}}
-									>
-										每週額度
-									</label>
-									<input
-										id="quota-weekly-limit"
-										type="number"
-										value={quotaLimit}
-										onChange={(e) => setQuotaLimit(e.target.value)}
-										min={0}
-										max={1000}
-										style={{
-											width: "100%",
-											padding: "8px 12px",
-											border: "1px solid #ddd",
-											borderRadius: "8px",
-											fontSize: "14px",
-										}}
-									/>
-									<span style={{ fontSize: "12px", color: "#999" }}>
-										0 = 禁用，預設 10，最高 1000
-									</span>
-								</div>
-								<div>
-									<label
-										htmlFor="quota-memo"
-										style={{
-											display: "block",
-											fontSize: "13px",
-											color: "#666",
-											marginBottom: "4px",
-										}}
-									>
-										備註
-									</label>
-									<input
-										id="quota-memo"
-										type="text"
-										value={quotaMemo}
-										onChange={(e) => setQuotaMemo(e.target.value)}
-										placeholder="調整原因..."
-										style={{
-											width: "100%",
-											padding: "8px 12px",
-											border: "1px solid #ddd",
-											borderRadius: "8px",
-											fontSize: "14px",
-										}}
-									/>
-								</div>
-							</div>
-
-							<div style={{ display: "flex", gap: "8px", marginTop: "20px" }}>
-								<button
-									type="button"
-									onClick={handleSaveQuota}
-									disabled={quotaSaving}
-									style={{
-										padding: "8px 20px",
-										background: "var(--admin-primary-strong)",
-										color: "white",
-										border: "none",
-										borderRadius: "8px",
-										cursor: "pointer",
-										fontSize: "14px",
-									}}
-								>
-									{quotaSaving ? "儲存中..." : "儲存"}
-								</button>
-								{quotaData.isCustom && (
-									<button
-										type="button"
-										onClick={handleResetQuota}
-										style={{
-											padding: "8px 20px",
-											background: "white",
-											color: "#666",
-											border: "1px solid #ddd",
-											borderRadius: "8px",
-											cursor: "pointer",
-											fontSize: "14px",
-										}}
-									>
-										恢復預設
-									</button>
-								)}
-							</div>
-						</div>
-					)}
+			<div hidden={activeTab !== "quotas"}>
+				<div style={{ marginBottom: "24px", maxWidth: "500px" }}>
+					<SearchSelect
+						{...search.bind("ai-quota-store")}
+						label="店家"
+						source={currentStoreSource}
+						value={quotaStore}
+						disabled={quotaBusy}
+						onChange={setQuotaStore}
+					/>
+					{quota.isFetching && <p role="status">查詢中...</p>}
 				</div>
-			)}
+
+				{quotaData && (
+					<QuotaCard
+						key={`${quotaData.storeId}:${quotaData.etag}:${quotaData.weeklyLimit}:${quotaData.memo}`}
+						data={quotaData}
+						name={quotaStore[0]?.name ?? "店家"}
+						busy={quotaBusy}
+						onSave={handleSaveQuota}
+						onReset={handleResetQuota}
+					/>
+				)}
+			</div>
 
 			{showForm && (
 				<Dialog

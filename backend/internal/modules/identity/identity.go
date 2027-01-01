@@ -84,6 +84,12 @@ const (
 
 type Admin = model.Admin
 
+type AdminCursor = model.AdminCursor
+
+type AdminPage = model.AdminPage
+
+type ListAdminsInput = model.ListAdminsInput
+
 type AdminRoleChangeInput = model.AdminRoleChangeInput
 
 type AdminRoleChange = model.AdminRoleChange
@@ -273,6 +279,10 @@ func (m *Module) ListAccounts(ctx context.Context, in ListAccountsInput) (Accoun
 
 func (m *Module) Admin(ctx context.Context, id int64) (Admin, error) {
 	return m.admin.Admin(ctx, id)
+}
+
+func (m *Module) ListAdmins(ctx context.Context, in ListAdminsInput) (AdminPage, error) {
+	return m.admin.ListAdmins(ctx, in)
 }
 
 func (m *Module) AdminIDOfSubject(ctx context.Context, subject string) (int64, bool, error) {

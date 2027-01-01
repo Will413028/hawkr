@@ -7,6 +7,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import {
 	AuthorityHoldExtensionCause,
 	AuthorityOrderKind,
@@ -45,6 +46,7 @@ import {
 	versionConflict,
 	withMessage,
 } from "./fixtures/report-fixtures";
+import { searchAndPick } from "./fixtures/search-select";
 
 const ListPage = requireFromTest("../src/app/admin/authority-orders/page")
 	.default as unknown;
@@ -120,6 +122,12 @@ function transportWith(
 			getStore: () => ({ store: { id: "55", accountId: "101" } }),
 			listStores: () => ({ stores: [] }),
 			...seller,
+		} as never);
+		service(IdentityAdminService, {
+			getAccount: (req: { accountId: string }) => ({
+				account: { id: req.accountId, email: "s***@example.com" },
+			}),
+			listAccounts: () => ({ accounts: [] }),
 		} as never);
 	});
 }
@@ -306,7 +314,7 @@ test("登記頁：期限一開始是空的，選種類也不預填；沒填就�
 	await fill("authority-new-agency", " 新北市衛生局 ");
 	await fill("authority-new-document-no", "北衛食字第 1150001 號");
 	await fill("authority-new-summary", "請暫停該帳號");
-	await fill("authority-target-0-account", "101");
+	await searchAndPick("authority-target-0-account", "101");
 	await click("登記");
 	await until(() => created.length === 1, "送出");
 	assert.equal("dueTime" in plain(created[0]), false, "沒填期限就不帶");
@@ -331,7 +339,7 @@ test("登記頁：期限一開始是空的，選種類也不預填；沒填就�
 	await fill("authority-new-agency", " 新北市衛生局 ");
 	await fill("authority-new-document-no", "北衛食字第 1150001 號");
 	await fill("authority-new-summary", "請暫停該帳號");
-	await fill("authority-target-0-account", "101");
+	await searchAndPick("authority-target-0-account", "101");
 	await fill("authority-target-0-products", "p1, p2");
 	await click("登記");
 	await until(() => created.length === 1, "送出");
@@ -363,7 +371,7 @@ test("登記頁：期限一開始是空的，選種類也不預填；沒填就�
 	);
 });
 
-test("登記頁：帳號 ID 輸入完（離開欄位）才讀店家；下拉含營運中與已關閉的店；選了店家請求就帶 store_id；換帳號清掉選擇", async () => {
+test("登記頁：選定帳號才讀店家；下拉含營運中與已關閉的店；選了店家請求就帶 store_id；換帳號清掉選擇", async () => {
 	const listed: Req[] = [];
 	const created: Req[] = [];
 	await open(
@@ -389,13 +397,8 @@ test("登記頁：帳號 ID 輸入完（離開欄位）才讀店家；下拉含�
 		byId<HTMLSelectElement>("authority-target-0-store").disabled,
 		true,
 	);
-	await fill("authority-target-0-account", "101");
-	assert.equal(listed.length, 0, "還沒離開欄位不讀");
-	await React.act(async () => {
-		byId("authority-target-0-account").dispatchEvent(
-			new dom.window.FocusEvent("focusout", { bubbles: true }),
-		);
-	});
+	assert.equal(listed.length, 0, "還沒選帳號不讀");
+	await searchAndPick("authority-target-0-account", "101");
 	await until(() => listed.length === 2, "讀營運中與已關閉的店");
 	assert.deepEqual(
 		listed.map((r) => r.accountId),
@@ -413,17 +416,24 @@ test("登記頁：帳號 ID 輸入完（離開欄位）才讀店家；下拉含�
 		["請選擇", "阿里山農場", "舊店（已關閉）"],
 	);
 	await fill("authority-target-0-store", "56");
-	await fill("authority-new-kind", String(AuthorityOrderKind.OTHER));
-	await click("登記");
-	await until(() => created.length === 1, "送出");
-	assert.equal(plain(created[0]).targets[0].storeId, "56");
-
-	await fill("authority-target-0-account", "999");
+	await searchAndPick("authority-target-0-account", "999");
 	assert.equal(byId<HTMLSelectElement>("authority-target-0-store").value, "");
+	await click("清除");
 	assert.equal(
 		byId<HTMLSelectElement>("authority-target-0-store").disabled,
 		true,
 	);
+	await searchAndPick("authority-target-0-account", "101");
+	await until(
+		() =>
+			byId<HTMLSelectElement>("authority-target-0-store").options.length === 3,
+		"下拉出現兩家店",
+	);
+	await fill("authority-target-0-store", "56");
+	await fill("authority-new-kind", String(AuthorityOrderKind.OTHER));
+	await click("登記");
+	await until(() => created.length === 1, "送出");
+	assert.equal(plain(created[0]).targets[0].storeId, "56");
 });
 
 test("登記頁：可以新增與移除對象（至少一列）；伺服器的句子顯示在頁面上、不導向；失敗後重送沿用同一個 request_id", async () => {
@@ -1413,12 +1423,7 @@ test("登記頁：店家下拉把所有頁讀完（兩頁都在選項裡）", as
 			},
 		),
 	);
-	await fill("authority-target-0-account", "101");
-	await React.act(async () => {
-		byId("authority-target-0-account").dispatchEvent(
-			new dom.window.FocusEvent("focusout", { bubbles: true }),
-		);
-	});
+	await searchAndPick("authority-target-0-account", "101");
 	await until(
 		() =>
 			byId<HTMLSelectElement>("authority-target-0-store").options.length === 3,

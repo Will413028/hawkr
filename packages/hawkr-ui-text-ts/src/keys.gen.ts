@@ -18,6 +18,7 @@ import type { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alph
 import type { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
 import type { AuditAction, AuditResourceType, AuditResult, Capability, DelegationReason, DelegationStatus, RiskLevel } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import type { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+import type { Role } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import type { EnforcementKind, EnforcementState, MeasureBasis, MeasureRequestKind, MeasureRequestState, MeasureState, ReportOutcome, RevokeReason, RiskGround, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
@@ -262,6 +263,7 @@ export type UiTextKey =
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS"
 	| "discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS"
+	| "identity.Role.ROLE_SELLER"
 	| "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH"
 	| "media.RejectReason.REJECT_REASON_EXPIRED"
 	| "media.RejectReason.REJECT_REASON_PROCESSING_FAILED"
@@ -1422,6 +1424,16 @@ const DISCOVERY_HOME_BLOCK_KIND: Readonly<Partial<Record<number, UiTextKey>>> = 
 
 export function discoveryHomeBlockKind(v: HomeBlockKind): UiMessage | undefined {
 	const key = DISCOVERY_HOME_BLOCK_KIND[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const IDENTITY_ROLE: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "identity.Role.ROLE_SELLER",
+};
+
+export function identityRole(v: Role): UiMessage | undefined {
+	const key = IDENTITY_ROLE[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

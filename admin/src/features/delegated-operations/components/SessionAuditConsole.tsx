@@ -16,6 +16,7 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Button, StatCard } from "@/components/UI";
+import CopyIconButton from "@/components/UI/CopyIconButton";
 import {
 	formatClockTime,
 	sessionDurationText,
@@ -50,7 +51,6 @@ import {
 } from "../governance";
 import { AUDIT_PAGE_SIZE, buildAuditLogsRequest } from "../requests";
 import AuditDetailDialog from "./AuditDetailDialog";
-import CopyIconButton from "./CopyIconButton";
 import SessionRevokeDialog from "./SessionRevokeDialog";
 
 const PAGE_SIZE = AUDIT_PAGE_SIZE;

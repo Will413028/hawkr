@@ -34,7 +34,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 		accountID = id
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Filter.Email))
-	params := store.ListAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, MaxRows: in.Size + 1}
+	params := store.ListAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, OwnerID: in.Filter.Owner, MaxRows: in.Size + 1}
 	if in.After != nil {
 		params.HasCursor, params.AfterCreated, params.AfterID = true, in.After.CreatedAt, in.After.ID
 	}
@@ -43,7 +43,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	if err != nil {
 		return model.AccountPage{}, fmt.Errorf("identity：列出帳號：%w", err)
 	}
-	total, err := q.CountAccounts(ctx, store.CountAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email})
+	total, err := q.CountAccounts(ctx, store.CountAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, OwnerID: in.Filter.Owner})
 	if err != nil {
 		return model.AccountPage{}, fmt.Errorf("identity：計算帳號數：%w", err)
 	}

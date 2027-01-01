@@ -37,7 +37,8 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND deletion_pending_at IS NULL;
 
 -- name: ListAccounts :many
 SELECT a.* FROM identity.accounts a
-WHERE a.deleted_at IS NULL
+WHERE (a.deleted_at IS NULL OR a.id = sqlc.arg(owner_id)::bigint)
+  AND (sqlc.arg(owner_id)::bigint = 0 OR a.id = sqlc.arg(owner_id)::bigint)
   AND (sqlc.arg(role)::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = sqlc.arg(role)::text))
   AND (sqlc.arg(account_id)::bigint = 0 OR a.id = sqlc.arg(account_id)::bigint)
@@ -49,7 +50,8 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: CountAccounts :one
 SELECT count(*) FROM identity.accounts a
-WHERE a.deleted_at IS NULL
+WHERE (a.deleted_at IS NULL OR a.id = sqlc.arg(owner_id)::bigint)
+  AND (sqlc.arg(owner_id)::bigint = 0 OR a.id = sqlc.arg(owner_id)::bigint)
   AND (sqlc.arg(role)::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = sqlc.arg(role)::text))
   AND (sqlc.arg(account_id)::bigint = 0 OR a.id = sqlc.arg(account_id)::bigint)

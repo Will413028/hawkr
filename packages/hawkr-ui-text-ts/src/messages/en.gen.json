@@ -374,6 +374,11 @@
       "HOME_BLOCK_KIND_RECOMMENDED_SELLERS": "推薦店家"
     }
   },
+  "identity": {
+    "Role": {
+      "ROLE_SELLER": "賣家"
+    }
+  },
   "media": {
     "RejectReason": {
       "REJECT_REASON_CHECKSUM_MISMATCH": "The file was corrupted during upload. Please upload it again.",

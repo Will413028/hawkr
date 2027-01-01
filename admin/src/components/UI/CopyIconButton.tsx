@@ -2,6 +2,7 @@
 
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useState } from "react";
+import "./CopyIconButton.css";
 
 export default function CopyIconButton({
 	value,

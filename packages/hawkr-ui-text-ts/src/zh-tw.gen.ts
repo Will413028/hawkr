@@ -238,6 +238,7 @@ const DEFAULT: Readonly<Partial<Record<UiTextKey, Formatter>>> = {
 	"discovery.HomeBlockKind.HOME_BLOCK_KIND_COLLECTION": () => "商品集合",
 	"discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS": () => "推薦店家",
 	"discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS": () => "店家動態",
+	"identity.Role.ROLE_SELLER": () => "賣家",
 	"media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT": () => "無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。",
 	"media.RejectReason.REJECT_REASON_SIZE_MISMATCH": () => "檔案大小與宣告的不一致，請重新上傳。",
 	"media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH": () => "檔案在上傳過程中損毀，請重新上傳。",
