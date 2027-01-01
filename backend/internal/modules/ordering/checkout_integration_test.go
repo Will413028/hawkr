@@ -9,7 +9,6 @@ import (
 	stdimage "image"
 	"image/png"
 	"log/slog"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -134,7 +133,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shippings := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: clock})
+	shippings := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: clock, NewID: uuid.NewV7})
 	queue, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +251,7 @@ func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName
 	if err != nil || len(opts) == 0 {
 		t.Fatalf("ShippingOptions(%d): opts=%v err=%v", storeID, opts, err)
 	}
-	return sellerAccount, storeID, p, p.Skus[0].ID, strconv.FormatInt(opts[0].ID, 10)
+	return sellerAccount, storeID, p, p.Skus[0].ID, opts[0].ID.String()
 }
 
 func checkoutTWDest() postaladdr.Address {
@@ -361,7 +360,7 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	if err != nil || len(profsB) == 0 {
 		t.Fatalf("ShippingProfiles(%d): profs=%v err=%v", storeB, profsB, err)
 	}
-	optBID, err := strconv.ParseInt(optB, 10, 64)
+	optBID, err := uuid.Parse(optB)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,7 +568,7 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 	if err != nil || len(profs) == 0 {
 		t.Fatal(err)
 	}
-	optBID, _ := strconv.ParseInt(optB, 10, 64)
+	optBID, _ := uuid.Parse(optB)
 	if _, err := f.shippings.UpdateShippingProfile(ctx, shipping.ShippingProfileInput{
 		StoreID:         storeB,
 		ProfileID:       profs[0].ID,
@@ -839,7 +838,8 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 	defer rows.Close()
 	var count int
 	for rows.Next() {
-		var pID, pVer, fee int64
+		var pID uuid.UUID
+		var pVer, fee int64
 		var zone string
 		var free bool
 		var hDays int32
@@ -875,7 +875,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 		ReceiverPhone:  "0912345678",
 		Destination:    checkoutTWDest(),
 		StoreSelections: []ConfirmStoreSelection{{
-			StoreID: storeID, ShippingOptionHandle: strconv.FormatInt(optA, 10), ExpectedShippingFee: 60, ExpectedShippingCurrency: "TWD",
+			StoreID: storeID, ShippingOptionHandle: optA.String(), ExpectedShippingFee: 60, ExpectedShippingCurrency: "TWD",
 		}},
 	})
 	if err != nil {

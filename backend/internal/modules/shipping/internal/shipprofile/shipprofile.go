@@ -1,13 +1,14 @@
 package shipprofile
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -33,12 +34,13 @@ type Deps struct {
 	Events *events.Bus
 	Stores Stores
 	Now    func() time.Time
+	NewID  func() uuid.UUID
 }
 
 type Service struct{ d Deps }
 
 func New(d Deps) *Service {
-	if d.DB == nil || d.Events == nil || d.Stores == nil || d.Now == nil {
+	if d.DB == nil || d.Events == nil || d.Stores == nil || d.Now == nil || d.NewID == nil {
 		panic("shipprofile: missing dependency")
 	}
 	return &Service{d: d}
@@ -50,19 +52,19 @@ func (s *Service) List(ctx context.Context, storeID int64) ([]model.ShippingProf
 	if err := model.Positive(storeID); err != nil {
 		return nil, err
 	}
-	profiles, _, err := load(ctx, store.New(s.d.DB.Conn(ctx)), store.ShippingSettingsParams{StoreID: storeID, EveryProfile: true, ProfileIds: []int64{}})
+	profiles, _, err := load(ctx, store.New(s.d.DB.Conn(ctx)), store.ShippingSettingsParams{StoreID: storeID, EveryProfile: true, ProfileIds: []uuid.UUID{}})
 	return profiles, err
 }
 
-func (s *Service) Get(ctx context.Context, storeID, profileID int64) (model.ShippingProfile, error) {
-	if err := model.Positive(storeID, profileID); err != nil {
+func (s *Service) Get(ctx context.Context, storeID int64, profileID uuid.UUID) (model.ShippingProfile, error) {
+	if err := errors.Join(model.Positive(storeID), model.Present(profileID)); err != nil {
 		return model.ShippingProfile{}, err
 	}
 	return loadProfile(ctx, store.New(s.d.DB.Conn(ctx)), storeID, profileID)
 }
 
-func loadProfile(ctx context.Context, q *store.Queries, storeID, profileID int64) (model.ShippingProfile, error) {
-	profiles, _, err := load(ctx, q, store.ShippingSettingsParams{StoreID: storeID, ProfileIds: []int64{profileID}})
+func loadProfile(ctx context.Context, q *store.Queries, storeID int64, profileID uuid.UUID) (model.ShippingProfile, error) {
+	profiles, _, err := load(ctx, q, store.ShippingSettingsParams{StoreID: storeID, ProfileIds: []uuid.UUID{profileID}})
 	if err != nil {
 		return model.ShippingProfile{}, err
 	}
@@ -80,8 +82,8 @@ func (s *Service) Configured(ctx context.Context, storeID int64) (bool, error) {
 	return store.New(s.d.DB.Conn(ctx)).ShippingProfileConfigured(ctx, storeID)
 }
 
-func (s *Service) InStore(ctx context.Context, storeID, profileID int64) (bool, error) {
-	if err := model.Positive(storeID, profileID); err != nil {
+func (s *Service) InStore(ctx context.Context, storeID int64, profileID uuid.UUID) (bool, error) {
+	if err := errors.Join(model.Positive(storeID), model.Present(profileID)); err != nil {
 		return false, err
 	}
 	return store.New(s.d.DB.Conn(ctx)).ShippingProfileInStore(ctx, store.ShippingProfileInStoreParams{StoreID: storeID, ProfileID: profileID})
@@ -93,7 +95,8 @@ type storedSettings struct {
 }
 
 type storedProfile struct {
-	ID           int64        `json:"id"`
+	ID           uuid.UUID    `json:"id"`
+	Position     int32        `json:"position"`
 	Name         string       `json:"name"`
 	IsDefault    bool         `json:"isDefault"`
 	HandlingDays int32        `json:"handlingDays"`
@@ -104,7 +107,7 @@ type storedProfile struct {
 }
 
 type storedZone struct {
-	ID            int64          `json:"id"`
+	ID            uuid.UUID      `json:"id"`
 	Name          string         `json:"name"`
 	IsRestOfWorld bool           `json:"isRestOfWorld"`
 	Members       []storedMember `json:"members"`
@@ -118,7 +121,7 @@ type storedMember struct {
 }
 
 type storedRate struct {
-	OptionID              int64         `json:"optionId"`
+	OptionID              uuid.UUID     `json:"optionId"`
 	Kind                  zone.RateKind `json:"kind"`
 	Amount                int64         `json:"amount"`
 	AdditionalItemAmount  int64         `json:"additionalItemAmount"`
@@ -129,8 +132,8 @@ type storedRate struct {
 }
 
 type storedOption struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 func (s *Service) Quote(ctx context.Context, storeID int64, lines []model.QuoteLine, dest postaladdr.Address) (model.ShippingQuote, error) {
@@ -141,7 +144,7 @@ func (s *Service) Quote(ctx context.Context, storeID int64, lines []model.QuoteL
 	if len(lines) == 0 {
 		return model.ShippingQuote{}, apperr.ForUser(apperr.KindInvalidInput, shippingtext.ShippingFeeQuantityInvalid(l)).On("lines")
 	}
-	referenced := []int64{}
+	referenced := []uuid.UUID{}
 	for _, line := range lines {
 		if line.ShippingProfileID != nil {
 			referenced = append(referenced, *line.ShippingProfileID)
@@ -151,14 +154,14 @@ func (s *Service) Quote(ctx context.Context, storeID int64, lines []model.QuoteL
 	if err != nil {
 		return model.ShippingQuote{}, err
 	}
-	var defaultID int64
+	var defaultID uuid.UUID
 	if i := slices.IndexFunc(profiles, func(p model.ShippingProfile) bool { return p.IsDefault }); i >= 0 {
 		defaultID = profiles[i].ID
 	}
-	if defaultID == 0 {
+	if defaultID == uuid.Nil() {
 		return model.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store has no default shipping profile").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
-	known := make(map[int64]bool, len(profiles))
+	known := make(map[uuid.UUID]bool, len(profiles))
 	for _, p := range profiles {
 		known[p.ID] = true
 	}
@@ -199,7 +202,7 @@ func load(ctx context.Context, q *store.Queries, params store.ShippingSettingsPa
 			Profile: zone.Profile{
 				ID: p.ID, StoreID: params.StoreID, Name: p.Name, IsDefault: p.IsDefault, HandlingDays: p.HandlingDays, Version: p.Version, Zones: zones,
 			},
-			CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+			Position: p.Position, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 		}
 	}
 	return out, settings.Options, nil
@@ -210,8 +213,8 @@ type group struct {
 	subtotal int64
 }
 
-func groupLines(l uitext.Locale, defaultID int64, known map[int64]bool, lines []model.QuoteLine) (map[int64]*group, error) {
-	groups := map[int64]*group{}
+func groupLines(l uitext.Locale, defaultID uuid.UUID, known map[uuid.UUID]bool, lines []model.QuoteLine) (map[uuid.UUID]*group, error) {
+	groups := map[uuid.UUID]*group{}
 	for _, line := range lines {
 		id := defaultID
 		if line.ShippingProfileID != nil && known[*line.ShippingProfileID] {
@@ -234,14 +237,14 @@ func groupLines(l uitext.Locale, defaultID int64, known map[int64]bool, lines []
 	return groups, nil
 }
 
-func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map[int64]*group, dest postaladdr.Address, options []storedOption) (model.ShippingQuote, error) {
-	slices.SortFunc(profiles, func(a, b model.ShippingProfile) int { return int(a.ID - b.ID) })
-	names := make(map[int64]string, len(options))
+func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map[uuid.UUID]*group, dest postaladdr.Address, options []storedOption) (model.ShippingQuote, error) {
+	slices.SortFunc(profiles, func(a, b model.ShippingProfile) int { return cmp.Compare(a.Position, b.Position) })
+	names := make(map[uuid.UUID]string, len(options))
 	for _, o := range options {
 		names[o.ID] = o.Name
 	}
 	out := model.ShippingQuote{}
-	offers := make([]map[int64]model.ProfileQuote, len(profiles))
+	offers := make([]map[uuid.UUID]model.ProfileQuote, len(profiles))
 	for i, p := range profiles {
 		matched, err := zone.Resolve(p.Profile, dest)
 		if err != nil {
@@ -251,7 +254,7 @@ func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map
 			return model.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "destination is not served by the shipping profile").WithReason(apperr.ReasonDestinationNotServed)
 		}
 		g := groups[p.ID]
-		offers[i] = make(map[int64]model.ProfileQuote, len(matched.Rates))
+		offers[i] = make(map[uuid.UUID]model.ProfileQuote, len(matched.Rates))
 		for _, r := range matched.Rates {
 			rq, err := model.QuoteRate(l, r, g.quantity, g.subtotal)
 			if err != nil {
@@ -280,7 +283,7 @@ func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map
 		if !everywhere {
 			continue
 		}
-		oq := model.OptionQuote{Handle: strconv.FormatInt(o.ID, 10), OptionID: o.ID, Name: o.Name}
+		oq := model.OptionQuote{Handle: o.ID.String(), OptionID: o.ID, Name: o.Name}
 		for _, offer := range offers {
 			pq := offer[o.ID]
 			oq.Fee += pq.Fee
@@ -314,7 +317,7 @@ func (s *Service) Create(ctx context.Context, in model.ShippingProfileInput) (mo
 	if err := model.Positive(in.StoreID); err != nil {
 		return model.ShippingProfile{}, err
 	}
-	var saved int64
+	var saved uuid.UUID
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		now, err := s.beginWrite(ctx, q, in)
@@ -333,16 +336,16 @@ func (s *Service) Create(ctx context.Context, in model.ShippingProfileInput) (mo
 			return apperr.ForUser(apperr.KindInvalidInput, shippingtext.ShippingFeeDefaultRequired(l)).On("IsDefault")
 		}
 		if in.IsDefault {
-			if _, err := q.DemoteDefaultShippingProfile(ctx, store.DemoteDefaultShippingProfileParams{StoreID: in.StoreID, ProfileID: 0, Now: now}); err != nil {
+			if _, err := q.DemoteDefaultShippingProfile(ctx, store.DemoteDefaultShippingProfileParams{StoreID: in.StoreID, ProfileID: uuid.Nil(), Now: now}); err != nil {
 				return err
 			}
 		}
-		row, err := q.InsertShippingProfile(ctx, store.InsertShippingProfileParams{StoreID: in.StoreID, Name: in.Name, IsDefault: in.IsDefault, HandlingDays: in.HandlingDays, Now: now})
+		row, err := q.InsertShippingProfile(ctx, store.InsertShippingProfileParams{ProfileID: s.d.NewID(), StoreID: in.StoreID, Name: in.Name, IsDefault: in.IsDefault, HandlingDays: in.HandlingDays, Now: now})
 		if err != nil {
 			return mapWriteError(ctx, err)
 		}
 		saved = row.ProfileID
-		return writeZones(ctx, q, row.ProfileID, in.Zones)
+		return s.writeZones(ctx, q, row.ProfileID, in.Zones)
 	})
 	if err != nil {
 		return model.ShippingProfile{}, err
@@ -351,7 +354,7 @@ func (s *Service) Create(ctx context.Context, in model.ShippingProfileInput) (mo
 }
 
 func (s *Service) Update(ctx context.Context, in model.ShippingProfileInput) (model.ShippingProfile, error) {
-	if err := model.Positive(in.StoreID, in.ProfileID); err != nil {
+	if err := errors.Join(model.Positive(in.StoreID), model.Present(in.ProfileID)); err != nil {
 		return model.ShippingProfile{}, err
 	}
 	if in.ExpectedVersion <= 0 {
@@ -392,7 +395,7 @@ func (s *Service) Update(ctx context.Context, in model.ShippingProfileInput) (mo
 		if err := q.DeleteShippingZones(ctx, existing.ID); err != nil {
 			return err
 		}
-		return writeZones(ctx, q, existing.ID, in.Zones)
+		return s.writeZones(ctx, q, existing.ID, in.Zones)
 	})
 	if err != nil {
 		return model.ShippingProfile{}, err
@@ -426,8 +429,8 @@ func (s *Service) beginWrite(ctx context.Context, q *store.Queries, in model.Shi
 	return now, nil
 }
 
-func (s *Service) Delete(ctx context.Context, storeID, profileID, expectedVersion int64) error {
-	if err := model.Positive(storeID, profileID); err != nil {
+func (s *Service) Delete(ctx context.Context, storeID int64, profileID uuid.UUID, expectedVersion int64) error {
+	if err := errors.Join(model.Positive(storeID), model.Present(profileID)); err != nil {
 		return err
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -455,12 +458,12 @@ func (s *Service) Delete(ctx context.Context, storeID, profileID, expectedVersio
 	})
 }
 
-func writeZones(ctx context.Context, q *store.Queries, profileID int64, zones []zone.Zone) error {
+func (s *Service) writeZones(ctx context.Context, q *store.Queries, profileID uuid.UUID, zones []zone.Zone) error {
 	for i, z := range zones {
-		zoneID, err := q.InsertShippingZone(ctx, store.InsertShippingZoneParams{
-			ProfileID: profileID, Position: int32(i + 1), Name: z.Name, IsRestOfWorld: z.IsRestOfWorld,
-		})
-		if err != nil {
+		zoneID := s.d.NewID()
+		if err := q.InsertShippingZone(ctx, store.InsertShippingZoneParams{
+			ZoneID: zoneID, ProfileID: profileID, Position: int32(i + 1), Name: z.Name, IsRestOfWorld: z.IsRestOfWorld,
+		}); err != nil {
 			return err
 		}
 		for _, m := range z.Members {
@@ -544,7 +547,7 @@ func sameRates(a, b []zone.Rate) bool {
 	if len(a) != len(b) {
 		return false
 	}
-	byOption := func(x, y zone.Rate) int { return int(x.OptionID - y.OptionID) }
+	byOption := func(x, y zone.Rate) int { return x.OptionID.Compare(y.OptionID) }
 	a, b = slices.Clone(a), slices.Clone(b)
 	slices.SortFunc(a, byOption)
 	slices.SortFunc(b, byOption)
@@ -563,7 +566,7 @@ func sameRates(a, b []zone.Rate) bool {
 }
 
 func checkOptionsInStore(ctx context.Context, q *store.Queries, in model.ShippingProfileInput) error {
-	var ids []int64
+	var ids []uuid.UUID
 	for _, z := range in.Zones {
 		for _, r := range z.Rates {
 			ids = append(ids, r.OptionID)
@@ -576,7 +579,7 @@ func checkOptionsInStore(ctx context.Context, q *store.Queries, in model.Shippin
 	if err != nil {
 		return err
 	}
-	known := make(map[int64]bool, len(found))
+	known := make(map[uuid.UUID]bool, len(found))
 	for _, id := range found {
 		known[id] = true
 	}

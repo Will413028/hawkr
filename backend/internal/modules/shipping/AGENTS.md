@@ -21,6 +21,7 @@ schema `shipping`（`db/schema.sql`）：`shipping_profiles`、`shipping_zones`�
 ## 不變量
 
 - 寫入者先取依店家的交易層級 advisory lock（`LockStoreShipping`）：每店上限、唯一預設、至少一個選項、區域不得沒有費率、費率引用本店選項。守門：`TestConcurrentProfileCreatesCannotExceedTheStoreLimit`、`TestConcurrentDefaultCreatesLeaveExactlyOneDefault`、`TestDeletingAnOptionWhileAProfileStopsUsingTheOtherCannotEmptyAZone`。
+- 顯示與計價順序依 `position` 欄，不依 ID 或建立時間（規則見模組規格）。守門：`TestShippingOptionsAndProfilesKeepTheirPositionWhenCreatedInTheSameMillisecondWithDescendingIDs`。
 - 報價是一句 SQL，只看到一個已提交的版本。守門：`TestAQuoteIsReadWithOneStatement`、`TestAQuoteDuringAnUncommittedSaveReadsTheCommittedVersionWithoutWaiting`。
 - 引用已不存在的設定檔時用店家預設檔。守門：`TestGroupLinesFallsBackToTheDefaultForAProfileThatNoLongerExists`。
 - 開店與預設寄送選項在同一個交易。守門：`TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction`（internal/app）。

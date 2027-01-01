@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"reflect"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -881,7 +880,7 @@ func TestPurgeDropsTheCheckoutHashOnlyWhenEveryOrderOfItIsCleared(t *testing.T) 
 		ReceiverPhone: "0912345678",
 		Destination:   checkoutTWDest(),
 		StoreSelections: []ConfirmStoreSelection{
-			{StoreID: first.StoreID, ShippingOptionHandle: strconv.FormatInt(opts[0].ID, 10), ExpectedShippingFee: 60, ExpectedShippingCurrency: "TWD"},
+			{StoreID: first.StoreID, ShippingOptionHandle: opts[0].ID.String(), ExpectedShippingFee: 60, ExpectedShippingCurrency: "TWD"},
 		},
 	})
 	wantReason(t, err, apperr.ReasonIdempotencyKeyReused)

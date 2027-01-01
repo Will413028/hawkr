@@ -181,7 +181,7 @@ type GetSkuSnapshotsRow struct {
 	SkuID             uuid.UUID
 	ProductID         uuid.UUID
 	StoreID           int64
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	Title             string
 	Status            string
 	ProductDeleted    bool

@@ -3,7 +3,6 @@ package line
 import (
 	"context"
 	"errors"
-	"strconv"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
@@ -121,7 +120,7 @@ func (s *Service) shippingSelections(ctx context.Context, buyerID int64) (map[in
 		if r.OptionID == nil {
 			out[r.StoreID] = shipping.CombinedOptionHandle
 		} else {
-			out[r.StoreID] = strconv.FormatInt(*r.OptionID, 10)
+			out[r.StoreID] = r.OptionID.String()
 		}
 	}
 	return out, nil

@@ -4,7 +4,6 @@ package ordering
 
 import (
 	"context"
-	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -33,7 +32,7 @@ func (f *lifecycleFixture) claimMemberVoucher(t *testing.T, key string) memberVo
 	if err != nil || len(opts) == 0 {
 		t.Fatal(err)
 	}
-	opt := strconv.FormatInt(opts[0].ID, 10)
+	opt := opts[0].ID.String()
 	camp, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
 		CampaignSpec: coupon.CampaignSpec{
 			Title: "會員券", DiscountType: coupon.DiscountCash, DiscountAmount: 50, ThresholdAmount: 100,

@@ -35,7 +35,7 @@ type head struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time

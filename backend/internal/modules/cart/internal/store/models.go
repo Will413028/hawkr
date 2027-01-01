@@ -48,6 +48,6 @@ type CartCartLine struct {
 type CartCartShippingSelection struct {
 	BuyerID   int64
 	StoreID   int64
-	OptionID  *int64
+	OptionID  *uuid.UUID
 	UpdatedAt time.Time
 }

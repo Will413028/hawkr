@@ -58,8 +58,8 @@ func mustAgreementURL(t testing.TB, ref string) string {
 
 type noProfileProducts struct{}
 
-func (noProfileProducts) ShippingProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
+func (noProfileProducts) ShippingProfileUsage(context.Context, int64) (map[uuid.UUID]int64, error) {
+	return map[uuid.UUID]int64{}, nil
 }
 
 func mustApp(t testing.TB, m Module, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource) *App {

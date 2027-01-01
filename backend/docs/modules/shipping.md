@@ -6,7 +6,8 @@
 
 ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（S1–S5、S10）。運費由賣家自訂的運送設定檔、區域、寄送選項與費率決定，取代舊的每店單例 `shipping_fee_settings`。
 
-- 資料：`store_shipping_options(option_id, store_id, name, version)`（每店的寄送選項目錄，伺服器發 `option_id`，名稱可改，店內不重複）、`shipping_profiles(profile_id, store_id, name, is_default, handling_days, version)`、`shipping_zones(zone_id, profile_id, position, name, is_rest_of_world)`、`shipping_zone_members(zone_id, region_code, administrative_area, locality)`（空字串代表該層級不限）、`shipping_rates(zone_id, option_id, kind, amount, additional_item_amount, free_shipping_threshold, currency, transit_days_min, transit_days_max)`，主鍵 `(zone_id, option_id)`。金額存幣別最小單位整數，Money 與整數只經 `internal/platform/money`；費率幣別必須等於店家結算幣別。
+- 資料：`store_shipping_options(option_id, store_id, position, name, version)`（每店的寄送選項目錄，伺服器發 `option_id`，名稱可改，店內不重複）、`shipping_profiles(profile_id, store_id, position, name, is_default, handling_days, version)`、`shipping_zones(zone_id, profile_id, position, name, is_rest_of_world)`、`shipping_zone_members(zone_id, region_code, administrative_area, locality)`（空字串代表該層級不限）、`shipping_rates(zone_id, option_id, kind, amount, additional_item_amount, free_shipping_threshold, currency, transit_days_min, transit_days_max)`，主鍵 `(zone_id, option_id)`。金額存幣別最小單位整數，Money 與整數只經 `internal/platform/money`；費率幣別必須等於店家結算幣別。ID 都是 uuid，不代表順序。
+- 顯示順序：寄送選項（清單、區域內的費率、報價的選項）依 `store_shipping_options.position`；設定檔清單預設檔在前、其餘依 `shipping_profiles.position`；報價的各設定檔明細依 `shipping_profiles.position`。兩個 `position` 各在店內唯一（`store_shipping_options_position_key`、`shipping_profiles_position_key`），建立時在店家的 advisory lock 內取目前最大值加一；改名、更新與換預設檔不改它，刪除留下空號、不重排，沒有調整順序的操作。
 - 規則（app 層驗證，違反回 `invalid_argument` 並逐欄位列出）：每店恰一個預設設定檔（店家的第一個設定檔必須是預設；把預設檔改成非預設不允許，要換預設就把另一個設為預設，舊預設在同一個交易降級並加一版）；名稱 1–50 字且同店不重複；每個設定檔至少一個、最多 50 個區域；每個區域至少一個、最多 10 個費率，同一個 `option_id` 在一個區域只出現一次，`option_id` 必須屬於同一家店（否則 `invalid_argument`，欄位 `profile.zones[i].rates[j].option_id`）；一般區域至少一個、最多 250 個成員，`locality` 要有 `administrative_area`，`region_code` 是兩個大寫字母；「其他地區」區域每個設定檔最多一個且不帶成員；同一設定檔內任兩個成員不得重疊（國家包含縣市、縣市包含鄉鎮，重複成員也算重疊）；每店最多 20 個設定檔。
 - 時效：處理天數在設定檔上（1–7 個工作日，欄位 `profile.handling_days`）；運送天數區間在費率上（1–90 且最短不大於最長）。
 - 寄送選項（ADR S10）：每店至少一個、最多 10 個；新店開店時由本模組訂閱 seller 的 `StoreOpened`（訂閱者名稱 `shipping.store_opened`），在開店的同一個交易自動建立「標準運費」（`zh-TW`「標準運費」、`en` 為 Standard shipping，取建立請求的語系）；seller 以 `events.PublishRequired` 發布，沒有接線或建立失敗時整筆開店回滾。名稱 1–50 字、前後不得有空白、店內不重複（`already_exists`）。改名只改名稱，`option_id` 與費率不動。刪除：需帶 etag；最後一個選項不能刪（`failed_precondition`）；刪除會一併移除各區域的這個費率，若有區域只提供這個選項則整筆拒絕（`failed_precondition`），使用過它的設定檔各加一版；`zone_count` 是使用它的區域數。
@@ -22,11 +23,11 @@ ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`�
 | `QuoteStoreShippingFee(ctx, storeID, lines, dest)` | 模組內讀取 | 見上。供 cart 預覽與 ordering 結帳呼叫，不開報價 RPC |
 | `ShippingFeeConfigured(ctx, storeID)` | 模組內讀取 | 店家是否有預設設定檔，供 catalog 上架檢查與開通任務；不參與 `MissingExposure` 或店家公開上架規則 |
 | `ShippingProfileInStore(ctx, storeID, profileID)` | 模組內讀取 | 設定檔是否屬於該店，供 catalog 寫商品時驗證 |
-| `ListMyShippingOptions` | `CAP_ACCOUNT_SELF_READ` | 店家的寄送選項，依建立順序；帶 `etag` 與 `zone_count`；停權店家可讀 |
+| `ListMyShippingOptions` | `CAP_ACCOUNT_SELF_READ` | 店家的寄送選項，依 `position`（建立的先後）；帶 `etag` 與 `zone_count`；停權店家可讀 |
 | `CreateMyShippingOption` | `CAP_STOREFRONT_WRITE` | 建立選項（只有名稱），`option_id` 由伺服器產生；同名回 `already_exists`，名稱不合法回 `invalid_argument`，已有 10 個回 `failed_precondition`；停權與關閉中同設定檔 |
 | `UpdateMyShippingOption` | `CAP_STOREFRONT_WRITE` | 改名，`option_id` 與目前 etag 必填（沒帶 etag 回 `invalid_argument`，過期回 `aborted`＋`VERSION_CONFLICT`）；名稱沒變不寫入、etag 不變 |
 | `DeleteMyShippingOption` | `CAP_STOREFRONT_WRITE` | 需帶 etag，規則見上 |
-| `ListMyShippingProfiles` | `CAP_ACCOUNT_SELF_READ` | 預設檔在前；每筆帶區域、成員、費率（`google.type.Money`）與使用中的商品數（`product_count`，預設檔的數字只算明確指定它的商品）；停權店家可讀 |
+| `ListMyShippingProfiles` | `CAP_ACCOUNT_SELF_READ` | 預設檔在前、其餘依 `position`；每筆帶區域、成員、費率（`google.type.Money`）與使用中的商品數（`product_count`，預設檔的數字只算明確指定它的商品）；停權店家可讀 |
 | `GetMyShippingProfile` | `CAP_ACCOUNT_SELF_READ` | 讀一個設定檔，別家店的 ID 回 `not_found` |
 | `CreateMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 建立設定檔，不帶 etag；`profile_id` 由伺服器產生。同名回 `already_exists`。金額幣別不一致、小數超過幣別最小單位回 `invalid_argument`；欄位錯誤以 `profile.zones[i]...` 路徑列在 BadRequest。停權與關閉中不能寫入 |
 | `UpdateMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 整組覆寫，`profile_id` 與目前 etag 必填（沒帶 etag 回 `invalid_argument`，過期回 `aborted`＋`VERSION_CONFLICT`）；其餘規則同建立 |

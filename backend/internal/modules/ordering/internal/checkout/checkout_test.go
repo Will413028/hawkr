@@ -309,22 +309,22 @@ func sampleShippingQuote() shipping.ShippingQuote {
 		HandlingDays: 2,
 		Options: []shipping.ShippingOptionQuote{
 			{
-				Handle:   "10",
-				OptionID: 10,
+				Handle:   oid(10).String(),
+				OptionID: oid(10),
 				Name:     "宅配",
 				Fee:      80,
 				Profiles: []shipping.ShippingProfileQuote{{
-					ProfileID: 1, ProfileVersion: 1, ZoneName: "台灣本島", OptionID: 10, OptionName: "宅配",
+					ProfileID: oid(1), ProfileVersion: 1, ZoneName: "台灣本島", OptionID: oid(10), OptionName: "宅配",
 					Kind: shipping.RateFlat, Fee: 80, HandlingDays: 2, TransitDaysMin: 2, TransitDaysMax: 3, Currency: "TWD",
 				}},
 			},
 			{
-				Handle:   "11",
-				OptionID: 11,
+				Handle:   oid(11).String(),
+				OptionID: oid(11),
 				Name:     "快速宅配",
 				Fee:      120,
 				Profiles: []shipping.ShippingProfileQuote{{
-					ProfileID: 1, ProfileVersion: 1, ZoneName: "台灣本島", OptionID: 11, OptionName: "快速宅配",
+					ProfileID: oid(1), ProfileVersion: 1, ZoneName: "台灣本島", OptionID: oid(11), OptionName: "快速宅配",
 					Kind: shipping.RateFlat, Fee: 120, HandlingDays: 2, TransitDaysMin: 1, TransitDaysMax: 2, Currency: "TWD",
 				}},
 			},
@@ -381,7 +381,7 @@ func TestPreviewCheckoutSelectsCheapestOrRequestedOptionAndAppliesCoupon(t *test
 	if err != nil {
 		t.Fatalf("Preview() error = %v", err)
 	}
-	if len(res.Stores) != 1 || res.Stores[0].SelectedShippingOptionHandle != "10" || res.ShippingFeeTotal != 80 || res.DiscountTotal != 50 || res.PayableTotal != 530 {
+	if len(res.Stores) != 1 || res.Stores[0].SelectedShippingOptionHandle != oid(10).String() || res.ShippingFeeTotal != 80 || res.DiscountTotal != 50 || res.PayableTotal != 530 {
 		t.Fatalf("Preview() = %+v", res)
 	}
 
@@ -389,12 +389,12 @@ func TestPreviewCheckoutSelectsCheapestOrRequestedOptionAndAppliesCoupon(t *test
 		Owner:           model.Owner{BuyerID: 101, AccountID: 1},
 		Items:           []model.CheckoutItemInput{{SkuID: skuID, Quantity: 2, ExpectedUnitPrice: 250, ExpectedCurrency: "TWD"}},
 		Destination:     validTWDest(),
-		StoreSelections: []model.PreviewStoreSelection{{StoreID: 201, ShippingOptionHandle: "11"}},
+		StoreSelections: []model.PreviewStoreSelection{{StoreID: 201, ShippingOptionHandle: oid(11).String()}},
 	})
 	if err != nil {
 		t.Fatalf("Preview(selected) error = %v", err)
 	}
-	if resSel.Stores[0].SelectedShippingOptionHandle != "11" || resSel.ShippingFeeTotal != 120 || resSel.PayableTotal != 620 {
+	if resSel.Stores[0].SelectedShippingOptionHandle != oid(11).String() || resSel.ShippingFeeTotal != 120 || resSel.PayableTotal != 620 {
 		t.Fatalf("Preview(selected) = %+v", resSel)
 	}
 }
@@ -412,7 +412,7 @@ func TestConfirmCheckoutPrechecksRejectSelfBuyPriceChangeAndUncoveredCalendar(t 
 			ReceiverPhone:  "0912345678",
 			Destination:    validTWDest(),
 			StoreSelections: []model.ConfirmStoreSelection{{
-				StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+				StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 			}},
 		}
 	}
@@ -470,7 +470,7 @@ func TestConfirmCheckoutPreTxReplayAndKeyReuse(t *testing.T) {
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 		}},
 	}
 	normIn, _, _, err := normalizeAndValidateConfirm(uitext.ZhTW, in)
@@ -532,7 +532,7 @@ func TestConfirmCheckoutInTxRaceReplayAndKeyReuse(t *testing.T) {
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 		}},
 	}
 	normIn, _, _, _ := normalizeAndValidateConfirm(uitext.ZhTW, in)
@@ -609,7 +609,7 @@ func TestConfirmCheckoutAllowsBuyingExactRemainingStock(t *testing.T) {
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "注意易碎",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "注意易碎",
 		}},
 	})
 	if err != nil {
@@ -658,7 +658,7 @@ func TestConfirmCheckoutLocksOpenStoresBeforeDeductingStock(t *testing.T) {
 				ReceiverPhone:  "0912345678",
 				Destination:    validTWDest(),
 				StoreSelections: []model.ConfirmStoreSelection{{
-					StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+					StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 				}},
 			})
 			if reasonOf(err) != tc.reason || (tc.lockErr == nil) != (err == nil) {
@@ -692,7 +692,7 @@ func TestConfirmCheckoutZeroYuanOrderBecomesPaidWithHandlingDueAndEvent(t *testi
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 		}},
 	})
 	if err != nil {
@@ -725,7 +725,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 		}},
 	}
 
@@ -854,7 +854,7 @@ func TestRequestHashDeterminismAndSensitivity(t *testing.T) {
 		ReceiverPhone: "0912345678",
 		Destination:   dest,
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "請放警衛室",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "請放警衛室",
 		}},
 	}
 	in2 := in1
@@ -867,7 +867,7 @@ func TestRequestHashDeterminismAndSensitivity(t *testing.T) {
 	}
 	in3 := in1
 	in3.StoreSelections = []model.ConfirmStoreSelection{{
-		StoreID: 201, ShippingOptionHandle: "11", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "請放警衛室",
+		StoreID: 201, ShippingOptionHandle: oid(11).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD", BuyerNote: "請放警衛室",
 	}}
 	if hex.EncodeToString(hashConfirmRequest(in3)) == hex.EncodeToString(h1) {
 		t.Fatal("changing shipping_option_handle must change request_hash")
@@ -932,8 +932,8 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{
-			{StoreID: 202, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
-			{StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+			{StoreID: 202, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+			{StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
 		},
 	})
 	if err != nil {
@@ -996,8 +996,8 @@ func TestMultiStoreStoreVoucherOnlySetsVoucherOnMatchedStoreAndRejectsSelfBuyOnS
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{
-			{StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
-			{StoreID: 202, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+			{StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+			{StoreID: 202, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
 		},
 	}); err != nil {
 		t.Fatalf("Confirm() err = %v", err)
@@ -1019,7 +1019,7 @@ func TestConfirmCheckoutRejectsWhenCompletionDeadlineExceedsCalendar(t *testing.
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 		}},
 	}
 	quote := sampleShippingQuote()
@@ -1044,7 +1044,7 @@ func TestAKeyWhoseRequestHashWasRemovedIsAConflictAndCreatesNoOrder(t *testing.T
 		ReceiverPhone:  "0912345678",
 		Destination:    postaladdr.Address{RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: "63000030", Lines: []string{"信義路 1 號"}},
 		StoreSelections: []model.ConfirmStoreSelection{
-			{StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
+			{StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD"},
 		},
 	}
 	r := newFakeRepo()
@@ -1070,7 +1070,7 @@ func TestARestrictedBuyerCanReplayACheckoutButNotStartOne(t *testing.T) {
 		ReceiverPhone:  "0912345678",
 		Destination:    validTWDest(),
 		StoreSelections: []model.ConfirmStoreSelection{{
-			StoreID: 201, ShippingOptionHandle: "10", ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
+			StoreID: 201, ShippingOptionHandle: oid(10).String(), ExpectedShippingFee: 80, ExpectedShippingCurrency: "TWD",
 		}},
 	}
 	normIn, _, _, err := normalizeAndValidateConfirm(uitext.ZhTW, in)
@@ -1100,3 +1100,5 @@ func TestARestrictedBuyerCanReplayACheckoutButNotStartOne(t *testing.T) {
 		t.Fatalf("被拒的下單扣了 %d 次庫存、寫了 %d 張訂單", cat.deductCalls, len(r.insertedOrders))
 	}
 }
+
+func oid(n int) uuid.UUID { return uuid.UUID{6: 0x70, 8: 0x80, 15: byte(n)} }

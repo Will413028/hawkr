@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -115,7 +114,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shippings := shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: clock})
+	shippings := shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: clock, NewID: uuid.NewV7})
 	queue, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +246,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 	if err != nil || len(opts) == 0 {
 		t.Fatal(err)
 	}
-	return storeID, p.Skus[0].ID, strconv.FormatInt(opts[0].ID, 10)
+	return storeID, p.Skus[0].ID, opts[0].ID.String()
 }
 
 func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID, discount, threshold int64) uuid.UUID {
@@ -356,7 +355,7 @@ func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID int64, optHandl
 	if err != nil || len(profs) == 0 {
 		t.Fatalf("ShippingProfiles(%d): profs=%v err=%v", storeID, profs, err)
 	}
-	optID, err := strconv.ParseInt(optHandle, 10, 64)
+	optID, err := uuid.Parse(optHandle)
 	if err != nil {
 		t.Fatal(err)
 	}

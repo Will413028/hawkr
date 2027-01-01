@@ -1,6 +1,8 @@
 package shipprofile
 
 import (
+	"uuid"
+
 	"context"
 	"fmt"
 	"strings"
@@ -97,7 +99,7 @@ func validateZone(l uitext.Locale, c *collector, i int, z zone.Zone, currency st
 	if len(z.Rates) < 1 || len(z.Rates) > model.MaxRatesPerZone {
 		c.add(at("Rates"), shippingtext.ShippingFeeRatesRequired(l))
 	}
-	seen := map[int64]bool{}
+	seen := map[uuid.UUID]bool{}
 	for j, r := range z.Rates {
 		if seen[r.OptionID] {
 			c.add(fmt.Sprintf("Zones[%d].Rates[%d].OptionID", i, j), shippingtext.ShippingFeeRatesRequired(l))
@@ -109,7 +111,7 @@ func validateZone(l uitext.Locale, c *collector, i int, z zone.Zone, currency st
 
 func validateRate(l uitext.Locale, c *collector, i, j int, r zone.Rate, currency string) {
 	at := func(field string) string { return fmt.Sprintf("Zones[%d].Rates[%d].%s", i, j, field) }
-	if r.OptionID <= 0 {
+	if r.OptionID == uuid.Nil() {
 		c.add(at("OptionID"), shippingtext.ShippingFeeOptionUnknown(l))
 	}
 	if r.TransitDaysMin < model.MinTransitDays || r.TransitDaysMax > model.MaxTransitDays || r.TransitDaysMax < r.TransitDaysMin {

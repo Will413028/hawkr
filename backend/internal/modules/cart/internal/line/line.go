@@ -179,12 +179,12 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 	})
 }
 
-func parseHandle(ctx context.Context, handle string) (*int64, error) {
+func parseHandle(ctx context.Context, handle string) (*uuid.UUID, error) {
 	if handle == shipping.CombinedOptionHandle {
 		return nil, nil
 	}
-	id, err := strconv.ParseInt(handle, 10, 64)
-	if err != nil || id < 1 || strconv.FormatInt(id, 10) != handle {
+	id, err := uuid.Parse(handle)
+	if err != nil || id == uuid.Nil() || id.String() != handle {
 		return nil, apperr.ForUser(apperr.KindInvalidInput, text.CartShippingOptionInvalid(uitext.LocaleFrom(ctx))).On("option_handle")
 	}
 	return &id, nil

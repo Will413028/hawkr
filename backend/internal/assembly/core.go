@@ -85,7 +85,7 @@ func NewCore(r CoreResources) Core {
 		Payment: c.Payment, Registry: seller.NewRegistry(r.Registry), Now: now, Logger: log,
 		Audit: c.Audit,
 	})
-	c.Shipping = shipping.New(shipping.Deps{DB: d, Events: bus, Stores: c.Seller, Now: now})
+	c.Shipping = shipping.New(shipping.Deps{DB: d, Events: bus, Stores: c.Seller, Now: now, NewID: uuid.NewV7})
 	c.RepostQueue = moderation.NewRepostQueue(queue)
 	c.Catalog = catalog.New(catalog.Deps{
 		Preservation: c.Preservation,

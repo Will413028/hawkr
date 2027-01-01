@@ -63,7 +63,7 @@ func parcelCase(of func(parcel) string, call func(w *world, who parcel, id strin
 	return func(t *testing.T, w *world) probe {
 		a, b := w.parcel(t), w.parcel(t)
 		return probe{
-			target: of(a), absent: missingNumber,
+			target: of(a), absent: newUUID(),
 			as: func(_ *testing.T, sent string) (proto.Message, error) { return call(w, b, sent, a) },
 			owner: func(t *testing.T) {
 				_, err := call(w, a, of(a), a)
@@ -116,7 +116,7 @@ func sellerShippingCases() map[string]caseSetup {
 			}
 			target := fmt.Sprint(spare.ID)
 			return probe{
-				target: target, absent: missingNumber,
+				target: target, absent: newUUID(),
 				as: func(_ *testing.T, sent string) (proto.Message, error) { return del(b.merchant, sent) },
 				owner: func(t *testing.T) {
 					_, err := del(a.merchant, target)

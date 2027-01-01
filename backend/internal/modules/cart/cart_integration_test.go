@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -196,7 +197,7 @@ func setup(t *testing.T) *fixture {
 		catalog: &fakeCatalog{skus: map[uuid.UUID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
 			own:  map[int64][]int64{accountA: {storeOwn}},
-			fees: map[int64][]fakeOption{storeX: {{handle: "4", name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
+			fees: map[int64][]fakeOption{storeX: {{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
 		},
 		buyers: &fakeBuyers{defaults: map[int64]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[int64]int64{}, closed: map[int64]bool{}},
 		jobs:   &recorder{},
@@ -962,8 +963,8 @@ func TestSetQuantityFailsWhenTheLinesSkuIsUnknownToCatalog(t *testing.T) {
 
 func (f *fixture) twoOptions() {
 	f.stores.fees[storeX] = []fakeOption{
-		{handle: "4", name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
-		{handle: "6", name: "快遞", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 150}},
+		{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: handleOf(6), name: "快遞", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 150}},
 	}
 }
 
@@ -986,17 +987,17 @@ func TestShippingSelectionDefaultsToTheCheapestOptionAndIsPersisted(t *testing.T
 	f.add(ownerA, sku, 1)
 	selected := []uuid.UUID{sku}
 	p := f.previewOf(buyerA, selected)
-	if p.SelectedHandle != "4" || p.Fee != 60 || p.SelectionChanged || len(p.Options) != 2 || p.Options[1].Handle != "6" || p.Options[1].Fee != 150 {
+	if p.SelectedHandle != handleOf(4) || p.Fee != 60 || p.SelectionChanged || len(p.Options) != 2 || p.Options[1].Handle != handleOf(6) || p.Options[1].Fee != 150 {
 		t.Fatalf("預設選最便宜且不標示變更：%+v", p)
 	}
-	c, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, "6", selected)
+	c, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := *c.Groups[0].ShippingFee; got.SelectedHandle != "6" || got.Fee != 150 || got.SelectionChanged {
+	if got := *c.Groups[0].ShippingFee; got.SelectedHandle != handleOf(6) || got.Fee != 150 || got.SelectionChanged {
 		t.Fatalf("選擇後回傳的購物車：%+v", got)
 	}
-	if again := f.previewOf(buyerA, selected); again.SelectedHandle != "6" || again.Fee != 150 {
+	if again := f.previewOf(buyerA, selected); again.SelectedHandle != handleOf(6) || again.Fee != 150 {
 		t.Fatalf("選擇存在購物車，重新讀取仍記得：%+v", again)
 	}
 }
@@ -1007,19 +1008,19 @@ func TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappear
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
 	selected := []uuid.UUID{sku}
-	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, "6", selected); err != nil {
+	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected); err != nil {
 		t.Fatal(err)
 	}
 	f.stores.fees[storeX] = f.stores.fees[storeX][:1]
 	p := f.previewOf(buyerA, selected)
-	if p.SelectedHandle != "4" || p.Fee != 60 || !p.SelectionChanged {
+	if p.SelectedHandle != handleOf(4) || p.Fee != 60 || !p.SelectionChanged {
 		t.Fatalf("選項消失要退回最便宜並標示：%+v", p)
 	}
 	f.stores.fees[storeX] = []fakeOption{
-		{handle: "4", name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 500}},
-		{handle: "7", name: "超商", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 90}},
+		{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 500}},
+		{handle: handleOf(7), name: "超商", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 90}},
 	}
-	if p := f.previewOf(buyerA, selected); p.SelectedHandle != "7" || p.Fee != 90 || !p.SelectionChanged {
+	if p := f.previewOf(buyerA, selected); p.SelectedHandle != handleOf(7) || p.Fee != 90 || !p.SelectionChanged {
 		t.Fatalf("退回的是現在最便宜的，不是舊的預設：%+v", p)
 	}
 }
@@ -1033,19 +1034,19 @@ func TestShippingSelectionCanBeTheCombinedHandleAndTiesPickTheFirstOption(t *tes
 	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, shipping.CombinedOptionHandle, selected); err != nil {
 		t.Fatal(err)
 	}
-	var option *int64
+	var option *uuid.UUID
 	var rows int
-	if err := f.db.Pool().QueryRow(context.Background(), "SELECT count(*), max(option_id) FROM cart.cart_shipping_selections WHERE buyer_id = $1", buyerA).Scan(&rows, &option); err != nil || rows != 1 || option != nil {
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT count(*), (array_agg(option_id))[1] FROM cart.cart_shipping_selections WHERE buyer_id = $1", buyerA).Scan(&rows, &option); err != nil || rows != 1 || option != nil {
 		t.Fatalf("合成選項存成 NULL：rows=%d option=%v err=%v", rows, option, err)
 	}
 	if p := f.previewOf(buyerA, selected); p.SelectedHandle != shipping.CombinedOptionHandle || p.SelectionChanged {
 		t.Fatalf("preview = %+v", p)
 	}
 	f.stores.fees[storeX] = []fakeOption{
-		{handle: "4", name: "甲", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
-		{handle: "6", name: "乙", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: handleOf(4), name: "甲", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
+		{handle: handleOf(6), name: "乙", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60}},
 	}
-	if p := f.previewOf(buyerA, selected); p.SelectedHandle != "4" || !p.SelectionChanged {
+	if p := f.previewOf(buyerA, selected); p.SelectedHandle != handleOf(4) || !p.SelectionChanged {
 		t.Fatalf("合成選項不再成立，同價時取第一個：%+v", p)
 	}
 }
@@ -1057,15 +1058,15 @@ func TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart(t *testi
 	f.add(ownerA, sku, 1)
 	selected := []uuid.UUID{sku}
 	ctx := context.Background()
-	for _, handle := range []string{"", "abc", "0", "-3", "06", "4.0"} {
+	for _, handle := range []string{"", "abc", "0", "4", uuid.Nil().String(), strings.ToUpper(handleOf(4)), "{" + handleOf(4) + "}"} {
 		_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handle, selected)
 		wantErr(t, err, apperr.KindInvalidInput, apperr.Reason{})
 	}
-	_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, "99", selected)
+	_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handleOf(99), selected)
 	wantErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
-	_, err = f.m.SetShippingSelection(ctx, buyerA, storeX+1000, "4", selected)
+	_, err = f.m.SetShippingSelection(ctx, buyerA, storeX+1000, handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
-	_, err = f.m.SetShippingSelection(ctx, buyerA+1, storeX, "4", selected)
+	_, err = f.m.SetShippingSelection(ctx, buyerA+1, storeX, handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 	var rows int
 	if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM cart.cart_shipping_selections").Scan(&rows); err != nil || rows != 0 {
@@ -1081,11 +1082,11 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	other := cart.Owner{BuyerID: buyerA + 1, AccountID: accountA + 1}
 	f.add(other, sku, 1)
 	selected := []uuid.UUID{sku}
-	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, "6", selected); err != nil {
+	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected); err != nil {
 		t.Fatal(err)
 	}
 	f.buyers.defaults[other.BuyerID] = *townAddress("63000010")
-	if p := f.previewOf(other.BuyerID, selected); p.SelectedHandle != "4" {
+	if p := f.previewOf(other.BuyerID, selected); p.SelectedHandle != handleOf(4) {
 		t.Fatalf("別的買家不受影響：%+v", p)
 	}
 	if err := f.m.Purge(context.Background(), buyerA); err != nil {
@@ -1100,3 +1101,5 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 func noStoreAccount(_ context.Context, storeID int64) (int64, error) {
 	return 0, fmt.Errorf("cart 不查店家帳號，卻查了 %d", storeID)
 }
+
+func handleOf(n int) string { return uuid.UUID{0: 0xab, 6: 0x70, 8: 0x80, 15: byte(n)}.String() }

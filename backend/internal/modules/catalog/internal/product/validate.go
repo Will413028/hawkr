@@ -22,7 +22,7 @@ type prepared struct {
 	skus       []model.SkuInput
 	tags       []hashtag.Tag
 	lowStock   *int32
-	profileID  *int64
+	profileID  *uuid.UUID
 	confirmed  map[uuid.UUID]bool
 }
 
@@ -46,7 +46,7 @@ func prepare(in model.ProductInput) (prepared, error) {
 		p.lowStock = t
 	}
 	if id := in.ShippingProfileID; id != nil {
-		if *id <= 0 {
+		if *id == uuid.Nil() {
 			return p, model.Invalid("ShippingProfileID", model.ReasonInvalid)
 		}
 		p.profileID = id

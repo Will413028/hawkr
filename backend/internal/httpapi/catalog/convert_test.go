@@ -20,7 +20,7 @@ import (
 func fullProduct(status catalog.ProductStatus) catalog.Product {
 	first := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
 	cmp := int64(150)
-	low, profile := int32(7), int64(42)
+	low, profile := int32(7), uuid.UUID{42}
 	asset := uuid.UUID{9}
 	return catalog.Product{
 		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
@@ -219,7 +219,7 @@ func TestSellerProductMapsEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireAllSet(t, "SellerProduct", got)
-	if got.GetEtag() != catalog.Etag(13) || got.GetStatus() != pb.ProductStatus_PRODUCT_STATUS_ARCHIVED || got.GetLowStockThreshold() != 7 || got.GetShippingProfileId() != "42" {
+	if got.GetEtag() != catalog.Etag(13) || got.GetStatus() != pb.ProductStatus_PRODUCT_STATUS_ARCHIVED || got.GetLowStockThreshold() != 7 || got.GetShippingProfileId() != (uuid.UUID{42}).String() {
 		t.Fatalf("etag/狀態/門檻/設定檔 = %q %v %d %q", got.GetEtag(), got.GetStatus(), got.GetLowStockThreshold(), got.GetShippingProfileId())
 	}
 	if got.GetGallery()[0].GetAssetId() != (uuid.UUID{8}).String() || got.GetDescription()[1].GetImage().GetAssetId() != (uuid.UUID{9}).String() {
@@ -273,7 +273,7 @@ func TestAdminProductMapsEveryField(t *testing.T) {
 func TestToInputCarriesEveryField(t *testing.T) {
 	t.Parallel()
 	low, cmp := int32(7), int64(150)
-	profileID := "42"
+	profileID := uuid.UUID{6: 0x70, 8: 0x80, 15: 42}.String()
 	asset := uuid.UUID{9}
 	in, err := toInput(context.Background(), &pb.ProductInput{
 		Title: "山藥", CategoryId: uuid.UUID{2}.String(), HashtagInputs: []string{"#tea"}, LowStockThreshold: &low, ShippingProfileId: &profileID,
@@ -291,7 +291,7 @@ func TestToInputCarriesEveryField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in.Title != "山藥" || in.CategoryID != (uuid.UUID{2}) || in.Hashtags[0] != "#tea" || *in.LowStockThreshold != 7 || in.ShippingProfileID == nil || *in.ShippingProfileID != 42 {
+	if in.Title != "山藥" || in.CategoryID != (uuid.UUID{2}) || in.Hashtags[0] != "#tea" || *in.LowStockThreshold != 7 || in.ShippingProfileID == nil || in.ShippingProfileID.String() != profileID {
 		t.Fatalf("純量欄位 = %+v", in)
 	}
 	if in.Gallery[0].Token != "tok" || in.Gallery[0].Alt != "a" || in.Gallery[1].AssetID != asset || (in.Gallery[2] != catalog.Image{}) {

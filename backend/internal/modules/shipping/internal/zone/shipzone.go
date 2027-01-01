@@ -1,6 +1,8 @@
 package zone
 
 import (
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
@@ -19,7 +21,7 @@ type Member struct {
 }
 
 type Rate struct {
-	OptionID              int64
+	OptionID              uuid.UUID
 	Kind                  RateKind
 	Currency              string
 	Amount                int64
@@ -30,7 +32,7 @@ type Rate struct {
 }
 
 type Zone struct {
-	ID            int64
+	ID            uuid.UUID
 	Name          string
 	IsRestOfWorld bool
 	Members       []Member
@@ -38,7 +40,7 @@ type Zone struct {
 }
 
 type Profile struct {
-	ID           int64
+	ID           uuid.UUID
 	StoreID      int64
 	Name         string
 	IsDefault    bool

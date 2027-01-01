@@ -76,7 +76,7 @@ func New(c Config) (Modules, error) {
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
 		Registry: registry, Now: c.Now, Logger: c.Logger,
 	})
-	shippings := shipping.New(shipping.Deps{DB: c.DB, Events: c.Events, Stores: sellers, Now: c.Now})
+	shippings := shipping.New(shipping.Deps{DB: c.DB, Events: c.Events, Stores: sellers, Now: c.Now, NewID: uuid.NewV7})
 	events.SubscribeNamed(c.Events, seller.StoreOpenedShippingSubscriber, shippings.OnStoreOpened)
 	sellerfixture.FillStoreSubscribers(c.Events)
 	events.SubscribeNamed(c.Events, catalog.ContentSubscriber, func(context.Context, catalog.ProductContentChanged) error { return nil })

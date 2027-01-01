@@ -35,6 +35,7 @@ func DefaultShippingOptionName(locale uitext.Locale) string {
 
 type ShippingProfile struct {
 	zone.Profile
+	Position  int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -43,12 +44,12 @@ const ShippingProfileCatalogSubscriber = "catalog.shipping_profile_deleted"
 
 type ShippingProfileDeleted struct {
 	StoreID   int64
-	ProfileID int64
+	ProfileID uuid.UUID
 }
 
 type ShippingProfileInput struct {
 	StoreID         int64
-	ProfileID       int64
+	ProfileID       uuid.UUID
 	ExpectedVersion int64
 	Name            string
 	IsDefault       bool
@@ -57,7 +58,7 @@ type ShippingProfileInput struct {
 }
 
 type ShippingOption struct {
-	ID        int64
+	ID        uuid.UUID
 	StoreID   int64
 	Name      string
 	Version   int64
@@ -68,24 +69,24 @@ type ShippingOption struct {
 
 type ShippingOptionInput struct {
 	StoreID         int64
-	OptionID        int64
+	OptionID        uuid.UUID
 	ExpectedVersion int64
 	Name            string
 }
 
 type QuoteLine struct {
 	ProductID         uuid.UUID
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	Quantity          int32
 	Subtotal          int64
 }
 
 type ProfileQuote struct {
-	ProfileID             int64
+	ProfileID             uuid.UUID
 	ProfileVersion        int64
 	ZoneName              string
 	IsRestOfWorld         bool
-	OptionID              int64
+	OptionID              uuid.UUID
 	OptionName            string
 	Kind                  zone.RateKind
 	Fee                   int64
@@ -98,7 +99,7 @@ type ProfileQuote struct {
 
 type OptionQuote struct {
 	Handle   string
-	OptionID int64
+	OptionID uuid.UUID
 	Combined bool
 	Name     string
 	Fee      int64
@@ -137,6 +138,15 @@ func QuoteRate(locale uitext.Locale, rate zone.Rate, quantity int32, subtotal in
 	}
 	remaining := threshold - subtotal
 	return RateQuote{Fee: fee, FreeShippingRemaining: &remaining}, nil
+}
+
+func Present(ids ...uuid.UUID) error {
+	for _, id := range ids {
+		if id == uuid.Nil() {
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID is required")
+		}
+	}
+	return nil
 }
 
 func Positive(ids ...int64) error {

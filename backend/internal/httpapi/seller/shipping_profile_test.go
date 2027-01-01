@@ -1,6 +1,8 @@
 package seller
 
 import (
+	"uuid"
+
 	"context"
 	"log/slog"
 	"slices"
@@ -18,18 +20,24 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
+type idCall struct {
+	storeID int64
+	id      uuid.UUID
+	version int64
+}
+
 type fakeShippingProfileModule struct {
 	Module
 	Shipping
 	profiles []modshipping.ShippingProfile
-	usage    map[int64]int64
+	usage    map[uuid.UUID]int64
 	saved    modshipping.ShippingProfileInput
 	saves    int
 	creates  int
-	deleted  [3]int64
+	deleted  idCall
 	options  []modshipping.ShippingOption
 	optionIn modshipping.ShippingOptionInput
-	optDel   [3]int64
+	optDel   idCall
 }
 
 func (f *fakeShippingProfileModule) ShippingOptions(context.Context, int64) ([]modshipping.ShippingOption, error) {
@@ -38,7 +46,7 @@ func (f *fakeShippingProfileModule) ShippingOptions(context.Context, int64) ([]m
 
 func (f *fakeShippingProfileModule) CreateShippingOption(_ context.Context, in modshipping.ShippingOptionInput) (modshipping.ShippingOption, error) {
 	f.optionIn = in
-	return modshipping.ShippingOption{ID: 5, StoreID: in.StoreID, Name: in.Name, Version: 1}, nil
+	return modshipping.ShippingOption{ID: oid(5), StoreID: in.StoreID, Name: in.Name, Version: 1}, nil
 }
 
 func (f *fakeShippingProfileModule) UpdateShippingOption(_ context.Context, in modshipping.ShippingOptionInput) (modshipping.ShippingOption, error) {
@@ -46,8 +54,8 @@ func (f *fakeShippingProfileModule) UpdateShippingOption(_ context.Context, in m
 	return modshipping.ShippingOption{ID: in.OptionID, StoreID: in.StoreID, Name: in.Name, Version: in.ExpectedVersion + 1, ZoneCount: 2}, nil
 }
 
-func (f *fakeShippingProfileModule) DeleteShippingOption(_ context.Context, storeID, id, version int64) error {
-	f.optDel = [3]int64{storeID, id, version}
+func (f *fakeShippingProfileModule) DeleteShippingOption(_ context.Context, storeID int64, id uuid.UUID, version int64) error {
+	f.optDel = idCall{storeID, id, version}
 	return nil
 }
 
@@ -55,7 +63,7 @@ func (f *fakeShippingProfileModule) ShippingProfiles(context.Context, int64) ([]
 	return f.profiles, nil
 }
 
-func (f *fakeShippingProfileModule) ShippingProfile(_ context.Context, _, id int64) (modshipping.ShippingProfile, error) {
+func (f *fakeShippingProfileModule) ShippingProfile(_ context.Context, _ int64, id uuid.UUID) (modshipping.ShippingProfile, error) {
 	for _, p := range f.profiles {
 		if p.ID == id {
 			return p, nil
@@ -64,7 +72,7 @@ func (f *fakeShippingProfileModule) ShippingProfile(_ context.Context, _, id int
 	return modshipping.ShippingProfile{}, apperr.DeveloperOnly(apperr.KindNotFound, "missing")
 }
 
-func (f *fakeShippingProfileModule) ShippingProfileUsage(context.Context, int64) (map[int64]int64, error) {
+func (f *fakeShippingProfileModule) ShippingProfileUsage(context.Context, int64) (map[uuid.UUID]int64, error) {
 	return f.usage, nil
 }
 
@@ -77,11 +85,11 @@ func (f *fakeShippingProfileModule) UpdateShippingProfile(_ context.Context, in 
 	f.saved = in
 	f.saves++
 	at := time.Date(2026, 12, 19, 1, 0, 0, 0, time.UTC)
-	return modshipping.ShippingProfile{Profile: modshipping.Profile{ID: 9, StoreID: in.StoreID, Name: in.Name, IsDefault: in.IsDefault, HandlingDays: in.HandlingDays, Version: in.ExpectedVersion + 1, Zones: in.Zones}, CreatedAt: at, UpdatedAt: at}, nil
+	return modshipping.ShippingProfile{Profile: modshipping.Profile{ID: oid(9), StoreID: in.StoreID, Name: in.Name, IsDefault: in.IsDefault, HandlingDays: in.HandlingDays, Version: in.ExpectedVersion + 1, Zones: in.Zones}, CreatedAt: at, UpdatedAt: at}, nil
 }
 
-func (f *fakeShippingProfileModule) DeleteShippingProfile(_ context.Context, storeID, id, version int64) error {
-	f.deleted = [3]int64{storeID, id, version}
+func (f *fakeShippingProfileModule) DeleteShippingProfile(_ context.Context, storeID int64, id uuid.UUID, version int64) error {
+	f.deleted = idCall{storeID, id, version}
 	return nil
 }
 
@@ -104,10 +112,10 @@ func validProfileMsg() *pb.ShippingProfile {
 			Members: []*pb.ShippingZoneMember{{RegionCode: "TW"}, {RegionCode: "TW", AdministrativeArea: "10016"}},
 			Rates: []*pb.ShippingRate{
 				{
-					OptionId: "4", Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_PER_ITEM, Amount: twd(60),
+					OptionId: oid(4).String(), Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_PER_ITEM, Amount: twd(60),
 					AdditionalItemAmount: twd(20), FreeShippingThreshold: twd(500), TransitDaysMin: 1, TransitDaysMax: 3,
 				},
-				{OptionId: "6", Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT, Amount: twd(150), TransitDaysMin: 1, TransitDaysMax: 1},
+				{OptionId: oid(6).String(), Kind: pb.ShippingRateKind_SHIPPING_RATE_KIND_FLAT, Amount: twd(150), TransitDaysMin: 1, TransitDaysMax: 1},
 			},
 		}},
 	}
@@ -136,13 +144,13 @@ func TestUpdateMyShippingProfileMapsMoneyZonesAndTheActingStore(t *testing.T) {
 	m := &fakeShippingProfileModule{}
 	h := profileApp(t, m)
 	msg := validProfileMsg()
-	msg.ProfileId, msg.Etag = "9", "4"
+	msg.ProfileId, msg.Etag = oid(9).String(), "4"
 	resp, err := h.UpdateMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyShippingProfileRequest{Profile: msg}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	in := m.saved
-	if in.StoreID != 11 || in.ProfileID != 9 || in.ExpectedVersion != 4 || in.Name != "一般" || !in.IsDefault || in.HandlingDays != 2 || len(in.Zones) != 1 {
+	if in.StoreID != 11 || in.ProfileID != oid(9) || in.ExpectedVersion != 4 || in.Name != "一般" || !in.IsDefault || in.HandlingDays != 2 || len(in.Zones) != 1 {
 		t.Fatalf("saved = %+v", in)
 	}
 	z := in.Zones[0]
@@ -150,14 +158,14 @@ func TestUpdateMyShippingProfileMapsMoneyZonesAndTheActingStore(t *testing.T) {
 		t.Fatalf("zone = %+v", z)
 	}
 	r := z.Rates[0]
-	if r.OptionID != 4 || r.Kind != modshipping.RatePerItem || r.Currency != "TWD" || r.Amount != 60 || r.AdditionalItemAmount != 20 || r.FreeShippingThreshold == nil || *r.FreeShippingThreshold != 500 || r.TransitDaysMin != 1 || r.TransitDaysMax != 3 {
+	if r.OptionID != oid(4) || r.Kind != modshipping.RatePerItem || r.Currency != "TWD" || r.Amount != 60 || r.AdditionalItemAmount != 20 || r.FreeShippingThreshold == nil || *r.FreeShippingThreshold != 500 || r.TransitDaysMin != 1 || r.TransitDaysMax != 3 {
 		t.Fatalf("rate = %+v", r)
 	}
-	if second := z.Rates[1]; second.OptionID != 6 || second.Amount != 150 || second.TransitDaysMax != 1 {
+	if second := z.Rates[1]; second.OptionID != oid(6) || second.Amount != 150 || second.TransitDaysMax != 1 {
 		t.Fatalf("second rate = %+v", second)
 	}
 	out := resp.Msg.GetProfile()
-	if out.GetProfileId() != "9" || out.GetEtag() != "5" || out.GetHandlingDays() != 2 || out.GetZones()[0].GetRates()[0].GetOptionId() != "4" ||
+	if out.GetProfileId() != oid(9).String() || out.GetEtag() != "5" || out.GetHandlingDays() != 2 || out.GetZones()[0].GetRates()[0].GetOptionId() != oid(4).String() ||
 		out.GetZones()[0].GetRates()[0].GetFreeShippingThreshold().GetUnits() != 500 || out.GetZones()[0].GetRates()[0].GetAdditionalItemAmount().GetUnits() != 20 {
 		t.Fatalf("response = %+v", out)
 	}
@@ -165,7 +173,7 @@ func TestUpdateMyShippingProfileMapsMoneyZonesAndTheActingStore(t *testing.T) {
 
 func updatableProfileMsg() *pb.ShippingProfile {
 	msg := validProfileMsg()
-	msg.ProfileId, msg.Etag = "9", "4"
+	msg.ProfileId, msg.Etag = oid(9).String(), "4"
 	return msg
 }
 
@@ -216,11 +224,11 @@ func TestCreateMyShippingProfileIgnoresIdentityAndEtagAndUsesTheCreatePath(t *te
 	m := &fakeShippingProfileModule{}
 	h := profileApp(t, m)
 	msg := validProfileMsg()
-	msg.ProfileId, msg.Etag = "9", "4"
+	msg.ProfileId, msg.Etag = oid(9).String(), "4"
 	if _, err := h.CreateMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: msg})); err != nil {
 		t.Fatal(err)
 	}
-	if m.creates != 1 || m.saved.ProfileID != 0 || m.saved.ExpectedVersion != 0 || m.saved.StoreID != 11 {
+	if m.creates != 1 || m.saved.ProfileID != uuid.Nil() || m.saved.ExpectedVersion != 0 || m.saved.StoreID != 11 {
 		t.Fatalf("creates=%d saved=%+v", m.creates, m.saved)
 	}
 }
@@ -233,13 +241,13 @@ func TestShippingProfilePathsPointAtRequestFields(t *testing.T) {
 
 func TestListMyShippingProfilesCarriesProductCounts(t *testing.T) {
 	at := time.Date(2026, 12, 19, 1, 0, 0, 0, time.UTC)
-	rate := modshipping.Rate{OptionID: 4, Kind: modshipping.RateFlat, Currency: "TWD", Amount: 300, TransitDaysMin: 1, TransitDaysMax: 2}
+	rate := modshipping.Rate{OptionID: oid(4), Kind: modshipping.RateFlat, Currency: "TWD", Amount: 300, TransitDaysMin: 1, TransitDaysMax: 2}
 	m := &fakeShippingProfileModule{
 		profiles: []modshipping.ShippingProfile{
-			{Profile: modshipping.Profile{ID: 1, Name: "預設", IsDefault: true, Version: 2, Zones: []modshipping.Zone{{Name: "台灣", Rates: []modshipping.Rate{rate}}}}, CreatedAt: at, UpdatedAt: at},
-			{Profile: modshipping.Profile{ID: 2, Name: "大件", Version: 1, Zones: []modshipping.Zone{{Name: "台灣", Rates: []modshipping.Rate{rate}}}}, CreatedAt: at, UpdatedAt: at},
+			{Profile: modshipping.Profile{ID: oid(1), Name: "預設", IsDefault: true, Version: 2, Zones: []modshipping.Zone{{Name: "台灣", Rates: []modshipping.Rate{rate}}}}, CreatedAt: at, UpdatedAt: at},
+			{Profile: modshipping.Profile{ID: oid(2), Name: "大件", Version: 1, Zones: []modshipping.Zone{{Name: "台灣", Rates: []modshipping.Rate{rate}}}}, CreatedAt: at, UpdatedAt: at},
 		},
-		usage: map[int64]int64{2: 3},
+		usage: map[uuid.UUID]int64{oid(2): 3},
 	}
 	resp, err := profileApp(t, m).ListMyShippingProfiles(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyShippingProfilesRequest{}))
 	if err != nil {
@@ -256,8 +264,8 @@ func TestListMyShippingProfilesCarriesProductCounts(t *testing.T) {
 
 func TestDeleteMyShippingProfileSendsTheStoreAndVersion(t *testing.T) {
 	m := &fakeShippingProfileModule{}
-	_, err := profileApp(t, m).DeleteMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.DeleteMyShippingProfileRequest{ProfileId: "7", Etag: "3"}))
-	if err != nil || m.deleted != [3]int64{11, 7, 3} {
+	_, err := profileApp(t, m).DeleteMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.DeleteMyShippingProfileRequest{ProfileId: oid(7).String(), Etag: "3"}))
+	if err != nil || m.deleted != (idCall{11, oid(7), 3}) {
 		t.Fatalf("deleted = %v err=%v", m.deleted, err)
 	}
 }
@@ -293,25 +301,25 @@ func TestShippingOptionPathsPointAtRequestFields(t *testing.T) {
 }
 
 func TestShippingOptionHandlersMapIdentityEtagAndTheActingStore(t *testing.T) {
-	m := &fakeShippingProfileModule{options: []modshipping.ShippingOption{{ID: 4, StoreID: 11, Name: "標準運費", Version: 3, ZoneCount: 2}}}
+	m := &fakeShippingProfileModule{options: []modshipping.ShippingOption{{ID: oid(4), StoreID: 11, Name: "標準運費", Version: 3, ZoneCount: 2}}}
 	h := profileApp(t, m)
 	ctx := ctxWithStore(currentStore())
 	list, err := h.ListMyShippingOptions(ctx, connect.NewRequest(&pb.ListMyShippingOptionsRequest{}))
 	if err != nil || len(list.Msg.GetOptions()) != 1 {
 		t.Fatalf("list = %+v err=%v", list, err)
 	}
-	if o := list.Msg.GetOptions()[0]; o.GetOptionId() != "4" || o.GetEtag() != "3" || o.GetZoneCount() != 2 || o.GetName() != "標準運費" {
+	if o := list.Msg.GetOptions()[0]; o.GetOptionId() != oid(4).String() || o.GetEtag() != "3" || o.GetZoneCount() != 2 || o.GetName() != "標準運費" {
 		t.Fatalf("option = %+v", o)
 	}
-	created, err := h.CreateMyShippingOption(ctx, connect.NewRequest(&pb.CreateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: "9", Etag: "8", Name: "快遞"}}))
-	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: 11, Name: "快遞"}) || created.Msg.GetOption().GetOptionId() != "5" {
+	created, err := h.CreateMyShippingOption(ctx, connect.NewRequest(&pb.CreateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: oid(9).String(), Etag: "8", Name: "快遞"}}))
+	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: 11, Name: "快遞"}) || created.Msg.GetOption().GetOptionId() != oid(5).String() {
 		t.Fatalf("create in=%+v err=%v", m.optionIn, err)
 	}
-	updated, err := h.UpdateMyShippingOption(ctx, connect.NewRequest(&pb.UpdateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: "4", Etag: "3", Name: "改名"}}))
-	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: 11, OptionID: 4, ExpectedVersion: 3, Name: "改名"}) || updated.Msg.GetOption().GetEtag() != "4" {
+	updated, err := h.UpdateMyShippingOption(ctx, connect.NewRequest(&pb.UpdateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: oid(4).String(), Etag: "3", Name: "改名"}}))
+	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: 11, OptionID: oid(4), ExpectedVersion: 3, Name: "改名"}) || updated.Msg.GetOption().GetEtag() != "4" {
 		t.Fatalf("update in=%+v err=%v", m.optionIn, err)
 	}
-	if _, err := h.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: "4", Etag: "3"})); err != nil || m.optDel != [3]int64{11, 4, 3} {
+	if _, err := h.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: oid(4).String(), Etag: "3"})); err != nil || m.optDel != (idCall{11, oid(4), 3}) {
 		t.Fatalf("delete = %v err=%v", m.optDel, err)
 	}
 }
@@ -324,16 +332,18 @@ func TestShippingOptionHandlersRejectBadInputBeforeTheModule(t *testing.T) {
 		"沒有 option": nil,
 		"沒有 ID":     {Etag: "3", Name: "a"},
 		"壞的 ID":     {OptionId: "x", Etag: "3", Name: "a"},
-		"沒有 etag":   {OptionId: "4", Name: "a"},
+		"沒有 etag":   {OptionId: oid(4).String(), Name: "a"},
 	} {
 		if _, err := h.UpdateMyShippingOption(ctx, connect.NewRequest(&pb.UpdateMyShippingOptionRequest{Option: msg})); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err=%v", name, err)
 		}
 	}
-	if _, err := h.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: "4", Etag: "x"})); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := h.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: oid(4).String(), Etag: "x"})); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Errorf("壞的 etag：%v", err)
 	}
-	if m.optionIn != (modshipping.ShippingOptionInput{}) || m.optDel != [3]int64{} {
+	if m.optionIn != (modshipping.ShippingOptionInput{}) || m.optDel != (idCall{}) {
 		t.Fatalf("不合法的請求送到了模組：%+v %v", m.optionIn, m.optDel)
 	}
 }
+
+func oid(n int) uuid.UUID { return uuid.UUID{6: 0x70, 8: 0x80, 15: byte(n)} }

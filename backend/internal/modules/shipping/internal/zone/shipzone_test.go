@@ -1,6 +1,8 @@
 package zone
 
 import (
+	"uuid"
+
 	"errors"
 	"testing"
 
@@ -11,22 +13,22 @@ import (
 
 func notServedProfile() Profile {
 	return Profile{Zones: []Zone{
-		{ID: 1, Name: "本島", Members: []Member{{RegionCode: "TW"}}},
-		{ID: 2, Name: "離島", Members: []Member{{RegionCode: "TW", AdministrativeArea: "10016"}, {RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"}}},
-		{ID: 3, Name: "日本", Members: []Member{{RegionCode: "JP"}}},
+		{ID: oid(1), Name: "本島", Members: []Member{{RegionCode: "TW"}}},
+		{ID: oid(2), Name: "離島", Members: []Member{{RegionCode: "TW", AdministrativeArea: "10016"}, {RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"}}},
+		{ID: oid(3), Name: "日本", Members: []Member{{RegionCode: "JP"}}},
 	}}
 }
 
 func TestResolvePicksTheZoneOfTheAddress(t *testing.T) {
 	p := Profile{Zones: []Zone{
-		{ID: 1, Name: "澎湖與蘭嶼", Members: []Member{{RegionCode: "TW", AdministrativeArea: "10016"}, {RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"}}},
-		{ID: 2, Name: "日本", Members: []Member{{RegionCode: "JP"}}},
-		{ID: 3, Name: "台灣其他", Members: []Member{{RegionCode: "TW", AdministrativeArea: "63000"}}},
+		{ID: oid(1), Name: "澎湖與蘭嶼", Members: []Member{{RegionCode: "TW", AdministrativeArea: "10016"}, {RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"}}},
+		{ID: oid(2), Name: "日本", Members: []Member{{RegionCode: "JP"}}},
+		{ID: oid(3), Name: "台灣其他", Members: []Member{{RegionCode: "TW", AdministrativeArea: "63000"}}},
 	}}
 	for _, c := range []struct {
 		name string
 		dest postaladdr.Address
-		want int64
+		want int
 	}{
 		{"縣市成員命中澎湖縣", postaladdr.Address{RegionCode: "TW", AdministrativeArea: "10016", Locality: "10016010"}, 1},
 		{"鄉鎮成員命中蘭嶼", postaladdr.Address{RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"}, 1},
@@ -38,7 +40,7 @@ func TestResolvePicksTheZoneOfTheAddress(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.ID != c.want {
+			if got.ID != oid(c.want) {
 				t.Fatalf("zone = %d，預期 %d", got.ID, c.want)
 			}
 		})
@@ -47,30 +49,30 @@ func TestResolvePicksTheZoneOfTheAddress(t *testing.T) {
 
 func TestResolveUsesTheLocalityLevelOfAMember(t *testing.T) {
 	p := Profile{Zones: []Zone{
-		{ID: 1, Name: "蘭嶼", Members: []Member{{RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"}}},
-		{ID: 2, Name: "其他", IsRestOfWorld: true},
+		{ID: oid(1), Name: "蘭嶼", Members: []Member{{RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"}}},
+		{ID: oid(2), Name: "其他", IsRestOfWorld: true},
 	}}
 	got, err := Resolve(p, postaladdr.Address{RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014160"})
-	if err != nil || got.ID != 1 {
+	if err != nil || got.ID != oid(1) {
 		t.Fatalf("蘭嶼：%+v %v", got, err)
 	}
 	got, err = Resolve(p, postaladdr.Address{RegionCode: "TW", AdministrativeArea: "10014", Locality: "10014010"})
-	if err != nil || got.ID != 2 {
+	if err != nil || got.ID != oid(2) {
 		t.Fatalf("同縣市的其他鄉鎮要落到其他地區：%+v %v", got, err)
 	}
 }
 
 func TestResolveFallsBackToRestOfWorldOnlyWhenNothingMatches(t *testing.T) {
 	p := Profile{Zones: []Zone{
-		{ID: 1, Name: "其他", IsRestOfWorld: true},
-		{ID: 2, Name: "台灣", Members: []Member{{RegionCode: "TW"}}},
+		{ID: oid(1), Name: "其他", IsRestOfWorld: true},
+		{ID: oid(2), Name: "台灣", Members: []Member{{RegionCode: "TW"}}},
 	}}
 	got, err := Resolve(p, postaladdr.Address{RegionCode: "TW"})
-	if err != nil || got.ID != 2 {
+	if err != nil || got.ID != oid(2) {
 		t.Fatalf("有成員命中時不能用其他地區：%+v %v", got, err)
 	}
 	got, err = Resolve(p, postaladdr.Address{RegionCode: "US"})
-	if err != nil || got.ID != 1 {
+	if err != nil || got.ID != oid(1) {
 		t.Fatalf("未命中要用其他地區：%+v %v", got, err)
 	}
 }
@@ -158,3 +160,5 @@ func TestTemplatesReturnsACopy(t *testing.T) {
 		t.Fatal("範本資料被呼叫端改到")
 	}
 }
+
+func oid(n int) uuid.UUID { return uuid.UUID{6: 0x70, 8: 0x80, 15: byte(n)} }

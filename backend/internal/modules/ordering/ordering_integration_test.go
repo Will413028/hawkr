@@ -274,7 +274,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				id, order_id, profile_id, profile_version, zone_name, is_rest_of_world,
 				option_id, option_name, rate_kind, fee, free_shipping_applied,
 				handling_days, transit_days_min, transit_days_max
-			) VALUES ($1, $2, 1, 1, '台灣本島', false, 1, '宅配', 'WEIGHT', 60, false, 2, 1, 3)`,
+			) VALUES ($1, $2, uuidv7(), 1, '台灣本島', false, uuidv7(), '宅配', 'WEIGHT', 60, false, 2, 1, 3)`,
 			mustUUID(t), orderID)
 		assertPgCode(t, err, "23514", "order_shipping_profiles_rate_kind_check")
 
@@ -283,7 +283,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				id, order_id, profile_id, profile_version, zone_name, is_rest_of_world,
 				option_id, option_name, rate_kind, fee, free_shipping_applied,
 				handling_days, transit_days_min, transit_days_max
-			) VALUES ($1, $2, 1, 1, '台灣本島', false, 1, '宅配', 'FLAT', 60, false, 2, 5, 3)`,
+			) VALUES ($1, $2, uuidv7(), 1, '台灣本島', false, uuidv7(), '宅配', 'FLAT', 60, false, 2, 5, 3)`,
 			mustUUID(t), orderID)
 		assertPgCode(t, err, "23514", "order_shipping_profiles_days_check")
 
@@ -293,7 +293,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 					id, order_id, profile_id, profile_version, zone_name, is_rest_of_world,
 					option_id, option_name, rate_kind, fee, free_shipping_applied,
 					handling_days, transit_days_min, transit_days_max
-				) VALUES ($1, $2, 1, 1, '台灣本島', false, 1, '宅配', 'FLAT', 60, false, 2, $3, $4)`,
+				) VALUES ($1, $2, uuidv7(), 1, '台灣本島', false, uuidv7(), '宅配', 'FLAT', 60, false, 2, $3, $4)`,
 				mustUUID(t), orderID, days[0], days[1])
 			assertPgCode(t, err, "23514", "order_shipping_profiles_days_check")
 		}

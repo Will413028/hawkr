@@ -161,11 +161,11 @@ type OrderingOrderRefund struct {
 type OrderingOrderShippingProfile struct {
 	ID                  uuid.UUID
 	OrderID             uuid.UUID
-	ProfileID           int64
+	ProfileID           uuid.UUID
 	ProfileVersion      int64
 	ZoneName            string
 	IsRestOfWorld       bool
-	OptionID            int64
+	OptionID            uuid.UUID
 	OptionName          string
 	RateKind            string
 	Fee                 int64

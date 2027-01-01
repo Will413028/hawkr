@@ -59,7 +59,7 @@ handler 在 `internal/httpapi/cart`，只做身分、ID 解析與畫面組裝；
 | `AddCartItem` | 不標：加總不是冪等，client 不自動重送 | 拒絕 | `AddItem` |
 | `UpdateCartItemQuantity` | `IDEMPOTENT` | 拒絕 | `SetItemQuantity` |
 | `RemoveCartItems` | `IDEMPOTENT` | 拒絕 | `RemoveItems`，`sku_ids` 1–100 個 |
-| `SetShippingSelection` | `IDEMPOTENT` | 拒絕 | `SetShippingSelection`，`store_id`、`option_handle`（`combined` 或十進位 `option_id`）必填，`selected_sku_ids` 同 `GetCart`（用來組出回傳的購物車與驗證選項）；購物車裡沒有該店回 `not_found`，handle 格式不對回 `invalid_argument`（欄位 `option_handle`），該店目前的報價選項裡沒有這個 handle 回 `failed_precondition`（沒有勾選該店商品、報價不存在時不驗證，只存）；回傳寫入後的整台購物車（`TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart`） |
+| `SetShippingSelection` | `IDEMPOTENT` | 拒絕 | `SetShippingSelection`，`store_id`、`option_handle`（`combined` 或 `option_id` 的 uuid 標準寫法）必填，`selected_sku_ids` 同 `GetCart`（用來組出回傳的購物車與驗證選項）；購物車裡沒有該店回 `not_found`，handle 格式不對回 `invalid_argument`（欄位 `option_handle`），該店目前的報價選項裡沒有這個 handle 回 `failed_precondition`（沒有勾選該店商品、報價不存在時不驗證，只存）；回傳寫入後的整台購物車（`TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart`） |
 
 清單上限以去重後的個數計（重複的 ID 視為一個）；請求清單上限不小於列數上限，滿車時能全選、一次清空（`limits_test.go`）。
 

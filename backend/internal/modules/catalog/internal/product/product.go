@@ -36,7 +36,7 @@ type Deps struct {
 	Media          model.Media
 	Events         *events.Bus
 	ShippingFeeSet func(context.Context, int64) (bool, error)
-	ProfileInStore func(context.Context, int64, int64) (bool, error)
+	ProfileInStore func(context.Context, int64, uuid.UUID) (bool, error)
 	RequireStore   func(context.Context, int64) error
 	StoreCurrency  func(context.Context, int64) (string, error)
 
@@ -651,7 +651,7 @@ func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uui
 	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w, StockChange: change}, actor)
 }
 
-func (s *Service) keptProfile(ctx context.Context, storeID int64, stored, sent *int64) (*int64, error) {
+func (s *Service) keptProfile(ctx context.Context, storeID int64, stored, sent *uuid.UUID) (*uuid.UUID, error) {
 	if sent == nil {
 		return nil, nil
 	}
@@ -665,7 +665,7 @@ func (s *Service) keptProfile(ctx context.Context, storeID int64, stored, sent *
 	return nil, model.Invalid("ShippingProfileID", model.ReasonUnknown)
 }
 
-func (s *Service) checkProfile(ctx context.Context, storeID int64, profileID *int64) error {
+func (s *Service) checkProfile(ctx context.Context, storeID int64, profileID *uuid.UUID) error {
 	if profileID == nil {
 		return nil
 	}
@@ -679,18 +679,18 @@ func (s *Service) checkProfile(ctx context.Context, storeID int64, profileID *in
 	return nil
 }
 
-func (s *Service) ProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {
+func (s *Service) ProfileUsage(ctx context.Context, storeID int64) (map[uuid.UUID]int64, error) {
 	rows, err := s.q(ctx).ShippingProfileUsage(ctx, storeID)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]int64, len(rows))
+	out := make(map[uuid.UUID]int64, len(rows))
 	for _, r := range rows {
 		out[r.ProfileID] = r.Products
 	}
 	return out, nil
 }
 
-func (s *Service) ReleaseProfile(ctx context.Context, storeID, profileID int64) error {
+func (s *Service) ReleaseProfile(ctx context.Context, storeID int64, profileID uuid.UUID) error {
 	return s.q(ctx).ReleaseShippingProfile(ctx, store.ReleaseShippingProfileParams{StoreID: storeID, ProfileID: &profileID})
 }

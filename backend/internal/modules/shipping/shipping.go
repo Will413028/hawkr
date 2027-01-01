@@ -5,6 +5,7 @@ import (
 	"embed"
 	"io/fs"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/devseed"
@@ -34,6 +35,7 @@ type Deps struct {
 	Events *events.Bus
 	Stores *seller.Module
 	Now    func() time.Time
+	NewID  func() uuid.UUID
 }
 
 type ports struct {
@@ -41,6 +43,7 @@ type ports struct {
 	Events *events.Bus
 	Stores shipprofile.Stores
 	Now    func() time.Time
+	NewID  func() uuid.UUID
 }
 
 type Module struct {
@@ -49,12 +52,12 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("shipping.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Stores": d.Stores == nil, "Now": d.Now == nil})
-	return newModule(ports{DB: d.DB, Events: d.Events, Stores: d.Stores, Now: d.Now})
+	required.Deps("shipping.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Stores": d.Stores == nil, "Now": d.Now == nil, "NewID": d.NewID == nil})
+	return newModule(ports{DB: d.DB, Events: d.Events, Stores: d.Stores, Now: d.Now, NewID: d.NewID})
 }
 
 func newModule(p ports) *Module {
-	return &Module{d: p, shipProfile: shipprofile.New(shipprofile.Deps{DB: p.DB, Events: p.Events, Stores: p.Stores, Now: p.Now})}
+	return &Module{d: p, shipProfile: shipprofile.New(shipprofile.Deps{DB: p.DB, Events: p.Events, Stores: p.Stores, Now: p.Now, NewID: p.NewID})}
 }
 
 const ShippingProfileCatalogSubscriber = model.ShippingProfileCatalogSubscriber
@@ -110,7 +113,7 @@ func (m *Module) ShippingProfiles(ctx context.Context, storeID int64) ([]Shippin
 	return m.shipProfile.List(ctx, storeID)
 }
 
-func (m *Module) ShippingProfile(ctx context.Context, storeID, profileID int64) (ShippingProfile, error) {
+func (m *Module) ShippingProfile(ctx context.Context, storeID int64, profileID uuid.UUID) (ShippingProfile, error) {
 	return m.shipProfile.Get(ctx, storeID, profileID)
 }
 
@@ -126,7 +129,7 @@ func (m *Module) UpdateShippingOption(ctx context.Context, in ShippingOptionInpu
 	return m.shipProfile.UpdateOption(ctx, in)
 }
 
-func (m *Module) DeleteShippingOption(ctx context.Context, storeID, optionID, expectedVersion int64) error {
+func (m *Module) DeleteShippingOption(ctx context.Context, storeID int64, optionID uuid.UUID, expectedVersion int64) error {
 	return m.shipProfile.DeleteOption(ctx, storeID, optionID, expectedVersion)
 }
 
@@ -134,7 +137,7 @@ func (m *Module) ShippingFeeConfigured(ctx context.Context, storeID int64) (bool
 	return m.shipProfile.Configured(ctx, storeID)
 }
 
-func (m *Module) ShippingProfileInStore(ctx context.Context, storeID, profileID int64) (bool, error) {
+func (m *Module) ShippingProfileInStore(ctx context.Context, storeID int64, profileID uuid.UUID) (bool, error) {
 	return m.shipProfile.InStore(ctx, storeID, profileID)
 }
 
@@ -146,7 +149,7 @@ func (m *Module) UpdateShippingProfile(ctx context.Context, in ShippingProfileIn
 	return m.shipProfile.Update(ctx, in)
 }
 
-func (m *Module) DeleteShippingProfile(ctx context.Context, storeID, profileID, expectedVersion int64) error {
+func (m *Module) DeleteShippingProfile(ctx context.Context, storeID int64, profileID uuid.UUID, expectedVersion int64) error {
 	return m.shipProfile.Delete(ctx, storeID, profileID, expectedVersion)
 }
 

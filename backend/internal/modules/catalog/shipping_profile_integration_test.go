@@ -3,6 +3,8 @@
 package catalog
 
 import (
+	"uuid"
+
 	"context"
 	"errors"
 	"testing"
@@ -16,13 +18,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
-func (f *productFixture) extraProfile(storeID int64, name string) int64 {
+func (f *productFixture) extraProfile(storeID int64, name string) uuid.UUID {
 	f.t.Helper()
 	sellers, err := sellerfixture.NewModule(f.d, f.clock)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	shippings := shipping.New(shipping.Deps{DB: f.d, Events: events.NewBus(), Stores: sellers, Now: f.clock})
+	shippings := shipping.New(shipping.Deps{DB: f.d, Events: events.NewBus(), Stores: sellers, Now: f.clock, NewID: uuid.NewV7})
 	optionID, err := shippingfixture.StandardOptionID(f.ct, shippings, storeID)
 	if err != nil {
 		f.t.Fatal(err)
@@ -78,7 +80,7 @@ func TestProductShippingProfileMustBelongToTheSameStore(t *testing.T) {
 	}
 }
 
-func withProfile(in ProductInput, id int64) ProductInput {
+func withProfile(in ProductInput, id uuid.UUID) ProductInput {
 	in.ShippingProfileID = &id
 	return in
 }
@@ -114,7 +116,7 @@ func TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	shippings := shipping.New(shipping.Deps{DB: f.d, Events: f.bus, Stores: sellers, Now: f.clock})
+	shippings := shipping.New(shipping.Deps{DB: f.d, Events: f.bus, Stores: sellers, Now: f.clock, NewID: uuid.NewV7})
 	events.SubscribeNamed(f.bus, shipping.ShippingProfileCatalogSubscriber, f.m.OnShippingProfileDeleted)
 	profiles, err := shippings.ShippingProfiles(f.ct, storeID)
 	if err != nil || len(profiles) != 1 || !profiles[0].IsDefault {
@@ -122,7 +124,7 @@ func TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference(t *tes
 	}
 	def := profiles[0]
 	gone := f.extraProfile(storeID, "大件")
-	never := gone + 1000
+	never := uuid.NewV7()
 
 	var p Product
 	if err := f.d.InTx(f.ct, func(txCtx context.Context) error {

@@ -496,7 +496,7 @@ UPDATE catalog.products SET deleted_at = sqlc.arg(now), updated_at = sqlc.arg(no
 SELECT DISTINCT asset_id FROM catalog.product_images WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]) ORDER BY asset_id;
 
 -- name: ShippingProfileUsage :many
-SELECT shipping_profile_id::bigint AS profile_id, count(*)::bigint AS products
+SELECT shipping_profile_id::uuid AS profile_id, count(*)::bigint AS products
 FROM catalog.products
 WHERE store_id = sqlc.arg(store_id) AND shipping_profile_id IS NOT NULL AND deleted_at IS NULL
 GROUP BY shipping_profile_id;

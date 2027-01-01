@@ -81,12 +81,12 @@
   - 消費端：`python3 scripts/check-doc-paths.py`；`rg --hidden -g '!.git' -n 'backend/monitoring|detailed-design|basic-design|quick-reference' . -g '!docs/adr/**' -g '!**/plans/**'`
   - 不能動：`backend/docs/modules/`、`runbooks/`、`postmortems/`、`monolith-development-guidelines.md`、`postgresql-design-guidelines-and-best-practices.md`；`backend/deploy/grafana`。
   - 驗收：`docs-disposition.csv` 沒有空格；文件路徑檢查通過；`make infra-up` 仍起得來 garage 與 otel-collector。
-- [ ] **4. 刪除 CodeMeta**（被擋於：步驟 2）
+- [x] **4. 刪除 CodeMeta**（被擋於：步驟 2）
   - 範圍：`inventory.csv` 步驟 4 的每一列。website 用到 CodeMeta 的貼文狀態與代購畫面改用 `api/` 的 enum，文字走 `@hawkr/ui-text`。
   - 消費端：`rg --hidden -g '!.git' -ln 'codemeta' -i . -g '!**/node_modules/**' -g '!docs/adr/**' -g '!**/plans/**'`
   - 不能動：畫面上的文字與狀態判斷。
   - 驗收：上面的搜尋只剩沿用盤點（`CARRYOVER.md`、`carryover/`）這類歷史紀錄；PayUni 殘留基準已 `--update`，repo hygiene 通過；website、admin 的測試與 `check-enum-text` 通過；既有的貼文狀態測試改用 proto enum 後斷言不變。
-- [ ] **5. 每個模組壓成一份 baseline migration**（被擋於：步驟 2；開工時沒有其他分支帶著新 migration）
+- [x] **5. 每個模組壓成一份 baseline migration**（被擋於：步驟 2；開工時沒有其他分支帶著新 migration）
   - 範圍：（新）`backend/scripts/rebaseline.sh <模組或平台套件>`：由 `schema.sql` 加 `objects.sql` 產生第一個檔；種子資料放第二個檔，來源逐檔判定是種子還是一次性搬資料，後者不留（`rg -l '^\s*INSERT' backend/internal/*/*/db/migrations`）。（改）31 個 `db/migrations` 目錄。（刪、改）`inventory.csv` 步驟 5 列的舊 migration 測試。（改）`backend/AGENTS.md` 的 migration 規則：第一次部署之前，改 schema 就重產 baseline；第一次部署之後只追加。
   - 消費端：`rg --hidden -g '!.git' -ln 'db/migrations|schema_migrations|atlas' backend scripts .github -g '!**/plans/**'`
   - 不能動：`schema.sql`、`objects.sql` 的內容；`platform.schema_migrations` 的格式；種子資料的內容。
@@ -163,9 +163,9 @@
 | 2 內部 gRPC、`pkg/`、RabbitMQ | 完成 | 本機 lint、vet、單元測試、生成無差異；從空的 volume 跑 `make infra-up`、`migrate`、`dev-seed`、`serve` 成功，`ListCategories` 有資料；CI 的 integration（PR #686） | 無 | `ccc6070f2` |
 | 3 監控與文件 | 完成 | 文件路徑、註解檢查；PR #686 觸發到的 workflow 全過 | 無 | `ccc6070f2` |
 | 4 CodeMeta | 完成 | 本機 lint、vet、單元測試、build；消費端搜尋只剩歷史紀錄與現行 ADR 檔名；CI 的 integration、e2e（PR #689） | 無 | `d483148b0` |
-| 5 baseline | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 無差異、`rebaseline.sh` 重跑無差異；CI 的新舊資料庫比對無差異（231 表、2147 欄、2885 約束、670 索引、45 函式、13 觸發器、89 筆種子；GitHub Actions run 53120155888） | integration、mutation：CI | |
+| 5 baseline | 完成 | 本機 lint、vet、單元測試、sqlc 無差異、`rebaseline.sh` 重跑無差異；CI 的新舊資料庫比對無差異（231 表、2147 欄、2885 約束、670 索引、45 函式、13 觸發器、89 筆種子；GitHub Actions run 53120155888）；CI 的 integration、mutation、e2e（PR #690） | 無 | `942a0b6bf` |
 | 6 uuid 試點 | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build | integration、mutation、website e2e：CI | |
-| 7 uuid 運送設定 | 未開始 | | | |
+| 7 uuid 運送設定 | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build | integration、mutation：CI | |
 | 8 後台改用搜尋 | 未開始 | | | |
 | 9a 拿掉 ID 當數字、當時間的用法 | 未開始 | | | |
 | 9 uuid 帳號、管理員 | 未開始 | | | |

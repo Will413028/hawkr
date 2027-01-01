@@ -113,7 +113,7 @@ func (w *world) productTarget(t *testing.T, field string, a goods) (target, abse
 	t.Helper()
 	switch field {
 	case "product.shipping_profile_id":
-		return w.profileOf(t, a.owner), missingNumber
+		return w.profileOf(t, a.owner), newUUID()
 	case "product.gallery.asset_id", "product.description.image.asset_id":
 		return a.asset, newUUID()
 	default:

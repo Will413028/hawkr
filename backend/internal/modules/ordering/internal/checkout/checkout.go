@@ -1036,8 +1036,8 @@ func validShippingHandle(handle string) bool {
 	if handle == shipping.CombinedOptionHandle {
 		return true
 	}
-	id, err := strconv.ParseInt(handle, 10, 64)
-	return err == nil && id >= 1 && strconv.FormatInt(id, 10) == handle
+	id, err := uuid.Parse(handle)
+	return err == nil && id != uuid.Nil() && id.String() == handle
 }
 
 func hashConfirmRequest(in model.ConfirmCheckoutInput) []byte {

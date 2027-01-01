@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
@@ -20,14 +21,14 @@ func Migration() migrate.Module {
 
 func DefaultOption(d *db.DB, now func() time.Time) func(*events.Bus, *seller.Module) {
 	return func(bus *events.Bus, sellers *seller.Module) {
-		module := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: now})
+		module := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: now, NewID: uuid.NewV7})
 		events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, module.OnStoreOpened)
 	}
 }
 
 func DefaultProfile(d *db.DB, now func() time.Time) func(*events.Bus, *seller.Module) {
 	return func(bus *events.Bus, sellers *seller.Module) {
-		module := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: now})
+		module := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: now, NewID: uuid.NewV7})
 		events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, func(ctx context.Context, e seller.StoreOpened) error {
 			if err := module.OnStoreOpened(ctx, e); err != nil {
 				return err
@@ -46,18 +47,18 @@ type optionLister interface {
 	ShippingOptions(ctx context.Context, storeID int64) ([]shipping.ShippingOption, error)
 }
 
-func StandardOptionID(ctx context.Context, module optionLister, storeID int64) (int64, error) {
+func StandardOptionID(ctx context.Context, module optionLister, storeID int64) (uuid.UUID, error) {
 	options, err := module.ShippingOptions(ctx, storeID)
 	if err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	if len(options) == 0 {
-		return 0, fmt.Errorf("shippingfixture: store %d has no shipping option", storeID)
+		return uuid.Nil(), fmt.Errorf("shippingfixture: store %d has no shipping option", storeID)
 	}
 	return options[0].ID, nil
 }
 
-func Profile(storeID, optionID int64) shipping.ShippingProfileInput {
+func Profile(storeID int64, optionID uuid.UUID) shipping.ShippingProfileInput {
 	return shipping.ShippingProfileInput{
 		StoreID: storeID, Name: "預設", IsDefault: true, HandlingDays: 3,
 		Zones: []shipping.Zone{{

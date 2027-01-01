@@ -6,11 +6,14 @@ package store
 
 import (
 	"time"
+
+	"uuid"
 )
 
 type ShippingShippingProfile struct {
-	ProfileID    int64
+	ProfileID    uuid.UUID
 	StoreID      int64
+	Position     int32
 	Name         string
 	IsDefault    bool
 	HandlingDays int32
@@ -20,8 +23,8 @@ type ShippingShippingProfile struct {
 }
 
 type ShippingShippingRate struct {
-	ZoneID                int64
-	OptionID              int64
+	ZoneID                uuid.UUID
+	OptionID              uuid.UUID
 	Kind                  string
 	Amount                int64
 	AdditionalItemAmount  int64
@@ -32,23 +35,24 @@ type ShippingShippingRate struct {
 }
 
 type ShippingShippingZone struct {
-	ZoneID        int64
-	ProfileID     int64
+	ZoneID        uuid.UUID
+	ProfileID     uuid.UUID
 	Position      int32
 	Name          string
 	IsRestOfWorld bool
 }
 
 type ShippingShippingZoneMember struct {
-	ZoneID             int64
+	ZoneID             uuid.UUID
 	RegionCode         string
 	AdministrativeArea string
 	Locality           string
 }
 
 type ShippingStoreShippingOption struct {
-	OptionID  int64
+	OptionID  uuid.UUID
 	StoreID   int64
+	Position  int32
 	Name      string
 	Version   int64
 	CreatedAt time.Time

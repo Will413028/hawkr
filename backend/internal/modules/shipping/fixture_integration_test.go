@@ -3,6 +3,8 @@
 package shipping_test
 
 import (
+	"uuid"
+
 	"context"
 	"errors"
 	"log/slog"
@@ -72,7 +74,7 @@ func setup(t *testing.T) *fixture {
 	sellers, err := sellerfixture.NewModuleWithEvents(d, f.bus, clock)
 	must(t, err)
 	f.sellers = sellers
-	f.module = New(Deps{DB: d, Events: f.bus, Stores: sellers, Now: clock})
+	f.module = New(Deps{DB: d, Events: f.bus, Stores: sellers, Now: clock, NewID: uuid.NewV7})
 	events.SubscribeNamed(f.bus, seller.StoreOpenedShippingSubscriber, f.module.OnStoreOpened)
 	_, err = d.Pool().Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''

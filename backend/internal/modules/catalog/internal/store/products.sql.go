@@ -230,7 +230,7 @@ type GetAdminProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -307,7 +307,7 @@ type GetOwnProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -387,7 +387,7 @@ type GetPublicProductRow struct {
 	RatingAverage     float64
 	ReviewCount       int32
 	LowStockThreshold *int32
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	ContentVersion    int64
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
@@ -483,7 +483,7 @@ type InsertProductParams struct {
 	Currency          string
 	SearchableText    string
 	LowStockThreshold *int32
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	Now               time.Time
 }
 
@@ -1873,7 +1873,7 @@ type LockOwnProductRow struct {
 	Status            string
 	FirstPublishedAt  *time.Time
 	ContentVersion    int64
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 }
 
 func (q *Queries) LockOwnProduct(ctx context.Context, arg LockOwnProductParams) (LockOwnProductRow, error) {
@@ -1941,7 +1941,7 @@ WHERE store_id = $1 AND shipping_profile_id = $2
 
 type ReleaseShippingProfileParams struct {
 	StoreID   int64
-	ProfileID *int64
+	ProfileID *uuid.UUID
 }
 
 func (q *Queries) ReleaseShippingProfile(ctx context.Context, arg ReleaseShippingProfileParams) error {
@@ -1969,14 +1969,14 @@ func (q *Queries) SetProductStatus(ctx context.Context, arg SetProductStatusPara
 }
 
 const shippingProfileUsage = `-- name: ShippingProfileUsage :many
-SELECT shipping_profile_id::bigint AS profile_id, count(*)::bigint AS products
+SELECT shipping_profile_id::uuid AS profile_id, count(*)::bigint AS products
 FROM catalog.products
 WHERE store_id = $1 AND shipping_profile_id IS NOT NULL AND deleted_at IS NULL
 GROUP BY shipping_profile_id
 `
 
 type ShippingProfileUsageRow struct {
-	ProfileID int64
+	ProfileID uuid.UUID
 	Products  int64
 }
 
@@ -2213,7 +2213,7 @@ type UpdateProductContentParams struct {
 	Description       []byte
 	SearchableText    string
 	LowStockThreshold *int32
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	VersionBump       int64
 	Now               time.Time
 	ID                uuid.UUID

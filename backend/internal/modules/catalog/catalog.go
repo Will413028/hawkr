@@ -305,7 +305,7 @@ type ports struct {
 	MeasureLinkedAccountIDs func(context.Context, db.DBTX, int64) ([]int64, error)
 	Events                  *events.Bus
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
-	ShippingProfileInStore  func(context.Context, int64, int64) (bool, error)
+	ShippingProfileInStore  func(context.Context, int64, uuid.UUID) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
 	StoreAccounts           func(context.Context, []int64) (map[int64]int64, error)
 	RequireStoreNotRetired  func(context.Context, int64) error
@@ -663,7 +663,7 @@ func (m *Module) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeI
 	return m.product.VerifyLinkable(ctx, productID, storeID)
 }
 
-func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {
+func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[uuid.UUID]int64, error) {
 	return m.product.ProfileUsage(ctx, storeID)
 }
 

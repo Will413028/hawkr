@@ -26,3 +26,4 @@
 | 關店或退場後設定列留著（拿掉 `store_id` 外鍵後沒有任何清除路徑） | 列不含個人資料；重新營業要沿用原本的運費設定 | 成立：只有區域名稱、地區代碼、選項名稱、金額與天數；店家列本身不刪除 | Shopify 停用商店後保留設定供重新啟用（推測，依記憶，未查證） | 保留，不建清除 job；設定列若開始存個人資料（例如寄件地址）就要進清除流程 |
 | 存設定檔時刪掉所有區域再重寫（`zone_id` 每次更新都換新） | 區域、成員、費率沒有 `shipping` 之外的引用，也不在對外契約裡 | 成立：`api/` 與訂單快照只帶區域名稱，不帶 `zone_id`；更新由 advisory lock 串行並在同一交易 | 以聚合為單位整組取代（Shopify `deliveryProfileUpdate` 是增刪改清單，推測，依記憶） | 沿用整組重寫；出現要長期引用某個區域的需求時改成逐區 upsert |
 | `shipping_rates` 只有主鍵 `(zone_id, option_id)` 的索引 | 依 `option_id` 的查詢不掃整張表 | 不成立：選項列表的區域計數、刪選項前的檢查、受影響設定檔的版本遞增與 `ON DELETE CASCADE` 都用 `option_id` 找費率 | 外鍵的參照欄位建索引 | 加 `shipping_rates_option_id_idx` |
+| 以 `option_id`、`profile_id` 的大小當顯示順序 | 清單、費率與報價的順序要固定 | 不成立：ID 改為 uuid，大小不代表建立順序 | 排序用明確的欄位，ID 不當時間（ADR `docs/adr/2026-09-25-row-identity-by-data-kind.md` D2） | 清除計畫步驟 7：兩張表加 `position`，規則見模組規格 |

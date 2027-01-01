@@ -18,14 +18,14 @@ var clearSQL = []string{
 }
 
 const insertShippingProfileSQL = `WITH std AS (
-	INSERT INTO shipping.store_shipping_options (store_id, name, created_at, updated_at) VALUES ($1, '標準運費', $2, $2) RETURNING option_id
+	INSERT INTO shipping.store_shipping_options (option_id, store_id, position, name, created_at, updated_at) VALUES (uuidv7(), $1, 1, '標準運費', $2, $2) RETURNING option_id
 ), express AS (
-	INSERT INTO shipping.store_shipping_options (store_id, name, created_at, updated_at) VALUES ($1, '快遞', $2, $2) RETURNING option_id
+	INSERT INTO shipping.store_shipping_options (option_id, store_id, position, name, created_at, updated_at) VALUES (uuidv7(), $1, 2, '快遞', $2, $2) RETURNING option_id
 ), p AS (
-	INSERT INTO shipping.shipping_profiles (store_id, name, is_default, handling_days, created_at, updated_at) VALUES ($1, '預設運送設定檔', TRUE, 3, $2, $2) RETURNING profile_id
+	INSERT INTO shipping.shipping_profiles (profile_id, store_id, position, name, is_default, handling_days, created_at, updated_at) VALUES (uuidv7(), $1, 1, '預設運送設定檔', TRUE, 3, $2, $2) RETURNING profile_id
 ), z AS (
-	INSERT INTO shipping.shipping_zones (profile_id, position, name, is_rest_of_world)
-	SELECT profile_id, 1, '台灣', FALSE FROM p RETURNING zone_id
+	INSERT INTO shipping.shipping_zones (zone_id, profile_id, position, name, is_rest_of_world)
+	SELECT uuidv7(), profile_id, 1, '台灣', FALSE FROM p RETURNING zone_id
 ), m AS (
 	INSERT INTO shipping.shipping_zone_members (zone_id, region_code) SELECT zone_id, 'TW' FROM z
 ), r1 AS (

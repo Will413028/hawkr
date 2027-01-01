@@ -227,7 +227,7 @@ func sellerProduct(images rpc.Images, p catalog.Product) (*pb.SellerProduct, err
 		CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt),
 	}
 	if p.ShippingProfileID != nil {
-		id := rpc.FormatID(*p.ShippingProfileID)
+		id := p.ShippingProfileID.String()
 		out.ShippingProfileId = &id
 	}
 	if err := amounts.Err(); err != nil {

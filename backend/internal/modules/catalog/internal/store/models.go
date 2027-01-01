@@ -83,7 +83,7 @@ type CatalogProduct struct {
 	SearchableText    string
 	ContentVersion    int64
 	LowStockThreshold *int32
-	ShippingProfileID *int64
+	ShippingProfileID *uuid.UUID
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }

@@ -39,7 +39,7 @@ func toShippingMember(m modshipping.Member) *pb.ShippingZoneMember {
 
 func toShippingProfile(p modshipping.ShippingProfile, products int64) (*pb.ShippingProfile, error) {
 	out := &pb.ShippingProfile{
-		ProfileId: rpc.FormatID(p.ID), Name: p.Name, IsDefault: p.IsDefault, HandlingDays: p.HandlingDays, Etag: rpc.Etag(p.Version),
+		ProfileId: p.ID.String(), Name: p.Name, IsDefault: p.IsDefault, HandlingDays: p.HandlingDays, Etag: rpc.Etag(p.Version),
 		ProductCount: int32(min(products, math.MaxInt32)), CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt), //nolint:gosec // 已限制在 int32 範圍內
 	}
 	for _, z := range p.Zones {
@@ -47,7 +47,7 @@ func toShippingProfile(p modshipping.ShippingProfile, products int64) (*pb.Shipp
 		for _, r := range z.Rates {
 			amounts := rpc.NewAmounts(r.Currency)
 			rate := &pb.ShippingRate{
-				OptionId: rpc.FormatID(r.OptionID), Kind: rpc.EnumToProto[pb.ShippingRateKind](r.Kind), Amount: amounts.Of(r.Amount),
+				OptionId: r.OptionID.String(), Kind: rpc.EnumToProto[pb.ShippingRateKind](r.Kind), Amount: amounts.Of(r.Amount),
 				FreeShippingThreshold: amounts.Opt(r.FreeShippingThreshold), TransitDaysMin: r.TransitDaysMin, TransitDaysMax: r.TransitDaysMax,
 			}
 			if r.Kind == modshipping.RatePerItem {
@@ -95,7 +95,7 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("profile_id", req.Msg.GetProfileId())
+	id, err := rpc.ParseUUID("profile_id", req.Msg.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 
 func parseShippingRate(ctx context.Context, i, j int, rate *pb.ShippingRate) (modshipping.Rate, error) {
 	at := func(field string) string { return fmt.Sprintf("profile.zones[%d].rates[%d].%s", i, j, field) }
-	optionID, err := rpc.ParseID(at("option_id"), rate.GetOptionId())
+	optionID, err := rpc.ParseUUID(at("option_id"), rate.GetOptionId())
 	if err != nil {
 		return modshipping.Rate{}, err
 	}
@@ -226,7 +226,7 @@ func (h *App) UpdateMyShippingProfile(ctx context.Context, req *connect.Request[
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("profile", "profile is required")
 	}
-	profileID, err := rpc.ParseID("profile.profile_id", msg.GetProfileId())
+	profileID, err := rpc.ParseUUID("profile.profile_id", msg.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (h *App) DeleteMyShippingProfile(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("profile_id", req.Msg.GetProfileId())
+	id, err := rpc.ParseUUID("profile_id", req.Msg.GetProfileId())
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +282,7 @@ func (h *App) ListShippingZoneTemplates(_ context.Context, _ *connect.Request[pb
 }
 
 func toShippingOption(o modshipping.ShippingOption) *pb.ShippingOption {
-	return &pb.ShippingOption{OptionId: rpc.FormatID(o.ID), Name: o.Name, Etag: rpc.Etag(o.Version), ZoneCount: o.ZoneCount}
+	return &pb.ShippingOption{OptionId: o.ID.String(), Name: o.Name, Etag: rpc.Etag(o.Version), ZoneCount: o.ZoneCount}
 }
 
 func (h *App) ListMyShippingOptions(ctx context.Context, _ *connect.Request[pb.ListMyShippingOptionsRequest]) (*connect.Response[pb.ListMyShippingOptionsResponse], error) {
@@ -326,7 +326,7 @@ func (h *App) UpdateMyShippingOption(ctx context.Context, req *connect.Request[p
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("option", "option is required")
 	}
-	optionID, err := rpc.ParseID("option.option_id", msg.GetOptionId())
+	optionID, err := rpc.ParseUUID("option.option_id", msg.GetOptionId())
 	if err != nil {
 		return nil, err
 	}
@@ -346,7 +346,7 @@ func (h *App) DeleteMyShippingOption(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, err
 	}
-	id, err := rpc.ParseID("option_id", req.Msg.GetOptionId())
+	id, err := rpc.ParseUUID("option_id", req.Msg.GetOptionId())
 	if err != nil {
 		return nil, err
 	}
