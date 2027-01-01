@@ -106,7 +106,7 @@ func TestAClosedBuyerCannotWriteTheCart(t *testing.T) {
 			return err
 		},
 		"shipping": func() error {
-			_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, "4", nil)
+			_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handleOf(4), nil)
 			return err
 		},
 	}
