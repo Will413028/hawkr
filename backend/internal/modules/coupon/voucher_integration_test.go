@@ -16,6 +16,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestConcurrentClaimNeverOverIssues(t *testing.T) {
@@ -121,7 +122,7 @@ func TestClaimRejectsInactiveAndOutOfWindowCampaigns(t *testing.T) {
 	_, err = f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonOutsideWindow)
 
-	_, err = f.m.Claim(context.Background(), draft.ID, 0, f.facts(0))
+	_, err = f.m.Claim(context.Background(), draft.ID, idfixture.Buyer(0), f.facts(idfixture.Buyer(0)))
 	if err == nil {
 		t.Fatal("買家 0 要被擋下")
 	}
@@ -421,7 +422,7 @@ func TestIssueIsAllOrNothing(t *testing.T) {
 	if err != nil || r.Issued != 0 || r.AlreadyHeld != 1 {
 		t.Fatalf("重送 = %+v, %v", r, err)
 	}
-	_, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer3, 1004}, AdminID: adminID})
+	_, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer3, idfixture.Buyer(1004)}, AdminID: adminID})
 	wantReason(t, err, coupon.ReasonIssueLimitReached)
 	if got := f.issued(c.ID); got != 2 {
 		t.Fatalf("issued_count = %d，要 2", got)

@@ -19,6 +19,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestCreateMeasurePassesTheCaseID(t *testing.T) {
@@ -33,10 +34,10 @@ func TestCreateMeasurePassesTheCaseID(t *testing.T) {
 			}}}},
 		})
 	}
-	_, err := h.CreateMeasure(adminCtx(1), request("oops"))
+	_, err := h.CreateMeasure(adminCtx(idfixture.Admin(1)), request("oops"))
 	wantInvalidArgument(t, err)
 	calls := m.calls
-	if _, err := h.CreateMeasure(adminCtx(1), request(caseID.String())); err != nil || m.calls != calls+1 || m.create.CaseID == nil || *m.create.CaseID != caseID {
+	if _, err := h.CreateMeasure(adminCtx(idfixture.Admin(1)), request(caseID.String())); err != nil || m.calls != calls+1 || m.create.CaseID == nil || *m.create.CaseID != caseID {
 		t.Fatalf("create=%+v err=%v", m.create, err)
 	}
 }
@@ -69,7 +70,7 @@ func TestCreateMeasureCaseErrorsPointAtCaseIDForEveryKind(t *testing.T) {
 		call := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			return h.CreateMeasure(ctx, connect.NewRequest(req))
 		})
-		_, err := call(adminCtx(1), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+		_, err := call(adminCtx(idfixture.Admin(1)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
 		if m.calls != 1 || connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：calls=%d code=%v err=%v", name, m.calls, connect.CodeOf(err), err)
 			continue

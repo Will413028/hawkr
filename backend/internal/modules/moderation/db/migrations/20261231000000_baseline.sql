@@ -528,7 +528,7 @@ CREATE UNIQUE INDEX measures_id_status ON moderation.measures (id, status);
 CREATE UNIQUE INDEX measures_linked_source ON moderation.measures (derived_from_measure_id, account_id) WHERE derivation = 'LINKED_ACCOUNT' AND status = 'ENFORCED';
 CREATE INDEX measures_review ON moderation.measures (review_by) WHERE status = 'ENFORCED' AND basis = 'RISK';
 CREATE INDEX measures_end_notice ON moderation.measures (ends_at, id) WHERE kind IN ('SUSPENSION', 'BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND status = 'ENFORCED' AND end_notified_at IS NULL;
-CREATE INDEX measures_active_buyer ON moderation.measures (buyer_id DESC) WHERE status = 'ENFORCED' AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION');
+CREATE INDEX measures_active_buyer ON moderation.measures (buyer_id) WHERE status = 'ENFORCED' AND kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION');
 
 CREATE TABLE moderation.measure_findings (
     measure_id   UUID NOT NULL REFERENCES moderation.measures (id),

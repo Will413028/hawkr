@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeLinks struct {
@@ -58,15 +59,15 @@ func TestLinkAvailabilityFollowsTheTargetAndAsksOnce(t *testing.T) {
 	livePost, deadPost, thread := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	var calls [][]uuid.UUID
 	ev := map[EvidenceKey]Evidence{}
-	src := fakeLinks{posts: map[uuid.UUID]bool{livePost: true}, threads: map[social.ForumThread]bool{{StoreID: 12, ThreadID: thread}: true}, calls: &calls, evidence: ev}
+	src := fakeLinks{posts: map[uuid.UUID]bool{livePost: true}, threads: map[social.ForumThread]bool{{StoreID: idfixture.Store(12), ThreadID: thread}: true}, calls: &calls, evidence: ev}
 	m1 := riskMeasureFixture()
 	m1.Kind = moderation.MeasureContentTakedown
 	m1.Contents = []moderation.MeasureContent{
 		linkedContent(m1, ev, contentkind.Post, EvidenceLink{PostID: livePost}),
 		linkedContent(m1, ev, contentkind.Comment, EvidenceLink{PostID: deadPost}),
 		linkedContent(m1, ev, contentkind.Comment, EvidenceLink{PostID: livePost}),
-		linkedContent(m1, ev, contentkind.ForumEntry, EvidenceLink{StoreID: 12, ThreadID: thread}),
-		linkedContent(m1, ev, contentkind.ForumEntry, EvidenceLink{StoreID: 12, ThreadID: uuid.NewV7()}),
+		linkedContent(m1, ev, contentkind.ForumEntry, EvidenceLink{StoreID: idfixture.Store(12), ThreadID: thread}),
+		linkedContent(m1, ev, contentkind.ForumEntry, EvidenceLink{StoreID: idfixture.Store(12), ThreadID: uuid.NewV7()}),
 		{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}},
 	}
 	m2 := m1

@@ -15,6 +15,7 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeActivity struct {
@@ -64,7 +65,7 @@ func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 	if _, err := h.ListMyDelegationActions(declaredActivity(ctx, "ListMyDelegationActions"), connect.NewRequest(&dpb.ListMyDelegationActionsRequest{SessionId: "0196a2b0-0000-7000-8000-000000000009"})); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.sessionStores) != 1 || m.sessionStores[0] != 77 || len(m.actionStores) != 1 || m.actionStores[0] != 77 {
+	if len(m.sessionStores) != 1 || m.sessionStores[0] != idfixture.Store(77) || len(m.actionStores) != 1 || m.actionStores[0] != idfixture.Store(77) {
 		t.Fatalf("模組只收到呼叫者的店家：%v %v", m.sessionStores, m.actionStores)
 	}
 }

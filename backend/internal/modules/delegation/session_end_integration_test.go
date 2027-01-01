@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) collectEnded() *[]SessionEnded {
@@ -70,7 +71,7 @@ func TestEverySessionEndPathSendsExactlyOneSummary(t *testing.T) {
 		}},
 		{"store unavailable", StoreUnavailable, func(t *testing.T, f *fixture, _ issuedSession, _, _ int64) {
 			if err := f.db.InTx(ctx, func(ctx context.Context) error {
-				return events.Publish(ctx, f.bus, seller.StoreClosed{StoreID: testStore, StoreCode: 7, AccountID: 8})
+				return events.Publish(ctx, f.bus, seller.StoreClosed{StoreID: testStore, StoreCode: 7, AccountID: idfixture.Account(8)})
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -114,7 +115,7 @@ func TestEverySessionEndPathSendsExactlyOneSummary(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := f.db.InTx(ctx, func(ctx context.Context) error {
-				return events.Publish(ctx, f.bus, seller.StoreClosed{StoreID: testStore, StoreCode: 7, AccountID: 8})
+				return events.Publish(ctx, f.bus, seller.StoreClosed{StoreID: testStore, StoreCode: 7, AccountID: idfixture.Account(8)})
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -242,9 +243,9 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
 	f.grant(t, admin, testStore)
-	f.grant(t, other, testStore+1)
+	f.grant(t, other, testStore+idfixture.Store(1))
 	mine := f.start(t, startInput(admin, testStore, "ik-1", model.CapabilityProductsRead, model.CapabilityProductsWrite, model.CapabilityOrdersRead))
-	theirs := f.start(t, startInput(other, testStore+1, "ik-2", model.CapabilityProductsRead, model.CapabilityProductsWrite))
+	theirs := f.start(t, startInput(other, testStore+idfixture.Store(1), "ik-2", model.CapabilityProductsRead, model.CapabilityProductsWrite))
 	f.succeeded(t, operationInput(mine.Session.ID, "ik-a"))
 	f.succeeded(t, model.OperationAuditInput{
 		SessionID: mine.Session.ID, Capability: model.CapabilityOrdersRead, Action: model.AuditOrderPIIReveal, ResourceType: model.ResourceOrder,
@@ -264,10 +265,10 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 		got.EndReason != EndedByOperator || got.Active || got.ChangeCount != 1 || got.RevealCount != 1 {
 		t.Fatalf("session = %+v", got)
 	}
-	if page, err := f.m.StoreDelegationSessions(ctx, testStore+1, DelegationPaging{}); err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != theirs.Session.ID || !page.Sessions[0].Active {
+	if page, err := f.m.StoreDelegationSessions(ctx, testStore+idfixture.Store(1), DelegationPaging{}); err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != theirs.Session.ID || !page.Sessions[0].Active {
 		t.Fatalf("別家店看到自己的：%+v, %v", page, err)
 	}
-	if page, err := f.m.StoreDelegationSessions(ctx, testStore+2, DelegationPaging{}); err != nil || len(page.Sessions) != 0 {
+	if page, err := f.m.StoreDelegationSessions(ctx, testStore+idfixture.Store(2), DelegationPaging{}); err != nil || len(page.Sessions) != 0 {
 		t.Fatalf("沒有代行的店家是空清單：%+v, %v", page, err)
 	}
 
@@ -284,7 +285,7 @@ func TestStoreActivityShowsOnlyThatStoresSessionsAndActions(t *testing.T) {
 	}
 	_, err = f.m.StoreDelegationActions(ctx, testStore, theirs.Session.ID, DelegationPaging{})
 	wantDenial(t, err, DenialSessionNotFound)
-	_, err = f.m.StoreDelegationActions(ctx, testStore+1, mine.Session.ID, DelegationPaging{})
+	_, err = f.m.StoreDelegationActions(ctx, testStore+idfixture.Store(1), mine.Session.ID, DelegationPaging{})
 	wantDenial(t, err, DenialSessionNotFound)
 }
 

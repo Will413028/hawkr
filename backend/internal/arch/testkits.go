@@ -28,6 +28,7 @@ type TestKit struct {
 var TestKits = map[string]TestKit{
 	"internal/testkit/catalogfixture":    {Builds: "catalog", Modules: []string{"catalog", "contentmatch"}},
 	"internal/testkit/delegationfixture": {Serves: "delegation", Modules: []string{"buyer", "catalog", "contentmatch", "preservation", "seller", "shipping", "social"}},
+	"internal/testkit/idfixture":         {},
 	"internal/testkit/jobsfixture":       {},
 	"internal/testkit/moderationfixture": {Serves: "moderation", Modules: []string{"buyer", "catalog", "contentmatch", "im", "ordering", "preservation", "review", "seller", "shipping", "social"}},
 	"internal/testkit/orderfixture":      {},

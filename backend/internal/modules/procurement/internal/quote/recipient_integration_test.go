@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type spyOrders struct {
@@ -43,7 +44,7 @@ func (f *fixture) serviceWith(orders quote.Orders) quote.Service {
 
 func TestAcceptRefusesADestinationOutsideThePublishedArea(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	for name, area := range map[string][2]string{"同縣市別的行政區": {"63000", "63000030"}, "別的縣市": {"66000", "66000060"}} {
 		in := f.acceptIn(r, 1)
 		in.Recipient.Destination.AdministrativeArea, in.Recipient.Destination.Locality = area[0], area[1]
@@ -59,7 +60,7 @@ func TestAcceptRefusesADestinationOutsideThePublishedArea(t *testing.T) {
 
 func TestAcceptRejectsEveryInvalidRecipientFieldWithoutPlacingAnOrder(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	for field, edit := range map[string]func(*ordering.ShippingRecipient){
 		"receiver_name":                   func(x *ordering.ShippingRecipient) { x.ReceiverName = " " },
 		"receiver_phone":                  func(x *ordering.ShippingRecipient) { x.ReceiverPhone = "abc" },
@@ -87,7 +88,7 @@ func TestAcceptRejectsEveryInvalidRecipientFieldWithoutPlacingAnOrder(t *testing
 
 func TestAcceptHandsTheNormalizedRecipientToOrderingAndStoresOnlyItsDigest(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	in := f.acceptIn(r, 1)
 	in.Recipient.ReceiverName = "  收件人甲 "
 	in.Recipient.Destination.Lines = []string{" 秘密路一段99號 "}
@@ -112,7 +113,7 @@ func TestAcceptHandsTheNormalizedRecipientToOrderingAndStoresOnlyItsDigest(t *te
 
 func TestErasingABuyerClearsTheAcceptanceDigest(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
 	must(t, retention.New(retention.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }}), DB: f.d, Media: mediatest.NewFake(), Now: func() time.Time { return f.now }, Parties: partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })}).Erase(t.Context(), f.buyer))
@@ -123,7 +124,7 @@ func TestErasingABuyerClearsTheAcceptanceDigest(t *testing.T) {
 
 func TestAcceptAndListRefuseARequestWhoseConversationWasDeleted(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.exec(`UPDATE procurement.conversations SET deleted_at = $2 WHERE request_id = $1`, f.request, start)
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	wantKind(t, err, apperr.KindNotFound)
@@ -150,7 +151,7 @@ func (f *fixture) waitForLockWaiter(ctx context.Context, query string, done <-ch
 
 func TestAcceptWaitsForAConcurrentConversationDeletionAndThenRefuses(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -186,7 +187,7 @@ func TestAcceptWaitsForAConcurrentConversationDeletionAndThenRefuses(t *testing.
 
 func TestConversationDeletionWaitsForAnInFlightAcceptance(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -224,9 +225,9 @@ func TestConversationDeletionWaitsForAnInFlightAcceptance(t *testing.T) {
 
 func TestAcceptReusingAKeyAcrossRequestsAtTheSameTimeIsAContentMismatch(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	g := f.sibling(f.buyer)
-	other := g.respond(g.publication, 12, version{goods: 400})
+	other := g.respond(g.publication, idfixture.Store(12), version{goods: 400})
 	key := uuid.NewV7()
 	in := f.acceptIn(r, 1)
 	in.ClientRequestID = key

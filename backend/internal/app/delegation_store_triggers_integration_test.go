@@ -13,18 +13,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 	for name, publish := range map[string]func(ctx context.Context, bus *events.Bus, storeID int64) error{
 		"StoreSuspended": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: storeID + 100, SuspensionID: uuid.NewV7()})
+			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: storeID + idfixture.Store(100), SuspensionID: uuid.NewV7()})
 		},
 		"StoreClosing": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreClosing{Reason: seller.ClosedByOwner, EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + 200, AccountID: storeID + 100})
+			return events.Publish(ctx, bus, seller.StoreClosing{Reason: seller.ClosedByOwner, EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: storeID + idfixture.Store(100)})
 		},
 		"StoreClosed": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreClosed{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + 200, AccountID: storeID + 100})
+			return events.Publish(ctx, bus, seller.StoreClosed{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: storeID + idfixture.Store(100)})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -60,12 +61,12 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 				}
 				return id
 			}
-			target, other := session(adminA, 1, "OPS-0000000000011"), session(adminB, 2, "OPS-0000000000012")
+			target, other := session(adminA, idfixture.Store(1), "OPS-0000000000011"), session(adminB, idfixture.Store(2), "OPS-0000000000012")
 
 			bus := events.NewBus()
 			log := newLogger("test")
 			subscribeTriggeredDelegation(t, d, bus, log)
-			if err := d.InTx(ctx, func(ctx context.Context) error { return publish(ctx, bus, 1) }); err != nil {
+			if err := d.InTx(ctx, func(ctx context.Context) error { return publish(ctx, bus, idfixture.Store(1)) }); err != nil {
 				t.Fatalf("publish：%v", err)
 			}
 			state := func(sessionID uuid.UUID) (ended bool, status string, expiryKept bool) {

@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -178,7 +179,7 @@ VALUES ($1, $2, $3, $4, $5, 'needs_response', $6, $6)`, disputeID, payment.Charg
 			return "payment_dispute", disputeID.String(), err
 		},
 	}
-	paymentID, stuckID, attemptID := seedRefund(t, exec, now, 400, "NEEDS_ACTION")
+	paymentID, stuckID, attemptID := seedRefund(t, exec, now, idfixture.Store(400), "NEEDS_ACTION")
 	exec(`UPDATE payment.refund_attempts SET failure_reason = 'provider_not_found' WHERE id = $1`, attemptID)
 	exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, fetched_at)
 VALUES ($1, $2, 'dp_open', $3, $4, 'needs_response', $5, $5)`, uuid.NewV7(), payment.ChargeFakeName, paymentID, "pi_"+paymentID.String(), now)
@@ -191,7 +192,7 @@ VALUES ($1, $2, 'dp_open', $3, $4, 'needs_response', $5, $5)`, uuid.NewV7(), pay
 		!got.GetRetryRequiresConfirmation() || !got.GetHasOpenDispute() {
 		t.Errorf("refund = %v", got)
 	}
-	store := int64(500)
+	store := idfixture.Store(500)
 	for _, procedure := range adminauth.AuditedProcedures() {
 		if !strings.HasPrefix(procedure, "/hawkr.admin.payment.") {
 			continue
@@ -208,7 +209,7 @@ VALUES ($1, $2, 'dp_open', $3, $4, 'needs_response', $5, $5)`, uuid.NewV7(), pay
 			continue
 		}
 		recs, err := audit.List(ctx, adminaudit.Filter{Action: procedure})
-		if err != nil || len(recs) != 1 || recs[0].AdminID != 77 || recs[0].TargetType != targetType || recs[0].TargetID != targetID {
+		if err != nil || len(recs) != 1 || recs[0].AdminID != idfixture.Admin(77) || recs[0].TargetType != targetType || recs[0].TargetID != targetID {
 			t.Errorf("%s：紀錄=%+v err=%v，預期恰好一筆（管理員 77、對象 %s/%s）", procedure, recs, err, targetType, targetID)
 		}
 	}
@@ -252,10 +253,10 @@ func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, stuck, _ := seedRefund(t, exec, now, 1, "NEEDS_ACTION")
-	_, anomaly, _ := seedRefund(t, exec, now, 2, "NEEDS_ACTION")
+	_, stuck, _ := seedRefund(t, exec, now, idfixture.Store(1), "NEEDS_ACTION")
+	_, anomaly, _ := seedRefund(t, exec, now, idfixture.Store(2), "NEEDS_ACTION")
 	exec("UPDATE payment.refunds SET status = 'ANOMALY' WHERE id = $1", anomaly)
-	seedRefund(t, exec, now, 3, "SUCCEEDED")
+	seedRefund(t, exec, now, idfixture.Store(3), "SUCCEEDED")
 	res, err := NewAdmin(m).ListPaymentRefunds(ctx, connect.NewRequest(&adminpb.ListPaymentRefundsRequest{AnomalyOnly: true}))
 	if err != nil {
 		t.Fatal(err)

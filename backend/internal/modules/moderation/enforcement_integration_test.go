@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const appealPeriod = 184 * 24 * time.Hour
@@ -67,7 +68,7 @@ func (f *fixture) ruleOnAppeal(t *testing.T, enforcementID uuid.UUID, outcome Re
 	t.Helper()
 	version := int64(f.count(t, "SELECT COALESCE((SELECT version FROM moderation.measures WHERE id = $1), 0)", enforcementID))
 	mustV[DecideAppealResult](t)(f.module.DecideAppeal(context.Background(), DecideAppealInput{
-		Action: "/test/DecideAppeal", RequestID: f.pendingAppealID(t, enforcementID), AdminID: 9, ExpectedVersion: version, Outcome: outcome, Reason: "裁定理由",
+		Action: "/test/DecideAppeal", RequestID: f.pendingAppealID(t, enforcementID), AdminID: idfixture.Admin(9), ExpectedVersion: version, Outcome: outcome, Reason: "裁定理由",
 	}))
 }
 
@@ -464,16 +465,16 @@ func TestBuyerMeasureActionsMatchWhatTheServerAccepts(t *testing.T) {
 			}
 			end := f.clock().Add(48 * time.Hour)
 			updated := mustV[Measure](t)(f.module.UpdateMeasure(ctx, UpdateMeasureInput{
-				MeasureID: m.ID, AdminID: 9, Action: "/test/Update", ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &end,
+				MeasureID: m.ID, AdminID: idfixture.Admin(9), Action: "/test/Update", ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &end,
 			}))
 			revoked := mustV[Measure](t)(f.module.RevokeMeasure(ctx, RevokeMeasureInput{
-				MeasureID: m.ID, AdminID: 9, Action: "/test/Revoke", ExpectedVersion: updated.Version, Reason: RevokeAdminCorrection,
+				MeasureID: m.ID, AdminID: idfixture.Admin(9), Action: "/test/Revoke", ExpectedVersion: updated.Version, Reason: RevokeAdminCorrection,
 			}))
 			if revoked.CanRevoke() || revoked.CanExtend() {
 				t.Fatalf("撤銷後不能再改：revoke=%v extend=%v", revoked.CanRevoke(), revoked.CanExtend())
 			}
 			if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{
-				MeasureID: m.ID, AdminID: 9, Action: "/test/Revoke", ExpectedVersion: revoked.Version, Reason: RevokeAdminCorrection,
+				MeasureID: m.ID, AdminID: idfixture.Admin(9), Action: "/test/Revoke", ExpectedVersion: revoked.Version, Reason: RevokeAdminCorrection,
 			}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 				t.Fatalf("伺服器要拒絕：%v", err)
 			}

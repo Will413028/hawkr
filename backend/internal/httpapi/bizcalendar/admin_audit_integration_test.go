@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -66,7 +67,7 @@ func TestEveryAuditedBizcalendarProcedureWritesOneRecordForTheCaller(t *testing.
 			continue
 		}
 		recs, err := audit.List(ctx, adminaudit.Filter{Action: procedure})
-		if err != nil || len(recs) != 1 || recs[0].AdminID != 77 || recs[0].TargetType != bizcalendar.AuditTargetType || recs[0].TargetID != target {
+		if err != nil || len(recs) != 1 || recs[0].AdminID != idfixture.Admin(77) || recs[0].TargetType != bizcalendar.AuditTargetType || recs[0].TargetID != target {
 			t.Errorf("%s：紀錄=%+v err=%v，預期恰好一筆（管理員 77、對象 %s/%s）", procedure, recs, err, bizcalendar.AuditTargetType, target)
 		}
 	}

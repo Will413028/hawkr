@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type rowField struct {
@@ -73,7 +74,7 @@ func TestRegisteredQueriesDescribeTheirRowStructs(t *testing.T) {
 	must(t, err)
 	defer conn.Release()
 	for _, e := range reads.Registry() {
-		for _, v := range []visibility.Viewer{visibility.Anonymous, {BuyerID: 42}} {
+		for _, v := range []visibility.Viewer{visibility.Anonymous, {BuyerID: idfixture.Buyer(42)}} {
 			q, _ := e.Build(v).Sql()
 			sd, err := conn.Conn().PgConn().Prepare(ctx, "", q, nil)
 			if err != nil {

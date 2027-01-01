@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -110,14 +111,14 @@ func TestInsertWithOrderNoRetriesCollisionInSavepoint(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
 	ctx := context.Background()
-	cid1 := insertCheckout(t, ctx, d.Pool(), 101, "idem-1")
+	cid1 := insertCheckout(t, ctx, d.Pool(), idfixture.Buyer(101), "idem-1")
 	const colliding = "O111111111111"
 	const fresh = "O222222222222"
 	if err := insertCatalogOrder(ctx, d.Pool(), mustUUID(t), cid1, colliding); err != nil {
 		t.Fatal(err)
 	}
 
-	cid2 := insertCheckout(t, ctx, d.Pool(), 101, "idem-2")
+	cid2 := insertCheckout(t, ctx, d.Pool(), idfixture.Buyer(101), "idem-2")
 	orderID2 := mustUUID(t)
 	candidates := []string{colliding, fresh}
 	idx := 0
@@ -158,7 +159,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 	pool := d.Pool()
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
-	cid := insertCheckout(t, ctx, pool, 101, "idem-constraints")
+	cid := insertCheckout(t, ctx, pool, idfixture.Buyer(101), "idem-constraints")
 	orderID := mustUUID(t)
 	if err := insertCatalogOrder(ctx, pool, orderID, cid, "O333333333333"); err != nil {
 		t.Fatal(err)
@@ -476,7 +477,7 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 	t.Parallel()
 	d, cal := setupWithCalendar(t)
 	ctx := context.Background()
-	actor := adminaudit.Actor{AdminID: 1, Action: "test"}
+	actor := adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "test"}
 	if _, err := cal.Import(ctx, actor, 2026, yearCSV(2026)); err != nil {
 		t.Fatal(err)
 	}

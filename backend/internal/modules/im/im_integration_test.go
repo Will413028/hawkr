@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -366,8 +367,8 @@ func TestErasureIsPerIdentity(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.buyers.accounts[b1] = 5000
-	f.stores.byID[f.s1] = activeStore(f.s1, 5000)
+	f.buyers.accounts[b1] = idfixture.Account(5000)
+	f.stores.byID[f.s1] = activeStore(f.s1, idfixture.Account(5000))
 	f.say(t, f.buyerParty(b1), f.s2, "buyer identity message")
 	f.say(t, f.storeParty(t, f.s1), b2, "store identity message")
 	f.say(t, f.buyerParty(b2), f.s1, "other buyer")
@@ -844,8 +845,11 @@ func TestStoreConversationByBuyerIsScopedToTheCallersStore(t *testing.T) {
 	}
 	for name, call := range map[string]func() error{
 		"別家店的買家": func() error { _, err := f.m.StoreConversationByBuyer(ctx, f.storeParty(t, f.s1), b2); return err },
-		"不存在的買家": func() error { _, err := f.m.StoreConversationByBuyer(ctx, f.storeParty(t, f.s1), 999); return err },
-		"買家方":    func() error { _, err := f.m.StoreConversationByBuyer(ctx, f.buyerParty(b1), b1); return err },
+		"不存在的買家": func() error {
+			_, err := f.m.StoreConversationByBuyer(ctx, f.storeParty(t, f.s1), idfixture.Buyer(999))
+			return err
+		},
+		"買家方": func() error { _, err := f.m.StoreConversationByBuyer(ctx, f.buyerParty(b1), b1); return err },
 	} {
 		if err := call(); kindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s：%v", name, err)

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
@@ -94,7 +95,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 			restricted[id] = true
 		}
 	}
-	scheduledIDs, err := measure.ScheduledMeasureIDs(ctx, q, 0, now)
+	scheduledIDs, err := measure.ScheduledMeasureIDs(ctx, q, idfixture.Account(0), now)
 	must(t, err)
 	scheduled := map[uuid.UUID]bool{}
 	for _, id := range scheduledIDs {

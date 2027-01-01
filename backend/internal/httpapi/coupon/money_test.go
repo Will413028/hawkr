@@ -11,6 +11,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func wantMoney(t *testing.T, what string, got *moneypb.Money, currency string, units int64) {
@@ -124,7 +125,7 @@ func TestListMyVouchersCheckoutReadsTheOrderCurrency(t *testing.T) {
 	if _, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 		t.Fatal(err)
 	}
-	if in := r.module.voucherIn.Checkout; in == nil || in.OrderCurrency != "TWD" || len(in.Stores) != 1 || in.Stores[0].StoreID != 11 || in.Stores[0].Amount != 300 {
+	if in := r.module.voucherIn.Checkout; in == nil || in.OrderCurrency != "TWD" || len(in.Stores) != 1 || in.Stores[0].StoreID != idfixture.Store(11) || in.Stores[0].Amount != 300 {
 		t.Fatalf("交給模組的 checkout = %+v", in)
 	}
 	for name, amount := range map[string]*moneypb.Money{
@@ -196,7 +197,7 @@ func TestAdminCreateCampaignRejectsBadMoneyWithoutCallingTheModule(t *testing.T)
 }
 
 func TestAdminVoucherCarriesTheCampaignCurrency(t *testing.T) {
-	v, err := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: 9}, Campaign: campaign()}, nil)
+	v, err := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: idfixture.Buyer(9)}, Campaign: campaign()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

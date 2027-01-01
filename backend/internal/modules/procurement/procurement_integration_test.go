@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -58,7 +59,7 @@ type chain struct {
 	acceptanceClientRequest                             uuid.UUID
 }
 
-const storeID = int64(900)
+var storeID = idfixture.Store(900)
 
 func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, published bool) chain {
 	t.Helper()
@@ -148,7 +149,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 11, true)
+	c := seed(ctx, t, q, idfixture.Buyer(11), true)
 
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: c.request, BuyerID: &c.buyer})
 	if err != nil || req.Status != "CLARIFYING" {
@@ -258,7 +259,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if err != nil || len(cands) != 1 || !cands[0].Selected || cands[0].SelectedAt == nil {
 		t.Fatalf("ListCandidates = %+v, %v", cands, err)
 	}
-	if n, _ := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: false, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: 999}); n != 0 {
+	if n, _ := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: false, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: idfixture.Buyer(999)}); n != 0 {
 		t.Fatal("別的買家不能切換選取")
 	}
 	if n, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: false, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: c.buyer}); err != nil || n != 1 {
@@ -291,7 +292,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if dup, err := q.InsertPublication(ctx, store.InsertPublicationParams{ID: id(), BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, ApprovalID: c.approval, ApprovalVersion: 1, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch}); err != nil || dup != 0 {
 		t.Fatalf("同一個核准只能發布一次：n=%d err=%v", dup, err)
 	}
-	otherBuyer := int64(999)
+	otherBuyer := idfixture.Buyer(999)
 	if _, err := q.GetActiveRevision(ctx, store.GetActiveRevisionParams{RequestID: c.request, BuyerID: &otherBuyer}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("別的買家不能讀現行版本：%v", err)
 	}
@@ -377,7 +378,7 @@ func TestLiveLockOnlyBlocksActiveAcceptances(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 21, true)
+	c := seed(ctx, t, q, idfixture.Buyer(21), true)
 
 	second := id()
 	if n, err := q.InsertAcceptance(ctx, acceptanceParams(c, c.buyer, second, id())); err != nil || n != 0 {
@@ -427,7 +428,7 @@ func TestUsageCounterIsConditional(t *testing.T) {
 	d := newDB(t)
 	q := store.New(d.Pool())
 	consume := func(limit int32) (int32, error) {
-		return q.ConsumeUsage(ctx, store.ConsumeUsageParams{BuyerID: 31, PeriodStart: epoch, Now: epoch, QuotaLimit: limit})
+		return q.ConsumeUsage(ctx, store.ConsumeUsageParams{BuyerID: idfixture.Buyer(31), PeriodStart: epoch, Now: epoch, QuotaLimit: limit})
 	}
 	for want := int32(1); want <= 2; want++ {
 		if got, err := consume(2); err != nil || got != want {
@@ -437,7 +438,7 @@ func TestUsageCounterIsConditional(t *testing.T) {
 	if _, err := consume(2); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("達上限要拒絕（0 列）：%v", err)
 	}
-	if n, err := q.RefundUsage(ctx, store.RefundUsageParams{BuyerID: 31, PeriodStart: epoch, Now: epoch}); err != nil || n != 1 {
+	if n, err := q.RefundUsage(ctx, store.RefundUsageParams{BuyerID: idfixture.Buyer(31), PeriodStart: epoch, Now: epoch}); err != nil || n != 1 {
 		t.Fatalf("RefundUsage n=%d err=%v", n, err)
 	}
 	if got, err := consume(2); err != nil || got != 2 {
@@ -446,7 +447,7 @@ func TestUsageCounterIsConditional(t *testing.T) {
 	if _, err := consume(0); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("上限 0 不得扣：%v", err)
 	}
-	if n, _ := q.RefundUsage(ctx, store.RefundUsageParams{BuyerID: 32, PeriodStart: epoch, Now: epoch}); n != 0 {
+	if n, _ := q.RefundUsage(ctx, store.RefundUsageParams{BuyerID: idfixture.Buyer(32), PeriodStart: epoch, Now: epoch}); n != 0 {
 		t.Fatal("沒有這一列時退回不動")
 	}
 }
@@ -479,8 +480,8 @@ func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	published := seed(ctx, t, q, 41, true)
-	draft := seed(ctx, t, q, 41, false)
+	published := seed(ctx, t, q, idfixture.Buyer(41), true)
+	draft := seed(ctx, t, q, idfixture.Buyer(41), false)
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: id(), BuyerID: &draft.buyer, RequestID: draft.request, RequestRevisionID: draft.revision, Currency: "TWD", RangeLowerAmount: 400, RangeUpperAmount: 600,
 		CandidateSetID: draft.candidateSet, SchemaVersion: "v3", ClientRequestID: id(), Now: epoch, ExpiresAt: epoch.Add(time.Hour),
@@ -488,12 +489,12 @@ func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T
 		t.Fatalf("未發布的需求也有一張核准（候選集被它引用）：n=%d err=%v", n, err)
 	}
 	unfinishedPreview(ctx, t, d, published)
-	bystander := seed(ctx, t, q, 42, true)
+	bystander := seed(ctx, t, q, idfixture.Buyer(42), true)
 	exec(ctx, t, d, `INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at) VALUES (41, $1, $3), (42, $2, $3)`, id(), id(), epoch)
 	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Now: time.Now, Logger: slog.New(slog.DiscardHandler), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties()})
 
 	deleteBuyer := func() error {
-		return m.retention.Erase(ctx, 41)
+		return m.retention.Erase(ctx, idfixture.Buyer(41))
 	}
 	if err := deleteBuyer(); err != nil {
 		t.Fatal(err)
@@ -548,14 +549,14 @@ func TestErasingABuyerIsAtomicWhenALaterStepFails(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 51, true)
+	c := seed(ctx, t, q, idfixture.Buyer(51), true)
 	if _, err := d.Pool().Exec(ctx, `
 		CREATE FUNCTION procurement.fail_usage_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$;
 		CREATE TRIGGER fail_usage_delete BEFORE DELETE ON procurement.usage FOR EACH ROW EXECUTE FUNCTION procurement.fail_usage_delete();`); err != nil {
 		t.Fatal(err)
 	}
 	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Now: time.Now, Logger: slog.New(slog.DiscardHandler), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties()})
-	err := m.retention.Erase(ctx, 51)
+	err := m.retention.Erase(ctx, idfixture.Buyer(51))
 	if err == nil {
 		t.Fatal("注入的失敗要讓清除回錯")
 	}
@@ -574,8 +575,8 @@ func TestSellerResponseRequiresAnInviteForTheStore(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 62, true)
-	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id(), PublicationID: c.publication, RequestID: c.request, StoreID: storeID + 1, Now: epoch})
+	c := seed(ctx, t, q, idfixture.Buyer(62), true)
+	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id(), PublicationID: c.publication, RequestID: c.request, StoreID: storeID + idfixture.Store(1), Now: epoch})
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23503" || pgErr.ConstraintName != "seller_responses_invite_fk" {
 		t.Fatalf("沒被邀請的店寫回價列要被外鍵擋下，得到 %v", err)
@@ -586,7 +587,7 @@ func TestSellerResponseVersionRequiresAPositiveOfferedQuantity(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 61, true)
+	c := seed(ctx, t, q, idfixture.Buyer(61), true)
 	insert := func(version, offered int) error {
 		_, err := d.Pool().Exec(ctx, `
 			INSERT INTO procurement.seller_response_versions (
@@ -609,7 +610,7 @@ func TestEveryUnitCanBeStoredOnARevisionAndNothingElse(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 63, false)
+	c := seed(ctx, t, q, idfixture.Buyer(63), false)
 	set := func(unit string) error {
 		_, err := d.Pool().Exec(ctx, `UPDATE procurement.request_revisions SET unit = $2 WHERE id = $1`, c.revision, unit)
 		return err
@@ -630,7 +631,7 @@ func TestMarkApprovalSucceededSurvivesBuyerDeletion(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 71, false)
+	c := seed(ctx, t, q, idfixture.Buyer(71), false)
 	approval := id()
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{
 		ID: approval, BuyerID: &c.buyer, RequestID: c.request, RequestRevisionID: c.revision, Currency: "TWD", RangeLowerAmount: 1, RangeUpperAmount: 2, CandidateSetID: c.candidateSet,
@@ -657,7 +658,7 @@ func TestDeletingACandidateSetReferencedByAnApprovalIsRestricted(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 81, true)
+	c := seed(ctx, t, q, idfixture.Buyer(81), true)
 	_, err := d.Pool().Exec(ctx, `DELETE FROM procurement.candidate_sets WHERE id = $1`, c.candidateSet)
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23001" || pgErr.ConstraintName != "rfq_publication_approvals_candidate_set_id_fkey" {
@@ -675,12 +676,12 @@ func TestErasingABuyerDeletesRunsBeforeAnonymizingPublications(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 51, true)
+	c := seed(ctx, t, q, idfixture.Buyer(51), true)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.agent_run_events (run_id, seq, event_type, occurred_at, created_at) VALUES ($1, 1, 'text', $2, $2)`, c.run, epoch); err != nil {
 		t.Fatal(err)
 	}
 	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Now: time.Now, Logger: slog.New(slog.DiscardHandler), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties()})
-	if err := m.retention.Erase(ctx, 51); err != nil {
+	if err := m.retention.Erase(ctx, idfixture.Buyer(51)); err != nil {
 		t.Fatal(err)
 	}
 	for _, tbl := range []string{"agent_runs", "agent_run_inputs", "agent_run_events"} {
@@ -697,7 +698,7 @@ func TestCurrencyColumnsAreLimitedToThePlatformTableAndPairedWithTheBudget(t *te
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	c := seed(ctx, t, q, 63, true)
+	c := seed(ctx, t, q, idfixture.Buyer(63), true)
 	wantConstraint := func(what, constraint string, err error) {
 		t.Helper()
 		var pgErr *pgconn.PgError

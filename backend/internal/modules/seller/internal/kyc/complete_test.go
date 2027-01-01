@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func text(s string) *string { return &s }
@@ -48,17 +49,17 @@ func (f fakeIdentity) ContactEmail(context.Context, int64) (identity.ContactEmai
 }
 
 func TestContactEmailIsRequiredAndTakenFromIdentity(t *testing.T) {
-	_, err := (&Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: fakeIdentity{}}}).requireContactEmail(context.Background(), 1)
+	_, err := (&Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: fakeIdentity{}}}).requireContactEmail(context.Background(), idfixture.Account(1))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonContactEmailRequired {
 		t.Errorf("none：err=%v，預期 FailedPrecondition 與 CONTACT_EMAIL_REQUIRED", err)
 	}
-	got, err := (&Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: fakeIdentity{email: identity.ContactEmail{Address: "pay.out@example.com", Source: identity.ContactEmailSelfEntered}, ok: true}}}).requireContactEmail(context.Background(), 1)
+	got, err := (&Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: fakeIdentity{email: identity.ContactEmail{Address: "pay.out@example.com", Source: identity.ContactEmailSelfEntered}, ok: true}}}).requireContactEmail(context.Background(), idfixture.Account(1))
 	if err != nil || got != "pay.out@example.com" {
 		t.Fatalf("identity 的值原樣：%q, %v", got, err)
 	}
 	boom := errors.New("boom")
-	if _, err := (&Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: fakeIdentity{err: boom}}}).requireContactEmail(context.Background(), 1); !errors.Is(err, boom) {
+	if _, err := (&Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: fakeIdentity{err: boom}}}).requireContactEmail(context.Background(), idfixture.Account(1)); !errors.Is(err, boom) {
 		t.Fatalf("identity 的錯誤要原樣回傳：%v", err)
 	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -542,9 +543,9 @@ func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 			admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 			other := f.delegationAdmin(t, "other@hawkr.example", true)
 			f.grant(t, admin, testStore)
-			f.grant(t, other, testStore+1)
+			f.grant(t, other, testStore+idfixture.Store(1))
 			mine := f.start(t, startInput(admin, testStore, "ik-1"))
-			theirs := f.start(t, startInput(other, testStore+1, "ik-2"))
+			theirs := f.start(t, startInput(other, testStore+idfixture.Store(1), "ik-2"))
 
 			f.now = f.now.Add(time.Minute)
 			if err := f.db.InTx(ctx, func(ctx context.Context) error {

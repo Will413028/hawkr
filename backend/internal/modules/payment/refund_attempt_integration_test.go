@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *chargeFixture) attemptSettlements(t *testing.T, refundID uuid.UUID) string {
@@ -24,7 +25,7 @@ func TestACrossCurrencyDuplicateRefundTakesBothRealAmountsFromTheChargeCapacity(
 	f.fake.SetSettlement("USD", "3")
 	f.fake.SetFee(0)
 	f.paidPayment(t, "RA-1", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.SetRefundRate("2")
 	r, ext := f.resolvedAsNotExecuted(t, "RA-1", "k", 30)
 	f.fake.SetRefundRate("2.5")

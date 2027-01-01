@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -336,7 +337,7 @@ func TestAcceptSellerQuoteRejectsAnInactiveBuyer(t *testing.T) {
 func (w *quoteWorld) suspension() moderation.CreateMeasureInput {
 	reviewBy := time.Now().Add(24 * time.Hour)
 	return moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "風險措施", Note: "測試",
+		AdminID: idfixture.Admin(1), StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "風險措施", Note: "測試",
 		ReviewBy: &reviewBy, Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	}
 }

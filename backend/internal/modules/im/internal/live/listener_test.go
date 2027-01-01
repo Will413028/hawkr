@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestBackoffGrowsExponentiallyCapsAndResets(t *testing.T) {
@@ -64,7 +65,7 @@ func TestListenLoopBacksOffResetsAndSignalsEpoch(t *testing.T) {
 			return make(chan time.Time), func() {}
 		},
 	})
-	sub, err := h.Subscribe(ctx, buyerParty(5), nil)
+	sub, err := h.Subscribe(ctx, buyerParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestFirstConnectionEpochCarriesTheStartupDatabaseTime(t *testing.T) {
 		Sleep:     func(context.Context, time.Duration) error { return nil },
 		NewTicker: func(time.Duration) (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
 	})
-	sub, err := h.Subscribe(ctx, buyerParty(5), nil)
+	sub, err := h.Subscribe(ctx, buyerParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

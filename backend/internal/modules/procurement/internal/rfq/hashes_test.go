@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -145,7 +146,7 @@ func TestAudienceHashCoversEveryApprovalField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := rfqhash.Audience(audienceInput(base, []int64{1})); got == want {
+	if got, _ := rfqhash.Audience(audienceInput(base, []int64{idfixture.Store(1)})); got == want {
 		t.Error("多一家店，受眾的 hash 沒變")
 	}
 }

@@ -44,6 +44,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -523,7 +524,7 @@ func (f *fixture) takedown(ctx context.Context, measure uuid.UUID, target social
 	}
 	in := contentaction.Takedown{MeasureID: measure, BuyerID: actor, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Kind(target.Kind), ID: target.ID}}}
 	if social.ActorKind(kind) == social.ActorStore {
-		in.BuyerID, in.StoreID = 0, actor
+		in.BuyerID, in.StoreID = idfixture.Buyer(0), actor
 	}
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		_, err := f.module.ApplyTakedown(ctx, in)

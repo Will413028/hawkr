@@ -19,11 +19,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) takedownInput(c Case) DecideInput {
 	return f.chosen(DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
 		Text: "違反規範", Severity: string(SeverityValues()[0]),
 	})
 }
@@ -31,7 +32,7 @@ func (f *fixture) takedownInput(c Case) DecideInput {
 func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {
 	t.Helper()
 	m := mustV[Measure](t)(f.module.CurrentMeasure(context.Background(), id))
-	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test", MeasureID: id, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeAdminCorrection}))
+	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test", MeasureID: id, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection}))
 }
 
 func (f *fixture) storeParty(t *testing.T, storeID int64) im.Party {
@@ -101,7 +102,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	if decidedMeasure(d) == nil {
 		t.Fatal("要建立措施")
 	}
-	got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, 0))
+	got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, idfixture.Buyer(0)))
 	if got.Reply != nil || got.Content != "普通" {
 		t.Fatalf("只遮回覆：%+v", got)
 	}
@@ -113,7 +114,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	}
 
 	f.revokeMeasure(t, *decidedMeasure(d))
-	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, 0)); got.Reply == nil || got.Reply.Content != "不實的回覆" {
+	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, idfixture.Buyer(0))); got.Reply == nil || got.Reply.Content != "不實的回覆" {
 		t.Fatalf("撤銷後回覆回來：%+v", got.Reply)
 	}
 }
@@ -175,7 +176,7 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	}
 	rid := uuid.New()
 	first, err := submit(storeID, TargetChatMessage, ids[1], &rid)
-	if err != nil || !first.Created || first.Report.ReporterStoreID != storeID || first.Report.ReporterBuyerID != 0 {
+	if err != nil || !first.Created || first.Report.ReporterStoreID != storeID || first.Report.ReporterBuyerID != idfixture.Buyer(0) {
 		t.Fatalf("店家檢舉買家寄的訊息：%+v %v", first, err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_store_id = $2 AND reporter_buyer_id IS NULL`, first.Report.ID, storeID); n != 1 {
@@ -270,7 +271,7 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	_, ids := f.seedChat(t, b, storeID, 2, 0)
 	create := func(store int64, id uuid.UUID) error {
 		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
-			AdminID: 3, StoreID: store, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試",
+			AdminID: idfixture.Admin(3), StoreID: store, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: Severity(SeverityValues()[0])}},
 			Takedown: &ContentTakedown{Contents: []TakedownContent{{
 				ContentRef: contentkind.ContentRef{Kind: contentkind.ChatMessage, ID: id},

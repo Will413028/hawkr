@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) raceOnStore(t *testing.T, storeID int64, first, second func() error) (firstErr, secondErr error) {
@@ -52,11 +53,11 @@ func TestAppealDecisionAndRevokeConcurrently(t *testing.T) {
 			appealed := f.appeal(t, accountID, m, "誤判")
 			f.afterCreation(appealed)
 			decide := func() error {
-				_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: appealed.Version, Outcome: c.outcome, Reason: "裁決"})
+				_, err := decideMeasureAppeal(ctx, f.module, m.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(7), ExpectedVersion: appealed.Version, Outcome: c.outcome, Reason: "裁決"})
 				return err
 			}
 			revoke := func() error {
-				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: appealed.Version, AdminID: 8, Reason: RevokeAdminCorrection, RevokeFindings: true})
+				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: appealed.Version, AdminID: idfixture.Admin(8), Reason: RevokeAdminCorrection, RevokeFindings: true})
 				return err
 			}
 			first, second := decide, revoke
@@ -100,7 +101,7 @@ func TestAppealSubmissionAndRevokeConcurrently(t *testing.T) {
 				return err
 			}
 			revoke := func() error {
-				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 8, Reason: RevokeAdminCorrection, RevokeFindings: true})
+				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: idfixture.Admin(8), Reason: RevokeAdminCorrection, RevokeFindings: true})
 				return err
 			}
 			first, second := submit, revoke
@@ -155,7 +156,7 @@ func TestRepostAssessmentAndSourceRevokeConcurrently(t *testing.T) {
 				return err
 			}
 			revoke := func() error {
-				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+				_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, RevokeFindings: true})
 				return err
 			}
 			first, second := revoke, assess
@@ -325,7 +326,7 @@ func TestMeasureCitingAnOrderAndItsRevocationConcurrently(t *testing.T) {
 			review := f.now.Add(7 * 24 * time.Hour)
 			create := func() error {
 				_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
-					AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "依主管機關來函暫停", Note: "來函導出", ReviewBy: &review,
+					AdminID: idfixture.Admin(7), StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "依主管機關來函暫停", Note: "來函導出", ReviewBy: &review,
 					Risk: &RiskBasis{Ground: seller.RiskFraud}, SourceAuthorityOrderID: &order.ID,
 				})
 				return err

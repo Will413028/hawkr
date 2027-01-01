@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -39,7 +40,7 @@ func (r recipient) inbox(t *testing.T, f *fixture) int {
 }
 
 func (r recipient) storeIDOrNil() *int64 {
-	if r.storeID == 0 {
+	if r.storeID == idfixture.Store(0) {
 		return nil
 	}
 	return &r.storeID
@@ -78,10 +79,10 @@ func seedRecipients(t *testing.T, f *fixture) (a, b int64, rs map[string]recipie
 	a, b = f.newAccount(t), f.newAccount(t)
 	rs = map[string]recipient{
 		"A/BUYER":   {name: "A/BUYER", account: a, audience: "BUYER", intents: []string{"test_like:a-like", "test_push:a-push"}},
-		"A/STORE11": {name: "A/STORE11", account: a, audience: "STORE", storeID: 11, intents: []string{"test_store_note:a-s11-note", "test_store_push_only:a-s11-only"}},
-		"A/STORE12": {name: "A/STORE12", account: a, audience: "STORE", storeID: 12, intents: []string{"test_store_note:a-s12-note", "test_store_push_only:a-s12-only"}},
+		"A/STORE11": {name: "A/STORE11", account: a, audience: "STORE", storeID: idfixture.Store(11), intents: []string{"test_store_note:a-s11-note", "test_store_push_only:a-s11-only"}},
+		"A/STORE12": {name: "A/STORE12", account: a, audience: "STORE", storeID: idfixture.Store(12), intents: []string{"test_store_note:a-s12-note", "test_store_push_only:a-s12-only"}},
 		"B/BUYER":   {name: "B/BUYER", account: b, audience: "BUYER", intents: []string{"test_like:b-like", "test_push:b-push"}},
-		"B/STORE21": {name: "B/STORE21", account: b, audience: "STORE", storeID: 21, intents: []string{"test_store_note:b-s21-note", "test_store_push_only:b-s21-only"}},
+		"B/STORE21": {name: "B/STORE21", account: b, audience: "STORE", storeID: idfixture.Store(21), intents: []string{"test_store_note:b-s21-note", "test_store_push_only:b-s21-only"}},
 	}
 	actor := f.newAccount(t)
 	f.accept(t, "test_like", likeParams{AccountID: a, EventID: "a-like", PostID: "p", ActorID: actor})
@@ -165,12 +166,12 @@ func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 			name: "StoreRetired",
 			publish: func(t *testing.T, f *fixture, a int64) purge.RecipientArgs {
 				err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-					return events.Publish(ctx, f.bus, seller.StoreRetired{OccurredAt: epoch, EventID: uuid.NewV7(), StoreID: 11, StoreCode: 1011, AccountID: a})
+					return events.Publish(ctx, f.bus, seller.StoreRetired{OccurredAt: epoch, EventID: uuid.NewV7(), StoreID: idfixture.Store(11), StoreCode: 1011, AccountID: a})
 				})
 				if err != nil {
 					t.Fatal(err)
 				}
-				return purge.RecipientArgs{AccountID: a, Audience: "STORE", StoreID: 11}
+				return purge.RecipientArgs{AccountID: a, Audience: "STORE", StoreID: idfixture.Store(11)}
 			},
 			gone:      []string{"A/STORE11"},
 			prefsGone: nil,
@@ -287,9 +288,9 @@ func TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing(t *testing
 	t.Run("StoreRetired", func(t *testing.T) {
 		f := setupIntake(t)
 		acct := f.newAccount(t)
-		f.stores.retire(11)
-		f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: 11, EventID: "after-retire"})
-		f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: 12, EventID: "other-store"})
+		f.stores.retire(idfixture.Store(11))
+		f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(11), EventID: "after-retire"})
+		f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(12), EventID: "other-store"})
 		f.run(t)
 		if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND store_id = 11`, acct); n != 0 {
 			t.Fatalf("已退場的店仍寫了 %d 列收件匣", n)
@@ -348,7 +349,7 @@ func TestRecipientPurgeKeepsHeldPartiesUntilReleased(t *testing.T) {
 		}
 	}
 	releaseAccount := f.holdSubject(t, preservation.Account(a))
-	releaseStore := f.holdSubject(t, preservation.Store(11))
+	releaseStore := f.holdSubject(t, preservation.Store(idfixture.Store(11)))
 	purgeAll()
 	if left(buyerSide) != before["buyer"] || left(store11) != before["11"] || left(store12) != before["12"] || prefCount(t, f, a, "BUYER") != 1 {
 		t.Fatal("帳號被保留時一列都不清")
@@ -362,8 +363,8 @@ func TestRecipientPurgeKeepsHeldPartiesUntilReleased(t *testing.T) {
 		t.Fatalf("保留店家的意圖參數被清了 %d/%d", scrubbed, total)
 	}
 	releaseStore()
-	releaseOwner := f.holdSubject(t, preservation.Account(7000011))
-	if err := f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: a, Audience: "STORE", StoreID: 11}); err != nil {
+	releaseOwner := f.holdSubject(t, preservation.Account(idfixture.Account(7000011)))
+	if err := f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: a, Audience: "STORE", StoreID: idfixture.Store(11)}); err != nil {
 		t.Fatal(err)
 	}
 	if left(store11) != before["11"] {
@@ -389,8 +390,8 @@ func TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem(t *t
 	storeIntent := r.intent(t, "held-store", 200)
 	storeDelivery := r.delivery(t, storeIntent, 200)
 	r.f.mustExec(t, `UPDATE notification.deliveries SET account_id = 3, audience = 'STORE', store_id = 11 WHERE id = $1`, storeDelivery)
-	releaseAccount := r.f.holdSubject(t, preservation.Account(1))
-	releaseStore := r.f.holdSubject(t, preservation.Store(11))
+	releaseAccount := r.f.holdSubject(t, preservation.Account(idfixture.Account(1)))
+	releaseStore := r.f.holdSubject(t, preservation.Store(idfixture.Store(11)))
 	kept := func() int { return r.f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = 1`) }
 
 	if _, err := r.svc.Sweep(ctx); err != nil {
@@ -662,7 +663,7 @@ func (s *sharedIntent) ownerContent(t *testing.T) int {
 }
 
 func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
-	store := int64(11)
+	store := idfixture.Store(11)
 	cases := []struct {
 		name             string
 		ownerHasDelivery bool
@@ -670,7 +671,7 @@ func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 		subject          func(s *sharedIntent) preservation.Subject
 	}{
 		{"另一人的帳號被保留，本人只有收件匣連結", false, nil, func(s *sharedIntent) preservation.Subject { return preservation.Account(s.other) }},
-		{"另一人的店家被保留，本人也有投遞紀錄", true, &store, func(*sharedIntent) preservation.Subject { return preservation.Store(11) }},
+		{"另一人的店家被保留，本人也有投遞紀錄", true, &store, func(*sharedIntent) preservation.Subject { return preservation.Store(idfixture.Store(11)) }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

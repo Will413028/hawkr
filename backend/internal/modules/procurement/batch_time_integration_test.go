@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestReportsTheTimeOfAFullBatchClearingTransaction(t *testing.T) {
@@ -16,7 +17,7 @@ func TestReportsTheTimeOfAFullBatchClearingTransaction(t *testing.T) {
 	const requests, turnsPerRequest = 100, 50
 	q := store.New(f.d.Pool())
 	for range requests {
-		seed(ctx, t, q, 41, true)
+		seed(ctx, t, q, idfixture.Buyer(41), true)
 		exec(ctx, t, f.d, "DELETE FROM procurement.usage")
 	}
 	exec(ctx, t, f.d, `INSERT INTO procurement.turns
@@ -25,7 +26,7 @@ func TestReportsTheTimeOfAFullBatchClearingTransaction(t *testing.T) {
 	f.want("清除前", "turns", "buyer_id = 41", requests*turnsPerRequest)
 
 	started := time.Now()
-	f.erase(41)
+	f.erase(idfixture.Buyer(41))
 	elapsed := time.Since(started)
 
 	f.want("清除後", "requests", "buyer_id = 41", 0)

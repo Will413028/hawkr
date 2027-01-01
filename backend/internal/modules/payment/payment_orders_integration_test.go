@@ -11,13 +11,14 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *chargeFixture) paidGroup(t *testing.T) Payment {
 	t.Helper()
-	f.order("PO-A", 11, 7, 100)
-	f.order("PO-B", 11, 8, 250)
-	p, err := f.pay(context.Background(), 11, "PO-A", "PO-B")
+	f.order("PO-A", idfixture.Buyer(11), idfixture.Store(7), 100)
+	f.order("PO-B", idfixture.Buyer(11), idfixture.Store(8), 250)
+	p, err := f.pay(context.Background(), idfixture.Buyer(11), "PO-A", "PO-B")
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, "PO-A"), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
@@ -57,21 +58,21 @@ func TestTheSameOrdersReuseThePaymentAndADifferentSetIsRefused(t *testing.T) {
 	f := setupCharge(t)
 	ctx := context.Background()
 	p := f.paidGroup(t)
-	again, err := f.pay(ctx, 11, "PO-B", "PO-A")
+	again, err := f.pay(ctx, idfixture.Buyer(11), "PO-B", "PO-A")
 	must(t, err)
 	if again.ID != p.ID || f.fake.Intents() != 1 {
 		t.Fatalf("同一批訂單應該回同一筆付款：%v 與 %v，PaymentIntent %d 個", again.ID, p.ID, f.fake.Intents())
 	}
-	f.order("PO-C", 11, 7, 10)
+	f.order("PO-C", idfixture.Buyer(11), idfixture.Store(7), 10)
 	for name, nos := range map[string][]string{"少一張": {"PO-A"}, "混進別筆付款的訂單": {"PO-A", "PO-C"}, "多一張新訂單": {"PO-A", "PO-B", "PO-C"}} {
-		if _, err := f.pay(ctx, 11, nos...); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		if _, err := f.pay(ctx, idfixture.Buyer(11), nos...); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Errorf("%s：err=%v，預期 FailedPrecondition", name, err)
 		}
 	}
 	if f.fake.Intents() != 1 || f.count(t, "SELECT count(*) FROM payment.payment_orders") != 2 {
 		t.Fatal("被拒絕的呼叫不能留下 PaymentIntent 或訂單應收")
 	}
-	if _, err := f.pay(ctx, 11, "PO-C", "PO-C"); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.pay(ctx, idfixture.Buyer(11), "PO-C", "PO-C"); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("重複的訂單編號：%v", err)
 	}
 }
@@ -97,13 +98,13 @@ func TestTheSingleOrderPathStillResolvesByOrderNo(t *testing.T) {
 	p := f.paidPayment(t, "L-1", 100)
 	got, err := f.module.PaymentByOrderNo(context.Background(), "L-1")
 	must(t, err)
-	if got.ID != p.ID || got.Order.OrderNo != "L-1" || got.Order.Amount != 100 || got.Amount != 100 || len(got.Orders) != 1 || got.Order.StoreID != 7 {
+	if got.ID != p.ID || got.Order.OrderNo != "L-1" || got.Order.Amount != 100 || got.Amount != 100 || len(got.Orders) != 1 || got.Order.StoreID != idfixture.Store(7) {
 		t.Fatalf("PaymentByOrderNo=%+v", got)
 	}
 	if ids := f.fake.IntentFor(TransferGroupOf(p.ID)); len(ids) != 1 {
 		t.Fatalf("transfer_group 應該是付款 ID：%v", ids)
 	}
-	f.enableAccount(t, 7, "acct_seller_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_seller_7", true)
 	if rel := f.release(t, "L-1"); rel.Amount != 100 {
 		t.Fatalf("放行=%+v", rel)
 	}
@@ -119,9 +120,9 @@ func TestTheSingleOrderPathStillResolvesByOrderNo(t *testing.T) {
 func TestAfterTheResendWindowAnUnknownCreateIsNeverReplayedWithoutProvenAbsence(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("DE-1", 11, 7, 100)
+	f.order("DE-1", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("回應沒有到達"))
-	p := f.create(t, 11, "DE-1")
+	p := f.create(t, idfixture.Buyer(11), "DE-1")
 	if p.Status != PaymentCreating {
 		t.Fatalf("狀態=%s", p.Status)
 	}
@@ -164,9 +165,9 @@ func TestAfterTheResendWindowAnUnknownCreateIsNeverReplayedWithoutProvenAbsence(
 func TestRepeatedLookupFailuresPastTheResendWindowParkTheCreateInAnomalyWithoutReplaying(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("DE-2", 11, 7, 100)
+	f.order("DE-2", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("回應沒有到達"))
-	p := f.create(t, 11, "DE-2")
+	p := f.create(t, idfixture.Buyer(11), "DE-2")
 	creates, _, _ := f.fake.Calls()
 	f.pastResendWindow()
 	ctx := context.Background()

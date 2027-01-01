@@ -14,11 +14,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/reach"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var reachClock = time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 
-var resendActor = adminaudit.Actor{AdminID: 7, Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/ResendDeliveries"}
+var resendActor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/ResendDeliveries"}
 
 func (f *fixture) reachService() *reach.Service {
 	return reach.New(reach.Deps{
@@ -73,18 +74,18 @@ func TestResendRequeuesOnlyEligibleFailedDeliveriesOnce(t *testing.T) {
 	intent := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-6*time.Hour))
 	failedAt := reachClock.Add(-3 * time.Hour)
 	eligible := []uuid.UUID{
-		f.seedDelivery(t, intent, 1, "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt),
-		f.seedDelivery(t, intent, 2, "PUSH", "FAILED_PERMANENT", deliver.ReasonNoDeviceToken, failedAt.Add(time.Minute)),
-		f.seedDelivery(t, intent, 3, "EMAIL", "FAILED_PERMANENT", deliver.ReasonRetriesExhausted, failedAt.Add(2*time.Minute)),
+		f.seedDelivery(t, intent, idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt),
+		f.seedDelivery(t, intent, idfixture.Account(2), "PUSH", "FAILED_PERMANENT", deliver.ReasonNoDeviceToken, failedAt.Add(time.Minute)),
+		f.seedDelivery(t, intent, idfixture.Account(3), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRetriesExhausted, failedAt.Add(2*time.Minute)),
 	}
 	untouched := map[string]uuid.UUID{
-		"no_longer_valid":  f.seedDelivery(t, intent, 4, "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoLongerValid, failedAt),
-		"email_suppressed": f.seedDelivery(t, intent, 5, "EMAIL", "FAILED_PERMANENT", deliver.ReasonSuppressed, failedAt),
-		"recipient_gone":   f.seedDelivery(t, intent, 6, "EMAIL", "FAILED_PERMANENT", deliver.ReasonRecipientGone, failedAt),
-		"render_failed":    f.seedDelivery(t, intent, 7, "EMAIL", "FAILED_PERMANENT", deliver.ReasonRenderFailed, failedAt),
-		"sent":             f.seedDelivery(t, intent, 8, "EMAIL", "SENT", "", failedAt),
-		"pending":          f.seedDelivery(t, intent, 9, "EMAIL", "PENDING", "", failedAt),
-		"outside window":   f.seedDelivery(t, intent, 10, "EMAIL", "FAILED_PERMANENT", deliver.ReasonRetriesExhausted, reachClock.Add(-72*time.Hour)),
+		"no_longer_valid":  f.seedDelivery(t, intent, idfixture.Account(4), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoLongerValid, failedAt),
+		"email_suppressed": f.seedDelivery(t, intent, idfixture.Account(5), "EMAIL", "FAILED_PERMANENT", deliver.ReasonSuppressed, failedAt),
+		"recipient_gone":   f.seedDelivery(t, intent, idfixture.Account(6), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRecipientGone, failedAt),
+		"render_failed":    f.seedDelivery(t, intent, idfixture.Account(7), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRenderFailed, failedAt),
+		"sent":             f.seedDelivery(t, intent, idfixture.Account(8), "EMAIL", "SENT", "", failedAt),
+		"pending":          f.seedDelivery(t, intent, idfixture.Account(9), "EMAIL", "PENDING", "", failedAt),
+		"outside window":   f.seedDelivery(t, intent, idfixture.Account(10), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRetriesExhausted, reachClock.Add(-72*time.Hour)),
 	}
 	before := map[uuid.UUID]string{}
 	for _, id := range untouched {
@@ -141,9 +142,9 @@ func TestResendHonorsTheBatchLimit(t *testing.T) {
 	account := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-6*time.Hour))
 	like := f.seedIntent(t, "test_push", reachClock.Add(-6*time.Hour))
 	failedAt := reachClock.Add(-3 * time.Hour)
-	old := f.seedDelivery(t, account, 1, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
-	mid := f.seedDelivery(t, account, 2, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt.Add(time.Minute))
-	last := f.seedDelivery(t, like, 3, "PUSH", "FAILED_PERMANENT", deliver.ReasonPushRejected, failedAt.Add(2*time.Minute))
+	old := f.seedDelivery(t, account, idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
+	mid := f.seedDelivery(t, account, idfixture.Account(2), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt.Add(time.Minute))
+	last := f.seedDelivery(t, like, idfixture.Account(3), "PUSH", "FAILED_PERMANENT", deliver.ReasonPushRejected, failedAt.Add(2*time.Minute))
 
 	r1, err := svc.Resend(context.Background(), f.resendWindow(reach.ResendInput{MaxCount: 2}))
 	if err != nil || r1.Count != 2 || !r1.HasMore {
@@ -165,17 +166,17 @@ func TestResendFiltersSelectOnlyMatchingDeliveries(t *testing.T) {
 	failedAt := reachClock.Add(-3 * time.Hour)
 	acct := f2.seedIntent(t, "buyer_measure_issued", reachClock.Add(-6*time.Hour))
 	lk := f2.seedIntent(t, "test_push", reachClock.Add(-6*time.Hour))
-	a := f2.seedDelivery(t, acct, 1, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
-	b := f2.seedDelivery(t, acct, 2, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
-	c := f2.seedDelivery(t, lk, 1, "PUSH", "FAILED_PERMANENT", deliver.ReasonPushRejected, failedAt)
-	d := f2.seedDelivery(t, acct, 3, "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt)
+	a := f2.seedDelivery(t, acct, idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
+	b := f2.seedDelivery(t, acct, idfixture.Account(2), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
+	c := f2.seedDelivery(t, lk, idfixture.Account(1), "PUSH", "FAILED_PERMANENT", deliver.ReasonPushRejected, failedAt)
+	d := f2.seedDelivery(t, acct, idfixture.Account(3), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt)
 	for name, tc := range map[string]struct {
 		in   reach.ResendInput
 		want []uuid.UUID
 	}{
 		"分類":   {reach.ResendInput{Category: model.CategoryAccount}, []uuid.UUID{a, b, d}},
 		"渠道":   {reach.ResendInput{Channel: model.ChannelPush}, []uuid.UUID{c}},
-		"收件人":  {reach.ResendInput{AccountID: 1}, []uuid.UUID{a, c}},
+		"收件人":  {reach.ResendInput{AccountID: idfixture.Account(1)}, []uuid.UUID{a, c}},
 		"失敗原因": {reach.ResendInput{Reasons: []string{deliver.ReasonNoEmailAddress}}, []uuid.UUID{d}},
 	} {
 		in := f2.resendWindow(tc.in)
@@ -244,7 +245,7 @@ func TestResentDeliveryThatFailsAgainIsNotSelectedAgainInTheSameWindow(t *testin
 	f := setupIntake(t)
 	svc := f.reachService()
 	intent := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-6*time.Hour))
-	id := f.seedDelivery(t, intent, 1, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, reachClock.Add(-3*time.Hour))
+	id := f.seedDelivery(t, intent, idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, reachClock.Add(-3*time.Hour))
 	if res, err := svc.Resend(context.Background(), f.resendWindow(reach.ResendInput{})); err != nil || res.Count != 1 {
 		t.Fatalf("%+v, %v", res, err)
 	}
@@ -259,23 +260,23 @@ func TestUnreachedCountsOnlyTransactionalRecipientsWithoutAnySuccessfulChannel(t
 	svc := f.reachService()
 	failedAt := reachClock.Add(-2 * time.Hour)
 	x := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-24*time.Hour))
-	unreachedBoth := f.seedDelivery(t, x, 1, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
-	f.seedDelivery(t, x, 1, "PUSH", "FAILED_PERMANENT", deliver.ReasonNoDeviceToken, failedAt)
-	f.seedDelivery(t, x, 2, "EMAIL", "SENT", "", failedAt)
-	f.seedDelivery(t, x, 3, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
-	f.seedDelivery(t, x, 3, "PUSH", "SENT", "", failedAt)
-	inboxOnly := f.seedDelivery(t, x, 4, "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt)
+	unreachedBoth := f.seedDelivery(t, x, idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
+	f.seedDelivery(t, x, idfixture.Account(1), "PUSH", "FAILED_PERMANENT", deliver.ReasonNoDeviceToken, failedAt)
+	f.seedDelivery(t, x, idfixture.Account(2), "EMAIL", "SENT", "", failedAt)
+	f.seedDelivery(t, x, idfixture.Account(3), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
+	f.seedDelivery(t, x, idfixture.Account(3), "PUSH", "SENT", "", failedAt)
+	inboxOnly := f.seedDelivery(t, x, idfixture.Account(4), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt)
 	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, occurred_at, created_at, updated_at) VALUES ($1, 4, 'BUYER', 'buyer_measure_issued', '{}', $2, $2, $2)`, uuid.NewV7(), failedAt)
-	f.seedDelivery(t, x, 5, "EMAIL", "PENDING", "", failedAt)
-	f.seedDelivery(t, x, 6, "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoLongerValid, failedAt)
-	f.seedDelivery(t, x, 7, "EMAIL", "FAILED_PERMANENT", deliver.ReasonRecipientGone, failedAt)
+	f.seedDelivery(t, x, idfixture.Account(5), "EMAIL", "PENDING", "", failedAt)
+	f.seedDelivery(t, x, idfixture.Account(6), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoLongerValid, failedAt)
+	f.seedDelivery(t, x, idfixture.Account(7), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRecipientGone, failedAt)
 	like := f.seedIntent(t, "test_push", reachClock.Add(-24*time.Hour))
-	f.seedDelivery(t, like, 8, "PUSH", "FAILED_PERMANENT", deliver.ReasonPushRejected, failedAt)
+	f.seedDelivery(t, like, idfixture.Account(8), "PUSH", "FAILED_PERMANENT", deliver.ReasonPushRejected, failedAt)
 	f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-24*time.Hour))
 	old := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-30*24*time.Hour))
-	f.seedDelivery(t, old, 9, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, reachClock.Add(-30*24*time.Hour))
+	f.seedDelivery(t, old, idfixture.Account(9), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, reachClock.Add(-30*24*time.Hour))
 	newer := f.seedIntent(t, "buyer_measure_ended", reachClock.Add(-12*time.Hour))
-	newerRef := f.seedDelivery(t, newer, 10, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
+	newerRef := f.seedDelivery(t, newer, idfixture.Account(10), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
 
 	page, err := svc.Unreached(context.Background(), reach.UnreachedInput{Days: 7})
 	if err != nil || page.Count != 3 || len(page.Notifications) != 3 || page.Next != nil {
@@ -286,12 +287,12 @@ func TestUnreachedCountsOnlyTransactionalRecipientsWithoutAnySuccessfulChannel(t
 		t.Fatalf("明細 = %v，預期新到舊且含收件人 1（兩個渠道）與只有收件匣的收件人 4", refs)
 	}
 	first := page.Notifications[0]
-	if first.Type != "buyer_measure_ended" || first.Category != model.CategoryAccount || first.AccountID != 10 || first.Audience != model.AudienceBuyer || len(first.Channels) != 1 {
+	if first.Type != "buyer_measure_ended" || first.Category != model.CategoryAccount || first.AccountID != idfixture.Account(10) || first.Audience != model.AudienceBuyer || len(first.Channels) != 1 {
 		t.Fatalf("第一筆 = %+v", first)
 	}
 	var both reach.Notification
 	for _, n := range page.Notifications {
-		if n.AccountID == 1 {
+		if n.AccountID == idfixture.Account(1) {
 			both = n
 		}
 	}

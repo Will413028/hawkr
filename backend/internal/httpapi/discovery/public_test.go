@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var fixedNow = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
@@ -145,11 +146,11 @@ func rankedFixture() (*fakeRanking, *fakeCards) {
 	computed := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	name, logo, region, area, town := "範例小農", "stores/logo", "TW", "63000", "63000010"
 	return &fakeRanking{rec: discovery.Recommendation{ComputedAt: &computed, Sellers: []discovery.RankedSeller{
-		{StoreID: 5, RecentOrders: 9},
-		{StoreID: 3},
+		{StoreID: idfixture.Store(5), RecentOrders: 9},
+		{StoreID: idfixture.Store(3)},
 	}}}, &fakeCards{cards: []seller.StoreCard{
-		{StoreID: 3, StoreCode: 2600000003, Name: &name, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Status: seller.CardOpen},
-		{StoreID: 5, StoreCode: 2600000005, Name: &name, LogoKey: &logo, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Status: seller.CardOpen},
+		{StoreID: idfixture.Store(3), StoreCode: 2600000003, Name: &name, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Status: seller.CardOpen},
+		{StoreID: idfixture.Store(5), StoreCode: 2600000005, Name: &name, LogoKey: &logo, RegionCode: &region, AdministrativeArea: &area, Locality: &town, Status: seller.CardOpen},
 	}}
 }
 
@@ -323,7 +324,7 @@ func TestNewPublicRejectsANilStatsSource(t *testing.T) {
 func TestListHomeBlocksLocalizesTextAndRequestsTwentyProducts(t *testing.T) {
 	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000905")
 	module := &fakeCatalogModule{pages: map[uuid.UUID]modcatalog.ProductPage{collectionID: {Items: []modcatalog.ProductSummary{{
-		ID: uuid.MustParse("01a21100-0000-7000-8000-000000000902"), StoreID: 5,
+		ID: uuid.MustParse("01a21100-0000-7000-8000-000000000902"), StoreID: idfixture.Store(5),
 		CategoryID: uuid.MustParse("01a21100-0000-7000-8000-000000000903"), Title: "商品", Status: modcatalog.StatusActive,
 		CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100, Currency: "TWD",
 	}}}}}

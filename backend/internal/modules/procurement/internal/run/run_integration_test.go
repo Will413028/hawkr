@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -134,7 +135,8 @@ func TestConcurrentSubmitsNeverExceedTheQuota(t *testing.T) {
 	d := newDB(t)
 	jobs := &recordingJobs{}
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs, Limits: run.Limits{MaxActiveRuns: 100, MaxSubmitsPerMinute: 100}}
-	const buyer, limit, attempts = int64(1), int32(3), 12
+	buyer := idfixture.Buyer(1)
+	const limit, attempts = int32(3), 12
 
 	var wg sync.WaitGroup
 	var ok, exhausted atomic.Int32
@@ -173,8 +175,8 @@ func TestResubmittingTheSameClientRequestDoesNotChargeTwice(t *testing.T) {
 	d := newDB(t)
 	jobs := &recordingJobs{}
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs}
-	req := seedRequest(ctx, t, d, 1)
-	in := input(1, req, 5)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	in := input(idfixture.Buyer(1), req, 5)
 	first, err := s.Submit(ctx, in)
 	if err != nil {
 		t.Fatal(err)
@@ -183,8 +185,8 @@ func TestResubmittingTheSameClientRequestDoesNotChargeTwice(t *testing.T) {
 	if err != nil || again != first {
 		t.Fatalf("重送要回第一次的 run：%v %v %v", first, again, err)
 	}
-	if used(ctx, t, d, 1) != 1 || jobs.n.Load() != 1 {
-		t.Fatalf("重送不得再扣額度或再排 job：used=%d jobs=%d", used(ctx, t, d, 1), jobs.n.Load())
+	if used(ctx, t, d, idfixture.Buyer(1)) != 1 || jobs.n.Load() != 1 {
+		t.Fatalf("重送不得再扣額度或再排 job：used=%d jobs=%d", used(ctx, t, d, idfixture.Buyer(1)), jobs.n.Load())
 	}
 	other := in
 	other.Message = "別的內容"
@@ -199,11 +201,11 @@ func TestEnqueueFailureRollsBackTheCharge(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{failWith: errors.New("queue down")}}
-	req := seedRequest(ctx, t, d, 1)
-	if _, err := s.Submit(ctx, input(1, req, 5)); err == nil {
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	if _, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5)); err == nil {
 		t.Fatal("排入失敗要回錯誤")
 	}
-	if used(ctx, t, d, 1) != 0 || count(ctx, t, d, `SELECT count(*) FROM procurement.agent_runs`) != 0 {
+	if used(ctx, t, d, idfixture.Buyer(1)) != 0 || count(ctx, t, d, `SELECT count(*) FROM procurement.agent_runs`) != 0 {
 		t.Fatal("排入失敗要連 run 與扣款一起回滾")
 	}
 }
@@ -218,8 +220,8 @@ func TestExecutorFailureFailsTheRunAndRefundsTheQuota(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
-	req := seedRequest(ctx, t, d, 1)
-	id, err := s.Submit(ctx, input(1, req, 5))
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	id, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,11 +234,11 @@ func TestExecutorFailureFailsTheRunAndRefundsTheQuota(t *testing.T) {
 	if r.Status != "FAILED" || r.FailureReason == nil || *r.FailureReason != "TURN_PIPELINE_ERROR" {
 		t.Fatalf("run = %s %v", r.Status, r.FailureReason)
 	}
-	if used(ctx, t, d, 1) != 0 {
-		t.Fatalf("外部失敗要退回額度，used = %d", used(ctx, t, d, 1))
+	if used(ctx, t, d, idfixture.Buyer(1)) != 0 {
+		t.Fatalf("外部失敗要退回額度，used = %d", used(ctx, t, d, idfixture.Buyer(1)))
 	}
-	if err := disp.Run(ctx, args); err != nil || used(ctx, t, d, 1) != 0 {
-		t.Fatalf("已終結的 run 再派一次不得重驅或再退款：%v used=%d", err, used(ctx, t, d, 1))
+	if err := disp.Run(ctx, args); err != nil || used(ctx, t, d, idfixture.Buyer(1)) != 0 {
+		t.Fatalf("已終結的 run 再派一次不得重驅或再退款：%v used=%d", err, used(ctx, t, d, idfixture.Buyer(1)))
 	}
 }
 
@@ -267,9 +269,9 @@ func finishedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buy
 func TestCursorBelowRetainedRangeIsExpiredAndAheadIsRejected(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
-	req := seedRequest(ctx, t, d, 1)
-	old := finishedRun(ctx, t, d, req, 1, now.Add(-run.RetentionPeriod-time.Hour), 3)
-	recent := finishedRun(ctx, t, d, req, 1, now.Add(-time.Hour), 3)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	old := finishedRun(ctx, t, d, req, idfixture.Buyer(1), now.Add(-run.RetentionPeriod-time.Hour), 3)
+	recent := finishedRun(ctx, t, d, req, idfixture.Buyer(1), now.Add(-time.Hour), 3)
 	p := run.Purger{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Ledger: ledger(d, now), Parties: parties()}
 	if n, err := p.Purge(ctx); err != nil || n != 3 {
 		t.Fatalf("Purge = %d, %v，要刪 3 筆", n, err)
@@ -286,19 +288,19 @@ func TestCursorBelowRetainedRangeIsExpiredAndAheadIsRejected(t *testing.T) {
 	w := run.Watcher{DB: d, Hub: run.NewHub(d, run.MaxSubscriptions, discard()), Window: time.Minute}
 	send := func(run.Event) error { return nil }
 	for _, c := range []string{"", "1", "2"} {
-		if reason, kind := reasonOf(watch(w, ctx, 1, old, c, send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorExpired {
+		if reason, kind := reasonOf(watch(w, ctx, idfixture.Buyer(1), old, c, send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorExpired {
 			t.Fatalf("cursor %q：要 REPLAY_CURSOR_EXPIRED，實際 %v %v", c, kind, reason)
 		}
 	}
-	if reason, kind := reasonOf(watch(w, ctx, 1, recent, "4", send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorAhead {
+	if reason, kind := reasonOf(watch(w, ctx, idfixture.Buyer(1), recent, "4", send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorAhead {
 		t.Fatalf("要 REPLAY_CURSOR_AHEAD，實際 %v %v", kind, reason)
 	}
 	var got []int64
 	collect := func(e run.Event) error { got = append(got, e.Seq); return nil }
-	if err := watch(w, ctx, 1, recent, "1", collect); err != nil || len(got) != 2 || got[0] != 2 || got[1] != 3 {
+	if err := watch(w, ctx, idfixture.Buyer(1), recent, "1", collect); err != nil || len(got) != 2 || got[0] != 2 || got[1] != 3 {
 		t.Fatalf("從 cursor 1 接續要送 2、3：%v %v", got, err)
 	}
-	if _, kind := reasonOf(watch(w, ctx, 2, recent, "", collect)); kind != apperr.KindNotFound {
+	if _, kind := reasonOf(watch(w, ctx, idfixture.Buyer(2), recent, "", collect)); kind != apperr.KindNotFound {
 		t.Fatalf("別人的 run 要 NOT_FOUND，實際 %v", kind)
 	}
 }
@@ -307,11 +309,11 @@ func TestWatchFollowsLiveEventsUntilTheTerminalEvent(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := newDB(t)
-	req := seedRequest(ctx, t, d, 1)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	hub := run.NewHub(d, run.MaxSubscriptions, discard())
 	go func() { _ = hub.Run(ctx) }()
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
-	id, err := s.Submit(ctx, input(1, req, 5))
+	id, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +324,7 @@ func TestWatchFollowsLiveEventsUntilTheTerminalEvent(t *testing.T) {
 	done := make(chan error, 1)
 	w := run.Watcher{DB: d, Hub: hub, Window: time.Minute}
 	go func() {
-		done <- watch(w, ctx, 1, id, "", func(e run.Event) error {
+		done <- watch(w, ctx, idfixture.Buyer(1), id, "", func(e run.Event) error {
 			mu.Lock()
 			seqs = append(seqs, e.Seq)
 			mu.Unlock()
@@ -366,9 +368,9 @@ func TestWatchFollowsLiveEventsUntilTheTerminalEvent(t *testing.T) {
 func TestWatchRejectsSubscriptionsOverTheCap(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	d := newDB(t)
-	req := seedRequest(ctx, t, d, 1)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
-	id, err := s.Submit(ctx, input(1, req, 5))
+	id, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +382,7 @@ func TestWatchRejectsSubscriptionsOverTheCap(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_ = watch(w, ctx, 1, id, "", func(run.Event) error { return nil })
+			_ = watch(w, ctx, idfixture.Buyer(1), id, "", func(run.Event) error { return nil })
 		}()
 	}
 	for hub.Count() < capN {
@@ -389,7 +391,7 @@ func TestWatchRejectsSubscriptionsOverTheCap(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if _, kind := reasonOf(watch(w, ctx, 1, id, "", func(run.Event) error { return nil })); kind != apperr.KindResourceExhausted {
+	if _, kind := reasonOf(watch(w, ctx, idfixture.Buyer(1), id, "", func(run.Event) error { return nil })); kind != apperr.KindResourceExhausted {
 		t.Fatalf("超過上限的新訂閱要 RESOURCE_EXHAUSTED，實際 %v", kind)
 	}
 	cancel()
@@ -400,9 +402,9 @@ func TestSubscriptionsShareOneListenConnection(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := newDB(t)
-	req := seedRequest(ctx, t, d, 1)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
-	id, err := s.Submit(ctx, input(1, req, 5))
+	id, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,10 +466,10 @@ func TestRewatchingAnEndedRunFromTheLastCursorReturnsImmediately(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	d := newDB(t)
-	req := seedRequest(ctx, t, d, 1)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	hub := run.NewHub(d, run.MaxSubscriptions, discard())
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
-	id, err := s.Submit(ctx, input(1, req, 5))
+	id, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -479,7 +481,7 @@ func TestRewatchingAnEndedRunFromTheLastCursorReturnsImmediately(t *testing.T) {
 	r, _ := store.New(d.Conn(ctx)).GetRun(ctx, id)
 	w := run.Watcher{DB: d, Hub: hub, Window: time.Hour}
 	var sent int
-	if err := watch(w, ctx, 1, id, run.Cursor(r.LastEventSeq), func(run.Event) error { sent++; return nil }); err != nil {
+	if err := watch(w, ctx, idfixture.Buyer(1), id, run.Cursor(r.LastEventSeq), func(run.Event) error { sent++; return nil }); err != nil {
 		t.Fatalf("Watch：%v（串流視窗是一小時，ctx 30 秒：卡住就會是逾時）", err)
 	}
 	if sent != 0 || ctx.Err() != nil {
@@ -490,11 +492,11 @@ func TestRewatchingAnEndedRunFromTheLastCursorReturnsImmediately(t *testing.T) {
 func TestPurgeAdvancesMoreRunsThanOneBatch(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
-	req := seedRequest(ctx, t, d, 1)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	old := now.Add(-run.RetentionPeriod - time.Hour)
 	const runs = 250
 	for range runs {
-		finishedRun(ctx, t, d, req, 1, old, 2)
+		finishedRun(ctx, t, d, req, idfixture.Buyer(1), old, 2)
 	}
 	p := run.Purger{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Ledger: ledger(d, now), Parties: parties()}
 	n, err := p.Purge(ctx)
@@ -509,12 +511,12 @@ func TestPurgeAdvancesMoreRunsThanOneBatch(t *testing.T) {
 func TestSubmitWritesTheConversationIDInRunAccepted(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
-	req := seedRequest(ctx, t, d, 1)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	conv := uuid.NewV7()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.conversations (id, request_id, buyer_id, created_at, updated_at) VALUES ($1, $2, 1, $3, $3)`, conv, req, now); err != nil {
 		t.Skipf("conversations 欄位與測試假設不同：%v", err)
 	}
-	in := input(1, req, 5)
+	in := input(idfixture.Buyer(1), req, 5)
 	in.ConversationID = &conv
 	s := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
 	id, err := s.Submit(ctx, in)
@@ -549,10 +551,10 @@ func watch(w run.Watcher, ctx context.Context, buyerID int64, runID uuid.UUID, c
 
 func TestOpenRefusesAnotherBuyersRunBeforeReturningAStream(t *testing.T) {
 	d, ctx := newDB(t), context.Background()
-	runID := seedRun(ctx, t, d, seedRequest(ctx, t, d, 1), 1, "RUNNING", nil)
+	runID := seedRun(ctx, t, d, seedRequest(ctx, t, d, idfixture.Buyer(1)), idfixture.Buyer(1), "RUNNING", nil)
 	hub := run.NewHub(d, run.MaxSubscriptions, discard())
 	w := run.Watcher{DB: d, Hub: hub, Window: time.Minute}
-	s, err := w.Open(ctx, 2, runID, "")
+	s, err := w.Open(ctx, idfixture.Buyer(2), runID, "")
 	if _, kind := reasonOf(err); kind != apperr.KindNotFound || s != nil || hub.Count() != 0 {
 		t.Fatalf("別人的 run：有串流 = %v err = %v 訂閱數 = %d", s != nil, err, hub.Count())
 	}

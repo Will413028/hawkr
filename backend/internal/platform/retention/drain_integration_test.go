@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -57,7 +58,7 @@ func drain(d *db.DB, gate retention.Gate, locks *int) (retention.Drained, error)
 
 func TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem(t *testing.T) {
 	t.Parallel()
-	d, gate := drainWorld(t, fakeHolds{accounts: []int64{1}})
+	d, gate := drainWorld(t, fakeHolds{accounts: []int64{idfixture.Account(1)}})
 	drainRows(t, d, 1, 2, 3)
 	locks := 0
 

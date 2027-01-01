@@ -10,13 +10,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) markErasable(t *testing.T, buyerIDs ...int64) {
 	t.Helper()
 	for _, buyerID := range buyerIDs {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, buyerID+5000)
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, buyerID+idfixture.Buyer(5000))
 		must(t, err)
 	}
 }
@@ -47,13 +48,13 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 	rows := func(buyerID int64) int64 {
 		return f.count(t, "SELECT count(*) FROM seller.store_blocks WHERE buyer_id = $1", buyerID)
 	}
-	if rows(91) != 3 {
-		t.Fatalf("還不可清除的買家不能被補清刪掉：%d", rows(91))
+	if rows(idfixture.Buyer(91)) != 3 {
+		t.Fatalf("還不可清除的買家不能被補清刪掉：%d", rows(idfixture.Buyer(91)))
 	}
-	f.markErasable(t, 91)
+	f.markErasable(t, idfixture.Buyer(91))
 	must(t, f.module.SweepBuyerBlocks(ctx))
-	if rows(91) != 2 || rows(92) != 3 {
-		t.Fatalf("只刪沒有保留的店、只刪可清除的買家：%d %d", rows(91), rows(92))
+	if rows(idfixture.Buyer(91)) != 2 || rows(idfixture.Buyer(92)) != 3 {
+		t.Fatalf("只刪沒有保留的店、只刪可清除的買家：%d %d", rows(idfixture.Buyer(91)), rows(idfixture.Buyer(92)))
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		if err := registry.Release(ctx, preservation.OwnerSeller, storeHolder); err != nil {
@@ -62,8 +63,8 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 		return registry.Release(ctx, preservation.OwnerIdentity, ownerHolder)
 	}))
 	must(t, f.module.SweepBuyerBlocks(ctx))
-	if rows(91) != 0 || rows(92) != 3 {
-		t.Fatalf("解除後補清要刪完：%d %d", rows(91), rows(92))
+	if rows(idfixture.Buyer(91)) != 0 || rows(idfixture.Buyer(92)) != 3 {
+		t.Fatalf("解除後補清要刪完：%d %d", rows(idfixture.Buyer(91)), rows(idfixture.Buyer(92)))
 	}
 }
 
@@ -77,7 +78,7 @@ func TestSweepClearsOnlyErasableBuyersAcrossBatches(t *testing.T) {
 	for buyerID := first; buyerID < first+total; buyerID++ {
 		_, err := f.module.BlockBuyer(ctx, s.StoreID, buyerID)
 		must(t, err)
-		if buyerID%2 == 1 {
+		if buyerID%idfixture.Buyer(2) == 1 {
 			f.markErasable(t, buyerID)
 		}
 	}

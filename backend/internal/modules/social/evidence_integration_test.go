@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) measureSnapshotID(t *testing.T, measureID uuid.UUID, kind string) uuid.UUID {
@@ -277,7 +278,7 @@ func TestFreezeEvidenceForReportRunsInTheCallersTransaction(t *testing.T) {
 	reportID := uuid.NewV7()
 	freeze := func(ctx context.Context) error {
 		_, err := f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
-			CaptureID: reportID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: reportID}, AccountID: 1, CapturedAt: f.clock(),
+			CaptureID: reportID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: reportID}, AccountID: idfixture.Account(1), CapturedAt: f.clock(),
 			Refs: []social.EvidenceRef{{Kind: "POST", ID: w.post.ID}},
 		})
 		return err
@@ -379,7 +380,7 @@ func TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound(t *testing.T) {
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := f.module.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
 			CaptureID: captureID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: captureID},
-			AccountID: 1, CapturedAt: f.clock(), Refs: []social.EvidenceRef{{Kind: "POST", ID: uuid.NewV7()}},
+			AccountID: idfixture.Account(1), CapturedAt: f.clock(), Refs: []social.EvidenceRef{{Kind: "POST", ID: uuid.NewV7()}},
 		})
 		return err
 	})

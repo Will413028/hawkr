@@ -35,6 +35,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -165,7 +166,7 @@ func (f *fixture) objectKey(t *testing.T, assetID uuid.UUID) string {
 	return key
 }
 
-const prospectAdmin = int64(9001)
+var prospectAdmin = idfixture.Admin(9001)
 
 func (f *fixture) newProspect(t *testing.T, name string, mutate func(*CreateProspectInput)) Prospect {
 	t.Helper()
@@ -530,9 +531,9 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 		withContact("old@example.com", "02-1111-2222", "", "")(in)
 		in.Fields.Category, in.Fields.ProductSummary = text("水果"), text("芒果")
 	})
-	same, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + 1, Region: ptr("台南")})
+	same, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + idfixture.Admin(1), Region: ptr("台南")})
 	must(t, err)
-	if got := contactsOf(same); !slices.Equal(got, []string{"EMAIL:old@example.com*", "PHONE:02-1111-2222*"}) || *same.Category != "水果" || *same.Region != "台南" || *same.UpdatedByAdminID != prospectAdmin+1 || *same.CreatedByAdminID != prospectAdmin {
+	if got := contactsOf(same); !slices.Equal(got, []string{"EMAIL:old@example.com*", "PHONE:02-1111-2222*"}) || *same.Category != "水果" || *same.Region != "台南" || *same.UpdatedByAdminID != prospectAdmin+idfixture.Admin(1) || *same.CreatedByAdminID != prospectAdmin {
 		t.Fatalf("same=%+v", same)
 	}
 	updated, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: same.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{
@@ -694,7 +695,7 @@ func TestWritesRequireAnActiveProspect(t *testing.T) {
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: archived.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: "t"}})
 	wantKind(t, err, apperr.KindFailedPrecondition)
-	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: p.ID, StoreID: 1, AdminID: prospectAdmin, ExpectedVersion: archived.Version})
+	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: p.ID, StoreID: idfixture.Store(1), AdminID: prospectAdmin, ExpectedVersion: archived.Version})
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	_, err = f.module.Prospect(ctx, uuid.NewV7())
 	wantKind(t, err, apperr.KindNotFound)
@@ -1006,7 +1007,7 @@ func TestProspectImageWriteLosesToAConcurrentEdit(t *testing.T) {
 	ctx := context.Background()
 	p := f.newProspect(t, "甲", nil)
 	token, asset := f.stageProspectImage(t)
-	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + 1, Region: ptr("宜蘭")})
+	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + idfixture.Admin(1), Region: ptr("宜蘭")})
 	must(t, err)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, ProductSummary: ptr("摘要"), Logo: &ProspectImageUpload{StagedToken: token}})
 	wantKind(t, err, apperr.KindVersionConflict)
@@ -1084,7 +1085,7 @@ func TestConvertProspectToStore(t *testing.T) {
 	q := f.newProspect(t, "乙", nil)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindAlreadyExists)
-	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID + 9999, AdminID: prospectAdmin, ExpectedVersion: q.Version})
+	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID + idfixture.Store(9999), AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = sellerfixture.Close(ctx, f.db, f.sellers, accountID)
 	must(t, err)
@@ -1599,7 +1600,7 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	var firstAt time.Time
 	row := f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
 	must(t, row.Scan(&firstAdmin, &firstAt))
-	must(t, mark(prospectAdmin+1, a.ID, b.ID))
+	must(t, mark(prospectAdmin+idfixture.Admin(1), a.ID, b.ID))
 	var admin2 int64
 	var at2 time.Time
 	row = f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
@@ -1615,7 +1616,7 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	wantKind(t, mark(prospectAdmin, a.ID, a.ID), apperr.KindInvalidInput)
 	wantKind(t, mark(prospectAdmin, a.ID, uuid.NewV7()), apperr.KindNotFound)
 	wantKind(t, mark(prospectAdmin, uuid.Nil(), a.ID), apperr.KindInvalidInput)
-	wantKind(t, mark(0, a.ID, e.ID), apperr.KindInvalidInput)
+	wantKind(t, mark(idfixture.Admin(0), a.ID, e.ID), apperr.KindInvalidInput)
 	archived := f.archive(t, g.ID)
 	c := f.newProspect(t, "丙", nil)
 	wantKind(t, mark(prospectAdmin, c.ID, archived.ID), apperr.KindFailedPrecondition)

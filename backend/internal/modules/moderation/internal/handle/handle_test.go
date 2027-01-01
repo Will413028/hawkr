@@ -13,11 +13,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func violation(a model.Action) model.DecideInput {
 	return model.DecideInput{
-		CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 3, Action: "/test/Decide"}, Decision: model.DecisionViolation, Category: policy.Spam, Severity: string(sanction.SeverityValues()[0]), Action: a, Text: "理由", UntilLifted: a.HasPeriod(),
+		CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(3), Action: "/test/Decide"}, Decision: model.DecisionViolation, Category: policy.Spam, Severity: string(sanction.SeverityValues()[0]), Action: a, Text: "理由", UntilLifted: a.HasPeriod(),
 	}
 }
 
@@ -27,7 +28,7 @@ func TestValidateViolationShapes(t *testing.T) {
 			t.Errorf("%s：合法的輸入被拒絕：%v", a, err)
 		}
 	}
-	noAction := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 3, Action: "/test/Decide"}, Decision: model.DecisionViolation, Note: "說明"}
+	noAction := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(3), Action: "/test/Decide"}, Decision: model.DecisionViolation, Note: "說明"}
 	if _, err := Validate(noAction); err != nil {
 		t.Errorf("違規但不帶處置：%v", err)
 	}
@@ -97,7 +98,7 @@ func TestValidateViolationShapes(t *testing.T) {
 }
 
 func TestValidateLimitsAStatementLikeAMeasureStatement(t *testing.T) {
-	in := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 1, Action: "/test/Decide"}, Decision: model.DecisionViolation,
+	in := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionViolation,
 		Action: model.ActionWarn, Category: policy.Spam, Severity: string(sanction.SeverityValues()[0]), Text: strings.Repeat("字", 2000)}
 	for _, a := range []model.Action{model.ActionWarn, model.ActionBuyerTakedown, model.ActionTakedown} {
 		in.Action = a
@@ -113,9 +114,9 @@ func TestValidateLimitsAStatementLikeAMeasureStatement(t *testing.T) {
 }
 
 func TestValidateWiringErrorsAreUnclassified(t *testing.T) {
-	base := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 1, Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
+	base := model.DecideInput{CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
 	for name, mutate := range map[string]func(*model.DecideInput){
-		"沒有管理員":        func(in *model.DecideInput) { in.Actor.AdminID = 0 },
+		"沒有管理員":        func(in *model.DecideInput) { in.Actor.AdminID = idfixture.Admin(0) },
 		"沒有 procedure": func(in *model.DecideInput) { in.Actor.Action = "" },
 	} {
 		in := base
@@ -128,7 +129,7 @@ func TestValidateWiringErrorsAreUnclassified(t *testing.T) {
 }
 
 func TestValidateNoViolationCarriesNothingElse(t *testing.T) {
-	ok := model.DecideInput{CaseID: uuid.NewV7(), Version: 2, Actor: adminaudit.Actor{AdminID: 1, Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
+	ok := model.DecideInput{CaseID: uuid.NewV7(), Version: 2, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionNoViolation}
 	if _, err := Validate(ok); err != nil {
 		t.Fatal(err)
 	}
@@ -162,18 +163,18 @@ func TestCheckTakedownStoreUsesTheSnapshotStore(t *testing.T) {
 	owner := func(author, store int64) social.ContentOwner {
 		return social.ContentOwner{Author: social.Actor{Kind: social.ActorStore, ID: author}, StoreID: store}
 	}
-	if err := CheckTakedownStore(owner(5, 5), 5); err != nil {
+	if err := CheckTakedownStore(owner(5, idfixture.Store(5)), idfixture.Store(5)); err != nil {
 		t.Fatalf("作者與歸屬都是快照店家：%v", err)
 	}
 	for name, c := range map[string]struct {
 		o social.ContentOwner
 		s int64
 	}{
-		"現在的作者不是快照店家": {owner(6, 6), 5},
-		"歸屬不是快照店家":    {owner(5, 6), 5},
-		"快照沒有店家":      {owner(5, 5), 0},
-		"兩邊都沒有店家":     {owner(0, 0), 0},
-		"作者是買家":       {social.ContentOwner{Author: social.Actor{Kind: social.ActorBuyer, ID: 5}, StoreID: 5}, 5},
+		"現在的作者不是快照店家": {owner(6, idfixture.Store(6)), 5},
+		"歸屬不是快照店家":    {owner(5, idfixture.Store(6)), 5},
+		"快照沒有店家":      {owner(5, idfixture.Store(5)), 0},
+		"兩邊都沒有店家":     {owner(0, idfixture.Store(0)), 0},
+		"作者是買家":       {social.ContentOwner{Author: social.Actor{Kind: social.ActorBuyer, ID: 5}, StoreID: idfixture.Store(5)}, 5},
 	} {
 		if err := CheckTakedownStore(c.o, c.s); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Errorf("%s：%v", name, err)
@@ -233,7 +234,7 @@ func TestViolationCategoriesAreTheDistinctEnforcedAndReusedOnes(t *testing.T) {
 
 func TestValidateTakesASubmissionOnlyForATakedown(t *testing.T) {
 	in := model.DecideInput{
-		CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: 1, Action: "/test/Decide"}, Decision: model.DecisionViolation,
+		CaseID: uuid.NewV7(), Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/test/Decide"}, Decision: model.DecisionViolation,
 		Action: model.ActionTakedown, Category: policy.Counterfeit, Severity: string(sanction.SeverityValues()[0]), Text: "理由",
 		Submission: &model.SubmissionRef{ReportID: uuid.NewV7()},
 	}

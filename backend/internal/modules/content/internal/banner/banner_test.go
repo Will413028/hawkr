@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestBannerActionMustBeComplete(t *testing.T) {
@@ -112,7 +113,7 @@ func TestCreateBannerRejectsAPostTargetThatIsNotPubliclyReadable(t *testing.T) {
 		"不是 UUID（舊的 TSID 格式）":                 "456",
 	} {
 		in.Action = model.BannerAction{Type: model.BannerActionPost, Target: target}
-		_, err := svc.CreateBanner(context.Background(), 1, in)
+		_, err := svc.CreateBanner(context.Background(), idfixture.Admin(1), in)
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err = %v，預期 InvalidInput", name, err)
 		}
@@ -124,7 +125,7 @@ func TestCreateBannerDoesNotSwallowASocialFailure(t *testing.T) {
 	svc := New(Deps{Social: &fakeSocial{err: boom}})
 	in := model.BannerInput{Title: "t", PreviewImageToken: "p", PopupImageToken: "q",
 		Action: model.BannerAction{Type: model.BannerActionPost, Target: postTarget(postPublic)}}
-	if _, err := svc.CreateBanner(context.Background(), 1, in); !errors.Is(err, boom) {
+	if _, err := svc.CreateBanner(context.Background(), idfixture.Admin(1), in); !errors.Is(err, boom) {
 		t.Errorf("err = %v，預期包著 social 的錯誤", err)
 	}
 }
@@ -183,7 +184,7 @@ func TestCreateBannerRejectsAProductTargetThatIsNotPubliclyVisible(t *testing.T)
 		"不是 UUID（舊的數字 ID）": {"123", 0},
 	} {
 		products.calls = 0
-		_, err := svc.CreateBanner(context.Background(), 1, productInput(c.target))
+		_, err := svc.CreateBanner(context.Background(), idfixture.Admin(1), productInput(c.target))
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err = %v，預期 InvalidInput", name, err)
 		}
@@ -196,7 +197,7 @@ func TestCreateBannerRejectsAProductTargetThatIsNotPubliclyVisible(t *testing.T)
 func TestCreateBannerDoesNotSwallowACatalogFailure(t *testing.T) {
 	boom := errors.New("boom")
 	svc := New(Deps{Products: &fakeProducts{err: boom}, Now: time.Now})
-	_, err := svc.CreateBanner(context.Background(), 1, productInput(productPublic.String()))
+	_, err := svc.CreateBanner(context.Background(), idfixture.Admin(1), productInput(productPublic.String()))
 	if !errors.Is(err, boom) || apperr.KindOf(err) == apperr.KindInvalidInput {
 		t.Errorf("err = %v，預期原樣包著 catalog 的錯誤、不是 InvalidInput", err)
 	}

@@ -13,6 +13,7 @@ import (
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const shipRequestID = "8c1f5d0e-3b7a-4f2a-9a55-6d2f1b0c9e11"
@@ -57,7 +58,7 @@ func TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.m.shipIn.StoreID != 900 || f.m.shipIn.Actor == nil {
+	if f.m.shipIn.StoreID != idfixture.Store(900) || f.m.shipIn.Actor == nil {
 		t.Fatalf("ship input = %+v", f.m.shipIn)
 	}
 	if len(f.acting.accounts) != 0 {
@@ -77,11 +78,11 @@ func TestDelegatedShippingShipsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 
 func TestOwnerShippingReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 	f := shippingFixture(t)
-	first, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(shipRequest()))
+	first, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(shipRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(shipRequest()))
+	again, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(shipRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestOwnerShippingReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 		t.Fatalf("shipped %d times, actor %v", f.m.shipCount, f.m.shipIn.Actor)
 	}
 	key := f.app.idem.(*fakeIdem).keys[0]
-	if key.StoreID != 700 || key.Method != orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure || key.RequestID.String() != shipRequestID {
+	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure || key.RequestID.String() != shipRequestID {
 		t.Fatalf("key = %+v", key)
 	}
 	if len(f.delegated.writes)+len(f.delegated.replays)+len(f.delegated.failures) != 0 {
@@ -101,7 +102,7 @@ func TestShippingNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 	f := shippingFixture(t)
 	msg := shipRequest()
 	msg.RequestId = ""
-	_, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(msg))
+	_, err := f.app.ShipOrder(accessCtx("ShipOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(msg))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("owner = %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) expectedCommentCount(t *testing.T, postID uuidT) int64 {
@@ -261,7 +262,7 @@ func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	p := f.publishedPost(t, storeID, "貼文")
 	b := f.newBuyer(t)
 	mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
-	mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: 1}))
+	mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: idfixture.Account(1)}))
 	rep, err := f.module.Reconcile(ctx)
 	must(t, err)
 	if rep.Drifted != 0 || strings.Contains(f.logs.String(), "social.count_drift_repaired") {

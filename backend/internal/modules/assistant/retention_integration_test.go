@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var retentionNow = time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
@@ -84,7 +85,7 @@ func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {
 	registry := preservation.New(preservation.Deps{DB: d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := d.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(buyerID+5000), holder, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Account(buyerID+idfixture.Buyer(5000)), holder, preservation.Indefinite())
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -125,14 +126,14 @@ func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := r.OnBuyerErasable(ctx, BuyerErasable{BuyerID: 7}); err != nil {
+	if err := r.OnBuyerErasable(ctx, BuyerErasable{BuyerID: idfixture.Buyer(7)}); err != nil {
 		t.Fatal(err)
 	}
 	if len(jobs.args) != 1 || jobs.args[0].Kind() != "assistant.purge_buyer" || countRows(t, d, "assistant.sessions") != 2 {
 		t.Fatalf("可清除事件只排清除工作：%v", jobs.args)
 	}
-	release := holdBuyer(t, d, 7)
-	if err := r.Erase(ctx, 7); err != nil {
+	release := holdBuyer(t, d, idfixture.Buyer(7))
+	if err := r.Erase(ctx, idfixture.Buyer(7)); err != nil {
 		t.Fatal(err)
 	}
 	for _, table := range []string{"sessions", "events", "user_states"} {
@@ -142,7 +143,7 @@ func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 	}
 	release()
 	for range 2 {
-		if err := r.Erase(ctx, 7); err != nil {
+		if err := r.Erase(ctx, idfixture.Buyer(7)); err != nil {
 			t.Fatal(err)
 		}
 		for _, table := range []string{"sessions", "events", "user_states"} {
@@ -159,8 +160,8 @@ func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 func TestEraseSweepQueuesOnlyErasableBuyersWithChatsOrState(t *testing.T) {
 	d, _, r, _, jobs := retentionWorldWith(t)
 	ctx := context.Background()
-	insertSession(t, d, 7, "s", retentionNow, retentionNow)
-	insertSession(t, d, 8, "s", retentionNow, retentionNow)
+	insertSession(t, d, idfixture.Buyer(7), "s", retentionNow, retentionNow)
+	insertSession(t, d, idfixture.Buyer(8), "s", retentionNow, retentionNow)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, '9', '{}', $2)`, app, retentionNow); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +180,7 @@ func TestEraseSweepQueuesOnlyErasableBuyersWithChatsOrState(t *testing.T) {
 func TestAClosedBuyersSessionTakesNoMoreEvents(t *testing.T) {
 	d, m, _, closed, _ := retentionWorldWith(t)
 	ctx := context.Background()
-	insertSession(t, d, 7, "s", retentionNow, retentionNow)
+	insertSession(t, d, idfixture.Buyer(7), "s", retentionNow, retentionNow)
 	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: app, UserID: "7", SessionID: "s", ExcludeEvents: true})
 	if err != nil {
 		t.Fatal(err)
@@ -195,10 +196,10 @@ func TestExpiryKeepsHeldBuyersChatsAndStillReachesTheOnesBehindThem(t *testing.T
 	d, _, r := retentionWorld(t)
 	old := retentionNow.AddDate(0, 0, -chatDays-10)
 	for i := range PurgePageSize {
-		insertSession(t, d, 7, strconv.Itoa(i), old, old)
+		insertSession(t, d, idfixture.Buyer(7), strconv.Itoa(i), old, old)
 	}
-	insertSession(t, d, 8, "behind", old.Add(time.Hour), old.Add(time.Hour))
-	release := holdBuyer(t, d, 7)
+	insertSession(t, d, idfixture.Buyer(8), "behind", old.Add(time.Hour), old.Add(time.Hour))
+	release := holdBuyer(t, d, idfixture.Buyer(7))
 	runExpiry := func() {
 		var after ExpiredChatCursor
 		for range 10 {
@@ -228,10 +229,10 @@ func TestChatsExpireNinetyDaysAfterTheLastActivity(t *testing.T) {
 	d, m, r := retentionWorld(t)
 	ctx := context.Background()
 	edge := retentionNow.AddDate(0, 0, -chatDays)
-	insertSession(t, d, 7, "due", edge, edge)
-	insertSession(t, d, 7, "not-yet", edge.Add(-time.Hour), edge.Add(time.Second))
-	insertSession(t, d, 7, "old-but-active", edge.AddDate(-1, 0, 0), retentionNow)
-	insertSession(t, d, 7, "resumed", edge.AddDate(-1, 0, 0), edge.Add(-time.Hour))
+	insertSession(t, d, idfixture.Buyer(7), "due", edge, edge)
+	insertSession(t, d, idfixture.Buyer(7), "not-yet", edge.Add(-time.Hour), edge.Add(time.Second))
+	insertSession(t, d, idfixture.Buyer(7), "old-but-active", edge.AddDate(-1, 0, 0), retentionNow)
+	insertSession(t, d, idfixture.Buyer(7), "resumed", edge.AddDate(-1, 0, 0), edge.Add(-time.Hour))
 	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: app, UserID: "7", SessionID: "resumed", ExcludeEvents: true})
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +259,7 @@ func TestExpiredChatsAreClearedAcrossPages(t *testing.T) {
 	d, _, r := retentionWorld(t)
 	old := retentionNow.AddDate(0, 0, -chatDays-1)
 	for i := range PurgePageSize + 5 {
-		insertSession(t, d, 7, strconv.Itoa(i), old, old)
+		insertSession(t, d, idfixture.Buyer(7), strconv.Itoa(i), old, old)
 	}
 	pages := 0
 	for after := (ExpiredChatCursor{}); ; pages++ {
@@ -312,7 +313,7 @@ func TestAChatCommittedAfterTheBuyerClosedIsErasedByTheSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 	var closeErr error
-	closed.after[7] = func() { closeErr = closeBuyerOutside(d, 7) }
+	closed.after[7] = func() { closeErr = closeBuyerOutside(d, idfixture.Buyer(7)) }
 
 	if _, err := m.sessions.Create(ctx, &session.CreateRequest{AppName: app, UserID: "7"}); err != nil || closeErr != nil {
 		t.Fatalf("關閉不等對話寫入：create=%v close=%v", err, closeErr)
@@ -326,7 +327,7 @@ func TestAChatCommittedAfterTheBuyerClosedIsErasedByTheSweep(t *testing.T) {
 	if n, err := r.SweepErase(ctx); err != nil || n != 1 || len(jobs.args) != 1 {
 		t.Fatalf("補掃要排清除：n=%d jobs=%v err=%v", n, jobs.args, err)
 	}
-	if err := r.Erase(ctx, 7); err != nil {
+	if err := r.Erase(ctx, idfixture.Buyer(7)); err != nil {
 		t.Fatal(err)
 	}
 	if n := countRows(t, d, "assistant.sessions"); n != 0 {

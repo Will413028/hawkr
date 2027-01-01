@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type failingStores struct{ err error }
@@ -30,7 +31,7 @@ func TestOwnerAuthorizerDeniesOnlyPermanentLossOfTheRight(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			denied, err := ownerAuthority(context.Background(), failingStores{err: c.err}, 1)
+			denied, err := ownerAuthority(context.Background(), failingStores{err: c.err}, idfixture.Store(1))
 			if denied != c.denied {
 				t.Fatalf("denied = %v，要 %v：%v", denied, c.denied, err)
 			}

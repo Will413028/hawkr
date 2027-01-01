@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestEndCampaignKeepsLockedVouchersRedeemable(t *testing.T) {
@@ -160,11 +161,13 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 		"平台活動不能以會員設定對象": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
 		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []int64{buyer1} },
 		"名單含非正數": func(in *coupon.CreateCampaignInput) {
-			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{0}
+			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{idfixture.Buyer(0)}
 		},
-		"總量為負":          func(in *coupon.CreateCampaignInput) { in.TotalLimit = -1 },
-		"沒有發行者":         func(in *coupon.CreateCampaignInput) { in.Issuer = coupon.Issuer{} },
-		"賣家與 admin 同時有": func(in *coupon.CreateCampaignInput) { in.Issuer = coupon.Issuer{AdminID: 1, StoreID: 1} },
+		"總量為負":  func(in *coupon.CreateCampaignInput) { in.TotalLimit = -1 },
+		"沒有發行者": func(in *coupon.CreateCampaignInput) { in.Issuer = coupon.Issuer{} },
+		"賣家與 admin 同時有": func(in *coupon.CreateCampaignInput) {
+			in.Issuer = coupon.Issuer{AdminID: idfixture.Admin(1), StoreID: idfixture.Store(1)}
+		},
 		"賣家的 DESIGNATED 沒有名單": func(in *coupon.CreateCampaignInput) {
 			in.Issuer, in.TargetType = coupon.Issuer{StoreID: storeA}, coupon.TargetDesignated
 		},
@@ -294,7 +297,7 @@ func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 	}
 	_, err = create()
 	wantReason(t, err, coupon.ReasonQuotaExceeded)
-	if err := f.m.SetSellerQuota(context.Background(), 0, 1); err == nil {
+	if err := f.m.SetSellerQuota(context.Background(), idfixture.Store(0), 1); err == nil {
 		t.Fatal("店家 0 要被擋下")
 	}
 }

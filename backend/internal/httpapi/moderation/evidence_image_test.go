@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type imageModule struct {
@@ -63,9 +64,9 @@ func TestEvidenceImageEndpointAuthorizesAdminsAndMapsErrors(t *testing.T) {
 		}
 	}
 	m := &imageModule{}
-	rec := serveImage(m, adminCtx(42), path)
+	rec := serveImage(m, adminCtx(idfixture.Admin(42)), path)
 	if rec.Code != 200 || rec.Body.String() != "PNG" || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "private, no-store" ||
-		m.in != (moderation.ReadSnapshotImageInput{AdminID: 42, SnapshotID: snapshot, AssetID: asset}) {
+		m.in != (moderation.ReadSnapshotImageInput{AdminID: idfixture.Admin(42), SnapshotID: snapshot, AssetID: asset}) {
 		t.Fatalf("read: code=%d in=%+v", rec.Code, m.in)
 	}
 	for _, bad := range []string{
@@ -73,7 +74,7 @@ func TestEvidenceImageEndpointAuthorizesAdminsAndMapsErrors(t *testing.T) {
 		"/api/files/admin/moderation/evidence_snapshots/" + snapshot.String() + "/images/x",
 	} {
 		m := &imageModule{}
-		if rec := serveImage(m, adminCtx(42), bad); rec.Code != 404 || m.calls != 0 {
+		if rec := serveImage(m, adminCtx(idfixture.Admin(42)), bad); rec.Code != 404 || m.calls != 0 {
 			t.Fatalf("%s: code=%d calls=%d", bad, rec.Code, m.calls)
 		}
 	}
@@ -85,7 +86,7 @@ func TestEvidenceImageEndpointAuthorizesAdminsAndMapsErrors(t *testing.T) {
 		"missing": {moderation.ErrFileMissing, 404},
 		"broken":  {errors.New("secret"), 500},
 	} {
-		if rec := serveImage(&imageModule{err: c.err}, adminCtx(42), path); rec.Code != c.code || strings.Contains(rec.Body.String(), "secret") {
+		if rec := serveImage(&imageModule{err: c.err}, adminCtx(idfixture.Admin(42)), path); rec.Code != c.code || strings.Contains(rec.Body.String(), "secret") {
 			t.Fatalf("%s: code=%d body=%q", name, rec.Code, rec.Body.String())
 		}
 	}

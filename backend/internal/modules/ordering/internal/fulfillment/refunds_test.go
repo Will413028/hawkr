@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestRefundStatesFollowThePaymentStatusAndStayInProgressWhenPaymentHasNoRecord(t *testing.T) {
@@ -59,7 +60,7 @@ func TestCancelSellerOrderRequiresAReasonWithinTheLimit(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := (&Service{}).CancelSellerOrder(context.Background(), SellerCancelInput{StoreID: 1, OrderNo: "O1", Remark: tc.remark})
+			_, err := (&Service{}).CancelSellerOrder(context.Background(), SellerCancelInput{StoreID: idfixture.Store(1), OrderNo: "O1", Remark: tc.remark})
 			var e *apperr.Error
 			if apperr.KindOf(err) != apperr.KindInvalidInput || !errors.As(err, &e) || e.Reason != tc.reason {
 				t.Fatalf("err = %v", err)

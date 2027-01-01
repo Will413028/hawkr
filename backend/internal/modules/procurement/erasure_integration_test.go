@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recordedJobs struct {
@@ -99,16 +100,18 @@ func (f *erasureFixture) want(what, table, where string, want int, args ...any) 
 func TestDeactivatingABuyerStopsRunsAndClosesItsRfqsButKeepsTheData(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
+	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	exec(ctx, t, f.d, `UPDATE procurement.agent_runs SET job_id = 1 WHERE id = $1`, c.run)
-	if err := f.d.InTx(ctx, func(ctx context.Context) error { return f.m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 41}) }); err != nil {
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		return f.m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: idfixture.Buyer(41)})
+	}); err != nil {
 		t.Fatal(err)
 	}
 	f.want("停用後", "agent_runs", "buyer_id = 41 AND status IN ('QUEUED', 'RUNNING', 'WAITING_FOR_INPUT')", 0)
 	f.want("停用後", "rfq_publications", "id = $1 AND buyer_id = 41", 1, c.publication)
 	f.want("停用後", "requests", "id = $1 AND buyer_id = 41", 1, c.request)
 	f.want("停用後", "conversations", "id = $1", 1, c.conversation)
-	if !slices.Contains(f.jobs.args, river.JobArgs(retention.HideBuyerArgs{BuyerID: 41})) {
+	if !slices.Contains(f.jobs.args, river.JobArgs(retention.HideBuyerArgs{BuyerID: idfixture.Buyer(41)})) {
 		t.Errorf("沒有排隱藏工作：%v", f.jobs.args)
 	}
 }
@@ -116,15 +119,15 @@ func TestDeactivatingABuyerStopsRunsAndClosesItsRfqsButKeepsTheData(t *testing.T
 func TestErasingAHeldBuyerKeepsEverythingUntilReleased(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
+	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	release := f.hold(preservation.SubjectAccount, 1041)
-	f.erase(41)
+	f.erase(idfixture.Buyer(41))
 	f.want("保留中", "agent_runs", "buyer_id = 41", 1)
 	f.want("保留中", "rfq_publications", "id = $1 AND buyer_id = 41", 1, c.publication)
 	f.want("保留中", "conversations", "buyer_id = 41", 1)
 	release()
 	for range 2 {
-		f.erase(41)
+		f.erase(idfixture.Buyer(41))
 		f.want("解除後", "agent_runs", "buyer_id = 41", 0)
 		f.want("解除後", "conversations", "buyer_id = 41", 0)
 		f.want("解除後", "rfq_publications", "id = $1 AND buyer_id IS NULL", 1, c.publication)
@@ -141,14 +144,14 @@ func TestErasingABuyerWithMoreRequestsThanOneBatchCommitsEachBatchAndResumes(t *
 	exec(ctx, t, f.d, `CREATE TRIGGER fail_last_request BEFORE DELETE ON procurement.requests FOR EACH ROW
 		WHEN (OLD.id = '00000000-0000-7000-8000-000000000101') EXECUTE FUNCTION procurement.fail_last_request()`)
 
-	if err := f.m.retention.Erase(ctx, 41); err == nil {
+	if err := f.m.retention.Erase(ctx, idfixture.Buyer(41)); err == nil {
 		t.Fatal("第二批的失敗要讓清除回錯")
 	}
 	f.want("第二批失敗", "requests", "buyer_id = 41", 1)
 	f.want("第二批失敗", "deleted_run_keys", "buyer_id = 41", 1)
 
 	exec(ctx, t, f.d, `DROP TRIGGER fail_last_request ON procurement.requests`)
-	f.erase(41)
+	f.erase(idfixture.Buyer(41))
 	f.want("重跑", "requests", "buyer_id = 41", 0)
 	f.want("重跑", "deleted_run_keys", "buyer_id = 41", 0)
 }
@@ -156,8 +159,8 @@ func TestErasingABuyerWithMoreRequestsThanOneBatchCommitsEachBatchAndResumes(t *
 func TestErasingABuyerKeepsRequestsSharedWithAHeldStore(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	shared := seed(ctx, t, store.New(f.d.Pool()), 41, true)
-	draft := seed(ctx, t, store.New(f.d.Pool()), 41, false)
+	shared := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
+	draft := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), false)
 	old, oldSet, unsent := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	exec(ctx, t, f.d, `INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, spec, created_at)
 		VALUES ($1, $2, 2, 'SUPERSEDED', '舊品項', '舊規格', $3)`, old, shared.request, epoch)
@@ -166,7 +169,7 @@ func TestErasingABuyerKeepsRequestsSharedWithAHeldStore(t *testing.T) {
 	exec(ctx, t, f.d, `INSERT INTO procurement.rfq_publication_approvals SELECT (jsonb_populate_record(a, jsonb_build_object('id', $1::uuid, 'client_request_id', $2::uuid))).*
 		FROM procurement.rfq_publication_approvals a WHERE a.id = $3`, unsent, uuid.New(), shared.approval)
 	release := f.hold(preservation.SubjectStore, storeID)
-	f.erase(41)
+	f.erase(idfixture.Buyer(41))
 	f.want("店家保留中", "request_revisions", "id = $1 AND item = '舊品項' AND spec = '舊規格'", 1, old)
 	f.want("店家保留中", "candidate_sets", "id = $1 AND buyer_id = 41", 1, oldSet)
 	f.want("店家保留中", "rfq_publication_approvals", "id = $1 AND buyer_id = 41", 1, unsent)
@@ -176,7 +179,7 @@ func TestErasingABuyerKeepsRequestsSharedWithAHeldStore(t *testing.T) {
 	f.want("與店家無關", "requests", "id = $1", 0, draft.request)
 	f.want("只屬於買家", "agent_runs", "buyer_id = 41", 0)
 	release()
-	f.erase(41)
+	f.erase(idfixture.Buyer(41))
 	f.want("解除後", "requests", "id = $1 AND buyer_id IS NULL", 1, shared.request)
 	f.want("解除後", "request_revisions", "id = $1", 0, old)
 	f.want("解除後", "rfq_publication_approvals", "id = $1", 0, unsent)
@@ -193,12 +196,12 @@ func TestEraseSweepEnqueuesOnlyErasableBuyersThatStillHaveData(t *testing.T) {
 		exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
 			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'b', $3, $3, $3, CASE WHEN $4 THEN $3::timestamptz END)`, b.id, b.id+1000, epoch, b.erasable)
 	}
-	seed(ctx, t, store.New(f.d.Pool()), 41, true)
-	seed(ctx, t, store.New(f.d.Pool()), 42, true)
+	seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
+	seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(42), true)
 	if n, err := f.m.retention.SweepErase(ctx); err != nil || n != 1 {
 		t.Fatalf("SweepErase = %d, %v", n, err)
 	}
-	if !slices.Equal(f.jobs.args, []river.JobArgs{retention.EraseBuyerArgs{BuyerID: 41}}) {
+	if !slices.Equal(f.jobs.args, []river.JobArgs{retention.EraseBuyerArgs{BuyerID: idfixture.Buyer(41)}}) {
 		t.Fatalf("排入的工作 = %v", f.jobs.args)
 	}
 }
@@ -206,7 +209,7 @@ func TestEraseSweepEnqueuesOnlyErasableBuyersThatStillHaveData(t *testing.T) {
 func TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
+	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
 		OVERRIDING SYSTEM VALUE VALUES (41, 1041, 'CLOSED', 'b', $1, $1, $1)`, epoch)
 	public := uuid.New()
@@ -215,11 +218,11 @@ func TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy(t *tes
 	if n, err := f.m.retention.SweepHide(ctx); err != nil || n != 1 {
 		t.Fatalf("SweepHide = %d, %v", n, err)
 	}
-	if !slices.Equal(f.jobs.args, []river.JobArgs{retention.HideBuyerArgs{BuyerID: 41}}) {
+	if !slices.Equal(f.jobs.args, []river.JobArgs{retention.HideBuyerArgs{BuyerID: idfixture.Buyer(41)}}) {
 		t.Fatalf("排入的工作 = %v", f.jobs.args)
 	}
 	for range 2 {
-		if err := f.m.retention.Hide(ctx, 41); err != nil {
+		if err := f.m.retention.Hide(ctx, idfixture.Buyer(41)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -235,13 +238,13 @@ func TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy(t *tes
 func TestErasingBeforeHidingStillWithdrawsThePublicImageOfAnAcceptedRequest(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
+	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	public := uuid.New()
 	exec(ctx, t, f.d, `INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at)
 		VALUES ($1, $2, $3, 'public/a.jpg', $4, $5)`, uuid.NewV7(), c.request, public, make([]byte, 32), epoch)
-	f.erase(41)
+	f.erase(idfixture.Buyer(41))
 	f.want("清除後", "requests", "id = $1 AND buyer_id IS NULL", 1, c.request)
-	if err := f.m.retention.Hide(ctx, 41); err != nil {
+	if err := f.m.retention.Hide(ctx, idfixture.Buyer(41)); err != nil {
 		t.Fatal(err)
 	}
 	f.want("清除後", "request_reference_images", "request_id = $1 AND asset_id <> $2 AND public_withdrawn AND deleted_at IS NULL", 1, c.request, public)
@@ -255,8 +258,8 @@ func TestExpiryKeepsAHeldBuyersConversationAndStillClearsTheNextOne(t *testing.T
 	f := newErasureFixture(t)
 	f.now = epoch
 	old := epoch.AddDate(0, 0, -chatDays-1)
-	held := newConversation(ctx, t, f.d, 41, old)
-	free := newConversation(ctx, t, f.d, 42, old.Add(time.Second))
+	held := newConversation(ctx, t, f.d, idfixture.Buyer(41), old)
+	free := newConversation(ctx, t, f.d, idfixture.Buyer(42), old.Add(time.Second))
 	release := f.hold(preservation.SubjectAccount, 1041)
 	expire(ctx, t, f.m)
 	f.want("保留中", "conversations", "id = $1", 1, held)
@@ -269,7 +272,7 @@ func TestExpiryKeepsAHeldBuyersConversationAndStillClearsTheNextOne(t *testing.T
 func TestClearingAcceptanceDataWaitsForEveryHeldParty(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
+	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	clear := func() {
 		t.Helper()
 		if err := f.m.retention.ClearAcceptanceData(ctx, c.acceptance); err != nil {
@@ -279,7 +282,7 @@ func TestClearingAcceptanceDataWaitsForEveryHeldParty(t *testing.T) {
 	for name, subject := range map[string]struct {
 		kind preservation.SubjectKind
 		id   int64
-	}{"買家帳號": {preservation.SubjectAccount, 1041}, "店家": {preservation.SubjectStore, storeID}, "店主帳號": {preservation.SubjectAccount, storeID + 2000}} {
+	}{"買家帳號": {preservation.SubjectAccount, 1041}, "店家": {preservation.SubjectStore, storeID}, "店主帳號": {preservation.SubjectAccount, storeID + idfixture.Store(2000)}} {
 		release := f.hold(subject.kind, subject.id)
 		clear()
 		f.want(name+"保留中", "buyer_quote_acceptances", "id = $1 AND order_data_cleared_at IS NULL AND request_hash IS NOT NULL", 1, c.acceptance)
@@ -292,8 +295,8 @@ func TestClearingAcceptanceDataWaitsForEveryHeldParty(t *testing.T) {
 func TestRunEventPurgeSkipsHeldBuyersAndReachesTheRest(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	held := seedFinished(ctx, t, f.d, 41, false)
-	free := seedFinished(ctx, t, f.d, 42, false)
+	held := seedFinished(ctx, t, f.d, idfixture.Buyer(41), false)
+	free := seedFinished(ctx, t, f.d, idfixture.Buyer(42), false)
 	exec(ctx, t, f.d, `UPDATE procurement.agent_runs SET last_event_seq = 1, min_available_seq = 1`)
 	f.now = epoch.AddDate(0, 0, 30)
 	release := f.hold(preservation.SubjectAccount, 1041)
@@ -319,7 +322,7 @@ func TestADeactivatedBuyerCannotChangeTheirRequests(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
 	f.m.buyers = closedBuyers{}
-	const buyerID int64 = 41
+	var buyerID = idfixture.Buyer(41)
 	for name, write := range map[string]func() error{
 		"StartCandidateSearch": func() error {
 			_, err := f.m.StartCandidateSearch(ctx, StartCandidateSearchInput{BuyerID: buyerID})

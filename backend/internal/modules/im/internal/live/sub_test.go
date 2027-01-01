@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func msgPayload(c uuid.UUID, b, s, q int64) string { return Message(c, b, s, q).Encode() }
@@ -22,14 +23,14 @@ func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 	c := uuid.NewV7()
 	r.add(c, 1, model.PartyStore)
 	r.add(c, 2, model.PartyStore)
-	sub, err := h.Subscribe(t.Context(), buyerParty(5), nil)
+	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h.dispatch(msgPayload(c, 5, 9, 1))
 	h.dispatch(msgPayload(c, 5, 9, 2))
-	h.dispatch(Visible(c, 5, 9, 1).Encode())
-	h.dispatch(Visible(c, 5, 9, 2).Encode())
+	h.dispatch(Visible(c, idfixture.Buyer(5), idfixture.Store(9), 1).Encode())
+	h.dispatch(Visible(c, idfixture.Buyer(5), idfixture.Store(9), 2).Encode())
 	evs := drain(t, sub)
 	if got := seqs(evs, false); !slices.Equal(got, []int64{1, 2}) {
 		t.Fatalf("訊息 seq %v，預期 [1 2]", got)
@@ -51,7 +52,7 @@ func TestUnreadIsComputedOncePerRound(t *testing.T) {
 	r := newFakeReader()
 	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	c := uuid.NewV7()
-	sub, err := h.Subscribe(t.Context(), buyerParty(5), map[uuid.UUID]int64{c: 0})
+	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), map[uuid.UUID]int64{c: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestOwnMessagesDoNotTriggerUnread(t *testing.T) {
 	r := newFakeReader()
 	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	c := uuid.NewV7()
-	sub, _ := h.Subscribe(t.Context(), buyerParty(5), map[uuid.UUID]int64{c: 0})
+	sub, _ := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), map[uuid.UUID]int64{c: 0})
 	drain(t, sub)
 	r.add(c, 1, model.PartyBuyer)
 	h.dispatch(msgPayload(c, 5, 9, 1))
@@ -94,11 +95,11 @@ func TestPartyKeyIncludesKind(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
 	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
-	buyer5, err := h.Subscribe(t.Context(), buyerParty(5), nil)
+	buyer5, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	store5, err := h.Subscribe(t.Context(), storeParty(5), nil)
+	store5, err := h.Subscribe(t.Context(), storeParty(idfixture.Store(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func TestPendingIsBoundedAndOverflowRequestsResync(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
 	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler), MaxPending: 3})
-	sub, err := h.Subscribe(t.Context(), buyerParty(5), nil)
+	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +145,7 @@ func TestPendingIsBoundedAndOverflowRequestsResync(t *testing.T) {
 func TestMarkNeverBlocksOnAStalledConsumer(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler), MaxPending: 50})
-	if _, err := h.Subscribe(t.Context(), buyerParty(5), nil); err != nil {
+	if _, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan struct{})
@@ -163,7 +164,7 @@ func TestEpochReadsFromCursorsAndResyncsDeliveredAndActiveUnknownConversations(t
 	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	known, active, quiet := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	r.add(known, 1, model.PartyStore)
-	sub, err := h.Subscribe(t.Context(), buyerParty(5), map[uuid.UUID]int64{known: 1})
+	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), map[uuid.UUID]int64{known: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +198,7 @@ func TestForeignCursorsAreSilentlyIgnored(t *testing.T) {
 	foreign := uuid.NewV7()
 	r.owner[foreign] = partyKey{model.PartyBuyer, 99}
 	r.add(foreign, 1, model.PartyStore)
-	sub, err := h.Subscribe(t.Context(), buyerParty(5), map[uuid.UUID]int64{foreign: 0})
+	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), map[uuid.UUID]int64{foreign: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +218,7 @@ func TestCursorsOverTheLimitAreRejected(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler), MaxCursors: 2})
 	cur := map[uuid.UUID]int64{uuid.NewV7(): 0, uuid.NewV7(): 0, uuid.NewV7(): 0}
-	if _, err := h.Subscribe(t.Context(), buyerParty(5), cur); err == nil {
+	if _, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), cur); err == nil {
 		t.Fatal("游標超過上限要拒絕")
 	}
 }
@@ -225,7 +226,7 @@ func TestCursorsOverTheLimitAreRejected(t *testing.T) {
 func TestCloseIsIdempotentAndEndsNext(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
-	sub, _ := h.Subscribe(t.Context(), buyerParty(5), nil)
+	sub, _ := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
 	sub.Close()
 	sub.Close()
 	if _, err := sub.Next(t.Context()); !errors.Is(err, ErrClosed) {
@@ -239,8 +240,8 @@ func TestCloseIsIdempotentAndEndsNext(t *testing.T) {
 func TestShutdownEndsEverySubscription(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
-	a, _ := h.Subscribe(t.Context(), buyerParty(5), nil)
-	b, _ := h.Subscribe(t.Context(), storeParty(5), nil)
+	a, _ := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
+	b, _ := h.Subscribe(t.Context(), storeParty(idfixture.Store(5)), nil)
 	h.shutdown()
 	for _, s := range []*Subscription{a, b} {
 		var e *Ended
@@ -248,7 +249,7 @@ func TestShutdownEndsEverySubscription(t *testing.T) {
 			t.Fatalf("預期 Ended{Shutdown}，得到 %v", err)
 		}
 	}
-	if _, err := h.Subscribe(t.Context(), buyerParty(5), nil); err == nil {
+	if _, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil); err == nil {
 		t.Fatal("shutdown 之後 Subscribe 要失敗")
 	}
 }
@@ -256,11 +257,11 @@ func TestShutdownEndsEverySubscription(t *testing.T) {
 func TestRevalidateRejectsAnotherParty(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
-	sub, _ := h.Subscribe(t.Context(), buyerParty(5), nil)
-	if err := sub.Revalidate(t.Context(), buyerParty(6)); err == nil {
+	sub, _ := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
+	if err := sub.Revalidate(t.Context(), buyerParty(idfixture.Buyer(6))); err == nil {
 		t.Fatal("換成別的身分要拒絕")
 	}
-	if err := sub.Revalidate(t.Context(), buyerParty(5)); err != nil {
+	if err := sub.Revalidate(t.Context(), buyerParty(idfixture.Buyer(5))); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -268,12 +269,12 @@ func TestRevalidateRejectsAnotherParty(t *testing.T) {
 func TestRevalidateReplacesThePartySnapshotAndEndsOnLostEligibility(t *testing.T) {
 	t.Parallel()
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
-	old := storeParty(5)
+	old := storeParty(idfixture.Store(5))
 	sub, err := h.Subscribe(t.Context(), old, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fresh := storeParty(5)
+	fresh := storeParty(idfixture.Store(5))
 	if err := sub.Revalidate(t.Context(), fresh); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +284,7 @@ func TestRevalidateReplacesThePartySnapshotAndEndsOnLostEligibility(t *testing.T
 	if !replaced {
 		t.Fatal("Revalidate 要以新的 Party 取代舊快照")
 	}
-	closed := storeParty(5)
+	closed := storeParty(idfixture.Store(5))
 	st := *closed.Store
 	st.Status = seller.Closed
 	st.Conditions.Active = false
@@ -310,11 +311,11 @@ func TestBeatExtendsEveryStreamWithItsIdentity(t *testing.T) {
 		Logger:    slog.New(slog.DiscardHandler),
 		NewTicker: func(time.Duration) (<-chan time.Time, func()) { return tick, func() {} },
 	})
-	a, err := h.Subscribe(ctx, buyerParty(5), nil)
+	a, err := h.Subscribe(ctx, buyerParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := h.Subscribe(ctx, storeParty(5), nil)
+	b, err := h.Subscribe(ctx, storeParty(idfixture.Store(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +351,7 @@ func TestSubscribeWithConcurrentlyCancelledContextHasNoRace(t *testing.T) {
 	for range 200 {
 		ctx, cancel := context.WithCancel(t.Context())
 		go cancel()
-		s, err := h.Subscribe(ctx, buyerParty(5), nil)
+		s, err := h.Subscribe(ctx, buyerParty(idfixture.Buyer(5)), nil)
 		if err == nil {
 			s.Close()
 		}

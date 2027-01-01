@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeModule struct {
@@ -81,7 +82,7 @@ func currentStore() model.Store {
 			StoreName: "範例小農", Description: text("介紹"),
 			Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050"},
 		},
-		StoreID: 11, StoreCode: 2600000001, AccountID: 7, Currency: "TWD", Version: 3, Status: model.Active, Sanctions: model.NoSanctions(),
+		StoreID: idfixture.Store(11), StoreCode: 2600000001, AccountID: idfixture.Account(7), Currency: "TWD", Version: 3, Status: model.Active, Sanctions: model.NoSanctions(),
 		Conditions: model.Conditions{Derived: true, Active: true, NotClosing: true, StoreName: true, Address: true},
 	}
 }
@@ -97,7 +98,7 @@ func TestUpdateMyStoreAppliesTheMask(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := m.update
-	if in.StoreID != 11 || in.ExpectedVersion != 3 || in.StoreName == nil || *in.StoreName != "新店名" || in.Description != nil || in.Address != nil {
+	if in.StoreID != idfixture.Store(11) || in.ExpectedVersion != 3 || in.StoreName == nil || *in.StoreName != "新店名" || in.Description != nil || in.Address != nil {
 		t.Fatalf("input=%+v", in)
 	}
 
@@ -149,7 +150,7 @@ func TestOnboardingIsOnlyCompletedByItsOwnMethod(t *testing.T) {
 	if _, err := h.CompleteMyStoreOnboarding(ctxWithStore(currentStore()), connect.NewRequest(&pb.CompleteMyStoreOnboardingRequest{Etag: "3"})); err != nil {
 		t.Fatal(err)
 	}
-	if in := m.update; !m.completed || in.StoreID != 11 || in.ExpectedVersion != 3 || in.StoreName != nil || in.LogoToken != "" {
+	if in := m.update; !m.completed || in.StoreID != idfixture.Store(11) || in.ExpectedVersion != 3 || in.StoreName != nil || in.LogoToken != "" {
 		t.Fatalf("input=%+v", in)
 	}
 	if _, err := h.CompleteMyStoreOnboarding(ctxWithStore(currentStore()), connect.NewRequest(&pb.CompleteMyStoreOnboardingRequest{})); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -211,11 +212,11 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 		},
 	})
 	req.Header().Set("User-Agent", "hk-test/1.0")
-	if _, err := h.ApplyStore(declared(rpc.WithClientIP(accountContext(7), "203.0.113.9"), "ApplyStore"), req); err != nil {
+	if _, err := h.ApplyStore(declared(rpc.WithClientIP(accountContext(idfixture.Account(7)), "203.0.113.9"), "ApplyStore"), req); err != nil {
 		t.Fatal(err)
 	}
 	want := model.ApplyInput{
-		AccountID: 7, StoreName: "新店", Description: "介紹", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "999", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"一號"}}, Prize: "金牌",
+		AccountID: idfixture.Account(7), StoreName: "新店", Description: "介紹", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "999", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"一號"}}, Prize: "金牌",
 		AcceptedAgreements: []model.AgreementAcceptance{{Kind: model.AgreementSellerTerms, Version: "2026-10-15"}},
 		ClientIP:           "203.0.113.9", UserAgent: "hk-test/1.0",
 	}
@@ -232,7 +233,7 @@ func TestApplyStoreSendsExactlyTheFieldsTheModuleAccepts(t *testing.T) {
 func TestApplyStoreForwardsUnrecognizedAgreementKindsAsInvalid(t *testing.T) {
 	m := &fakeModule{updated: currentStore()}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	_, err := h.ApplyStore(declared(accountContext(7), "ApplyStore"), connect.NewRequest(&pb.ApplyStoreRequest{
+	_, err := h.ApplyStore(declared(accountContext(idfixture.Account(7)), "ApplyStore"), connect.NewRequest(&pb.ApplyStoreRequest{
 		StoreName: "新店",
 		AcceptedAgreements: []*pb.AgreementAcceptance{
 			{Kind: pb.AgreementKind_AGREEMENT_KIND_UNSPECIFIED, Version: "2026-10-07"},
@@ -256,7 +257,7 @@ func TestApplyStoreForwardsUnrecognizedAgreementKindsAsInvalid(t *testing.T) {
 func TestApplyStoreErrorsAndMissingPrincipal(t *testing.T) {
 	m := &fakeModule{applyErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "store name is required").On("StoreName")}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	_, err := h.ApplyStore(declared(accountContext(7), "ApplyStore"), connect.NewRequest(&pb.ApplyStoreRequest{}))
+	_, err := h.ApplyStore(declared(accountContext(idfixture.Account(7)), "ApplyStore"), connect.NewRequest(&pb.ApplyStoreRequest{}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
 	}
@@ -314,7 +315,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 	name := "小明"
 	f := &fakeFollowers{
 		page:     buyer.Page{Items: []buyer.Item{{ID: 5, Time: at}, {ID: 4, Time: at}}, Next: &buyer.Cursor{ID: 4, Time: at}},
-		displays: []buyer.Display{{BuyerID: 5, DisplayName: &name}, {BuyerID: 4, Deleted: true}},
+		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name}, {BuyerID: idfixture.Buyer(4), Deleted: true}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	resp, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageSize: 2}))
@@ -322,7 +323,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := resp.Msg
-	if f.input.StoreID != 11 || f.input.PageSize != 2 || f.input.After != nil || len(got.GetFollowers()) != 2 ||
+	if f.input.StoreID != idfixture.Store(11) || f.input.PageSize != 2 || f.input.After != nil || len(got.GetFollowers()) != 2 ||
 		got.GetFollowers()[0].GetBuyer().GetDisplayName() != "小明" || !got.GetFollowers()[1].GetBuyer().GetDeleted() || got.GetNextPageToken() == "" {
 		t.Fatalf("input=%+v resp=%v", f.input, got)
 	}
@@ -330,7 +331,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 		t.Fatalf("err=%v input=%+v", err, f.input)
 	}
 	other := currentStore()
-	other.StoreID = 12
+	other.StoreID = idfixture.Store(12)
 	if _, err := h.ListMyFollowers(ctxWithStore(other), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: got.GetNextPageToken()})); err == nil {
 		t.Fatalf("token from another store accepted: %v", err)
 	}
@@ -375,7 +376,7 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 	name, avatar := "小明", "https://cdn.example.com/a.png"
 	f := &fakeFollowers{
 		page:     buyer.Page{Items: []buyer.Item{{ID: 5, Time: at}}},
-		displays: []buyer.Display{{BuyerID: 5, DisplayName: &name, Avatar: &avatar}},
+		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name, Avatar: &avatar}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	_, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{}))
@@ -390,7 +391,7 @@ func TestListMyFollowersRejectsAMalformedCursor(t *testing.T) {
 	scope := rpc.PageScope(sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure, 11)
 	token := rpc.TokenFor(scope, buyer.Cursor{})
 	_, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: token}))
-	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || f.input.StoreID != 0 {
+	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || f.input.StoreID != idfixture.Store(0) {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -402,7 +403,7 @@ func TestUpdateMyStoreRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 		Store:      &pb.Store{Etag: "3"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"food_business"}},
 	}))
-	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || m.update.StoreID != 0 {
+	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || m.update.StoreID != idfixture.Store(0) {
 		t.Fatalf("err=%v update=%+v", err, m.update)
 	}
 }
@@ -443,7 +444,7 @@ func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 	}
 	m := &fakeModule{opening: model.StoreOpening{Unavailable: unavailable}}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	got, err := h.GetMyStoreOpening(declared(accountContext(7), "GetMyStoreOpening"), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
+	got, err := h.GetMyStoreOpening(declared(accountContext(idfixture.Account(7)), "GetMyStoreOpening"), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +462,7 @@ func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 		}
 	}
 	m.opening = model.StoreOpening{CanApply: true}
-	got, err = h.GetMyStoreOpening(declared(accountContext(7), "GetMyStoreOpening"), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
+	got, err = h.GetMyStoreOpening(declared(accountContext(idfixture.Account(7)), "GetMyStoreOpening"), connect.NewRequest(&pb.GetMyStoreOpeningRequest{}))
 	if err != nil || !got.Msg.GetCanApplyStore() || len(got.Msg.GetUnavailabilities()) != 0 {
 		t.Fatalf("可以開店：%v %v", got, err)
 	}

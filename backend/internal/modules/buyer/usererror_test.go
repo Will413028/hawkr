@@ -18,11 +18,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestBlockingYourselfAnswersInTheRequestLocale(t *testing.T) {
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
-	_, err := unbackedModule().BlockBuyer(ctx, 1, 1)
+	_, err := unbackedModule().BlockBuyer(ctx, idfixture.Buyer(1), idfixture.Buyer(1))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
 		t.Fatalf("err = %v", err)

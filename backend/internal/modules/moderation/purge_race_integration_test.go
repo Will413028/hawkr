@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -321,7 +322,7 @@ func TestAppealOfARevokedTerminationOnAPurgedStoreReportsRevokedFirst(t *testing
 			t.Errorf("店家要被清理（n=%d err=%v）", n, err)
 		}
 		cur := f.measureOf(t, m.ID)
-		_, revokeErr = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: cur.Version, Reason: RevokeAdminCorrection})
+		_, revokeErr = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(9), ExpectedVersion: cur.Version, Reason: RevokeAdminCorrection})
 	}, nil)
 	t.Cleanup(func() { f.module.SetRequestHooks(nil, nil) })
 

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) acceptability(response uuid.UUID) string {
@@ -44,21 +45,21 @@ func (f *fixture) wantAcceptable(response uuid.UUID) {
 
 func TestAcceptRefusesAQuoteAfterTheAreaMovedWithinTheSameCity(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.revise(func(p *store.InsertRevisionParams) { p.Locality = ptr("63000030") })
 	f.wantOutdated(r)
 }
 
 func TestAcceptAllowsAQuoteAfterOnlyTheBudgetChanged(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.revise(func(p *store.InsertRevisionParams) { p.BudgetPerUnit, p.Currency = ptr(int64(90)), ptr("TWD") })
 	f.wantAcceptable(r)
 }
 
 func TestAcceptRefusesAQuoteAfterTheSpecChanged(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.revise(func(p *store.InsertRevisionParams) { p.Spec = ptr("黑色") })
 	f.wantOutdated(r)
 }
@@ -71,7 +72,7 @@ func TestAcceptRefusesAClearedCategoryUntilTheSameOneIsChosenAgain(t *testing.T)
 	}
 	f.revise(resolved)
 	f.publication, f.hash = f.publish()
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.revise(func(*store.InsertRevisionParams) {})
 	f.wantOutdated(r)
 	f.revise(resolved)
@@ -80,14 +81,14 @@ func TestAcceptRefusesAClearedCategoryUntilTheSameOneIsChosenAgain(t *testing.T)
 
 func TestARevisionWithoutAUnitIsAChangeAndNotAnInternalError(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.revise(func(p *store.InsertRevisionParams) { p.Unit = nil })
 	f.wantOutdated(r)
 }
 
 func TestAcceptWaitsForAConcurrentRevisionAndThenRefuses(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	err := f.acceptDuringRevision(r, func(p *store.InsertRevisionParams) { p.Quantity = ptr(int32(9)) })
 	wantConflict(t, err, quote.TargetPublication)
 	f.noAcceptance()
@@ -95,14 +96,14 @@ func TestAcceptWaitsForAConcurrentRevisionAndThenRefuses(t *testing.T) {
 
 func TestAcceptWaitsForAConcurrentBudgetRevisionAndThenAccepts(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	must(t, f.acceptDuringRevision(r, func(p *store.InsertRevisionParams) { p.BudgetPerUnit, p.Currency = ptr(int64(90)), ptr("TWD") }))
 }
 
 func TestALiveAcceptanceIsReportedBeforeTheChangedRequest(t *testing.T) {
 	f := newFixture(t)
-	first := f.respond(f.publication, 11, version{goods: 400})
-	other := f.respond(f.publication, 12, version{goods: 500})
+	first := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
+	other := f.respond(f.publication, idfixture.Store(12), version{goods: 500})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(first, 1))
 	must(t, err)
 	f.revise(func(p *store.InsertRevisionParams) { p.Quantity = ptr(int32(9)) })

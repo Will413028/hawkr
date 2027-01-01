@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "enforced-buyers-order-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/measures.sql.go",
+      "old": "ORDER BY max(m.starts_at) DESC, m.buyer_id DESC",
+      "new": "ORDER BY m.buyer_id DESC",
+      "test": "internal/modules/moderation ^TestEnforcedBuyersAreOrderedByTheLatestRestrictionStartNotByID$",
+      "why": "受限買家清單改回依 ID 排序"
+    },
+    {
+      "id": "public-stores-order-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "ORDER BY s.created_at, s.store_id",
+      "new": "ORDER BY s.store_id",
+      "test": "internal/modules/seller ^TestListPublicStoresFollowsCreationTimeEvenWhenTheLaterIDWasCreatedEarlier$",
+      "why": "公開店家清單改回依 ID 排序"
+    },
+    {
+      "id": "account-stores-order-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "WHERE account_id = $1\nORDER BY created_at DESC, store_id DESC\n`",
+      "new": "WHERE account_id = $1\nORDER BY store_id DESC\n`",
+      "test": "internal/modules/seller ^TestTheLatestStoreOfAnAccountIsTheLastCreatedOneNotTheLargestID$",
+      "why": "帳號的店家清單改回依 ID 排序"
+    },
+    {
+      "id": "latest-store-order-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "ORDER BY created_at DESC, store_id DESC\nLIMIT 1\n",
+      "new": "ORDER BY store_id DESC\nLIMIT 1\n",
+      "test": "internal/modules/seller ^TestTheLatestStoreOfAnAccountIsTheLastCreatedOneNotTheLargestID$",
+      "why": "最近的店家改回取最大 ID"
+    },
+    {
+      "id": "authority-latest-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/authority_orders.sql.go",
+      "old": "ORDER BY l.created_at DESC, l.store_id DESC LIMIT 1",
+      "new": "ORDER BY l.store_id DESC LIMIT 1",
+      "test": "internal/modules/moderation ^TestAuthorityTargetStoresFollowCreationTimeNotID$",
+      "why": "公文對象的最近 stint 改回取最大 ID"
+    },
+    {
+      "id": "authority-stores-order-by-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/authority_orders.sql.go",
+      "old": "ORDER BY t.order_id, t.position, s.created_at, s.store_id",
+      "new": "ORDER BY t.order_id, t.position, s.store_id",
+      "test": "internal/modules/moderation ^TestAuthorityTargetStoresFollowCreationTimeNotID$",
+      "why": "公文對象的店家改回依 ID 排序"
+    },
+    {
+      "id": "seller-card-numeric-store-id",
+      "stack": "website",
+      "file": "website/features/sellers/card/SellerCardPage.tsx",
+      "old": "isResourceId(rawStoreId) ? rawStoreId",
+      "new": "isResourceId(rawStoreId) && /^[1-9]\\d*$/.test(rawStoreId) ? rawStoreId",
+      "test": "features/sellers/card/SellerCardPage.unit.test.ts treats the store id as an opaque string",
+      "why": "店家 ID 退回只收數字"
+    },
+    {
+      "id": "revalidate-numeric-store-id",
+      "stack": "website",
+      "file": "website/lib/seller/public-profile-actions.ts",
+      "old": "candidates.filter(isResourceId)",
+      "new": "candidates.filter((id) => isResourceId(id) && /^\\d+$/.test(id))",
+      "test": "lib/seller/public-profile-actions.unit.test.ts expires the tag of a store whose id is not a number",
+      "why": "快取標籤退回只收數字 ID"
+    }
+  ]
+}

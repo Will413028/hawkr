@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type contactModule struct {
@@ -64,11 +65,11 @@ func TestAdminStoreReadsMaskTheContact(t *testing.T) {
 	store := storeWithContact()
 	m := &contactModule{fakeAdminModule: fakeAdminModule{byIDs: []model.Store{store}, listPage: model.StorePage{Items: []model.StoreListItem{{Store: store}}}}}
 	h := newTestAdmin(m)
-	list, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{}))
+	list, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	batch, err := h.BatchGetStores(adminCtx(1), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"1"}}))
+	batch, err := h.BatchGetStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"1"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,10 +101,10 @@ func TestRevealStoreContactNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
 	m := &contactModule{}
 	h := newTestAdmin(m)
 	req := revealStoreRequest(commonpb.ContactRevealReason_CONTACT_REVEAL_REASON_REVIEW_FOLLOW_UP)
-	if _, err := h.RevealStoreContact(accountCtx(5), req); err == nil || len(m.revealed) != 0 {
+	if _, err := h.RevealStoreContact(accountCtx(idfixture.Account(5)), req); err == nil || len(m.revealed) != 0 {
 		t.Fatalf("customer reveal = %v", err)
 	}
-	res, err := h.RevealStoreContact(adminCtx(9), req)
+	res, err := h.RevealStoreContact(adminCtx(idfixture.Admin(9)), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,11 +114,11 @@ func TestRevealStoreContactNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
 		t.Fatalf("revealed = %v", got)
 	}
 	want := reveal.ContactGrounds{Reason: reveal.ContactReasonReviewFollowUp, CaseReference: "HK-2026-1"}
-	if m.revealed[0] != want || m.actors[0].AdminID != 9 {
+	if m.revealed[0] != want || m.actors[0].AdminID != idfixture.Admin(9) {
 		t.Fatalf("grounds = %+v, actor = %+v", m.revealed[0], m.actors[0])
 	}
 	m.err = errors.New("audit unavailable")
-	if res, err := h.RevealStoreContact(adminCtx(9), req); err == nil || res != nil {
+	if res, err := h.RevealStoreContact(adminCtx(idfixture.Admin(9)), req); err == nil || res != nil {
 		t.Fatalf("failed audit returned %v, %v", res, err)
 	}
 }
@@ -125,7 +126,7 @@ func TestRevealStoreContactNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
 func TestRevealStoreContactNeedsAReason(t *testing.T) {
 	h := newTestAdmin(&contactModule{})
 	for _, reason := range []commonpb.ContactRevealReason{0, 99} {
-		res, err := h.RevealStoreContact(adminCtx(9), revealStoreRequest(reason))
+		res, err := h.RevealStoreContact(adminCtx(idfixture.Admin(9)), revealStoreRequest(reason))
 		if res != nil || apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("reason %d = %v, %v", reason, res, err)
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type storedFlow struct {
@@ -81,7 +82,7 @@ func (m *fakeModule) Login(_ context.Context, in identity.LoginInput) (identity.
 	if m.loginErr != nil {
 		return identity.LoginResult{}, m.loginErr
 	}
-	return identity.LoginResult{Token: m.loginToken, AccountID: 7}, nil
+	return identity.LoginResult{Token: m.loginToken, AccountID: idfixture.Account(7)}, nil
 }
 
 type fakeProvider struct {
@@ -588,7 +589,7 @@ func asAccount(id int64) func(*http.Request) {
 func TestStartWithLinkRecordsTheSignedInAccount(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, 0, identity.ProviderGoogle, identity.ProviderLine)
-	rec := e.do(t, "GET /api/auth/google/start?link=1&return_to=/account/settings", asAccount(42))
+	rec := e.do(t, "GET /api/auth/google/start?link=1&return_to=/account/settings", asAccount(idfixture.Account(42)))
 	u := location(t, rec)
 	if u.Host != "google.test" || cookieOf(rec, LoginCookie) == nil {
 		t.Fatalf("連結的 start 沒有轉去 provider：%s", u)
@@ -610,9 +611,9 @@ func TestStartWithLinkNeedsASignedInAccount(t *testing.T) {
 		"管理員": {"GET /api/auth/google/start?link=1", func(r *http.Request) {
 			*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}))
 		}, ErrorLoginRequired},
-		"link 不是 1": {"GET /api/auth/google/start?link=0", asAccount(42), ErrorInvalidFlow},
-		"link 是空字串": {"GET /api/auth/google/start?link=", asAccount(42), ErrorInvalidFlow},
-		"link=true": {"GET /api/auth/google/start?link=true", asAccount(42), ErrorInvalidFlow},
+		"link 不是 1": {"GET /api/auth/google/start?link=0", asAccount(idfixture.Account(42)), ErrorInvalidFlow},
+		"link 是空字串": {"GET /api/auth/google/start?link=", asAccount(idfixture.Account(42)), ErrorInvalidFlow},
+		"link=true": {"GET /api/auth/google/start?link=true", asAccount(idfixture.Account(42)), ErrorInvalidFlow},
 	} {
 		e := newEnv(t, 0, identity.ProviderGoogle)
 		rec := e.do(t, tc.target, tc.mut)
@@ -632,15 +633,15 @@ func startLink(t *testing.T, e *env, account int64) (state string, binding *http
 func TestLinkCallbackLinksToTheAccountThatStartedItWithoutANewSession(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, 0, identity.ProviderGoogle)
-	state, binding := startLink(t, e, 42)
+	state, binding := startLink(t, e, idfixture.Account(42))
 	rec := e.do(t, callbackURL("google", url.Values{"state": {state}, "code": {"c"}}), func(r *http.Request) {
 		r.AddCookie(binding)
-		asAccount(42)(r)
+		asAccount(idfixture.Account(42))(r)
 	})
 	if u := location(t, rec); u.String() != "/account/settings?tab=login" {
 		t.Fatalf("Location = %s，成功的連結回到原本的返回網址", u)
 	}
-	if len(e.m.links) != 1 || e.m.links[0].accountID != 42 || e.m.links[0].identity.Subject != "g-1" {
+	if len(e.m.links) != 1 || e.m.links[0].accountID != idfixture.Account(42) || e.m.links[0].identity.Subject != "g-1" {
 		t.Fatalf("links = %+v", e.m.links)
 	}
 	if len(e.m.logins) != 0 || cookieOf(rec, rpc.SessionCookie) != nil {
@@ -652,13 +653,13 @@ func TestLinkCallbackRefusesWhenTheSignedInAccountChanged(t *testing.T) {
 	t.Parallel()
 	for name, mut := range map[string]func(*http.Request){
 		"已登出":  nil,
-		"換了帳號": asAccount(43),
+		"換了帳號": asAccount(idfixture.Account(43)),
 		"換成管理員": func(r *http.Request) {
 			*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 42}))
 		},
 	} {
 		e := newEnv(t, 0, identity.ProviderGoogle)
-		state, binding := startLink(t, e, 42)
+		state, binding := startLink(t, e, idfixture.Account(42))
 		rec := e.do(t, callbackURL("google", url.Values{"state": {state}, "code": {"c"}}), func(r *http.Request) {
 			r.AddCookie(binding)
 			if mut != nil {
@@ -686,10 +687,10 @@ func TestLinkCallbackReportsConflictsOnTheReturnPath(t *testing.T) {
 	} {
 		e := newEnv(t, 0, identity.ProviderGoogle)
 		e.m.linkErr = tc.err
-		state, binding := startLink(t, e, 42)
+		state, binding := startLink(t, e, idfixture.Account(42))
 		rec := e.do(t, callbackURL("google", url.Values{"state": {state}, "code": {"c"}}), func(r *http.Request) {
 			r.AddCookie(binding)
-			asAccount(42)(r)
+			asAccount(idfixture.Account(42))(r)
 		})
 		u := location(t, rec)
 		if u.Path != "/account/settings" || u.Query().Get("tab") != "login" || u.Query().Get(LinkErrorParam) != tc.want {
@@ -714,7 +715,7 @@ func TestLinkCallbackStillNeedsTheFlowChecks(t *testing.T) {
 		"使用者拒絕授權":       {query: func(q url.Values) { q.Del("code"); q.Set("error", "access_denied") }, want: ErrorAccessDenied},
 	} {
 		e := newEnv(t, 0, identity.ProviderGoogle)
-		state, binding := startLink(t, e, 42)
+		state, binding := startLink(t, e, idfixture.Account(42))
 		q := url.Values{"state": {state}, "code": {"c"}, "iss": {"https://accounts.google.com"}}
 		if tc.query != nil {
 			tc.query(q)
@@ -723,7 +724,7 @@ func TestLinkCallbackStillNeedsTheFlowChecks(t *testing.T) {
 			if !tc.noCookie {
 				r.AddCookie(binding)
 			}
-			asAccount(42)(r)
+			asAccount(idfixture.Account(42))(r)
 		})
 		u := location(t, rec)
 		if tc.noCookie && (u.Path != "/login" || u.Query().Get("error") != tc.want) {

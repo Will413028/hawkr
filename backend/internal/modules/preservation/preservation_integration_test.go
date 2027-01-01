@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -103,17 +104,17 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 	var stores, accounts map[int64]bool
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
 		for subject, deadline := range map[preservation.Subject]preservation.Deadline{
-			preservation.Store(1):   preservation.Indefinite(),
-			preservation.Account(2): preservation.Indefinite(),
-			preservation.Store(3):   preservation.Until(now.Add(-time.Hour)),
-			preservation.Account(4): preservation.Until(now.Add(time.Hour)),
+			preservation.Store(idfixture.Store(1)):     preservation.Indefinite(),
+			preservation.Account(idfixture.Account(2)): preservation.Indefinite(),
+			preservation.Store(idfixture.Store(3)):     preservation.Until(now.Add(-time.Hour)),
+			preservation.Account(idfixture.Account(4)): preservation.Until(now.Add(time.Hour)),
 		} {
 			if err := registry.PlaceSubject(ctx, subject, holder, deadline); err != nil {
 				return err
 			}
 		}
 		var err error
-		stores, accounts, err = registry.HeldPartiesForClearing(ctx, []int64{1, 2, 3, 4}, []int64{1, 2, 3, 4})
+		stores, accounts, err = registry.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4)}, []int64{idfixture.Account(1), idfixture.Account(2), idfixture.Account(3), idfixture.Account(4)})
 		return err
 	}); err != nil {
 		t.Fatal(err)

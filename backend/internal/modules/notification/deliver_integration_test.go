@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
@@ -287,7 +288,7 @@ func TestBuyerAudienceNeverPushesToTheSellerApp(t *testing.T) {
 	f.addToken(t, acct, "SELLER", "seller-app-token")
 
 	buyerPush := f.pushDelivery(t, acct, "buyer-event")
-	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: 11, EventID: "store-event"})
+	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(11), EventID: "store-event"})
 	f.run(t)
 	var storePush uuid.UUID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.deliveries WHERE account_id = $1 AND audience = 'STORE' AND channel = 'PUSH'`, acct).Scan(&storePush); err != nil {

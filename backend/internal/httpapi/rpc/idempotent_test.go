@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type stubStore struct {
@@ -44,7 +45,7 @@ func (s *stubStore) Run(ctx context.Context, _ idempotency.Key, _ []byte, codec 
 }
 
 func idemKey() idempotency.Key {
-	return idempotency.Key{StoreID: 1, Method: "/m", RequestID: uuid.NewV4()}
+	return idempotency.Key{StoreID: idfixture.Store(1), Method: "/m", RequestID: uuid.NewV4()}
 }
 
 func newString() *wrapperspb.StringValue { return &wrapperspb.StringValue{} }

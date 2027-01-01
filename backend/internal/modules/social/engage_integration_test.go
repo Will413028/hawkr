@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestSD17ConcurrentLikeCountsOnce(t *testing.T) {
@@ -142,8 +143,8 @@ func TestSD18ViewsAreDeduplicatedPerTaipeiDay(t *testing.T) {
 	if count(social.Viewer{UserAgent: "Mozilla/5.0"}) || views() != 3 {
 		t.Fatal("沒有 IP 不計數")
 	}
-	acct := social.Viewer{AccountID: 4242, IP: "198.51.100.1"}
-	if !count(acct) || count(acct) || count(social.Viewer{AccountID: 4242, IP: "198.51.100.99"}) || views() != 4 {
+	acct := social.Viewer{AccountID: idfixture.Account(4242), IP: "198.51.100.1"}
+	if !count(acct) || count(acct) || count(social.Viewer{AccountID: idfixture.Account(4242), IP: "198.51.100.99"}) || views() != 4 {
 		t.Fatalf("登入者用帳號，與 IP 無關：%d", views())
 	}
 	f.mu.Lock()

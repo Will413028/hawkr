@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestCommentUpdateAndDeleteUseTheVersion(t *testing.T) {
@@ -185,14 +186,14 @@ func TestRecordViewSkipsTheOwnerOfThePostsStore(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	p := f.publishedPost(t, storeID, "貼文")
 	owner := f.asStore(t, storeID)
-	if counted := mustV[bool](t)(f.module.RecordView(ctx, owner, p.ID, social.Viewer{AccountID: 5001})); counted {
+	if counted := mustV[bool](t)(f.module.RecordView(ctx, owner, p.ID, social.Viewer{AccountID: idfixture.Account(5001)})); counted {
 		t.Fatal("店主看自己店的貼文不該計")
 	}
 	if n := f.scalar(t, `SELECT count(*) FROM social.post_views WHERE post_id = $1`, p.ID); n != 0 {
 		t.Fatalf("post_views = %d，預期 0", n)
 	}
 	otherStore, _ := f.exposableStore(t)
-	if counted := mustV[bool](t)(f.module.RecordView(ctx, f.asStore(t, otherStore), p.ID, social.Viewer{AccountID: 5002})); !counted {
+	if counted := mustV[bool](t)(f.module.RecordView(ctx, f.asStore(t, otherStore), p.ID, social.Viewer{AccountID: idfixture.Account(5002)})); !counted {
 		t.Fatal("別家店的店主看這篇貼文照計")
 	}
 }

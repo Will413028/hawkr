@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -139,7 +140,7 @@ func TestSuspensionForAReportedStoreCaseRespectsLockOrderWithDelegation(t *testi
 	}
 	endsAt := time.Now().Add(72 * time.Hour)
 	if _, err := w.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "停權", Note: "測試", EndsAt: &endsAt, CaseID: &reported.Case.ID,
+		AdminID: idfixture.Admin(1), StoreID: w.storeID, Kind: moderation.MeasureSuspension, Statement: "停權", Note: "測試", EndsAt: &endsAt, CaseID: &reported.Case.ID,
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityHigh}},
 	}); err != nil {
 		t.Fatal(err)
@@ -151,7 +152,7 @@ func TestClosingAStoreUnderNoticeTerminationRespectsLockOrderWithDelegation(t *t
 	ctx := context.Background()
 	w := newDelegatedScheduleWorld(t)
 	terminated, err := w.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureTermination, Statement: "預告終止", Note: "測試",
+		AdminID: idfixture.Admin(1), StoreID: w.storeID, Kind: moderation.MeasureTermination, Statement: "預告終止", Note: "測試",
 		Termination: &moderation.TerminationBasis{Ground: seller.GroundNotice},
 	})
 	if err != nil {

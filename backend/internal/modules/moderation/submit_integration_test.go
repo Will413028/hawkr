@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type world struct {
@@ -42,7 +43,7 @@ func (f *fixture) submit(t *testing.T, reporter int64, target Target, category p
 func (f *fixture) decideHide(t *testing.T, caseID uuid.UUID, version int64) (CaseDetail, error) {
 	t.Helper()
 	return f.module.DecideCase(context.Background(), f.chosen(DecideInput{
-		CaseID: caseID, Version: version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionBuyerTakedown, Severity: string(SeverityValues()[0]), Text: "垃圾訊息",
+		CaseID: caseID, Version: version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionBuyerTakedown, Severity: string(SeverityValues()[0]), Text: "垃圾訊息",
 	}))
 }
 
@@ -100,7 +101,7 @@ func TestNoViolationLeavesTheContentAndDerivesTheOutcome(t *testing.T) {
 	w := f.world(t)
 	reporter, _ := f.newBuyer(t)
 	r := f.submit(t, reporter, commentTarget(w.comment), policy.Harassment)
-	d := f.withReports(t, mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: r.Case.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))))
+	d := f.withReports(t, mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: r.Case.ID, Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation}))))
 	if d.Reports[0].Outcome != OutcomeNoViolation || !f.readable(t, social.TargetComment, w.comment.ID) {
 		t.Fatalf("%+v", d)
 	}
@@ -119,7 +120,7 @@ func TestResendReturnsTheExistingReportAndAClosedCaseAllowsANewOne(t *testing.T)
 	if again.Created || again.Report.ID != first.Report.ID || again.Report.Category != policy.Spam || again.Case.ID != first.Case.ID {
 		t.Fatalf("重送要回傳既有的檢舉：%+v", again)
 	}
-	must(t, errOf(f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: first.Case.ID, Version: again.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))))
+	must(t, errOf(f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: first.Case.ID, Version: again.Case.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation}))))
 	next := f.submit(t, reporter, commentTarget(w.comment), policy.Spam)
 	if !next.Created || next.Case.ID == first.Case.ID || next.Report.ID == first.Report.ID {
 		t.Fatalf("結案後要開新案件：%+v", next)
@@ -146,7 +147,7 @@ func TestConcurrentCloseHasExactlyOneWinner(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+			_, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 			switch {
 			case err == nil:
 				wins.Add(1)
@@ -247,7 +248,7 @@ func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 		want apperr.Kind
 	}{
 		"不存在的留言":      {submit(other, Target{Kind: TargetComment, ContentID: uuid.NewV7()}, policy.Spam), apperr.KindNotFound},
-		"不存在的買家":      {submit(other, Target{Kind: TargetBuyer, BuyerID: 987654}, policy.Spam), apperr.KindNotFound},
+		"不存在的買家":      {submit(other, Target{Kind: TargetBuyer, BuyerID: idfixture.Buyer(987654)}, policy.Spam), apperr.KindNotFound},
 		"檢舉自己的留言":     {submit(w.author, commentTarget(w.comment), policy.Spam), apperr.KindInvalidInput},
 		"檢舉自己":        {submit(w.author, Target{Kind: TargetBuyer, BuyerID: w.author}, policy.Spam), apperr.KindInvalidInput},
 		"店家本人檢舉自己的貼文": {submit(f.storeOwnerBuyer(t, w), Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam), apperr.KindInvalidInput},

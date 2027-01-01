@@ -13,6 +13,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -49,14 +50,14 @@ func TestListInboxItemsPaginatesNewestFirstAndTotalFollowsTheFilter(t *testing.T
 		if i%2 == 1 {
 			typ, params = "buyer_measure_ended", paramsLift
 		}
-		want = append([]string{s.item(t, 7, "BUYER", 0, typ, params, i, nil)}, want...)
+		want = append([]string{s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), typ, params, i, nil)}, want...)
 	}
-	s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 10, nil)
-	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 11, nil)
-	s.item(t, 7, "BUYER", 0, "retired_type", `{}`, 12, nil)
+	s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 10, nil)
+	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 11, nil)
+	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "retired_type", `{}`, 12, nil)
 
 	for _, size := range []int32{1, 2, 5, 0} {
-		ids, totals := listAll(t, s, 7, buyer, nil, size)
+		ids, totals := listAll(t, s, idfixture.Account(7), buyer, nil, size)
 		if !slices.Equal(ids, want) {
 			t.Fatalf("size=%d：%v，預期 %v（新到舊、不重複、不遺漏、只有自己的買家列、沒有退場型別）", size, ids, want)
 		}
@@ -68,11 +69,11 @@ func TestListInboxItemsPaginatesNewestFirstAndTotalFollowsTheFilter(t *testing.T
 	}
 
 	account := pb.NotificationCategory_NOTIFICATION_CATEGORY_ACCOUNT
-	if ids, totals := listAll(t, s, 7, buyer, &account, 2); !slices.Equal(ids, want) || totals[0] != 5 {
+	if ids, totals := listAll(t, s, idfixture.Account(7), buyer, &account, 2); !slices.Equal(ids, want) || totals[0] != 5 {
 		t.Fatalf("ACCOUNT 篩選：%v %v", ids, totals)
 	}
 	chat := pb.NotificationCategory_NOTIFICATION_CATEGORY_CHAT
-	if ids, totals := listAll(t, s, 7, buyer, &chat, 2); len(ids) != 0 || totals[0] != 0 {
+	if ids, totals := listAll(t, s, idfixture.Account(7), buyer, &chat, 2); len(ids) != 0 || totals[0] != 0 {
 		t.Fatalf("CHAT 篩選：%v %v，預期沒有列、total_size 0", ids, totals)
 	}
 }
@@ -93,7 +94,7 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 		"筆數是負數":           {&pb.ListInboxItemsRequest{Audience: buyer, PageSize: -1}, "page_size"},
 		"page_token 亂寫":   {&pb.ListInboxItemsRequest{Audience: buyer, PageToken: "garbage"}, ""},
 	} {
-		_, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(tc.req), 7))
+		_, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(tc.req), idfixture.Account(7)))
 		if tc.field == "" {
 			wantCode(t, err, connect.CodeInvalidArgument)
 		} else if got := invalidField(t, err); got != tc.field {
@@ -101,10 +102,10 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 		}
 	}
 	for i := range 3 {
-		s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, i, nil)
-		s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, i, nil)
+		s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, i, nil)
+		s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, i, nil)
 	}
-	first, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer, PageSize: 1}), 9))
+	first, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer, PageSize: 1}), idfixture.Account(9)))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
 		t.Fatal(err)
 	}
@@ -114,9 +115,9 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 		account int64
 		req     *pb.ListInboxItemsRequest
 	}{
-		"換受眾": {9, &pb.ListInboxItemsRequest{Audience: store, PageSize: 1, PageToken: token}},
-		"換分類": {9, &pb.ListInboxItemsRequest{Audience: buyer, Category: &account, PageSize: 1, PageToken: token}},
-		"換帳號": {10, &pb.ListInboxItemsRequest{Audience: buyer, PageSize: 1, PageToken: token}},
+		"換受眾": {idfixture.Account(9), &pb.ListInboxItemsRequest{Audience: store, PageSize: 1, PageToken: token}},
+		"換分類": {idfixture.Account(9), &pb.ListInboxItemsRequest{Audience: buyer, Category: &account, PageSize: 1, PageToken: token}},
+		"換帳號": {idfixture.Account(10), &pb.ListInboxItemsRequest{Audience: buyer, PageSize: 1, PageToken: token}},
 	} {
 		if _, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(c.req), c.account)); err == nil {
 			t.Errorf("%s：page_token 不能沿用", name)
@@ -130,11 +131,11 @@ func TestListInboxItemsRendersTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch.Add(time.Hour)
-	s.item(t, 7, "BUYER", 0, "buyer_measure_ended", paramsLift, 1, &readAt)
-	s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_ended", paramsLift, 1, &readAt)
+	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
 
 	get := func(lang string) []*pb.InboxItem {
-		resp, err := s.client.ListInboxItems(t.Context(), as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer}), 7, lang))
+		resp, err := s.client.ListInboxItems(t.Context(), as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer}), idfixture.Account(7), lang))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,15 +172,15 @@ func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch
-	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
-	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
-	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, &readAt)
-	s.item(t, 9, "BUYER", 0, "retired_type", `{}`, 4, nil)
-	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 5, nil)
-	s.item(t, 9, "STORE", 91, "buyer_measure_issued", paramsSusp, 6, nil)
-	s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 7, nil)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, &readAt)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "retired_type", `{}`, 4, nil)
+	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 5, nil)
+	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(91), "buyer_measure_issued", paramsSusp, 6, nil)
+	s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 7, nil)
 	for aud, want := range map[pb.NotificationAudience]int32{buyer: 2, store: 1} {
-		resp, err := s.client.GetUnreadCount(t.Context(), as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: aud}), 9))
+		resp, err := s.client.GetUnreadCount(t.Context(), as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: aud}), idfixture.Account(9)))
 		if err != nil || resp.Msg.GetUnreadCount() != want {
 			t.Fatalf("%v：%v %v，預期 %d", aud, resp.Msg, err, want)
 		}
@@ -189,25 +190,25 @@ func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
-	mine := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
-	theirs := s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
+	mine := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
+	theirs := s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
 	read := func(account int64, id string) error {
 		_, err := s.client.MarkInboxItemRead(t.Context(), as(connect.NewRequest(&pb.MarkInboxItemReadRequest{Id: id}), account))
 		return err
 	}
-	if err := read(7, mine); err != nil {
+	if err := read(idfixture.Account(7), mine); err != nil {
 		t.Fatal(err)
 	}
 	first := s.count(t, `SELECT count(*) FROM notification.inbox_items WHERE id = $1 AND read_at = $2`, mine, epoch)
 	s.now = epoch.Add(time.Hour)
-	if err := read(7, mine); err != nil {
+	if err := read(idfixture.Account(7), mine); err != nil {
 		t.Fatalf("已讀的再標：%v", err)
 	}
 	if first != 1 || s.count(t, `SELECT count(*) FROM notification.inbox_items WHERE id = $1 AND read_at = $2`, mine, epoch) != 1 {
 		t.Fatal("已讀的再標不能改已讀時間")
 	}
 
-	notOwner, missing := read(7, theirs), read(7, uuid.NewV7().String())
+	notOwner, missing := read(idfixture.Account(7), theirs), read(idfixture.Account(7), uuid.NewV7().String())
 	a, b := errCode(t, notOwner, connect.CodeNotFound), errCode(t, missing, connect.CodeNotFound)
 	if a.Message() != b.Message() || errsentence.Of(a) != errsentence.Of(b) || len(a.Details()) != len(b.Details()) {
 		t.Fatalf("不是自己的與不存在的回應要完全相同：%v / %v", a, b)
@@ -215,7 +216,7 @@ func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	if s.count(t, `SELECT count(*) FROM notification.inbox_items WHERE id = $1 AND read_at IS NOT NULL`, theirs) != 0 {
 		t.Fatal("別人的通知不能被標成已讀")
 	}
-	if got := invalidField(t, read(7, "not-a-uuid")); got != "id" {
+	if got := invalidField(t, read(idfixture.Account(7), "not-a-uuid")); got != "id" {
 		t.Fatalf("欄位 = %q", got)
 	}
 }
@@ -224,13 +225,13 @@ func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch
-	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
-	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
-	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, &readAt)
-	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 4, nil)
-	s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 5, nil)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, &readAt)
+	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 4, nil)
+	s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 5, nil)
 	mark := func(aud pb.NotificationAudience) int32 {
-		resp, err := s.client.MarkAllInboxItemsRead(t.Context(), as(connect.NewRequest(&pb.MarkAllInboxItemsReadRequest{Audience: aud}), 9))
+		resp, err := s.client.MarkAllInboxItemsRead(t.Context(), as(connect.NewRequest(&pb.MarkAllInboxItemsReadRequest{Audience: aud}), idfixture.Account(9)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -253,12 +254,12 @@ func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 func TestBatchDeleteInboxItemsIsAllOrNothing(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
-	a := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
-	b := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 2, nil)
-	c := s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, nil)
-	theirs := s.item(t, 8, "BUYER", 0, "buyer_measure_issued", paramsSusp, 4, nil)
+	a := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
+	b := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
+	c := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, nil)
+	theirs := s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 4, nil)
 	del := func(ids ...string) error {
-		_, err := s.client.BatchDeleteInboxItems(t.Context(), as(connect.NewRequest(&pb.BatchDeleteInboxItemsRequest{Ids: ids}), 7))
+		_, err := s.client.BatchDeleteInboxItems(t.Context(), as(connect.NewRequest(&pb.BatchDeleteInboxItemsRequest{Ids: ids}), idfixture.Account(7)))
 		return err
 	}
 	rows := func() int { return s.count(t, `SELECT count(*) FROM notification.inbox_items`) }
@@ -293,32 +294,32 @@ func TestStoreAudienceNeedsACurrentStoreAndIsIsolated(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	ctx := t.Context()
-	s.item(t, 9, "STORE", 90, "buyer_measure_issued", paramsSusp, 1, nil)
-	s.item(t, 9, "STORE", 89, "buyer_measure_issued", paramsSusp, 2, nil)
-	s.item(t, 9, "BUYER", 0, "buyer_measure_issued", paramsSusp, 3, nil)
-	s.item(t, 7, "STORE", 70, "buyer_measure_issued", paramsSusp, 4, nil)
+	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(89), "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, nil)
+	s.item(t, idfixture.Account(7), "STORE", idfixture.Store(70), "buyer_measure_issued", paramsSusp, 4, nil)
 
 	for name, call := range map[string]func() error{
 		"ListInboxItems": func() error {
-			_, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: store}), 7))
+			_, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: store}), idfixture.Account(7)))
 			return err
 		},
 		"GetUnreadCount": func() error {
-			_, err := s.client.GetUnreadCount(ctx, as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: store}), 7))
+			_, err := s.client.GetUnreadCount(ctx, as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: store}), idfixture.Account(7)))
 			return err
 		},
 		"MarkAllInboxItemsRead": func() error {
-			_, err := s.client.MarkAllInboxItemsRead(ctx, as(connect.NewRequest(&pb.MarkAllInboxItemsReadRequest{Audience: store}), 7))
+			_, err := s.client.MarkAllInboxItemsRead(ctx, as(connect.NewRequest(&pb.MarkAllInboxItemsReadRequest{Audience: store}), idfixture.Account(7)))
 			return err
 		},
 		"GetNotificationPreferences": func() error {
-			_, err := s.client.GetNotificationPreferences(ctx, as(connect.NewRequest(&pb.GetNotificationPreferencesRequest{Audience: store}), 7))
+			_, err := s.client.GetNotificationPreferences(ctx, as(connect.NewRequest(&pb.GetNotificationPreferencesRequest{Audience: store}), idfixture.Account(7)))
 			return err
 		},
 		"UpdateNotificationPreference": func() error {
 			_, err := s.client.UpdateNotificationPreference(ctx, as(connect.NewRequest(&pb.UpdateNotificationPreferenceRequest{
 				Audience: store, Category: pb.NotificationCategory_NOTIFICATION_CATEGORY_ANNOUNCEMENT, Channel: pb.NotificationChannel_NOTIFICATION_CHANNEL_PUSH,
-			}), 7))
+			}), idfixture.Account(7)))
 			return err
 		},
 	} {
@@ -329,11 +330,11 @@ func TestStoreAudienceNeedsACurrentStoreAndIsIsolated(t *testing.T) {
 		t.Fatal("沒有店時 MarkAll 不能動到任何列")
 	}
 
-	ids, totals := listAll(t, s, 9, store, nil, 0)
+	ids, totals := listAll(t, s, idfixture.Account(9), store, nil, 0)
 	if len(ids) != 1 || totals[0] != 1 {
 		t.Fatalf("STORE 受眾只看得到現任店（90）的列：%v %v", ids, totals)
 	}
-	if ids, _ := listAll(t, s, 9, buyer, nil, 0); len(ids) != 1 {
+	if ids, _ := listAll(t, s, idfixture.Account(9), buyer, nil, 0); len(ids) != 1 {
 		t.Fatalf("BUYER 受眾看不到 STORE 列：%v", ids)
 	}
 }
@@ -401,15 +402,15 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 			}
 		}
 	}
-	b := get(9, buyer)
+	b := get(idfixture.Account(9), buyer)
 	check("買家", b, join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {aftC, inbox}, {aftC, push}, {aftC, email}, {chatC, push}}, both(cmtC), both(likeC), both(fspC), both(rstC), both(coupC), both(ann)),
 		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {aftC, inbox}: true, {aftC, email}: true, {ann, inbox}: true})
-	check("店家", get(9, store), join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {aftC, inbox}, {aftC, push}, {aftC, email}, {payC, inbox}, {payC, push}, {payC, email}, {chatC, push}, {procC, email}},
+	check("店家", get(idfixture.Account(9), store), join([]pair{{acct, inbox}, {acct, push}, {acct, email}, {ordC, inbox}, {ordC, push}, {ordC, email}, {aftC, inbox}, {aftC, push}, {aftC, email}, {payC, inbox}, {payC, push}, {payC, email}, {chatC, push}, {procC, email}},
 		both(revC), both(cmtC), both(likeC), both(folC), both(procC), both(ann)),
 		map[pair]bool{{acct, inbox}: true, {acct, email}: true, {ordC, inbox}: true, {ordC, email}: true, {aftC, inbox}: true, {aftC, email}: true, {payC, inbox}: true, {payC, email}: true, {ann, inbox}: true})
 
 	update := func(aud pb.NotificationAudience, c pb.NotificationCategory, ch pb.NotificationChannel, enabled bool) (*pb.PreferenceEntry, error) {
-		resp, err := s.client.UpdateNotificationPreference(t.Context(), as(connect.NewRequest(&pb.UpdateNotificationPreferenceRequest{Audience: aud, Category: c, Channel: ch, Enabled: enabled}), 9))
+		resp, err := s.client.UpdateNotificationPreference(t.Context(), as(connect.NewRequest(&pb.UpdateNotificationPreferenceRequest{Audience: aud, Category: c, Channel: ch, Enabled: enabled}), idfixture.Account(9)))
 		if err != nil {
 			return nil, err
 		}
@@ -421,13 +422,13 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 			t.Fatalf("關公告推播：%v %v", e, err)
 		}
 	}
-	if e := get(9, buyer)[pair{ann, push}]; e.GetEnabled() {
+	if e := get(idfixture.Account(9), buyer)[pair{ann, push}]; e.GetEnabled() {
 		t.Fatal("公告推播應該是關")
 	}
 	if s.count(t, `SELECT count(*) FROM notification.preference_overrides WHERE account_id = 9 AND audience = 'BUYER'`) != 1 {
 		t.Fatal("關掉之後應有一列覆寫")
 	}
-	if get(9, store)[pair{ann, push}].GetEnabled() != true {
+	if get(idfixture.Account(9), store)[pair{ann, push}].GetEnabled() != true {
 		t.Fatal("買家的偏好不能影響店家受眾")
 	}
 	if e, err := update(buyer, ann, push, true); err != nil || !e.GetEnabled() {
@@ -484,45 +485,45 @@ func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 		return account, app, at
 	}
 
-	if err := register(7, "tok", buyerApp); err != nil {
+	if err := register(idfixture.Account(7), "tok", buyerApp); err != nil {
 		t.Fatal(err)
 	}
 	if a, app, at := owner("tok"); a != 7 || app != "BUYER" || !at.Equal(epoch) {
 		t.Fatalf("註冊後：%d %s %v", a, app, at)
 	}
 	s.now = epoch.Add(time.Hour)
-	if err := register(7, "tok", buyerApp); err != nil {
+	if err := register(idfixture.Account(7), "tok", buyerApp); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, at := owner("tok"); !at.Equal(s.now) || s.count(t, `SELECT count(*) FROM notification.device_tokens`) != 1 {
 		t.Fatalf("每次註冊更新最後註冊時間、不新增列：%v", at)
 	}
-	if err := register(8, "tok", sellerApp); err != nil {
+	if err := register(idfixture.Account(8), "tok", sellerApp); err != nil {
 		t.Fatal(err)
 	}
 	if a, app, _ := owner("tok"); a != 8 || app != "SELLER" || s.count(t, `SELECT count(*) FROM notification.device_tokens`) != 1 {
 		t.Fatalf("換帳號登入時改綁給呼叫者：%d %s", a, app)
 	}
-	if err := del(7, "tok"); err != nil {
+	if err := del(idfixture.Account(7), "tok"); err != nil {
 		t.Fatalf("刪別人的 token 也回成功：%v", err)
 	}
-	if err := del(7, "never-registered"); err != nil {
+	if err := del(idfixture.Account(7), "never-registered"); err != nil {
 		t.Fatalf("刪不存在的 token 也回成功：%v", err)
 	}
 	if a, _, _ := owner("tok"); a != 8 {
 		t.Fatal("別人的 token 不能被刪")
 	}
-	if err := del(8, "tok"); err != nil || s.count(t, `SELECT count(*) FROM notification.device_tokens`) != 0 {
+	if err := del(idfixture.Account(8), "tok"); err != nil || s.count(t, `SELECT count(*) FROM notification.device_tokens`) != 0 {
 		t.Fatalf("刪自己的 token：%v", err)
 	}
 	for name, c := range map[string]struct {
 		err   error
 		field string
 	}{
-		"空 token":     {register(7, "", buyerApp), "token"},
-		"token 太長":    {register(7, string(make([]byte, 4097)), buyerApp), "token"},
-		"沒給 app":      {register(7, "x", pb.NotificationApp_NOTIFICATION_APP_UNSPECIFIED), "app"},
-		"註銷的 token 空": {del(7, ""), "token"},
+		"空 token":     {register(idfixture.Account(7), "", buyerApp), "token"},
+		"token 太長":    {register(idfixture.Account(7), string(make([]byte, 4097)), buyerApp), "token"},
+		"沒給 app":      {register(idfixture.Account(7), "x", pb.NotificationApp_NOTIFICATION_APP_UNSPECIFIED), "app"},
+		"註銷的 token 空": {del(idfixture.Account(7), ""), "token"},
 	} {
 		if got := invalidField(t, c.err); got != c.field {
 			t.Errorf("%s：欄位 = %q，預期 %q", name, got, c.field)
@@ -534,7 +535,7 @@ func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	ctx := t.Context()
-	s.item(t, 7, "BUYER", 0, "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
 
 	req := connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer})
 	_, err := s.client.GetUnreadCount(ctx, req)
@@ -551,7 +552,7 @@ func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	_, err = s.client.GetUnreadCount(ctx, req)
 	wantCode(t, err, connect.CodePermissionDenied)
 
-	if _, err := s.client.GetUnreadCount(ctx, as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer}), 7)); err != nil {
+	if _, err := s.client.GetUnreadCount(ctx, as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer}), idfixture.Account(7))); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -560,7 +561,7 @@ func TestValidationSentencesFollowTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	for lang, want := range map[string]string{"zh-TW": "受眾", "en": "audience is not valid"} {
-		_, err := s.client.ListInboxItems(t.Context(), as(connect.NewRequest(&pb.ListInboxItemsRequest{}), 7, lang))
+		_, err := s.client.ListInboxItems(t.Context(), as(connect.NewRequest(&pb.ListInboxItemsRequest{}), idfixture.Account(7), lang))
 		if got := invalidField(t, err); got != "audience" || !strings.Contains(errsentence.Of(err), want) {
 			t.Errorf("%s：欄位 %q、錯誤 %v，預期含 %q", lang, got, err, want)
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const moderationApp = "moderation.v1alpha1.ModerationAppService"
@@ -170,7 +171,7 @@ func (w *world) warn(t *testing.T, buyer actor) warning {
 	t.Helper()
 	statement := "警告事由" + nonce()
 	res, err := w.stack.Moderation.CreateBuyerMeasure(context.Background(), moderation.CreateBuyerMeasureInput{
-		Actor: adminaudit.Actor{AdminID: 9, Action: "/test/BuyerMeasure"}, BuyerID: buyer.buyer, Kind: moderation.BuyerWarning,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/BuyerMeasure"}, BuyerID: buyer.buyer, Kind: moderation.BuyerWarning,
 		Category: policy.Harassment, Severity: string(moderation.SeverityValues()[0]), Statement: statement, Period: moderation.BuyerMeasurePeriod{},
 	})
 	if err != nil {

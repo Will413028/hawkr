@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const kindMovementSend = "payment.movement_send"
@@ -28,8 +29,8 @@ func refused(code string) error {
 
 func (f *chargeFixture) paidPayment(t *testing.T, orderNo string, amount int64) Payment {
 	t.Helper()
-	f.order(orderNo, 11, 7, amount)
-	p := f.create(t, 11, orderNo)
+	f.order(orderNo, idfixture.Buyer(11), idfixture.Store(7), amount)
+	p := f.create(t, idfixture.Buyer(11), orderNo)
 	must(t, f.fake.Settle(f.externalOf(t, orderNo), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
 	if f.statusOf(t, orderNo) != PaymentSucceeded {
@@ -135,7 +136,7 @@ func (f *chargeFixture) release(t *testing.T, orderNo string) SettlementRelease 
 func (f *chargeFixture) ready(t *testing.T, orderNo string, amount int64) {
 	t.Helper()
 	f.paidPayment(t, orderNo, amount)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, orderNo)
 }
 
@@ -281,7 +282,7 @@ func (f *chargeFixture) anomalousMovement(t *testing.T, orderNo string, amount i
 func (f *chargeFixture) anomalousMovementExecuted(t *testing.T, orderNo string, amount int64, executed bool) uuid.UUID {
 	t.Helper()
 	f.paidPayment(t, orderNo, amount)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	if executed {
 		f.fake.FailTransferAfterCreate(errLost)
 	} else {

@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeJobs struct{ n int64 }
@@ -70,8 +71,8 @@ func runsOf(m model.RuntimeSnapshot) []uuid.UUID {
 func TestGetRuntimeSnapshotMirrorsTheConversation(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, true)
-	s, err := m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), true)
+	s, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,11 +104,11 @@ func TestGetRuntimeSnapshotMirrorsTheConversation(t *testing.T) {
 func TestGetRuntimeSnapshotWithoutPublicationOrRunsOmitsThem(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET status = 'SUCCEEDED', completed_at = $2 WHERE id = $1`, c.run, epoch); err != nil {
 		t.Fatal(err)
 	}
-	s, err := m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	s, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,17 +124,17 @@ func TestGetRuntimeSnapshotIsNotFoundForAnotherBuyersOrDeletedConversation(t *te
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	q := store.New(d.Conn(ctx))
-	c := seed(ctx, t, q, 7, false)
-	if _, err := m.GetRuntimeSnapshot(ctx, 8, c.conversation); apperr.KindOf(err) != apperr.KindNotFound {
+	c := seed(ctx, t, q, idfixture.Buyer(7), false)
+	if _, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(8), c.conversation); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("別的買家：%v，要 NOT_FOUND", err)
 	}
-	if _, err := m.GetRuntimeSnapshot(ctx, 7, id()); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), id()); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("不存在：%v，要 NOT_FOUND", err)
 	}
-	if _, err := q.SoftDeleteConversation(ctx, store.SoftDeleteConversationParams{ID: c.conversation, BuyerID: 7, Now: &epoch}); err != nil {
+	if _, err := q.SoftDeleteConversation(ctx, store.SoftDeleteConversationParams{ID: c.conversation, BuyerID: idfixture.Buyer(7), Now: &epoch}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.GetRuntimeSnapshot(ctx, 7, c.conversation); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("已刪除：%v，要 NOT_FOUND", err)
 	}
 }
@@ -142,17 +143,17 @@ func TestSnapshotRunsAreTheCurrentRequestsNewestFirstAtMostTwenty(t *testing.T) 
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	q := store.New(d.Conn(ctx))
-	c := seed(ctx, t, q, 7, false)
-	other := seed(ctx, t, q, 7, false)
+	c := seed(ctx, t, q, idfixture.Buyer(7), false)
+	other := seed(ctx, t, q, idfixture.Buyer(7), false)
 	ids := []uuid.UUID{c.run}
 	for i := 1; i <= 24; i++ {
 		rid := id()
-		if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: rid, BuyerID: 7, RequestID: c.request, ConversationID: &c.conversation, RunType: "TURN", ClientRequestID: id(), QuotaPeriodStart: &epoch, Now: epoch.Add(time.Duration(i) * time.Second)}); err != nil || n != 1 {
+		if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: rid, BuyerID: idfixture.Buyer(7), RequestID: c.request, ConversationID: &c.conversation, RunType: "TURN", ClientRequestID: id(), QuotaPeriodStart: &epoch, Now: epoch.Add(time.Duration(i) * time.Second)}); err != nil || n != 1 {
 			t.Fatal(n, err)
 		}
 		ids = append(ids, rid)
 	}
-	s, err := m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	s, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestSnapshotRunsAreTheCurrentRequestsNewestFirstAtMostTwenty(t *testing.T) 
 	if slices.Contains(runsOf(s), other.run) {
 		t.Error("別的需求的 run 不得出現")
 	}
-	so, err := m.GetRuntimeSnapshot(ctx, 7, other.conversation)
+	so, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), other.conversation)
 	if err != nil || len(so.Runs) != 1 || so.Runs[0].RunID != other.run {
 		t.Errorf("另一個需求只有自己的 run：%+v %v", so.Runs, err)
 	}
@@ -174,9 +175,9 @@ func TestSnapshotOpenConfirmationShowsProcessingWhileAnAnswerRunIsInProgress(t *
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	q := store.New(d.Conn(ctx))
-	c := seed(ctx, t, q, 7, false)
+	c := seed(ctx, t, q, idfixture.Buyer(7), false)
 	irq := ask(ctx, t, d, c)
-	s, err := m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	s, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,10 +193,10 @@ func TestSnapshotOpenConfirmationShowsProcessingWhileAnAnswerRunIsInProgress(t *
 	}
 
 	answer := id()
-	if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: answer, BuyerID: 7, RequestID: c.request, ConversationID: &c.conversation, InterruptID: &irq, RunType: "CLARIFICATION_RESUME", ClientRequestID: id(), Now: epoch.Add(time.Second)}); err != nil || n != 1 {
+	if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: answer, BuyerID: idfixture.Buyer(7), RequestID: c.request, ConversationID: &c.conversation, InterruptID: &irq, RunType: "CLARIFICATION_RESUME", ClientRequestID: id(), Now: epoch.Add(time.Second)}); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
-	s, err = m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	s, err = m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +206,7 @@ func TestSnapshotOpenConfirmationShowsProcessingWhileAnAnswerRunIsInProgress(t *
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET status = 'FAILED', failure_reason = 'ANSWER_REJECTED', completed_at = $2 WHERE id = $1`, answer, epoch); err != nil {
 		t.Fatal(err)
 	}
-	s, err = m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	s, err = m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,9 +218,9 @@ func TestSnapshotOpenConfirmationShowsProcessingWhileAnAnswerRunIsInProgress(t *
 func TestResumeRunRejectsABadShapeWithoutCreatingARun(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	irq := ask(ctx, t, d, c)
-	runs := func() int { return len(must(m.GetRuntimeSnapshot(ctx, 7, c.conversation)).Runs) }
+	runs := func() int { return len(must(m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)).Runs) }
 	before := runs()
 	for name, tc := range map[string]struct {
 		in     ResumeRunInput
@@ -232,7 +233,7 @@ func TestResumeRunRejectsABadShapeWithoutCreatingARun(t *testing.T) {
 		"文字太長":   {ResumeRunInput{FreeText: strings.Repeat("字", 2001)}, []string{"FreeText"}},
 	} {
 		in := tc.in
-		in.BuyerID, in.InterruptID, in.ClientRequestID, in.Locale = 7, irq, id(), uitext.ZhTW
+		in.BuyerID, in.InterruptID, in.ClientRequestID, in.Locale = idfixture.Buyer(7), irq, id(), uitext.ZhTW
 		_, err := m.ResumeRun(ctx, in)
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
@@ -250,7 +251,7 @@ func TestResumeRunRejectsABadShapeWithoutCreatingARun(t *testing.T) {
 	if after := runs(); after != before {
 		t.Errorf("形狀不合不得建 run：%d → %d", before, after)
 	}
-	if _, err := m.ResumeRun(ctx, ResumeRunInput{BuyerID: 8, InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", Locale: uitext.ZhTW}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := m.ResumeRun(ctx, ResumeRunInput{BuyerID: idfixture.Buyer(8), InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", Locale: uitext.ZhTW}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("別的買家的中斷：%v，要 NOT_FOUND", err)
 	}
 }
@@ -258,7 +259,7 @@ func TestResumeRunRejectsABadShapeWithoutCreatingARun(t *testing.T) {
 func TestResumeRunReportsAnAnsweredInterruptTheSameWhateverTheInput(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	irq := ask(ctx, t, d, c)
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_run_interrupts SET status = 'RESOLVED', closed_at = now() WHERE id = $1`, irq); err != nil {
 		t.Fatal(err)
@@ -268,7 +269,7 @@ func TestResumeRunReportsAnAnsweredInterruptTheSameWhateverTheInput(t *testing.T
 		"都沒給":  {},
 		"卡上選項": {OptionID: "category-00000000-0000-7000-8000-000000000021"},
 	} {
-		in.BuyerID, in.InterruptID, in.ClientRequestID, in.Locale = 7, irq, id(), uitext.ZhTW
+		in.BuyerID, in.InterruptID, in.ClientRequestID, in.Locale = idfixture.Buyer(7), irq, id(), uitext.ZhTW
 		_, err := m.ResumeRun(ctx, in)
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Reason != apperr.ReasonApprovalAlreadyResolved {
@@ -280,9 +281,9 @@ func TestResumeRunReportsAnAnsweredInterruptTheSameWhateverTheInput(t *testing.T
 func TestResumeRunTreatsAnOptionBesideBlankTextAsOptionOnly(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	irq := ask(ctx, t, d, c)
-	got, err := m.ResumeRun(ctx, ResumeRunInput{BuyerID: 7, InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", FreeText: " ", Locale: uitext.ZhTW})
+	got, err := m.ResumeRun(ctx, ResumeRunInput{BuyerID: idfixture.Buyer(7), InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", FreeText: " ", Locale: uitext.ZhTW})
 	if err != nil || got.Status != "QUEUED" {
 		t.Errorf("選項加空白文字算只答選項：%+v %v", got, err)
 	}
@@ -291,9 +292,9 @@ func TestResumeRunTreatsAnOptionBesideBlankTextAsOptionOnly(t *testing.T) {
 func TestResumeRunQueuesTheAnswerRunAndReturnsItImmediately(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	irq := ask(ctx, t, d, c)
-	in := ResumeRunInput{BuyerID: 7, InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", Locale: uitext.ZhTW}
+	in := ResumeRunInput{BuyerID: idfixture.Buyer(7), InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", Locale: uitext.ZhTW}
 	got, err := m.ResumeRun(ctx, in)
 	if err != nil {
 		t.Fatal(err)
@@ -317,9 +318,9 @@ func TestResumeRunQueuesTheAnswerRunAndReturnsItImmediately(t *testing.T) {
 func TestResumeRunResendAfterTheAnswerRunSucceededReplaysTheOriginalRun(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	irq := ask(ctx, t, d, c)
-	in := ResumeRunInput{BuyerID: 7, InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", Locale: uitext.ZhTW}
+	in := ResumeRunInput{BuyerID: idfixture.Buyer(7), InterruptID: irq, ClientRequestID: id(), OptionID: "category-00000000-0000-7000-8000-000000000021", Locale: uitext.ZhTW}
 	first, err := m.ResumeRun(ctx, in)
 	if err != nil {
 		t.Fatal(err)

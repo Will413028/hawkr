@@ -54,6 +54,16 @@ describe("revalidateOwnSellerProfile for a store owner", () => {
 		});
 	});
 
+	it("expires the tag of a store whose id is not a number", async () => {
+		const id = "01920000-0000-7000-8000-000000000001";
+		mocks.getMyStore.mockResolvedValue({ store: { id, storeCode: "12" } });
+		await revalidateOwnSellerProfile();
+		expect(mocks.revalidateTag.mock.calls).toEqual([
+			[`seller:${id}`, { expire: 0 }],
+			["seller:12", { expire: 0 }],
+		]);
+	});
+
 	it("a visitor with no session cookie is refused without asking the monolith", async () => {
 		mocks.sessionCookieHeader.mockResolvedValue(null);
 		await expect(revalidateOwnSellerProfile()).rejects.toMatchObject({

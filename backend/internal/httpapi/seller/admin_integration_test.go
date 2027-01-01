@@ -69,6 +69,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -557,7 +558,7 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
 	accountID, s := f.newSeller(t, "有訂單的店")
-	openOrder, err := orderfixture.Insert(ctx, f.db, orderfixture.Order{StoreID: s.StoreID, BuyerID: 1, Payable: 100, Status: "PAID", CompletedAt: f.now()})
+	openOrder, err := orderfixture.Insert(ctx, f.db, orderfixture.Order{StoreID: s.StoreID, BuyerID: idfixture.Buyer(1), Payable: 100, Status: "PAID", CompletedAt: f.now()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestRiskSuspensionAndEnd(t *testing.T) {
@@ -20,7 +21,7 @@ func TestRiskSuspensionAndEnd(t *testing.T) {
 	unsuspended := record[seller.StoreUnsuspended](f)
 	accountID, s := f.open(t)
 	review := f.now.Add(7 * 24 * time.Hour)
-	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "x", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: "FOOD"}}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: idfixture.Admin(7), StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "x", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: "FOOD"}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("unknown ground: %v", err)
 	}
 	first := f.riskSuspend(t, s.StoreID)
@@ -35,15 +36,15 @@ func TestRiskSuspensionAndEnd(t *testing.T) {
 	_, other := f.open(t)
 	_ = other
 	f.afterCreation(first)
-	ended, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: first.ID, AdminID: 9, ExpectedVersion: first.Version})
+	ended, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: first.ID, AdminID: idfixture.Admin(9), ExpectedVersion: first.Version})
 	must(t, err)
 	if ended.State != StateEnded || ended.CurrentRevision != first.CurrentRevision+1 || ended.EndsAt == nil || !ended.EndsAt.Equal(f.now) {
 		t.Fatalf("ended=%+v", ended)
 	}
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: first.ID, AdminID: 9, ExpectedVersion: first.Version}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: first.ID, AdminID: idfixture.Admin(9), ExpectedVersion: first.Version}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("end with the old version: %v", err)
 	}
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: first.ID, AdminID: 9, ExpectedVersion: ended.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: first.ID, AdminID: idfixture.Admin(9), ExpectedVersion: ended.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("end twice: %v", err)
 	}
 	if got := unsuspended.all(); len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID || got[0].StoreID != s.StoreID {

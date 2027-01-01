@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type stagedAsset struct {
@@ -252,7 +253,7 @@ func TestAFourthReferenceImageIsRefused(t *testing.T) {
 
 func TestAnotherRequestsReferenceImageIsRefused(t *testing.T) {
 	w := newQuoteWorld(t)
-	for _, owner := range []int64{w.buyerID, w.buyerID + 1000} {
+	for _, owner := range []int64{w.buyerID, w.buyerID + idfixture.Buyer(1000)} {
 		request, image := uuid.NewV7(), uuid.NewV7()
 		w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'CLARIFYING', $3, $3)`, request, owner, w.now)
 		w.exec(`INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at) VALUES ($1, $2, $3, 'public/x.jpg', sha256('x'), $4)`, image, request, uuid.NewV7(), w.now)

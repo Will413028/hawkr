@@ -126,10 +126,11 @@ func PublicStoreUpdateTime(createdAt time.Time, publicUpdatedAt *time.Time) time
 }
 
 type PublicStoreCursor struct {
-	StoreID int64
+	CreatedAt time.Time
+	StoreID   int64
 }
 
-func (c PublicStoreCursor) Valid() bool { return c.StoreID > 0 }
+func (c PublicStoreCursor) Valid() bool { return c.StoreID > 0 && !c.CreatedAt.IsZero() }
 
 type ListPublicStoresInput struct {
 	PageSize int32

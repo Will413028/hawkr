@@ -14,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) leadOf(t *testing.T, measureID uuid.UUID) uuid.UUID {
@@ -31,7 +32,7 @@ func (f *fixture) newFindingAt(t *testing.T, storeID int64, severity Severity) u
 
 func (f *fixture) citeOnly(storeID int64, cited []uuid.UUID, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
 	in := CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
 		Violation: &ViolationBasis{CitedFindingIDs: cited},
 	}
 	if mutate != nil {

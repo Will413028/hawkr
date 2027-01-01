@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
@@ -160,7 +161,7 @@ func TestLockExistingSkipsClosedBuyersAndBlocksClosingUntilCommit(t *testing.T) 
 	}
 	done := make(chan error, 1)
 	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
-		got, err := f.module.LockExisting(txCtx, []int64{open.BuyerID, closed.BuyerID, 999999})
+		got, err := f.module.LockExisting(txCtx, []int64{open.BuyerID, closed.BuyerID, idfixture.Buyer(999999)})
 		if err != nil {
 			return err
 		}
@@ -213,7 +214,7 @@ func TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive(t *testing
 		"closed":   func(id int64) { must(t, f.module.CloseForDeletion(ctx, id)) },
 	}
 	ids := map[string]int64{"missing": 999999}
-	account := int64(7100)
+	account := idfixture.Account(7100)
 	for name, move := range states {
 		account++
 		ids[name] = profile(t, f, account).BuyerID
@@ -257,11 +258,11 @@ func TestClosedByAccountReportsClosedWithoutTakingALock(t *testing.T) {
 			t.Fatalf("帳號 %d：closed=%v err=%v，預期 %v", account, got, err, want)
 		}
 	}
-	if _, err := f.module.ClosedByAccount(ctx, 999999); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.ClosedByAccount(ctx, idfixture.Account(999999)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有買家的帳號要 NotFound：%v", err)
 	}
 	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
-		if _, err := f.module.ClosedByAccount(txCtx, 7201); err != nil {
+		if _, err := f.module.ClosedByAccount(txCtx, idfixture.Account(7201)); err != nil {
 			return err
 		}
 		other, cancel := context.WithTimeout(ctx, 10*time.Second)

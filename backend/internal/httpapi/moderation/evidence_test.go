@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type evidenceModule struct {
@@ -56,12 +57,12 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 		}
 	}
 	m := &evidenceModule{content: moderation.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
-	rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(42), reportPath)
+	rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(idfixture.Admin(42)), reportPath)
 	if rec.Code != 200 || rec.Body.String() != "PDF" || rec.Header().Get("Content-Type") != "application/pdf" || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
-		m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceReport, RefID: report, SubmissionSeq: 2, Position: 1}) {
+		m.in != (moderation.ReadEvidenceInput{AdminID: idfixture.Admin(42), Kind: moderation.EvidenceReport, RefID: report, SubmissionSeq: 2, Position: 1}) {
 		t.Fatalf("report：code=%d in=%+v", rec.Code, m.in)
 	}
-	if rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(42), appealPath); rec.Code != 200 || m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceRequest, RefID: request, Position: 0}) {
+	if rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(idfixture.Admin(42)), appealPath); rec.Code != 200 || m.in != (moderation.ReadEvidenceInput{AdminID: idfixture.Admin(42), Kind: moderation.EvidenceRequest, RefID: request, Position: 0}) {
 		t.Fatalf("appeal：code=%d in=%+v", rec.Code, m.in)
 	}
 	for _, bad := range []string{
@@ -70,7 +71,7 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 		"/api/files/admin/moderation/reports/" + report.String() + "/submissions/-1/evidence/0",
 	} {
 		m := &evidenceModule{}
-		if rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(42), bad); rec.Code != 404 || m.calls != 0 {
+		if rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(idfixture.Admin(42)), bad); rec.Code != 404 || m.calls != 0 {
 			t.Fatalf("%s：code=%d calls=%d", bad, rec.Code, m.calls)
 		}
 	}
@@ -87,7 +88,7 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	} {
 		var logs strings.Builder
 		record := &rpc.RequestRecord{}
-		rec := serveEvidence(&evidenceModule{err: c.err}, slog.New(slog.NewTextHandler(&logs, nil)), rpc.WithRequestRecord(adminCtx(42), record), appealPath)
+		rec := serveEvidence(&evidenceModule{err: c.err}, slog.New(slog.NewTextHandler(&logs, nil)), rpc.WithRequestRecord(adminCtx(idfixture.Admin(42)), record), appealPath)
 		if rec.Code != c.code || (rec.Header().Get("Retry-After") != "") != c.retryAfter || strings.Contains(rec.Body.String(), "secret") {
 			t.Fatalf("%s：code=%d retry-after=%q body=%q", name, rec.Code, rec.Header().Get("Retry-After"), rec.Body.String())
 		}

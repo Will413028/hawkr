@@ -15,10 +15,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *productFixture) reportTarget(productID uuid.UUID) ReportEvidenceInput {
-	return ReportEvidenceInput{ProductID: productID, AccountID: 9001, CapturedAt: f.clock()}
+	return ReportEvidenceInput{ProductID: productID, AccountID: idfixture.Account(9001), CapturedAt: f.clock()}
 }
 
 func (f *productFixture) freezeReport(productID, caseID uuid.UUID) (EvidenceSnapshot, error) {

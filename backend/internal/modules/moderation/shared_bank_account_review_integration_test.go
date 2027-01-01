@@ -19,6 +19,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -148,9 +149,9 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 		t.Fatalf("關聯帳號列要帶在待辦：%+v", l)
 	}
 	for name, in := range map[string]MarkLinkedAccountReviewedInput{
-		"帳號沒有命中":   {Action: "test", MeasureID: m.ID, AccountID: accountN, AdminID: 9},
-		"措施不存在":    {Action: "test", MeasureID: uuid.NewV7(), AccountID: accountO, AdminID: 9},
-		"被處分的帳號本身": {Action: "test", MeasureID: m.ID, AccountID: m.AccountID, AdminID: 9},
+		"帳號沒有命中":   {Action: "test", MeasureID: m.ID, AccountID: accountN, AdminID: idfixture.Admin(9)},
+		"措施不存在":    {Action: "test", MeasureID: uuid.NewV7(), AccountID: accountO, AdminID: idfixture.Admin(9)},
+		"被處分的帳號本身": {Action: "test", MeasureID: m.ID, AccountID: m.AccountID, AdminID: idfixture.Admin(9)},
 	} {
 		if err := f.module.MarkLinkedAccountReviewed(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s：%v", name, err)
@@ -161,16 +162,16 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 	}
 	f.tick(time.Hour)
 	first := f.now
-	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{Action: "test", MeasureID: m.ID, AccountID: accountO, AdminID: 9}))
+	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{Action: "test", MeasureID: m.ID, AccountID: accountO, AdminID: idfixture.Admin(9)}))
 	if items := f.sharedBankItems(t); len(items) != 0 {
 		t.Fatalf("標為已檢視後消失：%+v", items)
 	}
 	f.tick(time.Hour)
-	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{Action: "test", MeasureID: m.ID, AccountID: accountO, AdminID: 10}))
+	must(t, f.module.MarkLinkedAccountReviewed(ctx, MarkLinkedAccountReviewedInput{Action: "test", MeasureID: m.ID, AccountID: accountO, AdminID: idfixture.Admin(10)}))
 	var at time.Time
 	var admin int64
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT reviewed_at, reviewed_by_admin_id FROM moderation.measure_linked_reviews WHERE measure_id = $1 AND account_id = $2", m.ID, accountO).Scan(&at, &admin))
-	if !at.Equal(first) || admin != 9 {
+	if !at.Equal(first) || admin != idfixture.Admin(9) {
 		t.Fatalf("重複標記不改原來的時間與管理員：%s %d，預期 %s 9", at, admin, first)
 	}
 	l := f.measureOf(t, m.ID).LinkedAccounts
@@ -263,5 +264,28 @@ func TestSharedBankAccountHitBeforeTheSanctionStaysOutWhenLaterRowsAppear(t *tes
 	}
 	if items := f.sharedBankItems(t); len(items) != 0 {
 		t.Fatalf("最早的命中早於處分建立，較晚多出的列不讓這一對進待辦：%+v", items)
+	}
+}
+
+func TestSharedBankAccountStoreIsTheLastCreatedStintNotTheLargestID(t *testing.T) {
+	t.Parallel()
+	f := setupSanctions(t)
+	ctx := context.Background()
+	_, sS := f.approvedWithFingerprints(t, fpShared)
+	f.tick(time.Hour)
+	f.terminate(t, sS.StoreID, seller.GroundFraud)
+	f.tick(time.Hour)
+	accountO, smallerID := f.approvedWithFingerprints(t, fpShared)
+	f.tick(time.Hour)
+	_, err := sellerfixture.Close(ctx, f.db, f.seller, accountO)
+	must(t, err)
+	f.tick(-24 * time.Hour)
+	largerID, err := f.seller.Apply(ctx, validApply(accountO))
+	must(t, err)
+	f.setContact(t, largerID.StoreID)
+	f.tick(24 * time.Hour)
+	items := f.sharedBankItems(t)
+	if len(items) != 1 || items[0].StoreID == nil || *items[0].StoreID != smallerID.StoreID {
+		t.Fatalf("待辦指向最近建立的 stint %d（較小的 ID），不是 %d：%+v", smallerID.StoreID, largerID.StoreID, items)
 	}
 }

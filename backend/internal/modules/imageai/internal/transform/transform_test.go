@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var (
@@ -117,7 +118,7 @@ func newRig(guardErr error, results ...llm.ImageResult) *rig {
 func image() llm.ImageResult { return llm.ImageResult{Image: resultPN, MimeType: "image/png"} }
 
 func input() model.TransformInput {
-	return model.TransformInput{StoreID: 7, Image: png, MimeType: "image/png", Prompt: "白色背景"}
+	return model.TransformInput{StoreID: idfixture.Store(7), Image: png, MimeType: "image/png", Prompt: "白色背景"}
 }
 
 func reasonOf(t *testing.T, err error) (apperr.Kind, string) {

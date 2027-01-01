@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type summaryCatalog struct {
@@ -118,9 +119,9 @@ func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
 		want             string
 		looked           int
 	}{
-		"買家案件":     {5, 77, "77", 1},
-		"買家對不到帳號":  {5, 0, "", 1},
-		"店家案件沒有買家": {0, 77, "", 0},
+		"買家案件":     {5, idfixture.Account(77), "77", 1},
+		"買家對不到帳號":  {5, idfixture.Account(0), "", 1},
+		"店家案件沒有買家": {0, idfixture.Account(77), "", 0},
 	} {
 		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.New(), SubjectBuyerID: tc.subject}}}
 		got, err := newAdminEnv(t, f).GetCase(context.Background(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))
@@ -137,7 +138,7 @@ func TestListMeasuresPassesTheSubjectKindAndBindsItToThePageToken(t *testing.T) 
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
 	list := func(req *adminpb.ListMeasuresRequest) error {
-		_, err := h.ListMeasures(adminCtx(1), connect.NewRequest(req))
+		_, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 		return err
 	}
 	for kind, want := range map[socialpb.ActorKind]moderation.MeasureSubjectKind{
@@ -147,7 +148,7 @@ func TestListMeasuresPassesTheSubjectKindAndBindsItToThePageToken(t *testing.T) 
 		if err := list(&adminpb.ListMeasuresRequest{AccountId: "3", SubjectKind: kind}); err != nil {
 			t.Fatal(err)
 		}
-		if got := m.measureList.SubjectKind; got == nil || *got != want || m.measureList.AccountID != 3 {
+		if got := m.measureList.SubjectKind; got == nil || *got != want || m.measureList.AccountID != idfixture.Account(3) {
 			t.Fatalf("%v = %+v", kind, m.measureList)
 		}
 	}

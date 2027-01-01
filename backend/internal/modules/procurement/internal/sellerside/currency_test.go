@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type currencyStores struct{ currency string }
@@ -37,11 +38,11 @@ func wantInvalidField(t *testing.T, err error, field string) {
 
 func TestQuoteCurrencyMustEqualTheStoreCurrency(t *testing.T) {
 	svc := Service{Stores: currencyStores{currency: "JPY"}}
-	wantInvalidField(t, svc.checkQuoteCurrency(t.Context(), 1, "TWD"), "Currency")
-	if err := svc.checkQuoteCurrency(t.Context(), 1, "JPY"); err != nil {
+	wantInvalidField(t, svc.checkQuoteCurrency(t.Context(), idfixture.Store(1), "TWD"), "Currency")
+	if err := svc.checkQuoteCurrency(t.Context(), idfixture.Store(1), "JPY"); err != nil {
 		t.Fatalf("與店家幣別相同要通過：%v", err)
 	}
-	wantInvalidField(t, Service{Stores: currencyStores{currency: "TWD"}}.checkQuoteCurrency(t.Context(), 1, ""), "Currency")
+	wantInvalidField(t, Service{Stores: currencyStores{currency: "TWD"}}.checkQuoteCurrency(t.Context(), idfixture.Store(1), ""), "Currency")
 }
 
 func TestQuoteCurrencyMustEqualTheRangeCurrency(t *testing.T) {

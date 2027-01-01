@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -88,7 +89,7 @@ func TestRecipientShapeIsEnforced(t *testing.T) {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, occurred_at, created_at, updated_at)
 			VALUES ($1, 7, $2, $3, 'buyer_measure_issued', '{}', $4, $4, $4)`, uuid.NewV7(), audience, storeID, epoch)
 	}
-	store := int64(9)
+	store := idfixture.Store(9)
 	if err := insert("BUYER", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -107,15 +108,15 @@ func TestUnreadAggregationKeyIsUniquePerRecipient(t *testing.T) {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, aggregation_key, occurred_at, created_at, updated_at)
 			VALUES ($1, $2, 'BUYER', 'buyer_measure_issued', '{}', 'like:1', $3, $3, $3)`, uuid.NewV7(), account, epoch)
 	}
-	if err := insert(7); err != nil {
+	if err := insert(idfixture.Account(7)); err != nil {
 		t.Fatal(err)
 	}
-	if err := insert(8); err != nil {
+	if err := insert(idfixture.Account(8)); err != nil {
 		t.Fatalf("不同收件人不互相影響：%v", err)
 	}
-	wantConstraint(t, insert(7), "23505", "inbox_items_unread_aggregation")
+	wantConstraint(t, insert(idfixture.Account(7)), "23505", "inbox_items_unread_aggregation")
 	mustExec(t, d, `UPDATE notification.inbox_items SET read_at = $1 WHERE account_id = 7`, epoch)
-	if err := insert(7); err != nil {
+	if err := insert(idfixture.Account(7)); err != nil {
 		t.Fatalf("已讀之後可以另開一列：%v", err)
 	}
 }
@@ -165,13 +166,13 @@ func TestTwoStoresOfOneAccountAreSeparateRecipients(t *testing.T) {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, occurred_at, created_at, updated_at)
 			VALUES ($1, 7, 'STORE', $2, 'buyer_measure_issued', '{}', 'follow:1', $3, $3, $3)`, uuid.NewV7(), store, epoch)
 	}
-	if err := insertItem(9); err != nil {
+	if err := insertItem(idfixture.Store(9)); err != nil {
 		t.Fatal(err)
 	}
-	if err := insertItem(10); err != nil {
+	if err := insertItem(idfixture.Store(10)); err != nil {
 		t.Fatalf("同帳號的另一間店是另一個收件人：%v", err)
 	}
-	wantConstraint(t, insertItem(9), "23505", "inbox_items_unread_aggregation")
+	wantConstraint(t, insertItem(idfixture.Store(9)), "23505", "inbox_items_unread_aggregation")
 
 	insertDelivery := func(audience string, store *int64) error {
 		return exec(t, d, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, created_at, updated_at)

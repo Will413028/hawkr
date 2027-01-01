@@ -18,6 +18,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	modshipping "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type idCall struct {
@@ -150,7 +151,7 @@ func TestUpdateMyShippingProfileMapsMoneyZonesAndTheActingStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := m.saved
-	if in.StoreID != 11 || in.ProfileID != oid(9) || in.ExpectedVersion != 4 || in.Name != "一般" || !in.IsDefault || in.HandlingDays != 2 || len(in.Zones) != 1 {
+	if in.StoreID != idfixture.Store(11) || in.ProfileID != oid(9) || in.ExpectedVersion != 4 || in.Name != "一般" || !in.IsDefault || in.HandlingDays != 2 || len(in.Zones) != 1 {
 		t.Fatalf("saved = %+v", in)
 	}
 	z := in.Zones[0]
@@ -228,7 +229,7 @@ func TestCreateMyShippingProfileIgnoresIdentityAndEtagAndUsesTheCreatePath(t *te
 	if _, err := h.CreateMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.CreateMyShippingProfileRequest{Profile: msg})); err != nil {
 		t.Fatal(err)
 	}
-	if m.creates != 1 || m.saved.ProfileID != uuid.Nil() || m.saved.ExpectedVersion != 0 || m.saved.StoreID != 11 {
+	if m.creates != 1 || m.saved.ProfileID != uuid.Nil() || m.saved.ExpectedVersion != 0 || m.saved.StoreID != idfixture.Store(11) {
 		t.Fatalf("creates=%d saved=%+v", m.creates, m.saved)
 	}
 }
@@ -265,7 +266,7 @@ func TestListMyShippingProfilesCarriesProductCounts(t *testing.T) {
 func TestDeleteMyShippingProfileSendsTheStoreAndVersion(t *testing.T) {
 	m := &fakeShippingProfileModule{}
 	_, err := profileApp(t, m).DeleteMyShippingProfile(ctxWithStore(currentStore()), connect.NewRequest(&pb.DeleteMyShippingProfileRequest{ProfileId: oid(7).String(), Etag: "3"}))
-	if err != nil || m.deleted != (idCall{11, oid(7), 3}) {
+	if err != nil || m.deleted != (idCall{idfixture.Store(11), oid(7), 3}) {
 		t.Fatalf("deleted = %v err=%v", m.deleted, err)
 	}
 }
@@ -301,7 +302,7 @@ func TestShippingOptionPathsPointAtRequestFields(t *testing.T) {
 }
 
 func TestShippingOptionHandlersMapIdentityEtagAndTheActingStore(t *testing.T) {
-	m := &fakeShippingProfileModule{options: []modshipping.ShippingOption{{ID: oid(4), StoreID: 11, Name: "標準運費", Version: 3, ZoneCount: 2}}}
+	m := &fakeShippingProfileModule{options: []modshipping.ShippingOption{{ID: oid(4), StoreID: idfixture.Store(11), Name: "標準運費", Version: 3, ZoneCount: 2}}}
 	h := profileApp(t, m)
 	ctx := ctxWithStore(currentStore())
 	list, err := h.ListMyShippingOptions(ctx, connect.NewRequest(&pb.ListMyShippingOptionsRequest{}))
@@ -312,14 +313,14 @@ func TestShippingOptionHandlersMapIdentityEtagAndTheActingStore(t *testing.T) {
 		t.Fatalf("option = %+v", o)
 	}
 	created, err := h.CreateMyShippingOption(ctx, connect.NewRequest(&pb.CreateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: oid(9).String(), Etag: "8", Name: "快遞"}}))
-	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: 11, Name: "快遞"}) || created.Msg.GetOption().GetOptionId() != oid(5).String() {
+	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: idfixture.Store(11), Name: "快遞"}) || created.Msg.GetOption().GetOptionId() != oid(5).String() {
 		t.Fatalf("create in=%+v err=%v", m.optionIn, err)
 	}
 	updated, err := h.UpdateMyShippingOption(ctx, connect.NewRequest(&pb.UpdateMyShippingOptionRequest{Option: &pb.ShippingOption{OptionId: oid(4).String(), Etag: "3", Name: "改名"}}))
-	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: 11, OptionID: oid(4), ExpectedVersion: 3, Name: "改名"}) || updated.Msg.GetOption().GetEtag() != "4" {
+	if err != nil || m.optionIn != (modshipping.ShippingOptionInput{StoreID: idfixture.Store(11), OptionID: oid(4), ExpectedVersion: 3, Name: "改名"}) || updated.Msg.GetOption().GetEtag() != "4" {
 		t.Fatalf("update in=%+v err=%v", m.optionIn, err)
 	}
-	if _, err := h.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: oid(4).String(), Etag: "3"})); err != nil || m.optDel != (idCall{11, oid(4), 3}) {
+	if _, err := h.DeleteMyShippingOption(ctx, connect.NewRequest(&pb.DeleteMyShippingOptionRequest{OptionId: oid(4).String(), Etag: "3"})); err != nil || m.optDel != (idCall{idfixture.Store(11), oid(4), 3}) {
 		t.Fatalf("delete = %v err=%v", m.optDel, err)
 	}
 }

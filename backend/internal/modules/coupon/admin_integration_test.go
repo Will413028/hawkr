@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func actor(action string) adminaudit.Actor { return adminaudit.Actor{AdminID: adminID, Action: action} }
@@ -66,7 +67,7 @@ func TestAdminWritesRecordOneAuditRowEach(t *testing.T) {
 	if err := f.m.AdminSetSellerQuota(ctx, actor("quota"), storeA, 9); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.AdminEndCampaign(ctx, actor("end"), coupon.EndCampaignInput{CampaignID: c.ID, StoreID: 99999, Reason: "收尾"}); err != nil {
+	if _, err := f.m.AdminEndCampaign(ctx, actor("end"), coupon.EndCampaignInput{CampaignID: c.ID, StoreID: idfixture.Store(99999), Reason: "收尾"}); err != nil {
 		t.Fatalf("後台結束不受店家範圍限制：%v", err)
 	}
 	for action, target := range map[string]string{
@@ -95,14 +96,14 @@ func TestAdminAuditAndDomainChangeCommitOrRollBackTogether(t *testing.T) {
 	}
 
 	draft := f.adminDraft()
-	if err := f.m.AdminPublishCampaign(ctx, adminaudit.Actor{AdminID: 0, Action: "publish-broken"}, draft.ID); err == nil {
+	if err := f.m.AdminPublishCampaign(ctx, adminaudit.Actor{AdminID: idfixture.Admin(0), Action: "publish-broken"}, draft.ID); err == nil {
 		t.Fatal("沒有管理員身分，紀錄寫不進去，發布要失敗")
 	}
 	if got := f.scalar("SELECT count(*) FROM coupon.coupon_campaigns WHERE id = $1 AND status = 'DRAFT'", draft.ID); got != 1 {
 		t.Fatal("紀錄失敗，發布要回滾，活動仍是 DRAFT")
 	}
 
-	if _, err := f.m.AdminCreateCampaign(ctx, adminaudit.Actor{AdminID: 0, Action: "create-broken"}, coupon.CreateCampaignInput{Currency: "TWD",
+	if _, err := f.m.AdminCreateCampaign(ctx, adminaudit.Actor{AdminID: idfixture.Admin(0), Action: "create-broken"}, coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "x", DiscountType: coupon.DiscountCash, DiscountAmount: 1, StartAt: base, EndAt: base.Add(windowLen)}, TargetType: coupon.TargetAll,
 	}); err == nil {
 		t.Fatal("沒有管理員身分，建立要失敗")
@@ -150,16 +151,16 @@ func TestAdminGetSellerQuotaIsScopedToStore(t *testing.T) {
 		}
 	}
 	f.dir.missing[503] = true
-	if got, err := f.m.AdminGetSellerQuota(ctx, 503); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound || got != 0 {
+	if got, err := f.m.AdminGetSellerQuota(ctx, idfixture.Store(503)); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound || got != 0 {
 		t.Errorf("不存在的店家配額 = %d，err=%v，預期 not_found", got, err)
 	}
-	if err := f.m.AdminSetSellerQuota(ctx, actor("missing-quota"), 503, 8); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound {
+	if err := f.m.AdminSetSellerQuota(ctx, actor("missing-quota"), idfixture.Store(503), 8); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound {
 		t.Errorf("不存在的店家設定配額 err=%v，預期 not_found", err)
 	}
 	if n := f.auditRows("missing-quota"); n != 0 {
 		t.Errorf("不存在的店家設定配額留下 %d 筆稽核紀錄", n)
 	}
-	if got, err := f.m.AdminGetSellerQuota(ctx, 504); err != nil || got != coupon.DefaultSellerQuota {
+	if got, err := f.m.AdminGetSellerQuota(ctx, idfixture.Store(504)); err != nil || got != coupon.DefaultSellerQuota {
 		t.Errorf("未設定配額的既有店家 = %d，err=%v，預期預設值 %d", got, err, coupon.DefaultSellerQuota)
 	}
 }

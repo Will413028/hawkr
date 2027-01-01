@@ -10,6 +10,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -86,11 +87,11 @@ func TestStoreIDsByAccountListsEveryStint(t *testing.T) {
 	if !slices.Equal(got, []int64{w.closed.StoreID, w.reopened.StoreID}) {
 		t.Fatalf("got=%v", got)
 	}
-	none, err := f.module.StoreIDsByAccount(context.Background(), 999999)
+	none, err := f.module.StoreIDsByAccount(context.Background(), idfixture.Account(999999))
 	if err != nil || none == nil || len(none) != 0 {
 		t.Fatalf("none=%v %v", none, err)
 	}
-	if _, err := f.module.StoreIDsByAccount(context.Background(), 0); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.StoreIDsByAccount(context.Background(), idfixture.Account(0)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -124,10 +125,10 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	if cur.StoreID != w.suspended.StoreID || !cur.Suspended() || len(cur.EffectiveRestrictions()) != 1 || cur.EffectiveRestrictions()[0].SourceID != w.suspension.ID {
 		t.Fatalf("cur=%+v", cur)
 	}
-	if _, err := f.module.CurrentStore(ctx, 999999); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CurrentStore(ctx, idfixture.Account(999999)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
 	}
-	if _, err := f.module.Store(ctx, 999999); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.Store(ctx, idfixture.Store(999999)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
 	}
 	batch, err := f.module.StoresByIDs(ctx, []int64{w.suspended.StoreID, gov.StoreID})

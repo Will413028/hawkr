@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeOwner struct {
@@ -143,8 +144,8 @@ func uuidV4() string {
 }
 
 func TestOwnerSuccessPaths(t *testing.T) {
-	own := &seller.Store{StoreID: 5}
-	f := &fakeOwner{post: ownPost(5, social.StatusDraft)}
+	own := &seller.Store{StoreID: idfixture.Store(5)}
+	f := &fakeOwner{post: ownPost(idfixture.Store(5), social.StatusDraft)}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: own})
 	ctx := t.Context()
 	rid := uuidV4()
@@ -157,7 +158,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	if in := f.create; in.Body != "新品" || in.ImageToken != "tok" || in.ProductID == nil || *in.ProductID != (uuid.UUID{15: 88}) || len(in.Hashtags) != 2 || !in.Publish {
 		t.Errorf("CreatePost 的輸入 = %+v", in)
 	}
-	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != 5 || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServiceCreatePostProcedure || e.idem.keys[0].RequestID.String() != rid {
+	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != idfixture.Store(5) || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServiceCreatePostProcedure || e.idem.keys[0].RequestID.String() != rid {
 		t.Errorf("冪等的鍵 = %+v，預期（店家 5、CreatePost、%s）", e.idem.keys, rid)
 	}
 	got := cp.Msg.GetPost()
@@ -167,7 +168,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	if a := got.GetViewerActor(); a.GetKind() != pb.ActorKind_ACTOR_KIND_STORE || a.GetId() != "5" {
 		t.Errorf("店主寫入的回應 viewer_actor = %v，預期店家 5", a)
 	}
-	if f.store.StoreID != 5 {
+	if f.store.StoreID != idfixture.Store(5) {
 		t.Errorf("店家由伺服器推導：%+v", f.store)
 	}
 
@@ -177,7 +178,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 		t.Fatal("GetMyPost", err, mp)
 	}
 
-	f.page = social.CreatedPostPage{Posts: []social.Post{ownPost(5, social.StatusPublished), ownPost(5, social.StatusUnpublished)}, Next: &social.CreatedPostCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.New()}}
+	f.page = social.CreatedPostPage{Posts: []social.Post{ownPost(idfixture.Store(5), social.StatusPublished), ownPost(idfixture.Store(5), social.StatusUnpublished)}, Next: &social.CreatedPostCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.New()}}
 	lp, err := e.client.ListMyPosts(ctx, signedIn(&pb.ListMyPostsRequest{Status: pb.PostStatus_POST_STATUS_UNPUBLISHED}))
 	if err != nil || len(lp.Msg.GetPosts()) != 2 || lp.Msg.GetNextPageToken() == "" || f.status != social.StatusUnpublished || f.after != nil {
 		t.Fatal("ListMyPosts", err, lp, f.status)
@@ -221,8 +222,8 @@ func TestOwnerSuccessPaths(t *testing.T) {
 }
 
 func TestOwnerUpdatePostMergesOnlyTheMaskedFields(t *testing.T) {
-	f := &fakeOwner{post: ownPost(5, social.StatusDraft)}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	f := &fakeOwner{post: ownPost(idfixture.Store(5), social.StatusDraft)}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	ctx := t.Context()
 	id := uuid.New().String()
 	up := func(p *pb.Post, paths ...string) error {
@@ -283,7 +284,7 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 	parent := uuid.New()
 	f := &fakeOwner{
 		comments: social.CommentPage{
-			StoreID: 5,
+			StoreID: idfixture.Store(5),
 			Comments: []social.Comment{
 				{ID: uuid.New(), PostID: uuid.New(), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 9}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2},
 				{ID: parent, PostID: uuid.New(), State: social.CommentDeleted, CreatedAt: at, ReplyCount: 1},
@@ -292,7 +293,7 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 		},
 		summary: social.StoreSummary{Posts: map[social.PostStatus]int64{social.StatusDraft: 3, social.StatusPublished: 12}, Scheduled: map[social.PostStatus]int64{social.StatusDraft: 2}},
 	}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	ctx := t.Context()
 
 	resp, err := e.client.ListStoreComments(ctx, signedIn(&pb.ListStoreCommentsRequest{}))
@@ -375,7 +376,7 @@ func TestOwnerMethodsRequireAStore(t *testing.T) {
 
 func TestOwnerRejectsMalformedInput(t *testing.T) {
 	f := &fakeOwner{}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	ctx := t.Context()
 	id := uuid.New().String()
 	notV4 := uuid.New().String()
@@ -404,7 +405,7 @@ func TestOwnerRejectsMalformedInput(t *testing.T) {
 
 func TestOwnerPropagatesModuleRefusals(t *testing.T) {
 	f := &fakeOwner{err: apperr.DeveloperOnly(apperr.KindVersionConflict, "stale")}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	id := uuid.New().String()
 	if _, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Errorf("版本衝突：%v", err)
@@ -703,7 +704,7 @@ func mustWeb(t *testing.T) rpc.WebOrigin {
 
 func TestOwnerListMyPostsRejectsUnknownStatusOnTheStatusField(t *testing.T) {
 	f := &fakeOwner{}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	ctx := t.Context()
 	_, err := e.client.ListMyPosts(ctx, signedIn(&pb.ListMyPostsRequest{Status: pb.PostStatus(99)}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || len(f.calls) != 0 {
@@ -734,10 +735,10 @@ func TestOwnerListMyPostsRejectsUnknownStatusOnTheStatusField(t *testing.T) {
 func TestOwnerPageTokensAreBoundToTheStore(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	f := &fakeOwner{
-		page:     social.CreatedPostPage{Posts: []social.Post{ownPost(5, social.StatusDraft)}, Next: &social.CreatedPostCursor{CreatedAt: at, ID: uuid.New()}},
-		comments: social.CommentPage{StoreID: 5, Next: &social.CommentCursor{CreatedAt: at, ID: uuid.New()}},
+		page:     social.CreatedPostPage{Posts: []social.Post{ownPost(idfixture.Store(5), social.StatusDraft)}, Next: &social.CreatedPostCursor{CreatedAt: at, ID: uuid.New()}},
+		comments: social.CommentPage{StoreID: idfixture.Store(5), Next: &social.CommentCursor{CreatedAt: at, ID: uuid.New()}},
 	}
-	stores := &fakeStores{own: &seller.Store{StoreID: 5}}
+	stores := &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}}
 	e := newAppEnvWith(t, &fakeWrites{}, f, stores)
 	ctx := t.Context()
 	lp, err := e.client.ListMyPosts(ctx, signedIn(&pb.ListMyPostsRequest{}))
@@ -751,7 +752,7 @@ func TestOwnerPageTokensAreBoundToTheStore(t *testing.T) {
 	if _, err := e.client.ListMyPosts(ctx, signedIn(&pb.ListMyPostsRequest{PageToken: lp.Msg.GetNextPageToken()})); err != nil {
 		t.Fatalf("同一家店的 token：%v", err)
 	}
-	stores.own = &seller.Store{StoreID: 6}
+	stores.own = &seller.Store{StoreID: idfixture.Store(6)}
 	if _, err := e.client.ListMyPosts(ctx, signedIn(&pb.ListMyPostsRequest{PageToken: lp.Msg.GetNextPageToken()})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("別家店的貼文 token：%v", err)
 	}
@@ -761,8 +762,8 @@ func TestOwnerPageTokensAreBoundToTheStore(t *testing.T) {
 }
 
 func TestOwnerSchedulePostRespondsFromTheScheduleResultWithoutAnotherRead(t *testing.T) {
-	f := &fakeOwner{post: ownPost(5, social.StatusDraft)}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	f := &fakeOwner{post: ownPost(idfixture.Store(5), social.StatusDraft)}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	id := uuid.New()
 	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	resp, err := e.client.SchedulePost(t.Context(), signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id.String(), Etag: "4", PublishTime: timestamppb.New(at)}))
@@ -776,7 +777,7 @@ func TestOwnerSchedulePostRespondsFromTheScheduleResultWithoutAnotherRead(t *tes
 
 func TestOwnerPublishabilityFailuresAreFailedPreconditionWithoutUnmappedFields(t *testing.T) {
 	f := &fakeOwner{err: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "image missing")}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	ctx := t.Context()
 	id := uuid.New().String()
 	_, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "4"}))
@@ -817,10 +818,10 @@ func TestOwnerResponsesCarryThePendingSchedule(t *testing.T) {
 		social.ScheduleByOwner:      pb.ScheduleKind_SCHEDULE_KIND_OWNER,
 		social.ScheduleByDelegation: pb.ScheduleKind_SCHEDULE_KIND_DELEGATION,
 	} {
-		p := ownPost(5, social.StatusDraft)
+		p := ownPost(idfixture.Store(5), social.StatusDraft)
 		p.PendingSchedule = &social.PendingSchedule{PublishAt: at, By: kind}
-		f := &fakeOwner{post: p, page: social.CreatedPostPage{Posts: []social.Post{p, ownPost(5, social.StatusDraft)}}}
-		e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+		f := &fakeOwner{post: p, page: social.CreatedPostPage{Posts: []social.Post{p, ownPost(idfixture.Store(5), social.StatusDraft)}}}
+		e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 		got, err := e.client.GetMyPost(t.Context(), signedIn(&pb.GetMyPostRequest{PostId: uuid.New().String()}))
 		if err != nil {
 			t.Fatal(err)
@@ -840,7 +841,7 @@ func TestOwnerResponsesCarryThePendingSchedule(t *testing.T) {
 
 func TestOwnerListFiltersByPendingScheduleAndScopesTheCursor(t *testing.T) {
 	f := &fakeOwner{page: social.CreatedPostPage{Next: &social.CreatedPostCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.New()}}}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	yes, no := true, false
 	tokens := map[string]string{}
 	for name, filter := range map[string]*bool{"all": nil, "scheduled": &yes, "unscheduled": &no} {
@@ -868,8 +869,8 @@ func TestOwnerListFiltersByPendingScheduleAndScopesTheCursor(t *testing.T) {
 
 func TestOwnerCreatePostWithAPublishTime(t *testing.T) {
 	at := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
-	f := &fakeOwner{post: ownPost(5, social.StatusDraft)}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	f := &fakeOwner{post: ownPost(idfixture.Store(5), social.StatusDraft)}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	if _, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x", Release: publishAt(at)})); err != nil {
 		t.Fatal(err)
 	}
@@ -899,13 +900,13 @@ func publishAt(at time.Time) *pb.CreatePostRequest_PublishTime {
 
 func TestOwnerCancelPostScheduleReturnsTheNextEtagAndRequiresOne(t *testing.T) {
 	f := &fakeOwner{}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	id := uuid.New()
 	resp, err := e.client.CancelPostSchedule(t.Context(), signedIn(&pb.CancelPostScheduleRequest{RequestId: v4(), PostId: id.String(), Etag: "4"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resp.Msg.GetEtag() != "5" || f.postID == nil || *f.postID != id || f.version != 4 || f.store.StoreID != 5 {
+	if resp.Msg.GetEtag() != "5" || f.postID == nil || *f.postID != id || f.version != 4 || f.store.StoreID != idfixture.Store(5) {
 		t.Fatalf("etag %q、貼文 %v、版本 %d、店家 %d", resp.Msg.GetEtag(), f.postID, f.version, f.store.StoreID)
 	}
 	f.calls = nil
@@ -925,7 +926,7 @@ func TestOwnerCancelPostScheduleReturnsTheNextEtagAndRequiresOne(t *testing.T) {
 
 func TestOwnerWritesRequireARequestID(t *testing.T) {
 	f := &fakeOwner{}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	ctx := t.Context()
 	id := uuid.New().String()
 	notV4 := uuid.New().String()
@@ -950,7 +951,7 @@ func TestOwnerWritesRequireARequestID(t *testing.T) {
 
 func TestOwnerUpdatePostRequiresAnEtag(t *testing.T) {
 	f := &fakeOwner{}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	_, err := e.client.UpdatePost(t.Context(), signedIn(&pb.UpdatePostRequest{RequestId: v4(), Post: &pb.Post{Id: uuid.New().String(), Body: "x"}, UpdateMask: mask("body")}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("沒有 etag：%v，預期 invalid_argument", err)
@@ -961,15 +962,15 @@ func TestOwnerUpdatePostRequiresAnEtag(t *testing.T) {
 }
 
 func TestOwnerWritesAreKeyedByStoreMethodAndRequestID(t *testing.T) {
-	f := &fakeOwner{post: ownPost(5, social.StatusDraft)}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	f := &fakeOwner{post: ownPost(idfixture.Store(5), social.StatusDraft)}
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	ctx := t.Context()
 	id := uuid.New().String()
 	rid := v4()
 	if _, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: rid, PostId: id, Etag: "4"})); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != 5 || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServicePublishPostProcedure || e.idem.keys[0].RequestID.String() != rid {
+	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != idfixture.Store(5) || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServicePublishPostProcedure || e.idem.keys[0].RequestID.String() != rid {
 		t.Fatalf("冪等的鍵 = %+v", e.idem.keys)
 	}
 	stored, err := proto.Marshal(&pb.PublishPostResponse{Post: &pb.Post{Id: id, Body: "第一次的結果"}})

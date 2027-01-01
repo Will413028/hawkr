@@ -3,7 +3,6 @@ package buyermeasure
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"time"
 	"uuid"
@@ -13,9 +12,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
-type EnforcedCursor struct{ BuyerID int64 }
+type EnforcedCursor struct {
+	StartsAt time.Time
+	BuyerID  int64
+}
 
-func (c EnforcedCursor) Valid() bool { return c.BuyerID > 0 }
+func (c EnforcedCursor) Valid() bool { return c.BuyerID > 0 && !c.StartsAt.IsZero() }
 
 type EnforcedMeasure struct {
 	ID       uuid.UUID
@@ -55,15 +57,16 @@ func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *E
 	if err != nil {
 		return EnforcedPage{}, err
 	}
-	before := int64(math.MaxInt64)
+	query := store.ListEnforcedBuyersParams{Kinds: params, HasCursor: after != nil, MaxRows: size + 1}
 	if after != nil {
-		before = after.BuyerID
+		query.BeforeStartsAt, query.BeforeBuyerID = after.StartsAt, after.BuyerID
 	}
 	var out EnforcedPage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		now := s.now()
-		rows, err := q.ListEnforcedBuyers(ctx, store.ListEnforcedBuyersParams{Kinds: params, Now: now, BeforeBuyerID: before, MaxRows: size + 1})
+		query.Now = now
+		rows, err := q.ListEnforcedBuyers(ctx, query)
 		if err != nil {
 			return fmt.Errorf("moderation：列出受限與停權中的買家：%w", err)
 		}
@@ -90,7 +93,8 @@ func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *E
 			out.Items[i].Measures = append(out.Items[i].Measures, EnforcedMeasure{ID: m.ID, Kind: Kind(m.Kind), StartsAt: m.StartsAt, EndsAt: m.EndsAt})
 		}
 		if more {
-			out.Next = &EnforcedCursor{BuyerID: rows[len(rows)-1].BuyerID}
+			last := rows[len(rows)-1]
+			out.Next = &EnforcedCursor{StartsAt: last.LatestStartsAt, BuyerID: last.BuyerID}
 		}
 		return nil
 	})

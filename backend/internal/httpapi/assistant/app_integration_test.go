@@ -15,6 +15,7 @@ import (
 	buses "github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -25,7 +26,7 @@ func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	stack := httpapitest.New(t, d, buses.NewBus(), httpapitest.Options{Logger: slog.New(slog.DiscardHandler), LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！"))})
 	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID, buyerID)
-	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID+1, buyerID+1)
+	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID+idfixture.Account(1), buyerID+idfixture.Buyer(1))
 	m := stack.Assistant
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 	c, _ := setup(t, m, 30*time.Second)
@@ -70,7 +71,7 @@ func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {
 		t.Fatalf("歷史 = %v（重送不得重複寫對話）", h)
 	}
 
-	const otherAccount = int64(8)
+	var otherAccount = idfixture.Account(8)
 	if _, err := drain(t, c, &pb.WatchAssistantTurnRequest{TurnId: first.Msg.GetTurnId()}, otherAccount); err == nil {
 		t.Fatal("別的買家訂閱到了這一輪")
 	}

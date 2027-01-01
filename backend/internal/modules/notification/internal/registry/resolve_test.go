@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeResolver struct {
@@ -98,7 +99,7 @@ func buyerExpandDef() Definition[expandParams] {
 			return BuyerRecipient(ctx, r, p.BuyerID, Principal{Side: model.AudienceStore, ID: p.StoreID})
 		},
 		Text:    expandText,
-		Example: expandParams{BuyerID: 1, StoreID: 2, EventID: "e"},
+		Example: expandParams{BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(2), EventID: "e"},
 	}
 }
 
@@ -110,7 +111,7 @@ func spawnedDef() Definition[expandParams] {
 			return BuyerRecipient(ctx, r, p.BuyerID, Principal{Side: model.AudienceStore, ID: p.StoreID})
 		},
 		Text:    expandText,
-		Example: expandParams{BuyerID: 1, StoreID: 2},
+		Example: expandParams{BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(2)},
 	}
 }
 
@@ -135,7 +136,7 @@ func broadcastDef() Definition[expandParams] {
 				return TargetPage{Targets: out, Next: next, Done: done}, nil
 			},
 		},
-		Example: expandParams{StoreID: 2, EventID: "e"},
+		Example: expandParams{StoreID: idfixture.Store(2), EventID: "e"},
 	}
 }
 
@@ -148,10 +149,10 @@ func TestExpandResolvesRecipientSelfAndActorAccounts(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("Expand = %v %v", ok, err)
 	}
-	if x.Recipient != (Recipient{AccountID: 105}) || x.Self != (Principal{Side: model.AudienceBuyer, ID: 5}) {
+	if x.Recipient != (Recipient{AccountID: idfixture.Account(105)}) || x.Self != (Principal{Side: model.AudienceBuyer, ID: 5}) {
 		t.Errorf("收件人或 Self 不對：%+v", x)
 	}
-	if len(x.Actors) != 1 || x.Actors[0].AccountID != 209 || len(x.ActorAccounts) != 1 || x.ActorAccounts[0] != 209 {
+	if len(x.Actors) != 1 || x.Actors[0].AccountID != idfixture.Account(209) || len(x.ActorAccounts) != 1 || x.ActorAccounts[0] != idfixture.Account(209) {
 		t.Errorf("actor 不對：%+v", x)
 	}
 }
@@ -173,7 +174,7 @@ func TestExpandKeepsAnUnresolvedActorForBlockChecks(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("Expand = %v %v", ok, err)
 	}
-	if len(x.Actors) != 1 || x.Actors[0].AccountID != 0 || len(x.ActorAccounts) != 0 {
+	if len(x.Actors) != 1 || x.Actors[0].AccountID != idfixture.Account(0) || len(x.ActorAccounts) != 0 {
 		t.Errorf("查不到帳號的 actor 要留在 Actors（封鎖用）、不進 ActorAccounts（自我略過與收件匣用）：%+v", x)
 	}
 }
@@ -198,11 +199,11 @@ func TestExpandOfATypeWithoutExpandMatchesResolve(t *testing.T) {
 func TestExpandRejectsAnInvalidShapeAsPermanent(t *testing.T) {
 	t.Parallel()
 	bad := map[string]*Expansion{
-		"BUYER 沒有 buyer_id": {Recipient: Recipient{AccountID: 1}},
-		"BUYER 帶 store_id":  {Recipient: Recipient{AccountID: 1, StoreID: 3}, BuyerID: 2},
-		"沒有帳號":              {BuyerID: 2},
-		"actor 身分面不合法":      {Recipient: Recipient{AccountID: 1}, BuyerID: 2, Actors: []Actor{{Principal: Principal{Side: "SELLER", ID: 1}}}},
-		"actor 沒有 ID":       {Recipient: Recipient{AccountID: 1}, BuyerID: 2, Actors: []Actor{{Principal: Principal{Side: model.AudienceStore}}}},
+		"BUYER 沒有 buyer_id": {Recipient: Recipient{AccountID: idfixture.Account(1)}},
+		"BUYER 帶 store_id":  {Recipient: Recipient{AccountID: idfixture.Account(1), StoreID: idfixture.Store(3)}, BuyerID: idfixture.Buyer(2)},
+		"沒有帳號":              {BuyerID: idfixture.Buyer(2)},
+		"actor 身分面不合法":      {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: Principal{Side: "SELLER", ID: 1}}}},
+		"actor 沒有 ID":       {Recipient: Recipient{AccountID: idfixture.Account(1)}, BuyerID: idfixture.Buyer(2), Actors: []Actor{{Principal: Principal{Side: model.AudienceStore}}}},
 	}
 	for name, x := range bad {
 		d := buyerExpandDef()
@@ -217,7 +218,7 @@ func TestExpandRejectsAnInvalidShapeAsPermanent(t *testing.T) {
 	d.Category = model.CategoryOrder
 	d.Presentation = model.PresentationOrder
 	d.Expand = func(context.Context, Resolver, expandParams) (*Expansion, error) {
-		return &Expansion{Recipient: Recipient{AccountID: 1}}, nil
+		return &Expansion{Recipient: Recipient{AccountID: idfixture.Account(1)}}, nil
 	}
 	if _, _, err := Define(d).Expand(context.Background(), fakeResolver{}, json.RawMessage(`{}`)); !errors.Is(err, ErrBadParams) {
 		t.Errorf("STORE 沒有 store_id：%v，預期 ErrBadParams", err)
@@ -261,14 +262,14 @@ func TestSpawnedKeyIsPerParentAndPerRecipient(t *testing.T) {
 func TestSpawnPagesTargetsAndMarshalsChildParams(t *testing.T) {
 	t.Parallel()
 	e := Define(broadcastDef())
-	r := fakeResolver{followers: []FollowerRef{{BuyerID: 3, AccountID: 103}, {BuyerID: 4, AccountID: 104}, {BuyerID: 9, AccountID: 109}}}
+	r := fakeResolver{followers: []FollowerRef{{BuyerID: idfixture.Buyer(3), AccountID: idfixture.Account(103)}, {BuyerID: idfixture.Buyer(4), AccountID: idfixture.Account(104)}, {BuyerID: idfixture.Buyer(9), AccountID: idfixture.Account(109)}}}
 	raw := json.RawMessage(`{"store_id":2,"EventID":"e"}`)
 	page, err := e.Spawn(context.Background(), r, raw, PageRequest{After: 3, Limit: 5, OccurredAt: fixedAt})
 	if err != nil || len(page.Items) != 2 || page.Items[0].ID != 4 || page.Items[1].ID != 9 || !page.Done {
 		t.Fatalf("Spawn = %+v %v", page, err)
 	}
 	var child expandParams
-	if err := json.Unmarshal(page.Items[0].Params, &child); err != nil || child.BuyerID != 4 || child.StoreID != 2 {
+	if err := json.Unmarshal(page.Items[0].Params, &child); err != nil || child.BuyerID != idfixture.Buyer(4) || child.StoreID != idfixture.Store(2) {
 		t.Fatalf("子參數 %s：%v", page.Items[0].Params, err)
 	}
 	full, err := e.Spawn(context.Background(), r, raw, PageRequest{After: 0, Limit: 2, OccurredAt: fixedAt})
@@ -299,7 +300,7 @@ func filteringBroadcast(drop func(int64) bool) Definition[expandParams] {
 func TestSpawnCursorAndDoneComeFromTheUnderlyingPageNotTheTargets(t *testing.T) {
 	t.Parallel()
 	e := Define(filteringBroadcast(func(id int64) bool { return id < 5 }))
-	r := fakeResolver{followers: []FollowerRef{{BuyerID: 1, AccountID: 101}, {BuyerID: 2, AccountID: 102}, {BuyerID: 7, AccountID: 107}}}
+	r := fakeResolver{followers: []FollowerRef{{BuyerID: idfixture.Buyer(1), AccountID: idfixture.Account(101)}, {BuyerID: idfixture.Buyer(2), AccountID: idfixture.Account(102)}, {BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(107)}}}
 	page, err := e.Spawn(context.Background(), r, json.RawMessage(`{"store_id":2,"EventID":"e"}`), PageRequest{Limit: 2, OccurredAt: fixedAt})
 	if err != nil || len(page.Items) != 0 || page.Done || page.Next != 2 {
 		t.Fatalf("Spawn = %+v %v，預期沒有收件人、未結束、游標 2", page, err)
@@ -418,7 +419,7 @@ func TestSelfCheckAcceptsExpandSpawnedAndBroadcastTypes(t *testing.T) {
 
 func TestSelfCheckRejectsBrokenResolutionDefinitions(t *testing.T) {
 	t.Parallel()
-	recipient := func(expandParams) Recipient { return Recipient{AccountID: 1} }
+	recipient := func(expandParams) Recipient { return Recipient{AccountID: idfixture.Account(1)} }
 	cases := map[string]func() Definition[expandParams]{
 		"Expand 與 Recipient 並存": func() Definition[expandParams] { d := buyerExpandDef(); d.Recipient = recipient; return d },
 		"Expand 與 Actors 並存": func() Definition[expandParams] {

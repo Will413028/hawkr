@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const kindChargeCancel = "payment.charge_cancel"
@@ -57,15 +58,15 @@ func (f *chargeFixture) effectiveExternal(t *testing.T, orderNo string) string {
 
 func (f *chargeFixture) repay(t *testing.T, orderNo string) (Payment, string, string) {
 	t.Helper()
-	f.order(orderNo, 11, 7, 100)
-	p := f.create(t, 11, orderNo)
+	f.order(orderNo, idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), orderNo)
 	oldExt := f.externalOf(t, orderNo)
 	must(t, f.fake.Settle(oldExt, PaymentStateCanceled, f.now))
 	f.sync(t, p.ID)
 	if f.statusOf(t, orderNo) != PaymentCanceled {
 		t.Fatalf("狀態=%s", f.statusOf(t, orderNo))
 	}
-	again := f.create(t, 11, orderNo)
+	again := f.create(t, idfixture.Buyer(11), orderNo)
 	newExt := f.externalOf(t, orderNo)
 	if again.ID != p.ID || newExt == "" || newExt == oldExt {
 		t.Fatalf("重付=%+v 外部 ID %s → %s", again, oldExt, newExt)
@@ -76,9 +77,9 @@ func (f *chargeFixture) repay(t *testing.T, orderNo string) (Payment, string, st
 func TestANewPaymentIsWrittenWithItsDescriptionAndItsFirstAttempt(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.orders.put(PaymentOrder{OrderNo: "O-N1", BuyerID: 11, StoreID: 7, Amount: 100, Payable: true, Description: "藍色 T 恤"})
+	f.orders.put(PaymentOrder{OrderNo: "O-N1", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 100, Payable: true, Description: "藍色 T 恤"})
 	f.fake.FailCreate(errors.New("逾時"))
-	p := f.create(t, 11, "O-N1")
+	p := f.create(t, idfixture.Buyer(11), "O-N1")
 	if p.Status != PaymentCreating || f.text(t, "SELECT description FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-N1')") != "藍色 T 恤" {
 		t.Fatalf("付款=%+v", p)
 	}
@@ -189,13 +190,13 @@ func TestACancelThatLosesTheRaceToAPaymentMarksTheExcessPayment(t *testing.T) {
 func TestAnOldIntentSyncNeverWritesItsIDBackOntoAResetRow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-R3", 11, 7, 100)
-	p := f.create(t, 11, "O-R3")
+	f.order("O-R3", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-R3")
 	oldExt := f.externalOf(t, "O-R3")
 	must(t, f.fake.Settle(oldExt, PaymentStateCanceled, f.now))
 	f.sync(t, p.ID)
 	f.fake.FailCreate(errors.New("逾時"))
-	if again := f.create(t, 11, "O-R3"); again.Status != PaymentCreating {
+	if again := f.create(t, idfixture.Buyer(11), "O-R3"); again.Status != PaymentCreating {
 		t.Fatalf("重付的建立應是 pending：%+v", again)
 	}
 	must(t, f.fake.FailAttempt(oldExt, "card_declined"))
@@ -241,9 +242,9 @@ func TestACreatingRowOfAnotherProviderThatWasCalledGoesToAnomalyInsteadOfBeingRe
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-R4", 11, 7, 100)
+	f.order("O-R4", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("逾時"))
-	p := f.create(t, 11, "O-R4")
+	p := f.create(t, idfixture.Buyer(11), "O-R4")
 	oldKey := f.keyOf(t, "O-R4")
 	f.exec(t, "UPDATE payment.payments SET provider = 'retired_provider' WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4')")
 	f.exec(t, "UPDATE payment.payment_attempts SET provider = 'retired_provider' WHERE payment_id = $1", p.ID)
@@ -266,9 +267,9 @@ func TestACreatingRowOfAnotherProviderThatWasCalledGoesToAnomalyInsteadOfBeingRe
 func TestACreatingRowOfAnotherProviderThatWasNeverCalledIsReboundAtOnce(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-R4b", 11, 7, 100)
+	f.order("O-R4b", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("逾時"))
-	p := f.create(t, 11, "O-R4b")
+	p := f.create(t, idfixture.Buyer(11), "O-R4b")
 	f.exec(t, "UPDATE payment.payments SET provider = 'retired_provider' WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4b')")
 	f.exec(t, "UPDATE payment.payment_attempts SET provider = 'retired_provider', called_at = NULL WHERE payment_id = $1", p.ID)
 	oldKey := f.keyOf(t, "O-R4b")
@@ -287,12 +288,12 @@ func TestACreatingRowOfAnotherProviderThatWasNeverCalledIsReboundAtOnce(t *testi
 func TestASnapshotForAnAttemptOfAnotherProviderIsDiscarded(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-R4c", 11, 7, 100)
+	f.order("O-R4c", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.OnCreate = func() {
 		f.exec(t, "UPDATE payment.payments SET provider = 'retired_provider' WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4c')")
 		f.exec(t, "UPDATE payment.payment_attempts SET provider = 'retired_provider' WHERE payment_id = (SELECT id FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4c'))")
 	}
-	p := f.create(t, 11, "O-R4c")
+	p := f.create(t, idfixture.Buyer(11), "O-R4c")
 	if p.Status != PaymentCreating || f.externalOf(t, "O-R4c") != "" || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE external_payment_id IS NOT NULL") != 0 {
 		t.Fatalf("別的 provider 的快照被寫入：%+v 外部 ID=%q", p, f.externalOf(t, "O-R4c"))
 	}
@@ -302,8 +303,8 @@ func TestAnIncompleteSuccessSnapshotKeepsItsEventsUnprocessedUntilItIsComplete(t
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-R5", 11, 7, 100)
-	p := f.create(t, 11, "O-R5")
+	f.order("O-R5", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-R5")
 	ext := f.externalOf(t, "O-R5")
 	must(t, f.fake.Settle(ext, PaymentStateCanceled, f.now))
 	f.sync(t, p.ID)

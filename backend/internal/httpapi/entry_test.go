@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeAuth struct{}
@@ -634,7 +635,7 @@ func TestEvidenceFileRouteAsksForTheStoreWithOrderFulfillment(t *testing.T) {
 	stores := &fileRouteStores{}
 	var got error
 	route.handler = http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		_, _, got = rpc.NewCaller(nil, stores).OptionalStoreOf(r.Context(), 1)
+		_, _, got = rpc.NewCaller(nil, stores).OptionalStoreOf(r.Context(), idfixture.Account(1))
 	})
 	h, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, nil, route)
 	if err != nil {

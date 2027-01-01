@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeAdminPosts struct {
@@ -109,8 +110,8 @@ func TestListPostsComposesPostsMeasureIDsAndOpenReportCounts(t *testing.T) {
 	productID := uuid.New()
 	posts := &fakeAdminPosts{page: social.CreatedPostPage{
 		Posts: []social.Post{
-			{ID: taken, StoreID: 7, Body: "下架的", ImageKey: "posts/a.jpg", ProductID: &productID, Status: social.PostStatus("PUBLISHED"), CreatedAt: created, UpdatedAt: created, PublishedAt: &published, TakedownMeasureID: &measure},
-			{ID: plain, StoreID: 8, Body: "正常", Status: social.PostStatus("UNPUBLISHED"), CreatedAt: created, UpdatedAt: created, PublishedAt: &published},
+			{ID: taken, StoreID: idfixture.Store(7), Body: "下架的", ImageKey: "posts/a.jpg", ProductID: &productID, Status: social.PostStatus("PUBLISHED"), CreatedAt: created, UpdatedAt: created, PublishedAt: &published, TakedownMeasureID: &measure},
+			{ID: plain, StoreID: idfixture.Store(8), Body: "正常", Status: social.PostStatus("UNPUBLISHED"), CreatedAt: created, UpdatedAt: created, PublishedAt: &published},
 		},
 		Next: &social.CreatedPostCursor{CreatedAt: created, ID: plain},
 	}}
@@ -170,7 +171,7 @@ func TestNewAdminRequiresBothSources(t *testing.T) {
 }
 
 func TestListPostsLegacyFullURLImageKeyIsUnavailable(t *testing.T) {
-	page := social.CreatedPostPage{Posts: []social.Post{{ID: uuid.New(), StoreID: 7, ImageKey: "https://old.example.com/a.jpg", Status: social.PostStatus("PUBLISHED"), CreatedAt: time.Now(), UpdatedAt: time.Now()}}}
+	page := social.CreatedPostPage{Posts: []social.Post{{ID: uuid.New(), StoreID: idfixture.Store(7), ImageKey: "https://old.example.com/a.jpg", Status: social.PostStatus("PUBLISHED"), CreatedAt: time.Now(), UpdatedAt: time.Now()}}}
 	c := newAdminHandlerEnv(t, &fakeAdminPosts{page: page}, &fakeCounts{}, false)
 	_, err := c.ListPosts(t.Context(), connect.NewRequest(&adminpb.ListPostsRequest{}))
 	if connect.CodeOf(err) != connect.CodeUnavailable {
@@ -180,7 +181,7 @@ func TestListPostsLegacyFullURLImageKeyIsUnavailable(t *testing.T) {
 
 func TestListPostsSurfacesSourceErrorsInsteadOfZeros(t *testing.T) {
 	boom := errors.New("boom")
-	page := social.CreatedPostPage{Posts: []social.Post{{ID: uuid.New(), StoreID: 7, Status: social.PostStatus("PUBLISHED"), CreatedAt: time.Now(), UpdatedAt: time.Now()}}}
+	page := social.CreatedPostPage{Posts: []social.Post{{ID: uuid.New(), StoreID: idfixture.Store(7), Status: social.PostStatus("PUBLISHED"), CreatedAt: time.Now(), UpdatedAt: time.Now()}}}
 	counts := &fakeCounts{err: boom}
 	c := newAdminHandlerEnv(t, &fakeAdminPosts{page: page}, counts, false)
 	_, err := c.ListPosts(t.Context(), connect.NewRequest(&adminpb.ListPostsRequest{}))

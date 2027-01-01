@@ -8,6 +8,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var validUUID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
@@ -17,12 +18,12 @@ func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 	ctx := context.Background()
 	nilID := uuid.UUID{}
 	for name, check := range map[string]func() error{
-		"add favorite":    func() error { return module.AddFavorite(ctx, 1, nilID) },
-		"remove favorite": func() error { return module.RemoveFavorite(ctx, 1, nilID) },
-		"check favorite":  func() error { _, err := module.CheckFavorite(ctx, 1, nilID); return err },
-		"record visit":    func() error { return module.RecordVisit(ctx, 1, nilID) },
+		"add favorite":    func() error { return module.AddFavorite(ctx, idfixture.Buyer(1), nilID) },
+		"remove favorite": func() error { return module.RemoveFavorite(ctx, idfixture.Buyer(1), nilID) },
+		"check favorite":  func() error { _, err := module.CheckFavorite(ctx, idfixture.Buyer(1), nilID); return err },
+		"record visit":    func() error { return module.RecordVisit(ctx, idfixture.Buyer(1), nilID) },
 		"favorite list": func() error {
-			_, err := module.ListFavorites(ctx, ProductListInput{BuyerID: 1, After: &ProductCursor{Time: time.Now()}})
+			_, err := module.ListFavorites(ctx, ProductListInput{BuyerID: idfixture.Buyer(1), After: &ProductCursor{Time: time.Now()}})
 			return err
 		},
 	} {
@@ -45,14 +46,14 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 			"account stints":        func() error { _, err := module.BuyerIDsByAccount(ctx, invalidID); return err },
 			"addresses":             func() error { _, err := module.ListAddresses(ctx, invalidID); return err },
 			"address owner":         func() error { _, err := module.GetAddress(ctx, invalidID, validUUID); return err },
-			"address ID":            func() error { _, err := module.GetAddress(ctx, 1, uuid.Nil()); return err },
+			"address ID":            func() error { _, err := module.GetAddress(ctx, idfixture.Buyer(1), uuid.Nil()); return err },
 			"remove favorite buyer": func() error { return module.RemoveFavorite(ctx, invalidID, validUUID) },
 			"add favorite buyer":    func() error { return module.AddFavorite(ctx, invalidID, validUUID) },
 			"record visit buyer":    func() error { return module.RecordVisit(ctx, invalidID, validUUID) },
 			"check favorite buyer":  func() error { _, err := module.CheckFavorite(ctx, invalidID, validUUID); return err },
 			"unfollow buyer":        func() error { return module.Unfollow(ctx, invalidID, 1) },
-			"unfollow store":        func() error { return module.Unfollow(ctx, 1, invalidID) },
-			"check follow":          func() error { _, err := module.CheckFollow(ctx, 1, invalidID); return err },
+			"unfollow store":        func() error { return module.Unfollow(ctx, idfixture.Buyer(1), invalidID) },
+			"check follow":          func() error { _, err := module.CheckFollow(ctx, idfixture.Buyer(1), invalidID); return err },
 			"clear visits":          func() error { return module.ClearVisits(ctx, invalidID) },
 			"subscriber counts":     func() error { _, err := module.SubscriberCounts(ctx, []int64{invalidID}); return err },
 			"subscriber stats": func() error {
@@ -83,7 +84,7 @@ func TestSubscriberStatsRejectsBadWindowsBeforeDatabaseAccess(t *testing.T) {
 		"reversed": {ok, {Start: at, End: at.Add(-time.Second)}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := module.SubscriberStats(context.Background(), 1, windows); apperr.KindOf(err) != apperr.KindInvalidInput {
+			if _, err := module.SubscriberStats(context.Background(), idfixture.Store(1), windows); apperr.KindOf(err) != apperr.KindInvalidInput {
 				t.Fatalf("windows %s: %v", name, err)
 			}
 		})
@@ -123,7 +124,7 @@ func TestUUIDBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 	}
 	for _, ids := range [][]uuid.UUID{{validUUID, {}}, oversized} {
 		for name, check := range map[string]func() error{
-			"favorites": func() error { _, err := module.BatchCheckFavorites(ctx, 1, ids); return err },
+			"favorites": func() error { _, err := module.BatchCheckFavorites(ctx, idfixture.Buyer(1), ids); return err },
 		} {
 			t.Run(name, func(t *testing.T) {
 				if err := check(); apperr.KindOf(err) != apperr.KindInvalidInput {

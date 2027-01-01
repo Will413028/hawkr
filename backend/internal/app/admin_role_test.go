@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestParseAdminRole(t *testing.T) {
@@ -67,16 +68,16 @@ func (f *fakeAdminRoles) RevokeAdminRole(context.Context, identity.AdminRoleChan
 }
 
 func TestApplyAdminRoleWarnsWhenTheLastOwnerIsRevoked(t *testing.T) {
-	in := identity.AdminRoleChangeInput{AdminID: 7, Role: adminperm.RoleOwner}
+	in := identity.AdminRoleChangeInput{AdminID: idfixture.Admin(7), Role: adminperm.RoleOwner}
 	for _, tc := range []struct {
 		name   string
 		action adminRoleAction
 		res    identity.AdminRoleChange
 		warns  bool
 	}{
-		{"撤銷最後一個 OWNER", adminRoleRevoke, identity.AdminRoleChange{AdminID: 7, Role: adminperm.RoleOwner, HolderRemains: false}, true},
-		{"撤銷之後還有 OWNER", adminRoleRevoke, identity.AdminRoleChange{AdminID: 7, Role: adminperm.RoleOwner, HolderRemains: true}, false},
-		{"授予不警告", adminRoleGrant, identity.AdminRoleChange{AdminID: 7, Role: adminperm.RoleOwner}, false},
+		{"撤銷最後一個 OWNER", adminRoleRevoke, identity.AdminRoleChange{AdminID: idfixture.Admin(7), Role: adminperm.RoleOwner, HolderRemains: false}, true},
+		{"撤銷之後還有 OWNER", adminRoleRevoke, identity.AdminRoleChange{AdminID: idfixture.Admin(7), Role: adminperm.RoleOwner, HolderRemains: true}, false},
+		{"授予不警告", adminRoleGrant, identity.AdminRoleChange{AdminID: idfixture.Admin(7), Role: adminperm.RoleOwner}, false},
 	} {
 		api := &fakeAdminRoles{grant: tc.res, revoke: tc.res}
 		var out bytes.Buffer

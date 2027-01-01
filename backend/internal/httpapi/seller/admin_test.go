@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeAdminModule struct {
@@ -62,7 +63,7 @@ func wantInvalidArgument(t *testing.T, err error) {
 
 func TestAdminMethodsRejectMalformedIDs(t *testing.T) {
 	h := newTestAdmin(&fakeAdminModule{})
-	ctx := adminCtx(1)
+	ctx := adminCtx(idfixture.Admin(1))
 	for name, call := range map[string]func() error{
 		"get": func() error {
 			_, err := h.GetStore(ctx, connect.NewRequest(&adminpb.GetStoreRequest{Id: "x"}))
@@ -74,10 +75,10 @@ func TestAdminMethodsRejectMalformedIDs(t *testing.T) {
 }
 
 func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
-	cursor := &model.StoreCursor{CreatedAt: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), StoreID: 5}
+	cursor := &model.StoreCursor{CreatedAt: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), StoreID: idfixture.Store(5)}
 	m := &fakeAdminModule{listPage: model.StorePage{Items: []model.StoreListItem{{Store: currentStore()}}, Next: cursor}}
 	h := newTestAdmin(m)
-	first, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{Query: "小農", PageSize: 1}))
+	first, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{Query: "小農", PageSize: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 	if token == "" || m.list.Query != "小農" || m.list.PageSize != 1 || m.list.After != nil {
 		t.Fatalf("token=%q list=%+v", token, m.list)
 	}
-	if _, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{Query: "小農", PageToken: token})); err != nil {
+	if _, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{Query: "小農", PageToken: token})); err != nil {
 		t.Fatal(err)
 	}
 	if m.list.After == nil || *m.list.After != *cursor {
@@ -98,27 +99,27 @@ func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 		"other account": {Query: "小農", AccountId: "7", PageToken: token},
 		"suspended":     {Query: "小農", Suspended: ptr(false), PageToken: token},
 	} {
-		_, err := h.ListStores(adminCtx(1), connect.NewRequest(req))
+		_, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 		if err == nil {
 			t.Fatalf("%s: token 不該跨篩選使用", name)
 		}
 		wantInvalidArgument(t, err)
 	}
 	scope := sellerv1alpha1connect.SellerAdminServiceListStoresProcedure + "\x00x\x00\x00" + pb.KYCStatus_KYC_STATUS_UNSPECIFIED.String()
-	_, err = h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{Query: "x", PageToken: rpc.TokenFor(scope, &model.StoreCursor{})}))
+	_, err = h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{Query: "x", PageToken: rpc.TokenFor(scope, &model.StoreCursor{})}))
 	wantInvalidArgument(t, err)
 }
 
 func TestListStoresMapsFiltersAndLeavesUnspecifiedUnfiltered(t *testing.T) {
 	m := &fakeAdminModule{}
 	h := newTestAdmin(m)
-	if _, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{})); err != nil {
+	if _, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{})); err != nil {
 		t.Fatal(err)
 	}
 	if len(m.list.Statuses) != 0 || m.list.KYCStatus != nil {
 		t.Fatalf("UNSPECIFIED 不是篩選值：%+v", m.list)
 	}
-	if _, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{
+	if _, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{
 		Status: pb.StoreStatus_STORE_STATUS_CLOSED, KycStatus: pb.KYCStatus_KYC_STATUS_SUBMITTED,
 	})); err != nil {
 		t.Fatal(err)
@@ -129,17 +130,17 @@ func TestListStoresMapsFiltersAndLeavesUnspecifiedUnfiltered(t *testing.T) {
 	if m.list.AccountID != nil || m.list.Suspended != nil {
 		t.Fatalf("沒有設定的篩選不能出現在模組的輸入：%+v", m.list)
 	}
-	if _, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{
+	if _, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{
 		AccountId: "7", Suspended: ptr(false),
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if m.list.AccountID == nil || *m.list.AccountID != 7 ||
+	if m.list.AccountID == nil || *m.list.AccountID != idfixture.Account(7) ||
 		m.list.Suspended == nil || *m.list.Suspended {
 		t.Fatalf("list=%+v", m.list)
 	}
 	for _, bad := range []string{"abc", "0", "-3"} {
-		_, err := h.ListStores(adminCtx(1), connect.NewRequest(&adminpb.ListStoresRequest{AccountId: bad}))
+		_, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{AccountId: bad}))
 		wantInvalidArgument(t, err)
 	}
 }
@@ -158,7 +159,7 @@ func TestBatchGetStoresRejectsBadIDLists(t *testing.T) {
 	}
 	for name, ids := range map[string][]string{"empty": nil, "malformed": {"1", "x"}, "too many": many} {
 		t.Run(name, func(t *testing.T) {
-			_, err := h.BatchGetStores(adminCtx(1), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: ids}))
+			_, err := h.BatchGetStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: ids}))
 			wantInvalidArgument(t, err)
 		})
 	}
@@ -166,9 +167,9 @@ func TestBatchGetStoresRejectsBadIDLists(t *testing.T) {
 
 func TestBatchGetStoresReturnsTheModuleOrder(t *testing.T) {
 	first, second := currentStore(), currentStore()
-	first.StoreID, second.StoreID = 21, 22
+	first.StoreID, second.StoreID = idfixture.Store(21), idfixture.Store(22)
 	m := &fakeAdminModule{byIDs: []model.Store{second, first}}
-	res, err := newTestAdmin(m).BatchGetStores(adminCtx(1), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"22", "21"}}))
+	res, err := newTestAdmin(m).BatchGetStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"22", "21"}}))
 	if err != nil {
 		t.Fatal(err)
 	}

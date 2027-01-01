@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -131,7 +132,7 @@ func (f *chargeFixture) order(no string, buyerID, storeID, amount int64) {
 }
 
 func (f *chargeFixture) unpayable(no string, buyerID int64) {
-	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: 7, Amount: 100, Payable: false})
+	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: idfixture.Store(7), Amount: 100, Payable: false})
 }
 
 func (f *chargeFixture) pay(ctx context.Context, buyerID int64, orderNos ...string) (Payment, error) {
@@ -246,9 +247,9 @@ func (f *chargeFixture) noViolations(t *testing.T) {
 func TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-1", 11, 7, 250)
-	p := f.create(t, 11, "O-1")
-	if p.Status != PaymentAwaitingPayment || p.ClientSecret == "" || p.Amount != 250 || len(p.Orders) != 1 || p.Orders[0].StoreID != 7 || p.Orders[0].Amount != 250 || p.BuyerID != 11 || p.Provider != ChargeFakeName {
+	f.order("O-1", idfixture.Buyer(11), idfixture.Store(7), 250)
+	p := f.create(t, idfixture.Buyer(11), "O-1")
+	if p.Status != PaymentAwaitingPayment || p.ClientSecret == "" || p.Amount != 250 || len(p.Orders) != 1 || p.Orders[0].StoreID != idfixture.Store(7) || p.Orders[0].Amount != 250 || p.BuyerID != idfixture.Buyer(11) || p.Provider != ChargeFakeName {
 		t.Fatalf("付款=%+v", p)
 	}
 	f.noViolations(t)
@@ -275,9 +276,9 @@ func TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheSto
 func TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheSameKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-2", 11, 7, 100)
+	f.order("O-2", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("provider 暫時不可用"))
-	p := f.create(t, 11, "O-2")
+	p := f.create(t, idfixture.Buyer(11), "O-2")
 	if p.Status != PaymentCreating || p.ClientSecret != "" {
 		t.Fatalf("pending 的付款=%+v", p)
 	}
@@ -300,9 +301,9 @@ func TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheS
 func TestAReplayAfterALostResponseRecoversTheSameIntent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-3", 11, 7, 100)
+	f.order("O-3", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreateAfterCreate(errors.New("回應遺失"))
-	p := f.create(t, 11, "O-3")
+	p := f.create(t, idfixture.Buyer(11), "O-3")
 	if p.Status != PaymentCreating || f.fake.Intents() != 1 {
 		t.Fatalf("付款=%+v，PaymentIntent %d 個", p, f.fake.Intents())
 	}
@@ -315,9 +316,9 @@ func TestAReplayAfterALostResponseRecoversTheSameIntent(t *testing.T) {
 func TestAnUnresolvedCreateIsLookedUpPastTheResendWindowAndFailsOnlyAfterTheNotFoundWait(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-4", 11, 7, 100)
+	f.order("O-4", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("逾時"))
-	p := f.create(t, 11, "O-4")
+	p := f.create(t, idfixture.Buyer(11), "O-4")
 	oldKey := f.keyOf(t, "O-4")
 	calls, _, _ := f.fake.Calls()
 	start := f.now
@@ -344,7 +345,7 @@ func TestAnUnresolvedCreateIsLookedUpPastTheResendWindowAndFailsOnlyAfterTheNotF
 	if created != 0 || len(f.paymentIDs(t, kindChargeCreate)) != 0 {
 		t.Fatalf("終局的列又被排補做：%d", created)
 	}
-	again := f.create(t, 11, "O-4")
+	again := f.create(t, idfixture.Buyer(11), "O-4")
 	if again.ID != p.ID || again.Status != PaymentAwaitingPayment || f.keyOf(t, "O-4") == oldKey || f.count(t, "SELECT count(*) FROM payment.payments") != 1 {
 		t.Fatalf("重設=%+v，鍵 %s → %s", again, oldKey, f.keyOf(t, "O-4"))
 	}
@@ -353,9 +354,9 @@ func TestAnUnresolvedCreateIsLookedUpPastTheResendWindowAndFailsOnlyAfterTheNotF
 func TestAPermanentRefusalPutsThePaymentInTheCreationTerminalState(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-5", 11, 7, 100)
+	f.order("O-5", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(ErrChargePermanent)
-	p := f.create(t, 11, "O-5")
+	p := f.create(t, idfixture.Buyer(11), "O-5")
 	if p.Status != PaymentCreateFailed || p.ClientSecret != "" {
 		t.Fatalf("付款=%+v", p)
 	}
@@ -369,22 +370,22 @@ func TestAPermanentRefusalPutsThePaymentInTheCreationTerminalState(t *testing.T)
 func TestASecondCreatePaymentForTheSameOrderProducesNoSecondIntent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-6", 11, 7, 100)
-	first := f.create(t, 11, "O-6")
-	second := f.create(t, 11, "O-6")
+	f.order("O-6", idfixture.Buyer(11), idfixture.Store(7), 100)
+	first := f.create(t, idfixture.Buyer(11), "O-6")
+	second := f.create(t, idfixture.Buyer(11), "O-6")
 	if first.ID != second.ID || f.fake.Intents() != 1 || f.count(t, "SELECT count(*) FROM payment.payments") != 1 {
 		t.Fatalf("第二次建立：%+v / %+v，PaymentIntent %d 個", first, second, f.fake.Intents())
 	}
 	if second.Status != PaymentAwaitingPayment || second.ClientSecret == "" {
 		t.Fatalf("第二次沒有重新取得 client_secret：%+v", second)
 	}
-	f.order("O-6b", 11, 7, 100)
+	f.order("O-6b", idfixture.Buyer(11), idfixture.Store(7), 100)
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := f.pay(context.Background(), 11, "O-6b"); err != nil {
+			if _, err := f.pay(context.Background(), idfixture.Buyer(11), "O-6b"); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -400,7 +401,7 @@ func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnEr
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-6c", 11, 7, 100)
+	f.order("O-6c", idfixture.Buyer(11), idfixture.Store(7), 100)
 	for _, stmt := range []string{
 		`CREATE FUNCTION payment.rival_gate() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT description FROM payment.payments WHERE id = NEW.payment_id) <> 'rival' THEN PERFORM pg_advisory_lock(7002); PERFORM pg_advisory_unlock(7002); END IF; RETURN NEW; END $$`,
 		`CREATE TRIGGER rival_gate BEFORE INSERT ON payment.payment_orders FOR EACH ROW EXECUTE FUNCTION payment.rival_gate()`,
@@ -421,7 +422,7 @@ func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnEr
 	}
 	done := make(chan result, 1)
 	go func() {
-		p, err := f.pay(ctx, 11, "O-6c")
+		p, err := f.pay(ctx, idfixture.Buyer(11), "O-6c")
 		done <- result{p, err}
 	}()
 	f.awaitAdvisoryWaiter(t)
@@ -448,14 +449,14 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.unpayable("O-7", 11)
-	f.orders.put(PaymentOrder{OrderNo: "O-7z", BuyerID: 11, StoreID: 7, Amount: 0, Payable: true})
-	f.order("O-7o", 12, 7, 100)
+	f.unpayable("O-7", idfixture.Buyer(11))
+	f.orders.put(PaymentOrder{OrderNo: "O-7z", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 0, Payable: true})
+	f.order("O-7o", idfixture.Buyer(12), idfixture.Store(7), 100)
 	for _, c := range []struct {
 		buyer int64
 		nos   []string
 		kind  apperr.Kind
-	}{{11, []string{"O-7"}, apperr.KindFailedPrecondition}, {11, []string{"O-7z"}, apperr.KindFailedPrecondition}, {11, []string{"O-7o"}, apperr.KindNotFound}, {11, nil, apperr.KindInvalidInput}, {0, []string{"O-7"}, apperr.KindInvalidInput}} {
+	}{{idfixture.Buyer(11), []string{"O-7"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7z"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7o"}, apperr.KindNotFound}, {idfixture.Buyer(11), nil, apperr.KindInvalidInput}, {idfixture.Buyer(0), []string{"O-7"}, apperr.KindInvalidInput}} {
 		if _, err := f.pay(ctx, c.buyer, c.nos...); apperr.KindOf(err) != c.kind {
 			t.Fatalf("buyer=%d orders=%v：%v，預期 %v", c.buyer, c.nos, err, c.kind)
 		}
@@ -463,14 +464,14 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	if f.count(t, "SELECT count(*) FROM payment.payments") != 0 || f.fake.Intents() != 0 {
 		t.Fatal("被拒絕的建立寫了列或呼叫了 provider")
 	}
-	f.order("O-7c", 11, 7, 100)
-	f.create(t, 11, "O-7c")
-	f.order("O-7c", 11, 7, 999)
-	if _, err := f.pay(ctx, 11, "O-7c"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	f.order("O-7c", idfixture.Buyer(11), idfixture.Store(7), 100)
+	f.create(t, idfixture.Buyer(11), "O-7c")
+	f.order("O-7c", idfixture.Buyer(11), idfixture.Store(7), 999)
+	if _, err := f.pay(ctx, idfixture.Buyer(11), "O-7c"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("訂單金額變動之後再次建立：%v", err)
 	}
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		_, err := f.pay(ctx, 11, "O-7c")
+		_, err := f.pay(ctx, idfixture.Buyer(11), "O-7c")
 		return err
 	})
 	if err == nil {
@@ -483,21 +484,21 @@ func TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner(t *testing
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-8", 11, 7, 100)
-	created := f.create(t, 11, "O-8")
-	got, err := f.module.GetPayment(ctx, 11, "O-8")
+	f.order("O-8", idfixture.Buyer(11), idfixture.Store(7), 100)
+	created := f.create(t, idfixture.Buyer(11), "O-8")
+	got, err := f.module.GetPayment(ctx, idfixture.Buyer(11), "O-8")
 	must(t, err)
 	if got.Status != PaymentAwaitingPayment || got.ClientSecret == "" || got.ClientSecret != created.ClientSecret {
 		t.Fatalf("重讀=%+v", got)
 	}
-	if _, err := f.module.GetPayment(ctx, 12, "O-8"); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetPayment(ctx, idfixture.Buyer(12), "O-8"); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("他人的付款：%v", err)
 	}
-	if _, err := f.module.GetPayment(ctx, 11, "nope"); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetPayment(ctx, idfixture.Buyer(11), "nope"); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的付款：%v", err)
 	}
 	f.fake.FailGet(errors.New("sk_live_provider_detail"))
-	_, err = f.module.GetPayment(uitext.WithLocale(ctx, uitext.EN), 11, "O-8")
+	_, err = f.module.GetPayment(uitext.WithLocale(ctx, uitext.EN), idfixture.Buyer(11), "O-8")
 	var unavailable *apperr.Error
 	if !errors.As(err, &unavailable) || unavailable.Kind() != apperr.KindUnavailable {
 		t.Fatalf("provider 讀取失敗：%v", err)
@@ -507,7 +508,7 @@ func TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner(t *testing
 	}
 	must(t, f.fake.Settle(f.externalOf(t, "O-8"), PaymentStateProcessing, f.now))
 	before := len(f.paymentIDs(t, kindChargeSync))
-	ahead, err := f.module.GetPayment(ctx, 11, "O-8")
+	ahead, err := f.module.GetPayment(ctx, idfixture.Buyer(11), "O-8")
 	must(t, err)
 	if ahead.ClientSecret != "" || len(f.paymentIDs(t, kindChargeSync)) != before+1 {
 		t.Fatalf("provider 已往前：%+v，同步 job %d → %d", ahead, before, len(f.paymentIDs(t, kindChargeSync)))
@@ -519,8 +520,8 @@ func TestADuplicatePaymentEventIsRecordedOnceAndPublishesOnce(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-9", 11, 7, 100)
-	p := f.create(t, 11, "O-9")
+	f.order("O-9", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-9")
 	ext := f.externalOf(t, "O-9")
 	must(t, f.fake.Settle(ext, PaymentStateSucceeded, f.now))
 	h := http.Header{}
@@ -563,8 +564,8 @@ func (f *chargeFixture) processed(t *testing.T, eventID string) bool {
 func TestTheEventHandlerNeverTrustsTheEventContent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-10", 11, 7, 100)
-	p := f.create(t, 11, "O-10")
+	f.order("O-10", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-10")
 	ext := f.externalOf(t, "O-10")
 	f.receive(t, "evt_forged", ext+"|succeeded")
 	f.sync(t, p.ID)
@@ -582,8 +583,8 @@ func TestTheEventHandlerNeverTrustsTheEventContent(t *testing.T) {
 func TestSucceededIsNeverOverwrittenAndALateSuccessBeatsACancel(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-11", 11, 7, 100)
-	p := f.create(t, 11, "O-11")
+	f.order("O-11", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-11")
 	ext := f.externalOf(t, "O-11")
 	must(t, f.fake.Settle(ext, PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
@@ -597,8 +598,8 @@ func TestSucceededIsNeverOverwrittenAndALateSuccessBeatsACancel(t *testing.T) {
 	if !strings.Contains(f.logs.String(), "conflict") {
 		t.Fatal("衝突沒有記警示")
 	}
-	f.order("O-11b", 11, 7, 100)
-	q := f.create(t, 11, "O-11b")
+	f.order("O-11b", idfixture.Buyer(11), idfixture.Store(7), 100)
+	q := f.create(t, idfixture.Buyer(11), "O-11b")
 	ext2 := f.externalOf(t, "O-11b")
 	must(t, f.fake.Settle(ext2, PaymentStateCanceled, f.now))
 	f.sync(t, q.ID)
@@ -612,8 +613,8 @@ func TestSucceededIsNeverOverwrittenAndALateSuccessBeatsACancel(t *testing.T) {
 func TestAFailedAttemptKeepsTheSameIntentAndRecordsTheReason(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-12", 11, 7, 100)
-	p := f.create(t, 11, "O-12")
+	f.order("O-12", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-12")
 	ext := f.externalOf(t, "O-12")
 	must(t, f.fake.Settle(ext, PaymentStateProcessing, f.now))
 	f.sync(t, p.ID)
@@ -633,8 +634,8 @@ func TestASnapshotThatDisagreesWithTheRowIsNeverWritten(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-13", 11, 7, 100)
-	p := f.create(t, 11, "O-13")
+	f.order("O-13", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-13")
 	ext := f.externalOf(t, "O-13")
 	before := len(f.changes)
 	must(t, f.fake.SetAmount(ext, 5))
@@ -677,13 +678,13 @@ func TestSweepQueuesIdleCreatesStaleReadsAndOldUnprocessedEvents(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-14a", 11, 7, 100)
+	f.order("O-14a", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("逾時"))
-	pending := f.create(t, 11, "O-14a")
-	f.order("O-14b", 11, 7, 100)
-	open := f.create(t, 11, "O-14b")
-	f.order("O-14c", 11, 7, 100)
-	done := f.create(t, 11, "O-14c")
+	pending := f.create(t, idfixture.Buyer(11), "O-14a")
+	f.order("O-14b", idfixture.Buyer(11), idfixture.Store(7), 100)
+	open := f.create(t, idfixture.Buyer(11), "O-14b")
+	f.order("O-14c", idfixture.Buyer(11), idfixture.Store(7), 100)
+	done := f.create(t, idfixture.Buyer(11), "O-14c")
 	extDone := f.externalOf(t, "O-14c")
 	must(t, f.fake.Settle(extDone, PaymentStateSucceeded, f.now))
 	f.sync(t, done.ID)
@@ -736,10 +737,10 @@ func TestPaymentCallsWithoutAChargeProviderAreFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	if _, err := f.module.CreatePayment(ctx, 1, []PaymentOrder{{OrderNo: "O", BuyerID: 1, StoreID: 7, Amount: 100, Currency: "TWD", Payable: true}}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.CreatePayment(ctx, idfixture.Buyer(1), []PaymentOrder{{OrderNo: "O", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(7), Amount: 100, Currency: "TWD", Payable: true}}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("CreatePayment：%v", err)
 	}
-	if _, err := f.module.GetPayment(ctx, 1, "O"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.GetPayment(ctx, idfixture.Buyer(1), "O"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("GetPayment：%v", err)
 	}
 	if err := f.module.ReceivePaymentEvent(ctx, http.Header{}, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -807,8 +808,8 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 5
 	if err := insertRefund("k9", "FAILED"); err == nil {
 		t.Fatal("退款狀態不再有 FAILED")
 	}
-	f.order("O-15u", 11, 7, 100)
-	unpaid := f.create(t, 11, "O-15u")
+	f.order("O-15u", idfixture.Buyer(11), idfixture.Store(7), 100)
+	unpaid := f.create(t, idfixture.Buyer(11), "O-15u")
 	if err := exec("UPDATE payment.payments SET status = 'SUCCEEDED' WHERE id = $1", unpaid.ID); err == nil {
 		t.Fatal("入帳的付款沒有 charge 與入帳時間")
 	}
@@ -892,8 +893,8 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRAN
 func TestASnapshotThatKeepsTheSucceededRowStillMarksItsEventsProcessed(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-F3", 11, 7, 100)
-	p := f.create(t, 11, "O-F3")
+	f.order("O-F3", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-F3")
 	ext := f.externalOf(t, "O-F3")
 	must(t, f.fake.Settle(ext, PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
@@ -910,9 +911,9 @@ func TestASnapshotThatKeepsTheSucceededRowStillMarksItsEventsProcessed(t *testin
 func TestTheCatchUpJobIsScheduledAfterTheInRequestCallTimeout(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-F4a", 11, 7, 100)
+	f.order("O-F4a", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("逾時"))
-	f.create(t, 11, "O-F4a")
+	f.create(t, idfixture.Buyer(11), "O-F4a")
 	got := f.jobs.scheduledAt(kindChargeCreate)
 	if len(got) != 1 || !got[0].After(f.now.Add(10*time.Second)) {
 		t.Fatalf("補做 job 的 ScheduledAt=%v，現在=%v", got, f.now)
@@ -933,7 +934,7 @@ func TestACatchUpJobThatWritesFirstStillLetsTheRequestReturnTheSecret(t *testing
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("O-F4b", 11, 7, 100)
+	f.order("O-F4b", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.OnCreate = func() {
 		ids := f.paymentIDs(t, kindChargeCreate)
 		if len(ids) != 1 {
@@ -943,7 +944,7 @@ func TestACatchUpJobThatWritesFirstStillLetsTheRequestReturnTheSecret(t *testing
 		f.now = f.now.Add(time.Second)
 		must(t, f.module.CreatePaymentIntent(ctx, ids[0], false))
 	}
-	p := f.create(t, 11, "O-F4b")
+	p := f.create(t, idfixture.Buyer(11), "O-F4b")
 	if p.Status != PaymentAwaitingPayment || p.ClientSecret == "" || f.fake.Intents() != 1 {
 		t.Fatalf("付款=%+v，PaymentIntent %d 個", p, f.fake.Intents())
 	}
@@ -953,15 +954,15 @@ func TestACatchUpJobThatWritesFirstStillLetsTheRequestReturnTheSecret(t *testing
 func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-F5", 11, 7, 100)
-	p := f.create(t, 11, "O-F5")
+	f.order("O-F5", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-F5")
 	oldExt, oldKey := f.externalOf(t, "O-F5"), f.keyOf(t, "O-F5")
 	must(t, f.fake.Settle(oldExt, PaymentStateCanceled, f.now))
 	f.sync(t, p.ID)
 	if f.statusOf(t, "O-F5") != PaymentCanceled {
 		t.Fatalf("狀態=%s", f.statusOf(t, "O-F5"))
 	}
-	again := f.create(t, 11, "O-F5")
+	again := f.create(t, idfixture.Buyer(11), "O-F5")
 	newExt := f.externalOf(t, "O-F5")
 	if again.ID != p.ID || again.Status != PaymentAwaitingPayment || again.ClientSecret == "" || newExt == "" || newExt == oldExt || f.keyOf(t, "O-F5") == oldKey {
 		t.Fatalf("重設=%+v，外部 ID %s → %s", again, oldExt, newExt)
@@ -975,10 +976,10 @@ func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testi
 	if keys := f.fake.CreateKeys(); len(keys) != 2 || keys[0] != oldKey || keys[1] != f.keyOf(t, "O-F5") {
 		t.Fatalf("重設後的呼叫沒有用新嘗試的鍵：%v", keys)
 	}
-	f.unpayable("O-F5", 11)
+	f.unpayable("O-F5", idfixture.Buyer(11))
 	must(t, f.fake.Settle(newExt, PaymentStateCanceled, f.now))
 	f.sync(t, p.ID)
-	if _, err := f.pay(context.Background(), 11, "O-F5"); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.statusOf(t, "O-F5") != PaymentCanceled {
+	if _, err := f.pay(context.Background(), idfixture.Buyer(11), "O-F5"); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.statusOf(t, "O-F5") != PaymentCanceled {
 		t.Fatalf("訂單不可付時不能重設：%v %s", err, f.statusOf(t, "O-F5"))
 	}
 }
@@ -986,8 +987,8 @@ func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testi
 func TestAnAnomalyMarksItsEventsProcessedAndLeavesTheRowAlone(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("O-F7", 11, 7, 100)
-	p := f.create(t, 11, "O-F7")
+	f.order("O-F7", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-F7")
 	ext := f.externalOf(t, "O-F7")
 	f.receive(t, "evt_anom", ext)
 	must(t, f.fake.SetAmount(ext, 5))
@@ -1003,18 +1004,18 @@ func TestThePaymentDescriptionIsStoredAndSentUnchangedOnReplay(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.orders.put(PaymentOrder{OrderNo: "O-F8", BuyerID: 11, StoreID: 7, Amount: 100, Payable: true, Description: "  藍色 T 恤  "})
+	f.orders.put(PaymentOrder{OrderNo: "O-F8", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 100, Payable: true, Description: "  藍色 T 恤  "})
 	f.fake.FailCreate(errors.New("逾時"))
-	p := f.create(t, 11, "O-F8")
-	f.orders.put(PaymentOrder{OrderNo: "O-F8", BuyerID: 11, StoreID: 7, Amount: 100, Payable: true, Description: "改名了"})
+	p := f.create(t, idfixture.Buyer(11), "O-F8")
+	f.orders.put(PaymentOrder{OrderNo: "O-F8", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 100, Payable: true, Description: "改名了"})
 	must(t, f.module.CreatePaymentIntent(ctx, p.ID, false))
 	if got := f.fake.CreateDescriptions(); len(got) != 2 || got[0] != "藍色 T 恤" || got[1] != "藍色 T 恤" {
 		t.Fatalf("送出的說明=%q", got)
 	}
-	f.orders.put(PaymentOrder{OrderNo: "O-F8b", BuyerID: 11, StoreID: 7, Amount: 100, Payable: true})
-	f.create(t, 11, "O-F8b")
-	f.orders.put(PaymentOrder{OrderNo: "O-F8c", BuyerID: 11, StoreID: 7, Amount: 100, Payable: true, Description: strings.Repeat("長", 300)})
-	f.create(t, 11, "O-F8c")
+	f.orders.put(PaymentOrder{OrderNo: "O-F8b", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 100, Payable: true})
+	f.create(t, idfixture.Buyer(11), "O-F8b")
+	f.orders.put(PaymentOrder{OrderNo: "O-F8c", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 100, Payable: true, Description: strings.Repeat("長", 300)})
+	f.create(t, idfixture.Buyer(11), "O-F8c")
 	got := f.fake.CreateDescriptions()
 	if len(got) != 4 || got[2] != "O-F8b" || len([]rune(got[3])) != 200 {
 		t.Fatalf("送出的說明=%q", got)

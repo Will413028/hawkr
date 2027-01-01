@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestShareLockAccountReportsLiveDeletedAndMissing(t *testing.T) {
@@ -30,7 +31,7 @@ func TestShareLockAccountReportsLiveDeletedAndMissing(t *testing.T) {
 		if deleted, err := f.m.ShareLockAccount(ctx, gone); err != nil || !deleted {
 			t.Errorf("已刪除的帳號 = %v, %v", deleted, err)
 		}
-		if _, err := f.m.ShareLockAccount(ctx, 987654321); apperr.KindOf(err) != apperr.KindNotFound {
+		if _, err := f.m.ShareLockAccount(ctx, idfixture.Account(987654321)); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("不存在的帳號 = %v，應該是 NotFound", err)
 		}
 		return nil

@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const retention = 180 * 24 * time.Hour
@@ -644,7 +645,7 @@ func (f *purgeFixture) workVisibilityJobs(t *testing.T) {
 
 func (f *purgeFixture) syncVisibility(t *testing.T) error {
 	t.Helper()
-	next, err := f.module.purge.SyncVisibilityPage(context.Background(), 0, uuid.UUID{})
+	next, err := f.module.purge.SyncVisibilityPage(context.Background(), idfixture.Buyer(0), uuid.UUID{})
 	if next != nil {
 		t.Fatal("one page is enough for this fixture")
 	}
@@ -825,7 +826,7 @@ func TestPurgeReachesOrdersBehindAFullPageOfBlockedOnes(t *testing.T) {
 	var cursor uuid.UUID
 	pages := 0
 	for {
-		next, err := svc.PurgePage(ctx, 0, cursor)
+		next, err := svc.PurgePage(ctx, idfixture.Buyer(0), cursor)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -941,7 +942,7 @@ func TestClearedOrdersReadAsClearedAndCannotBeRevealed(t *testing.T) {
 	}
 	before := audits()
 	grounds := RevealGrounds{Reason: RevealReasonLegalRequest}
-	actor := adminaudit.Actor{AdminID: 1, Action: "test"}
+	actor := adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "test"}
 	_, err := f.module.AdminRevealRecipient(ctx, actor, o.No, grounds)
 	wantReason(t, err, apperr.ReasonOrderPersonalDataCleared)
 	_, err = f.module.AdminRevealReturnDetails(ctx, actor, id, grounds)

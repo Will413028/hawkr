@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -134,7 +135,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 		return nil
 	})
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: open.ID, ExpectedVersion: open.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: open.ID, ExpectedVersion: open.Version,
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	must(t, err)
@@ -142,7 +143,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 		t.Fatalf("confirmed high review = %+v", confirmed)
 	}
 	if confirmed.Measure.AutomatedDecision != AutomatedDecisionPartially || confirmed.Measure.CurrentRevision != 2 || len(confirmed.Measure.Revisions) != 2 ||
-		confirmed.Measure.Revisions[1].Author.AdminID == nil || *confirmed.Measure.Revisions[1].Author.AdminID != 7 {
+		confirmed.Measure.Revisions[1].Author.AdminID == nil || *confirmed.Measure.Revisions[1].Author.AdminID != idfixture.Admin(7) {
 		t.Fatalf("confirmed high measure revisions = %+v", confirmed.Measure)
 	}
 	if len(revised) != 1 || revised[0].MeasureID != confirmed.Measure.ID || revised[0].Revision != 2 {
@@ -171,7 +172,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 	openLow, err := f.module.GetMatchReview(ctx, low.Review.ID)
 	must(t, err)
 	invalid, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: openLow.ID, ExpectedVersion: openLow.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: openLow.ID, ExpectedVersion: openLow.Version,
 		Decision: MatchReviewConfirm,
 	})
 	if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(errField(err), []string{"Category"}) {
@@ -179,7 +180,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 	}
 	beforeAudit := f.countRows(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'match_review' AND target_id = $1", openLow.ID.String())
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: openLow.ID, ExpectedVersion: openLow.Version + 3,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: openLow.ID, ExpectedVersion: openLow.Version + 3,
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
@@ -189,7 +190,7 @@ func TestAssessRepostHighAndLowConfidenceAndResolve(t *testing.T) {
 		t.Fatalf("version conflict wrote audit: before=%d after=%d", beforeAudit, got)
 	}
 	lowConfirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: openLow.ID, ExpectedVersion: openLow.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: openLow.ID, ExpectedVersion: openLow.Version,
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	must(t, err)
@@ -241,11 +242,11 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	if f.countRows(t, openReviews, result.Review.ContentID) != 1 {
 		t.Fatal("overdue open review must continue to block the content")
 	}
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, RevokeFindings: true})
 	must(t, err)
 	closed, err := f.module.GetMatchReview(ctx, result.Review.ID)
 	must(t, err)
-	if closed.Status != MatchReviewVoided || closed.ClosedBy.AdminID == nil || *closed.ClosedBy.AdminID != 7 {
+	if closed.Status != MatchReviewVoided || closed.ClosedBy.AdminID == nil || *closed.ClosedBy.AdminID != idfixture.Admin(7) {
 		t.Fatalf("root revoke should void its open review: %+v", closed)
 	}
 	if got := closedEvents.all(); len(got) != 1 || got[0].ReviewID != result.Review.ID || got[0].Status != MatchReviewVoided {
@@ -282,13 +283,13 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 		t.Fatal("pending appeal disables match review resolution")
 	}
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: blocked.ID, ExpectedVersion: blocked.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: blocked.ID, ExpectedVersion: blocked.Version,
 		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("pending appeal resolution error=%v", err)
 	}
-	if _, err := decideMeasureAppeal(ctx, f.module, high.Measure.ID, DecideAppealInput{Action: "test", Correction: CorrectionInput{Reason: CorrectionNoViolation}, AdminID: 7, ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
+	if _, err := decideMeasureAppeal(ctx, f.module, high.Measure.ID, DecideAppealInput{Action: "test", Correction: CorrectionInput{Reason: CorrectionNoViolation}, AdminID: idfixture.Admin(7), ExpectedVersion: f.measureOf(t, high.Measure.ID).Version, Outcome: RequestAccepted, Reason: "申覆成立"}); err != nil {
 		t.Fatalf("accept appeal: %v", err)
 	}
 	voided, err := f.module.GetMatchReview(ctx, high.Review.ID)
@@ -304,7 +305,7 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 	current3 := f.measureOf(t, high3.Measure.ID)
 	_, err = f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: store3.AccountID, MeasureID: current3.ID, ExpectedVersion: current3.SellerVersion(), Reason: "內容不是重製"})
 	must(t, err)
-	_, err = decideMeasureAppeal(ctx, f.module, current3.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: f.measureOf(t, current3.ID).Version, Outcome: RequestRejected, Reason: "維持下架"})
+	_, err = decideMeasureAppeal(ctx, f.module, current3.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(7), ExpectedVersion: f.measureOf(t, current3.ID).Version, Outcome: RequestRejected, Reason: "維持下架"})
 	must(t, err)
 	available, err := f.module.GetMatchReview(ctx, high3.Review.ID)
 	must(t, err)
@@ -312,14 +313,14 @@ func TestMatchReviewAppealRootRevokeAndOverdueOpenState(t *testing.T) {
 		t.Fatal("a rejected appeal should restore match-review resolution")
 	}
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: available.ID, ExpectedVersion: available.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: available.ID, ExpectedVersion: available.Version,
 		Decision: MatchReviewConfirm, Category: policy.Spam, Statement: "變更既有申覆措施說明",
 	})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("rejected appeal should freeze changed statement: %v", err)
 	}
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: available.ID, ExpectedVersion: available.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: available.ID, ExpectedVersion: available.Version,
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	must(t, err)
@@ -344,7 +345,7 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 		child, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 		must(t, err)
 		confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
+			Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
 			Decision: MatchReviewConfirm, Category: policy.Spam,
 		})
 		must(t, err)
@@ -353,13 +354,13 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 		}
 		if release {
 			_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-				Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: auto.Review.ID, ExpectedVersion: auto.Review.Version,
+				Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: auto.Review.ID, ExpectedVersion: auto.Review.Version,
 				Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 			})
 		} else {
 			current := f.measureOf(t, auto.Measure.ID)
 			_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test",
-				MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection,
+				MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection,
 				Correction: CorrectionInput{Reason: CorrectionNoViolation},
 			})
 		}
@@ -371,7 +372,7 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 		}
 		if release {
 			_, err := f.resolveMatch(t, ResolveMatchReviewInput{
-				Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
+				Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
 				Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 			})
 			must(t, err)
@@ -386,21 +387,21 @@ func TestRevokeAndReleaseIntermediateMeasuresReopenConfirmedReviewsWithoutDuplic
 			continue
 		}
 		_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
+			Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
 			Decision: MatchReviewConfirm, Category: policy.Spam,
 		})
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("reconfirmed review must reject a duplicate category: %v", err)
 		}
 		_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
+			Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
 			Decision: MatchReviewConfirm, Severity: SeverityHigh,
 		})
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("reconfirmed review must reject a duplicate severity: %v", err)
 		}
 		reconfirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
+			Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version,
 			Decision: MatchReviewConfirm,
 		})
 		must(t, err)
@@ -434,7 +435,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	must(t, err)
 	lowCtx := uitext.WithLocale(context.Background(), uitext.EN)
 	_, err = f.module.ResolveMatchReview(lowCtx, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: low.Review.ID, ExpectedVersion: low.Review.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: low.Review.ID, ExpectedVersion: low.Review.Version,
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	must(t, err)
@@ -448,7 +449,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store2.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate2, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	_, err = f.module.ResolveMatchReview(context.Background(), ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
 		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation}, Note: "人工確認後解除",
 	})
 	must(t, err)
@@ -458,7 +459,7 @@ func TestMatchReviewLocaleCalendarAndReleaseAuditNote(t *testing.T) {
 	closedReview, err := f.module.GetMatchReview(context.Background(), result.Review.ID)
 	must(t, err)
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: closedReview.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: closedReview.Version,
 		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -508,7 +509,7 @@ func TestLowConfidenceConfirmationChecksStoreAndExistingTakedown(t *testing.T) {
 				must(t, err)
 			}
 			_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-				Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
+				Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
 				Decision: MatchReviewConfirm, Category: policy.Spam,
 			})
 			if apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -537,7 +538,7 @@ func TestConcurrentIntermediateRevokeNeverLeavesOpenReviewOnRevokedMeasures(t *t
 			child, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: storeC.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 			must(t, err)
 			confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-				Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
+				Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
 				Decision: MatchReviewConfirm, Category: policy.Spam,
 			})
 			must(t, err)
@@ -556,7 +557,7 @@ func TestConcurrentIntermediateRevokeNeverLeavesOpenReviewOnRevokedMeasures(t *t
 					correction.Reason = CorrectionNoViolation
 				}
 				revokeInputs = append(revokeInputs, RevokeMeasureInput{Action: "test", Correction: correction,
-					MeasureID: id, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: id == root.ID,
+					MeasureID: id, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, RevokeFindings: id == root.ID,
 				})
 			}
 			start := make(chan struct{})
@@ -614,7 +615,7 @@ func TestAcceptedAppealOnIntermediateMeasureReopensConfirmedReview(t *testing.T)
 	child, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: targetStore.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	must(t, err)
@@ -623,7 +624,7 @@ func TestAcceptedAppealOnIntermediateMeasureReopensConfirmedReview(t *testing.T)
 	})
 	must(t, err)
 	_, err = decideMeasureAppeal(context.Background(), f.module, intermediate.Measure.ID, DecideAppealInput{Action: "test", Correction: CorrectionInput{Reason: CorrectionNoViolation},
-		AdminID: 7, ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).Version,
+		AdminID: idfixture.Admin(7), ExpectedVersion: f.measureOf(t, intermediate.Measure.ID).Version,
 		Outcome: RequestAccepted, Reason: "申覆成立",
 	})
 	must(t, err)
@@ -648,7 +649,7 @@ func TestAssessRepostStopsAfterConcurrentSourceRevoke(t *testing.T) {
 	must(t, err)
 	revoked := make(chan error, 1)
 	go func() {
-		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, RevokeFindings: true})
 		revoked <- err
 	}()
 	f.waitForLockWaiters(t, 1)
@@ -684,7 +685,7 @@ func TestResolveMatchReviewReleaseRejectsAssessmentFields(t *testing.T) {
 	result, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: store.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	_, err = f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: result.Review.ID, ExpectedVersion: result.Review.Version,
 		Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation}, Category: policy.Spam,
 	})
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -723,7 +724,7 @@ func TestLowConfidenceMatchReviewFreezesEvidenceAndConfirmReusesIt(t *testing.T)
 		return nil
 	})
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
 		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewConfirm, Category: policy.Spam, SeenSnapshotID: &snapshotID,
 	})
 	must(t, err)
@@ -814,7 +815,7 @@ func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) 
 	}
 	_, released := assess()
 	releasedResult, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: released.Review.ID,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: released.Review.ID,
 		ExpectedVersion: released.Review.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	must(t, err)
@@ -823,14 +824,14 @@ func TestClosedMatchReviewsLeaveTheOpenStatusAndReleaseEmitsEvent(t *testing.T) 
 	}
 	_, confirmed := assess()
 	if _, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: confirmed.Review.ID,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: confirmed.Review.ID,
 		ExpectedVersion: confirmed.Review.Version, Decision: MatchReviewConfirm, Category: policy.Spam,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	root, voided := assess()
 	_, err = f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test",
-		MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true,
+		MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, RevokeFindings: true,
 	})
 	must(t, err)
 	_, open := assess()
@@ -886,7 +887,7 @@ func TestLowConfidenceMatchReviewReleaseReleasesHold(t *testing.T) {
 		t.Fatalf("opened review preservation holds = %v, want [%s]", held, snapshotID)
 	}
 	released, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
 		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	must(t, err)
@@ -923,7 +924,7 @@ func TestHighConfidenceMatchReviewReleasePublishesClosedEvent(t *testing.T) {
 	}
 	closed := recordClosedReviews(t, f)
 	released, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: assessed.Review.ID,
 		ExpectedVersion: assessed.Review.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 	})
 	must(t, err)

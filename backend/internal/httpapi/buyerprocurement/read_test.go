@@ -11,11 +11,12 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestReadAndConversationMethodsReturnNotFoundForAnotherBuyer(t *testing.T) {
 	c := setup(t, &fakeModule{})
-	other := accountID + 1
+	other := accountID + idfixture.Account(1)
 	id := ownedRun.String()
 	calls := map[string]func() error{
 		"GetSnapshot": func() error {
@@ -147,7 +148,7 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 	}
 	m := &fakeModule{search: procurement.CandidateSearch{
 		RequestID: ownedRun, RunID: ownedRun, CandidateSetID: ownedRun, Status: "SUCCEEDED",
-		Candidates: []procurement.Candidate{cand(900, true), cand(901, false)},
+		Candidates: []procurement.Candidate{cand(idfixture.Store(900), true), cand(idfixture.Store(901), false)},
 	}}
 	c := setup(t, m)
 	req := func() *connect.Request[pb.GetCandidateSearchRequest] {
@@ -169,7 +170,7 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 	if second.GetStore().GetName() != "店901" || second.GetSelected() {
 		t.Errorf("第二個候選 = %v", second)
 	}
-	m.search.Candidates = append(m.search.Candidates, cand(404, false))
+	m.search.Candidates = append(m.search.Candidates, cand(idfixture.Store(404), false))
 	if _, err := c.GetCandidateSearch(t.Context(), req()); connect.CodeOf(err) != connect.CodeInternal {
 		t.Errorf("候選的店沒有店家卡片 = %v，要 INTERNAL（搜尋只收曾公開過的店）", err)
 	}

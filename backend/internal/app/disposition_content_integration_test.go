@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -94,7 +95,7 @@ func (f *dispositionFixture) product(accountID, storeID int64) contentkind.Conte
 func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef) moderation.Measure {
 	f.t.Helper()
 	out, err := moderationOf(f.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: withImages(moderationOf(f.m), []moderation.TakedownContent{{ContentRef: ref}})},
 	})
@@ -163,7 +164,7 @@ func (f *dispositionFixture) revoke(root moderation.Measure) error {
 		return err
 	}
 	_, err = moderationOf(f.m).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{Action: "test",
-		MeasureID: root.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection, RevokeFindings: true,
+		MeasureID: root.ID, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: moderation.RevokeAdminCorrection, RevokeFindings: true,
 	})
 	return err
 }

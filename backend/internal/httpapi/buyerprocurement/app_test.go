@@ -25,12 +25,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
-	accountID = int64(7)
-	buyerID   = int64(4242)
-	goodID    = "11111111-1111-4111-8111-111111111111"
+	goodID = "11111111-1111-4111-8111-111111111111"
+)
+
+var (
+	accountID = idfixture.Account(7)
+	buyerID   = idfixture.Buyer(4242)
 )
 
 var ownedRun = uuid.MustParse("22222222-2222-4222-8222-222222222222")
@@ -67,8 +71,8 @@ func (buyerLookup) CurrentBuyerID(_ context.Context, account int64) (int64, erro
 	switch account {
 	case accountID:
 		return buyerID, nil
-	case accountID + 1:
-		return buyerID + 1, nil
+	case accountID + idfixture.Account(1):
+		return buyerID + idfixture.Buyer(1), nil
 	}
 	return 0, errors.New("沒有買家")
 }
@@ -366,7 +370,7 @@ func TestResumeRunMapsNestedAnswerFieldPaths(t *testing.T) {
 
 func TestOtherBuyersGetNotFound(t *testing.T) {
 	c := setup(t, &fakeModule{})
-	other := accountID + 1
+	other := accountID + idfixture.Account(1)
 	_, err := c.CancelRun(t.Context(), as(connect.NewRequest(&pb.CancelRunRequest{RunId: ownedRun.String()}), other))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("CancelRun = %v", err)

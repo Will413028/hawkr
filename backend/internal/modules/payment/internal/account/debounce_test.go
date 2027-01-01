@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestStaleBeforeIsOneDebounceWindowBack(t *testing.T) {
@@ -70,7 +71,7 @@ func TestBusyOutcomeCarriesTheRetryDelay(t *testing.T) {
 func TestSyncUnlessFreshWithoutProviderIsFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	s := New(Deps{DB: &db.DB{}, Audit: adminaudit.New(&db.DB{}, time.Now), Events: events.NewBus(), Jobs: noopJobs{}, Now: time.Now, Logger: slog.Default()})
-	if err := s.SyncUnlessFresh(context.Background(), 1); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if err := s.SyncUnlessFresh(context.Background(), idfixture.Store(1)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("沒有 provider 的重讀是 %v，要 FailedPrecondition", err)
 	}
 }

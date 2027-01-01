@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func measureFixture() moderation.Measure {
@@ -33,10 +34,10 @@ func measureFixture() moderation.Measure {
 	end := at.Add(72 * time.Hour)
 	ground := model.RiskFraud
 	return moderation.Measure{
-		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: 7, StoreID: 11, Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk,
+		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: idfixture.Account(7), StoreID: idfixture.Store(11), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk,
 		RiskGround: &ground, ReviewBy: &end, Status: moderation.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: int64Ptr(7771)}, CreatedAt: at, StartsAt: at,
 		Statement: "商品說明不實", EndsAt: &end, State: moderation.StateActive,
-		Findings: []moderation.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: moderation.SeverityMedium, CreatedByAdminID: 7772, CreatedAt: at}},
+		Findings: []moderation.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: moderation.SeverityMedium, CreatedByAdminID: idfixture.Admin(7772), CreatedAt: at}},
 		Requests: []moderation.MeasureRequest{{
 			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "我沒有",
 			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: int64Ptr(7773)},
@@ -113,9 +114,9 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := measureFixture()
 	m := &kycModule{measure: v, listOut: moderation.MeasurePage{Items: []moderation.Measure{v}, Next: &moderation.MeasureCursor{SortAt: v.CreatedAt, ID: v.ID}}}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	ctx := accountContext(7)
+	ctx := accountContext(idfixture.Account(7))
 	list, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageSize: 5, State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE}))
-	if err != nil || len(list.Msg.GetMeasures()) != 1 || m.listIn.AccountID != 7 || m.listIn.PageSize != 5 || list.Msg.GetNextPageToken() == "" ||
+	if err != nil || len(list.Msg.GetMeasures()) != 1 || m.listIn.AccountID != idfixture.Account(7) || m.listIn.PageSize != 5 || list.Msg.GetNextPageToken() == "" ||
 		m.listIn.State == nil || *m.listIn.State != moderation.StateActive {
 		t.Fatalf("resp=%v err=%v input=%+v", list, err, m.listIn)
 	}
@@ -123,7 +124,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(next)); err != nil || m.listIn.After == nil || m.listIn.After.ID != v.ID {
 		t.Fatalf("err=%v input=%+v", err, m.listIn)
 	}
-	if _, err := h.ListMyMeasures(declared(accountContext(8), "ListMyMeasures"), connect.NewRequest(next)); err == nil {
+	if _, err := h.ListMyMeasures(declared(accountContext(idfixture.Account(8)), "ListMyMeasures"), connect.NewRequest(next)); err == nil {
 		t.Fatal("別的帳號的 page token 被接受")
 	}
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: list.Msg.GetNextPageToken()})); err == nil {
@@ -133,13 +134,13 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: rpc.TokenFor(scope, moderation.MeasureCursor{})})); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
 		t.Fatalf("內容不合法的 page token：err=%v", err)
 	}
-	if _, err := h.GetMyMeasure(declared(ctx, "GetMyMeasure"), connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: v.ID.String()})); err != nil || m.getAccount != 7 || m.getID != v.ID {
+	if _, err := h.GetMyMeasure(declared(ctx, "GetMyMeasure"), connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: v.ID.String()})); err != nil || m.getAccount != idfixture.Account(7) || m.getID != v.ID {
 		t.Fatalf("err=%v account=%d id=%v", err, m.getAccount, m.getID)
 	}
 	if _, err := h.SubmitAppeal(declared(ctx, "SubmitAppeal"), connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: v.ID.String(), Etag: "3", Reason: "我沒有", EvidenceStagedTokens: []string{"t1"}})); err != nil {
 		t.Fatal(err)
 	}
-	if want := (moderation.SubmitAppealInput{AccountID: 7, MeasureID: v.ID, ExpectedVersion: 3, Reason: "我沒有", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.appealIn, want) {
+	if want := (moderation.SubmitAppealInput{AccountID: idfixture.Account(7), MeasureID: v.ID, ExpectedVersion: 3, Reason: "我沒有", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.appealIn, want) {
 		t.Fatalf("input=%+v", m.appealIn)
 	}
 }
@@ -190,14 +191,14 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 
 	m := &kycModule{measure: v}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	if _, err := h.RequestRemediation(declared(accountContext(7), "RequestRemediation"), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Etag: "2", Reason: "已改善", EvidenceStagedTokens: []string{"t1"}})); err != nil {
+	if _, err := h.RequestRemediation(declared(accountContext(idfixture.Account(7)), "RequestRemediation"), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Etag: "2", Reason: "已改善", EvidenceStagedTokens: []string{"t1"}})); err != nil {
 		t.Fatal(err)
 	}
-	if want := (moderation.RequestRemediationInput{AccountID: 7, MeasureID: v.ID, ExpectedVersion: 2, Reason: "已改善", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.remedyIn, want) {
+	if want := (moderation.RequestRemediationInput{AccountID: idfixture.Account(7), MeasureID: v.ID, ExpectedVersion: 2, Reason: "已改善", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.remedyIn, want) {
 		t.Fatalf("input=%+v", m.remedyIn)
 	}
 	m.remedyIn = moderation.RequestRemediationInput{}
-	_, err := h.RequestRemediation(declared(accountContext(7), "RequestRemediation"), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Reason: "x"}))
+	_, err := h.RequestRemediation(declared(accountContext(idfixture.Account(7)), "RequestRemediation"), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput || m.remedyIn.MeasureID != uuid.Nil() {
 		t.Fatalf("沒有 etag：err=%v input=%+v", err, m.remedyIn)
 	}
@@ -206,7 +207,7 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 func TestSubmitAppealRequiresAnEtag(t *testing.T) {
 	m := &kycModule{}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	_, err := h.SubmitAppeal(declared(accountContext(7), "SubmitAppeal"), connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: uuid.NewV7().String(), Reason: "x"}))
+	_, err := h.SubmitAppeal(declared(accountContext(idfixture.Account(7)), "SubmitAppeal"), connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: uuid.NewV7().String(), Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("err=%v", err)
 	}
@@ -227,7 +228,7 @@ func TestMeasureMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 			return err
 		},
 	} {
-		if err := call(accountContext(7)); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if err := call(accountContext(idfixture.Account(7))); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err=%v", name, err)
 		}
 	}

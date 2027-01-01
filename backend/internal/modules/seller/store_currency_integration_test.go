@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestOpeningAStoreSetsItsCurrencyFromTheSellerCountry(t *testing.T) {
@@ -33,10 +34,10 @@ func TestOpeningAStoreSetsItsCurrencyFromTheSellerCountry(t *testing.T) {
 func TestStoreCurrencyOfAnUnknownStoreIsNotFound(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	if _, err := f.module.StoreCurrency(context.Background(), 987654321); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.StoreCurrency(context.Background(), idfixture.Store(987654321)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("error = %v", err)
 	}
-	if _, err := f.module.StoreCurrency(context.Background(), 0); err == nil {
+	if _, err := f.module.StoreCurrency(context.Background(), idfixture.Store(0)); err == nil {
 		t.Fatal("a non-positive store id must be rejected")
 	}
 }
@@ -45,7 +46,7 @@ func TestLockingAnUnknownStoreIsNotFound(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		_, err := f.module.LockStoreAccount(ctx, 987654321)
+		_, err := f.module.LockStoreAccount(ctx, idfixture.Store(987654321))
 		return err
 	})
 	if apperr.KindOf(err) != apperr.KindNotFound {
@@ -78,7 +79,7 @@ func TestStoreFactsCarryTheStoreCurrency(t *testing.T) {
 	if err != nil || facts.Currency != "TWD" {
 		t.Fatalf("StoreFacts = %+v, %v", facts, err)
 	}
-	missing, err := f.module.StoreFacts(ctx, 987654321)
+	missing, err := f.module.StoreFacts(ctx, idfixture.Store(987654321))
 	if err != nil || missing.Exists || missing.Currency != "" {
 		t.Fatalf("missing store facts = %+v, %v", missing, err)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound(t *testing.T) {
@@ -22,7 +23,7 @@ func TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound(t *testing.T) {
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := f.module.FreezeEvidenceSnapshots(ctx, review.EvidenceFreezeInput{
 			CaptureID: captureID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: captureID},
-			AccountID: 1, CapturedAt: f.clock(), Refs: []review.EvidenceRef{{Kind: contentkind.Kind("REVIEW"), ID: uuid.NewV7()}},
+			AccountID: idfixture.Account(1), CapturedAt: f.clock(), Refs: []review.EvidenceRef{{Kind: contentkind.Kind("REVIEW"), ID: uuid.NewV7()}},
 		})
 		return err
 	})
@@ -47,7 +48,7 @@ func TestEvidenceFreezeMissingReplyTargetReturnsCatalogNotFound(t *testing.T) {
 			err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 				_, err := f.module.FreezeEvidenceSnapshots(ctx, review.EvidenceFreezeInput{
 					CaptureID: captureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: captureID},
-					AccountID: 1, CapturedAt: f.clock(), Refs: []review.EvidenceRef{{Kind: contentkind.ReviewReply, ID: id}},
+					AccountID: idfixture.Account(1), CapturedAt: f.clock(), Refs: []review.EvidenceRef{{Kind: contentkind.ReviewReply, ID: id}},
 				})
 				return err
 			})
@@ -66,7 +67,7 @@ func TestEvidenceFreezeInvalidCaptureIsPlainError(t *testing.T) {
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		_, err := f.module.FreezeEvidenceSnapshots(ctx, review.EvidenceFreezeInput{
 			CaptureID: captureID, Holder: preservation.Holder{Kind: "OTHER", ID: captureID},
-			AccountID: 1, CapturedAt: f.clock(), Refs: []review.EvidenceRef{{Kind: contentkind.Kind("REVIEW"), ID: uuid.NewV7()}},
+			AccountID: idfixture.Account(1), CapturedAt: f.clock(), Refs: []review.EvidenceRef{{Kind: contentkind.Kind("REVIEW"), ID: uuid.NewV7()}},
 		})
 		return err
 	})

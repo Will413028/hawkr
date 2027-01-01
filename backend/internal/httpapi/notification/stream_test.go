@@ -22,12 +22,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const (
-	account      = int64(7)
-	noStoreAcct  = int64(8)
-	storeIDOfAcc = int64(77)
+var (
+	account      = idfixture.Account(7)
+	noStoreAcct  = idfixture.Account(8)
+	storeIDOfAcc = idfixture.Store(77)
 )
 
 type stores struct{}
@@ -200,7 +201,7 @@ func TestWatchBuyerAudienceSubscribesWithoutAStore(t *testing.T) {
 	}
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
-	if fs.params[0].StoreID != 0 || fs.params[0].Audience != notification.AudienceBuyer {
+	if fs.params[0].StoreID != idfixture.Store(0) || fs.params[0].Audience != notification.AudienceBuyer {
 		t.Errorf("訂閱條件 = %+v", fs.params[0])
 	}
 }

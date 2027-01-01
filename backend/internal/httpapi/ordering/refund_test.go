@@ -14,6 +14,7 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const refundRequestID = "7d2b9c3e-1f4a-4c8b-9a6d-5e0f1b2c3d4e"
@@ -49,7 +50,7 @@ func TestDelegatedRefundRefundsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.in.StoreID != 900 || m.in.Actor == nil || m.in.Amount != 30 {
+	if m.in.StoreID != idfixture.Store(900) || m.in.Actor == nil || m.in.Amount != 30 {
 		t.Fatalf("refund input = %+v", m.in)
 	}
 	if len(f.acting.accounts) != 0 {
@@ -69,19 +70,19 @@ func TestDelegatedRefundRefundsOnceAsTheDelegateAndReplaysTheFirstResponse(t *te
 
 func TestOwnerRefundReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 	f, m := refundingFixture(t)
-	first, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(5)), connect.NewRequest(refundRequest()))
+	first, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(refundRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(5)), connect.NewRequest(refundRequest()))
+	again, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(refundRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.count != 1 || m.in.Actor != nil || m.in.StoreID != 700 || !proto.Equal(first.Msg, again.Msg) {
+	if m.count != 1 || m.in.Actor != nil || m.in.StoreID != idfixture.Store(700) || !proto.Equal(first.Msg, again.Msg) {
 		t.Fatalf("refunded %d times, input %+v", m.count, m.in)
 	}
 	key := f.app.idem.(*fakeIdem).keys[0]
-	if key.StoreID != 700 || key.Method != orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure || key.RequestID.String() != refundRequestID {
+	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure || key.RequestID.String() != refundRequestID {
 		t.Fatalf("key = %+v", key)
 	}
 	if len(f.delegated.writes)+len(f.delegated.replays)+len(f.delegated.failures) != 0 {
@@ -93,7 +94,7 @@ func TestRefundNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 	f, m := refundingFixture(t)
 	msg := refundRequest()
 	msg.RequestId = ""
-	_, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(5)), connect.NewRequest(msg))
+	_, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(msg))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("owner = %v", err)
 	}

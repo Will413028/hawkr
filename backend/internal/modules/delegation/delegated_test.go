@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recorder struct {
@@ -42,7 +43,7 @@ func (s fixedSeller) Store(context.Context, int64) (seller.Store, error) { retur
 
 func storeIn(status seller.Status) seller.Store {
 	var st seller.Store
-	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = 5, 12, "梨山盛花園", status, seller.NoSanctions()
+	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = idfixture.Store(5), idfixture.Account(12), "梨山盛花園", status, seller.NoSanctions()
 	st.Conditions = seller.Conditions{
 		Derived: true, Active: status != seller.Closed, NotClosing: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
@@ -69,7 +70,7 @@ var testSessionID = uuid.MustParse("0196a2b0-0000-7000-8000-000000000007")
 
 func caller(status DelegationStatus, m DelegatedMethod, caps ...Capability) DelegatedCaller {
 	return DelegatedCaller{
-		Session: DelegationSession{ID: testSessionID, Status: status, Capabilities: caps, Target: DelegationTarget{StoreID: 5}},
+		Session: DelegationSession{ID: testSessionID, Status: status, Capabilities: caps, Target: DelegationTarget{StoreID: idfixture.Store(5)}},
 		Method:  m, CorrelationID: "trace-1", UserAgent: "ua",
 	}
 }
@@ -150,7 +151,7 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	rec := &recorder{}
 	read := false
 	if err := runDelegatedRead(newTestModule(rec, fixedSeller{store: openStore()}), t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead), "post-9",
-		func(_ context.Context, st seller.Store) error { read = st.StoreID == 5; return nil }); err != nil || !read || len(rec.got) != 0 {
+		func(_ context.Context, st seller.Store) error { read = st.StoreID == idfixture.Store(5); return nil }); err != nil || !read || len(rec.got) != 0 {
 		t.Fatalf("成功的讀取：err=%v 讀到店家=%v FAILED 紀錄=%d，預期成功、拿到 session 的店家、沒有失敗紀錄", err, read, len(rec.got))
 	}
 	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditPostRead || rec.recorded[0].RequestID != "trace-1" || rec.recorded[0].ResourceID != "post-9" {
@@ -257,11 +258,11 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 			called = true
 			rec.ran = true
 			a := actor
-			if a == nil || a.SessionID != testSessionID || a.StoreID != 5 || a.RequestID != op.String() ||
+			if a == nil || a.SessionID != testSessionID || a.StoreID != idfixture.Store(5) || a.RequestID != op.String() ||
 				a.AuditID != id || a.ResourceVersionBefore == nil || *a.ResourceVersionBefore != 3 {
 				t.Errorf("明確傳給 do 的代行者 = %+v", a)
 			}
-			if st.StoreID != 5 {
+			if st.StoreID != idfixture.Store(5) {
 				t.Errorf("交給 do 的店家 = %d", st.StoreID)
 			}
 			return nil
@@ -344,10 +345,14 @@ func (r *ctxRecorder) RecordFailure(ctx context.Context, _ model.FailureAuditInp
 func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 	boom := errors.New("cancel failed")
 	for name, trigger := range map[string]func(*Module) error{
-		"StoreSuspended": func(m *Module) error { return m.OnStoreSuspended(t.Context(), seller.StoreSuspended{StoreID: 5}) },
-		"StoreClosed":    func(m *Module) error { return m.OnStoreClosed(t.Context(), seller.StoreClosed{StoreID: 5}) },
+		"StoreSuspended": func(m *Module) error {
+			return m.OnStoreSuspended(t.Context(), seller.StoreSuspended{StoreID: idfixture.Store(5)})
+		},
+		"StoreClosed": func(m *Module) error {
+			return m.OnStoreClosed(t.Context(), seller.StoreClosed{StoreID: idfixture.Store(5)})
+		},
 		"StoreClosing": func(m *Module) error {
-			return m.OnStoreClosing(t.Context(), seller.StoreClosing{StoreID: 5})
+			return m.OnStoreClosing(t.Context(), seller.StoreClosing{StoreID: idfixture.Store(5)})
 		},
 	} {
 		var got int64
@@ -398,9 +403,9 @@ func TestFailureReasonOfClassifiesTheCause(t *testing.T) {
 func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *testing.T) {
 	post := uuid.New()
 	actor := &delegatedactor.Actor{
-		SessionID: testSessionID, StoreID: 5, RequestID: uuid.New().String(),
+		SessionID: testSessionID, StoreID: idfixture.Store(5), RequestID: uuid.New().String(),
 	}
-	w := social.PostWritten{PostID: post, StoreID: 5, Preview: "  預覽  ", Version: 4, Actor: actor}
+	w := social.PostWritten{PostID: post, StoreID: idfixture.Store(5), Preview: "  預覽  ", Version: 4, Actor: actor}
 	m := func(rec *recorder, st seller.Store) *Module {
 		return &Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: st}, audit: rec}
 	}
@@ -461,7 +466,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 			}
 
 			wrongStore := w
-			wrongStore.StoreID = 6
+			wrongStore.StoreID = idfixture.Store(6)
 			rec = &recorder{}
 			if err := tc.call(m(rec, openStore()), t.Context(), wrongStore); err == nil || len(rec.recorded) != 0 {
 				t.Errorf("店家不一致：err=%v 稽核=%d", err, len(rec.recorded))
@@ -505,7 +510,7 @@ func TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit(t *testing.T) {
 	if err := m.AuthorizeDelegated(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
-	if err := runDelegatedRead(m, t.Context(), c, "", func(_ context.Context, st seller.Store) error { ran = st.StoreID == 5; return nil }); err != nil || !ran {
+	if err := runDelegatedRead(m, t.Context(), c, "", func(_ context.Context, st seller.Store) error { ran = st.StoreID == idfixture.Store(5); return nil }); err != nil || !ran {
 		t.Fatalf("有能力的上傳：err=%v 執行=%v", err, ran)
 	}
 	if len(rec.got) != 0 || len(rec.recorded) != 0 {
@@ -538,7 +543,7 @@ func TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot(t *testing.T) {
 
 func TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession(t *testing.T) {
 	for _, ref := range []string{"7", "2701445588392001", "", "{" + testSessionID.String() + "}"} {
-		allowed, err := (&Module{logger: slog.New(slog.DiscardHandler)}).mayPublish(t.Context(), ref, 5)
+		allowed, err := (&Module{logger: slog.New(slog.DiscardHandler)}).mayPublish(t.Context(), ref, idfixture.Store(5))
 		if allowed || err != nil {
 			t.Errorf("%q：allowed=%v err=%v，預期排程授權失效", ref, allowed, err)
 		}
@@ -546,8 +551,8 @@ func TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession(t *testi
 }
 
 func TestOrderShippedLeavesOneAuditRowForADelegateAndNoneForTheOwner(t *testing.T) {
-	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: 1, StoreID: 5, RequestID: uuid.New().String()}
-	shipped := ordering.OrderShipped{OrderNo: "O1", StoreID: 5, TrackingNo: "TRK1", Actor: actor}
+	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: idfixture.Admin(1), StoreID: idfixture.Store(5), RequestID: uuid.New().String()}
+	shipped := ordering.OrderShipped{OrderNo: "O1", StoreID: idfixture.Store(5), TrackingNo: "TRK1", Actor: actor}
 	rec := &recorder{}
 	m := newTestModule(rec, fixedSeller{store: openStore()})
 	if err := m.OnOrderShipped(t.Context(), shipped); err != nil {
@@ -569,7 +574,7 @@ func TestOrderShippedLeavesOneAuditRowForADelegateAndNoneForTheOwner(t *testing.
 	}
 
 	other := shipped
-	other.StoreID = 6
+	other.StoreID = idfixture.Store(6)
 	rec = &recorder{}
 	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnOrderShipped(t.Context(), other); err == nil || len(rec.recorded) != 0 {
 		t.Fatalf("another store: %v, %d rows", err, len(rec.recorded))
@@ -577,8 +582,8 @@ func TestOrderShippedLeavesOneAuditRowForADelegateAndNoneForTheOwner(t *testing.
 }
 
 func TestOrderCancelledLeavesOneAuditRowWithTheReasonForADelegateAndNoneForTheOwner(t *testing.T) {
-	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: 1, StoreID: 5, RequestID: uuid.New().String()}
-	cancelled := ordering.OrderCancelled{OrderNo: "O1", StoreID: 5, BuyerID: 9, Remark: "缺貨", RefundAmount: 660, Actor: actor}
+	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: idfixture.Admin(1), StoreID: idfixture.Store(5), RequestID: uuid.New().String()}
+	cancelled := ordering.OrderCancelled{OrderNo: "O1", StoreID: idfixture.Store(5), BuyerID: idfixture.Buyer(9), Remark: "缺貨", RefundAmount: 660, Actor: actor}
 	rec := &recorder{}
 	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnOrderCancelled(t.Context(), cancelled); err != nil {
 		t.Fatal(err)
@@ -600,8 +605,8 @@ func TestOrderCancelledLeavesOneAuditRowWithTheReasonForADelegateAndNoneForTheOw
 }
 
 func TestSellerRefundLeavesOneAuditRowWithTheReasonAndAmountForADelegateAndNoneForTheOwner(t *testing.T) {
-	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: 1, StoreID: 5, RequestID: uuid.New().String()}
-	refunded := ordering.SellerRefundIssued{AfterSaleFacts: ordering.AfterSaleFacts{OrderNo: "O1", StoreID: 5, BuyerID: 9, Reason: "少寄", Amount: 660}, Actor: actor}
+	actor := &delegatedactor.Actor{SessionID: testSessionID, AdminID: idfixture.Admin(1), StoreID: idfixture.Store(5), RequestID: uuid.New().String()}
+	refunded := ordering.SellerRefundIssued{AfterSaleFacts: ordering.AfterSaleFacts{OrderNo: "O1", StoreID: idfixture.Store(5), BuyerID: idfixture.Buyer(9), Reason: "少寄", Amount: 660}, Actor: actor}
 	rec := &recorder{}
 	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnSellerRefundIssued(t.Context(), refunded); err != nil {
 		t.Fatal(err)

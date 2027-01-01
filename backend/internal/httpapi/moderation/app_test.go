@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeReports struct {
@@ -195,7 +196,7 @@ func TestModerationAppRequiresALogin(t *testing.T) {
 			t.Errorf("%s 未登入回 %d，預期 401", name, resp.StatusCode)
 		}
 	}
-	if len(e.r.in) != 0 || e.r.gotBuyer != 0 {
+	if len(e.r.in) != 0 || e.r.gotBuyer != idfixture.Buyer(0) {
 		t.Fatalf("未登入不該到模組：%v", e.r.in)
 	}
 }
@@ -228,7 +229,7 @@ func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsNoCaseID(t *testi
 		t.Fatalf("模組呼叫 %d 次", len(r.in))
 	}
 	in := r.in[0]
-	if in.ReporterBuyerID != 7 || in.Target != (moderation.Target{Kind: moderation.TargetComment, ContentID: commentID}) || in.Category != policy.Spam || in.Description != "廣告" || in.RequestID == nil || *in.RequestID != rid {
+	if in.ReporterBuyerID != idfixture.Buyer(7) || in.Target != (moderation.Target{Kind: moderation.TargetComment, ContentID: commentID}) || in.Category != policy.Spam || in.Description != "廣告" || in.RequestID == nil || *in.RequestID != rid {
 		t.Fatalf("送給模組的輸入：%+v", in)
 	}
 	if resp.Msg.GetReportId() != reportID.String() || !resp.Msg.GetCreateTime().AsTime().Equal(at) {
@@ -273,7 +274,7 @@ func TestSubmitReportBuyerTargetUsesTheIntegerID(t *testing.T) {
 		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_BUYER, Id: "42"},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT,
 	}))
-	if err != nil || len(r.in) != 1 || r.in[0].Target != (moderation.Target{Kind: moderation.TargetBuyer, BuyerID: 42}) || r.in[0].RequestID != nil {
+	if err != nil || len(r.in) != 1 || r.in[0].Target != (moderation.Target{Kind: moderation.TargetBuyer, BuyerID: idfixture.Buyer(42)}) || r.in[0].RequestID != nil {
 		t.Fatalf("買家對象：%v %+v", err, r.in)
 	}
 }
@@ -304,7 +305,7 @@ func TestListMyReportsMapsItemsAndPages(t *testing.T) {
 	r := &fakeReports{page: moderation.ReportPage{
 		Items: []moderation.ReportItem{
 			{Report: moderation.Report{ID: id1, Category: policy.Spam, Description: "廣告", CreatedAt: at, Outcome: moderation.OutcomeViolation}, Target: moderation.Target{Kind: moderation.TargetPost, ContentID: target}, ClosedAt: &closed},
-			{Report: moderation.Report{ID: id2, Category: policy.Harassment, CreatedAt: at.Add(-time.Minute), Outcome: moderation.OutcomeNone}, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: 9}},
+			{Report: moderation.Report{ID: id2, Category: policy.Harassment, CreatedAt: at.Add(-time.Minute), Outcome: moderation.OutcomeNone}, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: idfixture.Buyer(9)}},
 		},
 		Next: &moderation.ReportCursor{CreatedAt: at.Add(-time.Minute), ID: id2},
 	}}
@@ -326,7 +327,7 @@ func TestListMyReportsMapsItemsAndPages(t *testing.T) {
 	if b.GetTarget().GetKind() != commonpb.SubjectKind_SUBJECT_KIND_BUYER || b.GetTarget().GetId() != "9" || b.Outcome != nil || b.ResolveTime != nil {
 		t.Fatalf("第二筆：%v", b)
 	}
-	if r.gotBuyer != 7 || r.gotSize != 5 || resp.Msg.GetNextPageToken() == "" {
+	if r.gotBuyer != idfixture.Buyer(7) || r.gotSize != 5 || resp.Msg.GetNextPageToken() == "" {
 		t.Fatalf("要以呼叫者的買家身分讀、帶頁大小與下一頁 token：%d %d %q", r.gotBuyer, r.gotSize, resp.Msg.GetNextPageToken())
 	}
 	if _, err := e.client.ListMyReports(context.Background(), signedIn(&pb.ListMyReportsRequest{PageToken: resp.Msg.GetNextPageToken()})); err != nil || r.gotAfter == nil || r.gotAfter.ID != id2 {
@@ -377,7 +378,7 @@ func TestReviewAndChatMessageTargetsAreContentIDs(t *testing.T) {
 		commonpb.SubjectKind_SUBJECT_KIND_REVIEW_REPLY: moderation.TargetReviewReply,
 	} {
 		got, err := target(&pb.ReportTarget{Kind: kind, Id: id.String()})
-		if err != nil || got.Kind != want || got.ContentID != id || got.BuyerID != 0 {
+		if err != nil || got.Kind != want || got.ContentID != id || got.BuyerID != idfixture.Buyer(0) {
 			t.Errorf("%v：%+v %v", kind, got, err)
 		}
 		if back := targetPB(got); back.GetKind() != kind || back.GetId() != id.String() {
@@ -397,7 +398,7 @@ func TestSubmitReportCountsTheAccountQuotasOfSubmitReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := r.in[0]
-	if in.Target != (moderation.Target{Kind: moderation.TargetStore, StoreID: 12}) || in.OrderNo != "A1" || !slices.Equal(in.EvidenceTokens, []string{"t1"}) || in.ReporterBuyerID != 7 {
+	if in.Target != (moderation.Target{Kind: moderation.TargetStore, StoreID: idfixture.Store(12)}) || in.OrderNo != "A1" || !slices.Equal(in.EvidenceTokens, []string{"t1"}) || in.ReporterBuyerID != idfixture.Buyer(7) {
 		t.Fatalf("送給模組的輸入：%+v", in)
 	}
 	want := []rpc.Limit{{Quota: 5, Window: 10 * time.Minute}, {Quota: 10, Window: time.Hour}}
@@ -493,7 +494,7 @@ func TestAddReportSupplementSendsTheReportsTargetAndCountsTheQuota(t *testing.T)
 		t.Fatal(err)
 	}
 	in := r.in[0]
-	if in.ReportID == nil || *in.ReportID != reportID || in.Target.ContentID != product || in.Target.Kind != moderation.TargetProduct || in.ReporterBuyerID != 7 || in.Category != policy.Spam || *in.RequestID != rid {
+	if in.ReportID == nil || *in.ReportID != reportID || in.Target.ContentID != product || in.Target.Kind != moderation.TargetProduct || in.ReporterBuyerID != idfixture.Buyer(7) || in.Category != policy.Spam || *in.RequestID != rid {
 		t.Fatalf("送給模組的輸入：%+v", in)
 	}
 	got := resp.Msg.GetSubmissions()

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func endedStates(events []MeasureEnded) []SuspensionAfter {
@@ -60,7 +61,7 @@ func TestEndingTwoSuspensionsAtOnceSaysContinuesOnlyOnce(t *testing.T) {
 	errs := make([]error, len(measures))
 	for i, m := range measures {
 		wg.Go(func() {
-			_, errs[i] = f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: m.Version})
+			_, errs[i] = f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(9), ExpectedVersion: m.Version})
 		})
 	}
 	wg.Wait()
@@ -179,7 +180,7 @@ func TestAnAcceptedRequestSaysWhetherTheStoreIsStillSuspended(t *testing.T) {
 	f.appeal(t, accountID, f.measureOf(t, first.ID), "沒有這回事")
 	f.decideAppeal(t, first.ID, RequestAccepted, "查證屬實")
 	f.remediate(t, accountID, second.ID, "已補正", "proof.png")
-	_, err := f.decideRemediation(second.ID, 9, RequestAccepted, "同意")
+	_, err := f.decideRemediation(second.ID, idfixture.Admin(9), RequestAccepted, "同意")
 	must(t, err)
 	got := decided.all()
 	if len(got) != 2 || got[0].Suspension != SuspensionContinues || got[1].Suspension != SuspensionLifted {

@@ -4,6 +4,7 @@ package ordering
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"testing"
 	"uuid"
 )
@@ -28,7 +29,7 @@ func TestTerminatedStoreCancelsPaidUnshippedOrdersAndLeavesShippedOnes(t *testin
 			return f.ordering.CancelTerminatedStoreOrder(ctx, store, paid.ID)
 		})
 	}
-	if err := cancel(storeID + 1); err != nil {
+	if err := cancel(storeID + idfixture.Store(1)); err != nil {
 		t.Fatal(err)
 	}
 	if f.orderStatus(t, paid.No) != string(StatusPaid) {

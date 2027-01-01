@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/block"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -111,9 +112,9 @@ func TestAnErasableBuyerQueuesTheClearingOfThatBuyersBlocks(t *testing.T) {
 	f := setup(t)
 	f.resetJobs(t)
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
-		return f.module.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: 31, AccountID: 99})
+		return f.module.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: idfixture.Buyer(31), AccountID: idfixture.Account(99)})
 	}))
-	if len(f.jobs.args) != 1 || f.jobs.args[0] != (block.ClearArgs{BuyerID: 31}) || f.riverJobs(t) != 0 {
+	if len(f.jobs.args) != 1 || f.jobs.args[0] != (block.ClearArgs{BuyerID: idfixture.Buyer(31)}) || f.riverJobs(t) != 0 {
 		t.Fatalf("jobs=%+v river=%d", f.jobs.args, f.riverJobs(t))
 	}
 }

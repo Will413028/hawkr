@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type ownDocModule struct {
@@ -43,7 +44,7 @@ func TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking(t *tes
 	for name, c := range map[string]struct {
 		ctx  context.Context
 		want int
-	}{"visitor": {context.Background(), 401}, "admin": {adminCtx(42), 403}} {
+	}{"visitor": {context.Background(), 401}, "admin": {adminCtx(idfixture.Admin(42)), 403}} {
 		m := &ownDocModule{}
 		rec := serveOwnDocument(m, slog.New(slog.DiscardHandler), c.ctx, "/api/files/seller/kyc/0")
 		if rec.Code != c.want || m.calls != 0 || rec.Header().Get("Cache-Control") != "private, no-store" {
@@ -58,7 +59,7 @@ func TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking(t *tes
 	}
 	m := &ownDocModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("IMG")), ContentType: "image/png"}}
 	rec := serveOwnDocument(m, slog.New(slog.DiscardHandler), customer, "/api/files/seller/kyc/3")
-	if rec.Code != 200 || rec.Body.String() != "IMG" || m.in.AccountID != 5 || m.in.Position != 3 {
+	if rec.Code != 200 || rec.Body.String() != "IMG" || m.in.AccountID != idfixture.Account(5) || m.in.Position != 3 {
 		t.Fatalf("code=%d in=%+v", rec.Code, m.in)
 	}
 	if h := rec.Header(); h.Get("Content-Type") != "image/png" || h.Get("Cache-Control") != "private, no-store" || h.Get("X-Content-Type-Options") != "nosniff" {

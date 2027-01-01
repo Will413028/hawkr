@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type orderEnv struct {
@@ -309,7 +310,7 @@ func TestADelegateCancellationTellsTheStoreOwnerOnceAndAnOwnerCancellationDoesNo
 	}
 	delegated := e.cancelled(&checkout, "OB", ordering.CancelReasonSellerCancelled, []string{"OB"}, nil)
 	delegated.Role, delegated.Paid, delegated.Remark, delegated.RefundAmount = ordering.RoleSeller, true, "缺貨", 660
-	delegated.Actor = &delegatedactor.Actor{AdminID: 1, StoreID: e.storeID}
+	delegated.Actor = &delegatedactor.Actor{AdminID: idfixture.Admin(1), StoreID: e.storeID}
 	emit(t, e.fixture, delegated)
 	emit(t, e.fixture, delegated)
 	if got := e.sellerRows(t); !slices.Equal(got, []string{"order_cancelled_by_delegate_seller"}) {

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recorder struct {
@@ -59,7 +60,7 @@ func TestMeasureRequestReadsUseAuthorPartialIndexes(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	adminID := int64(7)
+	adminID := idfixture.Admin(7)
 	cause := "CONTENT_MATCH"
 	requestID := uuid.NewV7()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -161,12 +162,12 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 
 	rec := &recorder{inner: f.db.Conn(ctx)}
 	q := store.New(rec)
-	ids, err := measure.ActiveMeasureIDs(ctx, q, 0, f.now)
+	ids, err := measure.ActiveMeasureIDs(ctx, q, idfixture.Account(0), f.now)
 	must(t, err)
 	if len(ids) != timed+open {
 		t.Fatalf("生效中的措施 %d 筆，預期 %d", len(ids), timed+open)
 	}
-	scheduled, err := measure.ScheduledMeasureIDs(ctx, q, 0, f.now)
+	scheduled, err := measure.ScheduledMeasureIDs(ctx, q, idfixture.Account(0), f.now)
 	must(t, err)
 	for _, state := range []string{"ACTIVE", "ENDED"} {
 		_, err = q.AdminMeasures(ctx, store.AdminMeasuresParams{State: &state, ActiveIds: ids, ScheduledIds: scheduled, PageSize: 21})
@@ -313,7 +314,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 		slices.Sort(out)
 		return out
 	}
-	activeIDs, err := measure.ActiveMeasureIDs(ctx, q, 0, now)
+	activeIDs, err := measure.ActiveMeasureIDs(ctx, q, idfixture.Account(0), now)
 	must(t, err)
 	active := map[string]bool{}
 	for _, id := range activeIDs {

@@ -13,6 +13,7 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type noOrders struct{}
@@ -30,7 +31,7 @@ func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！")), Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
-	const buyerID = int64(4242)
+	var buyerID = idfixture.Buyer(4242)
 	ref, err := m.SubmitTurn(context.Background(), SubmitTurnInput{BuyerID: buyerID, Topic: TopicChat, Message: "嗨"})
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +73,7 @@ func TestSubmitTurnRefusesAnOuterTransaction(t *testing.T) {
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
 	err := d.InTx(context.Background(), func(ctx context.Context) error {
-		_, err := m.SubmitTurn(ctx, SubmitTurnInput{BuyerID: 1, Topic: TopicChat, Message: "嗨"})
+		_, err := m.SubmitTurn(ctx, SubmitTurnInput{BuyerID: idfixture.Buyer(1), Topic: TopicChat, Message: "嗨"})
 		return err
 	})
 	if !errors.Is(err, ErrOuterTx) {

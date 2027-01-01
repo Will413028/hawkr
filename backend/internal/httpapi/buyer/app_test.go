@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func usd(minor int64) *moneypb.Money {
@@ -55,7 +56,7 @@ type lookupModule struct {
 
 func (m lookupModule) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
 	*m.calls++
-	if accountID != 1 {
+	if accountID != idfixture.Account(1) {
 		return 0, errors.New("wrong account")
 	}
 	return m.id, m.err
@@ -69,10 +70,10 @@ type profileModule struct {
 
 func (m profileModule) Profile(_ context.Context, accountID int64) (model.Profile, error) {
 	*m.calls++
-	if accountID != 1 {
+	if accountID != idfixture.Account(1) {
 		return model.Profile{}, errors.New("wrong account")
 	}
-	return model.Profile{BuyerID: 5007, AccountID: 1, DisplayName: "買家甲", Version: 3}, m.err
+	return model.Profile{BuyerID: idfixture.Buyer(5007), AccountID: idfixture.Account(1), DisplayName: "買家甲", Version: 3}, m.err
 }
 
 func (m profileModule) CurrentBuyerID(context.Context, int64) (int64, error) {
@@ -196,10 +197,10 @@ func TestProductCardsRestockSubscribed(t *testing.T) {
 	}
 	h := mustApp(t, fakeModule{}, images, Ports{
 		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
-		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: 3, MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
+		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
-	cards, err := h.productCards(context.Background(), 1, []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
+	cards, err := h.productCards(context.Background(), idfixture.Buyer(1), []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,10 +219,10 @@ func TestProductCardsOfAProductTheBuyerCannotViewCarryOnlyTheIDAndVisible(t *tes
 	}
 	h := mustApp(t, fakeModule{}, images, Ports{
 		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
-		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: 3, MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
+		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
-	cards, err := h.productCards(context.Background(), 1, []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
+	cards, err := h.productCards(context.Background(), idfixture.Buyer(1), []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +254,7 @@ func TestEnumMappings(t *testing.T) {
 
 func TestBuyerServiceRequiredRequests(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
-	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1, Version: 1}}, rpc.Images{}, Ports{})
+	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1), Version: 1}}, rpc.Images{}, Ports{})
 	for _, call := range []func() error{
 		func() error {
 			_, err := h.GetAddress(declared(ctx, "GetAddress"), connect.NewRequest(&pb.GetAddressRequest{}))
@@ -291,7 +292,7 @@ func TestBuyerServiceRequiredRequests(t *testing.T) {
 
 func TestUpdateProfileAvatarTokenInMaskValidation(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
-	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1, Version: 1}}, rpc.Images{}, Ports{})
+	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1), Version: 1}}, rpc.Images{}, Ports{})
 	_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{
 		Profile: &pb.Profile{
 			Etag:              rpc.Etag(1),
@@ -325,7 +326,7 @@ func (m *updateRecorderModule) UpdateProfile(_ context.Context, in model.UpdateP
 
 func TestUpdateProfileWildcardMaskWithoutAvatarToken(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
-	m := &updateRecorderModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1, Version: 1}}}
+	m := &updateRecorderModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1), Version: 1}}}
 	h := mustApp(t, m, rpc.Images{}, Ports{})
 	_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{
 		Profile: &pb.Profile{
@@ -347,11 +348,11 @@ func TestUpdateProfileWildcardMaskWithoutAvatarToken(t *testing.T) {
 
 func TestToProfileGenderIsSetOnlyWhenStored(t *testing.T) {
 	h := mustApp(t, fakeModule{}, rpc.Images{}, Ports{})
-	if got := h.toProfile(model.Profile{BuyerID: 7}); got.Gender != nil {
+	if got := h.toProfile(model.Profile{BuyerID: idfixture.Buyer(7)}); got.Gender != nil {
 		t.Fatalf("no stored gender must leave the field unset, got %v", got.Gender)
 	}
 	female := model.Female
-	got := h.toProfile(model.Profile{BuyerID: 7, Gender: &female})
+	got := h.toProfile(model.Profile{BuyerID: idfixture.Buyer(7), Gender: &female})
 	if got.Gender == nil || *got.Gender != pb.Gender_GENDER_FEMALE {
 		t.Fatalf("stored FEMALE must read back as FEMALE, got %v", got.Gender)
 	}
@@ -362,7 +363,7 @@ func TestUpdateProfileGender(t *testing.T) {
 	other := pb.Gender_GENDER_OTHER
 	unspecified := pb.Gender_GENDER_UNSPECIFIED
 	run := func(msg *pb.Profile, paths []string) (*updateRecorderModule, error) {
-		m := &updateRecorderModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1, Version: 1}}}
+		m := &updateRecorderModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1), Version: 1}}}
 		h := mustApp(t, m, rpc.Images{}, Ports{})
 		msg.Etag = rpc.Etag(1)
 		req := &pb.UpdateProfileRequest{Profile: msg}
@@ -437,7 +438,7 @@ func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	if _, err := h.RecordVisit(declared(ctx, "RecordVisit"), connect.NewRequest(&pb.RecordVisitRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 1 || calls[0] != (visitCall{5007, product9}) {
+	if len(calls) != 1 || calls[0] != (visitCall{idfixture.Buyer(5007), product9}) {
 		t.Fatalf("RecordVisit calls=%v", calls)
 	}
 }
@@ -460,7 +461,7 @@ func (addressPageModule) PageAddresses(context.Context, model.AddressListInput) 
 
 func TestListAddressesReturnsTheEnabledRegions(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
-	h := mustApp(t, addressPageModule{fakeModule{profile: model.Profile{BuyerID: 5007}}}, rpc.Images{}, Ports{})
+	h := mustApp(t, addressPageModule{fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(5007)}}}, rpc.Images{}, Ports{})
 	resp, err := h.ListAddresses(declared(ctx, "ListAddresses"), connect.NewRequest(&pb.ListAddressesRequest{}))
 	if err != nil || !slices.Equal(resp.Msg.GetEnabledRegionCodes(), []string{"TW"}) {
 		t.Fatalf("enabled regions = %v err=%v", resp.Msg.GetEnabledRegionCodes(), err)

@@ -25,6 +25,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeRegistry struct {
@@ -379,7 +380,7 @@ func TestAdminViewShowsTheLatestCompletedCheckAndRequerySupersedesAPendingOne(t 
 	_, _, sub := f.companySubmission(t, nil)
 	first := f.checkIDs(t, sub.ID)[0]
 	before := f.jobs.count("seller.kyc_registry_check")
-	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}))
+	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}))
 	ids := f.checkIDs(t, sub.ID)
 	if len(ids) != 2 || f.jobs.count("seller.kyc_registry_check") != before+1 {
 		t.Fatalf("checks=%v jobs=%d", ids, f.jobs.count("seller.kyc_registry_check"))
@@ -422,7 +423,7 @@ func TestASupersededCheckCannotWriteItsResult(t *testing.T) {
 	slow.Name = "舊查詢的名稱有限公司"
 	f.registry.reply(slow, true, nil)
 	f.registry.onLookup = func() {
-		if err := f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}); err != nil {
+		if err := f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}); err != nil {
 			t.Error(err)
 		}
 	}
@@ -474,7 +475,7 @@ func TestChecksAreBoundToTheSubmissionRound(t *testing.T) {
 	ctx := context.Background()
 	accountID, _, sub := f.companySubmission(t, nil)
 	for range 2 {
-		must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}))
+		must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}))
 	}
 	rounds := func() []int64 {
 		rows, err := f.db.Conn(ctx).Query(ctx, "SELECT submission_seq FROM seller.kyc_registration_checks WHERE application_id=$1 ORDER BY seq", sub.ID)
@@ -507,7 +508,7 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	requery := func(id uuid.UUID) error {
-		return f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: id, AdminID: 7})
+		return f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: id, AdminID: idfixture.Admin(7)})
 	}
 	_, _, individual := f.submitted(t)
 	if err := requery(individual.ID); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -532,7 +533,7 @@ func TestRequeryRegistrationRules(t *testing.T) {
 	var kind string
 	var admin int64
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT request_kind, requested_by_admin_id FROM seller.kyc_registration_checks WHERE seq=2 AND application_id=$1", sub.ID).Scan(&kind, &admin))
-	if kind != "ADMIN_REQUERY" || admin != 7 {
+	if kind != "ADMIN_REQUERY" || admin != idfixture.Admin(7) {
 		t.Fatalf("kind=%s admin=%d", kind, admin)
 	}
 	must(t, requery(sub.ID))
@@ -544,7 +545,7 @@ func TestRequeryRegistrationRules(t *testing.T) {
 		t.Fatalf("沒有管理員：%v", err)
 	}
 	view := f.adminView(t, sub.ID)
-	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: 9})
+	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: idfixture.Admin(9)})
 	must(t, err)
 	if err := requery(sub.ID); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("已核准：%v", err)
@@ -562,14 +563,14 @@ func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testin
 	if seen.RegistrationCheckSeq() != 1 {
 		t.Fatalf("seq=%d", seen.RegistrationCheckSeq())
 	}
-	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}))
+	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}))
 	f.registry.reply(gcis.Registration{}, false, nil)
 	f.runCheck(t, f.checkIDs(t, sub.ID)[1])
-	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: seen.Version, ExpectedCheckSeq: 1, AdminID: 9})
+	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: seen.Version, ExpectedCheckSeq: 1, AdminID: idfixture.Admin(9)})
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("approve with the stale seq: %v", err)
 	}
-	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: seen.Version, ExpectedCheckSeq: 1, AdminID: 9, Issues: anIssue(), Reason: "查無登記"})
+	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: seen.Version, ExpectedCheckSeq: 1, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "查無登記"})
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("reject with the stale seq: %v", err)
 	}
@@ -583,7 +584,7 @@ func TestApproveWithAStaleCheckSeqConflictsAndTheNewOneRecordsTheCheck(t *testin
 	if fresh.RegistrationCheckSeq() != 2 || fresh.RegistrationCheck.Outcome != RegistrationNotFound {
 		t.Fatalf("fresh=%+v", fresh.RegistrationCheck)
 	}
-	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: fresh.Version, ExpectedCheckSeq: 2, AdminID: 9})
+	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: fresh.Version, ExpectedCheckSeq: 2, AdminID: idfixture.Admin(9)})
 	must(t, err)
 	var refSeq int64
 	must(t, f.db.Conn(ctx).QueryRow(ctx,
@@ -612,10 +613,10 @@ func TestApproveAndRejectWithoutAFinishedCheckRecordNoReference(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, _, sub := f.companySubmission(t, nil)
-	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, ExpectedCheckSeq: 0, AdminID: 9, Issues: anIssue(), Reason: "資料不齊"})
+	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, ExpectedCheckSeq: 0, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "資料不齊"})
 	must(t, err)
 	_, _, individual := f.submitted(t)
-	_, err = f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: individual.ID, ExpectedVersion: individual.Version, AdminID: 9})
+	_, err = f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: individual.ID, ExpectedVersion: individual.Version, AdminID: idfixture.Admin(9)})
 	must(t, err)
 	if n := f.count(t, "SELECT count(*) FROM seller.kyc_reviews WHERE action IN ('APPROVE','REJECT') AND registration_check_id IS NULL"); n != 2 {
 		t.Fatalf("沒有引用的決定=%d", n)
@@ -624,7 +625,7 @@ func TestApproveAndRejectWithoutAFinishedCheckRecordNoReference(t *testing.T) {
 	f.registry.reply(gcis.Registration{}, false, gcis.ErrUnavailable)
 	must(t, f.module.RunKYCRegistryCheck(ctx, f.checkIDs(t, unavailable.ID)[0], true))
 	view := f.adminView(t, unavailable.ID)
-	_, err = f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: unavailable.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: 9})
+	_, err = f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: unavailable.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: idfixture.Admin(9)})
 	must(t, err)
 	var outcome string
 	must(t, f.db.Conn(ctx).QueryRow(ctx,
@@ -643,7 +644,7 @@ func TestPurgeDeletesRegistrationChecksAndKeepsTheReviews(t *testing.T) {
 	f.registry.reply(matchingRegistration(), true, nil)
 	f.runCheck(t, checkID)
 	view := f.adminView(t, sub.ID)
-	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: 9})
+	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: idfixture.Admin(9)})
 	must(t, err)
 	if f.count(t, "SELECT count(*) FROM seller.kyc_reviews WHERE registration_check_id IS NOT NULL") != 1 {
 		t.Fatal("核准沒有引用查詢")
@@ -681,7 +682,7 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	must(t, err)
 	f.module = f.newModule(t, jc)
 	_, _, sub := f.companySubmission(t, nil)
-	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}))
+	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}))
 	const registryJobs = "SELECT count(*) FROM river.river_job WHERE kind='seller.kyc_registry_check'"
 	if n := f.count(t, registryJobs); n != 2 {
 		t.Fatalf("送件與重新查詢各一個 job：%d", n)
@@ -783,7 +784,7 @@ func (f *fixture) resubmit(t *testing.T, accountID int64, sub KYCApplication) KY
 	t.Helper()
 	ctx := context.Background()
 	view := f.adminView(t, sub.ID)
-	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: 9, Issues: anIssue(), Reason: "請補件"})
+	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: view.RegistrationCheckSeq(), AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "請補件"})
 	must(t, err)
 	f.now = f.now.Add(time.Hour)
 	rejected, err := f.module.AdminKYCApplication(ctx, sub.ID)
@@ -815,7 +816,7 @@ func TestResubmittedApplicationDoesNotShowThePreviousRoundsSnapshot(t *testing.T
 	if view.RegistrationCheck != nil || view.RegistrationCheckSeq() != 0 || view.PendingRegistrationCheck == nil {
 		t.Fatalf("第二輪完成前顯示了舊的快照：%+v pending=%v", view.RegistrationCheck, (view.PendingRegistrationCheck != nil))
 	}
-	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: again.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: 0, AdminID: 9})
+	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: again.ID, ExpectedVersion: view.Version, ExpectedCheckSeq: 0, AdminID: idfixture.Admin(9)})
 	must(t, err)
 	if n := f.count(t, "SELECT count(*) FROM seller.kyc_reviews WHERE application_id=$1 AND action='APPROVE' AND registration_check_id IS NULL", again.ID); n != 1 {
 		t.Fatalf("核准的引用不是 NULL（%d）", n)
@@ -849,7 +850,7 @@ func TestClaimingAQueryAfterTheRoundEndedCancelsIt(t *testing.T) {
 	_, _, sub := f.companySubmission(t, nil)
 	first := f.checkIDs(t, sub.ID)[0]
 	view := f.adminView(t, sub.ID)
-	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, AdminID: 9, Issues: anIssue(), Reason: "資料不齊"})
+	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: view.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "資料不齊"})
 	must(t, err)
 	calls := f.registry.callCount()
 	f.registry.reply(matchingRegistration(), true, nil)
@@ -893,7 +894,7 @@ func TestRequeryAfterResubmitIsNotBlockedByThePreviousRoundsPendingCheck(t *test
 	if len(ids) != 2 {
 		t.Fatalf("checks=%v", ids)
 	}
-	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7}))
+	must(t, f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)}))
 	got := f.checkIDs(t, sub.ID)
 	if len(got) != 3 {
 		t.Fatalf("checks=%v", got)
@@ -1007,7 +1008,7 @@ func TestRequeryReturnsTheNewPendingCheckAndSupersedesTheRunningOne(t *testing.T
 	_, _, sub := f.companySubmission(t, nil)
 	first := f.checkIDs(t, sub.ID)[0]
 	f.now = f.now.Add(7 * time.Minute)
-	got, err := f.module.RequeryKYCRegistration(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 7})
+	got, err := f.module.RequeryKYCRegistration(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(7)})
 	must(t, err)
 	if got.Seq != 2 || got.Outcome != RegistrationPending || !got.RequestedAt.Equal(f.now) || got.Deadline == nil || !got.Deadline.After(got.RequestedAt) {
 		t.Fatalf("requery=%+v", got)

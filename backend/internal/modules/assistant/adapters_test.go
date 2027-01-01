@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeOrderReads struct {
@@ -47,12 +48,12 @@ type fakeAssistantStores struct{}
 
 func (fakeAssistantStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, error) {
 	name := "店"
-	return []seller.StoreCard{{StoreID: 3, Name: &name}}, nil
+	return []seller.StoreCard{{StoreID: idfixture.Store(3), Name: &name}}, nil
 }
 
 func TestAssistantOrdersTranslatesOrderNotFound(t *testing.T) {
 	notFound := fmt.Errorf("查詢：%w", ordering.ErrOrderNotFound)
-	_, err := buyerOrders{orders: fakeOrderReads{err: notFound}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), 7, "O1")
+	_, err := buyerOrders{orders: fakeOrderReads{err: notFound}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), idfixture.Buyer(7), "O1")
 	if !errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("查無訂單沒有轉成 ErrOrderNotFound：%v", err)
 	}
@@ -63,7 +64,7 @@ func TestAssistantOrdersTranslatesOrderNotFound(t *testing.T) {
 
 func TestAssistantOrdersKeepsOtherErrorsUntranslated(t *testing.T) {
 	boom := errors.New("連不上")
-	_, err := buyerOrders{orders: fakeOrderReads{err: boom}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), 7, "O1")
+	_, err := buyerOrders{orders: fakeOrderReads{err: boom}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), idfixture.Buyer(7), "O1")
 	if !errors.Is(err, boom) || errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("其他錯誤要原樣回傳、不能被當成查無訂單：%v", err)
 	}
@@ -76,7 +77,7 @@ func fullOrderDetail() ordering.OrderDetail {
 	}
 	return ordering.OrderDetail{
 		Order: ordering.Order{
-			ID: uuid.NewV7(), OrderNo: "O1", StoreID: 3, Status: ordering.StatusShipped, PayableAmount: 5, ShippingFee: 9, ShippingOptionName: "宅配",
+			ID: uuid.NewV7(), OrderNo: "O1", StoreID: idfixture.Store(3), Status: ordering.StatusShipped, PayableAmount: 5, ShippingFee: 9, ShippingOptionName: "宅配",
 			Recipient: ordering.Recipient{Name: "王"}, PlacedAt: *at(1), HandlingDueAt: at(2), CompletionDueAt: at(4), CompletedAt: at(5), CancelledAt: at(6),
 			Items: []ordering.OrderLine{{ProductTitle: "高麗菜", SkuName: "一箱", Quantity: 2, Unit: "BOX", LineTotal: 4}},
 		},
@@ -159,7 +160,7 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 		detail: d, page: ordering.OrderPage{Orders: []ordering.Order{d.Order}, Next: &ordering.OrderCursor{}},
 		shipments: map[uuid.UUID][]ordering.OrderShipment{d.ID: d.Shipments}, afterSales: map[uuid.UUID]ordering.AfterSales{d.ID: fullAfterSales()}, filter: &filter, size: &size,
 	}}
-	got, err := a.OrderDetail(t.Context(), 7, "O1")
+	got, err := a.OrderDetail(t.Context(), idfixture.Buyer(7), "O1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 		t.Fatalf("資料齊全時仍是空的欄位（接上資料或刪掉欄位）：%v", empty)
 	}
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	list, err := a.MyOrders(t.Context(), 7, BuyerOrderQuery{Statuses: []string{"PAID", "SHIPPED"}, PlacedFrom: from, Keyword: "菜", Limit: 10})
+	list, err := a.MyOrders(t.Context(), idfixture.Buyer(7), BuyerOrderQuery{Statuses: []string{"PAID", "SHIPPED"}, PlacedFrom: from, Keyword: "菜", Limit: 10})
 	if err != nil || !list.More || len(list.Orders) != 1 || !reflect.DeepEqual(list.Orders[0], got) {
 		t.Fatalf("清單的訂單要和詳情相同：%+v, %v", list, err)
 	}

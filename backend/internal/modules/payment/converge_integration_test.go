@@ -12,12 +12,13 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var errLost = errors.New("回應逾時")
 
 func (f *chargeFixture) admin() AdminActor {
-	return AdminActor{AdminID: 5, Action: "/hawkr.admin.v1alpha1.PaymentAdminService/ResolveAnomaly"}
+	return AdminActor{AdminID: idfixture.Admin(5), Action: "/hawkr.admin.v1alpha1.PaymentAdminService/ResolveAnomaly"}
 }
 
 func (f *chargeFixture) auditCount(t *testing.T) int64 {
@@ -30,9 +31,9 @@ func (f *chargeFixture) pastResendWindow() { f.now = f.now.Add(PaymentResendWind
 func TestAnUnknownCreateFoundByLookupCreatesNoSecondIntent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("C-10", 11, 7, 100)
+	f.order("C-10", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreateAfterCreate(errLost)
-	p := f.create(t, 11, "C-10")
+	p := f.create(t, idfixture.Buyer(11), "C-10")
 	if p.Status != PaymentCreating {
 		t.Fatalf("回應遺失應回 pending：%+v", p)
 	}
@@ -49,9 +50,9 @@ func TestAnUnknownCreateFoundByLookupCreatesNoSecondIntent(t *testing.T) {
 func TestARetryableRefusalOfTheCreateRotatesTheKeyAndTheAttemptAndIsNeverCounted(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("C-11", 11, 7, 100)
+	f.order("C-11", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(fmt.Errorf("%w：balance_insufficient", ErrChargeRetryableRefusal))
-	p := f.create(t, 11, "C-11")
+	p := f.create(t, idfixture.Buyer(11), "C-11")
 	refusedKey := f.fake.CreateKeys()[0]
 	if f.keyOf(t, "C-11") == refusedKey {
 		t.Fatal("可重試拒絕之後列上還是被拒絕的那把鍵")
@@ -70,9 +71,9 @@ func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("C-12", 11, 7, 100)
+	f.order("C-12", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errLost)
-	p := f.create(t, 11, "C-12")
+	p := f.create(t, idfixture.Buyer(11), "C-12")
 	f.pastResendWindow()
 	boom := errors.New("查回逾時")
 	for i := 0; i < PaymentLookupFailureLimit; i++ {
@@ -84,7 +85,7 @@ func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 	}
 	key := f.keyOf(t, "C-12")
 	calls, _, _ := f.fake.Calls()
-	again := f.create(t, 11, "C-12")
+	again := f.create(t, idfixture.Buyer(11), "C-12")
 	must(t, f.module.CreatePaymentIntent(ctx, p.ID, false))
 	if after, _, _ := f.fake.Calls(); again.Status != PaymentAnomaly || f.keyOf(t, "C-12") != key || after != calls {
 		t.Fatalf("ANOMALY 沒有佔住：%+v，呼叫 %d → %d", again, calls, after)
@@ -103,9 +104,9 @@ func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 		t.Fatalf("失敗結案：%s", f.statusOf(t, "C-12"))
 	}
 
-	f.order("C-13", 11, 7, 100)
+	f.order("C-13", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreateAfterCreate(errLost)
-	q := f.create(t, 11, "C-13")
+	q := f.create(t, idfixture.Buyer(11), "C-13")
 	must(t, f.fake.SetAmount(f.fake.IntentFor("C-13")[0], 1))
 	f.pastResendWindow()
 	must(t, f.module.CreatePaymentIntent(ctx, q.ID, false))
@@ -167,9 +168,9 @@ func TestSweepQueriesHavePartialIndexes(t *testing.T) {
 func TestAThrottledCreateKeepsTheKeyAndTheAttemptAndIsRetriedWithThem(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("C-13", 11, 7, 100)
+	f.order("C-13", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errThrottled)
-	p := f.create(t, 11, "C-13")
+	p := f.create(t, idfixture.Buyer(11), "C-13")
 	key := f.keyOf(t, "C-13")
 	if p.Status != PaymentCreating || f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 1 {
 		t.Fatalf("被限流之後：%+v", p)
@@ -187,9 +188,9 @@ func TestARepeatedlyThrottledFirstCreateKeepsItsCallTimeAndKeyAndIsNeverLookedUp
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("C-15", 11, 7, 100)
+	f.order("C-15", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errThrottled)
-	p := f.create(t, 11, "C-15")
+	p := f.create(t, idfixture.Buyer(11), "C-15")
 	key := f.keyOf(t, "C-15")
 	calledSQL := "SELECT coalesce(called_at::text, '') FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NULL"
 	called := f.text(t, calledSQL, p.ID)
@@ -221,9 +222,9 @@ func TestAThrottledFirstCreatePastTheResendWindowIsLookedUpAndNotFailedBeforeThe
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("C-17", 11, 7, 100)
+	f.order("C-17", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errThrottled)
-	p := f.create(t, 11, "C-17")
+	p := f.create(t, idfixture.Buyer(11), "C-17")
 	key := f.keyOf(t, "C-17")
 	f.pastResendWindow()
 	f.fake.FailCreate(errThrottled)
@@ -239,9 +240,9 @@ func TestAThrottledResendOfAnUnknownCreateKeepsItsCallTimeAndIsLookedUpAfterTheW
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("C-16", 11, 7, 100)
+	f.order("C-16", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreateAfterCreate(errLost)
-	p := f.create(t, 11, "C-16")
+	p := f.create(t, idfixture.Buyer(11), "C-16")
 	called := f.text(t, "SELECT called_at::text FROM payment.payment_attempts WHERE payment_id = $1 AND superseded_at IS NULL", p.ID)
 	f.fake.FailCreate(errThrottled)
 	if err := f.module.CreatePaymentIntent(ctx, p.ID, false); !errors.Is(err, ErrChargeThrottled) {
@@ -260,9 +261,9 @@ func TestAThrottledResendOfAnUnknownCreateKeepsItsCallTimeAndIsLookedUpAfterTheW
 func TestALostCreateAfterACachedRefusalIsLookedUpWithTheCurrentAttemptKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("C-14", 11, 7, 100)
+	f.order("C-14", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errCachedRefusal)
-	p := f.create(t, 11, "C-14")
+	p := f.create(t, idfixture.Buyer(11), "C-14")
 	f.fake.FailCreateAfterCreate(errLost)
 	_ = f.module.CreatePaymentIntent(context.Background(), p.ID, false)
 	f.pastResendWindow()

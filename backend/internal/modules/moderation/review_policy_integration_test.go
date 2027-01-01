@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var reviewKinds = []struct{ kind, fn string }{
@@ -125,13 +126,13 @@ func (f *fixture) wantReview(t *testing.T, kind, fn string, at time.Time, want m
 			t.Errorf("%s：%s 的期限 %v，預期 %v", fn, id, fmtTime(r.Due), w.due)
 		}
 		switch {
-		case w.store == 0 && (r.StoreID != nil || r.StoreName != nil):
+		case w.store == idfixture.Store(0) && (r.StoreID != nil || r.StoreName != nil):
 			t.Errorf("%s：%s 沒有單一店家，卻有 store_id=%v store_name=%v", fn, id, r.StoreID, r.StoreName)
-		case w.store != 0 && (r.StoreID == nil || *r.StoreID != w.store):
+		case w.store != idfixture.Store(0) && (r.StoreID == nil || *r.StoreID != w.store):
 			t.Errorf("%s：%s 的店家 %v，預期 %d", fn, id, r.StoreID, w.store)
-		case w.store != 0 && reviewSchema(fn) == "seller" && (r.StoreName == nil || *r.StoreName != f.storeNameOf(t, w.store)):
+		case w.store != idfixture.Store(0) && reviewSchema(fn) == "seller" && (r.StoreName == nil || *r.StoreName != f.storeNameOf(t, w.store)):
 			t.Errorf("%s：%s 的店名 %v，預期 %q", fn, id, r.StoreName, f.storeNameOf(t, w.store))
-		case w.store != 0 && reviewSchema(fn) == "moderation" && r.StoreName != nil:
+		case w.store != idfixture.Store(0) && reviewSchema(fn) == "moderation" && r.StoreName != nil:
 			t.Errorf("%s：%s 只發布店家編號，卻有 store_name=%v", fn, id, *r.StoreName)
 		}
 	}
@@ -222,7 +223,7 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	_, err := f.reply(t, repliedInquiry.Inquiry.ID, f.now.Add(-time.Hour))
 	must(t, err)
 	repliedDue := repliedOpened.Add(72*hour + 2*hour)
-	add("MODERATION_CASE", repliedCase.String(), 0, repliedDue.Add(-24*hour), repliedDue)
+	add("MODERATION_CASE", repliedCase.String(), idfixture.Store(0), repliedDue.Add(-24*hour), repliedDue)
 	f.tick(hour)
 	withdrawnOpened := f.now
 	withdrawnCase, withdrawnInquiry := inquireAbout()
@@ -230,17 +231,17 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	_, err = f.withdraw(t, withdrawnInquiry.Inquiry.ID)
 	must(t, err)
 	withdrawnDue := withdrawnOpened.Add(72*hour + 90*time.Minute)
-	add("MODERATION_CASE", withdrawnCase.String(), 0, withdrawnDue.Add(-24*hour), withdrawnDue)
+	add("MODERATION_CASE", withdrawnCase.String(), idfixture.Store(0), withdrawnDue.Add(-24*hour), withdrawnDue)
 
 	accountA, sA := f.open(t)
 	accountB, _ := f.open(t)
 	accountC, _ := f.open(t)
 	f.tick(hour)
 	open1 := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountA}))
-	add("AUTHORITY_ORDER", open1.ID.String(), 0, f.now, f.now.Add(72*hour))
+	add("AUTHORITY_ORDER", open1.ID.String(), idfixture.Store(0), f.now, f.now.Add(72*hour))
 	f.tick(hour)
 	revoked := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountB}))
-	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: revoked.ID, AdminID: 9, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: revoked.Version, Reason: "登記錯誤"})
+	_, err = f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: revoked.ID, AdminID: idfixture.Admin(9), Action: "/test/RevokeAuthorityOrder", ExpectedVersion: revoked.Version, Reason: "登記錯誤"})
 	must(t, err)
 	f.tick(hour)
 	done := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountA, StoreID: &sA.StoreID}, AuthorityTargetInput{AccountID: accountC}, AuthorityTargetInput{AccountID: accountB}))
@@ -278,7 +279,7 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 		_, s := f.open(t)
 		review := f.now.Add(in)
 		r, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
-			AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
+			AdminID: idfixture.Admin(7), StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
 		})
 		must(t, err)
 		m := riskOf(r.Measure)
@@ -704,7 +705,7 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	wantDeadline(t, "待處理的申覆", admin.Pending().DecideDeadline, submitted, submitted.Add(7*24*hour))
 	wantNoDeadline(t, "申覆的措施沒有複審", admin.ReviewDeadline)
 	f.tick(hour)
-	_, err = decideMeasureAppeal(ctx, f.module, appealable.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "維持"})
+	_, err = decideMeasureAppeal(ctx, f.module, appealable.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(9), ExpectedVersion: admin.Version, Outcome: RequestRejected, Reason: "維持"})
 	must(t, err)
 	after, err := f.module.Measure(ctx, appealable.ID)
 	must(t, err)
@@ -715,7 +716,7 @@ func TestResourceDeadlinesExistWhileTheObligationDoes(t *testing.T) {
 	_, sRisk := f.open(t)
 	review := f.now.Add(30 * hour)
 	risk, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: sRisk.StoreID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
+		AdminID: idfixture.Admin(7), StoreID: sRisk.StoreID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review, Risk: &RiskBasis{Ground: seller.RiskFraud},
 	})
 	must(t, err)
 	wantNoDeadline(t, "review_by 前 24 小時以前", risk.Measure.ReviewDeadline)

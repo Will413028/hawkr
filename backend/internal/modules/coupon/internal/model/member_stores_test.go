@@ -1,5 +1,7 @@
 package model
 
+import "github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 import "testing"
 
 func TestMemberStoresAnswersOnlyForTheQueriedBuyer(t *testing.T) {
@@ -11,12 +13,12 @@ func TestMemberStoresAnswersOnlyForTheQueriedBuyer(t *testing.T) {
 		want    bool
 		wantErr bool
 	}{
-		"沒有提供":      {facts: MemberStores{}, buyerID: 1, storeID: 10, wantErr: true},
-		"沒有提供、買家 0": {facts: MemberStores{}, storeID: 10, wantErr: true},
-		"查過、沒有任何店":  {facts: NewMemberStores(1, nil), buyerID: 1, storeID: 10},
-		"在清單裡":      {facts: NewMemberStores(1, []int64{10}), buyerID: 1, storeID: 10, want: true},
-		"不在清單裡":     {facts: NewMemberStores(1, []int64{10}), buyerID: 1, storeID: 20},
-		"買家不符":      {facts: NewMemberStores(1, []int64{10}), buyerID: 2, storeID: 10, wantErr: true},
+		"沒有提供":      {facts: MemberStores{}, buyerID: idfixture.Buyer(1), storeID: idfixture.Store(10), wantErr: true},
+		"沒有提供、買家 0": {facts: MemberStores{}, storeID: idfixture.Store(10), wantErr: true},
+		"查過、沒有任何店":  {facts: NewMemberStores(idfixture.Buyer(1), nil), buyerID: idfixture.Buyer(1), storeID: idfixture.Store(10)},
+		"在清單裡":      {facts: NewMemberStores(idfixture.Buyer(1), []int64{10}), buyerID: idfixture.Buyer(1), storeID: idfixture.Store(10), want: true},
+		"不在清單裡":     {facts: NewMemberStores(idfixture.Buyer(1), []int64{10}), buyerID: idfixture.Buyer(1), storeID: idfixture.Store(20)},
+		"買家不符":      {facts: NewMemberStores(idfixture.Buyer(1), []int64{10}), buyerID: idfixture.Buyer(2), storeID: idfixture.Store(10), wantErr: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -28,7 +29,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 var start = time.Date(2026, 11, 23, 3, 0, 0, 0, time.UTC)
 
-const buyer int64 = 1
+var buyer = idfixture.Buyer(1)
 
 func ptr[T any](v T) *T { return &v }
 
@@ -217,7 +218,7 @@ func (f *fixture) priceIn() rfq.PriceInput {
 func (f *fixture) publicationIn() rfq.PreviewPublicationInput {
 	f.t.Helper()
 	if f.lastSetRev != f.revision {
-		f.seedSearch(10, 20)
+		f.seedSearch(idfixture.Store(10), idfixture.Store(20))
 	}
 	f.exec(`UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1 AND status = 'REQUIREMENT_READY'`, f.request)
 	return f.directIn(f.lastSet, f.lastCands[0])

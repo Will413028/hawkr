@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestStateOfAtTheBoundaries(t *testing.T) {
@@ -92,8 +93,8 @@ func TestOnlyBankAccountHitsAreListOnly(t *testing.T) {
 			t.Errorf("%s：CountsAsGround=%v，期望 %v", id, got, want)
 		}
 	}
-	src := LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: func() *seller.TerminationGround { g := seller.GroundFraud; return &g }(), AccountID: 1}
-	if CanCreateLinkedTermination(src, 2, false, false, seller.TerminationTarget{LatestOfAccount: true}) {
+	src := LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: func() *seller.TerminationGround { g := seller.GroundFraud; return &g }(), AccountID: idfixture.Account(1)}
+	if CanCreateLinkedTermination(src, idfixture.Account(2), false, false, seller.TerminationTarget{LatestOfAccount: true}) {
 		t.Error("沒有可當依據的命中不能建立關聯終止")
 	}
 }
@@ -278,7 +279,7 @@ func TestEffectiveRequestClosesAMootRemediationAtTheMeasureEnd(t *testing.T) {
 	read := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 	ends := read.Add(-time.Hour)
 	submitted := read.Add(-48 * time.Hour)
-	admin, reason := int64(9), "舊的"
+	admin, reason := idfixture.Admin(9), "舊的"
 	pendingRemediation := MeasureRequest{Kind: RequestKindRemediation, State: RequestPending, SubmittedAt: submitted, Decider: &MeasureActor{AdminID: &admin}, DecisionReason: &reason}
 	pendingAppeal := MeasureRequest{Kind: RequestKindAppeal, State: RequestPending, SubmittedAt: submitted}
 	rejected := MeasureRequest{Kind: RequestKindRemediation, State: RequestRejected, SubmittedAt: submitted, DecidedAt: &ends, Decider: &MeasureActor{AdminID: &admin}, DecisionReason: &reason}
@@ -494,7 +495,7 @@ func TestAvailableTerminationGroundsByTarget(t *testing.T) {
 
 func TestLinkedTerminationAvailability(t *testing.T) {
 	ground := func(g seller.TerminationGround) *seller.TerminationGround { return &g }
-	eligible := LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: 1}
+	eligible := LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: idfixture.Account(1)}
 	open := seller.TerminationTarget{LatestOfAccount: true}
 	closed := seller.TerminationTarget{Closed: true, LatestOfAccount: true}
 	for _, tc := range []struct {
@@ -508,23 +509,23 @@ func TestLinkedTerminationAvailability(t *testing.T) {
 		{"可以", eligible, false, open, "", true},
 		{"目標店家已關閉仍可以", eligible, false, closed, "", true},
 		{"已建立", eligible, true, open, "", false},
-		{"來源已撤銷", LinkedSource{Status: MeasureStatusRevoked, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: 1}, false, open, LinkedSourceRevoked, false},
-		{"來源是停權", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureSuspension, AccountID: 1}, false, open, LinkedSourceNotEligible, false},
-		{"來源是預告終止", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundNotice), AccountID: 1}, false, open, LinkedSourceNotEligible, false},
-		{"來源是關聯終止", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundLinkedAccount), AccountID: 1}, false, open, LinkedSourceNotEligible, false},
-		{"終止沒有事由", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, AccountID: 1}, false, open, LinkedSourceNotEligible, false},
-		{"同一個帳號", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: 2}, false, open, LinkedSourceSameAccount, false},
+		{"來源已撤銷", LinkedSource{Status: MeasureStatusRevoked, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: idfixture.Account(1)}, false, open, LinkedSourceRevoked, false},
+		{"來源是停權", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureSuspension, AccountID: idfixture.Account(1)}, false, open, LinkedSourceNotEligible, false},
+		{"來源是預告終止", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundNotice), AccountID: idfixture.Account(1)}, false, open, LinkedSourceNotEligible, false},
+		{"來源是關聯終止", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundLinkedAccount), AccountID: idfixture.Account(1)}, false, open, LinkedSourceNotEligible, false},
+		{"終止沒有事由", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, AccountID: idfixture.Account(1)}, false, open, LinkedSourceNotEligible, false},
+		{"同一個帳號", LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: idfixture.Account(2)}, false, open, LinkedSourceSameAccount, false},
 		{"目標有較新的 stint", eligible, false, seller.TerminationTarget{Closed: true}, "", false},
 	} {
-		if got := tc.source.BlockFor(2); got != tc.block && tc.name != "同一個帳號" {
+		if got := tc.source.BlockFor(idfixture.Account(2)); got != tc.block && tc.name != "同一個帳號" {
 			t.Errorf("%s：BlockFor=%q，期望 %q", tc.name, got, tc.block)
 		}
-		if got := CanCreateLinkedTermination(tc.source, 2, true, tc.linked, tc.target); got != tc.allowed {
+		if got := CanCreateLinkedTermination(tc.source, idfixture.Account(2), true, tc.linked, tc.target); got != tc.allowed {
 			t.Errorf("%s：Can=%v，期望 %v", tc.name, got, tc.allowed)
 		}
 	}
-	same := LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: 2}
-	if same.BlockFor(2) != LinkedSourceSameAccount || CanCreateLinkedTermination(same, 2, true, false, open) {
+	same := LinkedSource{Status: MeasureStatusEnforced, Kind: MeasureTermination, Ground: ground(seller.GroundFraud), AccountID: idfixture.Account(2)}
+	if same.BlockFor(idfixture.Account(2)) != LinkedSourceSameAccount || CanCreateLinkedTermination(same, idfixture.Account(2), true, false, open) {
 		t.Error("來源與目標同一個帳號")
 	}
 }

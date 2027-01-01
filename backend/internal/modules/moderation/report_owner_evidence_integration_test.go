@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -66,7 +67,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	measureReporter, _ := f.newBuyer(t)
 	measureCase := f.submit(t, measureReporter, Target{Kind: TargetPost, ContentID: measuredPost.ID}, policy.MisleadingInfo)
 	decision := mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{
-		CaseID: measureCase.Case.ID, Version: measureCase.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
+		CaseID: measureCase.Case.ID, Version: measureCase.Case.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"},
 		Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown, Text: "不實資訊", Severity: string(SeverityValues()[0]),
 	})))
 	if decidedMeasure(decision) == nil {
@@ -148,7 +149,7 @@ func TestExpiredSnapshotIsNotReusedForNewReport(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	first := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam)
 	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{
-		CaseID: first.Case.ID, Version: first.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
+		CaseID: first.Case.ID, Version: first.Case.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation,
 	})))
 	var firstUntil time.Time
 	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT until FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, first.Report.EvidenceSnapshotID, first.Case.ID).Scan(&firstUntil); err != nil {
@@ -312,7 +313,7 @@ func TestTakedownAfterAuthorEditReferencesReportedVersion(t *testing.T) {
 	r := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo)
 	f.exec(t, "UPDATE social.posts SET body = '作者後來編輯的版本' WHERE id = $1", w.post.ID)
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{
-		CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
+		CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"},
 		Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	})))
@@ -365,7 +366,7 @@ func TestReportEvidenceReceivesCaseClosureRetention(t *testing.T) {
 	r := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam)
 	f.advance(2 * time.Hour)
 	closedAt := f.clock()
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation})))
 	want, ok := retention.Until(retention.Applicable{Reason: retention.Appeal, From: closedAt})
 	if !ok {
 		t.Fatal("案件結案應套用申覆保存期")
@@ -467,7 +468,7 @@ func TestSharedSnapshotKeepsHoldWhileAnyReferrerActive(t *testing.T) {
 	}))
 	f.advance(24 * time.Hour)
 	closedAt := f.clock()
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: first.Case.ID, Version: first.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: first.Case.ID, Version: first.Case.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation})))
 	measureOneUntil := closedAt.AddDate(0, 0, 60)
 	measureTwoUntil := closedAt.AddDate(0, 0, 90)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {

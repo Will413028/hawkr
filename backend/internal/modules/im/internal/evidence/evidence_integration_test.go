@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -187,14 +188,14 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, request_id, message_type, content, created_at) VALUES ($1, $2, 1, 'BUYER', $3, 'TEXT', 'x', $4)`, messageID, conversationID, uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	reported := model.ReportedMessage{ConversationID: conversationID, BuyerID: 1, StoreID: 1, Message: model.ReportedChatMessage{ID: messageID, Seq: 1, SenderKind: model.PartyBuyer, SenderID: 1, Type: model.TypeText, Text: "x", CreatedAt: now}}
+	reported := model.ReportedMessage{ConversationID: conversationID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(1), Message: model.ReportedChatMessage{ID: messageID, Seq: 1, SenderKind: model.PartyBuyer, SenderID: 1, Type: model.TypeText, Text: "x", CreatedAt: now}}
 	var target evidence.Target
 	lock := func(ctx context.Context) error {
 		locked, err := w.service.LockReportTarget(ctx, messageID)
 		if err != nil {
 			return err
 		}
-		target, err = locked.Capturing(reported, 1001, now)
+		target, err = locked.Capturing(reported, idfixture.Account(1001), now)
 		return err
 	}
 	if err := w.d.InTx(ctx, lock); err != nil {

@@ -30,11 +30,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const (
-	callerAccount = 1
-	callerStoreID = 11
+var (
+	callerAccount = idfixture.Account(1)
+	callerStoreID = idfixture.Store(11)
 )
 
 var (
@@ -308,11 +309,11 @@ func calls(e *env, storeID string) map[string]func(context.Context) error {
 
 func seeded(e *env) {
 	nick := "阿美"
-	e.buyers.displays = []buyer.Display{{BuyerID: 70, DisplayName: &nick}}
-	e.reads.customer = sampleCustomer(70)
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(70), DisplayName: &nick}}
+	e.reads.customer = sampleCustomer(idfixture.Buyer(70))
 	e.reads.tags = []crm.Tag{{ID: tagA, Name: "改名"}}
 	e.writes.created = crm.Tag{ID: fresh, Name: "新標籤"}
-	e.writes.customer = sampleCustomer(70)
+	e.writes.customer = sampleCustomer(idfixture.Buyer(70))
 	e.writes.renamed = crm.Tag{ID: tagA, Name: "改名"}
 }
 
@@ -528,10 +529,10 @@ func TestListCustomersMapsEveryFieldAndTheDisplayFromBuyer(t *testing.T) {
 	e := newEnv(t)
 	name, avatar := "阿美", "avatars/70.jpg"
 	e.buyers.displays = []buyer.Display{
-		{BuyerID: 70, DisplayName: &name, Avatar: &avatar},
-		{BuyerID: 71, Deleted: true},
+		{BuyerID: idfixture.Buyer(70), DisplayName: &name, Avatar: &avatar},
+		{BuyerID: idfixture.Buyer(71), Deleted: true},
 	}
-	e.reads.page = crm.CustomerPage{Customers: []crm.Customer{sampleCustomer(70), sampleCustomer(71), sampleCustomer(72)}}
+	e.reads.page = crm.CustomerPage{Customers: []crm.Customer{sampleCustomer(idfixture.Buyer(70)), sampleCustomer(idfixture.Buyer(71)), sampleCustomer(idfixture.Buyer(72))}}
 	resp, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
@@ -571,7 +572,7 @@ func TestListCustomersPassesFilterSortAndPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := e.reads.listIn
-	if in.StoreID != 11 || in.Type == nil || *in.Type != crm.TypeVIP || in.TagID == nil || *in.TagID != tagA || in.Sort != crm.SortTotalSpent || !in.Desc || in.Size != 7 || in.After != nil {
+	if in.StoreID != idfixture.Store(11) || in.Type == nil || *in.Type != crm.TypeVIP || in.TagID == nil || *in.TagID != tagA || in.Sort != crm.SortTotalSpent || !in.Desc || in.Size != 7 || in.After != nil {
 		t.Errorf("輸入：%+v", in)
 	}
 	for _, c := range []struct {
@@ -621,8 +622,8 @@ func TestListCustomersRejectsBadFilters(t *testing.T) {
 func TestListCustomersPageTokenRoundTripsAndOnlyFitsTheSameStoreFilterAndSort(t *testing.T) {
 	e := newEnv(t)
 	e.reads.page = crm.CustomerPage{
-		Customers: []crm.Customer{sampleCustomer(70)},
-		Next:      &crm.CustomerCursor{Number: 4200, At: at, BuyerID: 70},
+		Customers: []crm.Customer{sampleCustomer(idfixture.Buyer(70))},
+		Next:      &crm.CustomerCursor{Number: 4200, At: at, BuyerID: idfixture.Buyer(70)},
 	}
 	base := &pb.ListCustomersRequest{StoreId: "11", Sort: pb.CustomerSort_CUSTOMER_SORT_TOTAL_SPENT, Descending: true}
 	resp, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(base))
@@ -637,7 +638,7 @@ func TestListCustomersPageTokenRoundTripsAndOnlyFitsTheSameStoreFilterAndSort(t 
 	if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(next)); err != nil {
 		t.Fatal(err)
 	}
-	if a := e.reads.listIn.After; a == nil || a.Number != 4200 || !a.At.Equal(at) || a.BuyerID != 70 {
+	if a := e.reads.listIn.After; a == nil || a.Number != 4200 || !a.At.Equal(at) || a.BuyerID != idfixture.Buyer(70) {
 		t.Errorf("游標沒有帶回模組：%+v", a)
 	}
 	vip := pb.CustomerType_CUSTOMER_TYPE_VIP
@@ -666,7 +667,7 @@ func TestGetCustomerReadsTheStoresCustomerAndMapsNotFound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.reads.gotStore != 11 || e.reads.gotBuyer != 70 || resp.Msg.GetCustomer().GetBuyerId() != "70" || len(resp.Msg.GetCustomer().GetTags()) != 2 {
+	if e.reads.gotStore != idfixture.Store(11) || e.reads.gotBuyer != idfixture.Buyer(70) || resp.Msg.GetCustomer().GetBuyerId() != "70" || len(resp.Msg.GetCustomer().GetTags()) != 2 {
 		t.Errorf("store=%d buyer=%d customer=%v", e.reads.gotStore, e.reads.gotBuyer, resp.Msg.GetCustomer())
 	}
 	e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
@@ -686,7 +687,7 @@ func TestUpdateCustomerSetsOnlyTheType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(e.writes.calls, []string{"SetCustomerType"}) || e.writes.storeID != 11 || e.writes.buyerID != 70 || e.writes.typ != crm.TypeNormal {
+	if !slices.Equal(e.writes.calls, []string{"SetCustomerType"}) || e.writes.storeID != idfixture.Store(11) || e.writes.buyerID != idfixture.Buyer(70) || e.writes.typ != crm.TypeNormal {
 		t.Errorf("寫入：%v %+v", e.writes.calls, e.writes)
 	}
 	if resp.Msg.GetCustomer().GetBuyerId() != "70" || len(e.reads.calls) != 0 {
@@ -736,7 +737,7 @@ func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 func TestDeletedDisplayOnlyMapsToDisplayDeleted(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
-	e.buyers.displays = []buyer.Display{{BuyerID: 70, Deleted: true}}
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(70), Deleted: true}}
 	res, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: "11", BuyerId: "70"}))
 	if err != nil || !res.Msg.GetCustomer().GetDisplay().GetDeleted() {
 		t.Fatalf("res=%v err=%v，預期成功且 display.deleted", res, err)
@@ -800,7 +801,7 @@ func TestCreateTagMapsTheResultTheNameFieldAndBothReasons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.writes.storeID != 11 || e.writes.name != " 新標籤 " || resp.Msg.GetTag().GetId() != fresh.String() || resp.Msg.GetTag().GetName() != "新標籤" {
+	if e.writes.storeID != idfixture.Store(11) || e.writes.name != " 新標籤 " || resp.Msg.GetTag().GetId() != fresh.String() || resp.Msg.GetTag().GetName() != "新標籤" {
 		t.Errorf("name=%q tag=%v", e.writes.name, resp.Msg.GetTag())
 	}
 	for _, c := range []struct {
@@ -833,7 +834,7 @@ func TestListTagsReturnsTheStoresTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := resp.Msg.GetTags()
-	if e.reads.gotStore != 11 || len(got) != 2 || got[0].GetId() != tagA.String() || got[0].GetName() != "A" || got[1].GetName() != "B" {
+	if e.reads.gotStore != idfixture.Store(11) || len(got) != 2 || got[0].GetId() != tagA.String() || got[0].GetName() != "A" || got[1].GetName() != "B" {
 		t.Errorf("store=%d tags=%v", e.reads.gotStore, got)
 	}
 	e.reads.tags = nil
@@ -852,7 +853,7 @@ func TestUpdateTagRenamesAndReturnsTheWrittenTag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.writes.storeID != 11 || e.writes.tagID != tagA || e.writes.name != "  改名  " {
+	if e.writes.storeID != idfixture.Store(11) || e.writes.tagID != tagA || e.writes.name != "  改名  " {
 		t.Errorf("寫入：%+v", e.writes)
 	}
 	if resp.Msg.GetTag().GetId() != tagA.String() || resp.Msg.GetTag().GetName() != "改名" {
@@ -902,7 +903,7 @@ func TestDeleteTagPassesTheStoreAndTagAndMapsNotFound(t *testing.T) {
 	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: tagA.String()})); err != nil {
 		t.Fatal(err)
 	}
-	if e.writes.storeID != 11 || e.writes.tagID != tagA {
+	if e.writes.storeID != idfixture.Store(11) || e.writes.tagID != tagA {
 		t.Errorf("寫入：%+v", e.writes)
 	}
 	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
@@ -921,7 +922,7 @@ func TestAddCustomerTagsPassesTheNamesReturnsTheCustomerAndMapsErrors(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.writes.storeID != 11 || e.writes.buyerID != 70 || !slices.Equal(e.writes.names, []string{"常客", "批發"}) {
+	if e.writes.storeID != idfixture.Store(11) || e.writes.buyerID != idfixture.Buyer(70) || !slices.Equal(e.writes.names, []string{"常客", "批發"}) {
 		t.Errorf("寫入：%+v", e.writes)
 	}
 	if len(resp.Msg.GetCustomer().GetTags()) != 2 || len(e.reads.calls) != 0 {
@@ -956,7 +957,7 @@ func TestRemoveCustomerTagPassesIdsReturnsTheCustomerAndMapsErrors(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.writes.storeID != 11 || e.writes.buyerID != 70 || e.writes.tagID != tagB || resp.Msg.GetCustomer().GetBuyerId() != "70" || len(e.reads.calls) != 0 {
+	if e.writes.storeID != idfixture.Store(11) || e.writes.buyerID != idfixture.Buyer(70) || e.writes.tagID != tagB || resp.Msg.GetCustomer().GetBuyerId() != "70" || len(e.reads.calls) != 0 {
 		t.Errorf("寫入：%+v 回應：%v", e.writes, resp.Msg.GetCustomer())
 	}
 	if _, err = e.app.RemoveCustomerTag(declared(signedIn(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "70", TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {

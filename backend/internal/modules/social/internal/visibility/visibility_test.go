@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	. "github.com/go-jet/jet/v2/postgres"
 )
 
@@ -41,7 +42,7 @@ func TestReadablePostsRequireTheStoreToBeExposableAtTheRequestClock(t *testing.T
 }
 
 func TestOwnerPostsOnlyRequireOwnershipAndNotDeleted(t *testing.T) {
-	src := OwnerPosts("p", 7)
+	src := OwnerPosts("p", idfixture.Store(7))
 	q, _ := render(t, src.Where(), src.T)
 	if strings.Contains(q, "pub_exposable_stores") || strings.Contains(q, "PUBLISHED") {
 		t.Errorf("店主讀自己的貼文不要求公開：%s", q)
@@ -52,7 +53,7 @@ func TestOwnerPostsOnlyRequireOwnershipAndNotDeleted(t *testing.T) {
 }
 
 func TestCountedIsTheStoredFlagAndNothingElse(t *testing.T) {
-	for name, c := range map[string]Comments{"匿名": CommentsOf("c", Anonymous), "有觀看者": CommentsOf("c", Viewer{BuyerID: 42})} {
+	for name, c := range map[string]Comments{"匿名": CommentsOf("c", Anonymous), "有觀看者": CommentsOf("c", Viewer{BuyerID: idfixture.Buyer(42)})} {
 		q, _ := render(t, c.Counted(), c.T)
 		if !strings.Contains(q, "c.counted") {
 			t.Errorf("%s：Counted 要看旗標：%s", name, q)
@@ -63,7 +64,7 @@ func TestCountedIsTheStoredFlagAndNothingElse(t *testing.T) {
 			}
 		}
 	}
-	e := ForumEntriesOf("e", Viewer{BuyerID: 42})
+	e := ForumEntriesOf("e", Viewer{BuyerID: idfixture.Buyer(42)})
 	q, _ := render(t, e.Counted(), e.T)
 	if !strings.Contains(q, "e.counted") || strings.Contains(q, "social.content_takedowns") || strings.Contains(q, "pub_blocked_") {
 		t.Errorf("討論區留言的 Counted 也只看旗標：%s", q)
@@ -86,7 +87,7 @@ func TestAnonymousReadsCarryNoBlockClause(t *testing.T) {
 }
 
 func TestViewerReadsCarryTheBlockPredicates(t *testing.T) {
-	v := Viewer{BuyerID: 42}
+	v := Viewer{BuyerID: idfixture.Buyer(42)}
 	p, c := ReadablePosts("p", at, v), CommentsOf("c", v)
 	pq := rendered(t, p.Where(), p.T)
 	if !strings.Contains(pq, "buyer.pub_blocked_stores()") || strings.Contains(pq, "pub_blocked_buyers") || !strings.Contains(pq, "NOT") {

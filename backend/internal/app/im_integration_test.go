@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
@@ -23,14 +24,14 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	owner := r.buyers
 	m := r.modules.IM
 	subscribeIM(bus, m)
-	if err := owner.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 7001, Name: "買家"}); err != nil {
+	if err := owner.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(7001), Name: "買家"}); err != nil {
 		t.Fatal(err)
 	}
-	profile, err := owner.Profile(ctx, 7001)
+	profile, err := owner.Profile(ctx, idfixture.Account(7001))
 	if err != nil {
 		t.Fatal(err)
 	}
-	buyerID, storeID := profile.BuyerID, int64(22)
+	buyerID, storeID := profile.BuyerID, idfixture.Store(22)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at)
 		OVERRIDING SYSTEM VALUE VALUES ($1, 2600000022, 7002, 'x', 'TWD', now(), now())`, storeID); err != nil {
 		t.Fatal(err)

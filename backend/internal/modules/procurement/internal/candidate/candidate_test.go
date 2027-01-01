@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"reflect"
 	"testing"
 	"uuid"
@@ -153,7 +154,7 @@ func seq(from, to int64) []Hit {
 
 func search(t *testing.T, s Searcher, open OpenStores, b BlockedStores) ([]Hit, error) {
 	t.Helper()
-	return Search(context.Background(), s, open, b, 5, Query{CategoryID: productID(9)})
+	return Search(context.Background(), s, open, b, idfixture.Buyer(5), Query{CategoryID: productID(9)})
 }
 
 func TestSearchStopsOnceTwentyStoresAreKept(t *testing.T) {
@@ -162,7 +163,7 @@ func TestSearchStopsOnceTwentyStoresAreKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != MaxStores || got[0].StoreID != 1 || got[MaxStores-1].StoreID != 20 {
+	if len(got) != MaxStores || got[0].StoreID != idfixture.Store(1) || got[MaxStores-1].StoreID != idfixture.Store(20) {
 		t.Fatalf("stores = %v", ids(got))
 	}
 	if !reflect.DeepEqual(s.calls, []Cursor{"", "p1"}) {
@@ -192,14 +193,14 @@ func TestSearchStopsAfterMaxPages(t *testing.T) {
 
 func TestSearchKeepsTheFirstProductOfEachStore(t *testing.T) {
 	s := &fakeSearcher{pages: []Page{
-		{Hits: []Hit{{ProductID: productID(1), StoreID: 10}, {ProductID: productID(2), StoreID: 10}, {ProductID: productID(3), StoreID: 20}}},
-		{Hits: []Hit{{ProductID: productID(4), StoreID: 20}, {ProductID: productID(5), StoreID: 30}}, Next: endCursor},
+		{Hits: []Hit{{ProductID: productID(1), StoreID: idfixture.Store(10)}, {ProductID: productID(2), StoreID: idfixture.Store(10)}, {ProductID: productID(3), StoreID: idfixture.Store(20)}}},
+		{Hits: []Hit{{ProductID: productID(4), StoreID: idfixture.Store(20)}, {ProductID: productID(5), StoreID: idfixture.Store(30)}}, Next: endCursor},
 	}}
 	got, err := search(t, s, allOpen{}, &fakeBlocks{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Hit{{ProductID: productID(1), StoreID: 10}, {ProductID: productID(3), StoreID: 20}, {ProductID: productID(5), StoreID: 30}}
+	want := []Hit{{ProductID: productID(1), StoreID: idfixture.Store(10)}, {ProductID: productID(3), StoreID: idfixture.Store(20)}, {ProductID: productID(5), StoreID: idfixture.Store(30)}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got = %v，要 %v", got, want)
 	}
@@ -228,7 +229,7 @@ func TestSearchCountsOnlyFilteredStoresTowardTheCap(t *testing.T) {
 	}
 	s := &fakeSearcher{pages: []Page{{Hits: seq(1, 15)}, {Hits: seq(16, 40)}}}
 	got, err := search(t, s, allOpen{}, &fakeBlocks{blocked: blocked})
-	if err != nil || len(got) != MaxStores || got[0].StoreID != 11 || !reflect.DeepEqual(s.calls, []Cursor{"", "p1"}) {
+	if err != nil || len(got) != MaxStores || got[0].StoreID != idfixture.Store(11) || !reflect.DeepEqual(s.calls, []Cursor{"", "p1"}) {
 		t.Fatalf("got=%v err=%v pages=%v", ids(got), err, s.calls)
 	}
 }
@@ -255,7 +256,7 @@ func TestSearchFailsWhenAFilterOrAPageFails(t *testing.T) {
 
 func TestSearchPassesTheQueryThrough(t *testing.T) {
 	s := &fakeSearcher{pages: []Page{{Next: endCursor}}}
-	if _, err := Search(context.Background(), s, allOpen{}, &fakeBlocks{}, 5, Query{Keyword: "高麗菜"}); err != nil {
+	if _, err := Search(context.Background(), s, allOpen{}, &fakeBlocks{}, idfixture.Buyer(5), Query{Keyword: "高麗菜"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.query) != 1 || s.query[0] != (Query{Keyword: "高麗菜"}) {

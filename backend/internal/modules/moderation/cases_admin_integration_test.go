@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -33,7 +34,7 @@ func (f *fixture) allUnifiedCases(t *testing.T, filter CaseFilter, size int32) [
 
 func (f *fixture) markReport(t *testing.T, c Case, reportID uuid.UUID, mark ReportMark) (CaseDetail, error) {
 	t.Helper()
-	in := MarkReportInput{ReportID: reportID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 31, Action: "/test/Mark"}}
+	in := MarkReportInput{ReportID: reportID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(31), Action: "/test/Mark"}}
 	if mark != "" {
 		in.Mark = &mark
 	}
@@ -70,7 +71,7 @@ func (f *fixture) withReports(t *testing.T, d CaseDetail) reportedCase {
 func (f *fixture) changeSeverity(t *testing.T, c Case, severity policy.Severity, note string) (Case, error) {
 	t.Helper()
 	return f.module.ChangeCaseSeverity(context.Background(), ChangeSeverityInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 11, Action: "/test/Severity"}, Severity: severity, Note: note,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(11), Action: "/test/Severity"}, Severity: severity, Note: note,
 	})
 }
 
@@ -127,7 +128,7 @@ func TestMarkReportIsAuditedVersionedAndClearable(t *testing.T) {
 	c := f.markedCase(t)
 	d := f.mustMark(t, c.Case, c.report, MarkDuplicate)
 	got := d.Reports[reportOfCase(t, d, c.report)]
-	if got.Mark != MarkDuplicate || got.MarkedByAdmin != 31 || got.MarkedAt == nil || !got.MarkedAt.Equal(f.clock()) || d.Case.Version != c.Version+1 || f.caseAuditRows(t, c.ID) != 1 {
+	if got.Mark != MarkDuplicate || got.MarkedByAdmin != idfixture.Admin(31) || got.MarkedAt == nil || !got.MarkedAt.Equal(f.clock()) || d.Case.Version != c.Version+1 || f.caseAuditRows(t, c.ID) != 1 {
 		t.Fatalf("標記：%+v %+v", got, d.Case)
 	}
 	if same := f.mustMark(t, d.Case, c.report, MarkDuplicate); same.Case.Version != d.Case.Version || f.caseAuditRows(t, c.ID) != 1 {
@@ -136,7 +137,7 @@ func TestMarkReportIsAuditedVersionedAndClearable(t *testing.T) {
 	_, err := f.markReport(t, c.Case, c.report, MarkAbusive)
 	wantKind(t, err, apperr.KindVersionConflict)
 	cleared := f.mustMark(t, d.Case, c.report, "")
-	if got := cleared.Reports[reportOfCase(t, cleared, c.report)]; got.Mark != "" || got.MarkedAt != nil || got.MarkedByAdmin != 0 {
+	if got := cleared.Reports[reportOfCase(t, cleared, c.report)]; got.Mark != "" || got.MarkedAt != nil || got.MarkedByAdmin != idfixture.Admin(0) {
 		t.Fatalf("清除：%+v", got)
 	}
 	_, err = f.markReport(t, cleared.Case, c.report, ReportMark("SPAM"))
@@ -183,7 +184,7 @@ func TestOnlyANewInsufficientMarkPublishesAtOnce(t *testing.T) {
 	d = f.mustMark(t, d.Case, c.report, MarkInsufficient)
 	f.mustMark(t, d.Case, c.report, MarkInsufficient)
 	got := marked.all()
-	if len(got) != 1 || got[0].ReportID != c.report || got[0].SubmissionSeq != 0 || got[0].ReporterBuyerID != c.reporter || got[0].ReporterStoreID != 0 || !got[0].OccurredAt.Equal(f.clock()) {
+	if len(got) != 1 || got[0].ReportID != c.report || got[0].SubmissionSeq != 0 || got[0].ReporterBuyerID != c.reporter || got[0].ReporterStoreID != idfixture.Store(0) || !got[0].OccurredAt.Equal(f.clock()) {
 		t.Fatalf("標記內容不足立即發一次，重送不發：%+v", got)
 	}
 	f.mustMark(t, d.Case, c.report, "")
@@ -266,14 +267,14 @@ func TestMyReportsKeepTheNamesFrozenAtSubmissionAndHideTheNoteUntilDecided(t *te
 	}
 
 	c := f.caseNow(t, ofStore.Case.ID)
-	if _, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: 12, Action: "/test/Note", Body: "內部註記"}); err != nil {
+	if _, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: idfixture.Admin(12), Action: "/test/Note", Body: "內部註記"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := items()[ofStore.Report.ID]; got.DecisionNote != "" {
 		t.Fatalf("未結案不回說明：%q", got.DecisionNote)
 	}
 	_, err = f.module.DecideCase(ctx, f.chosen(DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Note: "給檢舉人的說明",
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation, Note: "給檢舉人的說明",
 	}))
 	must(t, err)
 	if got := items()[ofStore.Report.ID]; got.DecisionNote != "給檢舉人的說明" {
@@ -318,7 +319,7 @@ func TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen(t *testing.T) {
 	must(t, err)
 	_, err = f.changeSeverity(t, decided.Case, SeverityHigh, "結案之後")
 	wantKind(t, err, apperr.KindVersionConflict)
-	if _, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: 12, Action: "/test/Note", Body: "結案之後的補記"}); err != nil {
+	if _, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: idfixture.Admin(12), Action: "/test/Note", Body: "結案之後的補記"}); err != nil {
 		t.Fatalf("已結案的案件也可以寫註記：%v", err)
 	}
 	for _, sql := range []string{
@@ -369,10 +370,10 @@ func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
 		t.Fatalf("got=%v want=%v", got, want)
 	}
 	for _, body := range []string{" ", strings.Repeat("字", 2001)} {
-		_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: 1, Action: "/test/Note", Body: body})
+		_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: idfixture.Admin(1), Action: "/test/Note", Body: body})
 		wantKind(t, err, apperr.KindInvalidInput)
 	}
-	_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: uuid.NewV7(), AdminID: 1, Action: "/test/Note", Body: "x"})
+	_, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: uuid.NewV7(), AdminID: idfixture.Admin(1), Action: "/test/Note", Body: "x"})
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.module.CaseNotes(ctx, CaseNoteListInput{CaseID: uuid.NewV7()})
 	wantKind(t, err, apperr.KindNotFound)
@@ -434,7 +435,7 @@ func TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound(t *testi
 		RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(storeID), Category: policy.Fraud, Description: "附圖",
 		EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{ID: account}, "a0"),
 	}))
-	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 0, Position: 0})
+	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 0, Position: 0})
 	must(t, err)
 	if read.ContentType != "application/pdf" {
 		t.Fatalf("read=%s", read.ContentType)
@@ -443,9 +444,9 @@ func TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound(t *testi
 		t.Fatalf("讀取紀錄=%d", n)
 	}
 	for name, in := range map[string]ReadEvidenceInput{
-		"沒有這次送出": {AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 1, Position: 0},
-		"沒有這個位置": {AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 0, Position: 1},
-		"沒有這筆檢舉": {AdminID: 9, Kind: EvidenceReport, RefID: uuid.NewV7(), SubmissionSeq: 0, Position: 0},
+		"沒有這次送出": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 1, Position: 0},
+		"沒有這個位置": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 0, Position: 1},
+		"沒有這筆檢舉": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: uuid.NewV7(), SubmissionSeq: 0, Position: 0},
 	} {
 		if _, err := f.module.ReadEvidence(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s：%v", name, err)
@@ -455,7 +456,7 @@ func TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound(t *testi
 		t.Fatalf("找不到的附件不留紀錄：%d", n)
 	}
 	f.exec(t, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
-	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID})
+	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID})
 	if err == nil || read.Body != nil {
 		t.Fatalf("紀錄寫不進去就不能讀：%v", err)
 	}

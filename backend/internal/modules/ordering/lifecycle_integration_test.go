@@ -36,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/catalogfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -106,7 +107,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
 	for _, y := range years {
-		if _, err := calendar.Import(context.Background(), adminaudit.Actor{AdminID: 1, Action: "seed"}, y, yearCSV(y)); err != nil {
+		if _, err := calendar.Import(context.Background(), adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "seed"}, y, yearCSV(y)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -262,7 +263,7 @@ func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID, discount,
 			EndAt:           f.now.Add(24 * time.Hour),
 		},
 		TargetType: coupon.TargetAll,
-		Issuer:     coupon.Issuer{AdminID: 1},
+		Issuer:     coupon.Issuer{AdminID: idfixture.Admin(1)},
 		Currency:   "TWD",
 	})
 	if err != nil {
@@ -830,7 +831,7 @@ func TestStep4StoreSuspendedCancelsCheckoutGroupAtomicallyWithLockOrder(t *testi
 		EventID:      uuid.NewV7(),
 		OccurredAt:   f.now,
 		StoreID:      storeA,
-		AccountID:    1,
+		AccountID:    idfixture.Account(1),
 		SuspensionID: uuid.NewV7(),
 	}); err != nil {
 		t.Fatal(err)

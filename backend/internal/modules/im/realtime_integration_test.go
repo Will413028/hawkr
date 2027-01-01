@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -225,7 +226,7 @@ func TestPartyIdentityIsolation(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.run(t, f.m)
-	const otherBuyer = int64(7)
+	var otherBuyer = idfixture.Buyer(7)
 	sameID := f.s1
 	seedBuyers(t, f.db, []int64{sameID})
 	x := f.say(t, f.buyerParty(sameID), f.s2, "buyer to another store").ConversationID
@@ -687,9 +688,9 @@ func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 		t.Fatalf("並行 Subscribe：成功 %d、被拒 %d，預期 10 與 2", ok, exhausted)
 	}
 
-	seedBuyers(t, f.db, []int64{99})
+	seedBuyers(t, f.db, []int64{idfixture.Buyer(99)})
 	f.exec(t, "ALTER TABLE im.presence_streams RENAME TO presence_streams_gone")
-	_, err = m1.Subscribe(ctx, f.buyerParty(99), nil)
+	_, err = m1.Subscribe(ctx, f.buyerParty(idfixture.Buyer(99)), nil)
 	if err == nil || kindOf(err) == apperr.KindResourceExhausted {
 		t.Fatalf("寫入失敗要讓 Subscribe 失敗：%v", err)
 	}

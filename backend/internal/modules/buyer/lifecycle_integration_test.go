@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestDeletionOfClosedBuyerIsNoOp(t *testing.T) {
@@ -32,7 +33,7 @@ func TestDeletionOfClosedBuyerIsNoOp(t *testing.T) {
 	if n := count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND status='CLOSED'", old.BuyerID); n != 1 {
 		t.Fatal("closed buyer reopened")
 	}
-	actual, err := fixture.module.Profile(ctx, 2)
+	actual, err := fixture.module.Profile(ctx, idfixture.Account(2))
 	must(t, err)
 	if actual.BuyerID != other.BuyerID || actual.Status != Active {
 		t.Fatalf("repeated deletion affected another buyer: %+v", actual)
@@ -80,42 +81,42 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 		at    time.Time
 		store int64
 	}{
-		{previous.Start.Add(-time.Second), 20},
-		{previous.Start, 20},
-		{start.Add(-time.Second), 20},
-		{start, 20},
-		{end.Add(-time.Second), 20},
-		{end, 20},
-		{start.Add(time.Hour), 21},
+		{previous.Start.Add(-time.Second), idfixture.Store(20)},
+		{previous.Start, idfixture.Store(20)},
+		{start.Add(-time.Second), idfixture.Store(20)},
+		{start, idfixture.Store(20)},
+		{end.Add(-time.Second), idfixture.Store(20)},
+		{end, idfixture.Store(20)},
+		{start.Add(time.Hour), idfixture.Store(21)},
 	} {
 		fixture.now = follow.at
 		buyer := profile(t, fixture, int64(index+1))
 		must(t, fixture.module.Follow(ctx, buyer.BuyerID, follow.store))
 		buyerIDs = append(buyerIDs, buyer.BuyerID)
 	}
-	got, err := fixture.module.SubscriberStats(ctx, 20, []TimeWindow{current, previous})
+	got, err := fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{current, previous})
 	must(t, err)
 	if got.Total != 6 || len(got.New) != 2 || got.New[0] != 2 || got.New[1] != 2 {
 		t.Fatalf("stats=%+v, want total 6 and new [2 2] in request order", got)
 	}
-	got, err = fixture.module.SubscriberStats(ctx, 20, []TimeWindow{previous, current, {Start: previous.Start, End: end}, previous})
+	got, err = fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{previous, current, {Start: previous.Start, End: end}, previous})
 	must(t, err)
 	if got.Total != 6 || len(got.New) != 4 || got.New[0] != 2 || got.New[1] != 2 || got.New[2] != 4 || got.New[3] != 2 {
 		t.Fatalf("overlapping windows: %+v", got)
 	}
-	got, err = fixture.module.SubscriberStats(ctx, 20, []TimeWindow{{Start: end.AddDate(0, 0, 7), End: end.AddDate(0, 0, 14)}})
+	got, err = fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{{Start: end.AddDate(0, 0, 7), End: end.AddDate(0, 0, 14)}})
 	must(t, err)
 	if got.Total != 6 || len(got.New) != 1 || got.New[0] != 0 {
 		t.Fatalf("empty window: %+v", got)
 	}
-	if got, err = fixture.module.SubscriberStats(ctx, 22, []TimeWindow{current}); err != nil || got.Total != 0 || len(got.New) != 1 || got.New[0] != 0 {
+	if got, err = fixture.module.SubscriberStats(ctx, idfixture.Store(22), []TimeWindow{current}); err != nil || got.Total != 0 || len(got.New) != 1 || got.New[0] != 0 {
 		t.Fatalf("store without followers: %+v %v", got, err)
 	}
-	if got, err = fixture.module.SubscriberStats(ctx, 21, []TimeWindow{current}); err != nil || got.Total != 1 || got.New[0] != 1 {
+	if got, err = fixture.module.SubscriberStats(ctx, idfixture.Store(21), []TimeWindow{current}); err != nil || got.Total != 1 || got.New[0] != 1 {
 		t.Fatalf("other store: %+v %v", got, err)
 	}
 	must(t, fixture.module.Unfollow(ctx, buyerIDs[3], 20))
-	if got, err = fixture.module.SubscriberStats(ctx, 20, []TimeWindow{current}); err != nil || got.Total != 5 || got.New[0] != 1 {
+	if got, err = fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{current}); err != nil || got.Total != 5 || got.New[0] != 1 {
 		t.Fatalf("after unfollow: %+v %v", got, err)
 	}
 }
@@ -142,9 +143,9 @@ func TestReadErrorsReturnNilCollections(t *testing.T) {
 	assertNil(addresses, err)
 	favorites, err := fixture.module.BatchCheckFavorites(ctx, buyer.BuyerID, []uuid.UUID{pid(10)})
 	assertNil(favorites, err)
-	counts, err := fixture.module.SubscriberCounts(ctx, []int64{20})
+	counts, err := fixture.module.SubscriberCounts(ctx, []int64{idfixture.Store(20)})
 	assertNil(counts, err)
-	if stats, err := fixture.module.SubscriberStats(ctx, 20, []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}}); err == nil || stats.New != nil || stats.Total != 0 {
+	if stats, err := fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}}); err == nil || stats.New != nil || stats.Total != 0 {
 		t.Fatalf("failed read returned stats: %+v, %v", stats, err)
 	}
 }

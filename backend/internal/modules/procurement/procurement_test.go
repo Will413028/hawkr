@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeSellers struct {
@@ -92,7 +93,7 @@ func TestBlockedStoresBatchesBySellerLimitAndFailsClosed(t *testing.T) {
 	for i := range seller.MaxBatchSize + 2 {
 		ids = append(ids, int64(i+1))
 	}
-	got, err := procurement.NewBlockedStores(fake).StoreIDsBlockingBuyer(context.Background(), 5, ids)
+	got, err := procurement.NewBlockedStores(fake).StoreIDsBlockingBuyer(context.Background(), idfixture.Buyer(5), ids)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestBlockedStoresBatchesBySellerLimitAndFailsClosed(t *testing.T) {
 		t.Fatalf("got = %v", got)
 	}
 	failing := &fakeSellers{blockErrorOn: 2}
-	if got, err := procurement.NewBlockedStores(failing).StoreIDsBlockingBuyer(context.Background(), 5, ids); err == nil || got != nil {
+	if got, err := procurement.NewBlockedStores(failing).StoreIDsBlockingBuyer(context.Background(), idfixture.Buyer(5), ids); err == nil || got != nil {
 		t.Fatalf("第二批失敗要整個失敗：%v %v", got, err)
 	}
 }

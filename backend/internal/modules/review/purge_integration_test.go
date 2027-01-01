@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) requestDeletion(t *testing.T, b buyer.Profile) {
@@ -55,7 +56,7 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), 0, review.Filter{}, nil, 20))
+	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{}, nil, 20))
 	if !sameIDs(ids(page), kept.ID) {
 		t.Fatalf("申請後只剩留下的：%v", ids(page))
 	}
@@ -65,7 +66,7 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 	if s := must[review.StoreStats](t)(f.module.StoreStats(ctx, storeID)); s.Count != 1 || s.Average != 5 {
 		t.Fatalf("申請後店家統計不計他：%+v", s)
 	}
-	if _, err := f.module.GetReview(ctx, gone.ID, 0); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, gone.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("單筆讀取不給刪帳者的評價：%v", err)
 	}
 	if n := f.reviewsOf(t, leaving); n != 1 {
@@ -143,7 +144,7 @@ func TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable(t *
 	if n := f.scalar(t, "SELECT count(*) FROM review.review_images WHERE review_id IN ($1, $2)", withImages.ID, withoutImages.ID); n != 0 {
 		t.Fatalf("附圖列隨評價刪除：%d", n)
 	}
-	if n := f.reviewsOf(t, staying); n != 1 || !sameIDs(ids(must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), 0, review.Filter{}, nil, 20))), other.ID) {
+	if n := f.reviewsOf(t, staying); n != 1 || !sameIDs(ids(must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{}, nil, 20))), other.ID) {
 		t.Fatalf("別人的評價不動：%d", n)
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM review.review_images WHERE review_id = $1", other.ID); n != 1 {

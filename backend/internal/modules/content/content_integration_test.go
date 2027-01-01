@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -137,7 +138,8 @@ type fixture struct {
 	newID    func() uuid.UUID
 }
 
-const adminID = 9001
+var adminID = idfixture.Admin(9001)
+
 const activeBannerLimit = 20
 
 func setup(t *testing.T) *fixture {

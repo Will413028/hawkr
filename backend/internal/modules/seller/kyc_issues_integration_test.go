@@ -13,6 +13,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func anIssue() []KYCIssue { return sellerfixture.AnIssue() }
@@ -92,13 +93,13 @@ func TestRejectKYCValidatesIssuesAgainstTheApplication(t *testing.T) {
 		if c.company {
 			sub = companySub
 		}
-		_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Reason: "x", Issues: c.issues})
+		_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Reason: "x", Issues: c.issues})
 		ae := apperrOf(t, err)
 		if ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != c.field {
 			t.Errorf("%s：err=%v violations=%+v，預期指到 %s", name, err, ae.FieldViolations(), c.field)
 		}
 	}
-	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: individualSub.ID, ExpectedVersion: individualSub.Version, AdminID: 9, Reason: "x", Issues: anIssue(), InternalNote: strings.Repeat("註", 1001)})
+	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: individualSub.ID, ExpectedVersion: individualSub.Version, AdminID: idfixture.Admin(9), Reason: "x", Issues: anIssue(), InternalNote: strings.Repeat("註", 1001)})
 	if ae := apperrOf(t, err); ae.Kind() != apperr.KindInvalidInput || ae.FieldViolations()[0].Field != "InternalNote" {
 		t.Errorf("overlong internal note: %v", err)
 	}
@@ -129,7 +130,7 @@ func TestInternalNoteIsOnlyOnTheAdminReviewRecord(t *testing.T) {
 	ctx := context.Background()
 	accountID, _, sub := f.submitted(t)
 	const note = "疑似翻拍，下次先打電話確認"
-	rej, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Reason: "存摺不清楚", Issues: anIssue(), InternalNote: "  " + note + " "})
+	rej, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Reason: "存摺不清楚", Issues: anIssue(), InternalNote: "  " + note + " "})
 	must(t, err)
 	if got := rej.Reviews[len(rej.Reviews)-1].InternalNote; got == nil || *got != note {
 		t.Fatalf("admin review note=%v", got)
@@ -247,7 +248,7 @@ func TestRejectionIsClearedByCancelAndApprove(t *testing.T) {
 	rejected := f.reject(t, other, issueOn("product_type", IssueMismatch))
 	again, err := f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: rejected.AccountID, ExpectedVersion: rejected.Version})
 	must(t, err)
-	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: again.ID, ExpectedVersion: again.Version, AdminID: 9})
+	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: again.ID, ExpectedVersion: again.Version, AdminID: idfixture.Admin(9)})
 	must(t, err)
 	if approved.LastRejection != nil || len(approved.OutstandingIssues) != 0 {
 		t.Fatalf("approved=%+v %+v", approved.LastRejection, approved.OutstandingIssues)

@@ -20,11 +20,12 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func newTestAdmin(t *testing.T, m Sanctions, override ...func(*Admin)) *Admin {
 	t.Helper()
-	a := &Admin{sanctions: m, contents: ownsEverything{storeID: 12}, links: fakeLinks{}}
+	a := &Admin{sanctions: m, contents: ownsEverything{storeID: idfixture.Store(12)}, links: fakeLinks{}}
 	for _, o := range override {
 		o(a)
 	}
@@ -102,13 +103,13 @@ func riskMeasureFixture() moderation.Measure {
 	ground := model.RiskFraud
 	id := uuid.NewV7()
 	return moderation.Measure{
-		ID: id, AccountID: 3, StoreID: 12, Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk, RiskGround: &ground, ReviewBy: &review,
-		Status: moderation.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
+		ID: id, AccountID: idfixture.Account(3), StoreID: idfixture.Store(12), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk, RiskGround: &ground, ReviewBy: &review,
+		Status: moderation.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7))}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
 		Statement: "給賣家", EndsAt: &ends, State: moderation.StateActive,
-		Findings: []moderation.Violation{{ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: moderation.SeverityHigh, Status: moderation.ViolationStatusEnforced, OriginMeasureID: id, CreatedAt: governanceNow}},
+		Findings: []moderation.Violation{{ID: uuid.NewV7(), StoreID: idfixture.Store(12), AccountID: idfixture.Account(3), Category: policy.Fraud, Severity: moderation.SeverityHigh, Status: moderation.ViolationStatusEnforced, OriginMeasureID: id, CreatedAt: governanceNow}},
 		Revisions: []moderation.MeasureRevision{
-			{Revision: 1, Statement: "原本的理由", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow},
-			{Revision: 2, Statement: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(8)}, CreatedAt: governanceNow},
+			{Revision: 1, Statement: "原本的理由", Author: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7))}, CreatedAt: governanceNow},
+			{Revision: 2, Statement: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(8))}, CreatedAt: governanceNow},
 		},
 		Requests: []moderation.MeasureRequest{{
 			ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,

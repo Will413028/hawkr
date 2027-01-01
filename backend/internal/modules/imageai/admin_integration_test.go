@@ -19,11 +19,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func wednesdayWeekStart() time.Time { return time.Date(2026, 11, 23, 0, 0, 0, 0, twtime.Taipei) }
 
-var admin = imageai.Actor{AdminID: 9, Action: "/test/Admin"}
+var admin = imageai.Actor{AdminID: idfixture.Admin(9), Action: "/test/Admin"}
 
 type stubStores struct{ missing map[int64]bool }
 
@@ -115,14 +116,14 @@ func TestEachStyleWriteLeavesExactlyOneAuditRowInTheSameTransaction(t *testing.T
 func TestQuotaWritesLeaveOneAuditRowEach(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
-	q, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 11, WeeklyLimit: 30, Memo: "活動"})
+	q, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(11), WeeklyLimit: 30, Memo: "活動"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 11, WeeklyLimit: 40, Version: q.Version}); err != nil {
+	if _, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(11), WeeklyLimit: 40, Version: q.Version}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.DeleteQuota(ctx, admin, 11, 0); err != nil {
+	if err := f.m.DeleteQuota(ctx, admin, idfixture.Store(11), 0); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.auditRows(t, "ai_quota", "11"); n != 3 {
@@ -363,39 +364,39 @@ func TestStyleNameIsUniquePerCategory(t *testing.T) {
 func TestQuotaAdminAgainstTheRealStore(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
-	got, err := f.m.GetQuota(ctx, 11)
+	got, err := f.m.GetQuota(ctx, idfixture.Store(11))
 	if err != nil || got.Custom || got.WeeklyLimit != imageai.DefaultWeeklyLimit {
 		t.Fatalf("預設額度 = %+v err=%v", got, err)
 	}
-	if _, err := f.m.GetQuota(ctx, 404); kind(err) != apperr.KindNotFound {
+	if _, err := f.m.GetQuota(ctx, idfixture.Store(404)); kind(err) != apperr.KindNotFound {
 		t.Fatalf("店不存在：err = %v", err)
 	}
-	if err := f.m.DeleteQuota(ctx, admin, 11, 0); kind(err) != apperr.KindNotFound {
+	if err := f.m.DeleteQuota(ctx, admin, idfixture.Store(11), 0); kind(err) != apperr.KindNotFound {
 		t.Fatalf("沒有個別設定：err = %v", err)
 	}
-	created, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 11, WeeklyLimit: 3})
+	created, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(11), WeeklyLimit: 3})
 	if err != nil || !created.Custom || created.Version != 1 {
 		t.Fatalf("建立 = %+v err=%v", created, err)
 	}
-	_, err = f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 11, WeeklyLimit: 4})
+	_, err = f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(11), WeeklyLimit: 4})
 	if kind(err) != apperr.KindAlreadyExists {
 		t.Fatalf("已有個別設定又沒帶版本：err = %v", err)
 	}
-	if _, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 11, WeeklyLimit: 4, Version: 9}); kind(err) != apperr.KindVersionConflict {
+	if _, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(11), WeeklyLimit: 4, Version: 9}); kind(err) != apperr.KindVersionConflict {
 		t.Fatalf("過期版本：err = %v", err)
 	}
-	if _, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 404, WeeklyLimit: 4}); kind(err) != apperr.KindNotFound {
+	if _, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(404), WeeklyLimit: 4}); kind(err) != apperr.KindNotFound {
 		t.Fatalf("店不存在：err = %v", err)
 	}
 	exec(t, f.d, `INSERT INTO imageai.usage (store_id, period_start, used, updated_at) VALUES (11, $1, 2, now())`, wednesdayWeekStart())
-	got, err = f.m.GetQuota(ctx, 11)
+	got, err = f.m.GetQuota(ctx, idfixture.Store(11))
 	if err != nil || got.WeeklyUsage != 2 || got.WeeklyLimit != 3 || !got.Custom {
 		t.Fatalf("額度 = %+v err=%v", got, err)
 	}
-	if err := f.m.DeleteQuota(ctx, admin, 11, got.Version); err != nil {
+	if err := f.m.DeleteQuota(ctx, admin, idfixture.Store(11), got.Version); err != nil {
 		t.Fatal(err)
 	}
-	got, err = f.m.GetQuota(ctx, 11)
+	got, err = f.m.GetQuota(ctx, idfixture.Store(11))
 	if err != nil || got.Custom || got.WeeklyLimit != imageai.DefaultWeeklyLimit {
 		t.Fatalf("刪除後 = %+v err=%v", got, err)
 	}
@@ -404,15 +405,15 @@ func TestQuotaAdminAgainstTheRealStore(t *testing.T) {
 func TestDeleteQuotaOfARetiredStoreWorksWhileTheRowRemains(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
-	created, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: 11, WeeklyLimit: 3})
+	created, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(11), WeeklyLimit: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.stores.missing[11] = true
-	if err := f.m.DeleteQuota(ctx, admin, 11, created.Version); err != nil {
+	if err := f.m.DeleteQuota(ctx, admin, idfixture.Store(11), created.Version); err != nil {
 		t.Fatalf("退場後額度列還在，要可以刪：%v", err)
 	}
-	if err := f.m.DeleteQuota(ctx, admin, 11, 0); kind(err) != apperr.KindNotFound {
+	if err := f.m.DeleteQuota(ctx, admin, idfixture.Store(11), 0); kind(err) != apperr.KindNotFound {
 		t.Fatalf("額度列不在：err = %v", err)
 	}
 }

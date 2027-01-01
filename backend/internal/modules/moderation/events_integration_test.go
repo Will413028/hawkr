@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recorded[E any] struct {
@@ -51,7 +52,7 @@ func TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends(t *testi
 		t.Fatalf("events=%d", len(got))
 	}
 	e := got[0]
-	if e.ReportID != first.Report.ID || e.CaseID != first.Case.ID || e.Target != commentTarget(w.comment) || e.ReporterBuyerID != reporter || e.ReporterStoreID != 0 ||
+	if e.ReportID != first.Report.ID || e.CaseID != first.Case.ID || e.Target != commentTarget(w.comment) || e.ReporterBuyerID != reporter || e.ReporterStoreID != idfixture.Store(0) ||
 		e.Category != policy.Harassment || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v report=%+v", e, first.Report)
 	}
@@ -121,7 +122,7 @@ func TestDecidePublishesCaseClosedWithOutcomeAndCategoryOnly(t *testing.T) {
 	clean := f.comment(t, post.ID, w.author, "沒問題的留言")
 	noViolation := f.openCase(t, commentTarget(clean))
 	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
-		CaseID: noViolation.ID, Version: noViolation.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
+		CaseID: noViolation.ID, Version: noViolation.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation,
 	})))
 	all := closed.all()
 	if len(all) != 2 || all[1].CaseID != noViolation.ID || all[1].Outcome != OutcomeNoViolation || all[1].Categories != nil {
@@ -181,7 +182,7 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 		page := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideBuyer, after, 2))
 		pages++
 		for _, r := range page.Items {
-			if r.StoreID != 0 || want[r.BuyerID] != r.ReportID || r.BuyerID <= after {
+			if r.StoreID != idfixture.Store(0) || want[r.BuyerID] != r.ReportID || r.BuyerID <= after {
 				t.Fatalf("reporter=%+v after=%d", r, after)
 			}
 			got = append(got, r.BuyerID)

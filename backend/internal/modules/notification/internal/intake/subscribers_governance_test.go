@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pureHelpers = []string{
@@ -97,25 +98,25 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		for _, k := range []moderation.MeasureKind{moderation.MeasureWarning, moderation.MeasureTermination} {
-			if err := render(t, "store_measure_issued", registry.StoreMeasureIssuedParams{StoreID: 1, MeasureID: id, Kind: string(k), OccurredAt: at}, l); err != nil {
+			if err := render(t, "store_measure_issued", registry.StoreMeasureIssuedParams{StoreID: idfixture.Store(1), MeasureID: id, Kind: string(k), OccurredAt: at}, l); err != nil {
 				t.Errorf("措施 %s/%s：%v", k, l, err)
 			}
 		}
 		for _, k := range moderation.RequestKindValues() {
 			for _, o := range []moderation.RequestState{moderation.RequestAccepted, moderation.RequestRejected} {
-				p := registry.StoreMeasureRequestDecidedParams{StoreID: 1, MeasureID: id, RequestID: id, RequestKind: string(k), Outcome: string(o), OccurredAt: at}
+				p := registry.StoreMeasureRequestDecidedParams{StoreID: idfixture.Store(1), MeasureID: id, RequestID: id, RequestKind: string(k), Outcome: string(o), OccurredAt: at}
 				if err := render(t, "store_measure_request_decided", p, l); err != nil {
 					t.Errorf("請求 %s/%s/%s：%v", k, o, l, err)
 				}
 			}
 		}
 		for _, k := range moderation.InquiryKindValues() {
-			if err := render(t, "store_case_inquiry", registry.StoreCaseInquiryParams{StoreID: 1, InquiryID: id, Kind: string(k), DueAt: at, OccurredAt: at}, l); err != nil {
+			if err := render(t, "store_case_inquiry", registry.StoreCaseInquiryParams{StoreID: idfixture.Store(1), InquiryID: id, Kind: string(k), DueAt: at, OccurredAt: at}, l); err != nil {
 				t.Errorf("詢問 %s/%s：%v", k, l, err)
 			}
 		}
 		for _, o := range []string{registry.ReportOutcomeActionTaken, registry.ReportOutcomeNoViolation, registry.ReportOutcomeInsufficient, registry.ReportOutcomeDuplicate, registry.ReportOutcomeAbusive} {
-			p := registry.ReportResolvedParams{ReportID: id, BuyerID: 1, Outcome: o, OccurredAt: at}
+			p := registry.ReportResolvedParams{ReportID: id, BuyerID: idfixture.Buyer(1), Outcome: o, OccurredAt: at}
 			if o == registry.ReportOutcomeDuplicate || o == registry.ReportOutcomeAbusive {
 				p.CaseOutcome = registry.ReportOutcomeActionTaken
 			}
@@ -128,7 +129,7 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 
 func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
-	e := moderation.MeasureCreated{MeasureID: id, StoreID: 11, Kind: moderation.MeasureWarning}
+	e := moderation.MeasureCreated{MeasureID: id, StoreID: idfixture.Store(11), Kind: moderation.MeasureWarning}
 	if name, _, ok := measureCreatedIntent(e); !ok || name != "store_measure_issued" {
 		t.Errorf("警告：%q %v", name, ok)
 	}
@@ -154,7 +155,7 @@ func TestRequestDecidedIntentRegistersEveryDecisionAsRequestDecided(t *testing.T
 	req := uuid.MustParse("0190a000-0000-7000-8000-000000000003")
 	for _, kind := range moderation.RequestKindValues() {
 		for _, outcome := range []moderation.RequestState{moderation.RequestAccepted, moderation.RequestRejected} {
-			name, params, err := requestDecidedIntent(moderation.MeasureRequestDecided{MeasureID: id, RequestID: req, Kind: kind, Outcome: outcome, StoreID: 11})
+			name, params, err := requestDecidedIntent(moderation.MeasureRequestDecided{MeasureID: id, RequestID: req, Kind: kind, Outcome: outcome, StoreID: idfixture.Store(11)})
 			p, ok := params.(registry.StoreMeasureRequestDecidedParams)
 			if err != nil || name != "store_measure_request_decided" || !ok || p.Outcome != string(outcome) || p.RequestKind != string(kind) {
 				t.Errorf("%s/%s：%q %+v %v", kind, outcome, name, params, err)
@@ -200,13 +201,13 @@ func TestReportMarkedInsufficientNoticeSplitsBuyerAndStoreReporters(t *testing.T
 
 func TestModerationReportReceivedIntentSplitsBuyerAndStoreReporters(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000004")
-	if name, _, err := moderationReportReceivedIntent(moderation.ReportReceived{ReportID: id, ReporterBuyerID: 7}); err != nil || name != "report_received" {
+	if name, _, err := moderationReportReceivedIntent(moderation.ReportReceived{ReportID: id, ReporterBuyerID: idfixture.Buyer(7)}); err != nil || name != "report_received" {
 		t.Errorf("買家：%q %v", name, err)
 	}
-	if name, _, err := moderationReportReceivedIntent(moderation.ReportReceived{ReportID: id, ReporterStoreID: 7}); err != nil || name != "store_report_received" {
+	if name, _, err := moderationReportReceivedIntent(moderation.ReportReceived{ReportID: id, ReporterStoreID: idfixture.Store(7)}); err != nil || name != "store_report_received" {
 		t.Errorf("店家：%q %v", name, err)
 	}
-	for _, e := range []moderation.ReportReceived{{ReportID: id}, {ReportID: id, ReporterBuyerID: 7, ReporterStoreID: 7}} {
+	for _, e := range []moderation.ReportReceived{{ReportID: id}, {ReportID: id, ReporterBuyerID: idfixture.Buyer(7), ReporterStoreID: idfixture.Store(7)}} {
 		if _, _, err := moderationReportReceivedIntent(e); err == nil {
 			t.Errorf("檢舉人不是恰好一個要回錯誤：%+v", e)
 		}

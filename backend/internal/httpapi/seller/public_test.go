@@ -22,6 +22,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func testStats(followers FollowerCounts, ratings Ratings) *StatsSource {
@@ -111,7 +112,7 @@ func publicStore() model.PublicStore {
 			StoreName: "範例小農", Description: text("介紹"), ContactPhone: text("0912345678"),
 			Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, Prize: text("優良農民"), WebsiteURL: text("https://farm.example.invalid"),
 		},
-		StoreID: 11, StoreCode: 2600000001, AccountID: 7, Version: 3, Status: model.Active, LogoKey: &logo,
+		StoreID: idfixture.Store(11), StoreCode: 2600000001, AccountID: idfixture.Account(7), Version: 3, Status: model.Active, LogoKey: &logo,
 	}, UpdateTime: publicUpdateTime}
 }
 
@@ -230,9 +231,9 @@ func TestBatchGetStoresMapsCardsAndLeavesAPurgedNameUnset(t *testing.T) {
 	name, logo, cover := "範例小農", "stores/logo", "stores/cover"
 	region, area, locality := "TW", "63000", "63000050"
 	m := &fakePublic{cards: []model.StoreCard{
-		{StoreID: 3, StoreCode: 2600000003, Name: &name, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &locality, Status: model.CardOpen},
-		{StoreID: 1, StoreCode: 2600000001, Status: model.CardClosed},
-		{StoreID: 2, StoreCode: 2600000002, Name: &name, Status: model.CardPaused},
+		{StoreID: idfixture.Store(3), StoreCode: 2600000003, Name: &name, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &locality, Status: model.CardOpen},
+		{StoreID: idfixture.Store(1), StoreCode: 2600000001, Status: model.CardClosed},
+		{StoreID: idfixture.Store(2), StoreCode: 2600000002, Name: &name, Status: model.CardPaused},
 	}}
 	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
 	resp, err := h.BatchGetStores(context.Background(), connect.NewRequest(&pb.BatchGetStoresRequest{Ids: []string{"3", "1", "2"}}))
@@ -293,8 +294,8 @@ func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing
 		want    []modcatalog.ProductViewer
 	}{
 		"guest":                   {viewCtx(false), 0, []modcatalog.ProductViewer{{UserAgent: "agent/1"}}},
-		"signed-in buyer":         {viewCtx(true), 0, []modcatalog.ProductViewer{{AccountID: 1, UserAgent: "agent/1"}}},
-		"signed-in store owner":   {viewCtx(true), 12, []modcatalog.ProductViewer{{AccountID: 1, UserAgent: "agent/1", OwnStoreID: 12}}},
+		"signed-in buyer":         {viewCtx(true), 0, []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1"}}},
+		"signed-in store owner":   {viewCtx(true), 12, []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1", OwnStoreID: idfixture.Store(12)}}},
 		"back office is not sent": {admin, 0, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -428,8 +429,8 @@ func TestGetSellerAgreementsReturnsTheCurrentVersionsInProtoOrder(t *testing.T) 
 
 func TestListStoresMapsThePublicFieldsAndPassesPagingToTheModule(t *testing.T) {
 	second := publicStore()
-	second.StoreID, second.StoreCode = 12, 2600000002
-	m := &fakePublic{list: model.PublicStorePage{Items: []model.PublicStore{publicStore(), second}, Next: &model.PublicStoreCursor{StoreID: 12}}}
+	second.StoreID, second.StoreCode = idfixture.Store(12), 2600000002
+	m := &fakePublic{list: model.PublicStorePage{Items: []model.PublicStore{publicStore(), second}, Next: &model.PublicStoreCursor{CreatedAt: publicUpdateTime, StoreID: idfixture.Store(12)}}}
 	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
 	resp, err := h.ListStores(context.Background(), connect.NewRequest(&pb.ListStoresRequest{PageSize: 2}))
 	if err != nil {
@@ -461,13 +462,13 @@ func TestListStoresMapsThePublicFieldsAndPassesPagingToTheModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next.listIn.After == nil || next.listIn.After.StoreID != 12 || resp2.Msg.GetNextPageToken() != "" || len(resp2.Msg.GetStores()) != 0 {
+	if next.listIn.After == nil || next.listIn.After.StoreID != idfixture.Store(12) || resp2.Msg.GetNextPageToken() != "" || len(resp2.Msg.GetStores()) != 0 {
 		t.Fatalf("after=%+v response=%v", next.listIn.After, resp2.Msg)
 	}
 }
 
 func TestListStoresRejectsAnUnusablePageTokenWithoutCallingTheModule(t *testing.T) {
-	for name, token := range map[string]string{"not a token": "garbage", "token of another query": rpc.TokenFor("another", model.PublicStoreCursor{StoreID: 5}), "zero cursor": rpc.TokenFor(rpc.FilterScope(sellerv1alpha1connect.SellerPublicServiceListStoresProcedure), model.PublicStoreCursor{})} {
+	for name, token := range map[string]string{"not a token": "garbage", "token of another query": rpc.TokenFor("another", model.PublicStoreCursor{CreatedAt: publicUpdateTime, StoreID: idfixture.Store(5)}), "zero cursor": rpc.TokenFor(rpc.FilterScope(sellerv1alpha1connect.SellerPublicServiceListStoresProcedure), model.PublicStoreCursor{})} {
 		t.Run(name, func(t *testing.T) {
 			m := &fakePublic{}
 			h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})

@@ -24,14 +24,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const (
-	callerAccount = 1
-	callerBuyer   = 70
-	callerStoreID = 11
-	otherStoreID  = 99
-	otherBuyerID  = 5
+var (
+	callerAccount = idfixture.Account(1)
+	callerBuyer   = idfixture.Buyer(70)
+	callerStoreID = idfixture.Store(11)
+	otherStoreID  = idfixture.Store(99)
+	otherBuyerID  = idfixture.Buyer(5)
 )
 
 var (
@@ -757,8 +758,8 @@ func sampleConversation(id byte, storeID, buyerID int64) im.Conversation {
 func TestListConversationsBuyerViewAssemblesStoreCardAndPreview(t *testing.T) {
 	e := newEnv(t, ownStore())
 	name, logo := "好店", "stores/logo.jpg"
-	e.stores.cards = []seller.StoreCard{{StoreID: 99, StoreCode: 1234, Name: &name, LogoKey: &logo, Status: "OPEN"}}
-	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, 99, callerBuyer), sampleConversation(2, 99, callerBuyer), sampleConversation(3, 98, callerBuyer)}}
+	e.stores.cards = []seller.StoreCard{{StoreID: idfixture.Store(99), StoreCode: 1234, Name: &name, LogoKey: &logo, Status: "OPEN"}}
+	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, idfixture.Store(99), callerBuyer), sampleConversation(2, idfixture.Store(99), callerBuyer), sampleConversation(3, idfixture.Store(98), callerBuyer)}}
 	resp, err := e.app.ListConversations(accessCtx("ListConversations", signedIn()), connect.NewRequest(&pb.ListConversationsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -785,8 +786,8 @@ func TestListConversationsBuyerViewAssemblesStoreCardAndPreview(t *testing.T) {
 func TestListStoreConversationsAssemblesBuyerDisplayAndMarksDeletedBuyers(t *testing.T) {
 	e := newEnv(t, ownStore())
 	name, avatar := "阿美", "avatars/5.jpg"
-	e.buyers.displays = []buyer.Display{{BuyerID: 5, DisplayName: &name, Avatar: &avatar}, {BuyerID: 6, Deleted: true}}
-	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, callerStoreID, 5), sampleConversation(2, callerStoreID, 6), sampleConversation(3, callerStoreID, 7)}}
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name, Avatar: &avatar}, {BuyerID: idfixture.Buyer(6), Deleted: true}}
+	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, callerStoreID, idfixture.Buyer(5)), sampleConversation(2, callerStoreID, idfixture.Buyer(6)), sampleConversation(3, callerStoreID, idfixture.Buyer(7))}}
 	resp, err := e.app.ListStoreConversations(accessCtx("ListStoreConversations", signedIn()), connect.NewRequest(&pb.ListStoreConversationsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -809,8 +810,8 @@ func TestConversationJSONDoesNotLeakCounterpartAccountOrObjectKeys(t *testing.T)
 	e := newEnv(t, ownStore())
 	avatar := "avatars/secret-key.jpg"
 	name := "阿美"
-	e.buyers.displays = []buyer.Display{{BuyerID: 5, DisplayName: &name, Avatar: &avatar}}
-	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, callerStoreID, 5)}}
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name, Avatar: &avatar}}
+	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, callerStoreID, idfixture.Buyer(5))}}
 	resp, err := e.app.ListStoreConversations(accessCtx("ListStoreConversations", signedIn()), connect.NewRequest(&pb.ListStoreConversationsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -842,7 +843,7 @@ func TestPreviewIsStructuredAndTombstonePreviewsCarryNoText(t *testing.T) {
 func TestConversationPageTokenRoundTripsAndIsBoundToProcedureAndIdentity(t *testing.T) {
 	e := newEnv(t, ownStore())
 	next := im.Cursor{At: at, ID: uuid.UUID{9}}
-	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, 99, callerBuyer)}, Next: &next}
+	e.reads.convPage = im.ConversationPage{Items: []im.Conversation{sampleConversation(1, idfixture.Store(99), callerBuyer)}, Next: &next}
 	resp, err := e.app.ListConversations(accessCtx("ListConversations", signedIn()), connect.NewRequest(&pb.ListConversationsRequest{}))
 	if err != nil || resp.Msg.GetNextPageToken() == "" {
 		t.Fatalf("有下一頁要帶 token：%v %v", resp, err)
@@ -1037,14 +1038,14 @@ func TestConstructorsRequireTheirDependencies(t *testing.T) {
 func TestGetStoreConversationByBuyerDerivesTheStoreFromTheCallerAndAssemblesTheBuyer(t *testing.T) {
 	e := newEnv(t, ownStore())
 	name := "阿美"
-	e.buyers.displays = []buyer.Display{{BuyerID: 5, DisplayName: &name}}
-	e.reads.conversation = sampleConversation(1, callerStoreID, 5)
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name}}
+	e.reads.conversation = sampleConversation(1, callerStoreID, idfixture.Buyer(5))
 	resp, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "5"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertStoreParty(t, e.reads.party)
-	if e.reads.byBuyer != 5 {
+	if e.reads.byBuyer != idfixture.Buyer(5) {
 		t.Errorf("buyer = %d", e.reads.byBuyer)
 	}
 	if b := resp.Msg.GetConversation().GetBuyer(); b.GetId() != "5" || b.GetName() != "阿美" || b.GetDeleted() || resp.Msg.GetConversation().Store != nil {
@@ -1054,8 +1055,8 @@ func TestGetStoreConversationByBuyerDerivesTheStoreFromTheCallerAndAssemblesTheB
 
 func TestGetStoreConversationByBuyerMarksADeletedBuyer(t *testing.T) {
 	e := newEnv(t, ownStore())
-	e.buyers.displays = []buyer.Display{{BuyerID: 6, Deleted: true}}
-	e.reads.conversation = sampleConversation(1, callerStoreID, 6)
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(6), Deleted: true}}
+	e.reads.conversation = sampleConversation(1, callerStoreID, idfixture.Buyer(6))
 	resp, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "6"}))
 	if err != nil {
 		t.Fatal(err)

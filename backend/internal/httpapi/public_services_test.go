@@ -37,16 +37,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type publicModule struct{}
 
 func (publicModule) PublicStoreByCode(context.Context, int64) (seller.PublicStore, error) {
-	return seller.PublicStore{Store: seller.Store{Profile: seller.Profile{StoreName: "範例小農"}, StoreID: 11, StoreCode: 2600000001}}, nil
+	return seller.PublicStore{Store: seller.Store{Profile: seller.Profile{StoreName: "範例小農"}, StoreID: idfixture.Store(11), StoreCode: 2600000001}}, nil
 }
 
 func (publicModule) ListPublicStores(context.Context, seller.ListPublicStoresInput) (seller.PublicStorePage, error) {
-	return seller.PublicStorePage{Items: []seller.PublicStore{{Store: seller.Store{Profile: seller.Profile{StoreName: "範例小農"}, StoreID: 11, StoreCode: 2600000001}}}}, nil
+	return seller.PublicStorePage{Items: []seller.PublicStore{{Store: seller.Store{Profile: seller.Profile{StoreName: "範例小農"}, StoreID: idfixture.Store(11), StoreCode: 2600000001}}}}, nil
 }
 
 func (publicModule) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {

@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -47,7 +48,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 var now = time.Date(2026, 11, 22, 3, 0, 0, 0, time.UTC)
 
-const buyer int64 = 1
+var buyer = idfixture.Buyer(1)
 
 func newDB(t *testing.T) *db.DB {
 	t.Helper()

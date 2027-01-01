@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAdjustRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
@@ -18,9 +19,9 @@ func TestAdjustRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 		sku   uuid.UUID
 		delta int32
 	}{
-		"no store":       {0, sku, 1},
-		"zero delta":     {501, sku, 0},
-		"nil sku":        {501, uuid.Nil(), 1},
+		"no store":       {idfixture.Store(0), sku, 1},
+		"zero delta":     {idfixture.Store(501), sku, 0},
+		"nil sku":        {idfixture.Store(501), uuid.Nil(), 1},
 		"negative store": {-1, sku, 1},
 	}
 	for name, c := range cases {

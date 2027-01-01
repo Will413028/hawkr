@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -115,7 +116,7 @@ var (
 			return registry.StoreRecipient(ctx, r, p.StoreID, registry.Principal{Side: model.AudienceBuyer, ID: p.ActorBuyerID})
 		},
 		Text:    plainText[storeCommentParams],
-		Example: storeCommentParams{EventID: "e", StoreID: 1, ActorBuyerID: 2},
+		Example: storeCommentParams{EventID: "e", StoreID: idfixture.Store(1), ActorBuyerID: idfixture.Buyer(2)},
 	})
 
 	testBuyerReply = registry.Define(registry.Definition[buyerReplyParams]{
@@ -128,7 +129,7 @@ var (
 			return registry.BuyerRecipient(ctx, r, p.RecipientBuyerID, registry.Principal{Side: p.ActorSide, ID: p.ActorID})
 		},
 		Text:    plainText[buyerReplyParams],
-		Example: buyerReplyParams{EventID: "e", RecipientBuyerID: 1, ActorSide: model.AudienceStore, ActorID: 2},
+		Example: buyerReplyParams{EventID: "e", RecipientBuyerID: idfixture.Buyer(1), ActorSide: model.AudienceStore, ActorID: 2},
 	})
 
 	testFollowPost = registry.Define(registry.Definition[postParams]{
@@ -153,7 +154,7 @@ var (
 				return registry.TargetPage{Targets: out, Next: next, Done: done}, nil
 			},
 		},
-		Example: postParams{EventID: "e", StoreID: 1, At: epoch},
+		Example: postParams{EventID: "e", StoreID: idfixture.Store(1), At: epoch},
 	})
 
 	testFollowPostItem = registry.Define(registry.Definition[followerItemParams]{
@@ -163,7 +164,7 @@ var (
 			return registry.BuyerRecipient(ctx, r, p.BuyerID, registry.Principal{Side: model.AudienceStore, ID: p.StoreID})
 		},
 		Text:    plainText[followerItemParams],
-		Example: followerItemParams{StoreID: 1, BuyerID: 2},
+		Example: followerItemParams{StoreID: idfixture.Store(1), BuyerID: idfixture.Buyer(2)},
 	})
 )
 
@@ -253,7 +254,7 @@ func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 		t.Fatalf("收件匣列的受眾與店 = %s %v，預期 STORE 與店 %d", audience, rowStore, storeID)
 	}
 
-	f.accept(t, "test_store_comment", storeCommentParams{EventID: "gone", StoreID: storeID + 1000, ActorBuyerID: actorBuyer})
+	f.accept(t, "test_store_comment", storeCommentParams{EventID: "gone", StoreID: storeID + idfixture.Store(1000), ActorBuyerID: actorBuyer})
 	f.run(t)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items`); n != 1 {
 		t.Fatalf("查不到店家的意圖寫了列，共 %d 列", n)
@@ -299,7 +300,7 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 	if err != nil || len(got) != 1 || got[open] != openOwner {
 		t.Fatalf("StoreAccounts = %v（%v），預期只有店 %d → 帳號 %d", got, err, open, openOwner)
 	}
-	if _, err := f.resolver.StoreAccounts(ctx, []int64{0}); err == nil {
+	if _, err := f.resolver.StoreAccounts(ctx, []int64{idfixture.Store(0)}); err == nil {
 		t.Error("店號 0 要回錯誤")
 	}
 
@@ -398,7 +399,7 @@ func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 
 func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 	f := setupResolution(t)
-	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: 0, ActorSide: model.AudienceStore, ActorID: 1})
+	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: idfixture.Buyer(0), ActorSide: model.AudienceStore, ActorID: 1})
 	jobs := f.jobs.take()
 	if len(jobs) != 1 {
 		t.Fatalf("排了 %d 個 job", len(jobs))

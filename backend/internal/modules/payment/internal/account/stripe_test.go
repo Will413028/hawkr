@@ -22,6 +22,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var _ Provider = (*Stripe)(nil)
@@ -170,7 +171,7 @@ func TestStripeAcquireAccountSendsTheGivenKeyAndAFixedBodyOnEveryAttempt(t *test
 		replay(w, r)
 	}))
 	for range 2 {
-		id, err := p.AcquireAccount(context.Background(), AcquireInput{StoreID: 5, IdempotencyKey: "6f1c0a52-0000-4000-8000-000000000001"})
+		id, err := p.AcquireAccount(context.Background(), AcquireInput{StoreID: idfixture.Store(5), IdempotencyKey: "6f1c0a52-0000-4000-8000-000000000001"})
 		if err != nil || id != want {
 			t.Fatalf("id=%q err=%v", id, err)
 		}
@@ -179,7 +180,7 @@ func TestStripeAcquireAccountSendsTheGivenKeyAndAFixedBodyOnEveryAttempt(t *test
 	if fmt.Sprint(reqs) != "["+line+" "+line+"]" {
 		t.Errorf("請求 %v", reqs)
 	}
-	if _, err := p.AcquireAccount(context.Background(), AcquireInput{StoreID: 5}); !errors.Is(err, ErrPermanent) {
+	if _, err := p.AcquireAccount(context.Background(), AcquireInput{StoreID: idfixture.Store(5)}); !errors.Is(err, ErrPermanent) {
 		t.Errorf("缺冪等鍵：%v，預期 ErrPermanent", err)
 	}
 }
@@ -204,7 +205,7 @@ func TestStripeFetchAccountOfAClosedAccountReturnsClosedWithoutReadingBankAccoun
 
 func TestStripeAcquireAccountClassifiesErrors(t *testing.T) {
 	create := func(h http.HandlerFunc) error {
-		_, err := stripeProvider(t, model.CollectionProvider, h).AcquireAccount(context.Background(), AcquireInput{StoreID: 5, IdempotencyKey: "5"})
+		_, err := stripeProvider(t, model.CollectionProvider, h).AcquireAccount(context.Background(), AcquireInput{StoreID: idfixture.Store(5), IdempotencyKey: "5"})
 		return err
 	}
 	if err := create(fixtureResponder(t, "create_provider_idem_conflict")); !errors.Is(err, ErrPermanent) {

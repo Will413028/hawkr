@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
@@ -93,7 +94,7 @@ func (f *offboardingFixture) count(t *testing.T, accountID int64) int {
 }
 
 func offboardingAdminRequest(accountID int64) offboarding.RequestInput {
-	adminID := int64(99)
+	adminID := idfixture.Admin(99)
 	return offboarding.RequestInput{AccountID: accountID, Requester: offboarding.Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
 }
 
@@ -348,7 +349,7 @@ func TestClosingABuyerWaitsForAHeldAccountLockBeforeTouchingTheBuyer(t *testing.
 				return err
 			}
 			if pending {
-				f.openOrder(t, buyerID, 1)
+				f.openOrder(t, buyerID, idfixture.Store(1))
 				if err := run(context.Background()); err != nil {
 					t.Fatal(err)
 				}
@@ -433,7 +434,7 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
 	id, buyerID := f.account(t)
-	f.openOrder(t, buyerID, 1)
+	f.openOrder(t, buyerID, idfixture.Store(1))
 	if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}
@@ -498,7 +499,7 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
 	id, buyerID := f.account(t)
-	f.openOrder(t, buyerID, 1)
+	f.openOrder(t, buyerID, idfixture.Store(1))
 	if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}
@@ -598,7 +599,7 @@ func TestDeletionCompletesAndPurgesTheDeviceTokensInOneTransaction(t *testing.T)
 				t.Fatal(err)
 			}
 			if c.pending {
-				f.openOrder(t, buyerID, 1)
+				f.openOrder(t, buyerID, idfixture.Store(1))
 				if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 					t.Fatalf("state=%s err=%v", state, err)
 				}

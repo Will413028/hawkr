@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type adminFake struct {
@@ -98,7 +99,7 @@ func TestReplaceHomeLayoutPassesEtagAndOptionalCollectionID(t *testing.T) {
 	if f.expectedVersion != 7 || len(f.blocks) != 2 || f.blocks[0].CollectionID == nil || *f.blocks[0].CollectionID != id || f.blocks[1].CollectionID != nil {
 		t.Fatalf("version=%d blocks=%+v", f.expectedVersion, f.blocks)
 	}
-	if f.actor.AdminID != 19 {
+	if f.actor.AdminID != idfixture.Admin(19) {
 		t.Fatalf("actor = %+v", f.actor)
 	}
 }

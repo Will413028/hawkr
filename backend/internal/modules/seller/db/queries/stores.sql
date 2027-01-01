@@ -27,9 +27,10 @@ WHERE store_code = $1;
 -- name: ExposedStoresAfter :many
 SELECT *
 FROM seller.stores s
-WHERE s.store_id > sqlc.arg(after_store_id)::bigint
+WHERE (sqlc.narg(after_created_at)::timestamptz IS NULL
+       OR (s.created_at, s.store_id) > (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_store_id)::bigint))
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)
-ORDER BY s.store_id
+ORDER BY s.created_at, s.store_id
 LIMIT sqlc.arg(batch_size)::int;
 
 -- name: LockStore :one
@@ -223,13 +224,13 @@ ORDER BY r.store_id, r.kind, r.source_id;
 SELECT *
 FROM seller.stores
 WHERE account_id = $1
-ORDER BY store_id DESC;
+ORDER BY created_at DESC, store_id DESC;
 
 -- name: LatestStoreOfAccount :one
 SELECT *
 FROM seller.stores
 WHERE account_id = $1
-ORDER BY store_id DESC
+ORDER BY created_at DESC, store_id DESC
 LIMIT 1;
 
 -- name: LockAccountStores :many

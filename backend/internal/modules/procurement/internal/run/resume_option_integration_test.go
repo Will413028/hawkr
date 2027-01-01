@@ -11,14 +11,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestResumeStoresTheOptionAndReplaysOnlyTheSameAnswer(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	_, irq, _ := waitingParent(ctx, t, d, s, 1)
-	in := run.ResumeInput{BuyerID: 1, InterruptID: irq, ClientRequestID: uuid.NewV7(), OptionID: "category-21", Locale: uitext.ZhTW}
+	_, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
+	in := run.ResumeInput{BuyerID: idfixture.Buyer(1), InterruptID: irq, ClientRequestID: uuid.NewV7(), OptionID: "category-21", Locale: uitext.ZhTW}
 	answer, err := s.Resume(ctx, in)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +51,7 @@ func TestRunInputHoldsExactlyOneOfMessageAndOption(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	_, irq, _ := waitingParent(ctx, t, d, s, 1)
+	_, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	answer, err := s.Resume(ctx, resumeInput(irq, "文字"))
 	if err != nil {
 		t.Fatal(err)

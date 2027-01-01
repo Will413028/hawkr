@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) statsService() *stats.Service {
@@ -99,7 +100,7 @@ func TestRecordViewReportsNothingCountedWhenTheRerunFindsThePostGone(t *testing.
 		f.exec(t, "UPDATE social.posts SET deleted_at = updated_at, image_key = NULL, image_asset_id = NULL WHERE id = $1", p.ID)
 	})
 
-	counted, err := f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: 1})
+	counted, err := f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: idfixture.Account(1)})
 	must(t, err)
 
 	if counted {

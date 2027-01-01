@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type callCounter struct {
@@ -36,7 +37,7 @@ func (c *callCounter) handler(t *testing.T) http.HandlerFunc {
 func TestOpenSessionNeverCreatesAnAccountSessionForACallerThatDoesNotDeclareEmbedding(t *testing.T) {
 	ext := "acct_1"
 	done := time.Now()
-	row := store.PaymentAccount{StoreID: 1, Provider: StripeName, ExternalAccountID: &ext, CreateCompletedAt: &done, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentActionRequired)}
+	row := store.PaymentAccount{StoreID: idfixture.Store(1), Provider: StripeName, ExternalAccountID: &ext, CreateCompletedAt: &done, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentActionRequired)}
 	for name, tc := range map[string]struct {
 		runtimes                []model.EmbeddedRuntime
 		wantSessions, wantLinks int
@@ -62,7 +63,7 @@ func TestOpenSessionNeverCreatesAnAccountSessionForACallerThatDoesNotDeclareEmbe
 func TestOpenSessionReadsTheStoredCollectionNotTheCurrentConfiguration(t *testing.T) {
 	ext := "acct_1"
 	done := time.Now()
-	row := store.PaymentAccount{StoreID: 1, Provider: StripeName, ExternalAccountID: &ext, CreateCompletedAt: &done, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentActionRequired)}
+	row := store.PaymentAccount{StoreID: idfixture.Store(1), Provider: StripeName, ExternalAccountID: &ext, CreateCompletedAt: &done, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentActionRequired)}
 	var calls callCounter
 	svc := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Provider: stripeProvider(t, model.CollectionProvider, calls.handler(t))}}
 	got, err := svc.openSession(context.Background(), row, "https://a.test/r", "https://a.test/f", []model.EmbeddedRuntime{model.RuntimeStripeConnectJS})
@@ -94,7 +95,7 @@ func TestOpenSessionRejectsAShapeThatDiffersFromTheRequestedKind(t *testing.T) {
 	ext := "acct_1"
 	fake := NewFake()
 	done := time.Now()
-	row := store.PaymentAccount{StoreID: 1, Provider: fake.Name(), ExternalAccountID: &ext, CreateCompletedAt: &done, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentActionRequired)}
+	row := store.PaymentAccount{StoreID: idfixture.Store(1), Provider: fake.Name(), ExternalAccountID: &ext, CreateCompletedAt: &done, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentActionRequired)}
 	embedded := model.StripeEmbeddedSession{ClientSecret: "cs_secret", PublishableKey: "pk"}
 	for name, tc := range map[string]struct {
 		shape    model.OnboardingSession

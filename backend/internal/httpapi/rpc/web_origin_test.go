@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestNewWebOriginAcceptsOnlyAnOrigin(t *testing.T) {
@@ -123,7 +124,7 @@ func TestOnboardingReturnPagesExistInTheWebsiteRoutes(t *testing.T) {
 	supported, def := websiteLocales(t)
 	for _, page := range []ReturnPage{ReturnPageCertification, ReturnPageEarnings, ReturnPageSellerApp} {
 		for _, locale := range supported {
-			done, expired, err := w.OnboardingReturnURLs(page, uitext.Locale(locale), 12)
+			done, expired, err := w.OnboardingReturnURLs(page, uitext.Locale(locale), idfixture.Store(12))
 			if err != nil {
 				t.Fatalf("page=%d locale=%s：%v", page, locale, err)
 			}
@@ -194,10 +195,10 @@ func TestWebLocalesMatchTheWebsiteRouting(t *testing.T) {
 
 func TestOnboardingReturnURLsRejectUnknownInputs(t *testing.T) {
 	w, _ := NewWebOrigin("https://www.example")
-	if _, _, err := w.OnboardingReturnURLs(0, uitext.ZhTW, 12); err == nil {
+	if _, _, err := w.OnboardingReturnURLs(0, uitext.ZhTW, idfixture.Store(12)); err == nil {
 		t.Error("未指定的回跳頁被接受")
 	}
-	if _, _, err := w.OnboardingReturnURLs(ReturnPageCertification, "fr", 12); err == nil {
+	if _, _, err := w.OnboardingReturnURLs(ReturnPageCertification, "fr", idfixture.Store(12)); err == nil {
 		t.Error("不支援的語系被接受")
 	}
 }

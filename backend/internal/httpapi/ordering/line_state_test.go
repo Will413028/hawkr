@@ -11,6 +11,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState(t *testing.T) {
@@ -26,7 +27,7 @@ func TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState(t *testing.T) {
 		done.Items[0].ID: review.ItemReviewable, done.Items[1].ID: review.ItemReviewed, done.Items[2].ID: review.ItemNotReviewable,
 	}
 
-	res, err := f.app.ListOrders(accessCtx("ListOrders", accountCtx(5)), connect.NewRequest(&pb.ListOrdersRequest{}))
+	res, err := f.app.ListOrders(accessCtx("ListOrders", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ListOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState(t *testing.T) {
 			t.Errorf("line %d review_state = %v, want %v", i, lines[i].GetReviewState(), state)
 		}
 	}
-	if len(f.reviews.asked) != 1 || len(f.reviews.asked[0]) != 4 || f.reviews.buyers[0] != 50 {
+	if len(f.reviews.asked) != 1 || len(f.reviews.asked[0]) != 4 || f.reviews.buyers[0] != idfixture.Buyer(50) {
 		t.Fatalf("review asked %d times for %v", len(f.reviews.asked), f.reviews.buyers)
 	}
 	first, withoutProduct := f.reviews.asked[0][0], f.reviews.asked[0][2]
@@ -53,14 +54,14 @@ func TestBuyerListAsksReviewOnceForEveryLineAndShowsEachState(t *testing.T) {
 func TestBuyerDetailShowsTheReviewStateAndSellerReadsDoNot(t *testing.T) {
 	f := newQueryFixture(t)
 	f.reviews.states = map[uuid.UUID]review.ItemState{f.m.detail.Items[0].ID: review.ItemReviewed}
-	detail, err := f.app.GetOrder(accessCtx("GetOrder", accountCtx(5)), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
+	detail, err := f.app.GetOrder(accessCtx("GetOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := detail.Msg.GetOrder().GetLines()[0].GetReviewState(); got != pb.OrderLineReviewState_ORDER_LINE_REVIEW_STATE_REVIEWED {
 		t.Fatalf("buyer detail review_state = %v", got)
 	}
-	seller, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(5)), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	seller, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestBuyerDetailShowsTheReviewStateAndSellerReadsDoNot(t *testing.T) {
 func TestBuyerListFailsWhenReviewStatesCannotBeRead(t *testing.T) {
 	f := newQueryFixture(t)
 	f.reviews.err = errors.New("boom")
-	if _, err := f.app.ListOrders(accessCtx("ListOrders", accountCtx(5)), connect.NewRequest(&pb.ListOrdersRequest{})); err == nil {
+	if _, err := f.app.ListOrders(accessCtx("ListOrders", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ListOrdersRequest{})); err == nil {
 		t.Fatal("ListOrders must fail")
 	}
 }
@@ -90,14 +91,14 @@ func TestListItemsCarryTheirDeadlines(t *testing.T) {
 	unpaid.PaymentDueAt = due.Add(time.Minute)
 	f.m.page = modordering.OrderPage{Orders: []modordering.Order{paid, unpaid}}
 
-	buyer, err := f.app.ListOrders(accessCtx("ListOrders", accountCtx(5)), connect.NewRequest(&pb.ListOrdersRequest{}))
+	buyer, err := f.app.ListOrders(accessCtx("ListOrders", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ListOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a, b := buyer.Msg.GetOrders()[0].GetPaymentDueAt(), buyer.Msg.GetOrders()[1].GetPaymentDueAt(); !a.AsTime().Equal(due) || !b.AsTime().Equal(due.Add(time.Minute)) {
 		t.Fatalf("payment_due_at = %v, %v", a, b)
 	}
-	seller, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", accountCtx(5)), connect.NewRequest(&pb.ListSellerOrdersRequest{}))
+	seller, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ListSellerOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}

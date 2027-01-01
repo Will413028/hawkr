@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -174,7 +175,7 @@ func (f *fixture) ownerClose(ctx context.Context, accountID, storeID int64) erro
 func (f *fixture) violate(t *testing.T, storeID int64, severity Severity, kind MeasureKind, endsAt *time.Time) Measure {
 	t.Helper()
 	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: kind, Statement: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: endsAt,
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: kind, Statement: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: endsAt,
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.MisleadingInfo, Severity: severity}},
 	})
 	must(t, err)
@@ -185,7 +186,7 @@ func (f *fixture) riskSuspend(t *testing.T, storeID int64) Measure {
 	t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
 	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureSuspension, Statement: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
 		Risk: &RiskBasis{Ground: seller.RiskFraud},
 	})
 	must(t, err)
@@ -195,7 +196,7 @@ func (f *fixture) riskSuspend(t *testing.T, storeID int64) Measure {
 func (f *fixture) endRisk(t *testing.T, m Measure) Measure {
 	t.Helper()
 	f.afterCreation(m)
-	ended, err := f.module.EndMeasure(context.Background(), EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 9, ExpectedVersion: m.Version})
+	ended, err := f.module.EndMeasure(context.Background(), EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(9), ExpectedVersion: m.Version})
 	must(t, err)
 	return ended
 }
@@ -221,7 +222,7 @@ func (f *fixture) lift(ctx context.Context, m Measure) (Measure, error) {
 		return Measure{}, err
 	}
 	f.afterCreation(current)
-	return f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: current.Version})
+	return f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: current.Version})
 }
 
 func (f *fixture) isSuspended(t *testing.T, storeID int64) bool {
@@ -281,7 +282,7 @@ func race(a, b func() error) (error, error) {
 
 func (f *fixture) warningFrom(storeID int64) CreateMeasureInput {
 	return CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}},
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) entries(response uuid.UUID) []int32 {
@@ -29,8 +30,8 @@ func (f *fixture) entries(response uuid.UUID) []int32 {
 
 func TestPutShortlistOverwritesTheVersionOfTheSameResponse(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400}, version{goods: 450})
-	other := f.respond(f.publication, 12, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400}, version{goods: 450})
+	other := f.respond(f.publication, idfixture.Store(12), version{goods: 400})
 
 	e, err := f.service().PutShortlist(t.Context(), f.buyer, f.request, r, 1)
 	must(t, err)
@@ -57,13 +58,13 @@ func TestPutShortlistOverwritesTheVersionOfTheSameResponse(t *testing.T) {
 
 func TestPutShortlistChecksOwnershipOfTheResponseAndTheVersion(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
-	g := f.sibling(2)
-	theirs := g.respond(g.publication, 21, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
+	g := f.sibling(idfixture.Buyer(2))
+	theirs := g.respond(g.publication, idfixture.Store(21), version{goods: 400})
 
 	_, err := f.service().PutShortlist(t.Context(), f.buyer, f.request, r, 2)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.service().PutShortlist(t.Context(), 99, f.request, r, 1)
+	_, err = f.service().PutShortlist(t.Context(), idfixture.Buyer(99), f.request, r, 1)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PutShortlist(t.Context(), f.buyer, f.request, theirs, 1)
 	wantKind(t, err, apperr.KindNotFound)
@@ -82,7 +83,7 @@ func TestPutShortlistChecksOwnershipOfTheResponseAndTheVersion(t *testing.T) {
 
 func TestDeleteShortlistIsIdempotentAndReportsAbsence(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400}, version{goods: 450})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400}, version{goods: 450})
 	e, err := f.service().DeleteShortlist(t.Context(), f.buyer, f.request, r, 1)
 	must(t, err)
 	if e.Present || e.SellerResponseID != r || e.Version != 1 {
@@ -108,8 +109,8 @@ func TestDeleteShortlistIsIdempotentAndReportsAbsence(t *testing.T) {
 
 func TestDeleteShortlistOnlyTouchesTheBuyersOwnRequest(t *testing.T) {
 	f := newFixture(t)
-	g := f.sibling(2)
-	theirs := g.respond(g.publication, 21, version{goods: 400})
+	g := f.sibling(idfixture.Buyer(2))
+	theirs := g.respond(g.publication, idfixture.Store(21), version{goods: 400})
 	_, err := g.service().PutShortlist(t.Context(), g.buyer, g.request, theirs, 1)
 	must(t, err)
 

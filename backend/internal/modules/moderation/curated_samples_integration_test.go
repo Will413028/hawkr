@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (w *repostWorld) samplesOf(postID uuid.UUID) int {
@@ -122,7 +123,7 @@ func (w *repostWorld) revokeTakedownOf(postID uuid.UUID) {
 	ctx := context.Background()
 	current, err := w.module.CurrentMeasure(ctx, w.takedownOf(postID))
 	must(w.tt, err)
-	_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, Correction: CorrectionInput{Reason: CorrectionNoViolation}})
+	_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, Correction: CorrectionInput{Reason: CorrectionNoViolation}})
 	must(w.tt, err)
 }
 
@@ -130,7 +131,7 @@ func (w *repostWorld) confirmReopened(postID uuid.UUID, choice func(snapshot uui
 	w.tt.Helper()
 	reviewID, version, snapshot := w.openReview(postID)
 	_, err := w.module.ResolveMatchReview(context.Background(), ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
 		SeenSnapshotID: snapshot, Images: choice(*snapshot),
 	})
 	must(w.tt, err)
@@ -160,7 +161,7 @@ func TestAutomaticTakedownRegistersSamplesOnlyFromTheConfirmedChoice(t *testing.
 	reviewID, version, _ := w.openReview(auto.ID)
 	stale := uuid.NewV7()
 	_, err := w.module.ResolveMatchReview(ctx, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm, Category: policy.Spam,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm, Category: policy.Spam,
 		SeenSnapshotID: &stale, Images: &contentaction.ImageChoice{},
 	})
 	if apperr.KindOf(err) != apperr.KindVersionConflict || w.samplesOf(auto.ID) != 0 {
@@ -266,7 +267,7 @@ func TestCaseTakedownRegistersTheImagesOfTheSubmittedSnapshot(t *testing.T) {
 	must(t, err)
 	snapshot := submitted.SnapshotID
 	decide := DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
 		Text: "垃圾訊息", Severity: string(SeverityValues()[0]),
 		Submission: &SubmissionRef{ReportID: submitted.ReportID, Seq: submitted.Seq}, SeenSnapshotID: &snapshot, Images: postImageChoice(t, w, snapshot),
 	}

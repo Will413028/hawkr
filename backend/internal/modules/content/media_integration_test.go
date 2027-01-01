@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type failingDelete struct {
@@ -169,7 +170,7 @@ func TestDeletingABannerMarksBothImagesDeleted(t *testing.T) {
 func TestBannerRefusesATokenStagedByAnotherUploader(t *testing.T) {
 	t.Parallel()
 	f := setupReal(t)
-	put, err := f.media.PutPublic(context.Background(), media.Uploader{ID: adminID + 1, Admin: true}, bytes.NewReader(pngOf(t)))
+	put, err := f.media.PutPublic(context.Background(), media.Uploader{ID: adminID + idfixture.Admin(1), Admin: true}, bytes.NewReader(pngOf(t)))
 	if err != nil {
 		t.Fatal(err)
 	}

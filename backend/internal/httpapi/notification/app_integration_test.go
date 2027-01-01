@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -132,7 +133,7 @@ func (s *stack) item(t *testing.T, account int64, audience string, storeID int64
 	t.Helper()
 	id := uuid.NewV7()
 	var store *int64
-	if storeID > 0 {
+	if storeID > idfixture.Store(0) {
 		store = &storeID
 	}
 	at := epoch.Add(time.Duration(updated) * time.Minute)

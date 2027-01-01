@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -144,7 +145,7 @@ func TestAKYCApplicationWaitsWhileTheStoreIsClosingAndIsReviewableAfterItResumes
 	accountID, _, sub := f.submitted(t)
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
-	review := ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9}
+	review := ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9)}
 	if _, err := f.module.ApproveKYC(ctx, review); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("關閉中不能審核：%v", err)
 	}
@@ -267,5 +268,28 @@ func TestATerminationOfAStoreAlreadyClosingAnnouncesTheNewReasonOnce(t *testing.
 	}
 	if !slices.Equal(kinds, []ClosedBy{ClosedByOwner, ClosedByTermination}) {
 		t.Fatalf("kinds=%v", kinds)
+	}
+}
+
+func TestTheLatestStoreOfAnAccountIsTheLastCreatedOneNotTheLargestID(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, smallerID := f.closedStore(t)
+	f.now = f.now.Add(-48 * time.Hour)
+	largerID, err := f.module.Apply(ctx, validApply(accountID))
+	must(t, err)
+	f.setContact(t, largerID.StoreID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
+	must(t, err)
+	stores, err := f.module.AccountStores(ctx, accountID)
+	must(t, err)
+	if len(stores) != 2 || stores[0].StoreID != smallerID.StoreID || stores[1].StoreID != largerID.StoreID {
+		t.Fatalf("帳號的店家依建立時間新到舊：%+v", stores)
+	}
+	latest, err := f.module.LatestStoreStanding(ctx, accountID)
+	must(t, err)
+	if latest.StoreID != smallerID.StoreID {
+		t.Fatalf("最近的 stint 是 %d，got %d", smallerID.StoreID, latest.StoreID)
 	}
 }

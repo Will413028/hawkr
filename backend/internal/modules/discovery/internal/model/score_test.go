@@ -1,6 +1,7 @@
 package model
 
 import (
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"math"
 	"testing"
 	"time"
@@ -21,9 +22,9 @@ func one(t *testing.T, in Input) Score {
 
 func TestDemandIsLogNormalizedByTheMaximum(t *testing.T) {
 	got, err := Compute([]Input{
-		{StoreID: 1, PublishedAt: now.AddDate(-1, 0, 0), DistinctBuyers: 99, QualifyingOrders: 99},
-		{StoreID: 2, PublishedAt: now.AddDate(-1, 0, 0), DistinctBuyers: 9, QualifyingOrders: 9},
-		{StoreID: 3, PublishedAt: now.AddDate(-1, 0, 0)},
+		{StoreID: idfixture.Store(1), PublishedAt: now.AddDate(-1, 0, 0), DistinctBuyers: 99, QualifyingOrders: 99},
+		{StoreID: idfixture.Store(2), PublishedAt: now.AddDate(-1, 0, 0), DistinctBuyers: 9, QualifyingOrders: 9},
+		{StoreID: idfixture.Store(3), PublishedAt: now.AddDate(-1, 0, 0)},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +35,7 @@ func TestDemandIsLogNormalizedByTheMaximum(t *testing.T) {
 }
 
 func TestDemandIsZeroWhenNobodyHasBuyers(t *testing.T) {
-	s := one(t, Input{StoreID: 1, PublishedAt: now.AddDate(-1, 0, 0)})
+	s := one(t, Input{StoreID: idfixture.Store(1), PublishedAt: now.AddDate(-1, 0, 0)})
 	if s.Demand != 0 || math.IsNaN(s.Score) {
 		t.Fatalf("%+v", s)
 	}
@@ -42,9 +43,9 @@ func TestDemandIsZeroWhenNobodyHasBuyers(t *testing.T) {
 
 func TestQualityIsBayesianAverageTowardTheWeightedGlobalMean(t *testing.T) {
 	got, err := Compute([]Input{
-		{StoreID: 1, PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 100, RatingAverage: 5},
-		{StoreID: 2, PublishedAt: now.AddDate(-1, 0, 0)},
-		{StoreID: 3, PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 10, RatingAverage: 3},
+		{StoreID: idfixture.Store(1), PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 100, RatingAverage: 5},
+		{StoreID: idfixture.Store(2), PublishedAt: now.AddDate(-1, 0, 0)},
+		{StoreID: idfixture.Store(3), PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 10, RatingAverage: 3},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -65,9 +66,9 @@ func TestQualityIsBayesianAverageTowardTheWeightedGlobalMean(t *testing.T) {
 
 func TestSingleFiveStarReviewDoesNotBeatManyGoodReviews(t *testing.T) {
 	got, err := Compute([]Input{
-		{StoreID: 1, PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 1, RatingAverage: 5},
-		{StoreID: 2, PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 200, RatingAverage: 4.8},
-		{StoreID: 3, PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 200, RatingAverage: 2},
+		{StoreID: idfixture.Store(1), PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 1, RatingAverage: 5},
+		{StoreID: idfixture.Store(2), PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 200, RatingAverage: 4.8},
+		{StoreID: idfixture.Store(3), PublishedAt: now.AddDate(-1, 0, 0), RatingCount: 200, RatingAverage: 2},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +79,7 @@ func TestSingleFiveStarReviewDoesNotBeatManyGoodReviews(t *testing.T) {
 }
 
 func TestQualityWithoutAnyReviewsUsesThePrior(t *testing.T) {
-	s := one(t, Input{StoreID: 1, PublishedAt: now.AddDate(-1, 0, 0)})
+	s := one(t, Input{StoreID: idfixture.Store(1), PublishedAt: now.AddDate(-1, 0, 0)})
 	if !near(s.Quality, (RatingFallbackMean-1)/4) {
 		t.Fatalf("quality = %v", s.Quality)
 	}
@@ -98,7 +99,7 @@ func TestReliabilityPenaltyIsSmoothed(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := one(t, Input{StoreID: 1, PublishedAt: now.AddDate(-1, 0, 0), QualifyingOrders: c.qualifying, SellerCancelledOrders: c.cancels})
+			s := one(t, Input{StoreID: idfixture.Store(1), PublishedAt: now.AddDate(-1, 0, 0), QualifyingOrders: c.qualifying, SellerCancelledOrders: c.cancels})
 			if !near(s.ReliabilityPenalty, c.want) {
 				t.Fatalf("penalty = %v, want %v", s.ReliabilityPenalty, c.want)
 			}
@@ -120,7 +121,7 @@ func TestNewnessDecaysLinearlyOverThirtyDays(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := one(t, Input{StoreID: 1, PublishedAt: now.Add(-c.age)}).Newness; !near(got, c.want) {
+			if got := one(t, Input{StoreID: idfixture.Store(1), PublishedAt: now.Add(-c.age)}).Newness; !near(got, c.want) {
 				t.Fatalf("newness = %v, want %v", got, c.want)
 			}
 		})
@@ -129,7 +130,7 @@ func TestNewnessDecaysLinearlyOverThirtyDays(t *testing.T) {
 
 func TestScoreCombinesComponentsWithTheDocumentedWeights(t *testing.T) {
 	got, err := Compute([]Input{
-		{StoreID: 1, PublishedAt: now.Add(-15 * 24 * time.Hour), DistinctBuyers: 9, QualifyingOrders: 20, SellerCancelledOrders: 10, RatingCount: 10, RatingAverage: 5},
+		{StoreID: idfixture.Store(1), PublishedAt: now.Add(-15 * 24 * time.Hour), DistinctBuyers: 9, QualifyingOrders: 20, SellerCancelledOrders: 10, RatingCount: 10, RatingAverage: 5},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -145,8 +146,8 @@ func TestScoreCombinesComponentsWithTheDocumentedWeights(t *testing.T) {
 }
 
 func TestScoreStaysWithinDocumentedBounds(t *testing.T) {
-	best := one(t, Input{StoreID: 1, PublishedAt: now, DistinctBuyers: 5, QualifyingOrders: 5, RatingCount: 1000, RatingAverage: 5})
-	worst := one(t, Input{StoreID: 2, PublishedAt: now.AddDate(-5, 0, 0), SellerCancelledOrders: 1 << 40})
+	best := one(t, Input{StoreID: idfixture.Store(1), PublishedAt: now, DistinctBuyers: 5, QualifyingOrders: 5, RatingCount: 1000, RatingAverage: 5})
+	worst := one(t, Input{StoreID: idfixture.Store(2), PublishedAt: now.AddDate(-5, 0, 0), SellerCancelledOrders: 1 << 40})
 	if best.Score > 1 || worst.Score < -PenaltyWeight || worst.Score > 0 {
 		t.Fatalf("best=%v worst=%v", best.Score, worst.Score)
 	}
@@ -159,10 +160,10 @@ func TestScoreStaysWithinDocumentedBounds(t *testing.T) {
 
 func TestZeroDataRanksByNewnessThenPublishedAt(t *testing.T) {
 	got, err := Compute([]Input{
-		{StoreID: 1, PublishedAt: now.AddDate(0, 0, -10)},
-		{StoreID: 2, PublishedAt: now.AddDate(0, 0, -2)},
-		{StoreID: 3, PublishedAt: now.AddDate(0, 0, -90)},
-		{StoreID: 4, PublishedAt: now.AddDate(0, 0, -60)},
+		{StoreID: idfixture.Store(1), PublishedAt: now.AddDate(0, 0, -10)},
+		{StoreID: idfixture.Store(2), PublishedAt: now.AddDate(0, 0, -2)},
+		{StoreID: idfixture.Store(3), PublishedAt: now.AddDate(0, 0, -90)},
+		{StoreID: idfixture.Store(4), PublishedAt: now.AddDate(0, 0, -60)},
 	}, now)
 	if err != nil {
 		t.Fatal(err)
@@ -176,9 +177,9 @@ func TestZeroDataRanksByNewnessThenPublishedAt(t *testing.T) {
 }
 
 func TestComputeKeepsInputOrderAndEchoesInputs(t *testing.T) {
-	in := []Input{{StoreID: 9, PublishedAt: now}, {StoreID: 3, PublishedAt: now}}
+	in := []Input{{StoreID: idfixture.Store(9), PublishedAt: now}, {StoreID: idfixture.Store(3), PublishedAt: now}}
 	got, err := Compute(in, now)
-	if err != nil || len(got) != 2 || got[0].StoreID != 9 || got[1].StoreID != 3 {
+	if err != nil || len(got) != 2 || got[0].StoreID != idfixture.Store(9) || got[1].StoreID != idfixture.Store(3) {
 		t.Fatalf("%v %+v", err, got)
 	}
 	if empty, err := Compute(nil, now); err != nil || len(empty) != 0 {
@@ -187,16 +188,16 @@ func TestComputeKeepsInputOrderAndEchoesInputs(t *testing.T) {
 }
 
 func TestComputeRejectsBadUpstreamData(t *testing.T) {
-	ok := Input{StoreID: 1, PublishedAt: now}
+	ok := Input{StoreID: idfixture.Store(1), PublishedAt: now}
 	for name, in := range map[string]Input{
-		"store id":           {StoreID: 0, PublishedAt: now},
-		"negative buyers":    {StoreID: 1, DistinctBuyers: -1},
-		"buyers > orders":    {StoreID: 1, DistinctBuyers: 3, QualifyingOrders: 2},
-		"negative cancelled": {StoreID: 1, SellerCancelledOrders: -1},
-		"negative count":     {StoreID: 1, RatingCount: -1},
-		"nan average":        {StoreID: 1, RatingCount: 1, RatingAverage: math.NaN()},
-		"average over 5":     {StoreID: 1, RatingCount: 1, RatingAverage: 5.1},
-		"average no reviews": {StoreID: 1, RatingAverage: 4},
+		"store id":           {StoreID: idfixture.Store(0), PublishedAt: now},
+		"negative buyers":    {StoreID: idfixture.Store(1), DistinctBuyers: -1},
+		"buyers > orders":    {StoreID: idfixture.Store(1), DistinctBuyers: 3, QualifyingOrders: 2},
+		"negative cancelled": {StoreID: idfixture.Store(1), SellerCancelledOrders: -1},
+		"negative count":     {StoreID: idfixture.Store(1), RatingCount: -1},
+		"nan average":        {StoreID: idfixture.Store(1), RatingCount: 1, RatingAverage: math.NaN()},
+		"average over 5":     {StoreID: idfixture.Store(1), RatingCount: 1, RatingAverage: 5.1},
+		"average no reviews": {StoreID: idfixture.Store(1), RatingAverage: 4},
 	} {
 		if _, err := Compute([]Input{in}, now); err == nil {
 			t.Errorf("%s: accepted", name)

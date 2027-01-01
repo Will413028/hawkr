@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestDeleteShortlistEchoesTheRequestedVersionWhenTheRerunFindsNoEntry(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400}, version{goods: 450})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400}, version{goods: 450})
 	_, err := f.service().PutShortlist(t.Context(), f.buyer, f.request, r, 1)
 	must(t, err)
 	testdb.BetweenAttempts(t, f.d, "procurement.buyer_shortlist_entries", "40001", func() {

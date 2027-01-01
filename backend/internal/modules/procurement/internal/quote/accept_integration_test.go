@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) noAcceptance() {
@@ -25,7 +26,7 @@ func (f *fixture) noAcceptance() {
 
 func TestAcceptFreezesThePriceAndRecordsTheOrderInTheSameTransaction(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	in := f.acceptIn(r, 1)
 	a, err := f.service().Accept(t.Context(), in)
 	must(t, err)
@@ -37,14 +38,14 @@ func TestAcceptFreezesThePriceAndRecordsTheOrderInTheSameTransaction(t *testing.
 	var storeID int64
 	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT goods_amount, shipping_amount, accepted_deal_price, state, seller_facing_hash, seller_response_payload_hash, store_id, order_no
 		FROM procurement.buyer_quote_acceptances WHERE id = $1`, a.ID).Scan(&goods, &shipping, &price, &state, &sellerHash, &payloadHash, &storeID, &orderNo))
-	if goods != 400 || shipping != 10 || price != 410 || state != "ACTIVE" || sellerHash != f.hash || len(payloadHash) != 64 || storeID != 11 || orderNo != a.OrderNo {
+	if goods != 400 || shipping != 10 || price != 410 || state != "ACTIVE" || sellerHash != f.hash || len(payloadHash) != 64 || storeID != idfixture.Store(11) || orderNo != a.OrderNo {
 		t.Fatalf("接受單 = %d %d %d %s %s %s %d %s", goods, shipping, price, state, sellerHash, payloadHash, storeID, orderNo)
 	}
 }
 
 func TestAcceptReplayReturnsTheFirstAcceptanceAndItsOrderEvenAfterCancellation(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	in := f.acceptIn(r, 1)
 	first, err := f.service().Accept(t.Context(), in)
 	must(t, err)
@@ -63,8 +64,8 @@ func TestAcceptReplayReturnsTheFirstAcceptanceAndItsOrderEvenAfterCancellation(t
 
 func TestAcceptReplayWithDifferentContentIsRejected(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400}, version{goods: 410})
-	g := f.respond(f.publication, 12, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400}, version{goods: 410})
+	g := f.respond(f.publication, idfixture.Store(12), version{goods: 400})
 	in := f.acceptIn(r, 2)
 	_, err := f.service().Accept(t.Context(), in)
 	must(t, err)
@@ -92,18 +93,18 @@ func TestAcceptReplayWithDifferentContentIsRejected(t *testing.T) {
 
 func TestAcceptRejectsAnExpiredVersion(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400, validUntil: start.Add(-time.Second)})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400, validUntil: start.Add(-time.Second)})
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	_ = wantPrecondition(t, err, apperr.ReasonRfqResponseExpired)
 	f.noAcceptance()
-	on := f.respond(f.publication, 12, version{goods: 400, validUntil: start})
+	on := f.respond(f.publication, idfixture.Store(12), version{goods: 400, validUntil: start})
 	_, err = f.service().Accept(t.Context(), f.acceptIn(on, 1))
 	must(t, err)
 }
 
 func TestAcceptRejectsAWithdrawnVersion(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.exec(`UPDATE procurement.seller_responses SET withdrawn_version = 1, withdrawn_at = $2 WHERE id = $1`, r, start)
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	wantConflict(t, err, quote.TargetSellerResponse)
@@ -112,7 +113,7 @@ func TestAcceptRejectsAWithdrawnVersion(t *testing.T) {
 
 func TestAcceptRejectsAVersionThatIsNoLongerTheLatest(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400}, version{goods: 380})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400}, version{goods: 380})
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	wantConflict(t, err, quote.TargetSellerResponse)
 	f.noAcceptance()
@@ -123,7 +124,7 @@ func TestAcceptRejectsAVersionThatIsNoLongerTheLatest(t *testing.T) {
 
 func TestAcceptRejectsWhenTheSellerStoppedWriting(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	f.exec(`UPDATE procurement.seller_responses SET write_closed_at = $2, write_closed_reason = 'DECLINED' WHERE id = $1`, r, start)
 	_, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	_ = wantPrecondition(t, err, apperr.ReasonRfqDeclinedBySeller)
@@ -132,7 +133,7 @@ func TestAcceptRejectsWhenTheSellerStoppedWriting(t *testing.T) {
 
 func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	for name, hash := range map[string]string{"別的值": "0000", "大寫": strings.ToUpper(f.hash), "前後多空白": " " + f.hash} {
 		in := f.acceptIn(r, 1)
 		in.ExpectedSellerFacingHash = hash
@@ -167,8 +168,8 @@ func TestAcceptComparesTheHashRecomputedFromTheFrozenPublication(t *testing.T) {
 
 func TestAcceptLiveLockCollisionReportsTheCheckoutAndItsOrder(t *testing.T) {
 	f := newFixture(t)
-	a := f.respond(f.publication, 11, version{goods: 400})
-	b := f.respond(f.publication, 12, version{goods: 380})
+	a := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
+	b := f.respond(f.publication, idfixture.Store(12), version{goods: 380})
 	first, err := f.service().Accept(t.Context(), f.acceptIn(a, 1))
 	must(t, err)
 
@@ -200,12 +201,12 @@ func TestAcceptLiveLockCollisionReportsTheCheckoutAndItsOrder(t *testing.T) {
 
 func TestAcceptChecksOwnership(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
-	g := f.sibling(2)
-	theirs := g.respond(g.publication, 21, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
+	g := f.sibling(idfixture.Buyer(2))
+	theirs := g.respond(g.publication, idfixture.Store(21), version{goods: 400})
 
 	in := f.acceptIn(r, 1)
-	in.BuyerID = 99
+	in.BuyerID = idfixture.Buyer(99)
 	_, err := f.service().Accept(t.Context(), in)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().Accept(t.Context(), f.acceptIn(theirs, 1))
@@ -221,7 +222,7 @@ func TestAcceptChecksOwnership(t *testing.T) {
 
 func TestAcceptValidatesRequiredInputsBeforeTouchingTheDatabase(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	for _, v := range []int32{0, -1} {
 		_, err := f.service().Accept(t.Context(), f.acceptIn(r, v))
 		wantInvalid(t, err, "expected_seller_response_version")
@@ -235,7 +236,7 @@ func TestAcceptValidatesRequiredInputsBeforeTouchingTheDatabase(t *testing.T) {
 
 func TestAcceptRollsBackWhenTheOrderCannotBeCreated(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	svc := f.service()
 	svc.Orders = fakeOrders{err: context.DeadlineExceeded}
 	if _, err := svc.Accept(t.Context(), f.acceptIn(r, 1)); err == nil {
@@ -249,7 +250,7 @@ func TestAcceptRollsBackWhenTheOrderCannotBeCreated(t *testing.T) {
 
 func TestAcceptRequiresItsPorts(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	for name, strip := range map[string]func(*quote.Service){
 		"buyers": func(s *quote.Service) { s.Buyers = nil },
 		"stores": func(s *quote.Service) { s.Stores = nil },
@@ -266,7 +267,7 @@ func TestAcceptRequiresItsPorts(t *testing.T) {
 
 func TestARestrictedBuyerReplaysAnAcceptanceAndCannotAcceptAnother(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	restricted := f.service()
 	restricted.Buyers = fakeParties{restricted: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
 	_, err := restricted.Accept(t.Context(), f.acceptIn(r, 1))

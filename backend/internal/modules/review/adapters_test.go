@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var (
@@ -30,14 +31,14 @@ func TestReviewOrdersMapsTheOrderingOrder(t *testing.T) {
 	completed := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	item, quote, product := uuid.UUID{15: 5}, uuid.UUID{15: 6}, uuid.UUID{15: 7}
 	ok := ordering.ReviewOrder{
-		OrderNo: "N1", BuyerID: 11, StoreID: 22, Status: ordering.StatusCompleted, CompletedAt: completed,
+		OrderNo: "N1", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(22), Status: ordering.StatusCompleted, CompletedAt: completed,
 		Items: []ordering.ReviewOrderItem{
 			{OrderItemID: item, ProductID: &product, SkuName: "紅茶", Price: 120},
 			{OrderItemID: quote, SkuName: "報價品", Price: 80},
 		},
 	}
 	got, err := reviewOrders{reviewOrderReads{order: ok}}.OrderForReview(context.Background(), "N1")
-	if err != nil || got.OrderNo != "N1" || got.BuyerID != 11 || got.StoreID != 22 || got.Status != OrderStatusCompleted || !got.CompletedAt.Equal(completed) || len(got.Items) != 2 {
+	if err != nil || got.OrderNo != "N1" || got.BuyerID != idfixture.Buyer(11) || got.StoreID != idfixture.Store(22) || got.Status != OrderStatusCompleted || !got.CompletedAt.Equal(completed) || len(got.Items) != 2 {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 	if got.Items[0] != (OrderItem{OrderItemID: item, ProductID: product, SkuName: "紅茶", Price: 120}) || got.Items[1] != (OrderItem{OrderItemID: quote, SkuName: "報價品", Price: 80}) {

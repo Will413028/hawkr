@@ -19,12 +19,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) suspend(t *testing.T) moderation.BuyerMeasure {
 	t.Helper()
 	res, err := f.moderation.CreateBuyerMeasure(context.Background(), moderation.CreateBuyerMeasureInput{
-		Actor: adminaudit.Actor{AdminID: 1, Action: "test"}, BuyerID: f.buyerID, Kind: moderation.AccountSuspension, Category: policy.Harassment,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "test"}, BuyerID: f.buyerID, Kind: moderation.AccountSuspension, Category: policy.Harassment,
 		Severity: string(moderation.SeverityHigh), Statement: "騷擾其他買家", Period: moderation.BuyerMeasurePeriod{UntilLifted: true},
 	})
 	if err != nil {
@@ -78,7 +79,7 @@ func TestSuspendedAccountHasRestrictedAccess(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "ACCOUNT_SUSPENDED")
 
 	if _, err := f.moderation.RevokeBuyerMeasure(ctx, moderation.RevokeBuyerMeasureInput{
-		Actor: adminaudit.Actor{AdminID: 1, Action: "test"}, MeasureID: measure.ID, ExpectedVersion: measure.Version, Reason: moderation.RevokeAdminCorrection,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "test"}, MeasureID: measure.ID, ExpectedVersion: measure.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}

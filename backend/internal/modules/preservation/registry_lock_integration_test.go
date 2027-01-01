@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func registrySteps() testdb.Step {
@@ -46,7 +47,7 @@ func expiredSnapshotHold(t *testing.T, d *db.DB, reg *preservation.Module) hold 
 func registrations(reg *preservation.Module, h hold) map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
 		"登記店家": func(ctx context.Context) error {
-			return reg.PlaceSubject(ctx, preservation.Store(1), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+			return reg.PlaceSubject(ctx, preservation.Store(idfixture.Store(1)), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
 		},
 		"延長期限":  func(ctx context.Context) error { return reg.SetUntil(ctx, h.owner, h.holder, clock.Add(time.Hour)) },
 		"改為不定期": func(ctx context.Context) error { return reg.SetIndefinite(ctx, h.owner, h.holder) },
@@ -59,11 +60,11 @@ func TestClearingWaitsForASubjectHoldBeingPlaced(t *testing.T) {
 	reg := newRegistry(d)
 	var stores map[int64]bool
 	waited := testdb.WaitsBehind(t, d, func(ctx context.Context) error {
-		return reg.PlaceSubject(ctx, preservation.Store(1), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+		return reg.PlaceSubject(ctx, preservation.Store(idfixture.Store(1)), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
 	}, func(ctx context.Context) error {
 		return d.InTx(ctx, func(ctx context.Context) error {
 			var err error
-			stores, _, err = reg.HeldPartiesForClearing(ctx, []int64{1}, nil)
+			stores, _, err = reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, nil)
 			return err
 		})
 	})
@@ -104,7 +105,7 @@ func TestRegisteringAHoldWaitsForAClearingInProgress(t *testing.T) {
 			reg := newRegistry(d)
 			register := registrations(reg, expiredSnapshotHold(t, d, reg))[name]
 			waited := testdb.WaitsBehind(t, d, func(ctx context.Context) error {
-				_, _, err := reg.HeldPartiesForClearing(ctx, []int64{1}, nil)
+				_, _, err := reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, nil)
 				return err
 			}, func(ctx context.Context) error { return d.InTx(ctx, register) })
 			if !waited {
@@ -119,7 +120,7 @@ func TestTwoClearingsDoNotWaitForEachOther(t *testing.T) {
 	d := pg.NewDB(t, registrySteps())
 	reg := newRegistry(d)
 	read := func(ctx context.Context) error {
-		_, _, err := reg.HeldPartiesForClearing(ctx, []int64{1}, []int64{1})
+		_, _, err := reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, []int64{idfixture.Account(1)})
 		return err
 	}
 	if testdb.WaitsBehind(t, d, read, func(ctx context.Context) error { return d.InTx(ctx, read) }) {
@@ -132,7 +133,7 @@ func TestJudgementReadsDoNotWaitForAHoldBeingPlaced(t *testing.T) {
 	d := pg.NewDB(t, registrySteps())
 	reg := newRegistry(d)
 	waited := testdb.WaitsBehind(t, d, func(ctx context.Context) error {
-		return reg.PlaceSubject(ctx, preservation.Store(1), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+		return reg.PlaceSubject(ctx, preservation.Store(idfixture.Store(1)), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
 	}, func(ctx context.Context) error {
 		return d.InTx(ctx, func(ctx context.Context) error {
 			_, err := reg.PeekHeldSubjects(ctx, preservation.SubjectStore, []int64{1}, clock)
@@ -181,7 +182,7 @@ func TestADeadlockBetweenClearingAndRegistrationIsRetried(t *testing.T) {
 			if err := wait(ctx, registryShared); err != nil {
 				return err
 			}
-			return reg.PlaceSubject(ctx, preservation.Store(1), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+			return reg.PlaceSubject(ctx, preservation.Store(idfixture.Store(1)), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
 		})
 	}()
 	go func() {
@@ -190,7 +191,7 @@ func TestADeadlockBetweenClearingAndRegistrationIsRetried(t *testing.T) {
 			if err := wait(ctx, rowLocked); err != nil {
 				return err
 			}
-			if _, _, err := reg.HeldPartiesForClearing(ctx, []int64{1}, nil); err != nil {
+			if _, _, err := reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, nil); err != nil {
 				return err
 			}
 			sharedOnce.Do(func() { close(registryShared) })

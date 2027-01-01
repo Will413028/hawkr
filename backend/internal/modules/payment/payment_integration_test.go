@@ -38,6 +38,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -230,7 +231,7 @@ const (
 	actionDeleteMapping = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/DeletePaymentAccountMapping"
 )
 
-func admin(action string) AdminActor { return AdminActor{AdminID: 7, Action: action} }
+func admin(action string) AdminActor { return AdminActor{AdminID: idfixture.Admin(7), Action: action} }
 
 func must(t *testing.T, err error) {
 	t.Helper()
@@ -370,10 +371,10 @@ func TestRequestKeepsAnExistingRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	f.request(t, 7, "first@example.com")
+	f.request(t, idfixture.Store(7), "first@example.com")
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'other', created_at = created_at - interval '1 day' WHERE store_id = 7")
 	must(t, err)
-	f.request(t, 7, "second@example.com")
+	f.request(t, idfixture.Store(7), "second@example.com")
 	if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = 7 AND provider = 'other'") != 1 {
 		t.Fatal("既有列被 RequestAccount 改寫")
 	}
@@ -382,8 +383,8 @@ func TestRequestKeepsAnExistingRow(t *testing.T) {
 	if got := f.jobs.storeIDs(t, kindEnsure); !slices.Equal(got, []int64{7, 7}) {
 		t.Fatalf("還沒有外部帳戶時的建立 job=%v", got)
 	}
-	f.ensure(t, 7)
-	f.request(t, 7, "third@example.com")
+	f.ensure(t, idfixture.Store(7))
+	f.request(t, idfixture.Store(7), "third@example.com")
 	if got := f.jobs.storeIDs(t, kindEnsure); len(got) != 2 {
 		t.Fatalf("已建立的帳戶又排了建立 job：%v", got)
 	}
@@ -433,7 +434,9 @@ func TestUnconfiguredProviderWritesNothing(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	m := NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Logger: slog.Default()}), Identity: f.owners, Now: time.Now, Logger: slog.Default()})
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, 1, ownerAccountOf(1), f.now) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return m.RequestAccount(ctx, idfixture.Store(1), ownerAccountOf(idfixture.Store(1)), f.now)
+	}))
 	if m.Configured() || f.count(t, "SELECT count(*) FROM payment.accounts") != 0 || len(f.jobs.args) != 0 {
 		t.Fatal("沒有 provider 仍寫了列或排了 job")
 	}
@@ -441,7 +444,7 @@ func TestUnconfiguredProviderWritesNothing(t *testing.T) {
 	if err := m.ReceiveEvent(ctx, h, body); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("webhook err=%v", err)
 	}
-	if _, err := m.RefreshAccount(ctx, 1); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := m.RefreshAccount(ctx, idfixture.Store(1)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("refresh err=%v", err)
 	}
 }
@@ -458,33 +461,33 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	jobCount := func(kind string, storeID int64) int64 {
 		return f.count(t, "SELECT count(*) FROM river.river_job WHERE kind=$1 AND args->>'store_id'=$2 AND state = ANY($3)", kind, fmt.Sprint(storeID), open)
 	}
-	f.request(t, 1, "a@example.com")
-	f.request(t, 1, "a@example.com")
-	if n := jobCount(kindEnsure, 1); n != 1 {
+	f.request(t, idfixture.Store(1), "a@example.com")
+	f.request(t, idfixture.Store(1), "a@example.com")
+	if n := jobCount(kindEnsure, idfixture.Store(1)); n != 1 {
 		t.Fatalf("建立 job=%d", n)
 	}
-	external := f.ensure(t, 1)
+	external := f.ensure(t, idfixture.Store(1))
 	for i := range 3 {
 		h, body := event(fmt.Sprintf("evt_%d", i), external)
 		must(t, f.module.ReceiveEvent(ctx, h, body))
 		must(t, f.module.ReceiveEvent(ctx, h, body))
 		must(t, f.inbox.Dispatch(ctx, FakeName, fmt.Sprintf("evt_%d", i)))
 	}
-	if n := jobCount(kindSync, 1); n != 1 {
+	if n := jobCount(kindSync, idfixture.Store(1)); n != 1 {
 		t.Fatalf("同一擁有者的同步 job=%d，應該合併成一個", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM river.river_job WHERE kind=$1 AND state = ANY($2)", kindDispatch, open); n != 3 {
 		t.Fatalf("三個事件（各收兩次）的派送 job=%d", n)
 	}
-	f.request(t, 2, "b@example.com")
-	f.ensure(t, 2)
+	f.request(t, idfixture.Store(2), "b@example.com")
+	f.ensure(t, idfixture.Store(2))
 	if n := f.count(t, "SELECT count(*) FROM river.river_job WHERE kind=$1 AND state = ANY($2)", kindSync, open); n != 2 {
 		t.Fatalf("兩個擁有者的同步 job=%d", n)
 	}
 	for range 2 {
-		must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{2}) }))
+		must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{idfixture.Store(2)}) }))
 	}
-	if n := jobCount(kindPurge, 2); n != 1 {
+	if n := jobCount(kindPurge, idfixture.Store(2)); n != 1 {
 		t.Fatalf("同一擁有者的清理 job=%d，應該合併成一個", n)
 	}
 	_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE river.river_job SET state='running', attempted_at=now() WHERE kind=$1 AND args->>'store_id'='1'", kindSync)
@@ -492,7 +495,7 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	h, body := event("evt_while_running", external)
 	must(t, f.module.ReceiveEvent(ctx, h, body))
 	must(t, f.inbox.Dispatch(ctx, FakeName, "evt_while_running"))
-	if n := jobCount(kindSync, 1); n != 1 {
+	if n := jobCount(kindSync, idfixture.Store(1)); n != 1 {
 		t.Fatalf("執行中又排了新的同步 job：%d", n)
 	}
 }
@@ -688,12 +691,12 @@ func TestSweepQueuesSyncForOpenAndLiftableStatusesOnly(t *testing.T) {
 		}
 		insert(id, string(st), external, nil)
 	}
-	insert(20, "DISABLED", "acct_20", "risk_under_review")
-	insert(21, "DISABLED", "acct_21", "rejected_fraud")
-	insert(22, "DISABLED", "acct_22", "unsupported_country")
-	insert(24, "DISABLED", "acct_24", ReasonClosed)
-	insert(23, "NOT_CREATED", nil, nil)
-	f.markClosed(t, 23)
+	insert(idfixture.Store(20), "DISABLED", "acct_20", "risk_under_review")
+	insert(idfixture.Store(21), "DISABLED", "acct_21", "rejected_fraud")
+	insert(idfixture.Store(22), "DISABLED", "acct_22", "unsupported_country")
+	insert(idfixture.Store(24), "DISABLED", "acct_24", ReasonClosed)
+	insert(idfixture.Store(23), "NOT_CREATED", nil, nil)
+	f.markClosed(t, idfixture.Store(23))
 	synced, ensured, err := f.module.SweepAccounts(ctx)
 	must(t, err)
 	want := []int64{byStatus[StatusUnderReview], byStatus[StatusActionRequired], byStatus[StatusDisabled], 20}
@@ -1415,7 +1418,7 @@ func TestAdminRetryPurgeAndDeleteMappingActOnlyOnTheTerminalStateAndLeaveARecord
 	}
 	got, err := f.audit.List(ctx, adminaudit.Filter{Action: actionDeleteMapping})
 	must(t, err)
-	if len(got) != 1 || got[0].TargetType != "payment_account" || got[0].TargetID != fmt.Sprint(s2) || got[0].AdminID != 7 || !got[0].OccurredAt.Equal(f.now) {
+	if len(got) != 1 || got[0].TargetType != "payment_account" || got[0].TargetID != fmt.Sprint(s2) || got[0].AdminID != idfixture.Admin(7) || !got[0].OccurredAt.Equal(f.now) {
 		t.Fatalf("紀錄=%+v，預期對象 payment_account/%d、管理員 7、時間 %s", got, s2, f.now)
 	}
 	var detail map[string]any
@@ -2206,7 +2209,7 @@ func TestRetryCreateAndRetryPurgeRecordOneRequestedEntryAndRollBackWithTheDomain
 	must(t, err)
 	recs, err := f.audit.List(ctx, adminaudit.Filter{Action: actionRetryCreate})
 	must(t, err)
-	if len(recs) != 1 || recs[0].AdminID != 7 || recs[0].TargetType != "payment_account" || recs[0].TargetID != fmt.Sprint(create) || !strings.Contains(string(recs[0].Detail), `"requested"`) {
+	if len(recs) != 1 || recs[0].AdminID != idfixture.Admin(7) || recs[0].TargetType != "payment_account" || recs[0].TargetID != fmt.Sprint(create) || !strings.Contains(string(recs[0].Detail), `"requested"`) {
 		t.Fatalf("重試建立的紀錄=%+v", recs)
 	}
 

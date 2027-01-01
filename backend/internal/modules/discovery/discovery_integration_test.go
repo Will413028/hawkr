@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -280,9 +281,9 @@ func TestRecomputeWritesTheSnapshotAndReadFollowsScoreOrder(t *testing.T) {
 	x.f.add(2, days(200))
 	x.f.add(3, days(1))
 	x.f.add(4, days(200))
-	x.f.orders[1] = OrderStats{StoreID: 1, DistinctBuyers: 40, QualifyingOrders: 60}
-	x.f.orders[4] = OrderStats{StoreID: 4, DistinctBuyers: 3, QualifyingOrders: 3, SellerCancelledOrders: 30}
-	x.f.orders[99] = OrderStats{StoreID: 99, DistinctBuyers: 500, QualifyingOrders: 500}
+	x.f.orders[1] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 40, QualifyingOrders: 60}
+	x.f.orders[4] = OrderStats{StoreID: idfixture.Store(4), DistinctBuyers: 3, QualifyingOrders: 3, SellerCancelledOrders: 30}
+	x.f.orders[99] = OrderStats{StoreID: idfixture.Store(99), DistinctBuyers: 500, QualifyingOrders: 500}
 	x.f.ratings[1] = RatingStats{Count: 50, Average: 4.8}
 
 	if n := x.recompute(t); n != 4 {
@@ -372,7 +373,7 @@ func TestUpstreamFailureKeepsThePreviousSnapshot(t *testing.T) {
 			x := newFixture(t)
 			x.f.add(1, days(5))
 			x.f.add(2, days(3))
-			x.f.orders[1] = OrderStats{StoreID: 1, DistinctBuyers: 5, QualifyingOrders: 5}
+			x.f.orders[1] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 5, QualifyingOrders: 5}
 			x.recompute(t)
 			before := x.recommended(t, 10)
 
@@ -643,7 +644,7 @@ func TestRankedSellersCarryTheFactsUsedForRanking(t *testing.T) {
 	x := newFixture(t)
 	x.f.add(1, days(100))
 	x.f.add(2, days(100))
-	x.f.orders[1] = OrderStats{StoreID: 1, DistinctBuyers: 4, QualifyingOrders: 9}
+	x.f.orders[1] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 4, QualifyingOrders: 9}
 	x.f.ratings[1] = RatingStats{Count: 50, Average: 4.8}
 	x.recompute(t)
 	rec, err := x.module.RecommendedSellers(context.Background(), 10)
@@ -654,10 +655,10 @@ func TestRankedSellersCarryTheFactsUsedForRanking(t *testing.T) {
 		t.Fatalf("sellers = %+v", rec.Sellers)
 	}
 	a, b := rec.Sellers[0], rec.Sellers[1]
-	if a.StoreID != 1 || a.RecentOrders != 9 {
+	if a.StoreID != idfixture.Store(1) || a.RecentOrders != 9 {
 		t.Fatalf("first = %+v", a)
 	}
-	if b.StoreID != 2 || b.RecentOrders != 0 {
+	if b.StoreID != idfixture.Store(2) || b.RecentOrders != 0 {
 		t.Fatalf("second = %+v", b)
 	}
 }
@@ -769,7 +770,7 @@ func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec.Sellers[0].StoreID != 3 {
+	if rec.Sellers[0].StoreID != idfixture.Store(3) {
 		t.Fatalf("B's snapshot was overwritten by A: %+v", rec.Sellers)
 	}
 	if rec.ComputedAt == nil || !rec.ComputedAt.Equal(startedB) || startedB.Equal(startedA) {
@@ -803,7 +804,7 @@ func TestReadSeesOneSnapshotEvenWhenARecomputeCommitsBetweenPages(t *testing.T) 
 	}
 	x.f.onSeller = func() {
 		x.f.mu.Lock()
-		x.f.orders[120] = OrderStats{StoreID: 120, DistinctBuyers: 500, QualifyingOrders: 500}
+		x.f.orders[120] = OrderStats{StoreID: idfixture.Store(120), DistinctBuyers: 500, QualifyingOrders: 500}
 		x.f.mu.Unlock()
 		x.advance(time.Minute)
 		r, err := x.module.RecomputeSellerScores(context.Background())
@@ -829,7 +830,7 @@ func TestReadSeesOneSnapshotEvenWhenARecomputeCommitsBetweenPages(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next.Sellers[0].StoreID != 120 || next.ComputedAt == nil || !next.ComputedAt.After(snapshotA) {
+	if next.Sellers[0].StoreID != idfixture.Store(120) || next.ComputedAt == nil || !next.ComputedAt.After(snapshotA) {
 		t.Fatalf("next read: %+v computedAt=%v", next.Sellers, next.ComputedAt)
 	}
 }

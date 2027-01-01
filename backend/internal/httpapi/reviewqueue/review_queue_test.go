@@ -24,6 +24,7 @@ import (
 	rq "github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var now = time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC)
@@ -92,7 +93,7 @@ func (f *fakeMismatches) EarningsMismatchAmounts(_ context.Context, ids []uuid.U
 
 func TestEarningsMismatchItemsCarryTheRecordedAndExpectedAmounts(t *testing.T) {
 	found, gone := uuid.NewV7(), uuid.NewV7()
-	store := int64(1)
+	store := idfixture.Store(1)
 	found1, found2 := "PO-1", "PO-2"
 	f := &fakeLister{items: []rq.Item{
 		{Kind: rq.PaymentEarningsMismatch, ItemID: found.String(), StoreID: &store, OrderNo: &found1, Start: now, Due: now.Add(24 * time.Hour)},
@@ -456,7 +457,7 @@ func TestModuleErrorsAreMappedByTheirCategory(t *testing.T) {
 
 func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 	id := func() *uuid.UUID { u := uuid.NewV7(); return &u }
-	pos, acc, store := int16(2), int64(901), int64(42)
+	pos, acc, store := int16(2), int64(901), idfixture.Store(42)
 	orderNo := "O-9"
 	start, due := now.Add(-time.Hour), now.Add(time.Hour)
 	for _, tt := range []struct {

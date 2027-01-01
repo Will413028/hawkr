@@ -10,6 +10,7 @@ import (
 	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *chargeFixture) disputeReviews(t *testing.T) []string {
@@ -171,7 +172,7 @@ func TestAClosedDisputeWithAnUnreadableDebitStaysOpenUntilThePlatformAbsorbsIt(t
 			t.Parallel()
 			f := setupRecovery(t)
 			f.paidPayment(t, "U-5", 100)
-			f.enableAccount(t, 7, "acct_7", true)
+			f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 			ext := f.openOn(t, "U-5", status)
 			must(t, f.fake.SetDisputeDebitError(ext, errors.New("幣別混雜")))
 			f.syncDispute(t, ext)
@@ -181,7 +182,7 @@ func TestAClosedDisputeWithAnUnreadableDebitStaysOpenUntilThePlatformAbsorbsIt(t
 			if rows := f.listedDisputes(t, DisputeFilter{}); len(rows) != 1 || rows[0].Outcome != DisputeOutcomeOpen {
 				t.Fatalf("後台看到 %+v", rows)
 			}
-			if got := f.sellerDisputes(t, 7, "U-5"); len(got) != 1 || got[0].Outcome != DisputeOutcomeOpen || got[0].Amount != nil {
+			if got := f.sellerDisputes(t, idfixture.Store(7), "U-5"); len(got) != 1 || got[0].Outcome != DisputeOutcomeOpen || got[0].Amount != nil {
 				t.Fatalf("賣家看到 %+v", got)
 			}
 			f.wantDisputeReviews(t, "PAYMENT_DISPUTE_DEBIT_UNREADABLE "+f.disputeUUID(t, ext).String()+" 7 U-5")

@@ -108,7 +108,10 @@ func (s *Service) accountsToReconcile(ctx context.Context, effective []int64, af
 	if err != nil {
 		return nil, err
 	}
-	start, _ := slices.BinarySearch(effective, after+1)
+	start, found := slices.BinarySearch(effective, after)
+	if found {
+		start++
+	}
 	merged := slices.Concat(marked, effective[start:min(start+reconcileBatch, len(effective))])
 	slices.Sort(merged)
 	merged = slices.Compact(merged)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func wholeRegistries() map[string][]Entry {
@@ -130,7 +131,7 @@ func TestSelfCheckRejectsBrokenDefinitions(t *testing.T) {
 		"事件時間是空的":          func(d *Definition[params]) { d.OccurredAt = func(params) time.Time { return time.Time{} } },
 		"沒有收件人解析":          func(d *Definition[params]) { d.Recipient = nil },
 		"BUYER 帶 StoreID": func(d *Definition[params]) {
-			d.Recipient = func(params) Recipient { return Recipient{AccountID: 1, StoreID: 9} }
+			d.Recipient = func(params) Recipient { return Recipient{AccountID: idfixture.Account(1), StoreID: idfixture.Store(9)} }
 		},
 		"STORE 沒有 StoreID": func(d *Definition[params]) {
 			d.Audiences = []model.Audience{model.AudienceStore}
@@ -317,7 +318,7 @@ func TestLongKeysAreHashedToFit(t *testing.T) {
 	e := Define(Definition[params]{
 		IdempotencySource: "x", IdempotencyKey: func(p params) string { return p.K }, Name: "t",
 		Aggregatable: true, AggregationKey: func(p params) string { return p.K },
-		Recipient: func(params) Recipient { return Recipient{AccountID: 1} }, Audiences: []model.Audience{model.AudienceBuyer},
+		Recipient: func(params) Recipient { return Recipient{AccountID: idfixture.Account(1)} }, Audiences: []model.Audience{model.AudienceBuyer},
 	})
 	raw := func(k string) json.RawMessage { return json.RawMessage(`{"K":"` + k + `"}`) }
 	exact := strings.Repeat("a", MaxIdempotencyKeyLen-len("t:"))
@@ -357,7 +358,7 @@ func TestAggregationKeysAreNamespacedByType(t *testing.T) {
 		return Define(Definition[params]{
 			Name: name, Audiences: []model.Audience{model.AudienceBuyer}, Aggregatable: true,
 			AggregationKey: func(p params) string { return p.K },
-			Recipient:      func(params) Recipient { return Recipient{AccountID: 1} },
+			Recipient:      func(params) Recipient { return Recipient{AccountID: idfixture.Account(1)} },
 			Text: func(l uitext.Locale, _ params) (Content, error) {
 				return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 			},

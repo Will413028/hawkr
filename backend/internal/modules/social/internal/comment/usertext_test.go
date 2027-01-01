@@ -11,11 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAnEmptyCommentIsRejectedInTheRequestLocale(t *testing.T) {
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
-	_, err := (&Service{}).Create(ctx, model.Caller{BuyerID: 1}, model.CommentInput{})
+	_, err := (&Service{}).Create(ctx, model.Caller{BuyerID: idfixture.Buyer(1)}, model.CommentInput{})
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)

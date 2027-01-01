@@ -16,6 +16,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type noFollowers struct{}
@@ -68,7 +69,7 @@ func followsFixture(t *testing.T, ratings *countedRatings) (*App, context.Contex
 	region, area, town := "TW", "63000", "63000050"
 	cards := []seller.StoreCard{openStoreCard(1, "a", "stores/a"), openStoreCard(2, "b", "stores/b")}
 	cards[0].RegionCode, cards[0].AdministrativeArea, cards[0].Locality = &region, &area, &town
-	m := followModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: 7, AccountID: 1}}, items: []model.Item{{ID: 1, Time: time.Unix(1, 0)}, {ID: 2, Time: time.Unix(2, 0)}}}
+	m := followModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, items: []model.Item{{ID: 1, Time: time.Unix(1, 0)}, {ID: 2, Time: time.Unix(2, 0)}}}
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 	stats := testStats(ratings)
 	return mustApp(t, m, rpc.Images{}, Ports{Stores: fakeStores{cards: cards}}, stats), ctx

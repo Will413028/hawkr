@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func ids(n int) []uuid.UUID {
@@ -25,7 +26,7 @@ func ids(n int) []uuid.UUID {
 
 func violationInput(finding *sanction.NewFinding, cited ...uuid.UUID) sanction.CreateMeasureInput {
 	return sanction.CreateMeasureInput{
-		AdminID: 7, StoreID: 100, Kind: sanction.MeasureWarning, Statement: "商品頁宣稱有機", Note: "客服轉來兩筆檢舉",
+		AdminID: idfixture.Admin(7), StoreID: idfixture.Store(100), Kind: sanction.MeasureWarning, Statement: "商品頁宣稱有機", Note: "客服轉來兩筆檢舉",
 		Violation: &sanction.ViolationBasis{Finding: finding, CitedFindingIDs: cited},
 	}
 }
@@ -36,7 +37,7 @@ func newFinding() *sanction.NewFinding {
 
 func terminationInput(cited ...uuid.UUID) sanction.CreateMeasureInput {
 	return sanction.CreateMeasureInput{
-		AdminID: 7, StoreID: 100, Kind: sanction.MeasureTermination, Statement: "未改善", Note: "內部",
+		AdminID: idfixture.Admin(7), StoreID: idfixture.Store(100), Kind: sanction.MeasureTermination, Statement: "未改善", Note: "內部",
 		Termination: &sanction.TerminationBasis{
 			Ground:    seller.GroundMaterialBreach,
 			Violation: &sanction.ViolationBasis{CitedFindingIDs: cited},
@@ -146,7 +147,7 @@ func TestRequestHashStillSeparatesEveryOtherField(t *testing.T) {
 	end := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	changes := map[string]func(in *sanction.CreateMeasureInput){
 		"案件":     func(in *sanction.CreateMeasureInput) { in.CaseID = &ids(1)[0] },
-		"店家":     func(in *sanction.CreateMeasureInput) { in.StoreID = 101 },
+		"店家":     func(in *sanction.CreateMeasureInput) { in.StoreID = idfixture.Store(101) },
 		"種類":     func(in *sanction.CreateMeasureInput) { in.Kind = sanction.MeasureSuspension },
 		"給賣家的理由": func(in *sanction.CreateMeasureInput) { in.Statement = "別的理由" },
 		"內部註記":   func(in *sanction.CreateMeasureInput) { in.Note = "別的註記" },

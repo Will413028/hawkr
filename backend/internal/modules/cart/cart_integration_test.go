@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -81,7 +82,7 @@ func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64
 	if account, ok := b.accounts[buyerID]; ok {
 		return account, nil
 	}
-	return buyerID + 5000, nil
+	return buyerID + idfixture.Buyer(5000), nil
 }
 
 func (b *fakeBuyers) RequireNotClosed(_ context.Context, buyerID int64) error {
@@ -477,7 +478,7 @@ func TestBuyersCannotAddTheirOwnStoresProducts(t *testing.T) {
 	if got := f.lines(buyerA); len(got) != 0 {
 		t.Fatalf("lines = %v, want none", got)
 	}
-	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, own, 1)
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: idfixture.Account(9002)}, own, 1)
 }
 
 func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *testing.T) {
@@ -660,7 +661,7 @@ func TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction(t 
 	f.add(ownerA, more, 5)
 	f.add(ownerA, less, 1)
 	f.add(ownerA, untouched, 4)
-	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, all, 2)
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: idfixture.Account(9002)}, all, 2)
 	ctx := context.Background()
 	bought := []cart.Purchased{{SkuID: all, Quantity: 2}, {SkuID: more, Quantity: 1}, {SkuID: more, Quantity: 1}, {SkuID: less, Quantity: 2}, {SkuID: gone, Quantity: 1}}
 

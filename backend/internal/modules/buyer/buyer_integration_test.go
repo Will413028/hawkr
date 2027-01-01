@@ -35,6 +35,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -199,34 +200,34 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	must(t, fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 101, Name: "最初暱稱"}))
-	buyer, err := fixture.module.Profile(ctx, 101)
+	must(t, fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(101), Name: "最初暱稱"}))
+	buyer, err := fixture.module.Profile(ctx, idfixture.Account(101))
 	must(t, err)
 	if buyer.DisplayName != "最初暱稱" || buyer.Status != Active {
 		t.Fatalf("buyer=%+v", buyer)
 	}
-	if buyer.BuyerID == 101 {
+	if buyer.BuyerID == idfixture.Buyer(101) {
 		t.Fatalf("buyer_id reused account_id: %+v", buyer)
 	}
-	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 101, Name: "不可覆寫"}); err == nil {
+	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(101), Name: "不可覆寫"}); err == nil {
 		t.Fatal("second buyer for the same account was accepted")
 	}
-	current, err := fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{101, 102})
+	current, err := fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{idfixture.Account(101), idfixture.Account(102)})
 	must(t, err)
 	if len(current) != 1 || current[101] != buyer.BuyerID {
 		t.Fatalf("current buyers = %v", current)
 	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
-	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 101, Name: "重新註冊"}); err == nil {
+	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(101), Name: "重新註冊"}); err == nil {
 		t.Fatal("closed account got a new buyer")
 	}
 	if n := count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE account_id=101"); n != 1 {
 		t.Fatalf("buyers for account=%d", n)
 	}
-	if _, err := fixture.module.CurrentBuyerID(ctx, 101); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := fixture.module.CurrentBuyerID(ctx, idfixture.Account(101)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("current buyer after close err=%v", err)
 	}
-	current, err = fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{101})
+	current, err = fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{idfixture.Account(101)})
 	must(t, err)
 	if len(current) != 0 {
 		t.Fatalf("closed buyer is still current: %v", current)
@@ -307,7 +308,7 @@ func TestDeletionLifecycle(t *testing.T) {
 		return nil
 	})
 	must(t, fixture.module.BeginDeletion(ctx, buyer.BuyerID))
-	buyer, err = fixture.module.Profile(ctx, 7)
+	buyer, err = fixture.module.Profile(ctx, idfixture.Account(7))
 	must(t, err)
 	if buyer.Status != PendingDeletion || deleted != 0 {
 		t.Fatal("pending closed the stint")
@@ -400,7 +401,7 @@ func TestDefaultAddressFollowsTheDefaultFlag(t *testing.T) {
 	if err != nil || !ok || got.AddressID != second.AddressID || got.Postal.Locality != "63000040" {
 		t.Fatalf("after switching: got=%+v ok=%v err=%v; want the second address", got, ok, err)
 	}
-	if _, ok, err := fixture.module.DefaultAddress(ctx, buyer.BuyerID+1000); err != nil || ok {
+	if _, ok, err := fixture.module.DefaultAddress(ctx, buyer.BuyerID+idfixture.Buyer(1000)); err != nil || ok {
 		t.Fatalf("other buyer: ok=%v err=%v; want no default", ok, err)
 	}
 }
@@ -578,7 +579,7 @@ func TestPIICleanupStintsAndBacklog(t *testing.T) {
 	if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND phone IS NULL AND gender IS NULL AND avatar IS NULL AND birth_date IS NULL AND city IS NULL AND job IS NULL", old.BuyerID) != 1 {
 		t.Fatal("closed stint PII remains")
 	}
-	buyer, err := fixture.module.Profile(ctx, 200)
+	buyer, err := fixture.module.Profile(ctx, idfixture.Account(200))
 	must(t, err)
 	if buyer.BuyerID != fresh.BuyerID || buyer.DisplayName != "測試買家" || buyer.PIIClearedAt != nil {
 		t.Fatalf("cleanup crossed stint boundary: %+v", buyer)
@@ -624,7 +625,7 @@ func TestEventFailuresRollBack(t *testing.T) {
 	if err := fixture.module.CloseForDeletion(ctx, buyer.BuyerID); err == nil {
 		t.Fatal("close event rejection lost")
 	}
-	buyer, err := fixture.module.Profile(ctx, 1)
+	buyer, err := fixture.module.Profile(ctx, idfixture.Account(1))
 	must(t, err)
 	if buyer.Status != Active {
 		t.Fatal("close survived event failure")

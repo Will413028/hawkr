@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func stringsOf[T ~string](vs []T) []string {
@@ -115,7 +116,7 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	f := setup(t)
 	opened := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	closed := opened.Add(time.Hour)
-	admin := int64(1)
+	admin := idfixture.Admin(1)
 	var none *string
 	insert := func(decision, note *string, adminID *int64, closedAt *time.Time) error {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.cases

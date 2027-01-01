@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var taipei = postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"}
@@ -233,7 +234,7 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 		t.Fatalf("等待刪除：%v", err)
 	}
 	missing := in(suspended.StoreID)
-	missing.StoreID += 100000
+	missing.StoreID += idfixture.Store(100000)
 	if _, err := f.module.CreateShippingProfile(ctx, missing); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("店家不存在：%v", err)
 	}

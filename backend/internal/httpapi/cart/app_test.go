@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeModule struct {
@@ -128,16 +129,16 @@ var (
 
 func sampleCart() cart.Cart {
 	compare := int64(150)
-	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: 7, ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, Currency: "TWD", StockQty: 5, Status: catalog.StatusActive, Active: true}
-	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: 7, ProductTitle: "手工皂", Price: 80, Currency: "TWD", StockQty: 1, Status: catalog.StatusActive, Active: true}
+	a := catalog.SkuSnapshot{SkuID: skuA, ProductID: product, StoreID: idfixture.Store(7), ProductTitle: "手工皂", SkuName: "薰衣草 / 大", CoverKey: "img/1", Price: 120, CompareAtPrice: &compare, Currency: "TWD", StockQty: 5, Status: catalog.StatusActive, Active: true}
+	b := catalog.SkuSnapshot{SkuID: skuB, ProductID: product, StoreID: idfixture.Store(7), ProductTitle: "手工皂", Price: 80, Currency: "TWD", StockQty: 1, Status: catalog.StatusActive, Active: true}
 	aMessage := cart.TextInsufficientStock(uitext.ZhTW, 5)
 	return cart.Cart{TotalQuantity: 6, Groups: []cart.StoreGroup{
-		{StoreID: 7, Currency: "TWD", SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAmount, Fee: 60}, Lines: []cart.LineView{
+		{StoreID: idfixture.Store(7), Currency: "TWD", SelectedSubtotal: 240, ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAmount, Fee: 60}, Lines: []cart.LineView{
 			{Line: cart.Line{SkuID: skuA, Quantity: 2}, Sku: &a, Purchase: a.Purchase(2), MaxQuantity: 5, MaxQuantityMessage: &aMessage},
 			{Line: cart.Line{SkuID: skuB, Quantity: 3}, Sku: &b, Purchase: b.Purchase(3), MaxQuantity: 1},
 		}},
-		{StoreID: 8, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
-		{StoreID: 9, Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.Purchase{Status: catalog.PurchaseNotPurchasable}}}},
+		{StoreID: idfixture.Store(8), Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{}, Lines: nil},
+		{StoreID: idfixture.Store(9), Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuGone, Quantity: 1}, Purchase: catalog.Purchase{Status: catalog.PurchaseNotPurchasable}}}},
 	}}
 }
 
@@ -145,14 +146,14 @@ func TestGetCartRendersEveryShippingPreviewStateAndTheDestination(t *testing.T) 
 	c := cart.Cart{
 		ShippingDestination: &cart.ShippingDestination{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"},
 		Groups: []cart.StoreGroup{
-			{StoreID: 1, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAddressRequired}},
-			{StoreID: 2, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeNotServed}},
-			{StoreID: 3, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAmount}},
-			{StoreID: 4, Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeNotConfigured}},
+			{StoreID: idfixture.Store(1), Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAddressRequired}},
+			{StoreID: idfixture.Store(2), Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeNotServed}},
+			{StoreID: idfixture.Store(3), Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeAmount}},
+			{StoreID: idfixture.Store(4), Currency: "TWD", ShippingFee: &cart.ShippingFeePreview{State: cart.ShippingFeeNotConfigured}},
 		},
 	}
 	h := newTestApp(t, &fakeModule{cart: c}, &fakeCards{})
-	res, err := h.GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
+	res, err := h.GetCart(declared(accountCtx(idfixture.Account(5)), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +166,7 @@ func TestGetCartRendersEveryShippingPreviewStateAndTheDestination(t *testing.T) 
 		g[2].GetShippingFeePreview().GetAmount() == nil || g[2].GetShippingFeePreview().GetAmount().GetUnits() != 0 || !g[3].GetShippingFeePreview().GetNotConfigured() {
 		t.Fatalf("previews=%v %v %v %v", g[0].GetShippingFeePreview(), g[1].GetShippingFeePreview(), g[2].GetShippingFeePreview(), g[3].GetShippingFeePreview())
 	}
-	none, err := newTestApp(t, &fakeModule{cart: cart.Cart{}}, &fakeCards{}).GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
+	none, err := newTestApp(t, &fakeModule{cart: cart.Cart{}}, &fakeCards{}).GetCart(declared(accountCtx(idfixture.Account(5)), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil || none.Msg.GetCart().ShippingDestination != nil {
 		t.Fatalf("destination without default address=%v err=%v", none.Msg.GetCart().GetShippingDestination(), err)
 	}
@@ -175,10 +176,10 @@ func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
 	m := &fakeModule{cart: sampleCart()}
 	cards := &fakeCards{}
 	h := newTestApp(t, m, cards)
-	if _, err := h.GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{skuA.String()}})); err != nil {
+	if _, err := h.GetCart(declared(accountCtx(idfixture.Account(5)), "GetCart"), connect.NewRequest(&pb.GetCartRequest{SelectedSkuIds: []string{skuA.String()}})); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.buyers) != 1 || m.buyers[0] != 50 || len(m.selected) != 1 || m.selected[0] != skuA {
+	if len(m.buyers) != 1 || m.buyers[0] != idfixture.Buyer(50) || len(m.selected) != 1 || m.selected[0] != skuA {
 		t.Fatalf("buyers=%v selected=%v", m.buyers, m.selected)
 	}
 	if len(cards.asked) != 1 || !slices.Equal(cards.asked[0], []int64{7, 8, 9}) {
@@ -188,8 +189,8 @@ func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
 
 func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 	name := "小店"
-	h := newTestApp(t, &fakeModule{cart: sampleCart()}, &fakeCards{cards: []seller.StoreCard{{StoreID: 7, StoreCode: 70, Name: &name, Status: seller.CardOpen}}})
-	res, err := h.GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
+	h := newTestApp(t, &fakeModule{cart: sampleCart()}, &fakeCards{cards: []seller.StoreCard{{StoreID: idfixture.Store(7), StoreCode: 70, Name: &name, Status: seller.CardOpen}}})
+	res, err := h.GetCart(declared(accountCtx(idfixture.Account(5)), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,9 +233,9 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 }
 
 func TestOutOfStockLineHasItsOwnReason(t *testing.T) {
-	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: 7, Currency: "TWD", Status: catalog.StatusActive, Active: true}
-	m := &fakeModule{cart: cart.Cart{Groups: []cart.StoreGroup{{StoreID: 7, Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuA, Quantity: 1}, Sku: &s, Purchase: s.Purchase(1)}}}}}}
-	res, err := newTestApp(t, m, &fakeCards{}).GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
+	s := catalog.SkuSnapshot{SkuID: skuA, StoreID: idfixture.Store(7), Currency: "TWD", Status: catalog.StatusActive, Active: true}
+	m := &fakeModule{cart: cart.Cart{Groups: []cart.StoreGroup{{StoreID: idfixture.Store(7), Currency: "TWD", Lines: []cart.LineView{{Line: cart.Line{SkuID: skuA, Quantity: 1}, Sku: &s, Purchase: s.Purchase(1)}}}}}}
+	res, err := newTestApp(t, m, &fakeCards{}).GetCart(declared(accountCtx(idfixture.Account(5)), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,21 +248,21 @@ func TestOutOfStockLineHasItsOwnReason(t *testing.T) {
 func TestWritesPassTheCallersAccountAndBuyer(t *testing.T) {
 	m := &fakeModule{}
 	h := newTestApp(t, m, &fakeCards{})
-	ctx := accountCtx(5)
+	ctx := accountCtx(idfixture.Account(5))
 	if _, err := h.AddCartItem(declared(ctx, "AddCartItem"), connect.NewRequest(&pb.AddCartItemRequest{SkuId: skuA.String(), Quantity: 2})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.UpdateCartItemQuantity(declared(ctx, "UpdateCartItemQuantity"), connect.NewRequest(&pb.UpdateCartItemQuantityRequest{SkuId: skuB.String(), Quantity: 4})); err != nil {
 		t.Fatal(err)
 	}
-	want := cart.Owner{BuyerID: 50, AccountID: 5}
+	want := cart.Owner{BuyerID: idfixture.Buyer(50), AccountID: idfixture.Account(5)}
 	if len(m.owners) != 2 || m.owners[0] != want || m.owners[1] != want || m.skus[0] != skuA || m.skus[1] != skuB || m.qty[0] != 2 || m.qty[1] != 4 {
 		t.Fatalf("owners=%v skus=%v qty=%v", m.owners, m.skus, m.qty)
 	}
 	if _, err := h.RemoveCartItems(declared(ctx, "RemoveCartItems"), connect.NewRequest(&pb.RemoveCartItemsRequest{SkuIds: []string{skuA.String(), skuB.String()}})); err != nil {
 		t.Fatal(err)
 	}
-	if m.buyers[len(m.buyers)-1] != 50 || len(m.skus) != 2 || m.skus[0] != skuA || m.skus[1] != skuB {
+	if m.buyers[len(m.buyers)-1] != idfixture.Buyer(50) || len(m.skus) != 2 || m.skus[0] != skuA || m.skus[1] != skuB {
 		t.Fatalf("remove buyers=%v skus=%v", m.buyers, m.skus)
 	}
 }
@@ -269,7 +270,7 @@ func TestWritesPassTheCallersAccountAndBuyer(t *testing.T) {
 func TestMalformedSkuIDsAreInvalidArgumentOnTheirField(t *testing.T) {
 	m := &fakeModule{}
 	h := newTestApp(t, m, &fakeCards{})
-	ctx := accountCtx(5)
+	ctx := accountCtx(idfixture.Account(5))
 	for name, call := range map[string]func() error{
 		"add": func() error {
 			_, err := h.AddCartItem(declared(ctx, "AddCartItem"), connect.NewRequest(&pb.AddCartItemRequest{SkuId: "x", Quantity: 1}))
@@ -326,13 +327,13 @@ func TestOnlyAddCartItemIsNotSafeToRetry(t *testing.T) {
 
 func TestGetCartRendersEveryShippingOptionTheSelectionAndTheChangedFlag(t *testing.T) {
 	c := cart.Cart{Groups: []cart.StoreGroup{{
-		StoreID: 3, Currency: "TWD",
+		StoreID: idfixture.Store(3), Currency: "TWD",
 		ShippingFee: &cart.ShippingFeePreview{
 			State: cart.ShippingFeeAmount, Fee: 150, SelectedHandle: "6", SelectionChanged: true,
 			Options: []cart.ShippingOption{{Handle: "4", Name: "標準運費", Fee: 60}, {Handle: "6", Name: "快遞", Fee: 150}},
 		},
 	}}}
-	res, err := newTestApp(t, &fakeModule{cart: c}, &fakeCards{}).GetCart(declared(accountCtx(5), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
+	res, err := newTestApp(t, &fakeModule{cart: c}, &fakeCards{}).GetCart(declared(accountCtx(idfixture.Account(5)), "GetCart"), connect.NewRequest(&pb.GetCartRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,11 +349,11 @@ func TestGetCartRendersEveryShippingOptionTheSelectionAndTheChangedFlag(t *testi
 func TestSetShippingSelectionPassesTheBuyerStoreHandleAndSelectedSkus(t *testing.T) {
 	m := &fakeModule{cart: sampleCart()}
 	h := newTestApp(t, m, &fakeCards{})
-	res, err := h.SetShippingSelection(declared(accountCtx(5), "SetShippingSelection"), connect.NewRequest(&pb.SetShippingSelectionRequest{StoreId: "7", OptionHandle: "combined", SelectedSkuIds: []string{skuA.String()}}))
+	res, err := h.SetShippingSelection(declared(accountCtx(idfixture.Account(5)), "SetShippingSelection"), connect.NewRequest(&pb.SetShippingSelectionRequest{StoreId: "7", OptionHandle: "combined", SelectedSkuIds: []string{skuA.String()}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.picked.buyer != 50 || m.picked.store != 7 || m.picked.handle != "combined" || len(m.selected) != 1 || m.selected[0] != skuA || len(res.Msg.GetCart().GetGroups()) != 3 {
+	if m.picked.buyer != idfixture.Buyer(50) || m.picked.store != idfixture.Store(7) || m.picked.handle != "combined" || len(m.selected) != 1 || m.selected[0] != skuA || len(res.Msg.GetCart().GetGroups()) != 3 {
 		t.Fatalf("picked=%+v selected=%v", m.picked, m.selected)
 	}
 }
@@ -366,7 +367,7 @@ func TestSetShippingSelectionRejectsBadInputBeforeTheModule(t *testing.T) {
 		"沒有 handle": {StoreId: "7"},
 		"壞的規格":      {StoreId: "7", OptionHandle: "4", SelectedSkuIds: []string{"1"}},
 	} {
-		if _, err := h.SetShippingSelection(declared(accountCtx(5), "SetShippingSelection"), connect.NewRequest(req)); err == nil {
+		if _, err := h.SetShippingSelection(declared(accountCtx(idfixture.Account(5)), "SetShippingSelection"), connect.NewRequest(req)); err == nil {
 			t.Errorf("%s：應該失敗", name)
 		}
 	}

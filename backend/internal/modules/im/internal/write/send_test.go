@@ -15,13 +15,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const (
-	buyerID   = int64(11)
-	storeID   = int64(22)
-	buyerAcct = int64(1001)
-	storeAcct = int64(2001)
+var (
+	buyerID   = idfixture.Buyer(11)
+	storeID   = idfixture.Store(22)
+	buyerAcct = idfixture.Account(1001)
+	storeAcct = idfixture.Account(2001)
 )
 
 type fakeBuyers struct {

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) replyTakedown(t *testing.T, storeID int64, reviewID uuid.UUID) contentaction.Takedown {
@@ -137,7 +138,7 @@ func TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne(t *testi
 		t.Fatal(err)
 	}
 	replied := func() bool {
-		got, err := f.module.GetReview(ctx, r.ID, 0)
+		got, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -16,6 +16,7 @@
 		"./proto/date": "./src/proto/date.ts",
 		"./proto/field-mask": "./src/proto/field-mask.ts",
 		"./proto/money": "./src/proto/money.ts",
+		"./proto/resource-id": "./src/proto/resource-id.ts",
 		"./text/server-text": "./src/text/server-text.ts"
 	},
 	"scripts": {

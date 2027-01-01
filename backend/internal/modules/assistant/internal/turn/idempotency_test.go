@@ -10,6 +10,7 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const requestA = "11111111-1111-4111-8111-111111111111"
@@ -67,7 +68,7 @@ func TestIdempotencyKeyIsScopedToTheBuyer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs, err := submitKeyed(e, buyer+1, requestA, "", "你好")
+	theirs, err := submitKeyed(e, buyer+idfixture.Buyer(1), requestA, "", "你好")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestIdempotencyKeyIsScopedToTheBuyer(t *testing.T) {
 		t.Fatalf("別的買家拿到我的 Ref：%+v vs %+v", theirs, mine)
 	}
 	collect(t, e, buyer, mine.TurnID, "")
-	collect(t, e, buyer+1, theirs.TurnID, "")
+	collect(t, e, buyer+idfixture.Buyer(1), theirs.TurnID, "")
 }
 
 func TestAFailedFirstSubmitLeavesNoIdempotencyRecord(t *testing.T) {

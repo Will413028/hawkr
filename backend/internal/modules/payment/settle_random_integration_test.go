@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type randomWorld struct {
@@ -40,18 +41,18 @@ func newRandomWorld(t *testing.T, seed uint64) *randomWorld {
 	w := &randomWorld{f: f, rng: rand.New(rand.NewPCG(seed, seed*7919+1))} //nolint:gosec // 固定種子的測試事件序列，不是安全用途
 	amounts := []int64{100, 250, 80, 500}
 	for i, amount := range amounts {
-		store := int64(7)
+		store := idfixture.Store(7)
 		if i == 3 {
-			store = 8
+			store = idfixture.Store(8)
 		}
 		no := fmt.Sprintf("RND-%d-%d", seed, i)
-		f.order(no, 11, store, amount)
-		p := f.create(t, 11, no)
+		f.order(no, idfixture.Buyer(11), store, amount)
+		p := f.create(t, idfixture.Buyer(11), no)
 		must(t, f.fake.Settle(f.externalOf(t, no), PaymentStateSucceeded, f.now))
 		f.sync(t, p.ID)
 		w.orders = append(w.orders, randomOrder{no: no, amount: amount, store: store})
 	}
-	w.accounts = map[int64]string{7: f.openAccount(t, 7), 8: f.openAccount(t, 8)}
+	w.accounts = map[int64]string{7: f.openAccount(t, idfixture.Store(7)), 8: f.openAccount(t, idfixture.Store(8))}
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("seed=%d\n%s", seed, strings.Join(w.steps, "\n"))

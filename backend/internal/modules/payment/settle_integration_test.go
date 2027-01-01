@@ -14,6 +14,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func shape(rows []movementRow) []string {
@@ -35,7 +36,7 @@ func TestReleaseTransfersTheWholeEntitlementOnceAndIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-1", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	first := f.release(t, "S-1")
 	f.now = f.now.Add(time.Minute)
 	second := f.release(t, "S-1")
@@ -55,8 +56,8 @@ func TestReleaseTransfersTheWholeEntitlementOnceAndIsIdempotent(t *testing.T) {
 func TestReleaseBeforePaymentIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("S-1b", 11, 7, 100)
-	f.create(t, 11, "S-1b")
+	f.order("S-1b", idfixture.Buyer(11), idfixture.Store(7), 100)
+	f.create(t, idfixture.Buyer(11), "S-1b")
 	_, err := f.module.ReleaseOrderSettlement(context.Background(), "S-1b")
 	wantKind(t, err, apperr.KindFailedPrecondition, "付款尚未入帳")
 }
@@ -65,7 +66,7 @@ func TestAPendingRefundIsDeductedFromTheTransferAndNeedsNoReversalOnceAccepted(t
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-2", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.NextRefundState(ChargeRefundPending)
 	r := f.createRefund(t, "S-2", "k", 30, false)
 	f.release(t, "S-2")
@@ -275,7 +276,7 @@ func TestARefundInAnomalyDoesNotStopTheRestFromBeingTransferred(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-8", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.refundRow(t, "S-8", 30, "ANOMALY")
 	f.release(t, "S-8")
 	f.settle(t)
@@ -290,7 +291,7 @@ func TestAPermanentRefusalStopsTheSettlementAndShowsInTheBlockedListUntilRetried
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-9", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(refused("account_closed"))
 	f.release(t, "S-9")
 	f.settle(t)
@@ -340,7 +341,7 @@ func TestAPlatformBalanceRefusalIsRetriedAutomaticallyAfterTheInterval(t *testin
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-10", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(errPlatformBalance)
 	f.release(t, "S-10")
 	f.settle(t)
@@ -368,7 +369,7 @@ func TestThrottlingBeyondEightRefusalsKeepsRetryingAndNeverStops(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-11", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "S-11")
 	for i := 1; i <= 12; i++ {
 		f.fake.FailTransfer(errThrottled)
@@ -395,7 +396,7 @@ func TestATransientRefusalIsListedOnlyAfter24HoursOfRefusalsAndTheEarlierSuccess
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-12", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.NextRefundState(ChargeRefundPending)
 	r := f.createRefund(t, "S-12", "k", 30, false)
 	f.release(t, "S-12")
@@ -442,7 +443,7 @@ func TestAReversalIsSentEvenWhileTransfersAreBeingThrottled(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-13", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.NextRefundState(ChargeRefundPending)
 	r1 := f.createRefund(t, "S-13", "k1", 30, false)
 	f.release(t, "S-13")
@@ -475,21 +476,23 @@ func TestAnAccountActivatedWhileTheSettlementWaitsGetsItsOrdersTransferred(t *te
 	if f.blockedReason(t, "S-14") != "ACCOUNT_INACTIVE" || len(f.movements(t, "S-14")) != 0 {
 		t.Fatalf("原因 %q", f.blockedReason(t, "S-14"))
 	}
-	if n, err := f.module.OrdersWaitingForAccount(ctx, 7); err != nil || n != 1 {
+	if n, err := f.module.OrdersWaitingForAccount(ctx, idfixture.Store(7)); err != nil || n != 1 {
 		t.Fatalf("等帳戶開通的訂單 %d 張：%v", n, err)
 	}
-	f.owners.setEmail(7, "seller@example.com")
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.RequestAccount(ctx, 7, ownerAccountOf(7), f.now) }))
-	must(t, f.module.EnsureAccount(ctx, 7, false))
-	a, err := f.module.Account(ctx, 7)
+	f.owners.setEmail(idfixture.Store(7), "seller@example.com")
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.module.RequestAccount(ctx, idfixture.Store(7), ownerAccountOf(idfixture.Store(7)), f.now)
+	}))
+	must(t, f.module.EnsureAccount(ctx, idfixture.Store(7), false))
+	a, err := f.module.Account(ctx, idfixture.Store(7))
 	must(t, err)
 	f.accountFake.Set(*a.ExternalAccountID, Snapshot{Transfers: CapabilityActive, PayoutsActive: true})
-	if _, err := f.module.SyncAccount(ctx, 7); err != nil {
+	if _, err := f.module.SyncAccount(ctx, idfixture.Store(7)); err != nil {
 		t.Fatal(err)
 	}
 	f.settle(t)
 	wantShape(t, f.movements(t, "S-14"), "TRANSFER:SUCCEEDED:100")
-	if n, _ := f.module.OrdersWaitingForAccount(ctx, 7); n != 0 || f.blockedReason(t, "S-14") != "" {
+	if n, _ := f.module.OrdersWaitingForAccount(ctx, idfixture.Store(7)); n != 0 || f.blockedReason(t, "S-14") != "" {
 		t.Fatalf("開通之後等帳戶的訂單 %d 張，原因 %q", n, f.blockedReason(t, "S-14"))
 	}
 	if got := f.fake.TransferIDs(); len(got) != 1 {
@@ -501,7 +504,7 @@ func TestAFullRefundAfterAPermanentRefusalThatThenFailsIsNotSentAgain(t *testing
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-15", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(refused("account_closed"))
 	f.release(t, "S-15")
 	f.settle(t)
@@ -520,7 +523,7 @@ func TestASmallerMovementAfterAPermanentRefusalIsNotBlockedByIt(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-16", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(refused("account_closed"))
 	f.release(t, "S-16")
 	f.settle(t)
@@ -540,7 +543,7 @@ func TestARefusalOnAResendOfAnUnknownMovementIsNotConcludedAndTheKeyIsLookedUp(t
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-17", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransferAfterCreate(errLost)
 	f.release(t, "S-17")
 	f.settle(t)
@@ -560,7 +563,7 @@ func TestAnUnknownMovementIsFoundByLookupPastTheResendWindowWithoutASecondTransf
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-18", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransferAfterCreate(errLost)
 	f.release(t, "S-18")
 	f.settle(t)
@@ -578,7 +581,7 @@ func TestAnUnknownMovementNotFoundIsFailedOnlyAfterTheWaitAndThenSentAsANewRow(t
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-19", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(errors.New("連線被重設"))
 	f.release(t, "S-19")
 	f.settle(t)
@@ -602,7 +605,7 @@ func TestAMismatchedProviderTransferIsAnAnomalyNotASuccess(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-20", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransferAfterCreate(errLost)
 	f.release(t, "S-20")
 	f.settle(t)
@@ -635,7 +638,7 @@ func TestALaterTransferLargerThanAnEarlierSuccessfulOneIsNotStopped(t *testing.T
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-22", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.NextRefundState(ChargeRefundPending)
 	r := f.createRefund(t, "S-22", "k", 60, false)
 	f.release(t, "S-22")
@@ -655,7 +658,7 @@ func TestAReversalIsNotStoppedByAnEarlierRefusedTransferOfASmallerAmount(t *test
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-23", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.NextRefundState(ChargeRefundPending)
 	r := f.createRefund(t, "S-23", "k1", 10, false)
 	f.release(t, "S-23")
@@ -681,10 +684,12 @@ func TestAnAccountActivatedWhileTheSettlementIsAtTheInactiveStepStillGetsTheTran
 	ctx := context.Background()
 	f.paidPayment(t, "S-25", 100)
 	f.release(t, "S-25")
-	f.owners.setEmail(7, "seller@example.com")
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.RequestAccount(ctx, 7, ownerAccountOf(7), f.now) }))
-	must(t, f.module.EnsureAccount(ctx, 7, false))
-	a, err := f.module.Account(ctx, 7)
+	f.owners.setEmail(idfixture.Store(7), "seller@example.com")
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.module.RequestAccount(ctx, idfixture.Store(7), ownerAccountOf(idfixture.Store(7)), f.now)
+	}))
+	must(t, f.module.EnsureAccount(ctx, idfixture.Store(7), false))
+	a, err := f.module.Account(ctx, idfixture.Store(7))
 	must(t, err)
 	for _, stmt := range []string{
 		`CREATE FUNCTION payment.wait_gate() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.settle_blocked_reason = 'ACCOUNT_INACTIVE' AND OLD.settle_blocked_reason IS DISTINCT FROM 'ACCOUNT_INACTIVE' THEN PERFORM pg_advisory_lock(7001); PERFORM pg_advisory_unlock(7001); END IF; RETURN NEW; END $$`,
@@ -704,7 +709,7 @@ func TestAnAccountActivatedWhileTheSettlementIsAtTheInactiveStepStillGetsTheTran
 	go func() { done <- f.module.RunSettle(ctx) }()
 	f.awaitAdvisoryWaiter(t)
 	f.accountFake.Set(*a.ExternalAccountID, Snapshot{Transfers: CapabilityActive, PayoutsActive: true})
-	if _, err := f.module.SyncAccount(ctx, 7); err != nil {
+	if _, err := f.module.SyncAccount(ctx, idfixture.Store(7)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := gate.Exec(ctx, "SELECT pg_advisory_unlock(7001)"); err != nil {
@@ -726,7 +731,7 @@ func TestRetryingAnOrderWaitingOutATransientRefusalSendsItAtOnce(t *testing.T) {
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-30", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(errPlatformBalance)
 	f.release(t, "S-30")
 	f.settle(t)
@@ -750,7 +755,7 @@ func TestADelayedResendThatIsStillUnknownKeepsTheOrderInTheBlockedList(t *testin
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-31", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(errPlatformBalance)
 	f.release(t, "S-31")
 	f.settle(t)
@@ -770,7 +775,7 @@ func TestAReconcileThatKeepsFailingIsListedAsASystemErrorAndCanBeRetried(t *test
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-32", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	for _, stmt := range []string{
 		`CREATE FUNCTION payment.boom() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$`,
 		`CREATE TRIGGER boom BEFORE INSERT ON payment.movements FOR EACH ROW EXECUTE FUNCTION payment.boom()`,
@@ -835,7 +840,7 @@ func TestThePeriodicSweepRequeuesAMovementThatIsStillCalling(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	f.paidPayment(t, "S-35", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(errors.New("連線被重設"))
 	f.release(t, "S-35")
 	f.settle(t)
@@ -853,21 +858,21 @@ func TestThePeriodicSweepRequeuesAMovementThatIsStillCalling(t *testing.T) {
 func TestAnAccountReactivatedPicksAnOrderThatAlreadyHadATransferAndOwesAnotherAfterAFailedRefund(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	ext := f.openAccount(t, 7)
-	f.setTransfers(t, 7, ext, true)
+	ext := f.openAccount(t, idfixture.Store(7))
+	f.setTransfers(t, idfixture.Store(7), ext, true)
 	f.paidPayment(t, "S-36", 100)
 	r := f.acceptedRefund(t, "S-36", "k", 30)
 	f.release(t, "S-36")
 	f.settle(t)
 	wantShape(t, f.movements(t, "S-36"), "TRANSFER:SUCCEEDED:70")
-	f.setTransfers(t, 7, ext, false)
+	f.setTransfers(t, idfixture.Store(7), ext, false)
 	f.finishRefund(t, r, ChargeRefundFailed, "declined")
 	f.waive(t, r)
 	f.settle(t)
 	if f.blockedReason(t, "S-36") != "ACCOUNT_INACTIVE" || f.moved(t, "S-36") != 70 {
 		t.Fatalf("原因 %q，已移動 %d", f.blockedReason(t, "S-36"), f.moved(t, "S-36"))
 	}
-	f.setTransfers(t, 7, ext, true)
+	f.setTransfers(t, idfixture.Store(7), ext, true)
 	f.settle(t)
 	wantShape(t, f.movements(t, "S-36"), "TRANSFER:SUCCEEDED:70", "TRANSFER:SUCCEEDED:30")
 	if f.blockedReason(t, "S-36") != "" {
@@ -919,7 +924,7 @@ func TestAResendSentByARetryThatIsRefusedAgainWaitsOutTheNextBackoffAsUsual(t *t
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-39", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(errPlatformBalance, errPlatformBalance)
 	f.release(t, "S-39")
 	f.settle(t)
@@ -944,7 +949,7 @@ func TestTheWakeUpOfADueResendDoesNotPullForwardTheBackoffOfAReconcileThatKeepsF
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.paidPayment(t, "S-40", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.fake.FailTransfer(errPlatformBalance)
 	f.release(t, "S-40")
 	f.settle(t)
@@ -983,7 +988,7 @@ func TestAnAcceptedTransferPublishesTransferSucceededOnceInTheSameTransactionAnd
 		t.Fatalf("TransferSucceeded 事件 %d 個，預期 1", len(f.transfers))
 	}
 	e := f.transfers[0]
-	if e.OrderNo != "N-1" || e.StoreID != 7 || e.Amount != 100 || e.TransferID == (uuid.UUID{}) || !f.transferInTx[0] {
+	if e.OrderNo != "N-1" || e.StoreID != idfixture.Store(7) || e.Amount != 100 || e.TransferID == (uuid.UUID{}) || !f.transferInTx[0] {
 		t.Fatalf("事件 %+v，同交易 %v", e, f.transferInTx)
 	}
 	f.requeue(t, "N-1")
@@ -1005,7 +1010,7 @@ func TestAFullRefundBeforeTheTransferPublishesNoTransferSucceeded(t *testing.T) 
 	f := setupCharge(t)
 	f.paidPayment(t, "N-2", 100)
 	f.acceptedRefund(t, "N-2", "a", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "N-2")
 	f.settle(t)
 	if len(f.movements(t, "N-2")) != 0 || len(f.transfers) != 0 {

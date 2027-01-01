@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAdminSessionCarriesThePlatformAcceptedCurrencies(t *testing.T) {
@@ -202,7 +203,7 @@ func TestRevealAccountEmailNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
 	if err != nil || res.Msg.GetEmail() != "will@example.com" {
 		t.Fatalf("reveal = %v, %v", res, err)
 	}
-	if f.revealed[0].Reason != reveal.ContactReasonUserSupport || f.actors[0].AdminID != 9 {
+	if f.revealed[0].Reason != reveal.ContactReasonUserSupport || f.actors[0].AdminID != idfixture.Admin(9) {
 		t.Fatalf("grounds = %+v, actor = %+v", f.revealed[0], f.actors[0])
 	}
 	f.err = errors.New("audit unavailable")

@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -32,14 +33,17 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 var base = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 const (
-	adminID   = int64(7)
-	storeA    = int64(501)
-	storeB    = int64(502)
-	buyer1    = int64(1001)
-	buyer2    = int64(1002)
-	buyer3    = int64(1003)
 	longAgo   = 72 * time.Hour
 	windowLen = 24 * time.Hour
+)
+
+var (
+	adminID = idfixture.Admin(7)
+	storeA  = idfixture.Store(501)
+	storeB  = idfixture.Store(502)
+	buyer1  = idfixture.Buyer(1001)
+	buyer2  = idfixture.Buyer(1002)
+	buyer3  = idfixture.Buyer(1003)
 )
 
 type fakeStores struct {
@@ -334,12 +338,12 @@ func TestARestrictedBuyerKeepsAHeldVoucherButCannotClaimAnother(t *testing.T) {
 	f := setup(t)
 	held := f.campaign()
 	other := f.campaign()
-	first := f.claim(held, 7)
+	first := f.claim(held, idfixture.Buyer(7))
 	f.buyers.restricted = apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)
-	if again := f.claim(held, 7); again.ID != first.ID {
+	if again := f.claim(held, idfixture.Buyer(7)); again.ID != first.ID {
 		t.Fatalf("受限買家重送要回原本的券：%+v", again)
 	}
-	_, err := f.m.Claim(context.Background(), other.ID, 7, f.facts(7))
+	_, err := f.m.Claim(context.Background(), other.ID, idfixture.Buyer(7), f.facts(idfixture.Buyer(7)))
 	var denied *apperr.Error
 	if !errors.As(err, &denied) || denied.Reason != apperr.ReasonBuyerRestricted {
 		t.Fatalf("受限買家領新券要回 BUYER_RESTRICTED：%v", err)

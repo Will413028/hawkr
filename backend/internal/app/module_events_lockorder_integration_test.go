@@ -34,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -145,19 +146,19 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	reviewBy := time.Now().Add(24 * time.Hour)
 	suspended, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureSuspension, Statement: "風險措施", Note: "測試",
+		AdminID: idfixture.Admin(1), StoreID: store.StoreID, Kind: moderation.MeasureSuspension, Statement: "風險措施", Note: "測試",
 		ReviewBy: &reviewBy, Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
-		MeasureID: suspended.Measure.ID, AdminID: 1, ExpectedVersion: suspended.Measure.Version, Reason: moderation.RevokeAdminCorrection,
+		MeasureID: suspended.Measure.ID, AdminID: idfixture.Admin(1), ExpectedVersion: suspended.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	takedown, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "內容處置", Note: "測試",
+		AdminID: idfixture.Admin(1), StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "內容處置", Note: "測試",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: withImages(sanctioning, []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post.ID}}})},
 	})
@@ -165,12 +166,12 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
-		MeasureID: takedown.Measure.ID, AdminID: 1, ExpectedVersion: takedown.Measure.Version, Reason: moderation.RevokeAdminCorrection,
+		MeasureID: takedown.Measure.ID, AdminID: idfixture.Admin(1), ExpectedVersion: takedown.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	matchRoot, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "比對來源內容處置", Note: "測試來源措施",
+		AdminID: idfixture.Admin(1), StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, Statement: "比對來源內容處置", Note: "測試來源措施",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
@@ -236,13 +237,13 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatalf("social screen matched %+v, want the intermediate entry %s", pendingReview, childCandidate.MeasureID)
 	}
 	if _, err := sanctioning.ResolveMatchReview(ctx, chosenConfirmation(t, socialModule, catalogModule, sanctioning, moderation.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 1, Action: "test.match_review.resolve"}, ReviewID: pendingReview.ID, ExpectedVersion: pendingReview.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "test.match_review.resolve"}, ReviewID: pendingReview.ID, ExpectedVersion: pendingReview.Version,
 		Decision: moderation.MatchReviewConfirm, Category: policy.Spam,
 	})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
-		MeasureID: automatic.ID, AdminID: 1, ExpectedVersion: automatic.Version, Reason: moderation.RevokeAdminCorrection,
+		MeasureID: automatic.ID, AdminID: idfixture.Admin(1), ExpectedVersion: automatic.Version, Reason: moderation.RevokeAdminCorrection,
 		Correction: moderation.CorrectionInput{Reason: moderation.CorrectionNoViolation},
 	}); err != nil {
 		t.Fatal(err)

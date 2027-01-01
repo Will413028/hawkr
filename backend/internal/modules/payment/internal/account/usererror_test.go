@@ -8,11 +8,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestOnboardingWithoutAProviderAnswersTheSellerInTheRequestLocale(t *testing.T) {
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
-	_, err := (&Service{}).CreateOnboardingSession(ctx, 1, "", "", nil)
+	_, err := (&Service{}).CreateOnboardingSession(ctx, idfixture.Store(1), "", "", nil)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition {
 		t.Fatalf("err = %v", err)

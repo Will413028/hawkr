@@ -14,9 +14,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-var buyerMeasureActor = adminaudit.Actor{AdminID: 9, Action: "/test/BuyerMeasure"}
+var buyerMeasureActor = adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/BuyerMeasure"}
 
 func (f *fixture) buyerMeasure(t *testing.T, buyerID int64, kind BuyerMeasureKind, period BuyerMeasurePeriod) BuyerMeasure {
 	t.Helper()

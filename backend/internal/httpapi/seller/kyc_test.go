@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type kycModule struct {
@@ -139,7 +140,7 @@ func TestSaveKYCDraftSendsOnlyTheFieldsInTheMask(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := m.draft
-	if in.AccountID != 7 || in.ExpectedVersion != 4 || *in.ProductType != "有機蔬果" || *in.TaxID != "33330333" {
+	if in.AccountID != idfixture.Account(7) || in.ExpectedVersion != 4 || *in.ProductType != "有機蔬果" || *in.TaxID != "33330333" {
 		t.Fatalf("input=%+v", in)
 	}
 	if in.WebsiteURL != nil || in.CompanyName != nil || in.CompanyDocuments != nil {
@@ -447,7 +448,7 @@ func TestSubmitKYCPassesTheGenericIdentityErrorThroughUnchanged(t *testing.T) {
 		t.Fatalf("handler 改寫了錯誤：%v", err)
 	}
 	wantSubmit := model.SubmitKYCInput{
-		AccountID: 7, ExpectedVersion: 2, ClientIP: "203.0.113.9", UserAgent: "hk-test/1.0",
+		AccountID: idfixture.Account(7), ExpectedVersion: 2, ClientIP: "203.0.113.9", UserAgent: "hk-test/1.0",
 		AcceptedAgreements: []model.AgreementAcceptance{
 			{Kind: model.AgreementKYCPrivacyNotice, Version: "2026-10-07"},
 		},
@@ -466,7 +467,7 @@ func TestCancelKYCSendsTheVersionAndReason(t *testing.T) {
 	if _, err := h.CancelKYC(ctxWithStore(currentStore()), connect.NewRequest(&pb.CancelKYCRequest{Etag: "5", Reason: "改天再填"})); err != nil {
 		t.Fatal(err)
 	}
-	if want := (model.CancelKYCInput{AccountID: 7, ExpectedVersion: 5, Reason: "改天再填"}); m.cancel != want {
+	if want := (model.CancelKYCInput{AccountID: idfixture.Account(7), ExpectedVersion: 5, Reason: "改天再填"}); m.cancel != want {
 		t.Fatalf("input=%+v", m.cancel)
 	}
 }

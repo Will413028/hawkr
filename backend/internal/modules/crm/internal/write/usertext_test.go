@@ -11,11 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAnEmptyTagNameIsRejectedInTheRequestLocale(t *testing.T) {
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
-	_, err := (&Service{}).CreateTag(ctx, 1, "")
+	_, err := (&Service{}).CreateTag(ctx, idfixture.Store(1), "")
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)

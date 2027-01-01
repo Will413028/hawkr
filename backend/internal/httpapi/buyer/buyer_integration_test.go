@@ -66,6 +66,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -519,14 +520,14 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
-	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	if _, err := f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "3"})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}
-	f.source.summaries = []httpbuyer.MerchantSummary{{StoreID: 3, Spent: 100}}
+	f.source.summaries = []httpbuyer.MerchantSummary{{StoreID: idfixture.Store(3), Spent: 100}}
 	delete(f.source.stores, 3)
 	follows, err := f.app.ListFollows(ctx, connect.NewRequest(&pb.ListFollowsRequest{}))
 	if err != nil || len(follows.Msg.GetFollows()) != 1 || follows.Msg.GetFollows()[0].GetStore() != nil || follows.Msg.GetFollows()[0].GetStoreId() != "3" {
@@ -563,7 +564,7 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	ctx := context.Background()
 	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
 	f.source.stores[4], f.source.owners[4] = openCard(4, "自己"), f.accountID
-	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	_, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()}))
 	if err != nil {
 		t.Fatal(err)
@@ -618,7 +619,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	f := setup(t)
 	ctx := context.Background()
 	f.source.stores[3] = openCard(3, "店家")
-	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: 3, Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Visible: true}
+	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Visible: true}
 	soldOut := uuid.MustParse("0190a000-0000-7000-8000-0000000000b1")
 	inStock := uuid.MustParse("0190a000-0000-7000-8000-0000000000b2")
 	otherProduct := uuid.MustParse("0190a000-0000-7000-8000-0000000000b3")

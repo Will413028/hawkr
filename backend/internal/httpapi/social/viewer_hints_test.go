@@ -11,6 +11,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestOwnerPostViewerCanCommentRequiresReadablePost(t *testing.T) {
@@ -20,12 +21,12 @@ func TestOwnerPostViewerCanCommentRequiresReadablePost(t *testing.T) {
 		want       bool
 	}{{"店主的貼文公開可讀", false, true}, {"店主的貼文是草稿或已下架", true, false}} {
 		t.Run(c.name, func(t *testing.T) {
-			p := ownPost(5, social.StatusDraft)
+			p := ownPost(idfixture.Store(5), social.StatusDraft)
 			f := &fakeOwner{post: p}
 			if c.unreadable {
 				f.unreadable = map[uuid.UUID]bool{p.ID: true}
 			}
-			e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+			e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 			resp, err := e.client.GetMyPost(t.Context(), signedIn(&pb.GetMyPostRequest{PostId: p.ID.String()}))
 			if err != nil {
 				t.Fatal(err)
@@ -43,9 +44,9 @@ func TestOwnerCommentViewerCanReplyRequiresReadablePost(t *testing.T) {
 	mk := func(post uuid.UUID) social.Comment {
 		return social.Comment{ID: uuid.New(), PostID: post, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 9}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2}
 	}
-	f := &fakeOwner{comments: social.CommentPage{StoreID: 5, Comments: []social.Comment{mk(open), mk(closed), mk(open)}}}
+	f := &fakeOwner{comments: social.CommentPage{StoreID: idfixture.Store(5), Comments: []social.Comment{mk(open), mk(closed), mk(open)}}}
 	f.unreadable = map[uuid.UUID]bool{closed: true}
-	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
+	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 	resp, err := e.client.ListStoreComments(t.Context(), signedIn(&pb.ListStoreCommentsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +62,7 @@ func TestOwnerCommentViewerCanReplyRequiresReadablePost(t *testing.T) {
 
 func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
-	e := social.ForumEntry{ID: uuid.New(), StoreID: 5, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 8}, Body: "x", CreatedAt: now, UpdatedAt: now}
+	e := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 8}, Body: "x", CreatedAt: now, UpdatedAt: now}
 	for _, c := range []struct {
 		name   string
 		store  *seller.Store
@@ -70,8 +71,8 @@ func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 	}{
 		{"買家，討論區可用", nil, false, true},
 		{"買家，店家不可曝光", nil, true, false},
-		{"店主，討論區可用", &seller.Store{StoreID: 5}, false, true},
-		{"店主，店家不可曝光", &seller.Store{StoreID: 5}, true, false},
+		{"店主，討論區可用", &seller.Store{StoreID: idfixture.Store(5)}, false, true},
+		{"店主，店家不可曝光", &seller.Store{StoreID: idfixture.Store(5)}, true, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := &fakeReads{forum: social.ForumPage{Entries: []social.ForumEntry{e}}}

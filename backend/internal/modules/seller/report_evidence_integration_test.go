@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -134,7 +135,7 @@ func TestStoreReportEvidenceNeedsAStoreThatWasPublic(t *testing.T) {
 	_, hidden := f.open(t)
 	_, err := f.freezeReport(hidden.StoreID, reporter, uuid.NewV7())
 	wantNotFound(t, err)
-	_, err = f.freezeReport(hidden.StoreID+1000, reporter, uuid.NewV7())
+	_, err = f.freezeReport(hidden.StoreID+idfixture.Store(1000), reporter, uuid.NewV7())
 	wantNotFound(t, err)
 
 	accountID, s := f.exposable(t)

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const defaultConstraint = "styles_default_per_category"
@@ -250,7 +251,7 @@ type harness struct {
 }
 
 var (
-	actor = model.Actor{AdminID: 7, Action: "/hawkr.admin.imageai.v1alpha1.ImageAiAdminService/Test"}
+	actor = model.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.imageai.v1alpha1.ImageAiAdminService/Test"}
 	t0    = time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 )
 

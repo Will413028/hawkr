@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestCreateRejectsAdminMemberTarget(t *testing.T) {
@@ -17,7 +18,7 @@ func TestCreateRejectsAdminMemberTarget(t *testing.T) {
 			StartAt: time.Unix(1, 0), EndAt: time.Unix(2, 0),
 		},
 		TargetType: model.TargetMember,
-		Issuer:     model.Issuer{AdminID: 1},
+		Issuer:     model.Issuer{AdminID: idfixture.Admin(1)},
 	})
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -36,7 +37,7 @@ func TestValidateCreateAcceptsSellerMemberTarget(t *testing.T) {
 		},
 		TargetType: model.TargetMember,
 		Currency:   "TWD",
-		Issuer:     model.Issuer{StoreID: 10},
+		Issuer:     model.Issuer{StoreID: idfixture.Store(10)},
 	})
 	if err != nil || !seller {
 		t.Fatalf("seller MEMBER should be accepted, seller=%t err=%v", seller, err)
@@ -50,8 +51,8 @@ func TestValidateCreateRejectsAdminStoreScope(t *testing.T) {
 			StartAt: time.Unix(1, 0), EndAt: time.Unix(2, 0),
 		},
 		TargetType: model.TargetAll,
-		StoreID:    10,
-		Issuer:     model.Issuer{AdminID: 1},
+		StoreID:    idfixture.Store(10),
+		Issuer:     model.Issuer{AdminID: idfixture.Admin(1)},
 	})
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || apperr.KindOf(err) != apperr.KindInvalidInput {

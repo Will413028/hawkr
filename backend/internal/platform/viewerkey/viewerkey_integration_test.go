@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -70,7 +71,7 @@ func TestConcurrentFirstWritesConvergeOnOneSalt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	visitor := viewerkey.Visitor{AccountID: 7}
+	visitor := viewerkey.Visitor{AccountID: idfixture.Account(7)}
 	var first, second viewerkey.Key
 	written := make(chan struct{})
 	release := make(chan struct{})

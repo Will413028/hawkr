@@ -16,6 +16,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type quoteFake struct {
@@ -176,8 +177,8 @@ func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 	m.quote.page = procurement.SellerResponsePage{
 		NextPageToken: "next",
 		Responses: []procurement.SellerResponse{
-			{ID: id, Version: 2, Status: procurement.ResponseActive, PayloadHash: "p", SubmittedAt: rfqTime, StoreID: 7, Quote: testQuote(), OutsideBuyerRequestedRange: true, Shortlisted: true, Acceptability: procurement.AcceptabilityAcceptable},
-			{ID: id, Version: 1, Status: procurement.ResponseWithdrawn, StoreID: 404, Quote: testQuote(), Acceptability: procurement.AcceptabilityWithdrawn},
+			{ID: id, Version: 2, Status: procurement.ResponseActive, PayloadHash: "p", SubmittedAt: rfqTime, StoreID: idfixture.Store(7), Quote: testQuote(), OutsideBuyerRequestedRange: true, Shortlisted: true, Acceptability: procurement.AcceptabilityAcceptable},
+			{ID: id, Version: 1, Status: procurement.ResponseWithdrawn, StoreID: idfixture.Store(404), Quote: testQuote(), Acceptability: procurement.AcceptabilityWithdrawn},
 		},
 	}
 	c := setup(t, m)
@@ -209,7 +210,7 @@ func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 
 func TestListSellerResponsesMapsARequestThatChanged(t *testing.T) {
 	m := &fakeModule{}
-	m.quote.page = procurement.SellerResponsePage{Responses: []procurement.SellerResponse{{ID: uuid.NewV7(), Version: 1, Status: procurement.ResponseActive, StoreID: 7, Quote: testQuote(), Acceptability: procurement.AcceptabilityRequestChanged}}}
+	m.quote.page = procurement.SellerResponsePage{Responses: []procurement.SellerResponse{{ID: uuid.NewV7(), Version: 1, Status: procurement.ResponseActive, StoreID: idfixture.Store(7), Quote: testQuote(), Acceptability: procurement.AcceptabilityRequestChanged}}}
 	c := setup(t, m)
 	res, err := c.ListSellerResponses(t.Context(), as(connect.NewRequest(&pb.ListSellerResponsesRequest{RequestId: goodID, PublicationId: goodID}), accountID))
 	if err != nil {
@@ -299,7 +300,7 @@ func TestPreviewQuoteCheckoutMapsTheQuoteAndThePublishableKey(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
 	m.quote.checkout = procurement.QuoteCheckout{
-		StoreID: 7, Item: "帆布袋", Spec: "米白", Quantity: 50, Unit: "PIECE", Currency: "TWD", GoodsAmount: 9000, ShippingAmount: 100, TotalAmount: 9100,
+		StoreID: idfixture.Store(7), Item: "帆布袋", Spec: "米白", Quantity: 50, Unit: "PIECE", Currency: "TWD", GoodsAmount: 9000, ShippingAmount: 100, TotalAmount: 9100,
 		HandlingDays: 3, ValidUntil: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC), Acceptability: procurement.AcceptabilityExpired,
 		DeliveryArea: procurement.DeliveryArea{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000020"}, SellerFacingHash: "h", Version: 2,
 	}

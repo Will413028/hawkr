@@ -17,6 +17,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recorder struct {
@@ -147,7 +148,7 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 		t.Errorf("單一帳號的 EffectiveRestrictions 要走 restrictions_account：\n%s", plan)
 	}
 
-	if _, err := q.AccountsWithSuspension(ctx, store.AccountsWithSuspensionParams{AfterAccountID: 0, BatchSize: 100}); err != nil {
+	if _, err := q.AccountsWithSuspension(ctx, store.AccountsWithSuspensionParams{AfterAccountID: idfixture.Account(0), BatchSize: 100}); err != nil {
 		t.Fatal(err)
 	}
 	plan = f.explain(t, rec)

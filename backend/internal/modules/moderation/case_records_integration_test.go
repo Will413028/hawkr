@@ -10,11 +10,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) conclude(c Case, decision Decision) (CaseDetail, error) {
 	return f.module.DecideCase(context.Background(), f.chosen(DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: decision,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: decision,
 	}))
 }
 
@@ -123,7 +124,7 @@ func TestAStoreMeasureCanBeCreatedForTheCaseOfTheStoresPost(t *testing.T) {
 	w := f.world(t)
 	c := f.openCase(t, Target{Kind: TargetPost, ContentID: w.post.ID})
 	mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
-		AdminID: 3, StoreID: w.storeID, Kind: MeasureWarning, Statement: "警告", Note: "n", CaseID: &c.ID,
+		AdminID: idfixture.Admin(3), StoreID: w.storeID, Kind: MeasureWarning, Statement: "警告", Note: "n", CaseID: &c.ID,
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Harassment, Severity: SeverityLow}},
 	}))
 	d := mustV[CaseDetail](t)(f.conclude(f.reload(t, c), DecisionViolation))

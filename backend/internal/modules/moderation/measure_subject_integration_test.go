@@ -18,6 +18,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type columns map[string]any
@@ -211,11 +212,11 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	if _, err := f.module.AccountMeasure(ctx, accountID, buyerMeasure); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("賣家讀不到同一個帳號的買家措施：%v", err)
 	}
-	if got, err := f.module.Measure(ctx, buyerMeasure); err != nil || got.BuyerID <= 0 || got.StoreID != 0 {
+	if got, err := f.module.Measure(ctx, buyerMeasure); err != nil || got.BuyerID <= idfixture.Buyer(0) || got.StoreID != idfixture.Store(0) {
 		t.Errorf("後台讀到的買家措施 = %+v, %v", got, err)
 	}
 	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: s.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: s.StoreID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
 		Violation: &ViolationBasis{CitedFindingIDs: buyerFindings[:1], Finding: &NewFinding{Category: policy.MisleadingInfo, Severity: SeverityLow}},
 	}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("店家措施不能引用買家認定：%v", err)

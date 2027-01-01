@@ -16,9 +16,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const buyer = int64(4242)
+var buyer = idfixture.Buyer(4242)
 
 type gatedLLM struct {
 	started chan struct{}
@@ -240,7 +241,7 @@ func TestEventsCarryTheBuyersTurnOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	collect(t, e, buyer, ref.TurnID, "")
-	if _, err := e.Watch(context.Background(), buyer+1, ref.TurnID, ""); !errors.Is(err, model.ErrTurnNotFound) {
+	if _, err := e.Watch(context.Background(), buyer+idfixture.Buyer(1), ref.TurnID, ""); !errors.Is(err, model.ErrTurnNotFound) {
 		t.Fatalf("別的買家訂閱 = %v，要 ErrTurnNotFound", err)
 	}
 	if _, err := e.Watch(context.Background(), buyer, "no-such-turn", ""); !errors.Is(err, model.ErrTurnNotFound) {

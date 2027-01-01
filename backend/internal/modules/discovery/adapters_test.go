@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/ranking"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var (
@@ -35,7 +36,7 @@ func (f *ratingReads) StoreRatingStats(context.Context, []int64) (map[int64]revi
 
 func TestDiscoveryReviewsConvertsTheReviewStats(t *testing.T) {
 	src := &ratingReads{out: map[int64]review.StoreRating{7: {Count: 3, Average: 4.5}}}
-	got, err := discoveryReviews{src}.StoreRatingStats(t.Context(), []int64{7})
+	got, err := discoveryReviews{src}.StoreRatingStats(t.Context(), []int64{idfixture.Store(7)})
 	if err != nil || len(got) != 1 || got[7] != (RatingStats{Count: 3, Average: 4.5}) || src.calls != 1 {
 		t.Fatalf("got=%v err=%v calls=%d", got, err, src.calls)
 	}
@@ -51,7 +52,7 @@ func TestDiscoveryReviewsSkipsTheSourceForAnEmptyList(t *testing.T) {
 
 func TestDiscoveryReviewsPropagatesSourceErrors(t *testing.T) {
 	boom := errors.New("讀取失敗")
-	if _, err := (discoveryReviews{&ratingReads{err: boom}}).StoreRatingStats(t.Context(), []int64{1}); !errors.Is(err, boom) {
+	if _, err := (discoveryReviews{&ratingReads{err: boom}}).StoreRatingStats(t.Context(), []int64{idfixture.Store(1)}); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -68,7 +69,7 @@ func (f *orderReads) StoreOrderStats(_ context.Context, days int) ([]ordering.St
 }
 
 func TestDiscoveryOrdersMapsTheOrderingStats(t *testing.T) {
-	stats := ordering.StoreOrderStats{StoreID: 7}
+	stats := ordering.StoreOrderStats{StoreID: idfixture.Store(7)}
 	src := &orderReads{out: []ordering.StoreOrderStats{stats}}
 	got, err := discoveryOrders{src}.StoreOrderStats(t.Context(), 30)
 	if err != nil || src.days != 30 || len(got) != 1 || got[0] != OrderStats(stats) {

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type sweepRepo struct {
@@ -75,7 +76,9 @@ func TestPendingCancelSweepsContinuePastAFailingOrder(t *testing.T) {
 	broken := errors.New("broken order")
 	for name, run := range map[string]func(*Service, context.Context) error{
 		"payment timeout": (*Service).CancelExpiredPayments,
-		"store suspended": func(s *Service, ctx context.Context) error { return s.CancelStorePendingOrders(ctx, 7, uuid.NewV7()) },
+		"store suspended": func(s *Service, ctx context.Context) error {
+			return s.CancelStorePendingOrders(ctx, idfixture.Store(7), uuid.NewV7())
+		},
 	} {
 		r := &sweepRepo{expired: expired, held: held, fail: map[uuid.UUID]error{ids[0]: broken}}
 		err := run(sweepService(r), t.Context())
@@ -105,7 +108,9 @@ func TestPendingCancelSweepsStopWhenTheContextIsCancelled(t *testing.T) {
 	expired, held, _ := fullBatch()
 	for name, run := range map[string]func(*Service, context.Context) error{
 		"payment timeout": (*Service).CancelExpiredPayments,
-		"store suspended": func(s *Service, ctx context.Context) error { return s.CancelStorePendingOrders(ctx, 7, uuid.NewV7()) },
+		"store suspended": func(s *Service, ctx context.Context) error {
+			return s.CancelStorePendingOrders(ctx, idfixture.Store(7), uuid.NewV7())
+		},
 	} {
 		ctx, cancel := context.WithCancel(t.Context())
 		r := &sweepRepo{expired: expired, held: held, onLoad: cancel}

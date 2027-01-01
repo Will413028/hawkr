@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -108,7 +109,7 @@ func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 	must(t, err)
 	r := got.Reply
 	if got.State() != InquiryStateReplied || got.CanReply || got.AttachmentCount != 2 || r == nil || r.Body != "已附上進貨單" || r.Channel != InquiryChannelSellerCenter ||
-		r.RepliedByAccountID != owner || r.RecordedByAdminID != 0 || !r.ReceivedAt.Equal(f.clock()) || !r.RecordedAt.Equal(f.clock()) || len(r.Evidence) != 0 {
+		r.RepliedByAccountID != owner || r.RecordedByAdminID != idfixture.Admin(0) || !r.ReceivedAt.Equal(f.clock()) || !r.RecordedAt.Equal(f.clock()) || len(r.Evidence) != 0 {
 		t.Fatalf("reply=%+v", got)
 	}
 	if n := f.activeEvidenceAssets(t, i.ID); n != 2 {
@@ -123,7 +124,7 @@ func TestSellerReplyEndsTheInquiryAndIsVisibleToAdmin(t *testing.T) {
 	}
 
 	view := f.inquiriesOf(t, c.ID)[0]
-	if view.Reply == nil || view.Reply.Channel != InquiryChannelSellerCenter || view.Reply.RepliedByAccountID != owner || view.Reply.RecordedByAdminID != 0 || len(view.Reply.Evidence) != 2 {
+	if view.Reply == nil || view.Reply.Channel != InquiryChannelSellerCenter || view.Reply.RepliedByAccountID != owner || view.Reply.RecordedByAdminID != idfixture.Admin(0) || len(view.Reply.Evidence) != 2 {
 		t.Fatalf("admin view=%+v", view.Reply)
 	}
 

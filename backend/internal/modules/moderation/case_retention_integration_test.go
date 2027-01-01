@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const clearedDescription = "SELECT count(*) FROM moderation.report_submissions WHERE report_id = $1 AND description IS NULL AND cleared_at IS NOT NULL"
@@ -30,7 +31,7 @@ func (f *fixture) purgeReports(t *testing.T) {
 func (f *fixture) warnedStoreCase(t *testing.T, s shop, c Case) {
 	t.Helper()
 	mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test", CaseID: &c.ID,
-		AdminID: 7, StoreID: s.storeID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: s.storeID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}},
 	}))
 }
@@ -39,7 +40,7 @@ func (f *fixture) upholdCase(t *testing.T, c Case) {
 	t.Helper()
 	version := int64(f.count(t, "SELECT version FROM moderation.cases WHERE id = $1", c.ID))
 	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
-		CaseID: c.ID, Version: version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation,
+		CaseID: c.ID, Version: version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionViolation,
 	})))
 }
 
@@ -232,7 +233,7 @@ func TestPurgeConcurrentWithAppealsDoesNotDeadlock(t *testing.T) {
 	for _, id := range requests {
 		version := int64(f.count(t, "SELECT m.version FROM moderation.measures m JOIN moderation.measure_requests r ON r.measure_id = m.id WHERE r.id = $1", id))
 		wg.Go(func() {
-			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "/test/DecideAppeal", RequestID: id, AdminID: 9, ExpectedVersion: version, Outcome: RequestRejected, Reason: "裁定理由"})
+			_, err := f.module.DecideAppeal(ctx, DecideAppealInput{Action: "/test/DecideAppeal", RequestID: id, AdminID: idfixture.Admin(9), ExpectedVersion: version, Outcome: RequestRejected, Reason: "裁定理由"})
 			errs <- err
 		})
 	}
@@ -277,7 +278,7 @@ func TestPurgeConcurrentWithAttachmentReadsDoesNotDeadlock(t *testing.T) {
 	wg.Go(func() { errs <- f.module.Retention().PurgeExpiredReports(ctx) })
 	for i := range 8 {
 		wg.Go(func() {
-			read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, Position: i % 2})
+			read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, Position: i % 2})
 			if err == nil {
 				err = read.Body.Close()
 			} else if apperr.KindOf(err) == apperr.KindNotFound {
@@ -357,9 +358,9 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 
 	m := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
 	before := f.auditRows(t)
-	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{Action: "/test/CreateMeasureNote", MeasureID: m.ID, AdminID: 7, Body: " "})
+	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{Action: "/test/CreateMeasureNote", MeasureID: m.ID, AdminID: idfixture.Admin(7), Body: " "})
 	f.assertNoAudit(t, "/test/CreateMeasureNote", before, err, apperr.KindInvalidInput)
-	mustV[GovernanceNote](t)(f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{Action: "/test/CreateMeasureNote", MeasureID: m.ID, AdminID: 7, Body: "備註"}))
+	mustV[GovernanceNote](t)(f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{Action: "/test/CreateMeasureNote", MeasureID: m.ID, AdminID: idfixture.Admin(7), Body: "備註"}))
 	audited("/test/CreateMeasureNote", "measure", m.ID.String(), before)
 
 	in := f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID})
@@ -371,7 +372,7 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 	o := f.createOrder(t, in)
 	audited(in.Action, "authority_order", o.ID.String(), before)
 
-	extend := ExtendAuthorityOrderHoldInput{ID: o.ID, AdminID: 34, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: o.Version, HoldUntil: o.HoldUntil, Reason: "進入訴訟"}
+	extend := ExtendAuthorityOrderHoldInput{ID: o.ID, AdminID: idfixture.Admin(34), Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: o.Version, HoldUntil: o.HoldUntil, Reason: "進入訴訟"}
 	before = f.auditRows(t)
 	_, err = f.module.ExtendAuthorityOrderHold(ctx, extend)
 	if err == nil || f.auditRows(t) != before {
@@ -391,7 +392,7 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 	must(t, err)
 	audited("/test/CompleteAuthorityOrder", "authority_order", done.ID.String(), before)
 
-	notice := RecordAuthorityTargetNoticeInput{ID: done.ID, AdminID: 33, Action: "/test/RecordAuthorityTargetNotice", ExpectedVersion: done.Version + 100, Position: 0, Notice: f.notifyAll(done)[0].Notice}
+	notice := RecordAuthorityTargetNoticeInput{ID: done.ID, AdminID: idfixture.Admin(33), Action: "/test/RecordAuthorityTargetNotice", ExpectedVersion: done.Version + 100, Position: 0, Notice: f.notifyAll(done)[0].Notice}
 	before = f.auditRows(t)
 	_, err = f.module.RecordAuthorityTargetNotice(ctx, notice)
 	f.assertNoAudit(t, notice.Action, before, err, apperr.KindVersionConflict)
@@ -400,7 +401,7 @@ func TestAuthorityOrderAndMeasureNoteWritesLeaveOneAuditRecordEach(t *testing.T)
 	audited(notice.Action, "authority_order", done.ID.String(), before)
 
 	other := f.holdOrder(t, accountID)
-	revoke := RevokeAuthorityOrderInput{ID: other.ID, AdminID: 35, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: other.Version + 100, Reason: "登錄錯誤"}
+	revoke := RevokeAuthorityOrderInput{ID: other.ID, AdminID: idfixture.Admin(35), Action: "/test/RevokeAuthorityOrder", ExpectedVersion: other.Version + 100, Reason: "登錄錯誤"}
 	before = f.auditRows(t)
 	_, err = f.module.RevokeAuthorityOrder(ctx, revoke)
 	f.assertNoAudit(t, revoke.Action, before, err, apperr.KindVersionConflict)
@@ -436,7 +437,7 @@ func (f *fixture) derivedTerminationCase(t *testing.T) lineage {
 	f.dismiss(t, r.Case)
 	terminate := func(storeID int64) uuid.UUID {
 		return mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
-			AdminID: 7, StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
+			AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 			Termination: &TerminationBasis{Ground: seller.GroundFraud},
 		})).Measure.ID
 	}
@@ -457,7 +458,7 @@ func (f *fixture) appealSource(t *testing.T, l lineage) {
 func (f *fixture) ruleSource(t *testing.T, l lineage, outcome RequestState) {
 	t.Helper()
 	m := mustV[Measure](t)(f.module.Measure(context.Background(), l.source))
-	mustV[Measure](t)(decideMeasureAppeal(context.Background(), f.module, l.source, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: m.Version, Outcome: outcome, Reason: "查證"}))
+	mustV[Measure](t)(decideMeasureAppeal(context.Background(), f.module, l.source, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(9), ExpectedVersion: m.Version, Outcome: outcome, Reason: "查證"}))
 }
 
 func (f *fixture) finiteCaseHolds(t *testing.T, caseID uuid.UUID) int {

@@ -5,12 +5,13 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestProductInfoMapsTheCatalogCard(t *testing.T) {
-	card := catalog.ProductCard{ProductSummary: catalog.ProductSummary{ID: uuid.NewV7(), StoreID: 9, Title: "蘋果", CoverKey: "public/apple", MinPrice: 10, MaxPrice: 30, Status: catalog.StatusActive, TotalStock: 4}, Visible: true}
+	card := catalog.ProductCard{ProductSummary: catalog.ProductSummary{ID: uuid.NewV7(), StoreID: idfixture.Store(9), Title: "蘋果", CoverKey: "public/apple", MinPrice: 10, MaxPrice: 30, Status: catalog.StatusActive, TotalStock: 4}, Visible: true}
 	got := productInfo(card)
-	if got.ID != card.ID || got.StoreID != 9 || got.Name != "蘋果" || got.ImageKey != "public/apple" || got.MinPrice != 10 || got.MaxPrice != 30 || got.Availability != catalog.AvailabilityInStock || !got.Visible || got.Rating != nil {
+	if got.ID != card.ID || got.StoreID != idfixture.Store(9) || got.Name != "蘋果" || got.ImageKey != "public/apple" || got.MinPrice != 10 || got.MaxPrice != 30 || got.Availability != catalog.AvailabilityInStock || !got.Visible || got.Rating != nil {
 		t.Fatalf("info=%+v", got)
 	}
 	card.ReviewCount, card.RatingAverage = 3, 4.5
@@ -35,7 +36,7 @@ func TestProductInfoMapsTheCatalogCard(t *testing.T) {
 }
 
 func TestProductInfoCarriesTheVisibleFlag(t *testing.T) {
-	card := catalog.ProductCard{ProductSummary: catalog.ProductSummary{ID: uuid.NewV7(), StoreID: 9, Status: catalog.StatusActive, TotalStock: 4}}
+	card := catalog.ProductCard{ProductSummary: catalog.ProductSummary{ID: uuid.NewV7(), StoreID: idfixture.Store(9), Status: catalog.StatusActive, TotalStock: 4}}
 	if productInfo(card).Visible {
 		t.Fatal("a card the catalog marks not visible must stay not visible")
 	}

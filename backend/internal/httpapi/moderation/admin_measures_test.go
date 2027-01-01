@@ -35,14 +35,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
 	id, eventID, sourceID, entryID, contentID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	opened := governanceNow
 	review := moderation.MatchReview{
-		ID: id, MatchEventID: eventID, Version: 3, Status: moderation.MatchReviewOpen, StoreID: 42, StoreName: "店家",
-		AccountID: 51, SourceMeasureID: sourceID, EntryMeasureID: entryID, EntryContentKind: contentkind.Product,
+		ID: id, MatchEventID: eventID, Version: 3, Status: moderation.MatchReviewOpen, StoreID: idfixture.Store(42), StoreName: "店家",
+		AccountID: idfixture.Account(51), SourceMeasureID: sourceID, EntryMeasureID: entryID, EntryContentKind: contentkind.Product,
 		EntryContentID: uuid.NewV7(), ContentKind: contentkind.Post, ContentID: contentID, OpenedAt: opened,
 		DueAt: opened.Add(48 * time.Hour), CreatedAt: opened, UpdatedAt: opened, CanResolve: true,
 	}
@@ -67,7 +68,7 @@ func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gm.resolveMatch.Actor.AdminID != 77 || gm.resolveMatch.ReviewID != id || gm.resolveMatch.ExpectedVersion != 8 ||
+	if gm.resolveMatch.Actor.AdminID != idfixture.Admin(77) || gm.resolveMatch.ReviewID != id || gm.resolveMatch.ExpectedVersion != 8 ||
 		gm.resolveMatch.Decision != moderation.MatchReviewConfirm || gm.resolveMatch.Category != policy.Spam ||
 		gm.resolveMatch.Severity != moderation.SeverityHigh || gm.resolveMatch.Statement != "理由" || gm.resolveMatch.Note != "內部註記" {
 		t.Fatalf("ResolveMatchReview input = %+v", gm.resolveMatch)
@@ -92,7 +93,7 @@ func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 		"下架的內容 ID 不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: takedownInputs(&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: "x"})}}},
 	} {
-		_, err := h.CreateMeasure(adminCtx(1), connect.NewRequest(req))
+		_, err := h.CreateMeasure(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 		if err == nil {
 			t.Errorf("%s：要被拒絕", name)
 			continue
@@ -108,7 +109,7 @@ func TestMeasureCommandsRequireAnEtag(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
 	h := newTestAdmin(t, m)
-	ctx := adminCtx(42)
+	ctx := adminCtx(idfixture.Admin(42))
 	id := measure.ID.String()
 	_, err := h.RevokeMeasure(ctx, connect.NewRequest(&adminpb.RevokeMeasureRequest{Id: id, Reason: adminpb.AdminRevokeReason_ADMIN_REVOKE_REASON_OTHER}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -132,14 +133,14 @@ func TestUpdateMeasureAppliesTheMaskAndSendsOnlyAChangedEndTime(t *testing.T) {
 	m := &governanceModule{measure: measure}
 	h := newTestAdmin(t, m)
 	update := func(v *adminpb.Measure, paths ...string) error {
-		_, err := h.UpdateMeasure(adminCtx(9), connect.NewRequest(&adminpb.UpdateMeasureRequest{Measure: v, UpdateMask: &fieldmaskpb.FieldMask{Paths: paths}}))
+		_, err := h.UpdateMeasure(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.UpdateMeasureRequest{Measure: v, UpdateMask: &fieldmaskpb.FieldMask{Paths: paths}}))
 		return err
 	}
 	id := measure.ID.String()
 	if err := update(&adminpb.Measure{Id: id, Etag: "3", Statement: "新的理由", State: modsharedpb.MeasureState_MEASURE_STATE_REVOKED}, "statement", "state"); err != nil {
 		t.Fatal(err)
 	}
-	if u := m.update; u.AdminID != 9 || u.ExpectedVersion != 3 || *u.Statement != "新的理由" || u.ChangeEndsAt || u.EndsAt != nil {
+	if u := m.update; u.AdminID != idfixture.Admin(9) || u.ExpectedVersion != 3 || *u.Statement != "新的理由" || u.ChangeEndsAt || u.EndsAt != nil {
 		t.Fatalf("update=%+v", u)
 	}
 	later := measure.EndsAt.Add(24 * time.Hour)
@@ -168,13 +169,13 @@ func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
 	h := newTestAdmin(t, m)
-	got, err := h.CreateMeasureNote(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureNoteRequest{
+	got, err := h.CreateMeasureNote(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureNoteRequest{
 		MeasureId: measure.ID.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: "1"},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.note.MeasureID != measure.ID || m.note.AdminID != 42 || m.note.Body != "補充" || got.Msg.GetNote().GetCreatedByAdminId() != "42" || got.Msg.GetNote().GetBody() != "補充" {
+	if m.note.MeasureID != measure.ID || m.note.AdminID != idfixture.Admin(42) || m.note.Body != "補充" || got.Msg.GetNote().GetCreatedByAdminId() != "42" || got.Msg.GetNote().GetBody() != "補充" {
 		t.Fatalf("note=%+v got=%v", m.note, got.Msg)
 	}
 }
@@ -183,11 +184,11 @@ func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 	measure := riskMeasureFixture()
 	cursor := &moderation.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
 	m := &governanceModule{measure: measure, notePage: moderation.NotePage{
-		Items: []moderation.GovernanceNote{{ID: uuid.NewV7(), AdminID: 7, Body: "內部", CreatedAt: governanceNow}}, Next: cursor,
+		Items: []moderation.GovernanceNote{{ID: uuid.NewV7(), AdminID: idfixture.Admin(7), Body: "內部", CreatedAt: governanceNow}}, Next: cursor,
 	}}
 	h := newTestAdmin(t, m)
 	req := &adminpb.ListMeasureNotesRequest{MeasureId: measure.ID.String(), PageSize: 1}
-	got, err := h.ListMeasureNotes(adminCtx(1), connect.NewRequest(req))
+	got, err := h.ListMeasureNotes(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,30 +196,30 @@ func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 		t.Fatalf("notes=%v in=%+v", got.Msg.GetNotes(), m.noteList)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListMeasureNotes(adminCtx(1), connect.NewRequest(req)); err != nil || m.noteList.After == nil || *m.noteList.After != *cursor {
+	if _, err := h.ListMeasureNotes(adminCtx(idfixture.Admin(1)), connect.NewRequest(req)); err != nil || m.noteList.After == nil || *m.noteList.After != *cursor {
 		t.Fatalf("after=%+v err=%v", m.noteList.After, err)
 	}
 	req.MeasureId = uuid.NewV7().String()
-	_, err = h.ListMeasureNotes(adminCtx(1), connect.NewRequest(req))
+	_, err = h.ListMeasureNotes(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	wantInvalidArgument(t, err)
 }
 
 func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
-	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{})); err != nil {
+	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if in := m.measureList; in.State != nil || in.Basis != nil || in.RequestState != nil || in.RequestKind != nil || in.ReviewDue || in.StoreID != 0 || in.AccountID != 0 {
+	if in := m.measureList; in.State != nil || in.Basis != nil || in.RequestState != nil || in.RequestKind != nil || in.ReviewDue || in.StoreID != idfixture.Store(0) || in.AccountID != idfixture.Account(0) {
 		t.Fatalf("UNSPECIFIED 不是篩選值：%+v", in)
 	}
-	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{
+	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{
 		StoreId: "12", AccountId: "3", State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE, Basis: modsharedpb.MeasureBasis_MEASURE_BASIS_RISK,
 		RequestState: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING, RequestKind: modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_REMEDIATION, ReviewDue: true,
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if in := m.measureList; in.StoreID != 12 || in.AccountID != 3 || *in.State != moderation.StateActive || *in.Basis != moderation.BasisRisk || *in.RequestState != moderation.RequestPending ||
+	if in := m.measureList; in.StoreID != idfixture.Store(12) || in.AccountID != idfixture.Account(3) || *in.State != moderation.StateActive || *in.Basis != moderation.BasisRisk || *in.RequestState != moderation.RequestPending ||
 		*in.RequestKind != moderation.RequestKindRemediation || !in.ReviewDue {
 		t.Fatalf("in=%+v", in)
 	}
@@ -226,16 +227,16 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 		modsharedpb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
 		modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "", "ACTOR_KIND_UNSPECIFIED")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
-	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
+	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
 		t.Fatalf("after=%+v err=%v", m.measureList.After, err)
 	}
-	_, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, ReviewDue: true}))
+	_, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, ReviewDue: true}))
 	wantInvalidArgument(t, err)
-	_, err = h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, State: modsharedpb.MeasureState_MEASURE_STATE_ENDED}))
+	_, err = h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, State: modsharedpb.MeasureState_MEASURE_STATE_ENDED}))
 	wantInvalidArgument(t, err)
-	_, err = h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, RequestState: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING}))
+	_, err = h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, RequestState: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING}))
 	wantInvalidArgument(t, err)
-	_, err = h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, RequestKind: modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL}))
+	_, err = h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, RequestKind: modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL}))
 	wantInvalidArgument(t, err)
 }
 
@@ -270,7 +271,7 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	h := newTestAdmin(t, m)
 	source := uuid.NewV7()
 	cited := uuid.NewV7()
-	_, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
+	_, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n",
 		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
 			Ground: modsharedpb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT, SourceMeasureId: source.String(),
@@ -283,7 +284,7 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 		c.Termination.SourceMeasureID == nil || *c.Termination.SourceMeasureID != source || c.Termination.Violation != nil || c.Violation != nil || c.Risk != nil {
 		t.Fatalf("create=%+v", c)
 	}
-	_, err = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
+	_, err = h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n",
 		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
 			Ground:    modsharedpb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH,
@@ -297,7 +298,7 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 		len(c.Termination.Violation.CitedFindingIDs) != 1 || c.Termination.Violation.CitedFindingIDs[0] != cited {
 		t.Fatalf("create=%+v", c)
 	}
-	_, err = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
+	_, err = h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n",
 		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
 			Ground: modsharedpb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT, SourceMeasureId: "not-a-uuid",
@@ -330,7 +331,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 		h := newTestAdmin(t, m)
 		tc.input.Subject = &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}
 		tc.input.Statement, tc.input.Note = "s", "n"
-		if _, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(tc.input)); err != nil {
+		if _, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(tc.input)); err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
 		c := m.create
@@ -347,7 +348,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 		wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			return h.CreateMeasure(ctx, connect.NewRequest(req))
 		})
-		_, err := wrapped(adminCtx(42), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+		_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("code = %v：%v", connect.CodeOf(err), err)
 		}
@@ -388,7 +389,7 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	m := &governanceModule{measure: measure}
 	post, forum := uuid.NewV7(), uuid.NewV7()
 	h := newTestAdmin(t, m)
-	got, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
+	got, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: takedownInputs(
@@ -445,7 +446,7 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
 	})
-	_, err := wrapped(adminCtx(42), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}
@@ -469,7 +470,7 @@ func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
 	})
-	_, err := wrapped(adminCtx(42), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}
@@ -493,7 +494,7 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
 	})
-	_, err := wrapped(adminCtx(42), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}
@@ -544,10 +545,10 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 	measure := uuid.NewV7()
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
-	if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); err != nil {
+	if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.linkedReviewed; got.MeasureID != measure || got.AccountID != 77 || got.AdminID != 42 {
+	if got := m.linkedReviewed; got.MeasureID != measure || got.AccountID != idfixture.Account(77) || got.AdminID != idfixture.Admin(42) {
 		t.Fatalf("in=%+v", got)
 	}
 	m.calls = 0
@@ -556,7 +557,7 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 		"帳號 id 不是正整數":   {MeasureId: measure.String(), AccountId: "0"},
 		"帳號 id 空的":      {MeasureId: measure.String()},
 	} {
-		if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
@@ -564,7 +565,7 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 		t.Errorf("格式錯誤仍呼叫模組 %d 次", m.calls)
 	}
 	m.linkedReviewedErr = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("NotFound 沒有原樣回傳：%v", err)
 	}
 }
@@ -576,12 +577,12 @@ func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 		owner social.ContentOwner
 		ok    bool
 	}{
-		"有內容":    {social.ContentOwner{Exists: true, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, true},
-		"不存在":    {social.ContentOwner{Exists: false, StoreID: 12, Author: social.Actor{Kind: social.ActorStore, ID: 12}}, false},
-		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: 99, Author: social.Actor{Kind: social.ActorStore, ID: 99}}, false},
+		"有內容":    {social.ContentOwner{Exists: true, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: 12}}, true},
+		"不存在":    {social.ContentOwner{Exists: false, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: 12}}, false},
+		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: idfixture.Store(99), Author: social.Actor{Kind: social.ActorStore, ID: 99}}, false},
 	} {
 		h := &Admin{contents: fixedOwner{tc.owner}}
-		got, err := h.takedownContents(context.Background(), 12, ref)
+		got, err := h.takedownContents(context.Background(), idfixture.Store(12), ref)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s：err=%v", name, err)
 			continue
@@ -605,7 +606,7 @@ func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
 	} {
 		counting := &countingOwners{}
 		h := &Admin{contents: counting}
-		if _, err := h.takedownContents(context.Background(), 12, refs); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := h.takedownContents(context.Background(), idfixture.Store(12), refs); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
 		}
 		if counting.reads != 0 {
@@ -631,7 +632,7 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
 	h := newTestAdmin(t, m)
-	v, err := h.GetMeasure(adminCtx(1), connect.NewRequest(&adminpb.GetMeasureRequest{Id: measure.ID.String()}))
+	v, err := h.GetMeasure(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetMeasureRequest{Id: measure.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -659,7 +660,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	measure := riskMeasureFixture()
 	m := &governanceModule{measure: measure}
 	h := newTestAdmin(t, m)
-	ctx := adminCtx(42)
+	ctx := adminCtx(idfixture.Admin(42))
 	var err error
 	must := func(err error) {
 		t.Helper()
@@ -680,7 +681,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 		}},
 	}))
 	must(err)
-	if c := m.create; c.AdminID != 42 || c.StoreID != 12 || c.RequestID == nil || *c.RequestID != reqID || c.Kind != moderation.MeasureSuspension || c.Statement != "s" || c.Note != "d" ||
+	if c := m.create; c.AdminID != idfixture.Admin(42) || c.StoreID != idfixture.Store(12) || c.RequestID == nil || *c.RequestID != reqID || c.Kind != moderation.MeasureSuspension || c.Statement != "s" || c.Note != "d" ||
 		c.EndsAt == nil || !c.EndsAt.Equal(ends) || c.ReviewBy != nil || c.Risk != nil || c.Violation == nil || c.Violation.Finding == nil ||
 		c.Violation.Finding.Severity != moderation.SeverityMedium ||
 		len(c.Violation.CitedFindingIDs) != 1 || c.Violation.CitedFindingIDs[0] != measure.Findings[0].ID {
@@ -706,9 +707,9 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	must(err)
 	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "5", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足"}))
 	must(err)
-	if m.revoke.AdminID != 42 || m.revoke.ExpectedVersion != 4 || m.revoke.Reason != moderation.RevokeExternalDecision || !m.revoke.RevokeFindings ||
-		m.end.AdminID != 42 || m.end.ExpectedVersion != 7 || m.review.AdminID != 42 || m.review.ExpectedVersion != 8 || m.review.Note != "再觀察" || !m.review.ReviewBy.Equal(review) ||
-		m.decide.AdminID != 42 || m.decide.ExpectedVersion != 5 || m.decide.Outcome != moderation.RequestRejected || m.decide.Reason != "證據不足" || m.decide.RevokeFindings || m.decide.RequestID != decideRequestID {
+	if m.revoke.AdminID != idfixture.Admin(42) || m.revoke.ExpectedVersion != 4 || m.revoke.Reason != moderation.RevokeExternalDecision || !m.revoke.RevokeFindings ||
+		m.end.AdminID != idfixture.Admin(42) || m.end.ExpectedVersion != 7 || m.review.AdminID != idfixture.Admin(42) || m.review.ExpectedVersion != 8 || m.review.Note != "再觀察" || !m.review.ReviewBy.Equal(review) ||
+		m.decide.AdminID != idfixture.Admin(42) || m.decide.ExpectedVersion != 5 || m.decide.Outcome != moderation.RequestRejected || m.decide.Reason != "證據不足" || m.decide.RevokeFindings || m.decide.RequestID != decideRequestID {
 		t.Fatalf("revoke=%+v end=%+v review=%+v decide=%+v", m.revoke, m.end, m.review, m.decide)
 	}
 	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "6", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "接受", RevokeFindings: true}))
@@ -718,7 +719,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	}
 	_, err = h.DecideRemediation(ctx, connect.NewRequest(&adminpb.DecideRemediationRequest{MeasureId: measure.ID.String(), Etag: "9", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "已確認改善"}))
 	must(err)
-	if want := (moderation.DecideRemediationInput{MeasureID: measure.ID, AdminID: 42, ExpectedVersion: 9, Outcome: moderation.RequestAccepted, Reason: "已確認改善"}); m.remediate != want {
+	if want := (moderation.DecideRemediationInput{MeasureID: measure.ID, AdminID: idfixture.Admin(42), ExpectedVersion: 9, Outcome: moderation.RequestAccepted, Reason: "已確認改善"}); m.remediate != want {
 		t.Fatalf("remediate=%+v", m.remediate)
 	}
 	before := m.calls
@@ -732,8 +733,8 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 func TestListViolationsForwardsItsFilters(t *testing.T) {
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
-	if _, err := h.ListViolations(adminCtx(1), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: "12", AccountId: "3"})); err != nil ||
-		m.violList.StoreID != 12 || m.violList.AccountID != 3 || m.violList.Status != nil {
+	if _, err := h.ListViolations(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: "12", AccountId: "3"})); err != nil ||
+		m.violList.StoreID != idfixture.Store(12) || m.violList.AccountID != idfixture.Account(3) || m.violList.Status != nil {
 		t.Fatalf("violations in=%+v err=%v", m.violList, err)
 	}
 }
@@ -765,11 +766,11 @@ func TestDecideAppealRequiresTheRequestIDAndAnEtag(t *testing.T) {
 		"沒有申覆 id": {Etag: "1", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"},
 		"沒有 etag": {RequestId: decideRequestID.String(), Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"},
 	} {
-		if _, err := h.DecideAppeal(adminCtx(42), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := h.DecideAppeal(adminCtx(idfixture.Admin(42)), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
-	_, err := h.DecideAppeal(adminCtx(42), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "x", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
+	_, err := h.DecideAppeal(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.DecideAppealRequest{RequestId: decideRequestID.String(), Etag: "x", Decision: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Errorf("看不懂的 etag：%v", err)
 	}

@@ -17,22 +17,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func inquiryFixture(state moderation.InquiryState) moderation.AdminInquiry {
 	i := moderation.CaseInquiry{
-		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: 12, Kind: moderation.InquiryKindRecords, Message: "請提供批次", CreatedAt: governanceNow, CreatedByAdminID: 7,
+		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: idfixture.Store(12), Kind: moderation.InquiryKindRecords, Message: "請提供批次", CreatedAt: governanceNow, CreatedByAdminID: idfixture.Admin(7),
 		DueAt: governanceNow.Add(moderation.InquiryDefaultDue),
 	}
 	switch state {
 	case moderation.InquiryStateOpen:
 	case moderation.InquiryStateReplied:
 		i.Reply = &moderation.InquiryReply{
-			Body: "已附上", Channel: moderation.InquiryChannelMessaging, ReceivedAt: governanceNow.Add(time.Hour), RecordedAt: governanceNow.Add(2 * time.Hour), RecordedByAdminID: 8,
+			Body: "已附上", Channel: moderation.InquiryChannelMessaging, ReceivedAt: governanceNow.Add(time.Hour), RecordedAt: governanceNow.Add(2 * time.Hour), RecordedByAdminID: idfixture.Admin(8),
 			Evidence: []moderation.Evidence{{AssetID: secretAssets[0], ObjectKey: "key-secret-1", Position: 0}, {AssetID: secretAssets[1], ObjectKey: "key-secret-2", Position: 1}},
 		}
 	case moderation.InquiryStateWithdrawn:
-		i.Withdrawn = &moderation.InquiryWithdrawal{At: governanceNow.Add(time.Hour), AdminID: 9, Cause: moderation.InquiryWithdrawCaseClosed}
+		i.Withdrawn = &moderation.InquiryWithdrawal{At: governanceNow.Add(time.Hour), AdminID: idfixture.Admin(9), Cause: moderation.InquiryWithdrawCaseClosed}
 	}
 	return moderation.AdminInquiry{CaseInquiry: i, Availability: i.Availability()}
 }
@@ -89,8 +90,8 @@ func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 	inquiry := uuid.NewV7()
 	m := &evidenceModule{content: moderation.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	path := "/api/files/admin/moderation/case_inquiries/" + inquiry.String() + "/evidence/1"
-	rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(42), path)
-	if rec.Code != 200 || rec.Body.String() != "PDF" || m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceInquiry, RefID: inquiry, Position: 1}) {
+	rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(idfixture.Admin(42)), path)
+	if rec.Code != 200 || rec.Body.String() != "PDF" || m.in != (moderation.ReadEvidenceInput{AdminID: idfixture.Admin(42), Kind: moderation.EvidenceInquiry, RefID: inquiry, Position: 1}) {
 		t.Fatalf("code=%d in=%+v", rec.Code, m.in)
 	}
 	if rec := serveEvidence(&evidenceModule{}, slog.New(slog.DiscardHandler), context.Background(), path); rec.Code != 401 {
@@ -98,7 +99,7 @@ func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 	}
 	for _, bad := range []string{"/api/files/admin/moderation/case_inquiries/x/evidence/0", "/api/files/admin/moderation/case_inquiries/" + inquiry.String() + "/evidence/-1"} {
 		n := &evidenceModule{}
-		if rec := serveEvidence(n, slog.New(slog.DiscardHandler), adminCtx(42), bad); rec.Code != 404 || n.calls != 0 {
+		if rec := serveEvidence(n, slog.New(slog.DiscardHandler), adminCtx(idfixture.Admin(42)), bad); rec.Code != 404 || n.calls != 0 {
 			t.Fatalf("%s：code=%d", bad, rec.Code)
 		}
 	}
@@ -107,13 +108,13 @@ func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 func TestAdminInquiryShowsWhoReplied(t *testing.T) {
 	at := inquiryFixture(moderation.InquiryStateOpen).CreatedAt
 	seller := moderation.AdminInquiry{CaseInquiry: inquiryFixture(moderation.InquiryStateOpen).CaseInquiry}
-	seller.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: 9}
+	seller.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: idfixture.Account(9)}
 	got := toCaseInquiry(seller).GetReply()
 	if got.GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != "9" || got.GetRecordedByAdminId() != "" {
 		t.Fatalf("reply=%v", got)
 	}
 	admin := moderation.AdminInquiry{CaseInquiry: inquiryFixture(moderation.InquiryStateOpen).CaseInquiry}
-	admin.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: 8}
+	admin.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: idfixture.Admin(8)}
 	got = toCaseInquiry(admin).GetReply()
 	if got.GetRecordedByAdminId() != "8" || got.GetRepliedByAccountId() != "" {
 		t.Fatalf("reply=%v", got)
@@ -125,8 +126,8 @@ func TestAdminViolationOutputsRevokerActor(t *testing.T) {
 	revokedAt := governanceNow
 	reason := moderation.RevokeCascaded
 	violation := moderation.Violation{
-		ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: moderation.SeverityHigh,
-		Status: moderation.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: 7, CreatedAt: governanceNow,
+		ID: uuid.NewV7(), StoreID: idfixture.Store(12), AccountID: idfixture.Account(3), Category: policy.Fraud, Severity: moderation.SeverityHigh,
+		Status: moderation.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: idfixture.Admin(7), CreatedAt: governanceNow,
 		RevokedReason: &reason, RevokedBy: moderation.MeasureActor{SystemCause: &cause}, RevokedAt: &revokedAt,
 	}
 	root := uuid.NewV7()

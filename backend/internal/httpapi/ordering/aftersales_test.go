@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type refundingModule struct {
@@ -44,7 +45,7 @@ func TestAfterSaleWritesUseTheContractCapabilityAndParseTheirInput(t *testing.T)
 	f := newQueryFixture(t)
 	m := &refundingModule{}
 	f.app.m = m
-	ctx := accountCtx(5)
+	ctx := accountCtx(idfixture.Account(5))
 	_, err := f.app.RejectReturnRequest(accessCtx("RejectReturnRequest", ctx), connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: uuid.NewV7().String(), Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || f.acting.asked != seller.CapOrderContract || len(m.rejected) != 1 || m.rejected[0] != 700 {
 		t.Fatalf("err = %v, capability = %s, calls = %v", err, f.acting.asked, m.rejected)
@@ -56,7 +57,7 @@ func TestAfterSaleWritesUseTheContractCapabilityAndParseTheirInput(t *testing.T)
 	if _, err := f.app.RefundSellerOrder(accessCtx("RefundSellerOrder", ctx), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("over limit err = %v", err)
 	}
-	if in := m.sellerRefundIn; in == nil || in.StoreID != 700 || in.Amount != 30 || in.Currency != "TWD" || in.Actor != nil {
+	if in := m.sellerRefundIn; in == nil || in.StoreID != idfixture.Store(700) || in.Amount != 30 || in.Currency != "TWD" || in.Actor != nil {
 		t.Fatalf("input = %+v", in)
 	}
 	m.sellerRefundIn = nil
@@ -123,7 +124,7 @@ func TestSellerOrderDetailMasksTheReturnAddressForADelegatedOperator(t *testing.
 		ReturnAddress: address, ShippingPayer: modordering.ShippingPaidByBuyer,
 		Evidence: []modordering.AfterSaleEvidence{{ID: uuid.NewV7(), Role: modordering.EvidenceBuyerClaim}},
 	}}}}
-	member, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(5)), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	member, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,15 +164,15 @@ func TestApproveReturnRequestPassesTheReturnLabelWithTheActingAccount(t *testing
 		ReturnAddress:   &pb.ReturnAddress{ReceiverName: "倉管", Address: &commonpb.PostalAddress{RegionCode: "TW"}},
 		ReturnLabel:     &pb.ReturnLabel{StagedToken: "label-1", Carrier: pb.Carrier_CARRIER_OTHER, CarrierName: "快遞", TrackingNo: "R-1"},
 	}
-	if _, err := f.app.ApproveReturnRequest(accessCtx("ApproveReturnRequest", accountCtx(5)), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.app.ApproveReturnRequest(accessCtx("ApproveReturnRequest", accountCtx(idfixture.Account(5))), connect.NewRequest(request)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err = %v", err)
 	}
 	want := modordering.ReturnLabelInput{StagedToken: "label-1", Carrier: modordering.CarrierOther, CarrierName: "快遞", TrackingNo: "R-1"}
-	if len(m.in) != 1 || m.in[0].AccountID != 5 || m.in[0].StoreID != 700 || m.in[0].Label == nil || *m.in[0].Label != want {
+	if len(m.in) != 1 || m.in[0].AccountID != idfixture.Account(5) || m.in[0].StoreID != idfixture.Store(700) || m.in[0].Label == nil || *m.in[0].Label != want {
 		t.Fatalf("input = %+v", m.in)
 	}
 	request.ReturnLabel = nil
-	_, _ = f.app.ApproveReturnRequest(accessCtx("ApproveReturnRequest", accountCtx(5)), connect.NewRequest(request))
+	_, _ = f.app.ApproveReturnRequest(accessCtx("ApproveReturnRequest", accountCtx(idfixture.Account(5))), connect.NewRequest(request))
 	if len(m.in) != 2 || m.in[1].Label != nil {
 		t.Fatalf("input without a label = %+v", m.in)
 	}
@@ -188,7 +189,7 @@ func TestReturnLabelLinkIsGivenToThePartiesButNotToADelegatedOperator(t *testing
 		ShippingPayer: modordering.ShippingPaidBySeller, ReturnCarrier: modordering.CarrierBlackCat, ReturnTrackingNo: "R-1",
 		Label: &modordering.AfterSaleEvidence{ID: label, Role: modordering.EvidenceReturnLabel},
 	}}}}
-	member, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(5)), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	member, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +226,7 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 			handler http.Handler
 			ctx     context.Context
 		}{
-			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{5: 50}, &fakeActing{}), slog.New(slog.DiscardHandler)), evidenceCtx(5)},
+			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{5: 50}, &fakeActing{}), slog.New(slog.DiscardHandler)), evidenceCtx(idfixture.Account(5))},
 			"admin": {NewAdminEvidenceFiles(typedEvidence{contentType: contentType}, slog.New(slog.DiscardHandler)), adminCtx()},
 		} {
 			r := httptest.NewRequestWithContext(h.ctx, http.MethodGet, "/", nil)
@@ -263,9 +264,9 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 		store   int64
 		want    int
 	}{
-		"order buyer":            {account: 5, store: 1, want: http.StatusOK},
-		"store member":           {account: 6, store: 700, want: http.StatusOK},
-		"another buyer or store": {account: 6, store: 701, want: http.StatusNotFound},
+		"order buyer":            {account: idfixture.Account(5), store: idfixture.Store(1), want: http.StatusOK},
+		"store member":           {account: idfixture.Account(6), store: idfixture.Store(700), want: http.StatusOK},
+		"another buyer or store": {account: idfixture.Account(6), store: idfixture.Store(701), want: http.StatusNotFound},
 	} {
 		h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: tc.store}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
@@ -285,9 +286,9 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 
 func TestEvidenceIsNotServedToAStoreMemberWithoutTheFulfilCapability(t *testing.T) {
 	t.Parallel()
-	acting := &fakeActing{storeID: 700, err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no capability")}
+	acting := &fakeActing{storeID: idfixture.Store(700), err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no capability")}
 	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{6: 60}, acting), slog.New(slog.DiscardHandler))
-	r := httptest.NewRequestWithContext(evidenceCtx(6), http.MethodGet, "/", nil)
+	r := httptest.NewRequestWithContext(evidenceCtx(idfixture.Account(6)), http.MethodGet, "/", nil)
 	r.SetPathValue("evidence", uuid.NewV7().String())
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -298,9 +299,9 @@ func TestEvidenceIsNotServedToAStoreMemberWithoutTheFulfilCapability(t *testing.
 
 func TestEvidenceForAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
 	t.Parallel()
-	acting := &fakeActing{storeID: 700}
+	acting := &fakeActing{storeID: idfixture.Store(700)}
 	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(missingBuyer{}, acting), slog.New(slog.DiscardHandler))
-	r := httptest.NewRequestWithContext(evidenceCtx(6), http.MethodGet, "/", nil)
+	r := httptest.NewRequestWithContext(evidenceCtx(idfixture.Account(6)), http.MethodGet, "/", nil)
 	r.SetPathValue("evidence", uuid.NewV7().String())
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -321,10 +322,10 @@ func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 		account int64
 		want    int
 	}{
-		"store member": {account: 6, want: http.StatusNotFound},
-		"order buyer":  {account: 5, want: http.StatusOK},
+		"store member": {account: idfixture.Account(6), want: http.StatusNotFound},
+		"order buyer":  {account: idfixture.Account(5), want: http.StatusOK},
 	} {
-		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: 700}), slog.New(slog.DiscardHandler))
+		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: idfixture.Store(700)}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
@@ -363,7 +364,7 @@ func TestAdminEvidenceFileIsOnlyServedToAnAdmin(t *testing.T) {
 		status int
 	}{
 		"admin":     {adminCtx(), http.StatusOK},
-		"account":   {accountCtx(5), http.StatusForbidden},
+		"account":   {accountCtx(idfixture.Account(5)), http.StatusForbidden},
 		"anonymous": {context.Background(), http.StatusUnauthorized},
 	} {
 		r := httptest.NewRequestWithContext(tc.ctx, http.MethodGet, "/", nil)

@@ -35,6 +35,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -483,16 +484,16 @@ func TestInsufficientReportersAreToldAtOnceAndAgainAfterASupplement(t *testing.T
 		return moderation.ReportMarkedInsufficient{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: id, SubmissionSeq: seq, ReporterBuyerID: buyer, ReporterStoreID: store}
 	}
 
-	emit(t, f, marked(report, 0, buyerID, 0))
-	emit(t, f, marked(report, 0, buyerID, 0))
+	emit(t, f, marked(report, 0, buyerID, idfixture.Store(0)))
+	emit(t, f, marked(report, 0, buyerID, idfixture.Store(0)))
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient"}) {
 		t.Fatalf("同一次送出只通知一次：%v", got)
 	}
-	emit(t, f, marked(report, 1, buyerID, 0))
+	emit(t, f, marked(report, 1, buyerID, idfixture.Store(0)))
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient", "report_insufficient"}) {
 		t.Fatalf("補充後再次標記要再通知：%v", got)
 	}
-	emit(t, f, marked(storeReport, 0, 0, storeID))
+	emit(t, f, marked(storeReport, 0, idfixture.Buyer(0), storeID))
 	if got := f.inboxTypes(t, storeAccount); !slices.Equal(got, []string{"store_report_insufficient"}) {
 		t.Fatalf("店家檢舉人 %v", got)
 	}

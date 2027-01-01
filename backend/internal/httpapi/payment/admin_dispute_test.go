@@ -13,6 +13,7 @@ import (
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -63,7 +64,7 @@ func TestListDisputesOffersOnlyTheActionsTheDisputeAccepts(t *testing.T) {
 		records[i] = c.row
 	}
 	m := &paymentAdminModule{disputes: payment.DisputeRecordPage{Records: records}}
-	got, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{}))
+	got, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +95,7 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 	unreadable.DebitUnreadable, unreadable.DebitBlocked = true, true
 	next := payment.RecordCursor{ID: uuid.NewV7()}
 	m := &paymentAdminModule{disputes: payment.DisputeRecordPage{Records: []payment.DisputeRecord{base, won, absorbed, closedRow, superseded, unallocated, unreadable}, Next: &next}}
-	got, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageSize: 6}))
+	got, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageSize: 6}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,17 +119,17 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 		t.Errorf("扣款讀不出來要標記且不帶過期金額：%v", blocked)
 	}
 	only := uuid.NewV7()
-	if _, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{DisputeId: only.String()})); err != nil {
+	if _, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{DisputeId: only.String()})); err != nil {
 		t.Fatal(err)
 	}
 	if m.disputeFilter.DisputeID == nil || *m.disputeFilter.DisputeID != only {
 		t.Fatalf("dispute_id 沒帶到 %+v", m.disputeFilter)
 	}
-	after, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageToken: got.Msg.GetNextPageToken()}))
+	after, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageToken: got.Msg.GetNextPageToken()}))
 	if err != nil || after == nil || m.gotAfter == nil || m.gotAfter.ID != next.ID {
 		t.Fatalf("下一頁 cursor=%v err=%v", m.gotAfter, err)
 	}
-	if _, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{PageToken: got.Msg.GetNextPageToken()})); err == nil {
+	if _, err := NewAdmin(m).ListPaymentDisputes(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{PageToken: got.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("換了篩選條件的 token 要拒絕")
 	}
 }
@@ -137,15 +138,15 @@ func TestDisputeWriteHandlersPassTheInputAndTheCallingAdmin(t *testing.T) {
 	m := &paymentAdminModule{}
 	h := NewAdmin(m)
 	id, order := uuid.NewV7(), uuid.NewV7()
-	ctx := adminCtx(77)
+	ctx := adminCtx(idfixture.Admin(77))
 	if _, err := h.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{DisputeId: id.String(), PaymentOrderId: order.String(), Reason: "指定"})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.SetPaymentDisputeAbsorbed(ctx, connect.NewRequest(&adminpb.SetPaymentDisputeAbsorbedRequest{DisputeId: id.String(), PlatformAbsorbed: true, Reason: "承擔"})); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.disputeCalls) != 2 || m.disputeCalls[0].id != id || m.disputeCalls[0].orderID != order || m.disputeCalls[0].reason != "指定" || m.disputeCalls[0].actor.AdminID != 77 ||
-		m.disputeCalls[1].id != id || !m.disputeCalls[1].absorbed || m.disputeCalls[1].reason != "承擔" || m.disputeCalls[1].actor.AdminID != 77 {
+	if len(m.disputeCalls) != 2 || m.disputeCalls[0].id != id || m.disputeCalls[0].orderID != order || m.disputeCalls[0].reason != "指定" || m.disputeCalls[0].actor.AdminID != idfixture.Admin(77) ||
+		m.disputeCalls[1].id != id || !m.disputeCalls[1].absorbed || m.disputeCalls[1].reason != "承擔" || m.disputeCalls[1].actor.AdminID != idfixture.Admin(77) {
 		t.Fatalf("calls = %+v", m.disputeCalls)
 	}
 	_, badID := h.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{DisputeId: "x", PaymentOrderId: order.String()}))

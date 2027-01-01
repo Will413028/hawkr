@@ -34,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -304,7 +305,7 @@ func TestDeletionLeavesATombstoneAndKeepsTheLoginIdentity(t *testing.T) {
 	if kinds := f.jobKinds(t); len(kinds) != 1 || kinds[0] != "identity.release_erasure" {
 		t.Fatalf("刪除要只排一個放行清除 job：%v", kinds)
 	}
-	wantKind(t, f.m.DeleteAccount(ctx, 999), apperr.KindNotFound)
+	wantKind(t, f.m.DeleteAccount(ctx, idfixture.Account(999)), apperr.KindNotFound)
 }
 
 func TestRemoveRole(t *testing.T) {
@@ -347,7 +348,7 @@ func TestRemoveRole(t *testing.T) {
 	if len(f.deleted) != 1 {
 		t.Fatalf("AccountDeleted 發了 %d 次", len(f.deleted))
 	}
-	wantKind(t, f.m.RemoveRole(ctx, RemoveRoleInput{AccountID: 999, Role: RoleSeller}), apperr.KindNotFound)
+	wantKind(t, f.m.RemoveRole(ctx, RemoveRoleInput{AccountID: idfixture.Account(999), Role: RoleSeller}), apperr.KindNotFound)
 	wantKind(t, f.m.GrantRole(ctx, GrantRoleInput{AccountID: id, Role: RoleSeller}), apperr.KindNotFound)
 }
 
@@ -378,7 +379,7 @@ func TestAdminsAreCreatedForAccessSubjects(t *testing.T) {
 	if got, err := f.authenticate(t, "user_ops"); err != nil || got.Principal.Kind != PrincipalAccount {
 		t.Fatalf("顧客的 token = %+v, %v", got, err)
 	}
-	_, err = f.m.Admin(ctx, 999)
+	_, err = f.m.Admin(ctx, idfixture.Admin(999))
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -605,7 +606,7 @@ func TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing(t *testi
 	f.emails["user_1"] = "owner@example.com"
 	id := f.account(t, "user_1")
 	audit := adminaudit.New(f.db, time.Now)
-	actor := adminaudit.Actor{AdminID: 9, Action: "reveal"}
+	actor := adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "reveal"}
 	grounds := reveal.ContactGrounds{Reason: reveal.ContactReasonUserSupport, CaseReference: "HK-2026-1"}
 	records := func() []adminaudit.Record {
 		t.Helper()
@@ -627,7 +628,7 @@ func TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing(t *testi
 		t.Fatalf("reveal = %q, %v", email, err)
 	}
 	got := records()
-	if len(got) != 1 || got[0].TargetID != strconv.FormatInt(id, 10) || got[0].AdminID != 9 {
+	if len(got) != 1 || got[0].TargetID != strconv.FormatInt(id, 10) || got[0].AdminID != idfixture.Admin(9) {
 		t.Fatalf("records = %+v", got)
 	}
 	if detail := string(got[0].Detail); !strings.Contains(detail, "USER_SUPPORT") || !strings.Contains(detail, "HK-2026-1") || strings.Contains(detail, "owner") {

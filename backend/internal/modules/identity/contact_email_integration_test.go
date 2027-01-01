@@ -11,6 +11,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) selfEntered(t *testing.T, accountID int64) *string {
@@ -46,7 +47,7 @@ func TestContactEmailPrefersTheVerifiedEmail(t *testing.T) {
 	if got, ok, err = f.m.ContactEmail(ctx, f.account(t, "neither")); err != nil || ok || got != (ContactEmail{}) {
 		t.Fatalf("都沒有：%+v %v %v", got, ok, err)
 	}
-	_, _, err = f.m.ContactEmail(ctx, 999999)
+	_, _, err = f.m.ContactEmail(ctx, idfixture.Account(999999))
 	wantKind(t, err, apperr.KindNotFound)
 }
 
@@ -89,7 +90,7 @@ func TestSetSelfEnteredEmail(t *testing.T) {
 		t.Fatalf("無效輸入之後值被改了：%v", v)
 	}
 
-	_, err = f.m.SetSelfEnteredEmail(ctx, 999999, "me@example.com")
+	_, err = f.m.SetSelfEnteredEmail(ctx, idfixture.Account(999999), "me@example.com")
 	wantKind(t, err, apperr.KindNotFound)
 	gone := f.account(t, "gone")
 	if err := f.m.DeleteAccount(ctx, gone); err != nil {

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestProcurementStoresNoRecipientDetails(t *testing.T) {
@@ -130,7 +131,7 @@ func TestErasingABuyerWaitsForAPublishingRequestBeforeTouchingItsConversation(t 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	d := newDB(t)
-	c := seed(ctx, t, store.New(d.Pool()), 41, true)
+	c := seed(ctx, t, store.New(d.Pool()), idfixture.Buyer(41), true)
 	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return epoch }}), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.DiscardHandler), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
 	deleted := make(chan error, 1)
 	err := d.InTx(ctx, func(tx context.Context) error {
@@ -138,7 +139,7 @@ func TestErasingABuyerWaitsForAPublishingRequestBeforeTouchingItsConversation(t 
 			return err
 		}
 		go func() {
-			deleted <- m.retention.Erase(ctx, 41)
+			deleted <- m.retention.Erase(ctx, idfixture.Buyer(41))
 		}()
 		for {
 			var waiting int
@@ -165,8 +166,8 @@ func TestErasingABuyerClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
-	published := seed(ctx, t, q, 41, true)
-	bystander := seed(ctx, t, q, 42, true)
+	published := seed(ctx, t, q, idfixture.Buyer(41), true)
+	bystander := seed(ctx, t, q, idfixture.Buyer(42), true)
 
 	type area struct{ Region, Area, Locality string }
 	areaOf := func(c chain) area {
@@ -183,7 +184,7 @@ func TestErasingABuyerClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
 	before := areaOf(published)
 
 	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return epoch }}), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.DiscardHandler), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
-	if err := m.retention.Erase(ctx, 41); err != nil {
+	if err := m.retention.Erase(ctx, idfixture.Buyer(41)); err != nil {
 		t.Fatal(err)
 	}
 

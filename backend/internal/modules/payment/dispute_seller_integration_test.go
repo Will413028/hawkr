@@ -9,6 +9,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *chargeFixture) sellerDisputes(t *testing.T, storeID int64, orderNo string) []SellerDispute {
@@ -30,9 +31,9 @@ func TestASellerReadsOnlyTheShareOfTheirOwnOrder(t *testing.T) {
 	f := setupDispute(t)
 	f.twoStores(t)
 	ext := f.disputeOf(t, "PO-A", ChargeDisputeLost, 350, 349)
-	wantAmount(t, f.sellerDisputes(t, 7, "PO-A"), DisputeOutcomeLost, 100)
-	wantAmount(t, f.sellerDisputes(t, 8, "PO-B"), DisputeOutcomeLost, 249)
-	_, err := f.module.OrderEarnings(context.Background(), 8, "PO-A")
+	wantAmount(t, f.sellerDisputes(t, idfixture.Store(7), "PO-A"), DisputeOutcomeLost, 100)
+	wantAmount(t, f.sellerDisputes(t, idfixture.Store(8), "PO-B"), DisputeOutcomeLost, 249)
+	_, err := f.module.OrderEarnings(context.Background(), idfixture.Store(8), "PO-A")
 	wantKind(t, err, apperr.KindNotFound, "別家的訂單")
 	if ext == "" {
 		t.Fatal("沒有爭議 ID")
@@ -50,8 +51,8 @@ func TestAPartialDisputeIsOnlyShownToTheOrderItIsAssignedTo(t *testing.T) {
 		}
 	}
 	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "指定 B"))
-	wantAmount(t, f.sellerDisputes(t, 8, "PO-B"), DisputeOutcomeLost, 50)
-	if got := f.sellerDisputes(t, 7, "PO-A"); len(got) != 0 {
+	wantAmount(t, f.sellerDisputes(t, idfixture.Store(8), "PO-B"), DisputeOutcomeLost, 50)
+	if got := f.sellerDisputes(t, idfixture.Store(7), "PO-A"); len(got) != 0 {
 		t.Fatalf("沒分到的訂單不顯示：%+v", got)
 	}
 }
@@ -61,20 +62,20 @@ func TestASellerSeesAnAbsorbedAWonAndAClosedDispute(t *testing.T) {
 	f := setupRecovery(t)
 	f.sold(t, "SD-1")
 	ext := f.disputeOf(t, "SD-1", ChargeDisputeNeedsResponse, 30, 30)
-	wantAmount(t, f.sellerDisputes(t, 7, "SD-1"), DisputeOutcomeOpen, 30)
+	wantAmount(t, f.sellerDisputes(t, idfixture.Store(7), "SD-1"), DisputeOutcomeOpen, 30)
 	id := f.disputeUUID(t, ext)
 	must(t, f.module.SetDisputeAbsorbed(context.Background(), f.admin(), id, true, "有送達證明"))
-	if got := f.sellerDisputes(t, 7, "SD-1"); len(got) != 1 || !got[0].PlatformAbsorbed || got[0].Amount != nil {
+	if got := f.sellerDisputes(t, idfixture.Store(7), "SD-1"); len(got) != 1 || !got[0].PlatformAbsorbed || got[0].Amount != nil {
 		t.Fatalf("平台承擔=%+v", got)
 	}
 	must(t, f.module.SetDisputeAbsorbed(context.Background(), f.admin(), id, false, "改回"))
 	f.ruled(t, ext, ChargeDisputeWon)
-	if got := f.sellerDisputes(t, 7, "SD-1"); len(got) != 1 || got[0].Outcome != DisputeOutcomeWon || got[0].Amount != nil || got[0].ClosedAt == nil {
+	if got := f.sellerDisputes(t, idfixture.Store(7), "SD-1"); len(got) != 1 || got[0].Outcome != DisputeOutcomeWon || got[0].Amount != nil || got[0].ClosedAt == nil {
 		t.Fatalf("賣家勝訴=%+v", got)
 	}
 	f.disputeFunds(t, ext, 30, amountOf(0))
 	f.ruled(t, ext, ChargeDisputeWarningClosed)
-	if got := f.sellerDisputes(t, 7, "SD-1"); len(got) != 0 {
+	if got := f.sellerDisputes(t, idfixture.Store(7), "SD-1"); len(got) != 0 {
 		t.Fatalf("沒有輸贏就結束的不顯示：%+v", got)
 	}
 }
@@ -84,11 +85,11 @@ func TestADisputeOfASupersededIntentIsNotShownToTheSeller(t *testing.T) {
 	f := setupRecovery(t)
 	f.sold(t, "SD-2")
 	ext := f.disputeOf(t, "SD-2", ChargeDisputeLost, 100, 100)
-	if got := f.sellerDisputes(t, 7, "SD-2"); len(got) != 1 {
+	if got := f.sellerDisputes(t, idfixture.Store(7), "SD-2"); len(got) != 1 {
 		t.Fatalf("爭議=%+v", got)
 	}
 	f.exec(t, "UPDATE payment.payment_attempts SET superseded_at = now() WHERE external_payment_id = (SELECT external_payment_id FROM payment.disputes WHERE external_dispute_id = $1)", ext)
-	if got := f.sellerDisputes(t, 7, "SD-2"); len(got) != 0 {
+	if got := f.sellerDisputes(t, idfixture.Store(7), "SD-2"); len(got) != 0 {
 		t.Fatalf("被取代的嘗試不顯示：%+v", got)
 	}
 }
@@ -121,7 +122,7 @@ func TestADisputeClosedWithoutARulingButWithADebitIsTreatedAsLost(t *testing.T) 
 		t.Fatalf("待指定=%+v", rows)
 	}
 	must(t, f.module.AssignDispute(context.Background(), f.admin(), f.disputeUUID(t, ext), f.orderID(t, "PO-B"), "指定 B"))
-	wantAmount(t, f.sellerDisputes(t, 8, "PO-B"), DisputeOutcomeLost, 50)
+	wantAmount(t, f.sellerDisputes(t, idfixture.Store(8), "PO-B"), DisputeOutcomeLost, 50)
 }
 
 func TestARefundIsRecoveredByAPreventedDisputeOnlyWhileMoneyIsTaken(t *testing.T) {

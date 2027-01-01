@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) receive(t *testing.T, done <-chan error, what string) error {
@@ -48,7 +49,7 @@ func TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke(t *testing.T)
 	})
 	revoked := make(chan error, 1)
 	go func() {
-		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: root.ID, ExpectedVersion: root.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, RevokeFindings: true})
 		revoked <- err
 	}()
 	select {
@@ -91,7 +92,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	child, err := f.assessMatch(t, AssessRepostInput{Identity: "identity", StoreID: storeB.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,
 		Decision: MatchReviewConfirm, Category: policy.Spam,
 	})
 	must(t, err)
@@ -110,7 +111,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 		t.Fatalf("終止合作要關閉店家：%s", got.Status)
 	}
 	current := f.measureOf(t, auto.Measure.ID)
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, Correction: CorrectionInput{Reason: CorrectionNoViolation}})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: current.ID, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, Correction: CorrectionInput{Reason: CorrectionNoViolation}})
 	must(t, err)
 	reopened, err := f.module.GetMatchReview(ctx, child.Review.ID)
 	must(t, err)
@@ -139,7 +140,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	released := make(chan error, 1)
 	go func() {
 		_, err := f.module.ResolveMatchReview(ctx, ResolveMatchReviewInput{
-			Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
+			Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reopened.ID, ExpectedVersion: reopened.Version, Decision: MatchReviewRelease, Correction: CorrectionInput{Reason: CorrectionNoViolation},
 		})
 		released <- err
 	}()
@@ -180,7 +181,7 @@ func TestClosingAStoreWhileRevokingItsNoticeTermination(t *testing.T) {
 	}()
 	go func() {
 		<-start
-		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: notice.ID, ExpectedVersion: notice.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+		_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: notice.ID, ExpectedVersion: notice.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection})
 		revoked <- err
 	}()
 	close(start)

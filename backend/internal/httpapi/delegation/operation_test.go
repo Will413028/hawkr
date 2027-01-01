@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type stepRecorder struct {
@@ -27,7 +28,7 @@ func (r *stepRecorder) note(step string) { r.log = append(r.log, step) }
 
 func (r *stepRecorder) BeginDelegatedRead(context.Context, moddelegation.DelegatedCaller, string) (moddelegation.DelegatedReadTicket, seller.Store, error) {
 	r.note("begin")
-	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: 5}, r.beginErr
+	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: idfixture.Store(5)}, r.beginErr
 }
 
 func (r *stepRecorder) CompleteDelegatedRead(context.Context, moddelegation.DelegatedReadTicket) error {
@@ -47,7 +48,7 @@ func (r *stepRecorder) CheckDelegated(context.Context, moddelegation.DelegatedCa
 
 func (r *stepRecorder) BeginDelegatedWrite(context.Context, moddelegation.DelegatedCaller, moddelegation.DelegatedWrite) (moddelegation.DelegatedWriteTicket, seller.Store, *delegatedactor.Actor, error) {
 	r.note("begin")
-	return moddelegation.DelegatedWriteTicket{}, seller.Store{StoreID: 5}, &delegatedactor.Actor{StoreID: 5}, r.beginErr
+	return moddelegation.DelegatedWriteTicket{}, seller.Store{StoreID: idfixture.Store(5)}, &delegatedactor.Actor{StoreID: idfixture.Store(5)}, r.beginErr
 }
 
 func (r *stepRecorder) CompleteDelegatedWrite(context.Context, moddelegation.DelegatedWriteTicket) error {
@@ -79,7 +80,7 @@ func wantSteps(t *testing.T, r *stepRecorder, want ...string) {
 func TestReadRunsBeginActionCompleteInOrder(t *testing.T) {
 	r := &stepRecorder{}
 	err := Read(t.Context(), r, Caller{}, "x", func(_ context.Context, st seller.Store) error {
-		if st.StoreID != 5 {
+		if st.StoreID != idfixture.Store(5) {
 			t.Errorf("store = %d", st.StoreID)
 		}
 		r.note("read")
@@ -160,7 +161,7 @@ func write(t *testing.T, r *stepRecorder, idem directIdem, actionErr error) erro
 	}
 	out, err := IdempotentWrite(t.Context(), r, idem, slog.New(slog.DiscardHandler), Caller{}, w,
 		func(_ context.Context, st seller.Store, actor *delegatedactor.Actor) (*wrapperspb.StringValue, error) {
-			if st.StoreID != 5 || actor == nil || actor.StoreID != 5 {
+			if st.StoreID != idfixture.Store(5) || actor == nil || actor.StoreID != idfixture.Store(5) {
 				t.Errorf("store = %d, actor = %+v", st.StoreID, actor)
 			}
 			r.note("write")

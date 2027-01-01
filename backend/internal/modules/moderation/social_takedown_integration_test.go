@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const repostBody = "限量手作陶杯 現貨"
@@ -57,7 +58,7 @@ func (f *fixture) contentTakedownInput(storeID int64, refs ...contentkind.Conten
 		contents[i] = TakedownContent{ContentRef: r, Images: choice, SeenIdentity: identity}
 	}
 	return CreateMeasureInput{Action: "test",
-		AdminID: 9, StoreID: storeID, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試處置",
+		AdminID: idfixture.Admin(9), StoreID: storeID, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試處置",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: SeverityLow}},
 		Takedown:  &ContentTakedown{Contents: contents},
 	}
@@ -131,7 +132,7 @@ func (w *repostWorld) openReview(postID uuid.UUID) (reviewID uuid.UUID, version 
 func (w *repostWorld) resolve(reviewID uuid.UUID, version int64, decision MatchReviewDecision) {
 	w.tt.Helper()
 	in := ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
 	}
 	if decision == MatchReviewConfirm {
 		in.Category = policy.Spam
@@ -248,7 +249,7 @@ func TestReviewReopenedByARevocationStaysOpenUntilItsOwnTakedownIsRevoked(t *tes
 		t.Helper()
 		current, err := w.module.CurrentMeasure(ctx, measureID)
 		must(t, err)
-		in := RevokeMeasureInput{Action: "test", MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection}
+		in := RevokeMeasureInput{Action: "test", MeasureID: measureID, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection}
 		if current.Derivation != nil && *current.Derivation == MeasureDerivationContentMatch {
 			in.Correction.Reason = CorrectionNoViolation
 		}

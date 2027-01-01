@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const fixtureDir = "../../platform/bizcalendar/testdata/"
@@ -78,7 +79,7 @@ func TestImportPassesTheCallerAndProcedureAndMapsTheResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.actor != (adminaudit.Actor{AdminID: 42, Action: bizcalendarv1alpha1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure}) || f.year != 2026 {
+	if f.actor != (adminaudit.Actor{AdminID: idfixture.Admin(42), Action: bizcalendarv1alpha1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure}) || f.year != 2026 {
 		t.Errorf("actor=%+v year=%d", f.actor, f.year)
 	}
 	m := resp.Msg

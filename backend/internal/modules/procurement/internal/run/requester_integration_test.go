@@ -9,12 +9,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestALateRunOfADepartedBuyerIsCancelledBeforeItStarts(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
-	const buyer int64 = 7
+	var buyer = idfixture.Buyer(7)
 	id, err := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}.Submit(ctx, input(buyer, seedRequest(ctx, t, d, buyer), 5))
 	if err != nil {
 		t.Fatal(err)

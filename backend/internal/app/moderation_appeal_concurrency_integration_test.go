@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type appealRace struct {
@@ -55,7 +56,7 @@ func (f *appealRace) buyer(t *testing.T, subject string) (buyerID, accountID int
 func (f *appealRace) restriction(t *testing.T, buyerID int64, endsAt *time.Time) moderation.BuyerMeasure {
 	t.Helper()
 	res, err := f.module.CreateBuyerMeasure(context.Background(), moderation.CreateBuyerMeasureInput{
-		Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Create"}, BuyerID: buyerID, Kind: moderation.BuyerRestriction, Category: policy.Harassment,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Create"}, BuyerID: buyerID, Kind: moderation.BuyerRestriction, Category: policy.Harassment,
 		Severity: string(moderation.SeverityValues()[0]), Statement: "違反社群規範", Period: moderation.BuyerMeasurePeriod{EndsAt: endsAt, UntilLifted: endsAt == nil},
 	})
 	if err != nil {
@@ -125,7 +126,7 @@ func TestAnAppealAndARevocationRunTogether(t *testing.T) {
 		func() { appealErr = f.appeal(accountID, buyerID, m.ID, uuid.New()) },
 		func() {
 			_, revokeErr = f.module.RevokeBuyerMeasure(context.Background(), moderation.RevokeBuyerMeasureInput{
-				Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Revoke"}, MeasureID: m.ID, ExpectedVersion: m.Version, Reason: moderation.RevokeAdminCorrection,
+				Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Revoke"}, MeasureID: m.ID, ExpectedVersion: m.Version, Reason: moderation.RevokeAdminCorrection,
 			})
 		},
 	)
@@ -183,7 +184,7 @@ func TestARulingAndTheEndNoticeRunTogether(t *testing.T) {
 			runTogether(
 				func() {
 					_, decideErr = f.module.DecideAppeal(ctx, moderation.DecideAppealInput{
-						Action: "/test/DecideAppeal", RequestID: requestID, AdminID: 9, ExpectedVersion: version, Outcome: outcome, Reason: "裁定",
+						Action: "/test/DecideAppeal", RequestID: requestID, AdminID: idfixture.Admin(9), ExpectedVersion: version, Outcome: outcome, Reason: "裁定",
 					})
 				},
 				func() { notifyErr = f.sanctions.NotifyMeasureEnd(ctx, m.ID, end) },
@@ -217,7 +218,7 @@ func newTakedownRuling(t *testing.T) takedownRuling {
 	reporter, _ := f.newBuyer(t)
 	c := f.submit(t, reporter, moderation.Target{Kind: moderation.TargetComment, ContentID: comment.ID}, policy.Harassment).Case
 	moderationDecideMustV[moderation.CaseDetail](t)(f.module.DecideCase(ctx, chosenDecision(f.module, moderation.DecideInput{
-		CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Harassment,
+		CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Harassment,
 		Action: moderation.ActionBuyerTakedown, Severity: string(moderation.SeverityValues()[0]), Text: "騷擾",
 	})))
 	out := takedownRuling{f: f, accountID: accountID}
@@ -237,7 +238,7 @@ func newTakedownRuling(t *testing.T) takedownRuling {
 
 func (h takedownRuling) accept() error {
 	_, err := h.f.module.DecideAppeal(context.Background(), moderation.DecideAppealInput{
-		Action: "/test/DecideAppeal", RequestID: h.requestID, AdminID: 9, ExpectedVersion: h.version, Outcome: moderation.RequestAccepted, Reason: "裁定",
+		Action: "/test/DecideAppeal", RequestID: h.requestID, AdminID: idfixture.Admin(9), ExpectedVersion: h.version, Outcome: moderation.RequestAccepted, Reason: "裁定",
 	})
 	return err
 }
@@ -287,7 +288,7 @@ func TestATakedownRulingAndARevocationOfTheTakedownRunTogether(t *testing.T) {
 		func() { decideErr = h.accept() },
 		func() {
 			_, revokeErr = h.f.module.RevokeBuyerMeasure(context.Background(), moderation.RevokeBuyerMeasureInput{
-				Actor: adminaudit.Actor{AdminID: 9, Action: "/test/RevokeBuyerMeasure"}, MeasureID: h.measureID, ExpectedVersion: h.version, Reason: moderation.RevokeAdminCorrection,
+				Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/RevokeBuyerMeasure"}, MeasureID: h.measureID, ExpectedVersion: h.version, Reason: moderation.RevokeAdminCorrection,
 			})
 		},
 	)

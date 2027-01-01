@@ -199,5 +199,5 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 - `ListCaseReports` 依檢舉建立時間舊到新（keyset 加檢舉 ID），預設 20、上限 100；token 綁 procedure 與案件；案件不存在是 NotFound。每筆檢舉帶全部送出（首次加最多 10 則補充）。
 - `GetCase` 的每個快照帶 `latest_submission`：指到它的最新一次送出（檢舉 ID、送出序號、檢舉人、時間）；下架用它指定證據，一個快照一個選項。
 - `ListReports` 依檢舉建立時間新到舊（keyset 加檢舉 ID），預設 20、上限 50；篩選 `target_kinds`、`categories`、`marks`、`case_state`。類別是該檢舉所有送出的類別；`mark`、`outcome` 沒有就不設；不回檢舉人任何資料（`TestReportListEntriesCarryNoReporter`、`TestReportEntriesFilterAndPageByReport`）。
-- `ListEnforcedBuyers` 列有生效中限制或停權的買家，依 `buyer_id` 大到小，預設 20、上限 100，`total_size` 是符合篩選的人數。`kinds` 只收限制與停權，決定哪些買家出現；每列帶他全部生效中的限制與停權。到期時刻起不再列（`TestEnforcedBuyersListOnlyActiveRestrictionsAndSuspensions`）。帳號顯示欄位（`account_id`、遮罩的 `email`、`roles`、`suspended`、`create_time`）取自 identity，查不到時不設。
+- `ListEnforcedBuyers` 的排序、分頁與欄位見 `moderation/measures.md`「受限與停權中的買家清單」。
 - 買家的處分歷史是 `ListMeasures(buyer_id)`，相關案件是 `ListCases(buyer_id)`，內容下架也在其中（`TestAdminReadsBuyerMeasuresAndTheirNotes`）。

@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
@@ -35,7 +36,7 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 
 func (f *fixture) sendImage(t *testing.T, buyerID, storeID int64) (im.Message, uuid.UUID) {
 	t.Helper()
-	token, asset := f.stage(t, 1000+buyerID)
+	token, asset := f.stage(t, idfixture.Buyer(1000)+buyerID)
 	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID), CounterpartID: storeID, Type: im.TypeImage, StagedToken: token})
 	if err != nil {
 		t.Fatal(err)

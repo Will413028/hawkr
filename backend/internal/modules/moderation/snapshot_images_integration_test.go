@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -143,7 +144,7 @@ func TestEveryOwnersSnapshotImageIsReadableAndEveryReadIsRecorded(t *testing.T) 
 	snapshots := f.reportedSnapshots(t)
 	want := 0
 	for _, s := range snapshots {
-		_, err := f.readImage(11, s.id, s.images[0])
+		_, err := f.readImage(idfixture.Admin(11), s.id, s.images[0])
 		if apperr.KindOf(err) != apperr.KindUnavailable || errors.Is(err, ErrFileMissing) {
 			t.Fatalf("%s pending copy: %v", s.owner, err)
 		}
@@ -152,7 +153,7 @@ func TestEveryOwnersSnapshotImageIsReadableAndEveryReadIsRecorded(t *testing.T) 
 	f.processImageCopies(t)
 	for _, s := range snapshots {
 		for range 2 {
-			data, err := f.readImage(11, s.id, s.images[0])
+			data, err := f.readImage(idfixture.Admin(11), s.id, s.images[0])
 			if err != nil || len(data) == 0 {
 				t.Fatalf("%s: %d bytes err=%v", s.owner, len(data), err)
 			}
@@ -184,7 +185,7 @@ func TestSnapshotImageReadsOutsideTheSnapshotOrModerationAreRefusedWithoutARecor
 		"unknown snapshot":           {uuid.NewV7(), first.images[0]},
 		"snapshot not in moderation": {unreferenced.id, unreferenced.images[0]},
 	} {
-		if _, err := f.readImage(11, in.snapshot, in.asset); apperr.KindOf(err) != apperr.KindNotFound {
+		if _, err := f.readImage(idfixture.Admin(11), in.snapshot, in.asset); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -209,7 +210,7 @@ func TestASnapshotReferencedOnlyByAMeasureOrAMatchReviewIsReadable(t *testing.T)
 		VALUES ($1, $2, $3, $4, $5, 'POST', $6, 'SOCIAL', $7, $8, $9, $8, $8)`, uuid.NewV7(), uuid.NewV7(), w.storeID, w.storeAccount, root.ID, uuid.NewV7(), byReview.id, f.clock(), f.clock().Add(48*time.Hour))
 	f.exec(t, `UPDATE moderation.report_submissions SET evidence_snapshot_id = $1 WHERE evidence_snapshot_id = ANY($2)`, uuid.NewV7(), []uuid.UUID{byMeasure.id, byReview.id})
 	for name, s := range map[string]imagedSnapshot{"measure only": byMeasure, "match review only": byReview} {
-		if _, err := f.module.ReadSnapshotImage(ctx, ReadSnapshotImageInput{AdminID: 11, SnapshotID: s.id, AssetID: s.images[0]}); err != nil {
+		if _, err := f.module.ReadSnapshotImage(ctx, ReadSnapshotImageInput{AdminID: idfixture.Admin(11), SnapshotID: s.id, AssetID: s.images[0]}); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -222,12 +223,12 @@ func TestASnapshotImageIsNotReadWithoutARecordAndIsGoneWithItsSnapshot(t *testin
 	f.processImageCopies(t)
 	counted := f.countImageReads()
 	f.exec(t, "ALTER TABLE moderation.snapshot_image_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
-	if _, err := f.readImage(11, s.id, s.images[0]); err == nil || counted.reads != 0 {
+	if _, err := f.readImage(idfixture.Admin(11), s.id, s.images[0]); err == nil || counted.reads != 0 {
 		t.Fatalf("read without a record: err=%v reads=%d", err, counted.reads)
 	}
 	f.exec(t, "ALTER TABLE moderation.snapshot_image_accesses DROP CONSTRAINT test_no_writes")
 	f.exec(t, "DELETE FROM social.evidence_snapshots WHERE id = $1", s.id)
-	if _, err := f.readImage(11, s.id, s.images[0]); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.readImage(idfixture.Admin(11), s.id, s.images[0]); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("cleared snapshot: %v", err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.snapshot_image_accesses"); n != 0 || counted.reads != 0 {
@@ -250,7 +251,7 @@ func TestAFileClearedBetweenTheRecordAndTheReadIsNotFoundInsteadOfMissing(t *tes
 	f.advance(appealPeriod)
 	media := f.countImageReads()
 	media.beforeRead = func() { must(t, f.module.Retention().PurgeExpiredReports(ctx)) }
-	_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID})
+	_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID})
 	if apperr.KindOf(err) != apperr.KindNotFound || errors.Is(err, ErrFileMissing) || media.reads != 1 {
 		t.Fatalf("attachment cleared before the read: err=%v reads=%d", err, media.reads)
 	}
@@ -258,7 +259,7 @@ func TestAFileClearedBetweenTheRecordAndTheReadIsNotFoundInsteadOfMissing(t *tes
 		f.exec(t, "UPDATE media.asset_copy_requests SET completed_at = NULL, failed_at = $2 WHERE asset_id = $1", s.images[0], f.clock())
 		f.exec(t, "DELETE FROM social.evidence_snapshots WHERE id = $1", s.id)
 	}
-	_, err = f.readImage(11, s.id, s.images[0])
+	_, err = f.readImage(idfixture.Admin(11), s.id, s.images[0])
 	if apperr.KindOf(err) != apperr.KindNotFound || errors.Is(err, ErrFileMissing) || media.reads != 2 {
 		t.Fatalf("snapshot cleared before the read: err=%v reads=%d", err, media.reads)
 	}
@@ -269,7 +270,7 @@ func TestAFailedImageCopyIsAMissingFile(t *testing.T) {
 	f := setup(t)
 	s := f.reportedPost(t)
 	f.exec(t, "UPDATE media.asset_copy_requests SET completed_at = NULL, failed_at = $2 WHERE asset_id = $1", s.images[0], f.clock())
-	_, err := f.readImage(11, s.id, s.images[0])
+	_, err := f.readImage(idfixture.Admin(11), s.id, s.images[0])
 	if !errors.Is(err, ErrFileMissing) {
 		t.Fatalf("failed copy: %v", err)
 	}
@@ -281,7 +282,7 @@ func TestSnapshotImageAccessesRejectBadRows(t *testing.T) {
 	for name, row := range map[string]struct {
 		owner string
 		admin int64
-	}{"unknown owner kind": {"ORDER", 9}, "no admin": {"SOCIAL", 0}} {
+	}{"unknown owner kind": {"ORDER", idfixture.Admin(9)}, "no admin": {"SOCIAL", idfixture.Admin(0)}} {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.snapshot_image_accesses (access_id, snapshot_owner_kind, snapshot_id, asset_id, admin_id, accessed_at)
 			VALUES ($1, $2, $3, $4, $5, $6)`, uuid.NewV7(), row.owner, uuid.NewV7(), uuid.NewV7(), row.admin, f.clock())
 		if err == nil {

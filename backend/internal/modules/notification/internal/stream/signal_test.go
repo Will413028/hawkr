@@ -11,25 +11,26 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestDecodeRejectsMalformedPayloads(t *testing.T) {
-	good := payload{V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "BUYER"}
+	good := payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER"}
 	if _, err := decode(good.encode()); err != nil {
 		t.Fatalf("合法的通知被拒絕：%v", err)
 	}
 	for name, p := range map[string]payload{
-		"版本不認得":        {V: 9, Kind: kindInbox, Account: 1, Audience: "BUYER"},
+		"版本不認得":        {V: 9, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER"},
 		"種類不認得":        {V: payloadVersion, Kind: "x"},
 		"沒有帳號":         {V: payloadVersion, Kind: kindInbox, Audience: "BUYER"},
-		"BUYER 帶了店":    {V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "BUYER", Store: 3},
-		"STORE 沒有店":    {V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "STORE"},
-		"受眾不認得":        {V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "X"},
-		"提示不認得":        {V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "BUYER", Hint: "NOPE"},
-		"收件匣列 ID 不合法":  {V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "BUYER", Item: "not-a-uuid"},
+		"BUYER 帶了店":    {V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER", Store: idfixture.Store(3)},
+		"STORE 沒有店":    {V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "STORE"},
+		"受眾不認得":        {V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "X"},
+		"提示不認得":        {V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER", Hint: "NOPE"},
+		"收件匣列 ID 不合法":  {V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER", Item: "not-a-uuid"},
 		"工作區沒有店":       {V: payloadVersion, Kind: kindWorkspace, Change: int(SellerOrder)},
-		"工作區變更不認得":     {V: payloadVersion, Kind: kindWorkspace, Store: 7, Change: 99},
-		"工作區帶了收件匣列 ID": {V: payloadVersion, Kind: kindWorkspace, Store: 7, Change: int(SellerOrder), Item: "0190a0a0-0000-7000-8000-000000000000"},
+		"工作區變更不認得":     {V: payloadVersion, Kind: kindWorkspace, Store: idfixture.Store(7), Change: 99},
+		"工作區帶了收件匣列 ID": {V: payloadVersion, Kind: kindWorkspace, Store: idfixture.Store(7), Change: int(SellerOrder), Item: "0190a0a0-0000-7000-8000-000000000000"},
 	} {
 		if _, err := decode(p.encode()); !errors.Is(err, errPayload) {
 			t.Errorf("%s：應回 errPayload：%v", name, err)
@@ -42,32 +43,32 @@ func TestDecodeRejectsMalformedPayloads(t *testing.T) {
 
 func TestNotifyRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 	ctx := context.Background()
-	if err := NotifyWorkspace(ctx, nil, 0, SellerOrder); err == nil {
+	if err := NotifyWorkspace(ctx, nil, idfixture.Store(0), SellerOrder); err == nil {
 		t.Fatal("店 0 應被拒絕")
 	}
-	if err := NotifyWorkspace(ctx, nil, 7, 0); err == nil {
+	if err := NotifyWorkspace(ctx, nil, idfixture.Store(7), 0); err == nil {
 		t.Fatal("未指定的變更應被拒絕")
 	}
-	if err := NotifyInbox(ctx, nil, storeKey(1), 0, model.StateHintNone, uuid.Nil()); err == nil {
+	if err := NotifyInbox(ctx, nil, storeKey(idfixture.Account(1)), idfixture.Store(0), model.StateHintNone, uuid.Nil()); err == nil {
 		t.Fatal("STORE 沒有店應被拒絕")
 	}
 }
 
 func TestDispatchRoutesByAccountAudienceAndStore(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
-	b := subscribe(t, h, buyer(1), 0)
-	st := subscribe(t, h, storeKey(1), 7)
-	other := subscribe(t, h, storeKey(2), 8)
+	b := subscribe(t, h, buyer(idfixture.Account(1)), idfixture.Store(0))
+	st := subscribe(t, h, storeKey(idfixture.Account(1)), idfixture.Store(7))
+	other := subscribe(t, h, storeKey(idfixture.Account(2)), idfixture.Store(8))
 	for _, s := range []*Subscription{b, st, other} {
 		next(t, s)
 	}
-	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "BUYER", Hint: "ORDER"}.encode())
+	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER", Hint: "ORDER"}.encode())
 	if ev := next(t, b); ev.Inbox == nil || !slices.Equal(ev.Inbox.Hints, []model.StateHint{model.StateHintOrder}) {
 		t.Fatalf("買家訂閱者應收到帶提示的訊號：%+v", ev)
 	}
 	wantNone(t, st)
 	wantNone(t, other)
-	h.dispatch(payload{V: payloadVersion, Kind: kindWorkspace, Store: 7, Change: int(SellerOrder)}.encode())
+	h.dispatch(payload{V: payloadVersion, Kind: kindWorkspace, Store: idfixture.Store(7), Change: int(SellerOrder)}.encode())
 	if ev := next(t, st); ev.Workspace != SellerOrder {
 		t.Fatalf("店 7 應收到訂單變更：%+v", ev)
 	}
@@ -116,10 +117,10 @@ func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("LISTEN 沒有建立")
 	}
-	st := subscribe(t, h, storeKey(1), 7)
+	st := subscribe(t, h, storeKey(idfixture.Account(1)), idfixture.Store(7))
 	next(t, st)
 
-	first.msgs <- payload{V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "STORE", Store: 7}.encode()
+	first.msgs <- payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "STORE", Store: idfixture.Store(7)}.encode()
 	if ev := next(t, st); ev.Inbox == nil {
 		t.Fatalf("LISTEN 收到的通知應扇出：%+v", ev)
 	}
@@ -144,7 +145,7 @@ func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
 	if _, err := st.Next(closedCtx); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後開著的訂閱應以 ErrClosed 結束：%v", err)
 	}
-	if _, err := h.Subscribe(t.Context(), buyer(1), 0); !errors.Is(err, ErrClosed) {
+	if _, err := h.Subscribe(t.Context(), buyer(idfixture.Account(1)), idfixture.Store(0)); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後不再接受訂閱：%v", err)
 	}
 }
@@ -224,14 +225,14 @@ func TestRunWithoutInjectedClockDoesNotPanic(t *testing.T) {
 
 func TestDispatchDeliversTheItemIDOfTheNotification(t *testing.T) {
 	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
-	s := subscribe(t, h, buyer(1), 0)
+	s := subscribe(t, h, buyer(idfixture.Account(1)), idfixture.Store(0))
 	next(t, s)
 	id := uuid.NewV7()
-	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "BUYER", Item: id.String()}.encode())
+	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER", Item: id.String()}.encode())
 	if ev := next(t, s); !slices.Equal(ev.Inbox.NewItemIDs, []uuid.UUID{id}) {
 		t.Fatalf("payload 的 ID 應進訊號：%+v", ev.Inbox)
 	}
-	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: 1, Audience: "BUYER"}.encode())
+	h.dispatch(payload{V: payloadVersion, Kind: kindInbox, Account: idfixture.Account(1), Audience: "BUYER"}.encode())
 	if ev := next(t, s); len(ev.Inbox.NewItemIDs) != 0 {
 		t.Fatalf("沒有 ID 的 payload 不帶 ID：%+v", ev.Inbox)
 	}

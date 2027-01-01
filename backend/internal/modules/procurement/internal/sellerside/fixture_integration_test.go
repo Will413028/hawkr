@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -37,10 +38,13 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 var start = time.Date(2026, 11, 23, 3, 0, 0, 0, time.UTC)
 
 const (
-	buyerID           int64 = 1
-	invitedStore      int64 = 10
-	otherInvitedStore int64 = 11
-	outsider          int64 = 99
+	outsider int64 = 99
+)
+
+var (
+	buyerID           = idfixture.Buyer(1)
+	invitedStore      = idfixture.Store(10)
+	otherInvitedStore = idfixture.Store(11)
 )
 
 func ptr[T any](v T) *T { return &v }

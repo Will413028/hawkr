@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type waiveCall struct {
@@ -170,7 +171,7 @@ type fakeDelegated struct {
 
 func (f *fakeDelegated) BeginDelegatedRead(_ context.Context, c moddelegation.DelegatedCaller, resourceID string) (moddelegation.DelegatedReadTicket, seller.Store, error) {
 	f.calls, f.ids = append(f.calls, c), append(f.ids, resourceID)
-	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: 900}, nil
+	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: idfixture.Store(900)}, nil
 }
 
 func (f *fakeDelegated) CompleteDelegatedRead(context.Context, moddelegation.DelegatedReadTicket) error {
@@ -187,7 +188,7 @@ func (f *fakeDelegated) CheckDelegated(context.Context, moddelegation.DelegatedC
 
 func (f *fakeDelegated) BeginDelegatedWrite(_ context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) (moddelegation.DelegatedWriteTicket, seller.Store, *delegatedactor.Actor, error) {
 	f.calls, f.writes = append(f.calls, c), append(f.writes, w)
-	st := seller.Store{StoreID: 900}
+	st := seller.Store{StoreID: idfixture.Store(900)}
 	return moddelegation.DelegatedWriteTicket{}, st, &delegatedactor.Actor{StoreID: st.StoreID, RequestID: w.RequestID.String()}, nil
 }
 
@@ -224,7 +225,7 @@ const sampleBuyerNote = "call 0987654321 first"
 func sampleOrder() modordering.Order {
 	product := uuid.NewV7()
 	o := modordering.Order{
-		ID: uuid.NewV7(), OrderNo: "O1", BuyerID: 50, StoreID: 700, Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
+		ID: uuid.NewV7(), OrderNo: "O1", BuyerID: idfixture.Buyer(50), StoreID: idfixture.Store(700), Source: modordering.SourceCatalog, Status: modordering.StatusPaid, Currency: "TWD",
 		PayableAmount: 120, BuyerNote: sampleBuyerNote, PlacedAt: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC),
 		Items: []modordering.OrderLine{{ID: uuid.NewV7(), ProductID: &product, ProductTitle: "tea", Quantity: 1}},
 	}
@@ -250,12 +251,12 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &queryFixture{m: &fakeModule{}, acting: &fakeActing{storeID: 700}, delegated: &fakeDelegated{}, products: &fakeProducts{}, reviews: &fakeReviews{}}
+	f := &queryFixture{m: &fakeModule{}, acting: &fakeActing{storeID: idfixture.Store(700)}, delegated: &fakeDelegated{}, products: &fakeProducts{}, reviews: &fakeReviews{}}
 	o := sampleOrder()
 	f.m.page = modordering.OrderPage{Orders: []modordering.Order{o}, Next: &modordering.OrderCursor{PlacedAt: o.PlacedAt, ID: o.ID}}
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
-	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: 700, Name: &shop}}}
+	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: idfixture.Store(700), Name: &shop}}}
 	f.app, err = NewApp(f.m, rpc.NewCaller(fakeBuyers{5: 50}, f.acting), cards, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +307,7 @@ func requireMasked(t *testing.T, r *pb.OrderRecipient) {
 
 func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 	f := newQueryFixture(t)
-	ctx := accountCtx(5)
+	ctx := accountCtx(idfixture.Account(5))
 	list, err := f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -345,7 +346,7 @@ func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 
 func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 	f := newQueryFixture(t)
-	ctx := accountCtx(5)
+	ctx := accountCtx(idfixture.Account(5))
 	id := f.m.page.Orders[0].ID
 	f.m.detail.ID = id
 	f.m.refunds = map[uuid.UUID][]modordering.OrderRefund{id: {
@@ -380,7 +381,7 @@ func TestEveryOrderReadCarriesTheRefundState(t *testing.T) {
 
 func TestSellerListCarriesThePaymentTimeOnlyForPaidOrders(t *testing.T) {
 	f := newQueryFixture(t)
-	ctx := accountCtx(5)
+	ctx := accountCtx(idfixture.Account(5))
 	listed := func() *timestamppb.Timestamp {
 		t.Helper()
 		res, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", ctx), connect.NewRequest(&pb.ListSellerOrdersRequest{}))
@@ -402,7 +403,7 @@ func TestSellerListCarriesThePaymentTimeOnlyForPaidOrders(t *testing.T) {
 
 func TestSellerListRejectsBadFiltersAndPassesGoodOnes(t *testing.T) {
 	f := newQueryFixture(t)
-	ctx := accountCtx(5)
+	ctx := accountCtx(idfixture.Account(5))
 	long := make([]rune, 101)
 	for i := range long {
 		long[i] = 'a'
@@ -422,7 +423,7 @@ func TestSellerListRejectsBadFiltersAndPassesGoodOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireUnmasked(t, res.Msg.GetOrders()[0].GetRecipient())
-	if f.m.filter.BuyerID != 50 || f.m.filter.Keyword != "tea" || !f.m.filter.MatchRecipient || f.acting.asked != seller.CapOrderFulfill || !slices.Equal(f.m.storeAsked, []int64{700}) {
+	if f.m.filter.BuyerID != idfixture.Buyer(50) || f.m.filter.Keyword != "tea" || !f.m.filter.MatchRecipient || f.acting.asked != seller.CapOrderFulfill || !slices.Equal(f.m.storeAsked, []int64{700}) {
 		t.Fatalf("filter = %+v, asked %v for stores %v", f.m.filter, f.acting.asked, f.m.storeAsked)
 	}
 	if len(f.delegated.calls) != 0 {
@@ -524,11 +525,11 @@ func TestAdminOrderDetailMasksTheNameAndOmitsTheBuyerNote(t *testing.T) {
 
 func TestOwnerAndBuyerDetailsKeepTheBuyerNote(t *testing.T) {
 	f := newQueryFixture(t)
-	owner, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(5)), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
+	owner, err := f.app.GetSellerOrder(accessCtx("GetSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetSellerOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	buyer, err := f.app.GetOrder(accessCtx("GetOrder", accountCtx(5)), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
+	buyer, err := f.app.GetOrder(accessCtx("GetOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -575,7 +576,7 @@ func newAdminFixture(t *testing.T, reads *fakeReads, payments *fakeAdminPayments
 }
 
 func adminCtx() context.Context {
-	return rpc.WithPrincipal(accountCtx(5), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	return rpc.WithPrincipal(accountCtx(idfixture.Account(5)), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
 }
 
 func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
@@ -587,7 +588,7 @@ func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testin
 			OrderNo: "O1", Reason: adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_DELIVERY_DISPUTE, CaseReference: "HK-2026-1",
 		})
 	}
-	if _, err := h.RevealRecipientContact(accessCtx("RevealRecipientContact", accountCtx(5)), req()); err == nil || len(reads.revealed) != 0 {
+	if _, err := h.RevealRecipientContact(accessCtx("RevealRecipientContact", accountCtx(idfixture.Account(5))), req()); err == nil || len(reads.revealed) != 0 {
 		t.Fatalf("account reveal = %v, %v", err, reads.revealed)
 	}
 	res, err := h.RevealRecipientContact(accessCtx("RevealRecipientContact", adminCtx()), req())
@@ -599,7 +600,7 @@ func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testin
 	if res.Msg.GetBuyerNote() != sampleBuyerNote || !slices.Equal(reads.grounds, []modordering.RevealGrounds{want}) {
 		t.Fatalf("note = %q, grounds = %+v", res.Msg.GetBuyerNote(), reads.grounds)
 	}
-	if len(reads.revealed) != 1 || reads.revealed[0].AdminID != 1 {
+	if len(reads.revealed) != 1 || reads.revealed[0].AdminID != idfixture.Admin(1) {
 		t.Fatalf("revealed by %+v", reads.revealed)
 	}
 	reads.revealErr = errors.New("audit down")
@@ -679,7 +680,7 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 	if _, err := h.RevealReturnDetails(adminCtx(), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_UNSPECIFIED)); apperr.KindOf(err) != apperr.KindInvalidInput || len(reads.revealed) != 0 {
 		t.Fatalf("a reveal without a reason = %v, %v", err, reads.revealed)
 	}
-	if _, err := h.RevealReturnDetails(accountCtx(5), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST)); err == nil || len(reads.revealed) != 0 {
+	if _, err := h.RevealReturnDetails(accountCtx(idfixture.Account(5)), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST)); err == nil || len(reads.revealed) != 0 {
 		t.Fatalf("an account revealed: %v", err)
 	}
 	revealed, err := h.RevealReturnDetails(adminCtx(), req(adminpb.RecipientRevealReason_RECIPIENT_REVEAL_REASON_LEGAL_REQUEST))
@@ -688,7 +689,7 @@ func TestAdminAfterSaleDetailsStayMaskedUntilRevealed(t *testing.T) {
 	}
 	urls := revealed.Msg.GetEvidence()
 	if revealed.Msg.GetReturnAddress().GetReceiverPhone() != o.Recipient.Phone || len(urls) != 2 ||
-		urls[0].GetUrl() != "/api/files/admin/ordering/after_sale_evidence/"+claim.String() || len(reads.revealed) != 1 || reads.revealed[0].AdminID != 1 {
+		urls[0].GetUrl() != "/api/files/admin/ordering/after_sale_evidence/"+claim.String() || len(reads.revealed) != 1 || reads.revealed[0].AdminID != idfixture.Admin(1) {
 		t.Fatalf("revealed = %v by %+v", revealed.Msg, reads.revealed)
 	}
 	if revealed.Msg.GetReturnLabelUrl() != "" {
@@ -750,7 +751,7 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := rpc.WithPrincipal(accountCtx(5), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	ctx := rpc.WithPrincipal(accountCtx(idfixture.Account(5)), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
 	res, err := h.GetOrder(accessCtx("GetOrder", ctx), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
@@ -765,10 +766,10 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 	if _, err := h.SearchOrders(ctx, connect.NewRequest(&adminpb.SearchOrdersRequest{StoreId: "700", BuyerId: "50", OrderNo: "O1"})); err != nil {
 		t.Fatal(err)
 	}
-	if reads.search.StoreID != 700 || reads.search.BuyerID != 50 || reads.search.OrderNo != "O1" {
+	if reads.search.StoreID != idfixture.Store(700) || reads.search.BuyerID != idfixture.Buyer(50) || reads.search.OrderNo != "O1" {
 		t.Fatalf("search = %+v", reads.search)
 	}
-	if _, err := h.SearchOrders(accountCtx(5), connect.NewRequest(&adminpb.SearchOrdersRequest{})); err == nil {
+	if _, err := h.SearchOrders(accountCtx(idfixture.Account(5)), connect.NewRequest(&adminpb.SearchOrdersRequest{})); err == nil {
 		t.Fatal("an account must not search all orders")
 	}
 }
@@ -785,7 +786,7 @@ func TestWaiveOrderRefundPassesTheRefundReasonAndCallingAdmin(t *testing.T) {
 	if _, err := h.WaiveOrderRefund(ctx, connect.NewRequest(&adminpb.WaiveOrderRefundRequest{RefundId: id.String(), Reason: "退貨原因不成立"})); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.waived) != 1 || m.waived[0].actor.AdminID != 77 || m.waived[0].id != id || m.waived[0].reason != "退貨原因不成立" {
+	if len(m.waived) != 1 || m.waived[0].actor.AdminID != idfixture.Admin(77) || m.waived[0].id != id || m.waived[0].reason != "退貨原因不成立" {
 		t.Fatalf("waived = %+v", m.waived)
 	}
 	_, err := h.WaiveOrderRefund(ctx, connect.NewRequest(&adminpb.WaiveOrderRefundRequest{RefundId: "1", Reason: "r"}))

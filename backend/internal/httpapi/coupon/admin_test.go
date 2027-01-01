@@ -27,9 +27,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const callerAdmin = int64(77)
+var callerAdmin = idfixture.Admin(77)
 
 type fakeAdminModule struct {
 	err    error
@@ -252,7 +253,7 @@ func TestAdminGetSellerQuotaReturnsTheRequestedStoreQuota(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetMaxActiveCampaigns() != 13 || r.module.quotaStore != 502 {
+	if res.Msg.GetMaxActiveCampaigns() != 13 || r.module.quotaStore != idfixture.Store(502) {
 		t.Fatalf("配額 = %d、店家 = %d，預期 13、502", res.Msg.GetMaxActiveCampaigns(), r.module.quotaStore)
 	}
 }
@@ -306,10 +307,10 @@ func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
 	if !slices.Equal(r.module.issueIn.BuyerIDs, []int64{9, 10}) || r.module.issueIn.CampaignID != campID {
 		t.Errorf("發放的輸入 = %+v", r.module.issueIn)
 	}
-	if r.module.endIn.CampaignID != campID || r.module.endIn.AdminID != 0 || r.module.endIn.StoreID != 0 {
+	if r.module.endIn.CampaignID != campID || r.module.endIn.AdminID != idfixture.Admin(0) || r.module.endIn.StoreID != idfixture.Store(0) {
 		t.Errorf("結束的輸入 = %+v：身分與店家範圍由模組依 actor 填，請求不帶", r.module.endIn)
 	}
-	if r.module.quotaStore != 11 || r.module.quotaMax != 8 {
+	if r.module.quotaStore != idfixture.Store(11) || r.module.quotaMax != 8 {
 		t.Errorf("配額 = %d/%d，預期 11/8", r.module.quotaStore, r.module.quotaMax)
 	}
 }
@@ -425,7 +426,7 @@ func TestAdminCreateCampaignRejectsBadInputWithoutCallingTheModule(t *testing.T)
 		t.Fatal(err)
 	}
 	got := r.module.createIn
-	if got.StoreID != 0 || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []int64{9}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
+	if got.StoreID != idfixture.Store(0) || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []int64{9}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
 		t.Fatalf("交給模組的輸入 = %+v", got)
 	}
 }
@@ -502,7 +503,7 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r.module.listIn; got.Status != coupon.StatusEnded || !got.PlatformOnly || got.StoreID != 0 || got.Size != 2 {
+	if got := r.module.listIn; got.Status != coupon.StatusEnded || !got.PlatformOnly || got.StoreID != idfixture.Store(0) || got.Size != 2 {
 		t.Fatalf("交給模組的篩選 = %+v", got)
 	}
 	cs := res.Msg.GetCampaigns()
@@ -521,7 +522,7 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 	if _, err = r.client.ListCampaigns(ctx, connect.NewRequest(&adminpb.ListCampaignsRequest{Issuer: storeFilter})); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.module.listIn; got.PlatformOnly || got.StoreID != 11 || got.Status != "" {
+	if got := r.module.listIn; got.PlatformOnly || got.StoreID != idfixture.Store(11) || got.Status != "" {
 		t.Fatalf("店家篩選交給模組的條件 = %+v", got)
 	}
 	if _, err = r.client.ListCampaigns(ctx, connect.NewRequest(&adminpb.ListCampaignsRequest{PageSize: 2, Status: &ended, Issuer: platform, PageToken: token})); err != nil {
@@ -614,7 +615,7 @@ func TestAdminGetCampaignShowsIssuedLimitStatusAndCounts(t *testing.T) {
 	limit := int32(10)
 	c.TotalLimit, c.IssuedCount, c.Status, c.TargetType = &limit, 4, coupon.StatusActive, coupon.TargetDesignated
 	r.module.detail = coupon.CampaignDetail{
-		SellerCampaign: coupon.SellerCampaign{Campaign: c}, TargetBuyers: []int64{9, 10}, Available: 1, Locked: 2, Redeemed: 3, Voided: 4,
+		SellerCampaign: coupon.SellerCampaign{Campaign: c}, TargetBuyers: []int64{idfixture.Buyer(9), idfixture.Buyer(10)}, Available: 1, Locked: 2, Redeemed: 3, Voided: 4,
 	}
 	res, err := r.client.GetCampaign(context.Background(), connect.NewRequest(&adminpb.GetCampaignRequest{CampaignId: campaignIDString()}))
 	if err != nil {
@@ -637,7 +638,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	locked, redeemed, voided := now.Add(time.Minute), now.Add(2*time.Minute), now.Add(3*time.Minute)
 	v := coupon.Voucher{
-		ID: voucherA, CampaignID: campID, BuyerID: 9, Origin: coupon.OriginGrant, Status: coupon.VoucherLocked, OrderNos: []string{"ORD-1", "ORD-2"},
+		ID: voucherA, CampaignID: campID, BuyerID: idfixture.Buyer(9), Origin: coupon.OriginGrant, Status: coupon.VoucherLocked, OrderNos: []string{"ORD-1", "ORD-2"},
 		LockedAt: &locked, RedeemedAt: &redeemed, VoidedAt: &voided, CreatedAt: now,
 	}
 	r.module.page = coupon.VoucherPage{Vouchers: []coupon.VoucherView{{Voucher: v, Campaign: campaign(), Expired: true}}, Next: &coupon.Cursor{At: now, ID: voucherA}}
@@ -648,7 +649,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r.module.vouchersIn; got.BuyerID != 9 || got.Size != 5 || got.Checkout != nil ||
+	if got := r.module.vouchersIn; got.BuyerID != idfixture.Buyer(9) || got.Size != 5 || got.Checkout != nil ||
 		!slices.Equal(got.Statuses, []coupon.VoucherStatus{coupon.VoucherAvailable, coupon.VoucherLocked}) {
 		t.Fatalf("交給模組的輸入 = %+v", got)
 	}
@@ -663,7 +664,7 @@ func TestAdminListBuyerVouchersMapsEveryVoucherField(t *testing.T) {
 		!g.GetVoidedTime().AsTime().Equal(voided) || !g.GetCreateTime().AsTime().Equal(now) {
 		t.Fatalf("券 = %+v", g)
 	}
-	plain, err := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: 9, Status: coupon.VoucherAvailable, Origin: coupon.OriginClaim, CreatedAt: now}, Campaign: campaign()}, nil)
+	plain, err := toAdminVoucher(coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA, BuyerID: idfixture.Buyer(9), Status: coupon.VoucherAvailable, Origin: coupon.OriginClaim, CreatedAt: now}, Campaign: campaign()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

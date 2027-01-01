@@ -19,6 +19,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -351,7 +352,7 @@ func TestAdminStoreStats(t *testing.T) {
 	_, _, toApprove := f.submitted(t)
 	must(t, approve(f, toApprove))
 	_, _, toReject := f.submitted(t)
-	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: toReject.ID, ExpectedVersion: toReject.Version, AdminID: 9, Issues: anIssue(), Reason: "照片不清楚"})
+	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: toReject.ID, ExpectedVersion: toReject.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "照片不清楚"})
 	must(t, err)
 	accountDraft, _ := f.open(t)
 	f.savedDraft(t, kycDraft(accountDraft))
@@ -396,10 +397,10 @@ func TestStoreKYC(t *testing.T) {
 	if _, ok, err := f.module.StoreKYC(ctx, submittedStore.StoreID); err != nil || ok {
 		t.Fatalf("cancelled: ok=%v err=%v", ok, err)
 	}
-	if _, _, err := f.module.StoreKYC(ctx, 987654); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, _, err := f.module.StoreKYC(ctx, idfixture.Store(987654)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("missing store: %v", err)
 	}
-	if _, _, err := f.module.StoreKYC(ctx, 0); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, _, err := f.module.StoreKYC(ctx, idfixture.Store(0)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("zero store: %v", err)
 	}
 }
@@ -556,13 +557,13 @@ func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
 		t.Fatalf("the closed store keeps its closure: %+v", got[1])
 	}
 
-	if _, err := f.module.StoresByIDs(ctx, []int64{a.StoreID, 999999999}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.StoresByIDs(ctx, []int64{a.StoreID, idfixture.Store(999999999)}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("a missing id fails the whole batch: %v", err)
 	}
 	if out, err := f.module.StoresByIDs(ctx, nil); err != nil || len(out) != 0 {
 		t.Fatalf("empty input: %v %v", out, err)
 	}
-	if _, err := f.module.StoresByIDs(ctx, []int64{0}); err == nil {
+	if _, err := f.module.StoresByIDs(ctx, []int64{idfixture.Store(0)}); err == nil {
 		t.Fatal("a non-positive id is rejected")
 	}
 }
@@ -576,7 +577,7 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 		t.Fatal(err)
 	}
 	audit := adminaudit.New(f.db, time.Now)
-	actor := adminaudit.Actor{AdminID: 9, Action: "reveal"}
+	actor := adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "reveal"}
 	grounds := reveal.ContactGrounds{Reason: reveal.ContactReasonReviewFollowUp}
 	records := func() []adminaudit.Record {
 		t.Helper()
@@ -595,7 +596,7 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 		t.Fatalf("revealed = %+v", got)
 	}
 	logged := records()
-	if len(logged) != 1 || logged[0].TargetID != strconv.FormatInt(opened.StoreID, 10) || logged[0].AdminID != 9 {
+	if len(logged) != 1 || logged[0].TargetID != strconv.FormatInt(opened.StoreID, 10) || logged[0].AdminID != idfixture.Admin(9) {
 		t.Fatalf("records = %+v", logged)
 	}
 	for _, private := range []string{"王小明", "0912345678", "0222334455"} {
@@ -607,7 +608,7 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 	if err == nil || failed.ContactName != nil {
 		t.Fatalf("unrecorded reveal = %+v, %v", failed, err)
 	}
-	_, err = f.module.AdminRevealContact(ctx, actor, opened.StoreID+999, grounds)
+	_, err = f.module.AdminRevealContact(ctx, actor, opened.StoreID+idfixture.Store(999), grounds)
 	if apperr.KindOf(err) != apperr.KindNotFound || len(records()) != 1 {
 		t.Fatalf("missing store = %v, records %v", err, records())
 	}

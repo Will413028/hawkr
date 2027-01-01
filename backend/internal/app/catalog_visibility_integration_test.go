@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -119,7 +120,7 @@ func (f *visibilityFixture) authorityOrder(storeID, accountID int64, products []
 		ids[i] = id.String()
 	}
 	result, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
-		AdminID: 7, Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: uuid.NewV7().String(), ReceivedAt: f.now, Kind: kind, Summary: "商品資料調取",
+		AdminID: idfixture.Admin(7), Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: uuid.NewV7().String(), ReceivedAt: f.now, Kind: kind, Summary: "商品資料調取",
 		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: ids}},
 	})
 	if err != nil {
@@ -223,7 +224,7 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 func (f *visibilityFixture) extendOrder(order moderation.AdminAuthorityOrder) moderation.AdminAuthorityOrder {
 	f.t.Helper()
 	updated, err := f.moderation.ExtendAuthorityOrderHold(context.Background(), moderation.ExtendAuthorityOrderHoldInput{
-		ID: order.ID, AdminID: 7, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
+		ID: order.ID, AdminID: idfixture.Admin(7), Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -278,7 +279,7 @@ func TestExtendingAnOrderWaitsForTheSweepHoldingTheSnapshot(t *testing.T) {
 	done := make(chan result, 1)
 	go func() {
 		updated, err := f.moderation.ExtendAuthorityOrderHold(ctx, moderation.ExtendAuthorityOrderHoldInput{
-			ID: order.ID, AdminID: 7, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
+			ID: order.ID, AdminID: idfixture.Admin(7), Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
 		})
 		done <- result{updated, err}
 	}()
@@ -312,7 +313,7 @@ func TestHoldExtendsWithAuthorityHoldUntil(t *testing.T) {
 	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
 	until := f.now.Add(5000 * time.Hour)
 	updated, err := f.moderation.ExtendAuthorityOrderHold(context.Background(), moderation.ExtendAuthorityOrderHoldInput{
-		ID: order.ID, AdminID: 7, Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: until, Reason: "訴訟尚未結束",
+		ID: order.ID, AdminID: idfixture.Admin(7), Action: "/test/ExtendAuthorityOrderHold", ExpectedVersion: order.Version, HoldUntil: until, Reason: "訴訟尚未結束",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -332,7 +333,7 @@ func TestCompletingProviderOrderExtendsHold(t *testing.T) {
 	f.now = f.now.Add(time.Hour)
 	notifiedAt := f.now
 	updated, err := f.moderation.CompleteAuthorityOrder(context.Background(), moderation.CompleteAuthorityOrderInput{
-		ID: order.ID, AdminID: 7, Action: "/test/CompleteAuthorityOrder", ExpectedVersion: order.Version, ResolutionSummary: "已回覆",
+		ID: order.ID, AdminID: idfixture.Admin(7), Action: "/test/CompleteAuthorityOrder", ExpectedVersion: order.Version, ResolutionSummary: "已回覆",
 		ProvideTime: &f.now, TargetNotices: []moderation.TargetNoticeInput{{Position: 0, Notice: moderation.AuthorityNoticeInput{Kind: moderation.AuthorityNoticeNotified, NotifiedAt: &notifiedAt}}},
 	})
 	if err != nil {
@@ -351,7 +352,7 @@ func TestRevokedAuthorityOrderReleasesHold(t *testing.T) {
 	p := f.productWithoutImages(storeID, accountID)
 	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
 	if _, err := f.moderation.RevokeAuthorityOrder(context.Background(), moderation.RevokeAuthorityOrderInput{
-		ID: order.ID, AdminID: 7, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: order.Version, Reason: "登記錯誤",
+		ID: order.ID, AdminID: idfixture.Admin(7), Action: "/test/RevokeAuthorityOrder", ExpectedVersion: order.Version, Reason: "登記錯誤",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +369,7 @@ func TestUnknownProductInTargetsFailsRegistration(t *testing.T) {
 	id := uuid.NewV7()
 	documentNo := uuid.NewV7().String()
 	_, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
-		AdminID: 7, Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
+		AdminID: idfixture.Admin(7), Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
 		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: []string{id.String()}}},
 	})
 	requireAuthorityTargetProductError(t, err, id)
@@ -386,7 +387,7 @@ func TestAccountAuthorityTargetRejectsProductFromDifferentAccount(t *testing.T) 
 	p := f.productWithoutImages(foreignStoreID, foreignAccountID)
 	documentNo := uuid.NewV7().String()
 	_, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
-		AdminID: 7, Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
+		AdminID: idfixture.Admin(7), Action: "/test/CreateAuthorityOrder", Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
 		Targets: []moderation.AuthorityTargetInput{{AccountID: targetAccountID, ProductIDs: []string{p.ID.String()}}},
 	})
 	requireAuthorityTargetProductError(t, err, p.ID)
@@ -487,7 +488,7 @@ func (f *visibilityFixture) suspend(storeID int64) moderation.Measure {
 	f.t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
 	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險", Note: "內部紀錄", ReviewBy: &review,
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險", Note: "內部紀錄", ReviewBy: &review,
 		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
@@ -499,7 +500,7 @@ func (f *visibilityFixture) suspend(storeID int64) moderation.Measure {
 func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) moderation.Measure {
 	f.t.Helper()
 	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
 		Takedown: &moderation.ContentTakedown{Contents: withImages(f.moderation, []moderation.TakedownContent{{
 			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
@@ -526,7 +527,7 @@ func (f *visibilityFixture) revoke(m moderation.Measure) {
 		correction.Reason = moderation.CorrectionNoViolation
 	}
 	if _, err := f.moderation.RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{Action: "test",
-		MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection, Correction: correction,
+		MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: moderation.RevokeAdminCorrection, Correction: correction,
 	}); err != nil {
 		f.t.Fatal(err)
 	}
@@ -835,7 +836,7 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	storeB, accountB := f.store()
 	p := f.product(storeB, accountB, catalog.StatusActive, 5)
 	_, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeA, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: storeA, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: withImages(f.moderation, []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}})},
 	})

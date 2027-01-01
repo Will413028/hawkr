@@ -16,6 +16,7 @@ import (
 	sellermod "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -49,7 +50,7 @@ func TestChatReportFromTheBuyerSideUsesTheBuyerIdentity(t *testing.T) {
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.in) != 1 || r.in[0].ReporterBuyerID != callerBuyer || r.in[0].ReporterStoreID != 0 {
+	if len(r.in) != 1 || r.in[0].ReporterBuyerID != callerBuyer || r.in[0].ReporterStoreID != idfixture.Store(0) {
 		t.Fatalf("買家方的檢舉人：%+v", r.in)
 	}
 }
@@ -60,7 +61,7 @@ func TestChatReportFromTheStoreSideUsesTheCurrentStoreNotTheBuyer(t *testing.T) 
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.in) != 1 || r.in[0].ReporterStoreID != callerStore || r.in[0].ReporterBuyerID != 0 {
+	if len(r.in) != 1 || r.in[0].ReporterStoreID != callerStore || r.in[0].ReporterBuyerID != idfixture.Buyer(0) {
 		t.Fatalf("店家方的檢舉人：%+v", r.in)
 	}
 	if r.in[0].Target != (moderation.Target{Kind: moderation.TargetChatMessage, ContentID: id}) {
@@ -138,7 +139,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.gotStore != callerStore || r.gotSize != 5 || r.gotBuyer != 0 {
+	if r.gotStore != callerStore || r.gotSize != 5 || r.gotBuyer != idfixture.Buyer(0) {
 		t.Fatalf("要以呼叫者此刻的店讀：store=%d size=%d buyer=%d", r.gotStore, r.gotSize, r.gotBuyer)
 	}
 	got := resp.Msg.GetReports()
@@ -165,7 +166,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 func TestListMyStoreReportsWithoutAStoreIsNotFound(t *testing.T) {
 	r := &fakeReports{}
 	e := newEnvIdentities(t, r, &fakeStores{}, identities{})
-	if _, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{})); connect.CodeOf(err) != connect.CodeNotFound || r.gotStore != 0 {
+	if _, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{})); connect.CodeOf(err) != connect.CodeNotFound || r.gotStore != idfixture.Store(0) {
 		t.Fatalf("沒有店：%v store=%d", err, r.gotStore)
 	}
 }

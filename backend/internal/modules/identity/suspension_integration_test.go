@@ -12,6 +12,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) suspendedAt(t *testing.T, id int64) bool {
@@ -166,7 +167,7 @@ func TestSuspendingTheSameMeasureAgainKeepsOneRecord(t *testing.T) {
 	if len(f.suspended) != 1 {
 		t.Fatalf("AccountSuspended 事件 %d 個，預期 1", len(f.suspended))
 	}
-	wantKind(t, f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: 999, At: f.now}), apperr.KindNotFound)
+	wantKind(t, f.m.SuspendAccount(ctx, SuspendInput{MeasureID: uuid.New(), AccountID: idfixture.Account(999), At: f.now}), apperr.KindNotFound)
 }
 
 func TestFailedRecordWriteLeavesTheAccountNotSuspended(t *testing.T) {

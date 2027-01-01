@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -347,7 +348,7 @@ func TestRetentionFollowsTheLatestAppealDeadlineAmongAllTerminations(t *testing.
 		t.Fatal("非關店那筆的申訴待處理：legal hold 暫停清理")
 	}
 	cur := f.measureOf(t, second.ID)
-	_, err := decideMeasureAppeal(context.Background(), f.module, second.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "維持"})
+	_, err := decideMeasureAppeal(context.Background(), f.module, second.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(9), ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "維持"})
 	must(t, err)
 	if purge() != 1 || !f.purged(t, s.StoreID) {
 		t.Fatal("裁定之後、最晚的申覆期限已過：清理")

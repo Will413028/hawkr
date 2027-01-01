@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestPreviewPriceComputesTheTotalAndWritesNothing(t *testing.T) {
@@ -63,7 +64,7 @@ func TestPreviewPriceBranches(t *testing.T) {
 	_, err = f.service().PreviewPrice(ctx, both)
 	wantInvalid(t, err, "UpperBoundAmount")
 
-	other := f.sibling(buyer + 1)
+	other := f.sibling(buyer + idfixture.Buyer(1))
 	foreign := f.priceIn()
 	foreign.RequestID, foreign.ExpectedRevisionID = other.request, other.revision
 	_, err = f.service().PreviewPrice(ctx, foreign)

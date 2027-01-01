@@ -37,6 +37,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -135,7 +136,7 @@ var testPush = registry.Define(registry.Definition[pushParams]{
 	Text: func(l uitext.Locale, _ pushParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: pushParams{AccountID: 1, EventID: "e"},
+	Example: pushParams{AccountID: idfixture.Account(1), EventID: "e"},
 })
 
 const testImageKey = "public/product/p1/a.jpg"
@@ -151,7 +152,7 @@ var testPushImage = registry.Define(registry.Definition[pushParams]{
 	Text: func(l uitext.Locale, _ pushParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: pushParams{AccountID: 1, EventID: "e"},
+	Example: pushParams{AccountID: idfixture.Account(1), EventID: "e"},
 })
 
 var testLike = registry.Define(registry.Definition[likeParams]{
@@ -172,7 +173,7 @@ var testLike = registry.Define(registry.Definition[likeParams]{
 	Text: func(l uitext.Locale, _ likeParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: likeParams{AccountID: 1, EventID: "e", PostID: "p", ActorID: 2},
+	Example: likeParams{AccountID: idfixture.Account(1), EventID: "e", PostID: "p", ActorID: 2},
 })
 
 var testTwin = registry.Define(registry.Definition[likeParams]{
@@ -188,7 +189,7 @@ var testTwin = registry.Define(registry.Definition[likeParams]{
 	Text: func(l uitext.Locale, _ likeParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: likeParams{AccountID: 1, EventID: "e", PostID: "p", ActorID: 2},
+	Example: likeParams{AccountID: idfixture.Account(1), EventID: "e", PostID: "p", ActorID: 2},
 })
 
 type storeNoteParams struct {
@@ -209,7 +210,7 @@ var testStoreNote = registry.Define(registry.Definition[storeNoteParams]{
 	Text: func(l uitext.Locale, _ storeNoteParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: storeNoteParams{AccountID: 1, StoreID: 1, EventID: "e"},
+	Example: storeNoteParams{AccountID: idfixture.Account(1), StoreID: idfixture.Store(1), EventID: "e"},
 })
 
 var testStorePushOnly = registry.Define(registry.Definition[storeNoteParams]{
@@ -224,7 +225,7 @@ var testStorePushOnly = registry.Define(registry.Definition[storeNoteParams]{
 	Text: func(l uitext.Locale, _ storeNoteParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: storeNoteParams{AccountID: 1, StoreID: 1, EventID: "e"},
+	Example: storeNoteParams{AccountID: idfixture.Account(1), StoreID: idfixture.Store(1), EventID: "e"},
 })
 
 var testSuppressionKeys = SuppressionKeys{Current: []byte("test-suppression-key-current-0000000"), Previous: []byte("test-suppression-key-previous-000000")}
@@ -269,13 +270,15 @@ func (f *fakeStores) RequireNotRetired(ctx context.Context, storeID int64) error
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if storeID <= 0 || f.retired[storeID] {
+	if storeID <= idfixture.Store(0) || f.retired[storeID] {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "store retired")
 	}
 	return nil
 }
 
-func fakeStoreAccount(_ context.Context, storeID int64) (int64, error) { return storeID + 7000000, nil }
+func fakeStoreAccount(_ context.Context, storeID int64) (int64, error) {
+	return storeID + idfixture.Store(7000000), nil
+}
 
 func (f *fakeStores) retire(storeID int64) {
 	f.mu.Lock()
@@ -432,7 +435,7 @@ func (f *fixture) inboxCount(t *testing.T, account int64) int {
 }
 
 func buyerMeasureCreated(account int64, id uuid.UUID, kind moderation.BuyerMeasureKind) moderation.BuyerMeasureCreated {
-	return moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: 1, AccountID: account, Kind: kind, Category: policy.Spam}
+	return moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: idfixture.Buyer(1), AccountID: account, Kind: kind, Category: policy.Spam}
 }
 
 func suspended(account int64, id uuid.UUID) moderation.BuyerMeasureCreated {
@@ -489,8 +492,8 @@ func TestBuyerMeasureEventsReachOnlyTheBuyerAudience(t *testing.T) {
 	acct := f.newAccount(t)
 	id := uuid.NewV7()
 	f.publish(t, buyerMeasureCreated(acct, id, moderation.BuyerRestriction))
-	f.publish(t, moderation.BuyerMeasureRevised{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: 1, AccountID: acct, Kind: moderation.BuyerRestriction, Revision: 2})
-	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: 1, AccountID: acct, Kind: moderation.BuyerRestriction, Cause: moderation.BuyerMeasureRevokedEnd})
+	f.publish(t, moderation.BuyerMeasureRevised{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.BuyerRestriction, Revision: 2})
+	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.BuyerRestriction, Cause: moderation.BuyerMeasureRevokedEnd})
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items`); n != 0 {
 		t.Fatalf("訂閱者在事件的 transaction 內只排意圖，卻寫了 %d 列收件匣", n)
 	}
@@ -505,7 +508,7 @@ func TestBuyerMeasureEventsReachOnlyTheBuyerAudience(t *testing.T) {
 func TestAccountDeletionEndingAMeasureNotifiesNobody(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: uuid.NewV7(), BuyerID: 1, AccountID: acct, Kind: moderation.AccountSuspension, Cause: moderation.BuyerMeasureAccountClosed})
+	f.publish(t, moderation.BuyerMeasureEnded{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: uuid.NewV7(), BuyerID: idfixture.Buyer(1), AccountID: acct, Kind: moderation.AccountSuspension, Cause: moderation.BuyerMeasureAccountClosed})
 	if n := f.count(t, `SELECT count(*) FROM notification.intents`); n != 0 {
 		t.Fatalf("刪帳號造成的結束寫了 %d 個意圖", n)
 	}

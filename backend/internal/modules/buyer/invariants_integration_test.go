@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
@@ -150,8 +151,8 @@ func TestLongSuggestedNicknameAndClosedPrincipals(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	must(t, fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 1, Name: strings.Repeat("名", 101)}))
-	buyer, err := fixture.module.Profile(ctx, 1)
+	must(t, fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(1), Name: strings.Repeat("名", 101)}))
+	buyer, err := fixture.module.Profile(ctx, idfixture.Account(1))
 	must(t, err)
 	if buyer.DisplayName != strings.Repeat("名", 100) {
 		t.Fatal("nickname was not truncated at the rune limit")

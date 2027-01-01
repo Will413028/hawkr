@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type orders struct {
@@ -34,7 +35,7 @@ func service(o *orders) *Service {
 }
 
 func valid() model.SubmitInput {
-	return model.SubmitInput{BuyerID: 11, OrderNo: "N1", OrderItemID: uuid.UUID{15: 5}, Rating: 5, Content: "很好喝"}
+	return model.SubmitInput{BuyerID: idfixture.Buyer(11), OrderNo: "N1", OrderItemID: uuid.UUID{15: 5}, Rating: 5, Content: "很好喝"}
 }
 
 func TestSubmitCountsRunesNotBytes(t *testing.T) {
@@ -96,7 +97,7 @@ func TestSubmitSeparatesOrderNotFoundFromUnavailable(t *testing.T) {
 
 func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	completed := now.Add(-time.Hour)
-	order := model.OrderForReview{OrderNo: "N1", BuyerID: 99, StoreID: 22, Status: model.OrderStatusCompleted, CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
+	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(99), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: completed, Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
 
 	_, absent := service(&orders{err: model.ErrOrderNotFound}).Submit(context.Background(), valid())
 
@@ -116,7 +117,7 @@ func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	}
 
 	own := order
-	own.BuyerID = 11
+	own.BuyerID = idfixture.Buyer(11)
 	own.Status = "SHIPPED"
 	_, err = service(&orders{order: own}).Submit(context.Background(), valid())
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonOrderNotReviewable {
@@ -125,7 +126,7 @@ func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 }
 
 func TestSubmitRefusesAFullyRefundedOrder(t *testing.T) {
-	order := model.OrderForReview{OrderNo: "N1", BuyerID: 11, StoreID: 22, Status: model.OrderStatusCompleted, CompletedAt: now.Add(-time.Hour), FullyRefunded: true,
+	order := model.OrderForReview{OrderNo: "N1", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(22), Status: model.OrderStatusCompleted, CompletedAt: now.Add(-time.Hour), FullyRefunded: true,
 		Items: []model.OrderItem{{OrderItemID: uuid.UUID{15: 5}, ProductID: uuid.UUID{15: 7}, SkuName: "紅茶", Price: 100}}}
 	_, err := service(&orders{order: order}).Submit(context.Background(), valid())
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonOrderNotReviewable {

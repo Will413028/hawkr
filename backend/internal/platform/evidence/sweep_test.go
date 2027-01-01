@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type registry struct {
@@ -100,7 +101,7 @@ func TestPlaceStopsWhenTheLockOrThePlacementCheckFails(t *testing.T) {
 func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	own, party, free := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	var released []uuid.UUID
-	holds := registry{heldIDs: []uuid.UUID{own}, accounts: []int64{1007}, released: &released}
+	holds := registry{heldIDs: []uuid.UUID{own}, accounts: []int64{idfixture.Account(1007)}, released: &released}
 	var deleted []uuid.UUID
 	sweeper := evidence.Retention[string]{
 		Registry: holds, Owner: "social", Now: time.Now,
@@ -120,7 +121,7 @@ func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	}
 
 	n, err := sweeper.SweepInTx(t.Context(), func(context.Context, time.Time, uuid.UUID, int32) ([]evidence.Row, error) {
-		return []evidence.Row{{ID: own}, {ID: party, Buyers: []int64{7}}, {ID: free, Buyers: []int64{8}}}, nil
+		return []evidence.Row{{ID: own}, {ID: party, Buyers: []int64{idfixture.Buyer(7)}}, {ID: free, Buyers: []int64{idfixture.Buyer(8)}}}, nil
 	})
 
 	if err != nil || n != 1 || !slices.Equal(deleted, []uuid.UUID{free}) {

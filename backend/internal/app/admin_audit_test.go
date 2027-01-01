@@ -10,13 +10,14 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestParseAdminAudit(t *testing.T) {
 	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	until := time.Date(2026, 11, 15, 8, 30, 0, 0, time.UTC)
 	f, err := parseAdminAudit([]string{"-admin", "7", "-action", "/svc/A", "-target-type", "payment_account", "-target-id", "11", "-since", "2026-11-01", "-until", "2026-11-15T08:30:00Z", "-limit", "5"})
-	want := adminaudit.Filter{AdminID: 7, Action: "/svc/A", TargetType: "payment_account", TargetID: "11", Since: since, Until: until, Limit: 5}
+	want := adminaudit.Filter{AdminID: idfixture.Admin(7), Action: "/svc/A", TargetType: "payment_account", TargetID: "11", Since: since, Until: until, Limit: 5}
 	if err != nil || f != want {
 		t.Fatalf("f=%+v err=%v，預期 %+v", f, err, want)
 	}
@@ -49,9 +50,9 @@ func (l *fakeLister) List(_ context.Context, f adminaudit.Filter) ([]adminaudit.
 }
 
 func TestPrintAdminAuditListsOneLinePerRecordAndPassesTheFilter(t *testing.T) {
-	l := &fakeLister{recs: []adminaudit.Record{{ID: uuid.MustParse("00000000-0000-7000-8000-000000000003"), OccurredAt: time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC), AdminID: 7, Action: "/svc/A", TargetType: "payment_account", TargetID: "11", Detail: json.RawMessage(`{"outcome":"requested"}`)}}}
+	l := &fakeLister{recs: []adminaudit.Record{{ID: uuid.MustParse("00000000-0000-7000-8000-000000000003"), OccurredAt: time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC), AdminID: idfixture.Admin(7), Action: "/svc/A", TargetType: "payment_account", TargetID: "11", Detail: json.RawMessage(`{"outcome":"requested"}`)}}}
 	var out bytes.Buffer
-	f := adminaudit.Filter{AdminID: 7}
+	f := adminaudit.Filter{AdminID: idfixture.Admin(7)}
 	if err := printAdminAudit(context.Background(), l, f, &out); err != nil {
 		t.Fatal(err)
 	}

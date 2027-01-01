@@ -17,13 +17,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func input() model.SubmitInput {
 	request := uuid.New()
 	return model.SubmitInput{
 		RequestID:       &request,
-		ReporterBuyerID: 1, Target: model.Target{Kind: model.TargetComment, ContentID: uuid.NewV7()}, Category: policy.Spam,
+		ReporterBuyerID: idfixture.Buyer(1), Target: model.Target{Kind: model.TargetComment, ContentID: uuid.NewV7()}, Category: policy.Spam,
 	}
 }
 
@@ -35,9 +36,9 @@ func TestValidateAcceptsExactlyTheApplicableCategoriesOfTheTarget(t *testing.T) 
 			in.Target = model.Target{Kind: kind, ContentID: uuid.NewV7()}
 			switch kind {
 			case model.TargetBuyer:
-				in.Target = model.Target{Kind: kind, BuyerID: 9}
+				in.Target = model.Target{Kind: kind, BuyerID: idfixture.Buyer(9)}
 			case model.TargetStore:
-				in.Target = model.Target{Kind: kind, StoreID: 9}
+				in.Target = model.Target{Kind: kind, StoreID: idfixture.Store(9)}
 			case model.TargetPost, model.TargetComment, model.TargetForumEntry, model.TargetReview, model.TargetChatMessage, model.TargetReviewReply, model.TargetProduct:
 			}
 			if kind.OwnsStoreReportFields() {
@@ -84,10 +85,10 @@ func TestValidateReporterErrorPointsAtTheOffendingField(t *testing.T) {
 		buyer, store int64
 		want         []string
 	}{
-		"沒有檢舉人":   {0, 0, []string{"ReporterBuyerID", "ReporterStoreID"}},
-		"兩者都有":    {1, 3, []string{"ReporterBuyerID", "ReporterStoreID"}},
-		"負的買家檢舉人": {-1, 0, []string{"ReporterBuyerID"}},
-		"負的店家檢舉人": {0, -3, []string{"ReporterStoreID"}},
+		"沒有檢舉人":   {idfixture.Buyer(0), idfixture.Store(0), []string{"ReporterBuyerID", "ReporterStoreID"}},
+		"兩者都有":    {idfixture.Buyer(1), idfixture.Store(3), []string{"ReporterBuyerID", "ReporterStoreID"}},
+		"負的買家檢舉人": {-1, idfixture.Store(0), []string{"ReporterBuyerID"}},
+		"負的店家檢舉人": {idfixture.Buyer(0), -3, []string{"ReporterStoreID"}},
 	} {
 		in := input()
 		in.ReporterBuyerID, in.ReporterStoreID = tt.buyer, tt.store
@@ -108,18 +109,20 @@ func TestValidateReporterErrorPointsAtTheOffendingField(t *testing.T) {
 
 func TestValidateRejectsMalformedInput(t *testing.T) {
 	for name, mutate := range map[string]func(*model.SubmitInput){
-		"沒有檢舉人":   func(in *model.SubmitInput) { in.ReporterBuyerID = 0 },
+		"沒有檢舉人":   func(in *model.SubmitInput) { in.ReporterBuyerID = idfixture.Buyer(0) },
 		"負的檢舉人":   func(in *model.SubmitInput) { in.ReporterBuyerID = -1 },
-		"買家與店家同時": func(in *model.SubmitInput) { in.ReporterStoreID = 3 },
+		"買家與店家同時": func(in *model.SubmitInput) { in.ReporterStoreID = idfixture.Store(3) },
 		"店家檢舉評價": func(in *model.SubmitInput) {
-			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = 0, 3, model.TargetReview
+			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = idfixture.Buyer(0), idfixture.Store(3), model.TargetReview
 		},
-		"店家檢舉社群留言": func(in *model.SubmitInput) { in.ReporterBuyerID, in.ReporterStoreID = 0, 3 },
+		"店家檢舉社群留言": func(in *model.SubmitInput) {
+			in.ReporterBuyerID, in.ReporterStoreID = idfixture.Buyer(0), idfixture.Store(3)
+		},
 		"店家檢舉評價回覆": func(in *model.SubmitInput) {
-			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = 0, 3, model.TargetReviewReply
+			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = idfixture.Buyer(0), idfixture.Store(3), model.TargetReviewReply
 		},
-		"負的店家檢舉人": func(in *model.SubmitInput) { in.ReporterBuyerID, in.ReporterStoreID = 0, -3 },
-		"對象形狀錯":   func(in *model.SubmitInput) { in.Target.BuyerID = 5 },
+		"負的店家檢舉人": func(in *model.SubmitInput) { in.ReporterBuyerID, in.ReporterStoreID = idfixture.Buyer(0), -3 },
+		"對象形狀錯":   func(in *model.SubmitInput) { in.Target.BuyerID = idfixture.Buyer(5) },
 		"說明太長":    func(in *model.SubmitInput) { in.Description = strings.Repeat("字", model.MaxDescriptionRunes+1) },
 		"沒有對象種類":  func(in *model.SubmitInput) { in.Target.Kind = "" },
 	} {
@@ -146,7 +149,7 @@ func TestValidateTrimsAndBoundsTheDescriptionByRunes(t *testing.T) {
 
 func TestValidateAcceptsAStoreReporterOnlyOnChatMessages(t *testing.T) {
 	in := input()
-	in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = 0, 3, model.TargetChatMessage
+	in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = idfixture.Buyer(0), idfixture.Store(3), model.TargetChatMessage
 	if _, err := Validate(context.Background(), in); err != nil {
 		t.Fatalf("店家檢舉聊天訊息：%v", err)
 	}
@@ -192,7 +195,7 @@ func TestValidateTakesAnOrderNumberOnlyForProductsAndStores(t *testing.T) {
 	if !errors.As(err, &ae) || ae.FieldViolations()[0].Field != "OrderNo" {
 		t.Fatalf("err = %v", err)
 	}
-	in.Target, in.Description = model.Target{Kind: model.TargetStore, StoreID: 9}, "說明"
+	in.Target, in.Description = model.Target{Kind: model.TargetStore, StoreID: idfixture.Store(9)}, "說明"
 	if _, err := Validate(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}

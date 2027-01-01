@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const cancelRequestID = "5b0b7a52-9d7c-4f6e-8b0e-2a4a3f1f6c42"
@@ -33,7 +34,7 @@ func TestDelegatedCancellationCancelsOnceAsTheDelegateAndReplaysTheFirstResponse
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.m.sellerCancel.StoreID != 900 || f.m.sellerCancel.Actor == nil {
+	if f.m.sellerCancel.StoreID != idfixture.Store(900) || f.m.sellerCancel.Actor == nil {
 		t.Fatalf("cancel input = %+v", f.m.sellerCancel)
 	}
 	if len(f.acting.accounts) != 0 {
@@ -53,11 +54,11 @@ func TestDelegatedCancellationCancelsOnceAsTheDelegateAndReplaysTheFirstResponse
 
 func TestOwnerCancellationReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 	f := cancellingFixture(t)
-	first, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(cancelRequest()))
+	first, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(cancelRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(cancelRequest()))
+	again, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(cancelRequest()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestOwnerCancellationReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 		t.Fatalf("cancelled %d times, actor %v", f.m.cancelCount, f.m.sellerCancel.Actor)
 	}
 	key := f.app.idem.(*fakeIdem).keys[0]
-	if key.StoreID != 700 || key.Method != orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure || key.RequestID.String() != cancelRequestID {
+	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure || key.RequestID.String() != cancelRequestID {
 		t.Fatalf("key = %+v", key)
 	}
 	if len(f.delegated.writes)+len(f.delegated.replays)+len(f.delegated.failures) != 0 {
@@ -77,7 +78,7 @@ func TestCancellationNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 	f := cancellingFixture(t)
 	msg := cancelRequest()
 	msg.RequestId = ""
-	_, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(msg))
+	_, err := f.app.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(msg))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("owner = %v", err)
 	}

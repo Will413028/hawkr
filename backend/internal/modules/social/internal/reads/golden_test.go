@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var update = flag.Bool("update", false, "重寫 testdata/golden 的 SQL 快照")
@@ -35,7 +36,7 @@ func TestRenderedQueriesMatchGolden(t *testing.T) {
 		for _, c := range []struct {
 			suffix string
 			v      visibility.Viewer
-		}{{"", visibility.Anonymous}, {".viewer", visibility.Viewer{BuyerID: 42}}} {
+		}{{"", visibility.Anonymous}, {".viewer", visibility.Viewer{BuyerID: idfixture.Buyer(42)}}} {
 			got := rendered(e, c.v)
 			if c.suffix != "" && got == rendered(e, visibility.Anonymous) {
 				if _, err := os.Stat(goldenPath(e, c.suffix)); err == nil {

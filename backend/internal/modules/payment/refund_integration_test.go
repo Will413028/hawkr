@@ -18,6 +18,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -153,8 +154,8 @@ func TestCreateRefundRefusesWhatCannotBeRefunded(t *testing.T) {
 	ctx := context.Background()
 	_, err := f.module.CreatePaymentRefund(ctx, RefundRequest{OrderNo: "RF-none", Amount: 10, RequestKey: "k"})
 	wantKind(t, err, apperr.KindNotFound, "付款不存在")
-	f.order("RF-2", 11, 7, 100)
-	f.create(t, 11, "RF-2")
+	f.order("RF-2", idfixture.Buyer(11), idfixture.Store(7), 100)
+	f.create(t, idfixture.Buyer(11), "RF-2")
 	_, err = f.module.CreatePaymentRefund(ctx, RefundRequest{OrderNo: "RF-2", Amount: 10, RequestKey: "k"})
 	wantKind(t, err, apperr.KindFailedPrecondition, "付款未入帳")
 	if !strings.Contains(err.Error(), "has not been captured") {
@@ -265,7 +266,7 @@ func TestTheRefundJobCallsTheProviderAndPublishesTheResultAndAutoRefundCompleted
 	if len(f.refundChanges) != 2 || len(f.autoDone) != 1 {
 		t.Fatalf("事件：%d 個 RefundChanged，%d 個 AutoRefundCompleted", len(f.refundChanges), len(f.autoDone))
 	}
-	if got := f.autoDone[0]; got.RefundID != auto.ID || got.PaymentID != p.ID || got.OrderNo != "RJ-1" || got.StoreID != 7 || got.BuyerID != 11 || got.Amount != 80 {
+	if got := f.autoDone[0]; got.RefundID != auto.ID || got.PaymentID != p.ID || got.OrderNo != "RJ-1" || got.StoreID != idfixture.Store(7) || got.BuyerID != idfixture.Buyer(11) || got.Amount != 80 {
 		t.Fatalf("AutoRefundCompleted=%+v", got)
 	}
 	for _, c := range f.refundChanges {

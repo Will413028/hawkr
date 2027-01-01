@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAuthorizationDisplayNamesMissingAdmins(t *testing.T) {
@@ -41,7 +42,7 @@ func TestRefundGrantsNeedTheSellersConsent(t *testing.T) {
 	}
 	for _, c := range cases {
 		err := validateAuthorizationChange(model.DelegationAuthorizationChange{
-			StoreID: 1, Source: c.source, SourceReference: "CT-2026-001", OperationReason: "店家要求", Capabilities: c.caps,
+			StoreID: idfixture.Store(1), Source: c.source, SourceReference: "CT-2026-001", OperationReason: "店家要求", Capabilities: c.caps,
 		})
 		if c.allowed {
 			if err != nil {
@@ -57,14 +58,14 @@ func TestRefundGrantsNeedTheSellersConsent(t *testing.T) {
 
 func TestValidateAuthorizationChange(t *testing.T) {
 	good := model.DelegationAuthorizationChange{
-		StoreID: 1, Source: model.AuthorizationContract, SourceReference: "CT-2026-001", OperationReason: "合約簽署",
+		StoreID: idfixture.Store(1), Source: model.AuthorizationContract, SourceReference: "CT-2026-001", OperationReason: "合約簽署",
 		Capabilities: []model.Capability{model.CapabilityProductsRead},
 	}
 	if err := validateAuthorizationChange(good); err != nil {
 		t.Fatal(err)
 	}
 	bad := map[string]func(*model.DelegationAuthorizationChange){
-		"店家":     func(c *model.DelegationAuthorizationChange) { c.StoreID = 0 },
+		"店家":     func(c *model.DelegationAuthorizationChange) { c.StoreID = idfixture.Store(0) },
 		"依據":     func(c *model.DelegationAuthorizationChange) { c.Source = "email" },
 		"編號太短":   func(c *model.DelegationAuthorizationChange) { c.SourceReference = "C-1" },
 		"編號沒有數字": func(c *model.DelegationAuthorizationChange) { c.SourceReference = "CONTRACT" },

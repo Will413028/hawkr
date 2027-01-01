@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func takedownContents(n int) []contentkind.ContentRef {
@@ -55,7 +56,7 @@ func (f *fixture) takedownWith(storeID int64, contents []TakedownContent) Create
 
 func (f *fixture) takedownWithCategory(storeID int64, contents []TakedownContent, category policy.Category) CreateMeasureInput {
 	return CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: MeasureContentTakedown, Statement: "貼文含垃圾訊息", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureContentTakedown, Statement: "貼文含垃圾訊息", Note: "內部紀錄",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: category, Severity: SeverityLow}},
 		Takedown:  &ContentTakedown{Contents: f.withImages(contents)},
 	}
@@ -304,7 +305,7 @@ func TestSecondActiveTakedownOfTheSameContentIsRejected(t *testing.T) {
 	if got == nil || *got != m1.ID {
 		t.Fatalf("ActiveTakedownOfContent %v，預期 %v", got, m1.ID)
 	}
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m1.ID, ExpectedVersion: m1.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection})
 	must(t, err)
 	if got, err := f.module.ActiveTakedownOfContent(ctx, contents[1]); err != nil || got != nil {
 		t.Fatalf("撤銷後沒有生效中的措施：%v %v", got, err)
@@ -321,14 +322,14 @@ func TestContentTakedownIsReleasedOnlyThroughAppealAndRevokeEventsCarryTheTarget
 	contents := takedownContents(2)
 	m := f.takedown(t, s.StoreID, contents)
 
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容下架不能結束：%v", err)
 	}
 	ends := f.now.Add(48 * time.Hour)
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &ends}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, ChangeEndsAt: true, EndsAt: &ends}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("內容下架不能設結束時間：%v", err)
 	}
-	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeCascaded}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeCascaded}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("CASCADED 只由連帶撤銷寫入：%v", err)
 	}
 	if n := len(revoked.all()); n != 0 {
@@ -357,7 +358,7 @@ func TestManualRevokeOfContentTakedownEmitsTheTargets(t *testing.T) {
 	_, s := f.open(t)
 	contents := takedownContents(1)
 	m := f.takedown(t, s.StoreID, contents)
-	out, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	out, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection})
 	must(t, err)
 	if out.Status != MeasureStatusRevoked {
 		t.Fatalf("%+v", out)
@@ -380,7 +381,7 @@ func TestCascadeRevokeOfATakedownCitingARevokedFindingEmitsTheTargets(t *testing
 	in.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{origin.Findings[0].ID}}
 	r, err := f.module.CreateMeasure(ctx, in)
 	must(t, err)
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: origin.ID, ExpectedVersion: origin.Version, AdminID: 7, Reason: RevokeAdminCorrection, RevokeFindings: true})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: origin.ID, ExpectedVersion: origin.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, RevokeFindings: true})
 	must(t, err)
 	var cascaded []MeasureRevoked
 	for _, e := range revoked.all() {
@@ -401,7 +402,7 @@ func TestUpdatingATakedownNeverChangesItsTargets(t *testing.T) {
 	contents := takedownContents(2)
 	m := f.takedown(t, s.StoreID, contents)
 	statement := "更新後的理由"
-	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: m.Version, Statement: &statement})
+	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, Statement: &statement})
 	must(t, err)
 	if updated.Statement != statement || !slices.Equal(refsOf(updated.Contents), sortedContents(contents)) {
 		t.Fatalf("%+v", updated)
@@ -479,7 +480,7 @@ func TestCreateMeasureInTxJoinsTheCallersTransaction(t *testing.T) {
 		return err
 	})
 	must(t, err)
-	if got := f.measureOf(t, kept.ID); got.Creator.AdminID == nil || *got.Creator.AdminID != 7 || got.Kind != MeasureContentTakedown {
+	if got := f.measureOf(t, kept.ID); got.Creator.AdminID == nil || *got.Creator.AdminID != idfixture.Admin(7) || got.Kind != MeasureContentTakedown {
 		t.Fatalf("呼叫方 commit 後措施存在，建立者是傳入的管理員：%+v", got)
 	}
 }
@@ -625,7 +626,7 @@ func TestMeasureListStateFilterAgreesWithStateOfForTakedowns(t *testing.T) {
 	if got := idsOf(StateActive); len(got) != 0 {
 		t.Fatalf("ACTIVE=%v", got)
 	}
-	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: takedown.ID, ExpectedVersion: takedown.Version, AdminID: 7, Reason: RevokeAdminCorrection})
+	_, err := f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: takedown.ID, ExpectedVersion: takedown.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection})
 	must(t, err)
 	if got := idsOf(StateIssued); !slices.Equal(got, []uuid.UUID{warning.ID}) {
 		t.Fatalf("撤銷後 ISSUED=%v", got)

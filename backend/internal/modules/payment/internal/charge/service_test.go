@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recordingEnqueuer struct{ opts []river.InsertOpts }
@@ -58,8 +59,8 @@ func TestPaymentDescriptionTrimsFallsBackToTheOrderNoAndCapsByRunes(t *testing.T
 
 func TestCreatePaymentRefusesAnOrderListItCannotChargeBeforeTouchingTheDatabase(t *testing.T) {
 	t.Parallel()
-	order := Order{OrderNo: "O-1", BuyerID: 11, StoreID: 7, Amount: 100, Currency: "TWD", Payable: true}
-	foreign := Order{OrderNo: "O-2", BuyerID: 12, StoreID: 7, Amount: 100, Currency: "TWD", Payable: true}
+	order := Order{OrderNo: "O-1", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 100, Currency: "TWD", Payable: true}
+	foreign := Order{OrderNo: "O-2", BuyerID: idfixture.Buyer(12), StoreID: idfixture.Store(7), Amount: 100, Currency: "TWD", Payable: true}
 	for name, tc := range map[string]struct {
 		orders []Order
 		kind   apperr.Kind
@@ -69,7 +70,7 @@ func TestCreatePaymentRefusesAnOrderListItCannotChargeBeforeTouchingTheDatabase(
 		"another buyer's order": {orders: []Order{order, foreign}, kind: apperr.KindNotFound},
 	} {
 		s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Provider: NewFake()}}
-		if _, err := s.CreatePayment(context.Background(), 11, tc.orders); apperr.KindOf(err) != tc.kind {
+		if _, err := s.CreatePayment(context.Background(), idfixture.Buyer(11), tc.orders); apperr.KindOf(err) != tc.kind {
 			t.Errorf("%s: err = %v, want %v", name, err, tc.kind)
 		}
 	}

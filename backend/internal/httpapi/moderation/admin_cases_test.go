@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeWork struct {
@@ -104,13 +105,13 @@ func TestMarkReportSetsOrClearsTheMarkWithTheEtag(t *testing.T) {
 	id := uuid.NewV7()
 	mark := func(change *adminpb.MarkReportRequest) error {
 		change.ReportId, change.Etag = id.String(), "4"
-		_, err := h.MarkReport(adminCtx(42), connect.NewRequest(change))
+		_, err := h.MarkReport(adminCtx(idfixture.Admin(42)), connect.NewRequest(change))
 		return err
 	}
 	if err := mark(&adminpb.MarkReportRequest{Change: &adminpb.MarkReportRequest_Mark{Mark: adminpb.ReportMark_REPORT_MARK_ABUSIVE}}); err != nil {
 		t.Fatal(err)
 	}
-	if f.marked.ReportID != id || f.marked.Version != 4 || f.marked.Actor.AdminID != 42 || f.marked.Mark == nil || *f.marked.Mark != moderation.MarkAbusive {
+	if f.marked.ReportID != id || f.marked.Version != 4 || f.marked.Actor.AdminID != idfixture.Admin(42) || f.marked.Mark == nil || *f.marked.Mark != moderation.MarkAbusive {
 		t.Fatalf("標記：%+v", f.marked)
 	}
 	if err := mark(&adminpb.MarkReportRequest{Change: &adminpb.MarkReportRequest_Clear{Clear: true}}); err != nil || f.marked.Mark != nil {
@@ -125,7 +126,7 @@ func TestMarkReportSetsOrClearsTheMarkWithTheEtag(t *testing.T) {
 		}
 	}
 	calls := f.calls
-	_, err := h.MarkReport(adminCtx(42), connect.NewRequest(&adminpb.MarkReportRequest{ReportId: id.String(), Change: &adminpb.MarkReportRequest_Clear{Clear: true}}))
+	_, err := h.MarkReport(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkReportRequest{ReportId: id.String(), Change: &adminpb.MarkReportRequest_Clear{Clear: true}}))
 	wantInvalidArgument(t, err)
 	if f.calls != calls {
 		t.Fatal("沒有 etag 不能呼叫模組")
@@ -134,38 +135,38 @@ func TestMarkReportSetsOrClearsTheMarkWithTheEtag(t *testing.T) {
 
 func TestChangeCaseSeverityAndNotesUseTheCallingAdmin(t *testing.T) {
 	cursor := &moderation.NoteCursor{CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), ID: uuid.NewV7()}
-	f := &fakeWork{notePage: moderation.NotePage{Items: []moderation.GovernanceNote{{ID: uuid.NewV7(), AdminID: 7, Body: "改嚴重度"}}, Next: cursor}}
+	f := &fakeWork{notePage: moderation.NotePage{Items: []moderation.GovernanceNote{{ID: uuid.NewV7(), AdminID: idfixture.Admin(7), Body: "改嚴重度"}}, Next: cursor}}
 	h := &Admin{work: f}
 	id := uuid.NewV7()
-	if _, err := h.ChangeCaseSeverity(adminCtx(42), connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{
+	if _, err := h.ChangeCaseSeverity(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{
 		Id: id.String(), Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW, Note: "事實更清楚", Etag: "8",
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if f.severity.CaseID != id || f.severity.Actor.AdminID != 42 || f.severity.Severity != policy.SeverityLow || f.severity.Note != "事實更清楚" || f.severity.Version != 8 {
+	if f.severity.CaseID != id || f.severity.Actor.AdminID != idfixture.Admin(42) || f.severity.Severity != policy.SeverityLow || f.severity.Note != "事實更清楚" || f.severity.Version != 8 {
 		t.Fatalf("severity=%+v", f.severity)
 	}
 	calls := f.calls
-	_, err := h.ChangeCaseSeverity(adminCtx(42), connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{Id: id.String(), Note: "原因"}))
+	_, err := h.ChangeCaseSeverity(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ChangeCaseSeverityRequest{Id: id.String(), Note: "原因"}))
 	wantInvalidArgument(t, err)
 	if f.calls != calls {
 		t.Fatal("沒有 etag 不能呼叫模組")
 	}
-	created, err := h.CreateCaseNote(adminCtx(42), connect.NewRequest(&adminpb.CreateCaseNoteRequest{CaseId: id.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: "1"}}))
-	if err != nil || f.note.CaseID != id || f.note.AdminID != 42 || f.note.Body != "補充" || created.Msg.GetNote().GetCreatedByAdminId() != "42" {
+	created, err := h.CreateCaseNote(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateCaseNoteRequest{CaseId: id.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: "1"}}))
+	if err != nil || f.note.CaseID != id || f.note.AdminID != idfixture.Admin(42) || f.note.Body != "補充" || created.Msg.GetNote().GetCreatedByAdminId() != "42" {
 		t.Fatalf("note=%+v err=%v", f.note, err)
 	}
 	req := &adminpb.ListCaseNotesRequest{CaseId: id.String(), PageSize: 2}
-	got, err := h.ListCaseNotes(adminCtx(1), connect.NewRequest(req))
+	got, err := h.ListCaseNotes(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	if err != nil || len(got.Msg.GetNotes()) != 1 || f.notes.CaseID != id || f.notes.PageSize != 2 {
 		t.Fatalf("notes=%+v err=%v", f.notes, err)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListCaseNotes(adminCtx(1), connect.NewRequest(req)); err != nil || f.notes.After == nil || *f.notes.After != *cursor {
+	if _, err := h.ListCaseNotes(adminCtx(idfixture.Admin(1)), connect.NewRequest(req)); err != nil || f.notes.After == nil || *f.notes.After != *cursor {
 		t.Fatalf("after=%+v err=%v", f.notes.After, err)
 	}
 	req.CaseId = uuid.NewV7().String()
-	_, err = h.ListCaseNotes(adminCtx(1), connect.NewRequest(req))
+	_, err = h.ListCaseNotes(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	wantInvalidArgument(t, err)
 }
 
@@ -174,13 +175,13 @@ func TestCreateCaseInquiryMapsTheInput(t *testing.T) {
 	h := &Admin{work: f}
 	caseID, requestID := uuid.NewV7(), uuid.NewV4()
 	due := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
-	if _, err := h.CreateCaseInquiry(adminCtx(42), connect.NewRequest(&adminpb.CreateCaseInquiryRequest{
+	if _, err := h.CreateCaseInquiry(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateCaseInquiryRequest{
 		CaseId: caseID.String(), Kind: adminpb.CaseInquiryKind_CASE_INQUIRY_KIND_EXPLANATION, Message: "請說明", DueTime: timestamppb.New(due), RequestId: requestID.String(),
 	})); err != nil {
 		t.Fatal(err)
 	}
 	in := f.create
-	if in.CaseID != caseID || in.AdminID != 42 || in.Kind != moderation.InquiryKindExplanation || in.Message != "請說明" || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != requestID {
+	if in.CaseID != caseID || in.AdminID != idfixture.Admin(42) || in.Kind != moderation.InquiryKindExplanation || in.Message != "請說明" || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != requestID {
 		t.Fatalf("in=%+v", in)
 	}
 	calls := f.calls
@@ -189,7 +190,7 @@ func TestCreateCaseInquiryMapsTheInput(t *testing.T) {
 		"request_id 不是 UUID":  {CaseId: caseID.String(), Message: "x", RequestId: "x"},
 		"request_id 是 UUIDv7": {CaseId: caseID.String(), Message: "x", RequestId: uuid.NewV7().String()},
 	} {
-		_, err := h.CreateCaseInquiry(adminCtx(42), connect.NewRequest(r))
+		_, err := h.CreateCaseInquiry(adminCtx(idfixture.Admin(42)), connect.NewRequest(r))
 		t.Run(name, func(t *testing.T) { wantInvalidArgument(t, err) })
 	}
 	if _, err := h.CreateCaseInquiry(context.Background(), connect.NewRequest(&adminpb.CreateCaseInquiryRequest{CaseId: caseID.String()})); err == nil || f.calls != calls {
@@ -203,38 +204,38 @@ func TestCaseInquiryListRecordAndWithdraw(t *testing.T) {
 	h := &Admin{work: f}
 	caseID, id := uuid.NewV7(), uuid.NewV7()
 	req := &adminpb.ListCaseInquiriesRequest{CaseId: caseID.String(), PageSize: 2}
-	got, err := h.ListCaseInquiries(adminCtx(1), connect.NewRequest(req))
+	got, err := h.ListCaseInquiries(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	if err != nil || f.list.CaseID != caseID || f.list.PageSize != 2 || f.list.After != nil || len(got.Msg.GetInquiries()) != 1 {
 		t.Fatalf("list=%+v err=%v", f.list, err)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListCaseInquiries(adminCtx(1), connect.NewRequest(req)); err != nil || f.list.After == nil || *f.list.After != *cursor {
+	if _, err := h.ListCaseInquiries(adminCtx(idfixture.Admin(1)), connect.NewRequest(req)); err != nil || f.list.After == nil || *f.list.After != *cursor {
 		t.Fatalf("after=%+v err=%v", f.list.After, err)
 	}
 	changed := proto.Clone(req).(*adminpb.ListCaseInquiriesRequest)
 	changed.CaseId = uuid.NewV7().String()
-	_, err = h.ListCaseInquiries(adminCtx(1), connect.NewRequest(changed))
+	_, err = h.ListCaseInquiries(adminCtx(idfixture.Admin(1)), connect.NewRequest(changed))
 	wantInvalidArgument(t, err)
 
 	received := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
-	recorded, err := h.RecordCaseInquiryReply(adminCtx(43), connect.NewRequest(&adminpb.RecordCaseInquiryReplyRequest{
+	recorded, err := h.RecordCaseInquiryReply(adminCtx(idfixture.Admin(43)), connect.NewRequest(&adminpb.RecordCaseInquiryReplyRequest{
 		Id: id.String(), Channel: adminpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_EMAIL, ReceiveTime: timestamppb.New(received), Body: "回覆", EvidenceTokens: []string{"a", "b"},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in := f.reply; in.InquiryID != id || in.AdminID != 43 || in.Channel != moderation.InquiryChannelEmail || !in.ReceivedAt.Equal(received) || in.Body != "回覆" || !slices.Equal(in.EvidenceTokens, []string{"a", "b"}) || !recorded.Msg.GetAlreadyRecorded() {
+	if in := f.reply; in.InquiryID != id || in.AdminID != idfixture.Admin(43) || in.Channel != moderation.InquiryChannelEmail || !in.ReceivedAt.Equal(received) || in.Body != "回覆" || !slices.Equal(in.EvidenceTokens, []string{"a", "b"}) || !recorded.Msg.GetAlreadyRecorded() {
 		t.Fatalf("in=%+v", in)
 	}
-	withdrawn, err := h.WithdrawCaseInquiry(adminCtx(44), connect.NewRequest(&adminpb.WithdrawCaseInquiryRequest{Id: id.String()}))
-	if err != nil || f.withdraw.InquiryID != id || f.withdraw.AdminID != 44 || !withdrawn.Msg.GetAlreadyWithdrawn() {
+	withdrawn, err := h.WithdrawCaseInquiry(adminCtx(idfixture.Admin(44)), connect.NewRequest(&adminpb.WithdrawCaseInquiryRequest{Id: id.String()}))
+	if err != nil || f.withdraw.InquiryID != id || f.withdraw.AdminID != idfixture.Admin(44) || !withdrawn.Msg.GetAlreadyWithdrawn() {
 		t.Fatalf("withdraw=%+v err=%v", f.withdraw, err)
 	}
 	f.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("Body")
 	call := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.RecordCaseInquiryReply(ctx, connect.NewRequest(&adminpb.RecordCaseInquiryReplyRequest{Id: id.String()}))
 	})
-	_, err = call(adminCtx(43), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceRecordCaseInquiryReplyProcedure, msg: &adminpb.RecordCaseInquiryReplyRequest{}})
+	_, err = call(adminCtx(idfixture.Admin(43)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceRecordCaseInquiryReplyProcedure, msg: &adminpb.RecordCaseInquiryReplyRequest{}})
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
 		t.Fatalf("err=%v", err)

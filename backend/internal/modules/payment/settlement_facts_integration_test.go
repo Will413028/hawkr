@@ -13,6 +13,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -80,7 +81,7 @@ func TestSettlementExample3ARefundBeforeTheTransferLowersTheTransferAndALaterOne
 	f.paidPayment(t, "X-3", 333)
 	f.fake.SetRefundRate(rateGross)
 	f.acceptedRefund(t, "X-3", "a", 111)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-3")
 	f.settle(t)
 	wantShape(t, f.movements(t, "X-3"), "TRANSFER:SUCCEEDED:601")
@@ -97,7 +98,7 @@ func (f *chargeFixture) exampleFourSetup(t *testing.T, orderNo string) {
 	f.paidPayment(t, orderNo, 333)
 	f.fake.SetRefundRate(rateGross)
 	f.acceptedRefund(t, orderNo, "a", 111)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, orderNo)
 	f.settle(t)
 	wantShape(t, f.movements(t, orderNo), "TRANSFER:SUCCEEDED:601")
@@ -148,7 +149,7 @@ func TestSettlementExample5AFullRefundBeforeTheTransferTransfersNothingUntilItFa
 	f.paidPayment(t, "X-5", 333)
 	f.fake.SetRefundRate("2.972973")
 	f.acceptedRefund(t, "X-5", "a", 333)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-5")
 	f.settle(t)
 	if len(f.movements(t, "X-5")) != 0 {
@@ -187,9 +188,9 @@ func TestSettlementExample6ARefusedTopUpStopsAndTheFullRefundStillRecoversWhatWa
 
 func (f *chargeFixture) twoOrderPayment(t *testing.T, a, b string) {
 	t.Helper()
-	f.order(a, 11, 7, 333)
-	f.order(b, 11, 7, 333)
-	p, err := f.pay(context.Background(), 11, a, b)
+	f.order(a, idfixture.Buyer(11), idfixture.Store(7), 333)
+	f.order(b, idfixture.Buyer(11), idfixture.Store(7), 333)
+	p, err := f.pay(context.Background(), idfixture.Buyer(11), a, b)
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, a), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
@@ -206,7 +207,7 @@ func (f *chargeFixture) capacityShort(t *testing.T) {
 	f.acceptedRefund(t, "X-7", "a1", 111)
 	f.fake.SetRefundRate("3.24024024")
 	f.acceptedRefund(t, "X-7b", "b1", 333)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-7")
 	f.settle(t)
 }
@@ -246,7 +247,7 @@ func TestACapacityBlockedOrderIsToppedUpWhenAnotherOrdersReversalSucceeds(t *tes
 	f := setupCharge(t)
 	f.crossCurrency(138)
 	f.twoOrderPayment(t, "X-8", "X-8b")
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-8b")
 	f.settle(t)
 	wantShape(t, f.movements(t, "X-8b"), "TRANSFER:SUCCEEDED:936")
@@ -269,7 +270,7 @@ func TestARefundWithoutASettlementAmountMakesTheWholeOrderWaitUntilItArrives(t *
 	f.paidPayment(t, "X-9", 333)
 	f.fake.HoldRefundSettlement(true)
 	r := f.acceptedRefund(t, "X-9", "a", 111)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-9")
 	f.settle(t)
 	if len(f.movements(t, "X-9")) != 0 || f.blockedReason(t, "X-9") != "FACTS_PENDING" {
@@ -289,7 +290,7 @@ func TestARefundWithoutASettlementAmountAlsoStopsTheOtherOrdersOfThePayment(t *t
 	f.twoOrderPayment(t, "X-10", "X-10b")
 	f.fake.HoldRefundSettlement(true)
 	f.acceptedRefund(t, "X-10b", "b1", 111)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-10")
 	f.settle(t)
 	if len(f.movements(t, "X-10")) != 0 || f.blockedReason(t, "X-10") != "FACTS_PENDING" {
@@ -303,7 +304,7 @@ func TestTheTransferHappensRightAfterTheSettlementFactIsWrittenWithoutPolling(t 
 	f.crossCurrency(feeOfExample)
 	f.fake.HoldSettlement(true)
 	f.paidPayment(t, "X-11", 333)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-11")
 	f.settle(t)
 	if len(f.movements(t, "X-11")) != 0 || f.blockedReason(t, "X-11") != "FACTS_PENDING" {
@@ -375,7 +376,7 @@ func TestARefundRefusedByTheProviderLetsTheOtherOrdersOfThePaymentContinue(t *te
 	f.crossCurrency(138)
 	f.twoOrderPayment(t, "X-14", "X-14b")
 	r := f.createRefund(t, "X-14b", "b1", 111, false)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-14")
 	f.settle(t)
 	if len(f.movements(t, "X-14")) != 0 || f.blockedReason(t, "X-14") != "FACTS_PENDING" {
@@ -395,8 +396,8 @@ func TestAnAmountBelowTheProviderMinimumFailsThePaymentWithItsOwnReason(t *testi
 	f := setupCharge(t)
 	f.crossCurrency(0)
 	f.fake.SetMinimumSettlement(2000)
-	f.order("X-15", 11, 7, 333)
-	_, err := f.pay(context.Background(), 11, "X-15")
+	f.order("X-15", idfixture.Buyer(11), idfixture.Store(7), 333)
+	_, err := f.pay(context.Background(), idfixture.Buyer(11), "X-15")
 	var app *apperr.Error
 	if !errors.As(err, &app) || app.Reason != apperr.ReasonPaymentAmountTooSmall || apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("err = %v", err)
@@ -424,7 +425,7 @@ func TestAWebhookSyncIsNotBlockedByTheScheduledSettlementReadAndWritesTheFactsAt
 	f.crossCurrency(feeOfExample)
 	f.fake.HoldSettlement(true)
 	p := f.paidPayment(t, "X-20", 333)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-20")
 	f.settle(t)
 	f.now = f.now.Add(25 * time.Hour)
@@ -460,8 +461,8 @@ func TestAnUnparseableSettlementFactStillLetsThePaymentSucceedAndIsLogged(t *tes
 	t.Parallel()
 	f := setupCharge(t)
 	f.crossCurrency(feeOfExample)
-	f.order("X-21", 11, 7, 333)
-	p := f.create(t, 11, "X-21")
+	f.order("X-21", idfixture.Buyer(11), idfixture.Store(7), 333)
+	p := f.create(t, idfixture.Buyer(11), "X-21")
 	must(t, f.fake.Settle(f.externalOf(t, "X-21"), PaymentStateSucceeded, f.now))
 	must(t, f.fake.CorruptSettlement(f.externalOf(t, "X-21"), errors.New("currency not in table")))
 	f.sync(t, p.ID)
@@ -481,15 +482,15 @@ func TestAFailedTransferWakesTheOtherOrdersOfThePaymentThatWereCappedBySourceCap
 	f := setupCharge(t)
 	f.crossCurrency(207)
 	for _, no := range []string{"X-22a", "X-22b", "X-22c"} {
-		f.order(no, 11, 7, 333)
+		f.order(no, idfixture.Buyer(11), idfixture.Store(7), 333)
 	}
-	p, err := f.pay(context.Background(), 11, "X-22a", "X-22b", "X-22c")
+	p, err := f.pay(context.Background(), idfixture.Buyer(11), "X-22a", "X-22b", "X-22c")
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, "X-22a"), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
 	f.fake.SetRefundRate("4.5")
 	f.acceptedRefund(t, "X-22c", "c1", 333)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-22a")
 	f.release(t, "X-22b")
 	must(t, f.module.RunSettle(context.Background()))
@@ -533,7 +534,7 @@ func TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncompl
 	g.paidPayment(t, "X-23", 333)
 	g.fake.HoldRefundSettlement(true)
 	g.acceptedRefund(t, "X-23", "a", 111)
-	g.enableAccount(t, 7, "acct_7", true)
+	g.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	g.release(t, "X-23")
 	g.settle(t)
 	g.now = g.now.Add(48 * time.Hour)
@@ -549,7 +550,7 @@ func TestAPermanentlyRefusedTransferStaysStoppedWhenASiblingLowersTheCapacityBel
 	f := setupCharge(t)
 	f.crossCurrency(138)
 	f.twoOrderPayment(t, "X-40", "X-40b")
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-40")
 	f.fake.FailTransfer(refused("account_closed"))
 	f.settle(t)
@@ -633,7 +634,7 @@ func TestASameCurrencyRefundCarriesItsSettlementAmountFromCreationAndIsNeverRead
 	if n := f.count(t, "SELECT count(*) FROM payment.refund_attempts WHERE settlement_amount IS NULL"); n != 0 {
 		t.Fatalf("缺入帳金額的退款 %d 筆", n)
 	}
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-42")
 	f.settle(t)
 	wantShape(t, f.movements(t, "X-42"), "TRANSFER:SUCCEEDED:222")
@@ -647,8 +648,8 @@ func TestAnUnparseableSettlementFactIsWarnedOnEverySyncAndErroredOnceAfter24Hour
 	f := setupCharge(t)
 	ctx := context.Background()
 	f.crossCurrency(feeOfExample)
-	f.order("X-43", 11, 7, 333)
-	p := f.create(t, 11, "X-43")
+	f.order("X-43", idfixture.Buyer(11), idfixture.Store(7), 333)
+	p := f.create(t, idfixture.Buyer(11), "X-43")
 	must(t, f.fake.Settle(f.externalOf(t, "X-43"), PaymentStateSucceeded, f.now))
 	must(t, f.fake.CorruptSettlement(f.externalOf(t, "X-43"), errors.New("currency not in table")))
 	for range 3 {

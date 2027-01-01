@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -60,25 +61,25 @@ func setLimit(t *testing.T, d *db.DB, storeID int64, limit int) {
 func TestConsumeUsesTheDefaultLimitAndThePerStoreLimitOverridesIt(t *testing.T) {
 	d, m := setup(t)
 	ctx := context.Background()
-	u, err := m.ConsumeQuota(ctx, 1)
+	u, err := m.ConsumeQuota(ctx, idfixture.Store(1))
 	if err != nil || u.Used != 1 || u.Limit != imageai.DefaultWeeklyLimit {
 		t.Fatalf("u = %+v err = %v", u, err)
 	}
 	if want := time.Date(2026, 11, 23, 0, 0, 0, 0, twtime.Taipei); !u.PeriodStart.Equal(want) || !u.ResetTime.Equal(want.AddDate(0, 0, 7)) {
 		t.Fatalf("週界線 = %v ~ %v", u.PeriodStart, u.ResetTime)
 	}
-	setLimit(t, d, 2, 1)
-	if _, err := m.ConsumeQuota(ctx, 2); err != nil {
+	setLimit(t, d, idfixture.Store(2), 1)
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(2)); err != nil {
 		t.Fatal(err)
 	}
-	if u, err := m.ConsumeQuota(ctx, 2); !errors.Is(err, imageai.ErrQuotaExhausted) || u.Used != 1 || u.Limit != 1 {
+	if u, err := m.ConsumeQuota(ctx, idfixture.Store(2)); !errors.Is(err, imageai.ErrQuotaExhausted) || u.Used != 1 || u.Limit != 1 {
 		t.Fatalf("個別上限 1 的第二次：%+v %v", u, err)
 	}
-	setLimit(t, d, 3, 0)
-	if _, err := m.ConsumeQuota(ctx, 3); !errors.Is(err, imageai.ErrQuotaExhausted) {
+	setLimit(t, d, idfixture.Store(3), 0)
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(3)); !errors.Is(err, imageai.ErrQuotaExhausted) {
 		t.Fatalf("上限 0 要直接拒絕：%v", err)
 	}
-	if used(t, d, 3) != 0 {
+	if used(t, d, idfixture.Store(3)) != 0 {
 		t.Fatal("上限 0 不該建用量列")
 	}
 }
@@ -86,9 +87,9 @@ func TestConsumeUsesTheDefaultLimitAndThePerStoreLimitOverridesIt(t *testing.T) 
 func TestConcurrentConsumesOnTheLastUnitSucceedExactlyOnce(t *testing.T) {
 	d, m := setup(t)
 	ctx := context.Background()
-	setLimit(t, d, 7, 3)
+	setLimit(t, d, idfixture.Store(7), 3)
 	for range 2 {
-		if _, err := m.ConsumeQuota(ctx, 7); err != nil {
+		if _, err := m.ConsumeQuota(ctx, idfixture.Store(7)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -103,7 +104,7 @@ func TestConcurrentConsumesOnTheLastUnitSucceedExactlyOnce(t *testing.T) {
 	for range workers {
 		wg.Go(func() {
 			<-start
-			_, err := m.ConsumeQuota(ctx, 7)
+			_, err := m.ConsumeQuota(ctx, idfixture.Store(7))
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -121,7 +122,7 @@ func TestConcurrentConsumesOnTheLastUnitSucceedExactlyOnce(t *testing.T) {
 	if len(other) > 0 || ok != 1 || deny != workers-1 {
 		t.Fatalf("成功 %d、拒絕 %d、其他錯誤 %v；預期 1 與 %d", ok, deny, other, workers-1)
 	}
-	if got := used(t, d, 7); got != 3 {
+	if got := used(t, d, idfixture.Store(7)); got != 3 {
 		t.Fatalf("used = %d，預期剛好等於上限 3", got)
 	}
 }
@@ -129,31 +130,31 @@ func TestConcurrentConsumesOnTheLastUnitSucceedExactlyOnce(t *testing.T) {
 func TestRefundGivesBackOneUnitAndNeverGoesBelowZero(t *testing.T) {
 	d, m := setup(t)
 	ctx := context.Background()
-	u, err := m.ConsumeQuota(ctx, 9)
-	if err != nil || used(t, d, 9) != 1 {
+	u, err := m.ConsumeQuota(ctx, idfixture.Store(9))
+	if err != nil || used(t, d, idfixture.Store(9)) != 1 {
 		t.Fatalf("扣：%+v %v", u, err)
 	}
-	if err := m.RefundQuota(ctx, 9, u.PeriodStart); err != nil {
+	if err := m.RefundQuota(ctx, idfixture.Store(9), u.PeriodStart); err != nil {
 		t.Fatal(err)
 	}
-	if got := used(t, d, 9); got != 0 {
+	if got := used(t, d, idfixture.Store(9)); got != 0 {
 		t.Fatalf("退回後 used = %d，預期 0", got)
 	}
-	if err := m.RefundQuota(ctx, 9, u.PeriodStart); !errors.Is(err, imageai.ErrNothingToRefund) || used(t, d, 9) != 0 {
-		t.Fatalf("多退一次要回 ErrNothingToRefund 且不得變負：%v used=%d", err, used(t, d, 9))
+	if err := m.RefundQuota(ctx, idfixture.Store(9), u.PeriodStart); !errors.Is(err, imageai.ErrNothingToRefund) || used(t, d, idfixture.Store(9)) != 0 {
+		t.Fatalf("多退一次要回 ErrNothingToRefund 且不得變負：%v used=%d", err, used(t, d, idfixture.Store(9)))
 	}
-	if err := m.RefundQuota(ctx, 404, u.PeriodStart); !errors.Is(err, imageai.ErrNothingToRefund) {
+	if err := m.RefundQuota(ctx, idfixture.Store(404), u.PeriodStart); !errors.Is(err, imageai.ErrNothingToRefund) {
 		t.Fatalf("沒有用量列要回 ErrNothingToRefund：%v", err)
 	}
-	setLimit(t, d, 10, 1)
-	u, _ = m.ConsumeQuota(ctx, 10)
-	if _, err := m.ConsumeQuota(ctx, 10); !errors.Is(err, imageai.ErrQuotaExhausted) {
+	setLimit(t, d, idfixture.Store(10), 1)
+	u, _ = m.ConsumeQuota(ctx, idfixture.Store(10))
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(10)); !errors.Is(err, imageai.ErrQuotaExhausted) {
 		t.Fatalf("用完要拒絕：%v", err)
 	}
-	if err := m.RefundQuota(ctx, 10, u.PeriodStart); err != nil {
+	if err := m.RefundQuota(ctx, idfixture.Store(10), u.PeriodStart); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.ConsumeQuota(ctx, 10); err != nil {
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(10)); err != nil {
 		t.Fatalf("退回後要能再扣：%v", err)
 	}
 }
@@ -170,7 +171,9 @@ func TestStoreRetiredDeletesThatStoresQuotaAndUsageOnly(t *testing.T) {
 		}
 	}
 	retire := func() error {
-		return d.InTx(ctx, func(ctx context.Context) error { return events.Publish(ctx, bus, imageai.StoreRetired{StoreID: 20}) })
+		return d.InTx(ctx, func(ctx context.Context) error {
+			return events.Publish(ctx, bus, imageai.StoreRetired{StoreID: idfixture.Store(20)})
+		})
 	}
 	for range 2 {
 		if err := retire(); err != nil {
@@ -231,13 +234,13 @@ func TestEveryCategorySeedsExactlyOneDefaultStyleAndAnotherDefaultIsRejected(t *
 func TestRefundIgnoresTheCallersTransaction(t *testing.T) {
 	d, m := setup(t)
 	ctx := context.Background()
-	u, err := m.ConsumeQuota(ctx, 30)
+	u, err := m.ConsumeQuota(ctx, idfixture.Store(30))
 	if err != nil {
 		t.Fatal(err)
 	}
 	rollback := errors.New("rollback")
 	err = d.InTx(ctx, func(ctx context.Context) error {
-		if err := m.RefundQuota(ctx, 30, u.PeriodStart); err != nil {
+		if err := m.RefundQuota(ctx, idfixture.Store(30), u.PeriodStart); err != nil {
 			return err
 		}
 		return rollback
@@ -245,7 +248,7 @@ func TestRefundIgnoresTheCallersTransaction(t *testing.T) {
 	if !errors.Is(err, rollback) {
 		t.Fatalf("err = %v", err)
 	}
-	if got := used(t, d, 30); got != 0 {
+	if got := used(t, d, idfixture.Store(30)); got != 0 {
 		t.Fatalf("呼叫端 transaction 回滾後退款仍要生效：used = %d", got)
 	}
 }
@@ -256,18 +259,18 @@ func TestUsageKeepsOneRowPerStoreAndResetsInANewWeek(t *testing.T) {
 	ctx := context.Background()
 	now := wednesday
 	m := imageai.NewForTest(imageai.Ports{Log: slog.New(slog.DiscardHandler), DB: d, Now: func() time.Time { return now }})
-	setLimit(t, d, 40, 2)
+	setLimit(t, d, idfixture.Store(40), 2)
 	for range 2 {
-		if _, err := m.ConsumeQuota(ctx, 40); err != nil {
+		if _, err := m.ConsumeQuota(ctx, idfixture.Store(40)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := m.ConsumeQuota(ctx, 40); !errors.Is(err, imageai.ErrQuotaExhausted) {
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(40)); !errors.Is(err, imageai.ErrQuotaExhausted) {
 		t.Fatalf("用完要拒絕：%v", err)
 	}
 	first := wednesday
 	now = wednesday.AddDate(0, 0, 7)
-	u, err := m.ConsumeQuota(ctx, 40)
+	u, err := m.ConsumeQuota(ctx, idfixture.Store(40))
 	if err != nil || u.Used != 1 {
 		t.Fatalf("新的一週要重設為 1：%+v %v", u, err)
 	}
@@ -275,8 +278,8 @@ func TestUsageKeepsOneRowPerStoreAndResetsInANewWeek(t *testing.T) {
 	if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM imageai.usage WHERE store_id = 40`).Scan(&rows); err != nil || rows != 1 {
 		t.Fatalf("每店一列：rows = %d err = %v", rows, err)
 	}
-	if err := m.RefundQuota(ctx, 40, imageaiWeekOf(first)); !errors.Is(err, imageai.ErrNothingToRefund) || used(t, d, 40) != 1 {
-		t.Fatalf("退上一週的額度不得動到本週：%v used = %d", err, used(t, d, 40))
+	if err := m.RefundQuota(ctx, idfixture.Store(40), imageaiWeekOf(first)); !errors.Is(err, imageai.ErrNothingToRefund) || used(t, d, idfixture.Store(40)) != 1 {
+		t.Fatalf("退上一週的額度不得動到本週：%v used = %d", err, used(t, d, idfixture.Store(40)))
 	}
 }
 
@@ -291,25 +294,25 @@ func TestConsumeCountsAgainstANewerExistingPeriodWithoutMovingItBackwards(t *tes
 	ctx := context.Background()
 	now := wednesday.AddDate(0, 0, 7)
 	m := imageai.NewForTest(imageai.Ports{Log: slog.New(slog.DiscardHandler), DB: d, Now: func() time.Time { return now }})
-	setLimit(t, d, 50, 2)
-	if _, err := m.ConsumeQuota(ctx, 50); err != nil {
+	setLimit(t, d, idfixture.Store(50), 2)
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(50)); err != nil {
 		t.Fatal(err)
 	}
 	newer := imageaiWeekOf(now)
 	now = wednesday
-	u, err := m.ConsumeQuota(ctx, 50)
+	u, err := m.ConsumeQuota(ctx, idfixture.Store(50))
 	if err != nil || u.Used != 2 || !u.PeriodStart.Equal(newer) {
 		t.Fatalf("時鐘較慢的 pod 要累加到較新的那週：%+v %v", u, err)
 	}
-	if _, err := m.ConsumeQuota(ctx, 50); !errors.Is(err, imageai.ErrQuotaExhausted) {
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(50)); !errors.Is(err, imageai.ErrQuotaExhausted) {
 		t.Fatalf("較新的那週用完要拒絕：%v", err)
 	}
 	var start time.Time
 	if err := d.Pool().QueryRow(ctx, `SELECT period_start FROM imageai.usage WHERE store_id = 50`).Scan(&start); err != nil || !start.Equal(newer) {
 		t.Fatalf("period_start 不得往回移：%v err = %v", start, err)
 	}
-	if err := m.RefundQuota(ctx, 50, u.PeriodStart); err != nil || used(t, d, 50) != 1 {
-		t.Fatalf("用回傳的週退款：%v used = %d", err, used(t, d, 50))
+	if err := m.RefundQuota(ctx, idfixture.Store(50), u.PeriodStart); err != nil || used(t, d, idfixture.Store(50)) != 1 {
+		t.Fatalf("用回傳的週退款：%v used = %d", err, used(t, d, idfixture.Store(50)))
 	}
 }
 
@@ -332,42 +335,42 @@ func TestTransformChargesTheQuotaOnSuccessAndRefundsWhenTheModelFails(t *testing
 	gen := llm.NewFakeImage().Respond(llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}, nil)
 	d, m := setupTransform(t, nil, gen)
 	ctx := context.Background()
-	out, err := m.Transform(ctx, pngInput(1))
-	if err != nil || string(out.Image) != "out" || out.Usage.Used != 1 || out.Usage.Limit != imageai.DefaultWeeklyLimit || used(t, d, 1) != 1 {
-		t.Fatalf("out = %+v err = %v used = %d", out, err, used(t, d, 1))
+	out, err := m.Transform(ctx, pngInput(idfixture.Store(1)))
+	if err != nil || string(out.Image) != "out" || out.Usage.Used != 1 || out.Usage.Limit != imageai.DefaultWeeklyLimit || used(t, d, idfixture.Store(1)) != 1 {
+		t.Fatalf("out = %+v err = %v used = %d", out, err, used(t, d, idfixture.Store(1)))
 	}
 	gen.Respond(llm.ImageResult{}, errors.New("provider down"))
-	if _, err := m.Transform(ctx, pngInput(1)); err == nil {
+	if _, err := m.Transform(ctx, pngInput(idfixture.Store(1))); err == nil {
 		t.Fatal("模型失敗要回錯誤")
 	}
-	if used(t, d, 1) != 1 {
-		t.Fatalf("失敗的那一次要退回，used = %d", used(t, d, 1))
+	if used(t, d, idfixture.Store(1)) != 1 {
+		t.Fatalf("失敗的那一次要退回，used = %d", used(t, d, idfixture.Store(1)))
 	}
 	gen.Respond(llm.ImageResult{FinishReason: "IMAGE_SAFETY"}, nil)
-	if _, err := m.Transform(ctx, pngInput(1)); err == nil || used(t, d, 1) != 1 {
-		t.Fatalf("被擋下也要退回：%v used = %d", err, used(t, d, 1))
+	if _, err := m.Transform(ctx, pngInput(idfixture.Store(1))); err == nil || used(t, d, idfixture.Store(1)) != 1 {
+		t.Fatalf("被擋下也要退回：%v used = %d", err, used(t, d, idfixture.Store(1)))
 	}
 }
 
 func TestTransformStopsAtTheQuotaWithoutCallingTheModel(t *testing.T) {
 	gen := llm.NewFakeImage().Respond(llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}, nil)
 	d, m := setupTransform(t, nil, gen)
-	setLimit(t, d, 1, 1)
+	setLimit(t, d, idfixture.Store(1), 1)
 	ctx := context.Background()
-	if _, err := m.Transform(ctx, pngInput(1)); err != nil {
+	if _, err := m.Transform(ctx, pngInput(idfixture.Store(1))); err != nil {
 		t.Fatal(err)
 	}
-	_, err := m.Transform(ctx, pngInput(1))
+	_, err := m.Transform(ctx, pngInput(idfixture.Store(1)))
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonImageQuotaExceeded || len(gen.Calls()) != 1 || used(t, d, 1) != 1 {
-		t.Fatalf("err = %v calls = %d used = %d", err, len(gen.Calls()), used(t, d, 1))
+	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonImageQuotaExceeded || len(gen.Calls()) != 1 || used(t, d, idfixture.Store(1)) != 1 {
+		t.Fatalf("err = %v calls = %d used = %d", err, len(gen.Calls()), used(t, d, idfixture.Store(1)))
 	}
 }
 
 func TestTransformForARetiredStoreCreatesNoUsageRow(t *testing.T) {
 	gen := llm.NewFakeImage().Respond(llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}, nil)
 	d, m := setupTransform(t, apperr.DeveloperOnly(apperr.KindNotFound, "store retired"), gen)
-	_, err := m.Transform(context.Background(), pngInput(1))
+	_, err := m.Transform(context.Background(), pngInput(idfixture.Store(1)))
 	if apperr.KindOf(err) != apperr.KindPermissionDenied || len(gen.Calls()) != 0 {
 		t.Fatalf("err = %v calls = %d", err, len(gen.Calls()))
 	}
@@ -380,19 +383,19 @@ func TestTransformForARetiredStoreCreatesNoUsageRow(t *testing.T) {
 func TestCurrentUsageReadsWithoutConsuming(t *testing.T) {
 	d, m := setup(t)
 	ctx := context.Background()
-	u, err := m.CurrentUsage(ctx, 1)
-	if err != nil || u.Used != 0 || u.Limit != imageai.DefaultWeeklyLimit || used(t, d, 1) != 0 {
+	u, err := m.CurrentUsage(ctx, idfixture.Store(1))
+	if err != nil || u.Used != 0 || u.Limit != imageai.DefaultWeeklyLimit || used(t, d, idfixture.Store(1)) != 0 {
 		t.Fatalf("u = %+v err = %v", u, err)
 	}
-	if _, err := m.ConsumeQuota(ctx, 1); err != nil {
+	if _, err := m.ConsumeQuota(ctx, idfixture.Store(1)); err != nil {
 		t.Fatal(err)
 	}
-	setLimit(t, d, 1, 3)
-	if u, err := m.CurrentUsage(ctx, 1); err != nil || u.Used != 1 || u.Limit != 3 || used(t, d, 1) != 1 {
+	setLimit(t, d, idfixture.Store(1), 3)
+	if u, err := m.CurrentUsage(ctx, idfixture.Store(1)); err != nil || u.Used != 1 || u.Limit != 3 || used(t, d, idfixture.Store(1)) != 1 {
 		t.Fatalf("u = %+v err = %v", u, err)
 	}
 	d.Pool().Close()
-	if _, err := m.CurrentUsage(ctx, 1); err == nil {
+	if _, err := m.CurrentUsage(ctx, idfixture.Store(1)); err == nil {
 		t.Fatal("資料庫錯誤要往上回，不能當成預設值")
 	}
 }

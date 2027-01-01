@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *productFixture) stocked(storeID, acct int64, title string, stock int32, active bool) (Product, uuid.UUID) {
@@ -76,7 +77,7 @@ func (f *productFixture) waitAs(buyerID int64, sku uuid.UUID) {
 
 func (f *productFixture) wait(sku uuid.UUID) {
 	f.t.Helper()
-	f.waitAs(1, sku)
+	f.waitAs(idfixture.Buyer(1), sku)
 }
 
 func (f *productFixture) run() {
@@ -391,7 +392,7 @@ func TestRestockAfterNotifyingAndSellingOutNotifiesNewSubscribers(t *testing.T) 
 	f.wait(sku)
 	f.cycle()
 	f.setStock(storeID, sku, 0, 5)
-	f.waitAs(2, sku)
+	f.waitAs(idfixture.Buyer(2), sku)
 	f.cycle()
 	f.setStock(storeID, sku, 4, 0)
 	f.cycle()

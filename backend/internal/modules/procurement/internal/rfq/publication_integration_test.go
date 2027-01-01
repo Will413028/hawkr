@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var deadline = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
@@ -54,7 +55,7 @@ func TestPreviewPublicationFreezesTheRecipientAndTheHashesAreRecomputable(t *tes
 
 func TestPreviewPublicationDirectKeepsTheSelectionOrderAndAudienceHashDependsOnIt(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20, 30)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20), idfixture.Store(30))
 	forward := f.approved(f.directIn(set, c[0], c[2]))
 	reverse := f.approved(f.directIn(set, c[2], c[0]))
 	if forward.RecipientCount != 2 {
@@ -65,7 +66,7 @@ func TestPreviewPublicationDirectKeepsTheSelectionOrderAndAudienceHashDependsOnI
 	}
 	rows, err := store.New(f.d.Conn(context.Background())).ListApprovalRecipients(context.Background(), store.ListApprovalRecipientsParams{ApprovalID: reverse.ApprovalID, BuyerID: &f.buyer})
 	must(t, err)
-	if len(rows) != 2 || rows[0].StoreID != 30 || rows[1].StoreID != 10 {
+	if len(rows) != 2 || rows[0].StoreID != idfixture.Store(30) || rows[1].StoreID != idfixture.Store(10) {
 		t.Fatalf("受眾要依選擇的順序凍結：%+v", rows)
 	}
 	if forward.SellerFacingHash != reverse.SellerFacingHash {
@@ -76,8 +77,8 @@ func TestPreviewPublicationDirectKeepsTheSelectionOrderAndAudienceHashDependsOnI
 func TestPreviewPublicationDirectOnlyAcceptsTheEffectiveCandidateSet(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	oldSet, oldCands := f.searched(10, 20)
-	newSet, newCands := f.searched(10, 20)
+	oldSet, oldCands := f.searched(idfixture.Store(10), idfixture.Store(20))
+	newSet, newCands := f.searched(idfixture.Store(10), idfixture.Store(20))
 
 	_, err := f.service().PreviewPublication(ctx, f.directIn(oldSet, oldCands[0]))
 	wantConflict(t, err, "candidate_set")
@@ -96,9 +97,9 @@ func TestPreviewPublicationDirectOnlyAcceptsTheEffectiveCandidateSet(t *testing.
 func TestPreviewPublicationDirectBranches(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	other := f.sibling(buyer)
-	otherSet, otherCands := other.searched(10)
+	otherSet, otherCands := other.searched(idfixture.Store(10))
 
 	_, err := f.service().PreviewPublication(ctx, f.directIn(set, otherCands[0]))
 	wantInvalid(t, err, "SelectedCandidateIDs[0]")
@@ -108,8 +109,8 @@ func TestPreviewPublicationDirectBranches(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PreviewPublication(ctx, f.directIn(otherSet, otherCands[0]))
 	wantKind(t, err, apperr.KindNotFound)
-	foreign := f.sibling(buyer + 1)
-	theirSet, theirCands := foreign.searched(10)
+	foreign := f.sibling(buyer + idfixture.Buyer(1))
+	theirSet, theirCands := foreign.searched(idfixture.Store(10))
 	_, err = f.service().PreviewPublication(ctx, f.directIn(theirSet, theirCands[0]))
 	wantKind(t, err, apperr.KindNotFound)
 	if n := f.count("procurement.rfq_publication_approvals"); n != 0 {
@@ -120,7 +121,7 @@ func TestPreviewPublicationDirectBranches(t *testing.T) {
 func TestPreviewPublicationShapeErrorsPointAtTheField(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 
 	noSet := f.directIn(set, c[0])
 	noSet.CandidateSetID = uuid.UUID{}
@@ -144,7 +145,7 @@ func TestPreviewPublicationStaleBranches(t *testing.T) {
 	_, err := f.service().PreviewPublication(ctx, stale)
 	wantConflict(t, err, "request_revision")
 
-	foreign := f.sibling(buyer + 1)
+	foreign := f.sibling(buyer + idfixture.Buyer(1))
 	notMine := f.publicationIn()
 	notMine.RequestID, notMine.ExpectedRevisionID = foreign.request, foreign.revision
 	_, err = f.service().PreviewPublication(ctx, notMine)
@@ -277,8 +278,8 @@ func TestPreviewPublicationReplayIsNotBlockedByADeadlineThatPassedSinceTheFirstC
 func TestPreviewPublicationRejectsTheSameKeyWithDifferentContent(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
-	otherSet, otherCands := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
+	otherSet, otherCands := f.searched(idfixture.Store(10), idfixture.Store(20))
 	direct := f.directIn(otherSet, otherCands[0], otherCands[1])
 	f.approved(direct)
 	for name, edit := range map[string]func(*rfq.PreviewPublicationInput){
@@ -337,7 +338,7 @@ func TestExecuteCreatesThePublicationOneEventAndNoRun(t *testing.T) {
 
 func TestExecuteDirectWritesOneQueuedInvitePerRecipientInOrderAndTheEventCarriesThem(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20, 30)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20), idfixture.Store(30))
 	p := f.approved(f.directIn(set, c[2], c[0], c[1]))
 	pub, err := f.execute(f.executeIn(p))
 	must(t, err)
@@ -364,7 +365,7 @@ func TestExecuteDirectWritesOneQueuedInvitePerRecipientInOrderAndTheEventCarries
 
 func TestExecuteReplaysTheFirstPublicationWithoutNewInvitesOrEvents(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
 	in := f.executeIn(p)
 	first, err := f.execute(in)
@@ -478,7 +479,7 @@ func TestExecuteStaleBranchesLeaveTheApprovalPending(t *testing.T) {
 	_, err = f.execute(missing)
 	wantKind(t, err, apperr.KindNotFound)
 
-	foreign := f.sibling(buyer + 1)
+	foreign := f.sibling(buyer + idfixture.Buyer(1))
 	theirs := foreign.approved(foreign.publicationIn())
 	notMine := f.executeIn(theirs)
 	_, err = f.service().ExecutePublication(ctx, notMine)
@@ -569,9 +570,9 @@ func TestExecuteRequiresAReadyOrMatchingRequest(t *testing.T) {
 
 func TestExecuteDirectRechecksTheEffectiveCandidateSet(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
-	f.searched(10, 20)
+	f.searched(idfixture.Store(10), idfixture.Store(20))
 	_, err := f.execute(f.executeIn(p))
 	wantConflict(t, err, "candidate_set")
 	if state, version := f.approvalState(p.ApprovalID); state != "PENDING" || version != 1 {
@@ -584,7 +585,7 @@ func TestExecuteDirectRechecksTheEffectiveCandidateSet(t *testing.T) {
 
 func TestExecuteDirectStillWorksWhileTheCandidateSetIsEffective(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
 	row, err := store.New(f.d.Conn(context.Background())).GetApproval(context.Background(), store.GetApprovalParams{ID: p.ApprovalID, RequestID: f.request, BuyerID: &f.buyer})
 	must(t, err)
@@ -632,7 +633,7 @@ func TestExecuteReplayComparesTheApprovalVersion(t *testing.T) {
 
 func TestExecuteIsAtomicWhenTheEventSubscriberFails(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
 	in := f.executeIn(p)
 	f.subscriberErr = errors.New("subscriber down")
@@ -655,7 +656,7 @@ func TestExecuteIsAtomicWhenTheEventSubscriberFails(t *testing.T) {
 
 func TestExecuteIsAtomicWhenAnInviteInsertFails(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
 	f.exec(`CREATE FUNCTION procurement.fail_second_invite() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN IF NEW.position = 1 THEN RAISE EXCEPTION 'injected invite failure'; END IF; RETURN NEW; END $$`)
@@ -681,7 +682,7 @@ func TestExecuteIsAtomicWhenAnInviteInsertFails(t *testing.T) {
 
 func TestExecuteConcurrentRetriesCreateOnePublicationAndOneEvent(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
 	in := f.executeIn(p)
 	results := make([]model.Publication, 2)

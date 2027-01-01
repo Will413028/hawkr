@@ -22,12 +22,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
-	reqID     = "11111111-1111-4111-8111-111111111111"
-	accountID = int64(7)
-	buyerID   = int64(4242)
+	reqID = "11111111-1111-4111-8111-111111111111"
+)
+
+var (
+	accountID = idfixture.Account(7)
+	buyerID   = idfixture.Buyer(4242)
 )
 
 var testAccess = map[string]rpc.Access{
@@ -42,8 +46,8 @@ func (buyerLookup) CurrentBuyerID(_ context.Context, account int64) (int64, erro
 	switch account {
 	case accountID:
 		return buyerID, nil
-	case accountID + 1:
-		return buyerID + 1, nil
+	case accountID + idfixture.Account(1):
+		return buyerID + idfixture.Buyer(1), nil
 	}
 	return 0, fmt.Errorf("沒有買家")
 }
@@ -304,7 +308,7 @@ func TestWatchErrorEventCarriesTheTurnFailedReason(t *testing.T) {
 }
 
 func TestWatchRefusesATurnThatIsNotTheCallers(t *testing.T) {
-	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID + 1}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventFinished}}}
+	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID + idfixture.Buyer(1)}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventFinished}}}
 	c, _ := setup(t, m, time.Second)
 	_, err := drain(t, c, &pb.WatchAssistantTurnRequest{TurnId: "turn-1"}, accountID)
 	wantCode(t, err, connect.CodeNotFound, "")

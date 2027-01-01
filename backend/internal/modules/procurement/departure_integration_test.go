@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type departingBuyers struct {
@@ -42,8 +43,8 @@ func insertBuyer(ctx context.Context, t *testing.T, f *erasureFixture, buyerID i
 func TestABuyerLeavingAfterTheEntryCheckDoesNotWaitAndTheWriteStands(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	c := seed(ctx, t, store.New(f.d.Pool()), 41, false)
-	insertBuyer(ctx, t, f, 41, "ACTIVE")
+	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), false)
+	insertBuyer(ctx, t, f, idfixture.Buyer(41), "ACTIVE")
 	exec(ctx, t, f.d, `UPDATE procurement.agent_runs SET status = 'SUCCEEDED', run_type = 'CANDIDATE_SEARCH', conversation_id = NULL, quota_period_start = NULL, candidate_set_id = $2 WHERE id = $1`, c.run, c.candidateSet)
 	exec(ctx, t, f.d, `UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, c.request)
 	queue, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
@@ -62,11 +63,11 @@ func TestABuyerLeavingAfterTheEntryCheckDoesNotWaitAndTheWriteStands(t *testing.
 	f.m.buyers = departingBuyers{Module: buyers, leave: func() {
 		leaving, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err := buyers.CloseForDeletion(leaving, 41); err != nil {
+		if err := buyers.CloseForDeletion(leaving, idfixture.Buyer(41)); err != nil {
 			t.Errorf("買家離開的交易不該等寫入：%v", err)
 		}
 	}}
-	in := ToggleSelectionInput{BuyerID: 41, RequestID: c.request, CandidateSetID: c.candidateSet, CandidateID: c.candidate, Selected: true}
+	in := ToggleSelectionInput{BuyerID: idfixture.Buyer(41), RequestID: c.request, CandidateSetID: c.candidateSet, CandidateID: c.candidate, Selected: true}
 	if err := f.m.ToggleSelection(ctx, in); err != nil {
 		t.Fatalf("檢查通過後的寫入要成立：%v", err)
 	}
@@ -82,9 +83,9 @@ func TestLateRowsOfAnErasableBuyerAreSweptAway(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
 	q := store.New(f.d.Pool())
-	demand := seed(ctx, t, q, 51, false)
-	lateRun := seed(ctx, t, q, 52, false)
-	lateSet := seed(ctx, t, q, 53, false)
+	demand := seed(ctx, t, q, idfixture.Buyer(51), false)
+	lateRun := seed(ctx, t, q, idfixture.Buyer(52), false)
+	lateSet := seed(ctx, t, q, idfixture.Buyer(53), false)
 	exec(ctx, t, f.d, `UPDATE procurement.agent_runs SET run_type = 'CANDIDATE_SEARCH', conversation_id = NULL, quota_period_start = NULL WHERE id = $1`, lateRun.run)
 	for _, anonymized := range []struct {
 		c    chain

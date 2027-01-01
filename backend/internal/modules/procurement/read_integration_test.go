@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func wantKind(t *testing.T, what string, err error, kind apperr.Kind) {
@@ -67,17 +68,17 @@ func newConversation(ctx context.Context, t *testing.T, d *db.DB, buyerID int64,
 func TestReadMethodsAreNotFoundForAnotherBuyerOrUnknownIDs(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	const other = int64(8)
 	_, err := m.GetSnapshot(ctx, other, c.request)
 	wantKind(t, "GetSnapshot 別人的", err, apperr.KindNotFound)
-	_, err = m.GetSnapshot(ctx, 7, id())
+	_, err = m.GetSnapshot(ctx, idfixture.Buyer(7), id())
 	wantKind(t, "GetSnapshot 不存在", err, apperr.KindNotFound)
 	_, err = m.GetConversationMessages(ctx, other, c.conversation)
 	wantKind(t, "GetConversationMessages 別人的", err, apperr.KindNotFound)
 	wantKind(t, "RenameConversation 別人的", m.RenameConversation(ctx, other, c.conversation, "新名字"), apperr.KindNotFound)
 	wantKind(t, "DeleteConversation 別人的", m.DeleteConversation(ctx, other, c.conversation), apperr.KindNotFound)
-	wantKind(t, "DeleteConversation 不存在", m.DeleteConversation(ctx, 7, id()), apperr.KindNotFound)
+	wantKind(t, "DeleteConversation 不存在", m.DeleteConversation(ctx, idfixture.Buyer(7), id()), apperr.KindNotFound)
 	_, err = m.GetCandidateSearch(ctx, other, c.request, c.run, uitext.ZhTW)
 	wantKind(t, "GetCandidateSearch 別人的", err, apperr.KindNotFound)
 	if n := count(ctx, t, d, "conversations", "id = $1 AND deleted_at IS NULL", c.conversation); n != 1 {
@@ -91,9 +92,9 @@ func TestReadMethodsAreNotFoundForAnotherBuyerOrUnknownIDs(t *testing.T) {
 func TestGetSnapshotIsKeyedByRequestAndRecomputesTheHash(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, true)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), true)
 	irq := ask(ctx, t, d, c)
-	s, err := m.GetSnapshot(ctx, 7, c.request)
+	s, err := m.GetSnapshot(ctx, idfixture.Buyer(7), c.request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,14 +127,14 @@ func TestGetSnapshotIsKeyedByRequestAndRecomputesTheHash(t *testing.T) {
 	if p == nil || p.PublicationID != c.publication || p.SellerFacingHash != want {
 		t.Errorf("發布結果與重算的 hash：%+v，要 hash %s", p, want)
 	}
-	rt, err := m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	rt, err := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil || rt.PublishedRfq == nil || rt.PublishedRfq.SellerFacingHash != want {
 		t.Errorf("GetRuntimeSnapshot 的 hash 要與 GetSnapshot 相同：%+v %v", rt.PublishedRfq, err)
 	}
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.conversations SET deleted_at = $2 WHERE id = $1`, c.conversation, epoch); err != nil {
 		t.Fatal(err)
 	}
-	_, err = m.GetSnapshot(ctx, 7, c.request)
+	_, err = m.GetSnapshot(ctx, idfixture.Buyer(7), c.request)
 	wantKind(t, "對話已刪除的需求", err, apperr.KindNotFound)
 }
 
@@ -156,8 +157,8 @@ func partialRequest(ctx context.Context, t *testing.T, d *db.DB, buyerID int64) 
 func TestGetSnapshotListsTheMissingRequiredSlotsAndHasNoPublicationOrInterruptYet(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	req := partialRequest(ctx, t, d, 7)
-	s, err := m.GetSnapshot(ctx, 7, req)
+	req := partialRequest(ctx, t, d, idfixture.Buyer(7))
+	s, err := m.GetSnapshot(ctx, idfixture.Buyer(7), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +179,7 @@ const quantityCard = `{"stage":"","query":"","candidates":[{"categoryId":"000000
 func TestGetSnapshotOpenInterruptOutsideTheItemCardIsTheOpenConfirmation(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET status = 'WAITING_FOR_INPUT' WHERE id = $1`, c.run); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func TestGetSnapshotOpenInterruptOutsideTheItemCardIsTheOpenConfirmation(t *test
 	if err := store.New(d.Conn(ctx)).InsertInterrupt(ctx, store.InsertInterruptParams{ID: irq, RunID: c.run, Payload: []byte(quantityCard), Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
-	s, err := m.GetSnapshot(ctx, 7, c.request)
+	s, err := m.GetSnapshot(ctx, idfixture.Buyer(7), c.request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,12 +202,12 @@ func TestGetSnapshotOpenInterruptOutsideTheItemCardIsTheOpenConfirmation(t *test
 func TestGetConversationMessagesMatchesTheRuntimeSnapshot(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
-	got, err := m.GetConversationMessages(ctx, 7, c.conversation)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
+	got, err := m.GetConversationMessages(ctx, idfixture.Buyer(7), c.conversation)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt, _ := m.GetRuntimeSnapshot(ctx, 7, c.conversation)
+	rt, _ := m.GetRuntimeSnapshot(ctx, idfixture.Buyer(7), c.conversation)
 	if got.ConversationID != c.conversation || got.RequestID != c.request || got.Status != "CLARIFYING" || len(got.Messages) != 2 ||
 		got.Messages[0].Role != "USER" || got.Messages[1].Role != "ASSISTANT" || got.Messages[1].ID != c.turn || len(rt.Messages) != len(got.Messages) {
 		t.Errorf("訊息：%+v", got)
@@ -217,11 +218,11 @@ func TestListConversationsPageSizeRules(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	for i := range 55 {
-		newConversation(ctx, t, d, 7, epoch.Add(time.Duration(i)*time.Second))
+		newConversation(ctx, t, d, idfixture.Buyer(7), epoch.Add(time.Duration(i)*time.Second))
 	}
-	other := newConversation(ctx, t, d, 8, epoch.Add(time.Hour))
+	other := newConversation(ctx, t, d, idfixture.Buyer(8), epoch.Add(time.Hour))
 	for size, want := range map[int32]int{0: 20, 1: 1, 51: 50, 50: 50, 1000: 50} {
-		p, err := m.ListConversations(ctx, 7, size, "")
+		p, err := m.ListConversations(ctx, idfixture.Buyer(7), size, "")
 		if err != nil || len(p.Conversations) != want {
 			t.Errorf("page_size %d：%d 筆 %v，要 %d", size, len(p.Conversations), err, want)
 		}
@@ -231,10 +232,10 @@ func TestListConversationsPageSizeRules(t *testing.T) {
 			}
 		}
 	}
-	_, err := m.ListConversations(ctx, 7, -1, "")
+	_, err := m.ListConversations(ctx, idfixture.Buyer(7), -1, "")
 	wantField(t, "page_size -1", err, "page_size")
 	for _, bad := range []string{"%%%", "bm90LWpzb24", "e30", "e3siaSI6IiJ9"} {
-		_, err = m.ListConversations(ctx, 7, 10, bad)
+		_, err = m.ListConversations(ctx, idfixture.Buyer(7), 10, bad)
 		wantField(t, "壞 token "+bad, err, "page_token")
 	}
 }
@@ -249,12 +250,12 @@ func TestListConversationsTokenPagingHasNoGapsOrDuplicatesEvenWithEqualUpdatedAt
 		if i%2 == 0 {
 			at = epoch.Add(time.Duration(i) * time.Second)
 		}
-		all = append(all, newConversation(ctx, t, d, 7, at))
-		newConversation(ctx, t, d, 8, at)
+		all = append(all, newConversation(ctx, t, d, idfixture.Buyer(7), at))
+		newConversation(ctx, t, d, idfixture.Buyer(8), at)
 	}
-	gone := newConversation(ctx, t, d, 7, same)
-	newConversation(ctx, t, d, 8, same)
-	if err := m.DeleteConversation(ctx, 7, gone); err != nil {
+	gone := newConversation(ctx, t, d, idfixture.Buyer(7), same)
+	newConversation(ctx, t, d, idfixture.Buyer(8), same)
+	if err := m.DeleteConversation(ctx, idfixture.Buyer(7), gone); err != nil {
 		t.Fatal(err)
 	}
 	var seen []uuid.UUID
@@ -264,7 +265,7 @@ func TestListConversationsTokenPagingHasNoGapsOrDuplicatesEvenWithEqualUpdatedAt
 		if pages > 10 {
 			t.Fatal("翻頁沒有結束")
 		}
-		p, err := m.ListConversations(ctx, 7, 2, token)
+		p, err := m.ListConversations(ctx, idfixture.Buyer(7), 2, token)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -302,7 +303,7 @@ func TestListConversationsTokenPagingHasNoGapsOrDuplicatesEvenWithEqualUpdatedAt
 func TestRenameConversationTitleRules(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	conv := newConversation(ctx, t, d, 7, epoch)
+	conv := newConversation(ctx, t, d, idfixture.Buyer(7), epoch)
 	title := func() (string, string) {
 		var ti, src string
 		if err := d.Pool().QueryRow(ctx, `SELECT title, title_source FROM procurement.conversations WHERE id = $1`, conv).Scan(&ti, &src); err != nil {
@@ -311,25 +312,25 @@ func TestRenameConversationTitleRules(t *testing.T) {
 		return ti, src
 	}
 	ok40 := strings.Repeat("字", 40)
-	if err := m.RenameConversation(ctx, 7, conv, ok40); err != nil {
+	if err := m.RenameConversation(ctx, idfixture.Buyer(7), conv, ok40); err != nil {
 		t.Errorf("40 字：%v", err)
 	}
 	if ti, src := title(); ti != ok40 || src != "USER" {
 		t.Errorf("標題 = %q（%s）", ti, src)
 	}
 	for name, bad := range map[string]string{"41 字": strings.Repeat("字", 41), "換行": "a\nb", "歸位": "a\rb", "空白": "   ", "空": ""} {
-		wantField(t, name, m.RenameConversation(ctx, 7, conv, bad), "title")
+		wantField(t, name, m.RenameConversation(ctx, idfixture.Buyer(7), conv, bad), "title")
 	}
 	if ti, _ := title(); ti != ok40 {
 		t.Errorf("被拒的改名不得改動標題：%q", ti)
 	}
-	if err := m.RenameConversation(ctx, 7, conv, "  新名字  "); err != nil {
+	if err := m.RenameConversation(ctx, idfixture.Buyer(7), conv, "  新名字  "); err != nil {
 		t.Fatal(err)
 	}
 	if ti, _ := title(); ti != "新名字" {
 		t.Errorf("頭尾空白要去掉：%q", ti)
 	}
-	if err := m.RenameConversation(ctx, 7, conv, "新名字"); err != nil {
+	if err := m.RenameConversation(ctx, idfixture.Buyer(7), conv, "新名字"); err != nil {
 		t.Errorf("重送同一個標題：%v", err)
 	}
 }
@@ -337,7 +338,7 @@ func TestRenameConversationTitleRules(t *testing.T) {
 func TestDatabaseRejectsATitleOver40RunesAndKeepsTheWhitespaceCheck(t *testing.T) {
 	ctx := context.Background()
 	_, d := runtimeModule(t)
-	conv := newConversation(ctx, t, d, 7, epoch)
+	conv := newConversation(ctx, t, d, idfixture.Buyer(7), epoch)
 	var def string
 	if err := d.Pool().QueryRow(ctx, `SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
 		WHERE n.nspname = 'procurement' AND t.relname = 'conversations' AND c.conname = 'conversations_title_check'`).Scan(&def); err != nil {
@@ -376,9 +377,9 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	d := newDB(t)
 	jobs := &cancelledJobs{}
 	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return epoch }}), Parties: partyfixture.DB(d), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.DiscardHandler), Jobs: jobs, Events: events.NewBus(), Media: mediatest.NewFake()})
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, true)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), true)
 	setJob(ctx, t, d, c.run, 1)
-	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {
+	if err := m.DeleteConversation(ctx, idfixture.Buyer(7), c.conversation); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(ctx, t, d, "conversations", "id = $1 AND deleted_at IS NOT NULL", c.conversation); n != 1 {
@@ -396,16 +397,16 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	if n := count(ctx, t, d, "buyer_quote_acceptances", "id = $1", c.acceptance); n != 1 {
 		t.Error("接受單不受影響")
 	}
-	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {
+	if err := m.DeleteConversation(ctx, idfixture.Buyer(7), c.conversation); err != nil {
 		t.Errorf("重送已刪除的對話要回成功：%v", err)
 	}
 	if len(jobs.ids) != 1 {
 		t.Errorf("重送不得再取消 job：%v", jobs.ids)
 	}
-	_, err := m.GetConversationMessages(ctx, 7, c.conversation)
+	_, err := m.GetConversationMessages(ctx, idfixture.Buyer(7), c.conversation)
 	wantKind(t, "刪除後讀訊息", err, apperr.KindNotFound)
-	wantKind(t, "刪除後改名", m.RenameConversation(ctx, 7, c.conversation, "x"), apperr.KindNotFound)
-	p, err := m.ListConversations(ctx, 7, 10, "")
+	wantKind(t, "刪除後改名", m.RenameConversation(ctx, idfixture.Buyer(7), c.conversation, "x"), apperr.KindNotFound)
+	p, err := m.ListConversations(ctx, idfixture.Buyer(7), 10, "")
 	if err != nil || len(p.Conversations) != 0 {
 		t.Errorf("刪除後不列出：%+v %v", p, err)
 	}
@@ -424,9 +425,9 @@ func (j *cancelledJobs) CancelJob(ctx context.Context, jobID int64) (rivertype.J
 func TestDeleteConversationRemovesAWaitingRunAndItsInterrupt(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	irq := ask(ctx, t, d, c)
-	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {
+	if err := m.DeleteConversation(ctx, idfixture.Buyer(7), c.conversation); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(ctx, t, d, "agent_runs", "id = $1", c.run); n != 0 {
@@ -440,18 +441,18 @@ func TestDeleteConversationRemovesAWaitingRunAndItsInterrupt(t *testing.T) {
 func TestGetCandidateSearchHasThreeShapes(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, false)
+	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET status = 'SUCCEEDED', completed_at = $2 WHERE id = $1`, c.run, epoch); err != nil {
 		t.Fatal(err)
 	}
 	searchRun := id()
 	q := store.New(d.Conn(ctx))
-	if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: searchRun, BuyerID: 7, RequestID: c.request, ConversationID: &c.conversation, CandidateSetID: &c.candidateSet,
+	if n, err := q.InsertRun(ctx, store.InsertRunParams{ID: searchRun, BuyerID: idfixture.Buyer(7), RequestID: c.request, ConversationID: &c.conversation, CandidateSetID: &c.candidateSet,
 		RunType: "CANDIDATE_SEARCH", ClientRequestID: id(), Now: epoch}); err != nil || n != 1 {
 		t.Fatalf("InsertRun：%d %v", n, err)
 	}
 	get := func() (CandidateSearch, error) {
-		return m.GetCandidateSearch(ctx, 7, c.request, searchRun, uitext.ZhTW)
+		return m.GetCandidateSearch(ctx, idfixture.Buyer(7), c.request, searchRun, uitext.ZhTW)
 	}
 
 	got, err := get()
@@ -480,20 +481,20 @@ func TestGetCandidateSearchHasThreeShapes(t *testing.T) {
 	if len(cand.MatchedFacts) != 1 || cand.MatchedFacts[0].SlotKey != "ITEM" || len(cand.UnverifiableFacts) != 4 {
 		t.Errorf("事實由需求現行版本組出（品項、預算、數量、縣市、交期）：%+v %+v", cand.MatchedFacts, cand.UnverifiableFacts)
 	}
-	if _, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: 7, Selected: true, Now: epoch}); err != nil {
+	if _, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: idfixture.Buyer(7), Selected: true, Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ = get(); len(got.Candidates) != 1 || !got.Candidates[0].Selected {
 		t.Errorf("勾選要反映：%+v", got.Candidates)
 	}
 
-	_, err = m.GetCandidateSearch(ctx, 7, c.request, c.run, uitext.ZhTW)
+	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), c.request, c.run, uitext.ZhTW)
 	wantKind(t, "TURN 類型的 run", err, apperr.KindNotFound)
-	_, err = m.GetCandidateSearch(ctx, 7, id(), searchRun, uitext.ZhTW)
+	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), id(), searchRun, uitext.ZhTW)
 	wantKind(t, "不屬於這個需求", err, apperr.KindNotFound)
-	sibling := seed(ctx, t, q, 7, false)
-	_, err = m.GetCandidateSearch(ctx, 7, sibling.request, searchRun, uitext.ZhTW)
+	sibling := seed(ctx, t, q, idfixture.Buyer(7), false)
+	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), sibling.request, searchRun, uitext.ZhTW)
 	wantKind(t, "同一買家另一個需求的 run", err, apperr.KindNotFound)
-	_, err = m.GetCandidateSearch(ctx, 7, c.request, id(), uitext.ZhTW)
+	_, err = m.GetCandidateSearch(ctx, idfixture.Buyer(7), c.request, id(), uitext.ZhTW)
 	wantKind(t, "不存在的 run", err, apperr.KindNotFound)
 }

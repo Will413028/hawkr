@@ -22,11 +22,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const (
-	sellerAccount = int64(7)
-	storeID       = int64(4242)
+var (
+	sellerAccount = idfixture.Account(7)
+	storeID       = idfixture.Store(4242)
 )
 
 type stores struct{ suspended bool }
@@ -154,11 +155,11 @@ func TestRequestsWithoutAnAccountAreUnauthenticated(t *testing.T) {
 func TestAccountWithoutAStoreIsPermissionDeniedAndNothingRuns(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
-	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{ImageData: []byte("x"), MimeType: "image/png", Prompt: "p"}), sellerAccount+1))
+	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{ImageData: []byte("x"), MimeType: "image/png", Prompt: "p"}), sellerAccount+idfixture.Account(1)))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || len(m.transformIn) != 0 {
 		t.Fatalf("TransformImage = %v，模組呼叫 %d 次", err, len(m.transformIn))
 	}
-	_, err = c.ListAiStyles(t.Context(), as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+1))
+	_, err = c.ListAiStyles(t.Context(), as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+idfixture.Account(1)))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || len(m.categories) != 0 {
 		t.Fatalf("ListAiStyles = %v", err)
 	}
@@ -303,7 +304,7 @@ func TestListAiStylesPropagatesUsageReadErrors(t *testing.T) {
 func TestNonSellerPermissionDeniedUsesTheCatalogTextAndItsLocale(t *testing.T) {
 	c := setup(t, &fakeModule{})
 	for lang, want := range map[string]string{"zh-TW": "無權操作", "en": "You don't have permission to do this"} {
-		req := as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+1)
+		req := as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+idfixture.Account(1))
 		req.Header().Set("Accept-Language", lang)
 		_, err := c.ListAiStyles(t.Context(), req)
 		if connect.CodeOf(err) != connect.CodePermissionDenied {

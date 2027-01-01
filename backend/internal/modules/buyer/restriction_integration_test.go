@@ -10,6 +10,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func restrictInput(f *fixture, buyerID int64, endsAt *time.Time) RestrictInput {
@@ -109,7 +110,7 @@ func TestRestrictionInputsAndBuyerStates(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	b := profile(t, f, 1)
-	if err := f.module.RestrictBuyer(ctx, restrictInput(f, b.BuyerID+1000, nil)); apperr.KindOf(err) != apperr.KindNotFound {
+	if err := f.module.RestrictBuyer(ctx, restrictInput(f, b.BuyerID+idfixture.Buyer(1000), nil)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的買家：%v", err)
 	}
 

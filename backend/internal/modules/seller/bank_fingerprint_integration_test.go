@@ -13,6 +13,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -181,7 +182,7 @@ func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 		must(t, err)
 	}
 	rec := &recorder{inner: f.db.Conn(ctx)}
-	_, err = store.New(rec).MeasureIdentityMatches(ctx, store.MeasureIdentityMatchesParams{At: f.now, Hashes: [][]byte{[]byte("no-such-hash")}, AccountID: 0})
+	_, err = store.New(rec).MeasureIdentityMatches(ctx, store.MeasureIdentityMatchesParams{At: f.now, Hashes: [][]byte{[]byte("no-such-hash")}, AccountID: idfixture.Account(0)})
 	must(t, err)
 	plan := f.explain(t, rec)
 	t.Logf("MeasureIdentityMatches：\n%s", plan)

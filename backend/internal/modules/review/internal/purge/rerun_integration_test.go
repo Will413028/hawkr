@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -58,12 +59,12 @@ func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T)
 	}
 	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }), NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {
-		if n, err := s.PurgeBatchForTest(ctx, 7); err != nil || n != 1 {
+		if n, err := s.PurgeBatchForTest(ctx, idfixture.Buyer(7)); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應刪掉這一則：%d %v", n, err)
 		}
 	})
 
-	n, err := s.PurgeBatchForTest(ctx, 7)
+	n, err := s.PurgeBatchForTest(ctx, idfixture.Buyer(7))
 	if err != nil {
 		t.Fatal(err)
 	}

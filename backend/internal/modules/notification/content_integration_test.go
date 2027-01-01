@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -37,7 +38,7 @@ var contentBase = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 
 func contentClock() time.Time { return contentBase }
 
-func codeOfStore(storeID int64) int64 { return 9_000_000 + storeID }
+func codeOfStore(storeID int64) int64 { return idfixture.Store(9_000_000) + storeID }
 
 type fakeStoreCodes struct{ missing map[int64]bool }
 
@@ -416,7 +417,7 @@ func TestNewStoreCodesReadsStoreCodesFromTheRealSeller(t *testing.T) {
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT store_code FROM seller.stores WHERE store_id = $1`, exposed).Scan(&code); err != nil {
 		t.Fatal(err)
 	}
-	got, err := newStoreCodes(f.sellerMod).StoreCodes(context.Background(), []int64{exposed, hidden, exposed, 987654321})
+	got, err := newStoreCodes(f.sellerMod).StoreCodes(context.Background(), []int64{exposed, hidden, exposed, idfixture.Store(987654321)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type racer struct {
@@ -360,12 +361,12 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 		t.Fatalf("店家 3 排三次、店家 4 一次，要 2 個 job：%d", n)
 	}
 	f.exec(t, "UPDATE river.river_job SET state = 'running', attempted_at = now(), attempt = 1, attempted_by = ARRAY['w'] WHERE kind = 'social.purge_buyer_content' AND args->>'buyer_id' = '7'")
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return purge.EnqueueBuyer(ctx, client, 7) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return purge.EnqueueBuyer(ctx, client, idfixture.Buyer(7)) }))
 	if n := count("social.purge_buyer_content"); n != 2 {
 		t.Fatalf("執行中的 job 也算重複：%d", n)
 	}
 	f.exec(t, "UPDATE river.river_job SET state = 'completed', finalized_at = now() WHERE kind = 'social.purge_buyer_content' AND args->>'buyer_id' = '7'")
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return purge.EnqueueBuyer(ctx, client, 7) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return purge.EnqueueBuyer(ctx, client, idfixture.Buyer(7)) }))
 	if n := count("social.purge_buyer_content"); n != 3 {
 		t.Fatalf("已完成的不算重複，之後的申請要再排一個：%d", n)
 	}

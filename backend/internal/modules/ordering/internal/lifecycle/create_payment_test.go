@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var createPaymentNow = time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
@@ -54,20 +55,20 @@ func createPaymentService(t *testing.T, rows ...store.ListOrdersForPaymentRow) (
 
 func TestCreatePaymentPassesEveryStoreAmountInTheRequestedOrder(t *testing.T) {
 	t.Parallel()
-	svc, repo, payments := createPaymentService(t, payableRow("O-A", 10, 20, 500), payableRow("O-B", 10, 21, 700))
+	svc, repo, payments := createPaymentService(t, payableRow("O-A", idfixture.Buyer(10), idfixture.Store(20), 500), payableRow("O-B", idfixture.Buyer(10), idfixture.Store(21), 700))
 
-	got, err := svc.CreatePayment(context.Background(), 10, []string{" O-B ", "O-A"})
+	got, err := svc.CreatePayment(context.Background(), idfixture.Buyer(10), []string{" O-B ", "O-A"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []payment.PaymentOrder{
-		{OrderNo: "O-B", BuyerID: 10, StoreID: 21, Amount: 700, Currency: "TWD", Payable: true, Description: "手工皂"},
-		{OrderNo: "O-A", BuyerID: 10, StoreID: 20, Amount: 500, Currency: "TWD", Payable: true, Description: "手工皂"},
+		{OrderNo: "O-B", BuyerID: idfixture.Buyer(10), StoreID: idfixture.Store(21), Amount: 700, Currency: "TWD", Payable: true, Description: "手工皂"},
+		{OrderNo: "O-A", BuyerID: idfixture.Buyer(10), StoreID: idfixture.Store(20), Amount: 500, Currency: "TWD", Payable: true, Description: "手工皂"},
 	}
-	if len(payments.created) != 1 || payments.created[0].buyerID != 10 || !slices.Equal(payments.created[0].orders, want) {
+	if len(payments.created) != 1 || payments.created[0].buyerID != idfixture.Buyer(10) || !slices.Equal(payments.created[0].orders, want) {
 		t.Fatalf("created = %+v, want %+v", payments.created, want)
 	}
-	if got.BuyerID != 10 || repo.paymentReads != 1 {
+	if got.BuyerID != idfixture.Buyer(10) || repo.paymentReads != 1 {
 		t.Fatalf("payment = %+v, order reads = %d, want one batch", got, repo.paymentReads)
 	}
 }
@@ -82,8 +83,8 @@ func TestCreatePaymentHidesWhetherAnOrderExists(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			svc, _, payments := createPaymentService(t, payableRow("O-A", 10, 20, 500), payableRow("O-OTHER", 11, 20, 500))
-			_, err := svc.CreatePayment(context.Background(), 10, orderNos)
+			svc, _, payments := createPaymentService(t, payableRow("O-A", idfixture.Buyer(10), idfixture.Store(20), 500), payableRow("O-OTHER", idfixture.Buyer(11), idfixture.Store(20), 500))
+			_, err := svc.CreatePayment(context.Background(), idfixture.Buyer(10), orderNos)
 			if apperr.KindOf(err) != apperr.KindNotFound || err.Error() != apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.ZhTW)).Error() || errsentence.Of(err) != errsentence.Of(apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.ZhTW))) {
 				t.Fatalf("err = %v, want NotFound", err)
 			}
@@ -109,8 +110,8 @@ func TestCreatePaymentRefusesABadOrderNumberListBeforeReadingOrders(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			svc, repo, payments := createPaymentService(t, payableRow("O-A", 10, 20, 500))
-			_, err := svc.CreatePayment(context.Background(), 10, orderNos)
+			svc, repo, payments := createPaymentService(t, payableRow("O-A", idfixture.Buyer(10), idfixture.Store(20), 500))
+			_, err := svc.CreatePayment(context.Background(), idfixture.Buyer(10), orderNos)
 			if apperr.KindOf(err) != apperr.KindInvalidInput {
 				t.Fatalf("err = %v, want InvalidInput", err)
 			}
@@ -135,10 +136,10 @@ func TestCreatePaymentTellsPaymentWhichOrdersCannotBePaid(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			row := payableRow("O-A", 10, 20, 500)
+			row := payableRow("O-A", idfixture.Buyer(10), idfixture.Store(20), 500)
 			tc.change(&row)
 			svc, _, payments := createPaymentService(t, row)
-			if _, err := svc.CreatePayment(context.Background(), 10, []string{"O-A"}); err != nil {
+			if _, err := svc.CreatePayment(context.Background(), idfixture.Buyer(10), []string{"O-A"}); err != nil {
 				t.Fatal(err)
 			}
 			if len(payments.created) != 1 || payments.created[0].orders[0].Payable != tc.payable {
@@ -152,7 +153,7 @@ func TestCreatePaymentAnswersAnEmptyRequestInTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	svc, _, _ := createPaymentService(t)
 
-	_, err := svc.CreatePayment(uitext.WithLocale(context.Background(), uitext.EN), 10, nil)
+	_, err := svc.CreatePayment(uitext.WithLocale(context.Background(), uitext.EN), idfixture.Buyer(10), nil)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
 		t.Fatalf("err = %v", err)

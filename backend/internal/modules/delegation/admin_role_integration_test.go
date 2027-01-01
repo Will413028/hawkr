@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func roleChange(admin int64) identity.AdminRoleChangeInput {
@@ -47,7 +48,7 @@ func TestRevokingTheRoleEndsRunningDelegationsInTheSameTransaction(t *testing.T)
 	ctx := context.Background()
 	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 	other := f.delegationAdmin(t, "other@hawkr.example", true)
-	const otherStore = testStore + 1
+	var otherStore = testStore + idfixture.Store(1)
 	f.grant(t, admin, testStore)
 	f.grant(t, other, otherStore)
 	mine := f.start(t, startInput(admin, testStore, "ik-1"))

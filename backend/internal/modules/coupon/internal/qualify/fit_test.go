@@ -6,6 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func fitCampaign() model.Campaign {
@@ -13,7 +14,7 @@ func fitCampaign() model.Campaign {
 }
 
 func fit(currency string, amount int64) (int64, error) {
-	discount, _, err := Allocate(context.Background(), fitCampaign(), currency, []OrderShare{{StoreID: 17, Amount: amount}})
+	discount, _, err := Allocate(context.Background(), fitCampaign(), currency, []OrderShare{{StoreID: idfixture.Store(17), Amount: amount}})
 	return discount, err
 }
 

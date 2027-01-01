@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) appealable(t *testing.T) (int64, seller.Store, Measure) {
@@ -75,13 +76,13 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	request := appealed.Appeal().ID
 
 	for name, in := range map[string]ReadEvidenceInput{
-		"位置沒有佐證":     {AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 2},
-		"負的位置":       {AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: -1},
-		"位置超出上限":     {AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 5},
-		"不存在的請求":     {AdminID: 9, Kind: EvidenceRequest, RefID: uuid.NewV7(), Position: 0},
-		"以請求 ID 讀通報": {AdminID: 9, Kind: EvidenceReport, RefID: request, Position: 0},
-		"以措施 ID 讀申訴": {AdminID: 9, Kind: EvidenceRequest, RefID: m.ID, Position: 0},
-		"不認得的種類":     {AdminID: 9, Kind: "OTHER", RefID: request, Position: 0},
+		"位置沒有佐證":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 2},
+		"負的位置":       {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: -1},
+		"位置超出上限":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 5},
+		"不存在的請求":     {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: uuid.NewV7(), Position: 0},
+		"以請求 ID 讀通報": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: request, Position: 0},
+		"以措施 ID 讀申訴": {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: m.ID, Position: 0},
+		"不認得的種類":     {AdminID: idfixture.Admin(9), Kind: "OTHER", RefID: request, Position: 0},
 	} {
 		if _, err := f.module.ReadEvidence(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("%s：%v", name, err)
@@ -91,7 +92,7 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 		t.Fatal("找不到的佐證不能留下紀錄或問 media")
 	}
 
-	got, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 11, Kind: EvidenceRequest, RefID: request, Position: 1})
+	got, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(11), Kind: EvidenceRequest, RefID: request, Position: 1})
 	must(t, err)
 	if !bytes.Equal(fileData(t, got), evidencePDF("a1")) || got.ContentType != "application/pdf" {
 		t.Fatalf("appeal evidence type=%s", got.ContentType)
@@ -103,7 +104,7 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	_, err = f.db.Conn(ctx).Exec(ctx, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
 	must(t, err)
 	calls := f.readSecureCalls()
-	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 0})
+	got, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 0})
 	if err == nil || got.Body != nil || f.readSecureCalls() != calls {
 		t.Fatalf("紀錄寫不進去就不能讀：err=%v", err)
 	}
@@ -111,7 +112,7 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	must(t, err)
 
 	f.probe.SetFailRead(errors.New("media down"))
-	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 0}); err == nil {
+	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 0}); err == nil {
 		t.Fatal("media 失敗要回錯誤")
 	}
 	f.probe.SetFailRead(nil)
@@ -129,7 +130,7 @@ func TestEvidenceReadFailuresAreDistinguished(t *testing.T) {
 	appealed := f.measureOf(t, m.ID)
 	request := appealed.Appeal().ID
 	read := func() error {
-		_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceRequest, RefID: request, Position: 0})
+		_, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: request, Position: 0})
 		return err
 	}
 	if err := read(); err != nil {
@@ -166,14 +167,14 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 		t.Fatalf("第 1 版：%d", n)
 	}
 	longer := f.now.Add(72 * time.Hour)
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 0, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: idfixture.Admin(0), ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("沒有管理員：%v", err)
 	}
-	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version + 1, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindVersionConflict {
+	if _, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: idfixture.Admin(8), ExpectedVersion: v.Version + 1, ChangeEndsAt: true, EndsAt: &longer}); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("stale：%v", err)
 	}
 	f.now = f.now.Add(time.Hour)
-	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer})
+	updated, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: idfixture.Admin(8), ExpectedVersion: v.Version, ChangeEndsAt: true, EndsAt: &longer})
 	must(t, err)
 	if updated.Version != v.Version+1 || updated.CurrentRevision != 2 {
 		t.Fatalf("updated version=%d revision=%d", updated.Version, updated.CurrentRevision)
@@ -184,7 +185,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 	statement := "新的理由"
 	f.now = f.now.Add(time.Hour)
-	again, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 9, ExpectedVersion: updated.Version, Statement: &statement})
+	again, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: idfixture.Admin(9), ExpectedVersion: updated.Version, Statement: &statement})
 	must(t, err)
 	if again.CurrentRevision != 3 {
 		t.Fatalf("revision=%d", again.CurrentRevision)
@@ -193,7 +194,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 		AND statement = $2 AND ends_at = $3`, v.ID, statement, longer); n != 1 {
 		t.Fatalf("理由的版本（結束時間沿用目前的）：%d", n)
 	}
-	same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 9, ExpectedVersion: again.Version, Statement: &statement})
+	same, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: idfixture.Admin(9), ExpectedVersion: again.Version, Statement: &statement})
 	must(t, err)
 	if same.Version != again.Version || same.CurrentRevision != 3 {
 		t.Fatalf("沒有改變不能產生版本：%+v", same)
@@ -203,7 +204,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 	got := f.measureOf(t, v.ID)
 	if len(got.Revisions) != 3 || got.Revisions[0].Statement != v.Statement || got.Revisions[2].Statement != statement ||
-		!got.Revisions[0].EndsAt.Equal(ends) || !got.Revisions[1].EndsAt.Equal(longer) || got.Revisions[1].Author.AdminID == nil || *got.Revisions[1].Author.AdminID != 8 {
+		!got.Revisions[0].EndsAt.Equal(ends) || !got.Revisions[1].EndsAt.Equal(longer) || got.Revisions[1].Author.AdminID == nil || *got.Revisions[1].Author.AdminID != idfixture.Admin(8) {
 		t.Fatalf("revisions=%+v", got.Revisions)
 	}
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND statement = $2 AND ends_at = $3 AND current_revision = 3", v.ID, statement, longer); n != 1 {
@@ -233,7 +234,7 @@ func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	accountID, _, v := f.appealable(t)
 	statement := "第二版的理由"
 	f.now = f.now.Add(time.Hour)
-	second, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: v.Version, Statement: &statement})
+	second, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: idfixture.Admin(8), ExpectedVersion: v.Version, Statement: &statement})
 	must(t, err)
 	appealed := f.appeal(t, accountID, second, "誤判")
 	if appealed.Appeal().Revision != 2 || appealed.CurrentRevision != 2 {
@@ -241,7 +242,7 @@ func TestAppealRecordsTheRevisionItWasSubmittedAgainst(t *testing.T) {
 	}
 	shorter := appealed.EndsAt.Add(-time.Hour)
 	admin := f.measureOf(t, v.ID)
-	third, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: 8, ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	third, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: v.ID, AdminID: idfixture.Admin(8), ExpectedVersion: admin.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
 	if third.CurrentRevision != 3 || third.Appeal().Revision != 2 {
 		t.Fatalf("申訴之後的修改不能改申訴的版本：current=%d appeal=%d", third.CurrentRevision, third.Appeal().Revision)
@@ -289,25 +290,25 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 			after = page.Next
 		}
 	}
-	if first := notes(); len(first) != 1 || first[0].Body != "內部紀錄" || first[0].AdminID != 7 || !first[0].CreatedAt.Equal(f.now) {
+	if first := notes(); len(first) != 1 || first[0].Body != "內部紀錄" || first[0].AdminID != idfixture.Admin(7) || !first[0].CreatedAt.Equal(f.now) {
 		t.Fatalf("第一則註記：%+v", first)
 	}
 	f.now = f.now.Add(time.Hour)
-	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: "  補充調查  "})
+	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: "  補充調查  "})
 	must(t, err)
-	if note.Body != "補充調查" || note.AdminID != 9 || !note.CreatedAt.Equal(f.now) {
+	if note.Body != "補充調查" || note.AdminID != idfixture.Admin(9) || !note.CreatedAt.Equal(f.now) {
 		t.Fatalf("note=%+v", note)
 	}
 	for _, in := range []CreateMeasureNoteInput{
-		{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: " "},
-		{MeasureID: v.ID, AdminID: 0, Action: "/test/CreateMeasureNote", Body: "x"},
-		{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: strings.Repeat("字", 2001)},
+		{MeasureID: v.ID, AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: " "},
+		{MeasureID: v.ID, AdminID: idfixture.Admin(0), Action: "/test/CreateMeasureNote", Body: "x"},
+		{MeasureID: v.ID, AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: strings.Repeat("字", 2001)},
 	} {
 		if _, err := f.module.CreateMeasureNote(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%+v：%v", in, err)
 		}
 	}
-	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: uuid.NewV7(), AdminID: 9, Action: "/test/CreateMeasureNote", Body: "x"}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: uuid.NewV7(), AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: "x"}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的措施：%v", err)
 	}
 	if _, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: uuid.NewV7()}); apperr.KindOf(err) != apperr.KindNotFound {
@@ -322,9 +323,9 @@ func TestMeasureNotesAreAppendOnlyAndDoNotBumpAnyVersion(t *testing.T) {
 	if adminView.Version != v.Version+1 || appealed.Version != v.Version+1 {
 		t.Fatalf("appealed.Version=%d", appealed.Version)
 	}
-	decided, err := decideMeasureAppeal(ctx, f.module, v.ID, DecideAppealInput{Action: "test", AdminID: 7, ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
+	decided, err := decideMeasureAppeal(ctx, f.module, v.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(7), ExpectedVersion: adminView.Version, Outcome: RequestAccepted, Reason: "接受"})
 	must(t, err)
-	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: "已撤銷之後的說明"}); err != nil {
+	if _, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: v.ID, AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: "已撤銷之後的說明"}); err != nil {
 		t.Fatal(err)
 	}
 	if final := f.measureOf(t, v.ID); final.Version != decided.Version || len(notes()) != 3 {
@@ -371,7 +372,7 @@ func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 		t.Fatalf("建立時間：created %v/%v read %v/%v", created.CreatedAt, created.UpdatedAt, read.CreatedAt, read.UpdatedAt)
 	}
 	f.now = f.now.Add(time.Hour + 987654321*time.Nanosecond)
-	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: created.ID, AdminID: 9, Action: "/test/CreateMeasureNote", Body: "補充"})
+	note, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: created.ID, AdminID: idfixture.Admin(9), Action: "/test/CreateMeasureNote", Body: "補充"})
 	must(t, err)
 	page, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: created.ID, PageSize: 10})
 	must(t, err)

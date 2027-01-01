@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -82,7 +83,7 @@ func (f *fixture) deletionsRequested(t *testing.T, assets []uuid.UUID) int {
 func (f *fixture) dismiss(t *testing.T, c Case) CaseDetail {
 	t.Helper()
 	return mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation,
 	})))
 }
 
@@ -135,7 +136,7 @@ func TestOwnAndNeverPublicTargetsCannotBeReported(t *testing.T) {
 		"店家身分檢舉商品": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: productTarget(s.product), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"店家身分檢舉店家": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: storeTarget(s.storeID), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"從沒公開過的店":  {storeReport(reporter, storeTarget(hidden.StoreID), policy.Fraud), apperr.KindNotFound},
-		"不存在的店":    {storeReport(reporter, storeTarget(hidden.StoreID+1000), policy.Fraud), apperr.KindNotFound},
+		"不存在的店":    {storeReport(reporter, storeTarget(hidden.StoreID+idfixture.Store(1000)), policy.Fraud), apperr.KindNotFound},
 		"沒上架過的商品":  {storeReport(reporter, productTarget(draft), policy.Fraud), apperr.KindNotFound},
 		"沒有說明":     {SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(s.storeID), Category: policy.Fraud}, apperr.KindInvalidInput},
 		"不認得的類別":   {storeReport(reporter, storeTarget(s.storeID), policy.Category("NOT_A_CATEGORY")), apperr.KindInvalidInput},
@@ -296,7 +297,7 @@ func TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod(t *testing.T) {
 	var assets []uuid.UUID
 	in.EvidenceTokens, assets = f.attachments(t, account, 2)
 	r := f.send(t, in)
-	must(t, mustV[FileContent](t)(f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, Position: 0})).Body.Close())
+	must(t, mustV[FileContent](t)(f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, Position: 0})).Body.Close())
 	f.dismiss(t, r.Case)
 	const cleared = "SELECT count(*) FROM moderation.submission_evidence WHERE cleared_at IS NOT NULL AND asset_id IS NULL AND object_key IS NULL"
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))
@@ -322,7 +323,7 @@ func TestReportAttachmentsAreClearedOnlyByTheRetentionPeriod(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE report_id = $1", r.Report.ID); n != 1 {
 		t.Errorf("讀取紀錄要留著：%d", n)
 	}
-	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceReport, RefID: r.Report.ID, Position: 0}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, Position: 0}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("清掉的附件讀不到：%v", err)
 	}
 }
@@ -387,7 +388,7 @@ func TestProductTakedownUsesTheChosenSubmissionOfItsOwnCase(t *testing.T) {
 	}
 	decide := func(ref *SubmissionRef) error {
 		_, err := f.module.DecideCase(ctx, f.chosen(DecideInput{
-			CaseID: a.Case.ID, Version: b.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
+			CaseID: a.Case.ID, Version: b.Case.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"},
 			Decision: DecisionViolation, Action: ActionTakedown, Category: policy.Counterfeit, Severity: string(SeverityValues()[0]), Text: "仿冒品", Submission: ref,
 		}))
 		return err
@@ -413,7 +414,7 @@ func TestStoreCasesTakeOnlyStoreLevelMeasures(t *testing.T) {
 	c := f.send(t, storeReport(reporter, storeTarget(s.storeID), policy.Fraud)).Case
 	for _, action := range []Action{ActionTakedown, ActionBuyerTakedown, ActionWarn} {
 		_, err := f.module.DecideCase(ctx, f.chosen(DecideInput{
-			CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
+			CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"},
 			Decision: DecisionViolation, Action: action, Category: policy.Fraud, Severity: string(SeverityValues()[0]), Text: "理由",
 		}))
 		if kindOf(err) != apperr.KindInvalidInput {
@@ -421,11 +422,11 @@ func TestStoreCasesTakeOnlyStoreLevelMeasures(t *testing.T) {
 		}
 	}
 	mustV[CreateMeasureResult](t)(f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", CaseID: &c.ID,
-		AdminID: 7, StoreID: s.storeID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: s.storeID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}},
 	}))
 	version := f.count(t, "SELECT version FROM moderation.cases WHERE id = $1", c.ID)
-	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: c.ID, Version: int64(version), Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation})))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: c.ID, Version: int64(version), Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionViolation})))
 }
 
 func TestADirectStoreMeasureLinksOnlyTheStoreCase(t *testing.T) {
@@ -455,10 +456,10 @@ func TestDecidingAStoreCaseConcurrentWithADirectMeasure(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	c := f.send(t, storeReport(reporter, storeTarget(s.storeID), policy.Fraud)).Case
 	decideErr, measureErr := race(func() error {
-		_, err := f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+		_, err := f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation}))
 		return err
 	}, func() error {
-		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: 7, StoreID: s.storeID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
+		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: idfixture.Admin(7), StoreID: s.storeID, Kind: MeasureWarning, Statement: "警告", Note: "內部紀錄",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}}})
 		return err
 	})
@@ -526,7 +527,7 @@ func TestProductAndStoreCasesRefuseATakedownMeasureButTakeStoreLevelOnes(t *test
 			}
 		}
 		before := written()
-		in := CreateMeasureInput{Action: "test", CaseID: &c.ID, AdminID: 7, StoreID: s.storeID, Kind: MeasureContentTakedown, Statement: "仿冒品", Note: "內部紀錄",
+		in := CreateMeasureInput{Action: "test", CaseID: &c.ID, AdminID: idfixture.Admin(7), StoreID: s.storeID, Kind: MeasureContentTakedown, Statement: "仿冒品", Note: "內部紀錄",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Counterfeit, Severity: SeverityLow}},
 			Takedown:  &ContentTakedown{Contents: f.withImages([]TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: s.product}}})},
 		}

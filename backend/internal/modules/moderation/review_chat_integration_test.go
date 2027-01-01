@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -186,7 +187,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	const seqSQL = "SELECT coalesce(max(seq), 0) FROM review.rating_recompute_queue WHERE product_id = $1"
 	before := f.count(t, seqSQL, r.ProductID)
 	mustV[CaseDetail](t)(f.decide(t, res.Case, ActionBuyerTakedown, policy.Spam))
-	if _, err := f.review.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.review.GetReview(ctx, r.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏後 GetReview：%v", err)
 	}
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 0 {
@@ -208,7 +209,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	if len(d.Findings) != 1 || d.Findings[0].Enforced {
 		t.Fatalf("撤銷後認定要是撤銷狀態：%+v", d.Findings)
 	}
-	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, 0)); got.ID != r.ID {
+	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, idfixture.Buyer(0))); got.ID != r.ID {
 		t.Fatalf("還原後 GetReview：%+v", got)
 	}
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 1 {
@@ -586,7 +587,7 @@ func TestTakedownOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
 		visible func() bool
 	}{
 		{"review", Target{Kind: TargetReview, ContentID: r.ID}, func() bool {
-			_, err := f.review.GetReview(context.Background(), r.ID, 0)
+			_, err := f.review.GetReview(context.Background(), r.ID, idfixture.Buyer(0))
 			return err == nil
 		}},
 		{"comment", commentTarget(w.comment), func() bool { return f.readable(t, social.TargetComment, w.comment.ID) }},

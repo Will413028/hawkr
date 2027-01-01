@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/sellerside"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAnotherStoreAndAnUninvitedStoreSeeNothingAndCannotWrite(t *testing.T) {
@@ -160,8 +161,8 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 func TestListPagesByPublishTimeNewestFirst(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
-	second := f.sibling(2, start.Add(time.Minute))
-	third := f.sibling(3, start.Add(2*time.Minute))
+	second := f.sibling(idfixture.Buyer(2), start.Add(time.Minute))
+	third := f.sibling(idfixture.Buyer(3), start.Add(2*time.Minute))
 	f.submit(invitedStore, "", f.validQuote())
 	svc := f.service()
 	first, err := svc.List(ctx, invitedStore, 2, "")
@@ -304,7 +305,7 @@ func TestListPageTokensAreBoundToTheirList(t *testing.T) {
 	} else {
 		wantKind(t, err, apperr.KindInvalidInput)
 	}
-	f.sibling(buyerID+1, f.now.Add(time.Hour))
+	f.sibling(buyerID+idfixture.Buyer(1), f.now.Add(time.Hour))
 	first, err := svc.List(ctx, invitedStore, 1, "")
 	must(t, err)
 	if first.NextPageToken == "" {

@@ -21,6 +21,7 @@ import (
 	discoverymod "github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var discoveryHTTPTestDB *testdb.Server
@@ -64,7 +65,7 @@ func TestListHomeBlocksCollectionProductsMatchCatalogCollectionFirstPage(t *test
 		w.Active(storeID, accountID, w.Input(accountID, "商品"+strconv.Itoa(i), 3))
 	}
 	collectionID := uuid.MustParse("01a21100-0000-7000-8000-000000000002")
-	if _, err := homeModule.ReplaceHomeLayout(ctx, adminaudit.Actor{AdminID: 7, Action: "replace"}, 1, []discoverymod.HomeBlockInput{{
+	if _, err := homeModule.ReplaceHomeLayout(ctx, adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "replace"}, 1, []discoverymod.HomeBlockInput{{
 		Kind: discoverymod.HomeBlockCollection, CollectionID: &collectionID, TitleZhTW: "新上架", TitleEn: "New arrivals",
 	}}); err != nil {
 		t.Fatal(err)
@@ -124,7 +125,7 @@ func TestListHomeBlocksPreservePositionAndOmitMissingOrEmptyCollections(t *testi
 		{Kind: discoverymod.HomeBlockCollection, CollectionID: &missingID, TitleZhTW: "已刪除", TitleEn: "Removed"},
 		{Kind: discoverymod.HomeBlockRecommendedSellers, TitleZhTW: "推薦店家", TitleEn: "Sellers"},
 	}
-	if _, err := homeModule.ReplaceHomeLayout(ctx, adminaudit.Actor{AdminID: 7, Action: "replace"}, 1, blocks); err != nil {
+	if _, err := homeModule.ReplaceHomeLayout(ctx, adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "replace"}, 1, blocks); err != nil {
 		t.Fatal(err)
 	}
 	w.Exec(`DELETE FROM catalog.product_collections WHERE id = $1`, missingID)

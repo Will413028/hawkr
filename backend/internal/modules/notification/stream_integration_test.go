@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func listen(t *testing.T, m *Module) {
@@ -76,7 +77,7 @@ func TestInboxWriteSignalsTheRecipientsStreamOnly(t *testing.T) {
 	acct := f.newAccount(t)
 	other := f.newAccount(t)
 	buyerSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
-	storeSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7})
+	storeSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)})
 	otherSub := watch(t, f, WatchParams{AccountID: other, Audience: AudienceBuyer})
 	for _, s := range []Watcher{buyerSub, storeSub, otherSub} {
 		if ev := nextEvent(t, s); ev.Inbox == nil || ev.Inbox.UnreadCount != 0 || ev.Inbox.LatestItemID != nil || len(ev.Inbox.Hints) != 0 {
@@ -100,7 +101,7 @@ func TestInboxWriteSignalsTheRecipientsStreamOnly(t *testing.T) {
 	noEvent(t, storeSub)
 	noEvent(t, otherSub)
 
-	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: 7, EventID: "s1"})
+	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(7), EventID: "s1"})
 	f.run(t)
 	if ev := nextEvent(t, storeSub); ev.Inbox == nil || ev.Inbox.UnreadCount != 1 {
 		t.Fatalf("店家串流應收到店的未讀 1：%+v", ev)
@@ -112,9 +113,9 @@ func TestPushOnlyIntentDoesNotSignalTheStream(t *testing.T) {
 	f := setupIntake(t)
 	listen(t, f.module)
 	acct := f.newAccount(t)
-	storeSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7})
+	storeSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)})
 	nextEvent(t, storeSub)
-	f.accept(t, "test_store_push_only", storeNoteParams{AccountID: acct, StoreID: 7, EventID: "p1"})
+	f.accept(t, "test_store_push_only", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(7), EventID: "p1"})
 	f.run(t)
 	noEvent(t, storeSub)
 }
@@ -125,7 +126,7 @@ func TestStreamCapPerAccountIsEnforcedByWatch(t *testing.T) {
 	for range MaxStreamsPerAccount {
 		watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
 	}
-	if _, err := f.module.Watch(t.Context(), WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7}); apperr.KindOf(err) != apperr.KindResourceExhausted {
+	if _, err := f.module.Watch(t.Context(), WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)}); apperr.KindOf(err) != apperr.KindResourceExhausted {
 		t.Fatalf("超過上限應回 resource_exhausted：%v", err)
 	}
 }
@@ -135,13 +136,13 @@ func TestSellerWorkspaceChangeReachesTheStoresStreamOnly(t *testing.T) {
 	listen(t, f.module)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)
-	mine := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7})
-	otherStore := watch(t, f, WatchParams{AccountID: other, Audience: AudienceStore, StoreID: 8})
+	mine := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)})
+	otherStore := watch(t, f, WatchParams{AccountID: other, Audience: AudienceStore, StoreID: idfixture.Store(8)})
 	buyerSide := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
 	for _, s := range []Watcher{mine, otherStore, buyerSide} {
 		nextEvent(t, s)
 	}
-	if err := f.module.OnSellerOrdersChanged(context.Background(), ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
+	if err := f.module.OnSellerOrdersChanged(context.Background(), ordering.SellerOrdersChanged{StoreID: idfixture.Store(7)}); err != nil {
 		t.Fatal(err)
 	}
 	if ev := nextEvent(t, mine); ev.Workspace != SellerOrderChanged || ev.Inbox != nil {
@@ -175,12 +176,12 @@ func TestSellerWorkspaceNotifyFollowsTheCallersTransaction(t *testing.T) {
 	f := setupIntake(t)
 	listen(t, f.module)
 	acct := f.newAccount(t)
-	sub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7})
+	sub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)})
 	nextEvent(t, sub)
 
 	rollback := errors.New("rollback")
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := f.module.OnSellerOrdersChanged(ctx, ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
+		if err := f.module.OnSellerOrdersChanged(ctx, ordering.SellerOrdersChanged{StoreID: idfixture.Store(7)}); err != nil {
 			return err
 		}
 		return rollback
@@ -191,7 +192,7 @@ func TestSellerWorkspaceNotifyFollowsTheCallersTransaction(t *testing.T) {
 	noEvent(t, sub)
 
 	err = f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := f.module.OnSellerOrdersChanged(ctx, ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
+		if err := f.module.OnSellerOrdersChanged(ctx, ordering.SellerOrdersChanged{StoreID: idfixture.Store(7)}); err != nil {
 			return err
 		}
 		noEvent(t, sub)
@@ -209,7 +210,7 @@ func TestListenReconnectEmitsAFullRereadSignal(t *testing.T) {
 	f := setupIntake(t)
 	listen(t, f.module)
 	acct := f.newAccount(t)
-	sub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7})
+	sub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)})
 	nextEvent(t, sub)
 
 	var n int
@@ -223,7 +224,7 @@ func TestListenReconnectEmitsAFullRereadSignal(t *testing.T) {
 	if ev := nextEvent(t, sub); ev.Workspace != SellerOrderChanged {
 		t.Fatalf("重連後店家訂閱者應收到賣家工作區變更：%+v", ev)
 	}
-	if err := f.module.OnSellerOrdersChanged(context.Background(), ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
+	if err := f.module.OnSellerOrdersChanged(context.Background(), ordering.SellerOrdersChanged{StoreID: idfixture.Store(7)}); err != nil {
 		t.Fatal(err)
 	}
 	if ev := nextEvent(t, sub); ev.Workspace != SellerOrderChanged {
@@ -261,7 +262,7 @@ func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 	for _, id := range []string{"e1", "e2", "e3"} {
 		f.accept(t, "test_like", likeParams{AccountID: acct, EventID: id, PostID: "p" + id, ActorID: other})
 	}
-	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: 7, EventID: "s1"})
+	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(7), EventID: "s1"})
 	f.run(t)
 	listen(t, f.module)
 	var ids []uuid.UUID
@@ -281,7 +282,7 @@ func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 		t.Fatalf("買家收件匣應有 3 則：%d", len(ids))
 	}
 	buyerSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
-	storeSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7})
+	storeSub := watch(t, f, WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: idfixture.Store(7)})
 	otherSub := watch(t, f, WatchParams{AccountID: other, Audience: AudienceBuyer})
 	if ev := nextEvent(t, buyerSub); ev.Inbox == nil || ev.Inbox.UnreadCount != 3 {
 		t.Fatalf("連線建立時未讀應是 3：%+v", ev)

@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -37,7 +38,7 @@ func (f *fixture) terminate(t *testing.T, storeID int64, ground seller.Terminati
 
 func (f *fixture) createTermination(storeID int64, ground seller.TerminationGround, mutate func(*CreateMeasureInput)) (CreateMeasureResult, error) {
 	in := CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 		Termination: &TerminationBasis{Ground: ground},
 	}
 	if mutate != nil {
@@ -82,7 +83,7 @@ func TestInsertMeasureReturnsLinkedSourceUniqueViolation(t *testing.T) {
 	_, sourceStore := f.open(t)
 	source := f.terminate(t, sourceStore.StoreID, seller.GroundFraud)
 	sourceID := source.ID
-	adminID := int64(7)
+	adminID := idfixture.Admin(7)
 	ground := string(seller.GroundLinkedAccount)
 	derivation := "LINKED_ACCOUNT"
 	insert := func() error {
@@ -507,7 +508,7 @@ func TestMaterialBreachNeedsAFindingOlderThanSevenDays(t *testing.T) {
 	_, s2 := f.open(t)
 	warn2 := f.violate(t, s2.StoreID, SeverityLow, MeasureWarning, nil)
 	f.now = f.now.Add(8 * 24 * time.Hour)
-	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: warn2.ID, AdminID: 9, ExpectedVersion: warn2.Version, Reason: RevokeOther, RevokeFindings: true})
+	_, err = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: warn2.ID, AdminID: idfixture.Admin(9), ExpectedVersion: warn2.Version, Reason: RevokeOther, RevokeFindings: true})
 	must(t, err)
 	_, err = f.createTermination(s2.StoreID, seller.GroundMaterialBreach, func(in *CreateMeasureInput) {
 		in.Termination.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{warn2.Findings[0].ID}}

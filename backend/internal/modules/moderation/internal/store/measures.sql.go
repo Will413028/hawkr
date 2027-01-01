@@ -2302,32 +2302,40 @@ func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]
 }
 
 const listEnforcedBuyers = `-- name: ListEnforcedBuyers :many
-SELECT m.buyer_id::bigint AS buyer_id, max(m.account_id)::bigint AS account_id
+SELECT m.buyer_id::bigint AS buyer_id, ((array_agg(m.account_id))[1])::bigint AS account_id,
+       max(m.starts_at)::timestamptz AS latest_starts_at
 FROM moderation.measures m
-WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.kind = ANY($1::text[])
-  AND m.starts_at <= $2::timestamptz AND (m.ends_at IS NULL OR m.ends_at > $2::timestamptz)
-  AND m.buyer_id < $3::bigint
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id IS NOT NULL
+  AND m.starts_at <= $1::timestamptz AND (m.ends_at IS NULL OR m.ends_at > $1::timestamptz)
 GROUP BY m.buyer_id
-ORDER BY m.buyer_id DESC
-LIMIT $4::int
+HAVING bool_or(m.kind = ANY($2::text[]))
+  AND (NOT $3::bool
+       OR (max(m.starts_at), m.buyer_id) < ($4::timestamptz, $5::bigint))
+ORDER BY max(m.starts_at) DESC, m.buyer_id DESC
+LIMIT $6::int
 `
 
 type ListEnforcedBuyersParams struct {
-	Kinds         []string
-	Now           time.Time
-	BeforeBuyerID int64
-	MaxRows       int32
+	Now            time.Time
+	Kinds          []string
+	HasCursor      bool
+	BeforeStartsAt time.Time
+	BeforeBuyerID  int64
+	MaxRows        int32
 }
 
 type ListEnforcedBuyersRow struct {
-	BuyerID   int64
-	AccountID int64
+	BuyerID        int64
+	AccountID      int64
+	LatestStartsAt time.Time
 }
 
 func (q *Queries) ListEnforcedBuyers(ctx context.Context, arg ListEnforcedBuyersParams) ([]ListEnforcedBuyersRow, error) {
 	rows, err := q.db.Query(ctx, listEnforcedBuyers,
-		arg.Kinds,
 		arg.Now,
+		arg.Kinds,
+		arg.HasCursor,
+		arg.BeforeStartsAt,
 		arg.BeforeBuyerID,
 		arg.MaxRows,
 	)
@@ -2338,7 +2346,7 @@ func (q *Queries) ListEnforcedBuyers(ctx context.Context, arg ListEnforcedBuyers
 	items := []ListEnforcedBuyersRow{}
 	for rows.Next() {
 		var i ListEnforcedBuyersRow
-		if err := rows.Scan(&i.BuyerID, &i.AccountID); err != nil {
+		if err := rows.Scan(&i.BuyerID, &i.AccountID, &i.LatestStartsAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

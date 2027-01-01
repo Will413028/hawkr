@@ -10,6 +10,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const kindChargeClose = "payment.charge_close"
@@ -23,8 +24,8 @@ func (f *chargeFixture) closeOrder(t *testing.T, orderNo string) bool {
 
 func TestCloseOrderPaymentCancelsAnAwaitingIntentThroughAJob(t *testing.T) {
 	f := setupCharge(t)
-	f.order("O-CLOSE", 11, 7, 100)
-	p := f.create(t, 11, "O-CLOSE")
+	f.order("O-CLOSE", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-CLOSE")
 	if !f.closeOrder(t, "O-CLOSE") || len(f.paymentIDs(t, kindChargeClose)) != 1 {
 		t.Fatal("an awaiting payment must queue exactly one close job")
 	}
@@ -54,8 +55,8 @@ func TestCloseOrderPaymentQueuesNothingWhenThereIsNothingToCancel(t *testing.T) 
 
 func TestCloseJobThatLosesTheRaceAgainstAPaymentRecordsTheSuccess(t *testing.T) {
 	f := setupCharge(t)
-	f.order("O-RACE", 11, 7, 100)
-	p := f.create(t, 11, "O-RACE")
+	f.order("O-RACE", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "O-RACE")
 	must(t, f.fake.Settle(f.externalOf(t, "O-RACE"), PaymentStateSucceeded, f.now))
 	must(t, f.module.CloseOrderPaymentAttempt(context.Background(), p.ID))
 	if f.statusOf(t, "O-RACE") != PaymentSucceeded || f.changesTo(PaymentSucceeded) != 1 {
@@ -65,9 +66,9 @@ func TestCloseJobThatLosesTheRaceAgainstAPaymentRecordsTheSuccess(t *testing.T) 
 
 func TestCloseJobWaitsForACreatingPaymentToConvergeThenCancelsItWithoutAnOrphanIntent(t *testing.T) {
 	f := setupCharge(t)
-	f.order("O-WAIT", 11, 7, 100)
+	f.order("O-WAIT", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreate(errors.New("provider 暫時不可用"))
-	p := f.create(t, 11, "O-WAIT")
+	p := f.create(t, idfixture.Buyer(11), "O-WAIT")
 	if p.Status != PaymentCreating || !f.closeOrder(t, "O-WAIT") {
 		t.Fatalf("status=%s", p.Status)
 	}
@@ -90,8 +91,8 @@ func TestLegacyReadsByOrderNoAndRequestKey(t *testing.T) {
 	ctx := context.Background()
 	f.paidPayment(t, "O-A", 500)
 	f.paidPayment(t, "O-B", 300)
-	f.order("O-C", 12, 7, 100)
-	f.create(t, 12, "O-C")
+	f.order("O-C", idfixture.Buyer(12), idfixture.Store(7), 100)
+	f.create(t, idfixture.Buyer(12), "O-C")
 
 	one, err := f.module.PaymentByOrderNo(ctx, " O-A ")
 	must(t, err)

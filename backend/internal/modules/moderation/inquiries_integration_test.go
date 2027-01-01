@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -112,7 +113,7 @@ func (f *fixture) secureFiles(t *testing.T, uploader sellerfixture.Uploader, nam
 func (f *fixture) decideNone(t *testing.T, c Case) (CaseDetail, error) {
 	t.Helper()
 	return f.module.DecideCase(context.Background(), f.chosen(DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 10, Action: "/test/Decide"}, Decision: DecisionNoViolation,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(10), Action: "/test/Decide"}, Decision: DecisionNoViolation,
 	}))
 }
 
@@ -469,7 +470,7 @@ func TestClosingTheCaseWithdrawsItsOpenInquiry(t *testing.T) {
 	must(t, err)
 	inquiries := f.inquiriesOf(t, decided.ID)
 	w := inquiries[0].Withdrawn
-	if len(inquiries) != 1 || inquiries[0].ID != r.Inquiry.ID || w == nil || w.Cause != InquiryWithdrawCaseClosed || w.AdminID != 10 || !w.At.Equal(f.clock()) {
+	if len(inquiries) != 1 || inquiries[0].ID != r.Inquiry.ID || w == nil || w.Cause != InquiryWithdrawCaseClosed || w.AdminID != idfixture.Admin(10) || !w.At.Equal(f.clock()) {
 		t.Fatalf("inquiries=%+v", inquiries)
 	}
 	if closed.Case.Open() || closed.Case.PausedAt != nil || closed.Case.AwaitingSeller {
@@ -552,13 +553,13 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	_, err := f.reply(t, i.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{ID: inquiryRecorder, Admin: true}, "m0", "m1")...)
 	must(t, err)
 	for name, in := range map[string]ReadEvidenceInput{
-		"位置沒有附件":     {AdminID: 9, Kind: EvidenceInquiry, RefID: i.ID, Position: 2},
-		"負的位置":       {AdminID: 9, Kind: EvidenceInquiry, RefID: i.ID, Position: -1},
-		"位置超出上限":     {AdminID: 9, Kind: EvidenceInquiry, RefID: i.ID, Position: 5},
-		"不存在的詢問":     {AdminID: 9, Kind: EvidenceInquiry, RefID: uuid.NewV7(), Position: 0},
-		"以案件 ID 讀":   {AdminID: 9, Kind: EvidenceInquiry, RefID: c.ID, Position: 0},
-		"以詢問 ID 讀通報": {AdminID: 9, Kind: EvidenceReport, RefID: i.ID, Position: 0},
-		"以詢問 ID 讀申覆": {AdminID: 9, Kind: EvidenceRequest, RefID: i.ID, Position: 0},
+		"位置沒有附件":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 2},
+		"負的位置":       {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: -1},
+		"位置超出上限":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 5},
+		"不存在的詢問":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: uuid.NewV7(), Position: 0},
+		"以案件 ID 讀":   {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: c.ID, Position: 0},
+		"以詢問 ID 讀通報": {AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: i.ID, Position: 0},
+		"以詢問 ID 讀申覆": {AdminID: idfixture.Admin(9), Kind: EvidenceRequest, RefID: i.ID, Position: 0},
 	} {
 		if _, err := f.module.ReadEvidence(ctx, in); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Fatalf("%s：%v", name, err)
@@ -567,7 +568,7 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	if f.count(t, "SELECT count(*) FROM moderation.evidence_accesses") != 0 {
 		t.Fatal("找不到的附件不能留下紀錄")
 	}
-	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceInquiry, RefID: i.ID, Position: 1})
+	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 1})
 	must(t, err)
 	if !bytes.Equal(fileData(t, read), evidencePDF("m1")) || read.ContentType != "application/pdf" {
 		t.Fatalf("read type=%s", read.ContentType)
@@ -576,7 +577,7 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 		t.Fatalf("讀取紀錄=%d", n)
 	}
 	f.exec(t, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
-	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: 9, Kind: EvidenceInquiry, RefID: i.ID, Position: 0})
+	read, err = f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 0})
 	if err == nil || read.Body != nil {
 		t.Fatalf("紀錄寫不進去就不能讀：err=%v", err)
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -66,7 +67,7 @@ func hash(s string) []byte {
 }
 
 func key() idempotency.Key {
-	return idempotency.Key{StoreID: 9, Method: "/hawkr.catalog.v1alpha1.SellerCatalogAppService/AdjustStock", RequestID: uuid.NewV4()}
+	return idempotency.Key{StoreID: idfixture.Store(9), Method: "/hawkr.catalog.v1alpha1.SellerCatalogAppService/AdjustStock", RequestID: uuid.NewV4()}
 }
 
 func (f *fixture) write(id int, out []byte, err error) func(ctx context.Context) ([]byte, error) {

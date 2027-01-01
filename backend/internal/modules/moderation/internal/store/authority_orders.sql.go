@@ -355,12 +355,13 @@ func (q *Queries) AuthorityTargetNoticeHistory(ctx context.Context, orderID uuid
 const authorityTargetStores = `-- name: AuthorityTargetStores :many
 SELECT t.order_id, t.position, s.store_id, s.store_name, s.pii_purged_at, (p.store_id IS NOT NULL)::boolean AS purged_at_registration,
        s.closed::boolean AS closed,
-       (s.store_id = (SELECT max(l.store_id) FROM seller.pub_store_standings() l WHERE l.account_id = s.account_id))::boolean AS latest_of_account
+       (s.store_id = (SELECT l.store_id FROM seller.pub_store_standings() l WHERE l.account_id = s.account_id
+                      ORDER BY l.created_at DESC, l.store_id DESC LIMIT 1))::boolean AS latest_of_account
 FROM moderation.authority_order_targets t
 JOIN seller.pub_store_standings() s ON s.account_id = t.account_id AND (t.store_id IS NULL OR s.store_id = t.store_id)
 LEFT JOIN moderation.authority_order_prepurged_stores p ON p.order_id = t.order_id AND p.store_id = s.store_id
 WHERE t.order_id = ANY($1::uuid[])
-ORDER BY t.order_id, t.position, s.store_id
+ORDER BY t.order_id, t.position, s.created_at, s.store_id
 `
 
 type AuthorityTargetStoresRow struct {

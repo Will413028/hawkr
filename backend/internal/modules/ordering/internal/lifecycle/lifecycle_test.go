@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type enqueuedJob struct {
@@ -231,10 +232,10 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 
 	idPendingOK, idMismatch, idPaid, idCancelled := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	r.ordersByNo = map[string]store.GetOrderForUpdateByOrderNoRow{
-		"O-OK":       {ID: idPendingOK, OrderNo: "O-OK", BuyerID: 1, StoreID: 11, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 500, HandlingDays: 2},
-		"O-MISMATCH": {ID: idMismatch, OrderNo: "O-MISMATCH", BuyerID: 1, StoreID: 12, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 600, HandlingDays: 2},
-		"O-PAID":     {ID: idPaid, OrderNo: "O-PAID", BuyerID: 1, StoreID: 13, Status: string(model.StatusPaid), Currency: "TWD", PayableAmount: 700, HandlingDays: 2},
-		"O-CANCEL":   {ID: idCancelled, OrderNo: "O-CANCEL", BuyerID: 1, StoreID: 14, Status: string(model.StatusCancelled), Currency: "TWD", PayableAmount: 800, HandlingDays: 2},
+		"O-OK":       {ID: idPendingOK, OrderNo: "O-OK", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 500, HandlingDays: 2},
+		"O-MISMATCH": {ID: idMismatch, OrderNo: "O-MISMATCH", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(12), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 600, HandlingDays: 2},
+		"O-PAID":     {ID: idPaid, OrderNo: "O-PAID", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(13), Status: string(model.StatusPaid), Currency: "TWD", PayableAmount: 700, HandlingDays: 2},
+		"O-CANCEL":   {ID: idCancelled, OrderNo: "O-CANCEL", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(14), Status: string(model.StatusCancelled), Currency: "TWD", PayableAmount: 800, HandlingDays: 2},
 	}
 
 	svc := newWithRepo(Deps{
@@ -344,9 +345,9 @@ func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *te
 	j := &recordingJobs{}
 	idA, idB, idC := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	r.ordersByNo = map[string]store.GetOrderForUpdateByOrderNoRow{
-		"O-A": {ID: idA, OrderNo: "O-A", BuyerID: 1, StoreID: 11, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 500, HandlingDays: 2},
-		"O-B": {ID: idB, OrderNo: "O-B", BuyerID: 1, StoreID: 12, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 600, HandlingDays: 2},
-		"O-C": {ID: idC, OrderNo: "O-C", BuyerID: 1, StoreID: 13, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 700, HandlingDays: 2},
+		"O-A": {ID: idA, OrderNo: "O-A", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 500, HandlingDays: 2},
+		"O-B": {ID: idB, OrderNo: "O-B", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(12), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 600, HandlingDays: 2},
+		"O-C": {ID: idC, OrderNo: "O-C", BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(13), Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 700, HandlingDays: 2},
 	}
 	svc := newWithRepo(Deps{
 		Jobs:     j,
@@ -401,7 +402,7 @@ func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t 
 	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
 	checkoutID, orderID := uuid.NewV7(), uuid.NewV7()
 	r := newFakeRepo()
-	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{{ID: orderID, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 11}}
+	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{{ID: orderID, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11)}}
 	attempts := 0
 	r.cancelHook = func() []store.CancelPendingOrdersByIDsRow {
 		attempts++
@@ -432,8 +433,8 @@ func TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup(t *test
 	checkoutID, first, second := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	r := newFakeRepo()
 	r.byCheckout[checkoutID] = []store.ListPendingOrdersByCheckoutIDRow{
-		{ID: first, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 11, PaymentDueAt: now.Add(time.Hour)},
-		{ID: second, OrderNo: "O2", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 12, PaymentDueAt: now.Add(-time.Hour)},
+		{ID: first, OrderNo: "O1", CheckoutID: &checkoutID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(11), PaymentDueAt: now.Add(time.Hour)},
+		{ID: second, OrderNo: "O2", CheckoutID: &checkoutID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(12), PaymentDueAt: now.Add(-time.Hour)},
 	}
 	svc := newWithRepo(Deps{
 		Logger:   slog.New(slog.DiscardHandler),

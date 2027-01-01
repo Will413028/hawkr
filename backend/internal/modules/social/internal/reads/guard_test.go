@@ -15,9 +15,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
 	"github.com/Will413028/hawkr/backend/internal/platform/querycheck"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-var viewers = []visibility.Viewer{visibility.Anonymous, {BuyerID: 42}}
+var viewers = []visibility.Viewer{visibility.Anonymous, {BuyerID: idfixture.Buyer(42)}}
 
 func TestRenderedQueriesStayInsideTheModuleBoundary(t *testing.T) {
 	owners := pubOwners(t)

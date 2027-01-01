@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fulfillmentCapture struct {
@@ -145,7 +146,7 @@ func TestStep5aShipOrderRecordsShipmentDeadlineAndRejectsWrongStoreAndStatus(t *
 	captured := f.captureFulfillmentEvents()
 	o := f.paidOrder(t, "s5a-ship", nil, 1)
 
-	if _, err := f.ordering.ShipOrder(ctx, ShipOrderInput{StoreID: o.StoreID + 999, OrderNo: o.No, Carrier: CarrierBlackCat, TrackingNo: "T"}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.ordering.ShipOrder(ctx, ShipOrderInput{StoreID: o.StoreID + idfixture.Store(999), OrderNo: o.No, Carrier: CarrierBlackCat, TrackingNo: "T"}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("non-owner store must get not_found, got %v", err)
 	}
 	if _, err := f.ordering.ShipOrder(ctx, ShipOrderInput{StoreID: o.StoreID, OrderNo: o.No, Carrier: "", TrackingNo: "T"}); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -248,7 +249,7 @@ func TestStep5aConfirmReceiptOnlyMovesCompletionDeadlineAndNeverCompletes(t *tes
 		t.Fatalf("confirm on PAID must be ORDER_STATUS_INVALID, got %v", err)
 	}
 	shipped := f.ship(t, o)
-	if _, err := f.ordering.ConfirmReceipt(ctx, o.Owner.BuyerID+999, o.No); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.ordering.ConfirmReceipt(ctx, o.Owner.BuyerID+idfixture.Buyer(999), o.No); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("non-owner buyer must get not_found, got %v", err)
 	}
 

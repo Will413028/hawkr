@@ -30,12 +30,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const (
-	callerAccount = 1
-	callerBuyerID = 501
-	callerStoreID = 11
+var (
+	callerAccount = idfixture.Account(1)
+	callerBuyerID = idfixture.Buyer(501)
+	callerStoreID = idfixture.Store(11)
 )
 
 var (
@@ -218,7 +219,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}, spent: &fakeSpending{stores: []int64{11}}}
+	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}, spent: &fakeSpending{stores: []int64{idfixture.Store(11)}}}
 	r.app, err = NewApp(r.module, r.caller(), r.buyers, r.custs, r.stores, r.spent, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -486,7 +487,7 @@ func TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes(t
 		t.Fatalf("店家卡片讀取失敗只省略卡片：res=%v err=%v", res, err)
 	}
 	r.stores.cardsErr = nil
-	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []int64{9}}
+	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []int64{idfixture.Buyer(9)}}
 	r.buyers.err = errors.New("buyer down")
 	if _, err := r.app.GetCampaign(declared(signedIn(), "GetCampaign"), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()})); codeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("買家顯示資料讀取失敗應整個請求失敗（unavailable，與店家卡片同一種分類），得到 %v", err)
@@ -496,8 +497,8 @@ func TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes(t
 func TestDesignatedBuyersDeletedAreOmittedAndMissingFailsTheRequest(t *testing.T) {
 	r := newRig(t)
 	name := "小明"
-	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []int64{9, 10}}
-	r.buyers.displays = []buyer.Display{{BuyerID: 9, DisplayName: &name}, {BuyerID: 10, Deleted: true}}
+	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []int64{idfixture.Buyer(9), idfixture.Buyer(10)}}
+	r.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(9), DisplayName: &name}, {BuyerID: idfixture.Buyer(10), Deleted: true}}
 	res, err := r.app.GetCampaign(declared(signedIn(), "GetCampaign"), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()}))
 	if err != nil || len(res.Msg.GetDesignatedBuyers()) != 1 {
 		t.Fatalf("已刪除的買家不在名單上：err=%v %v", err, res.Msg.GetDesignatedBuyers())
@@ -505,7 +506,7 @@ func TestDesignatedBuyersDeletedAreOmittedAndMissingFailsTheRequest(t *testing.T
 	if b := res.Msg.GetDesignatedBuyers()[0]; b.GetBuyerId() != "9" || b.GetName() != "小明" {
 		t.Fatalf("名單 = %v，預期只剩 9 小明", b)
 	}
-	r.buyers.displays = []buyer.Display{{BuyerID: 9, DisplayName: &name}}
+	r.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(9), DisplayName: &name}}
 	_, err = r.app.GetCampaign(declared(signedIn(), "GetCampaign"), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()}))
 	if err == nil || codeOf(err) != connect.CodeInternal {
 		t.Fatalf("buyer 沒有回名單裡的買家要整個請求失敗（internal）：%v", err)
@@ -901,7 +902,7 @@ func TestGuestsAndAdminsListClaimableAsNobody(t *testing.T) {
 		if _, err := r.public.ListClaimableCampaigns(declaredPublic(ctx), connect.NewRequest(&pb.ListClaimableCampaignsRequest{})); err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
-		if r.module.claimableIn.BuyerID != 0 {
+		if r.module.claimableIn.BuyerID != idfixture.Buyer(0) {
 			t.Fatalf("%s：BuyerID = %d，要以訪客查詢", name, r.module.claimableIn.BuyerID)
 		}
 	}
@@ -975,7 +976,7 @@ func TestCreateCampaignRefusalAnswersInEnglish(t *testing.T) {
 func TestBuyerEligibilityFactsAreReadForTheCallerAndHandedToTheModule(t *testing.T) {
 	spent := func(t *testing.T, facts coupon.MemberStores) {
 		t.Helper()
-		if ok, err := facts.Spent(callerBuyerID, 11); err != nil || !ok {
+		if ok, err := facts.Spent(callerBuyerID, idfixture.Store(11)); err != nil || !ok {
 			t.Fatalf("交給模組的事實 = %v, %v", ok, err)
 		}
 	}

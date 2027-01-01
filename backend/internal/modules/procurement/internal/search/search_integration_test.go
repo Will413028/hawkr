@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -36,7 +37,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 var now = time.Date(2026, 11, 23, 3, 0, 0, 0, time.UTC)
 
-const buyer int64 = 1
+var buyer = idfixture.Buyer(1)
 
 type jobs struct{ n atomic.Int32 }
 
@@ -269,7 +270,7 @@ func reasonOf(err error) (apperr.Reason, apperr.Kind) {
 
 func TestSuccessWritesRankedCandidatesMovesToMatchingAndSucceeds(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
-	f.fakes.pages = map[int]candidate.Page{1: hits(30, 10, 20)}
+	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(30), idfixture.Store(10), idfixture.Store(20))}
 	f.fakes.closed = map[int64]struct{}{10: {}}
 	f.fakes.blocked = map[int64]struct{}{20: {}}
 	s := f.mustStart()
@@ -281,7 +282,7 @@ func TestSuccessWritesRankedCandidatesMovesToMatchingAndSucceeds(t *testing.T) {
 		t.Fatalf("run = %s %v", r.Status, r.FailureReason)
 	}
 	cs := f.candidates(s.CandidateSetID)
-	if len(cs) != 1 || cs[0].StoreID != 30 || cs[0].SourceID != categoryID(3000).String() || cs[0].Rank != 0 || cs[0].Selected {
+	if len(cs) != 1 || cs[0].StoreID != idfixture.Store(30) || cs[0].SourceID != categoryID(3000).String() || cs[0].Rank != 0 || cs[0].Selected {
 		t.Fatalf("candidates = %+v，要只剩營業中而且沒封鎖的店", cs)
 	}
 	if got := f.status(); got != "MATCHING" {
@@ -317,7 +318,7 @@ func TestResearchFromMatchingStaysMatchingAndZeroResultsSucceed(t *testing.T) {
 
 func TestBuyerDescribedSearchesByKeyword(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "BUYER_DESCRIBED")
-	f.fakes.pages = map[int]candidate.Page{1: hits(1)}
+	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(1))}
 	s := f.mustStart()
 	if err := f.dispatch(s.RunID); err != nil {
 		t.Fatal(err)
@@ -329,8 +330,11 @@ func TestBuyerDescribedSearchesByKeyword(t *testing.T) {
 
 func TestSearchFailureFailsTheRunAndLeavesTheRequestAlone(t *testing.T) {
 	for name, set := range map[string]func(*fakes){
-		"search":  func(f *fakes) { f.pageErr = errors.New("offline") },
-		"filters": func(f *fakes) { f.pages = map[int]candidate.Page{1: hits(1)}; f.blockErr = errors.New("db down") },
+		"search": func(f *fakes) { f.pageErr = errors.New("offline") },
+		"filters": func(f *fakes) {
+			f.pages = map[int]candidate.Page{1: hits(idfixture.Store(1))}
+			f.blockErr = errors.New("db down")
+		},
 	} {
 		f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
 		set(f.fakes)
@@ -350,7 +354,7 @@ func TestSearchFailureFailsTheRunAndLeavesTheRequestAlone(t *testing.T) {
 
 func TestStaleRevisionFailsTheRunWithoutCandidatesOrStatusChange(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
-	f.fakes.pages = map[int]candidate.Page{1: hits(1, 2)}
+	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(1), idfixture.Store(2))}
 	s := f.mustStart()
 	f.fakes.onPage = func() {
 		ctx := context.Background()
@@ -381,7 +385,7 @@ func TestStaleRevisionFailsTheRunWithoutCandidatesOrStatusChange(t *testing.T) {
 
 func TestCommitWaitsForAnUncommittedRevisionReplacementThenFailsWithoutCandidates(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
-	f.fakes.pages = map[int]candidate.Page{1: hits(1, 2)}
+	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(1), idfixture.Store(2))}
 	s := f.mustStart()
 	held, release, replaced := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	var releaseOnce sync.Once
@@ -455,7 +459,7 @@ func TestCommitWaitsForAnUncommittedRevisionReplacementThenFailsWithoutCandidate
 
 func TestCancelRequestedBeforeCommitRollsEverythingBack(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
-	f.fakes.pages = map[int]candidate.Page{1: hits(1)}
+	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(1))}
 	s := f.mustStart()
 	f.fakes.onPage = func() {
 		if _, err := ledger(f.d).Transition(context.Background(), s.RunID, run.StatusCancelRequested, ""); err != nil {
@@ -476,7 +480,7 @@ func TestCancelRequestedBeforeCommitRollsEverythingBack(t *testing.T) {
 func TestCategoryNoLongerALeafClearsTheResolutionAndReopensClarification(t *testing.T) {
 	f := newFixture(t, "MATCHING", "CATEGORY_CONFIRMED")
 	f.fakes.notLeaf = true
-	f.fakes.pages = map[int]candidate.Page{1: hits(1)}
+	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(1))}
 	s := f.mustStart()
 	wantNotBefore := f.activeRevision().CreatedAt
 	if err := f.dispatch(s.RunID); err != nil {
@@ -576,7 +580,7 @@ func TestStartPreconditions(t *testing.T) {
 	if n := f.count(`SELECT count(*) FROM procurement.candidate_sets`) + f.count(`SELECT count(*) FROM procurement.agent_runs`); n != 0 {
 		t.Errorf("被擋下的 Start 不留列：%d", n)
 	}
-	_, err := f.starter().Start(context.Background(), search.StartInput{BuyerID: 999, RequestID: f.request, ClientRequestID: uuid.NewV7()})
+	_, err := f.starter().Start(context.Background(), search.StartInput{BuyerID: idfixture.Buyer(999), RequestID: f.request, ClientRequestID: uuid.NewV7()})
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("他人的需求要 NOT_FOUND：%v", err)
 	}

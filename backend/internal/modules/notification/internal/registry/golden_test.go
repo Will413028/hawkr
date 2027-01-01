@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestGoldenRendering(t *testing.T) {
@@ -136,7 +137,7 @@ func TestGoldenIdempotencyKeys(t *testing.T) {
 
 func TestBuyerRestrictionTextsSayWhatIsBlockedAndWhatStays(t *testing.T) {
 	e, _ := Lookup("buyer_measure_issued")
-	raw, err := json.Marshal(BuyerMeasureIssuedParams{AccountID: 42, MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Category: policy.Spam, OccurredAt: exampleAt})
+	raw, err := json.Marshal(BuyerMeasureIssuedParams{AccountID: idfixture.Account(42), MeasureID: exampleBuyerMeasureID, Kind: BuyerMeasureRestriction, Category: policy.Spam, OccurredAt: exampleAt})
 	if err != nil {
 		t.Fatal(err)
 	}

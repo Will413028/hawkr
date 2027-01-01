@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recordedWrite struct {
@@ -102,7 +103,7 @@ func (f *fakeWrites) UpdateForumEntry(_ context.Context, c social.Caller, id uui
 	err := f.rec(recordedWrite{op: "updateForum", caller: c, id: id, ver: version, body: body})
 	at := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	return f.entry(social.ForumEntry{
-		ID: id, StoreID: 5, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID},
+		ID: id, StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID},
 		Body: body, CreatedAt: at, UpdatedAt: at, Version: version + 1, ReplyCount: 3,
 	}), err
 }
@@ -185,7 +186,7 @@ func TestSocialAppRequiresALogin(t *testing.T) {
 }
 
 func TestSocialAppSuccessPaths(t *testing.T) {
-	p := post(5)
+	p := post(idfixture.Store(5))
 	id := uuid.New()
 	parent := uuid.New()
 	rid := uuid.New().String()
@@ -247,10 +248,10 @@ func TestSocialAppSuccessPaths(t *testing.T) {
 	if strings.Join(ops, " ") != want {
 		t.Fatalf("呼叫順序 = %v", ops)
 	}
-	if c := w.calls[0]; c.buyer != 7 || c.id != p.ID {
+	if c := w.calls[0]; c.buyer != idfixture.Buyer(7) || c.id != p.ID {
 		t.Errorf("SharePost 的買家與貼文 = %+v", c)
 	}
-	if c := w.calls[3]; c.caller.BuyerID != 7 || c.id != id {
+	if c := w.calls[3]; c.caller.BuyerID != idfixture.Buyer(7) || c.id != id {
 		t.Errorf("LikeComment 的呼叫者 = %+v", c)
 	}
 	if c := w.calls[6]; c.ver != 3 || c.body != "改過" || c.id != id {
@@ -266,13 +267,13 @@ func TestSocialAppSuccessPaths(t *testing.T) {
 	if cin.PostID != p.ID || cin.ParentID == nil || *cin.ParentID != parent || cin.ReplyToID != nil || cin.RequestID == nil || cin.RequestID.String() != rid {
 		t.Errorf("CreateComment 的輸入 = %+v", cin)
 	}
-	if fin := w.calls[8].fin; fin.StoreID != 5 || fin.RequestID == nil || fin.RequestID.String() != rid {
+	if fin := w.calls[8].fin; fin.StoreID != idfixture.Store(5) || fin.RequestID == nil || fin.RequestID.String() != rid {
 		t.Errorf("CreateForumEntry 的輸入 = %+v", fin)
 	}
 }
 
 func TestSocialAppRejectsMalformedInput(t *testing.T) {
-	w := &fakeWrites{post: post(5)}
+	w := &fakeWrites{post: post(idfixture.Store(5))}
 	e := newAppEnv(t, w, &fakeStores{})
 	ctx := t.Context()
 	notV4 := uuid.New().String()
@@ -306,7 +307,7 @@ func TestSocialAppRejectsMalformedInput(t *testing.T) {
 
 func TestSocialAppPropagatesModuleRefusals(t *testing.T) {
 	ctx := t.Context()
-	w := &fakeWrites{post: post(5), err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "this store restricted your interaction")}
+	w := &fakeWrites{post: post(idfixture.Store(5)), err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "this store restricted your interaction")}
 	e := newAppEnv(t, w, &fakeStores{})
 	pid := uuid.New().String()
 	if _, err := e.client.CreateComment(ctx, signedIn(&pb.CreateCommentRequest{PostId: pid, Body: "a"})); connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -330,8 +331,8 @@ func TestSocialAppPropagatesModuleRefusals(t *testing.T) {
 }
 
 func TestCreateCommentResponseForTheStoreOwner(t *testing.T) {
-	own := &seller.Store{StoreID: 5}
-	w := &fakeWrites{post: post(5)}
+	own := &seller.Store{StoreID: idfixture.Store(5)}
+	w := &fakeWrites{post: post(idfixture.Store(5))}
 	e := newAppEnv(t, w, &fakeStores{own: own})
 	resp, err := e.client.CreateComment(t.Context(), signedIn(&pb.CreateCommentRequest{PostId: uuid.New().String(), Body: "謝謝"}))
 	if err != nil {
@@ -340,7 +341,7 @@ func TestCreateCommentResponseForTheStoreOwner(t *testing.T) {
 	if c := resp.Msg.GetComment(); !c.GetViewerCanReply() || !c.GetViewerCanDelete() {
 		t.Errorf("comment = %v", c)
 	}
-	if w.calls[0].caller.Store == nil || w.calls[0].caller.Store.StoreID != 5 {
+	if w.calls[0].caller.Store == nil || w.calls[0].caller.Store.StoreID != idfixture.Store(5) {
 		t.Errorf("呼叫者的店 = %+v", w.calls[0].caller)
 	}
 }

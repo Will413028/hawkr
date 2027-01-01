@@ -9,6 +9,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestReleaseRecordsAndPublishesBuyerErasableOnce(t *testing.T) {
@@ -70,17 +71,17 @@ func TestClosedBuyersStopCountingAsFollowers(t *testing.T) {
 	must(t, f.module.Follow(ctx, leaving.BuyerID, 9))
 	must(t, f.module.Follow(ctx, staying.BuyerID, 9))
 	must(t, f.module.CloseForDeletion(ctx, leaving.BuyerID))
-	counts, err := f.module.SubscriberCounts(ctx, []int64{9})
+	counts, err := f.module.SubscriberCounts(ctx, []int64{idfixture.Store(9)})
 	must(t, err)
 	if counts[9] != 1 {
 		t.Fatalf("追蹤數 = %d", counts[9])
 	}
-	page, err := f.module.Subscribers(ctx, SubscribersInput{StoreID: 9, PageSize: 10})
+	page, err := f.module.Subscribers(ctx, SubscribersInput{StoreID: idfixture.Store(9), PageSize: 10})
 	must(t, err)
 	if len(page.Items) != 1 {
 		t.Fatalf("追蹤者清單 = %+v", page.Items)
 	}
-	stats, err := f.module.SubscriberStats(ctx, 9, []TimeWindow{{Start: f.now.AddDate(0, 0, -1), End: f.now.AddDate(0, 0, 1)}})
+	stats, err := f.module.SubscriberStats(ctx, idfixture.Store(9), []TimeWindow{{Start: f.now.AddDate(0, 0, -1), End: f.now.AddDate(0, 0, 1)}})
 	must(t, err)
 	if stats.Total != 1 || len(stats.New) != 1 || stats.New[0] != 1 {
 		t.Fatalf("追蹤統計 = %+v", stats)

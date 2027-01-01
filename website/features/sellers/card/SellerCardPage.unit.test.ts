@@ -74,6 +74,13 @@ describe("SellerCardPage products", () => {
 		expect(out).toContain('data-count="1"');
 	});
 
+	it("treats the store id as an opaque string", async () => {
+		const storeId = "01920000-0000-7000-8000-000000000001";
+		storeProducts.mockResolvedValueOnce({ items: [card], nextPageToken: "" });
+		await html({ storeId });
+		expect(storeProducts).toHaveBeenLastCalledWith(storeId, 8, "zh-TW");
+	});
+
 	it("is empty when the store has no products and unavailable when the read fails", async () => {
 		storeProducts.mockResolvedValueOnce({ items: [], nextPageToken: "" });
 		expect(await html({ storeId: "1001" })).toContain('data-status="empty"');

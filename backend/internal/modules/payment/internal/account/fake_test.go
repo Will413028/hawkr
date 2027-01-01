@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
 	"time"
@@ -18,11 +19,11 @@ func deadlineCtx(t *testing.T) context.Context {
 func TestFakeAcquireWithTheSameKeyReturnsTheSameAccountAndConfigureIsRepeatable(t *testing.T) {
 	f := NewFake()
 	ctx := deadlineCtx(t)
-	a, err := f.AcquireAccount(ctx, AcquireInput{StoreID: 1, IdempotencyKey: "k"})
+	a, err := f.AcquireAccount(ctx, AcquireInput{StoreID: idfixture.Store(1), IdempotencyKey: "k"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := f.AcquireAccount(ctx, AcquireInput{StoreID: 1, IdempotencyKey: "k"})
+	b, err := f.AcquireAccount(ctx, AcquireInput{StoreID: idfixture.Store(1), IdempotencyKey: "k"})
 	if err != nil || a != b || f.Accounts() != 1 {
 		t.Fatalf("a=%q b=%q err=%v 帳戶數=%d", a, b, err, f.Accounts())
 	}
@@ -43,10 +44,10 @@ func TestFakeAcquireThatLosesItsResponseStillCreatesTheAccountForTheKey(t *testi
 	f := NewFake()
 	ctx := deadlineCtx(t)
 	f.FailAcquireAfterCreate(errors.New("timeout"))
-	if _, err := f.AcquireAccount(ctx, AcquireInput{StoreID: 1, IdempotencyKey: "k"}); err == nil {
+	if _, err := f.AcquireAccount(ctx, AcquireInput{StoreID: idfixture.Store(1), IdempotencyKey: "k"}); err == nil {
 		t.Fatal("應回錯誤")
 	}
-	id, err := f.AcquireAccount(ctx, AcquireInput{StoreID: 1, IdempotencyKey: "k"})
+	id, err := f.AcquireAccount(ctx, AcquireInput{StoreID: idfixture.Store(1), IdempotencyKey: "k"})
 	if err != nil || id == "" || f.Accounts() != 1 {
 		t.Fatalf("id=%q err=%v 帳戶數=%d", id, err, f.Accounts())
 	}

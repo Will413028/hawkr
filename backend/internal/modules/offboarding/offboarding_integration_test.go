@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -80,11 +81,11 @@ func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID, storeID in
 	defer o.mu.Unlock()
 	var open bool
 	var err error
-	if buyerID > 0 {
+	if buyerID > idfixture.Buyer(0) {
 		o.calls++
 		open, err = o.open, o.err
 	}
-	if storeID > 0 {
+	if storeID > idfixture.Store(0) {
 		o.storeCalls = append(o.storeCalls, storeID)
 		open, err = open || o.storeOpen, errors.Join(err, o.storeErr, o.failStore[storeID])
 		if o.onQuery != nil {
@@ -591,7 +592,7 @@ func TestAdminAttemptAfterOwnerPendingIsRecorded(t *testing.T) {
 	if _, err := f.module.Request(ctx, RequestInput{AccountID: id, Requester: AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
-	adminID := int64(99)
+	adminID := idfixture.Admin(99)
 	if _, err := f.module.Request(ctx, RequestInput{AccountID: id, Requester: Admin, OperatorAdminID: &adminID, Reason: "管理員申請"}); err != nil {
 		t.Fatal(err)
 	}
@@ -686,7 +687,7 @@ func (f *fixture) buyerStatus(t *testing.T, buyerID int64) string {
 }
 
 func adminRequest(accountID int64) RequestInput {
-	adminID := int64(99)
+	adminID := idfixture.Admin(99)
 	return RequestInput{AccountID: accountID, Requester: Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
 }
 

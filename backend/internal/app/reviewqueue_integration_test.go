@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -71,7 +72,7 @@ func reviewQueueSeedOrder(t *testing.T, d *db.DB, no int, received, due time.Tim
 	reviewQueueMust(t, err)
 	module := moderationAt(t, d, func() time.Time { return received })
 	result, err := module.CreateAuthorityOrder(ctx, moderation.CreateAuthorityOrderInput{
-		AdminID: 1, Action: "/test/CreateAuthorityOrder", Agency: "測試機關", DocumentNo: fmt.Sprintf("測字第%d號", no), ReceivedAt: received,
+		AdminID: idfixture.Admin(1), Action: "/test/CreateAuthorityOrder", Agency: "測試機關", DocumentNo: fmt.Sprintf("測字第%d號", no), ReceivedAt: received,
 		Kind: moderation.AuthorityOther, Summary: "測試", Targets: []moderation.AuthorityTargetInput{{AccountID: accountID}}, DueAt: &due,
 	})
 	reviewQueueMust(t, err)
@@ -417,7 +418,7 @@ func TestPaymentItemsAreMergedIntoTheQueue(t *testing.T) {
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
-	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountCreateFailed || items[0].ItemID != "42" || items[0].StoreID == nil || *items[0].StoreID != 42 ||
+	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountCreateFailed || items[0].ItemID != "42" || items[0].StoreID == nil || *items[0].StoreID != idfixture.Store(42) ||
 		items[0].StoreName != "" || !items[0].Due.Equal(reviewQueueBase.Add(24*time.Hour)) {
 		t.Fatalf("items=%+v", items)
 	}
@@ -432,7 +433,7 @@ func TestPaymentPurgeStuckItemsAreMergedIntoTheQueue(t *testing.T) {
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
-	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountPurgeStuck || items[0].ItemID != "43" || items[0].StoreID == nil || *items[0].StoreID != 43 ||
+	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountPurgeStuck || items[0].ItemID != "43" || items[0].StoreID == nil || *items[0].StoreID != idfixture.Store(43) ||
 		!items[0].Start.Equal(reviewQueueBase) || !items[0].Due.Equal(reviewQueueBase.Add(24*time.Hour)) {
 		t.Fatalf("items=%+v", items)
 	}
@@ -481,7 +482,7 @@ func TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled(t *te
 	}
 	for i, w := range want {
 		got := items[i]
-		if got.Kind != w.kind || got.ItemID != w.id || got.StoreID == nil || *got.StoreID != 44 || got.OrderNo == nil || *got.OrderNo != "RQ-1" ||
+		if got.Kind != w.kind || got.ItemID != w.id || got.StoreID == nil || *got.StoreID != idfixture.Store(44) || got.OrderNo == nil || *got.OrderNo != "RQ-1" ||
 			!got.Start.Equal(w.start) || !got.Due.Equal(w.start.Add(24*time.Hour)) {
 			t.Errorf("第 %d 項=%+v", i, got)
 		}
@@ -510,7 +511,7 @@ func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *u
 	ctx := context.Background()
 	var subjectStore *int64
 	if buyerID == nil {
-		subjectStore = new(int64(1))
+		subjectStore = new(idfixture.Store(1))
 	}
 	due := c.opened.Add(72 * time.Hour)
 	switch c.decision {

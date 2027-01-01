@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -109,9 +110,9 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	keptCopy, goneCopy := uuid.NewV7(), uuid.NewV7()
-	kept := w.insert(1, keptCopy)
+	kept := w.insert(idfixture.Buyer(1), keptCopy)
 	w.held(kept)
-	gone := w.insert(2, goneCopy)
+	gone := w.insert(idfixture.Buyer(2), goneCopy)
 	n, err := w.service.Cleanup(context.Background())
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
@@ -127,15 +128,15 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 func TestPurgeForBuyerDeletesOnlyThatBuyersUnheldSnapshots(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	mine, theirs, heldMine := w.insert(7), w.insert(8), w.insert(7)
+	mine, theirs, heldMine := w.insert(idfixture.Buyer(7)), w.insert(idfixture.Buyer(8)), w.insert(idfixture.Buyer(7))
 	w.held(heldMine)
-	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return w.service.PurgeForBuyer(ctx, 7) }); err != nil {
+	if err := w.d.InTx(context.Background(), func(ctx context.Context) error { return w.service.PurgeForBuyer(ctx, idfixture.Buyer(7)) }); err != nil {
 		t.Fatal(err)
 	}
 	if w.exists(mine) || !w.exists(theirs) || !w.exists(heldMine) {
 		t.Fatalf("mine=%v theirs=%v heldMine=%v", w.exists(mine), w.exists(theirs), w.exists(heldMine))
 	}
-	if err := w.service.PurgeForBuyer(context.Background(), 7); err == nil {
+	if err := w.service.PurgeForBuyer(context.Background(), idfixture.Buyer(7)); err == nil {
 		t.Fatal("PurgeForBuyer ran without the caller's transaction")
 	}
 }
@@ -151,7 +152,7 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 	} {
 		w := newWorld(t)
 		ctx := context.Background()
-		id := w.insert(2)
+		id := w.insert(idfixture.Buyer(2))
 		registry := preservation.New(preservation.Deps{DB: w.d, Now: time.Now})
 		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 		if err := w.d.InTx(ctx, func(ctx context.Context) error {
@@ -182,7 +183,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	var target evidence.Target
 	lock := func(ctx context.Context) error {
 		var err error
-		target, err = w.service.LockTarget(ctx, evidence.FreezeInput{BuyerID: buyerID, AccountID: 1001, CapturedAt: now})
+		target, err = w.service.LockTarget(ctx, evidence.FreezeInput{BuyerID: buyerID, AccountID: idfixture.Account(1001), CapturedAt: now})
 		return err
 	}
 	if err := w.d.InTx(ctx, lock); err != nil {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"io"
 	"log/slog"
 	"net/http"
@@ -179,7 +180,7 @@ func TestClientCallsLogRedactedSummariesEndToEnd(t *testing.T) {
 	if _, err := c.CreateAccountSession(context.Background(), "acct_1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.CreateAccountShell(context.Background(), "idem-shell-1", 7); err != nil {
+	if _, err := c.CreateAccountShell(context.Background(), "idem-shell-1", idfixture.Store(7)); err != nil {
 		t.Log(err)
 	}
 	if err := c.UpdateAccount(context.Background(), "acct_1", DashboardNone, "owner@example.com"); err != nil {

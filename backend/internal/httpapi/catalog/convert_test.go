@@ -15,6 +15,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func fullProduct(status catalog.ProductStatus) catalog.Product {
@@ -23,7 +24,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 	low, profile := int32(7), uuid.UUID{42}
 	asset := uuid.UUID{9}
 	return catalog.Product{
-		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
+		ID: uuid.UUID{1}, StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6,
 		Description: []catalog.Block{
 			{Kind: catalog.BlockParagraph, Text: "好吃"},
@@ -48,7 +49,7 @@ func fullSummary(status catalog.ProductStatus, stock int32) catalog.ProductSumma
 	low := int32(7)
 	sku := uuid.UUID{3}
 	return catalog.ProductSummary{
-		ID: uuid.UUID{1}, StoreID: 9002, CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
+		ID: uuid.UUID{1}, StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
 		CreatedAt: first.Add(-time.Hour), TotalStock: stock, SingleSkuID: &sku, LowStockThreshold: &low, Version: 13,
 		CompareAtMinPrice: new(int64(130)), CompareAtMaxPrice: new(int64(150)),

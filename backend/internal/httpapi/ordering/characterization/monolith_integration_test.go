@@ -44,6 +44,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -102,7 +103,7 @@ func startMonolith(t *testing.T) *monolith {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	calendar := stack.Calendar
 	for y := time.Now().Year(); y <= time.Now().Year()+2; y++ {
-		if _, err := calendar.Import(t.Context(), adminaudit.Actor{AdminID: 1, Action: "seed"}, y, calendarCSV(y)); err != nil {
+		if _, err := calendar.Import(t.Context(), adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "seed"}, y, calendarCSV(y)); err != nil {
 			t.Fatal(err)
 		}
 	}

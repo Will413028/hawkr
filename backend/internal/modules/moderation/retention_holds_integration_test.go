@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -203,7 +204,7 @@ func TestDecidingAnAppealReleasesItsHold(t *testing.T) {
 		t.Fatal("要有申覆的保留")
 	}
 	cur := f.measureOf(t, m.ID)
-	_, err := decideMeasureAppeal(context.Background(), f.module, m.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
+	_, err := decideMeasureAppeal(context.Background(), f.module, m.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(9), ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
 	must(t, err)
 	if f.holdsOfHolder(t, request) != 0 {
 		t.Fatal("裁定之後刪掉申覆的保留")
@@ -265,7 +266,7 @@ func TestRevokingALinkedTerminationWaitsForTheSourceAppealAndLeavesNoHold(t *tes
 	revoked := make(chan struct{})
 	go func() {
 		defer close(revoked)
-		_, revokeErr = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: linked.Measure.ID, AdminID: 9, ExpectedVersion: linkedVersion, Reason: RevokeAdminCorrection})
+		_, revokeErr = f.module.RevokeMeasure(ctx, RevokeMeasureInput{Action: "test", MeasureID: linked.Measure.ID, AdminID: idfixture.Admin(9), ExpectedVersion: linkedVersion, Reason: RevokeAdminCorrection})
 	}()
 	blocked := f.waitBlocked(t, revoked)
 	release()
@@ -448,7 +449,7 @@ func TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision(t *testing.T) 
 		t.Fatal("申覆待處理的新店關閉滿 30 天仍不清除")
 	}
 	cur := f.measureOf(t, notice.ID)
-	_, err = decideMeasureAppeal(ctx, f.module, notice.ID, DecideAppealInput{Action: "test", AdminID: 9, ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
+	_, err = decideMeasureAppeal(ctx, f.module, notice.ID, DecideAppealInput{Action: "test", AdminID: idfixture.Admin(9), ExpectedVersion: cur.Version, Outcome: RequestRejected, Reason: "不成立"})
 	must(t, err)
 	_, err = f.seller.PurgePII(ctx)
 	must(t, err)

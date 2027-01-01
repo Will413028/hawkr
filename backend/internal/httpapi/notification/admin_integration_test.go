@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type steppingClock struct {
@@ -128,7 +129,7 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 		t.Fatalf("稽核紀錄 %d 筆（%v），預期 2（重送與失敗的不記）", len(recs), err)
 	}
 	for _, r := range recs {
-		if r.AdminID != 77 || r.TargetType != "announcement" {
+		if r.AdminID != idfixture.Admin(77) || r.TargetType != "announcement" {
 			t.Errorf("稽核紀錄 = %+v", r)
 		}
 	}
@@ -182,9 +183,9 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	seed(1, "EMAIL", "FAILED_PERMANENT", "email_rejected")
-	seed(2, "EMAIL", "FAILED_PERMANENT", "no_longer_valid")
-	seed(3, "EMAIL", "SENT", "")
+	seed(idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", "email_rejected")
+	seed(idfixture.Account(2), "EMAIL", "FAILED_PERMANENT", "no_longer_valid")
+	seed(idfixture.Account(3), "EMAIL", "SENT", "")
 
 	unreached, err := client.ListUnreachedNotifications(ctx, connect.NewRequest(&adminpb.ListUnreachedNotificationsRequest{Days: 30}))
 	if err != nil || unreached.Msg.GetUnreachedCount() != 1 || len(unreached.Msg.GetNotifications()) != 1 {
@@ -222,7 +223,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 		t.Fatalf("resend = %v, %v", res, err)
 	}
 	recs, err := audit.List(ctx, adminaudit.Filter{Action: notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure})
-	if err != nil || len(recs) != 1 || recs[0].AdminID != 77 || recs[0].TargetType != "delivery_resend" {
+	if err != nil || len(recs) != 1 || recs[0].AdminID != idfixture.Admin(77) || recs[0].TargetType != "delivery_resend" {
 		t.Fatalf("稽核紀錄 = %+v, %v", recs, err)
 	}
 	again, err := client.ResendDeliveries(ctx, window(&adminpb.ResendDeliveriesRequest{}))

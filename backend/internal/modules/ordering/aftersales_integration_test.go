@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type shippedOrder struct {
@@ -72,7 +73,7 @@ func (f *lifecycleFixture) returnAddressInput(o shippedOrder, id uuid.UUID) Appr
 
 func (f *lifecycleFixture) sellerPaidInput(o shippedOrder, id uuid.UUID, token string) ApproveReturnRequestInput {
 	in := f.returnAddressInput(o, id)
-	in.AccountID, in.Payer = 1, ShippingPaidBySeller
+	in.AccountID, in.Payer = idfixture.Account(1), ShippingPaidBySeller
 	in.Label = &ReturnLabelInput{StagedToken: token, Carrier: CarrierBlackCat, TrackingNo: "LABEL-1"}
 	return in
 }
@@ -100,7 +101,7 @@ func (f *lifecycleFixture) shipReturn(t *testing.T, o shippedOrder, id uuid.UUID
 }
 
 func (f *lifecycleFixture) confirmInput(o shippedOrder, id uuid.UUID, amount int64, reason string, tokens ...string) ConfirmReturnReceiptInput {
-	return ConfirmReturnReceiptInput{StoreID: o.StoreID, AccountID: 1, ReturnID: id, Currency: "TWD", Amount: amount, Reason: reason, EvidenceTokens: tokens}
+	return ConfirmReturnReceiptInput{StoreID: o.StoreID, AccountID: idfixture.Account(1), ReturnID: id, Currency: "TWD", Amount: amount, Reason: reason, EvidenceTokens: tokens}
 }
 
 func count[E any](f *lifecycleFixture) *int {
@@ -206,7 +207,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	wantNotFound(t, err)
 	_, err = f.ordering.ReportNotReceived(ctx, ReportNotReceivedInput{Owner: other, OrderNo: o.No, RequestID: uuid.NewV4()})
 	wantNotFound(t, err)
-	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID + 1000, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
+	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID + idfixture.Store(1000), OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantNotFound(t, err)
 
 	first := f.requestReturn(t, o, ReturnReasonChangeOfMind)
@@ -215,8 +216,8 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
 	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first))
-	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, o.StoreID+1000, first, "不"))
-	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, o.StoreID+1000, first))
+	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, o.StoreID+idfixture.Store(1000), first, "不"))
+	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, o.StoreID+idfixture.Store(1000), first))
 	for range 2 {
 		if err := f.ordering.RejectReturnRequest(ctx, o.StoreID, first, "超過約定"); err != nil {
 			t.Fatal(err)
@@ -346,7 +347,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 	if err != nil || buyerID != o.Owner.BuyerID || storeID != o.StoreID {
 		t.Fatalf("label owner = %d %d, %v", buyerID, storeID, err)
 	}
-	revealed, err := f.ordering.AdminRevealReturnDetails(ctx, adminaudit.Actor{AdminID: 1, Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}, id, RevealGrounds{Reason: RevealReasonLegalRequest})
+	revealed, err := f.ordering.AdminRevealReturnDetails(ctx, adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}, id, RevealGrounds{Reason: RevealReasonLegalRequest})
 	if err != nil || revealed.Label == nil || revealed.Label.ID != r.Label.ID || len(revealed.Evidence) != 0 {
 		t.Fatalf("revealed = %+v, %v", revealed, err)
 	}
@@ -696,7 +697,7 @@ func TestB8AfterSaleAdminRevealNeedsAReasonAndLeavesARecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actor := adminaudit.Actor{AdminID: 1, Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}
+	actor := adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}
 	records := func() int {
 		t.Helper()
 		var n int

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const chatDays = 90
@@ -71,13 +72,13 @@ func setTitle(ctx context.Context, t *testing.T, d *db.DB, c chain) {
 func TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	mine, other := seedFinished(ctx, t, d, 7, true), seedFinished(ctx, t, d, 8, true)
+	mine, other := seedFinished(ctx, t, d, idfixture.Buyer(7), true), seedFinished(ctx, t, d, idfixture.Buyer(8), true)
 	setTitle(ctx, t, d, mine)
 	setTitle(ctx, t, d, other)
 	unfinishedPreview(ctx, t, d, mine)
 	unfinishedPreview(ctx, t, d, other)
 	for range 2 {
-		if err := m.DeleteConversation(ctx, 7, mine.conversation); err != nil {
+		if err := m.DeleteConversation(ctx, idfixture.Buyer(7), mine.conversation); err != nil {
 			t.Fatal(err)
 		}
 		wantTextRows(ctx, t, d, mine, 0, "刪除後")
@@ -111,9 +112,9 @@ func TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord(t *testing
 func TestDeletingAnUnpublishedConversationRemovesTheWholeRequest(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	mine, other := seedFinished(ctx, t, d, 7, false), seedFinished(ctx, t, d, 8, false)
+	mine, other := seedFinished(ctx, t, d, idfixture.Buyer(7), false), seedFinished(ctx, t, d, idfixture.Buyer(8), false)
 	unfinishedPreview(ctx, t, d, mine)
-	if err := m.DeleteConversation(ctx, 7, mine.conversation); err != nil {
+	if err := m.DeleteConversation(ctx, idfixture.Buyer(7), mine.conversation); err != nil {
 		t.Fatal(err)
 	}
 	wantTextRows(ctx, t, d, mine, 0, "刪除後")
@@ -126,7 +127,7 @@ func TestDeletingAnUnpublishedConversationRemovesTheWholeRequest(t *testing.T) {
 		t.Error("未發布的需求要整筆刪除")
 	}
 	wantTextRows(ctx, t, d, other, 1, "別的買家")
-	wantKind(t, "重送已整筆刪除的對話", m.DeleteConversation(ctx, 7, mine.conversation), apperr.KindNotFound)
+	wantKind(t, "重送已整筆刪除的對話", m.DeleteConversation(ctx, idfixture.Buyer(7), mine.conversation), apperr.KindNotFound)
 }
 
 func expire(ctx context.Context, t *testing.T, m *Module) {
@@ -162,8 +163,8 @@ func TestConversationsExpireNinetyDaysAfterTheLastActivity(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	edge := epoch.AddDate(0, 0, -chatDays)
-	due, early := seedFinished(ctx, t, d, 7, false), seedFinished(ctx, t, d, 8, false)
-	active, sent := seedFinished(ctx, t, d, 9, false), seedFinished(ctx, t, d, 10, false)
+	due, early := seedFinished(ctx, t, d, idfixture.Buyer(7), false), seedFinished(ctx, t, d, idfixture.Buyer(8), false)
+	active, sent := seedFinished(ctx, t, d, idfixture.Buyer(9), false), seedFinished(ctx, t, d, idfixture.Buyer(10), false)
 	idle(ctx, t, d, due, edge)
 	idle(ctx, t, d, early, edge.Add(time.Second))
 	idle(ctx, t, d, active, edge.AddDate(-1, 0, 0))
@@ -171,7 +172,7 @@ func TestConversationsExpireNinetyDaysAfterTheLastActivity(t *testing.T) {
 	idle(ctx, t, d, sent, edge.AddDate(-1, 0, 0))
 	exec(ctx, t, d, `UPDATE procurement.agent_runs SET created_at = $2 WHERE id = $1`, sent.run, epoch)
 	expire(ctx, t, m)
-	if err := m.retention.ExpireConversation(ctx, 9, active.conversation); err != nil {
+	if err := m.retention.ExpireConversation(ctx, idfixture.Buyer(9), active.conversation); err != nil {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]struct {
@@ -263,7 +264,7 @@ func TestExpiryRechecksUnderTheLockBeforeErasing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	m, d := runtimeModule(t)
-	c := settled(ctx, t, d, 7)
+	c := settled(ctx, t, d, idfixture.Buyer(7))
 	writing, err := d.Pool().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +278,7 @@ func TestExpiryRechecksUnderTheLockBeforeErasing(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- m.retention.ExpireConversation(ctx, 7, c.conversation) }()
+	go func() { done <- m.retention.ExpireConversation(ctx, idfixture.Buyer(7), c.conversation) }()
 	for count(ctx, t, d, "conversations", "EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')") == 0 {
 		select {
 		case err := <-done:
@@ -446,12 +447,12 @@ func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	submitter := turn.Submitter{Submitter: m.submitter, Quota: fixedQuota{}, Buyers: openBuyers{}}
-	in := turn.SubmitInput{BuyerID: 7, Message: "我要三件外套", ClientRequestID: id(), Locale: uitext.ZhTW}
+	in := turn.SubmitInput{BuyerID: idfixture.Buyer(7), Message: "我要三件外套", ClientRequestID: id(), Locale: uitext.ZhTW}
 	out, err := submitter.Submit(ctx, in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.DeleteConversation(ctx, 7, out.ConversationID); err != nil {
+	if err := m.DeleteConversation(ctx, idfixture.Buyer(7), out.ConversationID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = submitter.Submit(ctx, in)

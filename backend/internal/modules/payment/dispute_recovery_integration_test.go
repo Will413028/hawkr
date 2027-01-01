@@ -12,6 +12,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func setupRecovery(t *testing.T) *chargeFixture {
@@ -24,7 +25,7 @@ func setupRecovery(t *testing.T) *chargeFixture {
 func (f *chargeFixture) sold(t *testing.T, orderNo string) {
 	t.Helper()
 	f.paidPayment(t, orderNo, 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, orderNo)
 	f.settle(t)
 	wantShape(t, f.movements(t, orderNo), "TRANSFER:SUCCEEDED:97")
@@ -106,7 +107,7 @@ func TestAnOpenDisputeWithholdsTheUntransferredMoneyAndAWinReleasesIt(t *testing
 	t.Parallel()
 	f := setupRecovery(t)
 	f.paidPayment(t, "R-1", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	id := f.disputeOf(t, "R-1", ChargeDisputeNeedsResponse, 30, 30)
 	f.release(t, "R-1")
 	f.settle(t)
@@ -133,7 +134,7 @@ func TestAnInquiryMovesNoMoney(t *testing.T) {
 	t.Parallel()
 	f := setupRecovery(t)
 	f.paidPayment(t, "R-2b", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	id := f.fake.OpenDispute(f.externalOf(t, "R-2b"), ChargeDisputeWarningNeedsResponse)
 	f.disputeFunds(t, id, 100, nil)
 	f.syncDispute(t, id)
@@ -217,7 +218,7 @@ func TestAWinWithoutTheReinstatementRecordChargesTheSellerNothing(t *testing.T) 
 	t.Parallel()
 	f := setupRecovery(t)
 	f.paidPayment(t, "R-6", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.disputeOf(t, "R-6", ChargeDisputeWon, 100, 100)
 	f.release(t, "R-6")
 	f.settle(t)
@@ -249,8 +250,8 @@ func TestALostDisputeWithoutADebitRecordMovesNoMoneyUntilItAppears(t *testing.T)
 func (f *chargeFixture) twoStores(t *testing.T) {
 	t.Helper()
 	f.paidGroup(t)
-	f.enableAccount(t, 7, "acct_7", true)
-	f.enableAccount(t, 8, "acct_8", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
+	f.enableAccount(t, idfixture.Store(8), "acct_8", true)
 	f.release(t, "PO-A")
 	f.release(t, "PO-B")
 	f.settle(t)
@@ -334,14 +335,14 @@ func TestARefundInFlightIsNotCountedAsReturnedWhenADisputeIsAllocated(t *testing
 
 func (f *chargeFixture) storesOf(t *testing.T, a, b int64) {
 	t.Helper()
-	f.order("PO-A", 11, 7, a)
-	f.order("PO-B", 11, 8, b)
-	p, err := f.pay(context.Background(), 11, "PO-A", "PO-B")
+	f.order("PO-A", idfixture.Buyer(11), idfixture.Store(7), a)
+	f.order("PO-B", idfixture.Buyer(11), idfixture.Store(8), b)
+	p, err := f.pay(context.Background(), idfixture.Buyer(11), "PO-A", "PO-B")
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, "PO-A"), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
-	f.enableAccount(t, 7, "acct_7", true)
-	f.enableAccount(t, 8, "acct_8", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
+	f.enableAccount(t, idfixture.Store(8), "acct_8", true)
 }
 
 func (f *chargeFixture) releaseBoth(t *testing.T) {
@@ -394,7 +395,7 @@ func heldWhileUnreadable(t *testing.T, status ChargeDisputeStatus) {
 	t.Helper()
 	f := setupRecovery(t)
 	f.paidPayment(t, "U-1", 1100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	ext := f.disputeOf(t, "U-1", status, 1100, 1007)
 	must(t, f.fake.SetDisputeDebitError(ext, errors.New("幣別混雜")))
 	f.syncDispute(t, ext)
@@ -505,7 +506,7 @@ func TestADisputeOfASupersededIntentTakesNothingFromTheSeller(t *testing.T) {
 	f.sync(t, uuid.MustParse(f.text(t, "SELECT payment_id::text FROM payment.payment_orders WHERE order_no = 'R-10'")))
 	amount := f.count(t, "SELECT amount FROM payment.payment_orders WHERE order_no = 'R-10'")
 	id := f.disputeAt(t, oldExt, ChargeDisputeLost, amount, amount)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "R-10")
 	f.settle(t)
 	f.wantMoved(t, "R-10", amount-3)
@@ -519,7 +520,7 @@ func TestADisputeLostWhileATransferIsInFlightIsTakenBackAfterIt(t *testing.T) {
 	t.Parallel()
 	f := setupRecovery(t)
 	f.paidPayment(t, "R-11", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "R-11")
 	f.clearJobs()
 	must(t, f.module.RunSettle(context.Background()))
@@ -593,7 +594,7 @@ func TestACrossCurrencyDisputeAboveTheNetLeavesTheOtherOrderAlone(t *testing.T) 
 	f := setupDispute(t)
 	f.crossCurrency(feeOfExample)
 	f.twoOrderPayment(t, "R-14a", "R-14b")
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "R-14a")
 	f.release(t, "R-14b")
 	f.settle(t)
@@ -611,7 +612,7 @@ func TestAnOpenDisputeNeverShowsUpAsAStuckPayout(t *testing.T) {
 	t.Parallel()
 	f := setupRecovery(t)
 	f.paidPayment(t, "R-15", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.disputeOf(t, "R-15", ChargeDisputeNeedsResponse, 100, 100)
 	f.release(t, "R-15")
 	for range 3 {
@@ -628,11 +629,11 @@ func TestSellerEarningsTheDisputeListAndTheSettlementAgreeOnTheDeduction(t *test
 	t.Parallel()
 	f := setupRecovery(t)
 	f.paidPayment(t, "R-16", 100)
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	id := f.disputeOf(t, "R-16", ChargeDisputeNeedsResponse, 30, 30)
 	wantOutstanding := func(want int64) {
 		t.Helper()
-		got, err := f.module.OrderEarnings(context.Background(), 7, "R-16")
+		got, err := f.module.OrderEarnings(context.Background(), idfixture.Store(7), "R-16")
 		must(t, err)
 		if got.Outstanding == nil || *got.Outstanding != want {
 			t.Fatalf("賣家收入=%+v，預期未動 %d", got, want)
@@ -654,12 +655,12 @@ func TestSellerEarningsTheDisputeListAndTheSettlementAgreeOnTheDeduction(t *test
 func TestActivatingAnAccountSkipsOrdersTheDisputeTookWhole(t *testing.T) {
 	t.Parallel()
 	f := setupRecovery(t)
-	external := f.openAccount(t, 7)
+	external := f.openAccount(t, idfixture.Store(7))
 	f.paidPayment(t, "R-16b", 100)
 	f.release(t, "R-16b")
 	f.disputeOf(t, "R-16b", ChargeDisputeNeedsResponse, 100, 100)
 	f.settle(t)
-	f.setTransfers(t, 7, external, true)
+	f.setTransfers(t, idfixture.Store(7), external, true)
 	if n := f.count(t, "SELECT count(*) FROM payment.settle_queue"); n != 0 {
 		t.Fatalf("整筆被爭議扣住的訂單不該被叫醒：%d", n)
 	}

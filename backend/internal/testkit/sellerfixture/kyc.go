@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -67,7 +68,7 @@ func Submit(t testing.TB, m *seller.Module, draft seller.KYCDraftInput) seller.K
 }
 
 func Approve(m *seller.Module, a seller.KYCApplication) error {
-	_, err := m.ApproveKYC(context.Background(), seller.ApproveKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: 9})
+	_, err := m.ApproveKYC(context.Background(), seller.ApproveKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: idfixture.Admin(9)})
 	return err
 }
 
@@ -76,7 +77,7 @@ func AnIssue() []seller.KYCIssue {
 }
 
 func Reject(m *seller.Module, a seller.KYCApplication, issues ...seller.KYCIssue) (seller.KYCAdminApplication, error) {
-	return m.RejectKYC(context.Background(), seller.RejectKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: 9, Reason: "請補件", Issues: issues})
+	return m.RejectKYC(context.Background(), seller.RejectKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: idfixture.Admin(9), Reason: "請補件", Issues: issues})
 }
 
 func SetPayment(t testing.TB, payments *payment.Module, fake *paymenttest.Fake, storeID int64, s payment.Snapshot) {

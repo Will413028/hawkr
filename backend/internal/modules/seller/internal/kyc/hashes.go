@@ -91,7 +91,7 @@ func (s *Service) rehashBatchFor(ctx context.Context, keyID string, after *int64
 				return fmt.Errorf("seller：補算申請 %s 的統編比對 hash：%w", row.ApplicationID, err)
 			}
 			seen[row.StoreID] = true
-			last = max(last, row.StoreID)
+			last = row.StoreID
 		}
 		applications, stores = len(rows), len(seen)
 		return nil

@@ -19,6 +19,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type dashSources struct {
@@ -182,7 +183,7 @@ func TestDashboardPeriodsFollowTheTaipeiDayAndPassTheSameWindowsToEveryPort(t *t
 			if int(gotFirst.GetYear()) != tc.curFirst.Year() || time.Month(gotFirst.GetMonth()) != tc.curFirst.Month() || int(gotFirst.GetDay()) != tc.curFirst.Day() {
 				t.Fatalf("current_period.first_date=%v", gotFirst)
 			}
-			if src.salesStore != 11 || src.followerStore != 11 {
+			if src.salesStore != idfixture.Store(11) || src.followerStore != idfixture.Store(11) {
 				t.Fatalf("來源收到的店家不是 ctx 裡的店家：sales=%d followers=%d", src.salesStore, src.followerStore)
 			}
 		})
@@ -287,7 +288,7 @@ func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) 
 	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("err=%v", err)
 	}
-	if src.salesStore != 0 || len(src.viewRanges) != 0 || src.followerCalls != 0 {
+	if src.salesStore != idfixture.Store(0) || len(src.viewRanges) != 0 || src.followerCalls != 0 {
 		t.Fatal("沒有店家卻讀了來源")
 	}
 }

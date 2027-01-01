@@ -604,13 +604,16 @@ ORDER BY m.created_at DESC, m.id DESC
 LIMIT sqlc.arg(page_size);
 
 -- name: ListEnforcedBuyers :many
-SELECT m.buyer_id::bigint AS buyer_id, max(m.account_id)::bigint AS account_id
+SELECT m.buyer_id::bigint AS buyer_id, ((array_agg(m.account_id))[1])::bigint AS account_id,
+       max(m.starts_at)::timestamptz AS latest_starts_at
 FROM moderation.measures m
-WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.kind = ANY(sqlc.arg(kinds)::text[])
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id IS NOT NULL
   AND m.starts_at <= sqlc.arg(now)::timestamptz AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz)
-  AND m.buyer_id < sqlc.arg(before_buyer_id)::bigint
 GROUP BY m.buyer_id
-ORDER BY m.buyer_id DESC
+HAVING bool_or(m.kind = ANY(sqlc.arg(kinds)::text[]))
+  AND (NOT sqlc.arg(has_cursor)::bool
+       OR (max(m.starts_at), m.buyer_id) < (sqlc.arg(before_starts_at)::timestamptz, sqlc.arg(before_buyer_id)::bigint))
+ORDER BY max(m.starts_at) DESC, m.buyer_id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CountEnforcedBuyers :one

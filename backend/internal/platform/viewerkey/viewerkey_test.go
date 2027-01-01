@@ -6,12 +6,13 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestDigestSeparatesEveryField(t *testing.T) {
 	salt := bytes.Repeat([]byte{1}, saltSize)
 	base := Visitor{IP: "203.0.113.7", UserAgent: "Mozilla/5.0"}
-	account := Visitor{AccountID: 42, IP: "203.0.113.7", UserAgent: "Mozilla/5.0"}
+	account := Visitor{AccountID: idfixture.Account(42), IP: "203.0.113.7", UserAgent: "Mozilla/5.0"}
 	seen := map[string]string{}
 	for name, sum := range map[string][]byte{
 		"訪客":          digest(salt, PurposePostView, "p1", base),
@@ -22,7 +23,7 @@ func TestDigestSeparatesEveryField(t *testing.T) {
 		"帳號":          digest(salt, PurposePostView, "p1", account),
 		"帳號換內容":       digest(salt, PurposePostView, "p2", account),
 		"帳號換用途":       digest(salt, "other", "p1", account),
-		"另一個帳號":       digest(salt, PurposePostView, "p1", Visitor{AccountID: 43}),
+		"另一個帳號":       digest(salt, PurposePostView, "p1", Visitor{AccountID: idfixture.Account(43)}),
 		"換 salt":      digest(bytes.Repeat([]byte{2}, saltSize), PurposePostView, "p1", base),
 		"欄位邊界甲":       digest(salt, PurposePostView, "p1", Visitor{IP: "ab", UserAgent: "c"}),
 		"欄位邊界乙":       digest(salt, PurposePostView, "p1", Visitor{IP: "a", UserAgent: "bc"}),
@@ -40,7 +41,7 @@ func TestDigestSeparatesEveryField(t *testing.T) {
 		}
 		seen[string(sum)] = name
 	}
-	if !bytes.Equal(digest(salt, PurposePostView, "p1", account), digest(salt, PurposePostView, "p1", Visitor{AccountID: 42, IP: "198.51.100.1"})) {
+	if !bytes.Equal(digest(salt, PurposePostView, "p1", account), digest(salt, PurposePostView, "p1", Visitor{AccountID: idfixture.Account(42), IP: "198.51.100.1"})) {
 		t.Fatal("登入者的雜湊與 IP、UA 無關")
 	}
 }

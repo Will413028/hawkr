@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -197,10 +198,10 @@ func TestSocialProductsVerifiesCatalogProductAndStoreOwnership(t *testing.T) {
 
 	store1 := f.seedStore(ctx, 3001)
 	store2 := f.seedStore(ctx, 3002)
-	active := f.createProduct(ctx, store1, 3001, catalog.StatusActive)
-	draft := f.createProduct(ctx, store1, 3001, catalog.StatusDraft)
-	archived := f.createProduct(ctx, store1, 3001, catalog.StatusArchived)
-	otherActive := f.createProduct(ctx, store2, 3002, catalog.StatusActive)
+	active := f.createProduct(ctx, store1, idfixture.Account(3001), catalog.StatusActive)
+	draft := f.createProduct(ctx, store1, idfixture.Account(3001), catalog.StatusDraft)
+	archived := f.createProduct(ctx, store1, idfixture.Account(3001), catalog.StatusArchived)
+	otherActive := f.createProduct(ctx, store2, idfixture.Account(3002), catalog.StatusActive)
 
 	st1, err := f.sellers.Store(ctx, store1)
 	if err != nil {
@@ -254,7 +255,7 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 	f := newCatalogSocialReviewFixture(t)
 
 	store1 := f.seedStore(ctx, 4001)
-	prod := f.createProduct(ctx, store1, 4001, catalog.StatusActive)
+	prod := f.createProduct(ctx, store1, idfixture.Account(4001), catalog.StatusActive)
 	b1 := f.newBuyer(ctx, "g-b1")
 	b2 := f.newBuyer(ctx, "g-b2")
 
@@ -357,7 +358,7 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 	f := newCatalogSocialReviewFixture(t)
 
 	store1 := f.seedStore(ctx, 5001)
-	prod := f.createProduct(ctx, store1, 5001, catalog.StatusActive)
+	prod := f.createProduct(ctx, store1, idfixture.Account(5001), catalog.StatusActive)
 	b1 := f.newBuyer(ctx, "g-conc-1")
 	b2 := f.newBuyer(ctx, "g-conc-2")
 
@@ -411,7 +412,7 @@ func TestAStaleRatingProjectionNeverOverwritesTheNewOwner(t *testing.T) {
 	f := newCatalogSocialReviewFixture(t)
 
 	store1 := f.seedStore(ctx, 5101)
-	prod := f.createProduct(ctx, store1, 5101, catalog.StatusActive)
+	prod := f.createProduct(ctx, store1, idfixture.Account(5101), catalog.StatusActive)
 	b1 := f.newBuyer(ctx, "g-lease-1")
 	b2 := f.newBuyer(ctx, "g-lease-2")
 	for i, o := range []struct {

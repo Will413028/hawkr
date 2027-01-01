@@ -45,7 +45,8 @@ CREATE TABLE seller.pub_store_standing (
     account_id BIGINT NOT NULL,
     store_name TEXT,
     closed BOOLEAN NOT NULL,
-    pii_purged_at TIMESTAMPTZ
+    pii_purged_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing

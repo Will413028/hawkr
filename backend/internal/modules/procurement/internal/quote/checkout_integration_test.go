@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) checkoutIn(response uuid.UUID, version int32) quote.CheckoutInput {
@@ -20,10 +21,10 @@ func (f *fixture) checkoutIn(response uuid.UUID, version int32) quote.CheckoutIn
 
 func TestPreviewCheckoutShowsTheQuoteThatAcceptWouldOrder(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400, quantity: 3})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400, quantity: 3})
 	c, err := f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
 	must(t, err)
-	if c.Acceptability != model.AcceptabilityAcceptable || c.StoreID != 11 || c.Item != "帆布袋" || c.Quantity != 3 || c.Unit != "PIECE" ||
+	if c.Acceptability != model.AcceptabilityAcceptable || c.StoreID != idfixture.Store(11) || c.Item != "帆布袋" || c.Quantity != 3 || c.Unit != "PIECE" ||
 		c.GoodsAmount != 400 || c.ShippingAmount != 10 || c.TotalAmount != 410 || c.HandlingDays != 3 || c.Version != 1 ||
 		c.SellerFacingHash != f.hash || c.DeliveryArea.Locality != "63000020" || !c.ValidUntil.Equal(start.Add(72*time.Hour)) {
 		t.Fatalf("預覽 = %+v", c)
@@ -67,7 +68,7 @@ func TestPreviewCheckoutAgreesWithAcceptWhenTheQuoteCannotBeAccepted(t *testing.
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			r := f.respond(f.publication, 11, version{goods: 400})
+			r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 			c.arrange(f, r)
 			preview, err := f.service().PreviewCheckout(t.Context(), f.checkoutIn(r, 1))
 			must(t, err)
@@ -83,7 +84,7 @@ func TestPreviewCheckoutAgreesWithAcceptWhenTheQuoteCannotBeAccepted(t *testing.
 
 func TestPreviewCheckoutIsNotFoundWhereAcceptIs(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	foreign := f.checkoutIn(r, 1)
 	foreign.BuyerID++
 	_, err := f.service().PreviewCheckout(t.Context(), foreign)
@@ -102,7 +103,7 @@ func TestPreviewCheckoutIsNotFoundWhereAcceptIs(t *testing.T) {
 
 func TestListAndPreviewJudgeADeclinedAndExpiredQuoteTheSameWay(t *testing.T) {
 	f := newFixture(t)
-	r := f.respond(f.publication, 11, version{goods: 400, quantity: 3, validUntil: start.Add(-time.Hour)})
+	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400, quantity: 3, validUntil: start.Add(-time.Hour)})
 	f.exec(`UPDATE procurement.seller_responses SET write_closed_at = $2, write_closed_reason = 'DECLINED' WHERE id = $1`, r, start)
 	listed, err := f.service().List(t.Context(), f.listIn())
 	must(t, err)

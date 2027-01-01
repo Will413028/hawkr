@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -136,7 +137,7 @@ func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) 
 		defer wg.Done()
 		<-start
 		_, decideErr = f.module.DecideCase(context.Background(), chosenDecision(f.module, moderation.DecideInput{
-			CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
+			CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
 			Text: "不實", Severity: string(moderation.SeverityValues()[0]),
 		}))
 	}()
@@ -188,7 +189,7 @@ func (f *moderationDecideFixture) exposableStore(t *testing.T) int64 {
 
 func (f *moderationDecideFixture) takedownDecision(ctx context.Context, caseID uuid.UUID) error {
 	_, err := f.module.DecideCase(ctx, chosenDecision(f.module, moderation.DecideInput{
-		CaseID: caseID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
+		CaseID: caseID, Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
 		Text: "不實", Severity: string(moderation.SeverityValues()[0]),
 	}))
 	return err
@@ -251,7 +252,7 @@ func TestDecideAndADirectMeasureOnTheSameStoreKeepTheLockOrder(t *testing.T) {
 			func() { decideErr = f.takedownDecision(ctx, c.ID) },
 			func() {
 				_, createErr = f.module.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-					AdminID: 7, StoreID: storeID, Kind: moderation.MeasureWarning, Statement: "警告", Note: "內部紀錄",
+					AdminID: idfixture.Admin(7), StoreID: storeID, Kind: moderation.MeasureWarning, Statement: "警告", Note: "內部紀錄",
 					Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
 				})
 			},
@@ -271,7 +272,7 @@ func (f *moderationDecideFixture) buyerCaseOf(t *testing.T, buyerID int64) moder
 
 func (f *moderationDecideFixture) ban(ctx context.Context, c moderation.Case) error {
 	_, err := f.module.DecideCase(ctx, chosenDecision(f.module, moderation.DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Spam, Action: moderation.ActionBan,
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.Spam, Action: moderation.ActionBan,
 		Text: "違規", Severity: string(moderation.SeverityValues()[0]), UntilLifted: true,
 	}))
 	return err
@@ -314,7 +315,7 @@ func TestBuyerDecisionAndADirectMeasureKeepTheLockOrder(t *testing.T) {
 			func() { decideErr = f.ban(ctx, c) },
 			func() {
 				_, createErr = f.module.CreateBuyerMeasure(ctx, moderation.CreateBuyerMeasureInput{
-					Actor: adminaudit.Actor{AdminID: 7, Action: "/test/CreateMeasure"}, BuyerID: buyerID, Kind: moderation.BuyerWarning,
+					Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/test/CreateMeasure"}, BuyerID: buyerID, Kind: moderation.BuyerWarning,
 					Category: policy.Harassment, Severity: string(moderation.SeverityValues()[0]), Statement: "警告",
 				})
 			},
@@ -354,7 +355,7 @@ func TestBanAndRevocationOnTheSameBuyerKeepTheLockOrder(t *testing.T) {
 			func() { banErr = f.ban(ctx, second) },
 			func() {
 				_, revokeErr = f.module.RevokeBuyerMeasure(ctx, moderation.RevokeBuyerMeasureInput{
-					Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Revoke"}, MeasureID: measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
+					Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Revoke"}, MeasureID: measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
 				})
 			})
 		if banErr != nil || revokeErr != nil {

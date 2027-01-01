@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func call(name string, args map[string]any) scriptedCall {
@@ -201,7 +202,7 @@ func TestAnotherBuyersSessionIsNotFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	collect(t, e, buyer, mine.TurnID, "")
-	_, err = e.Submit(context.Background(), SubmitInput{BuyerID: buyer + 1, Topic: model.TopicChat, SessionID: mine.SessionID, Message: "偷看"})
+	_, err = e.Submit(context.Background(), SubmitInput{BuyerID: buyer + idfixture.Buyer(1), Topic: model.TopicChat, SessionID: mine.SessionID, Message: "偷看"})
 	if !errors.Is(err, model.ErrSessionNotFound) {
 		t.Fatalf("別的買家的 session = %v，要 ErrSessionNotFound", err)
 	}

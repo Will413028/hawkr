@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
@@ -134,7 +135,7 @@ func accountContext(id int64) context.Context {
 func TestInterceptorEnforcesEachDeclaration(t *testing.T) {
 	for procedure, d := range declarations {
 		t.Run(procedure, func(t *testing.T) {
-			acting := &actingFake{store: model.Store{StoreID: 11}}
+			acting := &actingFake{store: model.Store{StoreID: idfixture.Store(11)}}
 			limiter := &limiterFake{}
 			i, err := NewInterceptor(acting, limiter)
 			if err != nil {
@@ -147,7 +148,7 @@ func TestInterceptorEnforcesEachDeclaration(t *testing.T) {
 				}
 				return nil, nil
 			}
-			if _, err := i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: procedure}); err != nil {
+			if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: procedure}); err != nil {
 				t.Fatal(err)
 			}
 			if d.Exemption != "" {
@@ -156,7 +157,7 @@ func TestInterceptorEnforcesEachDeclaration(t *testing.T) {
 				}
 				return
 			}
-			if !slices.Equal(acting.calls, []model.Capability{d.Capability}) || seen == nil || seen.StoreID != 11 || seen.AccountID != 7 {
+			if !slices.Equal(acting.calls, []model.Capability{d.Capability}) || seen == nil || seen.StoreID != idfixture.Store(11) || seen.AccountID != idfixture.Account(7) {
 				t.Fatalf("calls=%v store=%v", acting.calls, seen)
 			}
 		})
@@ -227,10 +228,10 @@ func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 		called++
 		return nil, nil
 	}
-	if _, err := i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: procedure}); err != nil {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: procedure}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := i.WrapUnary(next)(accountContext(8), fakeRequest{procedure: procedure}); err != nil {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(8)), fakeRequest{procedure: procedure}); err != nil {
 		t.Fatal(err)
 	}
 	want := []limiterCall{
@@ -242,7 +243,7 @@ func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 	}
 
 	limiter.deny = true
-	_, err = i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: procedure})
+	_, err = i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: procedure})
 	var exhausted *apperr.Error
 	if !errors.As(err, &exhausted) || apperr.KindOf(err) != apperr.KindResourceExhausted || called != 2 {
 		t.Fatalf("err=%v called=%d", err, called)
@@ -257,11 +258,11 @@ func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.WrapUnary(next)(accountContext(7), fakeRequest{procedure: procedure}); !errors.Is(err, denied) || len(counted.calls) != 0 {
+	if _, err := j.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: procedure}); !errors.Is(err, denied) || len(counted.calls) != 0 {
 		t.Fatalf("err=%v counted=%+v", err, counted.calls)
 	}
 
-	if _, err := i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceGetMyKYCProcedure}); err != nil || len(limiter.calls) != 3 {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceGetMyKYCProcedure}); err != nil || len(limiter.calls) != 3 {
 		t.Fatalf("err=%v calls=%d", err, len(limiter.calls))
 	}
 }
@@ -288,7 +289,7 @@ func TestAppealMethodsAreExemptFromTheSellerRoleAndTheStore(t *testing.T) {
 			called = true
 			return nil, nil
 		}
-		if _, err := i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: procedure}); err != nil || !called || len(acting.calls) != 0 {
+		if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: procedure}); err != nil || !called || len(acting.calls) != 0 {
 			t.Errorf("%s：err=%v called=%v acting=%v", procedure, err, called, acting.calls)
 		}
 	}
@@ -305,13 +306,13 @@ func TestInterceptorRejectsWithoutCallingTheHandler(t *testing.T) {
 		called = true
 		return nil, nil
 	}
-	if _, err := i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure}); !errors.Is(err, boom) || called {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure}); !errors.Is(err, boom) || called {
 		t.Fatalf("err=%v called=%v", err, called)
 	}
 	if _, err := i.WrapUnary(next)(context.Background(), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure}); apperr.KindOf(err) != apperr.KindInternal || called {
 		t.Fatalf("err=%v called=%v", err, called)
 	}
-	if _, err := i.WrapUnary(next)(accountContext(7), fakeRequest{procedure: "/hawkr.seller.v1alpha1.SellerAppService/Nope"}); err == nil || called {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: "/hawkr.seller.v1alpha1.SellerAppService/Nope"}); err == nil || called {
 		t.Fatalf("err=%v called=%v", err, called)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestOwnsInquiryOnlyForTheStoresAccount(t *testing.T) {
@@ -15,11 +16,11 @@ func TestOwnsInquiryOnlyForTheStoresAccount(t *testing.T) {
 		storeAccount, caller int64
 		want                 bool
 	}{
-		"同一個帳號":   {7, 7, true},
-		"別的帳號":    {7, 8, false},
-		"帳號是 0":   {0, 0, false},
+		"同一個帳號":   {idfixture.Account(7), 7, true},
+		"別的帳號":    {idfixture.Account(7), 8, false},
+		"帳號是 0":   {idfixture.Account(0), 0, false},
 		"帳號是負的":   {-1, -1, false},
-		"店家帳號為 0": {0, 7, false},
+		"店家帳號為 0": {idfixture.Account(0), 7, false},
 	} {
 		if got := ownsInquiry(c.storeAccount, c.caller); got != c.want {
 			t.Errorf("%s：got=%v", name, got)

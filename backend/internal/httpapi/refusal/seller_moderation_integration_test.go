@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -25,7 +26,7 @@ func (w *world) measure(t *testing.T, a actor) (id uuid.UUID, statement string) 
 	review := time.Now().Add(7 * 24 * time.Hour)
 	statement = "處置" + nonce()
 	created, err := w.stack.Moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
-		Action: "test", AdminID: 7, StoreID: a.store, Kind: moderation.MeasureSuspension, Statement: statement, Note: "備註",
+		Action: "test", AdminID: idfixture.Admin(7), StoreID: a.store, Kind: moderation.MeasureSuspension, Statement: statement, Note: "備註",
 		ReviewBy: &review, Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	created = must(t, created, err)
@@ -45,7 +46,7 @@ func (w *world) inquiry(t *testing.T, a actor) (id uuid.UUID, message string) {
 	report = must(t, report, err)
 	message = "詢問" + nonce()
 	created, err := w.stack.Moderation.CreateCaseInquiry(ctx, moderation.CreateCaseInquiryInput{
-		CaseID: report.Case.ID, AdminID: 7, Action: "test", Kind: moderation.InquiryKindRecords, Message: message,
+		CaseID: report.Case.ID, AdminID: idfixture.Admin(7), Action: "test", Kind: moderation.InquiryKindRecords, Message: message,
 	})
 	created = must(t, created, err)
 	return created.Inquiry.ID, message

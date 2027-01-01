@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -129,11 +130,11 @@ func TestKYCReviewPausesWhileTheStoreIsClosedAndResumesFromTheReopening(t *testi
 	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), closedText) {
 		t.Fatalf("approve：%v", err)
 	}
-	_, err := f.seller.RejectKYC(ctx, seller.RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Reason: "x", Issues: anIssue()})
+	_, err := f.seller.RejectKYC(ctx, seller.RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Reason: "x", Issues: anIssue()})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), closedText) {
 		t.Fatalf("reject：%v", err)
 	}
-	if _, err := f.seller.RequeryKYCRegistration(ctx, seller.RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 9}); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "只有公司型的申請有登記資料可以查詢。") {
+	if _, err := f.seller.RequeryKYCRegistration(ctx, seller.RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: idfixture.Admin(9)}); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "只有公司型的申請有登記資料可以查詢。") {
 		t.Fatalf("requery（個人型：結構性原因在前）：%v", err)
 	}
 	if got := f.kycReviewStarts(t, f.now); len(got) != 0 {
@@ -200,7 +201,7 @@ func TestKYCReviewPausesWhileTheStoreIsPendingDeletion(t *testing.T) {
 	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), text) {
 		t.Fatalf("approve：%v", err)
 	}
-	_, err := f.seller.RejectKYC(context.Background(), seller.RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Reason: "x", Issues: anIssue()})
+	_, err := f.seller.RejectKYC(context.Background(), seller.RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Reason: "x", Issues: anIssue()})
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), text) {
 		t.Fatalf("reject：%v", err)
 	}
@@ -217,7 +218,7 @@ func TestKYCReviewPausesDuringSuspensionAndResumesWhenItEnds(t *testing.T) {
 	submittedAt := f.now
 	f.tick(time.Hour)
 	ends := f.now.Add(24 * time.Hour)
-	_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "y", Note: "x", EndsAt: &ends,
+	_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test", AdminID: idfixture.Admin(7), StoreID: s.StoreID, Kind: MeasureSuspension, Statement: "y", Note: "x", EndsAt: &ends,
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityHigh}}})
 	must(t, err)
 	a, r, _ := f.reasonsOf(t, sub)

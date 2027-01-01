@@ -4,6 +4,7 @@ import { createClient } from "@connectrpc/connect";
 import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { isResourceId } from "@hawkr/api/proto/resource-id";
 import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import { isDelegatedSessionId } from "@/lib/api/delegated-session-id";
@@ -14,10 +15,6 @@ import { authedTransport, publicTransport } from "@/lib/connect/transport";
 import { CodedError } from "@/lib/errors/coded";
 import { defaultLocale } from "@/lib/intl/locales";
 import { sellerTag } from "@/lib/seo/tags";
-
-function validSellerCacheId(value: string): boolean {
-	return /^\d{1,20}$/.test(value);
-}
 
 async function ownStoreIds(): Promise<string[] | null> {
 	const cookie = await sessionCookieHeader();
@@ -64,7 +61,7 @@ export async function revalidateOwnSellerProfile(
 		throw new CodedError("seller.signedOutPublicPage");
 	}
 
-	const ids = new Set(candidates.filter(validSellerCacheId));
+	const ids = new Set(candidates.filter(isResourceId));
 	if (ids.size === 0) {
 		throw new Error("no store identifier to revalidate");
 	}

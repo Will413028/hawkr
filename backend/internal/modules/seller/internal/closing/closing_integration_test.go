@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -62,7 +63,7 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: os.DirFS("../../db/migrations")}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
-	const accountID = 900
+	var accountID = idfixture.Account(900)
 	logoAsset, coverAsset := uuid.NewV7(), uuid.NewV7()
 	var storeID int64
 	if err := d.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, logo_key, logo_asset_id, cover_key, cover_asset_id, created_at, updated_at)

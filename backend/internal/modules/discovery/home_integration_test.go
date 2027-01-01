@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestReplaceHomeLayoutChecksVersionAndRecordsOrderedAudit(t *testing.T) {
@@ -91,7 +92,7 @@ func TestTwentyBlockHomeLayoutAuditFits(t *testing.T) {
 }
 
 func homeActor() adminaudit.Actor {
-	return adminaudit.Actor{AdminID: 7, Action: "/hawkr.admin.discovery.v1alpha1.DiscoveryAdminService/ReplaceHomeLayout"}
+	return adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.discovery.v1alpha1.DiscoveryAdminService/ReplaceHomeLayout"}
 }
 
 func otherInput(kind HomeBlockKind, title string) HomeBlockInput {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func accountSeedSQL(t *testing.T) string {
@@ -105,7 +106,7 @@ func TestAccountSeedBuyersFollowTheIDRule(t *testing.T) {
 	}
 	for _, r := range buyers {
 		buyerID, accountID := mustInt(t, r[0]), mustInt(t, r[1])
-		if buyerID != accountID+50000 || !accounts[accountID] {
+		if buyerID != accountID+idfixture.Account(50000) || !accounts[accountID] {
 			t.Errorf("買家 %d 的帳號 %d 不符 buyer_id = account_id + 50000 或不在種子帳號內", buyerID, accountID)
 		}
 	}

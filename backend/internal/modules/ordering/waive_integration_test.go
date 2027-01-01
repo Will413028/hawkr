@@ -17,9 +17,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-var waiveActor = adminaudit.Actor{AdminID: 1, Action: "waive"}
+var waiveActor = adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "waive"}
 
 type stuckRefund struct {
 	order    fulfillmentOrder

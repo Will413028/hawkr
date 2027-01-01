@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	sdk "github.com/stripe/stripe-go/v87"
 )
 
@@ -123,7 +124,7 @@ func TestCreateAccountSendsOnlyMetadataThenTheUpdateForBothDashboards(t *testing
 		want := shell.object(t)["id"].(string)
 		s := &stub{resp: twoStepResp(shell, update)}
 		c := newTestClient(t, s)
-		id, err := c.CreateAccount(context.Background(), "42", 7, dash, "seller@example.com")
+		id, err := c.CreateAccount(context.Background(), "42", idfixture.Store(7), dash, "seller@example.com")
 		if err != nil || id != want || !strings.HasPrefix(id, "acct_") {
 			t.Fatalf("%s：id=%q err=%v", dash, id, err)
 		}
@@ -181,10 +182,10 @@ func TestARetryAfterALostCreateResponseWithAnotherEmailReusesTheAccountAndNeverH
 		return update.Status, string(update.Body), nil
 	}
 	c := newTestClient(t, s)
-	if _, err := c.CreateAccount(context.Background(), "k", 7, DashboardNone, "old@example.com"); err == nil {
+	if _, err := c.CreateAccount(context.Background(), "k", idfixture.Store(7), DashboardNone, "old@example.com"); err == nil {
 		t.Fatal("第一次應失敗")
 	}
-	id, err := c.CreateAccount(context.Background(), "k", 7, DashboardNone, "new@example.com")
+	id, err := c.CreateAccount(context.Background(), "k", idfixture.Store(7), DashboardNone, "new@example.com")
 	if err != nil || id != want {
 		t.Fatalf("id=%q err=%v", id, err)
 	}
@@ -210,12 +211,12 @@ func TestAFailedUpdateIsAnErrorAndARetryRunsBothStepsAgain(t *testing.T) {
 		return shell.Status, string(shell.Body), nil
 	}}
 	c := newTestClient(t, s)
-	id, err := c.CreateAccount(context.Background(), "k", 7, DashboardNone, "a@example.com")
+	id, err := c.CreateAccount(context.Background(), "k", idfixture.Store(7), DashboardNone, "a@example.com")
 	var api *APIError
 	if !errors.As(err, &api) || !api.Permanent() || id != "" {
 		t.Fatalf("id=%q err=%v", id, err)
 	}
-	id, err = c.CreateAccount(context.Background(), "k", 7, DashboardNone, "a@example.com")
+	id, err = c.CreateAccount(context.Background(), "k", idfixture.Store(7), DashboardNone, "a@example.com")
 	if err != nil || id != want {
 		t.Fatalf("id=%q err=%v", id, err)
 	}
@@ -227,7 +228,7 @@ func TestAFailedUpdateIsAnErrorAndARetryRunsBothStepsAgain(t *testing.T) {
 func TestCreateAccountShellSendsOnlyTheStoreIDAndNamespaceMetadata(t *testing.T) {
 	shell := loadFixture(t, "create_shell_platform")
 	s := &stub{resp: replay(shell)}
-	id, err := newTestClient(t, s).CreateAccountShell(context.Background(), "k", 9)
+	id, err := newTestClient(t, s).CreateAccountShell(context.Background(), "k", idfixture.Store(9))
 	if err != nil || id != shell.object(t)["id"].(string) {
 		t.Fatalf("id=%q err=%v", id, err)
 	}
@@ -245,7 +246,7 @@ func jsonEqual(a, b any) bool {
 
 func TestIdempotencyConflictIsAnAPIErrorThatIsPermanent(t *testing.T) {
 	s := &stub{resp: replay(loadFixture(t, "create_provider_idem_conflict"))}
-	_, err := newTestClient(t, s).CreateAccountShell(context.Background(), "42", 7)
+	_, err := newTestClient(t, s).CreateAccountShell(context.Background(), "42", idfixture.Store(7))
 	var api *APIError
 	if !errors.As(err, &api) || api.Status != 409 || api.Code != "idempotency_error" || !api.Permanent() {
 		t.Fatalf("err=%v", err)
@@ -411,7 +412,7 @@ func TestResponsesMissingRequiredFieldsAreErrorsNotValues(t *testing.T) {
 	s := &stub{resp: func(int) (int, string, http.Header) { return 200, `{}`, nil }}
 	c := newTestClient(t, s)
 	ctx := context.Background()
-	if id, err := c.CreateAccount(ctx, "1", 7, DashboardNone, "seller@example.com"); err == nil || id != "" {
+	if id, err := c.CreateAccount(ctx, "1", idfixture.Store(7), DashboardNone, "seller@example.com"); err == nil || id != "" {
 		t.Errorf("CreateAccount id=%q err=%v", id, err)
 	}
 	if l, err := c.CreateAccountLink(ctx, "a", "r", "f"); err == nil || l.URL != "" {
@@ -436,7 +437,7 @@ func TestRateLimitIsRetriedInsideTheClientWithBackoffThenSucceeds(t *testing.T) 
 	c := newTestClient(t, s, func(cfg *Config) {
 		cfg.Wait = func(_ context.Context, d time.Duration) error { waits = append(waits, d); return nil }
 	})
-	id, err := c.CreateAccountShell(context.Background(), "7", 7)
+	id, err := c.CreateAccountShell(context.Background(), "7", idfixture.Store(7))
 	if err != nil || id != "acct_9" {
 		t.Fatalf("id=%q err=%v", id, err)
 	}
@@ -484,7 +485,7 @@ func TestSDKAutomaticRetriesAreDisabled(t *testing.T) {
 		},
 	} {
 		s := &stub{resp: resp}
-		_, err := newTestClient(t, s).CreateAccount(context.Background(), "k", 7, DashboardNone, "a@example.com")
+		_, err := newTestClient(t, s).CreateAccount(context.Background(), "k", idfixture.Store(7), DashboardNone, "a@example.com")
 		var api *APIError
 		if !errors.As(err, &api) || len(s.requests()) != 1 {
 			t.Errorf("%s：err=%v 請求=%d", name, err, len(s.requests()))

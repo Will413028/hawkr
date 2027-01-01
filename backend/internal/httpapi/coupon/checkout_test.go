@@ -10,6 +10,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func oneStore(storeID string, amount *moneypb.Money) *pb.Checkout {
@@ -30,7 +31,7 @@ func TestListMyVouchersPassesEveryStoreToTheModuleSortedByStore(t *testing.T) {
 	if _, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 		t.Fatal(err)
 	}
-	want := []coupon.StoreAmount{{StoreID: 11, Amount: 300}, {StoreID: 12, Amount: 200}}
+	want := []coupon.StoreAmount{{StoreID: idfixture.Store(11), Amount: 300}, {StoreID: idfixture.Store(12), Amount: 200}}
 	if in := r.module.voucherIn.Checkout; in == nil || in.OrderCurrency != "TWD" || !slices.Equal(in.Stores, want) {
 		t.Fatalf("交給模組的 checkout = %+v", in)
 	}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const kindDisputeSync = "payment.dispute_sync"
@@ -325,13 +326,13 @@ func TestOneOpenDisputeAmongSeveralKeepsThePaymentOpenAndTheLastCloseWins(t *tes
 func TestADisputeOfAMultiStoreCheckoutCoversEveryOrder(t *testing.T) {
 	t.Parallel()
 	f := setupDispute(t)
-	f.order("D-11a", 11, 7, 100)
-	f.order("D-11b", 11, 8, 200)
-	f.order("D-11c", 11, 9, 300)
+	f.order("D-11a", idfixture.Buyer(11), idfixture.Store(7), 100)
+	f.order("D-11b", idfixture.Buyer(11), idfixture.Store(8), 200)
+	f.order("D-11c", idfixture.Buyer(11), idfixture.Store(9), 300)
 	ctx := context.Background()
-	p, err := f.pay(ctx, 11, "D-11a", "D-11b")
+	p, err := f.pay(ctx, idfixture.Buyer(11), "D-11a", "D-11b")
 	must(t, err)
-	_, err = f.pay(ctx, 11, "D-11c")
+	_, err = f.pay(ctx, idfixture.Buyer(11), "D-11c")
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, "D-11a"), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)

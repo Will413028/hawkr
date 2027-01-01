@@ -22,12 +22,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
-	delegatedAdminID    = int64(41)
-	delegatedStoreID    = int64(5)
 	delegatedSessionRef = "0196a2b0-0000-7000-8000-000000000009"
+)
+
+var (
+	delegatedAdminID = idfixture.Admin(41)
+	delegatedStoreID = idfixture.Store(5)
 )
 
 type fakeSessions struct {

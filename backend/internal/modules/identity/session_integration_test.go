@@ -12,6 +12,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type who struct {
@@ -304,7 +305,7 @@ func TestLinkIdentityConflict(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM identity.account_identities WHERE account_id = $1`, a.AccountID); n != 2 {
 		t.Fatalf("Alice 的身分數 = %d", n)
 	}
-	wantKind(t, f.m.LinkIdentity(ctx, 9999, who{provider: ProviderLine, subject: "x"}.identity()), apperr.KindNotFound)
+	wantKind(t, f.m.LinkIdentity(ctx, idfixture.Account(9999), who{provider: ProviderLine, subject: "x"}.identity()), apperr.KindNotFound)
 	wantKind(t, f.m.LinkIdentity(ctx, a.AccountID, ProviderIdentity{Provider: "UNKNOWN", Subject: "x"}), apperr.KindInvalidInput)
 }
 
@@ -828,7 +829,7 @@ func TestListLinkedIdentitiesReturnsOnlyTheAccountsOwn(t *testing.T) {
 	if err != nil || len(other) != 1 || other[0].Provider != ProviderLine {
 		t.Fatalf("bob = %+v, %v，預期只有自己的 LINE", other, err)
 	}
-	none, err := f.m.ListLinkedIdentities(ctx, 9999)
+	none, err := f.m.ListLinkedIdentities(ctx, idfixture.Account(9999))
 	if err != nil || len(none) != 0 {
 		t.Fatalf("不存在的帳號 = %+v, %v，預期空", none, err)
 	}

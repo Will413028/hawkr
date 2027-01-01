@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) holdBuyer(buyerID int64) (release func()) {
@@ -39,7 +40,7 @@ func (f *fixture) holdBuyer(buyerID int64) (release func()) {
 func (f *fixture) erasableBuyer(buyerID int64) {
 	f.t.Helper()
 	if _, err := f.db.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, buyerID+5000); err != nil {
+		OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, buyerID+idfixture.Buyer(5000)); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -50,7 +51,7 @@ func TestErasableBuyersCartIsQueuedThenClearedOnlyWhenNotHeld(t *testing.T) {
 	ctx := context.Background()
 	id := f.sku(storeX, 10, 50)
 	f.add(ownerA, id, 1)
-	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, id, 1)
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: idfixture.Account(9002)}, id, 1)
 	if err := f.m.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: buyerA, AccountID: accountA}); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func TestPurgeSweepQueuesOnlyErasableBuyersThatStillHaveACart(t *testing.T) {
 	ctx := context.Background()
 	id := f.sku(storeX, 10, 50)
 	f.add(ownerA, id, 1)
-	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, id, 1)
+	f.add(cart.Owner{BuyerID: buyerB, AccountID: idfixture.Account(9002)}, id, 1)
 	f.erasableBuyer(buyerA)
 	f.erasableBuyer(buyerA + 100)
 	n, err := f.m.SweepPurge(ctx)

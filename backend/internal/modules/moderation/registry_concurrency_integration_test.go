@@ -9,11 +9,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) terminateIn(ctx context.Context, storeID int64) error {
 	_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 		Termination: &TerminationBasis{Ground: seller.GroundOtherSerious},
 	})
 	return err

@@ -16,6 +16,7 @@ import (
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func rawToken(t *testing.T, micro int64, id uuid.UUID) string {
@@ -68,7 +69,7 @@ func TestValidTitleRejectsEveryLineBreakAndControlRune(t *testing.T) {
 }
 
 func TestRenameRefusalSpeaksTheRequestLocale(t *testing.T) {
-	err := Service{}.Rename(uitext.WithLocale(context.Background(), uitext.EN), 1, uuid.NewV7(), "")
+	err := Service{}.Rename(uitext.WithLocale(context.Background(), uitext.EN), idfixture.Buyer(1), uuid.NewV7(), "")
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("Rename = %v", err)

@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func discardLogger() *slog.Logger {
@@ -180,7 +181,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 		return 0, err
 	}
 	if _, err := module.ApproveKYC(ctx, seller.ApproveKYCInput{
-		ApplicationID: submitted.ID, ExpectedVersion: submitted.Version, AdminID: 1,
+		ApplicationID: submitted.ID, ExpectedVersion: submitted.Version, AdminID: idfixture.Admin(1),
 	}); err != nil {
 		return 0, err
 	}

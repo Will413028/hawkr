@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeModule struct {
@@ -144,7 +145,7 @@ func accountCtx(id int64) context.Context {
 
 func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
 	t.Helper()
-	return newTestAppWithActing(t, m, cards, &fakeActing{storeID: 700})
+	return newTestAppWithActing(t, m, cards, &fakeActing{storeID: idfixture.Store(700)})
 }
 
 func newTestAppWithActing(t *testing.T, m *fakeModule, cards *fakeCards, acting *fakeActing) *App {
@@ -162,7 +163,7 @@ func newTestAppWithActing(t *testing.T, m *fakeModule, cards *fakeCards, acting 
 
 func errorInfoOf(t *testing.T, err error) (connect.Code, *errdetails.ErrorInfo) {
 	t.Helper()
-	ce := rpc.ConnectError(accountCtx(5), err)
+	ce := rpc.ConnectError(accountCtx(idfixture.Account(5)), err)
 	for _, d := range ce.Details() {
 		v, err := d.Value()
 		if err != nil {
@@ -177,7 +178,7 @@ func errorInfoOf(t *testing.T, err error) (connect.Code, *errdetails.ErrorInfo) 
 
 func fieldViolationPaths(t *testing.T, err error) []string {
 	t.Helper()
-	ce := rpc.ConnectError(accountCtx(5), err)
+	ce := rpc.ConnectError(accountCtx(idfixture.Account(5)), err)
 	var fields []string
 	for _, d := range ce.Details() {
 		v, err := d.Value()
@@ -262,7 +263,7 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 		previewRes: modordering.PreviewCheckoutResult{
 			Currency: "TWD",
 			Stores: []modordering.CheckoutStorePreview{{
-				StoreID:  201,
+				StoreID:  idfixture.Store(201),
 				Currency: "TWD",
 				Items: []modordering.CheckoutItemPreview{{
 					SkuID: skuID, ProductID: prodID, ProductTitle: "手工皂", SkuName: "", CoverKey: "img/cover", Quantity: 2, UnitPrice: 250, LineTotal: 500,
@@ -281,10 +282,10 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 			PayableTotal:     530,
 		},
 	}
-	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: 201, StoreCode: 2010, Name: &storeName, Status: seller.CardOpen}}}
+	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: idfixture.Store(201), StoreCode: 2010, Name: &storeName, Status: seller.CardOpen}}}
 	h := newTestApp(t, m, cards)
 
-	res, err := h.PreviewCheckout(accessCtx("PreviewCheckout", accountCtx(5)), connect.NewRequest(&pb.PreviewCheckoutRequest{
+	res, err := h.PreviewCheckout(accessCtx("PreviewCheckout", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.PreviewCheckoutRequest{
 		Items: []*pb.CheckoutItemInput{{
 			SkuId:             skuID.String(),
 			Quantity:          2,
@@ -302,7 +303,7 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 	if res.Msg.GetPaymentPublishableKey() != "pk_test_preview" {
 		t.Fatalf("payment_publishable_key = %q", res.Msg.GetPaymentPublishableKey())
 	}
-	if m.previewIn == nil || m.previewIn.Owner != (modordering.Owner{BuyerID: 50, AccountID: 5}) || *m.previewIn.VoucherID != voucherID {
+	if m.previewIn == nil || m.previewIn.Owner != (modordering.Owner{BuyerID: idfixture.Buyer(50), AccountID: idfixture.Account(5)}) || *m.previewIn.VoucherID != voucherID {
 		t.Fatalf("unexpected preview input: %+v", m.previewIn)
 	}
 	if len(res.Msg.GetStores()) != 1 || res.Msg.GetStores()[0].GetStore().GetId() != "201" ||
@@ -329,13 +330,13 @@ func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 				Currency:     "TWD",
 				PayableTotal: 330,
 				Orders: []modordering.CreatedOrder{{
-					OrderID: orderID, OrderNo: "O000000000001", StoreID: 201, Status: status, Currency: "TWD",
+					OrderID: orderID, OrderNo: "O000000000001", StoreID: idfixture.Store(201), Status: status, Currency: "TWD",
 					ItemsSubtotal: 250, ShippingFee: 80, PayableAmount: 330, PaymentDueAt: due,
 				}},
 			},
 		}
 		h := newTestApp(t, m, &fakeCards{})
-		res, err := h.ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(5)), connect.NewRequest(&pb.ConfirmCheckoutRequest{
+		res, err := h.ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ConfirmCheckoutRequest{
 			IdempotencyKey: "k-1",
 			Items: []*pb.CheckoutItemInput{{
 				SkuId: skuID.String(), Quantity: 1, ExpectedUnitPrice: &moneypb.Money{CurrencyCode: "TWD", Units: 250},
@@ -373,7 +374,7 @@ func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 	}
 	for _, tc := range reasons {
 		h := newTestApp(t, &fakeModule{confirmErr: tc.err}, &fakeCards{})
-		_, err := h.ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(5)), connect.NewRequest(&pb.ConfirmCheckoutRequest{
+		_, err := h.ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ConfirmCheckoutRequest{
 			IdempotencyKey: "k-err",
 			Items: []*pb.CheckoutItemInput{{
 				SkuId: skuID.String(), Quantity: 1, ExpectedUnitPrice: &moneypb.Money{CurrencyCode: "TWD", Units: 250},
@@ -406,12 +407,12 @@ func TestCheckoutRejectsUnauthenticatedAndMapsFieldViolations(t *testing.T) {
 	if _, err := h.PreviewCheckout(accessCtx("PreviewCheckout", context.Background()), connect.NewRequest(&pb.PreviewCheckoutRequest{})); err == nil || m.previewIn != nil {
 		t.Fatalf("expected unauthenticated failure, got %v", err)
 	}
-	if _, err := h.ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(5)), connect.NewRequest(&pb.ConfirmCheckoutRequest{
+	if _, err := h.ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ConfirmCheckoutRequest{
 		Items: []*pb.CheckoutItemInput{{SkuId: "not-a-uuid"}},
 	})); !slices.Equal(fieldViolationPaths(t, err), []string{"items[0].sku_id"}) {
 		t.Fatalf("expected items[0].sku_id violation, got %v (%v)", fieldViolationPaths(t, err), err)
 	}
-	_, err := h.PreviewCheckout(accessCtx("PreviewCheckout", accountCtx(5)), connect.NewRequest(&pb.PreviewCheckoutRequest{
+	_, err := h.PreviewCheckout(accessCtx("PreviewCheckout", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.PreviewCheckoutRequest{
 		Items: []*pb.CheckoutItemInput{{SkuId: skuID.String(), Quantity: 1, ExpectedUnitPrice: &moneypb.Money{CurrencyCode: "TWD", Units: 10}}},
 	}))
 	if paths := fieldViolationPaths(t, err); !slices.Equal(paths, []string{"destination.postal_code"}) {
@@ -423,13 +424,13 @@ func TestShipOrderResolvesActingStoreWithFulfillCapabilityAndMapsResult(t *testi
 	t.Parallel()
 	shipped := time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
 	m := &fakeModule{shipRes: modordering.ShipOrderResult{OrderNo: "O1", Status: modordering.StatusShipped, ShippedAt: shipped, CompletionDueAt: shipped.Add(14 * 24 * time.Hour)}}
-	acting := &fakeActing{storeID: 700}
+	acting := &fakeActing{storeID: idfixture.Store(700)}
 	h := newTestAppWithActing(t, m, &fakeCards{}, acting)
-	resp, err := h.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1", RequestId: shipRequestID}))
+	resp, err := h.ShipOrder(accessCtx("ShipOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1", RequestId: shipRequestID}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if acting.asked != seller.CapOrderFulfill || m.shipIn == nil || m.shipIn.StoreID != 700 || m.shipIn.Carrier != modordering.CarrierBlackCat || m.shipIn.TrackingNo != "T1" {
+	if acting.asked != seller.CapOrderFulfill || m.shipIn == nil || m.shipIn.StoreID != idfixture.Store(700) || m.shipIn.Carrier != modordering.CarrierBlackCat || m.shipIn.TrackingNo != "T1" {
 		t.Fatalf("acting=%v shipIn=%+v", acting.asked, m.shipIn)
 	}
 	if resp.Msg.GetStatus() != pb.OrderStatus_ORDER_STATUS_SHIPPED || !resp.Msg.GetCompletionDueAt().AsTime().Equal(shipped.Add(14*24*time.Hour)) {
@@ -441,7 +442,7 @@ func TestShipOrderRejectsWhenActingStoreFailsAndSkipsModule(t *testing.T) {
 	t.Parallel()
 	m := &fakeModule{}
 	h := newTestAppWithActing(t, m, &fakeCards{}, &fakeActing{err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no")})
-	if _, err := h.ShipOrder(accessCtx("ShipOrder", accountCtx(5)), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1", RequestId: shipRequestID})); err == nil {
+	if _, err := h.ShipOrder(accessCtx("ShipOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1", RequestId: shipRequestID})); err == nil {
 		t.Fatal("expected error")
 	}
 	if m.shipIn != nil {
@@ -454,11 +455,11 @@ func TestConfirmReceiptUsesCurrentBuyer(t *testing.T) {
 	at := time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC)
 	m := &fakeModule{receiptRes: modordering.ConfirmReceiptResult{OrderNo: "O1", Status: modordering.StatusShipped, ReceiptConfirmedAt: at, CompletionDueAt: at.Add(7 * 24 * time.Hour)}}
 	h := newTestApp(t, m, &fakeCards{})
-	resp, err := h.ConfirmReceipt(accessCtx("ConfirmReceipt", accountCtx(5)), connect.NewRequest(&pb.ConfirmReceiptRequest{OrderNo: "O1"}))
+	resp, err := h.ConfirmReceipt(accessCtx("ConfirmReceipt", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ConfirmReceiptRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.receiptBuyer != 50 || m.receiptNo != "O1" {
+	if m.receiptBuyer != idfixture.Buyer(50) || m.receiptNo != "O1" {
 		t.Fatalf("buyer=%d no=%q", m.receiptBuyer, m.receiptNo)
 	}
 	if !resp.Msg.GetCompletionDueAt().AsTime().Equal(at.Add(7 * 24 * time.Hour)) {
@@ -494,11 +495,11 @@ func TestCancelOrderUsesTheResolvedBuyerAndListsEveryCancelledOrder(t *testing.T
 	at := time.Date(2026, 12, 23, 1, 0, 0, 0, time.UTC)
 	m := &fakeModule{cancelRes: modordering.CancelOrderResult{OrderNo: "O1", Status: modordering.StatusCancelled, CancelledAt: at, CancelledOrderNos: []string{"O1", "O2"}}}
 	h := newTestApp(t, m, &fakeCards{})
-	resp, err := h.CancelOrder(accessCtx("CancelOrder", accountCtx(5)), connect.NewRequest(&pb.CancelOrderRequest{OrderNo: "O1"}))
+	resp, err := h.CancelOrder(accessCtx("CancelOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.CancelOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.cancelBuyer != 50 || m.cancelNo != "O1" || !slices.Equal(resp.Msg.GetCancelledOrderNos(), []string{"O1", "O2"}) || resp.Msg.GetStatus() != pb.OrderStatus_ORDER_STATUS_CANCELLED {
+	if m.cancelBuyer != idfixture.Buyer(50) || m.cancelNo != "O1" || !slices.Equal(resp.Msg.GetCancelledOrderNos(), []string{"O1", "O2"}) || resp.Msg.GetStatus() != pb.OrderStatus_ORDER_STATUS_CANCELLED {
 		t.Fatalf("buyer=%d no=%q resp=%v", m.cancelBuyer, m.cancelNo, resp.Msg)
 	}
 }
@@ -507,13 +508,13 @@ func TestCancelErrorsKeepTheirReasonAndFieldPath(t *testing.T) {
 	t.Parallel()
 	m := &fakeModule{cancelErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "seller only").WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)}
 	h := newTestApp(t, m, &fakeCards{})
-	_, err := h.CancelOrder(accessCtx("CancelOrder", accountCtx(5)), connect.NewRequest(&pb.CancelOrderRequest{OrderNo: "O1"}))
+	_, err := h.CancelOrder(accessCtx("CancelOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.CancelOrderRequest{OrderNo: "O1"}))
 	code, info := errorInfoOf(t, err)
 	if code != connect.CodeFailedPrecondition || info.GetReason() != "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY" {
 		t.Fatalf("code=%v info=%v", code, info)
 	}
 	m.cancelErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "a cancellation reason is required").On("remark").WithReason(apperr.ReasonCancelReasonRequired)
-	_, err = h.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", RequestId: cancelRequestID}))
+	_, err = h.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", RequestId: cancelRequestID}))
 	code, info = errorInfoOf(t, err)
 	if code != connect.CodeInvalidArgument || info.GetReason() != "CANCEL_REASON_REQUIRED" || !slices.Equal(fieldViolationPaths(t, err), []string{"remark"}) {
 		t.Fatalf("code=%v info=%v paths=%v", code, info, fieldViolationPaths(t, err))
@@ -523,17 +524,17 @@ func TestCancelErrorsKeepTheirReasonAndFieldPath(t *testing.T) {
 func TestCancelSellerOrderResolvesTheActingStoreWithContractCapability(t *testing.T) {
 	t.Parallel()
 	m := &fakeModule{cancelRes: modordering.CancelOrderResult{OrderNo: "O1", Status: modordering.StatusCancelled, CancelledAt: time.Date(2026, 12, 23, 1, 0, 0, 0, time.UTC)}}
-	acting := &fakeActing{storeID: 700}
+	acting := &fakeActing{storeID: idfixture.Store(700)}
 	h := newTestAppWithActing(t, m, &fakeCards{}, acting)
-	if _, err := h.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(5)), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨", RequestId: cancelRequestID})); err != nil {
+	if _, err := h.CancelSellerOrder(accessCtx("CancelSellerOrder", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨", RequestId: cancelRequestID})); err != nil {
 		t.Fatal(err)
 	}
-	if acting.asked != seller.CapOrderContract || m.sellerCancel == nil || *m.sellerCancel != (modordering.CancelSellerOrderInput{StoreID: 700, OrderNo: "O1", Remark: "缺貨"}) {
+	if acting.asked != seller.CapOrderContract || m.sellerCancel == nil || *m.sellerCancel != (modordering.CancelSellerOrderInput{StoreID: idfixture.Store(700), OrderNo: "O1", Remark: "缺貨"}) {
 		t.Fatalf("acting=%v in=%+v", acting.asked, m.sellerCancel)
 	}
 	refused := &fakeModule{}
 	denied := newTestAppWithActing(t, refused, &fakeCards{}, &fakeActing{err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no")})
-	if _, err := denied.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨", RequestId: cancelRequestID})); err == nil {
+	if _, err := denied.CancelSellerOrder(accountCtx(idfixture.Account(5)), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨", RequestId: cancelRequestID})); err == nil {
 		t.Fatal("expected error")
 	}
 	if refused.sellerCancel != nil {
@@ -544,7 +545,7 @@ func TestCancelSellerOrderResolvesTheActingStoreWithContractCapability(t *testin
 func TestARestrictedBuyerSeesTheReasonFromConfirmCheckout(t *testing.T) {
 	t.Parallel()
 	m := &fakeModule{confirmErr: apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)}
-	_, err := newTestApp(t, m, &fakeCards{}).ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(5)), connect.NewRequest(&pb.ConfirmCheckoutRequest{
+	_, err := newTestApp(t, m, &fakeCards{}).ConfirmCheckout(accessCtx("ConfirmCheckout", accountCtx(idfixture.Account(5))), connect.NewRequest(&pb.ConfirmCheckoutRequest{
 		IdempotencyKey: "k-restricted",
 		Items: []*pb.CheckoutItemInput{{
 			SkuId: uuid.NewV7().String(), Quantity: 1, ExpectedUnitPrice: &moneypb.Money{CurrencyCode: "TWD", Units: 250},

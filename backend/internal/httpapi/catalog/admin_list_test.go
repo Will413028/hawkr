@@ -10,6 +10,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAdminListForwardsTheStatusFilter(t *testing.T) {
@@ -70,7 +71,7 @@ func TestAdminProductStatsMapsEveryCountAndTheStoreScope(t *testing.T) {
 	if m.GetTotalProducts() != 10 || m.GetDraftProducts() != 2 || m.GetActiveProducts() != 5 || m.GetArchivedProducts() != 3 {
 		t.Fatalf("stats = %v", m)
 	}
-	if len(r.m.statsStores) != 1 || r.m.statsStores[0] == nil || *r.m.statsStores[0] != 42 {
+	if len(r.m.statsStores) != 1 || r.m.statsStores[0] == nil || *r.m.statsStores[0] != idfixture.Store(42) {
 		t.Fatalf("store scope = %v", r.m.statsStores)
 	}
 	if _, err := r.adm.GetProductStats(adminCtx(), connect.NewRequest(&adminpb.GetProductStatsRequest{})); err != nil {

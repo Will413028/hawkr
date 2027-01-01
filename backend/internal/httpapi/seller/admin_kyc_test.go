@@ -29,6 +29,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type adminKYCModule struct {
@@ -84,10 +85,10 @@ const (
 
 func adminApplication() model.KYCAdminApplication {
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
-	admin := int64(9)
+	admin := idfixture.Admin(9)
 	return model.KYCAdminApplication{
 		KYCApplication: model.KYCApplication{
-			ID: uuid.NewV7(), StoreID: 11, AccountID: 7, Status: model.KYCStatusSubmitted, Version: 3, SellerType: model.KYCCompany,
+			ID: uuid.NewV7(), StoreID: idfixture.Store(11), AccountID: idfixture.Account(7), Status: model.KYCStatusSubmitted, Version: 3, SellerType: model.KYCCompany,
 			CompanyName: ptr("範例小農有限公司"), TaxID: ptr("12345678"),
 			Documents:   []model.KYCDocument{{Position: 0, AssetID: companyAssetID, ObjectKey: companyObjectKey}, {Position: 1, AssetID: "asset-company-doc-2", ObjectKey: "secure/7111/second"}},
 			SubmittedAt: &now, CreatedAt: now, UpdatedAt: now,
@@ -98,7 +99,7 @@ func adminApplication() model.KYCAdminApplication {
 
 func TestGetKYCApplicationReturnsDocumentViewURIsAndAssetIDs(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
-	resp, err := newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+	resp, err := newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +141,7 @@ func TestGetKYCApplicationReturnsDocumentViewURIsAndAssetIDs(t *testing.T) {
 			}
 		}
 	}
-	if _, err := newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: "not-a-uuid"})); err == nil {
+	if _, err := newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: "not-a-uuid"})); err == nil {
 		t.Fatal("bad id")
 	}
 }
@@ -149,10 +150,10 @@ func TestApproveKYCUsesTheCallingAdminTheETagAndTheComment(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
 	h := newTestAdmin(m)
 	id := m.got.ID.String()
-	if _, err := h.ApproveKYC(adminCtx(42), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0", Comment: "資料齊全"})); err != nil {
+	if _, err := h.ApproveKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0", Comment: "資料齊全"})); err != nil {
 		t.Fatal(err)
 	}
-	if m.approve.AdminID != 42 || m.approve.ExpectedVersion != 3 || m.approve.Comment != "資料齊全" || m.approve.ApplicationID != m.got.ID {
+	if m.approve.AdminID != idfixture.Admin(42) || m.approve.ExpectedVersion != 3 || m.approve.Comment != "資料齊全" || m.approve.ApplicationID != m.got.ID {
 		t.Fatalf("approve=%+v", m.approve)
 	}
 	if m.reads != 0 {
@@ -162,7 +163,7 @@ func TestApproveKYCUsesTheCallingAdminTheETagAndTheComment(t *testing.T) {
 	for name, req := range map[string]*adminpb.ApproveKYCRequest{
 		"no etag": {Id: id}, "bad etag": {Id: id, Etag: "x"}, "zero etag": {Id: id, Etag: "0.0"}, "bare version": {Id: id, Etag: "3"}, "no seq": {Id: id, Etag: "3."}, "no version": {Id: id, Etag: ".1"}, "negative seq": {Id: id, Etag: "3.-1"}, "extra part": {Id: id, Etag: "3.1.1"}, "leading zero": {Id: id, Etag: "03.1"}, "plus sign": {Id: id, Etag: "+3.1"}, "bad id": {Id: "x", Etag: "3.0"}, "no id": {Etag: "3.0"},
 	} {
-		_, err := h.ApproveKYC(adminCtx(42), connect.NewRequest(req))
+		_, err := h.ApproveKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(req))
 		wantInvalidArgument(t, err)
 		if m.calls != 0 {
 			t.Fatalf("%s：模組不該被呼叫", name)
@@ -176,7 +177,7 @@ func TestApproveKYCUsesTheCallingAdminTheETagAndTheComment(t *testing.T) {
 		t.Fatalf("customer: %v", err)
 	}
 	m.approveErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "comment is too long").On("Comment")
-	_, err := h.ApproveKYC(adminCtx(42), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0", Comment: "x"}))
+	_, err := h.ApproveKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0", Comment: "x"}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "Comment" {
 		t.Fatalf("err=%v", err)
@@ -192,7 +193,7 @@ func TestRejectKYCMapsIssuesAndNeverPassesAnUnspecifiedOne(t *testing.T) {
 			t.Errorf("handler 不該事後重讀：%d", m.reads)
 		}
 	}()
-	if _, err := h.RejectKYC(adminCtx(42), connect.NewRequest(&adminpb.RejectKYCRequest{
+	if _, err := h.RejectKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RejectKYCRequest{
 		Id: id, Etag: "3.0", Reason: "存摺不清楚", InternalNote: "疑似翻拍",
 		Issues: []*pb.KYCIssue{
 			{Field: pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS, DocumentAssetId: "asset-bank", Code: pb.KYCIssueCode_KYC_ISSUE_CODE_UNREADABLE, Message: "反光"},
@@ -205,7 +206,7 @@ func TestRejectKYCMapsIssuesAndNeverPassesAnUnspecifiedOne(t *testing.T) {
 		{Field: "business.company_documents", DocumentAssetID: "asset-bank", Code: model.IssueUnreadable, Message: "反光"},
 		{Field: "business.tax_id", Code: model.IssueMismatch, Message: "與登記不符"},
 	}
-	if m.reject.AdminID != 42 || m.reject.ExpectedVersion != 3 || m.reject.Reason != "存摺不清楚" || m.reject.InternalNote != "疑似翻拍" || !slices.Equal(m.reject.Issues, want) {
+	if m.reject.AdminID != idfixture.Admin(42) || m.reject.ExpectedVersion != 3 || m.reject.Reason != "存摺不清楚" || m.reject.InternalNote != "疑似翻拍" || !slices.Equal(m.reject.Issues, want) {
 		t.Fatalf("reject=%+v", m.reject)
 	}
 	m.calls = 0
@@ -220,7 +221,7 @@ func TestRejectKYCMapsIssuesAndNeverPassesAnUnspecifiedOne(t *testing.T) {
 		"unspecified code":           {[]*pb.KYCIssue{{Field: pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS, Message: "x"}}, "issues[0].code"},
 		"unknown code number":        {[]*pb.KYCIssue{{Field: pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS, Code: pb.KYCIssueCode(99), Message: "x"}}, "issues[0].code"},
 	} {
-		_, err := h.RejectKYC(adminCtx(42), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Etag: "3.0", Reason: "x", Issues: c.issues}))
+		_, err := h.RejectKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Etag: "3.0", Reason: "x", Issues: c.issues}))
 		wantInvalidArgument(t, err)
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || len(ae.FieldViolations()) != 1 {
@@ -230,7 +231,7 @@ func TestRejectKYCMapsIssuesAndNeverPassesAnUnspecifiedOne(t *testing.T) {
 			t.Fatalf("%s：模組不該被呼叫", name)
 		}
 	}
-	_, err := h.RejectKYC(adminCtx(42), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Reason: "x"}))
+	_, err := h.RejectKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Reason: "x"}))
 	wantInvalidArgument(t, err)
 }
 
@@ -297,13 +298,13 @@ func TestListKYCApplicationsMapsFiltersAndBindsThePageTokenToThem(t *testing.T) 
 	row.StoreName = ptr("範例小農")
 	m := &adminKYCModule{listPage: model.KYCPage{Items: []model.KYCApplication{row}, Next: next}}
 	h := newTestAdmin(m)
-	if _, err := h.ListKYCApplications(adminCtx(1), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{})); err != nil {
+	if _, err := h.ListKYCApplications(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{})); err != nil {
 		t.Fatal(err)
 	}
 	if m.list.Status != nil || m.list.Query != "" || m.list.After != nil {
 		t.Fatalf("UNSPECIFIED 不是篩選值：%+v", m.list)
 	}
-	first, err := h.ListKYCApplications(adminCtx(1), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{
+	first, err := h.ListKYCApplications(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{
 		Status: pb.KYCStatus_KYC_STATUS_SUBMITTED, Query: "範例", PageSize: 1,
 	}))
 	if err != nil {
@@ -317,7 +318,7 @@ func TestListKYCApplicationsMapsFiltersAndBindsThePageTokenToThem(t *testing.T) 
 		first.Msg.GetApplications()[0].GetStoreName() != "範例小農" {
 		t.Fatalf("response=%+v", first.Msg)
 	}
-	if _, err := h.ListKYCApplications(adminCtx(1), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{Status: pb.KYCStatus_KYC_STATUS_SUBMITTED, Query: "範例", PageToken: token})); err != nil {
+	if _, err := h.ListKYCApplications(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{Status: pb.KYCStatus_KYC_STATUS_SUBMITTED, Query: "範例", PageToken: token})); err != nil {
 		t.Fatal(err)
 	}
 	if m.list.After == nil || *m.list.After != *next {
@@ -327,14 +328,14 @@ func TestListKYCApplicationsMapsFiltersAndBindsThePageTokenToThem(t *testing.T) 
 		"other query": {Status: pb.KYCStatus_KYC_STATUS_SUBMITTED, Query: "別的", PageToken: token}, "other status": {Status: pb.KYCStatus_KYC_STATUS_APPROVED, Query: "範例", PageToken: token},
 		"no status": {Query: "範例", PageToken: token},
 	} {
-		_, err := h.ListKYCApplications(adminCtx(1), connect.NewRequest(req))
+		_, err := h.ListKYCApplications(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 		if err == nil {
 			t.Fatalf("%s：token 不該跨篩選使用", name)
 		}
 		wantInvalidArgument(t, err)
 	}
 	scope := sellerv1alpha1connect.SellerAdminServiceListKYCApplicationsProcedure + "\x00" + pb.KYCStatus_KYC_STATUS_UNSPECIFIED.String() + "\x00"
-	_, err = h.ListKYCApplications(adminCtx(1), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{PageToken: rpc.TokenFor(scope, &model.KYCCursor{})}))
+	_, err = h.ListKYCApplications(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{PageToken: rpc.TokenFor(scope, &model.KYCCursor{})}))
 	wantInvalidArgument(t, err)
 }
 
@@ -384,8 +385,8 @@ func TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking(t *testing.
 		}
 	}
 	m := &docModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("IMG")), ContentType: "image/png"}}
-	rec := serveDocument(t, m, adminCtx(42), path)
-	if rec.Code != 200 || rec.Body.String() != "IMG" || m.in.AdminID != 42 || m.in.Position != 0 || m.in.ApplicationID.String() != app {
+	rec := serveDocument(t, m, adminCtx(idfixture.Admin(42)), path)
+	if rec.Code != 200 || rec.Body.String() != "IMG" || m.in.AdminID != idfixture.Admin(42) || m.in.Position != 0 || m.in.ApplicationID.String() != app {
 		t.Fatalf("code=%d in=%+v", rec.Code, m.in)
 	}
 	for k, v := range map[string]string{
@@ -402,18 +403,18 @@ func TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking(t *testing.
 		"forbidden": {apperr.DeveloperOnly(apperr.KindPermissionDenied, "no permission to read this document"), 403}, "purged": {apperr.DeveloperOnly(apperr.KindNotFound, "document not found"), 404},
 		"media down": {errors.New("secret internal detail"), 500}, "unavailable": {apperr.DeveloperOnly(apperr.KindUnavailable, "x"), 503},
 	} {
-		rec := serveDocument(t, &docModule{err: c.err}, adminCtx(42), path)
+		rec := serveDocument(t, &docModule{err: c.err}, adminCtx(idfixture.Admin(42)), path)
 		if rec.Code != c.want || strings.Contains(rec.Body.String(), "secret") || strings.Contains(rec.Body.String(), "授權") || rec.Header().Get("Cache-Control") != "private, no-store" {
 			t.Fatalf("%s：code=%d body=%q", name, rec.Code, rec.Body.String())
 		}
 	}
 	for _, bad := range []string{"/documents/x", "/documents/-1", "/documents/id_card_front/0"} {
 		m := &docModule{}
-		if rec := serveDocument(t, m, adminCtx(42), "/api/files/admin/seller/kyc_applications/"+app+bad); rec.Code != 404 || m.calls != 0 {
+		if rec := serveDocument(t, m, adminCtx(idfixture.Admin(42)), "/api/files/admin/seller/kyc_applications/"+app+bad); rec.Code != 404 || m.calls != 0 {
 			t.Fatalf("%s：code=%d calls=%d", bad, rec.Code, m.calls)
 		}
 	}
-	if rec := serveDocument(t, &docModule{}, adminCtx(42), "/api/files/admin/seller/kyc_applications/not-a-uuid/documents/0"); rec.Code != 404 {
+	if rec := serveDocument(t, &docModule{}, adminCtx(idfixture.Admin(42)), "/api/files/admin/seller/kyc_applications/not-a-uuid/documents/0"); rec.Code != 404 {
 		t.Fatalf("bad application id: %d", rec.Code)
 	}
 }
@@ -424,7 +425,7 @@ func TestDocumentEndpointNeverServesActiveContentTypes(t *testing.T) {
 		"image/jpeg": "image/jpeg", "IMAGE/PNG; charset=x": "image/png", "application/pdf": "application/pdf",
 		"text/html": "application/octet-stream", "image/svg+xml": "application/octet-stream", "": "application/octet-stream",
 	} {
-		rec := serveDocument(t, &docModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("x")), ContentType: ct}}, adminCtx(1), path)
+		rec := serveDocument(t, &docModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("x")), ContentType: ct}}, adminCtx(idfixture.Admin(1)), path)
 		if got := rec.Header().Get("Content-Type"); got != want {
 			t.Errorf("%q → %q，要 %q", ct, got, want)
 		}
@@ -435,11 +436,11 @@ func TestDocumentAccessListPagesWithAToken(t *testing.T) {
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	cursor := &model.KYCAuditCursor{At: now, ID: uuid.NewV7()}
 	m := &adminKYCModule{
-		accessPage: model.KYCDocumentAccessPage{Items: []model.KYCDocumentAccess{{ID: uuid.NewV7(), AdminID: 9, Position: 1, AssetID: "asset-2", AccessedAt: now}}, Next: cursor},
+		accessPage: model.KYCDocumentAccessPage{Items: []model.KYCDocumentAccess{{ID: uuid.NewV7(), AdminID: idfixture.Admin(9), Position: 1, AssetID: "asset-2", AccessedAt: now}}, Next: cursor},
 	}
 	h := newTestAdmin(m)
 	app, other := uuid.NewV7(), uuid.NewV7()
-	accesses, err := h.ListKYCDocumentAccesses(adminCtx(1), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: app.String(), PageSize: 1}))
+	accesses, err := h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: app.String(), PageSize: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -448,15 +449,15 @@ func TestDocumentAccessListPagesWithAToken(t *testing.T) {
 		t.Fatalf("access=%+v in=%+v", a, m.auditIn)
 	}
 	token := accesses.Msg.GetNextPageToken()
-	if _, err := h.ListKYCDocumentAccesses(adminCtx(1), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: app.String(), PageToken: token})); err != nil || m.auditIn.After == nil || *m.auditIn.After != *cursor {
+	if _, err := h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: app.String(), PageToken: token})); err != nil || m.auditIn.After == nil || *m.auditIn.After != *cursor {
 		t.Fatalf("after=%+v err=%v", m.auditIn.After, err)
 	}
-	_, err = h.ListKYCDocumentAccesses(adminCtx(1), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: other.String(), PageToken: token}))
+	_, err = h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: other.String(), PageToken: token}))
 	wantInvalidArgument(t, err)
 	scope := auditScope(sellerv1alpha1connect.SellerAdminServiceListKYCDocumentAccessesProcedure, app)
-	_, err = h.ListKYCDocumentAccesses(adminCtx(1), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: app.String(), PageToken: rpc.TokenFor(scope, &model.KYCAuditCursor{})}))
+	_, err = h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: app.String(), PageToken: rpc.TokenFor(scope, &model.KYCAuditCursor{})}))
 	wantInvalidArgument(t, err)
-	_, err = h.ListKYCDocumentAccesses(adminCtx(1), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: "x"}))
+	_, err = h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: "x"}))
 	wantInvalidArgument(t, err)
 }
 
@@ -477,7 +478,7 @@ func TestDocumentEndpointClassifiesMediaFailures(t *testing.T) {
 		mux := http.NewServeMux()
 		mux.Handle(DocumentRoute, NewAdminDocuments(&docModule{err: c.err}, slog.New(slog.NewTextHandler(&logs, nil))))
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequestWithContext(adminCtx(42), http.MethodGet, path, nil))
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(adminCtx(idfixture.Admin(42)), http.MethodGet, path, nil))
 		if rec.Code != c.code || (rec.Header().Get("Retry-After") != "") != c.retryAfter {
 			t.Fatalf("%s：code=%d retry-after=%q", name, rec.Code, rec.Header().Get("Retry-After"))
 		}
@@ -491,24 +492,24 @@ func TestAdminEtagCarriesTheVersionAndTheDisplayedCheckSeq(t *testing.T) {
 	m := &adminKYCModule{got: adminApplication()}
 	h := newTestAdmin(m)
 	id := m.got.ID.String()
-	if _, err := h.ApproveKYC(adminCtx(42), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.2"})); err != nil {
+	if _, err := h.ApproveKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.2"})); err != nil {
 		t.Fatal(err)
 	}
 	if m.approve.ExpectedVersion != 3 || m.approve.ExpectedCheckSeq != 2 {
 		t.Fatalf("approve=%+v", m.approve)
 	}
-	if _, err := h.RejectKYC(adminCtx(42), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Etag: "7.11", Reason: "x"})); err != nil {
+	if _, err := h.RejectKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Etag: "7.11", Reason: "x"})); err != nil {
 		t.Fatal(err)
 	}
 	if m.reject.ExpectedVersion != 7 || m.reject.ExpectedCheckSeq != 11 {
 		t.Fatalf("reject=%+v", m.reject)
 	}
 	for _, etag := range []string{"x", "3", "3.", "3.1.1"} {
-		_, err := h.RejectKYC(adminCtx(42), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Etag: etag, Reason: "x"}))
+		_, err := h.RejectKYC(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RejectKYCRequest{Id: id, Etag: etag, Reason: "x"}))
 		wantInvalidArgument(t, err)
 	}
 	m.got.RegistrationCheck = &model.RegistrationCheck{Seq: 4, Outcome: model.RegistrationNotFound}
-	resp, err := h.GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: id}))
+	resp, err := h.GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: id}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -534,7 +535,7 @@ func TestGetKYCApplicationShowsTheRegistrationCheck(t *testing.T) {
 		UnverifiableFields: []string{"business.company_register_date", "business.company_address"},
 	}
 	m.got.Reviews[0].RegistrationCheckSeq, m.got.Reviews[0].RegistrationCheckQueriedAt = 1, &queried
-	resp, err := newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+	resp, err := newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -566,7 +567,7 @@ func TestGetKYCApplicationShowsTheRegistrationCheck(t *testing.T) {
 		t.Fatalf("reviews=%+v", a.GetReviews())
 	}
 	m.got.RegistrationCheck.Registration.Postal = nil
-	resp, err = newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+	resp, err = newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,12 +575,12 @@ func TestGetKYCApplicationShowsTheRegistrationCheck(t *testing.T) {
 		t.Fatalf("registration=%+v", got)
 	}
 	m.got.RegistrationCheck = &model.RegistrationCheck{Seq: 3, Outcome: model.RegistrationUnavailable, QueriedAt: &queried}
-	resp, _ = newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+	resp, _ = newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if c := resp.Msg.GetApplication().GetRegistrationCheck(); c.GetRegistration() != nil || c.GetOutcome() != adminpb.KYCRegistrationOutcome_KYC_REGISTRATION_OUTCOME_UNAVAILABLE {
 		t.Fatalf("check=%+v", c)
 	}
 	m.got.RegistrationCheck, m.got.PendingRegistrationCheck = nil, nil
-	resp, _ = newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+	resp, _ = newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if resp.Msg.GetApplication().GetRegistrationCheck() != nil || resp.Msg.GetApplication().GetPendingRegistrationCheck() != nil {
 		t.Fatalf("application=%+v", resp.Msg.GetApplication())
 	}
@@ -591,18 +592,18 @@ func TestRequeryKYCRegistrationUsesTheCallingAdmin(t *testing.T) {
 	requested := time.Date(2026, 10, 12, 1, 0, 0, 0, time.UTC)
 	deadline := requested.Add(100 * time.Minute)
 	m.requeried = model.RegistrationCheck{Seq: 4, Outcome: model.RegistrationPending, RequestedAt: requested, Deadline: &deadline}
-	resp, err := h.RequeryKYCRegistration(adminCtx(42), connect.NewRequest(&adminpb.RequeryKYCRegistrationRequest{Id: m.got.ID.String()}))
+	resp, err := h.RequeryKYCRegistration(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RequeryKYCRegistrationRequest{Id: m.got.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.requery.AdminID != 42 || m.requery.ApplicationID != m.got.ID {
+	if m.requery.AdminID != idfixture.Admin(42) || m.requery.ApplicationID != m.got.ID {
 		t.Fatalf("requery=%+v", m.requery)
 	}
 	if c := resp.Msg.GetRegistrationCheck(); c.GetSeq() != 4 || !c.GetRequestTime().AsTime().Equal(requested) || !c.GetDeadlineTime().AsTime().Equal(deadline) {
 		t.Fatalf("response=%+v", c)
 	}
 	m.calls = 0
-	_, err = h.RequeryKYCRegistration(adminCtx(42), connect.NewRequest(&adminpb.RequeryKYCRegistrationRequest{Id: "x"}))
+	_, err = h.RequeryKYCRegistration(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RequeryKYCRegistrationRequest{Id: "x"}))
 	wantInvalidArgument(t, err)
 	if _, err := h.RequeryKYCRegistration(context.Background(), connect.NewRequest(&adminpb.RequeryKYCRegistrationRequest{Id: m.got.ID.String()})); !errors.Is(err, rpc.ErrNoPrincipal) {
 		t.Fatalf("no principal: %v", err)
@@ -637,7 +638,7 @@ func TestGetKYCApplicationCarriesServerComputedRules(t *testing.T) {
 			SuspendedFrom: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), SuspendedUntil: time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC),
 		},
 	}
-	resp, err := newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+	resp, err := newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -659,7 +660,7 @@ func TestGetKYCApplicationCarriesServerComputedRules(t *testing.T) {
 	}
 	later := time.Date(2026, 11, 7, 3, 0, 0, 0, time.UTC)
 	m.got.RegistrationCheck.QueriedAt = &later
-	resp, _ = newTestAdmin(m).GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+	resp, _ = newTestAdmin(m).GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 	if resp.Msg.GetApplication().GetRegistrationCheck().GetRegistration().GetSuspendedAtQuery() {
 		t.Fatal("期間結束之後的查詢不在停業期間內")
 	}
@@ -670,7 +671,7 @@ func TestGetKYCApplicationCarriesTheActionAvailabilities(t *testing.T) {
 	h := newTestAdmin(m)
 	read := func() *adminpb.KYCApplication {
 		t.Helper()
-		resp, err := h.GetKYCApplication(adminCtx(1), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
+		resp, err := h.GetKYCApplication(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetKYCApplicationRequest{Id: m.got.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
 		}

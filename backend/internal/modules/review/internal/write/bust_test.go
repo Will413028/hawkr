@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type tagJobs struct{ args []river.JobArgs }
@@ -34,7 +35,7 @@ func bustTags(t *testing.T, s stores) []string {
 	t.Helper()
 	q := &tagJobs{}
 	svc := New(Deps{Logger: slog.New(slog.DiscardHandler), Jobs: q, Stores: s})
-	if err := svc.bust(context.Background(), 91, product700); err != nil {
+	if err := svc.bust(context.Background(), idfixture.Store(91), product700); err != nil {
 		t.Fatal(err)
 	}
 	if len(q.args) != 1 {
@@ -49,8 +50,8 @@ func TestBustAlwaysKeepsTheProductTag(t *testing.T) {
 	if !slices.Equal(got, []string{revalidate.ProductTag(product700)}) {
 		t.Fatalf("店家 NotFound 時只剩商品 tag：%v", got)
 	}
-	got = bustTags(t, stores{st: seller.Store{StoreID: 91, StoreCode: 5}})
-	if !slices.Contains(got, revalidate.ProductTag(product700)) || len(got) != 1+len(revalidate.StoreTags(91, 5)) {
+	got = bustTags(t, stores{st: seller.Store{StoreID: idfixture.Store(91), StoreCode: 5}})
+	if !slices.Contains(got, revalidate.ProductTag(product700)) || len(got) != 1+len(revalidate.StoreTags(idfixture.Store(91), 5)) {
 		t.Fatalf("商品與店家 tag 都在：%v", got)
 	}
 }

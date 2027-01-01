@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -276,7 +277,7 @@ func TestResubmittingKYCAddsNewAcceptancesBoundToTheNewSubmission(t *testing.T) 
 	if len(first) != 2 {
 		t.Fatalf("rows=%+v", first)
 	}
-	_, err := f.module.RejectKYC(context.Background(), RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "照片不清楚"})
+	_, err := f.module.RejectKYC(context.Background(), RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "照片不清楚"})
 	must(t, err)
 	rejected, err := f.module.MyKYC(context.Background(), accountID)
 	must(t, err)

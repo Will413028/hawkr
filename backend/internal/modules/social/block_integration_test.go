@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -386,7 +387,7 @@ func TestStoreBlockingABuyerLeavesPublicContentReadable(t *testing.T) {
 		if added, err := f.module.RecordShare(ctx, b.BuyerID, p.ID); err != nil || !added {
 			t.Fatalf("分享：%v %v", added, err)
 		}
-		if counted, err := f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: 1}); err != nil || !counted {
+		if counted, err := f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: idfixture.Account(1)}); err != nil || !counted {
 			t.Fatalf("瀏覽：%v %v", counted, err)
 		}
 	})
@@ -640,17 +641,17 @@ func TestViewsFromABuyerBlockingTheStoreAreNotCounted(t *testing.T) {
 	p := f.publishedPost(t, storeID, "貼文")
 	f.blockStore(t, a, storeID)
 
-	if counted, err := f.module.RecordView(ctx, social.Caller{BuyerID: a.BuyerID}, p.ID, social.Viewer{AccountID: 9001}); err != nil || counted {
+	if counted, err := f.module.RecordView(ctx, social.Caller{BuyerID: a.BuyerID}, p.ID, social.Viewer{AccountID: idfixture.Account(9001)}); err != nil || counted {
 		t.Fatalf("封鎖了這家店的買家不計入：%v %v", counted, err)
 	}
-	if counted, err := f.module.RecordView(ctx, social.Caller{BuyerID: c.BuyerID}, p.ID, social.Viewer{AccountID: 9002}); err != nil || !counted {
+	if counted, err := f.module.RecordView(ctx, social.Caller{BuyerID: c.BuyerID}, p.ID, social.Viewer{AccountID: idfixture.Account(9002)}); err != nil || !counted {
 		t.Fatalf("沒封鎖的買家照計：%v %v", counted, err)
 	}
 	if counted, err := f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{IP: "203.0.113.5", UserAgent: "x"}); err != nil || !counted {
 		t.Fatalf("匿名照計：%v %v", counted, err)
 	}
 	f.unblockStore(t, a, storeID)
-	if counted, err := f.module.RecordView(ctx, social.Caller{BuyerID: a.BuyerID}, p.ID, social.Viewer{AccountID: 9001}); err != nil || !counted {
+	if counted, err := f.module.RecordView(ctx, social.Caller{BuyerID: a.BuyerID}, p.ID, social.Viewer{AccountID: idfixture.Account(9001)}); err != nil || !counted {
 		t.Fatalf("解除封鎖後計入：%v %v", counted, err)
 	}
 }

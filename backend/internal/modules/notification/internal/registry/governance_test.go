@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func mustJSON(t *testing.T, v any) json.RawMessage {
@@ -153,14 +154,14 @@ func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	r := fakeResolver{stores: map[int64]int64{11: 501}}
 	e := entryOf(t, "store_suspended")
-	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt}))
-	if err != nil || !ok || x.Recipient != (Recipient{AccountID: 501, StoreID: 11}) {
+	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, OccurredAt: exampleAt}))
+	if err != nil || !ok || x.Recipient != (Recipient{AccountID: idfixture.Account(501), StoreID: idfixture.Store(11)}) {
 		t.Fatalf("存活的店：%+v %v %v", x, ok, err)
 	}
-	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 12, MeasureID: exampleMeasureID, OccurredAt: exampleAt})); err != nil || ok {
+	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(12), MeasureID: exampleMeasureID, OccurredAt: exampleAt})); err != nil || ok {
 		t.Errorf("已關閉或不存在的店沒有收件人：ok=%v %v", ok, err)
 	}
-	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 0, MeasureID: exampleMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
+	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(0), MeasureID: exampleMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
 		t.Errorf("店家號碼不合法要是永久錯誤：%v", err)
 	}
 }
@@ -168,8 +169,8 @@ func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
 	r := fakeResolver{buyers: map[int64]int64{42: 4}, stores: map[int64]int64{11: 1}}
 	for name, gone := range map[string]ReportSubmissionParams{
-		"report_insufficient":       {ReportID: exampleReportID, BuyerID: 43, OccurredAt: exampleAt},
-		"store_report_insufficient": {ReportID: exampleReportID, StoreID: 12, OccurredAt: exampleAt},
+		"report_insufficient":       {ReportID: exampleReportID, BuyerID: idfixture.Buyer(43), OccurredAt: exampleAt},
+		"store_report_insufficient": {ReportID: exampleReportID, StoreID: idfixture.Store(12), OccurredAt: exampleAt},
 	} {
 		if _, ok, err := entryOf(t, name).Expand(context.Background(), r, mustJSON(t, gone)); err != nil || ok {
 			t.Errorf("%s：已刪帳號或已關閉的檢舉人沒有收件人：ok=%v %v", name, ok, err)
@@ -183,17 +184,17 @@ func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 		typ    string
 		params any
 	}{
-		"措施種類":        {"store_measure_issued", StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindSuspension, OccurredAt: exampleAt}},
-		"請求種類":        {"store_measure_request_decided", StoreMeasureRequestDecidedParams{StoreID: 11, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: "OTHER", OccurredAt: exampleAt}},
-		"詢問種類":        {"store_case_inquiry", StoreCaseInquiryParams{StoreID: 11, InquiryID: exampleRequestID, Kind: "OTHER", DueAt: exampleDueAt, OccurredAt: exampleAt}},
-		"補件檔位":        {"payout_account_deadline", PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: "OTHER", OccurredAt: exampleAt}},
-		"重複沒有案件結果":    {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeDuplicate, OccurredAt: exampleAt}},
-		"濫用的案件結果不認得":  {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeAbusive, CaseOutcome: "OTHER", OccurredAt: exampleAt}},
-		"沒標記卻帶案件結果":   {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeActionTaken, CaseOutcome: ReportOutcomeActionTaken, OccurredAt: exampleAt}},
-		"內容不足的店型別帶買家": {"store_report_insufficient", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
-		"結果類別":        {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: "OTHER", OccurredAt: exampleAt}},
-		"買家型別帶店":      {"report_received", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
-		"店型別帶買家":      {"store_report_received", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, StoreID: 11, OccurredAt: exampleAt}},
+		"措施種類":        {"store_measure_issued", StoreMeasureIssuedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, Kind: MeasureKindSuspension, OccurredAt: exampleAt}},
+		"請求種類":        {"store_measure_request_decided", StoreMeasureRequestDecidedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: "OTHER", OccurredAt: exampleAt}},
+		"詢問種類":        {"store_case_inquiry", StoreCaseInquiryParams{StoreID: idfixture.Store(11), InquiryID: exampleRequestID, Kind: "OTHER", DueAt: exampleDueAt, OccurredAt: exampleAt}},
+		"補件檔位":        {"payout_account_deadline", PayoutAccountDeadlineParams{StoreID: idfixture.Store(11), Deadline: exampleDueAt, Tier: "OTHER", OccurredAt: exampleAt}},
+		"重複沒有案件結果":    {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), Outcome: ReportOutcomeDuplicate, OccurredAt: exampleAt}},
+		"濫用的案件結果不認得":  {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), Outcome: ReportOutcomeAbusive, CaseOutcome: "OTHER", OccurredAt: exampleAt}},
+		"沒標記卻帶案件結果":   {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), Outcome: ReportOutcomeActionTaken, CaseOutcome: ReportOutcomeActionTaken, OccurredAt: exampleAt}},
+		"內容不足的店型別帶買家": {"store_report_insufficient", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), StoreID: idfixture.Store(11), OccurredAt: exampleAt}},
+		"結果類別":        {"report_resolved", ReportResolvedParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), Outcome: "OTHER", OccurredAt: exampleAt}},
+		"買家型別帶店":      {"report_received", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), StoreID: idfixture.Store(11), OccurredAt: exampleAt}},
+		"店型別帶買家":      {"store_report_received", ReportSubmissionParams{ReportID: exampleReportID, BuyerID: idfixture.Buyer(42), StoreID: idfixture.Store(11), OccurredAt: exampleAt}},
 	} {
 		if _, _, err := entryOf(t, c.typ).Expand(context.Background(), r, mustJSON(t, c.params)); !errors.Is(err, ErrBadParams) {
 			t.Errorf("%s：%v", name, err)
@@ -204,7 +205,7 @@ func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
 func TestHiddenNoticeNeedsItsEnforcementAndDeadline(t *testing.T) {
 	hidden := entryOf(t, "content_hidden")
 	good := ContentHiddenParams{
-		EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
+		EnforcementID: exampleBuyerMeasureID, BuyerID: idfixture.Buyer(42), Source: ContentSourceSocial, Category: policy.Spam,
 		AppealDeadline: exampleAt, OccurredAt: exampleAt,
 	}
 	if _, err := hidden.Render(uitext.EN, mustJSON(t, good)); err != nil {
@@ -269,8 +270,8 @@ func TestStoreMeasureNoticesStateTheAppealDeadline(t *testing.T) {
 	deadline := time.Date(2027, 5, 26, 2, 0, 0, 0, time.UTC)
 	const sentence = "如有異議，可在 2027/05/26 10:00 前提出一次申覆。"
 	for name, params := range map[string]any{
-		"store_measure_issued":     StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindWarning, OccurredAt: exampleAt, AppealDeadline: &deadline},
-		"store_content_taken_down": StoreContentTakenDownParams{StoreID: 11, MeasureID: exampleMeasureID, ItemCount: 1, OccurredAt: exampleAt, AppealDeadline: &deadline},
+		"store_measure_issued":     StoreMeasureIssuedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, Kind: MeasureKindWarning, OccurredAt: exampleAt, AppealDeadline: &deadline},
+		"store_content_taken_down": StoreContentTakenDownParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, ItemCount: 1, OccurredAt: exampleAt, AppealDeadline: &deadline},
 	} {
 		e, ok := Lookup(name)
 		if !ok {

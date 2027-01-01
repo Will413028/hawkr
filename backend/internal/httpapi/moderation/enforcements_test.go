@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeEnforcements struct {
@@ -74,7 +75,7 @@ func TestMyEnforcementsCarryTheHiddenContentAndItsReason(t *testing.T) {
 	if _, err := e.client.SubmitEnforcementAppeal(t.Context(), signedIn(&pb.SubmitEnforcementAppealRequest{EnforcementId: violation.String(), Reason: "誤判", RequestId: requestID.String()})); err != nil {
 		t.Fatal(err)
 	}
-	if in := f.gotSubmit; in.AccountID != 7 || in.BuyerID != f.gotBuyer || in.EnforcementID != violation || in.Reason != "誤判" || in.RequestID != requestID {
+	if in := f.gotSubmit; in.AccountID != idfixture.Account(7) || in.BuyerID != f.gotBuyer || in.EnforcementID != violation || in.Reason != "誤判" || in.RequestID != requestID {
 		t.Fatalf("送給模組的申覆：%+v", in)
 	}
 }

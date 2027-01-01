@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var errStop = errors.New("stop before the database")
@@ -60,7 +61,7 @@ func ids(n int) []int64 {
 	return out
 }
 
-var actor = adminaudit.Actor{AdminID: 7, Action: "test"}
+var actor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test"}
 
 func TestIssueBoundsTheRawListAndDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	b := &fakeBuyers{stop: true}
@@ -88,7 +89,7 @@ func TestIssueBoundsTheRawListAndDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 func TestIssueRejectsAnUnknownBuyerAtTheFirstRequestIndex(t *testing.T) {
 	b := &fakeBuyers{missing: map[int64]bool{12: true, 13: true}}
 	s := newService(b)
-	_, err := s.Issue(context.Background(), actor, voucher.IssueInput{BuyerIDs: []int64{9, 9, 13, 12}})
+	_, err := s.Issue(context.Background(), actor, voucher.IssueInput{BuyerIDs: []int64{idfixture.Buyer(9), idfixture.Buyer(9), idfixture.Buyer(13), idfixture.Buyer(12)}})
 	if apperr.KindOf(err) != apperr.KindInvalidInput || !slices.Equal(fields(t, err), []string{"BuyerIDs[2]"}) {
 		t.Fatalf("err=%v 欄位=%v，預期 invalid_input 指出 BuyerIDs[2]", err, fields(t, err))
 	}
@@ -99,7 +100,7 @@ func TestCreateCampaignChecksTheTargetListBeforeWriting(t *testing.T) {
 	s := newService(b)
 	spec := model.CampaignSpec{Title: "t"}
 
-	_, err := s.CreateCampaign(context.Background(), actor, campaign.CreateInput{CampaignSpec: spec, TargetType: model.TargetDesignated, TargetBuyers: []int64{9, 10, 12}})
+	_, err := s.CreateCampaign(context.Background(), actor, campaign.CreateInput{CampaignSpec: spec, TargetType: model.TargetDesignated, TargetBuyers: []int64{idfixture.Buyer(9), idfixture.Buyer(10), idfixture.Buyer(12)}})
 	if !slices.Equal(fields(t, err), []string{"TargetBuyers[2]"}) {
 		t.Fatalf("名單：err=%v 欄位=%v", err, fields(t, err))
 	}

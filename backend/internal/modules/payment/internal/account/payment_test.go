@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func details(ds ...StatusDetail) []StatusDetail { return ds }
@@ -100,20 +101,20 @@ func TestFakeCreatesOneAccountPerIdempotencyKeyAndRejectsUnsafeCalls(t *testing.
 	f := NewFake()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	a, err := f.AcquireAccount(ctx, AcquireInput{StoreID: 1, IdempotencyKey: "1"})
+	a, err := f.AcquireAccount(ctx, AcquireInput{StoreID: idfixture.Store(1), IdempotencyKey: "1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := f.AcquireAccount(ctx, AcquireInput{StoreID: 1, IdempotencyKey: "1"}); b != a {
+	if b, _ := f.AcquireAccount(ctx, AcquireInput{StoreID: idfixture.Store(1), IdempotencyKey: "1"}); b != a {
 		t.Fatalf("同一個冪等鍵建出另一個帳戶：%s %s", a, b)
 	}
-	if c, _ := f.AcquireAccount(ctx, AcquireInput{StoreID: 2, IdempotencyKey: "2"}); c == a {
+	if c, _ := f.AcquireAccount(ctx, AcquireInput{StoreID: idfixture.Store(2), IdempotencyKey: "2"}); c == a {
 		t.Fatal("不同的冪等鍵得到同一個帳戶")
 	}
 	if len(f.Violations()) != 0 {
 		t.Fatalf("violations=%v", f.Violations())
 	}
-	if _, err := f.AcquireAccount(context.Background(), AcquireInput{StoreID: 3, IdempotencyKey: "3"}); err != nil || len(f.Violations()) != 1 {
+	if _, err := f.AcquireAccount(context.Background(), AcquireInput{StoreID: idfixture.Store(3), IdempotencyKey: "3"}); err != nil || len(f.Violations()) != 1 {
 		t.Fatalf("沒有 deadline 的呼叫沒有被記錄：%v", f.Violations())
 	}
 	if _, err := f.FetchAccount(ctx, "acct_unknown"); !errors.Is(err, ErrPermanent) {
@@ -312,11 +313,11 @@ func TestUnresolvedExpiredOnlyForCalledRowsWithoutAnIDPastTheDeadline(t *testing
 }
 
 func TestRequestOutcomeRefusesAnotherOwnerAccount(t *testing.T) {
-	enqueue, err := requestOutcome(store.PaymentAccount{StoreID: 1, OwnerAccountID: 2}, 3)
+	enqueue, err := requestOutcome(store.PaymentAccount{StoreID: idfixture.Store(1), OwnerAccountID: idfixture.Account(2)}, idfixture.Account(3))
 	if err == nil || enqueue {
 		t.Fatalf("帳號不符：enqueue=%v err=%v", enqueue, err)
 	}
-	if _, err := requestOutcome(store.PaymentAccount{StoreID: 1, OwnerAccountID: 2}, 2); err != nil {
+	if _, err := requestOutcome(store.PaymentAccount{StoreID: idfixture.Store(1), OwnerAccountID: idfixture.Account(2)}, idfixture.Account(2)); err != nil {
 		t.Fatalf("帳號相符：%v", err)
 	}
 }
@@ -349,7 +350,7 @@ func TestContactEmailAsksIdentityAndTreatsAMissingAccountAsNoEmail(t *testing.T)
 		var asked int64
 		tc.identity.asked = &asked
 		s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: tc.identity}}
-		email, ok, err := s.contactEmail(context.Background(), 42)
+		email, ok, err := s.contactEmail(context.Background(), idfixture.Account(42))
 		if asked != 42 || email != tc.email || ok != tc.ok || !errors.Is(err, tc.err) {
 			t.Errorf("%s: asked=%d email=%q ok=%v err=%v", name, asked, email, ok, err)
 		}

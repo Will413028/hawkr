@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const fixtureDir = "../../testdata/legacy/"
@@ -64,7 +65,7 @@ func appendContent(t *testing.T, svc session.Service, s session.Session, author 
 
 func TestLatestWithNoSessionIsEmpty(t *testing.T) {
 	want := loadFixture(t, "latest_session_empty.json").RPCResult.LatestSession
-	got, err := Latest(t.Context(), session.InMemoryService(), 4242)
+	got, err := Latest(t.Context(), session.InMemoryService(), idfixture.Buyer(4242))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,13 +77,13 @@ func TestLatestWithNoSessionIsEmpty(t *testing.T) {
 func TestLatestAfterChatMatchesTheRecordedHistory(t *testing.T) {
 	want := loadFixture(t, "latest_session_after_chat.json").RPCResult.LatestSession
 	svc := session.InMemoryService()
-	s := newSession(t, svc, 4242, "s1")
+	s := newSession(t, svc, idfixture.Buyer(4242), "s1")
 	appendContent(t, svc, s, "user", genai.NewContentFromText(want.Messages[0].Text, genai.RoleUser))
 	appendContent(t, svc, s, "buyer_coordinator", &genai.Content{Role: "model", Parts: []*genai.Part{{FunctionCall: &genai.FunctionCall{Name: "buyer_order_specialist"}}}})
 	appendContent(t, svc, s, "buyer_coordinator", &genai.Content{Role: "user", Parts: []*genai.Part{{FunctionResponse: &genai.FunctionResponse{Name: "buyer_order_specialist"}}}})
 	appendContent(t, svc, s, "buyer_coordinator", &genai.Content{Role: "model", Parts: []*genai.Part{{Text: "（內部推理）", Thought: true}, {Text: want.Messages[1].Text}}})
 
-	got, err := Latest(t.Context(), svc, 4242)
+	got, err := Latest(t.Context(), svc, idfixture.Buyer(4242))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,21 +103,21 @@ func TestLatestAfterChatMatchesTheRecordedHistory(t *testing.T) {
 
 func TestLatestPicksTheMostRecentlyUpdatedSessionOfThisBuyerOnly(t *testing.T) {
 	svc := session.InMemoryService()
-	older := newSession(t, svc, 1, "older")
-	newer := newSession(t, svc, 1, "newer")
-	other := newSession(t, svc, 2, "others")
+	older := newSession(t, svc, idfixture.Buyer(1), "older")
+	newer := newSession(t, svc, idfixture.Buyer(1), "newer")
+	other := newSession(t, svc, idfixture.Buyer(2), "others")
 	appendContent(t, svc, newer, "user", genai.NewContentFromText("新的", genai.RoleUser))
 	appendContent(t, svc, older, "user", genai.NewContentFromText("舊的但剛更新", genai.RoleUser))
 	appendContent(t, svc, other, "user", genai.NewContentFromText("別人的", genai.RoleUser))
 
-	got, err := Latest(t.Context(), svc, 1)
+	got, err := Latest(t.Context(), svc, idfixture.Buyer(1))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.SessionID != "older" || len(got.Messages) != 1 || got.Messages[0].Text != "舊的但剛更新" {
 		t.Fatalf("Latest = %+v", got)
 	}
-	none, err := Latest(t.Context(), svc, 3)
+	none, err := Latest(t.Context(), svc, idfixture.Buyer(3))
 	if err != nil || none.SessionID != "" {
 		t.Fatalf("沒有對話的買家 = %+v, %v", none, err)
 	}
@@ -124,11 +125,11 @@ func TestLatestPicksTheMostRecentlyUpdatedSessionOfThisBuyerOnly(t *testing.T) {
 
 func TestLatestReturnsOnlyTheMostRecent100Messages(t *testing.T) {
 	svc := session.InMemoryService()
-	s := newSession(t, svc, 1, "long")
+	s := newSession(t, svc, idfixture.Buyer(1), "long")
 	for i := range MaxMessages + 1 {
 		appendContent(t, svc, s, "user", genai.NewContentFromText("m"+strconv.Itoa(i), genai.RoleUser))
 	}
-	got, err := Latest(t.Context(), svc, 1)
+	got, err := Latest(t.Context(), svc, idfixture.Buyer(1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,9 +150,9 @@ func (r *recordingGet) Get(ctx context.Context, req *session.GetRequest) (*sessi
 
 func TestLatestBoundsTheDatabaseRead(t *testing.T) {
 	svc := session.InMemoryService()
-	newSession(t, svc, 1, "any")
+	newSession(t, svc, idfixture.Buyer(1), "any")
 	r := &recordingGet{Service: svc}
-	if _, err := Latest(t.Context(), r, 1); err != nil {
+	if _, err := Latest(t.Context(), r, idfixture.Buyer(1)); err != nil {
 		t.Fatal(err)
 	}
 	if r.req == nil || r.req.NumRecentEvents != MaxMessages*eventsPerMessage {
@@ -167,8 +168,8 @@ func (goneOnGet) Get(context.Context, *session.GetRequest) (*session.GetResponse
 
 func TestLatestTreatsASessionDeletedBetweenListAndGetAsNoSession(t *testing.T) {
 	svc := session.InMemoryService()
-	newSession(t, svc, 1, "s1")
-	got, err := Latest(t.Context(), goneOnGet{svc}, 1)
+	newSession(t, svc, idfixture.Buyer(1), "s1")
+	got, err := Latest(t.Context(), goneOnGet{svc}, idfixture.Buyer(1))
 	if err != nil || got.SessionID != "" || len(got.Messages) != 0 {
 		t.Fatalf("Latest = %+v, %v；要空的 History", got, err)
 	}

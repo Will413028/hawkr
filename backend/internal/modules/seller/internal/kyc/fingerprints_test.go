@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestBankFingerprintIsNotAnApplicationHashField(t *testing.T) {
@@ -39,13 +40,13 @@ func TestBankFingerprintInputIsScopedByProviderAndSeparatedFromKYCInputs(t *test
 
 func TestRecordBankFingerprintsRejectsEmptyValuesBeforeWriting(t *testing.T) {
 	f := NewFingerprints(sealtest.MAC(t))
-	if err := f.RecordBankFingerprints(context.Background(), nil, 1, "stripe", []string{""}, time.Time{}); err == nil {
+	if err := f.RecordBankFingerprints(context.Background(), nil, idfixture.Store(1), "stripe", []string{""}, time.Time{}); err == nil {
 		t.Fatal("空字串的 fingerprint 通過了")
 	}
-	if err := f.RecordBankFingerprints(context.Background(), nil, 1, "", []string{"fp"}, time.Time{}); err == nil {
+	if err := f.RecordBankFingerprints(context.Background(), nil, idfixture.Store(1), "", []string{"fp"}, time.Time{}); err == nil {
 		t.Fatal("沒有 provider 通過了")
 	}
-	if err := f.RecordBankFingerprints(context.Background(), nil, 1, "stripe", nil, time.Time{}); err != nil {
+	if err := f.RecordBankFingerprints(context.Background(), nil, idfixture.Store(1), "stripe", nil, time.Time{}); err != nil {
 		t.Fatalf("沒有 fingerprint 什麼都不做：%v", err)
 	}
 }

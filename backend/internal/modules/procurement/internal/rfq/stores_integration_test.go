@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestPreviewRejectsAStoreThatBlocksTheBuyerOrIsNotOpen(t *testing.T) {
@@ -33,7 +34,7 @@ func TestPreviewRejectsAStoreThatBlocksTheBuyerOrIsNotOpen(t *testing.T) {
 
 func TestPreviewRejectsWhenOnlyOneSelectedStoreIsBlocked(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20, 30)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20), idfixture.Store(30))
 	in := f.directIn(set, c[0], c[1], c[2])
 	f.stores.set(map[int64]bool{20: true}, nil, nil)
 	_, err := f.service().PreviewPublication(context.Background(), in)
@@ -42,7 +43,7 @@ func TestPreviewRejectsWhenOnlyOneSelectedStoreIsBlocked(t *testing.T) {
 
 func TestPreviewIgnoresABlockingStoreThatWasNotSelected(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	f.stores.set(map[int64]bool{20: true}, nil, nil)
 	f.approved(f.directIn(set, c[0]))
 }
@@ -93,7 +94,7 @@ func TestStoreCheckFailsClosedWhenThePortFails(t *testing.T) {
 
 func TestStoreConflictMessageDoesNotRevealWhichStore(t *testing.T) {
 	f := newFixture(t)
-	set, c := f.searched(10, 20)
+	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
 	f.stores.set(map[int64]bool{20: true}, map[int64]bool{10: true}, nil)
 

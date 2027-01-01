@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var readsNow = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
@@ -116,33 +117,33 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 	for status, want := range open {
 		next++
 		seed.order(orderSpec{buyer: next, store: 100 + next, payable: 100, status: status})
-		buyer, err := reads.HasUnsettledOrders(ctx, next, 0)
+		buyer, err := reads.HasUnsettledOrders(ctx, next, idfixture.Store(0))
 		if err != nil || buyer != want {
 			t.Fatalf("buyer HasUnsettledOrders(%s) = %v, %v, want %v", status, buyer, err, want)
 		}
-		store, err := reads.HasUnsettledOrders(ctx, 0, 100+next)
+		store, err := reads.HasUnsettledOrders(ctx, idfixture.Buyer(0), 100+next)
 		if err != nil || store != want {
 			t.Fatalf("store HasUnsettledOrders(%s) = %v, %v, want %v", status, store, err, want)
 		}
 	}
-	withReturn := seed.order(orderSpec{buyer: 50, store: 150, payable: 100, status: StatusCompleted})
+	withReturn := seed.order(orderSpec{buyer: idfixture.Buyer(50), store: idfixture.Store(150), payable: 100, status: StatusCompleted})
 	seed.returnRequest(withReturn.id, "REQUESTED", nil)
-	withReport := seed.order(orderSpec{buyer: 51, store: 151, payable: 100, status: StatusCompleted})
+	withReport := seed.order(orderSpec{buyer: idfixture.Buyer(51), store: idfixture.Store(151), payable: 100, status: StatusCompleted})
 	seed.notReceived(withReport.id, "REPORTED")
 	for _, buyer := range []int64{50, 51} {
-		got, err := reads.HasUnsettledOrders(ctx, buyer, 0)
+		got, err := reads.HasUnsettledOrders(ctx, buyer, idfixture.Store(0))
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep buyer %d open: %v, %v", buyer, got, err)
 		}
 	}
 	for i, status := range []Status{StatusPaid, StatusShipped, StatusPendingPayment, StatusCompleted} {
-		seed.order(orderSpec{buyer: 52 + int64(i), store: 152, payable: 100, status: status})
+		seed.order(orderSpec{buyer: 52 + int64(i), store: idfixture.Store(152), payable: 100, status: status})
 	}
-	if count, err := reads.CountUnsettledOrders(ctx, 0, 152); err != nil || count != 3 {
+	if count, err := reads.CountUnsettledOrders(ctx, idfixture.Buyer(0), idfixture.Store(152)); err != nil || count != 3 {
 		t.Fatalf("CountUnsettledOrders = %d, %v, want 3", count, err)
 	}
 	for _, store := range []int64{150, 151} {
-		got, err := reads.HasUnsettledOrders(ctx, 0, store)
+		got, err := reads.HasUnsettledOrders(ctx, idfixture.Buyer(0), store)
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep store %d open: %v, %v", store, got, err)
 		}
@@ -152,7 +153,7 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 func TestAShippedOrderStaysUnsettledThroughTheAfterSaleWindow(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	rejected := seed.order(orderSpec{buyer: 60, store: 160, payable: 100, status: StatusShipped})
+	rejected := seed.order(orderSpec{buyer: idfixture.Buyer(60), store: idfixture.Store(160), payable: 100, status: StatusShipped})
 	seed.returnRequest(rejected.id, "REJECTED", nil)
 	for _, party := range [][2]int64{{60, 0}, {0, 160}, {60, 999}, {999, 160}} {
 		got, err := reads.HasUnsettledOrders(ctx, party[0], party[1])
@@ -160,7 +161,7 @@ func TestAShippedOrderStaysUnsettledThroughTheAfterSaleWindow(t *testing.T) {
 			t.Fatalf("售後期限內（買家 %d、店家 %d）= %v, %v", party[0], party[1], got, err)
 		}
 	}
-	if got, err := reads.HasUnsettledOrders(ctx, 999, 999); err != nil || got {
+	if got, err := reads.HasUnsettledOrders(ctx, idfixture.Buyer(999), idfixture.Store(999)); err != nil || got {
 		t.Fatalf("無關的買家與店家 = %v, %v", got, err)
 	}
 }
@@ -168,14 +169,14 @@ func TestAShippedOrderStaysUnsettledThroughTheAfterSaleWindow(t *testing.T) {
 func TestHasOrderBetweenMatchesBothPartiesAndOnlyOrdersInProgress(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
-	seed.order(orderSpec{buyer: 2, store: 20, payable: 100, status: StatusPaid})
-	seed.order(orderSpec{buyer: 3, store: 30, payable: 100, status: StatusCompleted})
-	seed.order(orderSpec{buyer: 3, store: 30, payable: 100, status: StatusPendingPayment})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(20), payable: 100, status: StatusPaid})
+	seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(30), payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(30), payable: 100, status: StatusPendingPayment})
 	for _, c := range []struct {
 		buyer, store int64
 		want         bool
-	}{{1, 10, true}, {2, 20, true}, {1, 20, false}, {2, 10, false}, {3, 30, false}} {
+	}{{idfixture.Buyer(1), idfixture.Store(10), true}, {idfixture.Buyer(2), idfixture.Store(20), true}, {idfixture.Buyer(1), idfixture.Store(20), false}, {idfixture.Buyer(2), idfixture.Store(10), false}, {idfixture.Buyer(3), idfixture.Store(30), false}} {
 		got, err := reads.HasOrderBetween(ctx, c.buyer, c.store)
 		if err != nil || got != c.want {
 			t.Fatalf("HasOrderBetween(%d, %d) = %v, %v, want %v", c.buyer, c.store, got, err, c.want)
@@ -186,17 +187,17 @@ func TestHasOrderBetweenMatchesBothPartiesAndOnlyOrdersInProgress(t *testing.T) 
 func TestHasPaidOrderBetweenCountsEveryPaidOrderWhateverHappenedLater(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
-	cancelled := seed.order(orderSpec{buyer: 2, store: 20, payable: 100, status: StatusCancelled})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
+	cancelled := seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(20), payable: 100, status: StatusCancelled})
 	seed.exec(`UPDATE ordering.orders SET paid_at = $2 WHERE id = $1`, cancelled.id, readsNow)
-	refunded := seed.order(orderSpec{buyer: 3, store: 30, payable: 100, status: StatusCompleted})
+	refunded := seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(30), payable: 100, status: StatusCompleted})
 	seed.returnRequest(refunded.id, "RECEIVED", amount(100))
-	seed.order(orderSpec{buyer: 4, store: 40, payable: 100, status: StatusPendingPayment})
-	seed.order(orderSpec{buyer: 5, store: 50, payable: 100, status: StatusCancelled})
+	seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(40), payable: 100, status: StatusPendingPayment})
+	seed.order(orderSpec{buyer: idfixture.Buyer(5), store: idfixture.Store(50), payable: 100, status: StatusCancelled})
 	for _, c := range []struct {
 		buyer, store int64
 		want         bool
-	}{{1, 10, true}, {2, 20, true}, {3, 30, true}, {4, 40, false}, {5, 50, false}, {1, 20, false}, {2, 10, false}} {
+	}{{idfixture.Buyer(1), idfixture.Store(10), true}, {idfixture.Buyer(2), idfixture.Store(20), true}, {idfixture.Buyer(3), idfixture.Store(30), true}, {idfixture.Buyer(4), idfixture.Store(40), false}, {idfixture.Buyer(5), idfixture.Store(50), false}, {idfixture.Buyer(1), idfixture.Store(20), false}, {idfixture.Buyer(2), idfixture.Store(10), false}} {
 		got, err := reads.HasPaidOrderBetween(ctx, c.buyer, c.store)
 		if err != nil || got != c.want {
 			t.Fatalf("HasPaidOrderBetween(%d, %d) = %v, %v, want %v", c.buyer, c.store, got, err, c.want)
@@ -207,14 +208,14 @@ func TestHasPaidOrderBetweenCountsEveryPaidOrderWhateverHappenedLater(t *testing
 func TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	full := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
+	full := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
 	seed.returnRequest(full.id, "RECEIVED", amount(100))
-	lost := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusCompleted})
+	lost := seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
 	seed.notReceived(lost.id, "APPROVED")
-	partial := seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusCompleted})
+	partial := seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
 	seed.returnRequest(partial.id, "RECEIVED", amount(40))
-	seed.order(orderSpec{buyer: 4, store: 10, payable: 100, status: StatusShipped})
-	seed.order(orderSpec{buyer: 5, store: 20, payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(10), payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: idfixture.Buyer(5), store: idfixture.Store(20), payable: 100, status: StatusCompleted})
 	for buyer, want := range map[int64]bool{1: false, 2: false, 3: true, 4: false, 5: false} {
 		stores, err := reads.StoresWithSpending(ctx, buyer)
 		if got := slices.Contains(stores, 10); err != nil || got != want {
@@ -226,25 +227,25 @@ func TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders(t *testing.T) {
 func TestSellerStatisticsCountOnlyTheAskingStore(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid})
-	seed.order(orderSpec{buyer: 2, store: 10, payable: 200, status: StatusShipped})
-	partly := seed.order(orderSpec{buyer: 2, store: 10, payable: 300, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusPaid})
+	seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 200, status: StatusShipped})
+	partly := seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 300, status: StatusCompleted})
 	seed.returnRequest(partly.id, "RECEIVED", amount(50))
-	full := seed.order(orderSpec{buyer: 3, store: 10, payable: 400, status: StatusCompleted})
+	full := seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(10), payable: 400, status: StatusCompleted})
 	seed.returnRequest(full.id, "RECEIVED", amount(400))
-	disputed := seed.order(orderSpec{buyer: 4, store: 10, payable: 500, status: StatusShipped})
+	disputed := seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(10), payable: 500, status: StatusShipped})
 	seed.returnRequest(disputed.id, "REQUESTED", nil)
-	seed.order(orderSpec{buyer: 5, store: 10, payable: 600, status: StatusCancelled})
-	seed.order(orderSpec{buyer: 9, store: 20, payable: 9000, status: StatusPaid})
-	seed.order(orderSpec{buyer: 9, store: 20, payable: 9000, status: StatusShipped})
+	seed.order(orderSpec{buyer: idfixture.Buyer(5), store: idfixture.Store(10), payable: 600, status: StatusCancelled})
+	seed.order(orderSpec{buyer: idfixture.Buyer(9), store: idfixture.Store(20), payable: 9000, status: StatusPaid})
+	seed.order(orderSpec{buyer: idfixture.Buyer(9), store: idfixture.Store(20), payable: 9000, status: StatusShipped})
 
-	counts, err := reads.SellerOrderStatusCounts(ctx, 10)
+	counts, err := reads.SellerOrderStatusCounts(ctx, idfixture.Store(10))
 	want := SellerOrderStatusCounts{PendingShipment: 1, InProgress: 1, Closed: 3, Aftersales: 1}
 	if err != nil || counts != want {
 		t.Fatalf("SellerOrderStatusCounts = %+v, %v, want %+v", counts, err, want)
 	}
 
-	stats, err := reads.StorePeriodOrderStats(ctx, 10, []StatsWindow{
+	stats, err := reads.StorePeriodOrderStats(ctx, idfixture.Store(10), []StatsWindow{
 		{Start: readsNow.Add(-24 * time.Hour), End: readsNow},
 		{Start: readsNow.Add(-48 * time.Hour), End: readsNow.Add(-24 * time.Hour)},
 	})
@@ -256,19 +257,19 @@ func TestSellerStatisticsCountOnlyTheAskingStore(t *testing.T) {
 
 func TestShippedOrdersWithSettledAfterSalesCountAsClosed(t *testing.T) {
 	seed, reads := newReadSeed(t)
-	returned := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	returned := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.returnRequest(returned.id, "RECEIVED", amount(100))
-	lapsed := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusShipped})
+	lapsed := seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.returnRequest(lapsed.id, "LAPSED", nil)
-	lost := seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusShipped})
+	lost := seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.notReceived(lost.id, "APPROVED")
-	withdrawn := seed.order(orderSpec{buyer: 4, store: 10, payable: 100, status: StatusShipped})
+	withdrawn := seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.returnRequest(withdrawn.id, "WITHDRAWN", nil)
-	reopened := seed.order(orderSpec{buyer: 5, store: 10, payable: 100, status: StatusShipped})
+	reopened := seed.order(orderSpec{buyer: idfixture.Buyer(5), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.returnRequest(reopened.id, "LAPSED", nil)
 	seed.returnRequest(reopened.id, "REQUESTED", nil)
 
-	got, err := reads.SellerOrderStatusCounts(context.Background(), 10)
+	got, err := reads.SellerOrderStatusCounts(context.Background(), idfixture.Store(10))
 	want := SellerOrderStatusCounts{InProgress: 1, Closed: 3, Aftersales: 1}
 	if err != nil || got != want {
 		t.Fatalf("SellerOrderStatusCounts = %+v, %v, want %+v", got, err, want)
@@ -277,23 +278,23 @@ func TestShippedOrdersWithSettledAfterSalesCountAsClosed(t *testing.T) {
 
 func TestSellerAfterSaleCountMatchesTheOrdersInTheOpenList(t *testing.T) {
 	seed, reads := newReadSeed(t)
-	both := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusShipped})
+	both := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.returnRequest(both.id, "REQUESTED", nil)
 	seed.notReceived(both.id, "REPORTED")
-	reported := seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusShipped})
+	reported := seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.notReceived(reported.id, "REPORTED")
 	for _, status := range []string{"REJECTED", "WITHDRAWN", "LAPSED", "RECEIVED"} {
-		closed := seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusShipped})
+		closed := seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 		seed.returnRequest(closed.id, status, amount(10))
 	}
-	elsewhere := seed.order(orderSpec{buyer: 4, store: 20, payable: 100, status: StatusShipped})
+	elsewhere := seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(20), payable: 100, status: StatusShipped})
 	seed.returnRequest(elsewhere.id, "REQUESTED", nil)
 
-	counts, err := reads.SellerOrderStatusCounts(context.Background(), 10)
+	counts, err := reads.SellerOrderStatusCounts(context.Background(), idfixture.Store(10))
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := reads.StoreAfterSales(context.Background(), 10, true, nil, MaxAfterSalePageSize)
+	page, err := reads.StoreAfterSales(context.Background(), idfixture.Store(10), true, nil, MaxAfterSalePageSize)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,22 +309,22 @@ func TestSellerAfterSaleCountMatchesTheOrdersInTheOpenList(t *testing.T) {
 
 func TestStoreOrderStatsFollowTheDiscoveryDefinition(t *testing.T) {
 	seed, reads := newReadSeed(t)
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusPaid})
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
-	seed.order(orderSpec{buyer: 2, store: 10, payable: 100, status: StatusPendingPayment})
-	seed.order(orderSpec{buyer: 3, store: 10, payable: 100, status: StatusPaid, placedAgo: 31 * 24 * time.Hour})
-	lost := seed.order(orderSpec{buyer: 4, store: 10, payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusPaid})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 100, status: StatusPendingPayment})
+	seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(10), payable: 100, status: StatusPaid, placedAgo: 31 * 24 * time.Hour})
+	lost := seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.notReceived(lost.id, "APPROVED")
-	bySeller := seed.order(orderSpec{buyer: 5, store: 10, payable: 100, status: StatusCancelled})
+	bySeller := seed.order(orderSpec{buyer: idfixture.Buyer(5), store: idfixture.Store(10), payable: 100, status: StatusCancelled})
 	seed.cancellation(bySeller.id, "SELLER")
-	byBuyer := seed.order(orderSpec{buyer: 6, store: 10, payable: 100, status: StatusCancelled})
+	byBuyer := seed.order(orderSpec{buyer: idfixture.Buyer(6), store: idfixture.Store(10), payable: 100, status: StatusCancelled})
 	seed.cancellation(byBuyer.id, "BUYER")
-	seed.order(orderSpec{buyer: 7, store: 20, payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: idfixture.Buyer(7), store: idfixture.Store(20), payable: 100, status: StatusShipped})
 
 	got, err := reads.StoreOrderStats(context.Background(), 30)
 	want := []StoreOrderStats{
-		{StoreID: 10, DistinctBuyers: 1, QualifyingOrders: 2, SellerCancelledOrders: 1},
-		{StoreID: 20, DistinctBuyers: 1, QualifyingOrders: 1},
+		{StoreID: idfixture.Store(10), DistinctBuyers: 1, QualifyingOrders: 2, SellerCancelledOrders: 1},
+		{StoreID: idfixture.Store(20), DistinctBuyers: 1, QualifyingOrders: 1},
 	}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("StoreOrderStats = %+v, %v, want %+v", got, err, want)
@@ -333,26 +334,26 @@ func TestStoreOrderStatsFollowTheDiscoveryDefinition(t *testing.T) {
 func TestBuyerSpendingCountsCompletedOrdersThatWereNotFullyRefunded(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	first := seed.order(orderSpec{buyer: 1, store: 10, payable: 100, discount: 5, status: StatusCompleted})
-	partly := seed.order(orderSpec{buyer: 1, store: 10, payable: 300, status: StatusCompleted})
+	first := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, discount: 5, status: StatusCompleted})
+	partly := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 300, status: StatusCompleted})
 	seed.returnRequest(partly.id, "RECEIVED", amount(50))
-	full := seed.order(orderSpec{buyer: 1, store: 10, payable: 400, status: StatusCompleted})
+	full := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 400, status: StatusCompleted})
 	seed.returnRequest(full.id, "RECEIVED", amount(400))
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 500, status: StatusShipped})
-	seed.order(orderSpec{buyer: 1, store: 20, payable: 700, status: StatusCompleted})
-	seed.order(orderSpec{buyer: 2, store: 10, payable: 900, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 500, status: StatusShipped})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(20), payable: 700, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(10), payable: 900, status: StatusCompleted})
 
-	summary, err := reads.BuyerMerchantSummary(ctx, 1)
-	want := []MerchantSummary{{StoreID: 20, Spent: 700}, {StoreID: 10, Spent: 400, Refunded: 50}}
+	summary, err := reads.BuyerMerchantSummary(ctx, idfixture.Buyer(1))
+	want := []MerchantSummary{{StoreID: idfixture.Store(20), Spent: 700}, {StoreID: idfixture.Store(10), Spent: 400, Refunded: 50}}
 	if err != nil || !slices.Equal(summary, want) {
 		t.Fatalf("BuyerMerchantSummary = %+v, %v, want %+v", summary, err, want)
 	}
 
-	newest, err := reads.BuyerOrdersForSeller(ctx, 1, 10, nil, 1)
+	newest, err := reads.BuyerOrdersForSeller(ctx, idfixture.Buyer(1), idfixture.Store(10), nil, 1)
 	if err != nil || newest.Next == nil {
 		t.Fatalf("first page = %+v, %v", newest, err)
 	}
-	page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, newest.Next, 1)
+	page, err := reads.BuyerOrdersForSeller(ctx, idfixture.Buyer(1), idfixture.Store(10), newest.Next, 1)
 	if err != nil || page.Next != nil || len(page.Records) != 1 {
 		t.Fatalf("BuyerOrdersForSeller = %+v, %v", page, err)
 	}
@@ -366,14 +367,14 @@ func TestBuyerOrdersForSellerPagesStayStableWhileNewOrdersArrive(t *testing.T) {
 	ctx := context.Background()
 	var want []string
 	for _, ago := range []time.Duration{time.Hour, 2 * time.Hour, 2 * time.Hour, 3 * time.Hour, 4 * time.Hour} {
-		want = append(want, seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: ago}).no)
+		want = append(want, seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted, placedAgo: ago}).no)
 	}
 	want[1], want[2] = want[2], want[1]
 
 	var got []string
 	var after *OrderCursor
 	for range len(want) + 1 {
-		page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, after, 2)
+		page, err := reads.BuyerOrdersForSeller(ctx, idfixture.Buyer(1), idfixture.Store(10), after, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -383,7 +384,7 @@ func TestBuyerOrdersForSellerPagesStayStableWhileNewOrdersArrive(t *testing.T) {
 		if after = page.Next; after == nil {
 			break
 		}
-		seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: time.Minute})
+		seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted, placedAgo: time.Minute})
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("pages = %v, want %v", got, want)
@@ -393,11 +394,11 @@ func TestBuyerOrdersForSellerPagesStayStableWhileNewOrdersArrive(t *testing.T) {
 func TestOrderReviewAndBuyerReads(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	done := seed.order(orderSpec{buyer: 1, store: 10, payable: 120, status: StatusCompleted})
+	done := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 120, status: StatusCompleted})
 	product := uuid.NewV7()
 	itemID := seed.item(done.id, product)
 	review, err := reads.OrderForReview(ctx, done.no)
-	if err != nil || review.BuyerID != 1 || review.Status != StatusCompleted || review.CompletedAt.IsZero() || len(review.Items) != 1 {
+	if err != nil || review.BuyerID != idfixture.Buyer(1) || review.Status != StatusCompleted || review.CompletedAt.IsZero() || len(review.Items) != 1 {
 		t.Fatalf("OrderForReview = %+v, %v", review, err)
 	}
 	if it := review.Items[0]; it.OrderItemID != itemID || it.ProductID == nil || *it.ProductID != product || it.Price != 120 || it.SkuName != "一箱" {
@@ -412,15 +413,15 @@ func TestOrderReviewAndBuyerReads(t *testing.T) {
 func TestStoresWithSpendingListsEveryStoreOfTheBuyerOnce(t *testing.T) {
 	seed, reads := newReadSeed(t)
 	ctx := context.Background()
-	seed.order(orderSpec{buyer: 1, store: 20, payable: 100, status: StatusCompleted})
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
-	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
-	refunded := seed.order(orderSpec{buyer: 1, store: 30, payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(20), payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(10), payable: 100, status: StatusCompleted})
+	refunded := seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(30), payable: 100, status: StatusCompleted})
 	seed.returnRequest(refunded.id, "RECEIVED", amount(100))
-	seed.order(orderSpec{buyer: 1, store: 40, payable: 100, status: StatusShipped})
-	seed.order(orderSpec{buyer: 2, store: 50, payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: idfixture.Buyer(1), store: idfixture.Store(40), payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: idfixture.Buyer(2), store: idfixture.Store(50), payable: 100, status: StatusCompleted})
 
-	got, err := reads.StoresWithSpending(ctx, 1)
+	got, err := reads.StoresWithSpending(ctx, idfixture.Buyer(1))
 
 	if err != nil || !slices.Equal(got, []int64{10, 20}) {
 		t.Fatalf("StoresWithSpending = %v, %v，預期 [10 20]", got, err)

@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -68,13 +69,13 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 			return err
 		}
 		if _, err := service.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-			ID: snapshotID, CaptureID: uuid.NewV7(), ProductID: productID, StoreID: 701,
+			ID: snapshotID, CaptureID: uuid.NewV7(), ProductID: productID, StoreID: idfixture.Store(701),
 			CapturedAt: at, ContentVersion: 1, Content: content, ContentSha256: digest[:], CreatedAt: at,
 		}); err != nil {
 			return err
 		}
 		in := contentaction.SampleRegistration{
-			MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 701, AccountID: 702,
+			MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: idfixture.Store(701), AccountID: idfixture.Account(702),
 			PrimaryCategory: policy.IPInfringement, OccurredAt: at,
 			Content:  contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
 			Snapshot: contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID},

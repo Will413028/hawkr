@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type grantRow struct{ granted []string }
@@ -56,7 +57,7 @@ var heldForShipping = []model.Capability{model.CapabilityOrdersRead, model.Capab
 func effectiveFor(t *testing.T, roles *roleSource, granted ...string) ([]model.Capability, error) {
 	t.Helper()
 	m := New(Deps{Logger: slog.New(slog.DiscardHandler), RoleAllows: roles.allow})
-	return m.effectiveCapabilities(t.Context(), store.New(grantDB{granted}), 42, 5, heldForShipping, time.Now())
+	return m.effectiveCapabilities(t.Context(), store.New(grantDB{granted}), idfixture.Admin(42), idfixture.Store(5), heldForShipping, time.Now())
 }
 
 func TestFulfilmentNeedsBothTheStoreGrantAndTheAdminRole(t *testing.T) {
@@ -102,7 +103,7 @@ func TestCancellationNeedsBothTheStoreGrantAndTheAdminRole(t *testing.T) {
 	held := []model.Capability{model.CapabilityOrdersRead, model.CapabilityOrdersRefund}
 	effective := func(roles *roleSource, granted ...string) []model.Capability {
 		m := New(Deps{Logger: slog.New(slog.DiscardHandler), RoleAllows: roles.allow})
-		got, err := m.effectiveCapabilities(t.Context(), store.New(grantDB{granted}), 42, 5, held, time.Now())
+		got, err := m.effectiveCapabilities(t.Context(), store.New(grantDB{granted}), idfixture.Admin(42), idfixture.Store(5), held, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

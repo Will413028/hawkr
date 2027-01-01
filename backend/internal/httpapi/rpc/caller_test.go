@@ -15,13 +15,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type callerBuyers struct{ accounts []int64 }
 
 func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
 	b.accounts = append(b.accounts, accountID)
-	return accountID + 100, nil
+	return accountID + idfixture.Account(100), nil
 }
 
 type callerStores struct {
@@ -32,12 +33,12 @@ type callerStores struct {
 
 func (s *callerStores) CurrentStore(_ context.Context, accountID int64) (seller.Store, error) {
 	s.looked++
-	return seller.Store{StoreID: accountID + 200}, s.err
+	return seller.Store{StoreID: accountID + idfixture.Account(200)}, s.err
 }
 
 func (s *callerStores) ActingStore(_ context.Context, accountID int64, c seller.Capability) (seller.Store, error) {
 	s.acted = append(s.acted, c)
-	return seller.Store{StoreID: accountID + 300}, s.err
+	return seller.Store{StoreID: accountID + idfixture.Account(300)}, s.err
 }
 
 func declaredCtx(access Access) context.Context {
@@ -113,7 +114,7 @@ func TestCallerChecksTheCapabilityOnlyWhereTheDeclarationSaysSo(t *testing.T) {
 	} {
 		stores := &callerStores{}
 		ctx := declaredCtx(Access{Identities: CallerStore, Seller: c.access})
-		if _, err := NewCaller(&callerBuyers{}, stores).StoreOf(ctx, 1); err != nil {
+		if _, err := NewCaller(&callerBuyers{}, stores).StoreOf(ctx, idfixture.Account(1)); err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
 		if len(stores.acted) != c.acted || stores.looked != 1-c.acted {
@@ -126,14 +127,14 @@ func TestCallerResolvesTheGivenAccount(t *testing.T) {
 	stores := &callerStores{}
 	c := NewCaller(&callerBuyers{}, stores)
 	ctx := declaredCtx(Access{Identities: CallerBuyer | CallerStore, Seller: Exempt("x")})
-	if id, err := c.BuyerOf(ctx, 1); err != nil || id != 101 {
+	if id, err := c.BuyerOf(ctx, idfixture.Account(1)); err != nil || id != 101 {
 		t.Errorf("BuyerOf = %d %v", id, err)
 	}
-	if st, err := c.StoreOf(ctx, 1); err != nil || st.StoreID != 201 || len(stores.acted) != 0 {
+	if st, err := c.StoreOf(ctx, idfixture.Account(1)); err != nil || st.StoreID != idfixture.Store(201) || len(stores.acted) != 0 {
 		t.Errorf("StoreOf = %+v %v %v", st, err, stores.acted)
 	}
 	acting := declaredCtx(Access{Identities: CallerStore, Seller: AtResolver(seller.CapMarketing)})
-	if st, err := c.Store(acting); err != nil || st.StoreID != 309 || len(stores.acted) != 1 || stores.acted[0] != seller.CapMarketing {
+	if st, err := c.Store(acting); err != nil || st.StoreID != idfixture.Store(309) || len(stores.acted) != 1 || stores.acted[0] != seller.CapMarketing {
 		t.Errorf("宣告了能力的 Store = %+v %v %v", st, err, stores.acted)
 	}
 }

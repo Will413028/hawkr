@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/deliver"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/reach"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestResendDoesNotKeepHasMoreFromTheFailedAttempt(t *testing.T) {
@@ -17,7 +18,7 @@ func TestResendDoesNotKeepHasMoreFromTheFailedAttempt(t *testing.T) {
 	svc := f.reachService()
 	intent := f.seedIntent(t, "buyer_measure_issued", reachClock.Add(-6*time.Hour))
 	for account := range int64(3) {
-		f.seedDelivery(t, intent, account+1, "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, reachClock.Add(-3*time.Hour))
+		f.seedDelivery(t, intent, account+idfixture.Account(1), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, reachClock.Add(-3*time.Hour))
 	}
 	testdb.BetweenAttempts(t, f.db, "adminaudit.records", "40001", func() {
 		f.mustExec(t, `UPDATE notification.deliveries SET status = 'SENT', failure_reason = NULL, sent_at = updated_at WHERE account_id > 1`)

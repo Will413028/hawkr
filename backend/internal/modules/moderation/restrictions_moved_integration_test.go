@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -57,7 +58,7 @@ func TestRestrictionTimesFollowTheMeasureThroughEveryWrite(t *testing.T) {
 	f.afterCreation(open)
 	shorter := f.now.Add(24 * time.Hour)
 	cur := f.measureOf(t, m.ID)
-	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: 7, ExpectedVersion: cur.Version, ChangeEndsAt: true, EndsAt: &shorter})
+	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: cur.Version, ChangeEndsAt: true, EndsAt: &shorter})
 	must(t, err)
 	check("改期")
 	f.endRisk(t, f.measureOf(t, open.ID))

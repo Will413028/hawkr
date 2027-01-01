@@ -34,12 +34,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
 	goodSessionRef = "0196a2b0-0000-7000-8000-000000000009"
-	sessionStore   = int64(5)
-	sessionAdmin   = int64(31)
+)
+
+var (
+	sessionStore = idfixture.Store(5)
+	sessionAdmin = idfixture.Admin(31)
 )
 
 var sessionID = uuid.MustParse(goodSessionRef)
@@ -281,7 +285,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	path, handler := catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), rpc.NewAccessInterceptor(testAccess), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	srv := httptest.NewServer(asAdmin(mux, 31))
+	srv := httptest.NewServer(asAdmin(mux, idfixture.Admin(31)))
 	t.Cleanup(srv.Close)
 	return &delegatedRig{sessions: sessions, runner: runner, idem: idem, m: m, client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
 }

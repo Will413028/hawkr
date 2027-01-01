@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -255,7 +256,7 @@ func (w *holdWorld) resolve(id uuid.UUID, decision moderation.MatchReviewDecisio
 	var version int64
 	w.must(w.d.Pool().QueryRow(context.Background(), `SELECT id, version FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version))
 	in := moderation.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
 	}
 	if decision == moderation.MatchReviewRelease {
 		in.Correction = moderation.CorrectionInput{Reason: moderation.CorrectionNoViolation}
@@ -672,7 +673,7 @@ func (w *holdWorld) freezePost(id uuid.UUID) contentkind.EvidenceSnapshotRef {
 func (w *holdWorld) takedownPostWithEvidence(id uuid.UUID, evidence contentkind.EvidenceSnapshotRef) moderation.Measure {
 	w.t.Helper()
 	out, err := moderationOf(w.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: w.storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: w.storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: withImages(moderationOf(w.m), []moderation.TakedownContent{{ContentRef: w.ref(id), EvidenceRef: &evidence}})},
 	})

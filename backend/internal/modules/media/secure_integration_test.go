@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func kek(id string, seed byte) string {
@@ -1272,11 +1273,11 @@ func TestCollectGarbage_RemovesTheSecureChunkRowsOfAnExpiredSession(t *testing.T
 
 func TestSecureUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
 	f := setup(t)
-	admin := media.Uploader{ID: 41, Admin: true, Store: 5}
+	admin := media.Uploader{ID: 41, Admin: true, Store: idfixture.Store(5)}
 	data := pdfOf(100)[:100]
 	b := beginSecure(t, f, admin, len(data))
 	for name, who := range map[string]media.Uploader{
-		"other-store": {ID: 41, Admin: true, Store: 6},
+		"other-store": {ID: 41, Admin: true, Store: idfixture.Store(6)},
 		"no-store":    {ID: 41, Admin: true},
 	} {
 		if _, err := putChunk(f, who, b.Token, 0, data); apperr.KindOf(err) != apperr.KindNotFound {
@@ -1287,7 +1288,7 @@ func TestSecureUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
 		t.Fatalf("同一家店續傳：%v", err)
 	}
 	for name, who := range map[string]media.Uploader{
-		"other-store": {ID: 41, Admin: true, Store: 6},
+		"other-store": {ID: 41, Admin: true, Store: idfixture.Store(6)},
 		"no-store":    {ID: 41, Admin: true},
 	} {
 		if _, err := confirmInTxAs(f, who, b.Token, media.VisibilitySecure); err == nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) direct() turn.Direct {
@@ -347,11 +348,11 @@ func TestAnswerAndRewindOfSomeoneElsesRequestAreNotFound(t *testing.T) {
 	f := newFixture(t)
 	rev := f.seed("臺北市", "REQUIREMENT_READY")
 	_, err := f.direct().Answer(context.Background(), turn.AnswerSlotInput{
-		BuyerID: buyer + 1, RequestID: f.request, Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: buyer + idfixture.Buyer(1), RequestID: f.request, Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 	_, err = f.direct().Rewind(context.Background(), turn.RewindInput{
-		BuyerID: buyer + 1, RequestID: f.request, Slot: slots.DeliveryAddress, ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: buyer + idfixture.Buyer(1), RequestID: f.request, Slot: slots.DeliveryAddress, ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 	_, err = f.direct().Answer(context.Background(), turn.AnswerSlotInput{

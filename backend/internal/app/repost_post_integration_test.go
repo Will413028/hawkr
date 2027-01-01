@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type repostPosts struct {
@@ -132,7 +133,7 @@ func (r *repostPosts) release(id uuid.UUID) {
 		r.t.Fatal(err)
 	}
 	if _, err := moderationOf(r.m).ResolveMatchReview(context.Background(), moderation.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewRelease, Correction: moderation.CorrectionInput{Reason: moderation.CorrectionNoViolation},
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewRelease, Correction: moderation.CorrectionInput{Reason: moderation.CorrectionNoViolation},
 	}); err != nil {
 		r.t.Fatal(err)
 	}
@@ -160,7 +161,7 @@ func (r *repostPosts) freeze(id uuid.UUID) contentkind.EvidenceSnapshotRef {
 func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence contentkind.EvidenceSnapshotRef) moderation.Measure {
 	r.t.Helper()
 	out, err := moderationOf(r.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: withImages(moderationOf(r.m), []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence}})},
 	})
@@ -372,7 +373,7 @@ func TestLiftingAPostTakedownThatCascadesAProductKeepsTheLockOrderOnRematch(t *t
 		t.Fatal(err)
 	}
 	if _, err := sanctions.ResolveMatchReview(ctx, chosenConfirmation(t, r.m.Social, r.m.Catalog, sanctions, moderation.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewConfirm, Category: policy.Fraud,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewConfirm, Category: policy.Fraud,
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +383,7 @@ func TestLiftingAPostTakedownThatCascadesAProductKeepsTheLockOrderOnRematch(t *t
 	}
 	product := r.product(r.accountID, r.storeID)
 	cascaded, err := sanctions.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 7, StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
+		AdminID: idfixture.Admin(7), StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, Statement: "商品下架", Note: "內部紀錄",
 		Violation: &moderation.ViolationBasis{CitedFindingIDs: []uuid.UUID{findingID}},
 		Takedown:  &moderation.ContentTakedown{Contents: withImages(sanctions, []moderation.TakedownContent{{ContentRef: product}})},
 	})
@@ -402,7 +403,7 @@ func TestLiftingAPostTakedownThatCascadesAProductKeepsTheLockOrderOnRematch(t *t
 		correction.SeenSampleIDs = append(correction.SeenSampleIDs, sample.SampleID)
 	}
 	if _, err := sanctions.RevokeMeasure(ctx, moderation.RevokeMeasureInput{Action: "test",
-		MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection, RevokeFindings: true, Correction: correction,
+		MeasureID: measureID, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: moderation.RevokeAdminCorrection, RevokeFindings: true, Correction: correction,
 	}); err != nil {
 		t.Fatal(err)
 	}

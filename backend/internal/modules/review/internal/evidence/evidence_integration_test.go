@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -133,7 +134,7 @@ func TestPurgeUnheldOfAuthorKeepsOtherAuthorsAndHeldSnapshots(t *testing.T) {
 	w := newWorld(t)
 	mine, theirs, heldMine := w.insert(7), w.insert(8), w.insert(7)
 	w.held(heldMine)
-	n, err := w.service.PurgeUnheldOfAuthor(context.Background(), 7)
+	n, err := w.service.PurgeUnheldOfAuthor(context.Background(), idfixture.Buyer(7))
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
@@ -187,7 +188,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	var target evidence.Target
 	lock := func(ctx context.Context) error {
 		var err error
-		target, err = w.service.LockTarget(ctx, evidence.ReportInput{AccountID: 1001, CapturedAt: now, Ref: evidence.Ref{Kind: "REVIEW", ID: reviewID}})
+		target, err = w.service.LockTarget(ctx, evidence.ReportInput{AccountID: idfixture.Account(1001), CapturedAt: now, Ref: evidence.Ref{Kind: "REVIEW", ID: reviewID}})
 		return err
 	}
 	if err := w.d.InTx(ctx, lock); err != nil {

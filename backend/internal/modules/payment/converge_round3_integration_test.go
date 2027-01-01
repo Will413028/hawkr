@@ -11,6 +11,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var errCachedRefusal = fmt.Errorf("%w：balance_insufficient", ErrChargeRetryableRefusal)
@@ -19,9 +20,9 @@ func TestARetryableRefusalOnAResendOfAnUnknownCreateKeepsTheKey(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("R1-C", 11, 7, 100)
+	f.order("R1-C", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreateAfterCreate(errLost)
-	p := f.create(t, 11, "R1-C")
+	p := f.create(t, idfixture.Buyer(11), "R1-C")
 	key := f.keyOf(t, "R1-C")
 	f.fake.FailCreate(errCachedRefusal)
 	if err := f.module.CreatePaymentIntent(ctx, p.ID, false); !errors.Is(err, ErrChargeRetryableRefusal) {
@@ -41,9 +42,9 @@ func TestResolvingAPaymentAnomalyAsSucceededRequiresTheProviderToConfirmTheEvide
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("R3-P", 11, 7, 100)
+	f.order("R3-P", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreateAfterCreate(errLost)
-	p := f.create(t, 11, "R3-P")
+	p := f.create(t, idfixture.Buyer(11), "R3-P")
 	own := f.fake.IntentFor("R3-P")[0]
 	must(t, f.fake.SetAmount(own, 1))
 	f.pastResendWindow()
@@ -51,8 +52,8 @@ func TestResolvingAPaymentAnomalyAsSucceededRequiresTheProviderToConfirmTheEvide
 	if f.statusOf(t, "R3-P") != PaymentAnomaly {
 		t.Fatalf("狀態=%s", f.statusOf(t, "R3-P"))
 	}
-	f.order("R3-other", 12, 7, 100)
-	f.create(t, 12, "R3-other")
+	f.order("R3-other", idfixture.Buyer(12), idfixture.Store(7), 100)
+	f.create(t, idfixture.Buyer(12), "R3-other")
 	other := f.fake.IntentFor("R3-other")[0]
 	must(t, f.fake.SetAmount(own, 100))
 	if err := f.module.ResolveAnomaly(ctx, f.admin(), AnomalyPayment, p.ID, AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", other); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -76,9 +77,9 @@ func TestAnAnomalousPaymentThatReceivesASnapshotWithAnExternalIDLogsAnError(t *t
 	t.Parallel()
 	f := setupCharge(t)
 	ctx := context.Background()
-	f.order("R4", 11, 7, 100)
+	f.order("R4", idfixture.Buyer(11), idfixture.Store(7), 100)
 	f.fake.FailCreateAfterCreate(errLost)
-	p := f.create(t, 11, "R4")
+	p := f.create(t, idfixture.Buyer(11), "R4")
 	ext := f.fake.IntentFor("R4")[0]
 	must(t, f.fake.SetAmount(ext, 1))
 	f.pastResendWindow()

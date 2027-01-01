@@ -37,6 +37,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -254,7 +255,7 @@ func TestReaderReadsTheSameStoreAsTheModuleWithOnlyTheDatabase(t *testing.T) {
 	if got.StoreID != want.StoreID || got.AccountID != want.AccountID || got.Status != want.Status || got.Suspended() != want.Suspended() {
 		t.Fatalf("Reader.Store = %+v，want %+v", got, want)
 	}
-	if _, err := r.Store(context.Background(), s.StoreID+1000); err == nil {
+	if _, err := r.Store(context.Background(), s.StoreID+idfixture.Store(1000)); err == nil {
 		t.Fatal("不存在的店家應回錯誤")
 	}
 }

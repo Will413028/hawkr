@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type listWorld struct {
@@ -31,7 +32,7 @@ func (f *fixture) listWorld(t *testing.T) listWorld {
 	f.advance(time.Minute)
 	lw.commentOpen = f.submit(t, reporter, commentTarget(w.comment), policy.Spam).Case
 	must(t, errOf(f.module.DecideCase(context.Background(), f.chosen(DecideInput{
-		CaseID: lw.postClosed.ID, Version: lw.postClosed.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
+		CaseID: lw.postClosed.ID, Version: lw.postClosed.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation,
 	}))))
 	return lw
 }
@@ -176,7 +177,7 @@ func TestDecideWritesTheAdminAuditRecordInTheSameTransaction(t *testing.T) {
 	if n := f.count(t, audit, c.ID.String()); n != 1 {
 		t.Fatalf("結案要留一筆紀錄：%d", n)
 	}
-	if _, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9}, Decision: DecisionNoViolation})); kindOf(err) != apperr.KindInternal {
+	if _, err := f.module.DecideCase(context.Background(), f.chosen(DecideInput{CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9)}, Decision: DecisionNoViolation})); kindOf(err) != apperr.KindInternal {
 		t.Fatalf("沒有 Actor.Action 是接線錯誤（internal）：err = %v", err)
 	}
 }

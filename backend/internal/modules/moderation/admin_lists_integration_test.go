@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -240,7 +241,7 @@ func TestAdminReadsBuyerMeasuresAndTheirNotes(t *testing.T) {
 		must(t, err)
 		var out []uuid.UUID
 		for _, m := range page.Items {
-			if m.BuyerID != buyerID || m.StoreID != 0 || len(m.Findings) != 1 {
+			if m.BuyerID != buyerID || m.StoreID != idfixture.Store(0) || len(m.Findings) != 1 {
 				t.Fatalf("措施 = %+v", m)
 			}
 			out = append(out, m.ID)
@@ -260,7 +261,7 @@ func TestAdminReadsBuyerMeasuresAndTheirNotes(t *testing.T) {
 	if got := ids(new(StateEnded)); !sameIDSet(got, []uuid.UUID{restriction.ID}) {
 		t.Fatalf("已結束 = %v", got)
 	}
-	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: warning.ID, AdminID: 3, Action: "/test/CreateMeasureNote", Body: "買家措施的註記"})
+	_, err := f.module.CreateMeasureNote(ctx, CreateMeasureNoteInput{MeasureID: warning.ID, AdminID: idfixture.Admin(3), Action: "/test/CreateMeasureNote", Body: "買家措施的註記"})
 	must(t, err)
 	notes, err := f.module.MeasureNotes(ctx, MeasureNoteListInput{MeasureID: warning.ID})
 	must(t, err)
@@ -288,7 +289,7 @@ func TestCreatableMeasureKindsFollowTheCaseSubject(t *testing.T) {
 	if !slices.Equal(got, []MeasureKind{MeasureWarning, MeasureSuspension, MeasureContentTakedown, MeasureTermination}) {
 		t.Fatalf("店家案件 = %v", got)
 	}
-	if _, err := f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: buyerCase.ID, Version: buyerCase.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation})); err != nil {
+	if _, err := f.module.DecideCase(ctx, f.chosen(DecideInput{CaseID: buyerCase.ID, Version: buyerCase.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"}, Decision: DecisionNoViolation})); err != nil {
 		t.Fatal(err)
 	}
 	got, err = f.module.CreatableMeasureKinds(ctx, f.caseDetail(t, buyerCase.ID).Case)
@@ -306,7 +307,7 @@ func TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	buyerCase := f.caseDetail(t, f.submit(t, reporter, commentTarget(w.comment), policy.Spam).Report.CaseID).Case
 	storeCase := f.caseDetail(t, f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam).Report.CaseID).Case
-	if storeCase.SubjectBuyerID != 0 {
+	if storeCase.SubjectBuyerID != idfixture.Buyer(0) {
 		t.Fatalf("店家案件沒有買家對象 = %+v", storeCase)
 	}
 	got, err := f.module.LiveBuyerAccountID(ctx, buyerCase.SubjectBuyerID)
@@ -320,5 +321,43 @@ func TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives(t *testing.T) {
 	must(t, err)
 	if got != 0 {
 		t.Fatalf("已刪除的帳號 = %d", got)
+	}
+}
+
+func TestEnforcedBuyersAreOrderedByTheLatestRestrictionStartNotByID(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	smallerID, _ := f.newBuyer(t)
+	largerID, _ := f.newBuyer(t)
+	forever := BuyerMeasurePeriod{UntilLifted: true}
+	f.buyerMeasure(t, largerID, BuyerRestriction, forever)
+	f.advance(time.Hour)
+	f.buyerMeasure(t, smallerID, BuyerRestriction, forever)
+	list := func(filter EnforcedBuyerFilter) []int64 {
+		var out []int64
+		var after *EnforcedBuyerCursor
+		for {
+			page, err := f.module.EnforcedBuyers(ctx, filter, after, 1)
+			must(t, err)
+			for _, b := range page.Items {
+				out = append(out, b.BuyerID)
+			}
+			if page.Next == nil {
+				return out
+			}
+			after = page.Next
+		}
+	}
+	if got := list(EnforcedBuyerFilter{}); !slices.Equal(got, []int64{smallerID, largerID}) {
+		t.Fatalf("最近被限制的在前：%v", got)
+	}
+	f.advance(time.Hour)
+	f.buyerMeasure(t, largerID, AccountSuspension, forever)
+	if got := list(EnforcedBuyerFilter{}); !slices.Equal(got, []int64{largerID, smallerID}) {
+		t.Fatalf("新增措施把買家移到最前面：%v", got)
+	}
+	if got := list(EnforcedBuyerFilter{Kinds: []BuyerMeasureKind{BuyerRestriction}}); !slices.Equal(got, []int64{largerID, smallerID}) {
+		t.Fatalf("排序看全部生效中的措施，kinds 只決定列誰：%v", got)
 	}
 }

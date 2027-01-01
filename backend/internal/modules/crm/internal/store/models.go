@@ -103,4 +103,5 @@ type SellerPubStoreStanding struct {
 	StoreName   *string
 	Closed      bool
 	PiiPurgedAt *time.Time
+	CreatedAt   time.Time
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
@@ -94,7 +95,7 @@ func TestContentLoadResolvesStoreCodesInOneCall(t *testing.T) {
 		raw, _ := json.Marshal(CommentCreatedParams{StoreID: store, Actor: exampleBuyerParty})
 		return raw
 	}
-	ld, errs, err := e.Load(context.Background(), src, []json.RawMessage{mk(7), mk(8), mk(7)})
+	ld, errs, err := e.Load(context.Background(), src, []json.RawMessage{mk(idfixture.Store(7)), mk(idfixture.Store(8)), mk(idfixture.Store(7))})
 	if err != nil || errs[0] != nil || src.calls != 1 {
 		t.Fatalf("Load = %+v %v（%v），呼叫 %d 次", ld, errs, err, src.calls)
 	}
@@ -110,7 +111,7 @@ func TestDeepLinkGetsTheLocalePrefixCentrally(t *testing.T) {
 	e := Define(Definition[linkParams]{
 		Name: "link_probe", Audiences: []model.Audience{model.AudienceBuyer}, Category: model.CategoryAccount, Presentation: model.PresentationAccount,
 		Channels: []model.Channel{model.ChannelInbox}, IdempotencySource: "t", IdempotencyKey: func(p linkParams) string { return p.Link },
-		OccurredAt: func(linkParams) time.Time { return exampleAt }, Recipient: func(linkParams) Recipient { return Recipient{AccountID: 1} },
+		OccurredAt: func(linkParams) time.Time { return exampleAt }, Recipient: func(linkParams) Recipient { return Recipient{AccountID: idfixture.Account(1)} },
 		Text: func(l uitext.Locale, _ linkParams) (Content, error) {
 			return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 		},
@@ -146,7 +147,7 @@ func TestContentLoadDropsInvalidStoreIDsBeforeTheLookup(t *testing.T) {
 		raw, _ := json.Marshal(CommentCreatedParams{StoreID: store, Actor: exampleBuyerParty})
 		return raw
 	}
-	ld, _, err := e.Load(context.Background(), src, []json.RawMessage{mk(0), mk(7), mk(-3)})
+	ld, _, err := e.Load(context.Background(), src, []json.RawMessage{mk(idfixture.Store(0)), mk(idfixture.Store(7)), mk(-3)})
 	if err != nil {
 		t.Fatal(err)
 	}

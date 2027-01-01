@@ -38,6 +38,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/catalogfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -125,7 +126,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	calendar := bizcalendar.New(d, audit)
 	for _, y := range years {
 		ctx := context.Background()
-		if _, err := calendar.Import(ctx, adminaudit.Actor{AdminID: 1, Action: "seed"}, y, yearCSV(y)); err != nil {
+		if _, err := calendar.Import(ctx, adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "seed"}, y, yearCSV(y)); err != nil {
 			t.Fatal(err)
 		}
 	}

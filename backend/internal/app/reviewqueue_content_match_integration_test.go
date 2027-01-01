@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -25,13 +26,13 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 	reviewQueueMust(t, err)
 	module := moderationAt(t, d, func() time.Time { return reviewQueueBase })
 	root, err := module.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "內容違規", Note: "root",
+		AdminID: idfixture.Admin(1), StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "內容違規", Note: "root",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: "SPAM", Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	reviewQueueMust(t, err)
 	confirmedRoot, err := module.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "另一則內容違規", Note: "confirmed",
+		AdminID: idfixture.Admin(1), StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "另一則內容違規", Note: "confirmed",
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: "SPAM", Severity: moderation.SeverityLow}},
 		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
@@ -51,7 +52,7 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 			measureID = confirmedRoot.Measure.ID
 		}
 		if statuses[i] == "CONFIRMED" || statuses[i] == "RELEASED" {
-			adminID, closedAt = int64(1), now
+			adminID, closedAt = idfixture.Admin(1), now
 		}
 		if statuses[i] == "VOIDED" {
 			systemCause, closedAt = "CONTENT_MATCH", now

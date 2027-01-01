@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -47,7 +48,7 @@ func fixtureCSV(t *testing.T, name string) string {
 	return string(b)
 }
 
-var admin = adminaudit.Actor{AdminID: 7, Action: "/hawkr.admin.bizcalendar.v1alpha1.BizCalendarAdminService/ImportHolidayCalendar"}
+var admin = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.bizcalendar.v1alpha1.BizCalendarAdminService/ImportHolidayCalendar"}
 
 func (f *fixture) count(t *testing.T) int {
 	t.Helper()
@@ -80,7 +81,7 @@ func TestImportWritesTheWholeYearAndAnAuditRecord(t *testing.T) {
 		t.Errorf("2026-01-02 business=%v ok=%v", b, ok)
 	}
 	recs, err := f.audit.List(ctx, adminaudit.Filter{TargetType: bizcalendar.AuditTargetType})
-	if err != nil || len(recs) != 1 || recs[0].TargetID != "2026" || recs[0].AdminID != 7 || recs[0].Action != admin.Action {
+	if err != nil || len(recs) != 1 || recs[0].TargetID != "2026" || recs[0].AdminID != idfixture.Admin(7) || recs[0].Action != admin.Action {
 		t.Fatalf("紀錄 = %+v err=%v", recs, err)
 	}
 }
@@ -161,7 +162,7 @@ func TestRejectedImportChangesNothing(t *testing.T) {
 func TestImportRollsBackWhenTheAuditRecordFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	_, err := f.store.Import(context.Background(), adminaudit.Actor{AdminID: 0, Action: admin.Action}, 2026, fixtureCSV(t, "115.csv"))
+	_, err := f.store.Import(context.Background(), adminaudit.Actor{AdminID: idfixture.Admin(0), Action: admin.Action}, 2026, fixtureCSV(t, "115.csv"))
 	if err == nil {
 		t.Fatal("要失敗")
 	}

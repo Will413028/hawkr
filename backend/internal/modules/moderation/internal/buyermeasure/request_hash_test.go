@@ -2,6 +2,7 @@ package buyermeasure
 
 import (
 	"bytes"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"testing"
 	"time"
 	"uuid"
@@ -10,9 +11,9 @@ import (
 func TestRequestHashCoversEveryRequestField(t *testing.T) {
 	endsAt := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
 	caseID := uuid.NewV7()
-	base := CreateInput{BuyerID: 1, Kind: Restriction, Category: "SPAM", Severity: "LOW", Statement: "理由"}
+	base := CreateInput{BuyerID: idfixture.Buyer(1), Kind: Restriction, Category: "SPAM", Severity: "LOW", Statement: "理由"}
 	for name, change := range map[string]func(*CreateInput){
-		"buyer":        func(in *CreateInput) { in.BuyerID = 2 },
+		"buyer":        func(in *CreateInput) { in.BuyerID = idfixture.Buyer(2) },
 		"kind":         func(in *CreateInput) { in.Kind = Suspension },
 		"category":     func(in *CreateInput) { in.Category = "FRAUD" },
 		"severity":     func(in *CreateInput) { in.Severity = "HIGH" },

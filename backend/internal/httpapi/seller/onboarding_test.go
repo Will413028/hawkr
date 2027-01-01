@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type onboardingModule struct {
@@ -170,7 +171,7 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	pay := &paymentModule{}
 	h := &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
-	if _, err := h.RefreshMyPaymentAccount(declared(accountContext(7), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"})); err != nil {
+	if _, err := h.RefreshMyPaymentAccount(declared(accountContext(idfixture.Account(7)), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"})); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(pay.syncedFor, []int64{11}) {
@@ -179,7 +180,7 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 
 	pay = &paymentModule{syncErr: apperr.DeveloperOnly(apperr.KindUnavailable, "payment provider unavailable")}
 	h = &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
-	_, err := h.RefreshMyPaymentAccount(declared(accountContext(7), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
+	_, err := h.RefreshMyPaymentAccount(declared(accountContext(idfixture.Account(7)), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || len(pay.syncedFor) != 1 {
 		t.Fatalf("重讀失敗要回 unavailable：err=%v，同步 %v", err, pay.syncedFor)
 	}
@@ -230,7 +231,7 @@ func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T
 func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	m := &onboardingAdminModule{store: storeWithGate(true, true)}
 	h := NewAdmin(m, nil, m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, slog.New(slog.DiscardHandler))
-	got, err := h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
+	got, err := h.GetStoreOnboarding(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +241,7 @@ func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 
 	m = &onboardingAdminModule{store: storeWithGate(false, false), kycErr: errors.New("壞了"), shippingFeeErr: errors.New("壞了")}
 	h = NewAdmin(m, nil, m, rpc.Images{}, nil, fakeLinks{}, slog.New(slog.DiscardHandler))
-	got, err = h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
+	got, err = h.GetStoreOnboarding(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatalf("讀取失敗讓方法失敗：%v", err)
 	}
@@ -257,7 +258,7 @@ func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 		t.Fatalf("review=%v shipping_fee=%v complete=%v", review, shippingFee, got.Msg.GetComplete())
 	}
 
-	_, err = h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "x"}))
+	_, err = h.GetStoreOnboarding(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "x"}))
 	wantInvalidArgument(t, err)
 }
 

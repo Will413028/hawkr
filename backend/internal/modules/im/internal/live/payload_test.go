@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"math"
 	"strings"
@@ -16,7 +17,7 @@ func TestEncodedPayloadFitsFarBelowTheNotifyLimit(t *testing.T) {
 		"message": Message(c, math.MaxInt64, math.MaxInt64, math.MaxInt64),
 		"visible": Visible(c, math.MaxInt64, math.MaxInt64, math.MaxInt64),
 		"read":    Read(c, math.MaxInt64, math.MaxInt64, math.MaxInt64, SideStore),
-		"batch":   ReadBatch(math.MaxInt64, 0),
+		"batch":   ReadBatch(math.MaxInt64, idfixture.Store(0)),
 	} {
 		if n := len(p.Encode()); n >= MaxPayloadBytes/10 {
 			t.Errorf("%s：payload %d bytes，預期遠小於 %d", name, n, MaxPayloadBytes)
@@ -27,7 +28,7 @@ func TestEncodedPayloadFitsFarBelowTheNotifyLimit(t *testing.T) {
 func TestPayloadRoundTrip(t *testing.T) {
 	t.Parallel()
 	c := uuid.NewV7()
-	for _, want := range []Payload{Message(c, 5, 9, 17), Visible(c, 5, 9, 3), Read(c, 5, 9, 4, SideBuyer), ReadBatch(0, 9)} {
+	for _, want := range []Payload{Message(c, idfixture.Buyer(5), idfixture.Store(9), 17), Visible(c, idfixture.Buyer(5), idfixture.Store(9), 3), Read(c, idfixture.Buyer(5), idfixture.Store(9), 4, SideBuyer), ReadBatch(idfixture.Buyer(0), idfixture.Store(9))} {
 		got, conv, err := Decode(want.Encode())
 		if err != nil {
 			t.Fatalf("%+v：%v", want, err)
@@ -65,7 +66,7 @@ func TestUnknownVersionBadJSONAndMissingFieldsAreDroppedAndCountedWithoutBreakin
 		}
 	}
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
-	sub, err := h.Subscribe(t.Context(), buyerParty(5), nil)
+	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,14 +76,14 @@ func TestUnknownVersionBadJSONAndMissingFieldsAreDroppedAndCountedWithoutBreakin
 	if got := h.Dropped(); got != int64(len(bad)) {
 		t.Fatalf("丟棄數 %d，預期 %d", got, len(bad))
 	}
-	h.dispatch(Message(uuid.NewV7(), 5, 9, 1).Encode())
+	h.dispatch(Message(uuid.NewV7(), idfixture.Buyer(5), idfixture.Store(9), 1).Encode())
 	sub.mu.Lock()
 	n := len(sub.pending)
 	sub.mu.Unlock()
 	if n != 1 {
 		t.Fatalf("丟棄之後 hub 還要能處理合法通知：pending %d", n)
 	}
-	if strings.Contains(Message(uuid.NewV7(), 5, 9, 1).Encode(), "content") {
+	if strings.Contains(Message(uuid.NewV7(), idfixture.Buyer(5), idfixture.Store(9), 1).Encode(), "content") {
 		t.Fatal("payload 不帶內容")
 	}
 }

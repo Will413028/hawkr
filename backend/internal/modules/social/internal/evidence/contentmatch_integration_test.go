@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -55,13 +56,13 @@ func TestPostImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	}
 	digest := sha256.Sum256(content)
 	in := contentaction.SampleRegistration{
-		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 703, AccountID: 704, PrimaryCategory: policy.IPInfringement, OccurredAt: at,
+		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: idfixture.Store(703), AccountID: idfixture.Account(704), PrimaryCategory: policy.IPInfringement, OccurredAt: at,
 		Content:  contentkind.ContentRef{Kind: contentkind.Post, ID: postID},
 		Snapshot: contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID},
 	}
 	if err := database.InTx(t.Context(), func(ctx context.Context) error {
 		if _, err := service.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-			ID: snapshotID, CaptureID: uuid.NewV7(), ContentKind: string(contentkind.Post), ContentID: postID, StoreID: 703,
+			ID: snapshotID, CaptureID: uuid.NewV7(), ContentKind: string(contentkind.Post), ContentID: postID, StoreID: idfixture.Store(703),
 			AuthorKind: "STORE", AuthorID: 703, CapturedAt: at, Content: content, ContentSha256: digest[:], CreatedAt: at,
 		}); err != nil {
 			return err

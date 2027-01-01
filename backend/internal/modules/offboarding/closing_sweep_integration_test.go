@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestReconcileClosesAClosingStoreOnlyOnceItsOrdersAreSettled(t *testing.T) {
@@ -96,7 +97,7 @@ func TestOneFailingStoreDoesNotStopTheOthers(t *testing.T) {
 }
 
 func (f *fixture) sweep(ctx context.Context) error {
-	stores, err := f.seller.ListClosingStores(ctx, 0, 100)
+	stores, err := f.seller.ListClosingStores(ctx, idfixture.Store(0), 100)
 	if err != nil {
 		return err
 	}
@@ -332,10 +333,10 @@ func TestABuyersLastOrderEndingEnqueuesTheirDeletionOnly(t *testing.T) {
 	if _, err := f.module.Request(ctx, RequestInput{AccountID: leaving, Requester: AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: 999999, BuyerID: idleBuyer}); err != nil || f.queue.count(kind) != 0 {
+	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: idfixture.Store(999999), BuyerID: idleBuyer}); err != nil || f.queue.count(kind) != 0 {
 		t.Fatalf("沒有等待中的申請不入列：err=%v count=%d", err, f.queue.count(kind))
 	}
-	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: 999999, BuyerID: leavingBuyer}); err != nil || f.queue.count(kind) != 1 {
+	if err := f.module.OnOrderCompleted(ctx, ordering.OrderCompleted{StoreID: idfixture.Store(999999), BuyerID: leavingBuyer}); err != nil || f.queue.count(kind) != 1 {
 		t.Fatalf("等待中的買家要入列：err=%v count=%d", err, f.queue.count(kind))
 	}
 }

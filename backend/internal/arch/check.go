@@ -69,6 +69,10 @@ func locate(importPath string) location {
 		return location{layer: layerAssembly}
 	case "platform":
 		return location{layer: layerPlatform}
+	case "testkit":
+		if len(parts) == 3 && parts[2] == "idfixture" {
+			return location{layer: layerPlatform}
+		}
 	case "httpapi":
 		if len(parts) > 2 && parts[2] == "httpapitest" {
 			return location{layer: layerHTTPTestKit}

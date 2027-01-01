@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var errNoDecidedMeasure = errors.New("案件沒有建立措施")
@@ -62,7 +63,7 @@ func (f *fixture) liftBuyerTakedown(measureID uuid.UUID) error {
 		return err
 	}
 	_, err = f.module.RevokeBuyerMeasure(ctx, RevokeBuyerMeasureInput{
-		Actor: adminaudit.Actor{AdminID: 9, Action: liftAction}, MeasureID: measureID, ExpectedVersion: m.Version, Reason: RevokeAdminCorrection,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: liftAction}, MeasureID: measureID, ExpectedVersion: m.Version, Reason: RevokeAdminCorrection,
 	})
 	return err
 }

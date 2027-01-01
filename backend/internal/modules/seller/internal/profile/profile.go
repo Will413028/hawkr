@@ -241,22 +241,22 @@ func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStore
 		return model.PublicStorePage{}, err
 	}
 	size := int(pageSize)
-	var after int64
+	query := store.ExposedStoresAfterParams{At: s.d.Now().UTC(), BatchSize: pageSize + 1}
 	if in.After != nil {
 		if !in.After.Valid() {
 			return model.PublicStorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is invalid")
 		}
-		after = in.After.StoreID
+		query.AfterCreatedAt, query.AfterStoreID = &in.After.CreatedAt, &in.After.StoreID
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	candidates, err := q.ExposedStoresAfter(ctx, store.ExposedStoresAfterParams{AfterStoreID: after, At: s.d.Now().UTC(), BatchSize: pageSize + 1})
+	candidates, err := q.ExposedStoresAfter(ctx, query)
 	if err != nil {
 		return model.PublicStorePage{}, err
 	}
 	page := model.PublicStorePage{Items: make([]model.PublicStore, 0, size)}
 	if len(candidates) > size {
 		candidates = candidates[:size]
-		page.Next = &model.PublicStoreCursor{StoreID: candidates[size-1].StoreID}
+		page.Next = &model.PublicStoreCursor{CreatedAt: candidates[size-1].CreatedAt, StoreID: candidates[size-1].StoreID}
 	}
 	verdicts, err := s.classify(ctx, q, candidates)
 	if err != nil {

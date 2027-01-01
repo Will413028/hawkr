@@ -1,6 +1,7 @@
 package purge
 
 import (
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -81,13 +82,13 @@ func TestEnqueueOnlyEnqueuesTheJob(t *testing.T) {
 }
 
 func TestRecipientArgsValidation(t *testing.T) {
-	ok := []RecipientArgs{{AccountID: 1}, {AccountID: 1, Audience: "BUYER"}, {AccountID: 1, Audience: "STORE"}, {AccountID: 1, Audience: "STORE", StoreID: 5}}
+	ok := []RecipientArgs{{AccountID: idfixture.Account(1)}, {AccountID: idfixture.Account(1), Audience: "BUYER"}, {AccountID: idfixture.Account(1), Audience: "STORE"}, {AccountID: idfixture.Account(1), Audience: "STORE", StoreID: idfixture.Store(5)}}
 	for _, a := range ok {
 		if err := a.validate(); err != nil {
 			t.Errorf("%+v 應合法：%v", a, err)
 		}
 	}
-	bad := []RecipientArgs{{}, {AccountID: -1}, {AccountID: 1, Audience: "X"}, {AccountID: 1, StoreID: 5}, {AccountID: 1, Audience: "BUYER", StoreID: 5}, {AccountID: 1, Audience: "STORE", StoreID: -1}}
+	bad := []RecipientArgs{{}, {AccountID: -1}, {AccountID: idfixture.Account(1), Audience: "X"}, {AccountID: idfixture.Account(1), StoreID: idfixture.Store(5)}, {AccountID: idfixture.Account(1), Audience: "BUYER", StoreID: idfixture.Store(5)}, {AccountID: idfixture.Account(1), Audience: "STORE", StoreID: -1}}
 	for _, a := range bad {
 		if err := a.validate(); err == nil {
 			t.Errorf("%+v 應不合法", a)
@@ -96,11 +97,11 @@ func TestRecipientArgsValidation(t *testing.T) {
 }
 
 func TestScopeMapsZeroValuesToNull(t *testing.T) {
-	aud, st := RecipientArgs{AccountID: 1}.scope()
+	aud, st := RecipientArgs{AccountID: idfixture.Account(1)}.scope()
 	if aud != nil || st != nil {
 		t.Fatalf("帳號範圍不限受眾與店：%v %v", aud, st)
 	}
-	aud, st = RecipientArgs{AccountID: 1, Audience: "STORE", StoreID: 7}.scope()
+	aud, st = RecipientArgs{AccountID: idfixture.Account(1), Audience: "STORE", StoreID: idfixture.Store(7)}.scope()
 	if aud == nil || *aud != "STORE" || st == nil || *st != 7 {
 		t.Fatalf("店範圍要帶受眾與店：%v %v", aud, st)
 	}

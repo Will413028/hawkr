@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type repostScreen struct {
@@ -119,7 +120,7 @@ func (r *repostScreen) openReview(productID uuid.UUID) (reviewID uuid.UUID, vers
 func (r *repostScreen) resolve(reviewID uuid.UUID, version int64, decision moderation.MatchReviewDecision) {
 	r.t.Helper()
 	in := moderation.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
 	}
 	if decision == moderation.MatchReviewRelease {
 		in.Correction = moderation.CorrectionInput{Reason: moderation.CorrectionNoViolation}

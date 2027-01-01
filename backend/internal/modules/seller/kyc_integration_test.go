@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -89,7 +90,7 @@ func TestKYCDraftSubmitApproveFlow(t *testing.T) {
 	}
 	storeBefore, err := f.module.Store(ctx, s.StoreID)
 	must(t, err)
-	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: d.ID, ExpectedVersion: sub.Version, AdminID: 9, Comment: "資料齊全"}); err != nil {
+	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: d.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Comment: "資料齊全"}); err != nil {
 		t.Fatal(err)
 	}
 	admin, err := f.module.AdminKYCApplication(ctx, d.ID)
@@ -98,7 +99,7 @@ func TestKYCDraftSubmitApproveFlow(t *testing.T) {
 		t.Fatalf("admin=%+v", admin)
 	}
 	submitReview, approveReview := admin.Reviews[0], admin.Reviews[1]
-	if submitReview.ReviewerAdminID != nil || *approveReview.ReviewerAdminID != 9 || *approveReview.Reason != "資料齊全" {
+	if submitReview.ReviewerAdminID != nil || *approveReview.ReviewerAdminID != idfixture.Admin(9) || *approveReview.Reason != "資料齊全" {
 		t.Fatalf("reviews=%+v", admin.Reviews)
 	}
 	if len(submitted.all()) != 1 || submitted.all()[0].EventID != submitReview.ID || submitted.all()[0].EventID[6]>>4 != 7 {
@@ -130,7 +131,7 @@ func TestKYCRejectThenResubmitReusesTheApplication(t *testing.T) {
 	rejected := record[KYCRejected](f)
 	accountID, _, sub := f.submitted(t)
 	for name, reason := range map[string]string{"none": "", "blank": " \t ", "overlong": strings.Repeat("理", 1001)} {
-		if _, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: reason}); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: reason}); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("reject with a %s reason: %v", name, err)
 		}
 	}
@@ -138,7 +139,7 @@ func TestKYCRejectThenResubmitReusesTheApplication(t *testing.T) {
 		t.Fatalf("reject without an admin: %v", err)
 	}
 	rej, err := f.module.RejectKYC(ctx, RejectKYCInput{
-		ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Reason: "資料不完整",
+		ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Reason: "資料不完整",
 		Issues: []KYCIssue{
 			{Field: "product_type", Code: IssueMismatch, Message: "與營業項目不符"},
 			{Field: "website_url", Code: IssueInvalid, Message: "網址打不開"},
@@ -189,7 +190,7 @@ func TestKYCSubmitsDirectlyFromRejectedWithoutASave(t *testing.T) {
 	if _, err := f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: sub.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("submit while under review: %v", err)
 	}
-	rej, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "資料不完整"})
+	rej, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "資料不完整"})
 	must(t, err)
 	again, err := f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: rej.Version})
 	must(t, err)
@@ -334,7 +335,7 @@ func TestKYCApproveAndRejectAreSerialisedUnderTheLock(t *testing.T) {
 	for _, decide := range []func() error{
 		func() error { return approve(f, sub) },
 		func() error {
-			_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 10, Issues: anIssue(), Reason: "資料不符"})
+			_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(10), Issues: anIssue(), Reason: "資料不符"})
 			return err
 		},
 	} {
@@ -371,11 +372,11 @@ func TestKYCStaleVersionsConflict(t *testing.T) {
 	accountID, _, sub := f.submitted(t)
 	for name, err := range map[string]error{
 		"approve": func() error {
-			_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version - 1, AdminID: 9})
+			_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version - 1, AdminID: idfixture.Admin(9)})
 			return err
 		}(),
 		"reject": func() error {
-			_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: 0, AdminID: 9, Issues: anIssue(), Reason: "x"})
+			_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: 0, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "x"})
 			return err
 		}(),
 		"cancel": func() error {
@@ -854,11 +855,11 @@ func TestAdminKYCQueueIsOrderedBySubmitTime(t *testing.T) {
 	if !slices.Equal(newest, want) {
 		t.Fatalf("沒有篩選要新到舊：got=%v want=%v", newest, want)
 	}
-	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: third.ID, ExpectedVersion: third.Version, AdminID: 9}); err != nil {
+	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: third.ID, ExpectedVersion: third.Version, AdminID: idfixture.Admin(9)}); err != nil {
 		t.Fatal(err)
 	}
 	f.now = base.Add(3 * time.Hour)
-	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: second.ID, ExpectedVersion: second.Version, AdminID: 9}); err != nil {
+	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: second.ID, ExpectedVersion: second.Version, AdminID: idfixture.Admin(9)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := ids(collectKYC(t, f, KYCListInput{Status: ptr(KYCStatusSubmitted)})); len(got) != 2 {
@@ -1218,7 +1219,7 @@ func TestApproveCommentIsValidatedBeforeTheDatabaseSeesIt(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, _, sub := f.submitted(t)
-	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Comment: strings.Repeat("理", 1001)})
+	_, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Comment: strings.Repeat("理", 1001)})
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("overlong comment: %v", err)
 	}
@@ -1227,7 +1228,7 @@ func TestApproveCommentIsValidatedBeforeTheDatabaseSeesIt(t *testing.T) {
 	if admin.Status != KYCStatusSubmitted || len(admin.Reviews) != 1 {
 		t.Fatalf("a rejected approval must write nothing: %+v", admin)
 	}
-	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Comment: " " + strings.Repeat("理", 1000) + " "}); err != nil {
+	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Comment: " " + strings.Repeat("理", 1000) + " "}); err != nil {
 		t.Fatalf("1000 runes: %v", err)
 	}
 	approved, err := f.module.AdminKYCApplication(ctx, sub.ID)
@@ -1236,7 +1237,7 @@ func TestApproveCommentIsValidatedBeforeTheDatabaseSeesIt(t *testing.T) {
 		t.Fatalf("review=%+v", r)
 	}
 	_, _, blank := f.submitted(t)
-	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: blank.ID, ExpectedVersion: blank.Version, AdminID: 9, Comment: " \n "}); err != nil {
+	if _, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: blank.ID, ExpectedVersion: blank.Version, AdminID: idfixture.Admin(9), Comment: " \n "}); err != nil {
 		t.Fatalf("blank comment: %v", err)
 	}
 	got, err := f.module.AdminKYCApplication(ctx, blank.ID)
@@ -1285,7 +1286,7 @@ func TestKYCDocumentAccessIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	_, _, sub := f.submittedWithDocuments(t)
 	_, _, individualSub := f.submitted(t)
 	read := func(a KYCApplication, pos int) error {
-		_, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: 9, ApplicationID: a.ID, Position: pos})
+		_, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: idfixture.Admin(9), ApplicationID: a.ID, Position: pos})
 		return err
 	}
 	for name, c := range map[string]struct {
@@ -1302,7 +1303,7 @@ func TestKYCDocumentAccessIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 
 	_, err := f.db.Conn(ctx).Exec(ctx, "ALTER TABLE seller.kyc_document_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
 	must(t, err)
-	got, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: 9, ApplicationID: sub.ID, Position: 0})
+	got, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: idfixture.Admin(9), ApplicationID: sub.ID, Position: 0})
 	if err == nil || got.Body != nil || f.readSecureCalls() != 0 {
 		t.Fatalf("紀錄寫不進去就不能讀：err=%v mediaCalls=%d", err, f.readSecureCalls())
 	}
@@ -1377,7 +1378,7 @@ func TestKYCDocumentAccessOfAPurgedApplicationIsNotFound(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("purged=%d", n)
 	}
-	_, err = f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: 9, ApplicationID: sub.ID, Position: 0})
+	_, err = f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: idfixture.Admin(9), ApplicationID: sub.ID, Position: 0})
 	if apperr.KindOf(err) != apperr.KindNotFound || f.readSecureCalls() != 0 || f.count(t, "SELECT count(*) FROM seller.kyc_document_accesses") != 0 {
 		t.Fatalf("purged：err=%v", err)
 	}
@@ -1395,7 +1396,7 @@ func TestKYCAuditListsPageAndCheckTheParent(t *testing.T) {
 		}
 	}
 	accesses := f.accessPages(t, sub.ID)
-	if len(accesses) != 3 || accesses[0].AdminID != 11 || accesses[2].AdminID != 9 {
+	if len(accesses) != 3 || accesses[0].AdminID != idfixture.Admin(11) || accesses[2].AdminID != idfixture.Admin(9) {
 		t.Fatalf("accesses=%+v", accesses)
 	}
 	for i := 1; i < len(accesses); i++ {
@@ -1430,13 +1431,13 @@ func TestApproveAndRejectReturnTheAdminViewIncludingTheirOwnReview(t *testing.T)
 	ctx := context.Background()
 	_, _, a := f.submitted(t)
 	_, _, b := f.submitted(t)
-	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: 9, Comment: "齊全"})
+	approved, err := f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: idfixture.Admin(9), Comment: "齊全"})
 	must(t, err)
 	if approved.Status != KYCStatusApproved || approved.Version != a.Version+1 || len(approved.Reviews) != 2 || approved.Reviews[1].Action != ReviewApprove ||
-		*approved.Reviews[1].ReviewerAdminID != 9 {
+		*approved.Reviews[1].ReviewerAdminID != idfixture.Admin(9) {
 		t.Fatalf("approved=%+v", approved)
 	}
-	rejected, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: b.ID, ExpectedVersion: b.Version, AdminID: 9, Reason: "資料不完整", Issues: []KYCIssue{{Field: "product_type", Code: IssueMismatch, Message: "類別不符"}}})
+	rejected, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: b.ID, ExpectedVersion: b.Version, AdminID: idfixture.Admin(9), Reason: "資料不完整", Issues: []KYCIssue{{Field: "product_type", Code: IssueMismatch, Message: "類別不符"}}})
 	must(t, err)
 	if rejected.Status != KYCStatusRejected || len(rejected.Reviews) != 2 || rejected.Reviews[1].Action != ReviewReject || rejected.LastRejection == nil {
 		t.Fatalf("rejected=%+v", rejected)
@@ -1473,7 +1474,7 @@ func TestKYCDocumentReadFailuresAreDistinguished(t *testing.T) {
 	ctx := context.Background()
 	_, _, sub := f.submittedWithDocuments(t)
 	read := func() error {
-		_, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: 9, ApplicationID: sub.ID, Position: 0})
+		_, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: idfixture.Admin(9), ApplicationID: sub.ID, Position: 0})
 		return err
 	}
 	if err := read(); err != nil {
@@ -1518,9 +1519,9 @@ func TestAdminKYCQueueVariantsFilterIdentically(t *testing.T) {
 		must(t, err)
 		switch sd.action {
 		case "approve":
-			_, err = f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9})
+			_, err = f.module.ApproveKYC(ctx, ApproveKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9)})
 		case "reject":
-			_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "x"})
+			_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "x"})
 		case "cancel":
 			_, err = f.module.CancelKYC(ctx, CancelKYCInput{AccountID: accountID, ExpectedVersion: sub.Version})
 		}
@@ -1564,7 +1565,7 @@ func TestCancelledApplicationHasNoReadableDocuments(t *testing.T) {
 		t.Fatal("前提：取消之後 kyc_documents 的列還在")
 	}
 	before := f.count(t, "SELECT count(*) FROM seller.kyc_document_accesses")
-	_, err = f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: 9, ApplicationID: sub.ID, Position: 0})
+	_, err = f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: idfixture.Admin(9), ApplicationID: sub.ID, Position: 0})
 	if apperr.KindOf(err) != apperr.KindNotFound || f.readSecureCalls() != 0 || f.count(t, "SELECT count(*) FROM seller.kyc_document_accesses") != before {
 		t.Fatalf("取消之後：err=%v mediaCalls=%d", err, f.readSecureCalls())
 	}
@@ -1775,7 +1776,7 @@ func TestStoreContactLimitsAndRejectedApplicationAreEnforcedByTheDatabase(t *tes
 	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{ContactName: ptr(""), ContactMobile: ptr("")}); err != nil {
 		t.Fatalf("審核中應該可以清聯絡人姓名與手機：%v", err)
 	}
-	if _, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "請確認"}); err != nil {
+	if _, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "請確認"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := editStore(f, t, s.StoreID, UpdateProfileInput{SupportEmail: ptr(""), Address: &postaladdr.Address{}}); err != nil {
@@ -1828,7 +1829,7 @@ func TestSavingAndSubmittingDependOnlyOnTheApplicationStatus(t *testing.T) {
 		t.Fatalf("已核准被擋下之後：%s v%d，要 APPROVED v%d", status, version, approvedVersion)
 	}
 	otherAccount, _, other := f.submitted(t)
-	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: other.ID, ExpectedVersion: other.Version, AdminID: 9, Issues: anIssue(), Reason: "請確認"})
+	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: other.ID, ExpectedVersion: other.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "請確認"})
 	must(t, err)
 	rejected, err := f.module.MyKYC(ctx, otherAccount)
 	must(t, err)

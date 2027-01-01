@@ -1,3 +1,4 @@
+import { isResourceId } from "@hawkr/api/proto/resource-id";
 import AppIcon from "@/components/shared/AppIcon";
 import Avatar from "@/components/shared/Avatar";
 import BrandLogo from "@/components/shared/BrandLogo";
@@ -43,7 +44,7 @@ export default async function SellerCardPage({
 	locale,
 }: SellerCardPageProps) {
 	const rawStoreId = String(seller.storeId ?? "").trim();
-	const storeId = /^[1-9]\d*$/.test(rawStoreId) ? rawStoreId : "";
+	const storeId = isResourceId(rawStoreId) ? rawStoreId : "";
 	const page = storeId
 		? await getCachedStoreProducts(storeId, 8, locale).catch(
 				prerenderSafe(null),

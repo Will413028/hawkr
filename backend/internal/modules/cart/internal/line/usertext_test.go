@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestTooManySelectedSkusIsRejectedInTheRequestLocale(t *testing.T) {
@@ -20,7 +21,7 @@ func TestTooManySelectedSkusIsRejectedInTheRequestLocale(t *testing.T) {
 	for i := range selected {
 		selected[i] = uuid.New()
 	}
-	_, err := (&Service{}).Get(ctx, 1, selected)
+	_, err := (&Service{}).Get(ctx, idfixture.Buyer(1), selected)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)

@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const couponVoucher = "0190a000-0000-7000-8000-0000000000d1"
@@ -70,7 +71,7 @@ func TestVoucherExpiringStillValidAsksTheVoucherOfTheBuyer(t *testing.T) {
 	for _, want := range []bool{true, false} {
 		f := &fakeValidity{available: want}
 		got, err := e.StillValid(context.Background(), f, json.RawMessage(voucherExpiringParams))
-		if err != nil || got != want || f.gotBuyer != 9 || f.gotID.String() != couponVoucher {
+		if err != nil || got != want || f.gotBuyer != idfixture.Buyer(9) || f.gotID.String() != couponVoucher {
 			t.Errorf("StillValid = %v（%v），問了 %d %s", got, err, f.gotBuyer, f.gotID)
 		}
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var (
@@ -104,7 +105,7 @@ func newFakeAdmin() *fakeAdmin {
 			ID: styleID, Name: "clean", Label: "乾淨", Prompt: "白底", Category: imageai.CategoryProduct, ThumbnailKey: "public/7114/t.jpg",
 			DisplayOrder: 3, IsDefault: true, Enabled: true, Version: 4, CreatedAt: created, UpdatedAt: created,
 		},
-		quota: imageai.AdminQuota{StoreID: 11, WeeklyLimit: 10, WeeklyUsage: 2},
+		quota: imageai.AdminQuota{StoreID: idfixture.Store(11), WeeklyLimit: 10, WeeklyUsage: 2},
 	}
 }
 
@@ -207,7 +208,7 @@ func TestUpdateAiStyleMaskedUpdateKeepsTheOtherFieldsAndPassesTheEtag(t *testing
 	}
 	got := m.updated[0]
 	want := imageai.UpdateStyleInput{
-		Actor: imageai.Actor{AdminID: 99, Action: imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiStyleProcedure}, ID: styleID, Version: 4,
+		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiStyleProcedure}, ID: styleID, Version: 4,
 		Label: "新名", Prompt: "白底", DisplayOrder: 3, Enabled: true,
 	}
 	if got != want {
@@ -266,7 +267,7 @@ func TestSetDefaultAiStyleParsesTheIDAndOptionalEtag(t *testing.T) {
 	_, err = c.SetDefaultAiStyle(ctx, connect.NewRequest(&adminpb.SetDefaultAiStyleRequest{Id: "nope"}))
 	wantCode(t, err, connect.CodeInvalidArgument)
 	if len(m.setDef) != 2 || m.setDef[0].version != 0 || m.setDef[1].version != 4 || m.setDef[0].id != styleID ||
-		m.setDef[0].actor != (imageai.Actor{AdminID: 99, Action: imageaiv1alpha1connect.ImageAiAdminServiceSetDefaultAiStyleProcedure}) {
+		m.setDef[0].actor != (imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceSetDefaultAiStyleProcedure}) {
 		t.Fatalf("setDef = %+v", m.setDef)
 	}
 	if s := resp.Msg.GetAiStyle(); s.GetId() != styleID.String() || !s.GetDefaultStyle() {
@@ -300,7 +301,7 @@ func TestCreateAiStyleMapsEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := imageai.CreateStyleInput{
-		Actor: imageai.Actor{AdminID: 99, Action: imageaiv1alpha1connect.ImageAiAdminServiceCreateAiStyleProcedure},
+		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceCreateAiStyleProcedure},
 		Name:  "n", Label: "l", Prompt: "p", Category: imageai.CategoryPost, ThumbnailToken: "tok", DisplayOrder: 9, Enabled: true,
 	}
 	if len(m.created) != 1 || m.created[0] != want {
@@ -349,7 +350,7 @@ func TestDeleteAiStyleEtagIsOptionalButParsedWhenGiven(t *testing.T) {
 	wantCode(t, err, connect.CodeAborted)
 	_, err = c.DeleteAiStyle(ctx, connect.NewRequest(&adminpb.DeleteAiStyleRequest{Id: "nope"}))
 	wantCode(t, err, connect.CodeInvalidArgument)
-	if len(m.deleted) != 2 || m.deleted[0].version != 0 || m.deleted[1].version != 6 || m.deleted[1].actor.AdminID != 99 {
+	if len(m.deleted) != 2 || m.deleted[0].version != 0 || m.deleted[1].version != 6 || m.deleted[1].actor.AdminID != idfixture.Admin(99) {
 		t.Fatalf("deleted = %+v", m.deleted)
 	}
 }
@@ -371,7 +372,7 @@ func TestGetAiQuotaDefaultHasNoEtag(t *testing.T) {
 
 func TestUpdateAiQuotaMaskKeepsTheCurrentLimitAndPassesTheEtag(t *testing.T) {
 	m := newFakeAdmin()
-	m.quota = imageai.AdminQuota{StoreID: 11, WeeklyLimit: 30, Custom: true, Version: 2, UpdatedAt: created}
+	m.quota = imageai.AdminQuota{StoreID: idfixture.Store(11), WeeklyLimit: 30, Custom: true, Version: 2, UpdatedAt: created}
 	c := setupAdmin(t, m)
 	resp, err := c.UpdateAiQuota(context.Background(), connect.NewRequest(&adminpb.UpdateAiQuotaRequest{
 		AiQuota:    &adminpb.AiQuota{StoreId: "11", Memo: "活動", WeeklyLimit: 999, Etag: "2"},
@@ -381,7 +382,7 @@ func TestUpdateAiQuotaMaskKeepsTheCurrentLimitAndPassesTheEtag(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := imageai.UpdateQuotaInput{
-		Actor: imageai.Actor{AdminID: 99, Action: imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure}, StoreID: 11, WeeklyLimit: 30, Memo: "活動", Version: 2,
+		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure}, StoreID: idfixture.Store(11), WeeklyLimit: 30, Memo: "活動", Version: 2,
 	}
 	if len(m.quotaIn) != 1 || m.quotaIn[0] != want {
 		t.Fatalf("模組輸入 = %+v\n預期 %+v", m.quotaIn, want)
@@ -455,7 +456,7 @@ func TestUpdateAiQuotaStoreIDCannotBeChangedThroughTheMask(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if m.quotaIn[0].StoreID != 11 {
+	if m.quotaIn[0].StoreID != idfixture.Store(11) {
 		t.Fatalf("storeID = %d", m.quotaIn[0].StoreID)
 	}
 }

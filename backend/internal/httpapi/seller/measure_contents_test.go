@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeLinks struct {
@@ -59,7 +60,7 @@ func TestSellerMeasureCarriesExcerptAuthoredTimeAndLink(t *testing.T) {
 	m := riskMeasureFixture()
 	m.Kind = moderation.MeasureContentTakedown
 	post := linkedContent(m, ev, contentkind.Post, measurepb.EvidenceLink{PostID: uuid.NewV7()})
-	forum := linkedContent(m, ev, contentkind.ForumEntry, measurepb.EvidenceLink{StoreID: 12, ThreadID: thread})
+	forum := linkedContent(m, ev, contentkind.ForumEntry, measurepb.EvidenceLink{StoreID: idfixture.Store(12), ThreadID: thread})
 	m.Contents = []moderation.MeasureContent{post, forum}
 	got, err := sellerMeasure(context.Background(), fakeLinks{evidence: ev, posts: map[uuid.UUID]bool{ev[measurepb.EvidenceKey{MeasureID: m.ID, Kind: post.Kind, ID: post.ID}].Link.PostID: true}}, m)
 	if err != nil {

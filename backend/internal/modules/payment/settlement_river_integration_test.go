@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func setupChargeOnRiver(t *testing.T) *chargeFixture {
@@ -76,15 +77,15 @@ func TestOnRealRiverAChargeUpdatedEventWritesTheFactsWhileTheSettlementReadIsSch
 	ctx := context.Background()
 	f.crossCurrency(feeOfExample)
 	f.fake.HoldSettlement(true)
-	f.order("X-30", 11, 7, 333)
-	p := f.create(t, 11, "X-30")
+	f.order("X-30", idfixture.Buyer(11), idfixture.Store(7), 333)
+	p := f.create(t, idfixture.Buyer(11), "X-30")
 	ext := f.externalOf(t, "X-30")
 	must(t, f.fake.Settle(ext, PaymentStateSucceeded, time.Now().UTC().Add(-25*time.Hour)))
 	f.sync(t, p.ID)
 	if f.statusOf(t, "X-30") != PaymentSucceeded {
 		t.Fatalf("付款沒有入帳：%s", f.statusOf(t, "X-30"))
 	}
-	f.enableAccount(t, 7, "acct_7", true)
+	f.enableAccount(t, idfixture.Store(7), "acct_7", true)
 	f.release(t, "X-30")
 	must(t, f.module.RunSettle(ctx))
 

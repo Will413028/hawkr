@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/charge"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type hookedCharge struct {
@@ -133,8 +134,8 @@ func TestARefundFoundAlreadyFailedOnRerunIsNotReportedAsReversedByThisRead(t *te
 func TestClosingAnOrderPaymentReportsNothingQueuedWhenTheRerunFindsItPaid(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
-	f.order("RR-5", 11, 7, 100)
-	p := f.create(t, 11, "RR-5")
+	f.order("RR-5", idfixture.Buyer(11), idfixture.Store(7), 100)
+	p := f.create(t, idfixture.Buyer(11), "RR-5")
 	f.exec(t, "CREATE TABLE public.enqueue_probe (n int)")
 	f.jobs.onTx = func(ctx context.Context) {
 		if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO public.enqueue_probe VALUES (1)"); err != nil {
@@ -156,14 +157,14 @@ func TestClosingAnOrderPaymentReportsNothingQueuedWhenTheRerunFindsItPaid(t *tes
 func TestAPaymentSnapshotNotWrittenOnRerunReturnsNoClientSecret(t *testing.T) {
 	t.Parallel()
 	f, h := setupHookedCharge(t)
-	f.order("RR-6", 11, 7, 100)
+	f.order("RR-6", idfixture.Buyer(11), idfixture.Store(7), 100)
 	h.afterCreate = func() {
 		testdb.BetweenAttempts(t, f.db, "payment.payments", "40001", func() {
 			f.exec(t, "UPDATE payment.payment_attempts SET fetched_at = now() + interval '100 years'")
 		})
 	}
 
-	p := f.create(t, 11, "RR-6")
+	p := f.create(t, idfixture.Buyer(11), "RR-6")
 
 	if p.ClientSecret != "" || f.statusOf(t, "RR-6") != PaymentStatus("CREATING") {
 		t.Fatalf("client secret=%q，狀態=%s", p.ClientSecret, f.statusOf(t, "RR-6"))

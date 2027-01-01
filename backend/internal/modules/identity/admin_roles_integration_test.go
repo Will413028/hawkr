@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) admin(t *testing.T, subject, email string) (int64, string) {
@@ -132,7 +133,7 @@ func TestAdminRoleChangeFindsExistingAdminsOnly(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	id, tok := f.admin(t, "user_ops", "Ops@Example.com")
-	byEmail := change(0)
+	byEmail := change(idfixture.Admin(0))
 	byEmail.Email = "ops@example.com"
 	if res, err := f.m.GrantAdminRole(ctx, byEmail); err != nil || res.AdminID != id {
 		t.Fatalf("以 email 授予 = %+v, %v", res, err)
@@ -142,13 +143,13 @@ func TestAdminRoleChangeFindsExistingAdminsOnly(t *testing.T) {
 	}
 
 	admins := f.count(t, `SELECT count(*) FROM identity.admins`)
-	missing := change(0)
+	missing := change(idfixture.Admin(0))
 	missing.Email = "nobody@example.com"
 	_, err := f.m.GrantAdminRole(ctx, missing)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.m.GrantAdminRole(ctx, change(9999))
+	_, err = f.m.GrantAdminRole(ctx, change(idfixture.Admin(9999)))
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.m.RevokeAdminRole(ctx, change(9999))
+	_, err = f.m.RevokeAdminRole(ctx, change(idfixture.Admin(9999)))
 	wantKind(t, err, apperr.KindNotFound)
 	if got := f.count(t, `SELECT count(*) FROM identity.admins`); got != admins {
 		t.Fatalf("管理員數 %d → %d：授予不得預建管理員", admins, got)
@@ -156,7 +157,7 @@ func TestAdminRoleChangeFindsExistingAdminsOnly(t *testing.T) {
 
 	f.admin(t, "user_a", "same@example.com")
 	f.admin(t, "user_b", "SAME@example.com")
-	ambiguous := change(0)
+	ambiguous := change(idfixture.Admin(0))
 	ambiguous.Email = "same@example.com"
 	_, err = f.m.GrantAdminRole(ctx, ambiguous)
 	wantKind(t, err, apperr.KindInvalidInput)
@@ -168,7 +169,7 @@ func TestAdminRoleChangeValidatesItsInputBeforeWriting(t *testing.T) {
 	id, _ := f.admin(t, "user_ops", "ops@example.com")
 	for name, mutate := range map[string]func(*AdminRoleChangeInput){
 		"ID 與 email 都給了": func(in *AdminRoleChangeInput) { in.Email = "ops@example.com" },
-		"ID 與 email 都沒給": func(in *AdminRoleChangeInput) { in.AdminID = 0 },
+		"ID 與 email 都沒給": func(in *AdminRoleChangeInput) { in.AdminID = idfixture.Admin(0) },
 		"負的 ID":          func(in *AdminRoleChangeInput) { in.AdminID = -1 },
 		"不是角色":           func(in *AdminRoleChangeInput) { in.Role = "VIEWER" },
 		"沒有角色":           func(in *AdminRoleChangeInput) { in.Role = "" },
@@ -279,7 +280,7 @@ func TestAdminAllowsReadsRolesInsideTheCallersTransaction(t *testing.T) {
 		}{
 			{"OWNER", owner, adminperm.DelegationSessionsCreate, true},
 			{"零角色", zero, adminperm.DelegationSessionsCreate, false},
-			{"不存在的管理員", 9999, adminperm.DelegationSessionsCreate, false},
+			{"不存在的管理員", idfixture.Admin(9999), adminperm.DelegationSessionsCreate, false},
 			{"不在目錄的權限", owner, "delegation.no_such.create", false},
 		} {
 			got, err := f.m.AdminAllows(ctx, tc.admin, tc.perm)
@@ -317,7 +318,7 @@ func TestAdminAllowsNowDoesNotWaitForARoleRowLock(t *testing.T) {
 		name  string
 		admin int64
 		want  bool
-	}{{"OWNER", owner, true}, {"零角色", zero, false}, {"不存在的管理員", 9999, false}} {
+	}{{"OWNER", owner, true}, {"零角色", zero, false}, {"不存在的管理員", idfixture.Admin(9999), false}} {
 		got, err := f.m.AdminAllowsNow(readCtx, tc.admin, adminperm.DelegationSessionsCreate)
 		if err != nil || got != tc.want {
 			t.Errorf("%s = %v, %v，預期 %v", tc.name, got, err, tc.want)

@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/secure"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestSniffSecure_AllowsOnlyPDFAndImages(t *testing.T) {
@@ -111,13 +112,13 @@ func TestOwnedBy_BindsDelegatedStore(t *testing.T) {
 		who  model.Uploader
 		want bool
 	}{
-		{"same delegated store", row(delegated(5)), delegated(5), true},
-		{"other delegated store", row(delegated(5)), delegated(6), false},
-		{"delegated row, no store", row(delegated(5)), admin, false},
-		{"plain row, with store", row(admin), delegated(5), false},
+		{"same delegated store", row(delegated(idfixture.Store(5))), delegated(idfixture.Store(5)), true},
+		{"other delegated store", row(delegated(idfixture.Store(5))), delegated(idfixture.Store(6)), false},
+		{"delegated row, no store", row(delegated(idfixture.Store(5))), admin, false},
+		{"plain row, with store", row(admin), delegated(idfixture.Store(5)), false},
 		{"plain row, plain admin", row(admin), admin, true},
-		{"other admin", row(delegated(5)), model.Uploader{ID: 8, Admin: true, Store: 5}, false},
-		{"account with same id", row(delegated(5)), model.Uploader{ID: 7, Store: 5}, false},
+		{"other admin", row(delegated(idfixture.Store(5))), model.Uploader{ID: 8, Admin: true, Store: idfixture.Store(5)}, false},
+		{"account with same id", row(delegated(idfixture.Store(5))), model.Uploader{ID: 7, Store: idfixture.Store(5)}, false},
 	}
 	for _, c := range cases {
 		if got := ownedBy(c.row, c.who); got != c.want {
@@ -133,8 +134,8 @@ func TestCheckUploader_RejectsStoreWithoutAdmin(t *testing.T) {
 	}{
 		"account":             {model.Uploader{ID: 7}, true},
 		"admin":               {model.Uploader{ID: 7, Admin: true}, true},
-		"delegated admin":     {model.Uploader{ID: 7, Admin: true, Store: 5}, true},
-		"store without admin": {model.Uploader{ID: 7, Store: 5}, false},
+		"delegated admin":     {model.Uploader{ID: 7, Admin: true, Store: idfixture.Store(5)}, true},
+		"store without admin": {model.Uploader{ID: 7, Store: idfixture.Store(5)}, false},
 		"non-positive id":     {model.Uploader{ID: 0}, false},
 	} {
 		err := checkUploader(t.Context(), tc.u)
@@ -154,7 +155,7 @@ func TestReadStagedSecure_RejectsMalformedUploaderBeforeAnyLookup(t *testing.T) 
 	}
 	s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Keyring: ring}}
 	for name, u := range map[string]model.Uploader{
-		"store without admin": {ID: 7, Store: 5},
+		"store without admin": {ID: 7, Store: idfixture.Store(5)},
 		"non-positive id":     {ID: 0},
 	} {
 		_, err := s.ReadStagedSecure(t.Context(), u, "tok")

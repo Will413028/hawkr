@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type suspensionFixture struct {
@@ -110,7 +111,7 @@ func (f *suspensionFixture) buyerCase(t *testing.T, accountID int64) moderation.
 
 func (f *suspensionFixture) suspend(ctx context.Context, c moderation.Case) error {
 	_, err := f.moderation.DecideCase(ctx, moderation.DecideInput{
-		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
+		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Decide"},
 		Decision: moderation.DecisionViolation, Category: policy.Fraud, Action: moderation.ActionBan, Text: "違反社群規範", Severity: "HIGH", UntilLifted: true,
 	})
 	return err
@@ -196,7 +197,7 @@ func TestEachModerationCaseIsItsOwnSuspensionMeasure(t *testing.T) {
 	}
 	for i, measureID := range measures {
 		if _, err := f.moderation.RevokeBuyerMeasure(ctx, moderation.RevokeBuyerMeasureInput{
-			Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Revoke"}, MeasureID: measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
+			Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Revoke"}, MeasureID: measureID, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection,
 		}); err != nil {
 			t.Fatalf("撤銷 %s = %v", measureID, err)
 		}

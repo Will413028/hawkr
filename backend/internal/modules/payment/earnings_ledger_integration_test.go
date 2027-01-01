@@ -15,6 +15,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *chargeFixture) ledger(t *testing.T, orderNo string) []string {
@@ -104,7 +105,7 @@ func TestAnUnreleasedOrderIsRecordedAsSoonAsItsAmountIsKnown(t *testing.T) {
 	f.paidPayment(t, "L-1", 100)
 
 	f.wantLedger(t, "L-1", "CAPTURE:ORIGINAL:97")
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", Processing: 97})
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD", Processing: 97})
 	f.ledgerAgrees(t)
 }
 
@@ -153,7 +154,7 @@ func TestAFullRefundLeavesThePlatformBearingTheFee(t *testing.T) {
 	f.acceptedRefund(t, "L-4", "a", 100)
 
 	f.wantLedger(t, "L-4", "CAPTURE:ORIGINAL:97", "PLATFORM:ORIGINAL:3", "REFUND:ORIGINAL:-100")
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD"})
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD"})
 	f.ledgerAgrees(t)
 }
 
@@ -163,12 +164,12 @@ func TestAnOpenDisputeIsHeldAndOnlyALostOneIsRecorded(t *testing.T) {
 	f.paidPayment(t, "L-5", 100)
 	id := f.disputeOf(t, "L-5", ChargeDisputeNeedsResponse, 30, 30)
 	f.wantLedger(t, "L-5", "CAPTURE:ORIGINAL:97")
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", Processing: 67, Held: 30})
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD", Processing: 67, Held: 30})
 	f.ledgerAgrees(t)
 
 	f.ruled(t, id, ChargeDisputeLost)
 	f.wantLedger(t, "L-5", "CAPTURE:ORIGINAL:97", "DISPUTE:ORIGINAL:-30")
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", Processing: 67})
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD", Processing: 67})
 	f.ledgerAgrees(t)
 
 	f.ruled(t, id, ChargeDisputeWon)
@@ -189,7 +190,7 @@ func TestOnePaymentOfTwoOrdersIsRecordedPerOrderInTheSettlementCurrency(t *testi
 
 	f.wantLedger(t, "L-6a", "CAPTURE:ORIGINAL:971", "REFUND:ORIGINAL:-335")
 	f.wantLedger(t, "L-6b", "CAPTURE:ORIGINAL:970", "PLATFORM:ORIGINAL:35", "REFUND:ORIGINAL:-1005")
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "USD", Processing: 636})
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "USD", Processing: 636})
 	f.ledgerAgrees(t)
 }
 
@@ -198,13 +199,13 @@ func TestMoneyOwedBackAfterATransferIsShownAsOwed(t *testing.T) {
 	f := setupCharge(t)
 	f.ready(t, "L-7", 100)
 	f.settle(t)
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD"})
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD"})
 	f.fake.FailReversal(refused("account_closed"))
 	f.acceptedRefund(t, "L-7", "a", 30)
 	f.settle(t)
 
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", OwedBack: 30})
-	f.balancesAddUp(t, 7)
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD", OwedBack: 30})
+	f.balancesAddUp(t, idfixture.Store(7))
 }
 
 func TestAnOrderWhoseAmountIsUnknownIsOnlyCounted(t *testing.T) {
@@ -215,7 +216,7 @@ func TestAnOrderWhoseAmountIsUnknownIsOnlyCounted(t *testing.T) {
 	f.paidPayment(t, "L-8", 333)
 
 	f.wantLedger(t, "L-8")
-	f.wantBalances(t, 7, 1)
+	f.wantBalances(t, idfixture.Store(7), 1)
 	f.ledgerAgrees(t)
 }
 
@@ -422,7 +423,7 @@ func TestAReleasedOrderWaitingForItsAccountIsPendingUntilPaidOffPlatform(t *test
 	f.release(t, "L-14")
 	f.settle(t)
 
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", Pending: 100, PendingBy: []model.HoldAmount{{Reason: model.HoldPayoutAccountInactive, Amount: 100}}})
+	f.wantBalances(t, idfixture.Store(7), 0, model.CurrencyBalance{Currency: "TWD", Pending: 100, PendingBy: []model.HoldAmount{{Reason: model.HoldPayoutAccountInactive, Amount: 100}}})
 	f.wantLedger(t, "L-14", "CAPTURE:ORIGINAL:100")
 }
 

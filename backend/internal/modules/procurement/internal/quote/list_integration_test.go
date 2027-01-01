@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func byID(rs []model.BuyerSellerResponse) map[uuid.UUID]model.BuyerSellerResponse {
@@ -25,16 +26,16 @@ func byID(rs []model.BuyerSellerResponse) map[uuid.UUID]model.BuyerSellerRespons
 func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *testing.T) {
 	f := newFixture(t)
 	past := start.Add(-time.Hour)
-	active := f.respond(f.publication, 11, version{goods: 400})
-	expired := f.respond(f.publication, 12, version{goods: 400, validUntil: past})
-	withdrawn := f.respond(f.publication, 13, version{goods: 400})
+	active := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
+	expired := f.respond(f.publication, idfixture.Store(12), version{goods: 400, validUntil: past})
+	withdrawn := f.respond(f.publication, idfixture.Store(13), version{goods: 400})
 	f.exec(`UPDATE procurement.seller_responses SET withdrawn_version = 1, withdrawn_at = $2 WHERE id = $1`, withdrawn, start)
-	superseded := f.respond(f.publication, 14, version{goods: 400}, version{goods: 700})
-	closed := f.respond(f.publication, 15, version{goods: 400})
+	superseded := f.respond(f.publication, idfixture.Store(14), version{goods: 400}, version{goods: 700})
+	closed := f.respond(f.publication, idfixture.Store(15), version{goods: 400})
 	f.exec(`UPDATE procurement.seller_responses SET write_closed_at = $2, write_closed_reason = 'DECLINED' WHERE id = $1`, closed, start)
-	low := f.respond(f.publication, 16, version{goods: 299})
-	uneven := f.respond(f.publication, 19, version{goods: 302})
-	unevenAbove := f.respond(f.publication, 20, version{goods: 1601, quantity: 8})
+	low := f.respond(f.publication, idfixture.Store(16), version{goods: 299})
+	uneven := f.respond(f.publication, idfixture.Store(19), version{goods: 302})
+	unevenAbove := f.respond(f.publication, idfixture.Store(20), version{goods: 1601, quantity: 8})
 	noVersions := uuid.NewV7()
 	f.exec(`INSERT INTO procurement.seller_responses (id, publication_id, request_id, store_id, created_at, updated_at) VALUES ($1, $2, $3, 18, $4, $4)`, noVersions, f.publication, f.request, start)
 
@@ -84,8 +85,8 @@ func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *te
 
 func TestListMarksTheShortlistOnlyOnTheVersionThatIsInIt(t *testing.T) {
 	f := newFixture(t)
-	two := f.respond(f.publication, 11, version{goods: 400}, version{goods: 450})
-	other := f.respond(f.publication, 12, version{goods: 400})
+	two := f.respond(f.publication, idfixture.Store(11), version{goods: 400}, version{goods: 450})
+	other := f.respond(f.publication, idfixture.Store(12), version{goods: 400})
 	_, err := f.service().PutShortlist(t.Context(), f.buyer, f.request, two, 1)
 	must(t, err)
 	_, err = f.service().PutShortlist(t.Context(), f.buyer, f.request, other, 1)
@@ -215,9 +216,9 @@ func TestListPageSizeBoundsAndTokens(t *testing.T) {
 
 func TestListOnlyShowsTheRequestedPublicationOfTheBuyersOwnRequest(t *testing.T) {
 	f := newFixture(t)
-	first := f.respond(f.publication, 11, version{goods: 400})
+	first := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	second, _ := f.publish()
-	other := f.respond(second, 12, version{goods: 400})
+	other := f.respond(second, idfixture.Store(12), version{goods: 400})
 
 	page, err := f.service().List(t.Context(), f.listIn())
 	must(t, err)
@@ -233,7 +234,7 @@ func TestListOnlyShowsTheRequestedPublicationOfTheBuyersOwnRequest(t *testing.T)
 	}
 
 	stranger := f.listIn()
-	stranger.BuyerID = 99
+	stranger.BuyerID = idfixture.Buyer(99)
 	_, strangerErr := f.service().List(t.Context(), stranger)
 	wantKind(t, strangerErr, apperr.KindNotFound)
 	unknown := f.listIn()
@@ -248,8 +249,8 @@ func TestListOnlyShowsTheRequestedPublicationOfTheBuyersOwnRequest(t *testing.T)
 	_, err = f.service().List(t.Context(), wrongRequest)
 	wantKind(t, err, apperr.KindNotFound)
 
-	g := f.sibling(2)
-	g.respond(g.publication, 11, version{goods: 400})
+	g := f.sibling(idfixture.Buyer(2))
+	g.respond(g.publication, idfixture.Store(11), version{goods: 400})
 	cross := g.listIn()
 	cross.BuyerID = f.buyer
 	_, err = f.service().List(t.Context(), cross)

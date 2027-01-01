@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var authorityEpoch = time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
@@ -78,7 +79,7 @@ func TestAuthorityOrderStateAndAvailability(t *testing.T) {
 	if !o.Open() || o.State() != AuthorityStateOpen || len(o.Availability().Complete) != 0 || len(o.Availability().ExtendHold) != 0 {
 		t.Fatalf("處理中：%+v", o.Availability())
 	}
-	o.Completed = &AuthorityCompletion{At: authorityEpoch.Add(time.Hour), AdminID: 1, Summary: "x"}
+	o.Completed = &AuthorityCompletion{At: authorityEpoch.Add(time.Hour), AdminID: idfixture.Admin(1), Summary: "x"}
 	a := o.Availability()
 	if o.Open() || o.State() != AuthorityStateCompleted || len(a.Complete) != 1 || a.Complete[0] != AuthorityBlockCompleted {
 		t.Fatalf("已完成：%+v", a)
@@ -132,7 +133,7 @@ func TestStoreCoverageOf(t *testing.T) {
 func TestStoreCoverageOfRevokedOrder(t *testing.T) {
 	o := openOrder()
 	at := o.RegisteredAt.Add(time.Minute)
-	o.Revoked = &AuthorityRevocation{At: at, AdminID: 1, Reason: "x"}
+	o.Revoked = &AuthorityRevocation{At: at, AdminID: idfixture.Admin(1), Reason: "x"}
 	purged := o.RegisteredAt.Add(time.Hour)
 	for name, tt := range map[string]struct {
 		purged     *time.Time
@@ -155,13 +156,13 @@ func TestStoreCoverageOfRevokedOrder(t *testing.T) {
 }
 
 func TestAuthorityTargetNames(t *testing.T) {
-	store := int64(5)
-	whole := AuthorityOrderTarget{AccountID: 1}
-	one := AuthorityOrderTarget{AccountID: 1, StoreID: &store}
-	if !whole.Names(1, 5) || !whole.Names(1, 6) || whole.Names(2, 5) {
+	store := idfixture.Store(5)
+	whole := AuthorityOrderTarget{AccountID: idfixture.Account(1)}
+	one := AuthorityOrderTarget{AccountID: idfixture.Account(1), StoreID: &store}
+	if !whole.Names(idfixture.Account(1), idfixture.Store(5)) || !whole.Names(idfixture.Account(1), idfixture.Store(6)) || whole.Names(idfixture.Account(2), idfixture.Store(5)) {
 		t.Fatal("不指定店家：帳號的任何店家都算")
 	}
-	if !one.Names(1, 5) || one.Names(1, 6) || one.Names(2, 5) {
+	if !one.Names(idfixture.Account(1), idfixture.Store(5)) || one.Names(idfixture.Account(1), idfixture.Store(6)) || one.Names(idfixture.Account(2), idfixture.Store(5)) {
 		t.Fatal("指定店家：只算那一家")
 	}
 }
@@ -175,7 +176,7 @@ func TestAuthorityOrderAvailabilityCells(t *testing.T) {
 	completed := base
 	completed.Completed = &AuthorityCompletion{At: now}
 	revoked := base
-	revoked.Revoked = &AuthorityRevocation{At: now, AdminID: 1, Reason: "x"}
+	revoked.Revoked = &AuthorityRevocation{At: now, AdminID: idfixture.Admin(1), Reason: "x"}
 	none := []AuthorityOrderBlock(nil)
 	for name, c := range map[string]struct {
 		o                        AuthorityOrder

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
 	"uuid"
@@ -31,9 +32,9 @@ func TestOnlyRevokingEveryTerminationUndoesAClosure(t *testing.T) {
 
 func TestStoresAreLockedByAccountBeforeStore(t *testing.T) {
 	t.Parallel()
-	stores := []StoreAccount{{StoreID: 1, AccountID: 30}, {StoreID: 4, AccountID: 10}, {StoreID: 2, AccountID: 20}, {StoreID: 3, AccountID: 10}}
+	stores := []StoreAccount{{StoreID: idfixture.Store(1), AccountID: idfixture.Account(30)}, {StoreID: idfixture.Store(4), AccountID: idfixture.Account(10)}, {StoreID: idfixture.Store(2), AccountID: idfixture.Account(20)}, {StoreID: idfixture.Store(3), AccountID: idfixture.Account(10)}}
 	SortForLocking(stores)
-	want := []StoreAccount{{StoreID: 3, AccountID: 10}, {StoreID: 4, AccountID: 10}, {StoreID: 2, AccountID: 20}, {StoreID: 1, AccountID: 30}}
+	want := []StoreAccount{{StoreID: idfixture.Store(3), AccountID: idfixture.Account(10)}, {StoreID: idfixture.Store(4), AccountID: idfixture.Account(10)}, {StoreID: idfixture.Store(2), AccountID: idfixture.Account(20)}, {StoreID: idfixture.Store(1), AccountID: idfixture.Account(30)}}
 	if !slices.Equal(stores, want) {
 		t.Fatalf("lock order = %v, want %v", stores, want)
 	}

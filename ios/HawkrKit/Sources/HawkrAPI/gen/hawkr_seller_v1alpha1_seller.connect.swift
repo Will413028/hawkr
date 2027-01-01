@@ -529,7 +529,7 @@ public protocol Hawkr_Seller_V1alpha1_SellerPublicServiceClientInterface: Sendab
     @available(iOS 13, *)
     func `getStore`(request: Hawkr_Seller_V1alpha1_GetStoreRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetStoreResponse>
 
-    /// ListStores 列出可以公開曝光的店家，依 id 由小到大，給 sitemap 與之後的店家目錄使用。清單依最後一次公告的可曝光狀態
+    /// ListStores 列出可以公開曝光的店家，依建立時間由舊到新，給 sitemap 與之後的店家目錄使用。清單依最後一次公告的可曝光狀態
     /// 產生，每一頁再以 GetStore 的規則複核：店家剛變得可曝光，要等公告之後才出現；公告落後現況而此刻不可曝光的店不會列出。
     /// 一頁可以少於 page_size（甚至是空的），結束只看 next_page_token 是不是空字串，不可用「少於 page_size」判斷；翻頁途中
     /// 新增或失去可曝光的店不會讓已讀過的店重複出現。沒有可曝光的店時回空清單。

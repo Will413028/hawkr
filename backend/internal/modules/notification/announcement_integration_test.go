@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -174,8 +175,8 @@ func (f *announceFixture) newAccount(t *testing.T) int64 {
 
 func (f *announceFixture) create(t *testing.T, in announce.CreateInput) announce.Announcement {
 	t.Helper()
-	if in.Actor.AdminID == 0 {
-		in.Actor = adminaudit.Actor{AdminID: 7, Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/CreateAnnouncement"}
+	if in.Actor.AdminID == idfixture.Admin(0) {
+		in.Actor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/CreateAnnouncement"}
 	}
 	if in.Title == "" {
 		in.Title, in.Body = "Scheduled maintenance", "The platform is down for maintenance tonight."
@@ -332,7 +333,7 @@ func TestBothAudiencesAreDispatchedInTurn(t *testing.T) {
 	f := setupAnnounce(t, 1)
 	acct := f.newAccount(t)
 	seller := f.newAccount(t)
-	f.dir.stores = []announce.Recipient{{AccountID: seller, StoreID: 41, Cursor: 41}, {AccountID: acct, StoreID: 42, Cursor: 42}}
+	f.dir.stores = []announce.Recipient{{AccountID: seller, StoreID: idfixture.Store(41), Cursor: 41}, {AccountID: acct, StoreID: idfixture.Store(42), Cursor: 42}}
 
 	a := f.create(t, announce.CreateInput{Audiences: []string{"STORE", "BUYER"}})
 	if len(a.Audiences) != 2 || a.Audiences[0] != "BUYER" || a.Audiences[1] != "STORE" {
@@ -348,7 +349,7 @@ func TestBothAudiencesAreDispatchedInTurn(t *testing.T) {
 	if got := f.reload(t); got.InboxCount != 4 || !got.Dispatched {
 		t.Errorf("inbox_count = %d、dispatched = %v，預期 4、true", got.InboxCount, got.Dispatched)
 	}
-	f.stores.retire(42)
+	f.stores.retire(idfixture.Store(42))
 	b := f.create(t, announce.CreateInput{Audiences: []string{"STORE"}})
 	f.drain(t)
 	if f.inboxRows(t, b.ID) != 1 {
@@ -360,7 +361,7 @@ func TestCreateWithTheSameRequestIDMakesOneAnnouncement(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	rid := uuid.NewV4()
 	in := announce.CreateInput{
-		Actor:     adminaudit.Actor{AdminID: 7, Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/CreateAnnouncement"},
+		Actor:     adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/CreateAnnouncement"},
 		Audiences: []string{"BUYER"}, Title: "Hello", Body: "World", RequestID: &rid,
 	}
 
@@ -394,7 +395,7 @@ func TestCreateWithTheSameRequestIDMakesOneAnnouncement(t *testing.T) {
 	in.RequestID = nil
 	f.create(t, in)
 	in.RequestID = &rid
-	in.Actor = adminaudit.Actor{AdminID: 8, Action: "x"}
+	in.Actor = adminaudit.Actor{AdminID: idfixture.Admin(8), Action: "x"}
 	if other := f.create(t, in); other.ID == first.ID {
 		t.Error("request_id 的範圍是管理員，另一個管理員的同一個 request_id 是另一則")
 	}
@@ -424,7 +425,7 @@ func TestCreateValidatesAudiencesTitleAndBody(t *testing.T) {
 		"內文過長":   {announce.CreateInput{Audiences: []string{"BUYER"}, Title: "t", Body: long(announce.MaxBodyRunes + 1)}, "Body"},
 	}
 	for name, c := range cases {
-		c.in.Actor = adminaudit.Actor{AdminID: 7, Action: "x"}
+		c.in.Actor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "x"}
 		_, err := f.svc.Create(context.Background(), c.in)
 		var ae *apperr.Error
 		if !asAppErr(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != c.field {
@@ -505,7 +506,7 @@ func TestOneRecipientThatCanNeverBeWrittenDoesNotStopTheAnnouncement(t *testing.
 	for range 4 {
 		accounts = append(accounts, f.newAccount(t))
 	}
-	f.dir.poison = &announce.Recipient{AccountID: accounts[0], StoreID: 99, Cursor: 0}
+	f.dir.poison = &announce.Recipient{AccountID: accounts[0], StoreID: idfixture.Store(99), Cursor: 0}
 	a := f.create(t, announce.CreateInput{Audiences: []string{"BUYER"}})
 	f.drain(t)
 
@@ -616,7 +617,7 @@ func TestAnnouncementFanOutSignalsTheRecipientsStream(t *testing.T) {
 		t.Fatal("LISTEN 連線沒有建立")
 	}
 	acct := f.newAccount(t)
-	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, 0)
+	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, idfixture.Store(0))
 	if err != nil {
 		t.Fatal(err)
 	}

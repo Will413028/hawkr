@@ -3,13 +3,14 @@ package rfqhash
 import (
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"uuid"
 )
 
 func ptr[T any](v T) *T { return &v }
 
 func audienceBase() AudienceInput {
-	return AudienceInput{SchemaVersion: SchemaV3, StoreIDs: []int64{7, 3}}
+	return AudienceInput{SchemaVersion: SchemaV3, StoreIDs: []int64{idfixture.Store(7), idfixture.Store(3)}}
 }
 
 func sellerBase() SellerFacingInput {
@@ -57,10 +58,12 @@ func TestPartsRejectUnknownSchemaVersions(t *testing.T) {
 func TestEveryAudienceFieldChangesTheHash(t *testing.T) {
 	want, _ := Audience(audienceBase())
 	for name, f := range map[string]func(*AudienceInput){
-		"order":         func(i *AudienceInput) { i.StoreIDs = []int64{3, 7} },
-		"one fewer":     func(i *AudienceInput) { i.StoreIDs = []int64{7} },
-		"one more":      func(i *AudienceInput) { i.StoreIDs = []int64{7, 3, 9} },
-		"another store": func(i *AudienceInput) { i.StoreIDs = []int64{7, 4} },
+		"order":     func(i *AudienceInput) { i.StoreIDs = []int64{idfixture.Store(3), idfixture.Store(7)} },
+		"one fewer": func(i *AudienceInput) { i.StoreIDs = []int64{idfixture.Store(7)} },
+		"one more": func(i *AudienceInput) {
+			i.StoreIDs = []int64{idfixture.Store(7), idfixture.Store(3), idfixture.Store(9)}
+		},
+		"another store": func(i *AudienceInput) { i.StoreIDs = []int64{idfixture.Store(7), idfixture.Store(4)} },
 	} {
 		in := audienceBase()
 		f(&in)

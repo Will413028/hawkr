@@ -13,6 +13,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestListCollectionProductsBindsTheTokenToTheCollectionAndItsVersion(t *testing.T) {
@@ -123,7 +124,7 @@ func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := r.m.collIn
-	if in.Kind != catalog.CollectionRule || in.Sort != catalog.SortSales || !in.Filter.OnSale || !in.Filter.HashtagAll || len(in.Filter.CategoryIDs) != 1 || in.Filter.CategoryIDs[0] != cat || *in.Filter.PriceMin != 100 || in.Filter.StoreIDs[0] != 12 {
+	if in.Kind != catalog.CollectionRule || in.Sort != catalog.SortSales || !in.Filter.OnSale || !in.Filter.HashtagAll || len(in.Filter.CategoryIDs) != 1 || in.Filter.CategoryIDs[0] != cat || *in.Filter.PriceMin != 100 || in.Filter.StoreIDs[0] != idfixture.Store(12) {
 		t.Fatalf("input conversion: %+v", in)
 	}
 	r.m.collection = catalog.Collection{ID: uuid.NewV7(), Kind: catalog.CollectionRule, Name: "特價", Filter: in.Filter, Sort: in.Sort, Version: 3}

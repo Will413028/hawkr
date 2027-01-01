@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type testStoreFacts struct{ fact StoreFact }
@@ -17,11 +18,11 @@ func (s testStoreFacts) StoreFacts(context.Context, int64) (StoreFact, error) {
 
 func TestCheckMissingIssuerStoreHasReason(t *testing.T) {
 	now := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
-	storeID := int64(17)
+	storeID := idfixture.Store(17)
 	err := New(Deps{StoreFacts: testStoreFacts{fact: StoreFact{StoreID: storeID}}}).Check(context.Background(), model.Campaign{
 		Status: model.StatusActive, IssuerStoreID: &storeID, TargetType: model.TargetAll,
 		StartAt: now.Add(-time.Hour), EndAt: now.Add(time.Hour),
-	}, 23, model.MemberStores{}, now)
+	}, idfixture.Buyer(23), model.MemberStores{}, now)
 	if apperr.KindOf(err) != apperr.KindNotFound || model.ReasonOf(err) != model.ReasonStoreNotFound {
 		t.Fatalf("missing issuer store error = %v, kind=%q reason=%q", err, apperr.KindOf(err), model.ReasonOf(err))
 	}
@@ -29,11 +30,11 @@ func TestCheckMissingIssuerStoreHasReason(t *testing.T) {
 
 func TestCheckPendingDeletionActsLikeSuspension(t *testing.T) {
 	now := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
-	storeID := int64(17)
+	storeID := idfixture.Store(17)
 	err := New(Deps{StoreFacts: testStoreFacts{fact: StoreFact{StoreID: storeID, Exists: true, Closing: true}}}).Check(context.Background(), model.Campaign{
 		Status: model.StatusActive, IssuerStoreID: &storeID, TargetType: model.TargetAll,
 		StartAt: now.Add(-time.Hour), EndAt: now.Add(time.Hour),
-	}, 23, model.MemberStores{}, now)
+	}, idfixture.Buyer(23), model.MemberStores{}, now)
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonStoreSuspended {
 		t.Fatalf("pending-deletion issuer error = %v, kind=%q reason=%q", err, apperr.KindOf(err), model.ReasonOf(err))
 	}
@@ -48,13 +49,13 @@ func TestAllocatePlatformProportionalWithTieBreakerAndRoundedZero(t *testing.T) 
 		ThresholdAmount: 100,
 	}
 	total, alloc, err := Allocate(ctx, c, "TWD", []OrderShare{
-		{OrderNo: "OB", StoreID: 20, Amount: 50},
-		{OrderNo: "OA", StoreID: 10, Amount: 50},
+		{OrderNo: "OB", StoreID: idfixture.Store(20), Amount: 50},
+		{OrderNo: "OA", StoreID: idfixture.Store(10), Amount: 50},
 	})
 	if err != nil {
 		t.Fatalf("Allocate() err = %v", err)
 	}
-	if total != 10 || len(alloc) != 2 || alloc[0].StoreID != 10 || alloc[0].Discount != 5 || alloc[1].StoreID != 20 || alloc[1].Discount != 5 {
+	if total != 10 || len(alloc) != 2 || alloc[0].StoreID != idfixture.Store(10) || alloc[0].Discount != 5 || alloc[1].StoreID != idfixture.Store(20) || alloc[1].Discount != 5 {
 		t.Fatalf("even split got total=%d alloc=%+v", total, alloc)
 	}
 
@@ -65,8 +66,8 @@ func TestAllocatePlatformProportionalWithTieBreakerAndRoundedZero(t *testing.T) 
 		ThresholdAmount: 100,
 	}
 	totalOdd, allocOdd, err := Allocate(ctx, cOdd, "TWD", []OrderShare{
-		{OrderNo: "OB", StoreID: 20, Amount: 50},
-		{OrderNo: "OA", StoreID: 10, Amount: 50},
+		{OrderNo: "OB", StoreID: idfixture.Store(20), Amount: 50},
+		{OrderNo: "OA", StoreID: idfixture.Store(10), Amount: 50},
 	})
 	if err != nil || totalOdd != 1 || len(allocOdd) != 2 || allocOdd[0].Discount != 1 || allocOdd[1].Discount != 0 {
 		t.Fatalf("tie-breaker + zero-rounded store got total=%d alloc=%+v err=%v", totalOdd, allocOdd, err)
@@ -79,8 +80,8 @@ func TestAllocatePlatformProportionalWithTieBreakerAndRoundedZero(t *testing.T) 
 		ThresholdAmount: 500,
 	}
 	totalProp, allocProp, err := Allocate(ctx, cProp, "TWD", []OrderShare{
-		{OrderNo: "OA", StoreID: 10, Amount: 300},
-		{OrderNo: "OB", StoreID: 20, Amount: 700},
+		{OrderNo: "OA", StoreID: idfixture.Store(10), Amount: 300},
+		{OrderNo: "OB", StoreID: idfixture.Store(20), Amount: 700},
 	})
 	if err != nil || totalProp != 100 || len(allocProp) != 2 || allocProp[0].Discount != 30 || allocProp[1].Discount != 70 {
 		t.Fatalf("proportional split got total=%d alloc=%+v err=%v", totalProp, allocProp, err)
@@ -93,8 +94,8 @@ func TestAllocatePlatformProportionalWithTieBreakerAndRoundedZero(t *testing.T) 
 		ThresholdAmount: 100,
 	}
 	totalRem, allocRem, err := Allocate(ctx, cRem, "TWD", []OrderShare{
-		{OrderNo: "OA", StoreID: 10, Amount: 100},
-		{OrderNo: "OB", StoreID: 20, Amount: 200},
+		{OrderNo: "OA", StoreID: idfixture.Store(10), Amount: 100},
+		{OrderNo: "OB", StoreID: idfixture.Store(20), Amount: 200},
 	})
 	if err != nil || totalRem != 10 || len(allocRem) != 2 || allocRem[0].Discount != 3 || allocRem[1].Discount != 7 {
 		t.Fatalf("largest remainder split got total=%d alloc=%+v err=%v", totalRem, allocRem, err)
@@ -112,10 +113,10 @@ func TestAllocateStoreVoucherExcludesOtherStores(t *testing.T) {
 		ThresholdAmount: 100,
 	}
 	total, alloc, err := Allocate(ctx, c, "TWD", []OrderShare{
-		{OrderNo: "OB", StoreID: 20, Amount: 500},
-		{OrderNo: "OA", StoreID: 10, Amount: 200},
+		{OrderNo: "OB", StoreID: idfixture.Store(20), Amount: 500},
+		{OrderNo: "OA", StoreID: idfixture.Store(10), Amount: 200},
 	})
-	if err != nil || total != 30 || len(alloc) != 1 || alloc[0].OrderNo != "OA" || alloc[0].StoreID != 10 || alloc[0].Discount != 30 {
+	if err != nil || total != 30 || len(alloc) != 1 || alloc[0].OrderNo != "OA" || alloc[0].StoreID != idfixture.Store(10) || alloc[0].Discount != 30 {
 		t.Fatalf("store voucher got total=%d alloc=%+v err=%v", total, alloc, err)
 	}
 }

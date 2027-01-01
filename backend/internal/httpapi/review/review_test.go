@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func usd(minor int64) *moneypb.Money {
@@ -40,10 +41,10 @@ func usd(minor int64) *moneypb.Money {
 	return m
 }
 
-const (
-	callerAccount = 1
-	callerBuyer   = 70
-	callerStoreID = 11
+var (
+	callerAccount = idfixture.Account(1)
+	callerBuyer   = idfixture.Buyer(70)
+	callerStoreID = idfixture.Store(11)
 )
 
 var at = time.Date(2026, 11, 2, 3, 4, 5, 0, time.UTC)
@@ -286,7 +287,7 @@ func newEnv(t *testing.T, store *seller.Store) *env {
 
 func sampleReview(id byte) review.Review {
 	return review.Review{
-		ID: uuid.UUID{id}, OrderNo: "ORD-1", OrderItemID: orderItem501, BuyerID: 80, StoreID: 11, ProductID: pidU(31), Rating: 4, Content: "好吃",
+		ID: uuid.UUID{id}, OrderNo: "ORD-1", OrderItemID: orderItem501, BuyerID: idfixture.Buyer(80), StoreID: idfixture.Store(11), ProductID: pidU(31), Rating: 4, Content: "好吃",
 		Images:  []review.Image{{AssetID: uuid.UUID{0xa1}, ObjectKey: "reviews/a1.jpg"}, {AssetID: uuid.UUID{0xa2}, ObjectKey: "reviews/a2.jpg"}},
 		SkuName: "大份", Price: 250, Currency: "USD", CreatedAt: at,
 		Reply: &review.Reply{Content: "謝謝", RepliedAt: at.Add(time.Hour)},
@@ -296,7 +297,7 @@ func sampleReview(id byte) review.Review {
 func TestListProductReviewsMapsEveryFieldAndHidesOrderDetailsInThePublicView(t *testing.T) {
 	e := newEnv(t, nil)
 	name, avatar := "阿美", "avatars/80.jpg"
-	e.buyers.displays = []buyer.Display{{BuyerID: 80, DisplayName: &name, Avatar: &avatar}}
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(80), DisplayName: &name, Avatar: &avatar}}
 	e.reads.page = review.Page{Reviews: []review.Review{sampleReview(1)}}
 	resp, err := e.public.ListProductReviews(accessCtx("ListProductReviews", context.Background()), connect.NewRequest(&pb.ListProductReviewsRequest{ProductId: pid(31)}))
 	if err != nil {
@@ -335,7 +336,7 @@ func TestReviewWithoutReplyAnItemImageOrAuthorDisplayLeavesThoseFieldsUnset(t *t
 	r.Reply = nil
 	delete(e.goods.covers, pidU(31))
 	e.reads.page = review.Page{Reviews: []review.Review{r}}
-	e.buyers.displays = []buyer.Display{{BuyerID: 80, Deleted: true}}
+	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(80), Deleted: true}}
 	resp, err := e.public.ListStoreReviews(accessCtx("ListStoreReviews", context.Background()), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
@@ -565,7 +566,7 @@ func TestGetProductReviewStatsRejectsBadIDAndMapsModuleFailure(t *testing.T) {
 func TestAuthorDisplayIsLookedUpOncePerUniqueBuyer(t *testing.T) {
 	e := newEnv(t, nil)
 	a, b, c := sampleReview(1), sampleReview(2), sampleReview(3)
-	b.BuyerID, c.BuyerID = 81, 80
+	b.BuyerID, c.BuyerID = idfixture.Buyer(81), idfixture.Buyer(80)
 	e.reads.page = review.Page{Reviews: []review.Review{a, b, c}}
 	if _, err := e.public.ListProductReviews(accessCtx("ListProductReviews", context.Background()), connect.NewRequest(&pb.ListProductReviewsRequest{ProductId: pid(31)})); err != nil {
 		t.Fatal(err)
@@ -619,7 +620,7 @@ func TestReplyReviewActsAsTheCallersCurrentStoreAndReturnsTheStoreView(t *testin
 func TestReplyReviewByAnAccountWithoutAStoreIsPermissionDeniedBecauseTheReviewIsPublic(t *testing.T) {
 	e := newEnv(t, nil)
 	e.reads.one = sampleReview(1)
-	e.app.stores = fakeStores{byID: map[int64]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: 99}}}
+	e.app.stores = fakeStores{byID: map[int64]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
 	_, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodePermissionDenied || len(e.writes.calls) != 0 {
 		t.Fatalf("沒有店的帳號回覆別人的評價：%v calls=%v", err, e.writes.calls)
@@ -627,9 +628,9 @@ func TestReplyReviewByAnAccountWithoutAStoreIsPermissionDeniedBecauseTheReviewIs
 }
 
 func TestReplyReviewOfAnotherStoresReviewIsPermissionDeniedBeforeTheModule(t *testing.T) {
-	e := newEnv(t, &seller.Store{StoreID: 12, AccountID: callerAccount})
+	e := newEnv(t, &seller.Store{StoreID: idfixture.Store(12), AccountID: callerAccount})
 	e.reads.one = sampleReview(1)
-	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[int64]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: 99}}}
+	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[int64]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
 	_, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodePermissionDenied || len(e.writes.calls) != 0 {
 		t.Fatalf("評價不屬於呼叫者的店：%v calls=%v", err, e.writes.calls)
@@ -648,13 +649,13 @@ func TestReplyReviewOfAMissingOrUnreadableReviewIsNotFoundAndNeverReachesTheModu
 func TestReplyReviewReadsTheReviewStoreWithoutThePublicPredicateSoTheStoreIsDerivedFromIt(t *testing.T) {
 	e := newEnv(t, nil)
 	r := sampleReview(1)
-	r.StoreID = 55
+	r.StoreID = idfixture.Store(55)
 	e.reads.one, e.writes.review = r, r
-	e.app.stores = fakeStores{byID: map[int64]seller.Store{55: {StoreID: 55, AccountID: callerAccount}}}
+	e.app.stores = fakeStores{byID: map[int64]seller.Store{55: {StoreID: idfixture.Store(55), AccountID: callerAccount}}}
 	if _, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"})); err != nil {
 		t.Fatal(err)
 	}
-	if e.writes.reply.Store.StoreID != 55 || slices.Contains(e.reads.calls, "GetReview") {
+	if e.writes.reply.Store.StoreID != idfixture.Store(55) || slices.Contains(e.reads.calls, "GetReview") {
 		t.Fatalf("店家取自評價所屬店，不經公開讀取：%+v calls=%v", e.writes.reply, e.reads.calls)
 	}
 }
@@ -671,10 +672,10 @@ func TestReplyReviewOfAHiddenReviewByTheOwnerReachesTheModuleAndGetsReviewHidden
 }
 
 func TestReplyReviewOfAHiddenReviewByANonOwnerIsNotFoundAndNeverReachesTheModule(t *testing.T) {
-	e := newEnv(t, &seller.Store{StoreID: 12, AccountID: callerAccount})
+	e := newEnv(t, &seller.Store{StoreID: idfixture.Store(12), AccountID: callerAccount})
 	e.reads.one = sampleReview(1)
 	e.reads.hidden = true
-	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[int64]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: 99}}}
+	e.app.stores = fakeStores{own: e.app.stores.(fakeStores).own, byID: map[int64]seller.Store{callerStoreID: {StoreID: callerStoreID, AccountID: idfixture.Account(99)}}}
 	_, err := e.app.ReplyReview(accessCtx("ReplyReview", signedIn()), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodeNotFound || len(e.writes.calls) != 0 {
 		t.Fatalf("非店主回覆不公開的評價不洩漏存在性：%v calls=%v", err, e.writes.calls)

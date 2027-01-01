@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) seedKeysetStore(base int64, n int) {
@@ -233,13 +234,13 @@ func TestCustomersAmong(t *testing.T) {
 		t.Fatalf("空清單：%v %v", got, err)
 	}
 	var tooMany []int64
-	for i := int64(1); i <= crm.MaxBuyerIDs+1; i++ {
+	for i := int64(1); i <= crm.MaxBuyerIDs+idfixture.Buyer(1); i++ {
 		tooMany = append(tooMany, i)
 	}
 	if _, err := f.m.CustomersAmong(ctx, f.storeA, tooMany); err == nil {
 		t.Fatal("超過上限要失敗")
 	}
-	if _, err := f.m.CustomersAmong(ctx, f.storeA, []int64{buyer1, 0}); err == nil {
+	if _, err := f.m.CustomersAmong(ctx, f.storeA, []int64{buyer1, idfixture.Buyer(0)}); err == nil {
 		t.Fatal("非正整數要失敗")
 	}
 	f.markInactive("BUYER", buyer1)
@@ -275,13 +276,13 @@ func TestVIPStatuses(t *testing.T) {
 		t.Fatalf("空清單：%v %v，預期空 map", got, err)
 	}
 	var tooMany []int64
-	for i := int64(1); i <= crm.MaxStoreIDs+1; i++ {
+	for i := int64(1); i <= crm.MaxStoreIDs+idfixture.Store(1); i++ {
 		tooMany = append(tooMany, i)
 	}
 	if _, err := f.m.VIPStatuses(ctx, buyer1, tooMany); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("超過上限：err=%v", err)
 	}
-	if _, err := f.m.VIPStatuses(ctx, buyer1, []int64{f.storeA, 0}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.m.VIPStatuses(ctx, buyer1, []int64{f.storeA, idfixture.Store(0)}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正整數：err=%v", err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func benignCommitLoss(err error) bool {
@@ -39,7 +40,7 @@ func TestAnswerCommitRacingWithEveryLockingPathNeitherDeadlocksNorSplitsState(t 
 			ps := make([]*racePair, pairs)
 			byAnswer := map[uuid.UUID]*racePair{}
 			for i := range ps {
-				parent, irq, _ := waitingParent(ctx, t, d, s, 1)
+				parent, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 				answer, err := s.Resume(ctx, resumeInput(irq, "L"))
 				if err != nil {
 					t.Fatal(err)
@@ -79,9 +80,9 @@ func TestAnswerCommitRacingWithEveryLockingPathNeitherDeadlocksNorSplitsState(t 
 				})
 				switch variant {
 				case "cancel_answer":
-					spawn(func() error { _, err := canceller.Cancel(ctx, 1, p.answer); return err })
+					spawn(func() error { _, err := canceller.Cancel(ctx, idfixture.Buyer(1), p.answer); return err })
 				case "cancel_asking":
-					spawn(func() error { _, err := canceller.Cancel(ctx, 1, p.parent); return err })
+					spawn(func() error { _, err := canceller.Cancel(ctx, idfixture.Buyer(1), p.parent); return err })
 				case "settle_failure":
 					wg.Add(1)
 					go func() {
@@ -137,7 +138,7 @@ func TestDispatcherSkipsAnAnswerRunWhoseAskingRunIsGone(t *testing.T) {
 	boom := funcExecutor(func(context.Context, store.ProcurementAgentRun) error { return errors.New("不該執行") })
 	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeResume: boom}}
 
-	parent, irq, _ := waitingParent(ctx, t, d, s, 1)
+	parent, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	answer, err := s.Resume(ctx, resumeInput(irq, "L"))
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +150,7 @@ func TestDispatcherSkipsAnAnswerRunWhoseAskingRunIsGone(t *testing.T) {
 		t.Fatalf("提問的 run 已被刪除，回答 run 的 job 不該報錯：%v", err)
 	}
 
-	parent, irq, _ = waitingParent(ctx, t, d, s, 1)
+	parent, irq, _ = waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	answer, err = s.Resume(ctx, resumeInput(irq, "L"))
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +172,7 @@ func TestLockingAnAnswerRunWhoseAskingRunIsGoneIsNotFound(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	parent, irq, _ := waitingParent(ctx, t, d, s, 1)
+	parent, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	answer, err := s.Resume(ctx, resumeInput(irq, "L"))
 	if err != nil {
 		t.Fatal(err)
@@ -189,8 +190,8 @@ func TestOnlyTurnSubmitSupersedesWaitingRuns(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	parent, irq, req := waitingParent(ctx, t, d, s, 1)
-	if _, err := s.Submit(ctx, searchInput(1, req)); err != nil {
+	parent, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
+	if _, err := s.Submit(ctx, searchInput(idfixture.Buyer(1), req)); err != nil {
 		t.Fatal(err)
 	}
 	if runOf(ctx, t, d, parent).Status != run.StatusWaitingForInput || interruptStatus(ctx, t, d, irq) != "PENDING" || pendingInterrupts(ctx, t, d, req) != 1 {
@@ -215,10 +216,10 @@ func TestCancelWhenTheJobRowIsGoneConvergesLikeTheReconciler(t *testing.T) {
 			ctx := context.Background()
 			d := newDB(t)
 			jobs := &recordingJobs{missingJob: true}
-			req := seedRequest(ctx, t, d, 1)
-			seedUsage(ctx, t, d, 1, 1)
-			id := seedRun(ctx, t, d, req, 1, tc.status, i64(1))
-			out, err := run.Canceller{DB: d, Ledger: ledger(d, now), Jobs: jobs}.Cancel(ctx, 1, id)
+			req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+			seedUsage(ctx, t, d, idfixture.Buyer(1), 1)
+			id := seedRun(ctx, t, d, req, idfixture.Buyer(1), tc.status, i64(1))
+			out, err := run.Canceller{DB: d, Ledger: ledger(d, now), Jobs: jobs}.Cancel(ctx, idfixture.Buyer(1), id)
 			if err != nil || out.Status != tc.wantStatus {
 				t.Fatalf("out = %+v, %v，預期 %s", out, err, tc.wantStatus)
 			}
@@ -234,7 +235,7 @@ func TestCancelWhenTheJobRowIsGoneConvergesLikeTheReconciler(t *testing.T) {
 			if tc.refund {
 				wantUsed = 0
 			}
-			if got := used(ctx, t, d, 1); got != wantUsed {
+			if got := used(ctx, t, d, idfixture.Buyer(1)); got != wantUsed {
 				t.Fatalf("used = %d，預期 %d", got, wantUsed)
 			}
 		})

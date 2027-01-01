@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -162,7 +163,7 @@ func TestPublicStoresSelectTheSameStoresAsExposableStores(t *testing.T) {
 	if want := f.exposed(t, ids...); !slices.Equal(got, want) || !slices.Equal(got, []int64{b.StoreID, a.StoreID}) {
 		t.Fatalf("PublicStores=%v ExposableStores=%v", got, want)
 	}
-	if public[0].AccountID == 0 {
+	if public[0].AccountID == idfixture.Account(0) {
 		t.Fatalf("PublicStores 要帶擁有者帳號（追蹤檢查自己的店用）：%+v", public[0])
 	}
 }
@@ -314,7 +315,7 @@ func TestStoreCardsOmitStoresThatWereNeverExposed(t *testing.T) {
 	_, noApplication := f.open(t)
 	_, inReview, _ := f.submitted(t)
 	_, rejected, sub := f.submitted(t)
-	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Issues: anIssue(), Reason: "證件模糊"})
+	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "證件模糊"})
 	must(t, err)
 	_, approvedPending := f.approvedStore(t)
 	f.stampFirstExposed(t)
@@ -419,10 +420,7 @@ func (f *fixture) listAllPublic(t *testing.T, size int32) []int64 {
 		if page.Next == nil {
 			return ids
 		}
-		if len(page.Items) > 0 && page.Next.StoreID < page.Items[len(page.Items)-1].StoreID {
-			t.Fatalf("next cursor %+v is before the last item of %+v", page.Next, page.Items)
-		}
-		if after != nil && page.Next.StoreID <= after.StoreID {
+		if after != nil && cmp.Or(page.Next.CreatedAt.Compare(after.CreatedAt), cmp.Compare(page.Next.StoreID, after.StoreID)) <= 0 {
 			t.Fatalf("next cursor %+v does not advance past %+v", page.Next, after)
 		}
 		after = page.Next
@@ -450,7 +448,7 @@ func (f *fixture) hiddenWorld(t *testing.T) (visible, hidden []int64) {
 	return []int64{a.StoreID, b.StoreID, c.StoreID}, []int64{closed.StoreID, deleting.StoreID, suspended.StoreID, notApproved.StoreID, unfinished.StoreID}
 }
 
-func TestListPublicStoresReturnsOnlyExposableStoresInIDOrder(t *testing.T) {
+func TestListPublicStoresReturnsOnlyExposableStoresInCreationOrder(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	visible, hidden := f.hiddenWorld(t)
@@ -528,7 +526,7 @@ func TestListPublicStoresFillsEveryPageBecauseTheRuleFiltersInSQL(t *testing.T) 
 	if len(second.Items) != 1 || second.Items[0].StoreID != c.StoreID || second.Next != nil {
 		t.Fatalf("second=%+v", second)
 	}
-	alone := f.listPublic(t, 1, &PublicStoreCursor{StoreID: a.StoreID})
+	alone := f.listPublic(t, 1, &PublicStoreCursor{CreatedAt: first.Next.CreatedAt, StoreID: a.StoreID})
 	if len(alone.Items) != 1 || alone.Items[0].StoreID != c.StoreID {
 		t.Fatalf("游標之後的下一個可曝光店要直接在這一頁：%+v", alone)
 	}
@@ -599,9 +597,10 @@ func TestListPublicStoresValidatesPaging(t *testing.T) {
 	f := setup(t)
 	f.exposable(t)
 	for name, in := range map[string]ListPublicStoresInput{
-		"negative page size": {PageSize: -1},
-		"zero cursor":        {After: &PublicStoreCursor{}},
-		"negative cursor":    {After: &PublicStoreCursor{StoreID: -3}},
+		"negative page size":  {PageSize: -1},
+		"zero cursor":         {After: &PublicStoreCursor{}},
+		"negative cursor":     {After: &PublicStoreCursor{CreatedAt: f.now, StoreID: idfixture.Store(-3)}},
+		"cursor without time": {After: &PublicStoreCursor{StoreID: idfixture.Store(1)}},
 	} {
 		if _, err := f.module.ListPublicStores(ctx, in); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：err=%v, want InvalidInput", name, err)
@@ -784,5 +783,21 @@ func TestStoreFactsUsesPublicCardDuringExposureStampLag(t *testing.T) {
 	must(t, err)
 	if !facts.Exists || !facts.FirstExposed || len(cards) != 1 || cards[0].StoreID != st.StoreID {
 		t.Fatalf("unstamped exposable store facts=%+v cards=%+v", facts, cards)
+	}
+}
+
+func TestListPublicStoresFollowsCreationTimeEvenWhenTheLaterIDWasCreatedEarlier(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	_, smallerID := f.exposable(t)
+	base := f.now
+	f.now = base.Add(-48 * time.Hour)
+	_, largerID := f.exposable(t)
+	f.now = base
+	if largerID.StoreID <= smallerID.StoreID || !largerID.CreatedAt.Before(smallerID.CreatedAt) {
+		t.Fatalf("測試前提：建立時間與 ID 順序相反：%+v %+v", smallerID, largerID)
+	}
+	if got := f.listAllPublic(t, 1); !slices.Equal(got, []int64{largerID.StoreID, smallerID.StoreID}) {
+		t.Fatalf("公開店家依建立時間由舊到新：%v", got)
 	}
 }

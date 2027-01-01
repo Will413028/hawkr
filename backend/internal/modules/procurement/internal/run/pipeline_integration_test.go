@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func wide() run.Limits { return run.Limits{MaxActiveRuns: 100, MaxSubmitsPerMinute: 100} }
@@ -65,21 +66,21 @@ func TestOnlyTurnRunsChargeTheQuota(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	search, err := s.Submit(ctx, searchInput(1, seedRequest(ctx, t, d, 1)))
+	search, err := s.Submit(ctx, searchInput(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := runOf(ctx, t, d, search); r.QuotaPeriodStart != nil || used(ctx, t, d, 1) != 0 {
-		t.Fatalf("候選搜尋不扣額度：period=%v used=%d", r.QuotaPeriodStart, used(ctx, t, d, 1))
+	if r := runOf(ctx, t, d, search); r.QuotaPeriodStart != nil || used(ctx, t, d, idfixture.Buyer(1)) != 0 {
+		t.Fatalf("候選搜尋不扣額度：period=%v used=%d", r.QuotaPeriodStart, used(ctx, t, d, idfixture.Buyer(1)))
 	}
-	turn, err := s.Submit(ctx, input(1, seedRequest(ctx, t, d, 1), 5))
+	turn, err := s.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 5))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := runOf(ctx, t, d, turn); r.QuotaPeriodStart == nil || used(ctx, t, d, 1) != 1 {
-		t.Fatalf("TURN 扣一次：period=%v used=%d", r.QuotaPeriodStart, used(ctx, t, d, 1))
+	if r := runOf(ctx, t, d, turn); r.QuotaPeriodStart == nil || used(ctx, t, d, idfixture.Buyer(1)) != 1 {
+		t.Fatalf("TURN 扣一次：period=%v used=%d", r.QuotaPeriodStart, used(ctx, t, d, idfixture.Buyer(1)))
 	}
-	exhausted := searchInput(1, seedRequest(ctx, t, d, 1))
+	exhausted := searchInput(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)))
 	exhausted.QuotaLimit = 0
 	if _, err := s.Submit(ctx, exhausted); err != nil {
 		t.Fatalf("額度為 0 時候選搜尋仍可送出：%v", err)
@@ -90,8 +91,8 @@ func TestNonTurnFailureDoesNotRefundAndTurnFailureRefundsOnce(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	seedUsage(ctx, t, d, 1, 2)
-	search, err := s.Submit(ctx, searchInput(1, seedRequest(ctx, t, d, 1)))
+	seedUsage(ctx, t, d, idfixture.Buyer(1), 2)
+	search, err := s.Submit(ctx, searchInput(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,12 +100,12 @@ func TestNonTurnFailureDoesNotRefundAndTurnFailureRefundsOnce(t *testing.T) {
 	if err := disp.Run(ctx, run.RunArgs{RunID: search}); err != nil {
 		t.Fatal(err)
 	}
-	if r := runOf(ctx, t, d, search); r.Status != run.StatusFailed || *r.FailureReason != run.FailureSearchFailed || used(ctx, t, d, 1) != 2 {
-		t.Fatalf("候選搜尋失敗不退額度：%s used=%d", r.Status, used(ctx, t, d, 1))
+	if r := runOf(ctx, t, d, search); r.Status != run.StatusFailed || *r.FailureReason != run.FailureSearchFailed || used(ctx, t, d, idfixture.Buyer(1)) != 2 {
+		t.Fatalf("候選搜尋失敗不退額度：%s used=%d", r.Status, used(ctx, t, d, idfixture.Buyer(1)))
 	}
-	turn, err := s.Submit(ctx, input(1, seedRequest(ctx, t, d, 1), 5))
-	if err != nil || used(ctx, t, d, 1) != 3 {
-		t.Fatalf("TURN 扣額度：%v used=%d", err, used(ctx, t, d, 1))
+	turn, err := s.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 5))
+	if err != nil || used(ctx, t, d, idfixture.Buyer(1)) != 3 {
+		t.Fatalf("TURN 扣額度：%v used=%d", err, used(ctx, t, d, idfixture.Buyer(1)))
 	}
 	if err := disp.Run(ctx, run.RunArgs{RunID: turn}); err != nil {
 		t.Fatal(err)
@@ -112,8 +113,8 @@ func TestNonTurnFailureDoesNotRefundAndTurnFailureRefundsOnce(t *testing.T) {
 	if _, err := reconciler(d).Reconcile(ctx, &fakeStates{}); err != nil {
 		t.Fatal(err)
 	}
-	if used(ctx, t, d, 1) != 2 {
-		t.Fatalf("TURN 失敗退一次，used = %d", used(ctx, t, d, 1))
+	if used(ctx, t, d, idfixture.Buyer(1)) != 2 {
+		t.Fatalf("TURN 失敗退一次，used = %d", used(ctx, t, d, idfixture.Buyer(1)))
 	}
 }
 
@@ -122,8 +123,8 @@ func TestRunTypeWithoutAnExecutorIsSettledAsThatTypesPipelineFailure(t *testing.
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
 	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{}, Logger: discard()}
-	turn, _ := s.Submit(ctx, input(1, seedRequest(ctx, t, d, 1), 5))
-	search, _ := s.Submit(ctx, searchInput(1, seedRequest(ctx, t, d, 1)))
+	turn, _ := s.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 5))
+	search, _ := s.Submit(ctx, searchInput(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1))))
 	for _, id := range []uuid.UUID{turn, search} {
 		if err := disp.Run(ctx, run.RunArgs{RunID: id}); err != nil {
 			t.Fatal(err)
@@ -135,8 +136,8 @@ func TestRunTypeWithoutAnExecutorIsSettledAsThatTypesPipelineFailure(t *testing.
 	if r := runOf(ctx, t, d, search); r.Status != run.StatusFailed || *r.FailureReason != run.FailureSearchFailed {
 		t.Fatalf("候選搜尋：%s %v", r.Status, r.FailureReason)
 	}
-	if used(ctx, t, d, 1) != 0 {
-		t.Fatalf("TURN 的額度要退回，候選搜尋沒扣：used = %d", used(ctx, t, d, 1))
+	if used(ctx, t, d, idfixture.Buyer(1)) != 0 {
+		t.Fatalf("TURN 的額度要退回，候選搜尋沒扣：used = %d", used(ctx, t, d, idfixture.Buyer(1)))
 	}
 }
 
@@ -146,13 +147,13 @@ func TestAtMostTwoRunsInProgressPerBuyerUnderConcurrency(t *testing.T) {
 	s := submitter(d, &recordingJobs{}, run.Limits{MaxSubmitsPerMinute: 100})
 	reqs := make([]uuid.UUID, 8)
 	for i := range reqs {
-		reqs[i] = seedRequest(ctx, t, d, 1)
+		reqs[i] = seedRequest(ctx, t, d, idfixture.Buyer(1))
 	}
 	var wg sync.WaitGroup
 	var ok, full atomic.Int32
 	ids := make([]run.SubmitInput, len(reqs))
 	for i, r := range reqs {
-		ids[i] = input(1, r, 100)
+		ids[i] = input(idfixture.Buyer(1), r, 100)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -174,8 +175,8 @@ func TestAtMostTwoRunsInProgressPerBuyerUnderConcurrency(t *testing.T) {
 	if n := count(ctx, t, d, `SELECT count(*) FROM procurement.agent_runs WHERE buyer_id = 1`); n != 2 {
 		t.Fatalf("被擋的送出要連 run 一起回滾：runs = %d", n)
 	}
-	if used(ctx, t, d, 1) != 2 {
-		t.Fatalf("被擋的送出不扣額度：used = %d", used(ctx, t, d, 1))
+	if used(ctx, t, d, idfixture.Buyer(1)) != 2 {
+		t.Fatalf("被擋的送出不扣額度：used = %d", used(ctx, t, d, idfixture.Buyer(1)))
 	}
 }
 
@@ -183,10 +184,10 @@ func TestWaitingRunsDoNotCountAsInProgressAndReplayIsNotBlockedByLimits(t *testi
 	ctx := context.Background()
 	d := newDB(t)
 	for range 3 {
-		seedRun(ctx, t, d, seedRequest(ctx, t, d, 1), 1, run.StatusWaitingForInput, nil)
+		seedRun(ctx, t, d, seedRequest(ctx, t, d, idfixture.Buyer(1)), idfixture.Buyer(1), run.StatusWaitingForInput, nil)
 	}
 	s := submitter(d, &recordingJobs{}, run.Limits{MaxSubmitsPerMinute: 100})
-	in1, in2 := input(1, seedRequest(ctx, t, d, 1), 5), input(1, seedRequest(ctx, t, d, 1), 5)
+	in1, in2 := input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 5), input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 5)
 	first, err := s.Submit(ctx, in1)
 	if err != nil {
 		t.Fatalf("等待輸入的 run 不佔進行中的名額：%v", err)
@@ -194,7 +195,7 @@ func TestWaitingRunsDoNotCountAsInProgressAndReplayIsNotBlockedByLimits(t *testi
 	if _, err := s.Submit(ctx, in2); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, input(1, seedRequest(ctx, t, d, 1), 5)); apperr.KindOf(err) != apperr.KindResourceExhausted {
+	if _, err := s.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 5)); apperr.KindOf(err) != apperr.KindResourceExhausted {
 		t.Fatalf("第三個進行中要被擋：%v", err)
 	}
 	again, err := s.Submit(ctx, in1)
@@ -207,14 +208,14 @@ func TestOneRunInProgressPerRequestUnderConcurrency(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	req := seedRequest(ctx, t, d, 1)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	var wg sync.WaitGroup
 	var ok, conflict atomic.Int32
 	for range 6 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := s.Submit(ctx, input(1, req, 100))
+			_, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 100))
 			reason, kind := reasonOf(err)
 			switch {
 			case err == nil:
@@ -237,20 +238,20 @@ func TestAtMostTenSubmitsPerBuyerPerMinute(t *testing.T) {
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, run.Limits{MaxActiveRuns: 100})
 	for i := range run.DefaultMaxSubmitsPerMinute {
-		if _, err := s.Submit(ctx, input(1, seedRequest(ctx, t, d, 1), 100)); err != nil {
+		if _, err := s.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 100)); err != nil {
 			t.Fatalf("第 %d 次：%v", i+1, err)
 		}
 	}
-	_, err := s.Submit(ctx, input(1, seedRequest(ctx, t, d, 1), 100))
+	_, err := s.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 100))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindResourceExhausted {
 		t.Fatalf("第 11 次要 RESOURCE_EXHAUSTED：%v", err)
 	}
-	if _, err := s.Submit(ctx, input(2, seedRequest(ctx, t, d, 2), 100)); err != nil {
+	if _, err := s.Submit(ctx, input(idfixture.Buyer(2), seedRequest(ctx, t, d, idfixture.Buyer(2)), 100)); err != nil {
 		t.Fatalf("別的買家不受影響：%v", err)
 	}
 	later := run.Submitter{DB: d, Ledger: ledger(d, now.Add(61*time.Second)), Jobs: &recordingJobs{}, Limits: run.Limits{MaxActiveRuns: 100}}
-	if _, err := later.Submit(ctx, input(1, seedRequest(ctx, t, d, 1), 100)); err != nil {
+	if _, err := later.Submit(ctx, input(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)), 100)); err != nil {
 		t.Fatalf("一分鐘後可再送出：%v", err)
 	}
 }
@@ -280,7 +281,7 @@ func TestInterruptWritesEventInterruptAndWaitingStateTogether(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	id, irq, req := waitingParent(ctx, t, d, s, 1)
+	id, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	if r := runOf(ctx, t, d, id); r.Status != run.StatusWaitingForInput {
 		t.Fatalf("status = %s", r.Status)
 	}
@@ -288,14 +289,14 @@ func TestInterruptWritesEventInterruptAndWaitingStateTogether(t *testing.T) {
 		t.Fatal("要寫 turn_result 事件")
 	}
 	l := ledger(d, now)
-	byRun, ok, err := l.OpenInterruptForRun(ctx, 1, id)
+	byRun, ok, err := l.OpenInterruptForRun(ctx, idfixture.Buyer(1), id)
 	if err != nil || !ok || byRun.ID != irq || byRun.Status != "PENDING" || byRun.Processing || string(byRun.Payload) != `{"question": "尺寸？"}` {
 		t.Fatalf("OpenInterruptForRun = %+v %v %v", byRun, ok, err)
 	}
-	if byReq, ok, err := l.OpenInterruptForRequest(ctx, 1, req); err != nil || !ok || byReq.ID != irq {
+	if byReq, ok, err := l.OpenInterruptForRequest(ctx, idfixture.Buyer(1), req); err != nil || !ok || byReq.ID != irq {
 		t.Fatalf("OpenInterruptForRequest = %+v %v %v", byReq, ok, err)
 	}
-	if _, ok, _ := l.OpenInterruptForRun(ctx, 2, id); ok {
+	if _, ok, _ := l.OpenInterruptForRun(ctx, idfixture.Buyer(2), id); ok {
 		t.Fatal("別的買家看不到")
 	}
 	if _, err := l.Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: id, Payload: []byte(`{}`)}); err == nil {
@@ -321,7 +322,7 @@ func pendingInterrupts(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUI
 }
 
 func resumeInput(irq uuid.UUID, message string) run.ResumeInput {
-	return run.ResumeInput{BuyerID: 1, InterruptID: irq, ClientRequestID: uuid.NewV7(), Message: message, Locale: uitext.ZhTW}
+	return run.ResumeInput{BuyerID: idfixture.Buyer(1), InterruptID: irq, ClientRequestID: uuid.NewV7(), Message: message, Locale: uitext.ZhTW}
 }
 
 func start(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) {
@@ -335,12 +336,12 @@ func TestSupersededWaitingRunCancelsItsInterruptAndFreesThePendingSlot(t *testin
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	id, irq, req := waitingParent(ctx, t, d, s, 1)
+	id, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	var conv uuid.UUID
 	if err := d.Pool().QueryRow(ctx, `SELECT conversation_id FROM procurement.agent_runs WHERE id = $1`, id).Scan(&conv); err != nil {
 		t.Fatal(err)
 	}
-	next := input(1, req, 100)
+	next := input(idfixture.Buyer(1), req, 100)
 	next.ConversationID = &conv
 	nextID, err := s.Submit(ctx, next)
 	if err != nil {
@@ -350,7 +351,7 @@ func TestSupersededWaitingRunCancelsItsInterruptAndFreesThePendingSlot(t *testin
 		t.Fatal("等待中的 run 要被取代")
 	}
 	l := ledger(d, now)
-	if _, ok, _ := l.OpenInterruptForRun(ctx, 1, id); ok {
+	if _, ok, _ := l.OpenInterruptForRun(ctx, idfixture.Buyer(1), id); ok {
 		t.Fatal("被取代的 run 沒有未回答的中斷")
 	}
 	if st := interruptStatus(ctx, t, d, irq); st != "CANCELLED" || pendingInterrupts(ctx, t, d, req) != 0 {
@@ -372,9 +373,9 @@ func TestBuyerCancellingTheAskingRunCancelsItsInterrupt(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	id, irq, req := waitingParent(ctx, t, d, s, 1)
+	id, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	c := run.Canceller{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
-	if out, err := c.Cancel(ctx, 1, id); err != nil || out.Status != run.StatusCancelled {
+	if out, err := c.Cancel(ctx, idfixture.Buyer(1), id); err != nil || out.Status != run.StatusCancelled {
 		t.Fatalf("%+v %v", out, err)
 	}
 	if interruptStatus(ctx, t, d, irq) != "CANCELLED" || pendingInterrupts(ctx, t, d, req) != 0 {
@@ -387,8 +388,8 @@ func TestResumeCreatesAnOrdinaryAnswerRunAndChangesNothingElse(t *testing.T) {
 	d := newDB(t)
 	jobs := &recordingJobs{}
 	s := submitter(d, jobs, wide())
-	parent, irq, req := waitingParent(ctx, t, d, s, 1)
-	usedBefore, jobsBefore := used(ctx, t, d, 1), jobs.n.Load()
+	parent, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
+	usedBefore, jobsBefore := used(ctx, t, d, idfixture.Buyer(1)), jobs.n.Load()
 	in := resumeInput(irq, "大尺寸")
 	answer, err := s.Resume(ctx, in)
 	if err != nil {
@@ -401,17 +402,17 @@ func TestResumeCreatesAnOrdinaryAnswerRunAndChangesNothingElse(t *testing.T) {
 	if p.Status != run.StatusWaitingForInput || p.CompletedAt != nil || interruptStatus(ctx, t, d, irq) != "PENDING" {
 		t.Fatalf("送出時不解決中斷也不動提問的 run：%s、中斷 %s", p.Status, interruptStatus(ctx, t, d, irq))
 	}
-	if used(ctx, t, d, 1) != usedBefore || jobs.n.Load() != jobsBefore+1 {
+	if used(ctx, t, d, idfixture.Buyer(1)) != usedBefore || jobs.n.Load() != jobsBefore+1 {
 		t.Fatal("回答 run 不扣額度、排一個 job")
 	}
 	if lastEventType(ctx, t, d, answer) != run.EventRunAccepted {
 		t.Fatal("回答 run 的第一個事件是 run_accepted")
 	}
 	l := ledger(d, now)
-	if got, ok, err := l.OpenInterruptForRun(ctx, 1, parent); err != nil || !ok || got.ID != irq || !got.Processing {
+	if got, ok, err := l.OpenInterruptForRun(ctx, idfixture.Buyer(1), parent); err != nil || !ok || got.ID != irq || !got.Processing {
 		t.Fatalf("有回答的 run 進行中要呈現處理中：%+v %v %v", got, ok, err)
 	}
-	if got, ok, err := l.OpenInterruptForRequest(ctx, 1, req); err != nil || !ok || !got.Processing {
+	if got, ok, err := l.OpenInterruptForRequest(ctx, idfixture.Buyer(1), req); err != nil || !ok || !got.Processing {
 		t.Fatalf("以需求讀同樣是處理中：%+v %v %v", got, ok, err)
 	}
 	if again, err := s.Resume(ctx, in); err != nil || again != answer || jobs.n.Load() != jobsBefore+1 {
@@ -427,7 +428,7 @@ func TestResumeCreatesAnOrdinaryAnswerRunAndChangesNothingElse(t *testing.T) {
 	if _, kind := reasonOf(errOf(s.Resume(ctx, bad))); kind != apperr.KindInvalidInput {
 		t.Fatalf("同一個 client_request_id 內容不同要 INVALID_ARGUMENT：%v", kind)
 	}
-	if _, err := s.Resume(ctx, run.ResumeInput{BuyerID: 2, InterruptID: irq, ClientRequestID: uuid.NewV7(), Message: "x", Locale: uitext.ZhTW}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := s.Resume(ctx, run.ResumeInput{BuyerID: idfixture.Buyer(2), InterruptID: irq, ClientRequestID: uuid.NewV7(), Message: "x", Locale: uitext.ZhTW}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("別的買家的中斷要 NOT_FOUND：%v", err)
 	}
 }
@@ -436,7 +437,7 @@ func TestAnswerRunSuccessResolvesTheInterruptAndSucceedsTheAskingRunInOneTransac
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	parent, irq, req := waitingParent(ctx, t, d, s, 1)
+	parent, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	in := resumeInput(irq, "大尺寸")
 	answer, err := s.Resume(ctx, in)
 	if err != nil {
@@ -451,7 +452,7 @@ func TestAnswerRunSuccessResolvesTheInterruptAndSucceedsTheAskingRunInOneTransac
 	if interruptStatus(ctx, t, d, irq) != "RESOLVED" || p.Status != run.StatusSucceeded || p.CompletedAt == nil || lastEventType(ctx, t, d, parent) != run.EventFinished {
 		t.Fatalf("提問的 run %s、中斷 %s", p.Status, interruptStatus(ctx, t, d, irq))
 	}
-	if _, ok, _ := l.OpenInterruptForRequest(ctx, 1, req); ok || runOf(ctx, t, d, answer).Status != run.StatusSucceeded {
+	if _, ok, _ := l.OpenInterruptForRequest(ctx, idfixture.Buyer(1), req); ok || runOf(ctx, t, d, answer).Status != run.StatusSucceeded {
 		t.Fatal("成功之後沒有未回答的中斷")
 	}
 	if again, err := s.Resume(ctx, in); err != nil || again != answer {
@@ -468,7 +469,7 @@ func TestAnswerRunCommitRollsBackWhenResolvingTheInterruptFails(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	parent, irq, _ := waitingParent(ctx, t, d, s, 1)
+	parent, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	answer, err := s.Resume(ctx, resumeInput(irq, "L"))
 	if err != nil {
 		t.Fatal(err)
@@ -503,7 +504,7 @@ func TestAnswerRunThatFailsOrIsCancelledLeavesTheInterruptPendingAndTheBuyerCanA
 		"買家取消": func(ctx context.Context, t *testing.T, d *db.DB, answer uuid.UUID) {
 			start(ctx, t, d, answer)
 			c := run.Canceller{DB: d, Ledger: ledger(d, now), Jobs: &recordingJobs{}}
-			if _, err := c.Cancel(ctx, 1, answer); err != nil {
+			if _, err := c.Cancel(ctx, idfixture.Buyer(1), answer); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := ledger(d, now).Transition(ctx, answer, run.StatusCancelled, ""); err != nil {
@@ -515,7 +516,7 @@ func TestAnswerRunThatFailsOrIsCancelledLeavesTheInterruptPendingAndTheBuyerCanA
 			ctx := context.Background()
 			d := newDB(t)
 			s := submitter(d, &recordingJobs{}, wide())
-			parent, irq, req := waitingParent(ctx, t, d, s, 1)
+			parent, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 			answer, err := s.Resume(ctx, resumeInput(irq, "L"))
 			if err != nil {
 				t.Fatal(err)
@@ -527,7 +528,7 @@ func TestAnswerRunThatFailsOrIsCancelledLeavesTheInterruptPendingAndTheBuyerCanA
 			if p := runOf(ctx, t, d, parent); p.Status != run.StatusWaitingForInput || p.CompletedAt != nil {
 				t.Fatalf("提問的 run 維持等待輸入：%+v", p)
 			}
-			got, ok, err := ledger(d, now).OpenInterruptForRequest(ctx, 1, req)
+			got, ok, err := ledger(d, now).OpenInterruptForRequest(ctx, idfixture.Buyer(1), req)
 			if err != nil || !ok || got.ID != irq || got.Status != "PENDING" || got.Processing {
 				t.Fatalf("中斷維持 PENDING、不再是處理中：%+v %v %v", got, ok, err)
 			}
@@ -542,7 +543,7 @@ func TestAnswerRunThatAsksAgainResolvesTheOldInterruptAndLeavesOnlyTheNewOnePend
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	parent, irq, req := waitingParent(ctx, t, d, s, 1)
+	parent, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	answer, err := s.Resume(ctx, resumeInput(irq, "大"))
 	if err != nil {
 		t.Fatal(err)
@@ -559,7 +560,7 @@ func TestAnswerRunThatAsksAgainResolvesTheOldInterruptAndLeavesOnlyTheNewOnePend
 	if pendingInterrupts(ctx, t, d, req) != 1 {
 		t.Fatalf("PENDING 只剩新的一筆：%d", pendingInterrupts(ctx, t, d, req))
 	}
-	if got, ok, err := l.OpenInterruptForRequest(ctx, 1, req); err != nil || !ok || got.ID != next || got.RunID != answer || got.Processing {
+	if got, ok, err := l.OpenInterruptForRequest(ctx, idfixture.Buyer(1), req); err != nil || !ok || got.ID != next || got.RunID != answer || got.Processing {
 		t.Fatalf("需求目前等回答的是新中斷：%+v %v %v", got, ok, err)
 	}
 	second, err := s.Resume(ctx, resumeInput(next, "紅"))
@@ -579,7 +580,7 @@ func TestAnswerCommitIsRefusedWhenTheAskingRunWasCancelledMeanwhile(t *testing.T
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	parent, irq, _ := waitingParent(ctx, t, d, s, 1)
+	parent, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	answer, err := s.Resume(ctx, resumeInput(irq, "L"))
 	if err != nil {
 		t.Fatal(err)
@@ -601,8 +602,8 @@ func TestAtMostOnePendingInterruptPerRequest(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	_, _, req := waitingParent(ctx, t, d, s, 1)
-	other := seedRun(ctx, t, d, req, 1, run.StatusRunning, nil)
+	_, _, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
+	other := seedRun(ctx, t, d, req, idfixture.Buyer(1), run.StatusRunning, nil)
 	if _, err := ledger(d, now).Interrupt(ctx, run.InterruptInput{ID: uuid.NewV7(), RunID: other, Payload: []byte(`{}`)}); err == nil {
 		t.Fatal("同一個需求已有 PENDING 中斷，第二筆要被唯一索引擋下")
 	}
@@ -615,7 +616,7 @@ func TestConcurrentResumesOfOneInterruptAdmitExactlyOne(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	_, irq, _ := waitingParent(ctx, t, d, s, 1)
+	_, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 	var wg sync.WaitGroup
 	var ok, rejected atomic.Int32
 	for range 6 {
@@ -642,8 +643,8 @@ func TestSubmitSupersedesTheWaitingRunOfTheSameRequestEvenWithoutAConversation(t
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	parent, irq, req := waitingParent(ctx, t, d, s, 1)
-	nextID, err := s.Submit(ctx, input(1, req, 100))
+	parent, irq, req := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
+	nextID, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 100))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -660,11 +661,11 @@ func TestPerRequestInProgressCheckComesBeforeTheBuyerWideLimit(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, run.Limits{MaxActiveRuns: 1, MaxSubmitsPerMinute: 100})
-	req := seedRequest(ctx, t, d, 1)
-	if _, err := s.Submit(ctx, input(1, req, 100)); err != nil {
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	if _, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 100)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, input(1, req, 100)); err == nil {
+	if _, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 100)); err == nil {
 		t.Fatal("同一個需求已有進行中的 run，要被擋下")
 	} else if reason, kind := reasonOf(err); reason != apperr.ReasonProcurementRunInProgress || kind != apperr.KindFailedPrecondition {
 		t.Fatalf("同需求與買家上限同時成立時要回 PROCUREMENT_RUN_IN_PROGRESS：%v", err)
@@ -684,14 +685,14 @@ func TestCancellingTheAskingRunWhileItsAnswerRunIsInProgressCancelsTheAnswerRun(
 			d := newDB(t)
 			jobs := &recordingJobs{cancelState: tc.jobState}
 			s := submitter(d, jobs, wide())
-			parent, irq, _ := waitingParent(ctx, t, d, s, 1)
+			parent, irq, _ := waitingParent(ctx, t, d, s, idfixture.Buyer(1))
 			answer, err := s.Resume(ctx, resumeInput(irq, "L"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			start(ctx, t, d, answer)
 			c := run.Canceller{DB: d, Ledger: ledger(d, now), Jobs: jobs}
-			if out, err := c.Cancel(ctx, 1, parent); err != nil || out.Status != run.StatusCancelled {
+			if out, err := c.Cancel(ctx, idfixture.Buyer(1), parent); err != nil || out.Status != run.StatusCancelled {
 				t.Fatalf("%+v %v", out, err)
 			}
 			if got := runOf(ctx, t, d, answer); got.Status != tc.want {
@@ -712,8 +713,8 @@ func TestCandidateSearchWritesNoRunInputAndReplaysOnRequestAndType(t *testing.T)
 	d := newDB(t)
 	jobs := &recordingJobs{}
 	s := submitter(d, jobs, wide())
-	req := seedRequest(ctx, t, d, 1)
-	in := searchInput(1, req)
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	in := searchInput(idfixture.Buyer(1), req)
 	first, err := s.Submit(ctx, in)
 	if err != nil {
 		t.Fatal(err)
@@ -725,12 +726,12 @@ func TestCandidateSearchWritesNoRunInputAndReplaysOnRequestAndType(t *testing.T)
 	if err != nil || again != first || jobs.n.Load() != 1 {
 		t.Fatalf("重送回第一次的 run：%v %v %v jobs=%d", first, again, err, jobs.n.Load())
 	}
-	other := searchInput(1, seedRequest(ctx, t, d, 1))
+	other := searchInput(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)))
 	other.ClientRequestID = in.ClientRequestID
 	if _, err := s.Submit(ctx, other); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("同 client_request_id 不同需求要 INVALID_ARGUMENT：%v", err)
 	}
-	asTurn := input(1, req, 5)
+	asTurn := input(idfixture.Buyer(1), req, 5)
 	asTurn.ClientRequestID = in.ClientRequestID
 	if _, err := s.Submit(ctx, asTurn); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("同 client_request_id 不同類型要 INVALID_ARGUMENT：%v", err)
@@ -741,11 +742,11 @@ func TestCandidateSearchChecksInProgressRunBeforePreparingTheCandidateSet(t *tes
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	req := seedRequest(ctx, t, d, 1)
-	if _, err := s.Submit(ctx, input(1, req, 5)); err != nil {
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	if _, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5)); err != nil {
 		t.Fatal(err)
 	}
-	in := searchInput(1, req)
+	in := searchInput(idfixture.Buyer(1), req)
 	prepare, prepared := in.PrepareCandidateSet, false
 	in.PrepareCandidateSet = func(ctx context.Context, q *store.Queries) (uuid.UUID, error) {
 		prepared = true
@@ -767,11 +768,11 @@ func TestCandidateSearchOnSomeoneElsesRequestIsNotFoundEvenWhileItHasARunInProgr
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	req := seedRequest(ctx, t, d, 1)
-	if _, err := s.Submit(ctx, input(1, req, 5)); err != nil {
+	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
+	if _, err := s.Submit(ctx, input(idfixture.Buyer(1), req, 5)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Submit(ctx, searchInput(2, req)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := s.Submit(ctx, searchInput(idfixture.Buyer(2), req)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err = %v，別人的需求要 NOT_FOUND，不洩漏進行中的 run", err)
 	}
 }
@@ -780,7 +781,7 @@ func TestResumeReplayWithACandidateSearchRunsClientRequestIDIsInvalidInputNotAnI
 	ctx := context.Background()
 	d := newDB(t)
 	s := submitter(d, &recordingJobs{}, wide())
-	in := searchInput(1, seedRequest(ctx, t, d, 1))
+	in := searchInput(idfixture.Buyer(1), seedRequest(ctx, t, d, idfixture.Buyer(1)))
 	if _, err := s.Submit(ctx, in); err != nil {
 		t.Fatal(err)
 	}

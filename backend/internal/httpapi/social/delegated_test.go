@@ -34,12 +34,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
-	goodSession    = "0196a2b0-0000-7000-8000-000000000009"
-	delegatedStore = int64(5)
-	delegatedAdmin = int64(31)
+	goodSession = "0196a2b0-0000-7000-8000-000000000009"
+)
+
+var (
+	delegatedStore = idfixture.Store(5)
+	delegatedAdmin = idfixture.Admin(31)
 )
 
 var delegatedSessID = uuid.MustParse(goodSession)

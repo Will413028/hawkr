@@ -37,6 +37,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -138,7 +139,7 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	r := newRealModules(t, d, bus)
 	product, err := r.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{
-		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: stagedImage(t, r.media, 9)}},
+		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: stagedImage(t, r.media, idfixture.Account(9))}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -390,8 +391,8 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	if err := devSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("dev-seed：%v", err)
 	}
-	newAccount(t, d, 50001)
-	userStore := openStore(t, 50001, "使用者的店")
+	newAccount(t, d, idfixture.Account(50001))
+	userStore := openStore(t, idfixture.Account(50001), "使用者的店")
 	insertRiskSuspension(t, d, ids[0], true)
 	updateSeedProfile(t, d, ids[1], "被改過", "63000050", "獎")
 	userBefore := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore)
@@ -462,7 +463,7 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("乾淨的資料庫上前提檢查應該成立：%v", err)
 	}
-	other := openStore(t, 9, "種子帳號的店")
+	other := openStore(t, idfixture.Account(9), "種子帳號的店")
 	if err := devSeed(ctx, nil, new(bytes.Buffer)); err == nil {
 		t.Fatal("種子帳號名下有種子以外的店家時 dev-seed 不該寫入")
 	}
@@ -481,14 +482,14 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	if n := count(t, d, `SELECT count(*) FROM identity.account_roles WHERE account_id = 9 AND role = 'SELLER'`); n != 1 {
 		t.Errorf("SELLER 角色被動過")
 	}
-	newAccount(t, d, 2001)
-	buyerStore := openStore(t, 2001, "買家帳號的店")
+	newAccount(t, d, idfixture.Account(2001))
+	buyerStore := openStore(t, idfixture.Account(2001), "買家帳號的店")
 	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err == nil || !strings.Contains(err.Error(), "店家 "+strconv.FormatInt(buyerStore, 10)) {
 		t.Fatalf("種子買家帳號名下的店家應該被擋下：%v", err)
 	}
 	closeSeedStore(t, d, buyerStore)
-	newAccount(t, d, 60000)
-	if err := sellerfixture.CreateBuyer(ctx, d, 60000); err != nil {
+	newAccount(t, d, idfixture.Account(60000))
+	if err := sellerfixture.CreateBuyer(ctx, d, idfixture.Account(60000)); err != nil {
 		t.Fatal(err)
 	}
 	module, err := sellerfixture.NewModule(d, time.Now)
@@ -496,7 +497,7 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	occupier, err := module.Apply(ctx, seller.ApplyInput{
-		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: 60000, StoreName: "佔用種子店碼", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
+		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: idfixture.Account(60000), StoreName: "佔用種子店碼", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -511,7 +512,7 @@ func TestDevSeedRefusesASeedStoreOwnedByAnotherAccount(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
 	seedOK(t)
-	newAccount(t, d, 60010)
+	newAccount(t, d, idfixture.Account(60010))
 	var storeID int64
 	mustExec(t, d, `ALTER TABLE seller.stores DISABLE TRIGGER stores_account_immutable`)
 	if err := d.Pool().QueryRow(ctx, `UPDATE seller.stores SET account_id = 60010 WHERE store_id = (SELECT min(store_id) FROM seller.stores) RETURNING store_id`).Scan(&storeID); err != nil {
@@ -530,8 +531,8 @@ func TestDevSeedRefusesASeedStoreOwnedByAnotherAccount(t *testing.T) {
 func TestDevSeedLeavesStoresOfNonSeedAccountsUntouched(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
-	newAccount(t, d, 3002)
-	other := openStore(t, 3002, "開店的買家")
+	newAccount(t, d, idfixture.Account(3002))
+	other := openStore(t, idfixture.Account(3002), "開店的買家")
 	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("非種子帳號的店家不該擋前提檢查：%v", err)
 	}
@@ -564,7 +565,7 @@ func insertRiskSuspension(t *testing.T, d *db.DB, storeID int64, revoked bool) {
 	t.Helper()
 	reviewBy := time.Now().Add(7 * 24 * time.Hour)
 	created, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "s", Note: "n", ReviewBy: &reviewBy,
+		AdminID: idfixture.Admin(1), StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "s", Note: "n", ReviewBy: &reviewBy,
 		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
@@ -572,7 +573,7 @@ func insertRiskSuspension(t *testing.T, d *db.DB, storeID int64, revoked bool) {
 	}
 	if revoked {
 		if _, err := moderationAt(t, d, time.Now).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{Action: "test",
-			MeasureID: created.Measure.ID, AdminID: 1, ExpectedVersion: created.Measure.Version, Reason: moderation.RevokeAdminCorrection,
+			MeasureID: created.Measure.ID, AdminID: idfixture.Admin(1), ExpectedVersion: created.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -584,7 +585,7 @@ func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID int64) {
 	startedAt := time.Now().UTC().Add(-48 * time.Hour)
 	endsAt := startedAt.Add(24 * time.Hour)
 	if _, err := moderationAt(t, d, func() time.Time { return startedAt }).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "s", Note: "n", EndsAt: &endsAt,
+		AdminID: idfixture.Admin(1), StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "s", Note: "n", EndsAt: &endsAt,
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 	}); err != nil {
 		t.Fatal(err)
@@ -594,7 +595,7 @@ func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID int64) {
 func insertTermination(t *testing.T, d *db.DB, storeID int64) {
 	t.Helper()
 	if _, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureTermination, Statement: "s", Note: "n",
+		AdminID: idfixture.Admin(1), StoreID: storeID, Kind: moderation.MeasureTermination, Statement: "s", Note: "n",
 		Termination: &moderation.TerminationBasis{Ground: seller.GroundCeasedBusiness},
 	}); err != nil {
 		t.Fatal(err)
@@ -620,7 +621,7 @@ func insertViolationMeasure(t *testing.T, d *db.DB, storeID int64, kind string, 
 		endsAt = &ends
 	}
 	created, err := moderationAt(t, d, time.Now).CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
-		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureKind(kind), Statement: "s", Note: "n", EndsAt: endsAt,
+		AdminID: idfixture.Admin(1), StoreID: storeID, Kind: moderation.MeasureKind(kind), Statement: "s", Note: "n", EndsAt: endsAt,
 		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 	})
 	if err != nil {
@@ -669,17 +670,17 @@ func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 			insertExpiredRiskSuspension(t, d, ids[0])
 		}, []string{"種子帳號名下的店家 1009", "進行中的停權期間"}},
 		{"等待刪除", func(t *testing.T, d *db.DB) {
-			requestPendingDeletion(t, d, 4)
+			requestPendingDeletion(t, d, idfixture.Account(4))
 		}, []string{"種子帳號名下的店家 1004", "店家狀態 CLOSING", "重建本機資料庫"}},
 		{"已關閉", func(t *testing.T, d *db.DB) {
 			closeSeedStore(t, d, ids[0])
 		}, []string{"種子帳號名下的店家 1009", "店家狀態 CLOSED"}},
 		{"進行中的刪帳申請", func(t *testing.T, d *db.DB) {
-			requestPendingDeletion(t, d, 4)
+			requestPendingDeletion(t, d, idfixture.Account(4))
 		}, []string{"帳號 [4]", "刪帳申請"}},
 		{"種子買家帳號有進行中的刪帳申請", func(t *testing.T, d *db.DB) {
-			newAccount(t, d, 2001)
-			requestPendingDeletion(t, d, 2001)
+			newAccount(t, d, idfixture.Account(2001))
+			requestPendingDeletion(t, d, idfixture.Account(2001))
 		}, []string{"帳號 [2001]", "刪帳申請"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -717,7 +718,7 @@ func TestDevSeedRefusesSanctionOnAnotherStintOfASeedAccount(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := devSeedEnv(t)
-			old := openStore(t, 9, "舊任期")
+			old := openStore(t, idfixture.Account(9), "舊任期")
 			if tc.expired {
 				insertExpiredRiskSuspension(t, d, old)
 			} else {
@@ -761,7 +762,7 @@ func closeSeedStore(t *testing.T, d *db.DB, storeID int64) {
 func TestDevSeedCheckAllowsAClosedStoreOfASeedAccount(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
-	closed := openStore(t, 9, "開過又關掉的店")
+	closed := openStore(t, idfixture.Account(9), "開過又關掉的店")
 	closeSeedStore(t, d, closed)
 	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("已關閉的非種子店家不該擋前提檢查：%v", err)
@@ -891,7 +892,7 @@ func TestAccountSeedIsAnIdempotentUpsert(t *testing.T) {
 		t.Errorf("重跑改動了列：\n之前 %s\n之後 %s", first, again)
 	}
 
-	newAccount(t, d, 2050)
+	newAccount(t, d, idfixture.Account(2050))
 	mustExec(t, d, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) OVERRIDING SYSTEM VALUE VALUES (52050, 2050, '使用者', now(), now())`)
 	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52050, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路1號', true, now(), now())`)
 	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路2號', false, now(), now())`)

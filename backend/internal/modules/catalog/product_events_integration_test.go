@@ -12,10 +12,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func testActor() *delegatedactor.Actor {
-	return &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), AdminID: 3, RequestID: uuid.NewV7().String()}
+	return &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), AdminID: idfixture.Admin(3), RequestID: uuid.NewV7().String()}
 }
 
 func (f *productFixture) listen(named bool) *[]string {

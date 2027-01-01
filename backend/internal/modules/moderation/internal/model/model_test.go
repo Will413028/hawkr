@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestActionAllowedOnMatchesTheDocumentedMatrix(t *testing.T) {
@@ -70,15 +71,15 @@ func TestTargetShape(t *testing.T) {
 	}{
 		"留言":       {Target{Kind: TargetComment, ContentID: id}, true},
 		"貼文":       {Target{Kind: TargetPost, ContentID: id}, true},
-		"買家":       {Target{Kind: TargetBuyer, BuyerID: 42}, true},
+		"買家":       {Target{Kind: TargetBuyer, BuyerID: idfixture.Buyer(42)}, true},
 		"留言沒有 ID":  {Target{Kind: TargetComment}, false},
-		"留言帶買家":    {Target{Kind: TargetComment, ContentID: id, BuyerID: 1}, false},
-		"買家帶內容 ID": {Target{Kind: TargetBuyer, BuyerID: 1, ContentID: id}, false},
+		"留言帶買家":    {Target{Kind: TargetComment, ContentID: id, BuyerID: idfixture.Buyer(1)}, false},
+		"買家帶內容 ID": {Target{Kind: TargetBuyer, BuyerID: idfixture.Buyer(1), ContentID: id}, false},
 		"買家 ID 為零": {Target{Kind: TargetBuyer}, false},
 		"商品":       {Target{Kind: TargetProduct, ContentID: id}, true},
-		"商品帶店家":    {Target{Kind: TargetProduct, ContentID: id, StoreID: 1}, false},
-		"店家":       {Target{Kind: TargetStore, StoreID: 7}, true},
-		"店家帶內容 ID": {Target{Kind: TargetStore, StoreID: 7, ContentID: id}, false},
+		"商品帶店家":    {Target{Kind: TargetProduct, ContentID: id, StoreID: idfixture.Store(1)}, false},
+		"店家":       {Target{Kind: TargetStore, StoreID: idfixture.Store(7)}, true},
+		"店家帶內容 ID": {Target{Kind: TargetStore, StoreID: idfixture.Store(7), ContentID: id}, false},
 		"不認得的種類":   {Target{Kind: "CHAT", ContentID: id}, false},
 	} {
 		if got := c.t.Validate(); got != c.valid {

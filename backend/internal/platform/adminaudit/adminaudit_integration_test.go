@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -52,7 +53,7 @@ func entry(admin int64, action, targetID string) adminaudit.Entry {
 func TestRecordOutsideATransactionFailsAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	if err := f.log.Record(context.Background(), entry(1, "/x/Y", "5")); !errors.Is(err, adminaudit.ErrNoTransaction) {
+	if err := f.log.Record(context.Background(), entry(idfixture.Admin(1), "/x/Y", "5")); !errors.Is(err, adminaudit.ErrNoTransaction) {
 		t.Fatalf("err=%v，預期 ErrNoTransaction", err)
 	}
 	if got, err := f.log.List(context.Background(), adminaudit.Filter{}); err != nil || len(got) != 0 {
@@ -65,7 +66,7 @@ func TestRecordRollsBackWithTheCallersTransaction(t *testing.T) {
 	f := setup(t)
 	boom := errors.New("domain change failed")
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := f.log.Record(ctx, entry(1, "/x/Y", "5")); err != nil {
+		if err := f.log.Record(ctx, entry(idfixture.Admin(1), "/x/Y", "5")); err != nil {
 			return err
 		}
 		return boom
@@ -76,9 +77,9 @@ func TestRecordRollsBackWithTheCallersTransaction(t *testing.T) {
 	if got, err := f.log.List(context.Background(), adminaudit.Filter{}); err != nil || len(got) != 0 {
 		t.Fatalf("rollback 之後不該有紀錄：%v err=%v", got, err)
 	}
-	f.record(t, entry(1, "/x/Y", "5"))
+	f.record(t, entry(idfixture.Admin(1), "/x/Y", "5"))
 	got, err := f.log.List(context.Background(), adminaudit.Filter{})
-	if err != nil || len(got) != 1 || got[0].AdminID != 1 || got[0].Action != "/x/Y" || got[0].TargetType != "payment_account" || got[0].TargetID != "5" || !got[0].OccurredAt.Equal(f.now) || string(got[0].Detail) != `{"requested": true}` {
+	if err != nil || len(got) != 1 || got[0].AdminID != idfixture.Admin(1) || got[0].Action != "/x/Y" || got[0].TargetType != "payment_account" || got[0].TargetID != "5" || !got[0].OccurredAt.Equal(f.now) || string(got[0].Detail) != `{"requested": true}` {
 		t.Fatalf("commit 之後的紀錄=%+v err=%v", got, err)
 	}
 }
@@ -88,12 +89,12 @@ func TestRecordRejectsInvalidEntriesAndTheSchemaChecksBackThemUp(t *testing.T) {
 	f := setup(t)
 	big := map[string]any{"x": strings.Repeat("a", adminaudit.MaxDetailBytes)}
 	for name, e := range map[string]adminaudit.Entry{
-		"管理員 ID 不是正數": entry(0, "/x/Y", "5"),
-		"沒有動作":        entry(1, "", "5"),
-		"動作太長":        entry(1, strings.Repeat("a", 201), "5"),
-		"沒有對象 ID":     entry(1, "/x/Y", ""),
-		"對象種類不合":      {Actor: adminaudit.Actor{AdminID: 1, Action: "/x/Y"}, TargetType: "Payment-Account", TargetID: "5"},
-		"detail 太大":   {Actor: adminaudit.Actor{AdminID: 1, Action: "/x/Y"}, TargetType: "payment_account", TargetID: "5", Detail: big},
+		"管理員 ID 不是正數": entry(idfixture.Admin(0), "/x/Y", "5"),
+		"沒有動作":        entry(idfixture.Admin(1), "", "5"),
+		"動作太長":        entry(idfixture.Admin(1), strings.Repeat("a", 201), "5"),
+		"沒有對象 ID":     entry(idfixture.Admin(1), "/x/Y", ""),
+		"對象種類不合":      {Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/x/Y"}, TargetType: "Payment-Account", TargetID: "5"},
+		"detail 太大":   {Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/x/Y"}, TargetType: "payment_account", TargetID: "5", Detail: big},
 	} {
 		err := f.db.InTx(context.Background(), func(ctx context.Context) error { return f.log.Record(ctx, e) })
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -117,7 +118,7 @@ func TestDetailSizeIsMeasuredByTheJSONBTextOutputAtTheBoundary(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	at := func(n int) adminaudit.Entry {
-		return adminaudit.Entry{Actor: adminaudit.Actor{AdminID: 1, Action: "/x/Y"}, TargetType: "payment_account", TargetID: "5", Detail: map[string]any{"x": strings.Repeat("a", n)}}
+		return adminaudit.Entry{Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/x/Y"}, TargetType: "payment_account", TargetID: "5", Detail: map[string]any{"x": strings.Repeat("a", n)}}
 	}
 	fits := adminaudit.MaxDetailBytes - 9
 	if err := f.db.InTx(ctx, func(ctx context.Context) error { return f.log.Record(ctx, at(fits)) }); err != nil {
@@ -137,11 +138,11 @@ func TestDetailSizeIsMeasuredByTheJSONBTextOutputAtTheBoundary(t *testing.T) {
 func TestListFiltersByAdminActionTargetAndTimeRangeNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.record(t, entry(1, "/svc/A", "10"))
+	f.record(t, entry(idfixture.Admin(1), "/svc/A", "10"))
 	f.now = f.now.Add(time.Hour)
-	f.record(t, entry(2, "/svc/A", "11"))
+	f.record(t, entry(idfixture.Admin(2), "/svc/A", "11"))
 	f.now = f.now.Add(time.Hour)
-	f.record(t, entry(1, "/svc/B", "10"))
+	f.record(t, entry(idfixture.Admin(1), "/svc/B", "10"))
 	ctx := context.Background()
 	ids := func(fl adminaudit.Filter) []string {
 		got, err := f.log.List(ctx, fl)
@@ -159,10 +160,10 @@ func TestListFiltersByAdminActionTargetAndTimeRangeNewestFirst(t *testing.T) {
 		}
 	}
 	want("全部、新的在前", ids(adminaudit.Filter{}), "10/svc/B", "11/svc/A", "10/svc/A")
-	want("管理員", ids(adminaudit.Filter{AdminID: 1}), "10/svc/B", "10/svc/A")
+	want("管理員", ids(adminaudit.Filter{AdminID: idfixture.Admin(1)}), "10/svc/B", "10/svc/A")
 	want("動作", ids(adminaudit.Filter{Action: "/svc/A"}), "11/svc/A", "10/svc/A")
 	want("對象", ids(adminaudit.Filter{TargetType: "payment_account", TargetID: "10"}), "10/svc/B", "10/svc/A")
-	want("管理員加動作", ids(adminaudit.Filter{AdminID: 1, Action: "/svc/A"}), "10/svc/A")
+	want("管理員加動作", ids(adminaudit.Filter{AdminID: idfixture.Admin(1), Action: "/svc/A"}), "10/svc/A")
 	start := time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC)
 	want("時間範圍（Since 含、Until 不含）", ids(adminaudit.Filter{Since: start, Until: start.Add(2 * time.Hour)}), "11/svc/A", "10/svc/A")
 	want("limit", ids(adminaudit.Filter{Limit: 1}), "10/svc/B")

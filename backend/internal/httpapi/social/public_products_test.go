@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func usd(minor int64) *moneypb.Money {
@@ -40,11 +41,11 @@ func withProduct(p social.Post, id uuid.UUID) social.Post {
 
 func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{
-		withProduct(post(5), prod90), withProduct(post(5), prod91), withProduct(post(5), prod90), withProduct(post(5), prod404), post(5),
+		withProduct(post(idfixture.Store(5)), prod90), withProduct(post(idfixture.Store(5)), prod91), withProduct(post(idfixture.Store(5)), prod90), withProduct(post(idfixture.Store(5)), prod404), post(idfixture.Store(5)),
 	}}}
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{
-		prod90: {ID: prod90, Currency: "USD", StoreID: 5, Name: "Tea", ImageKey: "p/90.jpg", MinPrice: 100, MaxPrice: 150, Available: true},
-		prod91: {ID: prod91, Currency: "TWD", StoreID: 5, Name: "Sold out", MinPrice: 200, MaxPrice: 200},
+		prod90: {ID: prod90, Currency: "USD", StoreID: idfixture.Store(5), Name: "Tea", ImageKey: "p/90.jpg", MinPrice: 100, MaxPrice: 150, Available: true},
+		prod91: {ID: prod91, Currency: "TWD", StoreID: idfixture.Store(5), Name: "Sold out", MinPrice: 200, MaxPrice: 200},
 	}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
@@ -73,7 +74,7 @@ func TestPostsCarryTheProductSummaryFromOneBatchCall(t *testing.T) {
 }
 
 func TestGetPostCarriesTheProductSummary(t *testing.T) {
-	r := &fakeReads{post: withProduct(post(5), prod90)}
+	r := &fakeReads{post: withProduct(post(idfixture.Store(5)), prod90)}
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Tea", MinPrice: 100, MaxPrice: 100, Available: true}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	resp, err := h.GetPost(accessCtx("GetPost", asBuyer(t.Context())), connect.NewRequest(&pb.GetPostRequest{PostId: r.post.ID.String()}))
@@ -86,7 +87,7 @@ func TestGetPostCarriesTheProductSummary(t *testing.T) {
 }
 
 func TestPostsWithoutProductsMakeNoProductCall(t *testing.T) {
-	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{post(5)}}}
+	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{post(idfixture.Store(5))}}}
 	products := &fakeProducts{}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	if _, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{})); err != nil {
@@ -98,7 +99,7 @@ func TestPostsWithoutProductsMakeNoProductCall(t *testing.T) {
 }
 
 func TestProductLookupFailureDegradesTheReadToNoProduct(t *testing.T) {
-	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
+	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(idfixture.Store(5)), prod90)}}}
 	products := &fakeProducts{err: apperr.DeveloperOnly(apperr.KindUnavailable, "product-service down")}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
@@ -114,7 +115,7 @@ func TestProductLookupFailureDegradesTheReadToNoProduct(t *testing.T) {
 func TestOwnerReadsAskForInactiveProductsToo(t *testing.T) {
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Hidden", Available: false}}}
 	h := &presenter{buyers: fakeBuyers{}, stores: &fakeStores{}, products: products, ownerView: true, images: mustImages(t), webOrigin: mustWeb(t), liked: noViewerLikes, log: slog.New(slog.DiscardHandler)}
-	out, err := h.toPosts(t.Context(), social.Caller{}, []social.Post{withProduct(post(5), prod90)}, h.productsAlongside)
+	out, err := h.toPosts(t.Context(), social.Caller{}, []social.Post{withProduct(post(idfixture.Store(5)), prod90)}, h.productsAlongside)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestOwnerReadsAskForInactiveProductsToo(t *testing.T) {
 }
 
 func TestProductWithABadImageKeyKeepsTheSummaryWithoutTheImage(t *testing.T) {
-	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
+	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(idfixture.Store(5)), prod90)}}}
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{
 		prod90: {ID: prod90, Currency: "TWD", Name: "Tea", ImageKey: "https://legacy.example/p.jpg", MinPrice: 100, MaxPrice: 100, Available: true},
 	}}
@@ -147,7 +148,7 @@ func (blockingProducts) Cards(ctx context.Context, _ []uuid.UUID, _ bool) (map[u
 }
 
 func TestProductLookupTimeoutDegradesTheReadToNoProduct(t *testing.T) {
-	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
+	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(idfixture.Store(5)), prod90)}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, blockingProducts{})
 	h.productTimeout = time.Millisecond
 	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
@@ -198,7 +199,7 @@ func TestProductLookupRunsConcurrentlyWithTheOtherEnrichmentLookups(t *testing.T
 	storesStarted := make(chan struct{})
 	stores := &rendezvousStores{productsStarted: started, storesStarted: storesStarted}
 	products := &signalingProducts{started: started, storesStarted: storesStarted}
-	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
+	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(idfixture.Store(5)), prod90)}}}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &stores.fakeStores, products)
 	h.stores = stores
 	if _, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{})); err != nil {

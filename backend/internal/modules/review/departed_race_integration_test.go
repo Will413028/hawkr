@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func closeBuyerOutside(d *db.DB, buyerID int64) error {
@@ -50,7 +51,7 @@ func TestAReviewCommittedAfterItsAuthorClosedIsHiddenThenPurged(t *testing.T) {
 	if n := f.reviewsOf(t, b); n != 1 {
 		t.Fatalf("晚寫入的評價已提交：%d", n)
 	}
-	if _, err := f.module.GetReview(ctx, r.ID, 0); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("讀取看不到已關閉買家的評價：%v", err)
 	}
 

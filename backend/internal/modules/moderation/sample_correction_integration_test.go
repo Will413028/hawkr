@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var (
@@ -58,7 +59,7 @@ func (w *repostWorld) release(postID uuid.UUID, correction CorrectionInput) erro
 	w.tt.Helper()
 	reviewID, version, _ := w.openReview(postID)
 	_, err := w.module.ResolveMatchReview(context.Background(), ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version,
 		Decision: MatchReviewRelease, Correction: correction,
 	})
 	return err
@@ -87,7 +88,7 @@ func (w *repostWorld) revoke(measureID uuid.UUID, correction CorrectionInput) er
 	current, err := w.module.CurrentMeasure(ctx, measureID)
 	must(w.tt, err)
 	_, err = w.module.RevokeMeasure(ctx, RevokeMeasureInput{
-		Action: "test", MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 7, Reason: RevokeAdminCorrection, Correction: correction,
+		Action: "test", MeasureID: measureID, ExpectedVersion: current.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection, Correction: correction,
 	})
 	return err
 }
@@ -103,7 +104,7 @@ func (w *repostWorld) appeal(measureID uuid.UUID) {
 func (w *repostWorld) decide(measureID uuid.UUID, outcome RequestState, correction CorrectionInput) error {
 	w.tt.Helper()
 	_, err := decideMeasureAppeal(context.Background(), w.module, measureID, DecideAppealInput{
-		Action: "test", AdminID: 7, ExpectedVersion: w.measureOf(w.tt, measureID).Version, Outcome: outcome, Reason: "覆核結果", Correction: correction,
+		Action: "test", AdminID: idfixture.Admin(7), ExpectedVersion: w.measureOf(w.tt, measureID).Version, Outcome: outcome, Reason: "覆核結果", Correction: correction,
 	})
 	return err
 }
@@ -194,7 +195,7 @@ func TestLiftingAContentMatchMeasureNeedsAReasonAndOtherLiftsRefuseOne(t *testin
 	wantRefused(t, "撤銷沒有原因", w.revoke(measure, CorrectionInput{}), "Correction.Reason")
 	reviewID, version, snapshot := w.openReview(p.ID)
 	_, err := w.module.ResolveMatchReview(context.Background(), ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
 		Category: policy.Spam, SeenSnapshotID: snapshot, Images: postImageChoice(t, w, *snapshot), Correction: noViolation,
 	})
 	wantRefused(t, "確認待審帶原因", err, "Correction")
@@ -330,7 +331,7 @@ func TestRematchReopensConfirmedContentThatRestsOnlyOnDisabledImages(t *testing.
 	untouched := w.screened(w.near(6))
 	reviewID, version, snapshot := w.openReview(untouched.ID)
 	_, err := w.module.ResolveMatchReview(context.Background(), ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 9, Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
 		Category: policy.Spam, SeenSnapshotID: snapshot, Images: &contentaction.ImageChoice{},
 	})
 	must(t, err)
@@ -472,7 +473,7 @@ func TestReactivatingSamplesWithdrawsTheVerdictAndTheBackfillOnlyOpensReviews(t 
 		t.Fatalf("判錯紀錄 = %+v", corrections)
 	}
 	backfills := len(queued[RepostBackfillArgs](w, "moderation.backfill_repost", ""))
-	in := ReactivateSamplesInput{Action: "test", CorrectionID: corrections[0].ID, AdminID: 9}
+	in := ReactivateSamplesInput{Action: "test", CorrectionID: corrections[0].ID, AdminID: idfixture.Admin(9)}
 	mustV[SampleCorrection](t)(w.module.ReactivateSamples(ctx, in))
 	if _, err := w.module.ReactivateSamples(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("重複啟用要被拒絕：%v", err)
@@ -623,7 +624,7 @@ func TestASampleReactivatedWhileTheJobWaitsForTheLockIsNotActedOn(t *testing.T) 
 	done := make(chan error, 1)
 	worker := w.worker()
 	must(t, w.db.InTx(ctx, func(txCtx context.Context) error {
-		if _, err := w.module.ReactivateSamples(txCtx, ReactivateSamplesInput{Action: "test", CorrectionID: job.CorrectionID, AdminID: 9}); err != nil {
+		if _, err := w.module.ReactivateSamples(txCtx, ReactivateSamplesInput{Action: "test", CorrectionID: job.CorrectionID, AdminID: idfixture.Admin(9)}); err != nil {
 			return err
 		}
 		go func() { done <- worker.Reassess(ctx, *job) }()
@@ -662,7 +663,7 @@ func TestReactivatingOnlyCoversSamplesThatCorrectionStillDisables(t *testing.T) 
 	if len(old) != 1 || !old[0].CanReactivate() || old[0].ReactivatableSamples != 0 {
 		t.Fatalf("樣本已改由另一筆停用，舊紀錄只能撤回判定：%+v", old)
 	}
-	in := ReactivateSamplesInput{Action: "test", CorrectionID: old[0].ID, AdminID: 9}
+	in := ReactivateSamplesInput{Action: "test", CorrectionID: old[0].ID, AdminID: idfixture.Admin(9)}
 	mustV[SampleCorrection](t)(w.module.ReactivateSamples(ctx, in))
 	if _, err := w.module.ReactivateSamples(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("判定撤回後要被拒絕：%v", err)
@@ -687,7 +688,7 @@ func TestAPendingReviewJudgedAsAWrongSampleKeepsAReactivatableRecord(t *testing.
 	if len(records) != 1 || records[0].Reason != CorrectionWrongSample || !records[0].CanReactivate() {
 		t.Fatalf("待審的判錯紀錄 = %+v", records)
 	}
-	mustV[SampleCorrection](t)(w.module.ReactivateSamples(ctx, ReactivateSamplesInput{Action: "test", CorrectionID: records[0].ID, AdminID: 9}))
+	mustV[SampleCorrection](t)(w.module.ReactivateSamples(ctx, ReactivateSamplesInput{Action: "test", CorrectionID: records[0].ID, AdminID: idfixture.Admin(9)}))
 	if w.disabledSamples() != 0 {
 		t.Fatal("重新啟用後仍有停用樣本")
 	}
@@ -772,7 +773,7 @@ func (w *repostWorld) confirmedProduct(hashes ...pdq.Hash) uuid.UUID {
 	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version, &snapshot))
 	choice, _ := w.allImages(contentkind.ContentRef{Kind: contentkind.Product, ID: id})
 	_, err = w.module.ResolveMatchReview(ctx, ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 9, Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
+		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "test"}, ReviewID: reviewID, ExpectedVersion: version, Decision: MatchReviewConfirm,
 		SeenSnapshotID: snapshot, Images: choice,
 	})
 	must(t, err)

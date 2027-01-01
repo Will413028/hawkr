@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail(t *testing.T) {
@@ -15,12 +16,12 @@ func TestEveryNotificationIsClassifiedAndEnforcementOnesLinkToTheirDetail(t *tes
 	other := uuid.MustParse("0190a000-0000-7000-8000-0000000000e2")
 	deadline := exampleAt.AddDate(0, 0, 184)
 	enforcementNotices := map[string]any{
-		"buyer_measure_issued":       BuyerMeasureIssuedParams{AccountID: 42, MeasureID: enforcement, Kind: BuyerMeasureWarning, Category: policy.Spam, OccurredAt: exampleAt},
-		"buyer_measure_revised":      BuyerMeasureRevisedParams{AccountID: 42, MeasureID: enforcement, Kind: BuyerMeasureRestriction, Revision: 2, OccurredAt: exampleAt},
-		"buyer_measure_ended":        BuyerMeasureEndedParams{AccountID: 42, MeasureID: enforcement, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndExpired, OccurredAt: exampleAt},
-		"enforcement_appeal_decided": EnforcementAppealDecidedParams{AccountID: 42, RequestID: other, EnforcementID: enforcement, Outcome: EnforcementAppealAccepted, OccurredAt: exampleAt},
-		"content_hidden":             ContentHiddenParams{EnforcementID: enforcement, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam, AppealDeadline: deadline, OccurredAt: exampleAt},
-		"content_hide_lifted":        ContentHideLiftedParams{EnforcementID: enforcement, BuyerID: 42, Source: ContentSourceSocial, OccurredAt: exampleAt},
+		"buyer_measure_issued":       BuyerMeasureIssuedParams{AccountID: idfixture.Account(42), MeasureID: enforcement, Kind: BuyerMeasureWarning, Category: policy.Spam, OccurredAt: exampleAt},
+		"buyer_measure_revised":      BuyerMeasureRevisedParams{AccountID: idfixture.Account(42), MeasureID: enforcement, Kind: BuyerMeasureRestriction, Revision: 2, OccurredAt: exampleAt},
+		"buyer_measure_ended":        BuyerMeasureEndedParams{AccountID: idfixture.Account(42), MeasureID: enforcement, Kind: BuyerMeasureRestriction, Cause: BuyerMeasureEndExpired, OccurredAt: exampleAt},
+		"enforcement_appeal_decided": EnforcementAppealDecidedParams{AccountID: idfixture.Account(42), RequestID: other, EnforcementID: enforcement, Outcome: EnforcementAppealAccepted, OccurredAt: exampleAt},
+		"content_hidden":             ContentHiddenParams{EnforcementID: enforcement, BuyerID: idfixture.Buyer(42), Source: ContentSourceSocial, Category: policy.Spam, AppealDeadline: deadline, OccurredAt: exampleAt},
+		"content_hide_lifted":        ContentHideLiftedParams{EnforcementID: enforcement, BuyerID: idfixture.Buyer(42), Source: ContentSourceSocial, OccurredAt: exampleAt},
 	}
 	rest := []string{
 		"moderation_case_closed_buyers", "moderation_case_closed_stores",

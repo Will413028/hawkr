@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var (
@@ -114,7 +115,7 @@ var prospectNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 func str(s string) *string { return &s }
 
 func fullProspect() model.Prospect {
-	store, merged, creator, updater := int64(77), id5, int64(11), int64(12)
+	store, merged, creator, updater := idfixture.Store(77), id5, int64(11), int64(12)
 	converted := prospectNow.Add(time.Hour)
 	return model.Prospect{
 		ID: id9, Version: 4, DisplayName: "王記農場", VendorType: model.VendorBusiness, Status: model.ProspectStatusConverted,
@@ -219,7 +220,7 @@ func TestProspectFieldPathsExistInTheRequests(t *testing.T) {
 func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
-	ctx := adminCtx(42)
+	ctx := adminCtx(idfixture.Admin(42))
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -236,7 +237,7 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	}))
 	must(err)
 	c := m.create
-	if c.AdminID != 42 || c.Fields.DisplayName != "王記" || c.Fields.VendorType != model.VendorBusiness || *c.Fields.TaxID != "22223223" || c.Fields.PriorityStars != 2 ||
+	if c.AdminID != idfixture.Admin(42) || c.Fields.DisplayName != "王記" || c.Fields.VendorType != model.VendorBusiness || *c.Fields.TaxID != "22223223" || c.Fields.PriorityStars != 2 ||
 		c.Fields.OutreachStatus != "" || c.Fields.Category != nil || c.Fields.Region != nil || len(c.Contacts) != 1 || c.Contacts[0].Kind != model.ContactPhone ||
 		!slices.Equal(c.CategoryIDs, []string{"c1"}) || !slices.Equal(c.ConfirmedDistinct, []uuid.UUID{id3, id8}) {
 		t.Fatalf("create=%+v", c)
@@ -249,16 +250,16 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	must(err)
 	_, err = h.ConvertProspect(ctx, connect.NewRequest(&adminpb.ConvertProspectRequest{Id: id9.String(), StoreId: "77", Etag: "4"}))
 	must(err)
-	if a := m.archive; a.AdminID != 42 || a.ProspectID != id9 || a.ExpectedVersion != 4 {
+	if a := m.archive; a.AdminID != idfixture.Admin(42) || a.ProspectID != id9 || a.ExpectedVersion != 4 {
 		t.Errorf("archive=%+v", a)
 	}
-	if r := m.restore; r.AdminID != 42 || r.ProspectID != id9 || !slices.Equal(r.ConfirmedDistinct, []uuid.UUID{id2}) {
+	if r := m.restore; r.AdminID != idfixture.Admin(42) || r.ProspectID != id9 || !slices.Equal(r.ConfirmedDistinct, []uuid.UUID{id2}) {
 		t.Errorf("restore=%+v", r)
 	}
-	if g := m.merge; g.AdminID != 42 || g.WinnerID != id9 || g.WinnerVersion != 4 || g.LoserID != id10 || g.LoserVersion != 6 {
+	if g := m.merge; g.AdminID != idfixture.Admin(42) || g.WinnerID != id9 || g.WinnerVersion != 4 || g.LoserID != id10 || g.LoserVersion != 6 {
 		t.Errorf("merge=%+v", g)
 	}
-	if v := m.convert; v.AdminID != 42 || v.ProspectID != id9 || v.StoreID != 77 || v.ExpectedVersion != 4 {
+	if v := m.convert; v.AdminID != idfixture.Admin(42) || v.ProspectID != id9 || v.StoreID != idfixture.Store(77) || v.ExpectedVersion != 4 {
 		t.Errorf("convert=%+v", v)
 	}
 }
@@ -266,7 +267,7 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 func TestProspectCommandsRejectBadIDsBeforeTheModule(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
-	ctx := adminCtx(42)
+	ctx := adminCtx(idfixture.Admin(42))
 	create := func(confirmed ...string) error {
 		_, err := h.CreateProspect(ctx, connect.NewRequest(&adminpb.CreateProspectRequest{
 			Prospect: &adminpb.Prospect{DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_INDIVIDUAL}, ConfirmedDistinctProspectIds: confirmed,
@@ -298,7 +299,7 @@ func TestProspectCommandsRejectBadIDsBeforeTheModule(t *testing.T) {
 func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
-	ctx := adminCtx(42)
+	ctx := adminCtx(idfixture.Admin(42))
 	_, err := h.UpdateProspect(ctx, connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: id9.String(), DisplayName: "x"}}))
 	wantInvalidArgument(t, err)
 	_, err = h.ArchiveProspect(ctx, connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: id9.String()}))
@@ -328,7 +329,7 @@ func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T) {
 	m := &prospectModule{err: apperr.DeveloperOnly(apperr.KindVersionConflict, "the prospect was modified")}
 	h := prospectHandler(t, m)
-	_, err := h.ArchiveProspect(adminCtx(1), connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: id9.String(), Etag: "1"}))
+	_, err := h.ArchiveProspect(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: id9.String(), Etag: "1"}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindVersionConflict || ae.Reason != apperr.ReasonVersionConflict {
 		t.Fatalf("err=%v", err)
@@ -340,15 +341,15 @@ func TestProspectModuleErrorsWithReasonPassThroughUnchanged(t *testing.T) {
 	m := &prospectModule{err: matched}
 	h := prospectHandler(t, m)
 	valid := &adminpb.CreateProspectRequest{Prospect: &adminpb.Prospect{DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_INDIVIDUAL}}
-	_, err := h.CreateProspect(adminCtx(1), connect.NewRequest(valid))
+	_, err := h.CreateProspect(adminCtx(idfixture.Admin(1)), connect.NewRequest(valid))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae != matched {
 		t.Fatalf("create err=%v", err)
 	}
-	if _, err := h.RestoreProspect(adminCtx(1), connect.NewRequest(&adminpb.RestoreProspectRequest{Id: id9.String()})); !errors.As(err, &ae) || ae != matched {
+	if _, err := h.RestoreProspect(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.RestoreProspectRequest{Id: id9.String()})); !errors.As(err, &ae) || ae != matched {
 		t.Fatalf("restore err=%v", err)
 	}
-	if _, err := h.UpdateProspect(adminCtx(1), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: id9.String(), Etag: "1"}})); !errors.As(err, &ae) || ae != matched {
+	if _, err := h.UpdateProspect(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: id9.String(), Etag: "1"}})); !errors.As(err, &ae) || ae != matched {
 		t.Fatalf("update err=%v", err)
 	}
 }
@@ -358,14 +359,14 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	h := prospectHandler(t, m)
 	update := func(p *adminpb.Prospect, paths ...string) error {
 		t.Helper()
-		_, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask(paths...)}))
+		_, err := h.UpdateProspect(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask(paths...)}))
 		return err
 	}
 	if err := update(&adminpb.Prospect{Id: id9.String(), Etag: "4", DisplayName: "新名", Region: "花蓮", Category: "不採用", PriorityStars: 5}, "display_name", "region"); err != nil {
 		t.Fatal(err)
 	}
 	u := m.update
-	if u.AdminID != 9 || u.ProspectID != id9 || u.ExpectedVersion != 4 || *u.DisplayName != "新名" || *u.Region != "花蓮" ||
+	if u.AdminID != idfixture.Admin(9) || u.ProspectID != id9 || u.ExpectedVersion != 4 || *u.DisplayName != "新名" || *u.Region != "花蓮" ||
 		u.Category != nil || u.PriorityStars != nil || u.TaxID != nil || u.Contacts != nil || u.CategoryIDs != nil || u.Logo != nil || u.Cover != nil ||
 		u.VendorType != nil || u.OutreachStatus != nil || u.ProductSummary != nil || u.Positioning != nil || u.ResearchSummary != nil || u.PriorityLetter != nil {
 		t.Fatalf("update=%+v", u)
@@ -386,7 +387,7 @@ func TestUpdateProspectSendsOnlyTheMaskedWritableFields(t *testing.T) {
 	if c := *m.update.Contacts; len(c) != 2 || c[0] != (model.ContactPoint{Kind: model.ContactEmail, Value: "a@example.com", Primary: true}) || c[1].Kind != model.ContactSocial {
 		t.Fatalf("contacts=%+v", c)
 	}
-	_, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: id9.String(), Etag: "4", Positioning: "高價"}}))
+	_, err := h.UpdateProspect(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: id9.String(), Etag: "4", Positioning: "高價"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,7 +414,7 @@ func TestUpdateProspectNeverTreatsAnUnsetOutreachStatusAsAValue(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
 	send := func(p *adminpb.Prospect, paths ...string) error {
-		_, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask(paths...)}))
+		_, err := h.UpdateProspect(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask(paths...)}))
 		return err
 	}
 	wantInvalidArgument(t, send(&adminpb.Prospect{Id: id9.String(), Etag: "4"}, "outreach_status"))
@@ -438,7 +439,7 @@ func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
 	send := func(p *adminpb.Prospect, paths ...string) error {
-		_, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask(paths...)}))
+		_, err := h.UpdateProspect(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask(paths...)}))
 		return err
 	}
 	up := &adminpb.ProspectImageUpload{StagedToken: "tok-logo", SourceUrl: "https://example.com/p"}
@@ -454,7 +455,7 @@ func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	if got := m.update; got.Logo == nil || got.Cover == nil || got.Cover.StagedToken != "tok-cover" || got.Cover.SourceURL != "" {
 		t.Fatalf("both=%+v %+v", got.Logo, got.Cover)
 	}
-	if _, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: id9.String(), Etag: "4", CoverUpload: up}})); err != nil {
+	if _, err := h.UpdateProspect(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: &adminpb.Prospect{Id: id9.String(), Etag: "4", CoverUpload: up}})); err != nil {
 		t.Fatal(err)
 	}
 	if got := m.update; got.Logo != nil || got.Cover == nil || got.Cover.StagedToken != "tok-logo" {
@@ -463,7 +464,7 @@ func TestUpdateProspectImageUploadsAreInputOnlyAndNeedTheMask(t *testing.T) {
 	calls := m.calls
 	wantInvalidArgument(t, send(&adminpb.Prospect{Id: id9.String(), Etag: "4"}, "logo_upload"))
 	wantInvalidArgument(t, send(&adminpb.Prospect{Id: id9.String(), Etag: "4"}, "cover_upload"))
-	_, err := h.CreateProspect(adminCtx(9), connect.NewRequest(&adminpb.CreateProspectRequest{
+	_, err := h.CreateProspect(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.CreateProspectRequest{
 		Prospect: &adminpb.Prospect{DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_BUSINESS, LogoUpload: up},
 	}))
 	wantInvalidArgument(t, err)
@@ -480,7 +481,7 @@ func TestListProspectsBindsThePageTokenToTheFilters(t *testing.T) {
 		PageSize: 1, Status: adminpb.ProspectStatus_PROSPECT_STATUS_ARCHIVED, VendorType: adminpb.VendorType_VENDOR_TYPE_BUSINESS,
 		Category: "蔬果", Region: "宜蘭", Keyword: "王",
 	}
-	got, err := h.ListProspects(adminCtx(1), connect.NewRequest(req))
+	got, err := h.ListProspects(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,19 +490,19 @@ func TestListProspectsBindsThePageTokenToTheFilters(t *testing.T) {
 		t.Fatalf("in=%+v", in)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListProspects(adminCtx(1), connect.NewRequest(req)); err != nil || m.list.After == nil || *m.list.After != *cursor {
+	if _, err := h.ListProspects(adminCtx(idfixture.Admin(1)), connect.NewRequest(req)); err != nil || m.list.After == nil || *m.list.After != *cursor {
 		t.Fatalf("after=%+v err=%v", m.list.After, err)
 	}
 	req.Keyword = "李"
-	_, err = h.ListProspects(adminCtx(1), connect.NewRequest(req))
+	_, err = h.ListProspects(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	wantInvalidArgument(t, err)
 	req.Keyword = "王"
 	req.PageToken = "不是 token"
-	_, err = h.ListProspects(adminCtx(1), connect.NewRequest(req))
+	_, err = h.ListProspects(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	wantInvalidArgument(t, err)
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectsProcedure, req.GetStatus().String(), req.GetOutreachStatus().String(), req.GetVendorType().String(), req.GetCategory(), req.GetRegion(), req.GetKeyword())
 	req.PageToken = rpc.TokenFor(scope, &model.ProspectCursor{})
-	_, err = h.ListProspects(adminCtx(1), connect.NewRequest(req))
+	_, err = h.ListProspects(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	wantInvalidArgument(t, err)
 }
 
@@ -510,20 +511,20 @@ func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 	right.ID = id10
 	m := &prospectModule{
 		dupPage: model.DuplicatePage{Items: []model.DuplicatePair{{Left: left, Right: right, MatchedOn: []model.MatchReason{model.ReasonEmail, model.ReasonName}}}, Next: &model.DuplicateCursor{LeftCreatedAt: prospectNow, LeftID: id9, RightCreatedAt: prospectNow, RightID: id10}},
-		taxPage: model.TaxIDMatchPage{Items: []model.TaxIDMatch{{Prospect: left, StoreID: 70, StoreName: str("店"), CompanyName: str("王記有限公司"), KYCStatus: "APPROVED"}}, Next: &model.TaxIDMatchCursor{CreatedAt: prospectNow, ProspectID: id9, StoreID: 70}},
+		taxPage: model.TaxIDMatchPage{Items: []model.TaxIDMatch{{Prospect: left, StoreID: idfixture.Store(70), StoreName: str("店"), CompanyName: str("王記有限公司"), KYCStatus: "APPROVED"}}, Next: &model.TaxIDMatchCursor{CreatedAt: prospectNow, ProspectID: id9, StoreID: idfixture.Store(70)}},
 	}
 	h := prospectHandler(t, m)
-	dup, err := h.ListProspectDuplicates(adminCtx(1), connect.NewRequest(&adminpb.ListProspectDuplicatesRequest{PageSize: 1}))
+	dup, err := h.ListProspectDuplicates(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectDuplicatesRequest{PageSize: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d := dup.Msg.GetDuplicates(); len(d) != 1 || d[0].GetLeft().GetId() != id9.String() || d[0].GetRight().GetId() != id10.String() || !slices.Equal(d[0].GetMatchedOn(), []adminpb.ProspectMatchReason{adminpb.ProspectMatchReason_PROSPECT_MATCH_REASON_EMAIL, adminpb.ProspectMatchReason_PROSPECT_MATCH_REASON_NAME}) || dup.Msg.GetNextPageToken() == "" {
 		t.Fatalf("dup=%v", dup.Msg)
 	}
-	if _, err := h.ListProspectDuplicates(adminCtx(1), connect.NewRequest(&adminpb.ListProspectDuplicatesRequest{PageToken: dup.Msg.GetNextPageToken()})); err != nil || *m.dupAfter != (model.DuplicateCursor{LeftCreatedAt: prospectNow, LeftID: id9, RightCreatedAt: prospectNow, RightID: id10}) {
+	if _, err := h.ListProspectDuplicates(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectDuplicatesRequest{PageToken: dup.Msg.GetNextPageToken()})); err != nil || *m.dupAfter != (model.DuplicateCursor{LeftCreatedAt: prospectNow, LeftID: id9, RightCreatedAt: prospectNow, RightID: id10}) {
 		t.Fatalf("after=%v err=%v", m.dupAfter, err)
 	}
-	tax, err := h.ListProspectTaxIDMatches(adminCtx(1), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{}))
+	tax, err := h.ListProspectTaxIDMatches(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -531,21 +532,21 @@ func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 		x[0].GetKycStatus() != pb.KYCStatus_KYC_STATUS_APPROVED || x[0].GetProspect().GetId() != id9.String() {
 		t.Fatalf("tax=%v", tax.Msg)
 	}
-	if _, err := h.ListProspectTaxIDMatches(adminCtx(1), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{PageToken: tax.Msg.GetNextPageToken()})); err != nil || *m.taxAfter != (model.TaxIDMatchCursor{CreatedAt: prospectNow, ProspectID: id9, StoreID: 70}) {
+	if _, err := h.ListProspectTaxIDMatches(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{PageToken: tax.Msg.GetNextPageToken()})); err != nil || *m.taxAfter != (model.TaxIDMatchCursor{CreatedAt: prospectNow, ProspectID: id9, StoreID: idfixture.Store(70)}) {
 		t.Fatalf("after=%v err=%v", m.taxAfter, err)
 	}
 	dupScope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectDuplicatesProcedure)
-	_, err = h.ListProspectDuplicates(adminCtx(1), connect.NewRequest(&adminpb.ListProspectDuplicatesRequest{PageToken: rpc.TokenFor(dupScope, &model.DuplicateCursor{})}))
+	_, err = h.ListProspectDuplicates(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectDuplicatesRequest{PageToken: rpc.TokenFor(dupScope, &model.DuplicateCursor{})}))
 	wantInvalidArgument(t, err)
 	taxScope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectTaxIDMatchesProcedure)
-	_, err = h.ListProspectTaxIDMatches(adminCtx(1), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{PageToken: rpc.TokenFor(taxScope, &model.TaxIDMatchCursor{})}))
+	_, err = h.ListProspectTaxIDMatches(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{PageToken: rpc.TokenFor(taxScope, &model.TaxIDMatchCursor{})}))
 	wantInvalidArgument(t, err)
 }
 
 func TestPreviewProspectMapsTheMatches(t *testing.T) {
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
-	got, err := h.PreviewProspect(adminCtx(1), connect.NewRequest(&adminpb.PreviewProspectRequest{
+	got, err := h.PreviewProspect(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.PreviewProspectRequest{
 		DisplayName: "王記", TaxId: "22223223", Contacts: []*adminpb.ProspectContact{{Kind: adminpb.ContactKind_CONTACT_KIND_EMAIL, Value: "a@example.com"}},
 	}))
 	if err != nil {
@@ -562,17 +563,17 @@ func TestPreviewProspectMapsTheMatches(t *testing.T) {
 func TestMarkProspectsDistinctUsesTheCallingAdminAndValidatesIDs(t *testing.T) {
 	m := &prospectModule{}
 	h := prospectHandler(t, m)
-	if _, err := h.MarkProspectsDistinct(adminCtx(42), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: id9.String(), SecondProspectId: id3.String()})); err != nil {
+	if _, err := h.MarkProspectsDistinct(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: id9.String(), SecondProspectId: id3.String()})); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.mark; got != (model.MarkProspectsDistinctInput{FirstID: id9, SecondID: id3, AdminID: 42}) {
+	if got := m.mark; got != (model.MarkProspectsDistinctInput{FirstID: id9, SecondID: id3, AdminID: idfixture.Admin(42)}) {
 		t.Fatalf("mark=%+v", got)
 	}
 	calls := m.calls
 	for _, bad := range []string{"", "abc", "0", "-1", "9"} {
-		_, err := h.MarkProspectsDistinct(adminCtx(42), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: bad, SecondProspectId: id3.String()}))
+		_, err := h.MarkProspectsDistinct(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: bad, SecondProspectId: id3.String()}))
 		wantInvalidArgument(t, err)
-		_, err = h.MarkProspectsDistinct(adminCtx(42), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: id9.String(), SecondProspectId: bad}))
+		_, err = h.MarkProspectsDistinct(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: id9.String(), SecondProspectId: bad}))
 		wantInvalidArgument(t, err)
 	}
 	if _, err := h.MarkProspectsDistinct(context.Background(), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: id9.String(), SecondProspectId: id3.String()})); err == nil {
@@ -582,7 +583,7 @@ func TestMarkProspectsDistinctUsesTheCallingAdminAndValidatesIDs(t *testing.T) {
 		t.Fatal("被拒絕的請求不能呼叫模組")
 	}
 	m.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "a prospect cannot be distinct from itself").On("SecondID")
-	_, err := h.MarkProspectsDistinct(adminCtx(42), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: id9.String(), SecondProspectId: id9.String()}))
+	_, err := h.MarkProspectsDistinct(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: id9.String(), SecondProspectId: id9.String()}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
@@ -596,7 +597,7 @@ func TestCreateProspectUploadRejectionNamesTheFieldThatWasSet(t *testing.T) {
 		"prospect.logo_upload":  {DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_BUSINESS, LogoUpload: up},
 		"prospect.cover_upload": {DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_BUSINESS, CoverUpload: up},
 	} {
-		_, err := h.CreateProspect(adminCtx(1), connect.NewRequest(&adminpb.CreateProspectRequest{Prospect: p}))
+		_, err := h.CreateProspect(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.CreateProspectRequest{Prospect: p}))
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != path {
 			t.Errorf("%s：err=%v", path, err)
@@ -608,7 +609,7 @@ func TestUpdateProspectWildcardMaskRequiresUploadsAndOutreachStatus(t *testing.T
 	m := &prospectModule{prospect: fullProspect()}
 	h := prospectHandler(t, m)
 	send := func(p *adminpb.Prospect) error {
-		_, err := h.UpdateProspect(adminCtx(9), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask("*")}))
+		_, err := h.UpdateProspect(adminCtx(idfixture.Admin(9)), connect.NewRequest(&adminpb.UpdateProspectRequest{Prospect: p, UpdateMask: mask("*")}))
 		return err
 	}
 	up := &adminpb.ProspectImageUpload{StagedToken: "tok"}

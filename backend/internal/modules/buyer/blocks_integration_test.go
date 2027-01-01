@@ -11,6 +11,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func isBlockingStore(t *testing.T, f *fixture, buyerID, storeID int64) bool {
@@ -32,7 +33,7 @@ func TestBlockAndUnblockAreIdempotent(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	a, b := profile(t, f, 101), profile(t, f, 102)
-	const storeID = 7
+	var storeID = idfixture.Store(7)
 
 	if changed, err := f.module.UnblockStore(ctx, a.BuyerID, storeID); err != nil || changed {
 		t.Fatalf("解除沒有封鎖的店要回 false：%v %v", changed, err)
@@ -85,16 +86,16 @@ func TestBlockRejectsSelfAndInvalidTargets(t *testing.T) {
 		t.Fatalf("封鎖自己要 InvalidInput：%v", err)
 	}
 	for name, err := range map[string]error{
-		"非正數的對象買家": func() error { _, err := f.module.BlockBuyer(ctx, a.BuyerID, 0); return err }(),
-		"非正數的發起者":  func() error { _, err := f.module.BlockBuyer(ctx, 0, 5); return err }(),
-		"非正數的店":    func() error { _, err := f.module.BlockStore(ctx, a.BuyerID, 0); return err }(),
-		"非正數的店發起者": func() error { _, err := f.module.BlockStore(ctx, 0, 5); return err }(),
+		"非正數的對象買家": func() error { _, err := f.module.BlockBuyer(ctx, a.BuyerID, idfixture.Buyer(0)); return err }(),
+		"非正數的發起者":  func() error { _, err := f.module.BlockBuyer(ctx, idfixture.Buyer(0), idfixture.Buyer(5)); return err }(),
+		"非正數的店":    func() error { _, err := f.module.BlockStore(ctx, a.BuyerID, idfixture.Store(0)); return err }(),
+		"非正數的店發起者": func() error { _, err := f.module.BlockStore(ctx, idfixture.Buyer(0), idfixture.Store(5)); return err }(),
 	} {
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%s：要 InvalidInput，得到 %v", name, err)
 		}
 	}
-	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, a.BuyerID+9999); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, a.BuyerID+idfixture.Buyer(9999)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("封鎖不存在的買家要 NotFound：%v", err)
 	}
 	if _, err := f.database.Conn(ctx).Exec(ctx, "INSERT INTO buyer.blocked_buyers (blocker_buyer_id, blocked_buyer_id, created_at) VALUES ($1, $1, now())", a.BuyerID); err == nil {
@@ -171,10 +172,10 @@ func TestIsBlockedBetweenCoversBothDirections(t *testing.T) {
 	if _, err := f.module.IsBlockedBetween(ctx, 0, b.BuyerID); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正數的 ID：%v", err)
 	}
-	if _, err := f.module.BlockStore(ctx, a.BuyerID, 55); err != nil {
+	if _, err := f.module.BlockStore(ctx, a.BuyerID, idfixture.Store(55)); err != nil {
 		t.Fatal(err)
 	}
-	if !isBlockingStore(t, f, a.BuyerID, 55) || isBlockingStore(t, f, b.BuyerID, 55) {
+	if !isBlockingStore(t, f, a.BuyerID, idfixture.Store(55)) || isBlockingStore(t, f, b.BuyerID, idfixture.Store(55)) {
 		t.Fatal("封鎖店只看發起者")
 	}
 }
@@ -200,7 +201,7 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 	if _, err := f.module.BlockBuyer(ctx, other.BuyerID, peers[0]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.module.BlockStore(ctx, other.BuyerID, 99); err != nil {
+	if _, err := f.module.BlockStore(ctx, other.BuyerID, idfixture.Store(99)); err != nil {
 		t.Fatal(err)
 	}
 	want := []int64{peers[4], peers[3], peers[2], peers[1], peers[0]}
@@ -243,10 +244,10 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 		t.Fatalf("店名單 pages=%d 要 %v，得到 %v", pages, want, gotStores)
 	}
 
-	if _, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: a.BuyerID, After: &BlockedBuyerCursor{BuyerID: 0, Time: base}}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: a.BuyerID, After: &BlockedBuyerCursor{BuyerID: idfixture.Buyer(0), Time: base}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不合法的買家 cursor：%v", err)
 	}
-	if _, err := f.module.ListBlockedStores(ctx, BlockedStoreListInput{BuyerID: a.BuyerID, After: &BlockedStoreCursor{StoreID: 1}}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.ListBlockedStores(ctx, BlockedStoreListInput{BuyerID: a.BuyerID, After: &BlockedStoreCursor{StoreID: idfixture.Store(1)}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不合法的店 cursor：%v", err)
 	}
 	if _, err := f.module.ListBlockedStores(ctx, BlockedStoreListInput{BuyerID: a.BuyerID, PageSize: -1}); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -272,17 +273,17 @@ func TestClosingABuyerDeletesBlocksInBothDirections(t *testing.T) {
 	ctx := context.Background()
 	leaving, other, bystander := profile(t, f, 151), profile(t, f, 152), profile(t, f, 153)
 	for _, err := range []error{
-		func() error { _, err := f.module.BlockStore(ctx, leaving.BuyerID, 7); return err }(),
+		func() error { _, err := f.module.BlockStore(ctx, leaving.BuyerID, idfixture.Store(7)); return err }(),
 		func() error { _, err := f.module.BlockBuyer(ctx, leaving.BuyerID, other.BuyerID); return err }(),
 		func() error { _, err := f.module.BlockBuyer(ctx, other.BuyerID, leaving.BuyerID); return err }(),
 		func() error { _, err := f.module.BlockBuyer(ctx, bystander.BuyerID, leaving.BuyerID); return err }(),
 		func() error { _, err := f.module.BlockBuyer(ctx, other.BuyerID, bystander.BuyerID); return err }(),
-		func() error { _, err := f.module.BlockStore(ctx, other.BuyerID, 7); return err }(),
+		func() error { _, err := f.module.BlockStore(ctx, other.BuyerID, idfixture.Store(7)); return err }(),
 	} {
 		must(t, err)
 	}
 	must(t, f.module.BeginDeletion(ctx, leaving.BuyerID))
-	if _, err := f.module.BlockStore(ctx, leaving.BuyerID, 8); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.BlockStore(ctx, leaving.BuyerID, idfixture.Store(8)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("刪除中的買家不能再封鎖：%v", err)
 	}
 	if n := count(t, f, "SELECT count(*) FROM buyer.blocked_buyers WHERE blocker_buyer_id = $1 OR blocked_buyer_id = $1", leaving.BuyerID); n != 3 {
@@ -304,7 +305,7 @@ func TestClosingABuyerDeletesBlocksInBothDirections(t *testing.T) {
 	if isBlockedBetween(t, f, other.BuyerID, leaving.BuyerID) || isBlockedBetween(t, f, bystander.BuyerID, leaving.BuyerID) {
 		t.Fatal("以他為對象的封鎖要消失")
 	}
-	if !isBlockedBetween(t, f, other.BuyerID, bystander.BuyerID) || !isBlockingStore(t, f, other.BuyerID, 7) {
+	if !isBlockedBetween(t, f, other.BuyerID, bystander.BuyerID) || !isBlockingStore(t, f, other.BuyerID, idfixture.Store(7)) {
 		t.Fatal("無關的封鎖不受影響")
 	}
 	page, err = f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: other.BuyerID})
@@ -322,7 +323,7 @@ func TestPubBlocksIsInlinedAndUsesTheIndexes(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	a, b := profile(t, f, 161), profile(t, f, 162)
-	if _, err := f.module.BlockStore(ctx, a.BuyerID, 7); err != nil {
+	if _, err := f.module.BlockStore(ctx, a.BuyerID, idfixture.Store(7)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, b.BuyerID); err != nil {

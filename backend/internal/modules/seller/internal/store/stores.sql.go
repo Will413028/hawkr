@@ -564,20 +564,27 @@ func (q *Queries) EndStoreClosure(ctx context.Context, arg EndStoreClosureParams
 const exposedStoresAfter = `-- name: ExposedStoresAfter :many
 SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
 FROM seller.stores s
-WHERE s.store_id > $1::bigint
-  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)
-ORDER BY s.store_id
-LIMIT $3::int
+WHERE ($1::timestamptz IS NULL
+       OR (s.created_at, s.store_id) > ($1::timestamptz, $2::bigint))
+  AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($3::timestamptz) e)
+ORDER BY s.created_at, s.store_id
+LIMIT $4::int
 `
 
 type ExposedStoresAfterParams struct {
-	AfterStoreID int64
-	At           time.Time
-	BatchSize    int32
+	AfterCreatedAt *time.Time
+	AfterStoreID   *int64
+	At             time.Time
+	BatchSize      int32
 }
 
 func (q *Queries) ExposedStoresAfter(ctx context.Context, arg ExposedStoresAfterParams) ([]SellerStore, error) {
-	rows, err := q.db.Query(ctx, exposedStoresAfter, arg.AfterStoreID, arg.At, arg.BatchSize)
+	rows, err := q.db.Query(ctx, exposedStoresAfter,
+		arg.AfterCreatedAt,
+		arg.AfterStoreID,
+		arg.At,
+		arg.BatchSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -634,7 +641,7 @@ const latestStoreOfAccount = `-- name: LatestStoreOfAccount :one
 SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
 FROM seller.stores
 WHERE account_id = $1
-ORDER BY store_id DESC
+ORDER BY created_at DESC, store_id DESC
 LIMIT 1
 `
 
@@ -1397,7 +1404,7 @@ const storesOfAccount = `-- name: StoresOfAccount :many
 SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
 FROM seller.stores
 WHERE account_id = $1
-ORDER BY store_id DESC
+ORDER BY created_at DESC, store_id DESC
 `
 
 func (q *Queries) StoresOfAccount(ctx context.Context, accountID int64) ([]SellerStore, error) {

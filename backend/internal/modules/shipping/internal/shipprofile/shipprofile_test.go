@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func rate(option int, amount int64) zone.Rate {
@@ -23,7 +24,7 @@ func zoneOf(name string, members ...zone.Member) zone.Zone {
 }
 
 func input(zones ...zone.Zone) model.ShippingProfileInput {
-	return model.ShippingProfileInput{StoreID: 1, Name: "一般", IsDefault: true, HandlingDays: 3, Zones: zones}
+	return model.ShippingProfileInput{StoreID: idfixture.Store(1), Name: "一般", IsDefault: true, HandlingDays: 3, Zones: zones}
 }
 
 func fields(err error) map[string]bool {

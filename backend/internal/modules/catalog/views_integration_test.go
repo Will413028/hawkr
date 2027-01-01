@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *productFixture) view(productID uuid.UUID, v ProductViewer) {
@@ -62,8 +63,8 @@ func TestRecordProductViewCountsOncePerVisitorPerProductPerTaipeiDay(t *testing.
 	if got := f.views(storeID); got != 4 {
 		t.Fatalf("another product, IP or User-Agent counts separately: rows=%d, want 4", got)
 	}
-	f.view(p.ID, ProductViewer{AccountID: 71, IP: browser.IP, UserAgent: browser.UserAgent})
-	f.view(p.ID, ProductViewer{AccountID: 71, IP: "198.51.100.1", UserAgent: "Phone/2.0"})
+	f.view(p.ID, ProductViewer{AccountID: idfixture.Account(71), IP: browser.IP, UserAgent: browser.UserAgent})
+	f.view(p.ID, ProductViewer{AccountID: idfixture.Account(71), IP: "198.51.100.1", UserAgent: "Phone/2.0"})
 	if got := f.views(storeID); got != 5 {
 		t.Fatalf("a signed-in buyer counts once across devices: rows=%d, want 5", got)
 	}
@@ -107,7 +108,7 @@ func TestRecordProductViewSkipsTheOwnerBotsAndProductsThatAreNotPublic(t *testin
 		t.Fatalf("rows=%d, want 0", got)
 	}
 
-	f.view(p.ID, ProductViewer{AccountID: 72, IP: browser.IP, OwnStoreID: otherStore})
+	f.view(p.ID, ProductViewer{AccountID: idfixture.Account(72), IP: browser.IP, OwnStoreID: otherStore})
 	if got := f.views(storeID); got != 1 {
 		t.Fatalf("another store's owner is an ordinary viewer: rows=%d, want 1", got)
 	}
@@ -158,9 +159,9 @@ func TestProductViewsBetweenCountsTaipeiDaysHalfOpenPerStore(t *testing.T) {
 	f := newProductFixture(t)
 	day := time.Date(2026, 2, 2, 0, 0, 0, 0, twtime.Taipei)
 	for offset, n := range map[int]int{-1: 1, 0: 2, 1: 4, 2: 8} {
-		f.seedViews(5, twtime.Day(day.AddDate(0, 0, offset)), n)
+		f.seedViews(idfixture.Store(5), twtime.Day(day.AddDate(0, 0, offset)), n)
 	}
-	f.seedViews(6, twtime.Day(day), 16)
+	f.seedViews(idfixture.Store(6), twtime.Day(day), 16)
 	between := func(storeID int64, from, to time.Time) int64 {
 		t.Helper()
 		n, err := f.m.ProductViewsBetween(f.ct, storeID, from, to)
@@ -169,16 +170,16 @@ func TestProductViewsBetweenCountsTaipeiDaysHalfOpenPerStore(t *testing.T) {
 		}
 		return n
 	}
-	if got := between(5, day, day.AddDate(0, 0, 2)); got != 6 {
+	if got := between(idfixture.Store(5), day, day.AddDate(0, 0, 2)); got != 6 {
 		t.Fatalf("two days=%d, want 6", got)
 	}
-	if got := between(5, day.UTC(), day.AddDate(0, 0, 1).UTC()); got != 2 {
+	if got := between(idfixture.Store(5), day.UTC(), day.AddDate(0, 0, 1).UTC()); got != 2 {
 		t.Fatalf("one day=%d, want 2", got)
 	}
-	if got := between(6, day, day.AddDate(0, 0, 2)); got != 16 {
+	if got := between(idfixture.Store(6), day, day.AddDate(0, 0, 2)); got != 16 {
 		t.Fatalf("store 6=%d, want 16", got)
 	}
-	if got := between(5, day.AddDate(0, 0, 30), day.AddDate(0, 0, 40)); got != 0 {
+	if got := between(idfixture.Store(5), day.AddDate(0, 0, 30), day.AddDate(0, 0, 40)); got != 0 {
 		t.Fatalf("empty range=%d", got)
 	}
 	next := day.AddDate(0, 0, 1)
@@ -186,11 +187,11 @@ func TestProductViewsBetweenCountsTaipeiDaysHalfOpenPerStore(t *testing.T) {
 		store    int64
 		from, to time.Time
 	}{
-		"store 0": {0, day, next},
-		"起點不是午夜":  {5, day.Add(time.Hour), next},
-		"終點不是午夜":  {5, day, next.Add(time.Hour)},
-		"空期間":     {5, day, day},
-		"倒置":      {5, next, day},
+		"store 0": {idfixture.Store(0), day, next},
+		"起點不是午夜":  {idfixture.Store(5), day.Add(time.Hour), next},
+		"終點不是午夜":  {idfixture.Store(5), day, next.Add(time.Hour)},
+		"空期間":     {idfixture.Store(5), day, day},
+		"倒置":      {idfixture.Store(5), next, day},
 	} {
 		if _, err := f.m.ProductViewsBetween(f.ct, c.store, c.from, c.to); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s: %v", name, err)
@@ -203,9 +204,9 @@ func TestPurgeProductViewsRemovesDaysOlderThanSixteenInBatches(t *testing.T) {
 	f := newProductFixture(t)
 	f.now = time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	today := twtime.Day(f.now)
-	f.seedViews(5, today.AddDate(0, 0, -16), 2500)
+	f.seedViews(idfixture.Store(5), today.AddDate(0, 0, -16), 2500)
 	for _, back := range []int{15, 14, 0} {
-		f.seedViews(5, today.AddDate(0, 0, -back), 1)
+		f.seedViews(idfixture.Store(5), today.AddDate(0, 0, -back), 1)
 	}
 	n, err := f.m.PurgeProductViews(f.ct)
 	if err != nil {
@@ -214,7 +215,7 @@ func TestPurgeProductViewsRemovesDaysOlderThanSixteenInBatches(t *testing.T) {
 	if n != 2500 {
 		t.Fatalf("purged %d, want 2500", n)
 	}
-	if got := f.views(5); got != 3 {
+	if got := f.views(idfixture.Store(5)); got != 3 {
 		t.Fatalf("remaining=%d, want 3", got)
 	}
 	if got := f.count(`SELECT count(*) FROM catalog.product_views WHERE view_day = $1`, today.AddDate(0, 0, -15)); got != 1 {

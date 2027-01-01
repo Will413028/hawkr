@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
@@ -47,7 +48,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 
 	scheduleID, postID := uuid.NewV7(), uuid.NewV7()
 	ev := social.PostPublished{
-		EventID: uuid.NewV7(), OccurredAt: time.Now(), PostID: postID, StoreID: 1, Preview: "hello",
+		EventID: uuid.NewV7(), OccurredAt: time.Now(), PostID: postID, StoreID: idfixture.Store(1), Preview: "hello",
 		Origin: social.OriginScheduled, ScheduleID: scheduleID,
 		ScheduledBy: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: sessionID.String()},
 	}

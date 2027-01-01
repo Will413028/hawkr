@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestBuyerCursorCodec(t *testing.T) {
@@ -21,7 +22,7 @@ func TestBuyerCursorCodec(t *testing.T) {
 	if err != nil || decodedItem == nil || *decodedItem != *item {
 		t.Fatalf("item=%+v err=%v", decodedItem, err)
 	}
-	member := merchantCursor{Spent: 100, StoreID: 3}
+	member := merchantCursor{Spent: 100, StoreID: idfixture.Store(3)}
 	decodedMember, err := rpc.PageCursor[merchantCursor]("member", rpc.TokenFor("member", member))
 	if err != nil || decodedMember == nil || *decodedMember != member {
 		t.Fatalf("member=%+v err=%v", decodedMember, err)

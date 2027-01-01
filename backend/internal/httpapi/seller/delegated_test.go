@@ -22,11 +22,15 @@ import (
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const (
-	delegatedRef   = "0196a2b0-0000-7000-8000-000000000009"
-	delegatedStore = int64(5)
+	delegatedRef = "0196a2b0-0000-7000-8000-000000000009"
+)
+
+var (
+	delegatedStore = idfixture.Store(5)
 )
 
 type delegatedSessions struct {
@@ -37,12 +41,12 @@ type delegatedSessions struct {
 func (s *delegatedSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 
 func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID int64) (moddelegation.DelegationSession, error) {
-	if id != uuid.MustParse(delegatedRef) || adminID != 31 {
+	if id != uuid.MustParse(delegatedRef) || adminID != idfixture.Admin(31) {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
 	return moddelegation.DelegationSession{
 		ID: uuid.MustParse(delegatedRef), Status: moddelegation.DelegationActive, Capabilities: s.caps,
-		Actor:  moddelegation.DelegationActor{AdminID: 31},
+		Actor:  moddelegation.DelegationActor{AdminID: idfixture.Admin(31)},
 		Target: moddelegation.DelegationTarget{StoreID: delegatedStore},
 	}, nil
 }
@@ -87,7 +91,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 		connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), delegated, owner))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	srv := httptest.NewServer(asAdmin(mux, 31))
+	srv := httptest.NewServer(asAdmin(mux, idfixture.Admin(31)))
 	t.Cleanup(srv.Close)
 	return &delegatedRig{sessions: sessions, runner: runner, acting: acting, module: module, app: app, client: sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)}
 }
@@ -212,7 +216,7 @@ func TestDelegatedUpdatePassesTheActorAndOmitsTheOwnerContacts(t *testing.T) {
 	if r.module.updates != 1 || r.runner.replays != 1 {
 		t.Fatalf("writes=%d replays=%d, want one write and one replay", r.module.updates, r.runner.replays)
 	}
-	if a := r.module.actor; a == nil || a.AdminID != 31 || a.StoreID != delegatedStore {
+	if a := r.module.actor; a == nil || a.AdminID != idfixture.Admin(31) || a.StoreID != delegatedStore {
 		t.Fatalf("the module got actor %+v", a)
 	}
 	if in := r.module.update; in.StoreID != delegatedStore || in.ExpectedVersion != 3 || in.UploaderID != 0 {

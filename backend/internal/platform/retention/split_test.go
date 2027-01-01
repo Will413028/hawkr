@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeHolds struct{ stores, accounts []int64 }
@@ -57,15 +58,15 @@ func policyGate(holds retention.Holds) retention.Gate {
 
 func TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld(t *testing.T) {
 	t.Parallel()
-	gate := policyGate(fakeHolds{stores: []int64{2}, accounts: []int64{1001, 2003, 77}})
-	rows := []policyRow{{buyer: 1}, {store: 2}, {store: 3}, {account: 77}, {buyer: 5, store: 2}, {buyer: 1, store: 9}, {buyer: 5, store: 9}, {account: 78}}
+	gate := policyGate(fakeHolds{stores: []int64{idfixture.Store(2)}, accounts: []int64{idfixture.Account(1001), idfixture.Account(2003), idfixture.Account(77)}})
+	rows := []policyRow{{buyer: idfixture.Buyer(1)}, {store: idfixture.Store(2)}, {store: idfixture.Store(3)}, {account: idfixture.Account(77)}, {buyer: idfixture.Buyer(5), store: idfixture.Store(2)}, {buyer: idfixture.Buyer(1), store: idfixture.Store(9)}, {buyer: idfixture.Buyer(5), store: idfixture.Store(9)}, {account: idfixture.Account(78)}}
 
 	free, held, err := threeSubjects.Split(t.Context(), gate, rows)
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []policyRow{{buyer: 5, store: 9}, {account: 78}}; !slices.Equal(free, want) {
+	if want := []policyRow{{buyer: idfixture.Buyer(5), store: idfixture.Store(9)}, {account: idfixture.Account(78)}}; !slices.Equal(free, want) {
 		t.Fatalf("放行的列 %v，預期 %v（保留中 %v）", free, want, held)
 	}
 	if len(held) != len(rows)-2 {
@@ -76,7 +77,7 @@ func TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld(t *testing.T) {
 func TestSplitRefusesToGuessAMissingAccount(t *testing.T) {
 	t.Parallel()
 
-	_, err := threeSubjects.Releasable(t.Context(), policyGate(fakeHolds{}), policyRow{buyer: 404})
+	_, err := threeSubjects.Releasable(t.Context(), policyGate(fakeHolds{}), policyRow{buyer: idfixture.Buyer(404)})
 
 	if err == nil {
 		t.Fatal("查不到買家的帳號時不能當成沒有保留")

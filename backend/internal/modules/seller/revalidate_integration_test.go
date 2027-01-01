@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -68,7 +69,7 @@ func TestKYCStatusChangesInvalidateTheStorePage(t *testing.T) {
 	accountID2, s2, sub2 := f.submitted(t)
 	_ = accountID2
 	before = f.revalidations(s2)
-	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub2.ID, ExpectedVersion: sub2.Version, AdminID: 9, Issues: anIssue(), Reason: "證件模糊"})
+	_, err = f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub2.ID, ExpectedVersion: sub2.Version, AdminID: idfixture.Admin(9), Issues: anIssue(), Reason: "證件模糊"})
 	must(t, err)
 	if got := f.revalidations(s2); got <= before {
 		t.Fatalf("退回沒有排入快取失效：%d → %d", before, got)

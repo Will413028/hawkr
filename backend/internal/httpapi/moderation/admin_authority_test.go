@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type authorityModule struct {
@@ -77,24 +78,24 @@ func (m *authorityModule) RevokeAuthorityOrder(_ context.Context, in moderation.
 }
 
 func authorityFixture(completed bool) moderation.AdminAuthorityOrder {
-	store := int64(12)
+	store := idfixture.Store(12)
 	name := "範例小農"
 	recheck := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
 	o := moderation.AuthorityOrder{
 		ID: uuid.NewV7(), Agency: "衛生局", DocumentNo: "字第 1 號", ReceivedAt: governanceNow, Kind: moderation.AuthorityDataRequest, Summary: "調取", DueAt: governanceNow.Add(72 * time.Hour),
-		HoldUntil: governanceNow.Add(retention.Period(retention.AuthorityOrder)), RegisteredAt: governanceNow, RegisteredByAdminID: 7, Version: 3,
+		HoldUntil: governanceNow.Add(retention.Period(retention.AuthorityOrder)), RegisteredAt: governanceNow, RegisteredByAdminID: idfixture.Admin(7), Version: 3,
 		Targets: []moderation.AuthorityOrderTarget{
-			{AccountID: 5, StoreID: &store, ProductIDs: []string{"p1"}, Stores: []moderation.AuthorityTargetStore{{StoreID: 12, StoreName: &name, Coverage: moderation.CoverageHeld}}},
-			{Position: 1, AccountID: 6, NoSellerData: true, ClearingStarted: true},
+			{AccountID: idfixture.Account(5), StoreID: &store, ProductIDs: []string{"p1"}, Stores: []moderation.AuthorityTargetStore{{StoreID: idfixture.Store(12), StoreName: &name, Coverage: moderation.CoverageHeld}}},
+			{Position: 1, AccountID: idfixture.Account(6), NoSellerData: true, ClearingStarted: true},
 		},
-		HoldExtensions: []moderation.AuthorityHoldExtension{{From: governanceNow, To: governanceNow.Add(time.Hour), Cause: moderation.HoldExtensionAdmin, Reason: "訴訟", AdminID: 9, CreatedAt: governanceNow}},
+		HoldExtensions: []moderation.AuthorityHoldExtension{{From: governanceNow, To: governanceNow.Add(time.Hour), Cause: moderation.HoldExtensionAdmin, Reason: "訴訟", AdminID: idfixture.Admin(9), CreatedAt: governanceNow}},
 	}
 	if !completed {
 		o.Deadline = &model.Deadline{Start: o.ReceivedAt, Due: o.DueAt}
 	}
 	if completed {
-		o.Completed = &moderation.AuthorityCompletion{At: governanceNow.Add(time.Hour), AdminID: 8, Summary: "已回覆"}
-		o.Targets[0].Notice = &moderation.AuthorityNotice{Kind: moderation.AuthorityNoticeWithheld, RecheckOn: &recheck, RecordedAt: governanceNow, RecordedByAdminID: 8}
+		o.Completed = &moderation.AuthorityCompletion{At: governanceNow.Add(time.Hour), AdminID: idfixture.Admin(8), Summary: "已回覆"}
+		o.Targets[0].Notice = &moderation.AuthorityNotice{Kind: moderation.AuthorityNoticeWithheld, RecheckOn: &recheck, RecordedAt: governanceNow, RecordedByAdminID: idfixture.Admin(8)}
 	}
 	return moderation.AdminAuthorityOrder{AuthorityOrder: o, Availability: o.Availability(), HoldActive: true}
 }
@@ -177,7 +178,7 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	h := newTestAdmin(t, m)
 	req := uuid.NewV4()
 	due := governanceNow.Add(5 * 24 * time.Hour)
-	_, err := h.CreateAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{
+	_, err := h.CreateAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{
 		Agency: "衛生局", DocumentNo: "字第 1 號", ReceiveTime: timestamppb.New(governanceNow), Kind: adminpb.AuthorityOrderKind_AUTHORITY_ORDER_KIND_RESTRICT_PRODUCT, Summary: "下架",
 		Targets: []*adminpb.AuthorityOrderTarget{{AccountId: "5", StoreId: "12", ProductIds: []string{"p1"}}, {AccountId: "6"}}, DueTime: timestamppb.New(due), RequestId: req.String(),
 	}))
@@ -185,8 +186,8 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := m.create
-	if in.AdminID != 42 || in.Kind != moderation.AuthorityRestrictProduct || in.Agency != "衛生局" || !in.ReceivedAt.Equal(governanceNow) || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != req ||
-		len(in.Targets) != 2 || in.Targets[0].AccountID != 5 || in.Targets[0].StoreID == nil || *in.Targets[0].StoreID != 12 || in.Targets[1].StoreID != nil || in.Targets[1].AccountID != 6 {
+	if in.AdminID != idfixture.Admin(42) || in.Kind != moderation.AuthorityRestrictProduct || in.Agency != "衛生局" || !in.ReceivedAt.Equal(governanceNow) || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != req ||
+		len(in.Targets) != 2 || in.Targets[0].AccountID != idfixture.Account(5) || in.Targets[0].StoreID == nil || *in.Targets[0].StoreID != idfixture.Store(12) || in.Targets[1].StoreID != nil || in.Targets[1].AccountID != idfixture.Account(6) {
 		t.Fatalf("in=%+v", in)
 	}
 	calls := m.calls
@@ -196,7 +197,7 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 		"request_id 不是 UUID":  {RequestId: "x"},
 		"request_id 是 UUIDv7": {RequestId: uuid.NewV7().String()},
 	} {
-		_, err := h.CreateAuthorityOrder(adminCtx(42), connect.NewRequest(r))
+		_, err := h.CreateAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(r))
 		t.Run(name, func(t *testing.T) { wantInvalidArgument(t, err) })
 	}
 	if m.calls != calls {
@@ -226,7 +227,7 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 				return h.CreateAuthorityOrder(ctx, connect.NewRequest(req))
 			})
-			_, err := wrapped(adminCtx(42), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, msg: req})
+			_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, msg: req})
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("code=%s, err=%v, want invalid_argument", connect.CodeOf(err), err)
 			}
@@ -281,7 +282,7 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 				return nil, c.call(ctx)
 			})
-			_, err := wrapped(adminCtx(42), fakeRequest{procedure: c.procedure, msg: c.req})
+			_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: c.procedure, msg: c.req})
 			if got := reportErrFields(t, err); !slices.Equal(got, []string{path}) || strings.Contains(logs.String(), "rpc.field_unmapped") {
 				t.Errorf("%s %s：BadRequest 的欄位 %v，要 [%s]；log=%s", c.procedure, module, got, path, logs.String())
 			}
@@ -295,7 +296,7 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	id := uuid.NewV7()
 	at := governanceNow.Add(-time.Hour)
 	provide := governanceNow.Add(-2 * time.Hour)
-	_, err := h.CompleteAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{
+	_, err := h.CompleteAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{
 		Id: id.String(), ResolutionSummary: "已回覆", Etag: "3", ProvideTime: timestamppb.New(provide),
 		TargetNotices: []*adminpb.TargetNoticeInput{
 			{TargetPosition: 0, Notice: &adminpb.AuthorityTargetNotice{Kind: adminpb.AuthorityTargetNoticeKind_AUTHORITY_TARGET_NOTICE_KIND_NOTIFIED, NotifyTime: timestamppb.New(at), Note: "電話"}},
@@ -307,47 +308,47 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := m.complete
-	if c.ID != id || c.AdminID != 42 || c.ExpectedVersion != 3 || c.ResolutionSummary != "已回覆" || c.ProvideTime == nil || !c.ProvideTime.Equal(provide) || len(c.TargetNotices) != 3 ||
+	if c.ID != id || c.AdminID != idfixture.Admin(42) || c.ExpectedVersion != 3 || c.ResolutionSummary != "已回覆" || c.ProvideTime == nil || !c.ProvideTime.Equal(provide) || len(c.TargetNotices) != 3 ||
 		c.TargetNotices[0].Notice.Kind != moderation.AuthorityNoticeNotified || !c.TargetNotices[0].Notice.NotifiedAt.Equal(at) || c.TargetNotices[0].Notice.Note != "電話" ||
 		c.TargetNotices[1].Notice.RecheckOn == nil || !c.TargetNotices[1].Notice.RecheckOn.Equal(time.Date(2026, 10, 30, 0, 0, 0, 0, time.UTC)) ||
 		c.TargetNotices[2].Position != 2 || c.TargetNotices[2].Notice.RecheckOn == nil || !c.TargetNotices[2].Notice.RecheckOn.IsZero() {
 		t.Fatalf("complete=%+v", c)
 	}
 	until := governanceNow.Add(400 * 24 * time.Hour)
-	if _, err := h.ExtendAuthorityOrderHold(adminCtx(43), connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id.String(), Etag: "3", HoldUntil: timestamppb.New(until), Reason: "訴訟"})); err != nil {
+	if _, err := h.ExtendAuthorityOrderHold(adminCtx(idfixture.Admin(43)), connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id.String(), Etag: "3", HoldUntil: timestamppb.New(until), Reason: "訴訟"})); err != nil {
 		t.Fatal(err)
 	}
-	if e := m.extend; e.AdminID != 43 || e.ExpectedVersion != 3 || !e.HoldUntil.Equal(until) || e.Reason != "訴訟" {
+	if e := m.extend; e.AdminID != idfixture.Admin(43) || e.ExpectedVersion != 3 || !e.HoldUntil.Equal(until) || e.Reason != "訴訟" {
 		t.Fatalf("extend=%+v", e)
 	}
-	if _, err := h.RecordAuthorityTargetNotice(adminCtx(44), connect.NewRequest(&adminpb.RecordAuthorityTargetNoticeRequest{
+	if _, err := h.RecordAuthorityTargetNotice(adminCtx(idfixture.Admin(44)), connect.NewRequest(&adminpb.RecordAuthorityTargetNoticeRequest{
 		Id: id.String(), Etag: "3", TargetPosition: 1, Notice: &adminpb.AuthorityTargetNotice{Kind: adminpb.AuthorityTargetNoticeKind_AUTHORITY_TARGET_NOTICE_KIND_NOTIFIED, NotifyTime: timestamppb.New(at)},
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if n := m.notice; n.AdminID != 44 || n.Position != 1 || n.ExpectedVersion != 3 || n.Notice.Kind != moderation.AuthorityNoticeNotified {
+	if n := m.notice; n.AdminID != idfixture.Admin(44) || n.Position != 1 || n.ExpectedVersion != 3 || n.Notice.Kind != moderation.AuthorityNoticeNotified {
 		t.Fatalf("notice=%+v", n)
 	}
 	calls := m.calls
 	for name, call := range map[string]func() error{
 		"完成沒有 etag": func() error {
-			_, err := h.CompleteAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{Id: id.String()}))
+			_, err := h.CompleteAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{Id: id.String()}))
 			return err
 		},
 		"延長沒有 etag": func() error {
-			_, err := h.ExtendAuthorityOrderHold(adminCtx(42), connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id.String(), HoldUntil: timestamppb.New(until)}))
+			_, err := h.ExtendAuthorityOrderHold(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id.String(), HoldUntil: timestamppb.New(until)}))
 			return err
 		},
 		"延長沒有 hold_until": func() error {
-			_, err := h.ExtendAuthorityOrderHold(adminCtx(42), connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id.String(), Etag: "1"}))
+			_, err := h.ExtendAuthorityOrderHold(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id.String(), Etag: "1"}))
 			return err
 		},
 		"記下告知沒有 etag": func() error {
-			_, err := h.RecordAuthorityTargetNotice(adminCtx(42), connect.NewRequest(&adminpb.RecordAuthorityTargetNoticeRequest{Id: id.String()}))
+			_, err := h.RecordAuthorityTargetNotice(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RecordAuthorityTargetNoticeRequest{Id: id.String()}))
 			return err
 		},
 		"id 不是 UUID": func() error {
-			_, err := h.GetAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.GetAuthorityOrderRequest{Id: "x"}))
+			_, err := h.GetAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.GetAuthorityOrderRequest{Id: "x"}))
 			return err
 		},
 	} {
@@ -363,15 +364,15 @@ func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	m := &authorityModule{page: moderation.AdminAuthorityOrderPage{Items: []moderation.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
 	h := newTestAdmin(t, m)
 	req := &adminpb.ListAuthorityOrdersRequest{PageSize: 2, State: adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN, AccountId: "5"}
-	got, err := h.ListAuthorityOrders(adminCtx(1), connect.NewRequest(req))
+	got, err := h.ListAuthorityOrders(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.list.PageSize != 2 || m.list.After != nil || m.list.AccountID != 5 || m.list.State == nil || *m.list.State != moderation.AuthorityStateOpen || len(got.Msg.GetOrders()) != 1 || got.Msg.GetNextPageToken() == "" {
+	if m.list.PageSize != 2 || m.list.After != nil || m.list.AccountID != idfixture.Account(5) || m.list.State == nil || *m.list.State != moderation.AuthorityStateOpen || len(got.Msg.GetOrders()) != 1 || got.Msg.GetNextPageToken() == "" {
 		t.Fatalf("list=%+v", m.list)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
-	if _, err := h.ListAuthorityOrders(adminCtx(1), connect.NewRequest(req)); err != nil || m.list.After == nil || *m.list.After != *cursor {
+	if _, err := h.ListAuthorityOrders(adminCtx(idfixture.Admin(1)), connect.NewRequest(req)); err != nil || m.list.After == nil || *m.list.After != *cursor {
 		t.Fatalf("after=%+v err=%v", m.list.After, err)
 	}
 	for name, mutate := range map[string]func(*adminpb.ListAuthorityOrdersRequest){
@@ -382,7 +383,7 @@ func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	} {
 		changed := proto.Clone(req).(*adminpb.ListAuthorityOrdersRequest)
 		mutate(changed)
-		_, err := h.ListAuthorityOrders(adminCtx(1), connect.NewRequest(changed))
+		_, err := h.ListAuthorityOrders(adminCtx(idfixture.Admin(1)), connect.NewRequest(changed))
 		t.Run(name, func(t *testing.T) { wantInvalidArgument(t, err) })
 	}
 }
@@ -391,7 +392,7 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 	m := &measureCapture{}
 	h := newTestAdmin(t, m)
 	order, cited := uuid.NewV7(), uuid.NewV7()
-	_, _ = h.CreateMeasure(adminCtx(42), connect.NewRequest(&adminpb.CreateMeasureRequest{
+	_, _ = h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
 		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
 		Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
 			Finding: &adminpb.NewFinding{SourceAuthorityOrderIds: []string{cited.String()}},
@@ -405,14 +406,14 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 		"引用的來函不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
 			Finding: &adminpb.NewFinding{SourceAuthorityOrderIds: []string{"x"}}}}}},
 	} {
-		_, err := h.CreateMeasure(adminCtx(42), connect.NewRequest(r))
+		_, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(r))
 		t.Run(name, func(t *testing.T) { wantInvalidArgument(t, err) })
 	}
 	list := &adminpb.ListMeasuresRequest{SourceAuthorityOrderId: order.String()}
-	if _, err := h.ListMeasures(adminCtx(42), connect.NewRequest(list)); err != nil || m.list.SourceAuthorityOrderID == nil || *m.list.SourceAuthorityOrderID != order {
+	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(42)), connect.NewRequest(list)); err != nil || m.list.SourceAuthorityOrderID == nil || *m.list.SourceAuthorityOrderID != order {
 		t.Fatalf("list=%+v err=%v", m.list, err)
 	}
-	_, err := h.ListMeasures(adminCtx(42), connect.NewRequest(&adminpb.ListMeasuresRequest{SourceAuthorityOrderId: "x"}))
+	_, err := h.ListMeasures(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.ListMeasuresRequest{SourceAuthorityOrderId: "x"}))
 	wantInvalidArgument(t, err)
 }
 
@@ -439,10 +440,10 @@ func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", order.String(), "", "ACTOR_KIND_UNSPECIFIED")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
-	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: order.String()})); err != nil || m.list.After == nil {
+	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: order.String()})); err != nil || m.list.After == nil {
 		t.Fatalf("同一組篩選可以沿用：%v", err)
 	}
-	_, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: uuid.NewV7().String()}))
+	_, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: uuid.NewV7().String()}))
 	wantInvalidArgument(t, err)
 }
 
@@ -469,7 +470,7 @@ func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.
 	revoked := authorityFixture(false)
 	revoked.Deadline = nil
 	at := governanceNow.Add(time.Hour)
-	revoked.Revoked = &moderation.AuthorityRevocation{At: at, AdminID: 9, Reason: "登記錯誤"}
+	revoked.Revoked = &moderation.AuthorityRevocation{At: at, AdminID: idfixture.Admin(9), Reason: "登記錯誤"}
 	revoked.Availability = revoked.AuthorityOrder.Availability()
 	r := toAuthorityOrder(revoked)
 	if r.GetState() != adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_REVOKED || r.GetDeadline() != nil || r.GetRevokeReason() != "登記錯誤" ||
@@ -480,15 +481,15 @@ func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.
 	m := &authorityModule{order: authorityFixture(false)}
 	h := newTestAdmin(t, m)
 	id := m.order.ID.String()
-	resp, err := h.RevokeAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.RevokeAuthorityOrderRequest{Id: id, Etag: "3", Reason: "登記錯誤"}))
+	resp, err := h.RevokeAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RevokeAuthorityOrderRequest{Id: id, Etag: "3", Reason: "登記錯誤"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := m.revoke; v.AdminID != 42 || v.ExpectedVersion != 3 || v.Reason != "登記錯誤" || v.ID != m.order.ID || !resp.Msg.GetAlreadyRevoked() {
+	if v := m.revoke; v.AdminID != idfixture.Admin(42) || v.ExpectedVersion != 3 || v.Reason != "登記錯誤" || v.ID != m.order.ID || !resp.Msg.GetAlreadyRevoked() {
 		t.Fatalf("revoke=%+v resp=%v", v, resp.Msg)
 	}
 	calls := m.calls
-	_, err = h.RevokeAuthorityOrder(adminCtx(42), connect.NewRequest(&adminpb.RevokeAuthorityOrderRequest{Id: id, Reason: "x"}))
+	_, err = h.RevokeAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.RevokeAuthorityOrderRequest{Id: id, Reason: "x"}))
 	wantInvalidArgument(t, err)
 	if m.calls != calls {
 		t.Fatal("沒有 etag 不呼叫模組")

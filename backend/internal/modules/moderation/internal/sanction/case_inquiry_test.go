@@ -1,6 +1,7 @@
 package sanction
 
 import (
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
 	"time"
@@ -11,20 +12,20 @@ var inquiryEpoch = time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
 
 func openInquiry() CaseInquiry {
 	return CaseInquiry{
-		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: 1, Kind: InquiryKindRecords, Message: "請提供批次", CreatedAt: inquiryEpoch, CreatedByAdminID: 7,
+		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: idfixture.Store(1), Kind: InquiryKindRecords, Message: "請提供批次", CreatedAt: inquiryEpoch, CreatedByAdminID: idfixture.Admin(7),
 		DueAt: inquiryEpoch.Add(InquiryDefaultDue),
 	}
 }
 
 func repliedInquiry(received time.Time) CaseInquiry {
 	i := openInquiry()
-	i.Reply = &InquiryReply{Body: "已附上", Channel: InquiryChannelEmail, ReceivedAt: received, RecordedAt: received.Add(time.Hour), RecordedByAdminID: 8}
+	i.Reply = &InquiryReply{Body: "已附上", Channel: InquiryChannelEmail, ReceivedAt: received, RecordedAt: received.Add(time.Hour), RecordedByAdminID: idfixture.Admin(8)}
 	return i
 }
 
 func withdrawnInquiry(at time.Time, cause InquiryWithdrawCause) CaseInquiry {
 	i := openInquiry()
-	i.Withdrawn = &InquiryWithdrawal{At: at, AdminID: 9, Cause: cause}
+	i.Withdrawn = &InquiryWithdrawal{At: at, AdminID: idfixture.Admin(9), Cause: cause}
 	return i
 }
 

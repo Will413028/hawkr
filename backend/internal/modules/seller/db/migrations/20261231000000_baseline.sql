@@ -525,12 +525,12 @@ BEGIN ATOMIC
     WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;
 END;
 
-CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id BIGINT, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ);
+CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id BIGINT, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT s.store_id, s.account_id, s.store_name, s.status = 'CLOSED', s.pii_purged_at
+    SELECT s.store_id, s.account_id, s.store_name, s.status = 'CLOSED', s.pii_purged_at, s.created_at
     FROM seller.stores s;
 END;
 
@@ -546,7 +546,7 @@ BEGIN ATOMIC
         SELECT s.store_id
         FROM seller.stores s
         WHERE s.account_id = h.account_id
-        ORDER BY s.store_id DESC
+        ORDER BY s.created_at DESC, s.store_id DESC
         LIMIT 1
     ) st
     WHERE h.field = 'BANK_FINGERPRINT'

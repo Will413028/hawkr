@@ -136,7 +136,7 @@ function resolveRange(
 }
 
 function rowToCustomerSummary(row: MessageWorkbenchRow): SellerCustomer | null {
-	if (!row.targetId || row.targetId === "0") return null;
+	if (!row.targetId) return null;
 	return (
 		row.customer ?? {
 			id: row.targetId,
@@ -246,7 +246,7 @@ export default function SellerMessagesWorkspaceClient() {
 		() =>
 			conversations.items
 				.map((item) => String(item.targetUserId))
-				.filter((id) => id && id !== "0"),
+				.filter(Boolean),
 		[conversations.items],
 	);
 
