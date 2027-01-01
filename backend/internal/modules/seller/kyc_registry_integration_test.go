@@ -746,6 +746,7 @@ func TestRegistryCheckSchemaConstraints(t *testing.T) {
 		"duplicate seq":                                "INSERT INTO seller.kyc_registration_checks (check_id, application_id, seq, request_kind, requested_at, deadline_at, submission_seq) SELECT gen_random_uuid(), application_id, 1, 'SUBMIT', now(), now() + interval '15 minutes', submission_seq FROM seller.kyc_registration_checks",
 		"a deadline not after the request":             "UPDATE seller.kyc_registration_checks SET deadline_at = requested_at",
 		"a check without a deadline":                   "UPDATE seller.kyc_registration_checks SET deadline_at = NULL",
+		"a check for a round that never started":       "UPDATE seller.kyc_registration_checks SET submission_seq = 0",
 		"a review of another action refers to a check": "UPDATE seller.kyc_reviews SET registration_check_id='" + id.String() + "' WHERE action='SUBMIT'",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, query); err == nil {

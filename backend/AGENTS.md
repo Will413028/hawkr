@@ -27,7 +27,7 @@
 4. 下層通知上層、而且需要原子性時用 `events.Publish`（transaction 內）；同 transaction 的訂閱者只做原子狀態變更（含複製擁有者的事實進自己的表）、`Enqueue` job／寫 inbox 或送 `pg_notify`，其餘用 `jobs.Enqueue`。跨模組 transaction 每次鎖列都由下往上，全域順序依 `internal/platform/lockorder`（`Modules`；identity 帳號列最先；上層模組依 `modules.go` 依賴表由下往上；moderation 在 delegation 之後；編排者（offboarding）在其會鎖的模組之後；notification 寫通知列之後；`preservation` 列鎖最後），由測試檢查器強制、無豁免；同層多列依 ID 升序。模組內順序（`lockorder.Tables`）見 `backend/docs/modules/`（處分 §18、social §6）。
    - 保留登記鎖（`preservation` 規格 §3）：清除取共享後可鎖列，登記取獨占後不得再等列鎖。
 5. 外部 provider（PayUni、Apple、R2、FCM、LLM）不在 DB transaction 內呼叫：transaction 內寫業務列並排入帶冪等鍵的 job，由 worker 在外面呼叫；webhook 先寫 inbox。
-6. `db/schema.sql` 只放表、約束、索引與 enum；view、函式與複合型別（含 `pub_*`）放 `db/objects.sql`。函式一律 `BEGIN ATOMIC`（觸發函式除外）、只參照自己的表；migration 只往前（無 down；回退是還原程式碼並加新 migration 撤銷 schema），已套用的不得修改或刪除，只有分支內尚未併入 `dev` 的可在合併前壓平（`TestDesiredStateIsSplitBetweenSchemaAndObjects`、`TestSchemaFileMatchesMigrations`）。模組登記在 `internal/app/modules.go`；沒有自己資料的（`reviewqueue`）登記在 `withoutData`。
+6. `db/schema.sql` 只放表、約束、索引與 enum；view、函式與複合型別（含 `pub_*`）放 `db/objects.sql`。函式一律 `BEGIN ATOMIC`（觸發函式除外）、只參照自己的表；第一次部署之前，改 schema 就用 `scripts/rebaseline.sh` 重產 baseline，本機資料庫重建；第一次部署之後只追加：migration 只往前（無 down；回退是還原程式碼並加新 migration），已套用的不得修改或刪除（`TestDesiredStateIsSplitBetweenSchemaAndObjects`、`TestSchemaFileMatchesMigrations`）。模組登記在 `internal/app/modules.go`；沒有自己資料的（`reviewqueue`）登記在 `withoutData`。
 7. 不得出現舊公司的端點或帳號識別碼。
 8. 頭尾空白只有 `internal/platform/trimtext` 一個定義：寫入端用 `trimtext.Trim` 或 `strings.TrimSpace`，DB 的 CHECK 用 `trimtext.Check` 並登記在 `internal/app` 的 `trimmedColumns`；SQL 不用 `btrim`／`trim`，也不自己定義空白（`TestTrimmedTextChecksUseTheCanonicalPattern`、`TestModuleSQLDoesNotTrim`）。
 9. extension 只在 `internal/platform/migrate` 宣告，模組 SQL 不寫 `CREATE EXTENSION`。
@@ -46,7 +46,8 @@ make sqlc  # 改 db/schema.sql、objects.sql、queries/ 後
 make jet  # 改 social 的 migration 或擁有者的 pub.sql 後
 make connect  # 改 api/ 的 proto 後
 make uitext  # 改文案目錄、模組的 text/*.json 或 proto 註解後
-make atlas-diff module=<名稱> name=<名>  # 改 schema.sql 後；objects.sql 手寫（atlas migrate new＋hash）
+scripts/rebaseline.sh <模組或平台套件>  # 第一次部署前改 schema.sql、objects.sql 後
+make atlas-diff module=<名稱> name=<名>  # 第一次部署後；objects.sql 手寫（atlas migrate new＋hash）
 ```
 
 營運子命令：`go run ./cmd/hawkr` 不帶參數列出全部（營運用的要 `DATABASE_URL`）。搬模組時的工具（`make new-module`、`make new-characterization`）見遷移計畫。

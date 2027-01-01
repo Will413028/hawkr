@@ -1,1 +1,0 @@
-ALTER TABLE "ordering"."order_shipping_profiles" DROP CONSTRAINT "order_shipping_profiles_days_check", ADD CONSTRAINT "order_shipping_profiles_days_check" CHECK ((handling_days >= 0) AND (transit_days_min >= 1) AND (transit_days_max >= transit_days_min) AND (transit_days_max <= 90));

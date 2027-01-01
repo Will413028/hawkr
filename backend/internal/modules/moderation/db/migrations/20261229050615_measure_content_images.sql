@@ -1,1 +1,0 @@
-ALTER TABLE "moderation"."measure_contents" ADD CONSTRAINT "measure_contents_violating_assets_check" CHECK ((violating_asset_ids IS NULL) OR (content_kind = ANY (ARRAY['PRODUCT'::text, 'POST'::text]))), ADD COLUMN "violating_asset_ids" uuid[] NULL;

@@ -1,4 +1,0 @@
-UPDATE "identity"."account_suspensions" SET "source_ref" = "id"::text WHERE "source_ref" IS NULL;
-DROP INDEX "identity"."uidx_account_suspensions_active";
-ALTER TABLE "identity"."account_suspensions" DROP CONSTRAINT "account_suspensions_source_ref_check", ADD CONSTRAINT "account_suspensions_source_ref_check" CHECK ((char_length(source_ref) >= 1) AND (char_length(source_ref) <= 200) AND (source_ref !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'::text)), ALTER COLUMN "source_ref" SET NOT NULL;
-CREATE UNIQUE INDEX "uidx_account_suspensions_active" ON "identity"."account_suspensions" ("account_id", "source_ref") WHERE (released_at IS NULL);

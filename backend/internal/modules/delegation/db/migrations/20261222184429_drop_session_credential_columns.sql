@@ -1,1 +1,0 @@
-ALTER TABLE "delegation"."delegated_operation_sessions" DROP CONSTRAINT "delegated_operation_sessions_handoff_check", DROP COLUMN "credential_hash", DROP COLUMN "handoff_code_hash", DROP COLUMN "handoff_expires_at", DROP COLUMN "reason_label";

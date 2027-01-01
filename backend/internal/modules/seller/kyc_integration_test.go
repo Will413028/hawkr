@@ -1255,6 +1255,15 @@ func (f *fixture) submittedWithDocuments(t *testing.T) (int64, Store, KYCApplica
 	})
 }
 
+func TestKYCDocumentPositionsAreUniquePerApplication(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, _, sub := f.submittedWithDocuments(t)
+	_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.kyc_documents (application_id, position, asset_id, object_key) SELECT application_id, position, uuidv7(), 'secure/again' FROM seller.kyc_documents WHERE application_id = $1 AND position = 0", sub.ID)
+	sellerfixture.WantViolation(t, "a second document at the same position", err, "kyc_documents_pkey")
+}
+
 func (f *fixture) accessPages(t *testing.T, applicationID uuid.UUID) []KYCDocumentAccess {
 	t.Helper()
 	var out []KYCDocumentAccess

@@ -4,7 +4,6 @@ package seller_test
 
 import (
 	"context"
-	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
@@ -110,49 +109,26 @@ func TestClosureSchemaConstraints(t *testing.T) {
 	}
 }
 
+func TestStoreContactSchemaConstraints(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	const update = "UPDATE seller.stores SET "
+	for name, tc := range map[string]struct{ sql, constraint string }{
+		"a contact name that is too long":  {update + "contact_name = repeat('字', 51) WHERE store_id = $1", "stores_contact_name_check"},
+		"a landline as the mobile":         {update + "contact_mobile = '0229010572' WHERE store_id = $1", "stores_contact_mobile_check"},
+		"a support email without a domain": {update + "support_email = 'user@localhost' WHERE store_id = $1", "stores_support_email_check"},
+		"a support email that is too long": {update + "support_email = repeat('a', 243) || '@example.com' WHERE store_id = $1", "stores_support_email_check"},
+	} {
+		_, err := f.db.Conn(ctx).Exec(ctx, tc.sql, s.StoreID)
+		wantViolation(t, name, err, tc.constraint)
+	}
+}
+
 func wantViolation(t *testing.T, name string, err error, constraint string) {
 	t.Helper()
 	sellerfixture.WantViolation(t, name, err, constraint)
-}
-
-func TestClosureMigrationBackfillsStoresClosedBeforeTheRecordExisted(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	d := pg.NewDB(t)
-	files, err := fs.Glob(Migrations(), "*.sql")
-	must(t, err)
-	at := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_seller_store_closure.sql") })
-	if at < 0 {
-		t.Fatalf("找不到 store_closure 的 migration：%v", files)
-	}
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		_, err := d.Pool().Exec(ctx, sql, args...)
-		must(t, err)
-	}
-	body := func(name string) string {
-		raw, err := fs.ReadFile(Migrations(), name)
-		must(t, err)
-		return string(raw)
-	}
-	for _, name := range files[:at] {
-		exec(body(name))
-	}
-	exec("INSERT INTO seller.stores (store_code, account_id, store_name, status, created_at, updated_at) VALUES (2600000001, 11, 'open', 'ACTIVE', now(), now())")
-	exec("INSERT INTO seller.stores (store_code, account_id, store_name, status, deleted_at, created_at, updated_at) VALUES (2600000002, 12, 'closed', 'CLOSED', now(), now(), now())")
-	exec(body(files[at]))
-	var closedBy *string
-	must(t, d.Pool().QueryRow(ctx, "SELECT closed_by FROM seller.stores WHERE store_code = 2600000002").Scan(&closedBy))
-	if closedBy == nil || *closedBy != "ACCOUNT_OWNER" {
-		t.Fatalf("closed store closed_by=%v", closedBy)
-	}
-	must(t, d.Pool().QueryRow(ctx, "SELECT closed_by FROM seller.stores WHERE store_code = 2600000001").Scan(&closedBy))
-	if closedBy != nil {
-		t.Fatalf("open store closed_by=%v", closedBy)
-	}
-	if _, err := d.Pool().Exec(ctx, "UPDATE seller.stores SET closed_by = NULL WHERE store_code = 2600000002"); err == nil {
-		t.Fatal("DB accepted a closed store without a closer")
-	}
 }
 
 func (f *fixture) openAt(t *testing.T, at time.Time, name string) Store {

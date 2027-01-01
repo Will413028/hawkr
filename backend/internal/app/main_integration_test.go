@@ -117,7 +117,7 @@ func TestSchemaFileMatchesMigrations(t *testing.T) {
 				t.Errorf("%s.%s（單體規則 6：函式一律 BEGIN ATOMIC、回傳型別不用表的整列）", m.Name, f)
 			}
 			if got != want {
-				t.Errorf("migrations 與 schema.sql＋objects.sql 不一致；改完 schema.sql 要在模組的 db/ 跑 atlas migrate diff，改 objects.sql 要以 atlas migrate new 手寫 migration。\nschema.sql＋objects.sql：\n%s\n\nmigrations：\n%s", want, got)
+				t.Errorf("migrations 與 schema.sql＋objects.sql 不一致；改完 schema.sql 或 objects.sql 要跑 scripts/rebaseline.sh（第一次部署後改為追加 migration）。\nschema.sql＋objects.sql：\n%s\n\nmigrations：\n%s", want, got)
 			}
 		})
 	}

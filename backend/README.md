@@ -55,7 +55,7 @@ Generated code is never edited by hand.
 |---|---|
 | `api/**/*.proto` | `make connect` |
 | a module's `db/schema.sql`, `objects.sql`, or `queries/` | `make sqlc` |
-| a module's `db/schema.sql` (migration) | `make atlas-diff module=<name> name=<migration>` |
+| a module's `db/schema.sql` or `objects.sql` (migration) | `scripts/rebaseline.sh <module>` before the first deployment, `make atlas-diff module=<name> name=<migration>` after it |
 | the UI text catalog or a module's `text/*.json` | `make uitext` |
 
 New modules start from `make new-module`.

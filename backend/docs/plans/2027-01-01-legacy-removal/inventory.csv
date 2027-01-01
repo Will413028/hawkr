@@ -59,3 +59,4 @@ delegation、identity、notification 的六支 *_migration_integration_test.go,�
 backend/internal/modules/seller/migration_integration_test.go、prospect/migration_integration_test.go,以檔名讀舊 migration,無,逐個測試判定：只測搬資料的刪除，測現行 schema 規則的改成不靠 migration 檔,5
 backend/internal/modules/seller/admin_integration_test.go 讀舊 migration 的那一個測試,同上,無,只刪那一個測試,5
 backend/docs/dev-guidelines/web-frontend-contract-synchronization-guidelines.md、seller-capability-authorization-guidelines.md,把 gateway 寫成現況的段落,AGENTS.md,改成現況；已由其他規範涵蓋就刪除,3
+backend/internal/modules/social/holds_integration_test.go 的 TestInactiveEngagementMigrationUncountsExistingRows,以檔名讀舊 migration,無,刪除（只測一次性回填；現行規則由 TestRowsOfAnInactiveAuthorNeverChangeTheCounts 蓋住）,5

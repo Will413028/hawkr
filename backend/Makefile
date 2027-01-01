@@ -92,7 +92,7 @@ atlas-diff:
 new-module:
 	@test -n "$(name)" || { echo "用法：make new-module name=<模組>" >&2; exit 2; }
 	go run ./cmd/new-module module $(name)
-	bash scripts/atlas-diff.sh $(name) $(name)_schema
+	bash scripts/rebaseline.sh $(name)
 
 new-characterization:
 	@test -n "$(name)" || { echo "用法：make new-characterization name=<模組>" >&2; exit 2; }

@@ -4,9 +4,7 @@ package social_test
 
 import (
 	"context"
-	"io/fs"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -180,36 +178,6 @@ func TestRowsOfAnInactiveAuthorNeverChangeTheCounts(t *testing.T) {
 	f.exec(t, "INSERT INTO social.comment_likes (comment_id, actor_kind, actor_id, created_at) VALUES ($1, 'BUYER', $2, now())", e.commentID, e.leaving)
 	if got := f.counts(t, e); got != one {
 		t.Fatalf("停用後的寫入不加 %v", got)
-	}
-}
-
-func TestInactiveEngagementMigrationUncountsExistingRows(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	e := f.twoBuyersEngaged(t)
-	f.exec(t, "INSERT INTO social.inactive_authors (buyer_id, since) VALUES ($1, now())", e.leaving)
-	if got := f.counts(t, e); got != [3]int64{2, 2, 2} {
-		t.Fatalf("遷移前的狀態：停用作者仍被計入 %v", got)
-	}
-	names, err := fs.Glob(social.Migrations(), "*_social_uncount_inactive_engagement.sql")
-	if err != nil || len(names) != 1 {
-		t.Fatalf("找不到遷移檔：%v %v", names, err)
-	}
-	src, err := fs.ReadFile(social.Migrations(), names[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, updates, ok := strings.Cut(string(src), "\nUPDATE social.post_stats AS s SET like_count")
-	if !ok {
-		t.Fatal("遷移檔裡沒有扣減的更新")
-	}
-	for _, q := range strings.Split("UPDATE social.post_stats AS s SET like_count"+updates, ";\n") {
-		if q = strings.TrimSpace(q); q != "" {
-			f.exec(t, q)
-		}
-	}
-	if got := f.counts(t, e); got != [3]int64{1, 1, 1} {
-		t.Fatalf("遷移後 %v", got)
 	}
 }
 

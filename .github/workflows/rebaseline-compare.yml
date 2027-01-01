@@ -1,0 +1,91 @@
+name: rebaseline compare
+
+on:
+  pull_request:
+    paths:
+      - 'backend/internal/modules/*/db/**'
+      - 'backend/internal/platform/*/db/**'
+      - 'backend/cmd/rebaseline-compare/**'
+      - '.github/workflows/rebaseline-compare.yml'
+
+concurrency:
+  group: rebaseline-compare-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: 舊 migration 與 baseline 比對
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+      OLD_URL: postgres://postgres:postgres@localhost:5432/rebaseline_old?sslmode=disable
+      NEW_URL: postgres://postgres:postgres@localhost:5432/rebaseline_new?sslmode=disable
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 安裝 libvips（media 模組以 cgo 連結）
+        uses: ./.github/actions/libvips
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/.go-version
+          cache: false
+      - name: 取出基底 commit 的舊 migration
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/base" "$RUNNER_TEMP/result"
+          git archive "$BASE_SHA" backend | tar -x -C "$RUNNER_TEMP/base"
+          if compgen -G "$RUNNER_TEMP/base/backend/internal/modules/*/db/migrations/20261231000000_baseline.sql" >/dev/null; then
+            echo "::error::基底 commit 已經是 baseline，沒有舊 migration 可比"
+            exit 1
+          fi
+          echo "base $BASE_SHA" >"$RUNNER_TEMP/result/compare.txt"
+      - name: 啟動 Postgres
+        run: |
+          set -euo pipefail
+          docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18-alpine
+          for _ in $(seq 60); do
+            psql "$ADMIN_URL" -tAc 'SELECT 1' >/dev/null 2>&1 && break
+            sleep 1
+          done
+          psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -tAc 'SELECT 1'
+      - name: 新舊各建一個資料庫
+        run: |
+          set -euo pipefail
+          psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE rebaseline_old' -c 'CREATE DATABASE rebaseline_new'
+          date -u +%Y-%m-%dT%H:%M:%SZ >"$RUNNER_TEMP/since"
+          (cd "$RUNNER_TEMP/base/backend" && DATABASE_URL="$OLD_URL" go run ./cmd/hawkr migrate)
+          (cd backend && DATABASE_URL="$NEW_URL" go run ./cmd/hawkr migrate)
+          (cd backend && go build -o "$RUNNER_TEMP/rebaseline-compare" ./cmd/rebaseline-compare)
+      - name: 比對
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/rebaseline-compare" -old "$OLD_URL" -new "$NEW_URL" -since "$(cat "$RUNNER_TEMP/since")" | tee -a "$RUNNER_TEMP/result/compare.txt"
+      - name: 自我測試：新資料庫少一條 CHECK 時比對要失敗
+        run: |
+          set -euo pipefail
+          query="FROM pg_constraint WHERE contype = 'c' AND conrelid <> 0 ORDER BY conrelid::regclass::text, conname LIMIT 1"
+          name="$(psql "$NEW_URL" -v ON_ERROR_STOP=1 -tAc "SELECT conname $query")"
+          drop="$(psql "$NEW_URL" -v ON_ERROR_STOP=1 -tAc "SELECT format('ALTER TABLE %s DROP CONSTRAINT %I', conrelid::regclass, conname) $query")"
+          test -n "$name"
+          psql "$NEW_URL" -v ON_ERROR_STOP=1 -c "$drop"
+          status=0
+          "$RUNNER_TEMP/rebaseline-compare" -old "$OLD_URL" -new "$NEW_URL" -since "$(cat "$RUNNER_TEMP/since")" >"$RUNNER_TEMP/result/self-test.txt" || status=$?
+          cat "$RUNNER_TEMP/result/self-test.txt"
+          test "$status" -eq 1
+          grep -q -- "^- \[constraint\].*$name" "$RUNNER_TEMP/result/self-test.txt"
+      - name: 上傳比對輸出
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rebaseline-compare
+          path: ${{ runner.temp }}/result
+          if-no-files-found: error

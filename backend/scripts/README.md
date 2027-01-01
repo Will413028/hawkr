@@ -21,7 +21,7 @@ make dev-seed            # 重置測試資料
 
 ### 2. Atlas CLI
 
-產生 migration（`make atlas-diff`）需要 [Atlas](https://atlasgo.io/)：
+產生 migration（`scripts/rebaseline.sh`、`make atlas-diff`）需要 [Atlas](https://atlasgo.io/)：
 
 ```bash
 # macOS
@@ -78,9 +78,9 @@ docker exec -it hawkr-postgres psql -U dbadmin -d hawkr
 1. **postgres 容器是否在跑？** `docker ps | grep hawkr-postgres`
 2. **migration 目錄是否完整？** 在 `backend/` 跑 `make atlas-validate-all`
 
-## 新增 Migration
+## Migration
 
-表、約束與索引改 `internal/modules/<模組>/db/schema.sql` 後跑 `make atlas-diff module=<模組> name=<名稱>`，規則見 `backend/AGENTS.md`。
+第一次部署之前，改 `schema.sql` 或 `objects.sql` 後跑 `scripts/rebaseline.sh <模組或平台套件>` 重產 baseline，本機資料庫照下一節清掉重建。第一次部署之後改跑 `make atlas-diff module=<模組> name=<名稱>` 追加。規則見 `backend/AGENTS.md`。
 
 ## 本地資料整組清掉
 

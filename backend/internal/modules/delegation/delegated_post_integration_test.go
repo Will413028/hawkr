@@ -641,6 +641,35 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 	}
 }
 
+func TestAuditLogRejectsRemovedCodesAndUnknownSessions(t *testing.T) {
+	f := build(t, true)
+	o := f.newOperator(t, "audit-codes")
+	insert := func(sessionID uuid.UUID, capability, action string) error {
+		_, err := f.db.Pool().Exec(context.Background(), `INSERT INTO delegation.admin_operation_audit_logs
+			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
+			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, created_at)
+			VALUES ($1, $2, 1, 'x', $3, 0, 'x', 'INTERACTIVE', $4, $5, 'POST', 'SUCCEEDED', 'r', 'c', 'LOW', $6)`,
+			uuid.NewV7(), sessionID, o.storeID, capability, action, f.now)
+		return err
+	}
+	session := o.session.Session.ID
+	for name, tc := range map[string]struct {
+		err        error
+		constraint string
+	}{
+		"a lowercase capability": {insert(session, "products.delete", "POST_CREATE"), "admin_operation_audit_logs_capability_check"},
+		"a removed action":       {insert(session, "POSTS_WRITE", "STOREFRONT_LOGO_UPDATE"), "admin_operation_audit_logs_action_check"},
+		"an unknown session":     {insert(uuid.NewV7(), "POSTS_WRITE", "POST_CREATE"), "admin_operation_audit_logs_session_id_fkey"},
+	} {
+		if tc.err == nil || !strings.Contains(tc.err.Error(), tc.constraint) {
+			t.Errorf("%s：%v", name, tc.err)
+		}
+	}
+	if err := insert(session, "POSTS_WRITE", "POST_CREATE"); err != nil {
+		t.Errorf("合法的列被拒絕：%v", err)
+	}
+}
+
 func TestOwnerPostWritesLeaveNoAuditRows(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
