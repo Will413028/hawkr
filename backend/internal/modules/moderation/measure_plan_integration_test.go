@@ -244,7 +244,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 				finding = ids[i]
 			}
 			if m.revoked {
-				revokedReason, revokedBy, revokedAt = "OTHER", 1, now.Add(-time.Hour)
+				revokedReason, revokedBy, revokedAt = "OTHER", idfixture.Admin(1), now.Add(-time.Hour)
 			}
 			status := "ENFORCED"
 			if m.revoked {

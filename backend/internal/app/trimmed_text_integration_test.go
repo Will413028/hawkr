@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/arch"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type trimmedColumn struct {
@@ -50,21 +51,21 @@ var trimmedColumns = []trimmedColumn{
 	{table: "bizcalendar.days", column: "note", constraint: "days_note_check"},
 	{table: "identity.admin_role_events", column: "reason", constraint: "admin_role_events_reason_check"},
 	{table: "offboarding.request_attempts", column: "reason", constraint: "request_attempts_reason_check",
-		extra: map[string]any{"requester": "ADMIN", "operator_admin_id": 1}},
+		extra: map[string]any{"requester": "ADMIN", "operator_admin_id": idfixture.Admin(1)}},
 	{table: "catalog.products", column: "title", constraint: "products_title_check"},
 	{table: "catalog.product_option_axes", column: "name", constraint: "option_axes_name_check"},
 	{table: "catalog.product_option_values", column: "value", constraint: "option_values_value_check"},
 	{table: "seller.stores", column: "store_name", constraint: "stores_store_name_check"},
 	{table: "seller.stores", column: "contact_name", constraint: "stores_contact_name_check", extra: map[string]any{"store_name": "店"}},
 	{table: "moderation.measures", column: "statement", constraint: "measures_statement_check",
-		extra: map[string]any{"store_id": int64(1), "automated_detection": false, "automated_decision": "NOT", "created_by_admin_id": int64(1)}},
-	{table: "moderation.measure_revisions", column: "statement", constraint: "measure_revisions_statement_check", extra: map[string]any{"admin_id": int64(1)}},
+		extra: map[string]any{"store_id": int64(1), "automated_detection": false, "automated_decision": "NOT", "created_by_admin_id": idfixture.Admin(1)}},
+	{table: "moderation.measure_revisions", column: "statement", constraint: "measure_revisions_statement_check", extra: map[string]any{"admin_id": idfixture.Admin(1)}},
 	{table: "moderation.measure_requests", column: "reason", constraint: "measure_requests_reason_check",
 		extra: map[string]any{"measure_id": rowTarget, "buyer_id": int64(1)}},
 	{table: "moderation.measure_requests", column: "decision_reason", constraint: "measure_requests_decision_reason_text_check",
-		extra: map[string]any{"measure_id": rowTarget, "buyer_id": int64(1), "state": "ACCEPTED", "decided_by_admin_id": int64(1), "decided_at": sellerEpoch, "submitted_at": sellerEpoch}},
+		extra: map[string]any{"measure_id": rowTarget, "buyer_id": int64(1), "state": "ACCEPTED", "decided_by_admin_id": idfixture.Admin(1), "decided_at": sellerEpoch, "submitted_at": sellerEpoch}},
 	{table: "moderation.authority_orders", column: "revoke_reason", constraint: "authority_orders_revoke_reason_text_check",
-		extra: map[string]any{"revoked_at": sellerEpoch, "registered_at": sellerEpoch, "revoked_by_admin_id": int64(1)}},
+		extra: map[string]any{"revoked_at": sellerEpoch, "registered_at": sellerEpoch, "revoked_by_admin_id": idfixture.Admin(1)}},
 	{table: "prospect.prospects", column: "display_name", constraint: "prospects_display_name_check"},
 	{table: "prospect.prospect_contacts", column: "value", constraint: "prospect_contacts_value_check"},
 	{table: "notification.announcements", column: "title", constraint: "announcements_title_check"},
@@ -73,7 +74,7 @@ var trimmedColumns = []trimmedColumn{
 	{table: "review.reviews", column: "reply_content", constraint: "reviews_reply_content_check", extra: map[string]any{"replied_at": sellerEpoch}},
 	{table: "crm.tags", column: "name", constraint: "tags_name_check"},
 	{table: "coupon.coupon_campaigns", column: "title", constraint: "campaigns_title_check",
-		extra: map[string]any{"discount_type": "CASH", "discount_amount": int64(100), "issuer_type": "ADMIN", "issuer_admin_id": int64(1), "target_type": "ALL"}},
+		extra: map[string]any{"discount_type": "CASH", "discount_amount": int64(100), "issuer_type": "ADMIN", "issuer_admin_id": idfixture.Admin(1), "target_type": "ALL"}},
 	{table: "coupon.coupon_redemption_logs", column: "reason", constraint: "redemption_logs_reason_check"},
 	{table: "imageai.styles", column: "name", constraint: "styles_name_check"},
 	{table: "imageai.styles", column: "label", constraint: "styles_label_check"},
@@ -83,7 +84,7 @@ var trimmedColumns = []trimmedColumn{
 	{table: "moderation.report_submissions", column: "description", constraint: "report_submissions_description_check"},
 	{table: "moderation.report_submissions", column: "order_no", constraint: "report_submissions_order_no_check"},
 	{table: "moderation.cases", column: "decision_note", constraint: "cases_decision_note_check",
-		extra: map[string]any{"subject_buyer_id": int64(1), "closed_at": sellerEpoch, "opened_at": sellerEpoch, "decision": "VIOLATION", "decided_by_admin_id": int64(1)}},
+		extra: map[string]any{"subject_buyer_id": int64(1), "closed_at": sellerEpoch, "opened_at": sellerEpoch, "decision": "VIOLATION", "decided_by_admin_id": idfixture.Admin(1)}},
 	{table: "social.post_schedules", column: "scheduled_by_ref", constraint: "post_schedules_by_ref_check"},
 	{table: "social.posts", column: "body", constraint: "posts_body_check"},
 	{table: "social.comments", column: "body", constraint: "comments_body_check"},

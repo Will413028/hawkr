@@ -43,14 +43,14 @@ func insertRow(ctx context.Context, tx pgx.Tx, table string, row columns) error 
 func buyerMeasureRow(at time.Time) columns {
 	return columns{
 		"id": uuid.NewV7(), "account_id": int64(1), "buyer_id": int64(1), "kind": "WARNING", "basis": "VIOLATION", "lead_finding_id": uuid.NewV7(),
-		"statement": "x", "current_revision": 1, "created_by_admin_id": int64(1), "created_at": at, "updated_at": at, "starts_at": at,
+		"statement": "x", "current_revision": 1, "created_by_admin_id": idfixture.Admin(1), "created_at": at, "updated_at": at, "starts_at": at,
 	}
 }
 
 func buyerViolationRow(at time.Time) columns {
 	return columns{
 		"id": uuid.NewV7(), "account_id": int64(1), "buyer_id": int64(1), "category": "FRAUD", "severity": "MEDIUM",
-		"origin_measure_id": uuid.NewV7(), "created_by_admin_id": int64(1), "created_at": at, "updated_at": at,
+		"origin_measure_id": uuid.NewV7(), "created_by_admin_id": idfixture.Admin(1), "created_at": at, "updated_at": at,
 	}
 }
 
@@ -104,7 +104,7 @@ func TestMeasureSubjectChecks(t *testing.T) {
 		"買家內容下架有期限":    {buyer.with(columns{"kind": "CONTENT_TAKEDOWN", "ends_at": later}), "measures_takedown_check"},
 		"買家終止合作":       {buyer.with(columns{"kind": "TERMINATION", "termination_ground": "FRAUD"}), subject},
 		"買家有系統建立欄位":    {buyer.with(columns{"created_by_admin_id": nil, "system_cause": "CONTENT_MATCH", "request_id": uuid.NewV7(), "request_hash": make([]byte, 32), "automated_detection": true, "automated_decision": "FULLY"}), subject},
-		"買家有連帶撤銷":      {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": int64(1), "revoked_at": later, "revoked_cascade_from_measure_id": existing.ID}), subject},
+		"買家有連帶撤銷":      {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": idfixture.Admin(1), "revoked_at": later, "revoked_cascade_from_measure_id": existing.ID}), subject},
 		"買家依據風險類型":     {buyer.with(columns{"basis": "RISK", "lead_finding_id": nil, "risk_ground": "FRAUD", "review_by": later}), "measures_basis_check"},
 		"買家取消未出貨訂單":    {buyer.with(columns{"cancel_unshipped_orders": true}), "measures_cancel_unshipped_check"},
 		"買家衍生措施沒有衍生種類": {buyer.with(columns{"derived_from_measure_id": existing.ID}), "measures_derivation_check"},
@@ -126,7 +126,7 @@ func TestViolationSubjectChecks(t *testing.T) {
 		"兩種主體":     {buyer.with(columns{"store_id": s.StoreID}), "violations_subject_check"},
 		"沒有主體":     {buyer.with(columns{"buyer_id": nil}), "violations_subject_check"},
 		"買家認定加重":   {buyer.with(columns{"severity": "HIGH", "escalated_from": "MEDIUM"}), "violations_buyer_check"},
-		"買家認定連帶撤銷": {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": int64(1), "revoked_at": at, "revoked_cascade_from_measure_id": existing.ID}), "violations_buyer_check"},
+		"買家認定連帶撤銷": {buyer.with(columns{"status": "REVOKED", "revoked_reason": "CASCADED", "revoked_by_admin_id": idfixture.Admin(1), "revoked_at": at, "revoked_cascade_from_measure_id": existing.ID}), "violations_buyer_check"},
 	})
 
 }
@@ -143,7 +143,7 @@ func (f *fixture) insertBuyerWarning(t *testing.T, accountID int64, findings int
 		ids[i] = uuid.NewV7()
 	}
 	must(t, insertRow(ctx, tx, "measures", buyerMeasureRow(f.now).with(columns{"id": measureID, "account_id": accountID, "lead_finding_id": ids[0]})))
-	must(t, insertRow(ctx, tx, "measure_revisions", columns{"measure_id": measureID, "revision": 1, "statement": "x", "admin_id": int64(1), "created_at": f.now}))
+	must(t, insertRow(ctx, tx, "measure_revisions", columns{"measure_id": measureID, "revision": 1, "statement": "x", "admin_id": idfixture.Admin(1), "created_at": f.now}))
 	for _, id := range ids {
 		must(t, insertRow(ctx, tx, "violations", buyerViolationRow(f.now).with(columns{"id": id, "account_id": accountID, "origin_measure_id": measureID})))
 		must(t, insertRow(ctx, tx, "measure_findings", columns{"measure_id": measureID, "violation_id": id}))
