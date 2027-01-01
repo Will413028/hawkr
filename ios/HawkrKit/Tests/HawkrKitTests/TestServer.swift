@@ -143,7 +143,8 @@ final class TestServer: HTTPClientInterface, @unchecked Sendable {
 
   var client: HawkrClient {
     HawkrClient(
-      baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", httpClient: self,
+      baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", appVersion: "1.2.0",
+      httpClient: self,
       sleep: { _ in })
   }
 }

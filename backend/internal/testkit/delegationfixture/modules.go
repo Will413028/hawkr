@@ -66,7 +66,7 @@ func New(c Config) (Modules, error) {
 	products := catalog.New(catalog.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, Shipping: shippings, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
 	return Modules{
 		Seller:       sellers,
-		SellerReader: seller.NewReader(c.DB, c.Now),
+		SellerReader: seller.NewReader(c.DB, c.Now, slog.New(slog.DiscardHandler)),
 		Catalog:      products,
 		Social:       social.New(social.Deps{Preservation: preservation.New(preservation.Deps{DB: c.DB, Now: c.Now}), DB: c.DB, Events: c.Events, Media: media, ContentMatch: matches, Jobs: c.Jobs, Buyers: buyers, Sellers: sellers, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),
 	}, nil

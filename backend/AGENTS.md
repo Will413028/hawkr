@@ -62,6 +62,7 @@ dev 環境只由 `HAWKR_DEV=1` 決定（`make` 預設帶上），與 `CF_ACCESS_
 - **列舉與錯誤原因**：列舉用 proto enum 加模組的 Go 型別與 CHECK，錯誤原因用 `api/` 的 `ErrorReason`（ADR `docs/adr/2026-09-25-codemeta-retirement.md`）。
 - **重複實作**：新增 helper、enum、validator、mapper 前先搜尋既有的擁有者，擴充它，不為單一呼叫方另建一份。
 - **設定與 secret**：secret 不進 repo、log、fixture 或 commit 訊息；timeout、retry、連線池與 shutdown 都要明確，沒有 deadline 的外部呼叫不允許。
+- **Log**：事件名、欄位、等級與不記什麼，唯一來源是 `backend/docs/modules/observability.md` 第 5 節；logger 由建構子傳入，回傳錯誤的地方不記。
 - **測試**：bugfix 先有會失敗的測試；fixture 要 deterministic、不含真實個資；不為過測試而放寬契約、關 assertion 或永久 skip。integration 測試的 schema 由 `pg.NewDB` 給，不在測試裡套 migration（`internal/platform/testdb`，§3）。
 
 ## 文件

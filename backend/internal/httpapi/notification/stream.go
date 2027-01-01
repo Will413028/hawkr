@@ -10,6 +10,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -50,7 +51,7 @@ func (h *App) WatchNotifications(ctx context.Context, req *connect.Request[pb.Wa
 
 func classifyEnd(l uitext.Locale, err error) error {
 	if errors.Is(err, notification.ErrClosed) {
-		return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonServerRestarting(l)), err)
+		return rpc.PlannedEnd(apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonServerRestarting(l)), err))
 	}
 	return err
 }

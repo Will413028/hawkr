@@ -4,6 +4,7 @@ package run_test
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
@@ -22,7 +23,7 @@ func TestALateRunOfADepartedBuyerIsCancelledBeforeItStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	executed := 0
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { executed++; return nil }))}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { executed++; return nil }))}
 	if err := disp.Run(ctx, run.RunArgs{RunID: id}); err != nil {
 		t.Fatal(err)
 	}

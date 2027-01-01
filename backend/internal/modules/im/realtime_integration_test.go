@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -54,7 +55,7 @@ func TestNotifyIsDeliveredOnlyAfterCommit(t *testing.T) {
 func TestSubscriberOnAnotherModuleReceivesTheMessage(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	other := f.newModule(im.LiveConfig{})
+	other := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)})
 	f.run(t, f.m)
 	f.run(t, other)
 	sub := f.subscribe(t, other, f.storeParty(t, f.s1), nil)
@@ -257,7 +258,7 @@ func TestPartyIdentityIsolation(t *testing.T) {
 func TestStalledSubscriberDoesNotBlockSendAndResyncsOnResume(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	m := f.newModule(im.LiveConfig{MaxPending: 500})
+	m := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler), MaxPending: 500})
 	buyerIDs := make([]int64, 0, 600)
 	for i := range 600 {
 		buyerIDs = append(buyerIDs, int64(100+i))
@@ -349,7 +350,7 @@ func TestUnreadEvents(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	m := f.newModule(im.LiveConfig{})
+	m := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)})
 	f.run(t, m)
 	store := f.storeParty(t, f.s1)
 	sub := f.subscribe(t, m, store, nil)
@@ -459,6 +460,7 @@ func TestPresence(t *testing.T) {
 	ctx := context.Background()
 	beat := make(chan time.Time, 1)
 	cfg := im.LiveConfig{
+		Logger:       slog.New(slog.DiscardHandler),
 		PresenceBeat: 20 * time.Second,
 		NewTicker: func(d time.Duration) (<-chan time.Time, func()) {
 			if d == 20*time.Second {
@@ -556,7 +558,7 @@ func TestPresenceStoreCallerAndBatch(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	m := f.newModule(im.LiveConfig{})
+	m := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)})
 	f.run(t, m)
 	c1 := f.say(t, f.buyerParty(b1), f.s1, "hi").ConversationID
 	c2 := f.say(t, f.buyerParty(b2), f.s1, "hi").ConversationID
@@ -615,7 +617,7 @@ func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	m1, m2 := f.newModule(im.LiveConfig{}), f.newModule(im.LiveConfig{})
+	m1, m2 := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)}), f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler)})
 	p := f.buyerParty(b1)
 
 	closed := f.storeParty(t, f.s1)

@@ -30,6 +30,7 @@ func Metrics() []Metric {
 const (
 	AttrRPCStreaming = "hawkr.rpc.streaming"
 	AttrRPCOutcome   = "outcome"
+	AttrClient       = "client"
 	OutcomeOK        = "ok"
 	OutcomeError     = "error"
 	AttrJobKind      = "kind"

@@ -384,3 +384,22 @@ test("Connect 轉送：批次方法的 Connect-Timeout-Ms 夾在 proxy 上限內
 		stub.restore();
 	}
 });
+
+test("Connect 轉送：保留瀏覽器自報的 client，沒帶就不補", async () => {
+	const handler = await post();
+	const stub = stubFetch();
+	try {
+		await handler(
+			request({ headers: { "x-hawkr-client": "web/0a1b2c3d4" } }),
+			ctx(),
+		);
+		await handler(request(), ctx());
+		expect(
+			stub.calls.map((call) =>
+				new Headers(call.init.headers).get("X-Hawkr-Client"),
+			),
+		).toEqual(["web/0a1b2c3d4", null]);
+	} finally {
+		stub.restore();
+	}
+});

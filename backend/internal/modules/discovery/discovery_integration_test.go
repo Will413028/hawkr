@@ -434,11 +434,8 @@ func TestReviewReturningAnUnaskedStoreFailsTheRun(t *testing.T) {
 	x.recompute(t)
 	x.f.ratingExtra[999] = RatingStats{Count: 1, Average: 5}
 	x.advance(time.Minute)
-	if _, err := x.module.RecomputeSellerScores(context.Background()); err == nil {
-		t.Fatal("a contract violation must fail the run")
-	}
-	if got := x.logs.attr(slog.LevelError, "upstream"); !slices.Contains(got, "review") {
-		t.Fatalf("error logs do not name the upstream: %v", got)
+	if _, err := x.module.RecomputeSellerScores(context.Background()); err == nil || !strings.Contains(err.Error(), "review") {
+		t.Fatalf("a contract violation must fail the run and name the upstream: %v", err)
 	}
 	if x.count(t, "SELECT count(*) FROM discovery.seller_scores") != 1 {
 		t.Fatal("the previous snapshot must be kept")
@@ -676,8 +673,8 @@ func TestFreshnessDistinguishesNeverComputedFromNoEligibleStores(t *testing.T) {
 
 	x.f.productErr = errors.New("catalog is down")
 	x.advance(time.Minute)
-	if _, err := x.module.RecomputeSellerScores(ctx); err == nil {
-		t.Fatal("expected failure")
+	if _, err := x.module.RecomputeSellerScores(ctx); err == nil || !strings.Contains(err.Error(), "product") {
+		t.Fatalf("the failure must name the upstream: %v", err)
 	}
 	rec, err = x.module.RecommendedSellers(ctx, 10)
 	if err != nil || rec.ComputedAt != nil {
@@ -690,9 +687,6 @@ func TestFreshnessDistinguishesNeverComputedFromNoEligibleStores(t *testing.T) {
 	}
 	if !failedAt.Equal(x.clock()) || !strings.Contains(lastErr, "product") || !strings.Contains(lastErr, "catalog is down") {
 		t.Fatalf("failure state: %v %q", failedAt, lastErr)
-	}
-	if got := x.logs.attr(slog.LevelError, "upstream"); !slices.Equal(got, []string{"product"}) {
-		t.Fatalf("error logs name the upstream: %v", got)
 	}
 
 	x.f.productErr = nil
@@ -768,7 +762,7 @@ func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	if oa.r.Written {
 		t.Fatal("the older run must discard its result")
 	}
-	if got := x.logs.attr(slog.LevelWarn, "started_at"); len(got) != 1 {
+	if got := x.logs.attr(slog.LevelInfo, "started_at"); len(got) != 1 {
 		t.Fatalf("discard must be logged once: %v", got)
 	}
 	rec, err := x.module.RecommendedSellers(ctx, 10)

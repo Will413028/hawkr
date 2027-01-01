@@ -222,9 +222,7 @@ func newModule(d ports) *Module {
 	if d.StoreBlocks == nil {
 		panic("social: StoreBlocks 是必要的")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("social.newModule", map[string]bool{"Logger": d.Logger == nil})
 	actors := actor.Resolver{Buyers: d.Buyers, Blocks: d.StoreBlocks}
 	cache := readcache.Cache{Jobs: d.Jobs, Stores: d.Stores}
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}

@@ -66,7 +66,7 @@ func declaredFile(next http.Handler) http.Handler {
 
 func secureServer(t *testing.T, f *fakeSecure, timeout time.Duration) *httptest.Server {
 	t.Helper()
-	h := NewSecureUploads(f, rpc.Caller{}, nil)
+	h := NewSecureUploads(f, rpc.Caller{}, slog.New(slog.DiscardHandler))
 	h.readTimeout = timeout
 	mux := http.NewServeMux()
 	mux.Handle(ChunkRoute, declaredFile(h.Chunk()))
@@ -144,7 +144,7 @@ func TestChunkRequiresAccount(t *testing.T) {
 
 func TestChunkOverSegmentSizeIsRejected(t *testing.T) {
 	f := &fakeSecure{}
-	h := declaredFile(NewSecureUploads(f, rpc.Caller{}, nil).Chunk())
+	h := declaredFile(NewSecureUploads(f, rpc.Caller{}, slog.New(slog.DiscardHandler)).Chunk())
 	size := int64(media.SecureChunkSize + 1)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/files/secure_uploads/tok/chunks/0", io.LimitReader(zeroReader{}, size))
 	req.ContentLength = 1
@@ -236,9 +236,11 @@ func TestChunkStorageWriteErrorIs500WithErrorLog(t *testing.T) {
 		sink := &logSink{}
 		h := declaredFile(NewSecureUploads(&fakeSecure{chunkErr: fmt.Errorf("寫暫存：%w", err)}, rpc.Caller{}, slog.New(sink)).Chunk())
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, chunkRequest(strings.NewReader("abcd")))
-		if rec.Code != http.StatusInternalServerError || sink.n != 1 {
-			t.Errorf("%v：狀態 %d、error log %d 筆，預期 500 與 1 筆", err, rec.Code, sink.n)
+		record := &rpc.RequestRecord{}
+		req := chunkRequest(strings.NewReader("abcd"))
+		h.ServeHTTP(rec, req.WithContext(rpc.WithRequestRecord(req.Context(), record)))
+		if rec.Code != http.StatusInternalServerError || sink.n != 0 || record.Outcome().Err == nil {
+			t.Errorf("%v：狀態 %d、handler 自己記了 %d 筆、總結行錯誤 %v，預期 500、0 筆與非空錯誤", err, rec.Code, sink.n, record.Outcome().Err)
 		}
 	}
 }
@@ -248,11 +250,12 @@ func TestPreviewStorageResetIs500WithErrorLog(t *testing.T) {
 	h := declaredFile(NewSecureUploads(&fakeSecure{previewErr: fmt.Errorf("讀暫存：%w", syscall.ECONNRESET)}, rpc.Caller{}, slog.New(sink)).Preview())
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil)
 	req.SetPathValue("token", "tok")
-	req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 7}))
+	record := &rpc.RequestRecord{}
+	req = req.WithContext(rpc.WithRequestRecord(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 7}), record))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusInternalServerError || sink.n != 1 {
-		t.Errorf("狀態 %d、error log %d 筆，預期 500 與 1 筆", rec.Code, sink.n)
+	if rec.Code != http.StatusInternalServerError || sink.n != 0 || record.Outcome().Err == nil {
+		t.Errorf("狀態 %d、handler 自己記了 %d 筆、總結行錯誤 %v，預期 500、0 筆與非空錯誤", rec.Code, sink.n, record.Outcome().Err)
 	}
 }
 

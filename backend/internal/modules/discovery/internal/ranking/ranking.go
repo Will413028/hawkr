@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const (
@@ -34,9 +35,7 @@ type Deps struct {
 type Service struct{ d Deps }
 
 func New(d Deps) *Service {
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("ranking.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d}
 }
 

@@ -594,7 +594,7 @@ func TestSucceededIsNeverOverwrittenAndALateSuccessBeatsACancel(t *testing.T) {
 	if f.statusOf(t, "O-11") != PaymentSucceeded || f.changesTo(PaymentSucceeded) != 1 || f.changesTo(PaymentCanceled) != 0 {
 		t.Fatalf("入帳被覆蓋：%s，事件 %+v", f.statusOf(t, "O-11"), f.changes)
 	}
-	if !strings.Contains(f.logs.String(), "衝突") {
+	if !strings.Contains(f.logs.String(), "conflict") {
 		t.Fatal("衝突沒有記警示")
 	}
 	f.order("O-11b", 11, 7, 100)
@@ -994,7 +994,7 @@ func TestAnAnomalyMarksItsEventsProcessedAndLeavesTheRowAlone(t *testing.T) {
 	if _, err := f.module.SyncPayment(context.Background(), p.ID); !errors.Is(err, ErrChargePermanent) {
 		t.Fatalf("金額不符：%v", err)
 	}
-	if !f.processed(t, "evt_anom") || f.statusOf(t, "O-F7") != PaymentAwaitingPayment || !strings.Contains(f.logs.String(), "不一致") {
+	if !f.processed(t, "evt_anom") || f.statusOf(t, "O-F7") != PaymentAwaitingPayment || !strings.Contains(f.logs.String(), "payment.sync_snapshot_inconsistent") {
 		t.Fatalf("事件已處理=%v 狀態=%s", f.processed(t, "evt_anom"), f.statusOf(t, "O-F7"))
 	}
 }

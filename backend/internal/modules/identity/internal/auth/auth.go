@@ -79,7 +79,7 @@ func (m *Service) authenticateAdmin(ctx context.Context, a model.AdminIdentity) 
 	if err != nil {
 		return model.Authenticated{}, fmt.Errorf("identity：建立管理員：%w", err)
 	}
-	m.d.Logger.InfoContext(ctx, "identity：建立管理員", "admin_id", id)
+	m.d.Logger.InfoContext(ctx, "identity.admin_created", "admin_id", id)
 	return adminAuthenticated(id, nil), nil
 }
 

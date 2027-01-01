@@ -100,3 +100,7 @@ func portsOf(d Deps) ports {
 	}
 	return p
 }
+
+func (Deps) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (ports) LogValue() slog.Value { return slog.StringValue("***") }

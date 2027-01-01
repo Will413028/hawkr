@@ -30,9 +30,7 @@ type Recounter struct{ stats *stats.Service }
 
 func NewRecounter(d RecounterDeps) *Recounter {
 	required.Deps("social.NewRecounter", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Stores": d.Stores == nil, "Now": d.Now == nil})
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("social.NewRecounter", map[string]bool{"Logger": d.Logger == nil})
 	return &Recounter{stats: stats.New(stats.Deps{
 		DB: d.DB, Logger: d.Logger, Now: d.Now,
 		Cache:  readcache.Cache{Jobs: d.Jobs, Stores: d.Stores},
@@ -45,6 +43,8 @@ func (r *Recounter) RecountAll(ctx context.Context) (RecountReport, error) {
 }
 
 type ScheduleCancelerDeps struct {
+	Logger *slog.Logger
+
 	DB     *db.DB
 	Events *events.Bus
 	Now    func() time.Time
@@ -57,8 +57,8 @@ type ScheduleCanceler struct {
 }
 
 func NewScheduleCanceler(d ScheduleCancelerDeps) *ScheduleCanceler {
-	required.Deps("social.NewScheduleCanceler", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Now": d.Now == nil})
-	return &ScheduleCanceler{cancel: schedule.Canceler{DB: d.DB, Events: d.Events}, post: post.New(post.Deps{DB: d.DB}), now: d.Now}
+	required.Deps("social.NewScheduleCanceler", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Now": d.Now == nil, "Logger": d.Logger == nil})
+	return &ScheduleCanceler{cancel: schedule.Canceler{DB: d.DB, Events: d.Events}, post: post.New(post.Deps{DB: d.DB, Logger: d.Logger}), now: d.Now}
 }
 
 func (c *ScheduleCanceler) CancelScheduledBy(ctx context.Context, kind ScheduleKind, refs []string, reason CancelReason) ([]uuid.UUID, error) {

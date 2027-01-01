@@ -2,6 +2,7 @@ package write
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestClosedGuardErrorPrefersTheSender(t *testing.T) {
-	s := New(Deps{})
+	s := New(Deps{Logger: slog.New(slog.DiscardHandler)})
 	l := uitext.LocaleFrom(context.Background())
 	gone := apperr.DeveloperOnly(apperr.KindNotFound, "gone")
 	cases := []struct {

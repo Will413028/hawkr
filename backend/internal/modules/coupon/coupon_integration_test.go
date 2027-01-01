@@ -5,6 +5,7 @@ package coupon_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -181,7 +182,7 @@ func (f *fixture) at(buyerID int64, co coupon.Checkout) *coupon.Checkout {
 }
 
 func (f *fixture) ports() coupon.Ports {
-	return coupon.Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: f.now}), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Buyers: f.buyers, Parties: testParties(), NewID: uuid.NewV7, Now: f.now}
+	return coupon.Ports{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: f.now}), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Buyers: f.buyers, Parties: testParties(), NewID: uuid.NewV7, Now: f.now}
 }
 
 func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }

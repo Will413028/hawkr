@@ -1,6 +1,7 @@
 package ordering
 
 import (
+	"log/slog"
 	"reflect"
 	"slices"
 	"testing"
@@ -41,17 +42,17 @@ func TestPortsOfSetsOnlyThePortsOfTheGivenModules(t *testing.T) {
 		deps Deps
 		want []string
 	}{
-		"none":     {Deps{Preservation: &preservation.Module{}}, nil},
-		"Jobs":     {Deps{Preservation: &preservation.Module{}, Jobs: &jobs.Client{}}, []string{"Jobs"}},
-		"Calendar": {Deps{Preservation: &preservation.Module{}, Calendar: &bizcalendar.Store{}}, []string{"Calendar"}},
-		"Buyers":   {Deps{Preservation: &preservation.Module{}, Buyers: &buyer.Module{}}, []string{"Buyers"}},
-		"Stores":   {Deps{Preservation: &preservation.Module{}, Stores: &seller.Module{}}, []string{"Stores"}},
-		"Shipping": {Deps{Preservation: &preservation.Module{}, Shipping: &shipping.Module{}}, []string{"Shipping"}},
-		"Catalog":  {Deps{Preservation: &preservation.Module{}, Catalog: &catalog.Module{}}, []string{"Catalog"}},
-		"Cart":     {Deps{Preservation: &preservation.Module{}, Cart: &cart.Module{}}, []string{"Cart"}},
-		"Coupon":   {Deps{Preservation: &preservation.Module{}, Coupon: &coupon.Module{}}, []string{"Coupon"}},
-		"Payments": {Deps{Preservation: &preservation.Module{}, Payments: &payment.Module{}}, []string{"Payments"}},
-		"Media":    {Deps{Preservation: &preservation.Module{}, Media: &media.Module{}}, []string{"Media"}},
+		"none":     {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}}, nil},
+		"Jobs":     {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Jobs: &jobs.Client{}}, []string{"Jobs"}},
+		"Calendar": {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Calendar: &bizcalendar.Store{}}, []string{"Calendar"}},
+		"Buyers":   {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Buyers: &buyer.Module{}}, []string{"Buyers"}},
+		"Stores":   {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Stores: &seller.Module{}}, []string{"Stores"}},
+		"Shipping": {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Shipping: &shipping.Module{}}, []string{"Shipping"}},
+		"Catalog":  {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Catalog: &catalog.Module{}}, []string{"Catalog"}},
+		"Cart":     {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Cart: &cart.Module{}}, []string{"Cart"}},
+		"Coupon":   {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Coupon: &coupon.Module{}}, []string{"Coupon"}},
+		"Payments": {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Payments: &payment.Module{}}, []string{"Payments"}},
+		"Media":    {Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Media: &media.Module{}}, []string{"Media"}},
 	}
 	for name, c := range cases {
 		if got := setPorts(portsOf(c.deps)); !slices.Equal(got, c.want) {

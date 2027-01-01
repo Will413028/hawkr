@@ -88,7 +88,7 @@ func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) erro
 		if !errors.Is(err, catalog.ErrProductNotFound) {
 			return err
 		}
-		s.d.Logger.WarnContext(ctx, "review：評分重算的商品不存在，略過", "product_id", it.Key)
+		s.d.Logger.WarnContext(ctx, "review.rating_product_missing", "product_id", it.Key)
 	}
 	return nil
 }

@@ -174,7 +174,7 @@ func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer
 	in := []review.Review{r}
 	covers, err := p.covers(ctx, in)
 	if err != nil {
-		p.log.WarnContext(ctx, "review saved but its product image could not be read", "review_id", r.ID, "error", err)
+		p.log.WarnContext(ctx, "review.product_image_unavailable", "review_id", r.ID, "error", err)
 	}
 	out, err := p.present(ctx, in, covers, true, viewer)
 	if err != nil {

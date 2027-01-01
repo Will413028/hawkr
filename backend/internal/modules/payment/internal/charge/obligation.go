@@ -412,7 +412,7 @@ func (s *Service) voidDisputeClosures(ctx context.Context, q *store.Queries, dis
 		if _, err := s.recompute(ctx, q, id); err != nil {
 			return err
 		}
-		s.d.Logger.ErrorContext(ctx, "payment：爭議改判，作廢退款結案，義務回到由嘗試推導", "refund_id", id.String(), "dispute_id", dispute.ExternalDisputeID)
+		s.d.Logger.ErrorContext(ctx, "payment.dispute_reversed_refund_voided", "refund_id", id.String(), "dispute_id", dispute.ExternalDisputeID)
 	}
 	return nil
 }

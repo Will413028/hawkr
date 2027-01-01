@@ -3,6 +3,7 @@ package stream
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -53,7 +54,7 @@ func TestNotifyRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 }
 
 func TestDispatchRoutesByAccountAudienceAndStore(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	b := subscribe(t, h, buyer(1), 0)
 	st := subscribe(t, h, storeKey(1), 7)
 	other := subscribe(t, h, storeKey(2), 8)
@@ -97,7 +98,7 @@ func (c *fakeConn) Wait(ctx context.Context) (string, error) {
 func (c *fakeConn) Close(context.Context) { c.once.Do(func() { close(c.closed) }) }
 
 func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	h.now = time.Now
 	h.backoffBase, h.backoffMax = time.Millisecond, 2*time.Millisecond
 	conns := make(chan *fakeConn, 2)
@@ -150,7 +151,7 @@ func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
 
 func runFlapping(t *testing.T, uptime time.Duration, dials int) []time.Duration {
 	t.Helper()
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	h.backoffBase, h.backoffMax = time.Second, 8*time.Second
 	h.jitter = func() float64 { return 1 }
 	var clock time.Time
@@ -200,7 +201,7 @@ func TestRunBackoffResetsAfterAStableConnection(t *testing.T) {
 }
 
 func TestRunWithoutInjectedClockDoesNotPanic(t *testing.T) {
-	h := NewHub(fakeRead, nil, nil)
+	h := NewHub(fakeRead, slog.New(slog.DiscardHandler), nil)
 	h.backoffBase, h.backoffMax = time.Millisecond, time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -222,7 +223,7 @@ func TestRunWithoutInjectedClockDoesNotPanic(t *testing.T) {
 }
 
 func TestDispatchDeliversTheItemIDOfTheNotification(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	next(t, s)
 	id := uuid.NewV7()

@@ -118,6 +118,7 @@ cp .env.example .env.local
 | 變數 | 用途 | 本機是否必填 |
 |------|------|--------------|
 | `NEXT_PUBLIC_FLAVOR` | 環境選擇器 `dev` / `prod`；推導其餘設定 | 否（預設 `dev`） |
+| `APP_VERSION` | 建置版本（git commit，取前 9 碼），進 `X-Hawkr-Client` header 與 Sentry `release`；沒設時取 `VERCEL_GIT_COMMIT_SHA`。`NEXT_PUBLIC_FLAVOR=prod` 的建置兩者都沒有就失敗，其他是 `dev` | Vercel 以外的 prod 建置必填 |
 | `API_BASE_URL` | 後端的 origin（例如 `https://api.example.com`；帶路徑時啟動失敗），只有 server 端讀；dev 未設就用本機單體 `http://localhost:8080`；**prod 必填**，缺值時啟動／build 失敗。瀏覽器一律走同源的 `/api/{connect,auth,files}/*`，不需要設定。部署環境的 `next build` 以它為單體位址把這三組路徑轉過去（`next.config.ts` 的 `rewrites().beforeFiles`），所以 build 與執行時都要有：Vercel 在專案環境變數設定，CI 的 build 由 workflow 頂層 `env` 提供；`next dev` 與 `PLAYWRIGHT_E2E_API_PROXY=1` 的 build 不啟用 rewrites，走 `app/api` 的 route handler | 否 |
 | `NEXT_PUBLIC_WEB_ORIGIN` | 這份部署的站台 origin（canonical、sitemap、CSRF 同源檢查與「這是不是正式網域」的判斷都取自它）。只能是 origin（無路徑、query、帳密）。dev 留空用 `http://localhost:3000`；**prod 必填** | 否 |
 | `NEXT_PUBLIC_ADM_ORIGIN` | ADM 的 origin（代行工作區「返回 ADM」）。dev 留空用 `http://localhost:3001`；**prod 必填** | 否 |

@@ -205,9 +205,7 @@ func newModule(d ports) *Module {
 	if d.Orders == nil || d.Buyers == nil || d.Stores == nil {
 		panic("im: Orders、Buyers 與 Stores 是必要的")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("im.newModule", map[string]bool{"Logger": d.Logger == nil})
 	rd := read.New(read.Deps{DB: d.DB, Stores: d.Stores})
 	lc := d.Live
 	if lc.NewID == nil {

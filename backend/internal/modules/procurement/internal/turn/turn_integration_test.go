@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"iter"
 	"log/slog"
 	"strings"
@@ -173,7 +172,7 @@ func (f *fixture) executor(ext turn.SlotExtractor) turn.Executor {
 func (f *fixture) executorWith(ext turn.SlotExtractor, tree resolver.TaxonomyReader) turn.Executor {
 	return turn.Executor{
 		DB: f.d, Ledger: f.ledger(), Extractor: ext, Resolver: resolver.New(tree, resolver.Synonyms{}, func() time.Time { return now }),
-		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -206,7 +205,7 @@ func llmExtractor(l adkmodel.LLM) turn.SlotExtractor {
 
 func (f *fixture) runWith(ctx context.Context, id uuid.UUID, e turn.Executor) error {
 	f.t.Helper()
-	return run.Dispatcher{DB: f.d, Ledger: f.ledger(), Executors: map[string]run.Executor{run.RunTypeTurn: e}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}.
+	return run.Dispatcher{DB: f.d, Ledger: f.ledger(), Executors: map[string]run.Executor{run.RunTypeTurn: e}, Logger: slog.New(slog.DiscardHandler)}.
 		Run(ctx, run.RunArgs{RunID: id})
 }
 
@@ -526,7 +525,7 @@ func TestModelFailureFailsWithPipelineErrorAndRefundsOnce(t *testing.T) {
 func TestDisabledModelFailsWithPipelineErrorAndRefunds(t *testing.T) {
 	f := newFixture(t)
 	id := f.submit("x", uitext.ZhTW)
-	disabled := llm.New(llm.Procurement, llm.Config{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	disabled := llm.New(llm.Procurement, llm.Config{}, slog.New(slog.DiscardHandler))
 	if err := f.runWith(context.Background(), id, f.executor(llmExtractor(disabled.LLM()))); err != nil {
 		t.Fatal(err)
 	}
@@ -719,7 +718,7 @@ func (e deletingExtractor) Extract(context.Context, string, slots.Set) (slots.Pa
 	purger := retention.New(retention.Deps{
 		Preservation: preservation.New(preservation.Deps{DB: e.f.d, Now: func() time.Time { return now }}),
 		Parties:      partyfixture.DB(e.f.d), DB: e.f.d, Media: mediatest.NewFake(), Canceller: run.Canceller{DB: e.f.d, Ledger: e.f.ledger(), Jobs: e.f.jobs},
-		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	})
 	conversations := conversation.Service{DB: e.f.d, Now: func() time.Time { return now }, Retention: purger}
 	if err := conversations.Delete(context.Background(), buyer, e.f.conversation); err != nil {

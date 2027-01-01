@@ -1,4 +1,5 @@
 import type { DescService } from "@bufbuild/protobuf";
+import { CLIENT_HEADER } from "@hawkr/api/connect/client-identity";
 import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
@@ -116,6 +117,7 @@ export async function forwardDelegatedRpc(
 			contentType,
 			protocolVersion: request.headers.get("connect-protocol-version"),
 			acceptLanguage: request.headers.get("accept-language"),
+			clientIdentity: request.headers.get(CLIENT_HEADER),
 			clientTimeoutMs: parseTimeoutHeader(
 				request.headers.get("connect-timeout-ms"),
 			),

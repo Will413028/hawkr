@@ -69,7 +69,7 @@ func TestMigrateIsRepeatable(t *testing.T) {
 func TestEnqueueFollowsTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	d := migrated(t)
-	c, err := jobs.NewInsertOnly(d)
+	c, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestWorkerRunsEnqueuedJobsAndStopsWithTheContext(t *testing.T) {
 func TestUniqueHelpersAreAcceptedByRiverAndMergeDuplicates(t *testing.T) {
 	t.Parallel()
 	d := migrated(t)
-	c, err := jobs.NewInsertOnly(d)
+	c, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestUniqueHelpersAreAcceptedByRiverAndMergeDuplicates(t *testing.T) {
 func TestCancelJobReportsTheStateAfterCancelling(t *testing.T) {
 	t.Parallel()
 	d := migrated(t)
-	c, err := jobs.NewInsertOnly(d)
+	c, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestCancelJobReportsTheStateAfterCancelling(t *testing.T) {
 func TestCancelJobReportsAMissingJobRowAsNotFound(t *testing.T) {
 	t.Parallel()
 	d := migrated(t)
-	c, err := jobs.NewInsertOnly(d)
+	c, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestCancelJobReportsAMissingJobRowAsNotFound(t *testing.T) {
 func TestJobStateReportsTheStateAndAMissingRow(t *testing.T) {
 	t.Parallel()
 	d := migrated(t)
-	c, err := jobs.NewInsertOnly(d)
+	c, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ type pagedWorker struct {
 }
 
 func (w *pagedWorker) Work(ctx context.Context, job *river.Job[pagedArgs]) error {
-	return jobs.WorkPages(ctx, slog.New(slog.DiscardHandler), job.JobRow, func(ctx context.Context, cursor int) (*int, error) {
+	return jobs.WorkPages(ctx, slog.New(slog.DiscardHandler), func(ctx context.Context, cursor int) (*int, error) {
 		opts := jobs.OneAtATime(3)
 		inserted, err := w.client.EnqueueReport(ctx, pagedArgs{}, &opts)
 		if err != nil {
@@ -266,7 +266,7 @@ func (w *pagedWorker) Work(ctx context.Context, job *river.Job[pagedArgs]) error
 func TestAPagedJobWalksEveryPageInOneRowAndKeepsASecondPassOut(t *testing.T) {
 	t.Parallel()
 	d := migrated(t)
-	inserter, err := jobs.NewInsertOnly(d)
+	inserter, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

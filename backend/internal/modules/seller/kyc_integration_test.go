@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"reflect"
 	"regexp"
@@ -996,7 +995,7 @@ func TestStartupChecksThatEveryKeyReferencedByTheDatabaseIsConfigured(t *testing
 	modWith := func(macSpec string) *Module {
 		mac, err := seal.ParseMAC(macSpec)
 		must(t, err)
-		return NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), Parties: partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: mac, Registry: f.registry, Payment: f.payments,
+		return NewForTest(Ports{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), Parties: partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: mac, Registry: f.registry, Payment: f.payments,
 			Now: func() time.Time { return f.now }, StoreCode: func(time.Time) (int64, error) { return 0, errors.New("unused") }})
 	}
 	oldMAC := "test1:" + b64("test-kyc-hash-hmac-key-000000001")
@@ -1866,7 +1865,7 @@ func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing
 	m := NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}),
 		Parties:      partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, Buyer: f.buyers, KYCMAC: sealtest.MAC(t), Payment: f.payments, Registry: f.registry,
-		Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler),
 	})
 	in := companyDraft(accountID, taxIDOne)
 	in.CompanyDocuments = &[]KYCDocumentRef{{StagedToken: "public-doc"}}

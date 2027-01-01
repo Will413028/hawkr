@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -103,9 +104,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("measure.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d, pres: d.Preservation, retain: retain.New(d.DB, d.Now, d.Preservation)}
 }
 

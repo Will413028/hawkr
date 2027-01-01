@@ -3,7 +3,6 @@ package procurement_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -116,7 +115,7 @@ func (fakeSearch) Page(context.Context, procurement.SearchQuery, procurement.Sea
 }
 
 func TestNewWiresTheSearchExecutorWithoutAnLLMAndRejectsEachMissingSearchDependency(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
 	searchOnly := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) {
 		d.Taxonomy, d.Sellers, d.Search = noTaxonomy{}, &fakeSellers{}, fakeSearch{}
@@ -149,7 +148,7 @@ func TestNewWiresTheSearchExecutorWithoutAnLLMAndRejectsEachMissingSearchDepende
 }
 
 func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
 	full := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) {
 		d.LLM, d.Taxonomy, d.Sellers, d.Search = disabled, noTaxonomy{}, &fakeSellers{}, fakeSearch{}
@@ -175,7 +174,7 @@ func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 func testDeps() procurement.Deps {
 	return procurement.Deps{
 		Preservation: preservation.New(preservation.Deps{DB: new(db.DB), Now: time.Now}),
-		DB:           new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Jobs: jobs.NewDiscard(),
+		DB:           new(db.DB), Now: time.Now, Logger: slog.New(slog.DiscardHandler), Events: events.NewBus(), Jobs: jobs.NewDiscard(),
 		Sellers: &seller.Module{}, Orders: &ordering.Module{}, Buyers: &buyer.Module{}, Media: &media.Module{},
 	}
 }
@@ -305,14 +304,14 @@ type noTaxonomy struct{}
 func (noTaxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, error) { return nil, nil }
 
 func newWiring(extra func(*procurement.Wiring)) procurement.Wiring {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	d := procurement.Wiring{Preservation: preservation.New(preservation.Deps{DB: new(db.DB), Now: time.Now}), Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: mediatest.NewFake()}
 	extra(&d)
 	return d
 }
 
 func TestNewRegistersTheTurnExecutorOnlyWithLLMAndTaxonomy(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
 	with := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) { d.LLM, d.Taxonomy = disabled, noTaxonomy{} }))
 	if got := with.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeResume, run.RunTypeTurn}) {
@@ -346,7 +345,7 @@ func TestNewRegistersTheResumeExecutorWithTaxonomyAlone(t *testing.T) {
 }
 
 func TestNewPanicsWhenLLMIsGivenWithoutTaxonomy(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	for name, fn := range map[string]func(*procurement.Wiring){
 		"只有 LLM": func(d *procurement.Wiring) { d.LLM = llm.New(llm.Procurement, llm.Config{}, log) },
 	} {

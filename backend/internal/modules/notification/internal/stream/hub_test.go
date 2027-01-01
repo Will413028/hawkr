@@ -3,6 +3,7 @@ package stream
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func subscribe(t *testing.T, h *Hub, key Key, storeID int64) *Subscription {
 }
 
 func TestFirstSignalCarriesSummaryWithoutHints(t *testing.T) {
-	h := newHub(fakeRead, 3)
+	h := newHub(fakeRead, 3, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(4), 0)
 	ev := next(t, s)
 	if ev.Inbox == nil || ev.Inbox.UnreadCount != 40 || len(ev.Inbox.Hints) != 0 || ev.Workspace != 0 {
@@ -63,7 +64,7 @@ func TestFirstSignalCarriesSummaryWithoutHints(t *testing.T) {
 }
 
 func TestInboxSignalReachesOnlyTheSameAccountAndAudience(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	b := subscribe(t, h, buyer(1), 0)
 	st := subscribe(t, h, storeKey(1), 7)
 	other := subscribe(t, h, buyer(2), 0)
@@ -79,7 +80,7 @@ func TestInboxSignalReachesOnlyTheSameAccountAndAudience(t *testing.T) {
 }
 
 func TestStoreInboxSignalIsScopedToTheStore(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	a := subscribe(t, h, storeKey(1), 7)
 	b := subscribe(t, h, storeKey(1), 8)
 	next(t, a)
@@ -92,7 +93,7 @@ func TestStoreInboxSignalIsScopedToTheStore(t *testing.T) {
 }
 
 func TestSignalsCoalesceAndHintsAreAUnion(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	next(t, s)
 	h.InboxChanged(buyer(1), 0, model.StateHintOrder, uuid.Nil())
@@ -107,7 +108,7 @@ func TestSignalsCoalesceAndHintsAreAUnion(t *testing.T) {
 }
 
 func TestStreamCapPerAccountRejectsWithResourceExhausted(t *testing.T) {
-	h := newHub(fakeRead, 2)
+	h := newHub(fakeRead, 2, slog.New(slog.DiscardHandler))
 	subscribe(t, h, buyer(1), 0)
 	subscribe(t, h, storeKey(1), 7)
 	_, err := h.Subscribe(t.Context(), buyer(1), 0)
@@ -120,7 +121,7 @@ func TestStreamCapPerAccountRejectsWithResourceExhausted(t *testing.T) {
 }
 
 func TestClosingASubscriptionFreesItsSlot(t *testing.T) {
-	h := newHub(fakeRead, 1)
+	h := newHub(fakeRead, 1, slog.New(slog.DiscardHandler))
 	s, err := h.Subscribe(t.Context(), buyer(1), 0)
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +137,7 @@ func TestClosingASubscriptionFreesItsSlot(t *testing.T) {
 }
 
 func TestSellerWorkspaceReachesOnlyThatStoresSubscribers(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	mine := subscribe(t, h, storeKey(1), 7)
 	otherStore := subscribe(t, h, storeKey(2), 8)
 	buyerSide := subscribe(t, h, buyer(1), 0)
@@ -154,7 +155,7 @@ func TestSellerWorkspaceReachesOnlyThatStoresSubscribers(t *testing.T) {
 }
 
 func TestSubscribeValidatesAudienceAndStore(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	for name, tc := range map[string]struct {
 		key     Key
 		storeID int64
@@ -177,7 +178,7 @@ func TestFailedReadKeepsTheDirtyMarkAndHints(t *testing.T) {
 			return Inbox{}, errors.New("db down")
 		}
 		return fakeRead(ctx, key, storeID)
-	}, 8)
+	}, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	if _, err := s.Next(context.Background()); err == nil {
 		t.Fatal("第一則讀取失敗應回錯誤")
@@ -209,7 +210,7 @@ func ids(n int) []uuid.UUID {
 }
 
 func TestNewItemIDsAreAnOrderedDeduplicatedUnionAcrossCoalescedSignals(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	if ev := next(t, s); len(ev.Inbox.NewItemIDs) != 0 || ev.Inbox.NewItemsTruncated {
 		t.Fatalf("連線建立的第一則不帶新通知 ID：%+v", ev.Inbox)
@@ -230,7 +231,7 @@ func TestNewItemIDsAreAnOrderedDeduplicatedUnionAcrossCoalescedSignals(t *testin
 }
 
 func TestSignalsWithoutANewItemCarryNoIDs(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	next(t, s)
 	h.InboxChanged(buyer(1), 0, model.StateHintNone, uuid.Nil())
@@ -240,7 +241,7 @@ func TestSignalsWithoutANewItemCarryNoIDs(t *testing.T) {
 }
 
 func TestMoreThanTheCapMarksTruncatedAndDropsTheIDs(t *testing.T) {
-	h := newHub(fakeRead, 8)
+	h := newHub(fakeRead, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	next(t, s)
 	for _, id := range ids(MaxNewItemIDs) {
@@ -269,7 +270,7 @@ func TestRestoreAfterReadFailureKeepsTheIDsAndMergesLaterOnes(t *testing.T) {
 			return Inbox{}, errors.New("read failed")
 		}
 		return fakeRead(ctx, key, storeID)
-	}, 8)
+	}, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	next(t, s)
 	x := ids(3)
@@ -294,7 +295,7 @@ func TestRestoreOverTheCapBecomesTruncated(t *testing.T) {
 			return Inbox{}, errors.New("read failed")
 		}
 		return fakeRead(ctx, key, storeID)
-	}, 8)
+	}, 8, slog.New(slog.DiscardHandler))
 	s := subscribe(t, h, buyer(1), 0)
 	next(t, s)
 	for _, id := range ids(MaxNewItemIDs) {
@@ -312,7 +313,7 @@ func TestRestoreOverTheCapBecomesTruncated(t *testing.T) {
 }
 
 func TestStreamCapAnswersInTheRequestLocale(t *testing.T) {
-	h := newHub(fakeRead, 1)
+	h := newHub(fakeRead, 1, slog.New(slog.DiscardHandler))
 	subscribe(t, h, buyer(1), 0)
 	_, err := h.Subscribe(uitext.WithLocale(t.Context(), uitext.EN), buyer(1), 0)
 	var ae *apperr.Error

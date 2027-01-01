@@ -554,6 +554,7 @@ func storeIn(id int64, suspended, closed bool) seller.Store {
 
 func unbackedSocial() *social.Module {
 	return social.New(social.Deps{
+		Logger:       slog.New(slog.DiscardHandler),
 		Preservation: &preservation.Module{},
 		DB:           &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Jobs: &jobs.Client{},
 		Buyers: &buyer.Module{}, Sellers: &seller.Module{}, Catalog: &catalog.Module{}, NewID: uuid.NewV7, Now: time.Now,

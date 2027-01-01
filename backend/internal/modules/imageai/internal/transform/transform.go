@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -56,9 +57,7 @@ type Deps struct {
 type Service struct{ d Deps }
 
 func New(d Deps) *Service {
-	if d.Log == nil {
-		d.Log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("transform.New", map[string]bool{"Logger": d.Log == nil})
 	return &Service{d: d}
 }
 
@@ -81,7 +80,7 @@ func (s *Service) Transform(ctx context.Context, in model.TransformInput) (model
 	res, err := s.generate(ctx, l, llm.ImageRequest{Image: in.Image, MimeType: mime, Prompt: prompt})
 	if err != nil {
 		if rerr := s.d.Quota.Refund(ctx, in.StoreID, usage.PeriodStart); rerr != nil {
-			s.d.Log.ErrorContext(ctx, "imageai：退回修圖額度失敗", "store_id", in.StoreID, "error", rerr)
+			s.d.Log.ErrorContext(ctx, "imageai.quota_refund_failed", "store_id", in.StoreID, "error", rerr)
 		}
 		return model.TransformOutput{}, err
 	}

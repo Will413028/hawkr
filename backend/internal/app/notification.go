@@ -29,7 +29,7 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 			e.Fail("FCM_PROJECT_ID 與 FCM_SERVICE_ACCOUNT_JSON 沒有設定：替身只能在 dev 環境選到：%v", err)
 			break
 		}
-		log.Warn("推播沒有設定 FCM：推播只記 log、不送出")
+		log.WarnContext(ctx, "notification.push_disabled")
 		p.push = fcm.NewFakeSender(fcm.NewFake(log))
 	case project == "" || saJSON == "":
 		e.Fail("FCM_PROJECT_ID 與 FCM_SERVICE_ACCOUNT_JSON 要一起設定")
@@ -49,7 +49,7 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 			e.Fail("RESEND_API_KEY 與 RESEND_FROM 沒有設定：替身只能在 dev 環境選到：%v", err)
 			break
 		}
-		log.Warn("email 沒有設定 Resend：email 只記 log、不寄出")
+		log.WarnContext(ctx, "notification.email_disabled")
 		p.mail = resend.NewFakeSender(resend.NewFake(log))
 	case key == "" || from == "":
 		e.Fail("RESEND_API_KEY 與 RESEND_FROM 要一起設定")
@@ -89,3 +89,5 @@ func readSuppressionKeys(e *config.Env) notification.SuppressionKeys {
 	}
 	return notification.SuppressionKeys{Current: []byte(cur), Previous: []byte(prev)}
 }
+
+func (notificationProviders) LogValue() slog.Value { return slog.StringValue("***") }

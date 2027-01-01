@@ -19,8 +19,8 @@ func (m *Module) ownSessionRow(ctx context.Context, q *store.Queries, id uuid.UU
 		if oerr != nil {
 			return row, fmt.Errorf("delegation：查詢代行的所屬管理員：%w", oerr)
 		}
-		m.d.Logger.WarnContext(ctx, "delegation：讀不到管理員本人的代行工作階段", "security_event", "delegation_session_not_owned",
-			"admin_id", adminID, "session_id", id, "owned_by_another", other)
+		m.d.Logger.WarnContext(ctx, "delegation.session_read_denied", "security_event", "delegation_session_not_owned",
+			"admin_id", adminID, "delegation_session_id", id, "owned_by_another", other)
 		return row, model.SessionNotFound(ctx)
 	}
 	if err != nil {

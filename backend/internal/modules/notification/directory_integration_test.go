@@ -4,7 +4,6 @@ package notification
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"slices"
 	"testing"
@@ -37,7 +36,7 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 		sellerfixture.PaymentMigration(),
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	sellerfixture.FillStoreSubscribers(bus)
 	id := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})

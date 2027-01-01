@@ -114,13 +114,6 @@ func (h *App) GetMyDashboard(ctx context.Context, _ *connect.Request[pb.GetMyDas
 	return connect.NewResponse(&pb.GetMyDashboardResponse{Dashboard: out}), nil
 }
 
-func (h *App) dashboardLog() *slog.Logger {
-	if h.dash.Log == nil {
-		return slog.New(slog.DiscardHandler)
-	}
-	return h.dash.Log
-}
-
 func periodCount(current, previous int64) *pb.PeriodCount {
 	c, p := count32(current), count32(previous)
 	if c == nil || p == nil {
@@ -132,17 +125,17 @@ func periodCount(current, previous int64) *pb.PeriodCount {
 func (h *App) dashboardSales(ctx context.Context, storeID int64, cur, prev dashboardPeriod) *pb.DashboardSales {
 	stats, err := h.dash.Orders.SalesStats(ctx, storeID, []SalesWindow{cur.window(), prev.window()})
 	if err != nil {
-		h.dashboardLog().WarnContext(ctx, "seller：讀取儀表板的銷售失敗，dashboard.sales 不設", "store_id", storeID, "error", err)
+		h.dash.Log.WarnContext(ctx, "seller.dashboard_sales_unavailable", "store_id", storeID, "error", err)
 		return nil
 	}
 	if len(stats) != 2 {
-		h.dashboardLog().ErrorContext(ctx, "seller：儀表板的銷售回應的時間窗數量不符，dashboard.sales 不設", "store_id", storeID, "windows", len(stats))
+		h.dash.Log.ErrorContext(ctx, "seller.dashboard_sales_window_mismatch", "store_id", storeID, "window_count", len(stats))
 		return nil
 	}
 	c, p := stats[0], stats[1]
 	orders, customers := periodCount(c.Orders, p.Orders), periodCount(c.Customers, p.Customers)
 	if orders == nil || customers == nil || c.Revenue < 0 || p.Revenue < 0 {
-		h.dashboardLog().ErrorContext(ctx, "seller：儀表板的銷售數值不合法或超出範圍，dashboard.sales 不設", "store_id", storeID)
+		h.dash.Log.ErrorContext(ctx, "seller.dashboard_sales_out_of_range", "store_id", storeID)
 		return nil
 	}
 	return &pb.DashboardSales{Revenue: &pb.PeriodAmount{Current: c.Revenue, Previous: p.Revenue}, Orders: orders, Customers: customers}
@@ -151,16 +144,16 @@ func (h *App) dashboardSales(ctx context.Context, storeID int64, cur, prev dashb
 func (h *App) dashboardFollowers(ctx context.Context, storeID int64, cur, prev dashboardPeriod) *pb.DashboardFollowers {
 	stats, err := h.dash.Followers.SubscriberStats(ctx, storeID, []buyer.TimeWindow{{Start: cur.start, End: cur.end}, {Start: prev.start, End: prev.end}})
 	if err != nil {
-		h.dashboardLog().WarnContext(ctx, "seller：讀取儀表板的粉絲失敗，dashboard.followers 不設", "store_id", storeID, "error", err)
+		h.dash.Log.WarnContext(ctx, "seller.dashboard_followers_unavailable", "store_id", storeID, "error", err)
 		return nil
 	}
 	if len(stats.New) != 2 {
-		h.dashboardLog().ErrorContext(ctx, "seller：儀表板的粉絲回應的時間窗數量不符，dashboard.followers 不設", "store_id", storeID, "windows", len(stats.New))
+		h.dash.Log.ErrorContext(ctx, "seller.dashboard_followers_window_mismatch", "store_id", storeID, "window_count", len(stats.New))
 		return nil
 	}
 	total, fresh := count32(stats.Total), periodCount(stats.New[0], stats.New[1])
 	if total == nil || fresh == nil {
-		h.dashboardLog().ErrorContext(ctx, "seller：儀表板的粉絲數值超出範圍，dashboard.followers 不設", "store_id", storeID)
+		h.dash.Log.ErrorContext(ctx, "seller.dashboard_followers_out_of_range", "store_id", storeID)
 		return nil
 	}
 	return &pb.DashboardFollowers{Total: *total, NewFollowers: fresh}
@@ -169,17 +162,17 @@ func (h *App) dashboardFollowers(ctx context.Context, storeID int64, cur, prev d
 func (h *App) dashboardViews(ctx context.Context, storeID int64, cur, prev dashboardPeriod) *pb.PeriodCount {
 	current, err := h.dash.Views.ProductViewsBetween(ctx, storeID, cur.start, cur.end)
 	if err != nil {
-		h.dashboardLog().WarnContext(ctx, "seller：讀取儀表板的商品瀏覽數失敗，dashboard.product_views 不設", "store_id", storeID, "error", err)
+		h.dash.Log.WarnContext(ctx, "seller.dashboard_views_unavailable", "store_id", storeID, "error", err)
 		return nil
 	}
 	previous, err := h.dash.Views.ProductViewsBetween(ctx, storeID, prev.start, prev.end)
 	if err != nil {
-		h.dashboardLog().WarnContext(ctx, "seller：讀取儀表板的商品瀏覽數失敗，dashboard.product_views 不設", "store_id", storeID, "error", err)
+		h.dash.Log.WarnContext(ctx, "seller.dashboard_views_unavailable", "store_id", storeID, "error", err)
 		return nil
 	}
 	views := periodCount(current, previous)
 	if views == nil {
-		h.dashboardLog().ErrorContext(ctx, "seller：儀表板的商品瀏覽數超出範圍，dashboard.product_views 不設", "store_id", storeID)
+		h.dash.Log.ErrorContext(ctx, "seller.dashboard_views_out_of_range", "store_id", storeID)
 	}
 	return views
 }
@@ -187,12 +180,12 @@ func (h *App) dashboardViews(ctx context.Context, storeID int64, cur, prev dashb
 func (h *App) dashboardOrderStatus(ctx context.Context, storeID int64) *pb.OrderStatusCounts {
 	counts, err := h.dash.Orders.StatusCounts(ctx, storeID)
 	if err != nil {
-		h.dashboardLog().WarnContext(ctx, "seller：讀取儀表板的訂單狀態失敗，dashboard.order_status_counts 不設", "store_id", storeID, "error", err)
+		h.dash.Log.WarnContext(ctx, "seller.dashboard_orders_unavailable", "store_id", storeID, "error", err)
 		return nil
 	}
 	pending, inProgress, closed, aftersales := count32(counts.PendingShipment), count32(counts.InProgress), count32(counts.Closed), count32(counts.Aftersales)
 	if pending == nil || inProgress == nil || closed == nil || aftersales == nil {
-		h.dashboardLog().ErrorContext(ctx, "seller：儀表板的訂單狀態數值超出範圍，dashboard.order_status_counts 不設", "store_id", storeID)
+		h.dash.Log.ErrorContext(ctx, "seller.dashboard_orders_out_of_range", "store_id", storeID)
 		return nil
 	}
 	return &pb.OrderStatusCounts{PendingShipmentCount: *pending, InProgressCount: *inProgress, ClosedCount: *closed, AftersalesCount: *aftersales}

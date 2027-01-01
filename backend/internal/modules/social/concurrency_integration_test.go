@@ -4,6 +4,7 @@ package social_test
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -334,7 +335,7 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	client, err := jobs.NewInsertOnly(f.db)
+	client, err := jobs.NewInsertOnly(f.db, slog.New(slog.DiscardHandler))
 	must(t, err)
 	count := func(kind string) int64 {
 		return f.scalar(t, "SELECT count(*) FROM river.river_job WHERE kind = $1", kind)

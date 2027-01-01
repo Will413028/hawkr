@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const DocumentRoute = "GET /api/files/admin/seller/kyc_applications/{application_id}/documents/{position}"
@@ -27,9 +28,7 @@ type AdminDocuments struct {
 }
 
 func NewAdminDocuments(m DocumentModule, log *slog.Logger) *AdminDocuments {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("seller.NewAdminDocuments", map[string]bool{"Logger": log == nil})
 	return &AdminDocuments{m: m, log: log}
 }
 

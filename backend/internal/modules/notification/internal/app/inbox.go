@@ -120,7 +120,7 @@ func (s *Service) renderRows(ctx context.Context, l uitext.Locale, rows []store.
 	for i, row := range rows {
 		item, err := s.render(l, row, loaded[i], rowErr[i])
 		if err != nil {
-			s.d.Logger.ErrorContext(ctx, "收件匣列組不出文字，略過", "inbox_item_id", row.ID, "type", row.Type, "error", err)
+			s.d.Logger.ErrorContext(ctx, "notification.inbox_item_unrenderable", "inbox_item_id", row.ID, "type", row.Type, "error", err)
 			continue
 		}
 		items = append(items, item)

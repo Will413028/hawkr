@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
@@ -47,17 +48,7 @@ func (c ClientIP) of(r *http.Request) string {
 
 func withSubject(keys OriginAuth, clientIP ClientIP, now func() time.Time, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		connectionIP := clientIP.of(r)
-		visitorIP := connectionIP
-		subject := visitorSubject(connectionIP)
-		if raw := r.Header.Get(originAuthHeader); raw != "" {
-			if s, signedIP, ok := verifyOriginAuth(keys, r, raw, now()); ok {
-				subject = s
-				if signedIP != "" {
-					visitorIP = signedIP
-				}
-			}
-		}
+		connectionIP, visitorIP, subject := resolveVisitor(keys, clientIP, r, now())
 		if p, ok := rpc.PrincipalFrom(r.Context()); ok {
 			prefix := "a:"
 			if p.Kind == identity.PrincipalAdmin {
@@ -68,6 +59,21 @@ func withSubject(keys OriginAuth, clientIP ClientIP, now func() time.Time, next 
 		ctx := rpc.WithConnectionIP(rpc.WithSubject(r.Context(), subject), connectionIP)
 		next.ServeHTTP(w, r.WithContext(rpc.WithClientIP(ctx, visitorIP)))
 	})
+}
+
+func resolveVisitor(keys OriginAuth, clientIP ClientIP, r *http.Request, now time.Time) (connectionIP, visitorIP, subject string) {
+	connectionIP = clientIP.of(r)
+	visitorIP = connectionIP
+	subject = visitorSubject(connectionIP)
+	if raw := r.Header.Get(originAuthHeader); raw != "" {
+		if s, signedIP, ok := verifyOriginAuth(keys, r, raw, now); ok {
+			subject = s
+			if signedIP != "" {
+				visitorIP = signedIP
+			}
+		}
+	}
+	return connectionIP, visitorIP, subject
 }
 
 func visitorSubject(ip string) string {
@@ -158,3 +164,5 @@ func anyMACMatches(keys [][]byte, body string, got []byte) bool {
 	}
 	return ok
 }
+
+func (OriginAuth) LogValue() slog.Value { return slog.StringValue("***") }

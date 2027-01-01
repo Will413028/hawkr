@@ -368,7 +368,7 @@ func TestIssueAppLoginNonce(t *testing.T) {
 }
 
 func TestNewAppRejectsNilProfiles(t *testing.T) {
-	if _, err := NewApp(nil, rpc.Caller{}, nil, nil, time.Now, nil, nil, rpc.Images{}, nil); !errors.Is(err, ErrProfilesRequired) {
+	if _, err := NewApp(nil, rpc.Caller{}, nil, nil, time.Now, nil, nil, rpc.Images{}, slog.New(slog.DiscardHandler)); !errors.Is(err, ErrProfilesRequired) {
 		t.Fatalf("NewApp 收下了 nil 的買家資料來源：%v", err)
 	}
 }
@@ -758,7 +758,7 @@ func TestGetSessionSucceedsWithoutDisplayDataWhenTheBuyerReadFails(t *testing.T)
 	if resp.Msg.GetAccount().GetId() == "" || resp.Msg.DisplayName != "" || resp.Msg.Avatar != nil {
 		t.Fatalf("resp = %v", resp.Msg)
 	}
-	if !strings.Contains(e.logs.String(), "level=ERROR") {
+	if !strings.Contains(e.logs.String(), "level=WARN") {
 		t.Fatalf("buyer read failure not logged: %q", e.logs.String())
 	}
 }
@@ -774,7 +774,7 @@ func TestGetSessionTreatsAClosedBuyerRecordAsExpected(t *testing.T) {
 	if resp.Msg.GetAccount().GetId() == "" || resp.Msg.DisplayName != "" || resp.Msg.Avatar != nil {
 		t.Fatalf("resp = %v", resp.Msg)
 	}
-	if strings.Contains(e.logs.String(), "level=ERROR") {
+	if strings.Contains(e.logs.String(), "level=WARN") {
 		t.Fatalf("closed buyer record logged as an error: %q", e.logs.String())
 	}
 }
@@ -860,7 +860,7 @@ func TestGetSessionKeepsTheSuspensionTimeWhenTheRecordCannotBeRead(t *testing.T)
 	if s == nil || !s.GetSuspendedAt().AsTime().Equal(at) || s.GetCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_UNSPECIFIED || s.GetReason() != "" {
 		t.Fatalf("只帶停權時間：%v", s)
 	}
-	if !strings.Contains(e.logs.String(), "level=ERROR") {
+	if !strings.Contains(e.logs.String(), "level=WARN") {
 		t.Fatalf("讀取失敗要記 log：%q", e.logs.String())
 	}
 }
@@ -904,7 +904,7 @@ func TestGetSessionOmitsTheRestrictionWhenThereIsNoneOrItCannotBeRead(t *testing
 		if err != nil || resp.Msg.Restriction != nil {
 			t.Fatalf("%s：%v %v", name, err, resp.Msg.GetRestriction())
 		}
-		if strings.Contains(e.logs.String(), "level=ERROR") != (failure != nil) {
+		if strings.Contains(e.logs.String(), "level=WARN") != (failure != nil) {
 			t.Errorf("%s 的 log：%q", name, e.logs.String())
 		}
 	}

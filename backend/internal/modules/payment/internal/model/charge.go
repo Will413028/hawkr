@@ -1,6 +1,7 @@
 package model
 
 import (
+	"log/slog"
 	"time"
 
 	"uuid"
@@ -302,3 +303,5 @@ type OrderDisputes struct {
 	HasOpen      bool
 	LastClosedAt *time.Time
 }
+
+func (Payment) LogValue() slog.Value { return slog.StringValue("***") }

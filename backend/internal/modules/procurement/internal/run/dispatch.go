@@ -54,7 +54,7 @@ func (d Dispatcher) Run(ctx context.Context, args RunArgs) error {
 	}
 	executor, ok := d.Executors[run.RunType]
 	if !ok {
-		d.logger().ErrorContext(ctx, "procurement：這個 run 類型沒有登記執行者，標為失敗", "run_id", run.ID.String(), "run_type", run.RunType)
+		d.Logger.ErrorContext(ctx, "procurement.run_type_unregistered", "run_id", run.ID.String(), "run_type", run.RunType)
 		return d.settleFailure(context.WithoutCancel(ctx), run, nil, nil)
 	}
 	execErr := executor.Execute(ctx, run)
@@ -125,11 +125,4 @@ func failureFor(runType string) string {
 		return FailureSearchFailed
 	}
 	return FailureTurnPipelineErr
-}
-
-func (d Dispatcher) logger() *slog.Logger {
-	if d.Logger == nil {
-		return slog.Default()
-	}
-	return d.Logger
 }

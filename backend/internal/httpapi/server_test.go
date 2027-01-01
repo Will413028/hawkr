@@ -63,7 +63,7 @@ func TestHealthAndReadiness(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			h, err := assemble(Deps{Ready: c.ready}, nil)
+			h, err := assemble(Deps{Ready: c.ready, Logger: slog.New(slog.DiscardHandler)}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -76,25 +76,25 @@ func TestHealthAndReadiness(t *testing.T) {
 }
 
 func TestNewHandlerRequiresDelegation(t *testing.T) {
-	if _, err := NewHandler(Deps{Ready: func(context.Context) error { return nil }}); err == nil {
+	if _, err := NewHandler(Deps{Logger: slog.New(slog.DiscardHandler), Ready: func(context.Context) error { return nil }}); err == nil {
 		t.Fatal("缺少 Delegation 時應回傳組裝錯誤")
 	}
 }
 
 func TestNewHandlerRequiresSeller(t *testing.T) {
-	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Deletion: &offboarding.Module{}}); err == nil {
+	if _, err := NewHandler(Deps{Logger: slog.New(slog.DiscardHandler), Delegation: delegation.New(delegation.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Deletion: &offboarding.Module{}}); err == nil {
 		t.Fatal("缺少 Seller 時應回傳組裝錯誤")
 	}
 }
 
 func TestNewHandlerRequiresDeletion(t *testing.T) {
-	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}})}); err == nil {
+	if _, err := NewHandler(Deps{Logger: slog.New(slog.DiscardHandler), Delegation: delegation.New(delegation.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}})}); err == nil {
 		t.Fatal("缺少 Deletion 時應回傳組裝錯誤")
 	}
 }
 
 func TestAssembledHandlerHasNoLegacyRoutes(t *testing.T) {
-	del := delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}})
+	del := delegation.New(delegation.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}})
 	h, err := NewHandler(Deps{Prospect: &prospect.Module{}, Idempotency: &idempotency.Store{},
 		Ready: func(context.Context) error { return nil }, Identity: &identity.Module{}, Delegation: del, Media: &media.Module{}, Logger: slog.New(slog.DiscardHandler),
 		Procurement: &procurement.Module{}, Catalog: &catalog.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{},

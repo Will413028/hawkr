@@ -102,7 +102,7 @@ func readStore(ctx context.Context, s sellerStores, storeID int64) (seller.Store
 }
 
 func New(d Deps) *Module {
-	required.Deps("delegation.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Identity": d.Identity == nil, "Seller": d.Seller == nil, "Social": d.Social == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
+	required.Deps("delegation.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Identity": d.Identity == nil, "Seller": d.Seller == nil, "Social": d.Social == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil, "Logger": d.Logger == nil})
 	return newModule(portsOf(d))
 }
 

@@ -55,7 +55,9 @@ type rematchWorker struct {
 
 func (w *rematchWorker) Work(ctx context.Context, job *river.Job[sanction.ContentRematchArgs]) error {
 	err := w.service.Rematch(ctx, job.Args)
-	return w.service.outcome(ctx, err, job.Attempt >= job.MaxAttempts, "repost: rematching keeps failing, retrying hourly", "correction_id", job.Args.CorrectionID)
+	return w.service.outcome(ctx, err, job.Attempt >= job.MaxAttempts, func(err error) {
+		w.service.d.Logger.ErrorContext(ctx, "moderation.repost_rematch_failing", "correction_id", job.Args.CorrectionID, "error", err)
+	})
 }
 
 func (w *rematchWorker) Timeout(*river.Job[sanction.ContentRematchArgs]) time.Duration {
@@ -69,8 +71,9 @@ type reassessWorker struct {
 
 func (w *reassessWorker) Work(ctx context.Context, job *river.Job[sanction.ContentReassessArgs]) error {
 	err := w.service.Reassess(ctx, job.Args)
-	return w.service.outcome(ctx, err, job.Attempt >= job.MaxAttempts, "repost: reassessing keeps failing, retrying hourly",
-		"correction_id", job.Args.CorrectionID, "content_kind", job.Args.ContentKind, "content_id", job.Args.ContentID)
+	return w.service.outcome(ctx, err, job.Attempt >= job.MaxAttempts, func(err error) {
+		w.service.d.Logger.ErrorContext(ctx, "moderation.repost_reassess_failing", "correction_id", job.Args.CorrectionID, "content_kind", job.Args.ContentKind, "content_id", job.Args.ContentID, "error", err)
+	})
 }
 
 func (w *reassessWorker) Timeout(*river.Job[sanction.ContentReassessArgs]) time.Duration {

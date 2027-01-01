@@ -78,11 +78,11 @@ func (s *Service) ConsumeLoginFlow(ctx context.Context, state, binding string, w
 	now := s.d.Now()
 	switch {
 	case !now.Before(row.ExpiresAt):
-		s.d.Logger.InfoContext(ctx, "identity：登入流程已逾時")
+		s.d.Logger.InfoContext(ctx, "identity.login_flow_expired")
 	case model.Provider(row.Provider) != want:
-		s.d.Logger.WarnContext(ctx, "identity：登入流程的 provider 與 callback 不符", "want", want)
+		s.d.Logger.InfoContext(ctx, "identity.login_flow_provider_mismatch", "want", want)
 	case subtle.ConstantTimeCompare(Hash(binding), row.BindingHash) != 1:
-		s.d.Logger.WarnContext(ctx, "identity：登入流程的登入前 cookie 不符")
+		s.d.Logger.InfoContext(ctx, "identity.login_flow_cookie_mismatch")
 	default:
 		return model.LoginFlow{
 			Provider: model.Provider(row.Provider), CodeVerifier: row.CodeVerifier, Nonce: row.Nonce,

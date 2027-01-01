@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"log/slog"
 	"math"
 	"strings"
 	"testing"
@@ -63,7 +64,7 @@ func TestUnknownVersionBadJSONAndMissingFieldsAreDroppedAndCountedWithoutBreakin
 			t.Errorf("%q 應回 ErrPayload，得到 %v", s, err)
 		}
 	}
-	h := newTestHub(t, newFakeReader(), Config{})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
 	sub, err := h.Subscribe(t.Context(), buyerParty(5), nil)
 	if err != nil {
 		t.Fatal(err)

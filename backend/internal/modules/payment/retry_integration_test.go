@@ -86,7 +86,7 @@ func TestAMovementThatTurnsOutAlreadySucceededOnRerunIsNotReportedAsLate(t *test
 
 	must(t, f.sendMovement(mv.ID, false))
 
-	if strings.Contains(f.logs.String(), "provider 其實執行了這次移動") {
+	if strings.Contains(f.logs.String(), "payment.movement_executed_after_failure") {
 		t.Fatalf("回滾那次的遲到成功被記下：%s", f.logs.String())
 	}
 }
@@ -125,7 +125,7 @@ func TestARefundFoundAlreadyFailedOnRerunIsNotReportedAsReversedByThisRead(t *te
 
 	f.syncRefund(t, context.Background(), r.ID)
 
-	if strings.Contains(f.logs.String(), "已成功的退款後來被 provider 回報失敗") {
+	if strings.Contains(f.logs.String(), "payment.refund_failed_after_success") {
 		t.Fatalf("回滾那次的改記失敗被記下：%s", f.logs.String())
 	}
 }
@@ -184,7 +184,7 @@ func TestAnOverdueSettlementMarkedByAnotherRunIsNotAlertedAgain(t *testing.T) {
 	wait, err := f.module.PaymentSettlementWait(context.Background(), p.ID)
 
 	must(t, err)
-	if wait != time.Hour || strings.Contains(f.logs.String(), "超過 24 小時仍讀不到入帳事實") {
+	if wait != time.Hour || strings.Contains(f.logs.String(), "payment.settlement_facts_overdue") {
 		t.Fatalf("wait=%v log=%s", wait, f.logs.String())
 	}
 }
@@ -204,7 +204,7 @@ func TestAnOverdueRefundSettlementMarkedByAnotherRunIsNotAlertedAgain(t *testing
 	wait, err := f.module.RefundSettlementWait(context.Background(), id)
 
 	must(t, err)
-	if wait != time.Hour || strings.Contains(f.logs.String(), "超過 24 小時仍讀不到入帳金額") {
+	if wait != time.Hour || strings.Contains(f.logs.String(), "payment.refund_amount_overdue") {
 		t.Fatalf("wait=%v log=%s", wait, f.logs.String())
 	}
 }

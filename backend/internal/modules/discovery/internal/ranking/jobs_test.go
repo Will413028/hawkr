@@ -1,13 +1,14 @@
 package ranking
 
 import (
+	"log/slog"
 	"reflect"
 	"testing"
 	"time"
 )
 
 func TestPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{}).PeriodicJobs()
+	periodicJobs := New(Deps{Logger: slog.New(slog.DiscardHandler)}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}

@@ -22,7 +22,7 @@ func readOnboarding(ctx context.Context, log *slog.Logger, store model.Store, ky
 	app, found, err := kyc(ctx)
 	switch {
 	case err != nil:
-		log.WarnContext(ctx, "httpapi/seller：開通任務讀不到 KYC 申請，平台審核標為未知", "store_id", store.StoreID, "error", err)
+		log.WarnContext(ctx, "seller.onboarding_kyc_unavailable", "store_id", store.StoreID, "error", err)
 		in.KYC = model.OnboardingKYCRead{Err: err}
 	default:
 		in.KYC = model.OnboardingKYCRead{Found: found, Status: app.Status}
@@ -33,7 +33,7 @@ func readOnboarding(ctx context.Context, log *slog.Logger, store model.Store, ky
 
 func readShippingFee(ctx context.Context, log *slog.Logger, storeID int64, configured bool, err error) model.OnboardingShippingFeeRead {
 	if err != nil {
-		log.WarnContext(ctx, "httpapi/seller：開通任務讀不到運費設定，運費設定標為未知", "store_id", storeID, "error", err)
+		log.WarnContext(ctx, "seller.onboarding_shipping_unavailable", "store_id", storeID, "error", err)
 	}
 	return model.OnboardingShippingFeeRead{Configured: configured, Err: err}
 }
@@ -44,7 +44,7 @@ func readPaymentAccount(ctx context.Context, log *slog.Logger, storeID int64, pa
 	}
 	acct, err := payments.Account(ctx, storeID)
 	if err != nil && apperr.KindOf(err) != apperr.KindNotFound {
-		log.WarnContext(ctx, "httpapi/seller：開通任務讀不到收款帳戶，收款帳戶標為未知", "store_id", storeID, "error", err)
+		log.WarnContext(ctx, "seller.onboarding_payment_account_unavailable", "store_id", storeID, "error", err)
 		return model.OnboardingPaymentRead{Err: err}
 	}
 	configured := payments.Configured()

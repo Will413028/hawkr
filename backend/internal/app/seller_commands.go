@@ -43,7 +43,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error, openStore 
 		}
 	}
 	dbc := dbConfig(e)
-	log := newLogger()
+	log := newLogger("dev-seed")
 	kycMAC := readKYCHashKeys(e)
 	paymentProvider := readPayment(e, log)
 	registry := readGCIS(e)
@@ -55,7 +55,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error, openStore 
 	if err != nil {
 		return nil, err
 	}
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, log)
 	if err != nil {
 		d.Close()
 		return nil, err
@@ -75,7 +75,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error, openStore 
 	subscribeCatalogShippingProfiles(bus, core.Catalog)
 	subscribeShippingStoreOpened(bus, core.Shipping)
 	subscribeSellerPayout(bus, core.Seller)
-	subscribeAppealHolds(bus, moderation.NewAppealHolds(moderation.AppealHoldDeps{Preservation: assembly.NewPreservation(d, time.Now), DB: d, Seller: core.Seller, Now: time.Now}))
+	subscribeAppealHolds(bus, moderation.NewAppealHolds(moderation.AppealHoldDeps{Logger: log, Preservation: assembly.NewPreservation(d, time.Now), DB: d, Seller: core.Seller, Now: time.Now}))
 	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Shipping: core.Shipping, Logger: log, Resources: resources}, nil
 }
 

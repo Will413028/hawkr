@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -301,3 +302,5 @@ type Order struct {
 
 	Description string
 }
+
+func (Snapshot) LogValue() slog.Value { return slog.StringValue("***") }

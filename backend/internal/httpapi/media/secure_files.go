@@ -14,10 +14,12 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const (
@@ -45,9 +47,7 @@ type SecureUploads struct {
 }
 
 func NewSecureUploads(m SecureFiles, caller rpc.Caller, log *slog.Logger) *SecureUploads {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("media.NewSecureUploads", map[string]bool{"Logger": log == nil})
 	return &SecureUploads{m: m, caller: caller, log: log, readTimeout: ChunkReadTimeout}
 }
 
@@ -75,7 +75,7 @@ func (h *SecureUploads) uploader(w http.ResponseWriter, r *http.Request) (media.
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return media.Uploader{}, false
 	case err != nil:
-		h.log.ErrorContext(r.Context(), "media：解析檔案路由的呼叫者失敗", "error", err)
+		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return media.Uploader{}, false
 	}
@@ -102,7 +102,7 @@ func (h *SecureUploads) chunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(h.readTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		h.log.WarnContext(r.Context(), "media：設定段 body 的讀取時限失敗", "error", err)
+		h.log.WarnContext(r.Context(), "media.read_deadline_unset", "error", err)
 	}
 	body := &originReader{r: http.MaxBytesReader(w, r.Body, media.SecureChunkSize)}
 	if _, err := h.m.PutSecureChunk(r.Context(), u, r.PathValue("token"), index, body, r.ContentLength); err != nil {
@@ -132,13 +132,12 @@ func (h *SecureUploads) preview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", safeContentType(http.DetectContentType(head)))
 	w.Header().Set("Content-Disposition", "inline")
 	w.WriteHeader(http.StatusOK)
-	if _, err := io.Copy(w, br); err != nil {
-		h.log.WarnContext(r.Context(), "media：送出機敏暫存預覽中斷", "error", err)
-		panic(http.ErrAbortHandler)
-	}
+	filebody.Send(w, r, h.log, br)
 }
 
 func (h *SecureUploads) failure(w http.ResponseWriter, r *http.Request, err error) {
+	rec := rpc.RecordFrom(r.Context())
+	rec.Fail(err)
 	var tooLarge *http.MaxBytesError
 	var ae *apperr.Error
 	switch {
@@ -152,7 +151,6 @@ func (h *SecureUploads) failure(w http.ResponseWriter, r *http.Request, err erro
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	case errors.Is(err, media.ErrNoKeyring):
-		h.log.ErrorContext(r.Context(), "media：機敏上傳需要 KEK 但模組沒有設定", "error", err)
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	case errors.Is(err, media.ErrNotSecure):
@@ -168,7 +166,7 @@ func (h *SecureUploads) failure(w http.ResponseWriter, r *http.Request, err erro
 		return
 	}
 	if db.IsTimeLimit(err) {
-		h.log.WarnContext(r.Context(), "media：機敏上傳被資料庫時限中止", "error", err)
+		rec.FailDBTimeLimit(err)
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
@@ -187,14 +185,12 @@ func (h *SecureUploads) failure(w http.ResponseWriter, r *http.Request, err erro
 	case apperr.KindUnavailable:
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindFailedPrecondition:
-		h.log.ErrorContext(r.Context(), "media：機敏上傳端點失敗", "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	default:
 		if errors.Is(err, context.Canceled) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		h.log.ErrorContext(r.Context(), "media：機敏上傳端點失敗", "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }

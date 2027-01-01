@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func msgPayload(c uuid.UUID, b, s, q int64) string { return Message(c, b, s, q).
 func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
-	h := newTestHub(t, r, Config{})
+	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	c := uuid.NewV7()
 	r.add(c, 1, model.PartyStore)
 	r.add(c, 2, model.PartyStore)
@@ -48,7 +49,7 @@ func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 func TestUnreadIsComputedOncePerRound(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
-	h := newTestHub(t, r, Config{})
+	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	c := uuid.NewV7()
 	sub, err := h.Subscribe(t.Context(), buyerParty(5), map[uuid.UUID]int64{c: 0})
 	if err != nil {
@@ -76,7 +77,7 @@ func TestUnreadIsComputedOncePerRound(t *testing.T) {
 func TestOwnMessagesDoNotTriggerUnread(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
-	h := newTestHub(t, r, Config{})
+	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	c := uuid.NewV7()
 	sub, _ := h.Subscribe(t.Context(), buyerParty(5), map[uuid.UUID]int64{c: 0})
 	drain(t, sub)
@@ -92,7 +93,7 @@ func TestOwnMessagesDoNotTriggerUnread(t *testing.T) {
 func TestPartyKeyIncludesKind(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
-	h := newTestHub(t, r, Config{})
+	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	buyer5, err := h.Subscribe(t.Context(), buyerParty(5), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +117,7 @@ func TestPartyKeyIncludesKind(t *testing.T) {
 func TestPendingIsBoundedAndOverflowRequestsResync(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
-	h := newTestHub(t, r, Config{MaxPending: 3})
+	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler), MaxPending: 3})
 	sub, err := h.Subscribe(t.Context(), buyerParty(5), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +143,7 @@ func TestPendingIsBoundedAndOverflowRequestsResync(t *testing.T) {
 
 func TestMarkNeverBlocksOnAStalledConsumer(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, newFakeReader(), Config{MaxPending: 50})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler), MaxPending: 50})
 	if _, err := h.Subscribe(t.Context(), buyerParty(5), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +160,7 @@ func TestMarkNeverBlocksOnAStalledConsumer(t *testing.T) {
 func TestEpochReadsFromCursorsAndResyncsDeliveredAndActiveUnknownConversations(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
-	h := newTestHub(t, r, Config{})
+	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	known, active, quiet := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	r.add(known, 1, model.PartyStore)
 	sub, err := h.Subscribe(t.Context(), buyerParty(5), map[uuid.UUID]int64{known: 1})
@@ -192,7 +193,7 @@ func TestEpochReadsFromCursorsAndResyncsDeliveredAndActiveUnknownConversations(t
 func TestForeignCursorsAreSilentlyIgnored(t *testing.T) {
 	t.Parallel()
 	r := newFakeReader()
-	h := newTestHub(t, r, Config{})
+	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	foreign := uuid.NewV7()
 	r.owner[foreign] = partyKey{model.PartyBuyer, 99}
 	r.add(foreign, 1, model.PartyStore)
@@ -214,7 +215,7 @@ func TestForeignCursorsAreSilentlyIgnored(t *testing.T) {
 
 func TestCursorsOverTheLimitAreRejected(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, newFakeReader(), Config{MaxCursors: 2})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler), MaxCursors: 2})
 	cur := map[uuid.UUID]int64{uuid.NewV7(): 0, uuid.NewV7(): 0, uuid.NewV7(): 0}
 	if _, err := h.Subscribe(t.Context(), buyerParty(5), cur); err == nil {
 		t.Fatal("游標超過上限要拒絕")
@@ -223,7 +224,7 @@ func TestCursorsOverTheLimitAreRejected(t *testing.T) {
 
 func TestCloseIsIdempotentAndEndsNext(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, newFakeReader(), Config{})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
 	sub, _ := h.Subscribe(t.Context(), buyerParty(5), nil)
 	sub.Close()
 	sub.Close()
@@ -237,7 +238,7 @@ func TestCloseIsIdempotentAndEndsNext(t *testing.T) {
 
 func TestShutdownEndsEverySubscription(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, newFakeReader(), Config{})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
 	a, _ := h.Subscribe(t.Context(), buyerParty(5), nil)
 	b, _ := h.Subscribe(t.Context(), storeParty(5), nil)
 	h.shutdown()
@@ -254,7 +255,7 @@ func TestShutdownEndsEverySubscription(t *testing.T) {
 
 func TestRevalidateRejectsAnotherParty(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, newFakeReader(), Config{})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
 	sub, _ := h.Subscribe(t.Context(), buyerParty(5), nil)
 	if err := sub.Revalidate(t.Context(), buyerParty(6)); err == nil {
 		t.Fatal("換成別的身分要拒絕")
@@ -266,7 +267,7 @@ func TestRevalidateRejectsAnotherParty(t *testing.T) {
 
 func TestRevalidateReplacesThePartySnapshotAndEndsOnLostEligibility(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, newFakeReader(), Config{})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
 	old := storeParty(5)
 	sub, err := h.Subscribe(t.Context(), old, nil)
 	if err != nil {
@@ -306,6 +307,7 @@ func TestBeatExtendsEveryStreamWithItsIdentity(t *testing.T) {
 	tick := make(chan time.Time)
 	streams := &fakeStreams{now: fakeDatabaseStart}
 	h := newTestHubStreams(t, newFakeReader(), streams, Config{
+		Logger:    slog.New(slog.DiscardHandler),
 		NewTicker: func(time.Duration) (<-chan time.Time, func()) { return tick, func() {} },
 	})
 	a, err := h.Subscribe(ctx, buyerParty(5), nil)
@@ -344,7 +346,7 @@ func TestBeatExtendsEveryStreamWithItsIdentity(t *testing.T) {
 
 func TestSubscribeWithConcurrentlyCancelledContextHasNoRace(t *testing.T) {
 	t.Parallel()
-	h := newTestHub(t, newFakeReader(), Config{})
+	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
 	for range 200 {
 		ctx, cancel := context.WithCancel(t.Context())
 		go cancel()

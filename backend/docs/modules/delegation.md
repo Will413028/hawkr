@@ -75,7 +75,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 ## 5. 店家狀態
 
 - 店家狀態由模組直接呼叫 seller 的公開 API 讀取（`Deps.Seller`，根套件的 `storeStateOf`）。`Deps.Seller` 必填，nil 時建構就 panic。
-- 只讀店家的場合（運維子命令 `admin-role` 與 characterization 測試）傳 `seller.NewReader(db, now)`，只要資料庫；`serve` 傳 seller 模組。
+- 只讀店家的場合（運維子命令 `admin-role` 與 characterization 測試）傳 `seller.NewReader(db, now, log)`，只要資料庫；`serve` 傳 seller 模組。
 - 只有店家不存在是 `DenialStoreNotDelegable`。已關閉的店家存在，狀態是 `Found` 加 `Closed`，拒絕是 `DenialStoreClosed`。
 - 可營運與原因來自 seller 的 `StoreActionDelegate`（`Store.ActionUnavailableReasons`，由 `CapStorefrontWrite` 缺的條件對應：已關閉、關閉中、停權）。關閉中與停權是 `DenialStoreNotOperable`。
 - preflight 的標籤與 `StartDelegation` 被拒時的錯誤是 seller 給的句子（`seller.StoreActionUnavailableText`）；delegation 不自己寫這些句子，不可營運而沒有句子是內部錯誤。

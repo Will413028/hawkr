@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"sync"
 	"testing"
@@ -165,11 +164,11 @@ func newHandlerWithRatings(t *testing.T, r Ranking, c Cards, f FollowerCounts, r
 	if err != nil {
 		t.Fatal(err)
 	}
-	stats, err := httpseller.NewStatsSource(f, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	stats, err := httpseller.NewStatsSource(f, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewPublic(r, &fakeHome{}, emptyCatalogProducts{}, c, f, stats, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h, err := NewPublic(r, &fakeHome{}, emptyCatalogProducts{}, c, f, stats, images, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +315,7 @@ func TestNoQualifiedStoresIsAnEmptyList(t *testing.T) {
 }
 
 func TestNewPublicRejectsANilStatsSource(t *testing.T) {
-	if _, err := NewPublic(nil, nil, nil, nil, nil, nil, rpc.Images{}, nil); err == nil {
+	if _, err := NewPublic(nil, nil, nil, nil, nil, nil, rpc.Images{}, slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("NewPublic 收下了 nil 的 StatsSource")
 	}
 }
@@ -445,7 +444,7 @@ func homeHandler(t *testing.T, module *fakeCatalogModule, blocks []discovery.Hom
 	if len(cardSource) > 0 {
 		cards = cardSource[0]
 	}
-	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -458,7 +457,7 @@ func homeHandler(t *testing.T, module *fakeCatalogModule, blocks []discovery.Hom
 		t.Fatal(err)
 	}
 	home := &fakeHome{layout: discovery.HomeLayout{Version: 1, Blocks: blocks}}
-	h, err := NewPublic(nil, home, catalogPublic, cards, followers, stats, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h, err := NewPublic(nil, home, catalogPublic, cards, followers, stats, images, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

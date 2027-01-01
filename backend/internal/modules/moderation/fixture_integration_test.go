@@ -8,7 +8,6 @@ import (
 	"fmt"
 	stdimage "image"
 	"image/png"
-	"io"
 	"log/slog"
 	"sync"
 	"testing"
@@ -104,8 +103,8 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{db: d, now: time.Date(2026, 11, 2, 4, 0, 0, 0, time.UTC)}
 	bus := events.NewBus()
 	f.bus = bus
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	jc := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d))
+	log := slog.New(slog.DiscardHandler)
+	jc := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler)))
 	f.objects = sellerfixture.NewMemoryStore()
 	f.media = mustV[*sellerfixture.Media](t)(sellerfixture.NewMedia(d, jc, f.objects, f.clock, log))
 	f.identity = sellerfixture.NewIdentity(d, bus, jc, f.clock, log)

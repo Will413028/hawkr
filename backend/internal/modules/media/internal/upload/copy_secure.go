@@ -216,7 +216,7 @@ func (s *Service) copyOne(ctx context.Context, r store.MediaAssetCopyRequest) er
 		s.deleteCopyObjects(ctx, keys)
 	}
 	if err == nil && abandoned {
-		s.d.Logger.WarnContext(ctx, "media：放棄複製請求", "asset_id", r.AssetID, "source_asset_id", r.SourceAssetID, "reason", "副本資產已在刪除")
+		s.d.Logger.WarnContext(ctx, "media.copy_abandoned", "asset_id", r.AssetID, "source_asset_id", r.SourceAssetID, "reason", "副本資產已在刪除")
 	}
 	return err
 }
@@ -241,10 +241,10 @@ func (s *Service) recordOrphanObjects(ctx context.Context, keys []string, cause 
 	ctx = context.WithoutCancel(ctx)
 	for _, key := range keys {
 		if err := s.q(ctx).InsertOrphanObject(ctx, store.InsertOrphanObjectParams{ObjectKey: key, Now: s.d.Now()}); err != nil {
-			s.d.Logger.ErrorContext(ctx, "media：提交結果不明的副本段沒能記入待刪清單，物件可能遺留", "key", key, "error", cause, "record_error", err)
+			s.d.Logger.ErrorContext(ctx, "media.copy_segment_untracked", "object_key", key, "error", cause, "record_error", err)
 			continue
 		}
-		s.d.Logger.WarnContext(ctx, "media：提交結果不明，副本段記入待刪清單，回收 job 會先確認沒有被引用才刪", "key", key, "error", cause)
+		s.d.Logger.WarnContext(ctx, "media.copy_commit_unknown", "object_key", key, "error", cause)
 	}
 }
 
@@ -257,10 +257,10 @@ func (s *Service) deleteCopyObjects(ctx context.Context, keys []string) {
 			continue
 		}
 		if recordErr := s.q(ctx).InsertOrphanObject(ctx, store.InsertOrphanObjectParams{ObjectKey: key, Now: s.d.Now()}); recordErr != nil {
-			s.d.Logger.ErrorContext(ctx, "media：刪除沒記錄的副本段失敗，也沒能記入待刪清單，物件會遺留", "key", key, "error", err, "record_error", recordErr)
+			s.d.Logger.ErrorContext(ctx, "media.copy_segment_orphaned", "object_key", key, "error", err, "record_error", recordErr)
 			continue
 		}
-		s.d.Logger.WarnContext(ctx, "media：刪除沒記錄的副本段失敗，已記入待刪清單由回收 job 重試", "key", key, "error", err)
+		s.d.Logger.WarnContext(ctx, "media.copy_segment_delete_deferred", "object_key", key, "error", err)
 	}
 }
 
@@ -282,7 +282,7 @@ func (s *Service) failCopy(ctx context.Context, r store.MediaAssetCopyRequest, r
 	if err != nil {
 		return err
 	}
-	s.d.Logger.WarnContext(ctx, "media：放棄複製請求", "asset_id", r.AssetID, "source_asset_id", r.SourceAssetID, "reason", reason)
+	s.d.Logger.WarnContext(ctx, "media.copy_abandoned", "asset_id", r.AssetID, "source_asset_id", r.SourceAssetID, "reason", reason)
 	return nil
 }
 

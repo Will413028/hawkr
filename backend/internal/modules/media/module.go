@@ -169,9 +169,7 @@ func New(d Deps) *Module {
 }
 
 func newModule(d Deps, process upload.ProcessFunc) *Module {
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("media.newModule", map[string]bool{"Logger": d.Logger == nil})
 	var queue jobs.Enqueuer
 	if d.Jobs != nil {
 		queue = d.Jobs

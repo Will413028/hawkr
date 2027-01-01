@@ -3,7 +3,6 @@ package workqueue_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -118,7 +117,7 @@ func newQueue(s *fakeStore, tx workqueue.Tx) *workqueue.Queue[string] {
 func newQueueWith(s *fakeStore, tx workqueue.Tx, c workqueue.Config, now func() time.Time) *workqueue.Queue[string] {
 	return workqueue.New(c, workqueue.Deps[string]{
 		Store: s, Tx: tx, Now: now, NewID: uuid.NewV7,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	})
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -81,9 +82,7 @@ func New(d Deps) *Service {
 	case d.Now == nil:
 		panic("ordering/purge: missing Now")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("purge.New", map[string]bool{"Logger": d.Logger == nil})
 	if d.BatchSize <= 0 {
 		d.BatchSize = batchSize
 	}
@@ -144,7 +143,7 @@ func (s *Service) PurgePage(ctx context.Context, buyerID int64, after uuid.UUID)
 	}
 	for _, o := range due {
 		if err := s.clear(ctx, o); err != nil {
-			s.d.Logger.ErrorContext(ctx, "ordering.purge_failed", "order_no", o.OrderNo, "error", err)
+			s.d.Logger.WarnContext(ctx, "ordering.purge_failed", "order_no", o.OrderNo, "error", err)
 			errs = append(errs, fmt.Errorf("order %s: %w", o.OrderNo, err))
 		}
 	}

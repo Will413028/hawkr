@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -54,9 +55,7 @@ func New(d Deps) *Service {
 	if model.PresignTTL > model.UploadTTL {
 		panic("media/upload：預簽網址的有效期不得超過暫存 TTL")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("upload.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{
 		d:           d,
 		secureSlots: make(chan struct{}, model.SecureUploadConcurrency),

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -96,7 +97,7 @@ func newTestClient(t *testing.T, s *stub, mutate ...func(*Config)) *Client {
 	s.t = t
 	srv := httptest.NewServer(s)
 	t.Cleanup(srv.Close)
-	cfg := Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace, Wait: func(context.Context, time.Duration) error { return nil }}
+	cfg := Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace, Wait: func(context.Context, time.Duration) error { return nil }, Logger: slog.New(slog.DiscardHandler)}
 	for _, m := range mutate {
 		m(&cfg)
 	}
@@ -504,7 +505,7 @@ func TestConnectionFailureIsNotRetriedAndIsNotAnAPIError(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	c, err := New(Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace})
+	c, err := New(Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +544,7 @@ func TestEveryCallRunsUnderTheConfiguredDeadline(t *testing.T) {
 		}
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
-	c, err := New(Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace, Timeout: 20 * time.Millisecond})
+	c, err := New(Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace, Timeout: 20 * time.Millisecond, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,16 +560,17 @@ func TestEveryCallRunsUnderTheConfiguredDeadline(t *testing.T) {
 
 func TestNewRejectsMissingSecretsAndBadBaseURL(t *testing.T) {
 	for name, cfg := range map[string]Config{
-		"沒有金鑰":       {WebhookSecret: "w"},
-		"沒有 webhook": {SecretKey: "k"},
-		"網址不合":       {SecretKey: "k", WebhookSecret: "w", BaseURL: "api.stripe.com"},
-		"密鑰前面有空白":    {SecretKey: "k", WebhookSecret: " w"},
-		"密鑰後面有換行":    {SecretKey: "k", WebhookSecret: "w\n"},
-		"沒有命名空間":     {SecretKey: "k", WebhookSecret: "w"},
+		"沒有金鑰":       {Logger: slog.New(slog.DiscardHandler), WebhookSecret: "w"},
+		"沒有 webhook": {Logger: slog.New(slog.DiscardHandler), SecretKey: "k"},
+		"網址不合":       {Logger: slog.New(slog.DiscardHandler), SecretKey: "k", WebhookSecret: "w", BaseURL: "api.stripe.com"},
+		"密鑰前面有空白":    {Logger: slog.New(slog.DiscardHandler), SecretKey: "k", WebhookSecret: " w"},
+		"密鑰後面有換行":    {Logger: slog.New(slog.DiscardHandler), SecretKey: "k", WebhookSecret: "w\n"},
+		"沒有命名空間":     {Logger: slog.New(slog.DiscardHandler), SecretKey: "k", WebhookSecret: "w"},
 	} {
 		if cfg.AccountNamespace == "" && name != "沒有命名空間" {
 			cfg.AccountNamespace = testNamespace
 		}
+		cfg.Logger = slog.New(slog.DiscardHandler)
 		if _, err := New(cfg); err == nil {
 			t.Errorf("%s：通過了", name)
 		}

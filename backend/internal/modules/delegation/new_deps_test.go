@@ -1,6 +1,7 @@
 package delegation
 
 import (
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -16,7 +17,7 @@ import (
 
 func TestNewFailsAtConstructionWithoutEventsOrIDs(t *testing.T) {
 	full := func() Deps {
-		return Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now}
+		return Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now}
 	}
 	for name, mutate := range map[string]func(*Deps){
 		"Preservation": func(d *Deps) { d.Preservation = nil },
@@ -40,7 +41,7 @@ func TestNewFailsAtConstructionWithoutEventsOrIDs(t *testing.T) {
 }
 
 func TestADelegatedScheduleWithoutBackgroundJobsFails(t *testing.T) {
-	p := portsOf(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now})
+	p := portsOf(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Seller: &seller.Reader{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Now: time.Now})
 	p.Jobs = nil
 	m := newModule(p)
 	err := m.OnPostScheduled(t.Context(), social.PostScheduled{ScheduledBy: social.ScheduledBy{Kind: social.ScheduleByDelegation}})

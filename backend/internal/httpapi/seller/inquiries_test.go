@@ -1,6 +1,7 @@
 package seller
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -84,7 +85,7 @@ func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 	m := &kycModule{inquiry: v, inquiryPage: moderation.SellerInquiryPage{
 		Items: []moderation.SellerInquiry{v}, Next: &moderation.InquiryCursor{CreatedAt: v.CreatedAt, ID: v.ID}, PendingReplyCount: 3,
 	}}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
 	list, err := h.ListMyInquiries(declared(ctx, "ListMyInquiries"), connect.NewRequest(&pb.ListMyInquiriesRequest{PageSize: 5, State: pb.InquiryState_INQUIRY_STATE_OPEN}))
 	if err != nil || len(list.Msg.GetInquiries()) != 1 || list.Msg.GetPendingReplyCount() != 3 || m.inquiryListIn.AccountID != 7 || m.inquiryListIn.PageSize != 5 ||
@@ -116,7 +117,7 @@ func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 
 func TestInquiryMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 	m := &kycModule{inquiry: sellerInquiryFixture()}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
 	if _, err := h.GetMyInquiry(declared(ctx, "GetMyInquiry"), connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)

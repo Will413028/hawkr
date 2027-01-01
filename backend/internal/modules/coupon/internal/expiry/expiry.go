@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const LeadTime = 24 * time.Hour
@@ -41,9 +42,7 @@ func New(d Deps) *Service {
 	if d.BatchSize <= 0 {
 		d.BatchSize = DefaultBatchSize
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("expiry.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d}
 }
 
@@ -67,7 +66,7 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 				}
 				_, one, err := s.process(ctx, now, uuid.Nil(), &id, 1)
 				if err != nil {
-					s.d.Logger.ErrorContext(ctx, "coupon：到期提醒單張券失敗，下一輪重試", "voucher_id", id, "error", err)
+					s.d.Logger.WarnContext(ctx, "coupon.expiry_reminder_failed", "voucher_id", id, "error", err)
 					failures = append(failures, fmt.Errorf("voucher %s：%w", id, err))
 					continue
 				}

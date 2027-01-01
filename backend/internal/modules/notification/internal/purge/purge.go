@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -47,6 +48,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
+	required.Deps("purge.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d, gate: retention.NewStoreGate(d.Preservation, d.StoreAccounts)}
 }
 
@@ -168,7 +170,7 @@ func (w *sweepWorker) Work(ctx context.Context, _ *river.Job[SweepArgs]) error {
 	if err != nil {
 		return err
 	}
-	w.svc.log().InfoContext(ctx, "通知保留期清除完成", "deliveries", swept.Deliveries, "intents", swept.Intents, "inbox_items", swept.InboxItems)
+	w.svc.d.Logger.InfoContext(ctx, "notification.retention_purged", "deliveries", swept.Deliveries, "intents", swept.Intents, "inbox_items", swept.InboxItems)
 	return nil
 }
 
@@ -192,13 +194,6 @@ func PeriodicJobs() []*river.PeriodicJob {
 			&river.PeriodicJobOpts{ID: "notification.departed_sweep", RunOnStart: true},
 		),
 	}
-}
-
-func (s *Service) log() *slog.Logger {
-	if s.d.Logger != nil {
-		return s.d.Logger
-	}
-	return slog.Default()
 }
 
 func AddWorkers(workers *river.Workers, s *Service) {

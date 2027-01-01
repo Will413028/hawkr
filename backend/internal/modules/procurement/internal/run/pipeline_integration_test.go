@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -94,7 +95,7 @@ func TestNonTurnFailureDoesNotRefundAndTurnFailureRefundsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeTurn: failingExecutor{}, run.RunTypeCandidateSearch: failingExecutor{}}}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeTurn: failingExecutor{}, run.RunTypeCandidateSearch: failingExecutor{}}}
 	if err := disp.Run(ctx, run.RunArgs{RunID: search}); err != nil {
 		t.Fatal(err)
 	}
@@ -489,7 +490,7 @@ func TestAnswerRunCommitRollsBackWhenResolvingTheInterruptFails(t *testing.T) {
 func TestAnswerRunThatFailsOrIsCancelledLeavesTheInterruptPendingAndTheBuyerCanAnswerAgain(t *testing.T) {
 	for name, end := range map[string]func(ctx context.Context, t *testing.T, d *db.DB, answer uuid.UUID){
 		"executor 失敗": func(ctx context.Context, t *testing.T, d *db.DB, answer uuid.UUID) {
-			disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeResume: failingExecutor{}}}
+			disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeResume: failingExecutor{}}}
 			if err := disp.Run(ctx, run.RunArgs{RunID: answer}); err != nil {
 				t.Fatal(err)
 			}

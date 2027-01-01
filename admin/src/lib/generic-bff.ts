@@ -14,6 +14,7 @@ const GENERIC_BFF_FORWARDED_HEADERS = new Set([
 	"sentry-trace",
 	"traceparent",
 	"tracestate",
+	"x-hawkr-client",
 ]);
 
 export function isAllowedGenericBffRequestHeader(name: string): boolean {

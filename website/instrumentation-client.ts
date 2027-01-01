@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { APP_VERSION } from "@/lib/config/app-version";
 import { beginRouterTransitionPending } from "@/lib/loading/nav-pending";
 import { armNavigationWatchdog } from "@/lib/loading/navigation-watchdog";
 import { STALE_CHUNK_RELOAD_MARKER_KEY } from "@/lib/loading/stale-chunk-reload";
@@ -29,6 +30,7 @@ const isProdFlavor =
 if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
 	Sentry.init({
 		dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+		release: APP_VERSION,
 		enabled: process.env.NODE_ENV !== "development",
 		environment:
 			process.env.NEXT_PUBLIC_APP_ENV ??

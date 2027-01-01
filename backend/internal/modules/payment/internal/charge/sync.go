@@ -71,13 +71,13 @@ func (s *Service) syncAttempt(ctx context.Context, p Provider, paymentID uuid.UU
 		return err
 	})
 	if errors.Is(err, ErrAnomaly) {
-		s.d.Logger.ErrorContext(ctx, "payment：同步讀到與付款列不一致的快照，不寫入", "payment_id", paymentID.String(), "external_payment_id", external, "err", err)
+		s.d.Logger.ErrorContext(ctx, "payment.sync_snapshot_inconsistent", "payment_id", paymentID.String(), "external_payment_id", external, "error", err)
 		if merr := s.markEventsProcessed(ctx, p.Name(), external, startedAt); merr != nil {
 			return false, errors.Join(err, merr)
 		}
 	}
 	if errors.Is(err, errIncompleteSuccess) {
-		s.d.Logger.WarnContext(ctx, "payment：入帳的快照還沒有 charge 或入帳時間，稍後重讀（事件保持未處理）", "payment_id", paymentID.String(), "external_payment_id", external)
+		s.d.Logger.WarnContext(ctx, "payment.sync_snapshot_incomplete", "payment_id", paymentID.String(), "external_payment_id", external)
 	}
 	return again, err
 }

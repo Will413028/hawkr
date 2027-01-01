@@ -20,7 +20,7 @@ type Providers struct {
 
 func NewProviders(t testing.TB, d *db.DB, now func() time.Time, logger *slog.Logger) Providers {
 	t.Helper()
-	queue, err := jobs.NewInsertOnly(d)
+	queue, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
