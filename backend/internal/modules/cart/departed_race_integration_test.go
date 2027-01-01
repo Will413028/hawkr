@@ -44,7 +44,7 @@ func TestACartWriteCommittedAfterTheBuyerClosedIsPurgedByTheSweep(t *testing.T) 
 			return err
 		},
 		"shipping": func(f *fixture, _ uuid.UUID) error {
-			_, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, "4", nil)
+			_, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(4), nil)
 			return err
 		},
 	} {
