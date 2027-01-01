@@ -1,0 +1,56 @@
+{
+  "AccountCreated": {
+    "filled": {
+      "AccountID": "0192a000-0000-7000-8000-000000000ffe",
+      "Name": "Name"
+    },
+    "zero": {
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "Name": ""
+    }
+  },
+  "AccountDeleted": {
+    "filled": {
+      "AccountID": "0192a000-0000-7000-8000-000000000ffe",
+      "DeletedAt": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "DeletedAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "AccountErasable": {
+    "filled": {
+      "AccountID": "0192a000-0000-7000-8000-000000000ffe",
+      "ErasableAt": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "ErasableAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "AccountSuspended": {
+    "filled": {
+      "AccountID": "0192a000-0000-7000-8000-000000000ffe",
+      "SuspensionID": "0192a000-0000-7000-8000-000000000ffd",
+      "SuspendedAt": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "SuspensionID": "00000000-0000-0000-0000-000000000000",
+      "SuspendedAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "AdminRoleRevoked": {
+    "filled": {
+      "AdminID": "0192a000-0000-7000-8000-000000000ffe",
+      "Role": "Role",
+      "RevokedAt": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "AdminID": "00000000-0000-0000-0000-000000000000",
+      "Role": "",
+      "RevokedAt": "0001-01-01T00:00:00Z"
+    }
+  }
+}

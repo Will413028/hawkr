@@ -1,0 +1,75 @@
+{
+  "CaseClosedEvent": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "CaseID": "0192a000-0000-7000-8000-000000000ffd",
+      "TargetKind": "TargetKind",
+      "Outcome": "Outcome",
+      "Categories": [
+        "Categories",
+        "Categories"
+      ]
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "CaseID": "00000000-0000-0000-0000-000000000000",
+      "TargetKind": "",
+      "Outcome": "",
+      "Categories": null
+    }
+  },
+  "ReportMarkedInsufficient": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ReportID": "0192a000-0000-7000-8000-000000000ffd",
+      "SubmissionSeq": 2,
+      "ReporterBuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "ReporterStoreID": "0192a000-0000-7000-8000-000000000ffb"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ReportID": "00000000-0000-0000-0000-000000000000",
+      "SubmissionSeq": 0,
+      "ReporterBuyerID": "00000000-0000-0000-0000-000000000000",
+      "ReporterStoreID": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "ReportReceived": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ReportID": "0192a000-0000-7000-8000-000000000ffd",
+      "SubmissionSeq": 2,
+      "CaseID": "0192a000-0000-7000-8000-000000000ffc",
+      "Target": {
+        "Kind": "Kind",
+        "ContentID": "0192a000-0000-7000-8000-000000000ffb",
+        "BuyerID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9"
+      },
+      "ReporterBuyerID": "0192a000-0000-7000-8000-000000000ff8",
+      "ReporterStoreID": "0192a000-0000-7000-8000-000000000ff7",
+      "Category": "Category"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ReportID": "00000000-0000-0000-0000-000000000000",
+      "SubmissionSeq": 0,
+      "CaseID": "00000000-0000-0000-0000-000000000000",
+      "Target": {
+        "Kind": "",
+        "ContentID": "00000000-0000-0000-0000-000000000000",
+        "BuyerID": "00000000-0000-0000-0000-000000000000",
+        "StoreID": "00000000-0000-0000-0000-000000000000"
+      },
+      "ReporterBuyerID": "00000000-0000-0000-0000-000000000000",
+      "ReporterStoreID": "00000000-0000-0000-0000-000000000000",
+      "Category": ""
+    }
+  }
+}

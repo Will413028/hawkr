@@ -1,0 +1,401 @@
+{
+  "ProductContentChanged": {
+    "filled": {
+      "ProductID": "0192a000-0000-7000-8000-000000000ffe"
+    },
+    "zero": {
+      "ProductID": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "ProductCreated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductDeleted": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductDraftRepeated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductDrafted": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductPublishRepeated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductPublished": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductStockAdjusted": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      },
+      "SkuID": "0192a000-0000-7000-8000-000000000ff7",
+      "QuantityBefore": 4,
+      "QuantityAfter": 5
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null,
+      "SkuID": "00000000-0000-0000-0000-000000000000",
+      "QuantityBefore": 0,
+      "QuantityAfter": 0
+    }
+  },
+  "ProductStockSet": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      },
+      "SkuID": "0192a000-0000-7000-8000-000000000ff7",
+      "QuantityBefore": 4,
+      "QuantityAfter": 5
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null,
+      "SkuID": "00000000-0000-0000-0000-000000000000",
+      "QuantityBefore": 0,
+      "QuantityAfter": 0
+    }
+  },
+  "ProductUnpublishRepeated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductUnpublished": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductUpdated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Title": "Title",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Title": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "ProductsUnpublished": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffd",
+      "Items": [
+        {
+          "ProductID": "0192a000-0000-7000-8000-000000000ffc",
+          "Title": "Title",
+          "VersionBefore": 2,
+          "VersionAfter": 3,
+          "Changed": true
+        },
+        {
+          "ProductID": "0192a000-0000-7000-8000-000000000ffb",
+          "Title": "Title",
+          "VersionBefore": 4,
+          "VersionAfter": 5,
+          "Changed": true
+        }
+      ],
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffa",
+        "AdminID": "0192a000-0000-7000-8000-000000000ff9",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff8",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff7",
+        "ResourceVersionBefore": 6,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Items": null,
+      "Actor": null
+    }
+  },
+  "RestockTargeted": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffd",
+      "ProductID": "0192a000-0000-7000-8000-000000000ffc",
+      "SKUID": "0192a000-0000-7000-8000-000000000ffb",
+      "ProductName": "ProductName",
+      "ImageKey": "ImageKey"
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "ProductID": "00000000-0000-0000-0000-000000000000",
+      "SKUID": "00000000-0000-0000-0000-000000000000",
+      "ProductName": "",
+      "ImageKey": ""
+    }
+  }
+}

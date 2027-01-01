@@ -1,0 +1,26 @@
+{
+  "ClearAcceptanceDataArgs": {
+    "filled": {
+      "acceptance_id": "0192a000-0000-7000-8000-000000000ffe"
+    },
+    "zero": {
+      "acceptance_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "EraseBuyerArgs": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "HideBuyerArgs": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000"
+    }
+  }
+}

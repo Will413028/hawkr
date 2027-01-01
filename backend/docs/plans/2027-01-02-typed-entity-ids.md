@@ -43,7 +43,7 @@
 - [ ] **5. `AdminID`、`AssetID`、`ProductID`、`OrderID`**（被擋於：4）：四種各自一個 commit；`AssetID` 連同 `internal/arch/deptypes.go` 的 `media.Published.Repoint` 例外。
 - [ ] **6. 其他跨模組的 ID**（被擋於：5）：對照表中出現在兩個以上模組的，例如貼文、留言、處分；依種類逐一換，含 `social` 的 go-jet 條件。
 - [ ] **7. 只在一個模組出現的 ID**（被擋於：6）：依模組平行派工。
-- [ ] **8. 收尾**（被擋於：7）：已換種類的名單涵蓋全部；開發規範與 `cmd/new-module` 樣板的 sqlc 設定改成現行寫法（`NewID func() uuid.UUID` 保留）；獨立設計審查；上層計畫標完成；刪除本計畫。
+- [ ] **8. 收尾**（被擋於：7）：已換種類的名單涵蓋全部；刪掉固定輸出測試與 `internal/platform/goldentest`（只為證明這次換型別不改輸出；上線前格式可以自由改）；開發規範與 `cmd/new-module` 樣板的 sqlc 設定改成現行寫法（`NewID func() uuid.UUID` 保留）；獨立設計審查；上層計畫標完成；刪除本計畫。
 
 ## 決定
 

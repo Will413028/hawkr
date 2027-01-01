@@ -1,0 +1,47 @@
+{
+  "ContentReassessArgs": {
+    "filled": {
+      "correction_id": "0192a000-0000-7000-8000-000000000ffe",
+      "content_kind": "ContentKind",
+      "content_id": "0192a000-0000-7000-8000-000000000ffd"
+    },
+    "zero": {
+      "correction_id": "00000000-0000-0000-0000-000000000000",
+      "content_kind": "",
+      "content_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "ContentRematchArgs": {
+    "filled": {
+      "correction_id": "0192a000-0000-7000-8000-000000000ffe",
+      "after_kind": "AfterKind",
+      "after_id": "0192a000-0000-7000-8000-000000000ffd"
+    },
+    "zero": {
+      "correction_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "RepostBackfillArgs": {
+    "filled": {
+      "measure_id": "0192a000-0000-7000-8000-000000000ffe",
+      "content_kind": "ContentKind",
+      "after": "0192a000-0000-7000-8000-000000000ffd"
+    },
+    "zero": {
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "content_kind": "",
+      "after": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "RepostScreenArgs": {
+    "filled": {
+      "content_kind": "ContentKind",
+      "content_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd"
+    },
+    "zero": {
+      "content_kind": "",
+      "content_id": "00000000-0000-0000-0000-000000000000"
+    }
+  }
+}

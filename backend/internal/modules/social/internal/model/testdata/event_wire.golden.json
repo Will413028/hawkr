@@ -1,0 +1,466 @@
+{
+  "CommentCreated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "CommentID": "0192a000-0000-7000-8000-000000000ffd",
+      "PostID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Actor": {
+        "Kind": "Kind",
+        "ID": "0192a000-0000-7000-8000-000000000ffa"
+      },
+      "Preview": "Preview"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "CommentID": "00000000-0000-0000-0000-000000000000",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Actor": {
+        "Kind": "",
+        "ID": "00000000-0000-0000-0000-000000000000"
+      },
+      "Preview": ""
+    }
+  },
+  "CommentLiked": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "CommentID": "0192a000-0000-7000-8000-000000000ffd",
+      "PostID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Actor": {
+        "Kind": "Kind",
+        "ID": "0192a000-0000-7000-8000-000000000ffa"
+      },
+      "Author": {
+        "Kind": "Kind",
+        "ID": "0192a000-0000-7000-8000-000000000ff9"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "CommentID": "00000000-0000-0000-0000-000000000000",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Actor": {
+        "Kind": "",
+        "ID": "00000000-0000-0000-0000-000000000000"
+      },
+      "Author": {
+        "Kind": "",
+        "ID": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  },
+  "CommentReplied": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "CommentID": "0192a000-0000-7000-8000-000000000ffd",
+      "PostID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "ParentID": "0192a000-0000-7000-8000-000000000ffa",
+      "ReplyToID": "0192a000-0000-7000-8000-000000000ff9",
+      "Actor": {
+        "Kind": "Kind",
+        "ID": "0192a000-0000-7000-8000-000000000ff8"
+      },
+      "ReplyToActor": {
+        "Kind": "Kind",
+        "ID": "0192a000-0000-7000-8000-000000000ff7"
+      },
+      "Preview": "Preview"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "CommentID": "00000000-0000-0000-0000-000000000000",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "ParentID": "00000000-0000-0000-0000-000000000000",
+      "ReplyToID": "00000000-0000-0000-0000-000000000000",
+      "Actor": {
+        "Kind": "",
+        "ID": "00000000-0000-0000-0000-000000000000"
+      },
+      "ReplyToActor": {
+        "Kind": "",
+        "ID": "00000000-0000-0000-0000-000000000000"
+      },
+      "Preview": ""
+    }
+  },
+  "PostContentChanged": {
+    "filled": {
+      "PostID": "0192a000-0000-7000-8000-000000000ffe"
+    },
+    "zero": {
+      "PostID": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "PostCreated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostDeleted": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostLiked": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffb"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "PostPublishRepeated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostPublished": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Origin": "Origin",
+      "ScheduleID": "0192a000-0000-7000-8000-000000000ffb",
+      "ScheduledBy": {
+        "Kind": "Kind",
+        "Ref": "Ref"
+      },
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffa",
+        "AdminID": "0192a000-0000-7000-8000-000000000ff9",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff8",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff7",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Origin": "",
+      "ScheduleID": "00000000-0000-0000-0000-000000000000",
+      "ScheduledBy": {
+        "Kind": "",
+        "Ref": ""
+      },
+      "Actor": null
+    }
+  },
+  "PostScheduleCanceled": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "ScheduleID": "0192a000-0000-7000-8000-000000000ffd",
+      "PostID": "0192a000-0000-7000-8000-000000000ffc",
+      "Reason": "Reason"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "ScheduleID": "00000000-0000-0000-0000-000000000000",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "Reason": ""
+    }
+  },
+  "PostScheduled": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      },
+      "ScheduleID": "0192a000-0000-7000-8000-000000000ff7",
+      "PublishAt": "2027-01-02T03:04:04.123456Z",
+      "ScheduledBy": {
+        "Kind": "Kind",
+        "Ref": "Ref"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null,
+      "ScheduleID": "00000000-0000-0000-0000-000000000000",
+      "PublishAt": "0001-01-01T00:00:00Z",
+      "ScheduledBy": {
+        "Kind": "",
+        "Ref": ""
+      }
+    }
+  },
+  "PostUnpublishRepeated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostUnpublished": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostUnscheduleRepeated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostUnscheduled": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostUpdated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "Preview": "Preview",
+      "Version": 2,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffb",
+        "AdminID": "0192a000-0000-7000-8000-000000000ffa",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff8",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Preview": "",
+      "Version": 0,
+      "Actor": null
+    }
+  },
+  "PostVisible": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PostID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PostID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000"
+    }
+  }
+}

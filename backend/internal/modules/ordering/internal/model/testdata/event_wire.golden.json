@@ -1,0 +1,418 @@
+{
+  "AfterSaleWithdrawn": {
+    "filled": {
+      "AfterSaleID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "Amount": 1,
+      "Reason": "Reason",
+      "DueAt": "2027-01-02T03:04:02.123456Z",
+      "At": "2027-01-02T03:04:03.123456Z",
+      "Auto": true,
+      "Type": "Type"
+    },
+    "zero": {
+      "AfterSaleID": "00000000-0000-0000-0000-000000000000",
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "Amount": 0,
+      "Reason": "",
+      "DueAt": null,
+      "At": "0001-01-01T00:00:00Z",
+      "Auto": false,
+      "Type": ""
+    }
+  },
+  "CheckoutPaid": {
+    "filled": {
+      "CheckoutID": "0192a000-0000-7000-8000-000000000ffe",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffd",
+      "Currency": "Currency",
+      "OrderIDs": [
+        "0192a000-0000-7000-8000-000000000ffc",
+        "0192a000-0000-7000-8000-000000000ffb"
+      ],
+      "OrderNos": [
+        "OrderNos",
+        "OrderNos"
+      ],
+      "PayableTotal": 1,
+      "PaidAt": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "CheckoutID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "OrderIDs": null,
+      "OrderNos": null,
+      "PayableTotal": 0,
+      "PaidAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "NotReceivedReportApproved": {
+    "filled": {
+      "AfterSaleID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "Amount": 1,
+      "Reason": "Reason",
+      "DueAt": "2027-01-02T03:04:02.123456Z",
+      "At": "2027-01-02T03:04:03.123456Z",
+      "Auto": true
+    },
+    "zero": {
+      "AfterSaleID": "00000000-0000-0000-0000-000000000000",
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "Amount": 0,
+      "Reason": "",
+      "DueAt": null,
+      "At": "0001-01-01T00:00:00Z",
+      "Auto": false
+    }
+  },
+  "NotReceivedReportRejected": {
+    "filled": {
+      "AfterSaleID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "Amount": 1,
+      "Reason": "Reason",
+      "DueAt": "2027-01-02T03:04:02.123456Z",
+      "At": "2027-01-02T03:04:03.123456Z",
+      "Auto": true
+    },
+    "zero": {
+      "AfterSaleID": "00000000-0000-0000-0000-000000000000",
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "Amount": 0,
+      "Reason": "",
+      "DueAt": null,
+      "At": "0001-01-01T00:00:00Z",
+      "Auto": false
+    }
+  },
+  "OrderCancelled": {
+    "filled": {
+      "OrderID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderNo": "OrderNo",
+      "CheckoutID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Role": "Role",
+      "ReasonCode": "ReasonCode",
+      "CancelledAt": "2027-01-02T03:04:01.123456Z",
+      "Paid": true,
+      "Remark": "Remark",
+      "Currency": "Currency",
+      "RefundAmount": 2,
+      "GroupOrderNos": [
+        "GroupOrderNos",
+        "GroupOrderNos"
+      ],
+      "SuspensionEventID": "0192a000-0000-7000-8000-000000000ffa",
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ff9",
+        "AdminID": "0192a000-0000-7000-8000-000000000ff8",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff7",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff6",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "CheckoutID": null,
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Role": "",
+      "ReasonCode": "",
+      "CancelledAt": "0001-01-01T00:00:00Z",
+      "Paid": false,
+      "Remark": "",
+      "Currency": "",
+      "RefundAmount": 0,
+      "GroupOrderNos": null,
+      "SuspensionEventID": null,
+      "Actor": null
+    }
+  },
+  "OrderCompleted": {
+    "filled": {
+      "OrderID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderNo": "OrderNo",
+      "CheckoutID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "PayableAmount": 1,
+      "CompletedAt": "2027-01-02T03:04:02.123456Z",
+      "FullyRefunded": true
+    },
+    "zero": {
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "CheckoutID": null,
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "PayableAmount": 0,
+      "CompletedAt": "0001-01-01T00:00:00Z",
+      "FullyRefunded": false
+    }
+  },
+  "OrderPaid": {
+    "filled": {
+      "OrderID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderNo": "OrderNo",
+      "CheckoutID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "PayableAmount": 1,
+      "PaidAt": "2027-01-02T03:04:02.123456Z",
+      "HandlingDueAt": "2027-01-02T03:04:03.123456Z"
+    },
+    "zero": {
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "CheckoutID": null,
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "PayableAmount": 0,
+      "PaidAt": "0001-01-01T00:00:00Z",
+      "HandlingDueAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderPersonalDataCleared": {
+    "filled": {
+      "OrderID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderNo": "OrderNo",
+      "QuoteAcceptanceID": "0192a000-0000-7000-8000-000000000ffd",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "QuoteAcceptanceID": null,
+      "OccurredAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderPlaced": {
+    "filled": {
+      "OrderID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderNo": "OrderNo",
+      "CheckoutID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Status": "Status",
+      "Currency": "Currency",
+      "PayableAmount": 1,
+      "PlacedAt": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "CheckoutID": null,
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Status": "",
+      "Currency": "",
+      "PayableAmount": 0,
+      "PlacedAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderShipped": {
+    "filled": {
+      "OrderID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderNo": "OrderNo",
+      "CheckoutID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Carrier": "Carrier",
+      "CarrierName": "CarrierName",
+      "TrackingNo": "TrackingNo",
+      "ShippedAt": "2027-01-02T03:04:01.123456Z",
+      "CompletionDueAt": "2027-01-02T03:04:02.123456Z",
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffa",
+        "AdminID": "0192a000-0000-7000-8000-000000000ff9",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff8",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff7",
+        "ResourceVersionBefore": 3,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "CheckoutID": null,
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Carrier": "",
+      "CarrierName": null,
+      "TrackingNo": "",
+      "ShippedAt": "0001-01-01T00:00:00Z",
+      "CompletionDueAt": "0001-01-01T00:00:00Z",
+      "Actor": null
+    }
+  },
+  "ReturnReceiptConfirmed": {
+    "filled": {
+      "AfterSaleID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "Amount": 1,
+      "Reason": "Reason",
+      "DueAt": "2027-01-02T03:04:02.123456Z",
+      "At": "2027-01-02T03:04:03.123456Z",
+      "Auto": true,
+      "ShippedBack": true
+    },
+    "zero": {
+      "AfterSaleID": "00000000-0000-0000-0000-000000000000",
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "Amount": 0,
+      "Reason": "",
+      "DueAt": null,
+      "At": "0001-01-01T00:00:00Z",
+      "Auto": false,
+      "ShippedBack": false
+    }
+  },
+  "ReturnRequestLapsed": {
+    "filled": {
+      "AfterSaleID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "Amount": 1,
+      "Reason": "Reason",
+      "DueAt": "2027-01-02T03:04:02.123456Z",
+      "At": "2027-01-02T03:04:03.123456Z",
+      "Auto": true
+    },
+    "zero": {
+      "AfterSaleID": "00000000-0000-0000-0000-000000000000",
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "Amount": 0,
+      "Reason": "",
+      "DueAt": null,
+      "At": "0001-01-01T00:00:00Z",
+      "Auto": false
+    }
+  },
+  "ReturnRequestRejected": {
+    "filled": {
+      "AfterSaleID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "Amount": 1,
+      "Reason": "Reason",
+      "DueAt": "2027-01-02T03:04:02.123456Z",
+      "At": "2027-01-02T03:04:03.123456Z",
+      "Auto": true
+    },
+    "zero": {
+      "AfterSaleID": "00000000-0000-0000-0000-000000000000",
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "Amount": 0,
+      "Reason": "",
+      "DueAt": null,
+      "At": "0001-01-01T00:00:00Z",
+      "Auto": false
+    }
+  },
+  "SellerOrdersChanged": {
+    "filled": {
+      "StoreID": "0192a000-0000-7000-8000-000000000ffe"
+    },
+    "zero": {
+      "StoreID": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "SellerRefundIssued": {
+    "filled": {
+      "AfterSaleID": "0192a000-0000-7000-8000-000000000ffe",
+      "OrderID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+      "Currency": "Currency",
+      "Amount": 1,
+      "Reason": "Reason",
+      "DueAt": "2027-01-02T03:04:02.123456Z",
+      "At": "2027-01-02T03:04:03.123456Z",
+      "Auto": true,
+      "Actor": {
+        "SessionID": "0192a000-0000-7000-8000-000000000ffa",
+        "AdminID": "0192a000-0000-7000-8000-000000000ff9",
+        "StoreID": "0192a000-0000-7000-8000-000000000ff8",
+        "RequestID": "RequestID",
+        "AuditID": "0192a000-0000-7000-8000-000000000ff7",
+        "ResourceVersionBefore": 4,
+        "CorrelationID": "CorrelationID",
+        "UserAgent": "UserAgent"
+      }
+    },
+    "zero": {
+      "AfterSaleID": "00000000-0000-0000-0000-000000000000",
+      "OrderID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Currency": "",
+      "Amount": 0,
+      "Reason": "",
+      "DueAt": null,
+      "At": "0001-01-01T00:00:00Z",
+      "Auto": false,
+      "Actor": null
+    }
+  }
+}

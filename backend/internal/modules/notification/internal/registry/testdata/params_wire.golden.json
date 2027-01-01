@@ -1,0 +1,776 @@
+{
+  "AfterSaleParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "store_id": "0192a000-0000-7000-8000-000000000ffd",
+      "after_sale_id": "0192a000-0000-7000-8000-000000000ffc",
+      "order_id": "0192a000-0000-7000-8000-000000000ffb",
+      "order_no": "OrderNo",
+      "kind": "Kind",
+      "currency": "Currency",
+      "amount": 1,
+      "reason": "Reason",
+      "due_at": "2027-01-02T03:04:02.123456Z",
+      "auto": true,
+      "shipped_back": true,
+      "has_return_label": true,
+      "occurred_at": "2027-01-02T03:04:03.123456Z"
+    },
+    "zero": {
+      "after_sale_id": "00000000-0000-0000-0000-000000000000",
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_no": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "AnnouncementParams": {
+    "filled": {
+      "announcement_id": "0192a000-0000-7000-8000-000000000ffe"
+    },
+    "zero": {
+      "announcement_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "BuyerDeletionRequestedParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "event_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "BuyerMeasureEndedParams": {
+    "filled": {
+      "account_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "kind": "Kind",
+      "cause": "Cause",
+      "other_active": true,
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "appeal_deadline": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "account_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "kind": "",
+      "cause": "",
+      "other_active": false,
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "appeal_deadline": null
+    }
+  },
+  "BuyerMeasureIssuedParams": {
+    "filled": {
+      "account_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "kind": "Kind",
+      "category": "Category",
+      "ends_at": "2027-01-02T03:04:01.123456Z",
+      "other_active": true,
+      "occurred_at": "2027-01-02T03:04:02.123456Z",
+      "appeal_deadline": "2027-01-02T03:04:03.123456Z"
+    },
+    "zero": {
+      "account_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "kind": "",
+      "category": "",
+      "ends_at": null,
+      "other_active": false,
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "appeal_deadline": null
+    }
+  },
+  "BuyerMeasureRevisedParams": {
+    "filled": {
+      "account_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "kind": "Kind",
+      "revision": 1,
+      "ends_at": "2027-01-02T03:04:02.123456Z",
+      "other_active": true,
+      "occurred_at": "2027-01-02T03:04:03.123456Z",
+      "appeal_deadline": "2027-01-02T03:04:04.123456Z"
+    },
+    "zero": {
+      "account_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "kind": "",
+      "revision": 0,
+      "ends_at": null,
+      "other_active": false,
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "appeal_deadline": null
+    }
+  },
+  "ChatMessageParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "conversation_id": "0192a000-0000-7000-8000-000000000ffd",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffc",
+      "store_id": "0192a000-0000-7000-8000-000000000ffb"
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "conversation_id": "00000000-0000-0000-0000-000000000000",
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "CommentCreatedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "comment_id": "0192a000-0000-7000-8000-000000000ffd",
+      "post_id": "0192a000-0000-7000-8000-000000000ffc",
+      "store_id": "0192a000-0000-7000-8000-000000000ffb",
+      "actor": {
+        "side": "Side",
+        "id": "0192a000-0000-7000-8000-000000000ffa"
+      }
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "comment_id": "00000000-0000-0000-0000-000000000000",
+      "post_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "actor": {
+        "side": "",
+        "id": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  },
+  "CommentLikedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "comment_id": "0192a000-0000-7000-8000-000000000ffd",
+      "post_id": "0192a000-0000-7000-8000-000000000ffc",
+      "store_id": "0192a000-0000-7000-8000-000000000ffb",
+      "author": {
+        "side": "Side",
+        "id": "0192a000-0000-7000-8000-000000000ffa"
+      },
+      "actor": {
+        "side": "Side",
+        "id": "0192a000-0000-7000-8000-000000000ff9"
+      }
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "comment_id": "00000000-0000-0000-0000-000000000000",
+      "post_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "author": {
+        "side": "",
+        "id": "00000000-0000-0000-0000-000000000000"
+      },
+      "actor": {
+        "side": "",
+        "id": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  },
+  "CommentRepliedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "comment_id": "0192a000-0000-7000-8000-000000000ffd",
+      "post_id": "0192a000-0000-7000-8000-000000000ffc",
+      "store_id": "0192a000-0000-7000-8000-000000000ffb",
+      "reply_to": {
+        "side": "Side",
+        "id": "0192a000-0000-7000-8000-000000000ffa"
+      },
+      "actor": {
+        "side": "Side",
+        "id": "0192a000-0000-7000-8000-000000000ff9"
+      }
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "comment_id": "00000000-0000-0000-0000-000000000000",
+      "post_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "reply_to": {
+        "side": "",
+        "id": "00000000-0000-0000-0000-000000000000"
+      },
+      "actor": {
+        "side": "",
+        "id": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  },
+  "ContentHiddenParams": {
+    "filled": {
+      "enforcement_id": "0192a000-0000-7000-8000-000000000ffe",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffd",
+      "source": "Source",
+      "category": "Category",
+      "appeal_deadline": "2027-01-02T03:04:01.123456Z",
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "enforcement_id": "00000000-0000-0000-0000-000000000000",
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "source": "",
+      "category": "",
+      "appeal_deadline": "0001-01-01T00:00:00Z",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "ContentHideLiftedParams": {
+    "filled": {
+      "enforcement_id": "0192a000-0000-7000-8000-000000000ffe",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffd",
+      "source": "Source",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "enforcement_id": "00000000-0000-0000-0000-000000000000",
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "source": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "DelegationSessionEndedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "session_id": "0192a000-0000-7000-8000-000000000ffd",
+      "reason": "Reason",
+      "end_kind": "EndKind",
+      "read_count": 1,
+      "change_count": 2,
+      "reveal_count": 3,
+      "occurred_at": "2027-01-02T03:04:04.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "session_id": "00000000-0000-0000-0000-000000000000",
+      "reason": "",
+      "end_kind": "",
+      "read_count": 0,
+      "change_count": 0,
+      "reveal_count": 0,
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "EnforcementAppealDecidedParams": {
+    "filled": {
+      "account_id": "0192a000-0000-7000-8000-000000000ffe",
+      "request_id": "0192a000-0000-7000-8000-000000000ffd",
+      "enforcement_id": "0192a000-0000-7000-8000-000000000ffc",
+      "outcome": "Outcome",
+      "other_active": true,
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "account_id": "00000000-0000-0000-0000-000000000000",
+      "request_id": "00000000-0000-0000-0000-000000000000",
+      "enforcement_id": "00000000-0000-0000-0000-000000000000",
+      "outcome": "",
+      "other_active": false,
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "KYCDecisionParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "application_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "application_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "ModerationCaseClosedParams": {
+    "filled": {
+      "case_id": "0192a000-0000-7000-8000-000000000ffe",
+      "outcome": "Outcome",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "case_id": "00000000-0000-0000-0000-000000000000",
+      "outcome": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderDelegateCancelledParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "order_id": "0192a000-0000-7000-8000-000000000ffd",
+      "order_no": "OrderNo",
+      "reason": "Reason",
+      "currency": "Currency",
+      "refund_amount": 1,
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_no": "",
+      "reason": "",
+      "currency": "",
+      "refund_amount": 0,
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderGroupParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "checkout_id": "0192a000-0000-7000-8000-000000000ffd",
+      "order_id": "0192a000-0000-7000-8000-000000000ffc",
+      "order_nos": [
+        "OrderNos",
+        "OrderNos"
+      ],
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_nos": null,
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderHandlingDueSoonParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "order_id": "0192a000-0000-7000-8000-000000000ffd",
+      "order_no": "OrderNo",
+      "handling_due_at": "2027-01-02T03:04:01.123456Z",
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_no": "",
+      "handling_due_at": "0001-01-01T00:00:00Z",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "store_id": "0192a000-0000-7000-8000-000000000ffd",
+      "order_id": "0192a000-0000-7000-8000-000000000ffc",
+      "order_no": "OrderNo",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_no": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderSellerCancelledParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "order_id": "0192a000-0000-7000-8000-000000000ffd",
+      "order_no": "OrderNo",
+      "reason": "Reason",
+      "refund_amount": 1,
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_no": "",
+      "reason": "",
+      "refund_amount": 0,
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderShippedParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "order_id": "0192a000-0000-7000-8000-000000000ffd",
+      "order_no": "OrderNo",
+      "carrier": "Carrier",
+      "tracking_no": "TrackingNo",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_no": "",
+      "carrier": "",
+      "tracking_no": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderStoreClosedParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "order_id": "0192a000-0000-7000-8000-000000000ffd",
+      "order_no": "OrderNo",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "order_id": "00000000-0000-0000-0000-000000000000",
+      "order_no": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "OrderStoreSuspendedParams": {
+    "filled": {
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffe",
+      "suspension_event_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "suspension_event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "PayoutAccountActivatedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "PayoutAccountDeadlineParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "deadline": "2027-01-02T03:04:01.123456Z",
+      "tier": "Tier",
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "deadline": "0001-01-01T00:00:00Z",
+      "tier": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "PostLikedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "post_id": "0192a000-0000-7000-8000-000000000ffd",
+      "store_id": "0192a000-0000-7000-8000-000000000ffc",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffb"
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "post_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "buyer_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "PostPublishedItemParams": {
+    "filled": {
+      "post_id": "0192a000-0000-7000-8000-000000000ffe",
+      "store_id": "0192a000-0000-7000-8000-000000000ffd",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffc"
+    },
+    "zero": {
+      "post_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "buyer_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "PostPublishedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "post_id": "0192a000-0000-7000-8000-000000000ffd",
+      "store_id": "0192a000-0000-7000-8000-000000000ffc"
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "post_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "ProductRestockedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffd",
+      "product_id": "0192a000-0000-7000-8000-000000000ffc",
+      "product_name": "ProductName",
+      "image_key": "ImageKey"
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "product_id": "00000000-0000-0000-0000-000000000000",
+      "product_name": "",
+      "image_key": ""
+    }
+  },
+  "ReportResolvedParams": {
+    "filled": {
+      "report_id": "0192a000-0000-7000-8000-000000000ffe",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffd",
+      "store_id": "0192a000-0000-7000-8000-000000000ffc",
+      "outcome": "Outcome",
+      "case_outcome": "CaseOutcome",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "report_id": "00000000-0000-0000-0000-000000000000",
+      "outcome": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "ReportSubmissionParams": {
+    "filled": {
+      "report_id": "0192a000-0000-7000-8000-000000000ffe",
+      "submission_seq": 1,
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffd",
+      "store_id": "0192a000-0000-7000-8000-000000000ffc",
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "report_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "ReviewCreatedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "review_id": "0192a000-0000-7000-8000-000000000ffd",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffc",
+      "store_id": "0192a000-0000-7000-8000-000000000ffb",
+      "product_id": "0192a000-0000-7000-8000-000000000ffa"
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "review_id": "00000000-0000-0000-0000-000000000000",
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "product_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "RfqInvitedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "publication_id": "0192a000-0000-7000-8000-000000000ffd",
+      "invite_id": "0192a000-0000-7000-8000-000000000ffc",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "publication_id": "00000000-0000-0000-0000-000000000000",
+      "invite_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreCaseInquiryParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "inquiry_id": "0192a000-0000-7000-8000-000000000ffd",
+      "kind": "Kind",
+      "due_at": "2027-01-02T03:04:01.123456Z",
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "inquiry_id": "00000000-0000-0000-0000-000000000000",
+      "kind": "",
+      "due_at": "0001-01-01T00:00:00Z",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreClosedParams": {
+    "filled": {
+      "account_id": "0192a000-0000-7000-8000-000000000ffe",
+      "store_id": "0192a000-0000-7000-8000-000000000ffd",
+      "event_id": "0192a000-0000-7000-8000-000000000ffc",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "account_id": "00000000-0000-0000-0000-000000000000",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreContentTakenDownParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "item_count": 1,
+      "occurred_at": "2027-01-02T03:04:02.123456Z",
+      "appeal_deadline": "2027-01-02T03:04:03.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "item_count": 0,
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "appeal_deadline": null
+    }
+  },
+  "StoreDeletionRequestedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "event_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreFollowedParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "store_id": "0192a000-0000-7000-8000-000000000ffd",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffc"
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "buyer_id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  "StoreMeasureIssuedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "kind": "Kind",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "starts_at": "2027-01-02T03:04:02.123456Z",
+      "appeal_deadline": "2027-01-02T03:04:03.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "kind": "",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "starts_at": null,
+      "appeal_deadline": null
+    }
+  },
+  "StoreMeasureRequestDecidedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "request_id": "0192a000-0000-7000-8000-000000000ffc",
+      "request_kind": "RequestKind",
+      "outcome": "Outcome",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "store_suspension": "StoreSuspension"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "request_id": "00000000-0000-0000-0000-000000000000",
+      "request_kind": "",
+      "outcome": "",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreMeasureRevisedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "revision": 1,
+      "occurred_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "revision": 0,
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreMeasureStateParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "store_suspension": "StoreSuspension"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreResumedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "event_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "StoreSuspendedParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "measure_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "appeal_deadline": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "measure_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "appeal_deadline": null
+    }
+  },
+  "TransferSucceededParams": {
+    "filled": {
+      "store_id": "0192a000-0000-7000-8000-000000000ffe",
+      "transfer_id": "0192a000-0000-7000-8000-000000000ffd",
+      "occurred_at": "2027-01-02T03:04:01.123456Z"
+    },
+    "zero": {
+      "store_id": "00000000-0000-0000-0000-000000000000",
+      "transfer_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z"
+    }
+  },
+  "VoucherExpiringParams": {
+    "filled": {
+      "event_id": "0192a000-0000-7000-8000-000000000ffe",
+      "occurred_at": "2027-01-02T03:04:01.123456Z",
+      "buyer_id": "0192a000-0000-7000-8000-000000000ffd",
+      "voucher_id": "0192a000-0000-7000-8000-000000000ffc",
+      "campaign_id": "0192a000-0000-7000-8000-000000000ffb",
+      "expires_at": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "event_id": "00000000-0000-0000-0000-000000000000",
+      "occurred_at": "0001-01-01T00:00:00Z",
+      "buyer_id": "00000000-0000-0000-0000-000000000000",
+      "voucher_id": "00000000-0000-0000-0000-000000000000",
+      "campaign_id": "00000000-0000-0000-0000-000000000000",
+      "expires_at": "0001-01-01T00:00:00Z"
+    }
+  }
+}

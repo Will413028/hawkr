@@ -1,0 +1,108 @@
+{
+  "BuyerMeasureCreated": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "MeasureID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "AccountID": "0192a000-0000-7000-8000-000000000ffb",
+      "Kind": "Kind",
+      "Category": "Category",
+      "EndsAt": "2027-01-02T03:04:02.123456Z",
+      "OtherActive": true,
+      "AppealDeadline": "2027-01-02T03:04:03.123456Z",
+      "ContentKind": "ContentKind"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "MeasureID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "Kind": "",
+      "Category": "",
+      "EndsAt": null,
+      "OtherActive": false,
+      "AppealDeadline": null,
+      "ContentKind": ""
+    }
+  },
+  "BuyerMeasureEnded": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "MeasureID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "AccountID": "0192a000-0000-7000-8000-000000000ffb",
+      "Kind": "Kind",
+      "Cause": "Cause",
+      "Reason": "Reason",
+      "OtherActive": true,
+      "AppealDeadline": "2027-01-02T03:04:02.123456Z",
+      "ContentKind": "ContentKind"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "MeasureID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "Kind": "",
+      "Cause": "",
+      "Reason": "",
+      "OtherActive": false,
+      "AppealDeadline": null,
+      "ContentKind": ""
+    }
+  },
+  "BuyerMeasureRevised": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "MeasureID": "0192a000-0000-7000-8000-000000000ffd",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffc",
+      "AccountID": "0192a000-0000-7000-8000-000000000ffb",
+      "Kind": "Kind",
+      "Revision": 2,
+      "EndsAt": "2027-01-02T03:04:03.123456Z",
+      "OtherActive": true,
+      "AppealDeadline": "2027-01-02T03:04:04.123456Z"
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "MeasureID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "Kind": "",
+      "Revision": 0,
+      "EndsAt": null,
+      "OtherActive": false,
+      "AppealDeadline": null
+    }
+  },
+  "EnforcementAppealDecided": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "RequestID": "0192a000-0000-7000-8000-000000000ffd",
+      "EnforcementID": "0192a000-0000-7000-8000-000000000ffc",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffb",
+      "AccountID": "0192a000-0000-7000-8000-000000000ffa",
+      "Kind": "Kind",
+      "Outcome": "Outcome",
+      "OtherActive": true
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "RequestID": "00000000-0000-0000-0000-000000000000",
+      "EnforcementID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "AccountID": "00000000-0000-0000-0000-000000000000",
+      "Kind": "",
+      "Outcome": "",
+      "OtherActive": false
+    }
+  }
+}

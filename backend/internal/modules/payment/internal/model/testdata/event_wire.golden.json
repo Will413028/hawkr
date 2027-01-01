@@ -1,0 +1,174 @@
+{
+  "AutoRefundCompleted": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "RefundID": "0192a000-0000-7000-8000-000000000ffe",
+      "PaymentID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffb",
+      "Amount": 2
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "RefundID": "00000000-0000-0000-0000-000000000000",
+      "PaymentID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "Amount": 0
+    }
+  },
+  "PaymentChanged": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "PaymentID": "0192a000-0000-7000-8000-000000000ffe",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffd",
+      "Amount": 2,
+      "Orders": [
+        {
+          "ID": "0192a000-0000-7000-8000-000000000ffc",
+          "OrderNo": "OrderNo",
+          "StoreID": "0192a000-0000-7000-8000-000000000ffb",
+          "Amount": 3,
+          "Currency": "Currency",
+          "ReleasedAt": "2027-01-02T03:04:04.123456Z"
+        },
+        {
+          "ID": "0192a000-0000-7000-8000-000000000ffa",
+          "OrderNo": "OrderNo",
+          "StoreID": "0192a000-0000-7000-8000-000000000ff9",
+          "Amount": 5,
+          "Currency": "Currency",
+          "ReleasedAt": "2027-01-02T03:04:06.123456Z"
+        }
+      ],
+      "Provider": "Provider",
+      "Status": "Status",
+      "Previous": "Previous",
+      "PaidAt": "2027-01-02T03:04:07.123456Z",
+      "LastError": "LastError"
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "PaymentID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "Amount": 0,
+      "Orders": null,
+      "Provider": "",
+      "Status": "",
+      "Previous": "",
+      "PaidAt": null,
+      "LastError": ""
+    }
+  },
+  "PayoutAccountChanged": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffe",
+      "Provider": "Provider",
+      "TransfersActive": true,
+      "BankFingerprints": [
+        "BankFingerprints",
+        "BankFingerprints"
+      ],
+      "FirstActivation": true,
+      "RequirementsDeadline": "2027-01-02T03:04:02.123456Z"
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Provider": "",
+      "TransfersActive": false,
+      "BankFingerprints": null,
+      "FirstActivation": false,
+      "RequirementsDeadline": null
+    }
+  },
+  "PayoutDeadlineApproaching": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffe",
+      "Deadline": "2027-01-02T03:04:02.123456Z",
+      "Tier": "Tier"
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "Deadline": "0001-01-01T00:00:00Z",
+      "Tier": ""
+    }
+  },
+  "RefundChanged": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "RefundID": "0192a000-0000-7000-8000-000000000ffe",
+      "PaymentID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffb",
+      "Amount": 2,
+      "Currency": "Currency",
+      "Auto": true,
+      "RequestKey": "RequestKey",
+      "Status": "Status",
+      "Previous": "Previous",
+      "FailureReason": "FailureReason"
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "RefundID": "00000000-0000-0000-0000-000000000000",
+      "PaymentID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "Amount": 0,
+      "Currency": "",
+      "Auto": false,
+      "RequestKey": "",
+      "Status": "",
+      "Previous": "",
+      "FailureReason": ""
+    }
+  },
+  "RefundWaiverVoided": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "RefundID": "0192a000-0000-7000-8000-000000000ffe",
+      "PaymentID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "BuyerID": "0192a000-0000-7000-8000-000000000ffb",
+      "Amount": 2,
+      "RequestKey": "RequestKey"
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "RefundID": "00000000-0000-0000-0000-000000000000",
+      "PaymentID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "BuyerID": "00000000-0000-0000-0000-000000000000",
+      "Amount": 0,
+      "RequestKey": ""
+    }
+  },
+  "TransferSucceeded": {
+    "filled": {
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "TransferID": "0192a000-0000-7000-8000-000000000ffe",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffd",
+      "OrderNo": "OrderNo",
+      "Amount": 2,
+      "Currency": "Currency"
+    },
+    "zero": {
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "TransferID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "OrderNo": "",
+      "Amount": 0,
+      "Currency": ""
+    }
+  }
+}

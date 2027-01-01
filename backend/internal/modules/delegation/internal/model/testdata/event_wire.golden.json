@@ -1,0 +1,28 @@
+{
+  "SessionEnded": {
+    "filled": {
+      "EventID": "0192a000-0000-7000-8000-000000000ffe",
+      "OccurredAt": "2027-01-02T03:04:01.123456Z",
+      "SessionID": "0192a000-0000-7000-8000-000000000ffd",
+      "StoreID": "0192a000-0000-7000-8000-000000000ffc",
+      "SellerAccountID": "0192a000-0000-7000-8000-000000000ffb",
+      "Reason": "Reason",
+      "EndReason": "EndReason",
+      "ReadCount": 2,
+      "ChangeCount": 3,
+      "RevealCount": 4
+    },
+    "zero": {
+      "EventID": "00000000-0000-0000-0000-000000000000",
+      "OccurredAt": "0001-01-01T00:00:00Z",
+      "SessionID": "00000000-0000-0000-0000-000000000000",
+      "StoreID": "00000000-0000-0000-0000-000000000000",
+      "SellerAccountID": "00000000-0000-0000-0000-000000000000",
+      "Reason": "",
+      "EndReason": "",
+      "ReadCount": 0,
+      "ChangeCount": 0,
+      "RevealCount": 0
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "modules/crm/db/queries/tags.sql": [
+    "SELECT pg_advisory_xact_lock(hashtextextended('crm.tags:' || sqlc.arg(store_id)::uuid::text, 0));"
+  ],
+  "modules/im/db/queries/messages.sql": [
+    "SELECT pg_advisory_xact_lock(hashtextextended('im.send:' || sqlc.arg(buyer_id)::uuid::text || ':' || sqlc.arg(store_id)::uuid::text || ':' || sqlc.arg(sender_kind)::text || ':' || sqlc.arg(request_id)::uuid::text, 0));"
+  ],
+  "modules/im/db/queries/presence.sql": [
+    "SELECT pg_advisory_xact_lock(hashtextextended('im.streams:' || sqlc.arg(kind)::text || ':' || sqlc.arg(party_id)::uuid::text, 0));"
+  ],
+  "modules/preservation/db/queries/registry.sql": [
+    "SELECT pg_advisory_xact_lock_shared(hashtextextended('preservation.hold_registry', 0));",
+    "SELECT pg_advisory_xact_lock(hashtextextended('preservation.hold_registry', 0));"
+  ],
+  "modules/procurement/db/queries/runs.sql": [
+    "SELECT pg_advisory_xact_lock(hashtextextended('procurement.run_submit:' || sqlc.arg(buyer_id)::uuid::text, 0));"
+  ],
+  "modules/prospect/db/queries/prospects.sql": [
+    "SELECT pg_advisory_xact_lock(hashtextextended('prospect.prospect_tax_id:' || sqlc.arg(tax_id)::text, 0));"
+  ],
+  "modules/shipping/db/queries/shipping_profile.sql": [
+    "SELECT pg_advisory_xact_lock(hashtextextended('shipping.store:' || sqlc.arg(store_id)::uuid::text, 0));"
+  ],
+  "platform/idempotency/store.go": [
+    "const lockSQL = `SELECT pg_try_advisory_xact_lock(hashtextextended('idempotency:' || $1::uuid::text || ':' || $2::text || ':' || $3::uuid::text, 0))`"
+  ]
+}
