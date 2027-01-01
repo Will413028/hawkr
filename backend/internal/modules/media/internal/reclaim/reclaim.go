@@ -355,9 +355,6 @@ func (s *Service) deleteUpload(ctx context.Context, r store.ListDeletingUploadsR
 		if _, err := s.q(ctx).MarkUploadDeleted(ctx, store.MarkUploadDeletedParams{ID: r.ID, Now: s.d.Now()}); err != nil {
 			return fmt.Errorf("media：標記暫存已刪：%w", err)
 		}
-		if _, err := s.q(ctx).DeleteClaimOfUpload(ctx, r.ID); err != nil {
-			return fmt.Errorf("media：刪除暫存 %s 的認領：%w", r.ID, err)
-		}
 		if r.PlannedAssetID != nil {
 			if err := s.q(ctx).DeleteSecureChunks(ctx, *r.PlannedAssetID); err != nil {
 				return fmt.Errorf("media：刪除暫存 %s 的段記錄：%w", r.ID, err)
@@ -381,8 +378,8 @@ func (s *Service) deleteAsset(ctx context.Context, r store.ListDeletingAssetsRow
 		if _, err := q.SettleDeletedAssetUploads(ctx, store.SettleDeletedAssetUploadsParams{AssetID: r.ID, Now: s.d.Now()}); err != nil {
 			return fmt.Errorf("media：轉換資產 %s 的暫存列：%w", r.ID, err)
 		}
-		if _, err := q.DeleteClaimsOfAsset(ctx, r.ID); err != nil {
-			return fmt.Errorf("media：刪除資產 %s 的認領：%w", r.ID, err)
+		if _, err := q.RetireClaimOfAsset(ctx, r.ID); err != nil {
+			return fmt.Errorf("media：回收資產 %s 的認領：%w", r.ID, err)
 		}
 		if _, err := q.DeleteRequestOfAsset(ctx, r.ID); err != nil {
 			return fmt.Errorf("media：刪除資產 %s 的刪除請求：%w", r.ID, err)

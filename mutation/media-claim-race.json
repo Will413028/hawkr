@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "reclaimed-upload-loses-its-claim",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/reclaim/reclaim.go",
+      "old": "q.RetireClaimOfAsset(ctx, r.ID)",
+      "new": "s.d.DB.Conn(ctx).Exec(ctx, \"DELETE FROM media.upload_claims WHERE asset_id = $1\", r.ID)",
+      "test": "internal/modules/media ^TestLateConfirmCannotClaimAReclaimedUpload$",
+      "why": "清理完成時刪掉認領，晚到的確認又能認領一次"
+    },
+    {
+      "id": "deleted-asset-stays-confirmed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/store/assets.sql.go",
+      "old": "UPDATE media.upload_claims SET kind = 'RECLAIMED'",
+      "new": "UPDATE media.upload_claims SET kind = 'CONFIRMED'",
+      "test": "internal/modules/media ^TestDeleteJob_ThreeStepsDeleteTheObjectAndMarkDeleted$",
+      "why": "已刪除的資產仍留著已確認的認領"
+    }
+  ]
+}

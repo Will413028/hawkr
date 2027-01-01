@@ -59,18 +59,6 @@ func (q *Queries) ClaimUpload(ctx context.Context, arg ClaimUploadParams) (*uuid
 	return asset_id, err
 }
 
-const deleteClaimOfUpload = `-- name: DeleteClaimOfUpload :execrows
-DELETE FROM media.upload_claims WHERE upload_id = $1 AND kind = 'RECLAIMED'
-`
-
-func (q *Queries) DeleteClaimOfUpload(ctx context.Context, uploadID uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteClaimOfUpload, uploadID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const deleteOrphanObject = `-- name: DeleteOrphanObject :exec
 DELETE FROM media.orphan_objects WHERE object_key = $1
 `
