@@ -1,4 +1,3 @@
-
 .cart-sheet {
 	position: fixed;
 	inset: 0;
@@ -201,8 +200,6 @@
 	color: var(--cart-danger);
 }
 
-
-
 @media (max-width: 960px) {
 	.cart-sheet__panel {
 		max-width: none;
@@ -259,8 +256,6 @@
 	white-space: normal;
 }
 
-
-
 .cart-sheet--buyer-cart .cart-sheet__primary-action {
 	min-height: 48px;
 	height: auto;
@@ -269,8 +264,6 @@
 	line-height: 1.5;
 	white-space: normal;
 }
-
-
 
 .cart-sheet--buyer-cart .cart-sheet__footer {
 	padding-bottom: max(12px, env(safe-area-inset-bottom));

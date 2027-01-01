@@ -1148,14 +1148,7 @@
 				}
 			}
 		],
-		"spacing": [
-			"space.1",
-			"space.2",
-			"space.3",
-			"space.6"
-		],
-		"radius": [
-			"radius.componentCard"
-		]
+		"spacing": ["space.1", "space.2", "space.3", "space.6"],
+		"radius": ["radius.componentCard"]
 	}
 }

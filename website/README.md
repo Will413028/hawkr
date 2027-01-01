@@ -30,7 +30,7 @@ pnpm dev
 | `pnpm dev` | 啟動開發伺服器（Turbopack，含自動重載） |
 | `pnpm build` | 編譯正式環境產物（Vercel 自己打包，不設 standalone） |
 | `pnpm start` | 啟動正式環境伺服器 |
-| `pnpm lint` | `tsc --noEmit` 型別檢查 + Biome lint（針對 app/components/features/lib/scripts/tests/...） |
+| `pnpm lint` | `tsc --noEmit` 型別檢查 + Biome 檢查（整個 `website/`，排除清單在 `biome.json`）與各檢查腳本 |
 | `pnpm format` | Biome 自動格式化整個專案 |
 | `pnpm architecture:check` | 跑 `scripts/check-architecture.ts` 驗證目錄邊界規則 |
 | `pnpm dark-mode:check` | 跑 `scripts/check-dark-mode.ts` 檢查 dark mode 樣式 |

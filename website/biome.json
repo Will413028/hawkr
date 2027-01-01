@@ -18,7 +18,8 @@
 			"!!scripts/card-playground.html",
 			"!!lib/media/image-presets.generated.ts",
 			"!!features/legal/documents/*.gen.ts",
-			"!!lib/seller/agreements.gen.ts"
+			"!!lib/seller/agreements.gen.ts",
+			"!!styles/foundation/openhuninn.generated.css"
 		]
 	},
 	"formatter": {
@@ -64,5 +65,45 @@
 		"formatter": {
 			"enabled": false
 		}
-	}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["public/**/*.svg"],
+			"linter": {
+				"rules": {
+					"a11y": {
+						"noSvgWithoutTitle": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["styles/globals.css"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noUnknownMediaFeatureName": "off"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.css"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noDescendingSpecificity": "off"
+					},
+					"complexity": {
+						"noImportantStyles": "off"
+					}
+				}
+			}
+		}
+	]
 }
