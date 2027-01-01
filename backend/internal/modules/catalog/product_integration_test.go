@@ -845,7 +845,7 @@ func TestUpdateAndMultiSkuDeductDoNotDeadlock(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
-			if err := f.m.DeductStock(f.ct, fmt.Sprintf("d%d", i), items(b.ID, 1, a.ID, 1)); err != nil {
+			if err := f.m.DeductStock(f.ct, fmt.Sprintf("d%d", i), items(b.ID, 1, items(a.ID, 1)...)); err != nil {
 				t.Errorf("deduct: %v", err)
 			}
 		}()

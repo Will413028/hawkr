@@ -5,7 +5,6 @@ package catalog
 import (
 	"context"
 	"errors"
-	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -94,12 +93,8 @@ func (f *fixture) count(sql string, args ...any) int {
 	return n
 }
 
-func items(pairs ...any) []StockItem {
-	var out []StockItem
-	for c := range slices.Chunk(pairs, 2) {
-		out = append(out, StockItem{SkuID: c[0].(ids.SkuID), Quantity: int32(c[1].(int))})
-	}
-	return out
+func items(sku ids.SkuID, quantity int32, more ...StockItem) []StockItem {
+	return append([]StockItem{{SkuID: sku, Quantity: quantity}}, more...)
 }
 
 func wantConstraint(t *testing.T, err error, name string) {
@@ -145,12 +140,12 @@ func TestReplaySameKeyIsNoOpAndDifferentContentIsRejected(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	a, b := f.sku(10), f.sku(10)
-	f.must(f.m.DeductStock(f.ct, "k", items(a, 2, b, 1)))
-	f.must(f.m.DeductStock(f.ct, "k", items(b, 1, a, 2)))
+	f.must(f.m.DeductStock(f.ct, "k", items(a, 2, items(b, 1)...)))
+	f.must(f.m.DeductStock(f.ct, "k", items(b, 1, items(a, 2)...)))
 	if f.stockOf(a) != 8 || f.stockOf(b) != 9 {
 		t.Fatalf("重送不得再扣：a=%d b=%d", f.stockOf(a), f.stockOf(b))
 	}
-	for name, in := range map[string][]StockItem{"數量不同": items(a, 3, b, 1), "品項不同": items(a, 2), "SKU 不同": items(a, 2, f.sku(5), 1)} {
+	for name, in := range map[string][]StockItem{"數量不同": items(a, 3, items(b, 1)...), "品項不同": items(a, 2), "SKU 不同": items(a, 2, items(f.sku(5), 1)...)} {
 		if err := f.m.DeductStock(f.ct, "k", in); !errors.Is(err, ErrIdempotencyKeyReused) {
 			t.Errorf("%s：err = %v，want ErrIdempotencyKeyReused", name, err)
 		}
@@ -167,7 +162,7 @@ func TestInsufficientStockRollsBackTheWholeOperation(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	a, b := f.sku(5), f.sku(1)
-	err := f.m.DeductStock(f.ct, "o1", items(a, 2, b, 2))
+	err := f.m.DeductStock(f.ct, "o1", items(a, 2, items(b, 2)...))
 	var ins *InsufficientStockError
 	if !errors.As(err, &ins) {
 		t.Fatalf("err = %v，want InsufficientStockError", err)
@@ -179,7 +174,7 @@ func TestInsufficientStockRollsBackTheWholeOperation(t *testing.T) {
 		t.Fatal("失敗的操作不得留下帳本")
 	}
 	f.must(f.exec(`UPDATE catalog.product_skus SET stock_qty = 2 WHERE id = $1`, b))
-	f.must(f.m.DeductStock(f.ct, "o1", items(a, 2, b, 2)))
+	f.must(f.m.DeductStock(f.ct, "o1", items(a, 2, items(b, 2)...)))
 	if f.stockOf(a) != 3 || f.stockOf(b) != 0 {
 		t.Fatalf("補貨後重試：a=%d b=%d", f.stockOf(a), f.stockOf(b))
 	}
@@ -224,9 +219,9 @@ func TestMultiItemDeductsInOppositeOrderDoNotDeadlock(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			in := items(a, 1, b, 1)
+			in := items(a, 1, items(b, 1)...)
 			if i%2 == 1 {
-				in = items(b, 1, a, 1)
+				in = items(b, 1, items(a, 1)...)
 			}
 			if err := f.m.DeductStock(f.ct, "d"+uuid.NewV7().String(), in); err != nil {
 				t.Errorf("扣減失敗：%v", err)
@@ -252,7 +247,7 @@ func TestDeductRejectsInvalidInput(t *testing.T) {
 		"沒有品項":   {"k", nil},
 		"數量為 0":  {"k", items(a, 0)},
 		"負數":     {"k", items(a, -1)},
-		"重複 SKU": {"k", items(a, 1, a, 1)},
+		"重複 SKU": {"k", items(a, 1, items(a, 1)...)},
 	} {
 		if err := f.m.DeductStock(f.ct, c.key, c.in); !errors.Is(err, ErrInvalidStockInput) {
 			t.Errorf("%s：err = %v", name, err)
@@ -261,7 +256,7 @@ func TestDeductRejectsInvalidInput(t *testing.T) {
 	if f.stockOf(a) != 5 {
 		t.Fatal("無效輸入不得改庫存")
 	}
-	if err := f.m.DeductStock(f.ct, "k", items(uuid.NewV7(), 1)); !errors.Is(err, ErrSkuNotFound) {
+	if err := f.m.DeductStock(f.ct, "k", items(ids.New[ids.SkuID](uuid.NewV7), 1)); !errors.Is(err, ErrSkuNotFound) {
 		t.Errorf("不存在的 SKU：%v", err)
 	}
 }
@@ -305,7 +300,7 @@ func TestRestoreFollowsTheOriginalDeduction(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	a, b, other := f.sku(10), f.sku(10), f.sku(10)
-	f.must(f.m.DeductStock(f.ct, "d", items(a, 4, b, 3)))
+	f.must(f.m.DeductStock(f.ct, "d", items(a, 4, items(b, 3)...)))
 
 	if err := f.m.RestoreStock(f.ct, "r0", "nope", nil); !errors.Is(err, ErrDeductionNotFound) {
 		t.Errorf("不存在的扣減：%v", err)

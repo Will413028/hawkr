@@ -619,6 +619,8 @@ var Exceptions = map[string]string{
 	"im.evidence_snapshots.author_id":                         polymorphic,
 	"im.evidence_snapshots.capture_id":                        captureOwner,
 	"im.evidence_snapshots.content_id":                        polymorphic,
+	"im.presence_streams.party_id":                            polymorphic,
+	"im.presence_streams.stream_id":                           "一條連線的識別，不是實體",
 	"im.messages.request_id":                                  idempotencyKey,
 	"moderation.authority_orders.request_id":                  idempotencyKey,
 	"moderation.case_inquiries.request_id":                    idempotencyKey,

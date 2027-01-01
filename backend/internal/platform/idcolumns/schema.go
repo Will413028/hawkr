@@ -13,7 +13,7 @@ type Column struct {
 }
 
 var (
-	createTable = regexp.MustCompile(`(?m)^CREATE TABLE (?:IF NOT EXISTS )?([a-z_]+\.[a-z0-9_]+)`)
+	createTable = regexp.MustCompile(`(?m)^CREATE (?:UNLOGGED )?TABLE (?:IF NOT EXISTS )?([a-z_]+\.[a-z0-9_]+)`)
 	uuidColumn  = regexp.MustCompile(`(?i)^\s*\(?\s*([a-z0-9_]+)\s+uuid(\[\])?(\s|,|\)|$)`)
 	primaryKey  = regexp.MustCompile(`(?i)^\s*(?:CONSTRAINT \S+ )?PRIMARY KEY \(([^)]*)\)`)
 )
