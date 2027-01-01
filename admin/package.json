@@ -23,9 +23,9 @@
 		"@hawkr/icons": "workspace:*",
 		"@hawkr/twaddr": "workspace:*",
 		"@hawkr/ui-text": "workspace:*",
-		"@sentry/nextjs": "11.26.0",
-		"@tanstack/react-query": "^5.108.7",
-		"@tanstack/react-query-devtools": "^5.108.7",
+		"@sentry/nextjs": "11.28.0",
+		"@tanstack/react-query": "^5.108.8",
+		"@tanstack/react-query-devtools": "^5.108.8",
 		"chart.js": "^4.6.3",
 		"clsx": "^2.1.1",
 		"fabric": "^7.4.0",
@@ -47,11 +47,11 @@
 		"@types/node": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
-		"jsdom": "^31.2.0",
+		"jsdom": "^31.3.0",
 		"tailwindcss": "^4",
-		"tsx": "^4.23.15",
+		"tsx": "^4.23.16",
 		"typescript": "catalog:",
 		"typescript-compiler-api": "catalog:",
-		"wrangler": "^4.173.1"
+		"wrangler": "^4.176.0"
 	}
 }
