@@ -1,7 +1,7 @@
 import type React from "react";
 import "./StateRow.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
-import { governanceErrorText } from "@/app/admin/merchants/[id]/GovernanceNotice";
+import { connectErrorText } from "@/lib/error-text";
 
 export interface StateRowProps {
 	loading: boolean;
@@ -43,7 +43,7 @@ export default function StateRow({
 			<tr>
 				<td colSpan={colSpan} className="adm-state-row adm-state-row--error">
 					<div role="alert">
-						{governanceErrorText(error, "載入失敗，請稍後重試。")}
+						{connectErrorText(error, "載入失敗，請稍後重試。")}
 					</div>
 					<button
 						type="button"

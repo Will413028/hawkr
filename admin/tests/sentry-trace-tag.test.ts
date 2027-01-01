@@ -1,39 +1,42 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "node:test";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { tagBackendTrace } from "../src/lib/sentry/trace-tag";
-import { ApiClientError } from "../src/services/api-error";
 
-test("tags backend_trace_id from an ApiClientError with traceId", () => {
-	const err = new ApiClientError("boom", 5000, "abc123");
+const traced = () =>
+	new ConnectError("boom", Code.Internal, { "X-Trace-Id": "abc123" });
+
+test("tags backend_trace_id and the result code from a ConnectError", () => {
 	const event = tagBackendTrace({} as { tags?: Record<string, unknown> }, {
-		originalException: err,
+		originalException: traced(),
 	});
-	assert.equal(event.tags?.backend_trace_id, "abc123");
+	assert.deepEqual(event.tags, {
+		backend_trace_id: "abc123",
+		connect_code: "Internal",
+	});
 });
 
 test("preserves existing tags", () => {
-	const err = new ApiClientError("boom", 5000, "abc123");
 	const event = tagBackendTrace(
 		{ tags: { foo: "bar" } },
-		{ originalException: err },
+		{ originalException: traced() },
 	);
 	assert.equal(event.tags?.foo, "bar");
 	assert.equal(event.tags?.backend_trace_id, "abc123");
 });
 
-test("no tag when error is not an ApiClientError", () => {
+test("no tag when error is not a ConnectError", () => {
 	const event = tagBackendTrace({} as { tags?: Record<string, unknown> }, {
 		originalException: new Error("plain"),
 	});
 	assert.equal(event.tags, undefined);
 });
 
-test("no tag when ApiClientError has no traceId", () => {
-	const err = new ApiClientError("boom", 5000);
+test("only the result code when the response carried no trace id", () => {
 	const event = tagBackendTrace({} as { tags?: Record<string, unknown> }, {
-		originalException: err,
+		originalException: new ConnectError("down", Code.Unavailable),
 	});
-	assert.equal(event.tags?.backend_trace_id, undefined);
+	assert.deepEqual(event.tags, { connect_code: "Unavailable" });
 });
 
 test("no tag when hint is absent", () => {

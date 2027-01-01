@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import { Button, Dialog } from "@/components/UI";
-import {
-	GovernanceNoticeBanner,
-	governanceErrorText,
-} from "./GovernanceNotice";
+import { connectErrorText } from "@/lib/error-text";
+import { GovernanceNoticeBanner } from "./GovernanceNotice";
 
 interface PaymentRetryCreateConfirmDialogProps {
 	storeId: string;
@@ -31,7 +29,7 @@ export default function PaymentRetryCreateConfirmDialog({
 			await onConfirm();
 		} catch (caught) {
 			setError(
-				governanceErrorText(
+				connectErrorText(
 					caught,
 					"重試建立失敗，帳戶沒有變動；請確認網路狀態後再試一次。",
 				),
