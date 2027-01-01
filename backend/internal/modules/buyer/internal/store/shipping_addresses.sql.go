@@ -20,7 +20,7 @@ RETURNING address_id, buyer_id, receiver_name, receiver_phone, region_code, post
 
 type AddAddressParams struct {
 	AddressID          uuid.UUID
-	BuyerID            int64
+	BuyerID            uuid.UUID
 	ReceiverName       string
 	ReceiverPhone      string
 	RegionCode         string
@@ -75,7 +75,7 @@ WHERE buyer_id = $1 AND address_id = $2
 `
 
 type AddressParams struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AddressID uuid.UUID
 }
 
@@ -112,7 +112,7 @@ LIMIT $6
 `
 
 type AddressesParams struct {
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	HasCursor     bool
 	CursorDefault bool
 	CursorTime    time.Time
@@ -167,7 +167,7 @@ SELECT address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_
 ORDER BY is_default DESC, updated_at DESC, address_id DESC
 `
 
-func (q *Queries) AllAddresses(ctx context.Context, buyerID int64) ([]BuyerShippingAddress, error) {
+func (q *Queries) AllAddresses(ctx context.Context, buyerID uuid.UUID) ([]BuyerShippingAddress, error) {
 	rows, err := q.db.Query(ctx, allAddresses, buyerID)
 	if err != nil {
 		return nil, err
@@ -211,7 +211,7 @@ WHERE buyer_id = $1 AND is_default AND address_id <> $2
 `
 
 type ClearDefaultParams struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AddressID uuid.UUID
 	UpdatedAt time.Time
 }
@@ -229,7 +229,7 @@ RETURNING address_id
 `
 
 type DeleteAddressParams struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	AddressID       uuid.UUID
 	CheckVersion    bool
 	ExpectedVersion int64
@@ -253,7 +253,7 @@ FROM buyer.shipping_addresses
 WHERE buyer_id = $1
 `
 
-func (q *Queries) DeleteAddresses(ctx context.Context, buyerID int64) error {
+func (q *Queries) DeleteAddresses(ctx context.Context, buyerID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteAddresses, buyerID)
 	return err
 }
@@ -273,7 +273,7 @@ WHERE d.buyer_id = $1 AND d.is_default)
 `
 
 type PromoteDefaultParams struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	UpdatedAt time.Time
 }
 
@@ -300,7 +300,7 @@ RETURNING address_id, buyer_id, receiver_name, receiver_phone, region_code, post
 `
 
 type UpdateAddressParams struct {
-	BuyerID            int64
+	BuyerID            uuid.UUID
 	AddressID          uuid.UUID
 	ReceiverName       string
 	ReceiverPhone      string

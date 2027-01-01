@@ -225,7 +225,7 @@ type Notification struct {
 	Category   model.PrefCategory
 	Audience   model.Audience
 	AccountID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	CreatedAt  time.Time
 	Channels   []Channel
 }

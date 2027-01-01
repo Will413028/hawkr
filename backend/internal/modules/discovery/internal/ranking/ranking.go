@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -40,7 +41,7 @@ func New(d Deps) *Service {
 }
 
 type Ranked struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	RecentOrders int64
 }
 
@@ -93,7 +94,7 @@ func (s *Service) read(ctx context.Context, q *store.Queries, limit int) ([]Rank
 		if len(page) == 0 {
 			break
 		}
-		ids := make([]int64, len(page))
+		ids := make([]uuid.UUID, len(page))
 		for i, row := range page {
 			ids[i] = row.StoreID
 		}
@@ -101,7 +102,7 @@ func (s *Service) read(ctx context.Context, q *store.Queries, limit int) ([]Rank
 		if err != nil {
 			return nil, fmt.Errorf("discovery：確認店家的曝光資格：%w", err)
 		}
-		ok := make(map[int64]bool, len(exposable))
+		ok := make(map[uuid.UUID]bool, len(exposable))
 		for _, e := range exposable {
 			ok[e.StoreID] = true
 		}
@@ -120,7 +121,7 @@ func (s *Service) read(ctx context.Context, q *store.Queries, limit int) ([]Rank
 }
 
 type scoreRow struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	QualifyingOrders int64
 	RatingCount      int64
 	RatingAverage    *float64

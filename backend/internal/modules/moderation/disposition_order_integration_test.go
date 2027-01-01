@@ -124,7 +124,7 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	registered := make(chan error, 1)
 	go func() {
 		registered <- f.db.InTx(ctx, func(ctx context.Context) error {
-			if err := f.payments.LockStoreClosures(ctx, []int64{storeB.StoreID}); err != nil {
+			if err := f.payments.LockStoreClosures(ctx, []uuid.UUID{storeB.StoreID}); err != nil {
 				return err
 			}
 			once.Do(func() { close(locked) })

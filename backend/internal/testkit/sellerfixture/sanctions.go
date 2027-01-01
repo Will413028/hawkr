@@ -21,7 +21,7 @@ const terminationNotice = 720 * time.Hour
 type Sanction struct {
 	ID          uuid.UUID
 	AccountID   uuid.UUID
-	StoreID     int64
+	StoreID     uuid.UUID
 	StartsAt    time.Time
 	EndsAt      *time.Time
 	RevokedAt   *time.Time
@@ -30,12 +30,12 @@ type Sanction struct {
 	CancelUnshippedOrders bool
 }
 
-func Suspend(ctx context.Context, d *db.DB, m *seller.Module, storeID int64, at time.Time) error {
+func Suspend(ctx context.Context, d *db.DB, m *seller.Module, storeID uuid.UUID, at time.Time) error {
 	_, err := SuspendUntil(ctx, d, m, storeID, at, nil, "RISK")
 	return err
 }
 
-func SuspendUntil(ctx context.Context, d *db.DB, m *seller.Module, storeID int64, now time.Time, endsAt *time.Time, basis string) (Sanction, error) {
+func SuspendUntil(ctx context.Context, d *db.DB, m *seller.Module, storeID uuid.UUID, now time.Time, endsAt *time.Time, basis string) (Sanction, error) {
 	r := seller.Restriction{Kind: seller.RestrictionSuspended, AffectsIdentity: true, StartsAt: now, EndsAt: endsAt, Basis: &basis}
 	if basis == "RISK" {
 		ground := string(seller.RiskFraud)
@@ -44,7 +44,7 @@ func SuspendUntil(ctx context.Context, d *db.DB, m *seller.Module, storeID int64
 	return impose(ctx, d, m, storeID, now, r, true)
 }
 
-func Terminate(ctx context.Context, d *db.DB, m *seller.Module, storeID int64, now time.Time, ground seller.TerminationGround) (Sanction, error) {
+func Terminate(ctx context.Context, d *db.DB, m *seller.Module, storeID uuid.UUID, now time.Time, ground seller.TerminationGround) (Sanction, error) {
 	basis, code := "CONTRACT", string(ground)
 	r := seller.Restriction{Kind: seller.RestrictionTerminated, AffectsIdentity: ground != seller.GroundNotice, StartsAt: now, Basis: &basis, TerminationGround: &code}
 	if ground == seller.GroundNotice {
@@ -53,7 +53,7 @@ func Terminate(ctx context.Context, d *db.DB, m *seller.Module, storeID int64, n
 	return impose(ctx, d, m, storeID, now, r, ground != seller.GroundNotice)
 }
 
-func impose(ctx context.Context, d *db.DB, m *seller.Module, storeID int64, now time.Time, r seller.Restriction, immediate bool) (Sanction, error) {
+func impose(ctx context.Context, d *db.DB, m *seller.Module, storeID uuid.UUID, now time.Time, r seller.Restriction, immediate bool) (Sanction, error) {
 	s := Sanction{ID: uuid.NewV7(), StoreID: storeID, StartsAt: r.StartsAt, EndsAt: r.EndsAt}
 	err := d.InTx(ctx, func(ctx context.Context) error {
 		locked, err := m.LockStoreAccount(ctx, storeID)
@@ -186,7 +186,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 				if err != nil {
 					return err
 				}
-				for _, id := range slices.Sorted(slices.Values(stores)) {
+				for _, id := range slices.SortedFunc(slices.Values(stores), uuid.UUID.Compare) {
 					if err := registry.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, nil); err != nil {
 						return err
 					}
@@ -196,7 +196,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 				return err
 			}
 		}
-		if reopen != 0 {
+		if reopen != uuid.Nil() {
 			if err := m.ReopenStore(ctx, reopen, now); err != nil {
 				return err
 			}
@@ -216,5 +216,5 @@ func lockReopenOwners(ctx context.Context, d *db.DB, m *seller.Module, accountID
 	if err != nil {
 		return err
 	}
-	return NewPayment(d, bus, jobs.NewDiscard(), clock, discardLogger()).LockStoreClosures(ctx, []int64{latest.StoreID})
+	return NewPayment(d, bus, jobs.NewDiscard(), clock, discardLogger()).LockStoreClosures(ctx, []uuid.UUID{latest.StoreID})
 }

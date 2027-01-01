@@ -1,17 +1,17 @@
 
 -- name: GetDelegationAuthorizationOfStore :one
 SELECT * FROM delegation.seller_delegation_authorizations
-WHERE target_store_id = sqlc.arg(target_store_id)::bigint;
+WHERE target_store_id = sqlc.arg(target_store_id)::uuid;
 
 -- name: LockDelegationAuthorizationOfStore :one
 SELECT * FROM delegation.seller_delegation_authorizations
-WHERE target_store_id = sqlc.arg(target_store_id)::bigint
+WHERE target_store_id = sqlc.arg(target_store_id)::uuid
 FOR UPDATE;
 
 -- name: ListDelegationAuthorizations :many
 SELECT a.*
 FROM delegation.seller_delegation_authorizations a
-WHERE (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
+WHERE (sqlc.narg(target_store_id)::uuid IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::uuid)
   AND (sqlc.arg(status)::text = ''
        OR (sqlc.arg(status)::text = 'effective')
           = (a.revoked_at IS NULL
@@ -24,7 +24,7 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationAuthorizations :one
 SELECT count(*) FROM delegation.seller_delegation_authorizations a
-WHERE (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
+WHERE (sqlc.narg(target_store_id)::uuid IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::uuid)
   AND (sqlc.arg(status)::text = ''
        OR (sqlc.arg(status)::text = 'effective')
           = (a.revoked_at IS NULL
@@ -36,7 +36,7 @@ INSERT INTO delegation.seller_delegation_authorizations (
     id, target_store_id, source, source_reference, granted_capabilities,
     effective_from, effective_until, approved_by_admin_id, approved_at, created_at, updated_at
 ) VALUES (
-    sqlc.arg(id), sqlc.arg(target_store_id)::bigint, sqlc.arg(source), sqlc.arg(source_reference),
+    sqlc.arg(id), sqlc.arg(target_store_id)::uuid, sqlc.arg(source), sqlc.arg(source_reference),
     sqlc.arg(granted_capabilities)::text[],
     sqlc.arg(now)::timestamptz, sqlc.narg(effective_until), sqlc.arg(approved_by_admin_id),
     sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz
@@ -64,7 +64,7 @@ SET source = sqlc.arg(source),
     granted_capabilities = sqlc.arg(granted_capabilities)::text[],
     effective_until = sqlc.narg(effective_until),
     updated_at = sqlc.arg(now)::timestamptz
-WHERE target_store_id = sqlc.arg(target_store_id)::bigint AND revoked_at IS NULL
+WHERE target_store_id = sqlc.arg(target_store_id)::uuid AND revoked_at IS NULL
 RETURNING *;
 
 -- name: RevokeDelegationAuthorization :one
@@ -73,7 +73,7 @@ SET revoked_at = sqlc.arg(now)::timestamptz,
     revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::uuid,
     revoke_reason = sqlc.arg(revoke_reason)::text,
     updated_at = sqlc.arg(now)::timestamptz
-WHERE target_store_id = sqlc.arg(target_store_id)::bigint AND revoked_at IS NULL
+WHERE target_store_id = sqlc.arg(target_store_id)::uuid AND revoked_at IS NULL
 RETURNING *;
 
 -- name: InsertDelegationAuthorizationAuditLog :one

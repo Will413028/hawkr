@@ -30,7 +30,7 @@ type recipient struct {
 	name     string
 	account  uuid.UUID
 	audience string
-	storeID  int64
+	storeID  uuid.UUID
 	intents  []string
 }
 
@@ -39,8 +39,8 @@ func (r recipient) inbox(t *testing.T, f *fixture) int {
 	return f.count(t, q, r.account, r.audience, r.storeIDOrNil())
 }
 
-func (r recipient) storeIDOrNil() *int64 {
-	if r.storeID == idfixture.Store(0) {
+func (r recipient) storeIDOrNil() *uuid.UUID {
+	if r.storeID == uuid.Nil() {
 		return nil
 	}
 	return &r.storeID
@@ -90,7 +90,7 @@ func seedRecipients(t *testing.T, f *fixture) (a uuid.UUID, b uuid.UUID, rs map[
 	f.accept(t, "test_like", likeParams{AccountID: b, EventID: "b-like", PostID: "p", ActorID: actor})
 	f.accept(t, "test_push", pushParams{AccountID: b, EventID: "b-push"})
 	for _, r := range []recipient{rs["A/STORE11"], rs["A/STORE12"], rs["B/STORE21"]} {
-		suffix := fmt.Sprintf("s%d", r.storeID)
+		suffix := fmt.Sprintf("s%s", r.storeID)
 		prefix := "a-"
 		if r.account == b {
 			prefix = "b-"
@@ -292,13 +292,13 @@ func TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing(t *testing
 		f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(11), EventID: "after-retire"})
 		f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: idfixture.Store(12), EventID: "other-store"})
 		f.run(t)
-		if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND store_id = 11`, acct); n != 0 {
+		if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND store_id = '00000000-0000-7000-800c-00000000000b'`, acct); n != 0 {
 			t.Fatalf("已退場的店仍寫了 %d 列收件匣", n)
 		}
-		if n := f.count(t, `SELECT count(*) FROM notification.deliveries WHERE account_id = $1 AND store_id = 11`, acct); n != 0 {
+		if n := f.count(t, `SELECT count(*) FROM notification.deliveries WHERE account_id = $1 AND store_id = '00000000-0000-7000-800c-00000000000b'`, acct); n != 0 {
 			t.Fatalf("已退場的店仍寫了 %d 筆投遞紀錄", n)
 		}
-		if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND store_id = 12`, acct); n != 1 {
+		if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND store_id = '00000000-0000-7000-800c-00000000000c'`, acct); n != 1 {
 			t.Fatalf("同帳號另一間店的通知要照常寫入：%d 列", n)
 		}
 		if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE params <> '{}'::jsonb`); n != 1 {
@@ -389,7 +389,7 @@ func TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem(t *t
 	heldDelivery := r.delivery(t, heldIntent, 200)
 	storeIntent := r.intent(t, "held-store", 200)
 	storeDelivery := r.delivery(t, storeIntent, 200)
-	r.f.mustExec(t, `UPDATE notification.deliveries SET account_id = '00000000-0000-7000-800a-000000000003', audience = 'STORE', store_id = 11 WHERE id = $1`, storeDelivery)
+	r.f.mustExec(t, `UPDATE notification.deliveries SET account_id = '00000000-0000-7000-800a-000000000003', audience = 'STORE', store_id = '00000000-0000-7000-800c-00000000000b' WHERE id = $1`, storeDelivery)
 	releaseAccount := r.f.holdSubject(t, preservation.Account(idfixture.Account(1)))
 	releaseStore := r.f.holdSubject(t, preservation.Store(idfixture.Store(11)))
 	kept := func() int {
@@ -533,7 +533,7 @@ func departedSweep(t *testing.T, f *fixture) []purge.RecipientArgs {
 	}
 	got := f.jobs.takePurges()
 	slices.SortFunc(got, func(x, y purge.RecipientArgs) int {
-		return cmp.Or(x.AccountID.Compare(y.AccountID), cmp.Compare(x.Audience, y.Audience), cmp.Compare(x.StoreID, y.StoreID))
+		return cmp.Or(x.AccountID.Compare(y.AccountID), cmp.Compare(x.Audience, y.Audience), x.StoreID.Compare(y.StoreID))
 	})
 	return slices.Compact(got)
 }
@@ -581,7 +581,7 @@ func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
 	if err := f.buyer.CloseForDeletion(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	f.mustExec(t, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1::bigint, $2::timestamptz) RETURNING store_id, closed_at),
+	f.mustExec(t, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1::uuid, $2::timestamptz) RETURNING store_id, closed_at),
 		reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
 			SELECT store_id, closed_at, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', closed_at, FALSE FROM closure)
 		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, epoch)
@@ -630,7 +630,7 @@ type sharedIntent struct {
 	other      uuid.UUID
 }
 
-func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *int64) *sharedIntent {
+func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *uuid.UUID) *sharedIntent {
 	t.Helper()
 	f := setupIntake(t)
 	s := &sharedIntent{f: f, intent: uuid.NewV7(), inboxOwner: f.newAccount(t), other: f.newAccount(t)}
@@ -639,7 +639,7 @@ func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *int64) *sh
 	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, actor_account_ids, occurred_at, created_at, updated_at)
 		VALUES ($1, $2, 'BUYER', 'test_push', '{"x":1}', '{00000000-0000-7000-800a-000000000005}', $3, $3, $3)`, item, s.inboxOwner, epoch)
 	f.mustExec(t, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, s.intent, item)
-	sent := func(account uuid.UUID, audience string, store *int64) {
+	sent := func(account uuid.UUID, audience string, store *uuid.UUID) {
 		f.mustExec(t, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, locale, sent_title, sent_body, sent_at, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, 'PUSH', 'SENT', 'zh-TW', 't', 'b', $6, $6, $6)`, uuid.NewV7(), s.intent, account, audience, store, epoch)
 	}
@@ -668,7 +668,7 @@ func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 	cases := []struct {
 		name             string
 		ownerHasDelivery bool
-		store            *int64
+		store            *uuid.UUID
 		subject          func(s *sharedIntent) preservation.Subject
 	}{
 		{"另一人的帳號被保留，本人只有收件匣連結", false, nil, func(s *sharedIntent) preservation.Subject { return preservation.Account(s.other) }},

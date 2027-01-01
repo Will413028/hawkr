@@ -151,7 +151,7 @@ type KYCRejection struct {
 
 type KYCApplication struct {
 	ID         uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 	Status     KYCStatus
 	Version    int64
@@ -332,7 +332,7 @@ type KYCSubmitted struct {
 	OccurredAt    time.Time
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AccountID     uuid.UUID
 }
 
@@ -340,7 +340,7 @@ type KYCApproved struct {
 	OccurredAt    time.Time
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AccountID     uuid.UUID
 }
 
@@ -348,7 +348,7 @@ type KYCRejected struct {
 	OccurredAt    time.Time
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AccountID     uuid.UUID
 	Reason        string
 }
@@ -357,7 +357,7 @@ type KYCCancelled struct {
 	OccurredAt    time.Time
 	EventID       uuid.UUID
 	ApplicationID uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AccountID     uuid.UUID
 }
 

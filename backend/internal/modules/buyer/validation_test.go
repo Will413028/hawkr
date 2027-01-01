@@ -38,7 +38,7 @@ func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 	module := unbackedModule()
 	ctx := context.Background()
-	for _, invalidID := range []int64{0, -1} {
+	for _, invalidID := range []uuid.UUID{uuid.Nil()} {
 		checks := map[string]func() error{
 			"profile":               func() error { _, err := module.Profile(ctx, uuid.Nil()); return err },
 			"profile by buyer":      func() error { _, err := module.ProfileByBuyerID(ctx, invalidID); return err },
@@ -51,11 +51,11 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 			"add favorite buyer":    func() error { return module.AddFavorite(ctx, invalidID, validUUID) },
 			"record visit buyer":    func() error { return module.RecordVisit(ctx, invalidID, validUUID) },
 			"check favorite buyer":  func() error { _, err := module.CheckFavorite(ctx, invalidID, validUUID); return err },
-			"unfollow buyer":        func() error { return module.Unfollow(ctx, invalidID, 1) },
+			"unfollow buyer":        func() error { return module.Unfollow(ctx, invalidID, idfixture.Store(1)) },
 			"unfollow store":        func() error { return module.Unfollow(ctx, idfixture.Buyer(1), invalidID) },
 			"check follow":          func() error { _, err := module.CheckFollow(ctx, idfixture.Buyer(1), invalidID); return err },
 			"clear visits":          func() error { return module.ClearVisits(ctx, invalidID) },
-			"subscriber counts":     func() error { _, err := module.SubscriberCounts(ctx, []int64{invalidID}); return err },
+			"subscriber counts":     func() error { _, err := module.SubscriberCounts(ctx, []uuid.UUID{invalidID}); return err },
 			"subscriber stats": func() error {
 				_, err := module.SubscriberStats(ctx, invalidID, []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}})
 				return err
@@ -66,7 +66,7 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 		for name, check := range checks {
 			t.Run(name, func(t *testing.T) {
 				if err := check(); apperr.KindOf(err) != apperr.KindInvalidInput {
-					t.Fatalf("ID %d: %v", invalidID, err)
+					t.Fatalf("ID %s: %v", invalidID, err)
 				}
 			})
 		}
@@ -94,11 +94,11 @@ func TestSubscriberStatsRejectsBadWindowsBeforeDatabaseAccess(t *testing.T) {
 func TestBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 	module := unbackedModule()
 	ctx := context.Background()
-	oversized := make([]int64, MaxBatchSize+1)
+	oversized := make([]uuid.UUID, MaxBatchSize+1)
 	for index := range oversized {
-		oversized[index] = int64(index + 1)
+		oversized[index] = idfixture.Store(int64(index + 1))
 	}
-	for _, ids := range [][]int64{{1, 0}, {1, -1}, oversized} {
+	for _, ids := range [][]uuid.UUID{{idfixture.Store(1), uuid.Nil()}, oversized} {
 		checks := map[string]func() error{
 			"display":    func() error { _, err := module.BatchDisplay(ctx, ids); return err },
 			"meta":       func() error { _, err := module.BatchMeta(ctx, ids); return err },

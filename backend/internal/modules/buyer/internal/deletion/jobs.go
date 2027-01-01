@@ -3,6 +3,7 @@ package deletion
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -25,7 +26,7 @@ func (worker *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]
 const eraseMaxAttempts = 5
 
 type EraseArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (EraseArgs) Kind() string { return "buyer.erase" }

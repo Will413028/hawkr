@@ -421,7 +421,7 @@ export interface SellerPostRepo {
 
 	fetchSellerPostDetail(id: number | string): Promise<MyPostDetail>;
 	fetchSellerPosts(
-		sellerId?: number | string,
+		sellerId?: string,
 		params?: {
 			pageSize?: number;
 			filter?: PostListFilter;

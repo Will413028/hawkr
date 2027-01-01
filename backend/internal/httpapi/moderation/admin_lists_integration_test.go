@@ -15,7 +15,6 @@ import (
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -140,7 +139,7 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 	t.Parallel()
 	s := startAdminStack(t)
 	ctx := t.Context()
-	account := func(buyerID int64) (uuid.UUID, string) {
+	account := func(buyerID uuid.UUID) (uuid.UUID, string) {
 		var id uuid.UUID
 		if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT account_id FROM buyer.buyers WHERE buyer_id = $1", buyerID).Scan(&id); err != nil {
 			t.Fatal(err)
@@ -154,9 +153,9 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 		}
 		return res.Msg.GetCreatableMeasureKinds()
 	}
-	suspend := func(buyerID int64) error {
+	suspend := func(buyerID uuid.UUID) error {
 		_, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
-			Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: rpc.FormatID(buyerID)}, Statement: "停權",
+			Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: buyerID.String()}, Statement: "停權",
 			Measure: &adminpb.CreateMeasureRequest_Buyer{Buyer: &adminpb.BuyerMeasureSpec{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 				Kind: &adminpb.BuyerMeasureSpec_Suspension{Suspension: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}},

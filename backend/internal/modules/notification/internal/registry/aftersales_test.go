@@ -23,8 +23,8 @@ func afterSaleJSON(recipient, extra string) []byte {
 }
 
 func TestAfterSaleTypesGoldenRendering(t *testing.T) {
-	const buyer = `"buyer_id":9`
-	const seller = `"store_id":7`
+	const buyer = `"buyer_id":"00000000-0000-7000-800b-000000000009"`
+	const seller = `"store_id":"00000000-0000-7000-800c-000000000007"`
 	const money = `"currency":"TWD","amount":1234567`
 	const due = `"due_at":"2026-11-26T04:30:00Z"`
 	for _, tc := range []struct {
@@ -112,7 +112,7 @@ func TestAfterSaleTypesFollowTheCatalog(t *testing.T) {
 
 func TestAfterSaleTextRejectsAnAmountItCannotShow(t *testing.T) {
 	e, _ := Lookup("seller_refund_buyer")
-	_, err := e.Render(uitext.ZhTW, afterSaleJSON(`"buyer_id":9`, `"currency":"XXX","amount":100,"reason":"x"`))
+	_, err := e.Render(uitext.ZhTW, afterSaleJSON(`"buyer_id":"00000000-0000-7000-800b-000000000009"`, `"currency":"XXX","amount":100,"reason":"x"`))
 	if !errors.Is(err, ErrBadParams) {
 		t.Fatalf("未知幣別的金額沒有顯示格式，應回 ErrBadParams：%v", err)
 	}

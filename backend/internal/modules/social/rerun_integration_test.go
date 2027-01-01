@@ -63,11 +63,11 @@ func TestApplyTakedownsFiltersTheCallersContentsAgainOnEveryRun(t *testing.T) {
 
 func TestCancelScheduledReturnsOnlyWhatTheCommittedRunCanceled(t *testing.T) {
 	t.Parallel()
-	for name, cancel := range map[string]func(f *fixture, storeID int64) ([]uuid.UUID, error){
-		"by_scheduler": func(f *fixture, _ int64) ([]uuid.UUID, error) {
+	for name, cancel := range map[string]func(f *fixture, storeID uuid.UUID) ([]uuid.UUID, error){
+		"by_scheduler": func(f *fixture, _ uuid.UUID) ([]uuid.UUID, error) {
 			return f.module.CancelScheduledBy(context.Background(), social.ScheduleByDelegation, []string{"sess"}, social.CancelAuthorityLost)
 		},
-		"delegated_of_store": func(f *fixture, storeID int64) ([]uuid.UUID, error) {
+		"delegated_of_store": func(f *fixture, storeID uuid.UUID) ([]uuid.UUID, error) {
 			return f.module.CancelDelegatedSchedulesOfStore(context.Background(), storeID, social.CancelAuthorityLost)
 		},
 	} {

@@ -15,7 +15,7 @@ import (
 )
 
 type HideBuyerArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (HideBuyerArgs) Kind() string { return "im.hide_buyer" }
@@ -29,18 +29,18 @@ type image struct {
 	assetID   uuid.UUID
 }
 
-func (s *Service) EnqueueHide(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
-		return fmt.Errorf("im：停用的買家 %d 不合法", buyerID)
+func (s *Service) EnqueueHide(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
+		return fmt.Errorf("im：停用的買家 %s 不合法", buyerID)
 	}
 	opts := HideBuyerArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, HideBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Hide(ctx context.Context, buyerID int64) error {
+func (s *Service) Hide(ctx context.Context, buyerID uuid.UUID) error {
 	account, err := s.partyAccount(ctx, model.PartyBuyer, buyerID)
 	if err != nil {
-		return fmt.Errorf("im：讀取買家 %d 的帳號：%w", buyerID, err)
+		return fmt.Errorf("im：讀取買家 %s 的帳號：%w", buyerID, err)
 	}
 	var after uuid.UUID
 	for {

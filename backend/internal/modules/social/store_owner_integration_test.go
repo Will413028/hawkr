@@ -23,7 +23,7 @@ func storeCommentIDs(page social.CommentPage) []uuid.UUID {
 	return out
 }
 
-func (f *fixture) listAllStoreComments(t *testing.T, storeID int64, postID *uuid.UUID, unreplied bool, size int32) []uuid.UUID {
+func (f *fixture) listAllStoreComments(t *testing.T, storeID uuid.UUID, postID *uuid.UUID, unreplied bool, size int32) []uuid.UUID {
 	t.Helper()
 	var out []uuid.UUID
 	var after *social.CommentCursor

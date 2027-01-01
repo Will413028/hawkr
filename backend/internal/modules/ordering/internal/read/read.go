@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -50,7 +51,7 @@ func notFound(ctx context.Context, err error) error {
 	return err
 }
 
-func (s *Service) StoresWithSpending(ctx context.Context, buyerID int64) ([]int64, error) {
+func (s *Service) StoresWithSpending(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	return s.q(ctx).ListBuyerStoresWithSpending(ctx, buyerID)
 }
 
@@ -82,7 +83,7 @@ func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.Rev
 	return out, nil
 }
 
-func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID int64) ([]model.MerchantSummary, error) {
+func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID uuid.UUID) ([]model.MerchantSummary, error) {
 	rows, err := s.q(ctx).ListBuyerMerchantSummaries(ctx, buyerID)
 	if err != nil {
 		return nil, err
@@ -94,7 +95,7 @@ func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID int64) ([]mo
 	return out, nil
 }
 
-func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID int64, after *model.OrderCursor, size int) (model.SpendingPage, error) {
+func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID uuid.UUID, after *model.OrderCursor, size int) (model.SpendingPage, error) {
 	if size < 1 || size > maxPageSize {
 		return model.SpendingPage{}, fmt.Errorf("ordering/read: invalid page size %d", size)
 	}
@@ -117,24 +118,24 @@ func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID int
 	return out, nil
 }
 
-func (s *Service) HasOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (s *Service) HasOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	return s.q(ctx).HasOrderInProgressBetween(ctx, store.HasOrderInProgressBetweenParams{BuyerID: buyerID, StoreID: storeID})
 }
 
-func (s *Service) HasPaidOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (s *Service) HasPaidOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	return s.q(ctx).HasPaidOrderBetween(ctx, store.HasPaidOrderBetweenParams{BuyerID: buyerID, StoreID: storeID})
 }
 
-func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	n, err := s.CountUnsettledOrders(ctx, buyerID, storeID)
 	return n > 0, err
 }
 
-func (s *Service) CountUnsettledOrders(ctx context.Context, buyerID, storeID int64) (int32, error) {
+func (s *Service) CountUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (int32, error) {
 	return s.q(ctx).CountUnsettledOrders(ctx, store.CountUnsettledOrdersParams{BuyerID: buyerID, StoreID: storeID})
 }
 
-func (s *Service) SellerOrderStatusCounts(ctx context.Context, storeID int64) (model.SellerOrderStatusCounts, error) {
+func (s *Service) SellerOrderStatusCounts(ctx context.Context, storeID uuid.UUID) (model.SellerOrderStatusCounts, error) {
 	row, err := s.q(ctx).CountSellerOrderStatuses(ctx, storeID)
 	if err != nil {
 		return model.SellerOrderStatusCounts{}, err
@@ -157,7 +158,7 @@ func (s *Service) StoreOrderStats(ctx context.Context, days int) ([]model.StoreO
 	return out, nil
 }
 
-func (s *Service) StorePeriodOrderStats(ctx context.Context, storeID int64, windows []model.StatsWindow) ([]model.PeriodOrderStats, error) {
+func (s *Service) StorePeriodOrderStats(ctx context.Context, storeID uuid.UUID, windows []model.StatsWindow) ([]model.PeriodOrderStats, error) {
 	q := s.q(ctx)
 	out := make([]model.PeriodOrderStats, 0, len(windows))
 	for _, w := range windows {

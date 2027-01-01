@@ -18,7 +18,7 @@ WHERE issuer_store_id = $1 AND status = 'ACTIVE' AND end_at >= $2
 `
 
 type CountActiveSellerCampaignsParams struct {
-	StoreID *int64
+	StoreID *uuid.UUID
 	Now     time.Time
 }
 
@@ -150,7 +150,7 @@ const getSellerQuota = `-- name: GetSellerQuota :one
 SELECT max_campaign_count FROM coupon.seller_coupon_quotas WHERE store_id = $1
 `
 
-func (q *Queries) GetSellerQuota(ctx context.Context, storeID int64) (int32, error) {
+func (q *Queries) GetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, getSellerQuota, storeID)
 	var max_campaign_count int32
 	err := row.Scan(&max_campaign_count)
@@ -164,7 +164,7 @@ SELECT EXISTS (
 
 type HasTargetAccountParams struct {
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 }
 
 func (q *Queries) HasTargetAccount(ctx context.Context, arg HasTargetAccountParams) (bool, error) {
@@ -216,10 +216,10 @@ type InsertCampaignParams struct {
 	ThresholdAmount   int64
 	Currency          string
 	TargetType        string
-	StoreID           *int64
+	StoreID           *uuid.UUID
 	IssuerType        string
 	IssuerAdminID     *uuid.UUID
-	IssuerStoreID     *int64
+	IssuerStoreID     *uuid.UUID
 	StartAt           time.Time
 	EndAt             time.Time
 	TotalLimit        *int32
@@ -257,7 +257,7 @@ ON CONFLICT (store_id) DO NOTHING
 `
 
 type InsertQuotaIfAbsentParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Now     time.Time
 }
 
@@ -268,14 +268,14 @@ func (q *Queries) InsertQuotaIfAbsent(ctx context.Context, arg InsertQuotaIfAbse
 
 const insertTargetAccounts = `-- name: InsertTargetAccounts :execrows
 INSERT INTO coupon.coupon_target_accounts (campaign_id, buyer_id, created_at)
-SELECT $1, b, $2 FROM unnest($3::bigint[]) AS b
+SELECT $1, b, $2 FROM unnest($3::uuid[]) AS b
 ON CONFLICT (campaign_id, buyer_id) DO NOTHING
 `
 
 type InsertTargetAccountsParams struct {
 	CampaignID uuid.UUID
 	Now        time.Time
-	BuyerIds   []int64
+	BuyerIds   []uuid.UUID
 }
 
 func (q *Queries) InsertTargetAccounts(ctx context.Context, arg InsertTargetAccountsParams) (int64, error) {
@@ -290,7 +290,7 @@ const listAdminCampaigns = `-- name: ListAdminCampaigns :many
 SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns
 WHERE ($1::text IS NULL OR status = $1::text)
   AND ($2::text IS NULL OR issuer_type = $2::text)
-  AND ($3::bigint IS NULL OR issuer_store_id = $3::bigint)
+  AND ($3::uuid IS NULL OR issuer_store_id = $3::uuid)
   AND ($4::timestamptz IS NULL OR (created_at, id) < ($4::timestamptz, $5::uuid))
 ORDER BY created_at DESC, id DESC
 LIMIT $6
@@ -299,7 +299,7 @@ LIMIT $6
 type ListAdminCampaignsParams struct {
 	Status         *string
 	IssuerType     *string
-	IssuerStoreID  *int64
+	IssuerStoreID  *uuid.UUID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	MaxRows        int32
@@ -405,7 +405,7 @@ SELECT c.id, c.title, c.discount_type, c.discount_amount, c.discount_percent, c.
 WHERE c.status = 'ACTIVE'
   AND c.start_at <= $1::timestamptz AND c.end_at >= $1::timestamptz
   AND (c.total_limit IS NULL OR c.issued_count < c.total_limit)
-  AND ($2::bigint IS NULL OR c.store_id IS NULL OR c.store_id = $2::bigint)
+  AND ($2::uuid IS NULL OR c.store_id IS NULL OR c.store_id = $2::uuid)
   AND (c.target_type <> 'DESIGNATED' OR EXISTS (SELECT 1 FROM coupon.coupon_target_accounts t WHERE t.campaign_id = c.id AND t.buyer_id = $3))
   AND NOT EXISTS (SELECT 1 FROM coupon.coupon_vouchers v WHERE v.campaign_id = c.id AND v.buyer_id = $3)
   AND ($4::timestamptz IS NULL OR (c.created_at, c.id) < ($4::timestamptz, $5::uuid))
@@ -415,8 +415,8 @@ LIMIT $6
 
 type ListClaimCandidatesParams struct {
 	Now            time.Time
-	StoreID        *int64
-	BuyerID        int64
+	StoreID        *uuid.UUID
+	BuyerID        uuid.UUID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	MaxRows        int32
@@ -481,7 +481,7 @@ LIMIT $5
 `
 
 type ListSellerCampaignsParams struct {
-	StoreID        *int64
+	StoreID        *uuid.UUID
 	Status         *string
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
@@ -540,15 +540,15 @@ const listTargetBuyers = `-- name: ListTargetBuyers :many
 SELECT buyer_id FROM coupon.coupon_target_accounts WHERE campaign_id = $1 ORDER BY buyer_id
 `
 
-func (q *Queries) ListTargetBuyers(ctx context.Context, campaignID uuid.UUID) ([]int64, error) {
+func (q *Queries) ListTargetBuyers(ctx context.Context, campaignID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listTargetBuyers, campaignID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -564,7 +564,7 @@ const lockQuota = `-- name: LockQuota :one
 SELECT max_campaign_count FROM coupon.seller_coupon_quotas WHERE store_id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockQuota(ctx context.Context, storeID int64) (int32, error) {
+func (q *Queries) LockQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, lockQuota, storeID)
 	var max_campaign_count int32
 	err := row.Scan(&max_campaign_count)
@@ -596,7 +596,7 @@ ON CONFLICT (store_id) DO UPDATE SET max_campaign_count = EXCLUDED.max_campaign_
 `
 
 type UpsertQuotaParams struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	MaxCampaignCount int32
 	Now              time.Time
 }

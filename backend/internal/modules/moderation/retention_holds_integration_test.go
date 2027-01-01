@@ -23,9 +23,9 @@ func (f *fixture) holdsOfHolder(t *testing.T, holderID uuid.UUID) int64 {
 	return f.countRows(t, "SELECT count(*) FROM preservation.holds WHERE holder_id = $1", holderID)
 }
 
-func (f *fixture) storeHold(t *testing.T, storeID int64, holderKind string, holderID uuid.UUID) int64 {
+func (f *fixture) storeHold(t *testing.T, storeID uuid.UUID, holderKind string, holderID uuid.UUID) int64 {
 	t.Helper()
-	return f.countRows(t, "SELECT count(*) FROM preservation.holds WHERE subject_kind = 'STORE' AND owner_module = 'seller' AND subject_id = ($1::bigint)::text AND holder_kind = $2 AND holder_id = $3", storeID, holderKind, holderID)
+	return f.countRows(t, "SELECT count(*) FROM preservation.holds WHERE subject_kind = 'STORE' AND owner_module = 'seller' AND subject_id = ($1::uuid)::text AND holder_kind = $2 AND holder_id = $3", storeID, holderKind, holderID)
 }
 
 func (f *fixture) revokeOrder(t *testing.T, o AdminAuthorityOrder) {

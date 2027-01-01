@@ -1,12 +1,12 @@
 -- name: SellerHasOrderPayment :one
 SELECT EXISTS (
-    SELECT 1 FROM payment.payment_orders WHERE store_id = sqlc.arg(store_id)::bigint AND order_no = sqlc.arg(order_no)::text
+    SELECT 1 FROM payment.payment_orders WHERE store_id = sqlc.arg(store_id)::uuid AND order_no = sqlc.arg(order_no)::text
 ) AS found;
 
 -- name: SellerOrderSettlement :one
 SELECT o.id, o.payment_id, o.amount, o.currency, o.settlement_currency, o.settlement_net, o.released_at, o.settle_blocked_reason
 FROM payment.payment_orders o
-WHERE o.store_id = sqlc.arg(store_id)::bigint AND o.order_no = sqlc.arg(order_no)::text;
+WHERE o.store_id = sqlc.arg(store_id)::uuid AND o.order_no = sqlc.arg(order_no)::text;
 
 -- name: EarningsFactTargets :many
 WITH orders AS (
@@ -155,7 +155,7 @@ WITH facts AS (
     FROM payment.payment_orders o
     JOIN payment.payments p ON p.id = o.payment_id
     JOIN payment.order_entitlements t ON t.payment_order_id = o.id
-    WHERE o.store_id = sqlc.arg(store_id)::bigint AND p.status = 'SUCCEEDED'
+    WHERE o.store_id = sqlc.arg(store_id)::uuid AND p.status = 'SUCCEEDED'
 ), sums AS (
     SELECT known, released, account_inactive, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
     FROM facts
@@ -175,19 +175,19 @@ ORDER BY 1;
 WITH lines AS (
     SELECT e.currency, e.source_kind, e.gross, e.fee, e.net, 0::bigint AS transferred
     FROM payment.earnings_entries e
-    WHERE e.store_id = sqlc.arg(store_id)::bigint
+    WHERE e.store_id = sqlc.arg(store_id)::uuid
       AND e.created_at >= sqlc.arg(from_time)::timestamptz AND e.created_at < sqlc.arg(until_time)::timestamptz
     UNION ALL
     SELECT m.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END
     FROM payment.movements m
     JOIN payment.payment_orders o ON o.id = m.payment_order_id
-    WHERE o.store_id = sqlc.arg(store_id)::bigint AND m.status = 'SUCCEEDED'
+    WHERE o.store_id = sqlc.arg(store_id)::uuid AND m.status = 'SUCCEEDED'
       AND m.updated_at >= sqlc.arg(from_time)::timestamptz AND m.updated_at < sqlc.arg(until_time)::timestamptz
     UNION ALL
     SELECT x.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, x.amount
     FROM payment.external_payouts x
     JOIN payment.payment_orders o ON o.id = x.payment_order_id
-    WHERE o.store_id = sqlc.arg(store_id)::bigint
+    WHERE o.store_id = sqlc.arg(store_id)::uuid
       AND x.created_at >= sqlc.arg(from_time)::timestamptz AND x.created_at < sqlc.arg(until_time)::timestamptz
 )
 SELECT currency::text AS currency,
@@ -207,7 +207,7 @@ SELECT e.id, e.source_kind, e.entry_kind, o.order_no, e.currency, e.gross, e.fee
        o.amount AS order_amount, o.currency AS order_currency, e.created_at
 FROM payment.earnings_entries e
 JOIN payment.payment_orders o ON o.id = e.payment_order_id
-WHERE e.store_id = sqlc.arg(store_id)::bigint
+WHERE e.store_id = sqlc.arg(store_id)::uuid
   AND (sqlc.narg(before_time)::timestamptz IS NULL OR (e.created_at, e.id) < (sqlc.narg(before_time)::timestamptz, sqlc.narg(before_id)::uuid))
 ORDER BY e.created_at DESC, e.id DESC
 LIMIT sqlc.arg(max_rows);
@@ -217,12 +217,12 @@ WITH transfers AS (
     SELECT m.id, m.kind, o.order_no, m.amount, m.currency, m.updated_at AS happened_at, NULL::date AS sent_on
     FROM payment.movements m
     JOIN payment.payment_orders o ON o.id = m.payment_order_id
-    WHERE o.store_id = sqlc.arg(store_id)::bigint AND m.status = 'SUCCEEDED'
+    WHERE o.store_id = sqlc.arg(store_id)::uuid AND m.status = 'SUCCEEDED'
     UNION ALL
     SELECT x.id, 'EXTERNAL'::text, o.order_no, x.amount, x.currency, x.created_at, x.transferred_on
     FROM payment.external_payouts x
     JOIN payment.payment_orders o ON o.id = x.payment_order_id
-    WHERE o.store_id = sqlc.arg(store_id)::bigint
+    WHERE o.store_id = sqlc.arg(store_id)::uuid
 )
 SELECT id::uuid AS id, kind::text AS kind, order_no::text AS order_no, amount::bigint AS amount, currency::text AS currency, happened_at::timestamptz AS happened_at, sent_on
 FROM transfers

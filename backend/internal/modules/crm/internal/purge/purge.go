@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -51,8 +52,8 @@ func New(d Deps) *Service {
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 type ErasePartyArgs struct {
-	PartyKind string `json:"party_kind" river:"unique"`
-	PartyID   int64  `json:"party_id" river:"unique"`
+	PartyKind string    `json:"party_kind" river:"unique"`
+	PartyID   uuid.UUID `json:"party_id" river:"unique"`
 }
 
 func (ErasePartyArgs) Kind() string { return "crm.erase_party" }
@@ -61,14 +62,14 @@ func (ErasePartyArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueueErase(ctx context.Context, kind Kind, id int64) error {
-	if !kind.Valid() || id <= 0 {
-		return fmt.Errorf("crm：可清除的身分 %q/%d 不合法", kind, id)
+func (s *Service) EnqueueErase(ctx context.Context, kind Kind, id uuid.UUID) error {
+	if !kind.Valid() || id == uuid.Nil() {
+		return fmt.Errorf("crm：可清除的身分 %q/%s 不合法", kind, id)
 	}
 	return s.enqueue(ctx, kind, id)
 }
 
-func (s *Service) enqueue(ctx context.Context, kind Kind, id int64) error {
+func (s *Service) enqueue(ctx context.Context, kind Kind, id uuid.UUID) error {
 	opts := ErasePartyArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, ErasePartyArgs{PartyKind: string(kind), PartyID: id}, &opts)
 }
@@ -81,24 +82,24 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 	})
 }
 
-type customer struct{ buyerID, storeID int64 }
+type customer struct{ buyerID, storeID uuid.UUID }
 
 var eraseHolds = retention.Policy[customer]{
 	Job:    "crm.erase_party",
-	Buyers: func(c customer) []int64 { return nonZero(c.buyerID) },
-	Stores: func(c customer) []int64 { return nonZero(c.storeID) },
+	Buyers: func(c customer) []uuid.UUID { return nonZero(c.buyerID) },
+	Stores: func(c customer) []uuid.UUID { return nonZero(c.storeID) },
 }
 
-func nonZero(id int64) []int64 {
-	if id == 0 {
+func nonZero(id uuid.UUID) []uuid.UUID {
+	if id == uuid.Nil() {
 		return nil
 	}
-	return []int64{id}
+	return []uuid.UUID{id}
 }
 
-func (s *Service) Erase(ctx context.Context, kind Kind, id int64) error {
-	if !kind.Valid() || id <= 0 {
-		return fmt.Errorf("crm：清除的身分 %q/%d 不合法", kind, id)
+func (s *Service) Erase(ctx context.Context, kind Kind, id uuid.UUID) error {
+	if !kind.Valid() || id == uuid.Nil() {
+		return fmt.Errorf("crm：清除的身分 %q/%s 不合法", kind, id)
 	}
 	_, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after customer) ([]customer, error) {
@@ -122,9 +123,9 @@ func (s *Service) Erase(ctx context.Context, kind Kind, id int64) error {
 	}
 }
 
-func (s *Service) lockCustomers(ctx context.Context, kind Kind, id int64, after customer) ([]customer, error) {
+func (s *Service) lockCustomers(ctx context.Context, kind Kind, id uuid.UUID, after customer) ([]customer, error) {
 	q := s.q(ctx)
-	var others []int64
+	var others []uuid.UUID
 	var err error
 	if kind == Buyer {
 		others, err = q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: id, AfterID: after.storeID, MaxRows: batchSize})
@@ -145,11 +146,11 @@ func (s *Service) lockCustomers(ctx context.Context, kind Kind, id int64, after 
 	return out, nil
 }
 
-func (s *Service) deleteCustomers(ctx context.Context, kind Kind, id int64, rows []customer) error {
+func (s *Service) deleteCustomers(ctx context.Context, kind Kind, id uuid.UUID, rows []customer) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	others := make([]int64, len(rows))
+	others := make([]uuid.UUID, len(rows))
 	for i, c := range rows {
 		if kind == Buyer {
 			others[i] = c.storeID
@@ -163,7 +164,7 @@ func (s *Service) deleteCustomers(ctx context.Context, kind Kind, id int64, rows
 	return s.q(ctx).DeleteStoreCustomers(ctx, store.DeleteStoreCustomersParams{StoreID: id, BuyerIds: others})
 }
 
-func (s *Service) eraseTagBatch(ctx context.Context, storeID int64) (int, error) {
+func (s *Service) eraseTagBatch(ctx context.Context, storeID uuid.UUID) (int, error) {
 	n := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		n = 0

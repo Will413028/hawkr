@@ -54,8 +54,8 @@ type fakes struct {
 	pages     map[int]candidate.Page
 	pageErr   error
 	queries   []candidate.Query
-	closed    map[int64]struct{}
-	blocked   map[int64]struct{}
+	closed    map[uuid.UUID]struct{}
+	blocked   map[uuid.UUID]struct{}
 	blockErr  error
 	notLeaf   bool
 	leafErr   error
@@ -92,9 +92,9 @@ func (f *fakes) Page(_ context.Context, q candidate.Query, after candidate.Curso
 	return pg, nil
 }
 
-func (f *fakes) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{}, error) {
+func (f *fakes) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	f.noTx()
-	out := map[int64]struct{}{}
+	out := map[uuid.UUID]struct{}{}
 	for _, id := range ids {
 		if _, closed := f.closed[id]; !closed {
 			out[id] = struct{}{}
@@ -103,12 +103,12 @@ func (f *fakes) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{}
 	return out, nil
 }
 
-func (f *fakes) StoreIDsBlockingBuyer(_ context.Context, _ int64, ids []int64) (map[int64]struct{}, error) {
+func (f *fakes) StoreIDsBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	f.noTx()
 	if f.blockErr != nil {
 		return nil, f.blockErr
 	}
-	out := map[int64]struct{}{}
+	out := map[uuid.UUID]struct{}{}
 	for _, id := range ids {
 		if _, b := f.blocked[id]; b {
 			out[id] = struct{}{}
@@ -252,10 +252,10 @@ func (f *fixture) eventTypes(id uuid.UUID) []string {
 	return out
 }
 
-func hits(stores ...int64) candidate.Page {
+func hits(stores ...uuid.UUID) candidate.Page {
 	var h []candidate.Hit
 	for _, s := range stores {
-		h = append(h, candidate.Hit{ProductID: categoryID(int(s * 100)), StoreID: s})
+		h = append(h, candidate.Hit{ProductID: categoryID(int(idfixture.Number(s) * 100)), StoreID: s})
 	}
 	return candidate.Page{Hits: h}
 }
@@ -271,8 +271,8 @@ func reasonOf(err error) (apperr.Reason, apperr.Kind) {
 func TestSuccessWritesRankedCandidatesMovesToMatchingAndSucceeds(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
 	f.fakes.pages = map[int]candidate.Page{1: hits(idfixture.Store(30), idfixture.Store(10), idfixture.Store(20))}
-	f.fakes.closed = map[int64]struct{}{10: {}}
-	f.fakes.blocked = map[int64]struct{}{20: {}}
+	f.fakes.closed = map[uuid.UUID]struct{}{idfixture.Store(10): {}}
+	f.fakes.blocked = map[uuid.UUID]struct{}{idfixture.Store(20): {}}
 	s := f.mustStart()
 	if err := f.dispatch(s.RunID); err != nil {
 		t.Fatal(err)
@@ -677,7 +677,7 @@ func TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted(t *testing.T) 
 
 func (f *fixture) leave() {
 	f.t.Helper()
-	if _, err := f.d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) OVERRIDING SYSTEM VALUE VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int + 1000), 12, '0'))::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer); err != nil {
+	if _, err := f.d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) VALUES ($1::uuid, $2::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer, idfixture.Account(idfixture.Number(buyer)+1000)); err != nil {
 		f.t.Error(err)
 	}
 }

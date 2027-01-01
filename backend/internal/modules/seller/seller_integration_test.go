@@ -162,8 +162,10 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: now}),
-		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (uuid.UUID, error) { return idfixture.Account(-buyerID), nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
-		DB:           f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
+		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+			return idfixture.Account(idfixture.Number(buyerID) + 900000), nil
+		}, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
+		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
 		Now: now, Logger: log, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {
@@ -238,7 +240,7 @@ func (f *fixture) open(t *testing.T) (uuid.UUID, Store) {
 	return accountID, s
 }
 
-func (f *fixture) setContact(t *testing.T, storeID int64) {
+func (f *fixture) setContact(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	sellerfixture.SetContact(t, f.db, storeID)
 }
@@ -255,7 +257,7 @@ func TestReaderReadsTheSameStoreAsTheModuleWithOnlyTheDatabase(t *testing.T) {
 	if got.StoreID != want.StoreID || got.AccountID != want.AccountID || got.Status != want.Status || got.Suspended() != want.Suspended() {
 		t.Fatalf("Reader.Store = %+v，want %+v", got, want)
 	}
-	if _, err := r.Store(context.Background(), s.StoreID+idfixture.Store(1000)); err == nil {
+	if _, err := r.Store(context.Background(), idfixture.Offset(s.StoreID, 1000)); err == nil {
 		t.Fatal("不存在的店家應回錯誤")
 	}
 }
@@ -759,7 +761,7 @@ func TestSchemaConstraints(t *testing.T) {
 		"UPDATE seller.stores SET store_name=' 空白 ' WHERE store_id=$1",
 		"UPDATE seller.stores SET contact_phone='' WHERE store_id=$1",
 		"UPDATE seller.stores SET website_url='javascript:alert(1)' WHERE store_id=$1",
-		"INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) SELECT 2699999999, account_id, 'x', 'TWD', now(), now() FROM seller.stores WHERE store_id=$1",
+		"INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) SELECT uuidv7(), 2699999999, account_id, 'x', 'TWD', now(), now() FROM seller.stores WHERE store_id=$1",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, s.StoreID); err == nil {
 			t.Fatalf("DB accepted: %s", sql)

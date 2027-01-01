@@ -273,4 +273,4 @@ ORDER BY created_at, prospect_id
 LIMIT sqlc.arg(row_limit);
 
 -- name: ClaimedStores :many
-SELECT converted_store_id::bigint AS store_id FROM prospect.prospects WHERE converted_store_id = ANY(sqlc.arg(store_ids)::bigint[]);
+SELECT converted_store_id::uuid AS store_id FROM prospect.prospects WHERE converted_store_id = ANY(sqlc.arg(store_ids)::uuid[]);

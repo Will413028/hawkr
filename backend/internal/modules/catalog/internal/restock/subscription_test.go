@@ -25,10 +25,10 @@ func TestInvalidRestockInputsAreRejectedBeforeDatabaseAccess(t *testing.T) {
 	cases := map[string]func() error{
 		"subscribe product": func() error { return service.Subscribe(ctx, idfixture.Buyer(1), nilID, valid) },
 		"subscribe sku":     func() error { return service.Subscribe(ctx, idfixture.Buyer(1), valid, nilID) },
-		"subscribe buyer":   func() error { return service.Subscribe(ctx, idfixture.Buyer(0), valid, valid) },
+		"subscribe buyer":   func() error { return service.Subscribe(ctx, uuid.Nil(), valid, valid) },
 		"unsubscribe sku":   func() error { return service.Unsubscribe(ctx, idfixture.Buyer(1), nilID) },
-		"unsubscribe buyer": func() error { return service.Unsubscribe(ctx, -1, valid) },
-		"batch buyer":       func() error { _, err := service.BatchCheck(ctx, idfixture.Buyer(0), nil); return err },
+		"unsubscribe buyer": func() error { return service.Unsubscribe(ctx, uuid.Nil(), valid) },
+		"batch buyer":       func() error { _, err := service.BatchCheck(ctx, uuid.Nil(), nil); return err },
 		"batch nil id": func() error {
 			_, err := service.BatchCheck(ctx, idfixture.Buyer(1), []uuid.UUID{valid, nilID})
 			return err
@@ -39,8 +39,8 @@ func TestInvalidRestockInputsAreRejectedBeforeDatabaseAccess(t *testing.T) {
 			_, err := service.List(ctx, model.RestockListInput{BuyerID: idfixture.Buyer(1), After: &model.RestockCursor{Time: time.Now()}})
 			return err
 		},
-		"enqueue buyer purge": func() error { return service.EnqueueBuyerPurge(ctx, idfixture.Buyer(0)) },
-		"purge buyer":         func() error { return service.PurgeBuyer(ctx, idfixture.Buyer(0)) },
+		"enqueue buyer purge": func() error { return service.EnqueueBuyerPurge(ctx, uuid.Nil()) },
+		"purge buyer":         func() error { return service.PurgeBuyer(ctx, uuid.Nil()) },
 	}
 	for name, call := range cases {
 		t.Run(name, func(t *testing.T) {

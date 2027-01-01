@@ -28,7 +28,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID      uuid.UUID
 	Content []byte
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -69,7 +69,7 @@ ON CONFLICT (capture_id, content_kind, content_id, content_sha256) DO NOTHING
 type InsertEvidenceSnapshotParams struct {
 	ID            uuid.UUID
 	CaptureID     uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -98,7 +98,7 @@ SELECT id, store_id, captured_at, content FROM seller.evidence_snapshots WHERE i
 
 type ListEvidenceSnapshotsByIDsRow struct {
 	ID         uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	CapturedAt time.Time
 	Content    []byte
 }
@@ -137,13 +137,13 @@ FOR UPDATE
 
 type LockEvidenceSnapshotByHashParams struct {
 	CaptureID     uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	ContentSha256 []byte
 }
 
 type LockEvidenceSnapshotByHashRow struct {
 	ID         uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	CapturedAt time.Time
 	Content    []byte
 }

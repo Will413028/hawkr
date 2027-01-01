@@ -215,14 +215,14 @@ func TestReportEvidenceCoversProductsThatWereOncePublic(t *testing.T) {
 	f := newProductFixture(t)
 	for _, c := range []struct {
 		name string
-		hide func(storeID int64, p Product)
+		hide func(storeID uuid.UUID, p Product)
 	}{
-		{"archived", func(storeID int64, p Product) { f.must(setStatusP(f.m, f.ct, storeID, p.ID, StatusArchived)) }},
-		{"back to draft", func(storeID int64, p Product) { f.must(setStatusP(f.m, f.ct, storeID, p.ID, StatusDraft)) }},
-		{"taken down by the platform", func(_ int64, p Product) {
+		{"archived", func(storeID uuid.UUID, p Product) { f.must(setStatusP(f.m, f.ct, storeID, p.ID, StatusArchived)) }},
+		{"back to draft", func(storeID uuid.UUID, p Product) { f.must(setStatusP(f.m, f.ct, storeID, p.ID, StatusDraft)) }},
+		{"taken down by the platform", func(_ uuid.UUID, p Product) {
 			f.exec(`INSERT INTO catalog.content_takedowns (measure_id, product_id) VALUES ($1, $2)`, uuid.New(), p.ID)
 		}},
-		{"store not exposable", func(storeID int64, _ Product) { f.setExposable(storeID, false) }},
+		{"store not exposable", func(storeID uuid.UUID, _ Product) { f.setExposable(storeID, false) }},
 	} {
 		storeID, acct := f.store()
 		p := f.active(storeID, acct, f.input(c.name))

@@ -59,10 +59,7 @@ export function isOwnerOnlyCapability(
 export interface SellerDataKeys {
 	storefront(): readonly unknown[];
 	products(params?: Record<string, unknown>): readonly unknown[];
-	posts(
-		sellerId: string | number,
-		params?: Record<string, unknown>,
-	): readonly unknown[];
+	posts(sellerId: string, params?: Record<string, unknown>): readonly unknown[];
 	orders(params?: Record<string, unknown>): readonly unknown[];
 	order(
 		orderNo: string | number,

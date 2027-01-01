@@ -73,19 +73,19 @@ func nonNull(row map[string]any, kept []string) []string {
 	return out
 }
 
-func (f *fixture) applicationID(t *testing.T, storeID int64) string {
+func (f *fixture) applicationID(t *testing.T, storeID uuid.UUID) string {
 	t.Helper()
 	var id string
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT application_id::text FROM seller.kyc_applications WHERE store_id=$1", storeID).Scan(&id))
 	return id
 }
 
-func (f *fixture) purged(t *testing.T, storeID int64) bool {
+func (f *fixture) purged(t *testing.T, storeID uuid.UUID) bool {
 	t.Helper()
 	return sellerfixture.Purged(t, f.db, storeID)
 }
 
-func (f *fixture) retired(t *testing.T, storeID int64) bool {
+func (f *fixture) retired(t *testing.T, storeID uuid.UUID) bool {
 	t.Helper()
 	return sellerfixture.Retired(t, f.db, storeID)
 }
@@ -196,7 +196,7 @@ func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) 
 	if n != 1 || !f.purged(t, oldStore.StoreID) {
 		t.Fatalf("n=%d", n)
 	}
-	for name, id := range map[string]int64{"營業中": openStore.StoreID, "關閉 11 天": midStore.StoreID, "關閉 1 天": recentStore.StoreID} {
+	for name, id := range map[string]uuid.UUID{"營業中": openStore.StoreID, "關閉 11 天": midStore.StoreID, "關閉 1 天": recentStore.StoreID} {
 		if f.purged(t, id) {
 			t.Errorf("%s的店被清了", name)
 		}
@@ -206,9 +206,9 @@ func TestPurgeOnlyTouchesStintsClosedForMoreThanTheStoreRetention(t *testing.T) 
 		}
 	}
 	for name, q := range map[string]string{
-		"營業中":     fmt.Sprintf("UPDATE seller.stores SET pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, contact_name=NULL, contact_mobile=NULL, support_email=NULL, region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL, address_line1=NULL, address_line2=NULL, prize=NULL, website_url=NULL WHERE store_id=%d", openStore.StoreID),
-		"沒有清聯絡資料": fmt.Sprintf("UPDATE seller.stores SET status='CLOSED', pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL, address_line1=NULL, address_line2=NULL, prize=NULL, website_url=NULL WHERE store_id=%d", recentStore.StoreID),
-		"沒有清欄位":   fmt.Sprintf("UPDATE seller.stores SET pii_purged_at=$1, store_name=NULL WHERE store_id=%d", recentStore.StoreID),
+		"營業中":     fmt.Sprintf("UPDATE seller.stores SET pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, contact_name=NULL, contact_mobile=NULL, support_email=NULL, region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL, address_line1=NULL, address_line2=NULL, prize=NULL, website_url=NULL WHERE store_id='%s'", openStore.StoreID),
+		"沒有清聯絡資料": fmt.Sprintf("UPDATE seller.stores SET status='CLOSED', pii_purged_at=$1, store_name=NULL, description=NULL, contact_phone=NULL, region_code=NULL, postal_code=NULL, administrative_area=NULL, locality=NULL, address_line1=NULL, address_line2=NULL, prize=NULL, website_url=NULL WHERE store_id='%s'", recentStore.StoreID),
+		"沒有清欄位":   fmt.Sprintf("UPDATE seller.stores SET pii_purged_at=$1, store_name=NULL WHERE store_id='%s'", recentStore.StoreID),
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, q, f.now); err == nil {
 			t.Errorf("資料庫接受了不合規的清理：%s", name)
@@ -282,10 +282,10 @@ func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 	closedAt := f.now.Add(-retention.Period(retention.StoreClosure) - 24*time.Hour)
 	_, err := f.db.Conn(ctx).Exec(ctx, `
 		WITH s AS (
-			INSERT INTO seller.stores (store_code, account_id, status, store_name, currency, created_at, updated_at, current_closed_at)
-			SELECT 1000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(100000 + g), 12, '0'))::uuid, 'CLOSED', '店' || g, 'TWD', $1::timestamptz, $1::timestamptz, $1::timestamptz FROM generate_series(1, 250) g
+			INSERT INTO seller.stores (store_id, store_code, account_id, status, store_name, currency, created_at, updated_at, current_closed_at)
+			SELECT uuidv7(), 1000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(100000 + g), 12, '0'))::uuid, 'CLOSED', '店' || g, 'TWD', $1::timestamptz, $1::timestamptz, $1::timestamptz FROM generate_series(1, 250) g
 			UNION ALL
-			SELECT 5000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(200000 + g), 12, '0'))::uuid, 'CLOSED', '新' || g, 'TWD', $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
+			SELECT uuidv7(), 5000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(200000 + g), 12, '0'))::uuid, 'CLOSED', '新' || g, 'TWD', $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
 			RETURNING store_id, created_at),
 		c AS (INSERT INTO seller.store_closures (store_id, closed_at) SELECT store_id, created_at FROM s RETURNING store_id, closed_at)
 		INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
@@ -322,7 +322,7 @@ func TestPurgeAsksPaymentToForgetThePurgedStoreOnly(t *testing.T) {
 	}
 	f.wantQueuedWithTheWrite(t, "payment.account_purge")
 	forgotten := f.queuedStoreIDs(t, "payment.account_purge")
-	if !slices.Equal(forgotten, []int64{goneStore.StoreID}) {
+	if !slices.Equal(forgotten, []uuid.UUID{goneStore.StoreID}) {
 		t.Fatalf("排入刪除的店家=%v", forgotten)
 	}
 	for _, id := range forgotten {

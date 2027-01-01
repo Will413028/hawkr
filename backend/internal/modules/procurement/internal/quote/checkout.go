@@ -17,7 +17,7 @@ import (
 )
 
 type CheckoutInput struct {
-	BuyerID               int64
+	BuyerID               uuid.UUID
 	RequestID, ResponseID uuid.UUID
 	ExpectedVersion       int32
 }

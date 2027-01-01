@@ -13,7 +13,7 @@ import (
 type VoucherExpiringParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
-	BuyerID    int64     `json:"buyer_id"`
+	BuyerID    uuid.UUID `json:"buyer_id"`
 	VoucherID  uuid.UUID `json:"voucher_id"`
 	CampaignID uuid.UUID `json:"campaign_id"`
 	ExpiresAt  time.Time `json:"expires_at"`

@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/announce"
@@ -33,7 +34,7 @@ func newDirectory(b *buyer.Module, s *seller.Module) announce.Directory {
 	return directory{buyers: b, stores: s}
 }
 
-func (d directory) Buyers(ctx context.Context, after int64, limit int) ([]announce.Recipient, error) {
+func (d directory) Buyers(ctx context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
 	rows, err := d.buyers.ListLiveAccounts(ctx, after, limit)
 	if err != nil {
 		return nil, err
@@ -45,7 +46,7 @@ func (d directory) Buyers(ctx context.Context, after int64, limit int) ([]announ
 	return out, nil
 }
 
-func (d directory) Stores(ctx context.Context, after int64, limit int) ([]announce.Recipient, error) {
+func (d directory) Stores(ctx context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
 	rows, err := d.stores.ListLiveStoreAccounts(ctx, after, limit)
 	if err != nil {
 		return nil, err

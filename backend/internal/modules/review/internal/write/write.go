@@ -29,13 +29,13 @@ import (
 )
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 
-	RequireActive(ctx context.Context, buyerID int64) error
+	RequireActive(ctx context.Context, buyerID uuid.UUID) error
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type Deps struct {
@@ -217,7 +217,7 @@ func findItem(items []model.OrderItem, id uuid.UUID) (model.OrderItem, bool) {
 	return model.OrderItem{}, false
 }
 
-func (s *Service) bust(ctx context.Context, storeID int64, productID uuid.UUID) error {
+func (s *Service) bust(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) error {
 	tags := []string{revalidate.ProductTag(productID)}
 	st, err := s.d.Stores.Store(ctx, storeID)
 	switch {
@@ -309,7 +309,7 @@ func (s *Service) diagnoseReply(ctx context.Context, q *store.Queries, in model.
 	return errReplyRefusalUnexplained
 }
 
-func (s *Service) aggregateChanged(ctx context.Context, q *store.Queries, storeID int64, productID uuid.UUID) error {
+func (s *Service) aggregateChanged(ctx context.Context, q *store.Queries, storeID uuid.UUID, productID uuid.UUID) error {
 	if err := s.bust(ctx, storeID, productID); err != nil {
 		return err
 	}

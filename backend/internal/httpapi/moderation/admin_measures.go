@@ -32,7 +32,7 @@ import (
 func toMatchReview(review moderation.MatchReview) *adminpb.MatchReview {
 	out := &adminpb.MatchReview{
 		Id: review.ID.String(), Etag: rpc.Etag(review.Version), Status: rpc.EnumToProto[adminpb.MatchReviewStatus](review.Status),
-		StoreId: rpc.FormatID(review.StoreID), StoreName: review.StoreName, AccountId: review.AccountID.String(),
+		StoreId: review.StoreID.String(), StoreName: review.StoreName, AccountId: review.AccountID.String(),
 		SourceMeasureId: review.SourceMeasureID.String(), ContentKind: rpc.EnumToProto[commonpb.SubjectKind](review.ContentKind),
 		ContentId: review.ContentID.String(), PdqDistance: int32(review.PDQDistance), TitleJaccard: review.TitleJaccard,
 		OpenTime: timestamppb.New(review.OpenedAt), DueTime: timestamppb.New(review.DueAt),
@@ -288,7 +288,7 @@ func (h *Admin) createBuyerMeasure(ctx context.Context, msg *adminpb.CreateMeasu
 	return connect.NewResponse(&adminpb.CreateMeasureResponse{Measure: measure}), nil
 }
 
-func (h *Admin) takedownContents(ctx context.Context, storeID int64, refs []contentkind.ContentRef) ([]moderation.TakedownContent, error) {
+func (h *Admin) takedownContents(ctx context.Context, storeID uuid.UUID, refs []contentkind.ContentRef) ([]moderation.TakedownContent, error) {
 	if err := moderation.ValidateContentRefs("Takedown.Contents", refs); err != nil {
 		return nil, rpc.WithFieldPaths(err, createTakedownPaths)
 	}
@@ -379,7 +379,7 @@ func (h *Admin) GetMeasure(ctx context.Context, req *connect.Request[adminpb.Get
 		return nil, err
 	}
 	out := &adminpb.GetMeasureResponse{Measure: measure}
-	if m.StoreID != 0 && m.Kind == moderation.MeasureContentTakedown {
+	if m.StoreID != uuid.Nil() && m.Kind == moderation.MeasureContentTakedown {
 		if out.ViolatingImagesCleared, err = h.sanctions.ViolatingImagesCleared(ctx, id); err != nil {
 			return nil, err
 		}
@@ -400,7 +400,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 		}
 	}
 	if msg.GetAccountId() != "" {
-		if in.AccountID, err = rpc.ParseAccountID("account_id", msg.GetAccountId()); err != nil {
+		if in.AccountID, err = rpc.ParseID("account_id", msg.GetAccountId()); err != nil {
 			return nil, err
 		}
 	}
@@ -791,7 +791,7 @@ func (h *Admin) ListViolations(ctx context.Context, req *connect.Request[adminpb
 		}
 	}
 	if msg.GetAccountId() != "" {
-		if in.AccountID, err = rpc.ParseAccountID("account_id", msg.GetAccountId()); err != nil {
+		if in.AccountID, err = rpc.ParseID("account_id", msg.GetAccountId()); err != nil {
 			return nil, err
 		}
 	}
@@ -827,7 +827,7 @@ func (h *Admin) MarkLinkedAccountReviewed(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	accountID, err := rpc.ParseAccountID("account_id", req.Msg.GetAccountId())
+	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}

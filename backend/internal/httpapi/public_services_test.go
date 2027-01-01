@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"connectrpc.com/connect"
 	"context"
 	"log/slog"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -50,11 +51,11 @@ func (publicModule) ListPublicStores(context.Context, seller.ListPublicStoresInp
 	return seller.PublicStorePage{Items: []seller.PublicStore{{Store: seller.Store{Profile: seller.Profile{StoreName: "範例小農"}, StoreID: idfixture.Store(11), StoreCode: 2600000001}}}}, nil
 }
 
-func (publicModule) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (publicModule) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	name := "範例小農"
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: 2600000000 + id, Name: &name, Status: seller.CardOpen}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 2600000000, Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }
@@ -79,8 +80,8 @@ func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int3
 
 type publicFollowers struct{}
 
-func (publicFollowers) SubscriberCounts(_ context.Context, ids []int64) (map[int64]int64, error) {
-	out := make(map[int64]int64, len(ids))
+func (publicFollowers) SubscriberCounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := make(map[uuid.UUID]int64, len(ids))
 	for _, id := range ids {
 		out[id] = 1
 	}
@@ -89,14 +90,14 @@ func (publicFollowers) SubscriberCounts(_ context.Context, ids []int64) (map[int
 
 type publicRatings struct{}
 
-func (publicRatings) StoreRatingStats(context.Context, []int64) (map[int64]httpseller.RatingStats, error) {
-	return map[int64]httpseller.RatingStats{}, nil
+func (publicRatings) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
+	return map[uuid.UUID]httpseller.RatingStats{}, nil
 }
 
 type publicRanking struct{}
 
 func (publicRanking) RecommendedSellers(_ context.Context, limit int) (discoverymod.Recommendation, error) {
-	return discoverymod.Recommendation{Sellers: []discoverymod.RankedSeller{{StoreID: int64(limit)}}}, nil
+	return discoverymod.Recommendation{Sellers: []discoverymod.RankedSeller{{StoreID: idfixture.Store(int64(limit))}}}, nil
 }
 
 func publicEntry(t *testing.T) http.Handler {
@@ -129,7 +130,7 @@ func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 	for name, c := range map[string]struct{ procedure, message string }{
 		"GetStore":                  {sellerv1alpha1connect.SellerPublicServiceGetStoreProcedure, `{"storeCode":"2600000001"}`},
 		"ListStores":                {sellerv1alpha1connect.SellerPublicServiceListStoresProcedure, `{}`},
-		"BatchGetStores":            {sellerv1alpha1connect.SellerPublicServiceBatchGetStoresProcedure, `{"ids":["1","2"]}`},
+		"BatchGetStores":            {sellerv1alpha1connect.SellerPublicServiceBatchGetStoresProcedure, `{"ids":["00000000-0000-7000-800c-000000000001","00000000-0000-7000-800c-000000000002"]}`},
 		"GetSellerAgreements":       {sellerv1alpha1connect.SellerPublicServiceGetSellerAgreementsProcedure, `{}`},
 		"SuggestRecommendedSellers": {discoveryv1alpha1connect.DiscoveryPublicServiceSuggestRecommendedSellersProcedure, `{}`},
 		"ListHomeBlocks":            {discoveryv1alpha1connect.DiscoveryPublicServiceListHomeBlocksProcedure, `{}`},

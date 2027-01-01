@@ -61,7 +61,7 @@ func (m *Module) SessionForAudit(ctx context.Context, in model.AuditSessionInput
 	return s, nil
 }
 
-func (m *Module) ActiveSessionsOfStore(ctx context.Context, storeID int64, now time.Time) (int64, error) {
+func (m *Module) ActiveSessionsOfStore(ctx context.Context, storeID uuid.UUID, now time.Time) (int64, error) {
 	return m.q(ctx).CountActiveDelegationSessionsOfStore(ctx, store.CountActiveDelegationSessionsOfStoreParams{
 		TargetStoreID: storeID, Now: now, IdleSince: model.IdleSince(now),
 	})
@@ -121,7 +121,7 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	switch {
 	case f.AdminID != nil && *f.AdminID == uuid.Nil():
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
-	case f.StoreID != nil && *f.StoreID <= 0:
+	case f.StoreID != nil && *f.StoreID == uuid.Nil():
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())
 	case f.DisplayCode != "" && !validDisplayCode(f.DisplayCode):
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminDisplayCodeInvalid())

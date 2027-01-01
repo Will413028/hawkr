@@ -48,7 +48,7 @@ RETURNING *;
 SELECT *
 FROM moderation.violations v
 WHERE v.store_id IS NOT NULL
-  AND (sqlc.narg(store_id)::bigint IS NULL OR v.store_id = sqlc.narg(store_id))
+  AND (sqlc.narg(store_id)::uuid IS NULL OR v.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::uuid IS NULL OR v.account_id = sqlc.narg(account_id))
   AND (sqlc.narg(status)::text IS NULL OR v.status = sqlc.narg(status))
   AND (
@@ -157,7 +157,7 @@ ORDER BY content_kind COLLATE "C", content_id;
 SELECT m.id AS measure_id, c.evidence_owner_kind
 FROM moderation.measures m
 JOIN moderation.measure_contents c ON c.measure_id = m.id
-WHERE m.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
+WHERE m.store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
 ORDER BY m.id, c.evidence_owner_kind;
 
 -- name: LinkedMeasureExists :one
@@ -321,7 +321,7 @@ LIMIT sqlc.arg(page_size);
 
 -- name: InsertMeasureRequest :one
 INSERT INTO moderation.measure_requests (id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, basis)
-SELECT sqlc.arg(id)::uuid, m.id, sqlc.narg(buyer_id)::bigint, sqlc.narg(request_id)::uuid, sqlc.arg(kind)::text, 'PENDING', sqlc.arg(reason)::text,
+SELECT sqlc.arg(id)::uuid, m.id, sqlc.narg(buyer_id)::uuid, sqlc.narg(request_id)::uuid, sqlc.arg(kind)::text, 'PENDING', sqlc.arg(reason)::text,
     sqlc.arg(revision)::integer, sqlc.arg(now)::timestamptz, m.basis
 FROM moderation.measures m
 WHERE m.id = sqlc.arg(measure_id)
@@ -397,9 +397,9 @@ LIMIT sqlc.arg(page_size);
 -- name: AdminMeasures :many
 SELECT m.*
 FROM moderation.measures m
-WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
+WHERE (sqlc.narg(store_id)::uuid IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::uuid IS NULL OR m.account_id = sqlc.narg(account_id))
-  AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
   AND (sqlc.narg(subject_kind)::text IS NULL
     OR (sqlc.narg(subject_kind)::text = 'STORE' AND m.store_id IS NOT NULL)
     OR (sqlc.narg(subject_kind)::text = 'BUYER' AND m.buyer_id IS NOT NULL))
@@ -436,9 +436,9 @@ SELECT sqlc.embed(m), q.submitted_at AS sort_at
 FROM moderation.measures m
 JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING'
   AND (q.kind = 'APPEAL' OR m.id = ANY(sqlc.arg(active_ids)::uuid[]))
-WHERE (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
+WHERE (sqlc.narg(store_id)::uuid IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::uuid IS NULL OR m.account_id = sqlc.narg(account_id))
-  AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
   AND (sqlc.narg(subject_kind)::text IS NULL
     OR (sqlc.narg(subject_kind)::text = 'STORE' AND m.store_id IS NOT NULL)
     OR (sqlc.narg(subject_kind)::text = 'BUYER' AND m.buyer_id IS NOT NULL))
@@ -470,9 +470,9 @@ SELECT sqlc.embed(m), m.review_by AS sort_at
 FROM moderation.measures m
 WHERE m.store_id IS NOT NULL
   AND m.id IN (SELECT r.measure_id FROM moderation.review_measure_review(sqlc.arg(now)::timestamptz) r)
-  AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id = sqlc.narg(store_id))
+  AND (sqlc.narg(store_id)::uuid IS NULL OR m.store_id = sqlc.narg(store_id))
   AND (sqlc.narg(account_id)::uuid IS NULL OR m.account_id = sqlc.narg(account_id))
-  AND (sqlc.narg(buyer_id)::bigint IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR m.buyer_id = sqlc.narg(buyer_id))
   AND (sqlc.narg(subject_kind)::text IS NULL
     OR (sqlc.narg(subject_kind)::text = 'STORE' AND m.store_id IS NOT NULL)
     OR (sqlc.narg(subject_kind)::text = 'BUYER' AND m.buyer_id IS NOT NULL))
@@ -551,7 +551,7 @@ SELECT EXISTS (
 SELECT * FROM moderation.measure_requests WHERE id = $1;
 
 -- name: RequestByBuyerRequestID :one
-SELECT * FROM moderation.measure_requests WHERE buyer_id = sqlc.arg(buyer_id)::bigint AND request_id = sqlc.arg(request_id)::uuid;
+SELECT * FROM moderation.measure_requests WHERE buyer_id = sqlc.arg(buyer_id)::uuid AND request_id = sqlc.arg(request_id)::uuid;
 
 -- name: CloseRequestsAsEnded :many
 UPDATE moderation.measure_requests
@@ -598,13 +598,13 @@ UPDATE moderation.measures SET end_notified_at = sqlc.arg(now)::timestamptz WHER
 -- name: MyEnforcements :many
 SELECT m.id, m.created_at
 FROM moderation.measures m
-WHERE m.buyer_id = sqlc.arg(buyer_id)::bigint
+WHERE m.buyer_id = sqlc.arg(buyer_id)::uuid
   AND (sqlc.narg(after_id)::uuid IS NULL OR (m.created_at, m.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT sqlc.arg(page_size);
 
 -- name: ListEnforcedBuyers :many
-SELECT m.buyer_id::bigint AS buyer_id, ((array_agg(m.account_id))[1])::uuid AS account_id,
+SELECT m.buyer_id::uuid AS buyer_id, ((array_agg(m.account_id))[1])::uuid AS account_id,
        max(m.starts_at)::timestamptz AS latest_starts_at
 FROM moderation.measures m
 WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id IS NOT NULL
@@ -612,7 +612,7 @@ WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENS
 GROUP BY m.buyer_id
 HAVING bool_or(m.kind = ANY(sqlc.arg(kinds)::text[]))
   AND (NOT sqlc.arg(has_cursor)::bool
-       OR (max(m.starts_at), m.buyer_id) < (sqlc.arg(before_starts_at)::timestamptz, sqlc.arg(before_buyer_id)::bigint))
+       OR (max(m.starts_at), m.buyer_id) < (sqlc.arg(before_starts_at)::timestamptz, sqlc.arg(before_buyer_id)::uuid))
 ORDER BY max(m.starts_at) DESC, m.buyer_id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
@@ -623,9 +623,9 @@ WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENS
   AND m.starts_at <= sqlc.arg(now)::timestamptz AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz);
 
 -- name: ActiveMeasuresOfBuyers :many
-SELECT m.id, m.buyer_id::bigint AS buyer_id, m.kind, m.starts_at, m.ends_at
+SELECT m.id, m.buyer_id::uuid AS buyer_id, m.kind, m.starts_at, m.ends_at
 FROM moderation.measures m
-WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[])
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id = ANY(sqlc.arg(buyer_ids)::uuid[])
   AND m.starts_at <= sqlc.arg(now)::timestamptz AND (m.ends_at IS NULL OR m.ends_at > sqlc.arg(now)::timestamptz)
 ORDER BY m.buyer_id, m.starts_at, m.id;
 

@@ -2,22 +2,23 @@ package live
 
 import (
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"math"
 	"strings"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestEncodedPayloadFitsFarBelowTheNotifyLimit(t *testing.T) {
 	t.Parallel()
 	c := uuid.Max()
 	for name, p := range map[string]Payload{
-		"message": Message(c, math.MaxInt64, math.MaxInt64, math.MaxInt64),
-		"visible": Visible(c, math.MaxInt64, math.MaxInt64, math.MaxInt64),
-		"read":    Read(c, math.MaxInt64, math.MaxInt64, math.MaxInt64, SideStore),
-		"batch":   ReadBatch(math.MaxInt64, idfixture.Store(0)),
+		"message": Message(c, idfixture.Buyer(math.MaxInt64), idfixture.Store(math.MaxInt64), math.MaxInt64),
+		"visible": Visible(c, idfixture.Buyer(math.MaxInt64), idfixture.Store(math.MaxInt64), math.MaxInt64),
+		"read":    Read(c, idfixture.Buyer(math.MaxInt64), idfixture.Store(math.MaxInt64), math.MaxInt64, SideStore),
+		"batch":   ReadBatch(idfixture.Buyer(math.MaxInt64), uuid.Nil()),
 	} {
 		if n := len(p.Encode()); n >= MaxPayloadBytes/10 {
 			t.Errorf("%s：payload %d bytes，預期遠小於 %d", name, n, MaxPayloadBytes)
@@ -28,7 +29,7 @@ func TestEncodedPayloadFitsFarBelowTheNotifyLimit(t *testing.T) {
 func TestPayloadRoundTrip(t *testing.T) {
 	t.Parallel()
 	c := uuid.NewV7()
-	for _, want := range []Payload{Message(c, idfixture.Buyer(5), idfixture.Store(9), 17), Visible(c, idfixture.Buyer(5), idfixture.Store(9), 3), Read(c, idfixture.Buyer(5), idfixture.Store(9), 4, SideBuyer), ReadBatch(idfixture.Buyer(0), idfixture.Store(9))} {
+	for _, want := range []Payload{Message(c, idfixture.Buyer(5), idfixture.Store(9), 17), Visible(c, idfixture.Buyer(5), idfixture.Store(9), 3), Read(c, idfixture.Buyer(5), idfixture.Store(9), 4, SideBuyer), ReadBatch(uuid.Nil(), idfixture.Store(9))} {
 		got, conv, err := Decode(want.Encode())
 		if err != nil {
 			t.Fatalf("%+v：%v", want, err)

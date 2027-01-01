@@ -30,7 +30,7 @@ func (f *lifecycleFixture) shippedOrder(t *testing.T, key string) shippedOrder {
 	return shippedOrder{fulfillmentOrder: o, shippedAt: res.ShippedAt, due: res.CompletionDueAt}
 }
 
-func (f *lifecycleFixture) giveStoreAddress(t *testing.T, storeID int64) {
+func (f *lifecycleFixture) giveStoreAddress(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE seller.stores SET region_code = 'TW', postal_code = '106', administrative_area = '63000',
 		locality = '63000030', address_line1 = '信義路 2 號', contact_name = '倉管', contact_mobile = '0987654321' WHERE store_id = $1`, storeID); err != nil {
@@ -38,7 +38,7 @@ func (f *lifecycleFixture) giveStoreAddress(t *testing.T, storeID int64) {
 	}
 }
 
-func (f *lifecycleFixture) clearStoreAddress(t *testing.T, storeID int64) {
+func (f *lifecycleFixture) clearStoreAddress(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	if _, err := f.d.Pool().Exec(context.Background(), `UPDATE seller.stores SET region_code = NULL, postal_code = NULL, administrative_area = NULL,
 		locality = NULL, address_line1 = NULL, address_line2 = NULL WHERE store_id = $1`, storeID); err != nil {
@@ -207,7 +207,7 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	wantNotFound(t, err)
 	_, err = f.ordering.ReportNotReceived(ctx, ReportNotReceivedInput{Owner: other, OrderNo: o.No, RequestID: uuid.NewV4()})
 	wantNotFound(t, err)
-	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID + idfixture.Store(1000), OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
+	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: idfixture.Offset(o.StoreID, 1000), OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantNotFound(t, err)
 
 	first := f.requestReturn(t, o, ReturnReasonChangeOfMind)
@@ -216,8 +216,8 @@ func TestB8AfterSaleLimitsOpenRequestsAttemptsAndOwnership(t *testing.T) {
 	_, err = f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: 1, Reason: "x"})
 	wantReason(t, err, apperr.ReasonAfterSaleAlreadyOpen)
 	wantNotFound(t, f.ordering.WithdrawAfterSale(ctx, other.BuyerID, first))
-	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, o.StoreID+idfixture.Store(1000), first, "不"))
-	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, o.StoreID+idfixture.Store(1000), first))
+	wantNotFound(t, f.ordering.RejectReturnRequest(ctx, idfixture.Offset(o.StoreID, 1000), first, "不"))
+	wantNotFound(t, f.ordering.ExtendReturnConfirmation(ctx, idfixture.Offset(o.StoreID, 1000), first))
 	for range 2 {
 		if err := f.ordering.RejectReturnRequest(ctx, o.StoreID, first, "超過約定"); err != nil {
 			t.Fatal(err)
@@ -345,7 +345,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 	}
 	_, buyerID, storeID, err := f.ordering.EvidenceAsset(ctx, r.Label.ID)
 	if err != nil || buyerID != o.Owner.BuyerID || storeID != o.StoreID {
-		t.Fatalf("label owner = %d %d, %v", buyerID, storeID, err)
+		t.Fatalf("label owner = %s %s, %v", buyerID, storeID, err)
 	}
 	revealed, err := f.ordering.AdminRevealReturnDetails(ctx, adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}, id, RevealGrounds{Reason: RevealReasonLegalRequest})
 	if err != nil || revealed.Label == nil || revealed.Label.ID != r.Label.ID || len(revealed.Evidence) != 0 {

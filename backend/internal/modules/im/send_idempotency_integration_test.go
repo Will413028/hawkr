@@ -5,13 +5,14 @@ package im_test
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
@@ -113,7 +114,7 @@ func TestResendWithDifferentContentIsRejected(t *testing.T) {
 			t.Fatalf("%s：err = %v", name, err)
 		}
 	}
-	tokenA, _ := f.stage(t, idfixture.Account(1000+b1))
+	tokenA, _ := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000)))))
 	img := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: tokenA}
 	first, err := f.sendWith(t, img)
 	if err != nil {
@@ -248,7 +249,7 @@ func TestResendOfAHiddenOrErasedMessageReturnsATombstone(t *testing.T) {
 func TestConcurrentSameRequestIDImageSendsConfirmOneAsset(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	token, asset := f.stage(t, idfixture.Account(1000+b1))
+	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000)))))
 	rid := uuid.NewV4()
 	const dup = 4
 	type result struct {
@@ -297,7 +298,7 @@ func TestConcurrentSameRequestIDImageSendsConfirmOneAsset(t *testing.T) {
 func TestSecondSendOfTheSameRequestWaitsOnTheEntryLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	token, asset := f.stage(t, idfixture.Account(1000+b1))
+	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000)))))
 	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token}
 	held, rel := make(chan struct{}), make(chan struct{})
 	var releaseOnce sync.Once
@@ -358,5 +359,50 @@ func TestSecondSendOfTheSameRequestWaitsOnTheEntryLock(t *testing.T) {
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM media.upload_claims"); n != 1 {
 		t.Fatalf("確認的認領列數 = %d，預期 1", n)
+	}
+}
+
+func TestSendEntryLockIsScopedToTheStore(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	requestID := uuid.NewV4()
+	held, rel := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(rel) }) }
+	t.Cleanup(release)
+	var first atomic.Bool
+	f.stores.afterCheck = func() {
+		if first.CompareAndSwap(false, true) {
+			close(held)
+			<-rel
+		}
+	}
+	send := func(store uuid.UUID) chan error {
+		done := make(chan error, 1)
+		go func() {
+			_, err := f.m.Send(context.Background(), im.SendInput{RequestID: requestID, Sender: f.buyerParty(b1), CounterpartID: store, Type: im.TypeText, Text: "hi"})
+			done <- err
+		}()
+		return done
+	}
+	a := send(f.s1)
+	select {
+	case <-held:
+	case err := <-a:
+		t.Fatalf("第一個 Send 沒有停在持鎖中：%v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("第一個 Send 沒有走到守門鎖")
+	}
+	select {
+	case err := <-send(f.s2):
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("寄給另一家店的訊息被第一家店的鎖擋住")
+	}
+	release()
+	if err := <-a; err != nil {
+		t.Fatal(err)
 	}
 }

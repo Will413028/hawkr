@@ -36,14 +36,14 @@ var (
 )
 
 type operator struct {
-	storeID int64
+	storeID uuid.UUID
 	admin   uuid.UUID
 	session issuedSession
 }
 
 func (f *fixture) newOperator(t *testing.T, tag string, caps ...Capability) operator {
 	t.Helper()
-	f.storeFn = func(id int64) (seller.Store, error) { return f.sellers.Store(context.Background(), id) }
+	f.storeFn = func(id uuid.UUID) (seller.Store, error) { return f.sellers.Store(context.Background(), id) }
 	if len(caps) == 0 {
 		caps = []Capability{CapabilityPostsRead, CapabilityPostsWrite, CapabilityPostsPublish}
 	}
@@ -85,7 +85,7 @@ func (f *fixture) resultRows(t *testing.T, sessionID uuid.UUID, result string) i
 	return f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND result = $2`, sessionID, result)
 }
 
-func (f *fixture) postCount(t *testing.T, storeID int64) int {
+func (f *fixture) postCount(t *testing.T, storeID uuid.UUID) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM social.posts WHERE store_id = $1`, storeID)
 }
@@ -531,12 +531,12 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 }
 
 func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
-	for name, event := range map[string]func(storeID int64) any{
-		"StoreSuspended": func(id int64) any {
-			return seller.StoreSuspended{StoreID: id, AccountID: idfixture.Account(id + 100), SuspensionID: uuid.NewV7()}
+	for name, event := range map[string]func(storeID uuid.UUID) any{
+		"StoreSuspended": func(id uuid.UUID) any {
+			return seller.StoreSuspended{StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(100)))), SuspensionID: uuid.NewV7()}
 		},
-		"StoreClosed": func(id int64) any {
-			return seller.StoreClosed{StoreID: id, StoreCode: id + 200, AccountID: idfixture.Account(id + 100)}
+		"StoreClosed": func(id uuid.UUID) any {
+			return seller.StoreClosed{StoreID: id, StoreCode: idfixture.Number(id) + 200, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(100))))}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -545,9 +545,9 @@ func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 			admin := f.delegationAdmin(t, "ops@hawkr.example", true)
 			other := f.delegationAdmin(t, "other@hawkr.example", true)
 			f.grant(t, admin, testStore)
-			f.grant(t, other, testStore+idfixture.Store(1))
+			f.grant(t, other, idfixture.Offset(testStore, 1))
 			mine := f.start(t, startInput(admin, testStore, "ik-1"))
-			theirs := f.start(t, startInput(other, testStore+idfixture.Store(1), "ik-2"))
+			theirs := f.start(t, startInput(other, idfixture.Offset(testStore, 1), "ik-2"))
 
 			f.now = f.now.Add(time.Minute)
 			if err := f.db.InTx(ctx, func(ctx context.Context) error {

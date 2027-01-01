@@ -25,16 +25,16 @@ import (
 
 type fakeOrders struct {
 	summaries []MerchantSummary
-	records   map[int64][]SpendingRecord
+	records   map[uuid.UUID][]SpendingRecord
 	calls     int
 	stuck     bool
 }
 
-func (f *fakeOrders) MerchantSummary(context.Context, int64) ([]MerchantSummary, error) {
+func (f *fakeOrders) MerchantSummary(context.Context, uuid.UUID) ([]MerchantSummary, error) {
 	return append([]MerchantSummary(nil), f.summaries...), nil
 }
 
-func (f *fakeOrders) SpendingRecords(_ context.Context, _, storeID int64, after *SpendingPosition, size int) (SpendingPage, error) {
+func (f *fakeOrders) SpendingRecords(_ context.Context, _ uuid.UUID, storeID uuid.UUID, after *SpendingPosition, size int) (SpendingPage, error) {
 	f.calls++
 	if f.stuck {
 		return SpendingPage{Next: &SpendingPosition{}}, nil
@@ -56,8 +56,8 @@ func (f *fakeOrders) SpendingRecords(_ context.Context, _, storeID int64, after 
 
 type fakeCRM struct{}
 
-func (fakeCRM) VIPStatuses(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
+func (fakeCRM) VIPStatuses(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return map[uuid.UUID]bool{}, nil
 }
 
 func membershipFixture(t *testing.T, orders *fakeOrders, stores []seller.StoreCard) (*App, context.Context) {
@@ -67,9 +67,9 @@ func membershipFixture(t *testing.T, orders *fakeOrders, stores []seller.StoreCa
 
 func TestMemberCardsSpentOrderAndEqualTotalsPaging(t *testing.T) {
 	orders := &fakeOrders{summaries: []MerchantSummary{{StoreID: idfixture.Store(1), Spent: 30}, {StoreID: idfixture.Store(3), Spent: 10}, {StoreID: idfixture.Store(2), Spent: 50, Refunded: 20}, {StoreID: idfixture.Store(4), Spent: 40, Refunded: 10}}}
-	h, ctx := membershipFixture(t, orders, []seller.StoreCard{openStoreCard(1, "a", ""), openStoreCard(2, "b", ""), openStoreCard(3, "c", ""), openStoreCard(4, "d", "")})
-	want := []string{"4", "2", "1", "3"}
-	wantSpent := map[string]int64{"4": 30, "2": 30, "1": 30, "3": 10}
+	h, ctx := membershipFixture(t, orders, []seller.StoreCard{openStoreCard(idfixture.Store(1), "a", ""), openStoreCard(idfixture.Store(2), "b", ""), openStoreCard(idfixture.Store(3), "c", ""), openStoreCard(idfixture.Store(4), "d", "")})
+	want := []string{idfixture.Store(4).String(), idfixture.Store(2).String(), idfixture.Store(1).String(), idfixture.Store(3).String()}
+	wantSpent := map[string]int64{idfixture.Store(4).String(): 30, idfixture.Store(2).String(): 30, idfixture.Store(1).String(): 30, idfixture.Store(3).String(): 10}
 	var got []string
 	var token string
 	for range want {
@@ -95,12 +95,12 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 	for i := range all {
 		all[i] = SpendingRecord{OrderNo: fmt.Sprintf("O%03d", i), OrderTime: base.Add(time.Duration(i%3) * time.Hour), Amount: 10, Refunded: 2, CouponApplied: i%2 == 0}
 	}
-	orders := &fakeOrders{records: map[int64][]SpendingRecord{3: all, 4: all[:1]}}
+	orders := &fakeOrders{records: map[uuid.UUID][]SpendingRecord{idfixture.Store(3): all, idfixture.Store(4): all[:1]}}
 	h, ctx := membershipFixture(t, orders, nil)
 	var token string
 	var got []string
 	for range 3 {
-		resp, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3", PageSize: 100, PageToken: token}))
+		resp, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: idfixture.Store(3).String(), PageSize: 100, PageToken: token}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -132,11 +132,11 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 			t.Fatalf("order at %d=%q want=%q", i, got[i], row.OrderNo)
 		}
 	}
-	first, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3", PageSize: 1}))
+	first, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: idfixture.Store(3).String(), PageSize: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "4", PageToken: first.Msg.GetNextPageToken()}))
+	_, err = h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: idfixture.Store(4).String(), PageToken: first.Msg.GetNextPageToken()}))
 	if err == nil || !strings.Contains(err.Error(), "page_token") {
 		t.Fatalf("cross-store token: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 func TestSpendingRecordsRejectsACursorThatReturnsNothing(t *testing.T) {
 	orders := &fakeOrders{stuck: true}
 	h, ctx := membershipFixture(t, orders, nil)
-	_, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))
+	_, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: idfixture.Store(3).String()}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || orders.calls != 1 {
 		t.Fatalf("empty page with a next cursor: calls = %d, err = %v", orders.calls, err)
 	}
@@ -155,14 +155,14 @@ func TestMembershipFailsWhenTheStoreCurrencyCannotBeRead(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	orders := &fakeOrders{
 		summaries: []MerchantSummary{{StoreID: idfixture.Store(1), Spent: 30}},
-		records:   map[int64][]SpendingRecord{3: {{OrderNo: "O1", OrderTime: time.Now(), Amount: 1}}},
+		records:   map[uuid.UUID][]SpendingRecord{idfixture.Store(3): {{OrderNo: "O1", OrderTime: time.Now(), Amount: 1}}},
 	}
-	stores := fakeStores{cards: []seller.StoreCard{openStoreCard(1, "a", "")}, currencyErr: errors.New("seller 無回應")}
+	stores := fakeStores{cards: []seller.StoreCard{openStoreCard(idfixture.Store(1), "a", "")}, currencyErr: errors.New("seller 無回應")}
 	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, rpc.Images{}, Ports{Orders: orders, Stores: stores, CRM: fakeCRM{}}, testStats(&countedRatings{}))
 	if _, err := h.ListMemberCards(declared(ctx, "ListMemberCards"), connect.NewRequest(&pb.ListMemberCardsRequest{})); apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("member cards: %v", err)
 	}
-	if _, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"})); apperr.KindOf(err) != apperr.KindUnavailable {
+	if _, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: idfixture.Store(3).String()})); apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("spending records: %v", err)
 	}
 }
@@ -171,7 +171,7 @@ func TestSpendingRecordsOfAMissingStoreLookLikeAStoreNeverBoughtFrom(t *testing.
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	answer := func(stores fakeStores) (*pb.ListSpendingRecordsResponse, error) {
 		h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, rpc.Images{}, Ports{Orders: &fakeOrders{}, Stores: stores, CRM: fakeCRM{}}, testStats(&countedRatings{}))
-		resp, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))
+		resp, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: idfixture.Store(3).String()}))
 		if err != nil {
 			return nil, err
 		}

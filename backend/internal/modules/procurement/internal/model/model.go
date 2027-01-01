@@ -20,7 +20,7 @@ type UnverifiableFact struct {
 
 type Candidate struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	Rank              int
 	MatchedFacts      []MatchedFact
 	UnverifiableFacts []UnverifiableFact

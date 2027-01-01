@@ -236,7 +236,7 @@ func (s *Service) BatchDelete(ctx context.Context, accountID uuid.UUID, ids []uu
 		}
 		type recipient struct {
 			audience string
-			storeID  int64
+			storeID  uuid.UUID
 		}
 		seen := make(map[recipient]struct{}, len(rows))
 		for _, row := range rows {
@@ -268,7 +268,7 @@ func (s *Service) Announcements(ctx context.Context, ids []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
-func (s *Service) StoreCodes(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
+func (s *Service) StoreCodes(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
 	if s.d.StoreCodes == nil {
 		return nil, fmt.Errorf("沒有設定店家 store_code 的來源")
 	}

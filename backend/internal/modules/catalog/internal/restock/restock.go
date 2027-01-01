@@ -61,8 +61,8 @@ var queueConfig = workqueue.Config{
 }
 
 var (
-	deletedSKUHolds = retention.Policy[int64]{Job: "catalog.restock_orphan_sweep", Buyers: retention.Self[int64]}
-	buyerPurgeHolds = retention.Policy[int64]{Job: "catalog.restock_purge_buyer", Buyers: retention.Self[int64]}
+	deletedSKUHolds = retention.Policy[uuid.UUID]{Job: "catalog.restock_orphan_sweep", Buyers: retention.Self[uuid.UUID]}
+	buyerPurgeHolds = retention.Policy[uuid.UUID]{Job: "catalog.restock_purge_buyer", Buyers: retention.Self[uuid.UUID]}
 )
 
 var errNoRestockProgress = errors.New("補貨通知這一批沒有進展")
@@ -76,8 +76,8 @@ type Deps struct {
 	Logger         *slog.Logger
 	Jobs           jobs.Enqueuer
 	Events         *events.Bus
-	BuyerAccounts  func(context.Context, []int64) (map[int64]uuid.UUID, error)
-	BuyerNotClosed func(context.Context, int64) error
+	BuyerAccounts  func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	BuyerNotClosed func(context.Context, uuid.UUID) error
 	Preservation   *preservation.Module
 }
 
@@ -256,7 +256,7 @@ func (w *runWorker) Work(ctx context.Context, _ *river.Job[RunArgs]) error { ret
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return runTimeout }
 
 func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
-	total, afterSKU, afterBuyer := 0, uuid.Nil(), int64(0)
+	total, afterSKU, afterBuyer := 0, uuid.Nil(), uuid.Nil()
 	for {
 		var (
 			batch   []store.LockDeletedSkuSubscriptionsRow
@@ -273,11 +273,11 @@ func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
 			if len(rows) == 0 {
 				return nil
 			}
-			skuIDs, buyerIDs := make([]uuid.UUID, len(rows)), make([]int64, len(rows))
+			skuIDs, buyerIDs := make([]uuid.UUID, len(rows)), make([]uuid.UUID, len(rows))
 			for i, row := range rows {
 				skuIDs[i], buyerIDs[i] = row.SkuID, row.BuyerID
 			}
-			slices.Sort(buyerIDs)
+			slices.SortFunc(buyerIDs, uuid.UUID.Compare)
 			free, _, err := deletedSKUHolds.Split(ctx, s.gate, slices.Compact(buyerIDs))
 			if err != nil || len(free) == 0 {
 				return err
@@ -320,7 +320,7 @@ func (w *orphanSweepWorker) Work(ctx context.Context, _ *river.Job[OrphanSweepAr
 func (w *orphanSweepWorker) Timeout(*river.Job[OrphanSweepArgs]) time.Duration { return runTimeout }
 
 type PurgeBuyerArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeBuyerArgs) Kind() string { return "catalog.restock_purge_buyer" }

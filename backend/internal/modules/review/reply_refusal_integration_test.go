@@ -17,10 +17,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) replyTakedown(t *testing.T, storeID int64, reviewID uuid.UUID) contentaction.Takedown {
+func (f *fixture) replyTakedown(t *testing.T, storeID uuid.UUID, reviewID uuid.UUID) contentaction.Takedown {
 	t.Helper()
 	return contentaction.Takedown{
 		MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam, OccurredAt: f.clock(),
@@ -38,7 +37,7 @@ func (f *fixture) applyTakedown(takedown contentaction.Takedown) (map[contentkin
 	return frozen, err
 }
 
-func (f *fixture) takeDownReply(t *testing.T, storeID int64, reviewID uuid.UUID) contentaction.Release {
+func (f *fixture) takeDownReply(t *testing.T, storeID uuid.UUID, reviewID uuid.UUID) contentaction.Release {
 	t.Helper()
 	takedown := f.replyTakedown(t, storeID, reviewID)
 	frozen, err := f.applyTakedown(takedown)
@@ -138,7 +137,7 @@ func TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne(t *testi
 		t.Fatal(err)
 	}
 	replied := func() bool {
-		got, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0))
+		got, err := f.module.GetReview(ctx, r.ID, uuid.Nil())
 		if err != nil {
 			t.Fatal(err)
 		}

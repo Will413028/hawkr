@@ -33,19 +33,19 @@ type fakeBuyers struct {
 	account     uuid.UUID
 }
 
-func (f *fakeBuyers) AccountIDByBuyerID(context.Context, int64) (uuid.UUID, error) {
+func (f *fakeBuyers) AccountIDByBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
 	return f.account, f.accountErr
 }
 
-func (f *fakeBuyers) ProfileByBuyerID(context.Context, int64) (buyer.Profile, error) {
+func (f *fakeBuyers) ProfileByBuyerID(context.Context, uuid.UUID) (buyer.Profile, error) {
 	return buyer.Profile{}, f.profileErr
 }
 
-func (f *fakeBuyers) RequireNotClosed(context.Context, int64) error { return nil }
+func (f *fakeBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return nil }
 
-func (f *fakeBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
+func (f *fakeBuyers) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
 
-func (f *fakeBuyers) IsBlockingStore(context.Context, int64, int64) (bool, error) {
+func (f *fakeBuyers) IsBlockingStore(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return f.blocking, f.blockingErr
 }
 
@@ -58,24 +58,24 @@ type fakeStores struct {
 	blocksCalls int
 }
 
-func (f *fakeStores) Store(context.Context, int64) (seller.Store, error) {
+func (f *fakeStores) Store(context.Context, uuid.UUID) (seller.Store, error) {
 	f.storeCalled++
 	return f.store, f.err
 }
 
-func (f *fakeStores) RequireNotRetired(context.Context, int64) error { return nil }
+func (f *fakeStores) RequireNotRetired(context.Context, uuid.UUID) error { return nil }
 
-func (f *fakeStores) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) {
+func (f *fakeStores) StoreBlocksBuyer(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	f.blocksCalls++
 	return f.blocks, f.blocksErr
 }
 
-func (f *fakeStores) StoresBlockingBuyer(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
+func (f *fakeStores) StoresBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return map[uuid.UUID]bool{}, nil
 }
 
-func (f *fakeStores) BuyersBlockedByStore(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
+func (f *fakeStores) BuyersBlockedByStore(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return map[uuid.UUID]bool{}, nil
 }
 
 type fakeOrders struct {
@@ -87,12 +87,12 @@ type fakeOrders struct {
 	paidCalls int
 }
 
-func (o *fakeOrders) PaidOrderBetween(context.Context, int64, int64) (bool, error) {
+func (o *fakeOrders) PaidOrderBetween(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	o.paidCalls++
 	return o.paid, o.paidErr
 }
 
-func (o *fakeOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) {
+func (o *fakeOrders) OpenOrderBetween(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	o.calls++
 	return o.open, o.err
 }
@@ -122,25 +122,13 @@ func newFixture() *fixture {
 		gone: map[string]bool{},
 	}
 	f.s = New(Deps{Logger: slog.New(slog.DiscardHandler), Buyers: f.buyers, Stores: f.stores, Orders: f.orders, Now: time.Now, NewID: uuid.New})
-	f.s.inactive = func(_ context.Context, kind model.PartyKind, id int64) (bool, error) {
-		return f.gone[string(kind)+":"+itoa(id)], f.goneErr
+	f.s.inactive = func(_ context.Context, kind model.PartyKind, id uuid.UUID) (bool, error) {
+		return f.gone[string(kind)+":"+id.String()], f.goneErr
 	}
-	f.s.conversationExists = func(context.Context, int64, int64) (bool, error) {
+	f.s.conversationExists = func(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 		return f.hasConversation, f.conversationErr
 	}
 	return f
-}
-
-func itoa(v int64) string {
-	const digits = "0123456789"
-	if v == 0 {
-		return "0"
-	}
-	var b []byte
-	for ; v > 0; v /= 10 {
-		b = append([]byte{digits[v%10]}, b...)
-	}
-	return string(b)
 }
 
 func (f *fixture) sender(kind model.PartyKind) model.Party {
@@ -340,13 +328,13 @@ func TestStoreMayStartAConversation(t *testing.T) {
 
 func TestReceiverDeletedGuard(t *testing.T) {
 	f := newFixture()
-	f.gone["STORE:22"] = true
+	f.gone["STORE:"+idfixture.Store(22).String()] = true
 	wantKind(t, f.check(model.PartyBuyer, nil), apperr.KindFailedPrecondition, model.ReasonReceiverDeleted)
 	f = newFixture()
-	f.gone["BUYER:11"] = true
+	f.gone["BUYER:"+idfixture.Buyer(11).String()] = true
 	wantKind(t, f.check(model.PartyStore, nil), apperr.KindFailedPrecondition, model.ReasonReceiverDeleted)
 	f = newFixture()
-	f.gone["BUYER:11"] = true
+	f.gone["BUYER:"+idfixture.Buyer(11).String()] = true
 	if err := f.check(model.PartyBuyer, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +396,7 @@ func TestStoreCannotTellAStrangerFromAMissingBuyer(t *testing.T) {
 		"suspended store": func(f *fixture) {
 			f.stores.store.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{})
 		},
-		"gone buyer": func(f *fixture) { f.gone[string(model.PartyBuyer)+":"+itoa(buyerID)] = true },
+		"gone buyer": func(f *fixture) { f.gone[string(model.PartyBuyer)+":"+buyerID.String()] = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := strangerFixture()
@@ -456,16 +444,15 @@ func TestStoreNeedsAPaidOrderOrAConversation(t *testing.T) {
 func TestInputValidation(t *testing.T) {
 	f := newFixture()
 	for name, mut := range map[string]func(*model.SendInput){
-		"unknown type":         func(in *model.SendInput) { in.Type = "CARD" },
-		"empty type":           func(in *model.SendInput) { in.Type = "" },
-		"lowercase type":       func(in *model.SendInput) { in.Type = "text" },
-		"blank text":           func(in *model.SendInput) { in.Text = " \n\t" },
-		"too long":             func(in *model.SendInput) { in.Text = strings.Repeat("字", model.MaxTextRunes+1) },
-		"invalid utf8":         func(in *model.SendInput) { in.Text = "a\xffb" },
-		"nul byte":             func(in *model.SendInput) { in.Text = "a\x00b" },
-		"image no token":       func(in *model.SendInput) { in.Type, in.Text, in.StagedToken = model.TypeImage, "", "  " },
-		"no counterpart":       func(in *model.SendInput) { in.CounterpartID = 0 },
-		"negative counterpart": func(in *model.SendInput) { in.CounterpartID = -1 },
+		"unknown type":   func(in *model.SendInput) { in.Type = "CARD" },
+		"empty type":     func(in *model.SendInput) { in.Type = "" },
+		"lowercase type": func(in *model.SendInput) { in.Type = "text" },
+		"blank text":     func(in *model.SendInput) { in.Text = " \n\t" },
+		"too long":       func(in *model.SendInput) { in.Text = strings.Repeat("字", model.MaxTextRunes+1) },
+		"invalid utf8":   func(in *model.SendInput) { in.Text = "a\xffb" },
+		"nul byte":       func(in *model.SendInput) { in.Text = "a\x00b" },
+		"image no token": func(in *model.SendInput) { in.Type, in.Text, in.StagedToken = model.TypeImage, "", "  " },
+		"no counterpart": func(in *model.SendInput) { in.CounterpartID = uuid.Nil() },
 	} {
 		t.Run(name, func(t *testing.T) {
 			wantKind(t, f.check(model.PartyBuyer, mut), apperr.KindInvalidInput, "")

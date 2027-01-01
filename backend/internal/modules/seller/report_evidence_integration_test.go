@@ -18,7 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) freezeReport(storeID int64, reporter uuid.UUID, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (f *fixture) freezeReport(storeID uuid.UUID, reporter uuid.UUID, caseID uuid.UUID) (EvidenceSnapshot, error) {
 	var snapshot EvidenceSnapshot
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		target, err := f.module.LockReportEvidenceTarget(ctx, EvidenceFreezeInput{StoreID: storeID, AccountID: reporter, CapturedAt: f.now})
@@ -45,7 +45,7 @@ func (f *fixture) describedStore(t *testing.T) (uuid.UUID, Store) {
 	return accountID, s
 }
 
-func (f *fixture) snapshotCount(t *testing.T, storeID int64) int64 {
+func (f *fixture) snapshotCount(t *testing.T, storeID uuid.UUID) int64 {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM seller.evidence_snapshots WHERE store_id = $1", storeID)
 }
@@ -135,7 +135,7 @@ func TestStoreReportEvidenceNeedsAStoreThatWasPublic(t *testing.T) {
 	_, hidden := f.open(t)
 	_, err := f.freezeReport(hidden.StoreID, reporter, uuid.NewV7())
 	wantNotFound(t, err)
-	_, err = f.freezeReport(hidden.StoreID+idfixture.Store(1000), reporter, uuid.NewV7())
+	_, err = f.freezeReport(idfixture.Offset(hidden.StoreID, 1000), reporter, uuid.NewV7())
 	wantNotFound(t, err)
 
 	accountID, s := f.exposable(t)

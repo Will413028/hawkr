@@ -32,7 +32,7 @@ func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {
 	}
 }
 
-func (f *fixture) accountOfBuyer(buyerID int64) uuid.UUID {
+func (f *fixture) accountOfBuyer(buyerID uuid.UUID) uuid.UUID {
 	f.t.Helper()
 	id, err := f.owner.AccountIDByBuyerID(context.Background(), buyerID)
 	if err != nil {
@@ -41,7 +41,7 @@ func (f *fixture) accountOfBuyer(buyerID int64) uuid.UUID {
 	return id
 }
 
-func (f *fixture) rowsAt(storeID, buyerID int64) int64 {
+func (f *fixture) rowsAt(storeID, buyerID uuid.UUID) int64 {
 	return f.scalar(`SELECT (SELECT count(*) FROM crm.customers WHERE store_id = $1 AND buyer_id = $2)
 	  + (SELECT count(*) FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2)`, storeID, buyerID)
 }

@@ -24,9 +24,9 @@ type AdminModule interface {
 	UpdateStyle(ctx context.Context, in imageai.UpdateStyleInput) (imageai.AdminStyle, error)
 	SetDefaultStyle(ctx context.Context, actor imageai.Actor, id uuid.UUID, version int64) (imageai.AdminStyle, error)
 	DeleteStyle(ctx context.Context, actor imageai.Actor, id uuid.UUID, version int64) error
-	GetQuota(ctx context.Context, storeID int64) (imageai.AdminQuota, error)
+	GetQuota(ctx context.Context, storeID uuid.UUID) (imageai.AdminQuota, error)
 	UpdateQuota(ctx context.Context, in imageai.UpdateQuotaInput) (imageai.AdminQuota, error)
-	DeleteQuota(ctx context.Context, actor imageai.Actor, storeID int64, version int64) error
+	DeleteQuota(ctx context.Context, actor imageai.Actor, storeID uuid.UUID, version int64) error
 }
 
 type Admin struct {
@@ -259,7 +259,7 @@ func (h *Admin) toStyle(s imageai.AdminStyle) (*adminpb.AiStyle, error) {
 
 func toQuota(q imageai.AdminQuota) *adminpb.AiQuota {
 	out := &adminpb.AiQuota{
-		StoreId: rpc.FormatID(q.StoreID), WeeklyLimit: q.WeeklyLimit, WeeklyUsage: q.WeeklyUsage, Memo: q.Memo, Custom: q.Custom,
+		StoreId: q.StoreID.String(), WeeklyLimit: q.WeeklyLimit, WeeklyUsage: q.WeeklyUsage, Memo: q.Memo, Custom: q.Custom,
 	}
 	if q.Custom {
 		out.UpdateTime = timestamppb.New(q.UpdatedAt)

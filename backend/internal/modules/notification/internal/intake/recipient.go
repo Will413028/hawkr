@@ -26,7 +26,7 @@ const (
 	GoneStoreRetired   Gone = "store_retired"
 )
 
-func CheckRecipient(ctx context.Context, c Checks, audience model.Audience, accountID uuid.UUID, storeID int64) (Gone, error) {
+func CheckRecipient(ctx context.Context, c Checks, audience model.Audience, accountID uuid.UUID, storeID uuid.UUID) (Gone, error) {
 	account, err := c.Accounts.Account(ctx, accountID)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {

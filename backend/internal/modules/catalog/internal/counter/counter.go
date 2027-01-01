@@ -31,23 +31,23 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (int64, bool, error) {
+func (s *Service) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (uuid.UUID, bool, error) {
 	switch {
 	case productID == uuid.Nil():
-		return 0, false, model.Invalid("ProductID", model.ReasonRequired)
+		return uuid.Nil(), false, model.Invalid("ProductID", model.ReasonRequired)
 	case math.IsNaN(average) || average < 0 || average > 5:
-		return 0, false, model.Invalid("Average", model.ReasonOutOfRange)
+		return uuid.Nil(), false, model.Invalid("Average", model.ReasonOutOfRange)
 	case count < 0:
-		return 0, false, model.Invalid("Count", model.ReasonOutOfRange)
+		return uuid.Nil(), false, model.Invalid("Count", model.ReasonOutOfRange)
 	case count == 0 && average != 0:
-		return 0, false, model.Invalid("Average", model.ReasonInvalid)
+		return uuid.Nil(), false, model.Invalid("Average", model.ReasonInvalid)
 	}
 	r, err := s.q(ctx).SetProductRating(ctx, store.SetProductRatingParams{ID: productID, RatingAverage: average, ReviewCount: count, Now: s.d.Now()})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, model.ErrProductNotFound
+		return uuid.Nil(), false, model.ErrProductNotFound
 	}
 	if err != nil {
-		return 0, false, err
+		return uuid.Nil(), false, err
 	}
 	return r.StoreID, r.Changed, nil
 }

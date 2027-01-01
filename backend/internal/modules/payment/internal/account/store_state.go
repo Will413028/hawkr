@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func (s *Service) StoreClosed(ctx context.Context, storeID int64, closedAt time.Time) error {
+func (s *Service) StoreClosed(ctx context.Context, storeID uuid.UUID, closedAt time.Time) error {
 	q, err := s.storeStateQueries(ctx)
 	if err != nil {
 		return err
@@ -17,7 +18,7 @@ func (s *Service) StoreClosed(ctx context.Context, storeID int64, closedAt time.
 	return q.MarkStoreClosed(ctx, store.MarkStoreClosedParams{StoreID: storeID, ClosedAt: closedAt.UTC()})
 }
 
-func (s *Service) StoreReopened(ctx context.Context, storeID int64) error {
+func (s *Service) StoreReopened(ctx context.Context, storeID uuid.UUID) error {
 	q, err := s.storeStateQueries(ctx)
 	if err != nil {
 		return err
@@ -25,7 +26,7 @@ func (s *Service) StoreReopened(ctx context.Context, storeID int64) error {
 	return q.DeleteClosedStore(ctx, storeID)
 }
 
-func (s *Service) LockStoreClosures(ctx context.Context, storeIDs []int64) error {
+func (s *Service) LockStoreClosures(ctx context.Context, storeIDs []uuid.UUID) error {
 	q, err := s.storeStateQueries(ctx)
 	if err != nil {
 		return err

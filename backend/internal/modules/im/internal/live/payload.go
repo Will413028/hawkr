@@ -30,8 +30,8 @@ type Payload struct {
 	Kind string `json:"k"`
 	Conv string `json:"c,omitempty"`
 
-	Buyer int64 `json:"b,omitempty"`
-	Store int64 `json:"s,omitempty"`
+	Buyer uuid.UUID `json:"b,omitzero"`
+	Store uuid.UUID `json:"s,omitzero"`
 
 	Seq int64 `json:"q,omitempty"`
 
@@ -40,19 +40,19 @@ type Payload struct {
 
 var ErrPayload = errors.New("im live：不合法的通知")
 
-func Message(conv uuid.UUID, buyer, store, seq int64) Payload {
+func Message(conv uuid.UUID, buyer, store uuid.UUID, seq int64) Payload {
 	return Payload{V: payloadVersion, Kind: KindMessage, Conv: conv.String(), Buyer: buyer, Store: store, Seq: seq}
 }
 
-func Visible(conv uuid.UUID, buyer, store, seq int64) Payload {
+func Visible(conv uuid.UUID, buyer, store uuid.UUID, seq int64) Payload {
 	return Payload{V: payloadVersion, Kind: KindVisible, Conv: conv.String(), Buyer: buyer, Store: store, Seq: seq}
 }
 
-func Read(conv uuid.UUID, buyer, store, seq int64, side string) Payload {
+func Read(conv uuid.UUID, buyer, store uuid.UUID, seq int64, side string) Payload {
 	return Payload{V: payloadVersion, Kind: KindRead, Conv: conv.String(), Buyer: buyer, Store: store, Seq: seq, Side: side}
 }
 
-func ReadBatch(buyer, store int64) Payload {
+func ReadBatch(buyer, store uuid.UUID) Payload {
 	return Payload{V: payloadVersion, Kind: KindReadBatch, Buyer: buyer, Store: store}
 }
 
@@ -74,15 +74,15 @@ func Decode(s string) (Payload, uuid.UUID, error) {
 	}
 	switch p.Kind {
 	case KindMessage, KindVisible:
-		if p.Buyer <= 0 || p.Store <= 0 || p.Seq <= 0 {
+		if p.Buyer == uuid.Nil() || p.Store == uuid.Nil() || p.Seq <= 0 {
 			return Payload{}, uuid.UUID{}, fmt.Errorf("%w：缺欄位", ErrPayload)
 		}
 	case KindRead:
-		if p.Buyer <= 0 || p.Store <= 0 || p.Seq <= 0 || (p.Side != SideBuyer && p.Side != SideStore) {
+		if p.Buyer == uuid.Nil() || p.Store == uuid.Nil() || p.Seq <= 0 || (p.Side != SideBuyer && p.Side != SideStore) {
 			return Payload{}, uuid.UUID{}, fmt.Errorf("%w：缺欄位", ErrPayload)
 		}
 	case KindReadBatch:
-		if (p.Buyer > 0) == (p.Store > 0) || p.Buyer < 0 || p.Store < 0 {
+		if (p.Buyer != uuid.Nil()) == (p.Store != uuid.Nil()) {
 			return Payload{}, uuid.UUID{}, fmt.Errorf("%w：批次已讀要剛好一方", ErrPayload)
 		}
 		return p, uuid.UUID{}, nil

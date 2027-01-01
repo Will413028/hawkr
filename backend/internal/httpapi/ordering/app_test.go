@@ -39,11 +39,11 @@ type fakeModule struct {
 	shipRes      modordering.ShipOrderResult
 	shipErr      error
 	shipCount    int
-	receiptBuyer int64
+	receiptBuyer uuid.UUID
 	receiptNo    string
 	receiptRes   modordering.ConfirmReceiptResult
 	receiptErr   error
-	cancelBuyer  int64
+	cancelBuyer  uuid.UUID
 	cancelNo     string
 	cancelRes    modordering.CancelOrderResult
 	cancelErr    error
@@ -51,7 +51,7 @@ type fakeModule struct {
 	cancelCount  int
 }
 
-func (m *fakeModule) CancelOrder(_ context.Context, buyerID int64, orderNo string) (modordering.CancelOrderResult, error) {
+func (m *fakeModule) CancelOrder(_ context.Context, buyerID uuid.UUID, orderNo string) (modordering.CancelOrderResult, error) {
 	m.cancelBuyer, m.cancelNo = buyerID, orderNo
 	return m.cancelRes, m.cancelErr
 }
@@ -68,13 +68,13 @@ func (m *fakeModule) ShipOrder(_ context.Context, in modordering.ShipOrderInput)
 	return m.shipRes, m.shipErr
 }
 
-func (m *fakeModule) ConfirmReceipt(_ context.Context, buyerID int64, orderNo string) (modordering.ConfirmReceiptResult, error) {
+func (m *fakeModule) ConfirmReceipt(_ context.Context, buyerID uuid.UUID, orderNo string) (modordering.ConfirmReceiptResult, error) {
 	m.receiptBuyer, m.receiptNo = buyerID, orderNo
 	return m.receiptRes, m.receiptErr
 }
 
 type fakeActing struct {
-	storeID  int64
+	storeID  uuid.UUID
 	err      error
 	asked    seller.Capability
 	accounts []uuid.UUID
@@ -102,32 +102,32 @@ func (m *fakeModule) ConfirmCheckout(_ context.Context, in modordering.ConfirmCh
 
 type fakeReviews struct {
 	states map[uuid.UUID]review.ItemState
-	buyers []int64
+	buyers []uuid.UUID
 	asked  [][]review.StateCandidate
 	err    error
 }
 
-func (f *fakeReviews) ItemStates(_ context.Context, buyerID int64, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error) {
+func (f *fakeReviews) ItemStates(_ context.Context, buyerID uuid.UUID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error) {
 	f.buyers, f.asked = append(f.buyers, buyerID), append(f.asked, items)
 	return f.states, f.err
 }
 
-type fakeBuyers map[uuid.UUID]int64
+type fakeBuyers map[uuid.UUID]uuid.UUID
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	id, ok := b[accountID]
 	if !ok {
-		return 0, errors.New("no buyer")
+		return uuid.Nil(), errors.New("no buyer")
 	}
 	return id, nil
 }
 
 type fakeCards struct {
 	cards []seller.StoreCard
-	asked [][]int64
+	asked [][]uuid.UUID
 }
 
-func (c *fakeCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (c *fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	c.asked = append(c.asked, ids)
 	var out []seller.StoreCard
 	for _, card := range c.cards {
@@ -154,7 +154,7 @@ func newTestAppWithActing(t *testing.T, m *fakeModule, cards *fakeCards, acting 
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50}, acting), cards, images, fakeDisplays{}, &fakeProducts{}, &fakeDelegated{}, &fakeReviews{}, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
+	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50)}, acting), cards, images, fakeDisplays{}, &fakeProducts{}, &fakeDelegated{}, &fakeReviews{}, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 		Destination: &commonpb.PostalAddress{
 			RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: "63000030", AddressLines: []string{"信義路 1 號"},
 		},
-		StoreSelections: []*pb.PreviewCheckoutStoreSelection{{StoreId: "201", ShippingOptionHandle: "10"}},
+		StoreSelections: []*pb.PreviewCheckoutStoreSelection{{StoreId: idfixture.Store(201).String(), ShippingOptionHandle: "10"}},
 		VoucherId:       voucherID.String(),
 	}))
 	if err != nil {
@@ -306,7 +306,7 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 	if m.previewIn == nil || m.previewIn.Owner != (modordering.Owner{BuyerID: idfixture.Buyer(50), AccountID: idfixture.Account(5)}) || *m.previewIn.VoucherID != voucherID {
 		t.Fatalf("unexpected preview input: %+v", m.previewIn)
 	}
-	if len(res.Msg.GetStores()) != 1 || res.Msg.GetStores()[0].GetStore().GetId() != "201" ||
+	if len(res.Msg.GetStores()) != 1 || res.Msg.GetStores()[0].GetStore().GetId() != idfixture.Store(201).String() ||
 		res.Msg.GetStores()[0].GetItems()[0].GetImage().GetUriTemplate() == "" ||
 		res.Msg.GetPayableTotal().GetUnits() != 530 {
 		t.Fatalf("unexpected preview response: %+v", res.Msg)
@@ -347,7 +347,7 @@ func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 				RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: "63000030", AddressLines: []string{"信義路 1 號"},
 			},
 			StoreSelections: []*pb.CheckoutStoreSelectionInput{{
-				StoreId: "201", ShippingOptionHandle: "10", ExpectedShippingFee: &moneypb.Money{CurrencyCode: "TWD", Units: 80}, BuyerNote: "放門口",
+				StoreId: idfixture.Store(201).String(), ShippingOptionHandle: "10", ExpectedShippingFee: &moneypb.Money{CurrencyCode: "TWD", Units: 80}, BuyerNote: "放門口",
 			}},
 		}))
 		if err != nil {
@@ -383,7 +383,7 @@ func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 			ReceiverPhone: "0912345678",
 			Destination:   &commonpb.PostalAddress{RegionCode: "TW"},
 			StoreSelections: []*pb.CheckoutStoreSelectionInput{{
-				StoreId: "201", ShippingOptionHandle: "10", ExpectedShippingFee: &moneypb.Money{CurrencyCode: "TWD", Units: 80},
+				StoreId: idfixture.Store(201).String(), ShippingOptionHandle: "10", ExpectedShippingFee: &moneypb.Money{CurrencyCode: "TWD", Units: 80},
 			}},
 		}))
 		code, info := errorInfoOf(t, err)
@@ -460,7 +460,7 @@ func TestConfirmReceiptUsesCurrentBuyer(t *testing.T) {
 		t.Fatal(err)
 	}
 	if m.receiptBuyer != idfixture.Buyer(50) || m.receiptNo != "O1" {
-		t.Fatalf("buyer=%d no=%q", m.receiptBuyer, m.receiptNo)
+		t.Fatalf("buyer=%s no=%q", m.receiptBuyer, m.receiptNo)
 	}
 	if !resp.Msg.GetCompletionDueAt().AsTime().Equal(at.Add(7 * 24 * time.Hour)) {
 		t.Fatalf("resp = %+v", resp.Msg)
@@ -500,7 +500,7 @@ func TestCancelOrderUsesTheResolvedBuyerAndListsEveryCancelledOrder(t *testing.T
 		t.Fatal(err)
 	}
 	if m.cancelBuyer != idfixture.Buyer(50) || m.cancelNo != "O1" || !slices.Equal(resp.Msg.GetCancelledOrderNos(), []string{"O1", "O2"}) || resp.Msg.GetStatus() != pb.OrderStatus_ORDER_STATUS_CANCELLED {
-		t.Fatalf("buyer=%d no=%q resp=%v", m.cancelBuyer, m.cancelNo, resp.Msg)
+		t.Fatalf("buyer=%s no=%q resp=%v", m.cancelBuyer, m.cancelNo, resp.Msg)
 	}
 }
 
@@ -556,7 +556,7 @@ func TestARestrictedBuyerSeesTheReasonFromConfirmCheckout(t *testing.T) {
 			RegionCode: "TW", PostalCode: "106", AdministrativeArea: "63000", Locality: "63000030", AddressLines: []string{"信義路 1 號"},
 		},
 		StoreSelections: []*pb.CheckoutStoreSelectionInput{{
-			StoreId: "201", ShippingOptionHandle: "10", ExpectedShippingFee: &moneypb.Money{CurrencyCode: "TWD", Units: 80},
+			StoreId: idfixture.Store(201).String(), ShippingOptionHandle: "10", ExpectedShippingFee: &moneypb.Money{CurrencyCode: "TWD", Units: 80},
 		}},
 	}))
 	code, info := errorInfoOf(t, err)

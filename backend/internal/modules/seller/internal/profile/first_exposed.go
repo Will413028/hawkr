@@ -3,6 +3,7 @@ package profile
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -26,9 +27,9 @@ func (StampFirstExposedArgs) InsertOpts() river.InsertOpts {
 
 func (s *Service) StampFirstExposed(ctx context.Context) (int, error) {
 	stamped := 0
-	var after int64
+	var after uuid.UUID
 	for {
-		var ids []int64
+		var ids []uuid.UUID
 		var n int64
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			n = 0

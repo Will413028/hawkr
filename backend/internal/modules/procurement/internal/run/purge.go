@@ -30,7 +30,7 @@ const purgeBatch = 100
 
 var eventHolds = retention.Policy[store.LockExpirableRunsRow]{
 	Job:    "procurement.run_event_purge",
-	Buyers: func(r store.LockExpirableRunsRow) []int64 { return retention.Self(r.BuyerID) },
+	Buyers: func(r store.LockExpirableRunsRow) []uuid.UUID { return retention.Self(r.BuyerID) },
 }
 
 func (p Purger) Purge(ctx context.Context) (int64, error) {

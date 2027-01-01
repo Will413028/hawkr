@@ -10,7 +10,7 @@ import (
 
 type AudienceInput struct {
 	SchemaVersion string
-	StoreIDs      []int64
+	StoreIDs      []uuid.UUID
 }
 
 func Audience(in AudienceInput) (string, error) {
@@ -18,7 +18,7 @@ func Audience(in AudienceInput) (string, error) {
 	case SchemaV3:
 		ids := in.StoreIDs
 		if ids == nil {
-			ids = []int64{}
+			ids = []uuid.UUID{}
 		}
 		return sum(audienceV3{SchemaVersion: in.SchemaVersion, StoreIDs: ids})
 	default:
@@ -27,8 +27,8 @@ func Audience(in AudienceInput) (string, error) {
 }
 
 type audienceV3 struct {
-	SchemaVersion string  `json:"schemaVersion"`
-	StoreIDs      []int64 `json:"storeIds"`
+	SchemaVersion string      `json:"schemaVersion"`
+	StoreIDs      []uuid.UUID `json:"storeIds"`
 }
 
 type SellerFacingInput struct {

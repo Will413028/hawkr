@@ -46,7 +46,11 @@ func newDB(t *testing.T) *db.DB {
 }
 
 func parties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 2000), nil })
+	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+	})
 }
 
 func turnOnly(e run.Executor) map[string]run.Executor {
@@ -88,7 +92,7 @@ func (r *recordingJobs) CancelJob(_ context.Context, id int64) (rivertype.JobSta
 	return r.cancelState, true, nil
 }
 
-func seedRequest(ctx context.Context, t *testing.T, d *db.DB, buyer int64) uuid.UUID {
+func seedRequest(ctx context.Context, t *testing.T, d *db.DB, buyer uuid.UUID) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	if err := store.New(d.Conn(ctx)).InsertRequest(ctx, store.InsertRequestParams{ID: id, BuyerID: &buyer, Now: now}); err != nil {
@@ -97,14 +101,14 @@ func seedRequest(ctx context.Context, t *testing.T, d *db.DB, buyer int64) uuid.
 	return id
 }
 
-func input(buyer int64, request uuid.UUID, limit int32) run.SubmitInput {
+func input(buyer uuid.UUID, request uuid.UUID, limit int32) run.SubmitInput {
 	return run.SubmitInput{
 		BuyerID: buyer, RequestID: request, RunType: "TURN", ClientRequestID: uuid.NewV7(), Message: "我要三件外套", Locale: uitext.ZhTW,
 		QuotaLimit: limit, PeriodStart: now, PeriodEnd: now.AddDate(0, 1, 0),
 	}
 }
 
-func used(ctx context.Context, t *testing.T, d *db.DB, buyer int64) int32 {
+func used(ctx context.Context, t *testing.T, d *db.DB, buyer uuid.UUID) int32 {
 	t.Helper()
 	u, err := store.New(d.Conn(ctx)).GetUsage(ctx, store.GetUsageParams{BuyerID: buyer, PeriodStart: now})
 	if err != nil {
@@ -251,7 +255,7 @@ func lastEventType(ctx context.Context, t *testing.T, d *db.DB, id uuid.UUID) st
 	return typ
 }
 
-func finishedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer int64, completedAt time.Time, events int) uuid.UUID {
+func finishedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer uuid.UUID, completedAt time.Time, events int) uuid.UUID {
 	t.Helper()
 	id := seedRun(ctx, t, d, req, buyer, run.StatusRunning, nil)
 	l := ledger(d, completedAt)
@@ -513,7 +517,7 @@ func TestSubmitWritesTheConversationIDInRunAccepted(t *testing.T) {
 	d := newDB(t)
 	req := seedRequest(ctx, t, d, idfixture.Buyer(1))
 	conv := uuid.NewV7()
-	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.conversations (id, request_id, buyer_id, created_at, updated_at) VALUES ($1, $2, 1, $3, $3)`, conv, req, now); err != nil {
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.conversations (id, request_id, buyer_id, created_at, updated_at) VALUES ($1, $2, '00000000-0000-7000-800b-000000000001', $3, $3)`, conv, req, now); err != nil {
 		t.Skipf("conversations 欄位與測試假設不同：%v", err)
 	}
 	in := input(idfixture.Buyer(1), req, 5)
@@ -529,7 +533,7 @@ func TestSubmitWritesTheConversationIDInRunAccepted(t *testing.T) {
 	}
 }
 
-func watch(w run.Watcher, ctx context.Context, buyerID int64, runID uuid.UUID, cursor string, send func(run.Event) error) error {
+func watch(w run.Watcher, ctx context.Context, buyerID uuid.UUID, runID uuid.UUID, cursor string, send func(run.Event) error) error {
 	s, err := w.Open(ctx, buyerID, runID, cursor)
 	if err != nil {
 		return err

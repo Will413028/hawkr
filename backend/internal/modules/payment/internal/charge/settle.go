@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
@@ -130,11 +131,11 @@ func (s *Service) reconcileItem(ctx context.Context, it workqueue.Item[uuid.UUID
 	return s.Reconcile(ctx, it.Key)
 }
 
-func (s *Service) RequeueStoreOrders(ctx context.Context, storeID int64) error {
+func (s *Service) RequeueStoreOrders(ctx context.Context, storeID uuid.UUID) error {
 	return store.New(s.d.DB.Conn(ctx)).RequestSettleForStoreAccount(ctx, store.RequestSettleForStoreAccountParams{StoreID: storeID, Now: s.d.Now().UTC()})
 }
 
-func (s *Service) OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error) {
+func (s *Service) OrdersWaitingForAccount(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	return store.New(s.d.DB.Conn(ctx)).CountOrdersWaitingForAccount(ctx, storeID)
 }
 

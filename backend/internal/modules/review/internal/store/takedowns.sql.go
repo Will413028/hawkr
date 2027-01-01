@@ -47,8 +47,8 @@ FOR NO KEY UPDATE
 
 type LockReviewsForTakedownRow struct {
 	ID        uuid.UUID
-	StoreID   int64
-	BuyerID   int64
+	StoreID   uuid.UUID
+	BuyerID   uuid.UUID
 	ProductID uuid.UUID
 }
 
@@ -84,7 +84,7 @@ WHERE id = ANY($1::uuid[])
 
 type ReviewContentsByIDsRow struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 	Body    string
 }
 

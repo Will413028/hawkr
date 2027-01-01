@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -32,7 +33,7 @@ func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return time.Now().UTC() }
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: insert, Now: clock, Logger: log})
-	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[int64]string{}}
+	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[uuid.UUID]string{}}
 	f.module = NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: clock}),
 		DB:           f.db, Events: events.NewBus(), Jobs: insert, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,

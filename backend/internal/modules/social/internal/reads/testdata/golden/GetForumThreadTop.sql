@@ -8,7 +8,7 @@ SELECT c.id AS "id",
           WHERE (ia.buyer_id = c.actor_id) AND (c.actor_kind = 'BUYER')
      )) THEN 'DELETED' ELSE 'HIDDEN' END) AS "state",
      COALESCE((CASE WHEN v.visible THEN c.actor_kind END), $1::text) AS "actor_kind",
-     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::bigint) AS "actor_id",
+     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::uuid) AS "actor_id",
      COALESCE((CASE WHEN v.visible THEN c.body END), $3::text) AS "body",
      c.created_at AS "created_at",
      c.updated_at AS "updated_at",
@@ -19,7 +19,7 @@ FROM social.forum_entries AS c
      CROSS JOIN LATERAL (
           SELECT c.counted AS "visible"
      ) AS v
-WHERE ((((c.store_id = $4::bigint) AND (c.parent_id IS NULL)) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($5::timestamp with time zone) AS pub WHERE pub.store_id = $6::bigint))) AND (v.visible OR (EXISTS (
+WHERE ((((c.store_id = $4::uuid) AND (c.parent_id IS NULL)) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($5::timestamp with time zone) AS pub WHERE pub.store_id = $6::uuid))) AND (v.visible OR (EXISTS (
            SELECT r.id AS "r.id"
            FROM social.forum_entries AS r
            WHERE (r.parent_id = c.id) AND r.counted
@@ -27,9 +27,9 @@ WHERE ((((c.store_id = $4::bigint) AND (c.parent_id IS NULL)) AND (EXISTS (SELEC
 
 -- args:
 -- $1 = 
--- $2 = 0
+-- $2 = 00000000-0000-0000-0000-000000000000
 -- $3 = 
--- $4 = 7
+-- $4 = 018f0000-0000-7000-8000-000000000007
 -- $5 = 2026-10-23 12:00:00 +0000 UTC
--- $6 = 7
+-- $6 = 018f0000-0000-7000-8000-000000000007
 -- $7 = 018f0000-0000-7000-8000-000000000001

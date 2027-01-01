@@ -22,9 +22,9 @@ SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED',
 UNION ALL
 SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n;
 
-CREATE TYPE ordering.pub_store_customer AS (buyer_id BIGINT, net_spent BIGINT, order_count BIGINT, first_completed_at TIMESTAMPTZ, currency TEXT);
+CREATE TYPE ordering.pub_store_customer AS (buyer_id UUID, net_spent BIGINT, order_count BIGINT, first_completed_at TIMESTAMPTZ, currency TEXT);
 
-CREATE FUNCTION ordering.pub_store_customers(p_store_id BIGINT) RETURNS SETOF ordering.pub_store_customer
+CREATE FUNCTION ordering.pub_store_customers(p_store_id UUID) RETURNS SETOF ordering.pub_store_customer
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT o.buyer_id, SUM(o.net_amount)::bigint, COUNT(*), MIN(o.completed_at), MIN(o.currency)

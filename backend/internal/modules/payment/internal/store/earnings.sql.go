@@ -63,7 +63,7 @@ ORDER BY o.id, t.source_kind, t.source_id
 
 type EarningsFactTargetsRow struct {
 	PaymentOrderID uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	Currency       string
 	SourceKind     string
 	SourceID       uuid.UUID
@@ -167,7 +167,7 @@ ORDER BY o.id
 
 type EarningsPlatformTargetsRow struct {
 	PaymentOrderID uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	Currency       string
 	Net            int64
 	Seq            int32
@@ -209,7 +209,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 type InsertEarningsEntryParams struct {
 	ID             uuid.UUID
 	PaymentOrderID uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	SourceKind     string
 	SourceID       uuid.UUID
 	Seq            int32
@@ -310,7 +310,7 @@ type RecordEarningsMismatchesParams struct {
 type RecordEarningsMismatchesRow struct {
 	PaymentOrderID uuid.UUID
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	Recorded       int64
 	Expected       int64
 	Total          int64
@@ -345,12 +345,12 @@ func (q *Queries) RecordEarningsMismatches(ctx context.Context, arg RecordEarnin
 
 const sellerHasOrderPayment = `-- name: SellerHasOrderPayment :one
 SELECT EXISTS (
-    SELECT 1 FROM payment.payment_orders WHERE store_id = $1::bigint AND order_no = $2::text
+    SELECT 1 FROM payment.payment_orders WHERE store_id = $1::uuid AND order_no = $2::text
 ) AS found
 `
 
 type SellerHasOrderPaymentParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	OrderNo string
 }
 
@@ -364,11 +364,11 @@ func (q *Queries) SellerHasOrderPayment(ctx context.Context, arg SellerHasOrderP
 const sellerOrderSettlement = `-- name: SellerOrderSettlement :one
 SELECT o.id, o.payment_id, o.amount, o.currency, o.settlement_currency, o.settlement_net, o.released_at, o.settle_blocked_reason
 FROM payment.payment_orders o
-WHERE o.store_id = $1::bigint AND o.order_no = $2::text
+WHERE o.store_id = $1::uuid AND o.order_no = $2::text
 `
 
 type SellerOrderSettlementParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	OrderNo string
 }
 
@@ -410,7 +410,7 @@ WITH facts AS (
     FROM payment.payment_orders o
     JOIN payment.payments p ON p.id = o.payment_id
     JOIN payment.order_entitlements t ON t.payment_order_id = o.id
-    WHERE o.store_id = $1::bigint AND p.status = 'SUCCEEDED'
+    WHERE o.store_id = $1::uuid AND p.status = 'SUCCEEDED'
 ), sums AS (
     SELECT known, released, account_inactive, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
     FROM facts
@@ -437,7 +437,7 @@ type StoreEarningsBalancesRow struct {
 	OwedBack               int64
 }
 
-func (q *Queries) StoreEarningsBalances(ctx context.Context, storeID int64) ([]StoreEarningsBalancesRow, error) {
+func (q *Queries) StoreEarningsBalances(ctx context.Context, storeID uuid.UUID) ([]StoreEarningsBalancesRow, error) {
 	rows, err := q.db.Query(ctx, storeEarningsBalances, storeID)
 	if err != nil {
 		return nil, err
@@ -470,14 +470,14 @@ SELECT e.id, e.source_kind, e.entry_kind, o.order_no, e.currency, e.gross, e.fee
        o.amount AS order_amount, o.currency AS order_currency, e.created_at
 FROM payment.earnings_entries e
 JOIN payment.payment_orders o ON o.id = e.payment_order_id
-WHERE e.store_id = $1::bigint
+WHERE e.store_id = $1::uuid
   AND ($2::timestamptz IS NULL OR (e.created_at, e.id) < ($2::timestamptz, $3::uuid))
 ORDER BY e.created_at DESC, e.id DESC
 LIMIT $4
 `
 
 type StoreEarningsEntriesParams struct {
-	StoreID    int64
+	StoreID    uuid.UUID
 	BeforeTime *time.Time
 	BeforeID   *uuid.UUID
 	MaxRows    int32
@@ -538,19 +538,19 @@ const storeEarningsSummary = `-- name: StoreEarningsSummary :many
 WITH lines AS (
     SELECT e.currency, e.source_kind, e.gross, e.fee, e.net, 0::bigint AS transferred
     FROM payment.earnings_entries e
-    WHERE e.store_id = $1::bigint
+    WHERE e.store_id = $1::uuid
       AND e.created_at >= $2::timestamptz AND e.created_at < $3::timestamptz
     UNION ALL
     SELECT m.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END
     FROM payment.movements m
     JOIN payment.payment_orders o ON o.id = m.payment_order_id
-    WHERE o.store_id = $1::bigint AND m.status = 'SUCCEEDED'
+    WHERE o.store_id = $1::uuid AND m.status = 'SUCCEEDED'
       AND m.updated_at >= $2::timestamptz AND m.updated_at < $3::timestamptz
     UNION ALL
     SELECT x.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, x.amount
     FROM payment.external_payouts x
     JOIN payment.payment_orders o ON o.id = x.payment_order_id
-    WHERE o.store_id = $1::bigint
+    WHERE o.store_id = $1::uuid
       AND x.created_at >= $2::timestamptz AND x.created_at < $3::timestamptz
 )
 SELECT currency::text AS currency,
@@ -567,7 +567,7 @@ ORDER BY 1
 `
 
 type StoreEarningsSummaryParams struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	FromTime  time.Time
 	UntilTime time.Time
 }
@@ -617,12 +617,12 @@ WITH transfers AS (
     SELECT m.id, m.kind, o.order_no, m.amount, m.currency, m.updated_at AS happened_at, NULL::date AS sent_on
     FROM payment.movements m
     JOIN payment.payment_orders o ON o.id = m.payment_order_id
-    WHERE o.store_id = $4::bigint AND m.status = 'SUCCEEDED'
+    WHERE o.store_id = $4::uuid AND m.status = 'SUCCEEDED'
     UNION ALL
     SELECT x.id, 'EXTERNAL'::text, o.order_no, x.amount, x.currency, x.created_at, x.transferred_on
     FROM payment.external_payouts x
     JOIN payment.payment_orders o ON o.id = x.payment_order_id
-    WHERE o.store_id = $4::bigint
+    WHERE o.store_id = $4::uuid
 )
 SELECT id::uuid AS id, kind::text AS kind, order_no::text AS order_no, amount::bigint AS amount, currency::text AS currency, happened_at::timestamptz AS happened_at, sent_on
 FROM transfers
@@ -635,7 +635,7 @@ type StorePayoutTransfersParams struct {
 	BeforeTime *time.Time
 	BeforeID   *uuid.UUID
 	MaxRows    int32
-	StoreID    int64
+	StoreID    uuid.UUID
 }
 
 type StorePayoutTransfersRow struct {

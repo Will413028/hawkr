@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const lockPayoutCapability = `-- name: LockPayoutCapability :one
@@ -17,7 +19,7 @@ WHERE store_id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockPayoutCapability(ctx context.Context, storeID int64) (bool, error) {
+func (q *Queries) LockPayoutCapability(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, lockPayoutCapability, storeID)
 	var transfers_active bool
 	err := row.Scan(&transfers_active)
@@ -34,7 +36,7 @@ SET provider = EXCLUDED.provider,
 `
 
 type UpsertPayoutCapabilityParams struct {
-	StoreID         int64
+	StoreID         uuid.UUID
 	Provider        string
 	TransfersActive bool
 	Now             time.Time

@@ -70,7 +70,7 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, notices []st
 func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	now := e.OccurredAt
-	storeIDs := []int64{e.StoreID}
+	storeIDs := []uuid.UUID{e.StoreID}
 	voided, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: storeIDs, Now: &now})
 	if err != nil {
 		return err

@@ -99,8 +99,8 @@ func (d SubscriberDeps) validate() {
 }
 
 type sellerStores interface {
-	ExposableStores(ctx context.Context, storeIDs []int64) ([]seller.ExposableStore, error)
-	StoresBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error)
+	ExposableStores(ctx context.Context, storeIDs []uuid.UUID) ([]seller.ExposableStore, error)
+	StoresBlockingBuyer(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 type sellerStoreGuard interface {
@@ -109,7 +109,7 @@ type sellerStoreGuard interface {
 }
 
 type entitlementReader interface {
-	Entitlement(ctx context.Context, buyerID int64) (buyer.Entitlement, error)
+	Entitlement(ctx context.Context, buyerID uuid.UUID) (buyer.Entitlement, error)
 }
 
 type buyerGuard interface {

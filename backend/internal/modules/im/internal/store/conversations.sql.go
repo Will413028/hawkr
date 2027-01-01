@@ -19,7 +19,7 @@ LIMIT $3::bigint
 `
 
 type ActiveConversationIDsBuyerParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Since   time.Time
 	MaxRows int64
 }
@@ -51,7 +51,7 @@ LIMIT $3::bigint
 `
 
 type ActiveConversationIDsStoreParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Since   time.Time
 	MaxRows int64
 }
@@ -94,8 +94,8 @@ RETURNING id, last_seq, (xmax = 0) AS created, last_message_at
 
 type AllocateSeqParams struct {
 	NewID      uuid.UUID
-	BuyerID    int64
-	StoreID    int64
+	BuyerID    uuid.UUID
+	StoreID    uuid.UUID
 	SenderKind string
 }
 
@@ -130,8 +130,8 @@ SELECT EXISTS (
 `
 
 type ConversationExistsParams struct {
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) ConversationExists(ctx context.Context, arg ConversationExistsParams) (bool, error) {
@@ -147,8 +147,8 @@ SELECT id AS conversation_id, buyer_id, store_id FROM im.conversations WHERE id 
 
 type ConversationPartiesRow struct {
 	ConversationID uuid.UUID
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 }
 
 func (q *Queries) ConversationParties(ctx context.Context, id uuid.UUID) (ConversationPartiesRow, error) {
@@ -203,14 +203,14 @@ WHERE c.store_id = $1 AND c.buyer_id = $2
 `
 
 type GetConversationStoreBuyerParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 }
 
 type GetConversationStoreBuyerRow struct {
 	ID            uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	LastSeq       int64
 	ReadSeq       int64
 	PeerReadSeq   int64
@@ -263,7 +263,7 @@ LIMIT $4
 `
 
 type ListConversationsBuyerParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	AfterAt *time.Time
 	AfterID *uuid.UUID
 	MaxRows int32
@@ -271,8 +271,8 @@ type ListConversationsBuyerParams struct {
 
 type ListConversationsBuyerRow struct {
 	ID            uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	LastSeq       int64
 	ReadSeq       int64
 	PeerReadSeq   int64
@@ -343,7 +343,7 @@ LIMIT $4
 `
 
 type ListConversationsStoreParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	AfterAt *time.Time
 	AfterID *uuid.UUID
 	MaxRows int32
@@ -351,8 +351,8 @@ type ListConversationsStoreParams struct {
 
 type ListConversationsStoreRow struct {
 	ID            uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	LastSeq       int64
 	ReadSeq       int64
 	PeerReadSeq   int64
@@ -411,7 +411,7 @@ UPDATE im.conversations SET buyer_last_read_seq = last_seq
 WHERE buyer_id = $1 AND buyer_last_read_seq < last_seq
 `
 
-func (q *Queries) MarkAllReadBuyer(ctx context.Context, buyerID int64) (int64, error) {
+func (q *Queries) MarkAllReadBuyer(ctx context.Context, buyerID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, markAllReadBuyer, buyerID)
 	if err != nil {
 		return 0, err
@@ -424,7 +424,7 @@ UPDATE im.conversations SET store_last_read_seq = last_seq
 WHERE store_id = $1 AND store_last_read_seq < last_seq
 `
 
-func (q *Queries) MarkAllReadStore(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) MarkAllReadStore(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, markAllReadStore, storeID)
 	if err != nil {
 		return 0, err
@@ -449,14 +449,14 @@ RETURNING c.buyer_last_read_seq AS read_seq, c.last_seq, c.buyer_id, c.store_id,
 type MarkReadBuyerParams struct {
 	UptoSeq int64
 	ID      uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type MarkReadBuyerRow struct {
 	ReadSeq  int64
 	LastSeq  int64
-	BuyerID  int64
-	StoreID  int64
+	BuyerID  uuid.UUID
+	StoreID  uuid.UUID
 	Advanced bool
 }
 
@@ -490,14 +490,14 @@ RETURNING c.store_last_read_seq AS read_seq, c.last_seq, c.buyer_id, c.store_id,
 type MarkReadStoreParams struct {
 	UptoSeq int64
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type MarkReadStoreRow struct {
 	ReadSeq  int64
 	LastSeq  int64
-	BuyerID  int64
-	StoreID  int64
+	BuyerID  uuid.UUID
+	StoreID  uuid.UUID
 	Advanced bool
 }
 
@@ -518,7 +518,7 @@ const unreadTotalBuyer = `-- name: UnreadTotalBuyer :one
 SELECT COALESCE(SUM(last_seq - buyer_last_read_seq), 0)::bigint FROM im.conversations WHERE buyer_id = $1
 `
 
-func (q *Queries) UnreadTotalBuyer(ctx context.Context, buyerID int64) (int64, error) {
+func (q *Queries) UnreadTotalBuyer(ctx context.Context, buyerID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, unreadTotalBuyer, buyerID)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -529,7 +529,7 @@ const unreadTotalStore = `-- name: UnreadTotalStore :one
 SELECT COALESCE(SUM(last_seq - store_last_read_seq), 0)::bigint FROM im.conversations WHERE store_id = $1
 `
 
-func (q *Queries) UnreadTotalStore(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) UnreadTotalStore(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, unreadTotalStore, storeID)
 	var column_1 int64
 	err := row.Scan(&column_1)

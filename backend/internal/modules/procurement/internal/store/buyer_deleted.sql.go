@@ -17,7 +17,7 @@ WHERE buyer_id = $1 AND request_id = ANY($2::uuid[])
 `
 
 type AnonymizeBuyerAcceptancesParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -34,7 +34,7 @@ UPDATE procurement.rfq_publication_approvals SET buyer_id = NULL WHERE buyer_id 
 `
 
 type AnonymizeBuyerApprovalsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -51,7 +51,7 @@ UPDATE procurement.candidate_sets SET buyer_id = NULL WHERE buyer_id = $1 AND re
 `
 
 type AnonymizeBuyerCandidateSetsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -68,7 +68,7 @@ UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE buyer_id = $1 AND 
 `
 
 type AnonymizeBuyerPublicationsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -85,7 +85,7 @@ UPDATE procurement.requests SET buyer_id = NULL WHERE buyer_id = $1 AND id = ANY
 `
 
 type AnonymizeBuyerRequestsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -99,12 +99,12 @@ func (q *Queries) AnonymizeBuyerRequests(ctx context.Context, arg AnonymizeBuyer
 
 const deleteBuyerCandidateSets = `-- name: DeleteBuyerCandidateSets :execrows
 DELETE FROM procurement.candidate_sets s
-WHERE s.buyer_id = $1::bigint AND s.request_id = ANY($2::uuid[])
+WHERE s.buyer_id = $1::uuid AND s.request_id = ANY($2::uuid[])
   AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publication_approvals a WHERE a.candidate_set_id = s.id)
 `
 
 type DeleteBuyerCandidateSetsParams struct {
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -121,7 +121,7 @@ DELETE FROM procurement.conversations WHERE buyer_id = $1 AND request_id = ANY($
 `
 
 type DeleteBuyerConversationsParams struct {
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -138,7 +138,7 @@ DELETE FROM procurement.agent_runs WHERE buyer_id = $1 AND request_id = ANY($2::
 `
 
 type DeleteBuyerRunsParams struct {
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -156,7 +156,7 @@ WHERE request_id IN (SELECT id FROM procurement.requests WHERE buyer_id = $1) AN
 `
 
 type DeleteBuyerShortlistsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -172,7 +172,7 @@ const deleteBuyerUsage = `-- name: DeleteBuyerUsage :execrows
 DELETE FROM procurement.usage WHERE buyer_id = $1
 `
 
-func (q *Queries) DeleteBuyerUsage(ctx context.Context, buyerID int64) (int64, error) {
+func (q *Queries) DeleteBuyerUsage(ctx context.Context, buyerID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteBuyerUsage, buyerID)
 	if err != nil {
 		return 0, err
@@ -187,7 +187,7 @@ WHERE r.buyer_id = $1 AND r.id = ANY($2::uuid[])
 `
 
 type DeleteUnpublishedBuyerRequestsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -201,13 +201,13 @@ func (q *Queries) DeleteUnpublishedBuyerRequests(ctx context.Context, arg Delete
 
 const listBuyerRequestIDs = `-- name: ListBuyerRequestIDs :many
 SELECT d.request_id::uuid AS request_id FROM (
-    SELECT id AS request_id FROM procurement.requests WHERE buyer_id = $1::bigint
-    UNION SELECT request_id FROM procurement.conversations WHERE buyer_id = $1::bigint
-    UNION SELECT request_id FROM procurement.agent_runs WHERE buyer_id = $1::bigint
-    UNION SELECT request_id FROM procurement.candidate_sets WHERE buyer_id = $1::bigint
-    UNION SELECT request_id FROM procurement.rfq_publication_approvals WHERE buyer_id = $1::bigint
-    UNION SELECT request_id FROM procurement.rfq_publications WHERE buyer_id = $1::bigint
-    UNION SELECT request_id FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1::bigint
+    SELECT id AS request_id FROM procurement.requests WHERE buyer_id = $1::uuid
+    UNION SELECT request_id FROM procurement.conversations WHERE buyer_id = $1::uuid
+    UNION SELECT request_id FROM procurement.agent_runs WHERE buyer_id = $1::uuid
+    UNION SELECT request_id FROM procurement.candidate_sets WHERE buyer_id = $1::uuid
+    UNION SELECT request_id FROM procurement.rfq_publication_approvals WHERE buyer_id = $1::uuid
+    UNION SELECT request_id FROM procurement.rfq_publications WHERE buyer_id = $1::uuid
+    UNION SELECT request_id FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1::uuid
 ) d
 WHERE d.request_id > $2::uuid
 ORDER BY d.request_id
@@ -215,7 +215,7 @@ LIMIT $3::int
 `
 
 type ListBuyerRequestIDsParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -248,13 +248,13 @@ ORDER BY p.request_id, i.store_id
 `
 
 type ListBuyerRequestStoresParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
 type ListBuyerRequestStoresRow struct {
 	RequestID uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
 func (q *Queries) ListBuyerRequestStores(ctx context.Context, arg ListBuyerRequestStoresParams) ([]ListBuyerRequestStoresRow, error) {
@@ -283,7 +283,7 @@ WHERE buyer_id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'WAI
 ORDER BY id
 `
 
-func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listBuyerUnfinishedRunIDs, buyerID)
 	if err != nil {
 		return nil, err
@@ -304,7 +304,7 @@ func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID int64) 
 }
 
 const listErasableBuyersWithProcurementData = `-- name: ListErasableBuyersWithProcurementData :many
-SELECT d.buyer_id::bigint AS buyer_id FROM (
+SELECT d.buyer_id::uuid AS buyer_id FROM (
     SELECT buyer_id FROM procurement.requests
     UNION SELECT buyer_id FROM procurement.conversations
     UNION SELECT buyer_id FROM procurement.agent_runs
@@ -312,26 +312,26 @@ SELECT d.buyer_id::bigint AS buyer_id FROM (
     UNION SELECT buyer_id FROM procurement.usage
     UNION SELECT buyer_id FROM procurement.deleted_run_keys
 ) d
-WHERE d.buyer_id > $1::bigint
+WHERE d.buyer_id > $1::uuid
   AND d.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e)
 ORDER BY d.buyer_id
 LIMIT $2::int
 `
 
 type ListErasableBuyersWithProcurementDataParams struct {
-	AfterID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListErasableBuyersWithProcurementData(ctx context.Context, arg ListErasableBuyersWithProcurementDataParams) ([]int64, error) {
+func (q *Queries) ListErasableBuyersWithProcurementData(ctx context.Context, arg ListErasableBuyersWithProcurementDataParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithProcurementData, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -350,15 +350,15 @@ WHERE p.request_id = $1
 ORDER BY i.store_id
 `
 
-func (q *Queries) ListRequestStores(ctx context.Context, requestID uuid.UUID) ([]int64, error) {
+func (q *Queries) ListRequestStores(ctx context.Context, requestID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listRequestStores, requestID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -375,7 +375,7 @@ SELECT id FROM procurement.requests WHERE buyer_id = $1 AND id = ANY($2::uuid[])
 `
 
 type LockBuyerRequestsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -407,7 +407,7 @@ FOR UPDATE OF v
 `
 
 type LockBuyerRevisionsParams struct {
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -436,7 +436,7 @@ SELECT id FROM procurement.agent_runs WHERE buyer_id = $1 AND request_id = ANY($
 `
 
 type LockBuyerRunsParams struct {
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	RequestIds []uuid.UUID
 }
 

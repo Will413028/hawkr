@@ -4,7 +4,6 @@ package httpapitest
 
 import (
 	"context"
-	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -14,13 +13,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func SeedBuyer(t testing.TB, d *db.DB, buyers *buyer.Module, accountID uuid.UUID, buyerID int64) {
+func SeedBuyer(t testing.TB, d *db.DB, buyers *buyer.Module, accountID uuid.UUID, buyerID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id) VALUES ($1)`, accountID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Pool().Exec(ctx, "ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH "+strconv.FormatInt(buyerID, 10)); err != nil {
+	if _, err := d.Pool().Exec(ctx, "ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH "+buyerID.String()); err != nil {
 		t.Fatal(err)
 	}
 	if err := buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "買家"}); err != nil {

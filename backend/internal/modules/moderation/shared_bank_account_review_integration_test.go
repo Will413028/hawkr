@@ -106,7 +106,7 @@ func TestSharedBankAccountIsQueuedForAFingerprintSyncedAfterTheSanction(t *testi
 	got, start := items[0], f.firstFingerprintAt(t, sO.StoreID)
 	if got.ItemID != m.ID.String()+"/"+accountO.String() || got.MeasureID == nil || *got.MeasureID != m.ID || got.AccountID == nil || *got.AccountID != accountO ||
 		got.StoreID == nil || *got.StoreID != sO.StoreID || got.StoreName != nil || got.Start == nil || !got.Start.Equal(start) || got.Due == nil || !got.Due.Equal(start.Add(168*time.Hour)) {
-		t.Fatalf("列：%+v 預期店家 %d 開始 %s", got, sO.StoreID, start)
+		t.Fatalf("列：%+v 預期店家 %s 開始 %s", got, sO.StoreID, start)
 	}
 	f.tick(time.Hour)
 	snap := enabledSnapshot
@@ -221,7 +221,7 @@ func TestSharedBankAccountStoreIsTheSameAsTheLinkedAccountRow(t *testing.T) {
 		t.Fatalf("items=%+v linked=%+v", items, linked)
 	}
 	if second.StoreID == firstStint.StoreID || items[0].StoreID == nil || *items[0].StoreID != second.StoreID || linked[0].StoreID != second.StoreID {
-		t.Fatalf("待辦的店家 %s、關聯帳號的店家 %d，預期都是最近的 stint %d（不是 %d）", ptrStr(items[0].StoreID), linked[0].StoreID, second.StoreID, firstStint.StoreID)
+		t.Fatalf("待辦的店家 %s、關聯帳號的店家 %s，預期都是最近的 stint %s（不是 %s）", ptrStr(items[0].StoreID), linked[0].StoreID, second.StoreID, firstStint.StoreID)
 	}
 }
 
@@ -285,6 +285,6 @@ func TestSharedBankAccountStoreIsTheLastCreatedStintNotTheLargestID(t *testing.T
 	f.tick(24 * time.Hour)
 	items := f.sharedBankItems(t)
 	if len(items) != 1 || items[0].StoreID == nil || *items[0].StoreID != smallerID.StoreID {
-		t.Fatalf("待辦指向最近建立的 stint %d（較小的 ID），不是 %d：%+v", smallerID.StoreID, largerID.StoreID, items)
+		t.Fatalf("待辦指向最近建立的 stint %s（較小的 ID），不是 %s：%+v", smallerID.StoreID, largerID.StoreID, items)
 	}
 }

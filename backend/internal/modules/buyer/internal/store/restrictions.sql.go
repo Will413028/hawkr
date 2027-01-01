@@ -45,7 +45,7 @@ ON CONFLICT (measure_id) DO NOTHING
 
 type InsertRestrictionParams struct {
 	MeasureID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	Now       time.Time
 	EndsAt    *time.Time
 }
@@ -71,7 +71,7 @@ SELECT EXISTS (
 `
 
 type IsRestrictedParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Now     time.Time
 }
 
@@ -110,7 +110,7 @@ WHERE buyer_id = $2 AND released_at IS NULL
 
 type ReleaseAllRestrictionsParams struct {
 	Now     time.Time
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) ReleaseAllRestrictions(ctx context.Context, arg ReleaseAllRestrictionsParams) error {
@@ -127,7 +127,7 @@ WHERE measure_id = $2 AND buyer_id = $3 AND released_at IS NULL
 type ReleaseRestrictionParams struct {
 	Now       time.Time
 	MeasureID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 func (q *Queries) ReleaseRestriction(ctx context.Context, arg ReleaseRestrictionParams) (int64, error) {
@@ -147,7 +147,7 @@ WHERE measure_id = $2 AND buyer_id = $3 AND released_at IS NULL
 type RescheduleRestrictionParams struct {
 	EndsAt    *time.Time
 	MeasureID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 func (q *Queries) RescheduleRestriction(ctx context.Context, arg RescheduleRestrictionParams) (int64, error) {

@@ -52,24 +52,24 @@ func ActorKindValues() []ActorKind { return []ActorKind{ActorBuyer, ActorStore} 
 
 type Actor struct {
 	Kind ActorKind
-	ID   int64
+	ID   uuid.UUID
 }
 
-func ActorFrom(kind string, id int64) Actor { return Actor{Kind: ActorKind(kind), ID: id} }
+func ActorFrom(kind string, id uuid.UUID) Actor { return Actor{Kind: ActorKind(kind), ID: id} }
 
 type Caller struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Store   *seller.Store
 }
 
-func (c Caller) OwnsStore(storeID int64) bool {
+func (c Caller) OwnsStore(storeID uuid.UUID) bool {
 	return c.Store != nil && c.Store.StoreID == storeID
 }
 
 func (c Caller) IsAuthor(a Actor) bool {
 	switch a.Kind {
 	case ActorBuyer:
-		return c.BuyerID != 0 && c.BuyerID == a.ID
+		return c.BuyerID != uuid.Nil() && c.BuyerID == a.ID
 	case ActorStore:
 		return c.Store != nil && c.Store.StoreID == a.ID
 	}
@@ -82,7 +82,7 @@ type PostStats struct {
 
 type Post struct {
 	ID       uuid.UUID
-	StoreID  int64
+	StoreID  uuid.UUID
 	Body     string
 	ImageKey string
 
@@ -197,7 +197,7 @@ type Comment struct {
 	LikedByMe   bool
 	HiddenState *HiddenInfo
 
-	StoreID int64
+	StoreID uuid.UUID
 
 	PostReadable bool
 }
@@ -217,7 +217,7 @@ type CommentPage struct {
 	Comments []Comment
 	Next     *CommentCursor
 
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type CommentInput struct {
@@ -229,7 +229,7 @@ type CommentInput struct {
 }
 
 type ForumInput struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	Body      string
 	ParentID  *uuid.UUID
 	ReplyToID *uuid.UUID
@@ -257,7 +257,7 @@ func TruncateRunes(s string, n int) string {
 
 type ForumEntry struct {
 	ID         uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	ParentID   *uuid.UUID
 	ReplyToID  *uuid.UUID
 	State      CommentState
@@ -294,21 +294,21 @@ type Target struct {
 type ContentPreview struct {
 	Target  Target
 	PostID  *uuid.UUID
-	StoreID *int64
+	StoreID *uuid.UUID
 	Body    string
 }
 
 type ContentOwner struct {
 	Exists   bool
 	Author   Actor
-	StoreID  int64
+	StoreID  uuid.UUID
 	Readable bool
 }
 
 type EvidenceContent struct {
 	Exists     bool
 	Author     Actor
-	StoreID    int64
+	StoreID    uuid.UUID
 	Readable   bool
 	Body       string
 	MediaRefs  []string
@@ -320,7 +320,7 @@ type EvidenceContent struct {
 type ContentAuthor struct {
 	Found   bool
 	Author  Actor
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type ForumThreadView struct {
@@ -329,7 +329,7 @@ type ForumThreadView struct {
 }
 
 type ForumThread struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	ThreadID uuid.UUID
 }
 

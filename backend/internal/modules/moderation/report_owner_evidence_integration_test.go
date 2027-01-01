@@ -272,8 +272,8 @@ func TestConcurrentSameCaseReportsCopyMediaOnce(t *testing.T) {
 		err    error
 	}
 	results := make(chan result, 2)
-	for _, reporter := range []int64{firstReporter, secondReporter} {
-		go func(reporter int64) {
+	for _, reporter := range []uuid.UUID{firstReporter, secondReporter} {
+		go func(reporter uuid.UUID) {
 			submit, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
 			results <- result{submit: submit, err: err}
 		}(reporter)

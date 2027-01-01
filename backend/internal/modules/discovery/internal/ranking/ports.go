@@ -3,6 +3,7 @@ package ranking
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -13,17 +14,17 @@ type Orders interface {
 }
 
 type Products interface {
-	StoresWithPublicProducts(ctx context.Context, at time.Time) ([]int64, error)
+	StoresWithPublicProducts(ctx context.Context, at time.Time) ([]uuid.UUID, error)
 }
 
 const MaxRatingBatch = 100
 
 type Reviews interface {
-	StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]model.RatingStats, error)
+	StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]model.RatingStats, error)
 }
 
 type Stores interface {
-	ExposableStores(ctx context.Context, ids []int64) ([]seller.ExposableStore, error)
+	ExposableStores(ctx context.Context, ids []uuid.UUID) ([]seller.ExposableStore, error)
 }
 
 type (

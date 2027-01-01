@@ -24,7 +24,7 @@ import (
 
 type Reads interface {
 	ListConversations(ctx context.Context, p im.Party, after *im.Cursor, size int32) (im.ConversationPage, error)
-	StoreConversationByBuyer(ctx context.Context, p im.Party, buyerID int64) (im.Conversation, error)
+	StoreConversationByBuyer(ctx context.Context, p im.Party, buyerID uuid.UUID) (im.Conversation, error)
 	ListMessages(ctx context.Context, conversationID uuid.UUID, p im.Party, beforeSeq int64, size int32) (im.MessagePage, error)
 	MessagesAfter(ctx context.Context, conversationID uuid.UUID, p im.Party, afterSeq int64, size int32) (im.MessagePage, error)
 	UnreadTotal(ctx context.Context, p im.Party) (int64, error)
@@ -39,11 +39,11 @@ type Writes interface {
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
 }
 
 type Stores interface {
-	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
 }
 
 type cursor struct {
@@ -246,8 +246,8 @@ func baseConversation(c im.Conversation) *pb.Conversation {
 }
 
 func (h *App) buyerConversations(ctx context.Context, in []im.Conversation) ([]*pb.Conversation, error) {
-	cards := map[int64]seller.StoreCard{}
-	if ids := uniqueIDs(in, func(c im.Conversation) int64 { return c.StoreID }); len(ids) > 0 {
+	cards := map[uuid.UUID]seller.StoreCard{}
+	if ids := uniqueIDs(in, func(c im.Conversation) uuid.UUID { return c.StoreID }); len(ids) > 0 {
 		rows, err := h.stores.StoreCards(ctx, ids)
 		if err != nil {
 			return nil, err
@@ -270,7 +270,7 @@ func (h *App) buyerConversations(ctx context.Context, in []im.Conversation) ([]*
 }
 
 func (h *App) storeConversations(ctx context.Context, in []im.Conversation) ([]*pb.Conversation, error) {
-	views, err := blocks.BuyerViews(ctx, h.buyers, uniqueIDs(in, func(c im.Conversation) int64 { return c.BuyerID }))
+	views, err := blocks.BuyerViews(ctx, h.buyers, uniqueIDs(in, func(c im.Conversation) uuid.UUID { return c.BuyerID }))
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +278,7 @@ func (h *App) storeConversations(ctx context.Context, in []im.Conversation) ([]*
 	for i, c := range in {
 		out[i] = baseConversation(c)
 		v := views[c.BuyerID]
-		out[i].Buyer = &pb.ChatBuyer{Id: rpc.FormatID(c.BuyerID), Deleted: v.Deleted}
+		out[i].Buyer = &pb.ChatBuyer{Id: c.BuyerID.String(), Deleted: v.Deleted}
 		if v.Deleted {
 			continue
 		}
@@ -295,9 +295,9 @@ func (h *App) storeConversations(ctx context.Context, in []im.Conversation) ([]*
 	return out, nil
 }
 
-func uniqueIDs(in []im.Conversation, id func(im.Conversation) int64) []int64 {
-	seen := make(map[int64]bool, len(in))
-	out := make([]int64, 0, len(in))
+func uniqueIDs(in []im.Conversation, id func(im.Conversation) uuid.UUID) []uuid.UUID {
+	seen := make(map[uuid.UUID]bool, len(in))
+	out := make([]uuid.UUID, 0, len(in))
 	for _, c := range in {
 		if v := id(c); !seen[v] {
 			seen[v] = true

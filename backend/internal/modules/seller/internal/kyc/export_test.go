@@ -1,8 +1,11 @@
 package kyc
 
-import "context"
+import (
+	"context"
+	"uuid"
+)
 
-func (s *Service) RehashBatchForTest(ctx context.Context, keyID string, after *int64) (applications, stores int, last int64, err error) {
+func (s *Service) RehashBatchForTest(ctx context.Context, keyID string, after *uuid.UUID) (applications, stores int, last uuid.UUID, err error) {
 	return s.rehashBatchFor(ctx, keyID, after)
 }
 

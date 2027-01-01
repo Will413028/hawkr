@@ -40,7 +40,7 @@ func StatusValues() []Status { return []Status{Active, PendingDeletion, Closed} 
 func GenderValues() []Gender { return []Gender{Male, Female, Other} }
 
 type Profile struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 	Version   int64
 
@@ -54,7 +54,7 @@ type Profile struct {
 }
 
 type UpdateProfileInput struct {
-	BuyerID           int64
+	BuyerID           uuid.UUID
 	ExpectedVersion   int64
 	DisplayName       *string
 	Phone             *string
@@ -65,14 +65,14 @@ type UpdateProfileInput struct {
 }
 
 type Display struct {
-	BuyerID             int64
+	BuyerID             uuid.UUID
 	DisplayName, Avatar *string
 	AvatarAssetID       *uuid.UUID
 	Deleted             bool
 }
 
 type AccountRef struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -80,7 +80,7 @@ const MaxLiveAccountsPage = 1000
 
 type Address struct {
 	AddressID                   uuid.UUID
-	BuyerID                     int64
+	BuyerID                     uuid.UUID
 	Version                     int64
 	ReceiverName, ReceiverPhone string
 	Postal                      postaladdr.Address
@@ -89,7 +89,7 @@ type Address struct {
 }
 
 type AddressInput struct {
-	BuyerID                     int64
+	BuyerID                     uuid.UUID
 	AddressID                   uuid.UUID
 	ExpectedVersion             int64
 	ReceiverName, ReceiverPhone string
@@ -99,10 +99,10 @@ type AddressInput struct {
 
 type Cursor struct {
 	Time time.Time
-	ID   int64
+	ID   uuid.UUID
 }
 
-func (c Cursor) Valid() bool { return c.ID > 0 && !c.Time.IsZero() }
+func (c Cursor) Valid() bool { return c.ID != uuid.Nil() && !c.Time.IsZero() }
 
 type ProductCursor struct {
 	Time time.Time
@@ -118,7 +118,7 @@ type AddressCursor struct {
 }
 
 type AddressListInput struct {
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	PageSize int32
 	After    *AddressCursor
 }
@@ -129,13 +129,13 @@ type AddressPage struct {
 }
 
 type ListInput struct {
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	PageSize int32
 	After    *Cursor
 }
 
 type Item struct {
-	ID   int64
+	ID   uuid.UUID
 	Time time.Time
 }
 
@@ -145,7 +145,7 @@ type Page struct {
 }
 
 type ProductListInput struct {
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	PageSize int32
 	After    *ProductCursor
 }
@@ -161,7 +161,7 @@ type ProductPage struct {
 }
 
 type SubscribersInput struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	PageSize int32
 	After    *Cursor
 }
@@ -186,41 +186,41 @@ type Entitlement struct {
 type FavoriteAdded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	ProductID  uuid.UUID
 }
 
 type FavoriteRemoved struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	ProductID  uuid.UUID
 }
 
 type SellerFollowed struct {
 	OccurredAt       time.Time
 	EventID          uuid.UUID
-	BuyerID, StoreID int64
+	BuyerID, StoreID uuid.UUID
 }
 
 type BuyerDeleted struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	AccountID  uuid.UUID
 }
 
 type BuyerErasable struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	AccountID  uuid.UUID
 }
 
 type BuyerDeletionRequested struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	AccountID  uuid.UUID
 }
 
@@ -231,9 +231,9 @@ func Error(ctx context.Context, err error) error {
 	return err
 }
 
-func Positive(ids ...int64) error {
+func Positive(ids ...uuid.UUID) error {
 	for _, id := range ids {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 		}
 	}
@@ -280,7 +280,7 @@ func BatchUUIDs(ids []uuid.UUID) error {
 	return NonNil(ids...)
 }
 
-func BatchIDs(ids []int64) error {
+func BatchIDs(ids []uuid.UUID) error {
 	if len(ids) > MaxBatchSize {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}

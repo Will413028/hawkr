@@ -35,8 +35,6 @@ const ExternalURLEnv = "HAWKR_TESTDB_URL"
 
 const templateFormat = "2"
 
-const sellerStoreIDSequenceStart int64 = 1_000_000_000_000
-
 const testPoolConns = 10
 
 const adminConnsPerTest = 3
@@ -150,11 +148,7 @@ type Step struct {
 
 func Migrations(mods ...migrate.Module) Step {
 	h := sha256.New()
-	hasSeller := false
 	for _, m := range mods {
-		if m.Name == "seller" {
-			hasSeller = true
-		}
 		h.Write(fmt.Appendf(nil, "module %q\n", m.Name))
 		err := fs.WalkDir(m.Dir, ".", func(p string, e fs.DirEntry, err error) error {
 			if err != nil || e.IsDir() {
@@ -177,12 +171,6 @@ func Migrations(mods ...migrate.Module) Step {
 		apply: func(ctx context.Context, d *db.DB) error {
 			if err := migrate.Apply(ctx, d, mods); err != nil {
 				return err
-			}
-			if hasSeller {
-				query := fmt.Sprintf("ALTER SEQUENCE seller.stores_store_id_seq RESTART WITH %d", sellerStoreIDSequenceStart)
-				if _, err := d.Pool().Exec(ctx, query); err != nil {
-					return fmt.Errorf("testdb：移動 seller.stores identity sequence：%w", err)
-				}
 			}
 			return nil
 		},

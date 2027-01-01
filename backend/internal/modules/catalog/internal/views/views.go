@@ -24,7 +24,7 @@ type Visitor struct {
 	AccountID  uuid.UUID
 	IP         string
 	UserAgent  string
-	OwnStoreID int64
+	OwnStoreID uuid.UUID
 }
 
 type Deps struct {
@@ -58,8 +58,8 @@ func (s *Service) Record(ctx context.Context, productID uuid.UUID, v Visitor) er
 	return nil
 }
 
-func (s *Service) Between(ctx context.Context, storeID int64, start, end time.Time) (int64, error) {
-	if storeID <= 0 {
+func (s *Service) Between(ctx context.Context, storeID uuid.UUID, start, end time.Time) (int64, error) {
+	if storeID == uuid.Nil() {
 		return 0, apperr.DeveloperOnly(apperr.KindInvalidInput, "store ID must be positive")
 	}
 	for _, t := range []time.Time{start, end} {

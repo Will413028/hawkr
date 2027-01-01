@@ -2,6 +2,7 @@ package lead
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
@@ -76,7 +77,7 @@ func (s *Service) matchStores(ctx context.Context, q *store.Queries, rows []stor
 	if err != nil || len(found) == 0 {
 		return nil, err
 	}
-	storeIDs := make([]int64, len(found))
+	storeIDs := make([]uuid.UUID, len(found))
 	byTaxID := map[string][]seller.TaxIDStore{}
 	for i, st := range found {
 		storeIDs[i] = st.StoreID
@@ -86,14 +87,14 @@ func (s *Service) matchStores(ctx context.Context, q *store.Queries, rows []stor
 	if err != nil {
 		return nil, err
 	}
-	claimed := make(map[int64]bool, len(claimedIDs))
+	claimed := make(map[uuid.UUID]bool, len(claimedIDs))
 	for _, id := range claimedIDs {
 		claimed[id] = true
 	}
 	var out []model.TaxIDMatch
 	for _, row := range rows {
 		for _, st := range byTaxID[*row.TaxID] {
-			if claimed[st.StoreID] || (after != nil && row.ProspectID == after.ProspectID && st.StoreID <= after.StoreID) {
+			if claimed[st.StoreID] || (after != nil && row.ProspectID == after.ProspectID && st.StoreID.Compare(after.StoreID) <= 0) {
 				continue
 			}
 			out = append(out, model.TaxIDMatch{

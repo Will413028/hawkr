@@ -5,16 +5,14 @@ CREATE SCHEMA im;
 
 CREATE TABLE im.conversations (
     id                  UUID        PRIMARY KEY,
-    buyer_id            BIGINT      NOT NULL,
-    store_id            BIGINT      NOT NULL,
+    buyer_id            UUID      NOT NULL,
+    store_id            UUID      NOT NULL,
     last_seq            BIGINT      NOT NULL DEFAULT 0,
     buyer_last_read_seq BIGINT      NOT NULL DEFAULT 0,
     store_last_read_seq BIGINT      NOT NULL DEFAULT 0,
     last_message_at     TIMESTAMPTZ NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     CONSTRAINT conversations_pair_key UNIQUE (buyer_id, store_id),
-    CONSTRAINT conversations_buyer_check CHECK (buyer_id > 0),
-    CONSTRAINT conversations_store_check CHECK (store_id > 0),
     CONSTRAINT conversations_last_seq_check CHECK (last_seq >= 0),
     CONSTRAINT conversations_buyer_read_check CHECK (buyer_last_read_seq >= 0 AND buyer_last_read_seq <= last_seq),
     CONSTRAINT conversations_store_read_check CHECK (store_last_read_seq >= 0 AND store_last_read_seq <= last_seq)
@@ -54,10 +52,9 @@ CREATE TABLE im.messages (
 CREATE UNLOGGED TABLE im.presence_streams (
     stream_id  UUID        PRIMARY KEY,
     kind       TEXT        NOT NULL,
-    party_id   BIGINT      NOT NULL,
+    party_id   UUID      NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT presence_streams_kind_check CHECK (kind IN ('BUYER', 'STORE')),
-    CONSTRAINT presence_streams_party_check CHECK (party_id > 0)
+    CONSTRAINT presence_streams_kind_check CHECK (kind IN ('BUYER', 'STORE'))
 );
 CREATE INDEX presence_streams_party ON im.presence_streams (kind, party_id, expires_at);
 
@@ -66,16 +63,15 @@ CREATE TABLE im.evidence_snapshots (
     capture_id      UUID        NOT NULL,
     content_kind    TEXT        NOT NULL,
     content_id      UUID        NOT NULL,
-    store_id        BIGINT      NOT NULL,
+    store_id        UUID      NOT NULL,
     author_kind     TEXT        NOT NULL,
-    author_id       BIGINT      NOT NULL,
+    author_id       UUID      NOT NULL,
     captured_at     TIMESTAMPTZ NOT NULL,
     content         JSONB       NOT NULL,
     content_sha256  BYTEA       NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT evidence_snapshots_kind_check CHECK (content_kind IN ('CHAT_MESSAGE')),
-    CONSTRAINT evidence_snapshots_author_check CHECK (author_kind IN ('BUYER', 'STORE') AND author_id > 0),
-    CONSTRAINT evidence_snapshots_store_check CHECK (store_id > 0),
+    CONSTRAINT evidence_snapshots_author_check CHECK (author_kind IN ('BUYER', 'STORE')),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
     UNIQUE (capture_id, content_kind, content_id, content_sha256)

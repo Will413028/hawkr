@@ -125,7 +125,7 @@ SELECT sqlc.embed(o)
 FROM ordering.orders o
 WHERE o.store_id = @store_id
   AND (cardinality(@statuses::text[]) = 0 OR o.status = ANY (@statuses::text[]))
-  AND (@buyer_id::bigint = 0 OR o.buyer_id = @buyer_id::bigint)
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR o.buyer_id = sqlc.narg(buyer_id)::uuid)
   AND o.placed_at >= @placed_from::timestamptz
   AND o.placed_at < @placed_to::timestamptz
   AND (@keyword_pattern::text = ''
@@ -140,8 +140,8 @@ LIMIT @page_limit::int;
 SELECT sqlc.embed(o)
 FROM ordering.orders o
 WHERE (@order_no::text = '' OR o.order_no = @order_no::text)
-  AND (@buyer_id::bigint = 0 OR o.buyer_id = @buyer_id::bigint)
-  AND (@store_id::bigint = 0 OR o.store_id = @store_id::bigint)
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR o.buyer_id = sqlc.narg(buyer_id)::uuid)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR o.store_id = sqlc.narg(store_id)::uuid)
   AND (cardinality(@statuses::text[]) = 0 OR o.status = ANY (@statuses::text[]))
   AND (o.placed_at, o.id) < (@after_placed_at::timestamptz, @after_id::uuid)
 ORDER BY o.placed_at DESC, o.id DESC

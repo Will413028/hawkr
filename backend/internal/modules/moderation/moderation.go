@@ -247,7 +247,7 @@ func (r *Retention) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) 
 	return r.svc.OnBuyerErasable(ctx, e)
 }
 
-func (r *Retention) EraseReporter(ctx context.Context, buyerID int64, accountID uuid.UUID) error {
+func (r *Retention) EraseReporter(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID) error {
 	return r.svc.EraseReporter(ctx, buyerID, accountID)
 }
 
@@ -267,15 +267,15 @@ func (m *Module) CountsTowardReportLimit(ctx context.Context, in SubmitInput) (b
 	return m.report.CountsTowardReportLimit(ctx, in)
 }
 
-func (m *Module) MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (MyReport, error) {
+func (m *Module) MyReport(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (MyReport, error) {
 	return m.report.MyReport(ctx, buyerID, id)
 }
 
-func (m *Module) MyReports(ctx context.Context, buyerID int64, after *ReportCursor, size int32) (ReportPage, error) {
+func (m *Module) MyReports(ctx context.Context, buyerID uuid.UUID, after *ReportCursor, size int32) (ReportPage, error) {
 	return m.report.MyReports(ctx, buyerID, after, size)
 }
 
-func (m *Module) MyStoreReports(ctx context.Context, storeID int64, after *ReportCursor, size int32) (ReportPage, error) {
+func (m *Module) MyStoreReports(ctx context.Context, storeID uuid.UUID, after *ReportCursor, size int32) (ReportPage, error) {
 	return m.report.MyStoreReports(ctx, storeID, after, size)
 }
 
@@ -305,7 +305,7 @@ func (m *Module) DecideCase(ctx context.Context, in DecideInput) (CaseDetail, er
 	return m.handle.Decide(ctx, in)
 }
 
-func (m *Module) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID int64, size int32) (ReporterPage, error) {
+func (m *Module) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID uuid.UUID, size int32) (ReporterPage, error) {
 	return m.view.CaseReporters(ctx, caseID, side, afterID, size)
 }
 
@@ -313,7 +313,7 @@ type CaseReader struct{ view view.Reader }
 
 func NewCaseReader(d *db.DB) *CaseReader { return &CaseReader{view: view.Reader{DB: d}} }
 
-func (r *CaseReader) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID int64, size int32) (ReporterPage, error) {
+func (r *CaseReader) CaseReporters(ctx context.Context, caseID uuid.UUID, side ReporterSide, afterID uuid.UUID, size int32) (ReporterPage, error) {
 	return r.view.CaseReporters(ctx, caseID, side, afterID, size)
 }
 
@@ -341,13 +341,13 @@ func (m *Module) CreatableMeasureKinds(ctx context.Context, c Case) ([]MeasureKi
 	if !c.Open() {
 		return nil, nil
 	}
-	if c.SubjectBuyerID > 0 {
+	if c.SubjectBuyerID != uuid.Nil() {
 		return m.CreatableBuyerMeasureKinds(ctx, c.SubjectBuyerID)
 	}
 	return m.measure.CreatableKinds(ctx, c.SubjectStoreID, c.Target.Kind.TakedownOutsideDecision())
 }
 
-func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID int64) ([]MeasureKind, error) {
+func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID uuid.UUID) ([]MeasureKind, error) {
 	kinds, err := m.buyers.CreatableKinds(ctx, buyerID)
 	if err != nil {
 		return nil, err
@@ -359,7 +359,7 @@ func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID int64) 
 	return out, nil
 }
 
-func (m *Module) LiveBuyerAccountID(ctx context.Context, buyerID int64) (uuid.UUID, error) {
+func (m *Module) LiveBuyerAccountID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
 	return m.buyers.LiveAccountID(ctx, buyerID)
 }
 

@@ -25,7 +25,7 @@ import (
 )
 
 type PreviewPublicationInput struct {
-	BuyerID                                        int64
+	BuyerID                                        uuid.UUID
 	RequestID, ClientRequestID, ExpectedRevisionID uuid.UUID
 	LowerBoundAmount, UpperBoundAmount             int64
 	BuyerNote                                      string
@@ -149,16 +149,16 @@ func checkAudienceShape(l uitext.Locale, in PreviewPublicationInput) error {
 	return nil
 }
 
-func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationInput) ([]int64, error) {
+func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationInput) ([]uuid.UUID, error) {
 	candidates, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: in.CandidateSetID, BuyerID: in.BuyerID})
 	if err != nil {
 		return nil, fmt.Errorf("rfq：讀取候選：%w", err)
 	}
-	byID := make(map[uuid.UUID]int64, len(candidates))
+	byID := make(map[uuid.UUID]uuid.UUID, len(candidates))
 	for _, c := range candidates {
 		byID[c.ID] = c.StoreID
 	}
-	out := make([]int64, 0, len(in.SelectedCandidateIDs))
+	out := make([]uuid.UUID, 0, len(in.SelectedCandidateIDs))
 	for i, id := range in.SelectedCandidateIDs {
 		storeID, ok := byID[id]
 		if !ok {
@@ -209,7 +209,7 @@ func deadlineOf(in *time.Time, at time.Time) time.Time {
 	return dateOnly(*in)
 }
 
-func previewOfApproval(ctx context.Context, q *store.Queries, buyerID int64, a store.ProcurementRfqPublicationApproval) (model.PublicationPreview, error) {
+func previewOfApproval(ctx context.Context, q *store.Queries, buyerID uuid.UUID, a store.ProcurementRfqPublicationApproval) (model.PublicationPreview, error) {
 	c, err := compile(ctx, q, buyerID, a)
 	if err != nil {
 		return model.PublicationPreview{}, err

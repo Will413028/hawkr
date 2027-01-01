@@ -99,8 +99,8 @@ type ConfirmContentMatchMeasureParams struct {
 type ConfirmContentMatchMeasureRow struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
-	StoreID                     *int64
-	BuyerID                     *int64
+	StoreID                     *uuid.UUID
+	BuyerID                     *uuid.UUID
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
@@ -203,7 +203,7 @@ type ConfirmedMatchReviewsToReopenByEventsParams struct {
 type ConfirmedMatchReviewsToReopenByEventsRow struct {
 	ID               uuid.UUID
 	AccountID        uuid.UUID
-	StoreID          int64
+	StoreID          uuid.UUID
 	MeasureID        *uuid.UUID
 	SourceMeasureID  uuid.UUID
 	MeasureAccountID uuid.UUID
@@ -254,7 +254,7 @@ RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_k
 type InsertMatchReviewParams struct {
 	ID                 uuid.UUID
 	MatchEventID       uuid.UUID
-	StoreID            int64
+	StoreID            uuid.UUID
 	AccountID          uuid.UUID
 	SourceMeasureID    uuid.UUID
 	ContentKind        string
@@ -725,14 +725,14 @@ SET status = 'VOIDED',
     closed_by_system_cause = 'STORE_CLOSED',
     version = version + 1,
     updated_at = $1
-WHERE store_id = ANY($2::bigint[])
+WHERE store_id = ANY($2::uuid[])
   AND status = 'OPEN'
 RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
 `
 
 type VoidOpenMatchReviewsByStoresParams struct {
 	Now      *time.Time
-	StoreIds []int64
+	StoreIds []uuid.UUID
 }
 
 func (q *Queries) VoidOpenMatchReviewsByStores(ctx context.Context, arg VoidOpenMatchReviewsByStoresParams) ([]ModerationMatchReview, error) {

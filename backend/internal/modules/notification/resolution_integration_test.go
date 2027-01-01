@@ -67,7 +67,7 @@ func setupResolution(t *testing.T) *fixture {
 	return &fixture{db: d, identity: id, buyer: buyers, sellerMod: sl, bus: bus, jobs: rec, module: m, logs: logs, resolver: resolver}
 }
 
-func (f *fixture) openStore(t *testing.T, account uuid.UUID) int64 {
+func (f *fixture) openStore(t *testing.T, account uuid.UUID) uuid.UUID {
 	t.Helper()
 	s, err := f.sellerMod.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: account, StoreName: "測試小店"})
 	if err != nil {
@@ -77,28 +77,28 @@ func (f *fixture) openStore(t *testing.T, account uuid.UUID) int64 {
 }
 
 type storeCommentParams struct {
-	EventID      string `json:"event_id"`
-	StoreID      int64  `json:"store_id"`
-	ActorBuyerID int64  `json:"actor_buyer_id"`
+	EventID      string    `json:"event_id"`
+	StoreID      uuid.UUID `json:"store_id"`
+	ActorBuyerID uuid.UUID `json:"actor_buyer_id"`
 }
 
 type buyerReplyParams struct {
 	EventID          string         `json:"event_id"`
-	RecipientBuyerID int64          `json:"recipient_buyer_id"`
+	RecipientBuyerID uuid.UUID      `json:"recipient_buyer_id"`
 	ActorSide        model.Audience `json:"actor_side"`
-	ActorID          int64          `json:"actor_id"`
+	ActorID          uuid.UUID      `json:"actor_id"`
 }
 
 type postParams struct {
-	EventID string    `json:"event_id"`
-	StoreID int64     `json:"store_id"`
-	At      time.Time `json:"at"`
-	Skip    []int64   `json:"skip"`
+	EventID string      `json:"event_id"`
+	StoreID uuid.UUID   `json:"store_id"`
+	At      time.Time   `json:"at"`
+	Skip    []uuid.UUID `json:"skip"`
 }
 
 type followerItemParams struct {
-	StoreID int64 `json:"store_id"`
-	BuyerID int64 `json:"buyer_id"`
+	StoreID uuid.UUID `json:"store_id"`
+	BuyerID uuid.UUID `json:"buyer_id"`
 }
 
 func plainText[P any](l uitext.Locale, _ P) (registry.Content, error) {
@@ -129,7 +129,7 @@ var (
 			return registry.BuyerRecipient(ctx, r, p.RecipientBuyerID, registry.Principal{Side: p.ActorSide, ID: p.ActorID})
 		},
 		Text:    plainText[buyerReplyParams],
-		Example: buyerReplyParams{EventID: "e", RecipientBuyerID: idfixture.Buyer(1), ActorSide: model.AudienceStore, ActorID: 2},
+		Example: buyerReplyParams{EventID: "e", RecipientBuyerID: idfixture.Buyer(1), ActorSide: model.AudienceStore, ActorID: idfixture.Store(2)},
 	})
 
 	testFollowPost = registry.Define(registry.Definition[postParams]{
@@ -180,7 +180,7 @@ func resolutionTestEntries() []registry.Entry {
 	return []registry.Entry{testStoreComment, testBuyerReply, testFollowPost, testFollowPostItem}
 }
 
-func (f *fixture) buyerID(t *testing.T, account uuid.UUID) int64 {
+func (f *fixture) buyerID(t *testing.T, account uuid.UUID) uuid.UUID {
 	t.Helper()
 	p, err := f.buyer.Profile(context.Background(), account)
 	if err != nil {
@@ -189,7 +189,7 @@ func (f *fixture) buyerID(t *testing.T, account uuid.UUID) int64 {
 	return p.BuyerID
 }
 
-func (f *fixture) newBuyer(t *testing.T) (account uuid.UUID, buyerID int64) {
+func (f *fixture) newBuyer(t *testing.T) (account uuid.UUID, buyerID uuid.UUID) {
 	t.Helper()
 	account = f.newAccount(t)
 	return account, f.buyerID(t, account)
@@ -246,15 +246,15 @@ func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 	f.accept(t, "test_store_comment", storeCommentParams{EventID: "c1", StoreID: storeID, ActorBuyerID: actorBuyer})
 	f.run(t)
 	var audience string
-	var rowStore *int64
+	var rowStore *uuid.UUID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT audience, store_id FROM notification.inbox_items WHERE account_id = $1`, owner).Scan(&audience, &rowStore); err != nil {
 		t.Fatalf("店主沒有收件匣列：%v", err)
 	}
 	if audience != "STORE" || rowStore == nil || *rowStore != storeID {
-		t.Fatalf("收件匣列的受眾與店 = %s %v，預期 STORE 與店 %d", audience, rowStore, storeID)
+		t.Fatalf("收件匣列的受眾與店 = %s %v，預期 STORE 與店 %s", audience, rowStore, storeID)
 	}
 
-	f.accept(t, "test_store_comment", storeCommentParams{EventID: "gone", StoreID: storeID + idfixture.Store(1000), ActorBuyerID: actorBuyer})
+	f.accept(t, "test_store_comment", storeCommentParams{EventID: "gone", StoreID: idfixture.Offset(storeID, 1000), ActorBuyerID: actorBuyer})
 	f.run(t)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items`); n != 1 {
 		t.Fatalf("查不到店家的意圖寫了列，共 %d 列", n)
@@ -296,17 +296,17 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := f.resolver.StoreAccounts(ctx, []int64{open, closed, closed + 1000, open})
+	got, err := f.resolver.StoreAccounts(ctx, []uuid.UUID{open, closed, idfixture.Offset(closed, int64(1000)), open})
 	if err != nil || len(got) != 1 || got[open] != openOwner {
-		t.Fatalf("StoreAccounts = %v（%v），預期只有店 %d → 帳號 %s", got, err, open, openOwner)
+		t.Fatalf("StoreAccounts = %v（%v），預期只有店 %s → 帳號 %s", got, err, open, openOwner)
 	}
-	if _, err := f.resolver.StoreAccounts(ctx, []int64{idfixture.Store(0)}); err == nil {
+	if _, err := f.resolver.StoreAccounts(ctx, []uuid.UUID{uuid.Nil()}); err == nil {
 		t.Error("店號 0 要回錯誤")
 	}
 
 	ok(t)(f.sellerMod.BlockBuyer(ctx, open, blockedBuyer))
 	for name, c := range map[string]struct {
-		buyer int64
+		buyer uuid.UUID
 		want  bool
 	}{"店封鎖的買家": {blockedBuyer, true}, "沒被封鎖的買家": {otherBuyer, false}} {
 		if blocked, err := f.resolver.StoreBlocksBuyer(ctx, open, c.buyer); err != nil || blocked != c.want {
@@ -328,11 +328,11 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 	s7, s8, s9 := f.openStore(t, owner7), f.openStore(t, owner8), f.openStore(t, owner9)
 	ctx := context.Background()
 
-	reply := func(id string, recipient int64, side model.Audience, actor int64) {
+	reply := func(id string, recipient uuid.UUID, side model.Audience, actor uuid.UUID) {
 		f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: id, RecipientBuyerID: recipient, ActorSide: side, ActorID: actor})
 		f.run(t)
 	}
-	comment := func(id string, store, actorBuyer int64) {
+	comment := func(id string, store, actorBuyer uuid.UUID) {
 		f.accept(t, "test_store_comment", storeCommentParams{EventID: id, StoreID: store, ActorBuyerID: actorBuyer})
 		f.run(t)
 	}
@@ -399,7 +399,7 @@ func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 
 func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 	f := setupResolution(t)
-	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: idfixture.Buyer(0), ActorSide: model.AudienceStore, ActorID: 1})
+	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: uuid.Nil(), ActorSide: model.AudienceStore, ActorID: idfixture.Store(1)})
 	jobs := f.jobs.take()
 	if len(jobs) != 1 {
 		t.Fatalf("排了 %d 個 job", len(jobs))
@@ -421,8 +421,8 @@ func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 
 type noBuyersResolver struct{ registry.Resolver }
 
-func (noBuyersResolver) BuyerAccounts(context.Context, []int64) (map[int64]uuid.UUID, error) {
-	return map[int64]uuid.UUID{}, nil
+func (noBuyersResolver) BuyerAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return map[uuid.UUID]uuid.UUID{}, nil
 }
 
 func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
@@ -432,7 +432,7 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
 	var accounts []uuid.UUID
-	var buyerIDs []int64
+	var buyerIDs []uuid.UUID
 	for range 5 {
 		a, b := f.newBuyer(t)
 		accounts, buyerIDs = append(accounts, a), append(buyerIDs, b)
@@ -441,7 +441,7 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 		}
 	}
 	ok(t)(f.buyer.BlockStore(ctx, buyerIDs[3], storeID))
-	slices.Sort(buyerIDs)
+	slices.SortFunc(buyerIDs, uuid.UUID.Compare)
 
 	f.accept(t, "test_follow_post", postParams{EventID: "post-1", StoreID: storeID, At: time.Now().Add(time.Hour)})
 	if n, _ := f.runAll(t, svc); len(n) != 3 {
@@ -479,12 +479,12 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 		t.Fatalf("重跑後收件匣 %d 列，預期 5（新追蹤者 1 列）", n)
 	}
 	for i, p := range pages {
-		want := int64(0)
+		want := uuid.Nil()
 		if i > 0 {
 			want = pages[i-1].AfterID
 		}
-		if i > 0 && p.AfterID <= want {
-			t.Fatalf("第 %d 頁的游標 %d 沒有前進", i, p.AfterID)
+		if i > 0 && p.AfterID.Compare(want) <= 0 {
+			t.Fatalf("第 %d 頁的游標 %s 沒有前進", i, p.AfterID)
 		}
 	}
 }
@@ -496,7 +496,7 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
 	var accounts []uuid.UUID
-	var buyerIDs []int64
+	var buyerIDs []uuid.UUID
 	for range 5 {
 		a, b := f.newBuyer(t)
 		accounts, buyerIDs = append(accounts, a), append(buyerIDs, b)
@@ -504,7 +504,7 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	slices.Sort(buyerIDs)
+	slices.SortFunc(buyerIDs, uuid.UUID.Compare)
 	skip := buyerIDs[:2]
 	f.accept(t, "test_follow_post", postParams{EventID: "skip-first-page", StoreID: storeID, At: time.Now().Add(time.Hour), Skip: skip})
 	pages, _ := f.runAll(t, svc)
@@ -524,7 +524,7 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 			want = 0
 		}
 		if n := f.inboxCount(t, a); n != want {
-			t.Errorf("追蹤者 %d（買家 %d）有 %d 列，預期 %d", i, b, n, want)
+			t.Errorf("追蹤者 %d（買家 %s）有 %d 列，預期 %d", i, b, n, want)
 		}
 	}
 }
@@ -580,7 +580,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
 		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
 	}
-	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, int64) (uuid.UUID, error) { return owner, nil }).Stores})
+	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, uuid.UUID) (uuid.UUID, error) { return owner, nil }).Stores})
 	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
 		t.Fatal(err)
 	}

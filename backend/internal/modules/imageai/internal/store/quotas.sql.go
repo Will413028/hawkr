@@ -8,13 +8,15 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const deleteQuota = `-- name: DeleteQuota :execrows
 DELETE FROM imageai.quotas WHERE store_id = $1
 `
 
-func (q *Queries) DeleteQuota(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) DeleteQuota(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteQuota, storeID)
 	if err != nil {
 		return 0, err
@@ -26,7 +28,7 @@ const getQuota = `-- name: GetQuota :one
 SELECT store_id, weekly_limit, memo, version, created_at, updated_at FROM imageai.quotas WHERE store_id = $1
 `
 
-func (q *Queries) GetQuota(ctx context.Context, storeID int64) (ImageaiQuota, error) {
+func (q *Queries) GetQuota(ctx context.Context, storeID uuid.UUID) (ImageaiQuota, error) {
 	row := q.db.QueryRow(ctx, getQuota, storeID)
 	var i ImageaiQuota
 	err := row.Scan(
@@ -44,7 +46,7 @@ const getQuotaLimit = `-- name: GetQuotaLimit :one
 SELECT weekly_limit FROM imageai.quotas WHERE store_id = $1
 `
 
-func (q *Queries) GetQuotaLimit(ctx context.Context, storeID int64) (int32, error) {
+func (q *Queries) GetQuotaLimit(ctx context.Context, storeID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, getQuotaLimit, storeID)
 	var weekly_limit int32
 	err := row.Scan(&weekly_limit)
@@ -59,7 +61,7 @@ RETURNING store_id, weekly_limit, memo, version, created_at, updated_at
 `
 
 type InsertQuotaParams struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	WeeklyLimit int32
 	Memo        string
 	Now         time.Time
@@ -88,7 +90,7 @@ const lockQuota = `-- name: LockQuota :one
 SELECT store_id, weekly_limit, memo, version, created_at, updated_at FROM imageai.quotas WHERE store_id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockQuota(ctx context.Context, storeID int64) (ImageaiQuota, error) {
+func (q *Queries) LockQuota(ctx context.Context, storeID uuid.UUID) (ImageaiQuota, error) {
 	row := q.db.QueryRow(ctx, lockQuota, storeID)
 	var i ImageaiQuota
 	err := row.Scan(
@@ -112,7 +114,7 @@ type UpdateQuotaParams struct {
 	WeeklyLimit     int32
 	Memo            string
 	Now             time.Time
-	StoreID         int64
+	StoreID         uuid.UUID
 	ExpectedVersion int64
 }
 

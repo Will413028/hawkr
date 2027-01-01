@@ -50,11 +50,11 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type noDashboardOrders struct{}
 
-func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (noDashboardOrders) SalesStats(context.Context, uuid.UUID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	return nil, errors.New("not used")
 }
 
-func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderStatusCounts, error) {
+func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
@@ -124,14 +124,14 @@ func (m *monolith) newCustomer(t *testing.T, withStore bool) (string, who) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Buyer = rpc.FormatID(buyerID)
+	w.Buyer = buyerID.String()
 	if withStore {
 		exposableStore(t, m.db, account)
 		st, err := m.sellers.CurrentStore(ctx, account)
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.Store = rpc.FormatID(st.StoreID)
+		w.Store = st.StoreID.String()
 	}
 	return token, w
 }

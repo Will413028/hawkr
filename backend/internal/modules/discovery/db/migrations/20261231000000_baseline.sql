@@ -4,7 +4,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA discovery;
 
 CREATE TABLE discovery.seller_scores (
-    store_id                BIGINT PRIMARY KEY,
+    store_id                UUID PRIMARY KEY,
     score                   DOUBLE PRECISION NOT NULL,
     demand                  DOUBLE PRECISION NOT NULL,
     quality                 DOUBLE PRECISION NOT NULL,
@@ -18,7 +18,6 @@ CREATE TABLE discovery.seller_scores (
     published_at            TIMESTAMPTZ NOT NULL,
     formula_version         INTEGER NOT NULL,
     computed_at             TIMESTAMPTZ NOT NULL,
-    CONSTRAINT seller_scores_store_check CHECK (store_id > 0),
     CONSTRAINT seller_scores_score_check CHECK (score > '-Infinity'::double precision AND score < 'Infinity'::double precision),
     CONSTRAINT seller_scores_demand_check CHECK (demand >= 0 AND demand <= 1),
     CONSTRAINT seller_scores_quality_check CHECK (quality >= 0 AND quality <= 1),

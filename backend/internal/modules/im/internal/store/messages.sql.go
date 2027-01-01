@@ -59,8 +59,8 @@ type GetMessageForRelayRow struct {
 	ImageObjectKey   *string
 	CreatedAt        time.Time
 	ErasedAt         *time.Time
-	BuyerID          int64
-	StoreID          int64
+	BuyerID          uuid.UUID
+	StoreID          uuid.UUID
 	Hidden           bool
 	ReceiverInactive bool
 	AuthorGone       bool
@@ -141,7 +141,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (I
 
 const listDeactivatedBuyersWithPublicImages = `-- name: ListDeactivatedBuyersWithPublicImages :many
 SELECT cb.buyer_id FROM buyer.pub_closed_buyers() AS cb
-WHERE cb.buyer_id > $1::bigint
+WHERE cb.buyer_id > $1::uuid
   AND EXISTS (
     SELECT 1 FROM im.conversations c JOIN im.messages m ON m.conversation_id = c.id
     WHERE c.buyer_id = cb.buyer_id AND m.sender_kind = 'BUYER' AND m.image_asset_id IS NOT NULL AND NOT m.image_withdrawn
@@ -151,19 +151,19 @@ LIMIT $2
 `
 
 type ListDeactivatedBuyersWithPublicImagesParams struct {
-	AfterID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]int64, error) {
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -176,7 +176,7 @@ func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg
 }
 
 const listErasablePartiesWithMessages = `-- name: ListErasablePartiesWithMessages :many
-SELECT kind::text AS kind, party_id::bigint AS party_id FROM (
+SELECT kind::text AS kind, party_id::uuid AS party_id FROM (
     SELECT 'BUYER' AS kind, eb.buyer_id AS party_id FROM buyer.pub_erasable_buyers() AS eb
     WHERE EXISTS (
         SELECT 1 FROM im.conversations AS c JOIN im.messages AS m ON m.conversation_id = c.id
@@ -187,20 +187,20 @@ SELECT kind::text AS kind, party_id::bigint AS party_id FROM (
         SELECT 1 FROM im.conversations AS c JOIN im.messages AS m ON m.conversation_id = c.id
         WHERE c.store_id = rs.store_id AND m.sender_kind = 'STORE' AND m.erased_at IS NULL)
 ) AS parties
-WHERE (kind, party_id) > ($1::text, $2::bigint)
+WHERE (kind, party_id) > ($1::text, $2::uuid)
 ORDER BY kind, party_id
 LIMIT $3
 `
 
 type ListErasablePartiesWithMessagesParams struct {
 	AfterKind string
-	AfterID   int64
+	AfterID   uuid.UUID
 	MaxRows   int32
 }
 
 type ListErasablePartiesWithMessagesRow struct {
 	Kind    string
-	PartyID int64
+	PartyID uuid.UUID
 }
 
 func (q *Queries) ListErasablePartiesWithMessages(ctx context.Context, arg ListErasablePartiesWithMessagesParams) ([]ListErasablePartiesWithMessagesRow, error) {
@@ -370,7 +370,7 @@ FOR NO KEY UPDATE OF m
 `
 
 type LockBuyerImageBatchParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -410,7 +410,7 @@ FOR NO KEY UPDATE OF m
 `
 
 type LockBuyerMessageBatchParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -418,8 +418,8 @@ type LockBuyerMessageBatchParams struct {
 type LockBuyerMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
-	BuyerID      int64
-	StoreID      int64
+	BuyerID      uuid.UUID
+	StoreID      uuid.UUID
 }
 
 func (q *Queries) LockBuyerMessageBatch(ctx context.Context, arg LockBuyerMessageBatchParams) ([]LockBuyerMessageBatchRow, error) {
@@ -448,12 +448,12 @@ func (q *Queries) LockBuyerMessageBatch(ctx context.Context, arg LockBuyerMessag
 }
 
 const lockSendRequest = `-- name: LockSendRequest :exec
-SELECT pg_advisory_xact_lock(hashtextextended('im.send:' || $1::bigint::text || ':' || $2::bigint::text || ':' || $3::text || ':' || $4::uuid::text, 0))
+SELECT pg_advisory_xact_lock(hashtextextended('im.send:' || $1::uuid::text || ':' || $2::uuid::text || ':' || $3::text || ':' || $4::uuid::text, 0))
 `
 
 type LockSendRequestParams struct {
-	BuyerID    int64
-	StoreID    int64
+	BuyerID    uuid.UUID
+	StoreID    uuid.UUID
 	SenderKind string
 	RequestID  uuid.UUID
 }
@@ -478,7 +478,7 @@ FOR NO KEY UPDATE OF m
 `
 
 type LockStoreMessageBatchParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -486,8 +486,8 @@ type LockStoreMessageBatchParams struct {
 type LockStoreMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
-	BuyerID      int64
-	StoreID      int64
+	BuyerID      uuid.UUID
+	StoreID      uuid.UUID
 }
 
 func (q *Queries) LockStoreMessageBatch(ctx context.Context, arg LockStoreMessageBatchParams) ([]LockStoreMessageBatchRow, error) {
@@ -540,8 +540,8 @@ WHERE c.buyer_id = $1 AND c.store_id = $2
 `
 
 type MessageByRequestParams struct {
-	BuyerID    int64
-	StoreID    int64
+	BuyerID    uuid.UUID
+	StoreID    uuid.UUID
 	SenderKind string
 	RequestID  uuid.UUID
 }
@@ -592,8 +592,8 @@ WHERE m.id = $1
 
 type MessagePartiesRow struct {
 	ConversationID uuid.UUID
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 }
 
 func (q *Queries) MessageParties(ctx context.Context, messageID uuid.UUID) (MessagePartiesRow, error) {
@@ -635,8 +635,8 @@ type MessagesForReportRow struct {
 	ImageAssetID   *uuid.UUID
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 	Hidden         bool
 	AuthorGone     bool
 }
@@ -678,14 +678,14 @@ func (q *Queries) MessagesForReport(ctx context.Context, arg MessagesForReportPa
 
 const partyInactive = `-- name: PartyInactive :one
 SELECT CASE WHEN $1::text = 'BUYER'
-            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = $2::bigint)
-            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $2::bigint)
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = $2::uuid)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = $2::uuid)
        END::boolean AS inactive
 `
 
 type PartyInactiveParams struct {
 	Kind    string
-	PartyID int64
+	PartyID uuid.UUID
 }
 
 func (q *Queries) PartyInactive(ctx context.Context, arg PartyInactiveParams) (bool, error) {

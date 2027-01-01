@@ -9,7 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 )
 
-func (m *Module) StoreSessionActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error) {
+func (m *Module) StoreSessionActions(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error) {
 	p, err := p.Normalize()
 	if err != nil {
 		return model.SellerActionPage{}, err

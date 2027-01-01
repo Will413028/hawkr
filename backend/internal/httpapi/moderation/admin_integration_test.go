@@ -65,11 +65,11 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type noDashboardOrders struct{}
 
-func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (noDashboardOrders) SalesStats(context.Context, uuid.UUID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	return nil, errors.New("not used")
 }
 
-func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderStatusCounts, error) {
+func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
@@ -169,7 +169,7 @@ func (s *adminStack) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (s *adminStack) newBuyer(t *testing.T) int64 {
+func (s *adminStack) newBuyer(t *testing.T) uuid.UUID {
 	t.Helper()
 	var accountID uuid.UUID
 	if err := s.db.Conn(t.Context()).QueryRow(t.Context(), "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
@@ -186,9 +186,9 @@ func (s *adminStack) newBuyer(t *testing.T) int64 {
 }
 
 type world struct {
-	storeID                           int64
+	storeID                           uuid.UUID
 	postOpen, postClosed, commentOpen string
-	commentAuthor                     int64
+	commentAuthor                     uuid.UUID
 }
 
 func (s *adminStack) world(t *testing.T) world {

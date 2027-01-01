@@ -12,7 +12,7 @@ import (
 )
 
 type PaymentAccount struct {
-	StoreID                int64
+	StoreID                uuid.UUID
 	OwnerAccountID         uuid.UUID
 	Provider               string
 	ExternalAccountID      *string
@@ -41,7 +41,7 @@ type PaymentAccount struct {
 }
 
 type PaymentClosedStore struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	ClosedAt time.Time
 }
 
@@ -94,7 +94,7 @@ type PaymentDisputeState struct {
 type PaymentEarningsEntry struct {
 	ID             uuid.UUID
 	PaymentOrderID uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	SourceKind     string
 	SourceID       uuid.UUID
 	Seq            int32
@@ -156,7 +156,7 @@ type PaymentOrderEntitlement struct {
 
 type PaymentPayment struct {
 	ID                  uuid.UUID
-	BuyerID             int64
+	BuyerID             uuid.UUID
 	Amount              int64
 	Currency            string
 	SettlementCurrency  *string
@@ -195,7 +195,7 @@ type PaymentPaymentOrder struct {
 	ID                  uuid.UUID
 	PaymentID           uuid.UUID
 	OrderNo             string
-	StoreID             int64
+	StoreID             uuid.UUID
 	Amount              int64
 	Currency            string
 	SettlementCurrency  *string

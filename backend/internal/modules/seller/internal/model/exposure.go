@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	"fmt"
 
@@ -12,7 +13,7 @@ import (
 
 const MaxBatchSize = 100
 
-func BatchIDs(ids []int64) error {
+func BatchIDs(ids []uuid.UUID) error {
 	if len(ids) > MaxBatchSize {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}
@@ -20,7 +21,7 @@ func BatchIDs(ids []int64) error {
 }
 
 type ExposableStore struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	PublishedAt time.Time
 }
 
@@ -100,7 +101,7 @@ func met(r Requirement, s Store) bool {
 }
 
 type StoreFacts struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	Currency     string
 	Exists       bool
 	Closed       bool
@@ -127,10 +128,10 @@ func PublicStoreUpdateTime(createdAt time.Time, publicUpdatedAt *time.Time) time
 
 type PublicStoreCursor struct {
 	CreatedAt time.Time
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
-func (c PublicStoreCursor) Valid() bool { return c.StoreID > 0 && !c.CreatedAt.IsZero() }
+func (c PublicStoreCursor) Valid() bool { return c.StoreID != uuid.Nil() && !c.CreatedAt.IsZero() }
 
 type ListPublicStoresInput struct {
 	PageSize int32

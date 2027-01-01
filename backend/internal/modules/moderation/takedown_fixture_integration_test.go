@@ -24,7 +24,7 @@ const (
 	reviewTakedownRows = "SELECT count(*) FROM review.content_takedowns WHERE review_id = $1 AND content_kind = 'REVIEW'"
 )
 
-func (f *fixture) takenDown(t *testing.T, kind contentkind.Kind, id uuid.UUID, authorBuyerID int64) uuid.UUID {
+func (f *fixture) takenDown(t *testing.T, kind contentkind.Kind, id uuid.UUID, authorBuyerID uuid.UUID) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	takedown := contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: authorBuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}

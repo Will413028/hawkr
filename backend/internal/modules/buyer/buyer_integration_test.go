@@ -187,7 +187,7 @@ func erase(t *testing.T, fixture *fixture, buyer Profile) {
 	must(t, fixture.module.EraseBuyer(context.Background(), buyer.BuyerID))
 }
 
-func addressInput(buyerID int64) AddressInput {
+func addressInput(buyerID uuid.UUID) AddressInput {
 	return AddressInput{
 		BuyerID:       buyerID,
 		ReceiverName:  "測試收件人",
@@ -237,7 +237,7 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	if owner != idfixture.Account(101) {
 		t.Fatalf("owner of the closed buyer = %s", owner)
 	}
-	ds, err := fixture.module.BatchDisplay(ctx, []int64{buyer.BuyerID})
+	ds, err := fixture.module.BatchDisplay(ctx, []uuid.UUID{buyer.BuyerID})
 	must(t, err)
 	if len(ds) != 1 || ds[0].DisplayName != nil || ds[0].Avatar != nil || ds[0].AvatarAssetID != nil || !ds[0].Deleted {
 		t.Fatal(ds)
@@ -275,7 +275,7 @@ func TestIdempotentEvents(t *testing.T) {
 	})
 	for range 2 {
 		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(11)))
-		must(t, fixture.module.Follow(ctx, buyer.BuyerID, 21))
+		must(t, fixture.module.Follow(ctx, buyer.BuyerID, idfixture.Store(21)))
 	}
 	for range 2 {
 		must(t, fixture.module.RemoveFavorite(ctx, buyer.BuyerID, pid(11)))
@@ -295,7 +295,7 @@ func TestDeletionLifecycle(t *testing.T) {
 	for _, id := range []int64{11, 12} {
 		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(id)))
 	}
-	must(t, fixture.module.Follow(ctx, buyer.BuyerID, 21))
+	must(t, fixture.module.Follow(ctx, buyer.BuyerID, idfixture.Store(21)))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(11)))
 	removed := map[uuid.UUID]bool{}
 	deleted := 0
@@ -314,7 +314,7 @@ func TestDeletionLifecycle(t *testing.T) {
 		t.Fatal("pending closed the stint")
 	}
 	must(t, fixture.module.BeginDeletion(ctx, buyer.BuyerID))
-	for _, fn := range []func() error{func() error { return fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(13)) }, func() error { return fixture.module.Follow(ctx, buyer.BuyerID, 22) }} {
+	for _, fn := range []func() error{func() error { return fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(13)) }, func() error { return fixture.module.Follow(ctx, buyer.BuyerID, idfixture.Store(22)) }} {
 		if err = fn(); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatal(err)
 		}
@@ -401,7 +401,7 @@ func TestDefaultAddressFollowsTheDefaultFlag(t *testing.T) {
 	if err != nil || !ok || got.AddressID != second.AddressID || got.Postal.Locality != "63000040" {
 		t.Fatalf("after switching: got=%+v ok=%v err=%v; want the second address", got, ok, err)
 	}
-	if _, ok, err := fixture.module.DefaultAddress(ctx, buyer.BuyerID+idfixture.Buyer(1000)); err != nil || ok {
+	if _, ok, err := fixture.module.DefaultAddress(ctx, idfixture.Offset(buyer.BuyerID, 1000)); err != nil || ok {
 		t.Fatalf("other buyer: ok=%v err=%v; want no default", ok, err)
 	}
 }

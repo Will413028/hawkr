@@ -63,7 +63,7 @@ const (
 )
 
 type TransformInput struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	Image    []byte
 	MimeType string
 	Prompt   string
@@ -113,7 +113,7 @@ type UpdateStyleInput struct {
 }
 
 type AdminQuota struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	WeeklyLimit int32
 	WeeklyUsage int32
 	Memo        string
@@ -124,7 +124,7 @@ type AdminQuota struct {
 
 type UpdateQuotaInput struct {
 	Actor       Actor
-	StoreID     int64
+	StoreID     uuid.UUID
 	WeeklyLimit int32
 	Memo        string
 	Version     int64

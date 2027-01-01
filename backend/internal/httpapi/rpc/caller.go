@@ -108,24 +108,24 @@ func (c Caller) Session(ctx context.Context) (Session, error) {
 	return s, nil
 }
 
-func (c Caller) Buyer(ctx context.Context) (int64, error) {
+func (c Caller) Buyer(ctx context.Context) (uuid.UUID, error) {
 	if _, err := requireDeclared(ctx, CallerBuyer, "買家"); err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	p, err := RequireAccount(ctx)
 	if err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	return c.BuyerOf(ctx, p.AccountID)
 }
 
-func (c Caller) BuyerOf(ctx context.Context, accountID uuid.UUID) (int64, error) {
+func (c Caller) BuyerOf(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	if _, err := requireDeclared(ctx, CallerBuyer, "買家"); err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	id, err := c.buyers.CurrentBuyerID(ctx, accountID)
 	if err != nil {
-		return 0, BuyerInvariant(accountID, err)
+		return uuid.Nil(), BuyerInvariant(accountID, err)
 	}
 	return id, nil
 }

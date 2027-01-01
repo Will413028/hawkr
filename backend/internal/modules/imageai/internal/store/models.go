@@ -11,7 +11,7 @@ import (
 )
 
 type ImageaiQuota struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	WeeklyLimit int32
 	Memo        string
 	// 樂觀鎖的版本，對外是 etag；每次修改加一
@@ -39,7 +39,7 @@ type ImageaiStyle struct {
 }
 
 type ImageaiUsage struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	PeriodStart time.Time
 	Used        int32
 	UpdatedAt   time.Time

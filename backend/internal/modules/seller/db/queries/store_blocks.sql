@@ -15,7 +15,7 @@ WHERE store_id = $1 AND buyer_id = $2;
 SELECT buyer_id, created_at
 FROM seller.store_blocks
 WHERE store_id = @store_id
-  AND (NOT @has_after::boolean OR (created_at, buyer_id) < (@after_time::timestamptz, @after_id::bigint))
+  AND (NOT @has_after::boolean OR (created_at, buyer_id) < (@after_time::timestamptz, @after_id::uuid))
 ORDER BY created_at DESC, buyer_id DESC
 LIMIT @page_limit;
 
@@ -27,13 +27,13 @@ WHERE store_id = $1 AND buyer_id = $2);
 -- name: StoresBlockingBuyer :many
 SELECT store_id
 FROM seller.store_blocks
-WHERE buyer_id = $1 AND store_id = ANY($2::bigint[])
+WHERE buyer_id = $1 AND store_id = ANY($2::uuid[])
 ORDER BY store_id;
 
 -- name: BuyersBlockedByStore :many
 SELECT buyer_id
 FROM seller.store_blocks
-WHERE store_id = $1 AND buyer_id = ANY($2::bigint[])
+WHERE store_id = $1 AND buyer_id = ANY($2::uuid[])
 ORDER BY buyer_id;
 
 -- name: LockStoreBlocksAgainstBuyer :many
@@ -46,7 +46,7 @@ FOR UPDATE;
 -- name: DeleteStoreBlocksOfStores :exec
 DELETE
 FROM seller.store_blocks
-WHERE buyer_id = sqlc.arg(buyer_id) AND store_id = ANY(sqlc.arg(store_ids)::bigint[]);
+WHERE buyer_id = sqlc.arg(buyer_id) AND store_id = ANY(sqlc.arg(store_ids)::uuid[]);
 
 -- name: ListErasableBlockedBuyerIDs :many
 SELECT DISTINCT buyer_id

@@ -6,7 +6,7 @@
     "endpoint_key": "",
     "message": "這個商品怎麼退貨？",
     "image_url": "https://img.example/a.jpg",
-    "buyer_id": 4242
+    "buyer_id": "00000000-0000-7000-800b-000000001092"
   },
   "fake_tool_backend": {
     "orders": [

@@ -52,7 +52,7 @@ const AcceptanceSweepPageSize = retention.SweepPageSize
 
 type quotaOf struct{ r entitlementReader }
 
-func (q quotaOf) TurnQuota(ctx context.Context, buyerID int64) (turn.Quota, error) {
+func (q quotaOf) TurnQuota(ctx context.Context, buyerID uuid.UUID) (turn.Quota, error) {
 	e, err := q.r.Entitlement(ctx, buyerID)
 	if err != nil {
 		return turn.Quota{}, err
@@ -62,17 +62,17 @@ func (q quotaOf) TurnQuota(ctx context.Context, buyerID int64) (turn.Quota, erro
 
 type noQuota struct{}
 
-func (noQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
+func (noQuota) TurnQuota(context.Context, uuid.UUID) (turn.Quota, error) {
 	return turn.Quota{}, errors.New("procurement：SubmitTurn 需要 Deps.Entitlements")
 }
 
 type noBuyers struct{}
 
-func (noBuyers) RequireNotClosed(context.Context, int64) error {
+func (noBuyers) RequireNotClosed(context.Context, uuid.UUID) error {
 	return errors.New("procurement：SubmitTurn 需要 Deps.Buyers")
 }
 
-func asOpenBuyer[T any](ctx context.Context, m *Module, buyerID int64, fn func(context.Context) (T, error)) (T, error) {
+func asOpenBuyer[T any](ctx context.Context, m *Module, buyerID uuid.UUID, fn func(context.Context) (T, error)) (T, error) {
 	var out T
 	err := m.db.InTx(ctx, func(ctx context.Context) error {
 		if err := m.buyers.RequireNotClosed(ctx, buyerID); err != nil {
@@ -256,8 +256,8 @@ type openStores struct{ sellers sellerStores }
 
 var _ candidate.OpenStores = openStores{}
 
-func (o openStores) OpenStoreIDs(ctx context.Context, storeIDs []int64) (map[int64]struct{}, error) {
-	out := make(map[int64]struct{}, len(storeIDs))
+func (o openStores) OpenStoreIDs(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	out := make(map[uuid.UUID]struct{}, len(storeIDs))
 	for start := 0; start < len(storeIDs); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(storeIDs))
 		rows, err := o.sellers.ExposableStores(ctx, storeIDs[start:end])
@@ -275,8 +275,8 @@ type blockingStores struct{ sellers sellerStores }
 
 var _ candidate.BlockedStores = blockingStores{}
 
-func (b blockingStores) StoreIDsBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]struct{}, error) {
-	out := make(map[int64]struct{})
+func (b blockingStores) StoreIDsBlockingBuyer(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	out := make(map[uuid.UUID]struct{})
 	for start := 0; start < len(storeIDs); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(storeIDs))
 		blocked, err := b.sellers.StoresBlockingBuyer(ctx, buyerID, storeIDs[start:end])
@@ -314,7 +314,7 @@ type (
 	ReferenceImage      = model.ReferenceImage
 )
 
-func (m *Module) ReferenceImages(ctx context.Context, buyerID int64, ids []uuid.UUID) ([]ReferenceImage, error) {
+func (m *Module) ReferenceImages(ctx context.Context, buyerID uuid.UUID, ids []uuid.UUID) ([]ReferenceImage, error) {
 	return m.direct.ReferenceImages(ctx, buyerID, ids)
 }
 
@@ -349,7 +349,7 @@ type (
 	SlotKey = model.SlotKey
 )
 
-func (m *Module) GetRuntimeSnapshot(ctx context.Context, buyerID int64, conversationID uuid.UUID) (RuntimeSnapshot, error) {
+func (m *Module) GetRuntimeSnapshot(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (RuntimeSnapshot, error) {
 	return m.snapshots.Get(ctx, buyerID, conversationID)
 }
 
@@ -371,13 +371,13 @@ const (
 
 type CancelRunOutcome = run.CancelOutcome
 
-func (m *Module) CancelRun(ctx context.Context, buyerID int64, runID uuid.UUID) (CancelRunOutcome, error) {
+func (m *Module) CancelRun(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID) (CancelRunOutcome, error) {
 	return m.canceller.Cancel(ctx, buyerID, runID)
 }
 
 type RunEvent = run.Delivery
 
-func (m *Module) WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (iter.Seq2[RunEvent, error], error) {
+func (m *Module) WatchRun(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID, cursor string) (iter.Seq2[RunEvent, error], error) {
 	return m.watcher.Open(ctx, buyerID, runID, cursor)
 }
 
@@ -397,27 +397,27 @@ type (
 
 const MaxConversationTitleRunes = conversation.MaxTitleRunes
 
-func (m *Module) GetSnapshot(ctx context.Context, buyerID int64, requestID uuid.UUID) (RequestSnapshot, error) {
+func (m *Module) GetSnapshot(ctx context.Context, buyerID uuid.UUID, requestID uuid.UUID) (RequestSnapshot, error) {
 	return m.snapshots.GetByRequest(ctx, buyerID, requestID)
 }
 
-func (m *Module) GetConversationMessages(ctx context.Context, buyerID int64, conversationID uuid.UUID) (ConversationMessages, error) {
+func (m *Module) GetConversationMessages(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (ConversationMessages, error) {
 	return m.snapshots.Messages(ctx, buyerID, conversationID)
 }
 
-func (m *Module) ListConversations(ctx context.Context, buyerID int64, pageSize int32, pageToken string) (ConversationPage, error) {
+func (m *Module) ListConversations(ctx context.Context, buyerID uuid.UUID, pageSize int32, pageToken string) (ConversationPage, error) {
 	return m.convs.List(ctx, buyerID, pageSize, pageToken)
 }
 
-func (m *Module) RenameConversation(ctx context.Context, buyerID int64, conversationID uuid.UUID, title string) error {
+func (m *Module) RenameConversation(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID, title string) error {
 	return m.convs.Rename(ctx, buyerID, conversationID, title)
 }
 
-func (m *Module) DeleteConversation(ctx context.Context, buyerID int64, conversationID uuid.UUID) error {
+func (m *Module) DeleteConversation(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) error {
 	return m.convs.Delete(ctx, buyerID, conversationID)
 }
 
-func (m *Module) GetCandidateSearch(ctx context.Context, buyerID int64, requestID, runID uuid.UUID, locale uitext.Locale) (CandidateSearch, error) {
+func (m *Module) GetCandidateSearch(ctx context.Context, buyerID uuid.UUID, requestID, runID uuid.UUID, locale uitext.Locale) (CandidateSearch, error) {
 	return m.candidates.Get(ctx, buyerID, requestID, runID, locale)
 }
 
@@ -492,13 +492,13 @@ func (m *Module) ListSellerResponses(ctx context.Context, in ListSellerResponses
 	return m.quotes.List(ctx, in)
 }
 
-func (m *Module) PutShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
+func (m *Module) PutShortlistEntry(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
 	return asOpenBuyer(ctx, m, buyerID, func(ctx context.Context) (ShortlistEntry, error) {
 		return m.quotes.PutShortlist(ctx, buyerID, requestID, sellerResponseID, version)
 	})
 }
 
-func (m *Module) DeleteShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
+func (m *Module) DeleteShortlistEntry(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
 	return asOpenBuyer(ctx, m, buyerID, func(ctx context.Context) (ShortlistEntry, error) {
 		return m.quotes.DeleteShortlist(ctx, buyerID, requestID, sellerResponseID, version)
 	})
@@ -535,11 +535,11 @@ const (
 	MaxReasonCodeRunes               = model.MaxReasonCodeRunes
 )
 
-func (m *Module) ListSellerPublications(ctx context.Context, storeID int64, pageSize int32, pageToken string) (SellerPublicationPage, error) {
+func (m *Module) ListSellerPublications(ctx context.Context, storeID uuid.UUID, pageSize int32, pageToken string) (SellerPublicationPage, error) {
 	return m.sellers.List(ctx, storeID, pageSize, pageToken)
 }
 
-func (m *Module) GetSellerPublication(ctx context.Context, storeID int64, publicationID uuid.UUID) (SellerPublicationDetail, error) {
+func (m *Module) GetSellerPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID) (SellerPublicationDetail, error) {
 	return m.sellers.Get(ctx, storeID, publicationID)
 }
 
@@ -547,10 +547,10 @@ func (m *Module) SubmitSellerResponse(ctx context.Context, in SubmitSellerRespon
 	return m.sellers.Submit(ctx, in)
 }
 
-func (m *Module) WithdrawSellerResponse(ctx context.Context, storeID int64, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (SellerResponseClosure, error) {
+func (m *Module) WithdrawSellerResponse(ctx context.Context, storeID uuid.UUID, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (SellerResponseClosure, error) {
 	return m.sellers.Withdraw(ctx, storeID, publicationID, sellerResponseID, expectedVersion, reasonCode)
 }
 
-func (m *Module) DeclineRfqPublication(ctx context.Context, storeID int64, publicationID uuid.UUID, reasonCode string) (SellerResponseClosure, error) {
+func (m *Module) DeclineRfqPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID, reasonCode string) (SellerResponseClosure, error) {
 	return m.sellers.Decline(ctx, storeID, publicationID, reasonCode)
 }

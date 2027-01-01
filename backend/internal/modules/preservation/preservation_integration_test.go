@@ -101,7 +101,7 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	registry := preservation.New(preservation.Deps{DB: database, Now: func() time.Time { return now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
-	var stores map[int64]bool
+	var stores map[uuid.UUID]bool
 	var accounts map[uuid.UUID]bool
 	if err := database.InTx(context.Background(), func(ctx context.Context) error {
 		for subject, deadline := range map[preservation.Subject]preservation.Deadline{
@@ -115,12 +115,12 @@ func TestHeldPartiesKeepsStoreAndAccountHoldsApart(t *testing.T) {
 			}
 		}
 		var err error
-		stores, accounts, err = registry.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4)}, []uuid.UUID{idfixture.Account(1), idfixture.Account(2), idfixture.Account(3), idfixture.Account(4)})
+		stores, accounts, err = registry.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4)}, []uuid.UUID{idfixture.Account(1), idfixture.Account(2), idfixture.Account(3), idfixture.Account(4)})
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if !maps.Equal(stores, map[int64]bool{1: true}) || !maps.Equal(accounts, map[uuid.UUID]bool{idfixture.Account(2): true, idfixture.Account(4): true}) {
+	if !maps.Equal(stores, map[uuid.UUID]bool{idfixture.Store(1): true}) || !maps.Equal(accounts, map[uuid.UUID]bool{idfixture.Account(2): true, idfixture.Account(4): true}) {
 		t.Fatalf("stores=%v accounts=%v", stores, accounts)
 	}
 	if _, _, err := registry.HeldPartiesForClearing(context.Background(), nil, nil); err == nil {

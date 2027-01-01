@@ -21,7 +21,7 @@ WHERE target_store_id = $1
 `
 
 type CountActiveDelegationSessionsOfStoreParams struct {
-	TargetStoreID int64
+	TargetStoreID uuid.UUID
 	Now           time.Time
 	IdleSince     time.Time
 }
@@ -36,7 +36,7 @@ func (q *Queries) CountActiveDelegationSessionsOfStore(ctx context.Context, arg 
 const countDelegationSessions = `-- name: CountDelegationSessions :one
 SELECT count(*) FROM delegation.delegated_operation_sessions s
 WHERE ($1::uuid IS NULL OR s.actor_admin_id = $1::uuid)
-  AND ($2::bigint IS NULL OR s.target_store_id = $2::bigint)
+  AND ($2::uuid IS NULL OR s.target_store_id = $2::uuid)
   AND ($3::text = '' OR s.display_code = $3::text)
   AND ($4::timestamptz IS NULL OR s.issued_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR s.issued_at <= $5::timestamptz)
@@ -44,7 +44,7 @@ WHERE ($1::uuid IS NULL OR s.actor_admin_id = $1::uuid)
 
 type CountDelegationSessionsParams struct {
 	ActorAdminID  *uuid.UUID
-	TargetStoreID *int64
+	TargetStoreID *uuid.UUID
 	DisplayCode   string
 	DateFrom      *time.Time
 	DateTo        *time.Time
@@ -103,7 +103,7 @@ SELECT EXISTS (
 ) AS taken
 `
 
-func (q *Queries) DelegationStoreSlotTaken(ctx context.Context, targetStoreID int64) (bool, error) {
+func (q *Queries) DelegationStoreSlotTaken(ctx context.Context, targetStoreID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, delegationStoreSlotTaken, targetStoreID)
 	var taken bool
 	err := row.Scan(&taken)
@@ -133,7 +133,7 @@ SET ended_at = CASE
 WHERE status = 'ACTIVE' AND ended_at IS NULL
   AND ($8::uuid IS NULL OR id = $8::uuid)
   AND ($9::uuid IS NULL OR actor_admin_id = $9::uuid)
-  AND ($10::bigint IS NULL OR target_store_id = $10::bigint)
+  AND ($10::uuid IS NULL OR target_store_id = $10::uuid)
   AND CASE $1::text
         WHEN 'LIVE' THEN $4::timestamptz < expires_at AND last_active_at > $11::timestamptz
         WHEN 'STALE' THEN expires_at <= $4::timestamptz OR last_active_at <= $11::timestamptz
@@ -152,7 +152,7 @@ type FinishDelegationSessionsParams struct {
 	RevokeReason     *string
 	ID               *uuid.UUID
 	ActorAdminID     *uuid.UUID
-	TargetStoreID    *int64
+	TargetStoreID    *uuid.UUID
 	IdleSince        time.Time
 }
 
@@ -270,7 +270,7 @@ WHERE target_store_id = $1
 `
 
 type GetActiveDelegationSessionOfStoreParams struct {
-	TargetStoreID int64
+	TargetStoreID uuid.UUID
 	Now           time.Time
 	IdleSince     time.Time
 }
@@ -395,7 +395,7 @@ WHERE id = $1 AND target_store_id = $2
 
 type GetStoreDelegationSessionParams struct {
 	ID            uuid.UUID
-	TargetStoreID int64
+	TargetStoreID uuid.UUID
 }
 
 func (q *Queries) GetStoreDelegationSession(ctx context.Context, arg GetStoreDelegationSessionParams) (DelegationDelegatedOperationSession, error) {
@@ -457,7 +457,7 @@ type InsertDelegationSessionParams struct {
 	DisplayCode           string
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
-	TargetStoreID         int64
+	TargetStoreID         uuid.UUID
 	TargetSellerAccountID uuid.UUID
 	TargetStoreName       string
 	ReasonCode            string
@@ -525,7 +525,7 @@ const listDelegationSessions = `-- name: ListDelegationSessions :many
 SELECT s.id, s.display_code, s.actor_admin_id, s.actor_display_name, s.target_store_id, s.target_seller_account_id, s.target_store_name, s.reason_code, s.case_reference, s.capabilities, s.issued_at, s.expires_at, s.last_active_at, s.ended_at, s.end_reason, s.revoked_at, s.revoked_by_admin_id, s.revoke_reason, s.status, s.revision, s.create_request_id, s.create_correlation_id, s.create_user_agent, s.created_at, s.updated_at
 FROM delegation.delegated_operation_sessions s
 WHERE ($1::uuid IS NULL OR s.actor_admin_id = $1::uuid)
-  AND ($2::bigint IS NULL OR s.target_store_id = $2::bigint)
+  AND ($2::uuid IS NULL OR s.target_store_id = $2::uuid)
   AND ($3::text = '' OR s.display_code = $3::text)
   AND ($4::timestamptz IS NULL OR s.issued_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR s.issued_at <= $5::timestamptz)
@@ -537,7 +537,7 @@ LIMIT $8
 
 type ListDelegationSessionsParams struct {
 	ActorAdminID   *uuid.UUID
-	TargetStoreID  *int64
+	TargetStoreID  *uuid.UUID
 	DisplayCode    string
 	DateFrom       *time.Time
 	DateTo         *time.Time
@@ -611,7 +611,7 @@ LIMIT $4
 `
 
 type ListStoreDelegationSessionsParams struct {
-	TargetStoreID  int64
+	TargetStoreID  uuid.UUID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	RowLimit       int32

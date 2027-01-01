@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -43,33 +42,33 @@ var testAccess = map[string]rpc.Access{
 
 type buyerLookup struct{}
 
-func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (int64, error) {
+func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (uuid.UUID, error) {
 	switch account {
 	case accountID:
 		return buyerID, nil
 	case idfixture.Offset(accountID, 1):
-		return buyerID + idfixture.Buyer(1), nil
+		return idfixture.Offset(buyerID, 1), nil
 	}
-	return 0, fmt.Errorf("沒有買家")
+	return uuid.Nil(), fmt.Errorf("沒有買家")
 }
 
 type fakeModule struct {
 	mu        sync.Mutex
 	submitted []assistant.SubmitTurnInput
 	submitErr error
-	turns     map[string]int64
+	turns     map[string]uuid.UUID
 	events    []assistant.TurnEvent
 	watchErr  error
 	history   assistant.History
-	historyBy []int64
+	historyBy []uuid.UUID
 	live      chan assistant.TurnEvent
 	aborted   []string
 }
 
-func (f *fakeModule) AbortTurn(buyer int64, turnID string) {
+func (f *fakeModule) AbortTurn(buyer uuid.UUID, turnID string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.aborted = append(f.aborted, strconv.FormatInt(buyer, 10)+"/"+turnID)
+	f.aborted = append(f.aborted, buyer.String()+"/"+turnID)
 }
 
 func (f *fakeModule) SubmitTurn(_ context.Context, in assistant.SubmitTurnInput) (assistant.TurnRef, error) {
@@ -82,7 +81,7 @@ func (f *fakeModule) SubmitTurn(_ context.Context, in assistant.SubmitTurnInput)
 	return assistant.TurnRef{TurnID: "turn-1", SessionID: "sess-1"}, nil
 }
 
-func (f *fakeModule) WatchTurn(ctx context.Context, buyer int64, turnID, cursor string) (iter.Seq2[assistant.TurnEvent, error], error) {
+func (f *fakeModule) WatchTurn(ctx context.Context, buyer uuid.UUID, turnID, cursor string) (iter.Seq2[assistant.TurnEvent, error], error) {
 	if f.watchErr != nil {
 		return nil, f.watchErr
 	}
@@ -111,7 +110,7 @@ func (f *fakeModule) WatchTurn(ctx context.Context, buyer int64, turnID, cursor 
 	}, nil
 }
 
-func (f *fakeModule) LatestSession(_ context.Context, buyer int64) (assistant.History, error) {
+func (f *fakeModule) LatestSession(_ context.Context, buyer uuid.UUID) (assistant.History, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.historyBy = append(f.historyBy, buyer)
@@ -266,7 +265,7 @@ func drain(t *testing.T, c assistantv1alpha1connect.AssistantAppServiceClient, r
 }
 
 func TestWatchConvertsEveryEventKind(t *testing.T) {
-	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{
+	m := &fakeModule{turns: map[string]uuid.UUID{"turn-1": buyerID}, events: []assistant.TurnEvent{
 		{Cursor: "1", Kind: assistant.EventText, Text: "你"},
 		{Cursor: "2", Kind: assistant.EventToolResult, Tool: assistant.ToolTrackMyPackage, ToolSucceeded: true},
 		{Cursor: "3", Kind: assistant.EventToolResult, Tool: assistant.ToolGetMyOrders},
@@ -293,7 +292,7 @@ func TestWatchConvertsEveryEventKind(t *testing.T) {
 
 func TestWatchErrorEventCarriesTheTurnFailedReason(t *testing.T) {
 	for _, kind := range []assistant.FailureKind{assistant.FailureNoOutput, assistant.FailureInterrupted} {
-		m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{
+		m := &fakeModule{turns: map[string]uuid.UUID{"turn-1": buyerID}, events: []assistant.TurnEvent{
 			{Cursor: "1", Kind: assistant.EventError, Failure: kind},
 		}}
 		c, _ := setup(t, m, time.Second)
@@ -309,7 +308,7 @@ func TestWatchErrorEventCarriesTheTurnFailedReason(t *testing.T) {
 }
 
 func TestWatchRefusesATurnThatIsNotTheCallers(t *testing.T) {
-	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID + idfixture.Buyer(1)}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventFinished}}}
+	m := &fakeModule{turns: map[string]uuid.UUID{"turn-1": idfixture.Offset(buyerID, 1)}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventFinished}}}
 	c, _ := setup(t, m, time.Second)
 	_, err := drain(t, c, &pb.WatchAssistantTurnRequest{TurnId: "turn-1"}, accountID)
 	wantCode(t, err, connect.CodeNotFound, "")
@@ -318,7 +317,7 @@ func TestWatchRefusesATurnThatIsNotTheCallers(t *testing.T) {
 }
 
 func TestWatchCursorBeyondTheBufferReturnsReplayCursorAhead(t *testing.T) {
-	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, watchErr: assistant.ErrCursorAhead}
+	m := &fakeModule{turns: map[string]uuid.UUID{"turn-1": buyerID}, watchErr: assistant.ErrCursorAhead}
 	c, _ := setup(t, m, time.Second)
 	_, err := drain(t, c, &pb.WatchAssistantTurnRequest{TurnId: "turn-1", Cursor: "999"}, accountID)
 	wantCode(t, err, connect.CodeFailedPrecondition, "REPLAY_CURSOR_AHEAD")
@@ -333,7 +332,7 @@ func TestWatchRequiresATurnID(t *testing.T) {
 }
 
 func TestWatchEndsNormallyWhenTheWindowIsUp(t *testing.T) {
-	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventText, Text: "嗨"}}, live: make(chan assistant.TurnEvent)}
+	m := &fakeModule{turns: map[string]uuid.UUID{"turn-1": buyerID}, events: []assistant.TurnEvent{{Cursor: "1", Kind: assistant.EventText, Text: "嗨"}}, live: make(chan assistant.TurnEvent)}
 	c, _ := setup(t, m, 150*time.Millisecond)
 	start := time.Now()
 	got, err := drain(t, c, &pb.WatchAssistantTurnRequest{TurnId: "turn-1"}, accountID)
@@ -372,7 +371,7 @@ func TestGetLatestSessionUsesTheCallersBuyerAndConvertsMessages(t *testing.T) {
 		t.Fatalf("response = %v", r)
 	}
 	if len(m.historyBy) != 1 || m.historyBy[0] != buyerID {
-		t.Fatalf("讀歷史的買家 = %v，要 %d", m.historyBy, buyerID)
+		t.Fatalf("讀歷史的買家 = %v，要 %s", m.historyBy, buyerID)
 	}
 }
 
@@ -448,7 +447,7 @@ func TestEveryModelToolMapsToAnAssistantTool(t *testing.T) {
 }
 
 func TestWatchEndsWithATurnFailedEventWhenAToolHasNoMapping(t *testing.T) {
-	m := &fakeModule{turns: map[string]int64{"turn-1": buyerID}, events: []assistant.TurnEvent{
+	m := &fakeModule{turns: map[string]uuid.UUID{"turn-1": buyerID}, events: []assistant.TurnEvent{
 		{Cursor: "1", Kind: assistant.EventText, Text: "你"},
 		{Cursor: "2", Kind: assistant.EventToolResult, Tool: assistant.Tool(99)},
 		{Cursor: "3", Kind: assistant.EventFinished},
@@ -462,7 +461,7 @@ func TestWatchEndsWithATurnFailedEventWhenAToolHasNoMapping(t *testing.T) {
 	if e.GetReason() != commonpb.ErrorReason_ASSISTANT_TURN_FAILED || e.GetLocalizedMessage() == "" || got[1].GetCursor() != "2" {
 		t.Fatalf("最後一個事件 = %v", got[1])
 	}
-	if want := strconv.FormatInt(buyerID, 10) + "/turn-1"; len(m.aborted) != 1 || m.aborted[0] != want {
+	if want := buyerID.String() + "/turn-1"; len(m.aborted) != 1 || m.aborted[0] != want {
 		t.Fatalf("aborted = %v，要 [%s]：串流以失敗結束時，這一輪也要在模組裡結束", m.aborted, want)
 	}
 }

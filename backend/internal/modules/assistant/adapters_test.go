@@ -25,14 +25,14 @@ type fakeOrderReads struct {
 	size       *int32
 }
 
-func (f fakeOrderReads) ListOrders(_ context.Context, _ int64, filter ordering.OrderFilter, _ *ordering.OrderCursor, size int32) (ordering.OrderPage, error) {
+func (f fakeOrderReads) ListOrders(_ context.Context, _ uuid.UUID, filter ordering.OrderFilter, _ *ordering.OrderCursor, size int32) (ordering.OrderPage, error) {
 	if f.filter != nil {
 		*f.filter, *f.size = filter, size
 	}
 	return f.page, f.err
 }
 
-func (f fakeOrderReads) BuyerOrderView(context.Context, int64, string) (ordering.OrderDetail, error) {
+func (f fakeOrderReads) BuyerOrderView(context.Context, uuid.UUID, string) (ordering.OrderDetail, error) {
 	return f.detail, f.err
 }
 
@@ -46,7 +46,7 @@ func (f fakeOrderReads) OrderAfterSales(context.Context, []uuid.UUID) (map[uuid.
 
 type fakeAssistantStores struct{}
 
-func (fakeAssistantStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, error) {
+func (fakeAssistantStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
 	name := "店"
 	return []seller.StoreCard{{StoreID: idfixture.Store(3), Name: &name}}, nil
 }

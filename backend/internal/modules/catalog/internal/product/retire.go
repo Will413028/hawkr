@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -21,21 +22,21 @@ const (
 )
 
 type PurgeRetiredStoreArgs struct {
-	StoreID int64 `json:"store_id" river:"unique"`
+	StoreID uuid.UUID `json:"store_id" river:"unique"`
 }
 
 func (PurgeRetiredStoreArgs) Kind() string { return "catalog.purge_retired_store" }
 
 func (PurgeRetiredStoreArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func EnqueueRetiredStore(ctx context.Context, jc jobs.Enqueuer, storeID int64) error {
+func EnqueueRetiredStore(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) error {
 	opts := PurgeRetiredStoreArgs{}.InsertOpts()
 	return jc.Enqueue(ctx, PurgeRetiredStoreArgs{StoreID: storeID}, &opts)
 }
 
-var retiredStoreHolds = retention.Policy[int64]{Job: "catalog.purge_retired_store", Stores: retention.Self[int64]}
+var retiredStoreHolds = retention.Policy[uuid.UUID]{Job: "catalog.purge_retired_store", Stores: retention.Self[uuid.UUID]}
 
-func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, error) {
+func (s *Service) PurgeRetiredStore(ctx context.Context, storeID uuid.UUID) (int, error) {
 	total := 0
 	for {
 		var n int
@@ -81,13 +82,13 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, er
 }
 
 func (s *Service) SweepRetiredStores(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, retiredSweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+	return jobs.EnqueuePages(ctx, s.d.DB, retiredSweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
 		stores, err := s.q(ctx).ListRetiredStoresWithProducts(ctx, store.ListRetiredStoresWithProductsParams{AfterStoreID: after, MaxRows: retiredSweepBatch})
 		if err != nil {
 			return nil, fmt.Errorf("catalog：找出還有商品的退場店家：%w", err)
 		}
 		return stores, nil
-	}, func(ctx context.Context, id int64) error {
+	}, func(ctx context.Context, id uuid.UUID) error {
 		return EnqueueRetiredStore(ctx, s.d.Jobs, id)
 	})
 }

@@ -5,6 +5,7 @@ package crm_test
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -49,7 +50,7 @@ func TestSuspendedStoreIsRejectedByTheModuleForWritesAndReads(t *testing.T) {
 	if n := f.scalar("SELECT count(*) FROM crm.customers WHERE store_id = $1 AND customer_type = 'VIP'", f.storeA); n != 0 {
 		t.Error("被擋的寫入改了分類")
 	}
-	if got, err := f.m.VIPStatuses(ctx, buyer1, []int64{f.storeA}); err != nil || got[f.storeA] {
+	if got, err := f.m.VIPStatuses(ctx, buyer1, []uuid.UUID{f.storeA}); err != nil || got[f.storeA] {
 		t.Errorf("買家端的讀取不受店家停權影響：%v %v", got, err)
 	}
 

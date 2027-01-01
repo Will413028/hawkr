@@ -19,7 +19,7 @@ import (
 )
 
 type StartInput struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	RequestID       uuid.UUID
 	ClientRequestID uuid.UUID
 }

@@ -250,7 +250,7 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 		}
 		return t.UTC().Format(time.RFC3339Nano)
 	}
-	put(strconv.FormatInt(in.StoreID, 10), string(in.Kind), in.Statement, at(in.EndsAt), at(in.ReviewBy), in.Note)
+	put(in.StoreID.String(), string(in.Kind), in.Statement, at(in.EndsAt), at(in.ReviewBy), in.Note)
 	if in.DerivedFromMeasureID != nil {
 		put("DERIVED_FROM_MEASURE", in.DerivedFromMeasureID.String())
 	}
@@ -751,13 +751,13 @@ func (s *Service) insertMeasure(ctx context.Context, q *store.Queries, in sancti
 	return sanction.CreateMeasureResult{Measure: measure}, err
 }
 
-func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID int64) (*uuid.UUID, error) {
+func lockStoreTargetCase(ctx context.Context, q *store.Queries, storeID uuid.UUID) (*uuid.UUID, error) {
 	id, err := q.LockOpenStoreTargetCase(ctx, &storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("moderation：鎖店家 %d 的進行中案件：%w", storeID, err)
+		return nil, fmt.Errorf("moderation：鎖店家 %s 的進行中案件：%w", storeID, err)
 	}
 	if err := q.BumpCaseVersion(ctx, id); err != nil {
 		return nil, fmt.Errorf("moderation：前進案件版本：%w", err)
@@ -1038,7 +1038,7 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 	return err
 }
 
-func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, accountID uuid.UUID, storeID int64, field func(int) string) error {
+func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, accountID uuid.UUID, storeID uuid.UUID, field func(int) string) error {
 	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: ids, AccountID: accountID, StoreID: &storeID})
 	if err != nil {
 		return err

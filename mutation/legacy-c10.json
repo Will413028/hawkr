@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "store-id-cancel-uses-another-deduction-key",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "old": "deductKey := model.StockDeductionKey(*o.CheckoutID, o.StoreID)",
+      "new": "deductKey := model.StockDeductionKey(o.StoreID, *o.CheckoutID)",
+      "test": "internal/modules/ordering ^TestStep5aCancelOverdueUnshippedBoundaryRestoresStockAndVoucherAndEnqueuesFullRefund$",
+      "why": "三處庫存扣減鍵只有取消這處格式不同，取消後庫存還不回來"
+    },
+    {
+      "id": "store-id-send-lock-drops-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/store/messages.sql.go",
+      "old": "$2::uuid::text",
+      "new": "left($2::uuid::text, 0)",
+      "test": "internal/modules/im ^TestSendEntryLockIsScopedToTheStore$",
+      "why": "寄訊鎖名拿掉店家 ID，不同店家的對話互相擋住"
+    },
+    {
+      "id": "store-id-author-check-drops-kind",
+      "stack": "go",
+      "file": "backend/internal/modules/social/internal/model/model.go",
+      "old": "return c.Store != nil && c.Store.StoreID == a.ID",
+      "new": "return c.Store != nil && c.Store.StoreID == a.ID || c.BuyerID == a.ID",
+      "test": "internal/modules/social/internal/model ^TestCallerIdentity$",
+      "why": "貼文與留言作者比對拿掉身分種類，ID 相同的買家被當成店家作者"
+    },
+    {
+      "id": "store-id-ownership-check-dropped",
+      "stack": "go",
+      "file": "backend/internal/httpapi/crm/crm.go",
+      "old": "if st.StoreID != storeID {",
+      "new": "if false && st.StoreID != storeID {",
+      "test": "internal/httpapi/crm ^TestEveryMethodRequiresTheCallersOwnStoreAndTouchesNothingOtherwise$",
+      "why": "客戶管理拿掉店家歸屬比對，可讀寫別家店的客戶"
+    },
+    {
+      "id": "store-id-cart-passes-buyer-as-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/cart/app.go",
+      "old": "h.m.SetShippingSelection(ctx, buyerID, storeID,",
+      "new": "h.m.SetShippingSelection(ctx, buyerID, [2]uuid.UUID{storeID, buyerID}[1],",
+      "test": "internal/httpapi/cart ^TestSetShippingSelectionPassesTheBuyerStoreHandleAndSelectedSkus$",
+      "why": "HTTP 層把買家 ID 當店家 ID 傳給模組"
+    }
+  ]
+}

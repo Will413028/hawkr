@@ -24,7 +24,7 @@ type BuyerForEvidenceRow struct {
 	AvatarAssetID *uuid.UUID
 }
 
-func (q *Queries) BuyerForEvidence(ctx context.Context, buyerID int64) (BuyerForEvidenceRow, error) {
+func (q *Queries) BuyerForEvidence(ctx context.Context, buyerID uuid.UUID) (BuyerForEvidenceRow, error) {
 	row := q.db.QueryRow(ctx, buyerForEvidence, buyerID)
 	var i BuyerForEvidenceRow
 	err := row.Scan(&i.DisplayName, &i.AvatarAssetID)
@@ -39,7 +39,7 @@ ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT $3
 `
 
 type ClaimEvidenceSnapshotsOfBuyerParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -47,7 +47,7 @@ type ClaimEvidenceSnapshotsOfBuyerParams struct {
 type ClaimEvidenceSnapshotsOfBuyerRow struct {
 	ID      uuid.UUID
 	Content []byte
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) ClaimEvidenceSnapshotsOfBuyer(ctx context.Context, arg ClaimEvidenceSnapshotsOfBuyerParams) ([]ClaimEvidenceSnapshotsOfBuyerRow, error) {
@@ -86,7 +86,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID      uuid.UUID
 	Content []byte
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -127,7 +127,7 @@ ON CONFLICT (capture_id, content_kind, content_id, content_sha256) DO NOTHING
 type InsertEvidenceSnapshotParams struct {
 	ID            uuid.UUID
 	CaptureID     uuid.UUID
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -158,8 +158,8 @@ type ListEvidenceSnapshotsByIDsRow struct {
 	ID          uuid.UUID
 	CaptureID   uuid.UUID
 	ContentKind string
-	ContentID   int64
-	BuyerID     int64
+	ContentID   uuid.UUID
+	BuyerID     uuid.UUID
 	CapturedAt  time.Time
 	Content     []byte
 }
@@ -201,7 +201,7 @@ FOR UPDATE
 
 type LockEvidenceSnapshotByHashParams struct {
 	CaptureID     uuid.UUID
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	ContentSha256 []byte
 }
 
@@ -209,8 +209,8 @@ type LockEvidenceSnapshotByHashRow struct {
 	ID          uuid.UUID
 	CaptureID   uuid.UUID
 	ContentKind string
-	ContentID   int64
-	BuyerID     int64
+	ContentID   uuid.UUID
+	BuyerID     uuid.UUID
 	CapturedAt  time.Time
 	Content     []byte
 }

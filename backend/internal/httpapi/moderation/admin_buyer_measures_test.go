@@ -15,13 +15,12 @@ import (
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 )
 
 func (s *adminStack) restrictForCase(ctx context.Context, t *testing.T, w world) *adminpb.Measure {
 	t.Helper()
 	res, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: rpc.FormatID(w.commentAuthor)}, CaseId: w.commentOpen, Statement: "限制發言",
+		Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: w.commentAuthor.String()}, CaseId: w.commentOpen, Statement: "限制發言",
 		Measure: &adminpb.CreateMeasureRequest_Buyer{Buyer: &adminpb.BuyerMeasureSpec{
 			Category: commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			Kind: &adminpb.BuyerMeasureSpec_Restriction{Restriction: &adminpb.BuyerPeriod{Period: &adminpb.BuyerPeriod_UntilLifted{UntilLifted: true}}},
@@ -45,7 +44,7 @@ func TestAWrongCaseBoundBuyerRestrictionCanBeRevokedAndTheCaseConcluded(t *testi
 		t.Fatal(err)
 	}
 	read := got.Msg.GetMeasure()
-	if read.GetBuyerId() != rpc.FormatID(w.commentAuthor) || read.GetStoreId() != "" || !read.GetCanRevoke() || !read.GetCanExtend() || !read.GetCanShorten() ||
+	if read.GetBuyerId() != w.commentAuthor.String() || read.GetStoreId() != "" || !read.GetCanRevoke() || !read.GetCanExtend() || !read.GetCanShorten() ||
 		read.GetCanUpdateStatement() || read.GetCanRevokeFindings() || len(read.GetFindings()) != 1 || read.GetFindings()[0].GetStoreId() != "" {
 		t.Fatalf("買家措施 = %v", read)
 	}

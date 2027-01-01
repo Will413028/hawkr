@@ -233,7 +233,7 @@ WHERE a.pii_purged_at IS NULL
     FROM seller.kyc_applications m
     WHERE m.pii_purged_at IS NULL
       AND m.tax_id IS NOT NULL
-      AND (sqlc.narg(after_store_id)::bigint IS NULL OR m.store_id > sqlc.narg(after_store_id)::bigint)
+      AND (sqlc.narg(after_store_id)::uuid IS NULL OR m.store_id > sqlc.narg(after_store_id)::uuid)
       AND NOT EXISTS (
         SELECT 1 FROM seller.account_identity_hashes h
         WHERE h.source_store_id = m.store_id AND h.field = 'TAX_ID' AND h.key_id = sqlc.arg(key_id)::text)
@@ -268,7 +268,7 @@ ORDER BY 1, 2;
 -- name: CurrentKYCStatuses :many
 SELECT store_id, status
 FROM seller.kyc_applications
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND status <> 'CANCELLED';
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND status <> 'CANCELLED';
 
 -- name: ReviewKYCApplicationByIDs :many
 SELECT r.kyc_application_id::uuid AS kyc_application_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at

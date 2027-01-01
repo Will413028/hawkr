@@ -23,7 +23,7 @@ import (
 )
 
 type AcceptInput struct {
-	BuyerID                                int64
+	BuyerID                                uuid.UUID
 	RequestID, ClientRequestID, ResponseID uuid.UUID
 	ExpectedVersion                        int32
 	ExpectedSellerFacingHash               string
@@ -136,14 +136,14 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 	return out, nil
 }
 
-func judgeParties(ctx context.Context, buyerID, storeID int64, buyer func(context.Context, int64) error, open func(context.Context, []int64) error) error {
+func judgeParties(ctx context.Context, buyerID, storeID uuid.UUID, buyer func(context.Context, uuid.UUID) error, open func(context.Context, []uuid.UUID) error) error {
 	if err := buyer(ctx, buyerID); err != nil {
 		if unavailable(err) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer cannot place orders").WithReason(apperr.ReasonRfqBuyerInactive)
 		}
 		return err
 	}
-	if err := open(ctx, []int64{storeID}); err != nil {
+	if err := open(ctx, []uuid.UUID{storeID}); err != nil {
 		if unavailable(err) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store is not open").WithReason(apperr.ReasonRfqStoreNotOpen)
 		}
@@ -204,7 +204,7 @@ func (s Service) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled
 
 const lockRevisionAttempts = 2
 
-func lockCurrentRevision(ctx context.Context, q *store.Queries, buyerID int64, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
+func lockCurrentRevision(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
 	for range lockRevisionAttempts {
 		active, err := q.LockActiveRevision(ctx, store.LockActiveRevisionParams{RequestID: requestID, BuyerID: &buyerID})
 		if err == nil {

@@ -5,7 +5,6 @@ package moderation
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"maps"
 	"slices"
@@ -13,6 +12,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/contentmatch"
@@ -64,7 +65,7 @@ func (r *contentRecorder) FreezeMatched(context.Context, contentkind.ContentRef,
 	return contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: uuid.NewV7()}, true, nil
 }
 
-func (r *contentRecorder) SnapshotPrints(_ context.Context, ref contentkind.EvidenceSnapshotRef, _ contentkind.ContentRef, _ int64) ([]contentaction.ImagePrint, error) {
+func (r *contentRecorder) SnapshotPrints(_ context.Context, ref contentkind.EvidenceSnapshotRef, _ contentkind.ContentRef, _ uuid.UUID) ([]contentaction.ImagePrint, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.prints[ref.SnapshotID], nil
@@ -205,7 +206,7 @@ func (f *fixture) account(t *testing.T) uuid.UUID {
 
 func validApply(accountID uuid.UUID) seller.ApplyInput { return sellerfixture.ValidApply(accountID) }
 
-func (f *fixture) setContact(t *testing.T, storeID int64) {
+func (f *fixture) setContact(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	sellerfixture.SetContact(t, f.db, storeID)
 }
@@ -360,8 +361,10 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	})
 	return sellers, newModule(ports{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
-		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (uuid.UUID, error) { return idfixture.Account(-buyerID), nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},
-		DB:           d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,
+		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+			return idfixture.Account(idfixture.Number(buyerID) + 900000), nil
+		}, nil).Buyers, Stores: partyfixture.DB(d).Stores},
+		DB: d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,
 		Identity: f.identity, Media: f.probe, Payment: f.payments, Calendar: calendar, ContentMatch: f.matcher, Audit: audit,
 	}, f.content, orderRecorder{})
 }

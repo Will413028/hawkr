@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -13,7 +15,7 @@ func TestRecomputeReportsNothingWrittenWhenTheRerunFindsANewerResult(t *testing.
 	t.Parallel()
 	ctx := context.Background()
 	x := newFixture(t)
-	x.f.add(1, days(200))
+	x.f.add(idfixture.Store(1), days(200))
 	testdb.BetweenAttempts(t, x.d, "discovery.seller_scores", "40001", func() {
 		if r, err := x.module.RecomputeSellerScores(ctx); err != nil || !r.Written {
 			t.Errorf("另一次重算應寫入：%+v %v", r, err)

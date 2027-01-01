@@ -61,7 +61,7 @@ const (
 
 type DelegationAuthorization struct {
 	ID                    uuid.UUID
-	StoreID               int64
+	StoreID               uuid.UUID
 	Source                AuthorizationSource
 	SourceReference       string
 	Capabilities          []Capability
@@ -84,7 +84,7 @@ type DelegationAuthorization struct {
 type AuthorizationAuditEntry struct {
 	ID              uuid.UUID
 	AuthorizationID uuid.UUID
-	StoreID         int64
+	StoreID         uuid.UUID
 	Action          AuthorizationAction
 	ActorAdminID    uuid.UUID
 
@@ -104,7 +104,7 @@ type AuthorizationAuditEntry struct {
 type DelegationAuthorizationFilter struct {
 	Status AuthorizationStatusFilter
 
-	StoreID *int64
+	StoreID *uuid.UUID
 }
 
 type ListDelegationAuthorizationsInput struct {
@@ -115,7 +115,7 @@ type ListDelegationAuthorizationsInput struct {
 
 type DelegationAuthorizationHistoryInput struct {
 	AdminID uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 	Paging  DelegationPaging
 }
 
@@ -135,7 +135,7 @@ type DelegationAuthorizationPanel struct {
 
 type DelegationAuthorizationChange struct {
 	AdminID         uuid.UUID
-	StoreID         int64
+	StoreID         uuid.UUID
 	Source          AuthorizationSource
 	SourceReference string
 	Capabilities    []Capability
@@ -154,7 +154,7 @@ type GrantedAuthorization struct {
 
 type DelegationAuthorizationRevocation struct {
 	AdminID uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 
 	Reason        string
 	RequestID     string

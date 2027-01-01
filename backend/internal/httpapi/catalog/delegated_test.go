@@ -157,7 +157,7 @@ func (f *fakeIdem) Run(ctx context.Context, key idempotency.Key, _ []byte, codec
 
 type fakeDelegatedModule struct {
 	calls     []string
-	stores    []int64
+	stores    []uuid.UUID
 	uploaders []media.Uploader
 	versions  []int64
 	inputs    []catalog.ProductInput
@@ -171,19 +171,19 @@ type fakeDelegatedModule struct {
 	listSize  int32
 }
 
-func (f *fakeDelegatedModule) rec(name string, store int64, actor *delegatedactor.Actor) {
+func (f *fakeDelegatedModule) rec(name string, store uuid.UUID, actor *delegatedactor.Actor) {
 	f.calls = append(f.calls, name)
 	f.stores = append(f.stores, store)
 	f.actors = append(f.actors, actor)
 }
 
-func (f *fakeDelegatedModule) ListSellerProducts(_ context.Context, storeID int64, _ catalog.SellerFilter, _ *catalog.ListCursor, size int32) (catalog.ProductPage, error) {
+func (f *fakeDelegatedModule) ListSellerProducts(_ context.Context, storeID uuid.UUID, _ catalog.SellerFilter, _ *catalog.ListCursor, size int32) (catalog.ProductPage, error) {
 	f.rec("List", storeID, nil)
 	f.listSize = size
 	return f.page, f.err
 }
 
-func (f *fakeDelegatedModule) Product(_ context.Context, storeID int64, id uuid.UUID) (catalog.Product, error) {
+func (f *fakeDelegatedModule) Product(_ context.Context, storeID uuid.UUID, id uuid.UUID) (catalog.Product, error) {
 	f.rec("Product", storeID, nil)
 	if p, ok := f.products[id]; ok {
 		return p, f.err
@@ -191,25 +191,25 @@ func (f *fakeDelegatedModule) Product(_ context.Context, storeID int64, id uuid.
 	return f.product, f.err
 }
 
-func (f *fakeDelegatedModule) CreateProduct(_ context.Context, storeID int64, up media.Uploader, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeDelegatedModule) CreateProduct(_ context.Context, storeID uuid.UUID, up media.Uploader, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("Create", storeID, a)
 	f.uploaders, f.inputs = append(f.uploaders, up), append(f.inputs, in)
 	return f.product, f.err
 }
 
-func (f *fakeDelegatedModule) UpdateProduct(_ context.Context, storeID int64, up media.Uploader, _ uuid.UUID, version int64, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeDelegatedModule) UpdateProduct(_ context.Context, storeID uuid.UUID, up media.Uploader, _ uuid.UUID, version int64, in catalog.ProductInput, a *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("Update", storeID, a)
 	f.uploaders, f.versions, f.inputs = append(f.uploaders, up), append(f.versions, version), append(f.inputs, in)
 	return f.product, f.err
 }
 
-func (f *fakeDelegatedModule) SetProductStatus(_ context.Context, storeID int64, _ uuid.UUID, version int64, to catalog.ProductStatus, a *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeDelegatedModule) SetProductStatus(_ context.Context, storeID uuid.UUID, _ uuid.UUID, version int64, to catalog.ProductStatus, a *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("SetStatus", storeID, a)
 	f.versions, f.statuses = append(f.versions, version), append(f.statuses, to)
 	return f.product, f.err
 }
 
-func (f *fakeDelegatedModule) UnpublishProducts(_ context.Context, storeID int64, items []catalog.VersionedProduct, a *delegatedactor.Actor) ([]catalog.UnpublishedItem, error) {
+func (f *fakeDelegatedModule) UnpublishProducts(_ context.Context, storeID uuid.UUID, items []catalog.VersionedProduct, a *delegatedactor.Actor) ([]catalog.UnpublishedItem, error) {
 	f.rec("UnpublishMany", storeID, a)
 	f.batch = items
 	out := make([]catalog.UnpublishedItem, len(items))
@@ -219,28 +219,28 @@ func (f *fakeDelegatedModule) UnpublishProducts(_ context.Context, storeID int64
 	return out, f.err
 }
 
-func (f *fakeDelegatedModule) CountSellerProducts(_ context.Context, storeID int64, _ catalog.SellerFilter) (int32, error) {
+func (f *fakeDelegatedModule) CountSellerProducts(_ context.Context, storeID uuid.UUID, _ catalog.SellerFilter) (int32, error) {
 	f.rec("Count", storeID, nil)
 	return 3, f.err
 }
 
-func (f *fakeDelegatedModule) OwnSku(_ context.Context, storeID int64, id uuid.UUID) (catalog.SkuState, error) {
+func (f *fakeDelegatedModule) OwnSku(_ context.Context, storeID uuid.UUID, id uuid.UUID) (catalog.SkuState, error) {
 	f.rec("OwnSku", storeID, nil)
 	return catalog.SkuState{Sku: catalog.Sku{ID: id, Currency: "TWD"}}, f.err
 }
 
-func (f *fakeDelegatedModule) DeleteProduct(_ context.Context, storeID int64, _ uuid.UUID, version int64, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) DeleteProduct(_ context.Context, storeID uuid.UUID, _ uuid.UUID, version int64, a *delegatedactor.Actor) error {
 	f.rec("Delete", storeID, a)
 	f.versions = append(f.versions, version)
 	return f.err
 }
 
-func (f *fakeDelegatedModule) AdjustStock(_ context.Context, storeID int64, _ uuid.UUID, _ int32, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) AdjustStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _ int32, a *delegatedactor.Actor) error {
 	f.rec("AdjustStock", storeID, a)
 	return f.err
 }
 
-func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID int64, _ uuid.UUID, _, _ int32, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _, _ int32, a *delegatedactor.Actor) error {
 	f.rec("SetStock", storeID, a)
 	return f.err
 }
@@ -438,7 +438,7 @@ func TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor(t *testing.T) 
 	}
 	for i, s := range r.m.stores {
 		if s != sessionStore {
-			t.Errorf("模組的第 %d 次呼叫 %s 收到店家 %d，預期 session 的店家 %d", i, r.m.calls[i], s, sessionStore)
+			t.Errorf("模組的第 %d 次呼叫 %s 收到店家 %s，預期 session 的店家 %s", i, r.m.calls[i], s, sessionStore)
 		}
 	}
 	reads := []string{"List", "Product", "Count", "OwnSku"}

@@ -42,14 +42,14 @@ func insertRow(ctx context.Context, tx pgx.Tx, table string, row columns) error 
 
 func buyerMeasureRow(at time.Time) columns {
 	return columns{
-		"id": uuid.NewV7(), "account_id": idfixture.Account(1), "buyer_id": int64(1), "kind": "WARNING", "basis": "VIOLATION", "lead_finding_id": uuid.NewV7(),
+		"id": uuid.NewV7(), "account_id": idfixture.Account(1), "buyer_id": idfixture.Buyer(1), "kind": "WARNING", "basis": "VIOLATION", "lead_finding_id": uuid.NewV7(),
 		"statement": "x", "current_revision": 1, "created_by_admin_id": idfixture.Admin(1), "created_at": at, "updated_at": at, "starts_at": at,
 	}
 }
 
 func buyerViolationRow(at time.Time) columns {
 	return columns{
-		"id": uuid.NewV7(), "account_id": idfixture.Account(1), "buyer_id": int64(1), "category": "FRAUD", "severity": "MEDIUM",
+		"id": uuid.NewV7(), "account_id": idfixture.Account(1), "buyer_id": idfixture.Buyer(1), "category": "FRAUD", "severity": "MEDIUM",
 		"origin_measure_id": uuid.NewV7(), "created_by_admin_id": idfixture.Admin(1), "created_at": at, "updated_at": at,
 	}
 }
@@ -212,7 +212,7 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	if _, err := f.module.AccountMeasure(ctx, accountID, buyerMeasure); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("賣家讀不到同一個帳號的買家措施：%v", err)
 	}
-	if got, err := f.module.Measure(ctx, buyerMeasure); err != nil || got.BuyerID <= idfixture.Buyer(0) || got.StoreID != idfixture.Store(0) {
+	if got, err := f.module.Measure(ctx, buyerMeasure); err != nil || got.BuyerID.Compare(uuid.Nil()) <= 0 || got.StoreID != uuid.Nil() {
 		t.Errorf("後台讀到的買家措施 = %+v, %v", got, err)
 	}
 	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",

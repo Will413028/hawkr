@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
@@ -43,7 +45,7 @@ func TestRiverAcceptsInsertOpts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, args := range map[string]river.JobArgs{"erase": ErasePartyArgs{PartyKind: "BUYER", PartyID: 1}, "sweep": SweepArgs{}} {
+	for name, args := range map[string]river.JobArgs{"erase": ErasePartyArgs{PartyKind: "BUYER", PartyID: idfixture.Store(1)}, "sweep": SweepArgs{}} {
 		_, err := c.Insert(context.Background(), args, nil)
 		if err != nil && (strings.Contains(err.Error(), "UniqueOpts") || strings.Contains(err.Error(), "InsertOpts")) {
 			t.Fatalf("%s：River 拒絕排入選項：%v", name, err)
@@ -71,7 +73,7 @@ func TestEraseUniquenessKeysIncludeTheKind(t *testing.T) {
 	if !opts.UniqueOpts.ByArgs {
 		t.Fatal("唯一性要看參數")
 	}
-	if (ErasePartyArgs{PartyKind: "BUYER", PartyID: 7}) == (ErasePartyArgs{PartyKind: "STORE", PartyID: 7}) {
+	if (ErasePartyArgs{PartyKind: "BUYER", PartyID: idfixture.Store(7)}) == (ErasePartyArgs{PartyKind: "STORE", PartyID: idfixture.Store(7)}) {
 		t.Fatal("不同身分的參數相等")
 	}
 }

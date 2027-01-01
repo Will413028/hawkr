@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -26,29 +27,29 @@ func TestGoldenContentRendering(t *testing.T) {
 		zhTitle, zhBody, enTitle, enBody string
 		link, agg                        string
 	}{
-		{"comment_created", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":7,"actor":{"side":"BUYER","id":9}}`,
+		{"comment_created", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007","actor":{"side":"BUYER","id":"00000000-0000-7000-800b-000000000009"}}`,
 			"收到新留言", "有人在你的貼文下留言。", "New comment", "Someone commented on your post.", posts, ""},
-		{"comment_replied_buyer", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":7,"reply_to":{"side":"BUYER","id":9},"actor":{"side":"STORE","id":7}}`,
+		{"comment_replied_buyer", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007","reply_to":{"side":"BUYER","id":"00000000-0000-7000-800b-000000000009"},"actor":{"side":"STORE","id":"00000000-0000-7000-800c-000000000007"}}`,
 			"收到新回覆", "有人回覆了你的留言。", "New reply", "Someone replied to your comment.", posts, ""},
-		{"comment_replied_store", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":7,"reply_to":{"side":"STORE","id":7},"actor":{"side":"BUYER","id":9}}`,
+		{"comment_replied_store", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007","reply_to":{"side":"STORE","id":"00000000-0000-7000-800c-000000000007"},"actor":{"side":"BUYER","id":"00000000-0000-7000-800b-000000000009"}}`,
 			"收到新回覆", "有人回覆了貴店的留言。", "New reply", "Someone replied to your store's comment.", posts, ""},
-		{"comment_liked_buyer", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":7,"author":{"side":"BUYER","id":9},"actor":{"side":"STORE","id":7}}`,
+		{"comment_liked_buyer", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007","author":{"side":"BUYER","id":"00000000-0000-7000-800b-000000000009"},"actor":{"side":"STORE","id":"00000000-0000-7000-800c-000000000007"}}`,
 			"留言收到讚", "有人對你的留言按讚。", "Your comment got a like", "Someone liked your comment.", posts, "comment_liked_buyer:comment_like:" + contentObj},
-		{"comment_liked_store", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":7,"author":{"side":"STORE","id":7},"actor":{"side":"BUYER","id":9}}`,
+		{"comment_liked_store", `{"event_id":"` + contentEvent + `",` + at + `,"comment_id":"` + contentObj + `","post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007","author":{"side":"STORE","id":"00000000-0000-7000-800c-000000000007"},"actor":{"side":"BUYER","id":"00000000-0000-7000-800b-000000000009"}}`,
 			"留言收到讚", "有人對貴店的留言按讚。", "Your comment got a like", "Someone liked your store's comment.", posts, "comment_liked_store:comment_like:" + contentObj},
-		{"post_liked", `{"event_id":"` + contentEvent + `",` + at + `,"post_id":"` + contentPost + `","store_id":7,"buyer_id":9}`,
+		{"post_liked", `{"event_id":"` + contentEvent + `",` + at + `,"post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007","buyer_id":"00000000-0000-7000-800b-000000000009"}`,
 			"貼文收到讚", "有人對你的貼文按讚。", "Your post got a like", "Someone liked your post.", "/sellers/20260001/posts", "post_liked:post_like:" + contentPost},
-		{"store_followed", `{"event_id":"` + contentEvent + `",` + at + `,"store_id":7,"buyer_id":9}`,
-			"新的追蹤者", "有買家開始追蹤你的店家。", "New follower", "A buyer started following your store.", "", "store_followed:follow:7"},
-		{"review_created", `{"event_id":"` + contentEvent + `",` + at + `,"review_id":"` + contentObj + `","buyer_id":9,"store_id":7,"product_id":"` + contentObj + `"}`,
+		{"store_followed", `{"event_id":"` + contentEvent + `",` + at + `,"store_id":"00000000-0000-7000-800c-000000000007","buyer_id":"00000000-0000-7000-800b-000000000009"}`,
+			"新的追蹤者", "有買家開始追蹤你的店家。", "New follower", "A buyer started following your store.", "", "store_followed:follow:00000000-0000-7000-800c-000000000007"},
+		{"review_created", `{"event_id":"` + contentEvent + `",` + at + `,"review_id":"` + contentObj + `","buyer_id":"00000000-0000-7000-800b-000000000009","store_id":"00000000-0000-7000-800c-000000000007","product_id":"` + contentObj + `"}`,
 			"收到新評價", "有買家評價了你的商品。", "New review", "A buyer reviewed your product.", "", ""},
-		{"post_published_item", `{"post_id":"` + contentPost + `","store_id":7,"buyer_id":9}`,
+		{"post_published_item", `{"post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007","buyer_id":"00000000-0000-7000-800b-000000000009"}`,
 			"追蹤的店家發佈了新貼文", "你追蹤的店家剛發佈了一則貼文。", "A store you follow posted", "A store you follow just published a new post.", "/sellers/20260001/posts", ""},
-		{"chat_message_buyer", `{"event_id":"` + contentEvent + `",` + at + `,"conversation_id":"` + contentObj + `","buyer_id":9,"store_id":7}`,
-			"新訊息", "店家傳了一則訊息給你。", "New message", "A store sent you a message.", "/account/messages/7", ""},
-		{"chat_message_store", `{"event_id":"` + contentEvent + `",` + at + `,"conversation_id":"` + contentObj + `","buyer_id":9,"store_id":7}`,
-			"新訊息", "買家傳了一則訊息給你。", "New message", "A buyer sent you a message.", "/seller-center/messages/9", ""},
-		{"product_restocked", `{"event_id":"` + contentEvent + `",` + at + `,"buyer_id":9,"product_id":"` + contentObj + `","product_name":"Apple","image_key":"public/apple"}`,
+		{"chat_message_buyer", `{"event_id":"` + contentEvent + `",` + at + `,"conversation_id":"` + contentObj + `","buyer_id":"00000000-0000-7000-800b-000000000009","store_id":"00000000-0000-7000-800c-000000000007"}`,
+			"新訊息", "店家傳了一則訊息給你。", "New message", "A store sent you a message.", "/account/messages/00000000-0000-7000-800c-000000000007", ""},
+		{"chat_message_store", `{"event_id":"` + contentEvent + `",` + at + `,"conversation_id":"` + contentObj + `","buyer_id":"00000000-0000-7000-800b-000000000009","store_id":"00000000-0000-7000-800c-000000000007"}`,
+			"新訊息", "買家傳了一則訊息給你。", "New message", "A buyer sent you a message.", "/seller-center/messages/00000000-0000-7000-800b-000000000009", ""},
+		{"product_restocked", `{"event_id":"` + contentEvent + `",` + at + `,"buyer_id":"00000000-0000-7000-800b-000000000009","product_id":"` + contentObj + `","product_name":"Apple","image_key":"public/apple"}`,
 			"商品補貨通知", "你關注的「Apple」已補貨。", "Back in stock", "\"Apple\", which you were watching, is back in stock.", "/products/" + contentObj, ""},
 	}
 	ld := Loaded{StoreCode: 20260001}
@@ -90,8 +91,8 @@ func TestStoreCodeLinkIsEmptyWhenTheStoreDoesNotResolve(t *testing.T) {
 
 func TestContentLoadResolvesStoreCodesInOneCall(t *testing.T) {
 	e, _ := Lookup("comment_created")
-	src := &announcementSource{codes: map[int64]int64{7: 20260001}}
-	mk := func(store int64) json.RawMessage {
+	src := &announcementSource{codes: map[uuid.UUID]int64{idfixture.Store(7): 20260001}}
+	mk := func(store uuid.UUID) json.RawMessage {
 		raw, _ := json.Marshal(CommentCreatedParams{StoreID: store, Actor: exampleBuyerParty})
 		return raw
 	}
@@ -142,21 +143,21 @@ func TestDeepLinkGetsTheLocalePrefixCentrally(t *testing.T) {
 
 func TestContentLoadDropsInvalidStoreIDsBeforeTheLookup(t *testing.T) {
 	e, _ := Lookup("comment_created")
-	src := &announcementSource{codes: map[int64]int64{7: 20260001}}
-	mk := func(store int64) json.RawMessage {
+	src := &announcementSource{codes: map[uuid.UUID]int64{idfixture.Store(7): 20260001}}
+	mk := func(store uuid.UUID) json.RawMessage {
 		raw, _ := json.Marshal(CommentCreatedParams{StoreID: store, Actor: exampleBuyerParty})
 		return raw
 	}
-	ld, _, err := e.Load(context.Background(), src, []json.RawMessage{mk(idfixture.Store(0)), mk(idfixture.Store(7)), mk(-3)})
+	ld, _, err := e.Load(context.Background(), src, []json.RawMessage{mk(uuid.Nil()), mk(idfixture.Store(7))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range src.asked {
-		if id <= 0 {
-			t.Errorf("StoreCodes 收到不合法的店家號碼 %d", id)
+		if id == uuid.Nil() {
+			t.Errorf("StoreCodes 收到不合法的店家號碼 %s", id)
 		}
 	}
-	if ld[0].StoreCode != 0 || ld[1].StoreCode != 20260001 || ld[2].StoreCode != 0 {
+	if ld[0].StoreCode != 0 || ld[1].StoreCode != 20260001 {
 		t.Errorf("store_code = %+v", ld)
 	}
 }
@@ -176,7 +177,7 @@ func TestProductRestockedCarriesThePushImageKey(t *testing.T) {
 func TestPostPublishedIdempotencyKeyIgnoresTheEventID(t *testing.T) {
 	e, _ := Lookup("post_published")
 	key := func(event string) string {
-		k, err := e.IdempotencyKey([]byte(`{"event_id":"` + event + `","occurred_at":"2026-11-23T04:30:00Z","post_id":"` + contentPost + `","store_id":7}`))
+		k, err := e.IdempotencyKey([]byte(`{"event_id":"` + event + `","occurred_at":"2026-11-23T04:30:00Z","post_id":"` + contentPost + `","store_id":"00000000-0000-7000-800c-000000000007"}`))
 		if err != nil {
 			t.Fatal(err)
 		}

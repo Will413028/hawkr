@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -30,7 +31,7 @@ func TestAnOrderPlacedWhileTheAccountIsBeingDeletedIsNeverOrphaned(t *testing.T)
 						if err := f.buyer.LockActive(ctx, buyerID); err != nil {
 							return err
 						}
-					} else if err := f.seller.LockOpen(ctx, []int64{store.StoreID}); apperr.KindOf(err) != apperr.KindFailedPrecondition && err != nil {
+					} else if err := f.seller.LockOpen(ctx, []uuid.UUID{store.StoreID}); apperr.KindOf(err) != apperr.KindFailedPrecondition && err != nil {
 						return err
 					}
 					close(held)

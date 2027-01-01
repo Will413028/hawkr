@@ -68,7 +68,7 @@ func (m *Module) preflight(ctx context.Context, q *store.Queries, in model.Deleg
 	}
 	if st.StoreFound {
 		res.Target = model.DelegationTarget{StoreID: st.Store.StoreID, SellerAccountID: st.Store.SellerAccountID, StoreName: st.Store.Name}
-		if res.Target.StoreID == 0 {
+		if res.Target.StoreID == uuid.Nil() {
 			res.Target.StoreID = in.StoreID
 		}
 		res.TargetKnown = true
@@ -190,7 +190,7 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 
 func validateStart(in model.StartDelegationInput) error {
 	switch {
-	case in.StoreID <= 0:
+	case in.StoreID == uuid.Nil():
 		return model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	case in.Reason.Label() == "":
 		return model.DenyDeveloper(model.DenialInvalidCommand, "reasonCode is not an allowed value")
@@ -229,7 +229,7 @@ func (m *Module) roleAllowed(ctx context.Context, adminID uuid.UUID, granted []m
 	return out, nil
 }
 
-func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID uuid.UUID, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
+func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID uuid.UUID, storeID uuid.UUID, held []model.Capability, now time.Time) ([]model.Capability, error) {
 	auth, err := q.GetDelegationAuthorizationOfStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []model.Capability{}, nil
@@ -307,7 +307,7 @@ func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID uuid.UUID) e
 	return nil
 }
 
-func (m *Module) EndDelegationsOfStore(ctx context.Context, storeID int64) error {
+func (m *Module) EndDelegationsOfStore(ctx context.Context, storeID uuid.UUID) error {
 	ids, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.StoreUnavailable, StoreID: &storeID})
 	if err != nil {
 		return fmt.Errorf("delegation：結束店家進行中的代行：%w", err)

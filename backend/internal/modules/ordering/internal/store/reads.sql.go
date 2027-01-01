@@ -24,7 +24,7 @@ type CountBuyerOrderStatusesRow struct {
 	Total  int64
 }
 
-func (q *Queries) CountBuyerOrderStatuses(ctx context.Context, buyerID int64) ([]CountBuyerOrderStatusesRow, error) {
+func (q *Queries) CountBuyerOrderStatuses(ctx context.Context, buyerID uuid.UUID) ([]CountBuyerOrderStatusesRow, error) {
 	rows, err := q.db.Query(ctx, countBuyerOrderStatuses, buyerID)
 	if err != nil {
 		return nil, err
@@ -68,7 +68,7 @@ type CountSellerOrderStatusesRow struct {
 	Aftersales      int64
 }
 
-func (q *Queries) CountSellerOrderStatuses(ctx context.Context, storeID int64) (CountSellerOrderStatusesRow, error) {
+func (q *Queries) CountSellerOrderStatuses(ctx context.Context, storeID uuid.UUID) (CountSellerOrderStatusesRow, error) {
 	row := q.db.QueryRow(ctx, countSellerOrderStatuses, storeID)
 	var i CountSellerOrderStatusesRow
 	err := row.Scan(
@@ -89,8 +89,8 @@ SELECT COUNT(*)::int AS total FROM ordering.orders o
 `
 
 type CountUnsettledOrdersParams struct {
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) CountUnsettledOrders(ctx context.Context, arg CountUnsettledOrdersParams) (int32, error) {
@@ -112,8 +112,8 @@ WHERE e.id = $1
 type GetAfterSaleEvidenceOwnerRow struct {
 	AssetID uuid.UUID
 	OrderID uuid.UUID
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) GetAfterSaleEvidenceOwner(ctx context.Context, id uuid.UUID) (GetAfterSaleEvidenceOwnerRow, error) {
@@ -138,8 +138,8 @@ WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = $1
 type GetAfterSaleOrderRow struct {
 	OrderNo string
 	OrderID uuid.UUID
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) GetAfterSaleOrder(ctx context.Context, id uuid.UUID) (GetAfterSaleOrderRow, error) {
@@ -221,7 +221,7 @@ WHERE o.order_no = $1 AND o.buyer_id = $2
 
 type GetBuyerOrderParams struct {
 	OrderNo string
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type GetBuyerOrderRow struct {
@@ -311,8 +311,8 @@ WHERE o.order_no = $1
 type GetOrderForReviewRow struct {
 	ID            uuid.UUID
 	OrderNo       string
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	Status        string
 	Currency      string
 	CompletedAt   *time.Time
@@ -343,7 +343,7 @@ WHERE o.order_no = $1 AND o.store_id = $2
 
 type GetStoreOrderParams struct {
 	OrderNo string
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type GetStoreOrderRow struct {
@@ -413,7 +413,7 @@ WHERE o.store_id = $1
 `
 
 type GetStorePeriodOrderStatsParams struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	WindowStart time.Time
 	WindowEnd   time.Time
 }
@@ -443,8 +443,8 @@ SELECT EXISTS (
 `
 
 type HasOrderInProgressBetweenParams struct {
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) HasOrderInProgressBetween(ctx context.Context, arg HasOrderInProgressBetweenParams) (bool, error) {
@@ -464,8 +464,8 @@ SELECT EXISTS (
 `
 
 type HasPaidOrderBetweenParams struct {
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) HasPaidOrderBetween(ctx context.Context, arg HasPaidOrderBetweenParams) (bool, error) {
@@ -486,7 +486,7 @@ LIMIT $5::int
 `
 
 type ListBuyerAfterSalePageParams struct {
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	OpenOnly       bool
 	AfterCreatedAt time.Time
 	AfterID        uuid.UUID
@@ -536,12 +536,12 @@ ORDER BY MAX(o.placed_at) DESC, o.store_id DESC
 `
 
 type ListBuyerMerchantSummariesRow struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	Spent    int64
 	Refunded int64
 }
 
-func (q *Queries) ListBuyerMerchantSummaries(ctx context.Context, buyerID int64) ([]ListBuyerMerchantSummariesRow, error) {
+func (q *Queries) ListBuyerMerchantSummaries(ctx context.Context, buyerID uuid.UUID) ([]ListBuyerMerchantSummariesRow, error) {
 	rows, err := q.db.Query(ctx, listBuyerMerchantSummaries, buyerID)
 	if err != nil {
 		return nil, err
@@ -576,7 +576,7 @@ LIMIT $7::int
 `
 
 type ListBuyerOrderPageParams struct {
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	Statuses       []string
 	PlacedFrom     time.Time
 	KeywordPattern string
@@ -672,8 +672,8 @@ LIMIT $5::int
 `
 
 type ListBuyerStoreSpendingOrdersParams struct {
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	AfterPlacedAt time.Time
 	AfterID       uuid.UUID
 	PageLimit     int32
@@ -727,15 +727,15 @@ WHERE buyer_id = $1 AND has_spending
 ORDER BY store_id
 `
 
-func (q *Queries) ListBuyerStoresWithSpending(ctx context.Context, buyerID int64) ([]int64, error) {
+func (q *Queries) ListBuyerStoresWithSpending(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listBuyerStoresWithSpending, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -1209,7 +1209,7 @@ LIMIT $5::int
 `
 
 type ListStoreAfterSalePageParams struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	OpenOnly       bool
 	AfterCreatedAt time.Time
 	AfterID        uuid.UUID
@@ -1253,7 +1253,7 @@ SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.
 FROM ordering.orders o
 WHERE o.store_id = $1
   AND (cardinality($2::text[]) = 0 OR o.status = ANY ($2::text[]))
-  AND ($3::bigint = 0 OR o.buyer_id = $3::bigint)
+  AND ($3::uuid IS NULL OR o.buyer_id = $3::uuid)
   AND o.placed_at >= $4::timestamptz
   AND o.placed_at < $5::timestamptz
   AND ($6::text = ''
@@ -1266,9 +1266,9 @@ LIMIT $10::int
 `
 
 type ListStoreOrderPageParams struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	Statuses       []string
-	BuyerID        int64
+	BuyerID        *uuid.UUID
 	PlacedFrom     time.Time
 	PlacedTo       time.Time
 	KeywordPattern string
@@ -1372,7 +1372,7 @@ ORDER BY o.store_id ASC
 `
 
 type ListStoreOrderStatsRow struct {
-	StoreID               int64
+	StoreID               uuid.UUID
 	DistinctBuyers        int64
 	QualifyingOrders      int64
 	SellerCancelledOrders int64
@@ -1412,8 +1412,8 @@ WHERE o.buyer_id = $1 AND o.store_id = $2 AND o.order_no = $3
 `
 
 type ReportableOrderParams struct {
-	BuyerID   int64
-	StoreID   int64
+	BuyerID   uuid.UUID
+	StoreID   uuid.UUID
 	OrderNo   string
 	ProductID *uuid.UUID
 }
@@ -1434,8 +1434,8 @@ const searchOrderPage = `-- name: SearchOrderPage :many
 SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.transfer_accepted_at, o.buyer_deleted_at, o.personal_data_cleared_at, o.recipient_hidden_at
 FROM ordering.orders o
 WHERE ($1::text = '' OR o.order_no = $1::text)
-  AND ($2::bigint = 0 OR o.buyer_id = $2::bigint)
-  AND ($3::bigint = 0 OR o.store_id = $3::bigint)
+  AND ($2::uuid IS NULL OR o.buyer_id = $2::uuid)
+  AND ($3::uuid IS NULL OR o.store_id = $3::uuid)
   AND (cardinality($4::text[]) = 0 OR o.status = ANY ($4::text[]))
   AND (o.placed_at, o.id) < ($5::timestamptz, $6::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
@@ -1444,8 +1444,8 @@ LIMIT $7::int
 
 type SearchOrderPageParams struct {
 	OrderNo       string
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       *uuid.UUID
+	StoreID       *uuid.UUID
 	Statuses      []string
 	AfterPlacedAt time.Time
 	AfterID       uuid.UUID

@@ -58,18 +58,18 @@ func TestClearingWaitsForASubjectHoldBeingPlaced(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, registrySteps())
 	reg := newRegistry(d)
-	var stores map[int64]bool
+	var stores map[uuid.UUID]bool
 	waited := testdb.WaitsBehind(t, d, func(ctx context.Context) error {
 		return reg.PlaceSubject(ctx, preservation.Store(idfixture.Store(1)), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
 	}, func(ctx context.Context) error {
 		return d.InTx(ctx, func(ctx context.Context) error {
 			var err error
-			stores, _, err = reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, nil)
+			stores, _, err = reg.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1)}, nil)
 			return err
 		})
 	})
-	if !waited || !stores[1] {
-		t.Fatalf("清除要等正在登記的保留並看到它：waited=%v held=%v", waited, stores[1])
+	if !waited || !stores[idfixture.Store(1)] {
+		t.Fatalf("清除要等正在登記的保留並看到它：waited=%v held=%v", waited, stores[idfixture.Store(1)])
 	}
 }
 
@@ -105,7 +105,7 @@ func TestRegisteringAHoldWaitsForAClearingInProgress(t *testing.T) {
 			reg := newRegistry(d)
 			register := registrations(reg, expiredSnapshotHold(t, d, reg))[name]
 			waited := testdb.WaitsBehind(t, d, func(ctx context.Context) error {
-				_, _, err := reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, nil)
+				_, _, err := reg.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1)}, nil)
 				return err
 			}, func(ctx context.Context) error { return d.InTx(ctx, register) })
 			if !waited {
@@ -120,7 +120,7 @@ func TestTwoClearingsDoNotWaitForEachOther(t *testing.T) {
 	d := pg.NewDB(t, registrySteps())
 	reg := newRegistry(d)
 	read := func(ctx context.Context) error {
-		_, _, err := reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, []uuid.UUID{idfixture.Account(1)})
+		_, _, err := reg.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1)}, []uuid.UUID{idfixture.Account(1)})
 		return err
 	}
 	if testdb.WaitsBehind(t, d, read, func(ctx context.Context) error { return d.InTx(ctx, read) }) {
@@ -191,7 +191,7 @@ func TestADeadlockBetweenClearingAndRegistrationIsRetried(t *testing.T) {
 			if err := wait(ctx, rowLocked); err != nil {
 				return err
 			}
-			if _, _, err := reg.HeldPartiesForClearing(ctx, []int64{idfixture.Store(1)}, nil); err != nil {
+			if _, _, err := reg.HeldPartiesForClearing(ctx, []uuid.UUID{idfixture.Store(1)}, nil); err != nil {
 				return err
 			}
 			sharedOnce.Do(func() { close(registryShared) })

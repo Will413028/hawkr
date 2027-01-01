@@ -16,12 +16,12 @@ const deleteExpiredAccountIdentityHashes = `-- name: DeleteExpiredAccountIdentit
 DELETE FROM seller.account_identity_hashes a
 USING seller.store_closures c
 WHERE c.store_id = a.source_store_id AND c.reopened_at IS NULL
-  AND a.source_store_id = ANY($1::bigint[])
+  AND a.source_store_id = ANY($1::uuid[])
   AND $2::timestamptz > c.closed_at + make_interval(hours => $3::int)
 `
 
 type DeleteExpiredAccountIdentityHashesParams struct {
-	StoreIds []int64
+	StoreIds []uuid.UUID
 	Now      time.Time
 	Hours    int32
 }
@@ -44,7 +44,7 @@ WHERE EXISTS (
     WHERE a.source_store_id = s.store_id
       AND $1::timestamptz > c.closed_at + make_interval(hours => $2::int)
   )
-  AND ($3::bigint IS NULL OR s.store_id > $3::bigint)
+  AND ($3::uuid IS NULL OR s.store_id > $3::uuid)
 ORDER BY s.store_id
 LIMIT $4
 FOR UPDATE OF s SKIP LOCKED
@@ -53,12 +53,12 @@ FOR UPDATE OF s SKIP LOCKED
 type ExpiredIdentityHashStoresParams struct {
 	Now          time.Time
 	Hours        int32
-	AfterStoreID *int64
+	AfterStoreID *uuid.UUID
 	BatchLimit   int32
 }
 
 type ExpiredIdentityHashStoresRow struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -102,13 +102,13 @@ SET website_url = NULL,
     company_phone = NULL,
     pii_purged_at = $1
 FROM seller.stores s
-WHERE a.store_id = ANY($2::bigint[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL
+WHERE a.store_id = ANY($2::uuid[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL
 RETURNING a.application_id
 `
 
 type PurgeKYCApplicationsParams struct {
 	Now      *time.Time
-	StoreIds []int64
+	StoreIds []uuid.UUID
 }
 
 func (q *Queries) PurgeKYCApplications(ctx context.Context, arg PurgeKYCApplicationsParams) ([]uuid.UUID, error) {
@@ -177,17 +177,17 @@ SET store_name = NULL,
     address_line2 = NULL,
     pii_purged_at = $1,
     updated_at = $1
-WHERE store_id = ANY($2::bigint[]) AND retired_at IS NOT NULL AND pii_purged_at IS NULL
+WHERE store_id = ANY($2::uuid[]) AND retired_at IS NOT NULL AND pii_purged_at IS NULL
 RETURNING store_id, store_code
 `
 
 type PurgeStoresParams struct {
 	Now      *time.Time
-	StoreIds []int64
+	StoreIds []uuid.UUID
 }
 
 type PurgeStoresRow struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	StoreCode int64
 }
 
@@ -217,8 +217,8 @@ FROM seller.stores s
 JOIN seller.store_closures c ON c.store_id = s.store_id AND c.reopened_at IS NULL
 WHERE s.status = 'CLOSED'
   AND CASE WHEN $1::boolean THEN s.retired_at IS NOT NULL AND s.pii_purged_at IS NULL ELSE s.retired_at IS NULL END
-  AND ($2::bigint[] IS NULL OR s.store_id = ANY($2::bigint[]))
-  AND ($3::bigint IS NULL OR s.store_id > $3::bigint)
+  AND ($2::uuid[] IS NULL OR s.store_id = ANY($2::uuid[]))
+  AND ($3::uuid IS NULL OR s.store_id > $3::uuid)
   AND $4::timestamptz > c.closed_at + make_interval(hours => $5::int)
 ORDER BY s.store_id
 LIMIT $6
@@ -227,15 +227,15 @@ FOR UPDATE OF s SKIP LOCKED
 
 type RetireDueStoresParams struct {
 	SecondStage  bool
-	StoreIds     []int64
-	AfterStoreID *int64
+	StoreIds     []uuid.UUID
+	AfterStoreID *uuid.UUID
 	Now          time.Time
 	Hours        int32
 	BatchLimit   int32
 }
 
 type RetireDueStoresRow struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	StoreCode    int64
 	AccountID    uuid.UUID
 	LogoAssetID  *uuid.UUID
@@ -286,24 +286,24 @@ SET description = NULL,
     cover_asset_id = NULL,
     retired_at = $1,
     updated_at = $1
-WHERE store_id = ANY($2::bigint[]) AND status = 'CLOSED' AND retired_at IS NULL
+WHERE store_id = ANY($2::uuid[]) AND status = 'CLOSED' AND retired_at IS NULL
 RETURNING store_id
 `
 
 type RetireStoresParams struct {
 	Now      *time.Time
-	StoreIds []int64
+	StoreIds []uuid.UUID
 }
 
-func (q *Queries) RetireStores(ctx context.Context, arg RetireStoresParams) ([]int64, error) {
+func (q *Queries) RetireStores(ctx context.Context, arg RetireStoresParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, retireStores, arg.Now, arg.StoreIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

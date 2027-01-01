@@ -121,7 +121,7 @@ func TestSellerCreateCampaignRejectsBadMoneyWithoutCallingTheModule(t *testing.T
 
 func TestListMyVouchersCheckoutReadsTheOrderCurrency(t *testing.T) {
 	r := newRig(t)
-	co := oneStore("11", twd(300))
+	co := oneStore(idfixture.Store(11).String(), twd(300))
 	if _, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestListMyVouchersCheckoutReadsTheOrderCurrency(t *testing.T) {
 		"小數位過細": {CurrencyCode: "TWD", Units: 3, Nanos: 1},
 	} {
 		r := newRig(t)
-		_, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: oneStore("11", amount)}))
+		_, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: oneStore(idfixture.Store(11).String(), amount)}))
 		_, fields := reasonAndFields(err)
 		if codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"checkout.stores[0].order_amount"}) || len(r.module.calls) != 0 {
 			t.Errorf("%s：code=%v fields=%v calls=%v", name, codeOf(err), fields, r.module.calls)
@@ -149,7 +149,7 @@ func TestListMyVouchersPageTokenIsBoundToTheOrderCurrency(t *testing.T) {
 		Vouchers: []coupon.VoucherView{{Voucher: coupon.Voucher{ID: voucherA, Status: coupon.VoucherAvailable, CreatedAt: now}, Campaign: campaign(), EstimatedDiscount: 50}},
 		Next:     &coupon.Cursor{At: now, ID: voucherA},
 	}
-	co := oneStore("11", twd(300))
+	co := oneStore(idfixture.Store(11).String(), twd(300))
 	res, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co}))
 	if err != nil || res.Msg.GetNextPageToken() == "" {
 		t.Fatalf("err=%v token=%q", err, res.Msg.GetNextPageToken())

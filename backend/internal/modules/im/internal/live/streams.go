@@ -14,7 +14,7 @@ import (
 )
 
 type Streams interface {
-	Open(ctx context.Context, kind model.PartyKind, partyID int64, id uuid.UUID, max int, ttl time.Duration) error
+	Open(ctx context.Context, kind model.PartyKind, partyID uuid.UUID, id uuid.UUID, max int, ttl time.Duration) error
 
 	Extend(ctx context.Context, streams []Stream, ttl time.Duration) error
 
@@ -26,12 +26,12 @@ type Streams interface {
 type Stream struct {
 	ID      uuid.UUID
 	Kind    model.PartyKind
-	PartyID int64
+	PartyID uuid.UUID
 }
 
 type DBStreams struct{ DB *db.DB }
 
-func (d DBStreams) Open(ctx context.Context, kind model.PartyKind, partyID int64, id uuid.UUID, max int, ttl time.Duration) error {
+func (d DBStreams) Open(ctx context.Context, kind model.PartyKind, partyID uuid.UUID, id uuid.UUID, max int, ttl time.Duration) error {
 	return d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(d.DB.Conn(ctx))
 		if err := q.LockPartyStreams(ctx, store.LockPartyStreamsParams{Kind: string(kind), PartyID: partyID}); err != nil {

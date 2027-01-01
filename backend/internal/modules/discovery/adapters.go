@@ -43,20 +43,20 @@ func (o discoveryOrders) StoreOrderStats(ctx context.Context, days int) ([]Order
 }
 
 type storeRatings interface {
-	StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]review.StoreRating, error)
+	StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]review.StoreRating, error)
 }
 
 type discoveryReviews struct{ client storeRatings }
 
-func (r discoveryReviews) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]RatingStats, error) {
+func (r discoveryReviews) StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
 	if len(storeIDs) == 0 {
-		return map[int64]RatingStats{}, nil
+		return map[uuid.UUID]RatingStats{}, nil
 	}
 	stats, err := r.client.StoreRatingStats(ctx, storeIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]RatingStats, len(stats))
+	out := make(map[uuid.UUID]RatingStats, len(stats))
 	for id, s := range stats {
 		out[id] = RatingStats(s)
 	}

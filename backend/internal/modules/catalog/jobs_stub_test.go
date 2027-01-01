@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -13,7 +14,7 @@ import (
 
 type recordedJobs struct {
 	mu     sync.Mutex
-	purges []int64
+	purges []uuid.UUID
 }
 
 func (r *recordedJobs) Enqueue(ctx context.Context, args river.JobArgs, _ *river.InsertOpts) error {

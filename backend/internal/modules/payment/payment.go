@@ -214,19 +214,19 @@ func RequirementCollectionValues() []RequirementCollection {
 
 func (m *Module) Configured() bool { return m.accounts.Configured() }
 
-func (m *Module) RequestAccount(ctx context.Context, storeID int64, ownerAccountID uuid.UUID, now time.Time) error {
+func (m *Module) RequestAccount(ctx context.Context, storeID uuid.UUID, ownerAccountID uuid.UUID, now time.Time) error {
 	return m.accounts.RequestAccount(ctx, storeID, ownerAccountID, now)
 }
 
-func (m *Module) Account(ctx context.Context, storeID int64) (Account, error) {
+func (m *Module) Account(ctx context.Context, storeID uuid.UUID) (Account, error) {
 	return m.accounts.Account(ctx, storeID)
 }
 
-func (m *Module) CreateOnboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []EmbeddedRuntime) (OnboardingSession, error) {
+func (m *Module) CreateOnboardingSession(ctx context.Context, storeID uuid.UUID, returnURL, refreshURL string, runtimes []EmbeddedRuntime) (OnboardingSession, error) {
 	return m.accounts.CreateOnboardingSession(ctx, storeID, returnURL, refreshURL, runtimes)
 }
 
-func (m *Module) CreatePayoutViewSession(ctx context.Context, storeID int64, runtimes []EmbeddedRuntime) (StripeEmbeddedSession, error) {
+func (m *Module) CreatePayoutViewSession(ctx context.Context, storeID uuid.UUID, runtimes []EmbeddedRuntime) (StripeEmbeddedSession, error) {
 	return m.accounts.CreatePayoutViewSession(ctx, storeID, runtimes)
 }
 
@@ -234,37 +234,37 @@ func (m *Module) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []
 	return m.charges.EarningsMismatchAmounts(ctx, paymentOrderIDs)
 }
 
-func (m *Module) StoreBalances(ctx context.Context, storeID int64) (StoreBalances, error) {
+func (m *Module) StoreBalances(ctx context.Context, storeID uuid.UUID) (StoreBalances, error) {
 	return m.charges.StoreBalances(ctx, storeID)
 }
 
-func (m *Module) EarningsSummary(ctx context.Context, storeID int64, month EarningsMonth) ([]CurrencySummary, error) {
+func (m *Module) EarningsSummary(ctx context.Context, storeID uuid.UUID, month EarningsMonth) ([]CurrencySummary, error) {
 	return m.charges.EarningsSummary(ctx, storeID, month)
 }
 
-func (m *Module) EarningsEntries(ctx context.Context, storeID int64, pageSize int32, after *TimeCursor) (EarningsEntryPage, error) {
+func (m *Module) EarningsEntries(ctx context.Context, storeID uuid.UUID, pageSize int32, after *TimeCursor) (EarningsEntryPage, error) {
 	return m.charges.EarningsEntries(ctx, storeID, pageSize, after)
 }
 
-func (m *Module) PayoutTransfers(ctx context.Context, storeID int64, pageSize int32, after *TimeCursor) (PayoutTransferPage, error) {
+func (m *Module) PayoutTransfers(ctx context.Context, storeID uuid.UUID, pageSize int32, after *TimeCursor) (PayoutTransferPage, error) {
 	return m.charges.PayoutTransfers(ctx, storeID, pageSize, after)
 }
 
-func (m *Module) RefreshAccount(ctx context.Context, storeID int64) (Account, error) {
+func (m *Module) RefreshAccount(ctx context.Context, storeID uuid.UUID) (Account, error) {
 	return m.accounts.Refresh(ctx, storeID)
 }
 
 type AdminActor = adminaudit.Actor
 
-func (m *Module) RetryAccountCreate(ctx context.Context, actor AdminActor, storeID int64, acknowledgeNoProviderAccount bool) (Account, error) {
+func (m *Module) RetryAccountCreate(ctx context.Context, actor AdminActor, storeID uuid.UUID, acknowledgeNoProviderAccount bool) (Account, error) {
 	return m.accounts.RetryCreate(ctx, actor, storeID, acknowledgeNoProviderAccount)
 }
 
-func (m *Module) RetryAccountPurge(ctx context.Context, actor AdminActor, storeID int64) (Account, error) {
+func (m *Module) RetryAccountPurge(ctx context.Context, actor AdminActor, storeID uuid.UUID) (Account, error) {
 	return m.accounts.RetryPurge(ctx, actor, storeID)
 }
 
-func (m *Module) DeleteAccountMapping(ctx context.Context, actor AdminActor, storeID int64) error {
+func (m *Module) DeleteAccountMapping(ctx context.Context, actor AdminActor, storeID uuid.UUID) error {
 	return m.accounts.DeleteMapping(ctx, actor, storeID)
 }
 
@@ -272,19 +272,19 @@ func (m *Module) ReceiveEvent(ctx context.Context, header http.Header, body []by
 	return m.accounts.ReceiveEvent(ctx, header, body)
 }
 
-func (m *Module) ForgetOwners(ctx context.Context, storeIDs []int64) error {
+func (m *Module) ForgetOwners(ctx context.Context, storeIDs []uuid.UUID) error {
 	return m.accounts.ForgetOwners(ctx, storeIDs)
 }
 
-func (m *Module) EnsureAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+func (m *Module) EnsureAccount(ctx context.Context, storeID uuid.UUID, finalAttempt bool) error {
 	return m.accounts.Ensure(ctx, storeID, finalAttempt)
 }
 
-func (m *Module) SyncAccount(ctx context.Context, storeID int64) (again bool, err error) {
+func (m *Module) SyncAccount(ctx context.Context, storeID uuid.UUID) (again bool, err error) {
 	return m.accounts.Sync(ctx, storeID)
 }
 
-func (m *Module) SyncAccountUnlessFresh(ctx context.Context, storeID int64) error {
+func (m *Module) SyncAccountUnlessFresh(ctx context.Context, storeID uuid.UUID) error {
 	return m.accounts.SyncUnlessFresh(ctx, storeID)
 }
 
@@ -292,15 +292,15 @@ func (m *Module) SweepAccounts(ctx context.Context) (synced, ensured int, err er
 	return m.accounts.Sweep(ctx)
 }
 
-func (m *Module) ResolveUnresolvedAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+func (m *Module) ResolveUnresolvedAccount(ctx context.Context, storeID uuid.UUID, finalAttempt bool) error {
 	return m.accounts.Resolve(ctx, storeID, finalAttempt)
 }
 
-func (m *Module) ReplayUnresolvedAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+func (m *Module) ReplayUnresolvedAccount(ctx context.Context, storeID uuid.UUID, finalAttempt bool) error {
 	return m.accounts.Replay(ctx, storeID, finalAttempt)
 }
 
-func (m *Module) PurgeAccount(ctx context.Context, storeID int64, finalAttempt bool) error {
+func (m *Module) PurgeAccount(ctx context.Context, storeID uuid.UUID, finalAttempt bool) error {
 	return m.accounts.Purge(ctx, storeID, finalAttempt)
 }
 
@@ -484,11 +484,11 @@ const PaymentIdempotencyRetention = charge.IdempotencyRetention
 
 func (m *Module) ChargeConfigured() bool { return m.charges.Configured() }
 
-func (m *Module) CreatePayment(ctx context.Context, buyerID int64, orders []PaymentOrder) (Payment, error) {
+func (m *Module) CreatePayment(ctx context.Context, buyerID uuid.UUID, orders []PaymentOrder) (Payment, error) {
 	return m.charges.CreatePayment(ctx, buyerID, orders)
 }
 
-func (m *Module) GetPayment(ctx context.Context, buyerID int64, orderNo string) (Payment, error) {
+func (m *Module) GetPayment(ctx context.Context, buyerID uuid.UUID, orderNo string) (Payment, error) {
 	return m.charges.GetPayment(ctx, buyerID, orderNo)
 }
 
@@ -544,7 +544,7 @@ func (m *Module) RetryOrderSettlement(ctx context.Context, actor AdminActor, pay
 	return m.charges.RetryOrderSettlement(ctx, actor, paymentOrderID, note)
 }
 
-func (m *Module) OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error) {
+func (m *Module) OrdersWaitingForAccount(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	return m.charges.OrdersWaitingForAccount(ctx, storeID)
 }
 
@@ -743,19 +743,19 @@ func (m *Module) RecordExternalPayout(ctx context.Context, actor AdminActor, pay
 	return m.charges.RecordExternalPayout(ctx, actor, paymentOrderID, in)
 }
 
-func (m *Module) StoreClosed(ctx context.Context, storeID int64, closedAt time.Time) error {
+func (m *Module) StoreClosed(ctx context.Context, storeID uuid.UUID, closedAt time.Time) error {
 	return m.accounts.StoreClosed(ctx, storeID, closedAt)
 }
 
-func (m *Module) StoreReopened(ctx context.Context, storeID int64) error {
+func (m *Module) StoreReopened(ctx context.Context, storeID uuid.UUID) error {
 	return m.accounts.StoreReopened(ctx, storeID)
 }
 
-func (m *Module) LockStoreClosures(ctx context.Context, storeIDs []int64) error {
+func (m *Module) LockStoreClosures(ctx context.Context, storeIDs []uuid.UUID) error {
 	return m.accounts.LockStoreClosures(ctx, storeIDs)
 }
 
-func (m *Module) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error) {
+func (m *Module) HasUnsettledPayouts(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	return m.accounts.HasUnsettledPayouts(ctx, storeID)
 }
 
@@ -786,7 +786,7 @@ type (
 	PayoutTransferKind = model.PayoutTransferKind
 )
 
-func (m *Module) OrderEarnings(ctx context.Context, storeID int64, orderNo string) (OrderEarnings, error) {
+func (m *Module) OrderEarnings(ctx context.Context, storeID uuid.UUID, orderNo string) (OrderEarnings, error) {
 	return m.charges.OrderEarnings(ctx, storeID, orderNo)
 }
 

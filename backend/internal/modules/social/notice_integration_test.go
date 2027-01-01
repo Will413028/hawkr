@@ -18,7 +18,7 @@ import (
 type noticeWorld struct {
 	*fixture
 	t       *testing.T
-	storeID int64
+	storeID uuid.UUID
 
 	noticeMu sync.Mutex
 	notices  []social.PostVisible

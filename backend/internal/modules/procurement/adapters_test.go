@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 )
 
@@ -33,7 +35,7 @@ type fakeCatalog struct {
 func newFakeCatalog(n int) *fakeCatalog {
 	f := &fakeCatalog{}
 	for i := range n {
-		f.items = append(f.items, catalog.ProductSummary{ID: searchUUID(n - i), StoreID: int64(n - i)})
+		f.items = append(f.items, catalog.ProductSummary{ID: searchUUID(n - i), StoreID: idfixture.Store(int64(n - i))})
 		f.keys = append(f.keys, int64((n-i)/3))
 	}
 	return f

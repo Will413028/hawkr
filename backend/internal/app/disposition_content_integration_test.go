@@ -57,7 +57,7 @@ ON CONFLICT DO NOTHING`); err != nil {
 	return f
 }
 
-func (f *dispositionFixture) store() (accountID uuid.UUID, storeID int64) {
+func (f *dispositionFixture) store() (accountID uuid.UUID, storeID uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	if err := f.d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
@@ -73,7 +73,7 @@ func (f *dispositionFixture) store() (accountID uuid.UUID, storeID int64) {
 	return accountID, storeID
 }
 
-func (f *dispositionFixture) post(accountID uuid.UUID, storeID int64) contentkind.ContentRef {
+func (f *dispositionFixture) post(accountID uuid.UUID, storeID uuid.UUID) contentkind.ContentRef {
 	f.t.Helper()
 	ctx := context.Background()
 	st, err := f.m.Seller.Store(ctx, storeID)
@@ -87,12 +87,12 @@ func (f *dispositionFixture) post(accountID uuid.UUID, storeID int64) contentkin
 	return contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}
 }
 
-func (f *dispositionFixture) product(accountID uuid.UUID, storeID int64) contentkind.ContentRef {
+func (f *dispositionFixture) product(accountID uuid.UUID, storeID uuid.UUID) contentkind.ContentRef {
 	f.t.Helper()
 	return contentkind.ContentRef{Kind: contentkind.Product, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID}
 }
 
-func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef) moderation.Measure {
+func (f *dispositionFixture) takedown(storeID uuid.UUID, ref contentkind.ContentRef) moderation.Measure {
 	f.t.Helper()
 	out, err := moderationOf(f.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: moderation.MeasureContentTakedown, Statement: "詐騙訊息", Note: "內部紀錄",
@@ -105,7 +105,7 @@ func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef)
 	return out.Measure
 }
 
-func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkind.Kind, storeID int64, ref contentkind.ContentRef, distance int16, jaccard float64) moderation.AssessRepostResult {
+func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkind.Kind, storeID uuid.UUID, ref contentkind.ContentRef, distance int16, jaccard float64) moderation.AssessRepostResult {
 	f.t.Helper()
 	ctx := context.Background()
 	var hash pdq.Hash

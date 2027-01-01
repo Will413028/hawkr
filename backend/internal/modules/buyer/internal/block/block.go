@@ -3,6 +3,7 @@ package block
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
@@ -25,7 +26,7 @@ type Service struct {
 
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID int64) (bool, error) {
+func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error) {
 	if err := model.Positive(buyerID, targetBuyerID); err != nil {
 		return false, err
 	}
@@ -49,7 +50,7 @@ func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID int
 	return changed && err == nil, err
 }
 
-func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID int64) error {
+func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID uuid.UUID) error {
 	lockTarget := func() error {
 		target, err := queries.LockBuyerShared(ctx, targetID)
 		if err != nil {
@@ -64,7 +65,7 @@ func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID
 		_, err := stint.Require(ctx, queries, initiatorID, true)
 		return err
 	}
-	if initiatorID < targetID {
+	if initiatorID.Compare(targetID) < 0 {
 		if err := lockInitiator(); err != nil {
 			return err
 		}
@@ -76,7 +77,7 @@ func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID
 	return lockInitiator()
 }
 
-func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID int64) (bool, error) {
+func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error) {
 	if err := model.Positive(buyerID, targetBuyerID); err != nil {
 		return false, err
 	}
@@ -93,7 +94,7 @@ func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID 
 	return changed && err == nil, err
 }
 
-func (service *Service) AddStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (service *Service) AddStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	if err := model.Positive(buyerID, storeID); err != nil {
 		return false, err
 	}
@@ -114,7 +115,7 @@ func (service *Service) AddStore(ctx context.Context, buyerID, storeID int64) (b
 	return changed && err == nil, err
 }
 
-func (service *Service) RemoveStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (service *Service) RemoveStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	if err := model.Positive(buyerID, storeID); err != nil {
 		return false, err
 	}
@@ -207,14 +208,14 @@ func (service *Service) ListStores(ctx context.Context, input model.BlockedStore
 	return page, nil
 }
 
-func (service *Service) IsBlockingStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (service *Service) IsBlockingStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	if err := model.Positive(buyerID, storeID); err != nil {
 		return false, err
 	}
 	return store.New(service.deps.DB.Conn(ctx)).IsBlockingStore(ctx, store.IsBlockingStoreParams{BlockerBuyerID: buyerID, StoreID: storeID})
 }
 
-func (service *Service) IsBlockedBetween(ctx context.Context, buyerA, buyerB int64) (bool, error) {
+func (service *Service) IsBlockedBetween(ctx context.Context, buyerA, buyerB uuid.UUID) (bool, error) {
 	if err := model.Positive(buyerA, buyerB); err != nil {
 		return false, err
 	}

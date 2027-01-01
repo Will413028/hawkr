@@ -38,7 +38,7 @@ type Deps struct {
 	Logger        *slog.Logger
 	Accounts      Accounts
 	Erasable      func(ctx context.Context, accountID uuid.UUID) (bool, error)
-	StoreAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
+	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	Preservation  *preservation.Module
 }
 
@@ -55,7 +55,7 @@ func New(d Deps) *Service {
 var expiryHolds = retention.Policy[expiredRow]{
 	Job:      "notification.retention_sweep",
 	Accounts: func(r expiredRow) []uuid.UUID { return retention.Optional(r.account) },
-	Stores:   func(r expiredRow) []int64 { return retention.Optional(r.store) },
+	Stores:   func(r expiredRow) []uuid.UUID { return retention.Optional(r.store) },
 }
 
 type Swept struct{ Deliveries, Intents, InboxItems int64 }
@@ -63,7 +63,7 @@ type Swept struct{ Deliveries, Intents, InboxItems int64 }
 type expiredRow struct {
 	id      uuid.UUID
 	account *uuid.UUID
-	store   *int64
+	store   *uuid.UUID
 	at      time.Time
 }
 

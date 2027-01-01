@@ -10,7 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 )
 
-func (s *Service) ReportableOrder(ctx context.Context, buyerID, storeID int64, productID *uuid.UUID, orderNo string) error {
+func (s *Service) ReportableOrder(ctx context.Context, buyerID, storeID uuid.UUID, productID *uuid.UUID, orderNo string) error {
 	_, err := s.q(ctx).ReportableOrder(ctx, store.ReportableOrderParams{OrderNo: orderNo, BuyerID: buyerID, StoreID: storeID, ProductID: productID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return orderNotFound(ctx)

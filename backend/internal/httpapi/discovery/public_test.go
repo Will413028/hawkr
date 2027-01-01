@@ -77,20 +77,20 @@ func (emptyCatalogProducts) CollectionFirstPage(context.Context, uuid.UUID, int3
 
 type cappedCards struct {
 	mu    sync.Mutex
-	calls [][]int64
+	calls [][]uuid.UUID
 }
 
-func (f *cappedCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (f *cappedCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(ids) > 100 {
 		return nil, fmt.Errorf("too many store IDs: %d", len(ids))
 	}
-	f.calls = append(f.calls, append([]int64(nil), ids...))
+	f.calls = append(f.calls, append([]uuid.UUID(nil), ids...))
 	name := "測試店"
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: id, Name: &name, Status: seller.CardOpen}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }
@@ -105,35 +105,35 @@ type fakeCards struct {
 	calls int
 }
 
-func (f *fakeCards) StoreCards(context.Context, []int64) ([]seller.StoreCard, error) {
+func (f *fakeCards) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
 	f.calls++
 	return f.cards, nil
 }
 
 type fakeFollowers struct {
-	counts map[int64]int64
+	counts map[uuid.UUID]int64
 	err    error
 }
 
-func (f fakeFollowers) SubscriberCounts(context.Context, []int64) (map[int64]int64, error) {
+func (f fakeFollowers) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return f.counts, f.err
 }
 
 type fakeRatings struct {
 	mu    sync.Mutex
-	stats map[int64]httpseller.RatingStats
+	stats map[uuid.UUID]httpseller.RatingStats
 	err   error
-	calls [][]int64
+	calls [][]uuid.UUID
 }
 
-func (f *fakeRatings) StoreRatingStats(_ context.Context, ids []int64) (map[int64]httpseller.RatingStats, error) {
+func (f *fakeRatings) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, ids)
 	if f.err != nil {
 		return nil, f.err
 	}
-	out := map[int64]httpseller.RatingStats{}
+	out := map[uuid.UUID]httpseller.RatingStats{}
 	for _, id := range ids {
 		if s, ok := f.stats[id]; ok {
 			out[id] = s
@@ -156,7 +156,7 @@ func rankedFixture() (*fakeRanking, *fakeCards) {
 
 func newHandler(t *testing.T, r Ranking, c Cards, f FollowerCounts) *Public {
 	t.Helper()
-	return newHandlerWithRatings(t, r, c, f, &fakeRatings{stats: map[int64]httpseller.RatingStats{5: {Count: 12, Average: 4.5}}})
+	return newHandlerWithRatings(t, r, c, f, &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}})
 }
 
 func newHandlerWithRatings(t *testing.T, r Ranking, c Cards, f FollowerCounts, ratings httpseller.Ratings) *Public {
@@ -186,7 +186,7 @@ func suggest(h *Public, max int32) (*pb.SuggestRecommendedSellersResponse, error
 
 func TestMaxResultsDefaultsToTenAndIsBounded(t *testing.T) {
 	ranking, cards := rankedFixture()
-	h := newHandler(t, ranking, cards, fakeFollowers{counts: map[int64]int64{}})
+	h := newHandler(t, ranking, cards, fakeFollowers{counts: map[uuid.UUID]int64{}})
 	for _, c := range []struct{ asked, want int32 }{{0, 10}, {1, 1}, {7, 7}, {50, 50}, {51, 50}, {1000, 50}} {
 		if _, err := suggest(h, c.asked); err != nil {
 			t.Fatal(err)
@@ -208,8 +208,8 @@ func TestMaxResultsDefaultsToTenAndIsBounded(t *testing.T) {
 
 func TestCardsCarryTownAndRatingsFromOneBatchRead(t *testing.T) {
 	ranking, cards := rankedFixture()
-	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{5: {Count: 12, Average: 4.5}}}
-	h := newHandlerWithRatings(t, ranking, cards, fakeFollowers{counts: map[int64]int64{5: 40, 3: 0}}, ratings)
+	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}}
+	h := newHandlerWithRatings(t, ranking, cards, fakeFollowers{counts: map[uuid.UUID]int64{idfixture.Store(5): 40, idfixture.Store(3): 0}}, ratings)
 	got, err := suggest(h, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestCardsCarryTownAndRatingsFromOneBatchRead(t *testing.T) {
 	if cards.calls != 1 {
 		t.Fatalf("店家資料讀了 %d 次，預期一次批次讀取", cards.calls)
 	}
-	if len(got.GetSellers()) != 2 || got.GetSellers()[0].GetStore().GetId() != "5" || got.GetSellers()[1].GetStore().GetId() != "3" {
+	if len(got.GetSellers()) != 2 || got.GetSellers()[0].GetStore().GetId() != idfixture.Store(5).String() || got.GetSellers()[1].GetStore().GetId() != idfixture.Store(3).String() {
 		t.Fatalf("順序要照排行：%v", got.GetSellers())
 	}
 	if len(ratings.calls) != 1 || len(ratings.calls[0]) != 2 {
@@ -265,7 +265,7 @@ func TestSellersWithoutAnOpenCardAreSkipped(t *testing.T) {
 			if err != nil {
 				t.Fatalf("不該整個請求失敗：%v", err)
 			}
-			if len(got.GetSellers()) != 1 || got.GetSellers()[0].GetStore().GetId() != "3" {
+			if len(got.GetSellers()) != 1 || got.GetSellers()[0].GetStore().GetId() != idfixture.Store(3).String() {
 				t.Fatalf("sellers=%v, want only store 3", got.GetSellers())
 			}
 			if got.GetSellers()[0].GetStore().GetStatus() != commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN {
@@ -295,7 +295,7 @@ func TestAFailedRatingReadLeavesTheCardsWithoutRatings(t *testing.T) {
 
 func TestAnOverflowingReviewCountIsUnset(t *testing.T) {
 	ranking, cards := rankedFixture()
-	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{5: {Count: 1 << 40, Average: 4.5}}}
+	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(5): {Count: 1 << 40, Average: 4.5}}}
 	h := newHandlerWithRatings(t, ranking, cards, fakeFollowers{}, ratings)
 	got, err := suggest(h, 0)
 	if err != nil || got.GetSellers()[0].GetStore().ReviewCount != nil {
@@ -344,7 +344,7 @@ func TestListHomeBlocksLocalizesTextAndRequestsTwentyProducts(t *testing.T) {
 	if block.GetPosition() != 3 || block.GetKind() != pb.HomeBlockKind_HOME_BLOCK_KIND_COLLECTION || block.GetTitle() != "Editor's picks" || block.GetIntro() != "Handpicked this week" {
 		t.Fatalf("localized block = %v", block)
 	}
-	if len(block.GetProducts()) != 1 || block.GetProducts()[0].GetTitle() != "商品" || block.GetProducts()[0].GetStore().GetId() != "5" {
+	if len(block.GetProducts()) != 1 || block.GetProducts()[0].GetTitle() != "商品" || block.GetProducts()[0].GetStore().GetId() != idfixture.Store(5).String() {
 		t.Fatalf("product summaries = %v", block.GetProducts())
 	}
 	if len(module.sizes) != 1 || module.sizes[0] != 20 || len(home.layout.Blocks) != 1 || len(cards.calls) != 1 {
@@ -427,7 +427,7 @@ func homeProductSummaries(start, count int) []modcatalog.ProductSummary {
 	categoryID := uuid.MustParse("01a21100-0000-7000-8000-000000000903")
 	for i := range count {
 		id := uuid.MustParse(fmt.Sprintf("01a21100-0000-7000-8000-%012x", start+i))
-		out[i] = modcatalog.ProductSummary{ID: id, StoreID: int64(start + i), CategoryID: categoryID,
+		out[i] = modcatalog.ProductSummary{ID: id, StoreID: idfixture.Store(int64(start + i)), CategoryID: categoryID,
 			Title: "商品", Status: modcatalog.StatusActive, CreatedAt: fixedNow, CoverKey: "products/cover", MinPrice: 100, MaxPrice: 100, Currency: "TWD"}
 	}
 	return out
@@ -435,8 +435,8 @@ func homeProductSummaries(start, count int) []modcatalog.ProductSummary {
 
 func homeHandler(t *testing.T, module *fakeCatalogModule, blocks []discovery.HomeBlock, cardSource ...*cappedCards) (*Public, *fakeHome, *cappedCards) {
 	t.Helper()
-	followers := fakeFollowers{counts: map[int64]int64{}}
-	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
+	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

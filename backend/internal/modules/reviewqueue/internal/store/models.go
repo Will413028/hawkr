@@ -29,7 +29,7 @@ type ModerationPubReviewItem struct {
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StartAt          time.Time
 	DueAt            time.Time
 }
@@ -37,7 +37,7 @@ type ModerationPubReviewItem struct {
 type PaymentPubReviewItem struct {
 	Kind    string
 	ItemID  string
-	StoreID *int64
+	StoreID *uuid.UUID
 	StartAt time.Time
 	DueAt   time.Time
 	OrderNo *string
@@ -47,16 +47,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  uuid.UUID
 	FirstHitAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubReviewItem struct {
@@ -72,14 +72,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool

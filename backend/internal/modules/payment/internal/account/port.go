@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 )
@@ -78,7 +79,7 @@ type Snapshot struct {
 const ReasonClosed = "closed"
 
 type AcquireInput struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	IdempotencyKey string
 }
 

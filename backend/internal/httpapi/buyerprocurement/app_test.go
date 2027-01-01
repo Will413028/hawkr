@@ -66,14 +66,14 @@ var testAccess = map[string]rpc.Access{
 
 type buyerLookup struct{}
 
-func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (int64, error) {
+func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (uuid.UUID, error) {
 	switch account {
 	case accountID:
 		return buyerID, nil
 	case idfixture.Offset(accountID, 1):
-		return buyerID + idfixture.Buyer(1), nil
+		return idfixture.Offset(buyerID, 1), nil
 	}
-	return 0, errors.New("沒有買家")
+	return uuid.Nil(), errors.New("沒有買家")
 }
 
 type fakeModule struct {
@@ -116,7 +116,7 @@ func (f *fakeModule) SubmitTurn(_ context.Context, in procurement.SubmitTurnInpu
 	return procurement.TurnSubmitted{RequestID: ownedRun, ConversationID: ownedRun, RunID: ownedRun}, nil
 }
 
-func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _ string) (iter.Seq2[procurement.RunEvent, error], error) {
+func (f *fakeModule) WatchRun(_ context.Context, buyer uuid.UUID, runID uuid.UUID, _ string) (iter.Seq2[procurement.RunEvent, error], error) {
 	if buyer != buyerID || runID != ownedRun {
 		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
 	}
@@ -131,7 +131,7 @@ func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _
 	}, nil
 }
 
-func (f *fakeModule) CancelRun(_ context.Context, buyer int64, runID uuid.UUID) (procurement.CancelRunOutcome, error) {
+func (f *fakeModule) CancelRun(_ context.Context, buyer uuid.UUID, runID uuid.UUID) (procurement.CancelRunOutcome, error) {
 	if buyer != buyerID || runID != ownedRun {
 		return procurement.CancelRunOutcome{}, apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
 	}
@@ -175,7 +175,7 @@ func (f *fakeModule) Rewind(_ context.Context, in procurement.RewindInput) ([]by
 	return []byte(storedTurnResult), nil
 }
 
-func (f *fakeModule) GetRuntimeSnapshot(_ context.Context, buyer int64, conv uuid.UUID) (procurement.RuntimeSnapshot, error) {
+func (f *fakeModule) GetRuntimeSnapshot(_ context.Context, buyer uuid.UUID, conv uuid.UUID) (procurement.RuntimeSnapshot, error) {
 	if buyer != buyerID || conv != ownedRun {
 		return procurement.RuntimeSnapshot{}, apperr.DeveloperOnly(apperr.KindNotFound, "conversation not found")
 	}
@@ -184,14 +184,14 @@ func (f *fakeModule) GetRuntimeSnapshot(_ context.Context, buyer int64, conv uui
 
 type cardStub struct{}
 
-func (cardStub) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (cardStub) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	var out []seller.StoreCard
 	for _, id := range ids {
-		if id == 404 {
+		if id == idfixture.Store(404) {
 			continue
 		}
-		name := fmt.Sprintf("店%d", id)
-		out = append(out, seller.StoreCard{StoreID: id, StoreCode: id + 1000, Name: &name, Status: seller.CardOpen})
+		name := fmt.Sprintf("店%s", id)
+		out = append(out, seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 1000, Name: &name, Status: seller.CardOpen})
 	}
 	return out, nil
 }
@@ -307,7 +307,7 @@ func TestSubmitTurnPassesTheBuyerAndMapsModuleErrors(t *testing.T) {
 		t.Fatalf("回應 = %v, %v", res, err)
 	}
 	if len(m.submitted) != 1 || m.submitted[0].BuyerID != buyerID || m.submitted[0].RequestID != nil || m.submitted[0].Message != "要蘋果" {
-		t.Fatalf("模組收到 %+v，要買家 %d 而不是帳號 %s", m.submitted, buyerID, accountID)
+		t.Fatalf("模組收到 %+v，要買家 %s 而不是帳號 %s", m.submitted, buyerID, accountID)
 	}
 
 	m.submitErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "message is too long").On("Message")
@@ -552,33 +552,33 @@ func TestSubmitTurnAcceptsAServerIssuedUUIDv7RequestID(t *testing.T) {
 	}
 }
 
-func owned(buyer int64, id uuid.UUID, what string) error {
+func owned(buyer uuid.UUID, id uuid.UUID, what string) error {
 	if buyer != buyerID || id != ownedRun {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "not found: "+what)
 	}
 	return nil
 }
 
-func (f *fakeModule) GetSnapshot(_ context.Context, buyer int64, id uuid.UUID) (procurement.RequestSnapshot, error) {
+func (f *fakeModule) GetSnapshot(_ context.Context, buyer uuid.UUID, id uuid.UUID) (procurement.RequestSnapshot, error) {
 	if err := owned(buyer, id, "requirement"); err != nil {
 		return procurement.RequestSnapshot{}, err
 	}
 	return f.requestSnapshot, nil
 }
 
-func (f *fakeModule) GetConversationMessages(_ context.Context, buyer int64, id uuid.UUID) (procurement.ConversationMessages, error) {
+func (f *fakeModule) GetConversationMessages(_ context.Context, buyer uuid.UUID, id uuid.UUID) (procurement.ConversationMessages, error) {
 	if err := owned(buyer, id, "conversation"); err != nil {
 		return procurement.ConversationMessages{}, err
 	}
 	return f.messages, nil
 }
 
-func (f *fakeModule) ListConversations(_ context.Context, _ int64, size int32, token string) (procurement.ConversationPage, error) {
+func (f *fakeModule) ListConversations(_ context.Context, _ uuid.UUID, size int32, token string) (procurement.ConversationPage, error) {
 	f.pageSizes, f.pageTokens = append(f.pageSizes, size), append(f.pageTokens, token)
 	return f.page, f.listErr
 }
 
-func (f *fakeModule) RenameConversation(_ context.Context, buyer int64, id uuid.UUID, title string) error {
+func (f *fakeModule) RenameConversation(_ context.Context, buyer uuid.UUID, id uuid.UUID, title string) error {
 	if err := owned(buyer, id, "conversation"); err != nil {
 		return err
 	}
@@ -586,7 +586,7 @@ func (f *fakeModule) RenameConversation(_ context.Context, buyer int64, id uuid.
 	return f.renameErr
 }
 
-func (f *fakeModule) DeleteConversation(_ context.Context, buyer int64, id uuid.UUID) error {
+func (f *fakeModule) DeleteConversation(_ context.Context, buyer uuid.UUID, id uuid.UUID) error {
 	if err := owned(buyer, id, "conversation"); err != nil {
 		return err
 	}
@@ -594,7 +594,7 @@ func (f *fakeModule) DeleteConversation(_ context.Context, buyer int64, id uuid.
 	return nil
 }
 
-func (f *fakeModule) GetCandidateSearch(_ context.Context, buyer int64, request, run uuid.UUID, _ uitext.Locale) (procurement.CandidateSearch, error) {
+func (f *fakeModule) GetCandidateSearch(_ context.Context, buyer uuid.UUID, request, run uuid.UUID, _ uitext.Locale) (procurement.CandidateSearch, error) {
 	if buyer != buyerID || request != ownedRun || run != ownedRun {
 		return procurement.CandidateSearch{}, apperr.DeveloperOnly(apperr.KindNotFound, "candidate search not found")
 	}
@@ -761,7 +761,7 @@ func TestSubmitAnswerAndRewindMapModuleErrors(t *testing.T) {
 	}
 }
 
-func (f *fakeModule) ReferenceImages(_ context.Context, _ int64, ids []uuid.UUID) ([]procurement.ReferenceImage, error) {
+func (f *fakeModule) ReferenceImages(_ context.Context, _ uuid.UUID, ids []uuid.UUID) ([]procurement.ReferenceImage, error) {
 	out := make([]procurement.ReferenceImage, len(ids))
 	for i, id := range ids {
 		out[i] = procurement.ReferenceImage{ID: id}

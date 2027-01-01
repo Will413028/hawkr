@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -43,7 +44,7 @@ func exec(t *testing.T, d *db.DB, sql string, args ...any) {
 	}
 }
 
-func used(t *testing.T, d *db.DB, storeID int64) int {
+func used(t *testing.T, d *db.DB, storeID uuid.UUID) int {
 	t.Helper()
 	var n int
 	err := d.Pool().QueryRow(context.Background(), `SELECT COALESCE(SUM(used), 0) FROM imageai.usage WHERE store_id = $1`, storeID).Scan(&n)
@@ -53,7 +54,7 @@ func used(t *testing.T, d *db.DB, storeID int64) int {
 	return n
 }
 
-func setLimit(t *testing.T, d *db.DB, storeID int64, limit int) {
+func setLimit(t *testing.T, d *db.DB, storeID uuid.UUID, limit int) {
 	t.Helper()
 	exec(t, d, `INSERT INTO imageai.quotas (store_id, weekly_limit, created_at, updated_at) VALUES ($1, $2, now(), now())`, storeID, limit)
 }
@@ -164,7 +165,7 @@ func TestStoreRetiredDeletesThatStoresQuotaAndUsageOnly(t *testing.T) {
 	ctx := context.Background()
 	bus := events.NewBus()
 	events.Subscribe(bus, m.OnStoreRetired)
-	for _, id := range []int64{20, 21} {
+	for _, id := range []uuid.UUID{idfixture.Store(20), idfixture.Store(21)} {
 		setLimit(t, d, id, 5)
 		if _, err := m.ConsumeQuota(ctx, id); err != nil {
 			t.Fatal(err)
@@ -275,7 +276,7 @@ func TestUsageKeepsOneRowPerStoreAndResetsInANewWeek(t *testing.T) {
 		t.Fatalf("新的一週要重設為 1：%+v %v", u, err)
 	}
 	var rows int
-	if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM imageai.usage WHERE store_id = 40`).Scan(&rows); err != nil || rows != 1 {
+	if err := d.Pool().QueryRow(ctx, `SELECT count(*) FROM imageai.usage WHERE store_id = '00000000-0000-7000-800c-000000000028'`).Scan(&rows); err != nil || rows != 1 {
 		t.Fatalf("每店一列：rows = %d err = %v", rows, err)
 	}
 	if err := m.RefundQuota(ctx, idfixture.Store(40), imageaiWeekOf(first)); !errors.Is(err, imageai.ErrNothingToRefund) || used(t, d, idfixture.Store(40)) != 1 {
@@ -308,7 +309,7 @@ func TestConsumeCountsAgainstANewerExistingPeriodWithoutMovingItBackwards(t *tes
 		t.Fatalf("較新的那週用完要拒絕：%v", err)
 	}
 	var start time.Time
-	if err := d.Pool().QueryRow(ctx, `SELECT period_start FROM imageai.usage WHERE store_id = 50`).Scan(&start); err != nil || !start.Equal(newer) {
+	if err := d.Pool().QueryRow(ctx, `SELECT period_start FROM imageai.usage WHERE store_id = '00000000-0000-7000-800c-000000000032'`).Scan(&start); err != nil || !start.Equal(newer) {
 		t.Fatalf("period_start 不得往回移：%v err = %v", start, err)
 	}
 	if err := m.RefundQuota(ctx, idfixture.Store(50), u.PeriodStart); err != nil || used(t, d, idfixture.Store(50)) != 1 {
@@ -318,7 +319,7 @@ func TestConsumeCountsAgainstANewerExistingPeriodWithoutMovingItBackwards(t *tes
 
 type stubGuard struct{ err error }
 
-func (g stubGuard) LockNotRetired(context.Context, int64) error { return g.err }
+func (g stubGuard) LockNotRetired(context.Context, uuid.UUID) error { return g.err }
 
 func setupTransform(t *testing.T, guardErr error, gen *llm.FakeImage) (*db.DB, *imageai.Module) {
 	t.Helper()
@@ -327,7 +328,7 @@ func setupTransform(t *testing.T, guardErr error, gen *llm.FakeImage) (*db.DB, *
 	return d, imageai.NewForTest(imageai.Ports{Log: slog.New(slog.DiscardHandler), DB: d, Now: func() time.Time { return wednesday }, Seller: stubGuard{err: guardErr}, Images: llm.NewFakeImageModel(gen)})
 }
 
-func pngInput(storeID int64) imageai.TransformInput {
+func pngInput(storeID uuid.UUID) imageai.TransformInput {
 	return imageai.TransformInput{StoreID: storeID, Image: append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 32)...), MimeType: "image/png", Prompt: "白底"}
 }
 

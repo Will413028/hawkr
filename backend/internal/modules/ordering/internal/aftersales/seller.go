@@ -25,7 +25,7 @@ type ReturnLabelInput struct {
 }
 
 type ApproveReturnInput struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AccountID uuid.UUID
 	ReturnID  uuid.UUID
 	Address   model.ShippingRecipient
@@ -34,7 +34,7 @@ type ApproveReturnInput struct {
 }
 
 type ConfirmReturnInput struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	AccountID      uuid.UUID
 	ReturnID       uuid.UUID
 	Currency       string
@@ -44,7 +44,7 @@ type ConfirmReturnInput struct {
 }
 
 type SellerRefundInput struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	OrderNo  string
 	Currency string
 	Amount   int64
@@ -243,7 +243,7 @@ func (s *Service) ApproveReturnRequest(ctx context.Context, in ApproveReturnInpu
 	return err
 }
 
-func (s *Service) RejectReturnRequest(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
+func (s *Service) RejectReturnRequest(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error {
 	reason, err := requiredText(uitext.LocaleFrom(ctx), "reason", reason, model.MaxRejectReturnRequestRequestReasonRunes)
 	if err != nil {
 		return err
@@ -274,7 +274,7 @@ func (s *Service) RejectReturnRequest(ctx context.Context, storeID int64, id uui
 	})
 }
 
-func (s *Service) RefundReturnWithoutShipping(ctx context.Context, storeID int64, id uuid.UUID) error {
+func (s *Service) RefundReturnWithoutShipping(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
 	return s.onReturn(ctx, id, storeIs(storeID), func(ctx context.Context, o order, r store.LockReturnRequestRow) error {
 		status := model.ReturnStatus(r.Status)
 		if status == model.ReturnReceived && r.ShippedBackAt == nil && receivedBy(r) == model.ReceivedBySeller {
@@ -382,7 +382,7 @@ func checkReturnRefund(l uitext.Locale, currency string, amount, limit int64, re
 	return nil
 }
 
-func (s *Service) ExtendReturnConfirmation(ctx context.Context, storeID int64, id uuid.UUID) error {
+func (s *Service) ExtendReturnConfirmation(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
 	return s.onReturn(ctx, id, storeIs(storeID), func(ctx context.Context, o order, r store.LockReturnRequestRow) error {
 		if r.ConfirmExtendedAt != nil {
 			return nil
@@ -428,7 +428,7 @@ func (s *Service) approveReport(ctx context.Context, o order, id uuid.UUID, bySe
 	return publish(ctx, s, o, model.NotReceivedReportApproved{AfterSaleFacts: facts})
 }
 
-func (s *Service) ApproveNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID) error {
+func (s *Service) ApproveNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
 	return s.onReport(ctx, id, storeIs(storeID), func(ctx context.Context, o order, r store.LockNotReceivedReportRow) error {
 		status := model.NotReceivedStatus(r.Status)
 		if status == model.NotReceivedApproved && r.RespondedAt != nil {
@@ -441,7 +441,7 @@ func (s *Service) ApproveNotReceivedReport(ctx context.Context, storeID int64, i
 	})
 }
 
-func (s *Service) RejectNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
+func (s *Service) RejectNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error {
 	reason, err := requiredText(uitext.LocaleFrom(ctx), "reason", reason, model.MaxRejectNotReceivedReportRequestReasonRunes)
 	if err != nil {
 		return err
@@ -472,7 +472,7 @@ func (s *Service) RejectNotReceivedReport(ctx context.Context, storeID int64, id
 
 func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (model.SellerRefund, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
-	if in.StoreID <= 0 || orderNo == "" {
+	if in.StoreID == uuid.Nil() || orderNo == "" {
 		return model.SellerRefund{}, orderNotFound(ctx)
 	}
 	reason, err := requiredText(uitext.LocaleFrom(ctx), "reason", in.Reason, model.MaxRefundSellerOrderRequestReasonRunes)

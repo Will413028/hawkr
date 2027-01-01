@@ -106,7 +106,7 @@ func (f *fixture) account(t *testing.T) uuid.UUID {
 	return sellerfixture.NewSellerAccount(t, f.db)
 }
 
-func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
+func (f *fixture) store(t *testing.T, storeID uuid.UUID) seller.Store {
 	t.Helper()
 	s, err := f.sellers.Store(context.Background(), storeID)
 	must(t, err)
@@ -133,12 +133,12 @@ func (f *fixture) exposable(t *testing.T) (uuid.UUID, seller.Store) {
 	return accountID, f.store(t, storeID)
 }
 
-func (f *fixture) suspend(t *testing.T, storeID int64) {
+func (f *fixture) suspend(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	must(t, sellerfixture.Suspend(context.Background(), f.db, f.sellers, storeID, f.now))
 }
 
-func (f *fixture) beginDeletion(t *testing.T, accountID uuid.UUID, storeID int64) {
+func (f *fixture) beginDeletion(t *testing.T, accountID uuid.UUID, storeID uuid.UUID) {
 	t.Helper()
 	accounts := sellerfixture.NewIdentity(f.db, events.NewBus(), jobs.NewDiscard(), func() time.Time { return f.now }, slog.New(slog.DiscardHandler))
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {

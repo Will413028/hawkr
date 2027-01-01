@@ -47,7 +47,7 @@ type ids struct {
 
 type loaded struct {
 	run            store.ProcurementAgentRun
-	buyerID        *int64
+	buyerID        *uuid.UUID
 	message        string
 	optionID       string
 	source         string
@@ -128,7 +128,7 @@ func (e Executor) load(ctx context.Context, r store.ProcurementAgentRun) (loaded
 	return ld, nil
 }
 
-func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementRequest, active *store.ProcurementRequestRevision, buyerID int64, now time.Time) (priorState, error) {
+func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementRequest, active *store.ProcurementRequestRevision, buyerID uuid.UUID, now time.Time) (priorState, error) {
 	prior := priorState{requestOf: req.Status}
 	buyer := &buyerID
 	prev, err := q.GetLatestTurnByRequest(ctx, store.GetLatestTurnByRequestParams{RequestID: req.ID, BuyerID: buyerID})

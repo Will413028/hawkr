@@ -5,11 +5,12 @@ package coupon_test
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"

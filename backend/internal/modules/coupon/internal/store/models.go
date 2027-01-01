@@ -11,25 +11,25 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type CouponCouponCampaign struct {
@@ -42,10 +42,10 @@ type CouponCouponCampaign struct {
 	ThresholdAmount   int64
 	Currency          string
 	TargetType        string
-	StoreID           *int64
+	StoreID           *uuid.UUID
 	IssuerType        string
 	IssuerAdminID     *uuid.UUID
-	IssuerStoreID     *int64
+	IssuerStoreID     *uuid.UUID
 	StartAt           time.Time
 	EndAt             time.Time
 	TotalLimit        *int32
@@ -60,11 +60,11 @@ type CouponCouponRedemptionLog struct {
 	ID              uuid.UUID
 	CampaignID      uuid.UUID
 	VoucherID       *uuid.UUID
-	BuyerID         *int64
+	BuyerID         *uuid.UUID
 	Action          string
 	OrderNo         *string
 	OperatorAdminID *uuid.UUID
-	OperatorStoreID *int64
+	OperatorStoreID *uuid.UUID
 	Reason          *string
 	VoidedCount     *int32
 	CreatedAt       time.Time
@@ -72,14 +72,14 @@ type CouponCouponRedemptionLog struct {
 
 type CouponCouponTargetAccount struct {
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	CreatedAt  time.Time
 }
 
 type CouponCouponVoucher struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	Origin     string
 	Status     string
 	LockKey    *string
@@ -91,7 +91,7 @@ type CouponCouponVoucher struct {
 }
 
 type CouponSellerCouponQuota struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	MaxCampaignCount int32
 	UpdatedAt        time.Time
 }
@@ -105,7 +105,7 @@ type CouponVoucherOrder struct {
 	LockKey        string
 	VoucherID      uuid.UUID
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	DiscountAmount int64
 	Status         string
 }

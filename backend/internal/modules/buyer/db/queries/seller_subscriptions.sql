@@ -17,7 +17,7 @@ RETURNING store_id;
 -- name: ListFollow :many
 SELECT *
 FROM buyer.seller_subscriptions
-WHERE buyer_id = @buyer_id AND (NOT @has_after::boolean OR (created_at, store_id) < (@after_time::timestamptz, @after_id::bigint))
+WHERE buyer_id = @buyer_id AND (NOT @has_after::boolean OR (created_at, store_id) < (@after_time::timestamptz, @after_id::uuid))
 ORDER BY created_at DESC, store_id DESC
 LIMIT @page_limit;
 
@@ -38,12 +38,12 @@ WHERE buyer_id = $1 AND store_id = $2);
 -- name: BatchFollow :many
 SELECT store_id
 FROM buyer.seller_subscriptions
-WHERE buyer_id = $1 AND store_id = ANY($2::bigint[]);
+WHERE buyer_id = $1 AND store_id = ANY($2::uuid[]);
 
 -- name: Subscribers :many
 SELECT *
 FROM buyer.seller_subscriptions s
-WHERE s.store_id = @store_id AND (NOT @has_after::boolean OR (s.created_at, s.buyer_id)<(@after_time::timestamptz, @after_id::bigint))
+WHERE s.store_id = @store_id AND (NOT @has_after::boolean OR (s.created_at, s.buyer_id)<(@after_time::timestamptz, @after_id::uuid))
   AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
 ORDER BY s.created_at DESC, s.buyer_id DESC
 LIMIT @page_limit;
@@ -51,7 +51,7 @@ LIMIT @page_limit;
 -- name: SubscriberCounts :many
 SELECT s.store_id, count(*)::bigint AS count
 FROM buyer.seller_subscriptions s
-WHERE s.store_id = ANY($1::bigint[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
+WHERE s.store_id = ANY($1::uuid[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
 GROUP BY s.store_id;
 
 -- name: SubscriberStats :many

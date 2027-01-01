@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -13,7 +14,7 @@ import (
 
 var errMoneyOutstanding = apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentMoneyOutstanding())
 
-func (s *Service) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error) {
+func (s *Service) HasUnsettledPayouts(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	row, err := store.New(s.d.DB.Conn(ctx)).StoreOutstandingMoney(ctx, storeID)
 	if err != nil {
 		return false, err
@@ -21,7 +22,7 @@ func (s *Service) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool,
 	return row.Owed, nil
 }
 
-func (s *Service) served(ctx context.Context, storeID int64) (bool, error) {
+func (s *Service) served(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	closed, err := store.New(s.d.DB.Conn(ctx)).StoreMarkedClosed(ctx, storeID)
 	if err != nil || !closed {
 		return err == nil, err
@@ -29,7 +30,7 @@ func (s *Service) served(ctx context.Context, storeID int64) (bool, error) {
 	return s.HasUnsettledPayouts(ctx, storeID)
 }
 
-func moneyOutstanding(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
+func moneyOutstanding(ctx context.Context, q *store.Queries, storeID uuid.UUID) (bool, error) {
 	row, err := q.StoreOutstandingMoney(ctx, storeID)
 	if err != nil {
 		return false, err
@@ -37,7 +38,7 @@ func moneyOutstanding(ctx context.Context, q *store.Queries, storeID int64) (boo
 	return row.Refunds || row.Owed || row.Receivable || row.Disputes, nil
 }
 
-func (s *Service) lockMoneyOutstanding(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
+func (s *Service) lockMoneyOutstanding(ctx context.Context, q *store.Queries, storeID uuid.UUID) (bool, error) {
 	outstanding, err := moneyOutstanding(ctx, q, storeID)
 	if err != nil || outstanding {
 		return outstanding, err
@@ -48,7 +49,7 @@ func (s *Service) lockMoneyOutstanding(ctx context.Context, q *store.Queries, st
 	return moneyOutstanding(ctx, q, storeID)
 }
 
-func (s *Service) markPurgePendingIfSettled(ctx context.Context, storeID int64) (bool, error) {
+func (s *Service) markPurgePendingIfSettled(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var marked bool

@@ -17,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-func (f *fixture) buyerAccount(t *testing.T) (uuid.UUID, int64) {
+func (f *fixture) buyerAccount(t *testing.T) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	accountID := f.account(t)
@@ -26,7 +26,7 @@ func (f *fixture) buyerAccount(t *testing.T) (uuid.UUID, int64) {
 	return accountID, buyerID
 }
 
-func (f *fixture) restrict(ctx context.Context, buyerID int64) error {
+func (f *fixture) restrict(ctx context.Context, buyerID uuid.UUID) error {
 	accountID, err := f.buyers.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
 		return err
@@ -39,8 +39,8 @@ func (f *fixture) restrict(ctx context.Context, buyerID int64) error {
 	})
 }
 
-func restrictionOf(buyerID int64) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012d", buyerID))
+func restrictionOf(buyerID uuid.UUID) uuid.UUID {
+	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%s", buyerID))
 }
 
 func (f *fixture) apply(ctx context.Context, accountID uuid.UUID) error {

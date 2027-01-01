@@ -21,7 +21,7 @@ func Close(ctx context.Context, d *db.DB, m *seller.Module, accountID uuid.UUID)
 	return m.Store(ctx, entered.StoreID)
 }
 
-func Finish(ctx context.Context, d *db.DB, m *seller.Module, storeID int64) error {
+func Finish(ctx context.Context, d *db.DB, m *seller.Module, storeID uuid.UUID) error {
 	return d.InTx(ctx, func(ctx context.Context) error {
 		_, err := m.CloseIfClosing(ctx, storeID)
 		return err

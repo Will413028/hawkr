@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 	"unicode"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -48,7 +49,7 @@ type fakeQuota struct {
 	used      int32
 }
 
-func (q *fakeQuota) Consume(context.Context, int64) (model.Usage, error) {
+func (q *fakeQuota) Consume(context.Context, uuid.UUID) (model.Usage, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.consumes++
@@ -61,7 +62,7 @@ func (q *fakeQuota) Consume(context.Context, int64) (model.Usage, error) {
 	return u, nil
 }
 
-func (q *fakeQuota) Refund(_ context.Context, _ int64, p time.Time) error {
+func (q *fakeQuota) Refund(_ context.Context, _ uuid.UUID, p time.Time) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.refunds = append(q.refunds, p)
@@ -73,7 +74,7 @@ type fakeGuard struct {
 	order *[]string
 }
 
-func (g fakeGuard) LockNotRetired(context.Context, int64) error {
+func (g fakeGuard) LockNotRetired(context.Context, uuid.UUID) error {
 	*g.order = append(*g.order, "guard")
 	return g.err
 }

@@ -8,7 +8,7 @@ CREATE TABLE delegation.delegated_operation_sessions (
     display_code             TEXT         NOT NULL,
     actor_admin_id           UUID         NOT NULL,
     actor_display_name       TEXT         NOT NULL,
-    target_store_id          BIGINT       NOT NULL,
+    target_store_id          UUID       NOT NULL,
     target_seller_account_id UUID       NOT NULL,
     target_store_name        TEXT         NOT NULL,
     reason_code              TEXT         NOT NULL,
@@ -96,7 +96,7 @@ CREATE INDEX idx_delegated_operation_sessions_unfinished
 
 CREATE TABLE delegation.seller_delegation_authorizations (
     id                   UUID         PRIMARY KEY,
-    target_store_id      BIGINT       NOT NULL,
+    target_store_id      UUID       NOT NULL,
     source               TEXT         NOT NULL,
     source_reference     TEXT         NOT NULL,
     granted_capabilities TEXT[]       NOT NULL,
@@ -158,7 +158,7 @@ CREATE TABLE delegation.admin_operation_audit_logs (
     session_id               UUID         NOT NULL REFERENCES delegation.delegated_operation_sessions (id),
     actor_admin_id           UUID         NOT NULL,
     actor_display_name       TEXT         NOT NULL,
-    target_store_id          BIGINT       NOT NULL,
+    target_store_id          UUID       NOT NULL,
     target_seller_account_id UUID       NOT NULL,
     target_store_name        TEXT         NOT NULL,
     origin                   TEXT         NOT NULL,
@@ -227,7 +227,7 @@ CREATE TABLE delegation.admin_operation_audit_log_items (
 CREATE TABLE delegation.delegation_authorization_audit_logs (
     id                     UUID         PRIMARY KEY,
     authorization_id       UUID         NOT NULL REFERENCES delegation.seller_delegation_authorizations (id),
-    target_store_id        BIGINT       NOT NULL,
+    target_store_id        UUID       NOT NULL,
     action                 TEXT         NOT NULL,
     actor_admin_id         UUID         NOT NULL,
     actor_display_name     TEXT         NOT NULL,

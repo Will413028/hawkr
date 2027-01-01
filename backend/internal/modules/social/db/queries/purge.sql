@@ -104,7 +104,7 @@ WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND deleted_at IS NOT NULL;
 
 -- name: ListErasableBuyersWithSocialContent :many
 SELECT ib.buyer_id FROM buyer.pub_erasable_buyers() AS ib
-WHERE ib.buyer_id > sqlc.arg(after_id)::bigint
+WHERE ib.buyer_id > sqlc.arg(after_id)::uuid
   AND (
     EXISTS (SELECT 1 FROM social.comments c WHERE c.actor_kind = 'BUYER' AND c.actor_id = ib.buyer_id AND (c.deleted_at IS NULL OR c.body IS NOT NULL))
     OR EXISTS (SELECT 1 FROM social.forum_entries e WHERE e.actor_kind = 'BUYER' AND e.actor_id = ib.buyer_id AND (e.deleted_at IS NULL OR e.body IS NOT NULL))
@@ -117,7 +117,7 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListRetiredStoresWithSocialContent :many
 SELECT rs.store_id FROM seller.pub_retired_stores() AS rs
-WHERE rs.store_id > sqlc.arg(after_id)::bigint
+WHERE rs.store_id > sqlc.arg(after_id)::uuid
   AND (
     EXISTS (SELECT 1 FROM social.posts p WHERE p.store_id = rs.store_id AND (p.deleted_at IS NULL OR p.image_asset_id IS NOT NULL))
     OR EXISTS (SELECT 1 FROM social.comments c WHERE c.actor_kind = 'STORE' AND c.actor_id = rs.store_id AND c.deleted_at IS NULL)

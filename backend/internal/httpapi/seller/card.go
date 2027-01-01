@@ -1,6 +1,8 @@
 package seller
 
 import (
+	"strconv"
+
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -8,7 +10,7 @@ import (
 
 func ToStoreCard(images rpc.Images, c model.StoreCard) (*commonpb.StoreCard, error) {
 	out := &commonpb.StoreCard{
-		Id: rpc.FormatID(c.StoreID), StoreCode: rpc.FormatID(c.StoreCode), Name: c.Name,
+		Id: c.StoreID.String(), StoreCode: strconv.FormatInt(c.StoreCode, 10), Name: c.Name,
 		Status: rpc.EnumToProto[commonpb.StoreCardStatus](c.Status), RegionCode: deref(c.RegionCode),
 		AdministrativeArea: deref(c.AdministrativeArea), Locality: deref(c.Locality),
 	}

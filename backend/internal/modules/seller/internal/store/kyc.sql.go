@@ -217,7 +217,7 @@ FROM seller.kyc_applications
 WHERE store_id = $1 AND status <> 'CANCELLED'
 `
 
-func (q *Queries) CurrentKYCApplication(ctx context.Context, storeID int64) (SellerKycApplication, error) {
+func (q *Queries) CurrentKYCApplication(ctx context.Context, storeID uuid.UUID) (SellerKycApplication, error) {
 	row := q.db.QueryRow(ctx, currentKYCApplication, storeID)
 	var i SellerKycApplication
 	err := row.Scan(
@@ -251,15 +251,15 @@ func (q *Queries) CurrentKYCApplication(ctx context.Context, storeID int64) (Sel
 const currentKYCStatuses = `-- name: CurrentKYCStatuses :many
 SELECT store_id, status
 FROM seller.kyc_applications
-WHERE store_id = ANY($1::bigint[]) AND status <> 'CANCELLED'
+WHERE store_id = ANY($1::uuid[]) AND status <> 'CANCELLED'
 `
 
 type CurrentKYCStatusesRow struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Status  string
 }
 
-func (q *Queries) CurrentKYCStatuses(ctx context.Context, storeIds []int64) ([]CurrentKYCStatusesRow, error) {
+func (q *Queries) CurrentKYCStatuses(ctx context.Context, storeIds []uuid.UUID) ([]CurrentKYCStatusesRow, error) {
 	rows, err := q.db.Query(ctx, currentKYCStatuses, storeIds)
 	if err != nil {
 		return nil, err
@@ -320,7 +320,7 @@ type InsertAccountIdentityHashParams struct {
 	KeyID     string
 	Hash      []byte
 	CreatedAt time.Time
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
 func (q *Queries) InsertAccountIdentityHash(ctx context.Context, arg InsertAccountIdentityHashParams) error {
@@ -356,7 +356,7 @@ RETURNING application_id, store_id, status, version, seller_type, product_type, 
 
 type InsertKYCApplicationParams struct {
 	ApplicationID             uuid.UUID
-	StoreID                   int64
+	StoreID                   uuid.UUID
 	SellerType                string
 	ProductType               *string
 	WebsiteUrl                *string
@@ -597,7 +597,7 @@ WHERE a.pii_purged_at IS NULL
     FROM seller.kyc_applications m
     WHERE m.pii_purged_at IS NULL
       AND m.tax_id IS NOT NULL
-      AND ($1::bigint IS NULL OR m.store_id > $1::bigint)
+      AND ($1::uuid IS NULL OR m.store_id > $1::uuid)
       AND NOT EXISTS (
         SELECT 1 FROM seller.account_identity_hashes h
         WHERE h.source_store_id = m.store_id AND h.field = 'TAX_ID' AND h.key_id = $2::text)
@@ -608,7 +608,7 @@ FOR UPDATE OF a
 `
 
 type KYCApplicationsMissingHashKeyParams struct {
-	AfterStoreID *int64
+	AfterStoreID *uuid.UUID
 	KeyID        string
 	BatchLimit   int32
 }
@@ -985,7 +985,7 @@ WHERE a.source_store_id = $1 AND a.field = 'TAX_ID'
 `
 
 type PruneAccountIdentityHashesParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Keep    [][]byte
 }
 
@@ -1109,7 +1109,7 @@ FROM seller.kyc_applications
 WHERE store_id = $1 AND tax_id IS NOT NULL
 `
 
-func (q *Queries) StoreKYCTaxIDs(ctx context.Context, storeID int64) ([]string, error) {
+func (q *Queries) StoreKYCTaxIDs(ctx context.Context, storeID uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, storeKYCTaxIDs, storeID)
 	if err != nil {
 		return nil, err

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
@@ -17,15 +19,15 @@ func TestEnqueueEraseRejectsInvalidParties(t *testing.T) {
 	s := New(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Parties: unitParties()})
 	for _, c := range []struct {
 		kind model.PartyKind
-		id   int64
-	}{{model.PartyBuyer, 0}, {model.PartyStore, -1}, {model.PartyKind("OTHER"), 5}, {model.PartyKind(""), 5}} {
+		id   uuid.UUID
+	}{{model.PartyBuyer, uuid.Nil()}, {model.PartyKind("OTHER"), idfixture.Store(5)}, {model.PartyKind(""), idfixture.Store(5)}} {
 		if err := s.EnqueueErase(context.Background(), c.kind, c.id); err == nil {
-			t.Errorf("%q/%d 應該被拒絕", c.kind, c.id)
+			t.Errorf("%q/%s 應該被拒絕", c.kind, c.id)
 		}
 	}
 }
 
 func unitParties() retention.PartyAccounts {
-	none := func(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }
+	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
 	return retention.PartyAccounts{Buyers: none, Stores: none}
 }

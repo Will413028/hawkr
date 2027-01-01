@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	goimage "image"
 	"image/png"
 	"log/slog"
@@ -19,6 +18,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -169,7 +170,7 @@ type ratingSink struct {
 	err     error
 	onSet   func()
 	visited []uuid.UUID
-	stores  map[uuid.UUID]int64
+	stores  map[uuid.UUID]uuid.UUID
 	trace   *trace
 }
 
@@ -179,15 +180,15 @@ func (s *ratingSink) visitOrder() []uuid.UUID {
 	return slices.Clone(s.visited)
 }
 
-func (s *ratingSink) setStore(productID uuid.UUID, storeID int64) {
+func (s *ratingSink) setStore(productID uuid.UUID, storeID uuid.UUID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stores[productID] = storeID
 }
 
-func (s *ratingSink) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (int64, bool, error) {
+func (s *ratingSink) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (uuid.UUID, bool, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return 0, false, errors.New("SetRating 必須在 transaction 內呼叫")
+		return uuid.Nil(), false, errors.New("SetRating 必須在 transaction 內呼叫")
 	}
 	s.mu.Lock()
 	hook := s.onSet
@@ -200,10 +201,10 @@ func (s *ratingSink) SetRating(ctx context.Context, productID uuid.UUID, average
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.missing[productID] {
-		return 0, false, catalog.ErrProductNotFound
+		return uuid.Nil(), false, catalog.ErrProductNotFound
 	}
 	if s.err != nil {
-		return 0, false, s.err
+		return uuid.Nil(), false, s.err
 	}
 	if cur := s.current[productID]; cur.average == average && cur.count == count {
 		return s.stores[productID], false, nil
@@ -243,7 +244,7 @@ type hookedBuyers struct {
 	onAccountLookup atomic.Pointer[func()]
 }
 
-func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error) {
+func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
 	if hook := h.onAccountLookup.Swap(nil); hook != nil {
 		(*hook)()
 	}
@@ -306,7 +307,7 @@ func setup(t *testing.T) *fixture {
 	f.sellers = seller.NewReader(database, f.clock, slog.New(slog.DiscardHandler))
 	f.trace = &trace{}
 	f.jobs.trace = f.trace
-	f.ratings = &ratingSink{current: map[uuid.UUID]ratingCall{}, stores: map[uuid.UUID]int64{}, missing: map[uuid.UUID]bool{}, trace: f.trace}
+	f.ratings = &ratingSink{current: map[uuid.UUID]ratingCall{}, stores: map[uuid.UUID]uuid.UUID{}, missing: map[uuid.UUID]bool{}, trace: f.trace}
 	f.hooked = &hookedBuyers{Module: f.buyers}
 	ports := review.PortsOf(review.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	ports.Buyers = f.hooked
@@ -369,7 +370,7 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 
 func (f *fixture) next() int64 { return f.ids.Add(1) + 100 }
 
-func (f *fixture) exposableStore(t *testing.T) int64 {
+func (f *fixture) exposableStore(t *testing.T) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	accountID, err := sellerfixture.NewAccount(ctx, f.db, f.clock())
@@ -383,7 +384,7 @@ func (f *fixture) exposableStore(t *testing.T) int64 {
 	return storeID
 }
 
-func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
+func (f *fixture) store(t *testing.T, storeID uuid.UUID) seller.Store {
 	t.Helper()
 	s, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {
@@ -411,7 +412,7 @@ type item struct {
 	itemID  uuid.UUID
 }
 
-func (f *fixture) order(b buyer.Profile, storeID int64, productID int) item {
+func (f *fixture) order(b buyer.Profile, storeID uuid.UUID, productID int) item {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	n := f.ids.Add(1) + 1000
@@ -424,7 +425,7 @@ func (f *fixture) order(b buyer.Profile, storeID int64, productID int) item {
 	return item{no, itemID}
 }
 
-func (f *fixture) submit(t *testing.T, b buyer.Profile, storeID int64, productID int, rating int, content string) review.Review {
+func (f *fixture) submit(t *testing.T, b buyer.Profile, storeID uuid.UUID, productID int, rating int, content string) review.Review {
 	t.Helper()
 	it := f.order(b, storeID, productID)
 	f.ratings.setStore(pid(productID), storeID)

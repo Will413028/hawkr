@@ -25,7 +25,7 @@ func (q *Queries) DeleteReviewsByID(ctx context.Context, ids []uuid.UUID) (int64
 
 const listDeactivatedBuyersWithPublicImages = `-- name: ListDeactivatedBuyersWithPublicImages :many
 SELECT ib.buyer_id FROM buyer.pub_inactive_buyers() AS ib
-WHERE ib.buyer_id > $1::bigint
+WHERE ib.buyer_id > $1::uuid
   AND EXISTS (
     SELECT 1 FROM review.reviews r JOIN review.review_images i ON i.review_id = r.id
     WHERE r.buyer_id = ib.buyer_id AND NOT i.public_withdrawn
@@ -35,19 +35,19 @@ LIMIT $2
 `
 
 type ListDeactivatedBuyersWithPublicImagesParams struct {
-	AfterID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]int64, error) {
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -61,26 +61,26 @@ func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg
 
 const listErasableBuyersWithReviews = `-- name: ListErasableBuyersWithReviews :many
 SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
-WHERE eb.buyer_id > $1::bigint
+WHERE eb.buyer_id > $1::uuid
   AND EXISTS (SELECT 1 FROM review.reviews AS r WHERE r.buyer_id = eb.buyer_id)
 ORDER BY eb.buyer_id
 LIMIT $2
 `
 
 type ListErasableBuyersWithReviewsParams struct {
-	AfterID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListErasableBuyersWithReviews(ctx context.Context, arg ListErasableBuyersWithReviewsParams) ([]int64, error) {
+func (q *Queries) ListErasableBuyersWithReviews(ctx context.Context, arg ListErasableBuyersWithReviewsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithReviews, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -101,14 +101,14 @@ FOR NO KEY UPDATE
 `
 
 type LockBuyerReviewBatchParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	AfterID uuid.UUID
 	MaxRows int32
 }
 
 type LockBuyerReviewBatchRow struct {
 	ID        uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	ProductID uuid.UUID
 }
 

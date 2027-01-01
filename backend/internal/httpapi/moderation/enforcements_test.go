@@ -18,17 +18,17 @@ import (
 
 type fakeEnforcements struct {
 	page      moderation.EnforcementPage
-	gotBuyer  int64
+	gotBuyer  uuid.UUID
 	gotAfter  *moderation.EnforcementCursor
 	gotSubmit moderation.SubmitEnforcementAppeal
 }
 
-func (f *fakeEnforcements) Enforcements(_ context.Context, buyerID int64, after *moderation.EnforcementCursor, _ int32) (moderation.EnforcementPage, error) {
+func (f *fakeEnforcements) Enforcements(_ context.Context, buyerID uuid.UUID, after *moderation.EnforcementCursor, _ int32) (moderation.EnforcementPage, error) {
 	f.gotBuyer, f.gotAfter = buyerID, after
 	return f.page, nil
 }
 
-func (f *fakeEnforcements) Enforcement(_ context.Context, buyerID int64, _ uuid.UUID) (moderation.Enforcement, error) {
+func (f *fakeEnforcements) Enforcement(_ context.Context, buyerID uuid.UUID, _ uuid.UUID) (moderation.Enforcement, error) {
 	f.gotBuyer = buyerID
 	return f.page.Items[0], nil
 }

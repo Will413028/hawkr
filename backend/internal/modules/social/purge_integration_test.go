@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -244,7 +245,7 @@ func TestBuyerPurgeScrubsBodiesAndKeepsTombstones(t *testing.T) {
 			t.Fatal("沒有回覆的已刪除留言不出現")
 		}
 	}
-	if placeholder == nil || placeholder.State != social.CommentDeleted || placeholder.Body != "" || placeholder.Actor.ID != 0 {
+	if placeholder == nil || placeholder.State != social.CommentDeleted || placeholder.Body != "" || placeholder.Actor.ID != uuid.Nil() {
 		t.Fatalf("有店家回覆的頂層留言是佔位項目：%+v", placeholder)
 	}
 	replies := mustV[social.CommentPage](t)(f.module.ListReplies(ctx, social.Caller{}, top.PostID, top.ID, nil, 10))
@@ -352,21 +353,21 @@ func TestBuyerPurgeBustsTheStorePagesOfTheirForumEntries(t *testing.T) {
 	for _, tags := range f.jobs.revalidations() {
 		got = append(got, tags...)
 	}
-	for _, id := range []int64{storeA, storeB} {
+	for _, id := range []uuid.UUID{storeA, storeB} {
 		st := f.store(t, id)
 		for _, tag := range revalidate.StoreTags(st.StoreID, st.StoreCode) {
 			if n := slices.Index(got, tag); n < 0 || slices.Index(got[n+1:], tag) >= 0 {
-				t.Fatalf("店家 %d 的 tag %q 要送一次：%v", id, tag, got)
+				t.Fatalf("店家 %s 的 tag %q 要送一次：%v", id, tag, got)
 			}
 		}
 	}
 }
 
-func (q *queue) sweptIDs(t *testing.T, kind, field string) []int64 {
+func (q *queue) sweptIDs(t *testing.T, kind, field string) []uuid.UUID {
 	t.Helper()
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	var out []int64
+	var out []uuid.UUID
 	for _, a := range q.args {
 		if a.Kind() != kind {
 			continue
@@ -375,7 +376,7 @@ func (q *queue) sweptIDs(t *testing.T, kind, field string) []int64 {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var m map[string]int64
+		var m map[string]uuid.UUID
 		if err := json.Unmarshal(raw, &m); err != nil {
 			t.Fatal(err)
 		}
@@ -405,7 +406,7 @@ func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.jobs.sweptIDs(t, "social.purge_buyer_content", "buyer_id"); n != 1 || !slices.Equal(got, []int64{stuck.BuyerID}) {
+	if got := f.jobs.sweptIDs(t, "social.purge_buyer_content", "buyer_id"); n != 1 || !slices.Equal(got, []uuid.UUID{stuck.BuyerID}) {
 		t.Fatalf("只補排還有內容的刪帳者：n=%d %v", n, got)
 	}
 
@@ -422,10 +423,10 @@ func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	stuck, drained, active := mustStore(t, f), mustStore(t, f), mustStore(t, f)
-	for _, id := range []int64{stuck, drained, active} {
+	for _, id := range []uuid.UUID{stuck, drained, active} {
 		f.publishedPost(t, id, "貼文")
 	}
-	retire := func(id int64) {
+	retire := func(id uuid.UUID) {
 		store := mustV[seller.Store](t)(f.sellerMod.Store(ctx, id))
 		mustV[seller.Store](t)(sellerfixture.Close(ctx, f.db, f.sellerMod, store.AccountID))
 		f.advance(retention.Period(retention.StoreClosure) + time.Second)
@@ -440,7 +441,7 @@ func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.jobs.sweptIDs(t, "social.purge_store_content", "store_id"); n != 1 || !slices.Equal(got, []int64{stuck}) {
+	if got := f.jobs.sweptIDs(t, "social.purge_store_content", "store_id"); n != 1 || !slices.Equal(got, []uuid.UUID{stuck}) {
 		t.Fatalf("只補排還有內容的退場店家：n=%d %v", n, got)
 	}
 
@@ -452,7 +453,7 @@ func TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft(t *testing.T) {
 	}
 }
 
-func mustStore(t *testing.T, f *fixture) int64 {
+func mustStore(t *testing.T, f *fixture) uuid.UUID {
 	t.Helper()
 	id, _ := f.exposableStore(t)
 	return id

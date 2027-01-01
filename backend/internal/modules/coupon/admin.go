@@ -29,8 +29,8 @@ func (m *Module) AdminVoidVoucher(ctx context.Context, actor adminaudit.Actor, i
 	return m.admin.VoidVoucher(ctx, actor, in)
 }
 
-func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID int64, maxCount int32) error {
-	if storeID <= 0 {
+func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, maxCount int32) error {
+	if storeID == uuid.Nil() {
 		return model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	if _, err := qualify.RequireStoreExists(ctx, m.storeFacts, storeID); err != nil {
@@ -39,7 +39,7 @@ func (m *Module) AdminSetSellerQuota(ctx context.Context, actor adminaudit.Actor
 	return m.admin.SetSellerQuota(ctx, actor, storeID, maxCount)
 }
 
-func (m *Module) AdminGetSellerQuota(ctx context.Context, storeID int64) (int32, error) {
+func (m *Module) AdminGetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
 	return m.read.GetSellerQuota(ctx, storeID)
 }
 

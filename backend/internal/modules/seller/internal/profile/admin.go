@@ -72,7 +72,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	if len(rows) == 0 {
 		return page, nil
 	}
-	storeIDs, accountIDs := make([]int64, len(rows)), make([]uuid.UUID, len(rows))
+	storeIDs, accountIDs := make([]uuid.UUID, len(rows)), make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID
 	}
@@ -84,7 +84,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	if err != nil {
 		return model.StorePage{}, err
 	}
-	kycStatuses := make(map[int64]model.KYCStatus, len(applications))
+	kycStatuses := make(map[uuid.UUID]model.KYCStatus, len(applications))
 	for _, a := range applications {
 		kycStatuses[a.StoreID] = model.KYCStatus(a.Status)
 	}

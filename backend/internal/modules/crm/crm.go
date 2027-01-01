@@ -141,43 +141,43 @@ func (m *Module) ListCustomers(ctx context.Context, in CustomerListInput) (Custo
 	return m.read.ListCustomers(ctx, in)
 }
 
-func (m *Module) GetCustomer(ctx context.Context, storeID, buyerID int64) (Customer, error) {
+func (m *Module) GetCustomer(ctx context.Context, storeID, buyerID uuid.UUID) (Customer, error) {
 	return m.read.GetCustomer(ctx, storeID, buyerID)
 }
 
-func (m *Module) CustomersAmong(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error) {
+func (m *Module) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return m.read.CustomersAmong(ctx, storeID, buyerIDs)
 }
 
-func (m *Module) ListTags(ctx context.Context, storeID int64) ([]Tag, error) {
+func (m *Module) ListTags(ctx context.Context, storeID uuid.UUID) ([]Tag, error) {
 	return m.read.ListTags(ctx, storeID)
 }
 
-func (m *Module) VIPStatuses(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error) {
+func (m *Module) VIPStatuses(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return m.read.VIPStatuses(ctx, buyerID, storeIDs)
 }
 
-func (m *Module) SetCustomerType(ctx context.Context, storeID, buyerID int64, t CustomerType) (Customer, error) {
+func (m *Module) SetCustomerType(ctx context.Context, storeID, buyerID uuid.UUID, t CustomerType) (Customer, error) {
 	return m.write.SetCustomerType(ctx, storeID, buyerID, t)
 }
 
-func (m *Module) CreateTag(ctx context.Context, storeID int64, name string) (Tag, error) {
+func (m *Module) CreateTag(ctx context.Context, storeID uuid.UUID, name string) (Tag, error) {
 	return m.write.CreateTag(ctx, storeID, name)
 }
 
-func (m *Module) RenameTag(ctx context.Context, storeID int64, tagID uuid.UUID, name string) (Tag, error) {
+func (m *Module) RenameTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID, name string) (Tag, error) {
 	return m.write.RenameTag(ctx, storeID, tagID, name)
 }
 
-func (m *Module) DeleteTag(ctx context.Context, storeID int64, tagID uuid.UUID) error {
+func (m *Module) DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID) error {
 	return m.write.DeleteTag(ctx, storeID, tagID)
 }
 
-func (m *Module) AddCustomerTags(ctx context.Context, storeID, buyerID int64, names []string) (Customer, error) {
+func (m *Module) AddCustomerTags(ctx context.Context, storeID, buyerID uuid.UUID, names []string) (Customer, error) {
 	return m.write.AddCustomerTags(ctx, storeID, buyerID, names)
 }
 
-func (m *Module) RemoveCustomerTag(ctx context.Context, storeID, buyerID int64, tagID uuid.UUID) (Customer, error) {
+func (m *Module) RemoveCustomerTag(ctx context.Context, storeID, buyerID uuid.UUID, tagID uuid.UUID) (Customer, error) {
 	return m.write.RemoveCustomerTag(ctx, storeID, buyerID, tagID)
 }
 
@@ -189,7 +189,7 @@ func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) erro
 	return m.purge.EnqueueErase(ctx, purge.Store, e.StoreID)
 }
 
-func (m *Module) ErasePartyData(ctx context.Context, kind string, id int64) error {
+func (m *Module) ErasePartyData(ctx context.Context, kind string, id uuid.UUID) error {
 	return m.purge.Erase(ctx, purge.Kind(kind), id)
 }
 

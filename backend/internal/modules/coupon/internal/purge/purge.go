@@ -41,8 +41,8 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) VoidBuyerVouchers(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
+func (s *Service) VoidBuyerVouchers(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
 		return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	q := s.q(ctx)
@@ -62,15 +62,15 @@ func (s *Service) VoidBuyerVouchers(ctx context.Context, buyerID int64) error {
 }
 
 type PurgeBuyerArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeBuyerArgs) Kind() string { return "coupon.purge_buyer" }
 
 func (PurgeBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueuePurge(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
+func (s *Service) EnqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
 		return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	if s.d.Jobs == nil {
@@ -82,17 +82,17 @@ func (s *Service) EnqueuePurge(ctx context.Context, buyerID int64) error {
 
 type target struct {
 	campaignID uuid.UUID
-	buyerID    int64
-	storeID    *int64
+	buyerID    uuid.UUID
+	storeID    *uuid.UUID
 }
 
 var purgeHolds = retention.Policy[target]{
 	Job:    "coupon.purge_buyer",
-	Buyers: func(t target) []int64 { return retention.Self(t.buyerID) },
-	Stores: func(t target) []int64 { return retention.Optional(t.storeID) },
+	Buyers: func(t target) []uuid.UUID { return retention.Self(t.buyerID) },
+	Stores: func(t target) []uuid.UUID { return retention.Optional(t.storeID) },
 }
 
-func (s *Service) Purge(ctx context.Context, buyerID int64) error {
+func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		locked, err := q.LockTargetAccountsByBuyer(ctx, buyerID)
@@ -117,7 +117,7 @@ func (s *Service) Purge(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
 		return s.q(ctx).ListErasableBuyersWithTargetAccounts(ctx, store.ListErasableBuyersWithTargetAccountsParams{AfterBuyerID: after, MaxRows: sweepBatch})
 	}, s.EnqueuePurge)
 }

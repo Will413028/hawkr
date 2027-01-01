@@ -98,7 +98,7 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	must(t, err)
 	defer func() { _ = writer.Rollback(ctx) }()
 	_, err = writer.Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at)
-		VALUES ('STORE', 'seller', ($1::bigint)::text, 'APPEAL', gen_random_uuid(), $2)`, old.StoreID, f.now)
+		VALUES ('STORE', 'seller', ($1::uuid)::text, 'APPEAL', gen_random_uuid(), $2)`, old.StoreID, f.now)
 	must(t, err)
 
 	h := f.holdPurgeAfterCandidates(t)
@@ -109,10 +109,10 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-func (f *fixture) holdTerminationLonger(t *testing.T, storeID int64, measureID uuid.UUID) {
+func (f *fixture) holdTerminationLonger(t *testing.T, storeID uuid.UUID, measureID uuid.UUID) {
 	t.Helper()
 	tag, err := f.db.Pool().Exec(context.Background(), `UPDATE preservation.holds SET until = $3
-		WHERE subject_kind = 'STORE' AND subject_id = ($1::bigint)::text AND holder_id = $2`, storeID, measureID, f.now.Add(time.Hour))
+		WHERE subject_kind = 'STORE' AND subject_id = ($1::uuid)::text AND holder_id = $2`, storeID, measureID, f.now.Add(time.Hour))
 	must(t, err)
 	if tag.RowsAffected() != 1 {
 		t.Fatalf("要有終止的保留列：%d", tag.RowsAffected())
@@ -217,7 +217,7 @@ func TestPurgeStageTwoRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.
 	must(t, err)
 	defer func() { _ = writer.Rollback(ctx) }()
 	_, err = writer.Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at)
-		VALUES ('STORE', 'seller', ($1::bigint)::text, 'APPEAL', gen_random_uuid(), $2)`, s.StoreID, f.now)
+		VALUES ('STORE', 'seller', ($1::uuid)::text, 'APPEAL', gen_random_uuid(), $2)`, s.StoreID, f.now)
 	must(t, err)
 
 	h := f.holdPurgeStageTwoAfterCandidates(t)

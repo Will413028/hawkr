@@ -91,7 +91,7 @@ func (f *fixture) caseDetail(t *testing.T, id uuid.UUID) reportedCase {
 	return f.withReports(t, d)
 }
 
-func (f *fixture) reporterOutcome(t *testing.T, reporter int64, reportID uuid.UUID) Outcome {
+func (f *fixture) reporterOutcome(t *testing.T, reporter uuid.UUID, reportID uuid.UUID) Outcome {
 	t.Helper()
 	r, err := f.module.MyReport(context.Background(), reporter, reportID)
 	must(t, err)
@@ -100,8 +100,8 @@ func (f *fixture) reporterOutcome(t *testing.T, reporter int64, reportID uuid.UU
 
 type markedCase struct {
 	Case
-	storeID  int64
-	reporter int64
+	storeID  uuid.UUID
+	reporter uuid.UUID
 	report   uuid.UUID
 }
 
@@ -115,7 +115,7 @@ func (f *fixture) markedCase(t *testing.T) markedCase {
 	return markedCase{Case: f.caseNow(t, r.Case.ID), storeID: storeID, reporter: reporter, report: r.Report.ID}
 }
 
-func (f *fixture) supplementAs(t *testing.T, reporter int64, storeID int64, description string) (SubmitResult, error) {
+func (f *fixture) supplementAs(t *testing.T, reporter uuid.UUID, storeID uuid.UUID, description string) (SubmitResult, error) {
 	t.Helper()
 	return f.module.SubmitReport(context.Background(), SubmitInput{
 		RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(storeID), Category: policy.Fraud, Description: description,
@@ -184,7 +184,7 @@ func TestOnlyANewInsufficientMarkPublishesAtOnce(t *testing.T) {
 	d = f.mustMark(t, d.Case, c.report, MarkInsufficient)
 	f.mustMark(t, d.Case, c.report, MarkInsufficient)
 	got := marked.all()
-	if len(got) != 1 || got[0].ReportID != c.report || got[0].SubmissionSeq != 0 || got[0].ReporterBuyerID != c.reporter || got[0].ReporterStoreID != idfixture.Store(0) || !got[0].OccurredAt.Equal(f.clock()) {
+	if len(got) != 1 || got[0].ReportID != c.report || got[0].SubmissionSeq != 0 || got[0].ReporterBuyerID != c.reporter || got[0].ReporterStoreID != uuid.Nil() || !got[0].OccurredAt.Equal(f.clock()) {
 		t.Fatalf("標記內容不足立即發一次，重送不發：%+v", got)
 	}
 	f.mustMark(t, d.Case, c.report, "")
@@ -382,7 +382,7 @@ func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
 func TestCaseListPagesByDeadlineAndByOpeningWithoutGapsOrRepeats(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	var stores []int64
+	var stores []uuid.UUID
 	want := map[uuid.UUID]Case{}
 	for i := range 7 {
 		if i%3 != 0 {

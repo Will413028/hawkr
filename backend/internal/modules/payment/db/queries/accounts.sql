@@ -142,7 +142,7 @@ LIMIT sqlc.arg(batch);
 
 -- name: DeletePaymentAccounts :many
 DELETE FROM payment.accounts
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[])
 RETURNING provider, external_account_id;
 
 -- name: MarkPaymentAccountPurgePending :execrows

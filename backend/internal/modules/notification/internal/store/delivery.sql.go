@@ -99,7 +99,7 @@ type DeliveryByIDRow struct {
 	IntentID  uuid.UUID
 	AccountID uuid.UUID
 	Audience  string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	Channel   string
 	Status    string
 }
@@ -129,7 +129,7 @@ type DeliveryForUpdateRow struct {
 	IntentID  uuid.UUID
 	AccountID uuid.UUID
 	Audience  string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	Channel   string
 	Status    string
 }
@@ -226,7 +226,7 @@ LIMIT 1
 type InboxItemForDeliveryParams struct {
 	AccountID uuid.UUID
 	Audience  string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	IntentID  uuid.UUID
 }
 

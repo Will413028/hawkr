@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"uuid"
 )
 
 type DiscoveryHomeBlock struct {
@@ -33,7 +34,7 @@ type DiscoveryRecomputeState struct {
 }
 
 type DiscoverySellerScore struct {
-	StoreID               int64
+	StoreID               uuid.UUID
 	Score                 float64
 	Demand                float64
 	Quality               float64

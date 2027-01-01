@@ -7,7 +7,7 @@ import (
 )
 
 type OpenStores interface {
-	OpenStoreIDs(ctx context.Context, storeIDs []int64) (map[int64]struct{}, error)
+	OpenStoreIDs(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error)
 }
 
 const (
@@ -22,7 +22,7 @@ type Query struct {
 
 type Hit struct {
 	ProductID uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
 type Cursor string
@@ -37,11 +37,11 @@ type Searcher interface {
 }
 
 type BlockedStores interface {
-	StoreIDsBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]struct{}, error)
+	StoreIDsBlockingBuyer(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error)
 }
 
-func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStores, buyerID int64, q Query) ([]Hit, error) {
-	seen := make(map[int64]struct{})
+func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStores, buyerID uuid.UUID, q Query) ([]Hit, error) {
+	seen := make(map[uuid.UUID]struct{})
 	var out []Hit
 	var after Cursor
 	for page := 1; page <= MaxPages; page++ {
@@ -76,11 +76,11 @@ func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStor
 	return out, nil
 }
 
-func dropBlocking(ctx context.Context, blocks BlockedStores, buyerID int64, hits []Hit) ([]Hit, error) {
+func dropBlocking(ctx context.Context, blocks BlockedStores, buyerID uuid.UUID, hits []Hit) ([]Hit, error) {
 	if len(hits) == 0 {
 		return nil, nil
 	}
-	ids := make([]int64, len(hits))
+	ids := make([]uuid.UUID, len(hits))
 	for i, h := range hits {
 		ids[i] = h.StoreID
 	}
@@ -101,9 +101,9 @@ func KeepOpen(ctx context.Context, open OpenStores, found []Hit) ([]Hit, error) 
 	if len(found) == 0 {
 		return nil, nil
 	}
-	seen := make(map[int64]struct{}, len(found))
+	seen := make(map[uuid.UUID]struct{}, len(found))
 	unique := make([]Hit, 0, len(found))
-	ids := make([]int64, 0, len(found))
+	ids := make([]uuid.UUID, 0, len(found))
 	for _, f := range found {
 		if _, dup := seen[f.StoreID]; dup {
 			continue

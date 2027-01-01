@@ -152,14 +152,14 @@ WHERE r.case_id = ANY(sqlc.arg(case_ids)::uuid[]) AND s.evidence_snapshot_id IS 
 ORDER BY r.case_id, s.created_at DESC, s.report_id DESC, s.seq DESC;
 
 -- name: BuyerReportersOfCase :many
-SELECT id, reporter_buyer_id::bigint AS reporter_id, mark FROM moderation.reports
-WHERE case_id = sqlc.arg(case_id) AND reporter_buyer_id > sqlc.arg(after_id)::bigint
+SELECT id, reporter_buyer_id::uuid AS reporter_id, mark FROM moderation.reports
+WHERE case_id = sqlc.arg(case_id) AND reporter_buyer_id > sqlc.arg(after_id)::uuid
 ORDER BY reporter_buyer_id
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: StoreReportersOfCase :many
-SELECT id, reporter_store_id::bigint AS reporter_id, mark FROM moderation.reports
-WHERE case_id = sqlc.arg(case_id) AND reporter_store_id > sqlc.arg(after_id)::bigint
+SELECT id, reporter_store_id::uuid AS reporter_id, mark FROM moderation.reports
+WHERE case_id = sqlc.arg(case_id) AND reporter_store_id > sqlc.arg(after_id)::uuid
 ORDER BY reporter_store_id
 LIMIT sqlc.arg(max_rows)::int;
 
@@ -281,8 +281,8 @@ WHERE (sqlc.arg(state)::text = ''
     OR (sqlc.arg(state)::text = 'OPEN' AND c.closed_at IS NULL)
     OR (sqlc.arg(state)::text = 'CLOSED' AND c.closed_at IS NOT NULL))
   AND (cardinality(sqlc.arg(target_kinds)::text[]) = 0 OR c.target_kind = ANY(sqlc.arg(target_kinds)::text[]))
-  AND (sqlc.arg(store_id)::bigint = 0 OR c.subject_store_id = sqlc.arg(store_id)::bigint)
-  AND (sqlc.arg(buyer_id)::bigint = 0 OR c.subject_buyer_id = sqlc.arg(buyer_id)::bigint)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR c.subject_store_id = sqlc.narg(store_id)::uuid)
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR c.subject_buyer_id = sqlc.narg(buyer_id)::uuid)
   AND (NOT sqlc.arg(awaiting_seller)::bool OR EXISTS (
         SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
   AND (cardinality(sqlc.arg(severities)::text[]) = 0 OR c.severity = ANY(sqlc.arg(severities)::text[]))
@@ -298,8 +298,8 @@ SELECT c.*
 FROM moderation.cases c
 WHERE c.closed_at IS NULL
   AND (cardinality(sqlc.arg(target_kinds)::text[]) = 0 OR c.target_kind = ANY(sqlc.arg(target_kinds)::text[]))
-  AND (sqlc.arg(store_id)::bigint = 0 OR c.subject_store_id = sqlc.arg(store_id)::bigint)
-  AND (sqlc.arg(buyer_id)::bigint = 0 OR c.subject_buyer_id = sqlc.arg(buyer_id)::bigint)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR c.subject_store_id = sqlc.narg(store_id)::uuid)
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR c.subject_buyer_id = sqlc.narg(buyer_id)::uuid)
   AND (NOT sqlc.arg(awaiting_seller)::bool OR EXISTS (
         SELECT 1 FROM moderation.case_inquiries i WHERE i.case_id = c.id AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL))
   AND (cardinality(sqlc.arg(severities)::text[]) = 0 OR c.severity = ANY(sqlc.arg(severities)::text[]))
@@ -382,7 +382,7 @@ GROUP BY case_id;
 
 -- name: ListErasableBuyersWithReporterData :many
 SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
-WHERE eb.buyer_id > sqlc.arg(after_id)::bigint
+WHERE eb.buyer_id > sqlc.arg(after_id)::uuid
   AND (
     EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
     OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)

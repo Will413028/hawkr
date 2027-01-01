@@ -11,12 +11,12 @@ import (
 )
 
 type AuthorRow struct {
-	ActorKind string `db:"actor_kind"`
-	ActorID   int64  `db:"actor_id"`
-	StoreID   int64  `db:"store_id"`
+	ActorKind string    `db:"actor_kind"`
+	ActorID   uuid.UUID `db:"actor_id"`
+	StoreID   uuid.UUID `db:"store_id"`
 }
 
-func ReadableCommentAuthor(id uuid.UUID, now time.Time, buyerID int64) SelectStatement {
+func ReadableCommentAuthor(id uuid.UUID, now time.Time, buyerID uuid.UUID) SelectStatement {
 	v := visibility.Viewer{BuyerID: buyerID, SkipOwnBlocks: true}
 	c := visibility.CommentsOf("c", v)
 	p := visibility.ReadablePosts("p", now, v)
@@ -25,7 +25,7 @@ func ReadableCommentAuthor(id uuid.UUID, now time.Time, buyerID int64) SelectSta
 		WHERE(c.Where(c.T.ID.EQ(UUID(id)), c.Counted(), p.Where(), c.ParentAdmitted()))
 }
 
-func OwnerCommentAuthor(id uuid.UUID, storeID int64) SelectStatement {
+func OwnerCommentAuthor(id uuid.UUID, storeID uuid.UUID) SelectStatement {
 	c := visibility.CommentsOf("c", visibility.Anonymous)
 	p := visibility.OwnerPosts("p", storeID)
 	return SELECT(c.T.ActorKind.AS("actor_kind"), c.T.ActorID.AS("actor_id"), p.T.StoreID.AS("store_id")).
@@ -33,7 +33,7 @@ func OwnerCommentAuthor(id uuid.UUID, storeID int64) SelectStatement {
 		WHERE(c.Where(c.T.ID.EQ(UUID(id)), c.Counted(), p.Where()))
 }
 
-func ReadableForumEntryAuthor(id uuid.UUID, now time.Time, buyerID int64) SelectStatement {
+func ReadableForumEntryAuthor(id uuid.UUID, now time.Time, buyerID uuid.UUID) SelectStatement {
 	v := visibility.Viewer{BuyerID: buyerID, SkipOwnBlocks: true}
 	e := visibility.ForumEntriesOf("e", v)
 	return SELECT(e.T.ActorKind.AS("actor_kind"), e.T.ActorID.AS("actor_id"), e.T.StoreID.AS("store_id")).
@@ -41,9 +41,9 @@ func ReadableForumEntryAuthor(id uuid.UUID, now time.Time, buyerID int64) Select
 		WHERE(e.Where(e.T.ID.EQ(UUID(id)), e.Counted(), visibility.ReadableForum(now, v, e.T.StoreID), e.ParentAdmitted()))
 }
 
-func OwnerForumEntryAuthor(id uuid.UUID, storeID int64) SelectStatement {
+func OwnerForumEntryAuthor(id uuid.UUID, storeID uuid.UUID) SelectStatement {
 	e := visibility.ForumEntriesOf("e", visibility.Anonymous)
 	return SELECT(e.T.ActorKind.AS("actor_kind"), e.T.ActorID.AS("actor_id"), e.T.StoreID.AS("store_id")).
 		FROM(e.T).
-		WHERE(e.Where(e.T.ID.EQ(UUID(id)), e.T.StoreID.EQ(Int64(storeID)), e.Counted()))
+		WHERE(e.Where(e.T.ID.EQ(UUID(id)), e.T.StoreID.EQ(UUID(storeID)), e.Counted()))
 }

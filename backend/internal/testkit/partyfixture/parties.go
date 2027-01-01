@@ -14,23 +14,23 @@ import (
 
 func DB(d *db.DB) retention.PartyAccounts {
 	return retention.PartyAccounts{
-		Buyers: lookup(d, "SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY($1::bigint[])"),
-		Stores: lookup(d, "SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY($1::bigint[])"),
+		Buyers: lookup(d, "SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY($1::uuid[])"),
+		Stores: lookup(d, "SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY($1::uuid[])"),
 	}
 }
 
-func Each(buyer, store func(context.Context, int64) (uuid.UUID, error)) retention.PartyAccounts {
+func Each(buyer, store func(context.Context, uuid.UUID) (uuid.UUID, error)) retention.PartyAccounts {
 	return retention.PartyAccounts{Buyers: batched(buyer), Stores: batched(store)}
 }
 
-func lookup(d *db.DB, query string) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
-	return func(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
+func lookup(d *db.DB, query string) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 		rows, err := d.Conn(ctx).Query(ctx, query, ids)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[int64]uuid.UUID, len(ids))
-		var id int64
+		out := make(map[uuid.UUID]uuid.UUID, len(ids))
+		var id uuid.UUID
 		var account uuid.UUID
 		_, err = pgx.ForEachRow(rows, []any{&id, &account}, func() error {
 			out[id] = account
@@ -40,9 +40,9 @@ func lookup(d *db.DB, query string) func(context.Context, []int64) (map[int64]uu
 	}
 }
 
-func batched(one func(context.Context, int64) (uuid.UUID, error)) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
-	return func(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
-		out := make(map[int64]uuid.UUID, len(ids))
+func batched(one func(context.Context, uuid.UUID) (uuid.UUID, error)) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+		out := make(map[uuid.UUID]uuid.UUID, len(ids))
 		for _, id := range ids {
 			account, err := one(ctx, id)
 			if err != nil {

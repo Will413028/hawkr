@@ -30,11 +30,11 @@ var retentionNow = time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 const chatDays = 90
 
 type closedBuyers struct {
-	closed map[int64]bool
-	after  map[int64]func()
+	closed map[uuid.UUID]bool
+	after  map[uuid.UUID]func()
 }
 
-func (c closedBuyers) RequireNotClosed(_ context.Context, id int64) error {
+func (c closedBuyers) RequireNotClosed(_ context.Context, id uuid.UUID) error {
 	if c.closed[id] {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
 	}
@@ -47,8 +47,8 @@ func (c closedBuyers) RequireNotClosed(_ context.Context, id int64) error {
 
 type buyerAccounts struct{}
 
-func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
-	return idfixture.Account(id + 5000), nil
+func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(5000)))), nil
 }
 
 type recorder struct{ args []river.JobArgs }
@@ -72,20 +72,20 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	now := func() time.Time { return retentionNow }
-	closed := closedBuyers{closed: map[int64]bool{99: true}, after: map[int64]func(){}}
+	closed := closedBuyers{closed: map[uuid.UUID]bool{idfixture.Store(99): true}, after: map[uuid.UUID]func(){}}
 	jobs := &recorder{}
 	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 	return d, m, newRetention(retentionPorts{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.DiscardHandler)}), closed, jobs
 }
 
-func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {
+func holdBuyer(t *testing.T, d *db.DB, buyerID uuid.UUID) (release func()) {
 	t.Helper()
 	ctx := context.Background()
 	registry := preservation.New(preservation.Deps{DB: d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := d.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(buyerID+idfixture.Buyer(5000))), holder, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(buyerID, 5000)))), holder, preservation.Indefinite())
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,10 +96,10 @@ func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {
 	}
 }
 
-func insertSession(t *testing.T, d *db.DB, buyerID int64, id string, created, updated time.Time) {
+func insertSession(t *testing.T, d *db.DB, buyerID uuid.UUID, id string, created, updated time.Time) {
 	t.Helper()
 	ctx := context.Background()
-	userID := strconv.FormatInt(buyerID, 10)
+	userID := buyerID.String()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.sessions (app_name, user_id, id, created_at, updated_at) VALUES ($1, $2, $3, $4, $5)`, app, userID, id, created, updated); err != nil {
 		t.Fatal(err)
 	}
@@ -120,9 +120,9 @@ func countRows(t *testing.T, d *db.DB, sql string, args ...any) int {
 func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 	d, _, r, _, jobs := retentionWorldWith(t)
 	ctx := context.Background()
-	for _, buyerID := range []int64{7, 8} {
+	for _, buyerID := range []uuid.UUID{idfixture.Store(7), idfixture.Store(8)} {
 		insertSession(t, d, buyerID, "s", retentionNow, retentionNow)
-		if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, $2, '{"note":"x"}', $3)`, app, strconv.FormatInt(buyerID, 10), retentionNow); err != nil {
+		if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, $2, '{"note":"x"}', $3)`, app, buyerID.String(), retentionNow); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, table := range []string{"sessions", "events", "user_states"} {
-		if n := countRows(t, d, "assistant."+table+" WHERE user_id = '7'"); n != 1 {
+		if n := countRows(t, d, "assistant."+table+" WHERE user_id = '"+idfixture.Buyer(7).String()+"'"); n != 1 {
 			t.Fatalf("被保留買家在 %s 有 %d 列，要 1", table, n)
 		}
 	}
@@ -147,10 +147,10 @@ func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, table := range []string{"sessions", "events", "user_states"} {
-			if n := countRows(t, d, "assistant."+table+" WHERE user_id = '7'"); n != 0 {
+			if n := countRows(t, d, "assistant."+table+" WHERE user_id = '"+idfixture.Buyer(7).String()+"'"); n != 0 {
 				t.Fatalf("解除後 %s 還有 %d 列", table, n)
 			}
-			if n := countRows(t, d, "assistant."+table+" WHERE user_id = '8'"); n != 1 {
+			if n := countRows(t, d, "assistant."+table+" WHERE user_id = '"+idfixture.Buyer(8).String()+"'"); n != 1 {
 				t.Fatalf("別的買家在 %s 有 %d 列，要 1", table, n)
 			}
 		}
@@ -162,12 +162,12 @@ func TestEraseSweepQueuesOnlyErasableBuyersWithChatsOrState(t *testing.T) {
 	ctx := context.Background()
 	insertSession(t, d, idfixture.Buyer(7), "s", retentionNow, retentionNow)
 	insertSession(t, d, idfixture.Buyer(8), "s", retentionNow, retentionNow)
-	if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, '9', '{}', $2)`, app, retentionNow); err != nil {
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, $3, '{}', $2)`, app, retentionNow, idfixture.Buyer(9).String()); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []int64{7, 9, 10} {
 		if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, idfixture.Account(id+5000)); err != nil {
+			VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, idfixture.Buyer(id), idfixture.Account(id+5000)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -185,7 +185,7 @@ func TestAClosedBuyersSessionTakesNoMoreEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	closed.closed[7] = true
+	closed.closed[idfixture.Store(7)] = true
 	err = m.sessions.AppendEvent(ctx, got.Session, &session.Event{ID: "e2", Author: "user", InvocationID: "i", Timestamp: retentionNow})
 	if n := countRows(t, d, "assistant.events"); n != 1 || apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已關閉買家的對話多寫了事件：%d 個，err = %v", n, err)
@@ -215,7 +215,7 @@ func TestExpiryKeepsHeldBuyersChatsAndStillReachesTheOnesBehindThem(t *testing.T
 		t.Fatal("翻頁沒有結束")
 	}
 	runExpiry()
-	if held, other := countRows(t, d, "assistant.sessions WHERE user_id = '7'"), countRows(t, d, "assistant.sessions WHERE user_id = '8'"); held != PurgePageSize || other != 0 {
+	if held, other := countRows(t, d, "assistant.sessions WHERE user_id = '"+idfixture.Buyer(7).String()+"'"), countRows(t, d, "assistant.sessions WHERE user_id = '"+idfixture.Buyer(8).String()+"'"); held != PurgePageSize || other != 0 {
 		t.Fatalf("保留的 %d 段要留著、後面的要刪掉（剩 %d）", held, other)
 	}
 	release()
@@ -288,7 +288,7 @@ func TestNoSessionIsCreatedForAClosedBuyer(t *testing.T) {
 	}
 }
 
-func closeBuyerOutside(d *db.DB, buyerID int64) error {
+func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)
@@ -309,11 +309,11 @@ func TestAChatCommittedAfterTheBuyerClosedIsErasedByTheSweep(t *testing.T) {
 	d, m, r, closed, jobs := retentionWorldWith(t)
 	ctx := context.Background()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
-		OVERRIDING SYSTEM VALUE VALUES (7, '00000000-0000-7000-800a-00000000138f', 'x', now(), now())`); err != nil {
+		VALUES ('00000000-0000-7000-800b-000000000007', '00000000-0000-7000-800a-00000000138f', 'x', now(), now())`); err != nil {
 		t.Fatal(err)
 	}
 	var closeErr error
-	closed.after[7] = func() { closeErr = closeBuyerOutside(d, idfixture.Buyer(7)) }
+	closed.after[idfixture.Store(7)] = func() { closeErr = closeBuyerOutside(d, idfixture.Buyer(7)) }
 
 	if _, err := m.sessions.Create(ctx, &session.CreateRequest{AppName: app, UserID: "7"}); err != nil || closeErr != nil {
 		t.Fatalf("關閉不等對話寫入：create=%v close=%v", err, closeErr)
@@ -321,7 +321,7 @@ func TestAChatCommittedAfterTheBuyerClosedIsErasedByTheSweep(t *testing.T) {
 	if n := countRows(t, d, "assistant.sessions"); n != 1 {
 		t.Fatalf("晚寫入的對話已提交：%d", n)
 	}
-	if _, err := d.Pool().Exec(ctx, "UPDATE buyer.buyers SET erasable_at = now() WHERE buyer_id = 7"); err != nil {
+	if _, err := d.Pool().Exec(ctx, "UPDATE buyer.buyers SET erasable_at = now() WHERE buyer_id = '00000000-0000-7000-800b-000000000007'"); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := r.SweepErase(ctx); err != nil || n != 1 || len(jobs.args) != 1 {

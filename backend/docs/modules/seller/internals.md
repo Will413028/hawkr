@@ -25,11 +25,11 @@
 
 - 形狀宣告在 `db/pub.sql`（依賴表允許的上層模組的 sqlc 讀它，`internal/arch` 的 `TestSQLCReadsOnlyItsOwnSchemaAndAllowedPubContracts` 擋住讀內部表），定義在 `db/objects.sql` 與手寫的 migration，`internal/app` 的 `TestPubContractsMatchMigrations` 比對兩者（欄位、型別、參數與回傳，雙向；函式的寫法由 `TestSchemaFileMatchesMigrations` 檢查）。`pub.sql` 裡宣告成表的 `pub_exposable_store` 只是函式回傳列的形狀，消費端的 query 不得直接參照它，只能呼叫函式（同一個 arch 測試；pgx 手寫的 SQL 字串不在檢查範圍，現在單體的正式程式碼裡沒有 seller 表的手寫 SQL）。改 `pub_*` 的形狀等於改契約：同一次變更內更新 `pub.sql` 與所有消費端；底層欄位改型別或刪除時在同一份 migration 內 drop 再建。
 
-- `seller.pub_exposable_stores(at timestamptz) RETURNS SETOF seller.pub_exposable_store (store_id bigint)`：`at` 這一刻可以公開曝光的店家，曝光規則唯一的家（ADR `2026-09-24-go-modular-monolith` 文末修訂的曝光規則段）。`at` 由呼叫方以請求的 clock 傳入，不用 `now()`；函式會被內聯（沒有 Function Scan），join 時每家店對 `restrictions` 的讀取是以帳號為鍵的索引探測。上層用法：`EXISTS (SELECT 1 FROM seller.pub_exposable_stores(sqlc.arg(now)::timestamptz) e WHERE e.store_id = p.store_id)`。
+- `seller.pub_exposable_stores(at timestamptz) RETURNS SETOF seller.pub_exposable_store (store_id uuid)`：`at` 這一刻可以公開曝光的店家，曝光規則唯一的家（ADR `2026-09-24-go-modular-monolith` 文末修訂的曝光規則段）。`at` 由呼叫方以請求的 clock 傳入，不用 `now()`；函式會被內聯（沒有 Function Scan），join 時每家店對 `restrictions` 的讀取是以帳號為鍵的索引探測。上層用法：`EXISTS (SELECT 1 FROM seller.pub_exposable_stores(sqlc.arg(now)::timestamptz) e WHERE e.store_id = p.store_id)`。
 
-- `seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing (store_id bigint, account_id uuid, store_name text, closed boolean, pii_purged_at timestamptz)`：每一家店（含已關閉）的歸屬、名稱與關閉／清除狀態，沒有時間參數。給後台待辦取店名，以及 `moderation` 的詢問、來函讀取取店名與關閉狀態。
-- `seller.pub_bank_account_hits(at timestamptz) RETURNS SETOF seller.pub_bank_account_hit (source_id uuid, account_id uuid, first_hit_at timestamptz, store_id bigint, restricted boolean)`：此刻生效中限制的銀行帳號 fingerprint 命中，每個（限制來源, 命中帳號）一列：最早命中時間、命中帳號最近的店家，`restricted` 是命中帳號自己此刻有沒有生效中的限制。自己命中自己的列也在內，由讀取端排除。給銀行帳號命中的待辦（`reviewqueue`）與 `moderation` 的關聯帳號檢視。
-- `seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store (store_id bigint)`：已退場（`retired_at` 不為空：第一段清理完成、`StoreRetired` 已發）的店家，不含只是 CLOSED、還可以恢復營業的店；退場不可逆，列永久保留，沒有時間參數。給 im、crm 的讀取過濾；函式會被內聯（沒有 Function Scan）。守門：`TestRetiredStoresAndLockNotRetired`、`TestPubRetiredStoresIsInlined`。
+- `seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing (store_id uuid, account_id uuid, store_name text, closed boolean, pii_purged_at timestamptz)`：每一家店（含已關閉）的歸屬、名稱與關閉／清除狀態，沒有時間參數。給後台待辦取店名，以及 `moderation` 的詢問、來函讀取取店名與關閉狀態。
+- `seller.pub_bank_account_hits(at timestamptz) RETURNS SETOF seller.pub_bank_account_hit (source_id uuid, account_id uuid, first_hit_at timestamptz, store_id uuid, restricted boolean)`：此刻生效中限制的銀行帳號 fingerprint 命中，每個（限制來源, 命中帳號）一列：最早命中時間、命中帳號最近的店家，`restricted` 是命中帳號自己此刻有沒有生效中的限制。自己命中自己的列也在內，由讀取端排除。給銀行帳號命中的待辦（`reviewqueue`）與 `moderation` 的關聯帳號檢視。
+- `seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store (store_id uuid)`：已退場（`retired_at` 不為空：第一段清理完成、`StoreRetired` 已發）的店家，不含只是 CLOSED、還可以恢復營業的店；退場不可逆，列永久保留，沒有時間參數。給 im、crm 的讀取過濾；函式會被內聯（沒有 Function Scan）。守門：`TestRetiredStoresAndLockNotRetired`、`TestPubRetiredStoresIsInlined`。
 - `LockNotRetired(ctx, storeID)` 是對應的寫入守門：在呼叫方的 transaction 內以 `FOR KEY SHARE`（`LockStoreKeyShare`）確認店家尚未退場，營運中、關閉中、已關閉都放行，已退場與不存在回 NotFound，沒有 transaction 時回錯誤。不重用 `stint.Lock`（`FOR NO KEY UPDATE`，對 CLOSED 回 NotFound，語意是「寫入需要店家營運中」）。第一段清理的 `RetireDueStores` 是 `FOR UPDATE SKIP LOCKED`，正被守門鎖住的店這一輪被跳過、下一輪再退場（`TestLockNotRetiredSkipsTheStoreInRetireBatch`）。
 - `LockOpen(ctx, storeIDs)`：結帳與 procurement 接受報價的寫入守門。在呼叫方的 transaction 內依（`account_id`、`store_id`）遞增以 `FOR SHARE`（`LockStoreShared`）鎖每一列店家，順序與 `stint.LockAccounts` 一致，再以鎖住後的資料確認每一家此刻營業中（與店卡 OPEN 同一判定），否則回 FAILED_PRECONDITION；沒有 transaction 時回錯誤。`RequireOpen` 是不上鎖的版本，判定與錯誤相同，給唯讀的接受報價預覽（`TestRequireOpenRefusesLikeTheLockingCheckWithoutTakingALock`）。用 `FOR SHARE` 是要擋住 `FOR NO KEY UPDATE` 的店家資料寫入（`LockNotRetired` 的 `FOR KEY SHARE` 擋不住）。`TestLockingStoresFollowsTheAccountLockOrder`。
 
@@ -41,7 +41,7 @@
 
 每條寫現況與解除條件；搜尋沒有索引的觸發條件在 `CARRYOVER.md` 的觸發條件表。
 
-- **數字 ID**：`store_id` 是 IDENTITY（BIGINT）。停權事件的 `suspension_id`、限制、KYC 申請與審核、稽核列的 ID 是應用層產生的 UUIDv7。
+- **ID**：`store_id`、停權事件的 `suspension_id`、限制、KYC 申請與審核、稽核列的 ID 都是應用層產生的 UUIDv7。
 
 - **KYC 加密金鑰輪替沒有遷移 job**：HMAC 金鑰輪替有 `RehashKYCIdentities`（§13），加密金鑰輪替則要解密後重寫，這支 job 還沒有。解除條件：第一次輪替加密金鑰之前要先有它（沒有資料之前不做）。
 

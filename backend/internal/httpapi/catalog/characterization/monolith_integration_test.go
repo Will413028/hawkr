@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
@@ -50,11 +51,11 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type noDashboardOrders struct{}
 
-func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (noDashboardOrders) SalesStats(context.Context, uuid.UUID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	return nil, errors.New("not used")
 }
 
-func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderStatusCounts, error) {
+func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
@@ -121,7 +122,7 @@ func (m *monolith) newCustomer(t *testing.T, withStore bool) (token, storeID str
 		if err != nil {
 			t.Fatal(err)
 		}
-		storeID = rpc.FormatID(st.StoreID)
+		storeID = st.StoreID.String()
 	}
 	return token, storeID
 }

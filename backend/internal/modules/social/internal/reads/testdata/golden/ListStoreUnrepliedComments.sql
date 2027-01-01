@@ -8,7 +8,7 @@ SELECT c.id AS "id",
           WHERE (ia.buyer_id = c.actor_id) AND (c.actor_kind = 'BUYER')
      )) THEN 'DELETED' ELSE 'HIDDEN' END) AS "state",
      COALESCE((CASE WHEN v.visible THEN c.actor_kind END), $1::text) AS "actor_kind",
-     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::bigint) AS "actor_id",
+     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::uuid) AS "actor_id",
      COALESCE((CASE WHEN v.visible THEN c.body END), $3::text) AS "body",
      c.created_at AS "created_at",
      c.updated_at AS "updated_at",
@@ -23,23 +23,23 @@ FROM social.comments AS c
 WHERE (((c.parent_id IS NULL) AND (EXISTS (
            SELECT cp.id AS "cp.id"
            FROM social.posts AS cp
-           WHERE (((cp.store_id = $4::bigint) AND (cp.deleted_at IS NULL)) AND (cp.id = c.post_id)) AND (cp.id = $5::uuid)
-      ))) AND ((v.visible AND (NOT ((c.actor_kind = 'STORE') AND (c.actor_id = $6::bigint)))) AND (NOT (EXISTS (
+           WHERE (((cp.store_id = $4::uuid) AND (cp.deleted_at IS NULL)) AND (cp.id = c.post_id)) AND (cp.id = $5::uuid)
+      ))) AND ((v.visible AND (NOT ((c.actor_kind = 'STORE') AND (c.actor_id = $6::uuid)))) AND (NOT (EXISTS (
            SELECT sr.id AS "sr.id"
            FROM social.comments AS sr
-           WHERE (((sr.parent_id = c.id) AND sr.counted) AND (sr.actor_kind = 'STORE')) AND (sr.actor_id = $7::bigint)
+           WHERE (((sr.parent_id = c.id) AND sr.counted) AND (sr.actor_kind = 'STORE')) AND (sr.actor_id = $7::uuid)
       ))))) AND (ROW(c.created_at, c.id) > ROW($8::timestamp with time zone, $9::uuid))
 ORDER BY c.created_at ASC, c.id ASC
 LIMIT $10;
 
 -- args:
 -- $1 = 
--- $2 = 0
+-- $2 = 00000000-0000-0000-0000-000000000000
 -- $3 = 
--- $4 = 7
+-- $4 = 018f0000-0000-7000-8000-000000000007
 -- $5 = 018f0000-0000-7000-8000-000000000001
--- $6 = 7
--- $7 = 7
+-- $6 = 018f0000-0000-7000-8000-000000000007
+-- $7 = 018f0000-0000-7000-8000-000000000007
 -- $8 = 2026-10-23 12:00:00 +0000 UTC
 -- $9 = 018f0000-0000-7000-8000-000000000001
 -- $10 = 51

@@ -1,12 +1,12 @@
 -- name: StampFirstExposed :execrows
 UPDATE seller.stores
 SET first_exposed_at = sqlc.arg(now)
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND first_exposed_at IS NULL;
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND first_exposed_at IS NULL;
 
 -- name: StampFirstExposedIfExposableByStore :execrows
 UPDATE seller.stores s
 SET first_exposed_at = sqlc.arg(now)::timestamptz
-WHERE s.store_id = sqlc.arg(store_id)::bigint AND s.first_exposed_at IS NULL
+WHERE s.store_id = sqlc.arg(store_id)::uuid AND s.first_exposed_at IS NULL
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(now)::timestamptz) e);
 
 -- name: StampFirstExposedIfExposableByAccount :execrows
@@ -19,7 +19,7 @@ WHERE s.account_id = sqlc.arg(account_id)::uuid AND s.first_exposed_at IS NULL
 SELECT s.store_id
 FROM seller.stores s
 WHERE s.first_exposed_at IS NULL
-  AND s.store_id > sqlc.arg(after_store_id)::bigint
+  AND s.store_id > sqlc.arg(after_store_id)::uuid
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)
 ORDER BY s.store_id
 LIMIT sqlc.arg(batch_size)::int;
@@ -27,11 +27,11 @@ LIMIT sqlc.arg(batch_size)::int;
 -- name: StoreRequirementFlags :many
 SELECT f.store_id, f.active, f.not_closing, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
 FROM seller.store_requirement_flags f
-WHERE f.store_id = ANY(sqlc.arg(store_ids)::bigint[]);
+WHERE f.store_id = ANY(sqlc.arg(store_ids)::uuid[]);
 
 -- name: ExposableStoreIDs :many
 SELECT s.store_id
 FROM seller.stores s
-WHERE s.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE s.store_id = ANY(sqlc.arg(store_ids)::uuid[])
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)
 ORDER BY s.store_id;

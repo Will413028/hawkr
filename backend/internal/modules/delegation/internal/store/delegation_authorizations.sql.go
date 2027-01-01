@@ -16,7 +16,7 @@ const countDelegationAuthorizationAuditLogs = `-- name: CountDelegationAuthoriza
 SELECT count(*) FROM delegation.delegation_authorization_audit_logs WHERE target_store_id = $1
 `
 
-func (q *Queries) CountDelegationAuthorizationAuditLogs(ctx context.Context, targetStoreID int64) (int64, error) {
+func (q *Queries) CountDelegationAuthorizationAuditLogs(ctx context.Context, targetStoreID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countDelegationAuthorizationAuditLogs, targetStoreID)
 	var count int64
 	err := row.Scan(&count)
@@ -25,7 +25,7 @@ func (q *Queries) CountDelegationAuthorizationAuditLogs(ctx context.Context, tar
 
 const countDelegationAuthorizations = `-- name: CountDelegationAuthorizations :one
 SELECT count(*) FROM delegation.seller_delegation_authorizations a
-WHERE ($1::bigint IS NULL OR a.target_store_id = $1::bigint)
+WHERE ($1::uuid IS NULL OR a.target_store_id = $1::uuid)
   AND ($2::text = ''
        OR ($2::text = 'effective')
           = (a.revoked_at IS NULL
@@ -34,7 +34,7 @@ WHERE ($1::bigint IS NULL OR a.target_store_id = $1::bigint)
 `
 
 type CountDelegationAuthorizationsParams struct {
-	TargetStoreID *int64
+	TargetStoreID *uuid.UUID
 	Status        string
 	Now           time.Time
 }
@@ -48,10 +48,10 @@ func (q *Queries) CountDelegationAuthorizations(ctx context.Context, arg CountDe
 
 const getDelegationAuthorizationOfStore = `-- name: GetDelegationAuthorizationOfStore :one
 SELECT id, target_store_id, source, source_reference, granted_capabilities, effective_from, effective_until, approved_by_admin_id, approved_at, revoked_at, revoked_by_admin_id, revoke_reason, created_at, updated_at FROM delegation.seller_delegation_authorizations
-WHERE target_store_id = $1::bigint
+WHERE target_store_id = $1::uuid
 `
 
-func (q *Queries) GetDelegationAuthorizationOfStore(ctx context.Context, targetStoreID int64) (DelegationSellerDelegationAuthorization, error) {
+func (q *Queries) GetDelegationAuthorizationOfStore(ctx context.Context, targetStoreID uuid.UUID) (DelegationSellerDelegationAuthorization, error) {
 	row := q.db.QueryRow(ctx, getDelegationAuthorizationOfStore, targetStoreID)
 	var i DelegationSellerDelegationAuthorization
 	err := row.Scan(
@@ -78,7 +78,7 @@ INSERT INTO delegation.seller_delegation_authorizations (
     id, target_store_id, source, source_reference, granted_capabilities,
     effective_from, effective_until, approved_by_admin_id, approved_at, created_at, updated_at
 ) VALUES (
-    $1, $2::bigint, $3, $4,
+    $1, $2::uuid, $3, $4,
     $5::text[],
     $6::timestamptz, $7, $8,
     $6::timestamptz, $6::timestamptz, $6::timestamptz
@@ -102,7 +102,7 @@ RETURNING id, target_store_id, source, source_reference, granted_capabilities, e
 
 type GrantDelegationAuthorizationParams struct {
 	ID                  uuid.UUID
-	TargetStoreID       int64
+	TargetStoreID       uuid.UUID
 	Source              string
 	SourceReference     string
 	GrantedCapabilities []string
@@ -161,7 +161,7 @@ RETURNING id, authorization_id, target_store_id, action, actor_admin_id, actor_d
 type InsertDelegationAuthorizationAuditLogParams struct {
 	ID                   uuid.UUID
 	AuthorizationID      uuid.UUID
-	TargetStoreID        int64
+	TargetStoreID        uuid.UUID
 	Action               string
 	ActorAdminID         uuid.UUID
 	ActorDisplayName     string
@@ -228,7 +228,7 @@ LIMIT $4
 `
 
 type ListDelegationAuthorizationAuditLogsParams struct {
-	TargetStoreID  int64
+	TargetStoreID  uuid.UUID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	RowLimit       int32
@@ -279,7 +279,7 @@ func (q *Queries) ListDelegationAuthorizationAuditLogs(ctx context.Context, arg 
 const listDelegationAuthorizations = `-- name: ListDelegationAuthorizations :many
 SELECT a.id, a.target_store_id, a.source, a.source_reference, a.granted_capabilities, a.effective_from, a.effective_until, a.approved_by_admin_id, a.approved_at, a.revoked_at, a.revoked_by_admin_id, a.revoke_reason, a.created_at, a.updated_at
 FROM delegation.seller_delegation_authorizations a
-WHERE ($1::bigint IS NULL OR a.target_store_id = $1::bigint)
+WHERE ($1::uuid IS NULL OR a.target_store_id = $1::uuid)
   AND ($2::text = ''
        OR ($2::text = 'effective')
           = (a.revoked_at IS NULL
@@ -292,7 +292,7 @@ LIMIT $6
 `
 
 type ListDelegationAuthorizationsParams struct {
-	TargetStoreID  *int64
+	TargetStoreID  *uuid.UUID
 	Status         string
 	Now            time.Time
 	AfterCreatedAt *time.Time
@@ -344,11 +344,11 @@ func (q *Queries) ListDelegationAuthorizations(ctx context.Context, arg ListDele
 
 const lockDelegationAuthorizationOfStore = `-- name: LockDelegationAuthorizationOfStore :one
 SELECT id, target_store_id, source, source_reference, granted_capabilities, effective_from, effective_until, approved_by_admin_id, approved_at, revoked_at, revoked_by_admin_id, revoke_reason, created_at, updated_at FROM delegation.seller_delegation_authorizations
-WHERE target_store_id = $1::bigint
+WHERE target_store_id = $1::uuid
 FOR UPDATE
 `
 
-func (q *Queries) LockDelegationAuthorizationOfStore(ctx context.Context, targetStoreID int64) (DelegationSellerDelegationAuthorization, error) {
+func (q *Queries) LockDelegationAuthorizationOfStore(ctx context.Context, targetStoreID uuid.UUID) (DelegationSellerDelegationAuthorization, error) {
 	row := q.db.QueryRow(ctx, lockDelegationAuthorizationOfStore, targetStoreID)
 	var i DelegationSellerDelegationAuthorization
 	err := row.Scan(
@@ -376,7 +376,7 @@ SET revoked_at = $1::timestamptz,
     revoked_by_admin_id = $2::uuid,
     revoke_reason = $3::text,
     updated_at = $1::timestamptz
-WHERE target_store_id = $4::bigint AND revoked_at IS NULL
+WHERE target_store_id = $4::uuid AND revoked_at IS NULL
 RETURNING id, target_store_id, source, source_reference, granted_capabilities, effective_from, effective_until, approved_by_admin_id, approved_at, revoked_at, revoked_by_admin_id, revoke_reason, created_at, updated_at
 `
 
@@ -384,7 +384,7 @@ type RevokeDelegationAuthorizationParams struct {
 	Now              time.Time
 	RevokedByAdminID uuid.UUID
 	RevokeReason     string
-	TargetStoreID    int64
+	TargetStoreID    uuid.UUID
 }
 
 func (q *Queries) RevokeDelegationAuthorization(ctx context.Context, arg RevokeDelegationAuthorizationParams) (DelegationSellerDelegationAuthorization, error) {
@@ -421,7 +421,7 @@ SET source = $1,
     granted_capabilities = $3::text[],
     effective_until = $4,
     updated_at = $5::timestamptz
-WHERE target_store_id = $6::bigint AND revoked_at IS NULL
+WHERE target_store_id = $6::uuid AND revoked_at IS NULL
 RETURNING id, target_store_id, source, source_reference, granted_capabilities, effective_from, effective_until, approved_by_admin_id, approved_at, revoked_at, revoked_by_admin_id, revoke_reason, created_at, updated_at
 `
 
@@ -431,7 +431,7 @@ type UpdateDelegationAuthorizationParams struct {
 	GrantedCapabilities []string
 	EffectiveUntil      *time.Time
 	Now                 time.Time
-	TargetStoreID       int64
+	TargetStoreID       uuid.UUID
 }
 
 func (q *Queries) UpdateDelegationAuthorization(ctx context.Context, arg UpdateDelegationAuthorizationParams) (DelegationSellerDelegationAuthorization, error) {

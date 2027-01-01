@@ -39,7 +39,7 @@ type catalogBuyerFixture struct {
 	media     *media.Module
 	jobs      *jobs.Client
 	advanced  atomic.Int64
-	storeID   int64
+	storeID   uuid.UUID
 	accountID uuid.UUID
 	accts     *identity.Module
 	seq       int
@@ -63,7 +63,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	return f
 }
 
-func (f *catalogBuyerFixture) seedExposableStore() int64 {
+func (f *catalogBuyerFixture) seedExposableStore() uuid.UUID {
 	f.t.Helper()
 	ctx := context.Background()
 	now := catalogBuyerNow()
@@ -140,7 +140,7 @@ func catalogBuyerNow() time.Time {
 	return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 }
 
-func (f *catalogBuyerFixture) newBuyer(ctx context.Context) int64 {
+func (f *catalogBuyerFixture) newBuyer(ctx context.Context) uuid.UUID {
 	f.t.Helper()
 	f.logins++
 	login, err := f.accts.Login(ctx, identity.LoginInput{
@@ -286,7 +286,7 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 	product := f.product(ctx, 0, 0)
 	skuA, skuB := product.Skus[0].ID, product.Skus[1].ID
 	for _, sub := range []struct {
-		buyer int64
+		buyer uuid.UUID
 		sku   uuid.UUID
 	}{{first, skuA}, {first, skuB}, {second, skuB}} {
 		if err := f.catalog.SubscribeRestock(ctx, sub.buyer, product.ID, sub.sku); err != nil {

@@ -63,11 +63,11 @@ func (m *Module) CorrectionStats(ctx context.Context, from, to time.Time) (Corre
 	return m.measure.CorrectionStats(ctx, from, to)
 }
 
-func (m *Module) PriorClearanceTimes(ctx context.Context, storeID int64, prints []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error) {
+func (m *Module) PriorClearanceTimes(ctx context.Context, storeID uuid.UUID, prints []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error) {
 	return m.measure.PriorClearanceTimes(ctx, storeID, prints)
 }
 
-func (m *Module) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID int64) (map[uuid.UUID]time.Time, error) {
+func (m *Module) ClearedSnapshotImages(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID uuid.UUID) (map[uuid.UUID]time.Time, error) {
 	return m.measure.ClearedSnapshotImages(ctx, snapshot, content, storeID)
 }
 

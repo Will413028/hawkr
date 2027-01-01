@@ -23,7 +23,7 @@ import (
 func ownerClient(t *testing.T, idem rpc.IdempotencyStore, products Products) socialv1alpha1connect.SocialAppServiceClient {
 	t.Helper()
 	owner := &fakeOwner{post: ownPost(idfixture.Store(5), social.StatusDraft)}
-	h, err := NewApp(&fakeWrites{}, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}}), fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}}, products, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler))
+	h, err := NewApp(&fakeWrites{}, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}}, products, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

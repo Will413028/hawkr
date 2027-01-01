@@ -14,7 +14,7 @@ import (
 
 const couponVoucher = "0190a000-0000-7000-8000-0000000000d1"
 
-const voucherExpiringParams = `{"event_id":"` + contentEvent + `","occurred_at":"2026-11-23T04:30:00Z","buyer_id":9,"voucher_id":"` + couponVoucher +
+const voucherExpiringParams = `{"event_id":"` + contentEvent + `","occurred_at":"2026-11-23T04:30:00Z","buyer_id":"00000000-0000-7000-800b-000000000009","voucher_id":"` + couponVoucher +
 	`","campaign_id":"` + contentObj + `","expires_at":"2026-11-24T04:30:00Z"}`
 
 func TestGoldenVoucherExpiringRendering(t *testing.T) {
@@ -43,7 +43,7 @@ func TestGoldenVoucherExpiringRendering(t *testing.T) {
 
 func TestVoucherExpiringIdempotencyKeyIsTheVoucherID(t *testing.T) {
 	e, _ := Lookup("voucher_expiring")
-	other := `{"event_id":"` + contentObj + `","occurred_at":"2026-11-23T05:30:00Z","buyer_id":9,"voucher_id":"` + couponVoucher + `","campaign_id":"` + contentObj + `","expires_at":"2026-11-24T04:30:00Z"}`
+	other := `{"event_id":"` + contentObj + `","occurred_at":"2026-11-23T05:30:00Z","buyer_id":"00000000-0000-7000-800b-000000000009","voucher_id":"` + couponVoucher + `","campaign_id":"` + contentObj + `","expires_at":"2026-11-24T04:30:00Z"}`
 	a, err := e.IdempotencyKey([]byte(voucherExpiringParams))
 	if err != nil {
 		t.Fatal(err)
@@ -57,11 +57,11 @@ func TestVoucherExpiringIdempotencyKeyIsTheVoucherID(t *testing.T) {
 type fakeValidity struct {
 	available bool
 	err       error
-	gotBuyer  int64
+	gotBuyer  uuid.UUID
 	gotID     uuid.UUID
 }
 
-func (f *fakeValidity) VoucherAvailable(_ context.Context, buyerID int64, id uuid.UUID) (bool, error) {
+func (f *fakeValidity) VoucherAvailable(_ context.Context, buyerID uuid.UUID, id uuid.UUID) (bool, error) {
 	f.gotBuyer, f.gotID = buyerID, id
 	return f.available, f.err
 }
@@ -72,7 +72,7 @@ func TestVoucherExpiringStillValidAsksTheVoucherOfTheBuyer(t *testing.T) {
 		f := &fakeValidity{available: want}
 		got, err := e.StillValid(context.Background(), f, json.RawMessage(voucherExpiringParams))
 		if err != nil || got != want || f.gotBuyer != idfixture.Buyer(9) || f.gotID.String() != couponVoucher {
-			t.Errorf("StillValid = %v（%v），問了 %d %s", got, err, f.gotBuyer, f.gotID)
+			t.Errorf("StillValid = %v（%v），問了 %s %s", got, err, f.gotBuyer, f.gotID)
 		}
 	}
 	boom := errors.New("boom")

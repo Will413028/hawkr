@@ -20,7 +20,7 @@ import (
 
 type exposureCase struct {
 	name        string
-	storeID     int64
+	storeID     uuid.UUID
 	missing     []Requirement
 	exposableAt map[time.Duration]bool
 }
@@ -47,17 +47,17 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 		return out
 	}
 	var cases []exposureCase
-	add := func(name string, storeID int64, missing []Requirement, exposableAt map[time.Duration]bool) {
+	add := func(name string, storeID uuid.UUID, missing []Requirement, exposableAt map[time.Duration]bool) {
 		if exposableAt == nil {
 			exposableAt = always(len(missing) == 0)
 		}
 		cases = append(cases, exposureCase{name: name, storeID: storeID, missing: missing, exposableAt: exposableAt})
 	}
-	exposable := func() (uuid.UUID, int64) {
+	exposable := func() (uuid.UUID, uuid.UUID) {
 		accountID, s := f.exposable(t)
 		return accountID, s.StoreID
 	}
-	kyc := func(storeID int64, sql string) {
+	kyc := func(storeID uuid.UUID, sql string) {
 		exec("UPDATE seller.kyc_applications SET "+sql+" WHERE store_id = $1 AND status <> 'CANCELLED'", storeID)
 	}
 
@@ -112,7 +112,7 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	exec("UPDATE seller.payout_capabilities SET transfers_active = false WHERE store_id = $1", id)
 	add("收款帳戶的轉帳能力未啟用", id, []Requirement{RequirementOnboardingComplete}, nil)
 
-	measured := make([]int64, 5)
+	measured := make([]uuid.UUID, 5)
 	for i := range measured {
 		_, measured[i] = exposable()
 	}
@@ -142,7 +142,7 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	f.terminate(t, id, GroundNotice)
 	add("預告終止", id, nil, map[time.Duration]bool{0: true, timedEnds - us: true, timedEnds: true, notice - us: true, notice: false})
 
-	ids := make([]int64, len(cases))
+	ids := make([]uuid.UUID, len(cases))
 	for i, c := range cases {
 		ids[i] = c.storeID
 	}
@@ -152,9 +152,9 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 		f.now = at
 		rows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id FROM seller.pub_exposable_stores($1) WHERE store_id = ANY($2)", at, ids)
 		must(t, err)
-		var fromSQL []int64
+		var fromSQL []uuid.UUID
 		for rows.Next() {
-			var sid int64
+			var sid uuid.UUID
 			must(t, rows.Scan(&sid))
 			fromSQL = append(fromSQL, sid)
 		}
@@ -183,15 +183,15 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 
 	applications, err := q.CurrentKYCStatuses(ctx, ids)
 	must(t, err)
-	approvedApplication := map[int64]bool{}
+	approvedApplication := map[uuid.UUID]bool{}
 	for _, a := range applications {
 		approvedApplication[a.StoreID] = model.KYCStatus(a.Status) == model.KYCStatusApproved
 	}
-	transfers := map[int64]bool{}
+	transfers := map[uuid.UUID]bool{}
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id, transfers_active FROM seller.payout_capabilities WHERE store_id = ANY($1)", ids)
 	must(t, err)
 	for rows.Next() {
-		var id int64
+		var id uuid.UUID
 		var active bool
 		must(t, rows.Scan(&id, &active))
 		transfers[id] = active
@@ -203,11 +203,11 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	if len(flags) != len(ids) {
 		t.Fatalf("條件列 %d 筆，店家 %d 家", len(flags), len(ids))
 	}
-	viewComplete := map[int64]bool{}
+	viewComplete := map[uuid.UUID]bool{}
 	completeRows, err := f.db.Conn(ctx).Query(ctx, "SELECT store_id, onboarding_complete FROM seller.store_requirement_flags WHERE store_id = ANY($1)", ids)
 	must(t, err)
 	for completeRows.Next() {
-		var id int64
+		var id uuid.UUID
 		var complete bool
 		must(t, completeRows.Scan(&id, &complete))
 		viewComplete[id] = complete
@@ -218,11 +218,11 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	for _, fl := range flags {
 		wantKYC, wantTransfers := approvedApplication[fl.StoreID], transfers[fl.StoreID]
 		if fl.KycApproved != wantKYC || fl.TransfersActive != wantTransfers {
-			t.Errorf("店家 %d：kyc_approved=%v、transfers_active=%v，申請核准=%v、轉帳能力=%v", fl.StoreID, fl.KycApproved, fl.TransfersActive, wantKYC, wantTransfers)
+			t.Errorf("店家 %s：kyc_approved=%v、transfers_active=%v，申請核准=%v、轉帳能力=%v", fl.StoreID, fl.KycApproved, fl.TransfersActive, wantKYC, wantTransfers)
 		}
 		want := wantKYC && wantTransfers
 		if viewComplete[fl.StoreID] != want {
-			t.Errorf("店家 %d：onboarding_complete=%v，申請核准=%v、轉帳能力=%v", fl.StoreID, viewComplete[fl.StoreID], wantKYC, wantTransfers)
+			t.Errorf("店家 %s：onboarding_complete=%v，申請核准=%v、轉帳能力=%v", fl.StoreID, viewComplete[fl.StoreID], wantKYC, wantTransfers)
 		}
 		if want {
 			complete++
@@ -237,7 +237,7 @@ func TestStoreNameCheckRejectsEveryUnicodeSpaceAtEitherEnd(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	insert := `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, uuidv7(), $2, 'TWD', $3, $3)`
+	insert := `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, uuidv7(), $2, 'TWD', $3, $3)`
 	code := int64(3100000000)
 	var spaces []rune
 	for r := rune(0); r <= unicode.MaxRune; r++ {

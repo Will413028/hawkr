@@ -67,7 +67,7 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 			INSERT INTO catalog.categories (id, name, position) VALUES (uuidv7(), '{"zh-TW": "選圖測試"}', 0) RETURNING id
 		)
 		INSERT INTO catalog.products (id, store_id, category_id, title, status, min_price, max_price, currency, created_at, updated_at)
-		SELECT $1, 701, id, '商品', 'DRAFT', 100, 100, 'TWD', $2, $2 FROM category`, productID, at); err != nil {
+		SELECT $1, '00000000-0000-7000-800c-0000000002bd', id, '商品', 'DRAFT', 100, 100, 'TWD', $2, $2 FROM category`, productID, at); err != nil {
 			return err
 		}
 		if _, err := service.q(ctx).InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{

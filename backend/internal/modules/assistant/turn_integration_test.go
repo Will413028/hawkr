@@ -6,9 +6,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strconv"
 	"testing"
 	"time"
+	"uuid"
 
 	"google.golang.org/adk/v2/session"
 
@@ -18,11 +18,11 @@ import (
 
 type noOrders struct{}
 
-func (noOrders) MyOrders(context.Context, int64, BuyerOrderQuery) (BuyerOrderList, error) {
+func (noOrders) MyOrders(context.Context, uuid.UUID, BuyerOrderQuery) (BuyerOrderList, error) {
 	return BuyerOrderList{}, nil
 }
 
-func (noOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error) {
+func (noOrders) OrderDetail(context.Context, uuid.UUID, string) (BuyerOrder, error) {
 	return BuyerOrder{}, errors.New("no orders")
 }
 
@@ -55,14 +55,14 @@ func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 		t.Fatalf("事件：text=%q last=%+v", text, last)
 	}
 
-	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: "hawkr_ai", UserID: strconv.FormatInt(buyerID, 10), SessionID: ref.SessionID})
+	got, err := m.sessions.Get(ctx, &session.GetRequest{AppName: "hawkr_ai", UserID: buyerID.String(), SessionID: ref.SessionID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := got.Session.Events().Len(); n != 2 {
 		t.Fatalf("對話裡有 %d 個 event，要 2（使用者、助理）", n)
 	}
-	if v, err := got.Session.State().Get("buyer_id"); err != nil || v != strconv.FormatInt(buyerID, 10) {
+	if v, err := got.Session.State().Get("buyer_id"); err != nil || v != buyerID.String() {
 		t.Fatalf("session state buyer_id = %v, %v", v, err)
 	}
 }

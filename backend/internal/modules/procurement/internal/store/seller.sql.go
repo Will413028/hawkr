@@ -70,7 +70,7 @@ type EnsureSellerResponseParams struct {
 	ID            uuid.UUID
 	Now           time.Time
 	PublicationID uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 }
 
 func (q *Queries) EnsureSellerResponse(ctx context.Context, arg EnsureSellerResponseParams) error {
@@ -95,7 +95,7 @@ WHERE i.publication_id = $1 AND i.store_id = $2
 
 type GetSellerPublicationViewParams struct {
 	PublicationID uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 }
 
 type GetSellerPublicationViewRow struct {
@@ -399,7 +399,7 @@ LIMIT $4
 `
 
 type ListSellerPublicationViewsParams struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	AfterID          *uuid.UUID
 	AfterPublishedAt *time.Time
 	PageSize         int32
@@ -499,7 +499,7 @@ WHERE r.store_id = $1 AND r.publication_id = ANY($2::uuid[])
 `
 
 type ListSellerResponseStatesParams struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	PublicationIds []uuid.UUID
 }
 
@@ -543,7 +543,7 @@ WHERE store_id = $1 AND publication_id = ANY($2::uuid[]) AND state = 'ACTIVE'
 `
 
 type ListStoreAcceptancesParams struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	PublicationIds []uuid.UUID
 }
 
@@ -590,7 +590,7 @@ SELECT id, publication_id, request_id, store_id, latest_version, withdrawn_versi
 
 type LockSellerResponseForStoreParams struct {
 	PublicationID uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 }
 
 func (q *Queries) LockSellerResponseForStore(ctx context.Context, arg LockSellerResponseForStoreParams) (ProcurementSellerResponse, error) {

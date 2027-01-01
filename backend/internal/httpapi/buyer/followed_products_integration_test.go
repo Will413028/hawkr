@@ -4,12 +4,12 @@ package buyer_test
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
-	"strconv"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"connectrpc.com/connect"
 
@@ -33,23 +33,23 @@ import (
 type feedModule struct {
 	httpbuyer.Module
 	account uuid.UUID
-	buyerID int64
+	buyerID uuid.UUID
 }
 
-func (m feedModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
+func (m feedModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	if accountID != m.account {
-		return 0, connect.NewError(connect.CodeNotFound, nil)
+		return uuid.Nil(), connect.NewError(connect.CodeNotFound, nil)
 	}
 	return m.buyerID, nil
 }
 
 type feedCards struct{}
 
-func (feedCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (feedCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		name := "店" + strconv.FormatInt(id, 10)
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: id, Name: &name, Status: seller.CardOpen}
+		name := "店" + id.String()
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }
@@ -83,8 +83,8 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 
 	w.Exec(`ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`)
 	account := idfixture.Account(42)
-	var buyerID int64
-	if err := w.DB.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at) VALUES ($1, '買家', $2, $2) RETURNING buyer_id`, account, w.Now()).Scan(&buyerID); err != nil {
+	var buyerID uuid.UUID
+	if err := w.DB.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) VALUES (uuidv7(), $1, '買家', $2, $2) RETURNING buyer_id`, account, w.Now()).Scan(&buyerID); err != nil {
 		t.Fatal(err)
 	}
 	w.Exec(`INSERT INTO buyer.seller_subscriptions (buyer_id, store_id, created_at) VALUES ($1, $2, $4), ($1, $3, $4)`, buyerID, followed, suspended, w.Now())
@@ -118,8 +118,8 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 		}
 		for _, p := range r.Msg.GetProducts() {
 			got = append(got, p.GetId())
-			if p.GetStore().GetId() != strconv.FormatInt(followed, 10) {
-				t.Fatalf("商品 %s 的店家 = %v，預期追蹤的店 %d", p.GetId(), p.GetStore().GetId(), followed)
+			if p.GetStore().GetId() != followed.String() {
+				t.Fatalf("商品 %s 的店家 = %v，預期追蹤的店 %s", p.GetId(), p.GetStore().GetId(), followed)
 			}
 		}
 		if token = r.Msg.GetNextPageToken(); token == "" {

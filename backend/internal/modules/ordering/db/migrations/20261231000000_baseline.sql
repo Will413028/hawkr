@@ -4,12 +4,11 @@ CREATE SCHEMA ordering;
 
 CREATE TABLE ordering.checkouts (
     id              UUID        PRIMARY KEY,
-    buyer_id        BIGINT      NOT NULL,
+    buyer_id        UUID      NOT NULL,
     idempotency_key TEXT        NOT NULL,
     request_hash    BYTEA,
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT checkouts_buyer_idempotency_key UNIQUE (buyer_id, idempotency_key),
-    CONSTRAINT checkouts_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT checkouts_idempotency_key_check CHECK (char_length(idempotency_key) BETWEEN 1 AND 128),
     CONSTRAINT checkouts_request_hash_check CHECK (octet_length(request_hash) = 32)
 );
@@ -20,8 +19,8 @@ CREATE TABLE ordering.orders (
     checkout_id              UUID        REFERENCES ordering.checkouts (id),
     quote_acceptance_id      UUID,
     order_no                 TEXT        NOT NULL,
-    buyer_id                 BIGINT      NOT NULL,
-    store_id                 BIGINT      NOT NULL,
+    buyer_id                 UUID      NOT NULL,
+    store_id                 UUID      NOT NULL,
     status                   TEXT        NOT NULL,
     currency                 TEXT        NOT NULL,
     items_subtotal           BIGINT      NOT NULL,
@@ -62,7 +61,6 @@ CREATE TABLE ordering.orders (
     CONSTRAINT orders_status_check CHECK (status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED', 'COMPLETED', 'CANCELLED')),
     CONSTRAINT orders_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT orders_order_no_check CHECK (char_length(order_no) BETWEEN 1 AND 64),
-    CONSTRAINT orders_buyer_store_check CHECK (buyer_id > 0 AND store_id > 0),
     CONSTRAINT orders_amounts_check CHECK (items_subtotal >= 0 AND shipping_fee >= 0 AND discount_amount >= 0 AND payable_amount >= 0),
     CONSTRAINT orders_receiver_name_check CHECK (char_length(receiver_name) >= 1 AND char_length(receiver_name) <= 100 AND receiver_name !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT orders_receiver_phone_check CHECK (char_length(receiver_phone) >= 1 AND char_length(receiver_phone) <= 50 AND receiver_phone !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
@@ -303,9 +301,9 @@ SELECT r.id, r.order_id, r.requested_at AS created_at, r.status IN ('REQUESTED',
 UNION ALL
 SELECT n.id, n.order_id, n.reported_at, n.status = 'REPORTED' FROM ordering.not_received_reports n;
 
-CREATE TYPE ordering.pub_store_customer AS (buyer_id BIGINT, net_spent BIGINT, order_count BIGINT, first_completed_at TIMESTAMPTZ, currency TEXT);
+CREATE TYPE ordering.pub_store_customer AS (buyer_id UUID, net_spent BIGINT, order_count BIGINT, first_completed_at TIMESTAMPTZ, currency TEXT);
 
-CREATE FUNCTION ordering.pub_store_customers(p_store_id BIGINT) RETURNS SETOF ordering.pub_store_customer
+CREATE FUNCTION ordering.pub_store_customers(p_store_id UUID) RETURNS SETOF ordering.pub_store_customer
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT o.buyer_id, SUM(o.net_amount)::bigint, COUNT(*), MIN(o.completed_at), MIN(o.currency)

@@ -17,23 +17,23 @@ import (
 
 type sanction = sellerfixture.Sanction
 
-func (f *fixture) suspend(t *testing.T, storeID int64) sanction {
+func (f *fixture) suspend(t *testing.T, storeID uuid.UUID) sanction {
 	t.Helper()
 	s, err := sellerfixture.SuspendUntil(context.Background(), f.db, f.module, storeID, f.now, nil, "RISK")
 	must(t, err)
 	return s
 }
 
-func (f *fixture) riskSuspend(t *testing.T, storeID int64) sanction { return f.suspend(t, storeID) }
+func (f *fixture) riskSuspend(t *testing.T, storeID uuid.UUID) sanction { return f.suspend(t, storeID) }
 
-func (f *fixture) violate(t *testing.T, storeID int64, endsAt *time.Time) sanction {
+func (f *fixture) violate(t *testing.T, storeID uuid.UUID, endsAt *time.Time) sanction {
 	t.Helper()
 	s, err := sellerfixture.SuspendUntil(context.Background(), f.db, f.module, storeID, f.now, endsAt, "VIOLATION")
 	must(t, err)
 	return s
 }
 
-func (f *fixture) terminate(t *testing.T, storeID int64, ground TerminationGround) sanction {
+func (f *fixture) terminate(t *testing.T, storeID uuid.UUID, ground TerminationGround) sanction {
 	t.Helper()
 	s, err := sellerfixture.Terminate(context.Background(), f.db, f.module, storeID, f.now, ground)
 	must(t, err)
@@ -84,7 +84,7 @@ func (f *fixture) tick(d time.Duration) time.Time {
 	return f.now
 }
 
-func (f *fixture) storeRow(t *testing.T, storeID int64) Store {
+func (f *fixture) storeRow(t *testing.T, storeID uuid.UUID) Store {
 	t.Helper()
 	s, err := f.module.Store(context.Background(), storeID)
 	must(t, err)
@@ -147,7 +147,7 @@ func (f *fixture) openSuspensions(t *testing.T) int64 {
 	return f.count(t, "SELECT count(*) FROM seller.stores WHERE suspension_id IS NOT NULL")
 }
 
-func (f *fixture) beginDeletion(t *testing.T, accountID uuid.UUID, storeID int64) {
+func (f *fixture) beginDeletion(t *testing.T, accountID uuid.UUID, storeID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -170,7 +170,7 @@ func (f *fixture) linkedAccountIDs(t *testing.T, s sanction) []uuid.UUID {
 	return slices.Compact(out)
 }
 
-func (f *fixture) insertEndedRisk(t *testing.T, storeID int64) {
+func (f *fixture) insertEndedRisk(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	endsAt := f.now.Add(-time.Minute)

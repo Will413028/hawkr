@@ -31,7 +31,7 @@ type Deps struct {
 	NewID func() uuid.UUID
 	Now   func() time.Time
 
-	Written func(ctx context.Context, storeID int64, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
+	Written func(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error
 }
 
 type Service struct{ d Deps }
@@ -72,8 +72,8 @@ func (s *Service) Deduct(ctx context.Context, key string, items []model.StockIte
 	})
 }
 
-func (s *Service) Adjust(ctx context.Context, storeID int64, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
-	if storeID <= 0 || delta == 0 || skuID == uuid.Nil() {
+func (s *Service) Adjust(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
+	if storeID == uuid.Nil() || delta == 0 || skuID == uuid.Nil() {
 		return model.ErrInvalidStockInput
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -107,8 +107,8 @@ func (s *Service) Adjust(ctx context.Context, storeID int64, skuID uuid.UUID, de
 	})
 }
 
-func (s *Service) SetQuantity(ctx context.Context, storeID int64, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
-	if storeID <= 0 || skuID == uuid.Nil() || quantity < 0 || expected < 0 {
+func (s *Service) SetQuantity(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
+	if storeID == uuid.Nil() || skuID == uuid.Nil() || quantity < 0 || expected < 0 {
 		return model.ErrInvalidStockInput
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -143,7 +143,7 @@ func (s *Service) SetQuantity(ctx context.Context, storeID int64, skuID uuid.UUI
 	})
 }
 
-func (s *Service) written(ctx context.Context, q *store.Queries, storeID int64, skuID uuid.UUID, set bool, change func(after int32) model.StockChange, actor *delegatedactor.Actor) error {
+func (s *Service) written(ctx context.Context, q *store.Queries, storeID uuid.UUID, skuID uuid.UUID, set bool, change func(after int32) model.StockChange, actor *delegatedactor.Actor) error {
 	if actor == nil {
 		return nil
 	}

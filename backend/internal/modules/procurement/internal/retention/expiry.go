@@ -73,7 +73,7 @@ func (s *Service) ExpirePage(ctx context.Context, after ExpiryCursor) (*ExpiryCu
 	return &ExpiryCursor{UpdatedAt: last.UpdatedAt, ID: last.ID}, errors.Join(errs...)
 }
 
-func (s *Service) ExpireConversation(ctx context.Context, buyerID int64, id uuid.UUID) error {
+func (s *Service) ExpireConversation(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
 	err := s.db.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.db.Conn(ctx))
 		if err := q.LockBuyerSubmits(ctx, buyerID); err != nil {
@@ -98,7 +98,7 @@ func (s *Service) ExpireConversation(ctx context.Context, buyerID int64, id uuid
 	return err
 }
 
-func (s *Service) checkDue(ctx context.Context, buyerID int64, id, requestID uuid.UUID) error {
+func (s *Service) checkDue(ctx context.Context, buyerID uuid.UUID, id, requestID uuid.UUID) error {
 	now := s.now()
 	due, err := store.New(s.db.Conn(ctx)).ConversationExpirable(ctx, store.ConversationExpirableParams{
 		ID: id, BuyerID: buyerID, Cutoff: now.Add(-ChatRetention), Today: twtime.Day(now), Now: now,

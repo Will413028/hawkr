@@ -4,10 +4,10 @@ package refusal_test
 
 import (
 	"context"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -45,14 +45,14 @@ func (w *world) talk(t *testing.T, buyer, seller actor) chatting {
 	t.Helper()
 	ctx := context.Background()
 	out := chatting{question: "問題" + nonce(), answer: "回覆" + nonce()}
-	asked, err := w.chat.SendMessageToStore(ctx, as(buyer, &pb.SendMessageToStoreRequest{StoreId: strconv.FormatInt(seller.store, 10), RequestId: newUUID(), Content: text(out.question)}))
+	asked, err := w.chat.SendMessageToStore(ctx, as(buyer, &pb.SendMessageToStoreRequest{StoreId: seller.store.String(), RequestId: newUUID(), Content: text(out.question)}))
 	out.conversation = ok(t, asked, err).GetMessage().GetConversationId()
 	answered, err := w.chat.SendMessage(ctx, as(seller, &pb.SendMessageRequest{ConversationId: out.conversation, RequestId: newUUID(), Content: text(out.answer)}))
 	ok(t, answered, err)
 	return out
 }
 
-func (w *world) conversationsOf(storeIDs ...int64) func(t *testing.T) string {
+func (w *world) conversationsOf(storeIDs ...uuid.UUID) func(t *testing.T) string {
 	var selections []selection
 	for _, storeID := range storeIDs {
 		selections = append(selections,
@@ -155,7 +155,7 @@ func sendImageCase(t *testing.T, w *world) probe {
 func sendImageToStoreCase(t *testing.T, w *world) probe {
 	a, b, seller := w.customer(t), w.customer(t), w.merchant(t)
 	send := func(who actor, sent string) (proto.Message, error) {
-		return reply(w.chat.SendMessageToStore(context.Background(), as(who, &pb.SendMessageToStoreRequest{StoreId: strconv.FormatInt(seller.store, 10), RequestId: newUUID(), Content: imageContent(sent)})))
+		return reply(w.chat.SendMessageToStore(context.Background(), as(who, &pb.SendMessageToStoreRequest{StoreId: seller.store.String(), RequestId: newUUID(), Content: imageContent(sent)})))
 	}
 	return tokenProbe(w.chatImage(t, a), w.conversationsOf(seller.store),
 		func(sent string) (proto.Message, error) { return send(a, sent) },
@@ -167,7 +167,7 @@ func sendImageToBuyerCase(t *testing.T, w *world) probe {
 	w.talk(t, buyerA, a)
 	w.talk(t, buyerB, b)
 	send := func(who, buyer actor, sent string) (proto.Message, error) {
-		return reply(w.chat.SendMessageToBuyer(context.Background(), as(who, &pb.SendMessageToBuyerRequest{BuyerId: strconv.FormatInt(buyer.buyer, 10), RequestId: newUUID(), Content: imageContent(sent)})))
+		return reply(w.chat.SendMessageToBuyer(context.Background(), as(who, &pb.SendMessageToBuyerRequest{BuyerId: buyer.buyer.String(), RequestId: newUUID(), Content: imageContent(sent)})))
 	}
 	return tokenProbe(w.chatImage(t, a), w.conversationsOf(a.store, b.store),
 		func(sent string) (proto.Message, error) { return send(a, buyerA, sent) },
@@ -180,7 +180,7 @@ func sendMessageToBuyerCase(t *testing.T, w *world) probe {
 	send := func(who actor, buyerID string) (proto.Message, error) {
 		return reply(w.chat.SendMessageToBuyer(context.Background(), as(who, &pb.SendMessageToBuyerRequest{BuyerId: buyerID, RequestId: newUUID(), Content: text("插話")})))
 	}
-	id := strconv.FormatInt(buyer.buyer, 10)
+	id := buyer.buyer.String()
 	return probe{
 		target: id, absent: missingNumber,
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return send(b, sent) },
@@ -199,7 +199,7 @@ func storeConversationByBuyerCase(t *testing.T, w *world) probe {
 	get := func(who actor, buyerID string) (proto.Message, error) {
 		return reply(w.chat.GetStoreConversationByBuyer(context.Background(), as(who, &pb.GetStoreConversationByBuyerRequest{BuyerId: buyerID})))
 	}
-	id := strconv.FormatInt(buyer.buyer, 10)
+	id := buyer.buyer.String()
 	return probe{
 		target: id, absent: missingNumber,
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return get(b, sent) },

@@ -42,11 +42,11 @@ type CollectionFirstPager interface {
 }
 
 type Cards interface {
-	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
 }
 
 type FollowerCounts interface {
-	SubscriberCounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
+	SubscriberCounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
 type Public struct {
@@ -94,7 +94,7 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 		}
 		return connect.NewResponse(out), nil
 	}
-	ids := make([]int64, len(rec.Sellers))
+	ids := make([]uuid.UUID, len(rec.Sellers))
 	for i, s := range rec.Sellers {
 		ids[i] = s.StoreID
 	}
@@ -102,7 +102,7 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, err
 	}
-	cardOf := make(map[int64]seller.StoreCard, len(cards))
+	cardOf := make(map[uuid.UUID]seller.StoreCard, len(cards))
 	for _, c := range cards {
 		cardOf[c.StoreID] = c
 	}
@@ -113,7 +113,7 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 	}
 	var (
 		kept     []discovery.RankedSeller
-		keptIDs  []int64
+		keptIDs  []uuid.UUID
 		keptCard []*commonpb.StoreCard
 	)
 	for _, s := range rec.Sellers {

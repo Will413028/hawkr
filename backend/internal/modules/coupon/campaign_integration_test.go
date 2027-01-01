@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -82,7 +83,7 @@ func TestEndCampaignRacingWithClaims(t *testing.T) {
 			_, err := f.m.EndCampaign(context.Background(), coupon.EndCampaignInput{CampaignID: c.ID, AdminID: adminID})
 			return err
 		}
-		_, err := f.m.Claim(context.Background(), c.ID, 4000+int64(i), f.facts(4000+int64(i)))
+		_, err := f.m.Claim(context.Background(), c.ID, idfixture.Buyer(4000+int64(i)), f.facts(idfixture.Buyer(4000+int64(i))))
 		return err
 	})
 	for i, err := range errs {
@@ -133,7 +134,7 @@ func TestCreateCampaignAcceptsPublicStoreDuringExposureStampLag(t *testing.T) {
 	f := setup(t)
 	c := f.sellerCampaign(storeA)
 	if c.IssuerStoreID == nil || *c.IssuerStoreID != storeA {
-		t.Fatalf("campaign issuer store=%v, want %d", c.IssuerStoreID, storeA)
+		t.Fatalf("campaign issuer store=%v, want %s", c.IssuerStoreID, storeA)
 	}
 }
 
@@ -159,9 +160,9 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 		"起日晚於迄日":        func(in *coupon.CreateCampaignInput) { in.StartAt = in.EndAt.Add(time.Second) },
 		"未知的折抵方式":       func(in *coupon.CreateCampaignInput) { in.DiscountType = "FREE_SHIPPING" },
 		"平台活動不能以會員設定對象": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
-		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []int64{buyer1} },
+		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []uuid.UUID{buyer1} },
 		"名單含非正數": func(in *coupon.CreateCampaignInput) {
-			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{idfixture.Buyer(0)}
+			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{uuid.Nil()}
 		},
 		"總量為負":  func(in *coupon.CreateCampaignInput) { in.TotalLimit = -1 },
 		"沒有發行者": func(in *coupon.CreateCampaignInput) { in.Issuer = coupon.Issuer{} },
@@ -297,7 +298,7 @@ func TestSellerQuotaIsEnforcedAtomically(t *testing.T) {
 	}
 	_, err = create()
 	wantReason(t, err, coupon.ReasonQuotaExceeded)
-	if err := f.m.SetSellerQuota(context.Background(), idfixture.Store(0), 1); err == nil {
+	if err := f.m.SetSellerQuota(context.Background(), uuid.Nil(), 1); err == nil {
 		t.Fatal("店家 0 要被擋下")
 	}
 }
@@ -376,8 +377,12 @@ func TestEndCampaignAuditRecordsTheActorAndVoidedCount(t *testing.T) {
 	if _, err := f.m.EndCampaign(context.Background(), coupon.EndCampaignInput{CampaignID: c.ID, StoreID: storeA}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.scalar("SELECT operator_store_id FROM coupon.coupon_redemption_logs WHERE campaign_id = $1 AND action = 'END_CAMPAIGN'", c.ID); got != storeA {
-		t.Fatalf("operator_store_id = %d，要 %d", got, storeA)
+	var got uuid.UUID
+	if err := f.db.Pool().QueryRow(context.Background(), "SELECT operator_store_id FROM coupon.coupon_redemption_logs WHERE campaign_id = $1 AND action = 'END_CAMPAIGN'", c.ID).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != storeA {
+		t.Fatalf("operator_store_id = %s，要 %s", got, storeA)
 	}
 	if got := f.scalar("SELECT voided_count FROM coupon.coupon_redemption_logs WHERE campaign_id = $1 AND action = 'END_CAMPAIGN'", c.ID); got != 2 {
 		t.Fatalf("voided_count = %d，要 2", got)

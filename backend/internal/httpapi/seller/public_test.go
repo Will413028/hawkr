@@ -41,11 +41,11 @@ type fakePublic struct {
 	storeErr error
 	byCode   int64
 	cards    []model.StoreCard
-	cardIDs  []int64
+	cardIDs  []uuid.UUID
 	viewed   []uuid.UUID
 	viewers  []modcatalog.ProductViewer
 	viewErr  error
-	current  int64
+	current  uuid.UUID
 	ownerErr error
 }
 
@@ -59,7 +59,7 @@ func (f *fakePublic) ListPublicStores(_ context.Context, in model.ListPublicStor
 	return f.list, f.listErr
 }
 
-func (f *fakePublic) StoreCards(_ context.Context, ids []int64) ([]model.StoreCard, error) {
+func (f *fakePublic) StoreCards(_ context.Context, ids []uuid.UUID) ([]model.StoreCard, error) {
 	f.cardIDs = ids
 	return f.cards, nil
 }
@@ -72,7 +72,7 @@ func (f *fakePublic) CurrentStore(context.Context, uuid.UUID) (model.Store, erro
 	if f.ownerErr != nil {
 		return model.Store{}, f.ownerErr
 	}
-	if f.current == 0 {
+	if f.current == uuid.Nil() {
 		return model.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return model.Store{StoreID: f.current}, nil
@@ -85,20 +85,20 @@ func (f *fakePublic) RecordProductView(_ context.Context, id uuid.UUID, v modcat
 }
 
 type fakeFollowerCounts struct {
-	counts map[int64]int64
+	counts map[uuid.UUID]int64
 	err    error
 }
 
-func (f fakeFollowerCounts) SubscriberCounts(context.Context, []int64) (map[int64]int64, error) {
+func (f fakeFollowerCounts) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return f.counts, f.err
 }
 
 type fakeRatings struct {
-	stats map[int64]RatingStats
+	stats map[uuid.UUID]RatingStats
 	err   error
 }
 
-func (f fakeRatings) StoreRatingStats(context.Context, []int64) (map[int64]RatingStats, error) {
+func (f fakeRatings) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
 	return f.stats, f.err
 }
 
@@ -136,7 +136,7 @@ func getStore(t *testing.T, h *Public, code string) (*pb.GetStoreResponse, error
 
 func TestGetStoreReadsByStoreCodeAndExposesOnlyThePublicFields(t *testing.T) {
 	m := &fakePublic{store: publicStore()}
-	h := newPublic(t, m, fakeFollowerCounts{counts: map[int64]int64{11: 5}}, fakeRatings{stats: map[int64]RatingStats{11: {Count: 3, Average: 4.5}}})
+	h := newPublic(t, m, fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 5}}, fakeRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(11): {Count: 3, Average: 4.5}}})
 	got, err := getStore(t, h, "2600000001")
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestGetStoreReadsByStoreCodeAndExposesOnlyThePublicFields(t *testing.T) {
 		t.Fatalf("模組收到的 code=%d", m.byCode)
 	}
 	s := got.GetStore()
-	if s.GetId() != "11" || s.GetStoreCode() != "2600000001" || s.GetStoreName() != "範例小農" || s.GetRegionCode() != "TW" || s.GetAdministrativeArea() != "63000" || s.GetLocality() != "63000050" ||
+	if s.GetId() != idfixture.Store(11).String() || s.GetStoreCode() != "2600000001" || s.GetStoreName() != "範例小農" || s.GetRegionCode() != "TW" || s.GetAdministrativeArea() != "63000" || s.GetLocality() != "63000050" ||
 		s.GetLogo().GetUriTemplate() != "https://media.example.test/i/{preset}/stores/logo" || s.GetCoverImage() != nil {
 		t.Fatalf("store=%v", s)
 	}
@@ -173,19 +173,19 @@ func TestGetStoreStatsDistinguishAFailedReadFromZero(t *testing.T) {
 		wantFollowersSet, wantReview bool
 	}{
 		"both read, none yet": {
-			followers: fakeFollowerCounts{counts: map[int64]int64{11: 0}}, ratings: fakeRatings{stats: map[int64]RatingStats{}},
+			followers: fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 0}}, ratings: fakeRatings{stats: map[uuid.UUID]RatingStats{}},
 			wantFollowersSet: true, wantReview: true,
 		},
 		"followers failed": {
-			followers: fakeFollowerCounts{err: unavailable}, ratings: fakeRatings{stats: map[int64]RatingStats{11: {Count: 2, Average: 5}}},
+			followers: fakeFollowerCounts{err: unavailable}, ratings: fakeRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(11): {Count: 2, Average: 5}}},
 			wantReview: true, wantAverageSet: true,
 		},
 		"ratings failed": {
-			followers: fakeFollowerCounts{counts: map[int64]int64{11: 9}}, ratings: fakeRatings{err: unavailable}, wantFollowersSet: true,
+			followers: fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 9}}, ratings: fakeRatings{err: unavailable}, wantFollowersSet: true,
 		},
 		"both failed": {followers: fakeFollowerCounts{err: unavailable}, ratings: fakeRatings{err: unavailable}},
 		"followers answer without this store": {
-			followers: fakeFollowerCounts{counts: map[int64]int64{}}, ratings: fakeRatings{stats: map[int64]RatingStats{}}, wantReview: true,
+			followers: fakeFollowerCounts{counts: map[uuid.UUID]int64{}}, ratings: fakeRatings{stats: map[uuid.UUID]RatingStats{}}, wantReview: true,
 		},
 	}
 	for name, c := range cases {
@@ -236,15 +236,15 @@ func TestBatchGetStoresMapsCardsAndLeavesAPurgedNameUnset(t *testing.T) {
 		{StoreID: idfixture.Store(2), StoreCode: 2600000002, Name: &name, Status: model.CardPaused},
 	}}
 	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
-	resp, err := h.BatchGetStores(context.Background(), connect.NewRequest(&pb.BatchGetStoresRequest{Ids: []string{"3", "1", "2"}}))
+	resp, err := h.BatchGetStores(context.Background(), connect.NewRequest(&pb.BatchGetStoresRequest{Ids: []string{idfixture.Store(3).String(), idfixture.Store(1).String(), idfixture.Store(2).String()}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.cardIDs) != 3 || m.cardIDs[0] != 3 || m.cardIDs[1] != 1 || m.cardIDs[2] != 2 {
+	if len(m.cardIDs) != 3 || m.cardIDs[0] != idfixture.Store(3) || m.cardIDs[1] != idfixture.Store(1) || m.cardIDs[2] != idfixture.Store(2) {
 		t.Fatalf("模組收到的 ids=%v", m.cardIDs)
 	}
 	got := resp.Msg.GetStores()
-	if len(got) != 3 || got[0].GetId() != "3" || got[0].GetName() != "範例小農" || got[0].GetStatus() != commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN ||
+	if len(got) != 3 || got[0].GetId() != idfixture.Store(3).String() || got[0].GetName() != "範例小農" || got[0].GetStatus() != commonpb.StoreCardStatus_STORE_CARD_STATUS_OPEN ||
 		got[0].GetRegionCode() != "TW" || got[0].GetAdministrativeArea() != "63000" || got[0].GetLocality() != "63000050" ||
 		got[0].GetLogo().GetUriTemplate() != "https://media.example.test/i/{preset}/stores/logo" ||
 		got[0].GetCoverImage().GetUriTemplate() != "https://media.example.test/i/{preset}/stores/cover" {
@@ -290,13 +290,13 @@ func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing
 	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 	for name, c := range map[string]struct {
 		ctx     context.Context
-		current int64
+		current uuid.UUID
 		want    []modcatalog.ProductViewer
 	}{
-		"guest":                   {viewCtx(false), 0, []modcatalog.ProductViewer{{UserAgent: "agent/1"}}},
-		"signed-in buyer":         {viewCtx(true), 0, []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1"}}},
-		"signed-in store owner":   {viewCtx(true), 12, []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1", OwnStoreID: idfixture.Store(12)}}},
-		"back office is not sent": {admin, 0, nil},
+		"guest":                   {viewCtx(false), uuid.Nil(), []modcatalog.ProductViewer{{UserAgent: "agent/1"}}},
+		"signed-in buyer":         {viewCtx(true), uuid.Nil(), []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1"}}},
+		"signed-in store owner":   {viewCtx(true), idfixture.Store(12), []modcatalog.ProductViewer{{AccountID: idfixture.Account(1), UserAgent: "agent/1", OwnStoreID: idfixture.Store(12)}}},
+		"back office is not sent": {admin, uuid.Nil(), nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := &fakePublic{current: c.current}
@@ -347,7 +347,7 @@ type ratingsThatHang struct {
 	deadline chan time.Duration
 }
 
-func (r ratingsThatHang) StoreRatingStats(ctx context.Context, _ []int64) (map[int64]RatingStats, error) {
+func (r ratingsThatHang) StoreRatingStats(ctx context.Context, _ []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
 	if d, ok := ctx.Deadline(); ok {
 		r.deadline <- time.Until(d)
 	}
@@ -358,10 +358,10 @@ func (r ratingsThatHang) StoreRatingStats(ctx context.Context, _ []int64) (map[i
 
 type followersAfter struct{ started chan struct{} }
 
-func (f followersAfter) SubscriberCounts(ctx context.Context, _ []int64) (map[int64]int64, error) {
+func (f followersAfter) SubscriberCounts(ctx context.Context, _ []uuid.UUID) (map[uuid.UUID]int64, error) {
 	select {
 	case <-f.started:
-		return map[int64]int64{11: 4}, nil
+		return map[uuid.UUID]int64{idfixture.Store(11): 4}, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -382,7 +382,7 @@ func TestGetStoreStatsAreReadInParallelEachUnderItsOwnBudget(t *testing.T) {
 	if st.FollowerCount == nil || *st.FollowerCount != 4 || st.ReviewCount != nil || st.RatingAverage != nil {
 		t.Fatalf("stats=%v, want followers set and the hung ratings unset", st)
 	}
-	if got.GetStore().GetId() != "11" {
+	if got.GetStore().GetId() != idfixture.Store(11).String() {
 		t.Fatalf("店面照樣回傳：%v", got.GetStore())
 	}
 }
@@ -440,7 +440,7 @@ func TestListStoresMapsThePublicFieldsAndPassesPagingToTheModule(t *testing.T) {
 		t.Fatalf("模組收到 %+v", m.listIn)
 	}
 	got := resp.Msg.GetStores()
-	if len(got) != 2 || got[0].GetId() != "11" || got[1].GetId() != "12" ||
+	if len(got) != 2 || got[0].GetId() != idfixture.Store(11).String() || got[1].GetId() != idfixture.Store(12).String() ||
 		!got[0].GetUpdateTime().AsTime().Equal(publicUpdateTime) {
 		t.Fatalf("stores=%v", got)
 	}

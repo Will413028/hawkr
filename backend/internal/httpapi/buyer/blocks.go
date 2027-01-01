@@ -2,6 +2,7 @@ package buyer
 
 import (
 	"context"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -18,13 +19,13 @@ import (
 )
 
 type blockModule interface {
-	BlockBuyer(ctx context.Context, buyerID, targetBuyerID int64) (bool, error)
-	UnblockBuyer(ctx context.Context, buyerID, targetBuyerID int64) (bool, error)
-	BlockStore(ctx context.Context, buyerID, storeID int64) (bool, error)
-	UnblockStore(ctx context.Context, buyerID, storeID int64) (bool, error)
+	BlockBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error)
+	UnblockBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error)
+	BlockStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
+	UnblockStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
 	ListBlockedBuyers(context.Context, model.BlockedBuyerListInput) (model.BlockedBuyerPage, error)
 	ListBlockedStores(context.Context, model.BlockedStoreListInput) (model.BlockedStorePage, error)
-	BatchDisplay(ctx context.Context, ids []int64) ([]model.Display, error)
+	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]model.Display, error)
 }
 
 func (h *App) BlockAuthor(ctx context.Context, req *connect.Request[pb.BlockAuthorRequest]) (*connect.Response[pb.BlockAuthorResponse], error) {
@@ -72,8 +73,8 @@ func (h *App) BlockStore(ctx context.Context, req *connect.Request[pb.BlockStore
 	return connect.NewResponse(&pb.BlockStoreResponse{Changed: changed}), nil
 }
 
-func (h *App) blockStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
-	cards, err := h.storeCards(ctx, []int64{storeID})
+func (h *App) blockStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+	cards, err := h.storeCards(ctx, []uuid.UUID{storeID})
 	if err != nil {
 		return false, err
 	}
@@ -83,7 +84,7 @@ func (h *App) blockStore(ctx context.Context, buyerID, storeID int64) (bool, err
 	return h.blockKnownStore(ctx, buyerID, storeID)
 }
 
-func (h *App) blockKnownStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (h *App) blockKnownStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	if err := h.blocking.Identities.RejectSamePerson(ctx, buyerID, storeID); err != nil {
 		return false, err
 	}
@@ -136,7 +137,7 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, len(page.Items))
+	ids := make([]uuid.UUID, len(page.Items))
 	for i, item := range page.Items {
 		ids[i] = item.BuyerID
 	}
@@ -150,7 +151,7 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 	}
 	for i, item := range page.Items {
 		v := views[item.BuyerID]
-		row := &pb.BlockedBuyer{BuyerId: rpc.FormatID(item.BuyerID), Deleted: v.Deleted, DisplayName: v.DisplayName, CreateTime: timestamppb.New(item.Time)}
+		row := &pb.BlockedBuyer{BuyerId: item.BuyerID.String(), Deleted: v.Deleted, DisplayName: v.DisplayName, CreateTime: timestamppb.New(item.Time)}
 		if v.Avatar != nil {
 			if err := rpc.ObjectKey(*v.Avatar); err != nil {
 				return nil, err
@@ -176,7 +177,7 @@ func (h *App) ListBlockedStores(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, len(page.Items))
+	ids := make([]uuid.UUID, len(page.Items))
 	for i, item := range page.Items {
 		ids[i] = item.StoreID
 	}
@@ -189,7 +190,7 @@ func (h *App) ListBlockedStores(ctx context.Context, req *connect.Request[pb.Lis
 		out.NextPageToken = rpc.TokenFor(scope, page.Next)
 	}
 	for i, item := range page.Items {
-		out.BlockedStores[i] = &pb.BlockedStore{StoreId: rpc.FormatID(item.StoreID), Store: stores[item.StoreID], CreateTime: timestamppb.New(item.Time)}
+		out.BlockedStores[i] = &pb.BlockedStore{StoreId: item.StoreID.String(), Store: stores[item.StoreID], CreateTime: timestamppb.New(item.Time)}
 	}
 	return connect.NewResponse(out), nil
 }

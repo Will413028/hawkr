@@ -4,13 +4,15 @@ import (
 	"strings"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func TestParseIDAcceptsOnlyPositiveIntegersAndNamesTheField(t *testing.T) {
-	if id, err := ParseID("store_id", "42"); err != nil || id != 42 {
-		t.Fatalf("id=%d err=%v", id, err)
+func TestParseIDAcceptsOnlyUUIDsAndNamesTheField(t *testing.T) {
+	if id, err := ParseID("store_id", idfixture.Store(42).String()); err != nil || id != idfixture.Store(42) {
+		t.Fatalf("id=%s err=%v", id, err)
 	}
-	for _, raw := range []string{"", "0", "-1", "abc", "1.5", " 1", "99999999999999999999"} {
+	for _, raw := range []string{"", "42", "00000000-0000-0000-0000-000000000000", "0", "-1", "abc", "1.5", " 1", "99999999999999999999"} {
 		_, err := ParseID("store_id", raw)
 		if err == nil || !strings.Contains(err.Error(), "store_id") {
 			t.Fatalf("%q：err=%v，要指出 store_id", raw, err)

@@ -18,7 +18,7 @@ export interface SellerSubscriptionState {
 }
 
 export function useSellerSubscription(
-	sellerId: string | number,
+	sellerId: string,
 	options: { enabled?: boolean } = {},
 ): SellerSubscriptionState {
 	const { activeRole } = useAuth();

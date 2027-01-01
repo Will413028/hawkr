@@ -59,12 +59,12 @@ type Publication struct {
 
 type RfqInvite struct {
 	InviteID uuid.UUID
-	StoreID  int64
+	StoreID  uuid.UUID
 }
 
 type RfqPublished struct {
 	PublicationID, RequestID, ApprovalID uuid.UUID
-	BuyerID                              int64
+	BuyerID                              uuid.UUID
 	PublishedAt                          time.Time
 	Invites                              []RfqInvite
 }

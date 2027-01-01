@@ -47,7 +47,7 @@ func CreateBuyer(ctx context.Context, d *db.DB, accountID uuid.UUID) error {
 }
 
 func enrollment(d *db.DB, now func() time.Time) *buyer.Enrollment {
-	return buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: now, Logger: discardLogger()})
+	return buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: now, NewID: uuid.NewV7, Logger: discardLogger()})
 }
 
 func ValidApply(accountID uuid.UUID) seller.ApplyInput {
@@ -57,7 +57,7 @@ func ValidApply(accountID uuid.UUID) seller.ApplyInput {
 	}
 }
 
-func SetContact(t testing.TB, d *db.DB, storeID int64) {
+func SetContact(t testing.TB, d *db.DB, storeID uuid.UUID) {
 	t.Helper()
 	if _, err := d.Conn(context.Background()).Exec(context.Background(),
 		"UPDATE seller.stores SET contact_name = '王小明', contact_mobile = '0912345678', support_email = 'owner@example.com' WHERE store_id = $1", storeID); err != nil {

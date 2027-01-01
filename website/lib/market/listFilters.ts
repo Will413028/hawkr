@@ -18,7 +18,7 @@ export interface ProductRecord extends PriceFields {
 	seller?: {
 		name?: string;
 		city?: string;
-		storeId?: string | number;
+		storeId?: string;
 		id?: string | number;
 
 		storeCode?: string | number;
@@ -27,7 +27,7 @@ export interface ProductRecord extends PriceFields {
 	};
 	sellerName?: string;
 	seller_name?: string;
-	storeId?: string | number;
+	storeId?: string;
 	origin?: string;
 	price?: string | number;
 	hashtags?: string[] | Array<{ id?: string | number; name?: string }>;

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 )
@@ -89,11 +90,11 @@ func TestExposableStoresJoinProbesRestrictionsByAccount(t *testing.T) {
 		must(t, err)
 	}
 
-	var sample []int64
+	var sample []uuid.UUID
 	rows, err := conn.Query(ctx, "SELECT store_id FROM seller.stores WHERE store_code > 2900000000 ORDER BY store_id LIMIT 100")
 	must(t, err)
 	for rows.Next() {
-		var id int64
+		var id uuid.UUID
 		must(t, rows.Scan(&id))
 		sample = append(sample, id)
 	}

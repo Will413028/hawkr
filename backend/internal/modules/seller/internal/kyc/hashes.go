@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -60,7 +61,7 @@ const rehashBatch = 100
 func (s *Service) RehashIdentities(ctx context.Context) (int, error) {
 	total := 0
 	for _, keyID := range s.p.mac.IDs() {
-		var after *int64
+		var after *uuid.UUID
 		for {
 			n, stores, last, err := s.rehashBatchFor(ctx, keyID, after)
 			if err != nil {
@@ -76,16 +77,16 @@ func (s *Service) RehashIdentities(ctx context.Context) (int, error) {
 	return total, nil
 }
 
-func (s *Service) rehashBatchFor(ctx context.Context, keyID string, after *int64) (applications, stores int, last int64, err error) {
+func (s *Service) rehashBatchFor(ctx context.Context, keyID string, after *uuid.UUID) (applications, stores int, last uuid.UUID, err error) {
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		last = 0
+		last = uuid.Nil()
 		now := s.d.Now().UTC()
 		q := store.New(s.d.DB.Conn(ctx))
 		rows, err := q.KYCApplicationsMissingHashKey(ctx, store.KYCApplicationsMissingHashKeyParams{KeyID: keyID, AfterStoreID: after, BatchLimit: rehashBatch})
 		if err != nil {
 			return err
 		}
-		seen := map[int64]bool{}
+		seen := map[uuid.UUID]bool{}
 		for _, row := range rows {
 			if err := s.p.writeHashes(ctx, q, row, now); err != nil {
 				return fmt.Errorf("seller：補算申請 %s 的統編比對 hash：%w", row.ApplicationID, err)

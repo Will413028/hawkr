@@ -5,7 +5,7 @@ VALUES (sqlc.arg(id), sqlc.arg(conversation_id), sqlc.arg(seq), sqlc.arg(sender_
 RETURNING *;
 
 -- name: LockSendRequest :exec
-SELECT pg_advisory_xact_lock(hashtextextended('im.send:' || sqlc.arg(buyer_id)::bigint::text || ':' || sqlc.arg(store_id)::bigint::text || ':' || sqlc.arg(sender_kind)::text || ':' || sqlc.arg(request_id)::uuid::text, 0));
+SELECT pg_advisory_xact_lock(hashtextextended('im.send:' || sqlc.arg(buyer_id)::uuid::text || ':' || sqlc.arg(store_id)::uuid::text || ':' || sqlc.arg(sender_kind)::text || ':' || sqlc.arg(request_id)::uuid::text, 0));
 
 -- name: MessageByRequest :one
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
@@ -97,7 +97,7 @@ UPDATE im.messages SET image_asset_id = sqlc.arg(kept_asset_id)::uuid, image_wit
 WHERE id = sqlc.arg(id) AND image_asset_id = sqlc.arg(asset_id)::uuid;
 
 -- name: ListErasablePartiesWithMessages :many
-SELECT kind::text AS kind, party_id::bigint AS party_id FROM (
+SELECT kind::text AS kind, party_id::uuid AS party_id FROM (
     SELECT 'BUYER' AS kind, eb.buyer_id AS party_id FROM buyer.pub_erasable_buyers() AS eb
     WHERE EXISTS (
         SELECT 1 FROM im.conversations AS c JOIN im.messages AS m ON m.conversation_id = c.id
@@ -108,14 +108,14 @@ SELECT kind::text AS kind, party_id::bigint AS party_id FROM (
         SELECT 1 FROM im.conversations AS c JOIN im.messages AS m ON m.conversation_id = c.id
         WHERE c.store_id = rs.store_id AND m.sender_kind = 'STORE' AND m.erased_at IS NULL)
 ) AS parties
-WHERE (kind, party_id) > (sqlc.arg(after_kind)::text, sqlc.arg(after_id)::bigint)
+WHERE (kind, party_id) > (sqlc.arg(after_kind)::text, sqlc.arg(after_id)::uuid)
 ORDER BY kind, party_id
 LIMIT sqlc.arg(max_rows);
 
 -- name: PartyInactive :one
 SELECT CASE WHEN sqlc.arg(kind)::text = 'BUYER'
-            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = sqlc.arg(party_id)::bigint)
-            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = sqlc.arg(party_id)::bigint)
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = sqlc.arg(party_id)::uuid)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = sqlc.arg(party_id)::uuid)
        END::boolean AS inactive;
 
 -- name: MessagesForReport :many
@@ -139,7 +139,7 @@ WHERE id = sqlc.arg(id) AND image_asset_id = sqlc.arg(asset_id)::uuid;
 
 -- name: ListDeactivatedBuyersWithPublicImages :many
 SELECT cb.buyer_id FROM buyer.pub_closed_buyers() AS cb
-WHERE cb.buyer_id > sqlc.arg(after_id)::bigint
+WHERE cb.buyer_id > sqlc.arg(after_id)::uuid
   AND EXISTS (
     SELECT 1 FROM im.conversations c JOIN im.messages m ON m.conversation_id = c.id
     WHERE c.buyer_id = cb.buyer_id AND m.sender_kind = 'BUYER' AND m.image_asset_id IS NOT NULL AND NOT m.image_withdrawn

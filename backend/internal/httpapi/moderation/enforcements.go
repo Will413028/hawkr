@@ -21,8 +21,8 @@ import (
 )
 
 type Enforcements interface {
-	Enforcements(ctx context.Context, buyerID int64, after *moderation.EnforcementCursor, size int32) (moderation.EnforcementPage, error)
-	Enforcement(ctx context.Context, buyerID int64, id uuid.UUID) (moderation.Enforcement, error)
+	Enforcements(ctx context.Context, buyerID uuid.UUID, after *moderation.EnforcementCursor, size int32) (moderation.EnforcementPage, error)
+	Enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (moderation.Enforcement, error)
 	SubmitEnforcementAppeal(ctx context.Context, in moderation.SubmitEnforcementAppeal) (moderation.Enforcement, error)
 }
 
@@ -182,14 +182,14 @@ func (h *App) hiddenContents(ctx context.Context, items []moderation.Enforcement
 		}
 	}
 	out := map[contentkind.ContentRef]*pb.HiddenEnforcementContent{}
-	add := func(kind contentkind.Kind, contentID uuid.UUID, body string, postID *uuid.UUID, storeID *int64) {
+	add := func(kind contentkind.Kind, contentID uuid.UUID, body string, postID *uuid.UUID, storeID *uuid.UUID) {
 		content := &pb.HiddenEnforcementContent{Kind: rpc.EnumToProto[commonpb.SubjectKind](moderation.TargetKind(kind)), ContentId: contentID.String(), Body: body}
 		if postID != nil {
 			id := postID.String()
 			content.PostId = &id
 		}
 		if storeID != nil {
-			id := rpc.FormatID(*storeID)
+			id := storeID.String()
 			content.StoreId = &id
 		}
 		out[contentkind.ContentRef{Kind: kind, ID: contentID}] = content

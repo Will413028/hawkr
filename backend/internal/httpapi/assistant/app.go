@@ -7,6 +7,7 @@ import (
 	"iter"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -26,9 +27,9 @@ const WatchWindow = 100 * time.Second
 
 type Module interface {
 	SubmitTurn(ctx context.Context, in model.SubmitTurnInput) (model.TurnRef, error)
-	WatchTurn(ctx context.Context, buyerID int64, turnID, cursor string) (iter.Seq2[model.TurnEvent, error], error)
-	LatestSession(ctx context.Context, buyerID int64) (model.History, error)
-	AbortTurn(buyerID int64, turnID string)
+	WatchTurn(ctx context.Context, buyerID uuid.UUID, turnID, cursor string) (iter.Seq2[model.TurnEvent, error], error)
+	LatestSession(ctx context.Context, buyerID uuid.UUID) (model.History, error)
+	AbortTurn(buyerID uuid.UUID, turnID string)
 }
 
 type App struct {

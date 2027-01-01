@@ -40,7 +40,7 @@ CREATE TABLE media.staged_uploads (
     token_hash            BYTEA       NOT NULL,
     uploader_account_id   UUID,
     uploader_admin_id     UUID,
-    delegated_store_id    BIGINT,
+    delegated_store_id    UUID,
     visibility            TEXT        NOT NULL,
     declared_size         BIGINT      NOT NULL,
     declared_content_type TEXT,
@@ -64,7 +64,7 @@ CREATE TABLE media.staged_uploads (
     CONSTRAINT staged_uploads_asset_fkey FOREIGN KEY (asset_id) REFERENCES media.assets (id),
     CONSTRAINT staged_uploads_token_hash_check CHECK (octet_length(token_hash) = 32),
     CONSTRAINT staged_uploads_uploader_check CHECK (num_nonnulls(uploader_account_id, uploader_admin_id) = 1),
-    CONSTRAINT staged_uploads_delegated_store_check CHECK (delegated_store_id IS NULL OR (delegated_store_id > 0 AND uploader_admin_id IS NOT NULL)),
+    CONSTRAINT staged_uploads_delegated_store_check CHECK (delegated_store_id IS NULL OR (uploader_admin_id IS NOT NULL)),
     CONSTRAINT staged_uploads_visibility_check CHECK (visibility IN ('PUBLIC', 'SECURE')),
     CONSTRAINT staged_uploads_declared_size_check CHECK (declared_size > 0),
     CONSTRAINT staged_uploads_declared_content_type_check CHECK (

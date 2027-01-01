@@ -36,7 +36,7 @@ SELECT count(*) FROM procurement.agent_runs
 WHERE buyer_id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED')
 `
 
-func (q *Queries) CountBuyerActiveRuns(ctx context.Context, buyerID int64) (int64, error) {
+func (q *Queries) CountBuyerActiveRuns(ctx context.Context, buyerID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countBuyerActiveRuns, buyerID)
 	var count int64
 	err := row.Scan(&count)
@@ -86,7 +86,7 @@ LIMIT 1
 
 type GetInProgressRunForRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 func (q *Queries) GetInProgressRunForRequest(ctx context.Context, arg GetInProgressRunForRequestParams) (ProcurementAgentRun, error) {
@@ -145,7 +145,7 @@ WHERE i.id = $1 AND r.buyer_id = $2
 
 type GetInterruptForBuyerParams struct {
 	ID      uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) GetInterruptForBuyer(ctx context.Context, arg GetInterruptForBuyerParams) (ProcurementAgentRunInterrupt, error) {
@@ -177,7 +177,7 @@ WHERE i.request_id = $1 AND r.buyer_id = $2 AND r.status = 'WAITING_FOR_INPUT' A
 
 type GetOpenInterruptForRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 type GetOpenInterruptForRequestRow struct {
@@ -223,7 +223,7 @@ WHERE i.run_id = $1 AND r.buyer_id = $2 AND r.status = 'WAITING_FOR_INPUT' AND i
 
 type GetOpenInterruptForRunParams struct {
 	RunID   uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type GetOpenInterruptForRunRow struct {
@@ -293,7 +293,7 @@ SELECT id, buyer_id, request_id, conversation_id, interrupt_id, candidate_set_id
 `
 
 type GetRunByIdempotencyKeyParams struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	ClientRequestID uuid.UUID
 }
 
@@ -454,7 +454,7 @@ LIMIT $3::int
 
 type ListRunsByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	MaxRows   int32
 }
 
@@ -506,7 +506,7 @@ ORDER BY id
 
 type ListUnfinishedRunIDsByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 func (q *Queries) ListUnfinishedRunIDsByRequest(ctx context.Context, arg ListUnfinishedRunIDsByRequestParams) ([]uuid.UUID, error) {
@@ -536,7 +536,7 @@ ORDER BY id
 `
 
 type ListWaitingRunIDsParams struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	RequestID uuid.UUID
 }
 
@@ -594,10 +594,10 @@ func (q *Queries) LockActiveRun(ctx context.Context, id uuid.UUID) (ProcurementA
 }
 
 const lockBuyerSubmits = `-- name: LockBuyerSubmits :exec
-SELECT pg_advisory_xact_lock(hashtextextended('procurement.run_submit:' || $1::bigint, 0))
+SELECT pg_advisory_xact_lock(hashtextextended('procurement.run_submit:' || $1::uuid::text, 0))
 `
 
-func (q *Queries) LockBuyerSubmits(ctx context.Context, buyerID int64) error {
+func (q *Queries) LockBuyerSubmits(ctx context.Context, buyerID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockBuyerSubmits, buyerID)
 	return err
 }
@@ -620,7 +620,7 @@ type LockExpirableRunsParams struct {
 
 type LockExpirableRunsRow struct {
 	ID          uuid.UUID
-	BuyerID     int64
+	BuyerID     uuid.UUID
 	CompletedAt time.Time
 }
 
@@ -786,7 +786,7 @@ LIMIT $3::int
 `
 
 type OldestBuyerRunsSinceParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Since   time.Time
 	MaxRows int32
 }
@@ -812,10 +812,10 @@ func (q *Queries) OldestBuyerRunsSince(ctx context.Context, arg OldestBuyerRunsS
 }
 
 const requesterClosed = `-- name: RequesterClosed :one
-SELECT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = $1::bigint) AS closed
+SELECT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = $1::uuid) AS closed
 `
 
-func (q *Queries) RequesterClosed(ctx context.Context, buyerID int64) (bool, error) {
+func (q *Queries) RequesterClosed(ctx context.Context, buyerID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, requesterClosed, buyerID)
 	var closed bool
 	err := row.Scan(&closed)

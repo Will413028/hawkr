@@ -39,11 +39,11 @@ type DecideAppealResult struct {
 	Measure Measure
 }
 
-func (m *Module) Enforcements(ctx context.Context, buyerID int64, after *EnforcementCursor, size int32) (EnforcementPage, error) {
+func (m *Module) Enforcements(ctx context.Context, buyerID uuid.UUID, after *EnforcementCursor, size int32) (EnforcementPage, error) {
 	return m.buyers.Enforcements(ctx, buyerID, after, size)
 }
 
-func (m *Module) Enforcement(ctx context.Context, buyerID int64, id uuid.UUID) (Enforcement, error) {
+func (m *Module) Enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (Enforcement, error) {
 	return m.buyers.Enforcement(ctx, buyerID, id)
 }
 

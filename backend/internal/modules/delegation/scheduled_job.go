@@ -55,7 +55,7 @@ func (m *Module) PublishScheduled(ctx context.Context, scheduleID uuid.UUID) err
 	})
 }
 
-func (m *Module) mayPublish(ctx context.Context, ref string, storeID int64) (bool, error) {
+func (m *Module) mayPublish(ctx context.Context, ref string, storeID uuid.UUID) (bool, error) {
 	sessionID, parsed := parseSessionRef(ref)
 	if !parsed {
 		return false, nil

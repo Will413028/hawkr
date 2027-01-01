@@ -5,13 +5,15 @@ package coupon_test
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
 
@@ -216,7 +218,7 @@ func TestExpiryReminderProcessesEveryBatch(t *testing.T) {
 	c := f.campaign(endAt(base.Add(30 * time.Hour)))
 	var all []coupon.Voucher
 	for i := range 5 {
-		all = append(all, f.claim(c, 500+int64(i)))
+		all = append(all, f.claim(c, idfixture.Buyer(500+int64(i))))
 	}
 	f.setNow(base.Add(7 * time.Hour))
 	sameIDs(t, "五張分三批", f.run(), all...)

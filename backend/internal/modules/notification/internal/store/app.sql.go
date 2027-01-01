@@ -15,14 +15,14 @@ import (
 const countInboxItems = `-- name: CountInboxItems :one
 SELECT count(*) FROM notification.inbox_items
 WHERE account_id = $1 AND audience = $2
-  AND (store_id = $3::bigint OR ($3::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = $3::uuid OR ($3::uuid IS NULL AND store_id IS NULL))
   AND type = ANY($4::text[])
 `
 
 type CountInboxItemsParams struct {
 	AccountID uuid.UUID
 	Audience  string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	Types     []string
 }
 
@@ -41,7 +41,7 @@ func (q *Queries) CountInboxItems(ctx context.Context, arg CountInboxItemsParams
 const countUnreadInboxItems = `-- name: CountUnreadInboxItems :one
 SELECT count(*) FROM notification.inbox_items
 WHERE account_id = $1 AND audience = $2
-  AND (store_id = $3::bigint OR ($3::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = $3::uuid OR ($3::uuid IS NULL AND store_id IS NULL))
   AND type = ANY($4::text[])
   AND read_at IS NULL
 `
@@ -49,7 +49,7 @@ WHERE account_id = $1 AND audience = $2
 type CountUnreadInboxItemsParams struct {
 	AccountID uuid.UUID
 	Audience  string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	Types     []string
 }
 
@@ -91,7 +91,7 @@ type DeleteInboxItemsParams struct {
 
 type DeleteInboxItemsRow struct {
 	Audience string
-	StoreID  *int64
+	StoreID  *uuid.UUID
 }
 
 func (q *Queries) DeleteInboxItems(ctx context.Context, arg DeleteInboxItemsParams) ([]DeleteInboxItemsRow, error) {
@@ -139,7 +139,7 @@ func (q *Queries) DeletePreferenceOverride(ctx context.Context, arg DeletePrefer
 const latestInboxItemID = `-- name: LatestInboxItemID :one
 SELECT id FROM notification.inbox_items
 WHERE account_id = $1 AND audience = $2
-  AND (store_id = $3::bigint OR ($3::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = $3::uuid OR ($3::uuid IS NULL AND store_id IS NULL))
   AND type = ANY($4::text[])
 ORDER BY updated_at DESC, id DESC LIMIT 1
 `
@@ -147,7 +147,7 @@ ORDER BY updated_at DESC, id DESC LIMIT 1
 type LatestInboxItemIDParams struct {
 	AccountID uuid.UUID
 	Audience  string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	Types     []string
 }
 
@@ -166,7 +166,7 @@ func (q *Queries) LatestInboxItemID(ctx context.Context, arg LatestInboxItemIDPa
 const listInboxItems = `-- name: ListInboxItems :many
 SELECT id, type, params, read_at, updated_at FROM notification.inbox_items
 WHERE account_id = $1 AND audience = $2
-  AND (store_id = $3::bigint OR ($3::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = $3::uuid OR ($3::uuid IS NULL AND store_id IS NULL))
   AND type = ANY($4::text[])
   AND ($5::timestamptz IS NULL OR (updated_at, id) < ($5::timestamptz, $6::uuid))
 ORDER BY updated_at DESC, id DESC
@@ -176,7 +176,7 @@ LIMIT $7
 type ListInboxItemsParams struct {
 	AccountID      uuid.UUID
 	Audience       string
-	StoreID        *int64
+	StoreID        *uuid.UUID
 	Types          []string
 	AfterUpdatedAt *time.Time
 	AfterID        *uuid.UUID
@@ -228,7 +228,7 @@ func (q *Queries) ListInboxItems(ctx context.Context, arg ListInboxItemsParams) 
 const markAllInboxItemsRead = `-- name: MarkAllInboxItemsRead :execrows
 UPDATE notification.inbox_items SET read_at = $1::timestamptz
 WHERE account_id = $2 AND audience = $3
-  AND (store_id = $4::bigint OR ($4::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = $4::uuid OR ($4::uuid IS NULL AND store_id IS NULL))
   AND type = ANY($5::text[])
   AND read_at IS NULL
 `
@@ -237,7 +237,7 @@ type MarkAllInboxItemsReadParams struct {
 	Now       time.Time
 	AccountID uuid.UUID
 	Audience  string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	Types     []string
 }
 
@@ -270,7 +270,7 @@ type MarkInboxItemReadParams struct {
 type MarkInboxItemReadRow struct {
 	ID       uuid.UUID
 	Audience string
-	StoreID  *int64
+	StoreID  *uuid.UUID
 }
 
 func (q *Queries) MarkInboxItemRead(ctx context.Context, arg MarkInboxItemReadParams) (MarkInboxItemReadRow, error) {

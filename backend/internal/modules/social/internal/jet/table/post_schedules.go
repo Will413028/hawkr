@@ -19,7 +19,7 @@ type postSchedulesTable struct {
 	// Columns
 	ID              postgres.ColumnString
 	PostID          postgres.ColumnString
-	StoreID         postgres.ColumnInteger
+	StoreID         postgres.ColumnString
 	PublishAt       postgres.ColumnTimestampz
 	ScheduledByKind postgres.ColumnString
 	ScheduledByRef  postgres.ColumnString // 發起者擁有格式的不透明字串；DELEGATION 放代行 session 的 ID，OWNER 放店家帳號 ID 的十進位字串
@@ -70,7 +70,7 @@ func newPostSchedulesTableImpl(schemaName, tableName, alias string) postSchedule
 	var (
 		IDColumn              = postgres.StringColumn("id")
 		PostIDColumn          = postgres.StringColumn("post_id")
-		StoreIDColumn         = postgres.IntegerColumn("store_id")
+		StoreIDColumn         = postgres.StringColumn("store_id")
 		PublishAtColumn       = postgres.TimestampzColumn("publish_at")
 		ScheduledByKindColumn = postgres.StringColumn("scheduled_by_kind")
 		ScheduledByRefColumn  = postgres.StringColumn("scheduled_by_ref")

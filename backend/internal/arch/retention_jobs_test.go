@@ -360,11 +360,11 @@ type CArgs struct{}
 
 func (CArgs) Kind() string { return "x.c" }
 
-var unused = retention.Policy[int64]{Job: KindB, Buyers: retention.Self}
+var unused = retention.Policy[uuid.UUID]{Job: KindB, Buyers: retention.Self}
 
-var empty = retention.Policy[int64]{Job: "x.c"}
+var empty = retention.Policy[uuid.UUID]{Job: "x.c"}
 
-var stray = retention.Policy[int64]{Job: "x.d", Stores: retention.Self}
+var stray = retention.Policy[uuid.UUID]{Job: "x.d", Stores: retention.Self}
 
 type notAJob struct{}
 
@@ -376,7 +376,7 @@ func use() { _, _ = empty, stray }
 
 import "github.com/Will413028/hawkr/backend/internal/modules/x/internal/retention"
 
-var other = retention.Policy[int64]{Job: "x.a", Buyers: retention.Self}
+var other = retention.Policy[uuid.UUID]{Job: "x.a", Buyers: retention.Self}
 
 func use() { _ = other }
 `

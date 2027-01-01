@@ -39,7 +39,7 @@ func unfinishedPreview(ctx context.Context, t *testing.T, d *db.DB, c chain) {
 	}
 }
 
-func seedFinished(ctx context.Context, t *testing.T, d *db.DB, buyerID int64, published bool) chain {
+func seedFinished(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID, published bool) chain {
 	t.Helper()
 	c := seed(ctx, t, store.New(d.Conn(ctx)), buyerID, published)
 	exec(ctx, t, d, `UPDATE procurement.agent_runs SET status = 'SUCCEEDED', completed_at = $2 WHERE id = $1`, c.run, epoch)
@@ -185,7 +185,7 @@ func TestConversationsExpireNinetyDaysAfterTheLastActivity(t *testing.T) {
 	}
 }
 
-func settled(ctx context.Context, t *testing.T, d *db.DB, buyerID int64) chain {
+func settled(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID) chain {
 	t.Helper()
 	c := seedFinished(ctx, t, d, buyerID, true)
 	idle(ctx, t, d, c, epoch.AddDate(0, 0, -chatDays-1))
@@ -242,7 +242,7 @@ func TestOpenDealsPostponeConversationExpiry(t *testing.T) {
 		},
 	}
 	for i, tc := range cases {
-		c := settled(ctx, t, d, int64(20+i))
+		c := settled(ctx, t, d, idfixture.Buyer(int64(20+i)))
 		tc.hold(c)
 		expire(ctx, t, m)
 		if expired(ctx, t, d, c) {
@@ -308,7 +308,7 @@ func TestExpiryClearsEveryPageAndOneFailureDoesNotBlockTheRest(t *testing.T) {
 	old := epoch.AddDate(0, 0, -chatDays-1)
 	var first uuid.UUID
 	for i := range retention.SweepPageSize + 3 {
-		conv := newConversation(ctx, t, d, int64(100+i), old.Add(time.Duration(i)*time.Second))
+		conv := newConversation(ctx, t, d, idfixture.Buyer(int64(100+i)), old.Add(time.Duration(i)*time.Second))
 		if i == 0 {
 			first = conv
 		}
@@ -369,7 +369,7 @@ func TestRecentDealActivityPostponesConversationExpiry(t *testing.T) {
 		}},
 	}
 	for i, tc := range cases {
-		c := settled(ctx, t, d, int64(40+i))
+		c := settled(ctx, t, d, idfixture.Buyer(int64(40+i)))
 		idle(ctx, t, d, c, opened)
 		tc.act(c, recent)
 		expire(ctx, t, m)
@@ -398,7 +398,7 @@ func TestPurgingRemovesTheTextOfRevisionsNoSellerReceived(t *testing.T) {
 		}},
 	}
 	for i, tc := range paths {
-		c := seedFinished(ctx, t, d, int64(60+i), true)
+		c := seedFinished(ctx, t, d, idfixture.Buyer(int64(60+i)), true)
 		first, second, fourth, abandoned := id(), id(), id(), id()
 		add := func(revision uuid.UUID, no int, parent *uuid.UUID, status, text string) {
 			exec(ctx, t, d, `INSERT INTO procurement.request_revisions (id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, spec, created_at)
@@ -429,19 +429,19 @@ func TestPurgingRemovesTheTextOfRevisionsNoSellerReceived(t *testing.T) {
 
 type fixedQuota struct{}
 
-func (fixedQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
+func (fixedQuota) TurnQuota(context.Context, uuid.UUID) (turn.Quota, error) {
 	return turn.Quota{Limit: 5, PeriodStart: epoch, PeriodEnd: epoch.AddDate(0, 1, 0)}, nil
 }
 
 type openBuyers struct{}
 
-func (openBuyers) RequireNotClosed(context.Context, int64) error { return nil }
+func (openBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return nil }
 
-func (openBuyers) RequireActive(context.Context, int64) error { return nil }
+func (openBuyers) RequireActive(context.Context, uuid.UUID) error { return nil }
 
-func (openBuyers) LockActive(context.Context, int64) error { return nil }
+func (openBuyers) LockActive(context.Context, uuid.UUID) error { return nil }
 
-func (openBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
+func (openBuyers) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
 
 func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing.T) {
 	ctx := context.Background()
@@ -457,18 +457,18 @@ func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing
 	}
 	_, err = submitter.Submit(ctx, in)
 	wantKind(t, "刪除後重送", err, apperr.KindNotFound)
-	if requests, used := count(ctx, t, d, "requests", "buyer_id = 7"), count(ctx, t, d, "usage", "buyer_id = 7 AND used = 1"); requests != 0 || used != 1 {
+	if requests, used := count(ctx, t, d, "requests", "buyer_id = '00000000-0000-7000-800b-000000000007'"), count(ctx, t, d, "usage", "buyer_id = '00000000-0000-7000-800b-000000000007' AND used = 1"); requests != 0 || used != 1 {
 		t.Fatalf("重送建出 %d 張需求、額度只扣一次 = %d", requests, used)
 	}
 
 	exec(ctx, t, d, `UPDATE procurement.deleted_run_keys SET deleted_at = $1`, epoch.Add(-23*time.Hour))
 	expire(ctx, t, m)
-	if n := count(ctx, t, d, "deleted_run_keys", "buyer_id = 7"); n != 1 {
+	if n := count(ctx, t, d, "deleted_run_keys", "buyer_id = '00000000-0000-7000-800b-000000000007'"); n != 1 {
 		t.Fatalf("24 小時內的送出鍵要保留，有 %d 列", n)
 	}
 	exec(ctx, t, d, `UPDATE procurement.deleted_run_keys SET deleted_at = $1`, epoch.Add(-25*time.Hour))
 	expire(ctx, t, m)
-	if n := count(ctx, t, d, "deleted_run_keys", "buyer_id = 7"); n != 0 {
+	if n := count(ctx, t, d, "deleted_run_keys", "buyer_id = '00000000-0000-7000-800b-000000000007'"); n != 0 {
 		t.Fatalf("超過 24 小時的送出鍵要刪除，還有 %d 列", n)
 	}
 }

@@ -194,7 +194,7 @@ func authorityRequestHash(in sanction.CreateAuthorityOrderInput, agency, documen
 	for _, t := range targets {
 		storeID := "-"
 		if t.StoreID != nil {
-			storeID = strconv.FormatInt(*t.StoreID, 10)
+			storeID = t.StoreID.String()
 		}
 		put(t.AccountID.String(), storeID, strconv.Itoa(len(t.ProductIDs)))
 		put(t.ProductIDs...)
@@ -209,7 +209,8 @@ func validateTargets(in []sanction.AuthorityTargetInput) ([]sanction.AuthorityTa
 	out := make([]sanction.AuthorityTargetInput, len(in))
 	type key struct {
 		account uuid.UUID
-		store   int64
+		store   uuid.UUID
+		whole   bool
 	}
 	seen := make(map[key]bool, len(in))
 	whole := make(map[uuid.UUID]bool, len(in))
@@ -220,13 +221,13 @@ func validateTargets(in []sanction.AuthorityTargetInput) ([]sanction.AuthorityTa
 		}
 		k := key{account: t.AccountID}
 		if t.StoreID != nil {
-			if *t.StoreID <= 0 {
+			if *t.StoreID == uuid.Nil() {
 				return nil, invalidOn(targetField(i, "StoreID"), text.AuthorityOrderTargetStoreMismatch())
 			}
 			k.store = *t.StoreID
 			withStore[t.AccountID] = true
 		} else {
-			k.store = -1
+			k.whole = true
 			whole[t.AccountID] = true
 		}
 		if seen[k] {

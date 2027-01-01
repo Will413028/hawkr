@@ -79,7 +79,7 @@ func (h *Prospects) toProspect(p model.Prospect) (*adminpb.Prospect, error) {
 		CategoryIds: p.CategoryIDs,
 	}
 	if p.ConvertedStore != nil {
-		out.ConvertedStoreId = rpc.FormatID(*p.ConvertedStore)
+		out.ConvertedStoreId = p.ConvertedStore.String()
 	}
 	if p.ConvertedAt != nil {
 		out.ConvertTime = timestamppb.New(*p.ConvertedAt)
@@ -484,7 +484,7 @@ func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	if after != nil && (after.ProspectID == uuid.Nil() || after.StoreID <= 0 || after.CreatedAt.IsZero()) {
+	if after != nil && (after.ProspectID == uuid.Nil() || after.StoreID == uuid.Nil() || after.CreatedAt.IsZero()) {
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.ProspectTaxIDMatches(ctx, req.Msg.GetPageSize(), after)
@@ -498,7 +498,7 @@ func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.R
 			return nil, err
 		}
 		out.Matches[i] = &adminpb.ProspectTaxIDMatch{
-			Prospect: p, StoreId: rpc.FormatID(m.StoreID), StoreName: deref(m.StoreName), CompanyName: deref(m.CompanyName),
+			Prospect: p, StoreId: m.StoreID.String(), StoreName: deref(m.StoreName), CompanyName: deref(m.CompanyName),
 			KycStatus: rpc.EnumToProto[pb.KYCStatus](m.KYCStatus),
 		}
 	}

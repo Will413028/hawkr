@@ -39,7 +39,7 @@ func (f *chargeFixture) paidPayment(t *testing.T, orderNo string, amount int64) 
 	return p
 }
 
-func (f *chargeFixture) enableAccount(t *testing.T, storeID int64, external string, active bool) {
+func (f *chargeFixture) enableAccount(t *testing.T, storeID uuid.UUID, external string, active bool) {
 	t.Helper()
 	ctx := context.Background()
 	status := "ENABLED"
@@ -335,7 +335,7 @@ ON CONFLICT (payment_order_id) DO UPDATE SET seq = payment.settle_queue.seq + 1,
 	must(t, err)
 }
 
-func (f *chargeFixture) openAccount(t *testing.T, storeID int64) string {
+func (f *chargeFixture) openAccount(t *testing.T, storeID uuid.UUID) string {
 	t.Helper()
 	ctx := context.Background()
 	f.owners.setEmail(storeID, "seller@example.com")
@@ -348,7 +348,7 @@ func (f *chargeFixture) openAccount(t *testing.T, storeID int64) string {
 	return *a.ExternalAccountID
 }
 
-func (f *chargeFixture) setTransfers(t *testing.T, storeID int64, external string, active bool) {
+func (f *chargeFixture) setTransfers(t *testing.T, storeID uuid.UUID, external string, active bool) {
 	t.Helper()
 	snap := Snapshot{Transfers: CapabilityPending}
 	if active {

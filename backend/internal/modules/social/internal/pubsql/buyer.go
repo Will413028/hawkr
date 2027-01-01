@@ -4,7 +4,7 @@ package pubsql
 
 import . "github.com/go-jet/jet/v2/postgres"
 
-func BuyerBlockedBuyersHasBlockerBuyerID(blockerBuyerID IntegerExpression, and ...BoolExpression) BoolExpression {
+func BuyerBlockedBuyersHasBlockerBuyerID(blockerBuyerID StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers("), Token(") AS pub WHERE pub.blocker_buyer_id ="), blockerBuyerID}
 	for _, a := range and {
 		parts = append(parts, Token("AND ("), a, Token(")"))
@@ -13,7 +13,7 @@ func BuyerBlockedBuyersHasBlockerBuyerID(blockerBuyerID IntegerExpression, and .
 	return BoolExp(CustomExpression(parts...))
 }
 
-func BuyerBlockedBuyersHasBlockedBuyerID(blockedBuyerID IntegerExpression, and ...BoolExpression) BoolExpression {
+func BuyerBlockedBuyersHasBlockedBuyerID(blockedBuyerID StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers("), Token(") AS pub WHERE pub.blocked_buyer_id ="), blockedBuyerID}
 	for _, a := range and {
 		parts = append(parts, Token("AND ("), a, Token(")"))
@@ -22,7 +22,7 @@ func BuyerBlockedBuyersHasBlockedBuyerID(blockedBuyerID IntegerExpression, and .
 	return BoolExp(CustomExpression(parts...))
 }
 
-func BuyerBlockedStoresHasBlockerBuyerID(blockerBuyerID IntegerExpression, and ...BoolExpression) BoolExpression {
+func BuyerBlockedStoresHasBlockerBuyerID(blockerBuyerID StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_stores("), Token(") AS pub WHERE pub.blocker_buyer_id ="), blockerBuyerID}
 	for _, a := range and {
 		parts = append(parts, Token("AND ("), a, Token(")"))
@@ -31,7 +31,7 @@ func BuyerBlockedStoresHasBlockerBuyerID(blockerBuyerID IntegerExpression, and .
 	return BoolExp(CustomExpression(parts...))
 }
 
-func BuyerBlockedStoresHasStoreID(storeID IntegerExpression, and ...BoolExpression) BoolExpression {
+func BuyerBlockedStoresHasStoreID(storeID StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM buyer.pub_blocked_stores("), Token(") AS pub WHERE pub.store_id ="), storeID}
 	for _, a := range and {
 		parts = append(parts, Token("AND ("), a, Token(")"))

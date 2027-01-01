@@ -37,7 +37,7 @@ func (PublishScheduledArgs) InsertOpts() river.InsertOpts {
 
 var errDelegatedSchedule = errors.New("social：代行發起的排程由代行的工作處理")
 
-func ownerAuthority(ctx context.Context, stores readcache.Stores, storeID int64) (denied bool, err error) {
+func ownerAuthority(ctx context.Context, stores readcache.Stores, storeID uuid.UUID) (denied bool, err error) {
 	st, err := stores.Store(ctx, storeID)
 	if err == nil {
 		err = seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing)
@@ -244,7 +244,7 @@ type LockedSchedule struct {
 	now      time.Time
 }
 
-func (l LockedSchedule) StoreID() int64 { return l.schedule.StoreID }
+func (l LockedSchedule) StoreID() uuid.UUID { return l.schedule.StoreID }
 
 func (l LockedSchedule) By() model.ScheduledBy {
 	return model.ScheduledBy{Kind: model.ScheduleKind(l.schedule.ScheduledByKind), Ref: l.schedule.ScheduledByRef}

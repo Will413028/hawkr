@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -34,7 +35,7 @@ type Fake struct {
 	ensureErrs   []error
 	lostErrs     []error
 	configErrs   []error
-	byStore      map[int64][]string
+	byStore      map[uuid.UUID][]string
 	fetchErrs    []error
 	closeErrs    []error
 	closed       []string
@@ -52,7 +53,7 @@ func NewFake() *Fake {
 	return &Fake{
 		caps:      Capabilities{RequirementCollection: model.CollectionProvider},
 		byKey:     map[string]string{},
-		byStore:   map[int64][]string{},
+		byStore:   map[uuid.UUID][]string{},
 		accounts:  map[string]Snapshot{},
 		closedIDs: map[string]bool{},
 	}
@@ -141,7 +142,7 @@ func (f *Fake) Accounts() int {
 	return n
 }
 
-func (f *Fake) StoreAccounts(storeID int64) []string {
+func (f *Fake) StoreAccounts(storeID uuid.UUID) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.byStore[storeID]...)
@@ -173,7 +174,7 @@ func (f *Fake) Capabilities() Capabilities {
 	return f.caps
 }
 
-func (f *Fake) accountFor(key string, storeID int64) string {
+func (f *Fake) accountFor(key string, storeID uuid.UUID) string {
 	if id, ok := f.byKey[key]; ok {
 		return id
 	}

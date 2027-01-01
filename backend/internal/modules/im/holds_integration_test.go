@@ -34,9 +34,9 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 	}
 }
 
-func (f *fixture) sendImage(t *testing.T, buyerID, storeID int64) (im.Message, uuid.UUID) {
+func (f *fixture) sendImage(t *testing.T, buyerID, storeID uuid.UUID) (im.Message, uuid.UUID) {
 	t.Helper()
-	token, asset := f.stage(t, idfixture.Account(idfixture.Buyer(1000)+buyerID))
+	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID, 1000))))
 	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID), CounterpartID: storeID, Type: im.TypeImage, StagedToken: token})
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestErasureKeepsEverythingOfAHeldBuyerAndHeldStore(t *testing.T) {
 	ctx := context.Background()
 	f.say(t, f.buyerParty(b1), f.s1, "一")
 	f.say(t, f.buyerParty(b1), f.s2, "二")
-	releaseBuyer := f.holdSubject(t, preservation.Account(idfixture.Account(1000+b1)))
+	releaseBuyer := f.holdSubject(t, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000))))))
 	releaseStore := f.holdSubject(t, preservation.Store(f.s2))
 	f.buyerDeleted(t, b1)
 	const erased = "SELECT count(*) FROM im.messages WHERE erased_at IS NOT NULL"
@@ -215,7 +215,7 @@ func TestErasingEvidenceWaitsForAHoldBeingPlaced(t *testing.T) {
 		t.Fatalf("前提：案件保全期間快照還在：%d", n)
 	}
 	waited := testdb.WaitsBehind(t, f.db, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(1000+b1)), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000))))), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
 	}, func(ctx context.Context) error { return f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1) })
 	if n := f.scalar(t, snapshots); !waited || n != 1 {
 		t.Fatalf("清除要等正在登記的保留並留住證據：waited=%v snapshots=%d", waited, n)

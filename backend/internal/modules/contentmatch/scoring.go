@@ -60,7 +60,7 @@ type Content struct {
 }
 
 type ContentHit struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	Identity string
 	Found    bool
 	MatchHit

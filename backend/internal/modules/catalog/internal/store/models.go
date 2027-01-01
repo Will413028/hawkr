@@ -11,25 +11,25 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type CatalogCategory struct {
@@ -51,7 +51,7 @@ type CatalogEvidenceSnapshot struct {
 	ContentKind    string
 	ContentID      uuid.UUID
 	ProductID      uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	CapturedAt     time.Time
 	ContentVersion int64
 	Content        []byte
@@ -66,7 +66,7 @@ type CatalogMatchHold struct {
 
 type CatalogProduct struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -98,7 +98,7 @@ type CatalogProductCollection struct {
 	Currency    *string
 	Hashtags    []string
 	HashtagAll  bool
-	StoreIds    []int64
+	StoreIds    []uuid.UUID
 	OnSale      bool
 	Sort        *string
 	Version     int64
@@ -156,7 +156,7 @@ type CatalogProductSku struct {
 }
 
 type CatalogProductView struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	ViewDay   time.Time
 	ProductID uuid.UUID
 	ViewerKey []byte
@@ -173,7 +173,7 @@ type CatalogRestockQueue struct {
 }
 
 type CatalogRestockSubscription struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	SkuID     uuid.UUID
 	ProductID uuid.UUID
 	CreatedAt time.Time
@@ -194,7 +194,7 @@ type CatalogStockOperation struct {
 	ID                uuid.UUID
 	IdempotencyKey    *string
 	Kind              string
-	StoreID           *int64
+	StoreID           *uuid.UUID
 	DeductOperationID *uuid.UUID
 	CreatedAt         time.Time
 }
@@ -203,16 +203,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  uuid.UUID
 	FirstHitAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubReviewItem struct {
@@ -228,14 +228,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool

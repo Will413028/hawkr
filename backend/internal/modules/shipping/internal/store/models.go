@@ -12,7 +12,7 @@ import (
 
 type ShippingShippingProfile struct {
 	ProfileID    uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	Position     int32
 	Name         string
 	IsDefault    bool
@@ -51,7 +51,7 @@ type ShippingShippingZoneMember struct {
 
 type ShippingStoreShippingOption struct {
 	OptionID  uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	Position  int32
 	Name      string
 	Version   int64

@@ -87,7 +87,7 @@ func (q *Queries) GetCollection(ctx context.Context, id uuid.UUID) (CatalogProdu
 
 const insertCollection = `-- name: InsertCollection :one
 INSERT INTO catalog.product_collections (id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, created_at, updated_at)
-VALUES ($1, $2, $3, $4::uuid[], $5, $6, $7, $8::text[], $9, $10::bigint[], $11, $12, $13, $13)
+VALUES ($1, $2, $3, $4::uuid[], $5, $6, $7, $8::text[], $9, $10::uuid[], $11, $12, $13, $13)
 RETURNING id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at
 `
 
@@ -101,7 +101,7 @@ type InsertCollectionParams struct {
 	Currency    *string
 	Hashtags    []string
 	HashtagAll  bool
-	StoreIds    []int64
+	StoreIds    []uuid.UUID
 	OnSale      bool
 	Sort        *string
 	At          time.Time
@@ -270,7 +270,7 @@ type ListPublicCollectionProductsParams struct {
 
 type ListPublicCollectionProductsRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -371,7 +371,7 @@ func (q *Queries) LockCollection(ctx context.Context, id uuid.UUID) (CatalogProd
 const updateCollection = `-- name: UpdateCollection :one
 UPDATE catalog.product_collections
 SET name = $1, category_ids = $2::uuid[], price_min = $3, price_max = $4, currency = $5,
-    hashtags = $6::text[], hashtag_all = $7, store_ids = $8::bigint[], on_sale = $9,
+    hashtags = $6::text[], hashtag_all = $7, store_ids = $8::uuid[], on_sale = $9,
     sort = $10, version = version + 1, updated_at = $11
 WHERE id = $12
 RETURNING id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, version, created_at, updated_at
@@ -385,7 +385,7 @@ type UpdateCollectionParams struct {
 	Currency    *string
 	Hashtags    []string
 	HashtagAll  bool
-	StoreIds    []int64
+	StoreIds    []uuid.UUID
 	OnSale      bool
 	Sort        *string
 	At          time.Time

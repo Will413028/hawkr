@@ -116,10 +116,10 @@ SELECT * FROM procurement.turns WHERE request_id = @request_id AND buyer_id = @b
 SELECT (EXISTS (
     SELECT 1 FROM procurement.request_revisions v
     JOIN procurement.requests r ON r.id = v.request_id
-    WHERE r.id = @request_id AND r.buyer_id = @buyer_id::bigint AND v.unit IS NOT NULL
+    WHERE r.id = @request_id AND r.buyer_id = @buyer_id::uuid AND v.unit IS NOT NULL
 ) OR EXISTS (
     SELECT 1 FROM procurement.turns t
-    WHERE t.request_id = @request_id AND t.buyer_id = @buyer_id::bigint
+    WHERE t.request_id = @request_id AND t.buyer_id = @buyer_id::uuid
       AND t.turn_result @> '{"rejected":[{"key":"SLOT_KEY_UNIT"}]}'
 ))::boolean AS mentioned;
 

@@ -82,7 +82,7 @@ func (s *Service) AuthorFor(ctx context.Context, c model.Caller, t model.Target)
 			queries = append(queries, reads.OwnerForumEntryAuthor(t.ID, c.Store.StoreID))
 		}
 	}
-	if c.BuyerID > 0 {
+	if c.BuyerID != uuid.Nil() {
 		if comment {
 			queries = append(queries, reads.ReadableCommentAuthor(t.ID, now, c.BuyerID))
 		} else {

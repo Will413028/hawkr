@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-func (f *fixture) countsAsSupplement(reporter int64, target Target, rid uuid.UUID, description string) (bool, error) {
+func (f *fixture) countsAsSupplement(reporter uuid.UUID, target Target, rid uuid.UUID, description string) (bool, error) {
 	return f.module.CountsTowardReportLimit(context.Background(), SubmitInput{
 		ReporterBuyerID: reporter, Target: target, Category: policy.Spam, Description: description, RequestID: &rid,
 	})

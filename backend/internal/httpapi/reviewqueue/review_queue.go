@@ -53,7 +53,7 @@ type Lister interface {
 }
 
 type StoreNames interface {
-	StoreNames(ctx context.Context, storeIDs []int64) (map[int64]string, error)
+	StoreNames(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]string, error)
 }
 
 type EarningsMismatches interface {
@@ -78,7 +78,7 @@ func NewAdmin(m Lister, names StoreNames, mismatches EarningsMismatches, now fun
 }
 
 func (h *Admin) fillStoreNames(ctx context.Context, items []rq.Item) error {
-	var ids []int64
+	var ids []uuid.UUID
 	for _, item := range items {
 		if item.StoreID != nil && item.StoreName == "" && !slices.Contains(ids, *item.StoreID) {
 			ids = append(ids, *item.StoreID)
@@ -231,7 +231,7 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 		return nil, fmt.Errorf("httpapi/reviewqueue：種類 %q 在契約沒有對應的值", item.Kind)
 	}
 	if item.StoreID != nil {
-		out.StoreId = rpc.FormatID(*item.StoreID)
+		out.StoreId = item.StoreID.String()
 	}
 	missing := func(field string) error {
 		return fmt.Errorf("httpapi/reviewqueue：%s 的待辦 %s 沒有 %s", item.Kind, item.ItemID, field)
@@ -268,12 +268,12 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 		if item.KYCApplicationID == nil || item.StoreID == nil {
 			return nil, missing("kyc_application_id 或 store_id")
 		}
-		out.Subject = &adminpb.ReviewQueueItem_KycApplication{KycApplication: &adminpb.KYCApplicationRef{StoreId: rpc.FormatID(*item.StoreID), ApplicationId: item.KYCApplicationID.String()}}
+		out.Subject = &adminpb.ReviewQueueItem_KycApplication{KycApplication: &adminpb.KYCApplicationRef{StoreId: item.StoreID.String(), ApplicationId: item.KYCApplicationID.String()}}
 	case rq.PaymentAccountCreateFailed, rq.PaymentAccountPurgeStuck:
 		if item.StoreID == nil {
 			return nil, missing("store_id")
 		}
-		out.Subject = &adminpb.ReviewQueueItem_PaymentAccount{PaymentAccount: &adminpb.PaymentAccountRef{StoreId: rpc.FormatID(*item.StoreID)}}
+		out.Subject = &adminpb.ReviewQueueItem_PaymentAccount{PaymentAccount: &adminpb.PaymentAccountRef{StoreId: item.StoreID.String()}}
 	case rq.PaymentRefundNeedsAction:
 		if item.OrderNo == nil {
 			return nil, missing("order_no")

@@ -31,7 +31,7 @@ type Registry interface {
 }
 
 type Signals interface {
-	InboxChanged(ctx context.Context, accountID uuid.UUID, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error
+	InboxChanged(ctx context.Context, accountID uuid.UUID, audience model.Audience, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) error
 }
 
 type Deps struct {
@@ -46,7 +46,7 @@ type Deps struct {
 }
 
 type StoreCodes interface {
-	StoreCodes(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
+	StoreCodes(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
 type Service struct{ d Deps }
@@ -59,23 +59,23 @@ func New(d Deps) *Service {
 type Recipient struct {
 	AccountID uuid.UUID
 	Audience  model.Audience
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
 func (r Recipient) validate() error {
 	switch {
 	case r.AccountID == uuid.Nil():
 		return fmt.Errorf("收件人的帳號 %s 不合法", r.AccountID)
-	case r.Audience == model.AudienceBuyer && r.StoreID == 0:
+	case r.Audience == model.AudienceBuyer && r.StoreID == uuid.Nil():
 		return nil
-	case r.Audience == model.AudienceStore && r.StoreID > 0:
+	case r.Audience == model.AudienceStore && r.StoreID != uuid.Nil():
 		return nil
 	}
-	return fmt.Errorf("收件人的受眾 %q 與店家 %d 不合法", r.Audience, r.StoreID)
+	return fmt.Errorf("收件人的受眾 %q 與店家 %s 不合法", r.Audience, r.StoreID)
 }
 
-func (r Recipient) storeID() *int64 {
-	if r.StoreID > 0 {
+func (r Recipient) storeID() *uuid.UUID {
+	if r.StoreID != uuid.Nil() {
 		return &r.StoreID
 	}
 	return nil
@@ -92,11 +92,11 @@ func (s *Service) ValidateAudience(ctx context.Context, a model.Audience) error 
 	return nil
 }
 
-func (s *Service) inboxChanged(ctx context.Context, accountID uuid.UUID, audience string, storeID *int64) error {
+func (s *Service) inboxChanged(ctx context.Context, accountID uuid.UUID, audience string, storeID *uuid.UUID) error {
 	if s.d.Signals == nil {
 		return nil
 	}
-	var sid int64
+	var sid uuid.UUID
 	if storeID != nil {
 		sid = *storeID
 	}

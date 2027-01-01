@@ -82,7 +82,7 @@ ORDER BY id;
 SELECT s.*
 FROM delegation.delegated_operation_sessions s
 WHERE (sqlc.narg(actor_admin_id)::uuid IS NULL OR s.actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
-  AND (sqlc.narg(target_store_id)::bigint IS NULL OR s.target_store_id = sqlc.narg(target_store_id)::bigint)
+  AND (sqlc.narg(target_store_id)::uuid IS NULL OR s.target_store_id = sqlc.narg(target_store_id)::uuid)
   AND (sqlc.arg(display_code)::text = '' OR s.display_code = sqlc.arg(display_code)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR s.issued_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR s.issued_at <= sqlc.narg(date_to)::timestamptz)
@@ -94,7 +94,7 @@ LIMIT sqlc.arg(row_limit);
 -- name: CountDelegationSessions :one
 SELECT count(*) FROM delegation.delegated_operation_sessions s
 WHERE (sqlc.narg(actor_admin_id)::uuid IS NULL OR s.actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
-  AND (sqlc.narg(target_store_id)::bigint IS NULL OR s.target_store_id = sqlc.narg(target_store_id)::bigint)
+  AND (sqlc.narg(target_store_id)::uuid IS NULL OR s.target_store_id = sqlc.narg(target_store_id)::uuid)
   AND (sqlc.arg(display_code)::text = '' OR s.display_code = sqlc.arg(display_code)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR s.issued_at >= sqlc.narg(date_from)::timestamptz)
   AND (sqlc.narg(date_to)::timestamptz IS NULL OR s.issued_at <= sqlc.narg(date_to)::timestamptz);
@@ -122,7 +122,7 @@ SET ended_at = CASE
 WHERE status = 'ACTIVE' AND ended_at IS NULL
   AND (sqlc.narg(id)::uuid IS NULL OR id = sqlc.narg(id)::uuid)
   AND (sqlc.narg(actor_admin_id)::uuid IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
-  AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
+  AND (sqlc.narg(target_store_id)::uuid IS NULL OR target_store_id = sqlc.narg(target_store_id)::uuid)
   AND CASE sqlc.arg(scope)::text
         WHEN 'LIVE' THEN sqlc.arg(now)::timestamptz < expires_at AND last_active_at > sqlc.arg(idle_since)::timestamptz
         WHEN 'STALE' THEN expires_at <= sqlc.arg(now)::timestamptz OR last_active_at <= sqlc.arg(idle_since)::timestamptz

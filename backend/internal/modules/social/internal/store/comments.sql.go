@@ -19,7 +19,7 @@ WHERE actor_kind = $1 AND actor_id = $2 AND request_id = $3
 
 type CommentByRequestParams struct {
 	ActorKind string
-	ActorID   int64
+	ActorID   uuid.UUID
 	RequestID *uuid.UUID
 }
 
@@ -55,7 +55,7 @@ WHERE c.id = $1
 
 type GetCommentRow struct {
 	SocialComment SocialComment
-	PostStoreID   int64
+	PostStoreID   uuid.UUID
 }
 
 func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, error) {
@@ -114,7 +114,7 @@ type InsertCommentParams struct {
 	ParentID    *uuid.UUID
 	ReplyToID   *uuid.UUID
 	ActorKind   string
-	ActorID     int64
+	ActorID     uuid.UUID
 	Body        string
 	Now         time.Time
 	RequestID   *uuid.UUID
@@ -165,7 +165,7 @@ FOR NO KEY UPDATE OF c
 
 type LockCommentRow struct {
 	SocialComment SocialComment
-	PostStoreID   int64
+	PostStoreID   uuid.UUID
 }
 
 func (q *Queries) LockComment(ctx context.Context, id uuid.UUID) (LockCommentRow, error) {

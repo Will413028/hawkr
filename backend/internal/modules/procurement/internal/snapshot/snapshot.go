@@ -33,7 +33,7 @@ type Reader struct {
 	Ledger run.Ledger
 }
 
-func (r Reader) Get(ctx context.Context, buyerID int64, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
+func (r Reader) Get(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
 	var out model.RuntimeSnapshot
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -43,7 +43,7 @@ func (r Reader) Get(ctx context.Context, buyerID int64, conversationID uuid.UUID
 	return out, err
 }
 
-func (r Reader) read(ctx context.Context, buyerID int64, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
+func (r Reader) read(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
 	q := store.New(r.DB.Conn(ctx))
 	conv, err := q.GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: conversationID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -81,7 +81,7 @@ type progress struct {
 	published    *model.PublishedRfq
 }
 
-func (r Reader) progress(ctx context.Context, q *store.Queries, buyerID int64, requestID uuid.UUID) (progress, error) {
+func (r Reader) progress(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (progress, error) {
 	var out progress
 	runs, err := q.ListRunsByRequest(ctx, store.ListRunsByRequestParams{RequestID: requestID, BuyerID: buyerID, MaxRows: model.RuntimeSnapshotMaxRuns})
 	if err != nil {

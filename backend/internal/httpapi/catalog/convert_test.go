@@ -124,7 +124,7 @@ func TestPublicProductMapsEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireAllSet(t, "Product", got, "store.review_count", "store.rating_average", "gallery[].asset_id", "description[].image.asset_id")
-	if got.GetStore().GetId() != "9002" {
+	if got.GetStore().GetId() != idfixture.Store(9002).String() {
 		t.Fatalf("店家卡片 = %v", got.GetStore())
 	}
 	if got.GetGallery()[0].GetAssetId() != "" {
@@ -260,7 +260,7 @@ func TestAdminProductMapsEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireAllSet(t, "admin Product", got.Msg.GetProduct(), "gallery[].asset_id", "description[].image.asset_id")
-	if got.Msg.GetProduct().GetStoreId() != "9002" || got.Msg.GetProduct().GetStatus() != pb.ProductStatus_PRODUCT_STATUS_DRAFT {
+	if got.Msg.GetProduct().GetStoreId() != idfixture.Store(9002).String() || got.Msg.GetProduct().GetStatus() != pb.ProductStatus_PRODUCT_STATUS_DRAFT {
 		t.Fatalf("store/狀態 = %v", got.Msg.GetProduct())
 	}
 	r.m.page = catalog.ProductPage{Items: []catalog.ProductSummary{fullSummary(catalog.StatusActive, 3)}}

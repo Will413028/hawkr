@@ -1,34 +1,34 @@
 BEGIN;
 
-CREATE TEMP TABLE seed_accounts (id UUID PRIMARY KEY, email TEXT NOT NULL, seller_store_id BIGINT) ON COMMIT DROP;
+CREATE TEMP TABLE seed_accounts (id UUID PRIMARY KEY, email TEXT NOT NULL, seller_store_id UUID) ON COMMIT DROP;
 INSERT INTO seed_accounts (id, email, seller_store_id) VALUES
-  ('019a0000-0000-7000-8000-000000000009', 'seller1@hawkr.test', 1009),
-  ('019a0000-0000-7000-8000-000000000004', 'seller2@hawkr.test', 1004),
+  ('019a0000-0000-7000-8000-000000000009', 'seller1@hawkr.test', '019a0000-0000-7000-8000-000000001009'),
+  ('019a0000-0000-7000-8000-000000000004', 'seller2@hawkr.test', '019a0000-0000-7000-8000-000000001004'),
   ('019a0000-0000-7000-8000-000000002001', 'buyer1@hawkr.test',  NULL),
   ('019a0000-0000-7000-8000-000000002002', 'buyer2@hawkr.test',  NULL),
   ('019a0000-0000-7000-8000-000000003001', 'both1@hawkr.test',   NULL);
 
 CREATE TEMP TABLE seed_buyers (
-  buyer_id BIGINT PRIMARY KEY, account_id UUID NOT NULL UNIQUE, display_name TEXT NOT NULL,
+  buyer_id UUID PRIMARY KEY, account_id UUID NOT NULL UNIQUE, display_name TEXT NOT NULL,
   phone TEXT, gender TEXT, city TEXT
 ) ON COMMIT DROP;
 INSERT INTO seed_buyers (buyer_id, account_id, display_name, phone, gender, city) VALUES
-  (50009, '019a0000-0000-7000-8000-000000000009', '翠綠有機農場', NULL,         NULL,     NULL),
-  (50004, '019a0000-0000-7000-8000-000000000004', '澎湖鮮味水產', NULL,         NULL,     NULL),
-  (52001, '019a0000-0000-7000-8000-000000002001', '王小明',       '0933111222', 'MALE',   '臺北市'),
-  (52002, '019a0000-0000-7000-8000-000000002002', '林美玲',       '0933333444', 'FEMALE', '新北市'),
-  (53001, '019a0000-0000-7000-8000-000000003001', '陳大偉',       '0933555666', 'MALE',   '臺中市');
+  ('019a0000-0000-7000-8000-000000050009', '019a0000-0000-7000-8000-000000000009', '翠綠有機農場', NULL,         NULL,     NULL),
+  ('019a0000-0000-7000-8000-000000050004', '019a0000-0000-7000-8000-000000000004', '澎湖鮮味水產', NULL,         NULL,     NULL),
+  ('019a0000-0000-7000-8000-000000052001', '019a0000-0000-7000-8000-000000002001', '王小明',       '0933111222', 'MALE',   '臺北市'),
+  ('019a0000-0000-7000-8000-000000052002', '019a0000-0000-7000-8000-000000002002', '林美玲',       '0933333444', 'FEMALE', '新北市'),
+  ('019a0000-0000-7000-8000-000000053001', '019a0000-0000-7000-8000-000000003001', '陳大偉',       '0933555666', 'MALE',   '臺中市');
 
 CREATE TEMP TABLE seed_addresses (
-  address_id UUID PRIMARY KEY, buyer_id BIGINT NOT NULL, receiver_name TEXT NOT NULL, receiver_phone TEXT NOT NULL,
+  address_id UUID PRIMARY KEY, buyer_id UUID NOT NULL, receiver_name TEXT NOT NULL, receiver_phone TEXT NOT NULL,
   region_code TEXT NOT NULL, postal_code TEXT NOT NULL, administrative_area TEXT NOT NULL, locality TEXT NOT NULL,
   address_line1 TEXT NOT NULL, is_default BOOLEAN NOT NULL
 ) ON COMMIT DROP;
 INSERT INTO seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default) VALUES
-  ('019a0000-0000-7000-8000-000005200101', 52001, '王小明', '0933111222', 'TW', '110', '63000', '63000020', '松仁路100號12樓',      true),
-  ('019a0000-0000-7000-8000-000005200102', 52001, '王小明', '0933111222', 'TW', '104', '63000', '63000040', '南京東路三段50號8樓', false),
-  ('019a0000-0000-7000-8000-000005200201', 52002, '林美玲', '0933333444', 'TW', '220', '65000', '65000010', '文化路一段200號5樓',  true),
-  ('019a0000-0000-7000-8000-000005300101', 53001, '陳大偉', '0933555666', 'TW', '407', '66000', '66000060', '台灣大道四段300號',   true);
+  ('019a0000-0000-7000-8000-000005200101', '019a0000-0000-7000-8000-000000052001', '王小明', '0933111222', 'TW', '110', '63000', '63000020', '松仁路100號12樓',      true),
+  ('019a0000-0000-7000-8000-000005200102', '019a0000-0000-7000-8000-000000052001', '王小明', '0933111222', 'TW', '104', '63000', '63000040', '南京東路三段50號8樓', false),
+  ('019a0000-0000-7000-8000-000005200201', '019a0000-0000-7000-8000-000000052002', '林美玲', '0933333444', 'TW', '220', '65000', '65000010', '文化路一段200號5樓',  true),
+  ('019a0000-0000-7000-8000-000005300101', '019a0000-0000-7000-8000-000000053001', '陳大偉', '0933555666', 'TW', '407', '66000', '66000060', '台灣大道四段300號',   true);
 
 SELECT 1 FROM identity.accounts WHERE id IN (SELECT id FROM seed_accounts) ORDER BY id FOR UPDATE;
 SELECT 1 FROM buyer.buyers WHERE buyer_id IN (SELECT buyer_id FROM seed_buyers) OR account_id IN (SELECT id FROM seed_accounts) ORDER BY buyer_id FOR UPDATE;
@@ -111,7 +111,7 @@ WITH granted AS (
 INSERT INTO identity.admin_role_events (admin_id, role, action, reason, source, db_user)
 SELECT admin_id, role, 'GRANT', '本機 seed 的 dev 管理員', 'CLI', session_user FROM granted;
 
-INSERT INTO buyer.buyers (buyer_id, account_id, display_name, phone, gender, city, created_at, updated_at) OVERRIDING SYSTEM VALUE
+INSERT INTO buyer.buyers (buyer_id, account_id, display_name, phone, gender, city, created_at, updated_at)
 SELECT buyer_id, account_id, display_name, phone, gender, city, now(), now() FROM seed_buyers
 ON CONFLICT (buyer_id) DO UPDATE
 SET display_name = EXCLUDED.display_name, phone = EXCLUDED.phone, gender = EXCLUDED.gender, city = EXCLUDED.city,
@@ -140,9 +140,5 @@ WHERE (buyer.shipping_addresses.receiver_name, buyer.shipping_addresses.receiver
        buyer.shipping_addresses.address_line1, buyer.shipping_addresses.address_line2, buyer.shipping_addresses.is_default)
       IS DISTINCT FROM (EXCLUDED.receiver_name, EXCLUDED.receiver_phone, EXCLUDED.region_code, EXCLUDED.postal_code,
                         EXCLUDED.administrative_area, EXCLUDED.locality, EXCLUDED.address_line1, NULL::text, EXCLUDED.is_default);
-
-SELECT setval(seq, GREATEST(COALESCE(pg_sequence_last_value(seq::regclass), 0),
-  COALESCE((SELECT max(buyer_id) FROM buyer.buyers), 0), 9999))
-FROM (SELECT pg_get_serial_sequence('buyer.buyers', 'buyer_id') AS seq) q;
 
 COMMIT;

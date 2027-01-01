@@ -31,7 +31,7 @@ DELETE FROM social.match_holds WHERE post_id IN (
 RETURNING post_id
 `
 
-func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID int64) ([]uuid.UUID, error) {
+func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, deleteStoreMatchHolds, storeID)
 	if err != nil {
 		return nil, err
@@ -73,7 +73,7 @@ func (q *Queries) InsertMatchHold(ctx context.Context, arg InsertMatchHoldParams
 const listScreenablePosts = `-- name: ListScreenablePosts :many
 SELECT p.id
 FROM social.posts p
-WHERE p.store_id = ANY($1::bigint[])
+WHERE p.store_id = ANY($1::uuid[])
   AND p.id > $2::uuid
   AND p.status <> 'DRAFT'
   AND p.deleted_at IS NULL
@@ -83,7 +83,7 @@ LIMIT $3::int
 `
 
 type ListScreenablePostsParams struct {
-	StoreIds []int64
+	StoreIds []uuid.UUID
 	AfterID  uuid.UUID
 	PageSize int32
 }

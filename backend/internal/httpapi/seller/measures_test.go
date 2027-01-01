@@ -130,7 +130,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: list.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("換了篩選仍接受上一組的 page token")
 	}
-	scope := rpc.PageScope(rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String()), 7)
+	scope := rpc.PageScope(rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String()), idfixture.Store(7))
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: rpc.TokenFor(scope, moderation.MeasureCursor{})})); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
 		t.Fatalf("內容不合法的 page token：err=%v", err)
 	}

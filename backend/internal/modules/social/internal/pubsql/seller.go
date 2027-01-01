@@ -4,7 +4,7 @@ package pubsql
 
 import . "github.com/go-jet/jet/v2/postgres"
 
-func SellerExposableStoresHasStoreID(at TimestampzExpression, storeID IntegerExpression, and ...BoolExpression) BoolExpression {
+func SellerExposableStoresHasStoreID(at TimestampzExpression, storeID StringExpression, and ...BoolExpression) BoolExpression {
 	parts := []Serializer{Token("EXISTS (SELECT 1 FROM seller.pub_exposable_stores("), at, Token(") AS pub WHERE pub.store_id ="), storeID}
 	for _, a := range and {
 		parts = append(parts, Token("AND ("), a, Token(")"))

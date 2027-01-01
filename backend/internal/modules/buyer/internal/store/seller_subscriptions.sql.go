@@ -19,8 +19,8 @@ ON CONFLICT (buyer_id, store_id) DO NOTHING
 `
 
 type AddFollowParams struct {
-	BuyerID   int64
-	StoreID   int64
+	BuyerID   uuid.UUID
+	StoreID   uuid.UUID
 	CreatedAt time.Time
 }
 
@@ -35,23 +35,23 @@ func (q *Queries) AddFollow(ctx context.Context, arg AddFollowParams) (int64, er
 const batchFollow = `-- name: BatchFollow :many
 SELECT store_id
 FROM buyer.seller_subscriptions
-WHERE buyer_id = $1 AND store_id = ANY($2::bigint[])
+WHERE buyer_id = $1 AND store_id = ANY($2::uuid[])
 `
 
 type BatchFollowParams struct {
-	BuyerID int64
-	Column2 []int64
+	BuyerID uuid.UUID
+	Column2 []uuid.UUID
 }
 
-func (q *Queries) BatchFollow(ctx context.Context, arg BatchFollowParams) ([]int64, error) {
+func (q *Queries) BatchFollow(ctx context.Context, arg BatchFollowParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, batchFollow, arg.BuyerID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -70,8 +70,8 @@ WHERE buyer_id = $1 AND store_id = $2)
 `
 
 type CheckFollowParams struct {
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) CheckFollow(ctx context.Context, arg CheckFollowParams) (bool, error) {
@@ -88,15 +88,15 @@ WHERE buyer_id = $1
 RETURNING store_id
 `
 
-func (q *Queries) ClearFollow(ctx context.Context, buyerID int64) ([]int64, error) {
+func (q *Queries) ClearFollow(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, clearFollow, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -112,7 +112,7 @@ const followCount = `-- name: FollowCount :one
 SELECT count(*)::bigint FROM buyer.seller_subscriptions WHERE buyer_id = $1
 `
 
-func (q *Queries) FollowCount(ctx context.Context, buyerID int64) (int64, error) {
+func (q *Queries) FollowCount(ctx context.Context, buyerID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, followCount, buyerID)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -126,15 +126,15 @@ WHERE buyer_id = $1
 ORDER BY store_id
 `
 
-func (q *Queries) FollowIDs(ctx context.Context, buyerID int64) ([]int64, error) {
+func (q *Queries) FollowIDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, followIDs, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -149,16 +149,16 @@ func (q *Queries) FollowIDs(ctx context.Context, buyerID int64) ([]int64, error)
 const listFollow = `-- name: ListFollow :many
 SELECT buyer_id, store_id, created_at
 FROM buyer.seller_subscriptions
-WHERE buyer_id = $1 AND (NOT $2::boolean OR (created_at, store_id) < ($3::timestamptz, $4::bigint))
+WHERE buyer_id = $1 AND (NOT $2::boolean OR (created_at, store_id) < ($3::timestamptz, $4::uuid))
 ORDER BY created_at DESC, store_id DESC
 LIMIT $5
 `
 
 type ListFollowParams struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	HasAfter  bool
 	AfterTime time.Time
-	AfterID   int64
+	AfterID   uuid.UUID
 	PageLimit int32
 }
 
@@ -198,14 +198,14 @@ LIMIT $4
 `
 
 type ListLiveFollowerAccountsParams struct {
-	StoreID      int64
-	AfterBuyerID int64
+	StoreID      uuid.UUID
+	AfterBuyerID uuid.UUID
 	FollowedBy   time.Time
 	PageSize     int32
 }
 
 type ListLiveFollowerAccountsRow struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -241,8 +241,8 @@ WHERE buyer_id = $1 AND store_id = $2
 `
 
 type RemoveFollowParams struct {
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 }
 
 func (q *Queries) RemoveFollow(ctx context.Context, arg RemoveFollowParams) (int64, error) {
@@ -256,16 +256,16 @@ func (q *Queries) RemoveFollow(ctx context.Context, arg RemoveFollowParams) (int
 const subscriberCounts = `-- name: SubscriberCounts :many
 SELECT s.store_id, count(*)::bigint AS count
 FROM buyer.seller_subscriptions s
-WHERE s.store_id = ANY($1::bigint[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
+WHERE s.store_id = ANY($1::uuid[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
 GROUP BY s.store_id
 `
 
 type SubscriberCountsRow struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Count   int64
 }
 
-func (q *Queries) SubscriberCounts(ctx context.Context, dollar_1 []int64) ([]SubscriberCountsRow, error) {
+func (q *Queries) SubscriberCounts(ctx context.Context, dollar_1 []uuid.UUID) ([]SubscriberCountsRow, error) {
 	rows, err := q.db.Query(ctx, subscriberCounts, dollar_1)
 	if err != nil {
 		return nil, err
@@ -300,7 +300,7 @@ ORDER BY w.idx
 type SubscriberStatsParams struct {
 	WindowStarts []time.Time
 	WindowEnds   []time.Time
-	StoreID      int64
+	StoreID      uuid.UUID
 }
 
 type SubscriberStatsRow struct {
@@ -332,17 +332,17 @@ func (q *Queries) SubscriberStats(ctx context.Context, arg SubscriberStatsParams
 const subscribers = `-- name: Subscribers :many
 SELECT buyer_id, store_id, created_at
 FROM buyer.seller_subscriptions s
-WHERE s.store_id = $1 AND (NOT $2::boolean OR (s.created_at, s.buyer_id)<($3::timestamptz, $4::bigint))
+WHERE s.store_id = $1 AND (NOT $2::boolean OR (s.created_at, s.buyer_id)<($3::timestamptz, $4::uuid))
   AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
 ORDER BY s.created_at DESC, s.buyer_id DESC
 LIMIT $5
 `
 
 type SubscribersParams struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	HasAfter  bool
 	AfterTime time.Time
-	AfterID   int64
+	AfterID   uuid.UUID
 	PageLimit int32
 }
 

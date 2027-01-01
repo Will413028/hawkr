@@ -22,20 +22,22 @@ import (
 type fakeAdminModule struct {
 	AdminModule
 	byIDs    []model.Store
-	idsAsked [][]int64
+	idsAsked [][]uuid.UUID
 	stores   model.Store
 	list     model.StoreListInput
 	listPage model.StorePage
 }
 
-func (f *fakeAdminModule) Store(context.Context, int64) (model.Store, error) { return f.stores, nil }
+func (f *fakeAdminModule) Store(context.Context, uuid.UUID) (model.Store, error) {
+	return f.stores, nil
+}
 
 func (f *fakeAdminModule) AdminStores(_ context.Context, in model.StoreListInput) (model.StorePage, error) {
 	f.list = in
 	return f.listPage, nil
 }
 
-func (f *fakeAdminModule) StoresByIDs(_ context.Context, ids []int64) ([]model.Store, error) {
+func (f *fakeAdminModule) StoresByIDs(_ context.Context, ids []uuid.UUID) ([]model.Store, error) {
 	f.idsAsked = append(f.idsAsked, ids)
 	return f.byIDs, nil
 }
@@ -170,15 +172,15 @@ func TestBatchGetStoresReturnsTheModuleOrder(t *testing.T) {
 	first, second := currentStore(), currentStore()
 	first.StoreID, second.StoreID = idfixture.Store(21), idfixture.Store(22)
 	m := &fakeAdminModule{byIDs: []model.Store{second, first}}
-	res, err := newTestAdmin(m).BatchGetStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"22", "21"}}))
+	res, err := newTestAdmin(m).BatchGetStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{idfixture.Store(22).String(), idfixture.Store(21).String()}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.idsAsked) != 1 || len(m.idsAsked[0]) != 2 || m.idsAsked[0][0] != 22 || m.idsAsked[0][1] != 21 {
+	if len(m.idsAsked) != 1 || len(m.idsAsked[0]) != 2 || m.idsAsked[0][0] != idfixture.Store(22) || m.idsAsked[0][1] != idfixture.Store(21) {
 		t.Fatalf("ids = %v", m.idsAsked)
 	}
 	got := res.Msg.GetStores()
-	if len(got) != 2 || got[0].GetId() != "22" || got[1].GetId() != "21" {
+	if len(got) != 2 || got[0].GetId() != idfixture.Store(22).String() || got[1].GetId() != idfixture.Store(21).String() {
 		t.Fatalf("stores = %v", got)
 	}
 }

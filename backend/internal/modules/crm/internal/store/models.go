@@ -11,51 +11,51 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type CrmCustomer struct {
-	StoreID      int64
-	BuyerID      int64
+	StoreID      uuid.UUID
+	BuyerID      uuid.UUID
 	CustomerType string
 	UpdatedAt    time.Time
 }
 
 type CrmCustomerTag struct {
-	StoreID   int64
-	BuyerID   int64
+	StoreID   uuid.UUID
+	BuyerID   uuid.UUID
 	TagID     uuid.UUID
 	CreatedAt time.Time
 }
 
 type CrmTag struct {
 	ID        uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	Name      string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
 type OrderingPubStoreCustomer struct {
-	BuyerID          int64
+	BuyerID          uuid.UUID
 	NetSpent         int64
 	OrderCount       int64
 	FirstCompletedAt time.Time
@@ -66,16 +66,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  uuid.UUID
 	FirstHitAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubReviewItem struct {
@@ -91,14 +91,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool

@@ -26,13 +26,13 @@ WHERE ((((((p.status = 'PUBLISHED') AND (p.deleted_at IS NULL)) AND (NOT (EXISTS
            SELECT mh.post_id AS "mh.post_id"
            FROM social.match_holds AS mh
            WHERE mh.post_id = p.id
-      )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id))) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_stores() AS pub WHERE pub.blocker_buyer_id = $2::bigint AND ((store_id = p.store_id)))))) AND (ROW(p.published_at, p.id) < ROW($3::timestamp with time zone, $4::uuid))
+      )))) AND (EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamp with time zone) AS pub WHERE pub.store_id = p.store_id))) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_stores() AS pub WHERE pub.blocker_buyer_id = $2::uuid AND ((store_id = p.store_id)))))) AND (ROW(p.published_at, p.id) < ROW($3::timestamp with time zone, $4::uuid))
 ORDER BY p.published_at DESC, p.id DESC
 LIMIT $5;
 
 -- args:
 -- $1 = 2026-10-23 12:00:00 +0000 UTC
--- $2 = 42
+-- $2 = 00000000-0000-7000-800b-00000000002a
 -- $3 = 2026-10-23 12:00:00 +0000 UTC
 -- $4 = 018f0000-0000-7000-8000-000000000001
 -- $5 = 51

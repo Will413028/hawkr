@@ -27,7 +27,7 @@ type stores struct {
 	err error
 }
 
-func (s stores) Store(context.Context, int64) (seller.Store, error) { return s.st, s.err }
+func (s stores) Store(context.Context, uuid.UUID) (seller.Store, error) { return s.st, s.err }
 
 var product700 = uuid.UUID{15: 0xbc, 14: 2}
 

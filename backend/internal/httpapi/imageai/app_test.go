@@ -70,7 +70,7 @@ type fakeModule struct {
 	list         imageai.StyleList
 	usage        imageai.Usage
 	usageErr     error
-	usageStores  []int64
+	usageStores  []uuid.UUID
 }
 
 func (m *fakeModule) Transform(_ context.Context, in imageai.TransformInput) (imageai.TransformOutput, error) {
@@ -86,7 +86,7 @@ func (m *fakeModule) ListStyles(_ context.Context, c imageai.StyleCategory) (ima
 	return m.list, nil
 }
 
-func (m *fakeModule) CurrentUsage(_ context.Context, id int64) (imageai.Usage, error) {
+func (m *fakeModule) CurrentUsage(_ context.Context, id uuid.UUID) (imageai.Usage, error) {
 	m.usageStores = append(m.usageStores, id)
 	return m.usage, m.usageErr
 }

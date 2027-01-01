@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
@@ -16,11 +17,13 @@ import (
 
 type currencyStores struct{ currency string }
 
-func (currencyStores) RequireNotRetired(context.Context, int64) error { return nil }
-func (currencyStores) Store(context.Context, int64) (seller.Store, error) {
+func (currencyStores) RequireNotRetired(context.Context, uuid.UUID) error { return nil }
+func (currencyStores) Store(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, nil
 }
-func (c currencyStores) StoreCurrency(context.Context, int64) (string, error) { return c.currency, nil }
+func (c currencyStores) StoreCurrency(context.Context, uuid.UUID) (string, error) {
+	return c.currency, nil
+}
 
 func wantInvalidField(t *testing.T, err error, field string) {
 	t.Helper()

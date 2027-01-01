@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -25,37 +24,37 @@ func permanent(err error) error {
 }
 
 type FollowerRef struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 }
 
 type Resolver interface {
-	BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error)
+	BuyerAccounts(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 
-	StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error)
+	StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 
-	StoreSuspended(ctx context.Context, storeID int64) (bool, error)
+	StoreSuspended(ctx context.Context, storeID uuid.UUID) (bool, error)
 
-	BuyersBlockedBetween(ctx context.Context, buyerA, buyerB int64) (bool, error)
+	BuyersBlockedBetween(ctx context.Context, buyerA, buyerB uuid.UUID) (bool, error)
 
-	BuyerBlocksStore(ctx context.Context, buyerID, storeID int64) (bool, error)
+	BuyerBlocksStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
 
-	StoreBlocksBuyer(ctx context.Context, storeID, buyerID int64) (bool, error)
+	StoreBlocksBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error)
 
-	StoreFollowers(ctx context.Context, storeID, afterBuyerID int64, limit int, followedBy time.Time) ([]FollowerRef, error)
+	StoreFollowers(ctx context.Context, storeID, afterBuyerID uuid.UUID, limit int, followedBy time.Time) ([]FollowerRef, error)
 
-	CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID int64, limit int) ([]ReporterRef, error)
+	CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID uuid.UUID, limit int) ([]ReporterRef, error)
 }
 
 type ReporterRef struct {
-	ID       int64
+	ID       uuid.UUID
 	ReportID uuid.UUID
 	Mark     string
 }
 
 type Principal struct {
 	Side model.Audience
-	ID   int64
+	ID   uuid.UUID
 }
 
 type Actor struct {
@@ -65,7 +64,7 @@ type Actor struct {
 
 type Expansion struct {
 	Recipient Recipient
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	Actors    []Actor
 }
 
@@ -84,16 +83,16 @@ func (x *Expansion) validate(aud model.Audience) error {
 	}
 	switch aud {
 	case model.AudienceBuyer:
-		if x.BuyerID <= 0 || r.StoreID != 0 {
-			return fmt.Errorf("%w：BUYER 收件人要有 buyer_id、不能有 store_id（%d、%d）", ErrBadParams, x.BuyerID, r.StoreID)
+		if x.BuyerID == uuid.Nil() || r.StoreID != uuid.Nil() {
+			return fmt.Errorf("%w：BUYER 收件人要有 buyer_id、不能有 store_id（%s、%s）", ErrBadParams, x.BuyerID, r.StoreID)
 		}
 	case model.AudienceStore:
-		if r.StoreID <= 0 || x.BuyerID != 0 {
-			return fmt.Errorf("%w：STORE 收件人要有 store_id、不能有 buyer_id（%d、%d）", ErrBadParams, r.StoreID, x.BuyerID)
+		if r.StoreID == uuid.Nil() || x.BuyerID != uuid.Nil() {
+			return fmt.Errorf("%w：STORE 收件人要有 store_id、不能有 buyer_id（%s、%s）", ErrBadParams, r.StoreID, x.BuyerID)
 		}
 	}
 	for _, a := range x.Actors {
-		if !slices.Contains(model.Audiences(), a.Side) || a.ID <= 0 {
+		if !slices.Contains(model.Audiences(), a.Side) || a.ID == uuid.Nil() {
 			return fmt.Errorf("%w：actor %v 不合法", ErrBadParams, a.Principal)
 		}
 	}
@@ -101,9 +100,9 @@ func (x *Expansion) validate(aud model.Audience) error {
 }
 
 func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, error) {
-	var buyers, stores []int64
+	var buyers, stores []uuid.UUID
 	for _, p := range ps {
-		if p.ID <= 0 {
+		if p.ID == uuid.Nil() {
 			return nil, fmt.Errorf("%w：actor %v 的號碼不合法", ErrBadParams, p)
 		}
 		switch p.Side {
@@ -115,7 +114,7 @@ func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, e
 			return nil, fmt.Errorf("%w：actor 身分面 %q 不合法", ErrBadParams, p.Side)
 		}
 	}
-	var buyerAcc, storeAcc map[int64]uuid.UUID
+	var buyerAcc, storeAcc map[uuid.UUID]uuid.UUID
 	var err error
 	if len(buyers) > 0 {
 		if buyerAcc, err = r.BuyerAccounts(ctx, buyers); err != nil {
@@ -139,11 +138,11 @@ func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, e
 	return out, nil
 }
 
-func BuyerRecipient(ctx context.Context, r Resolver, buyerID int64, actors ...Principal) (*Expansion, error) {
-	if buyerID <= 0 {
-		return nil, fmt.Errorf("%w：收件買家號碼 %d 不合法", ErrBadParams, buyerID)
+func BuyerRecipient(ctx context.Context, r Resolver, buyerID uuid.UUID, actors ...Principal) (*Expansion, error) {
+	if buyerID == uuid.Nil() {
+		return nil, fmt.Errorf("%w：收件買家號碼 %s 不合法", ErrBadParams, buyerID)
 	}
-	accounts, err := r.BuyerAccounts(ctx, []int64{buyerID})
+	accounts, err := r.BuyerAccounts(ctx, []uuid.UUID{buyerID})
 	if err != nil {
 		return nil, fmt.Errorf("解析收件買家帳號：%w", err)
 	}
@@ -158,11 +157,11 @@ func BuyerRecipient(ctx context.Context, r Resolver, buyerID int64, actors ...Pr
 	return &Expansion{Recipient: Recipient{AccountID: account}, BuyerID: buyerID, Actors: resolved}, nil
 }
 
-func StoreRecipient(ctx context.Context, r Resolver, storeID int64, actors ...Principal) (*Expansion, error) {
-	if storeID <= 0 {
-		return nil, fmt.Errorf("%w：收件店家號碼 %d 不合法", ErrBadParams, storeID)
+func StoreRecipient(ctx context.Context, r Resolver, storeID uuid.UUID, actors ...Principal) (*Expansion, error) {
+	if storeID == uuid.Nil() {
+		return nil, fmt.Errorf("%w：收件店家號碼 %s 不合法", ErrBadParams, storeID)
 	}
-	accounts, err := r.StoreAccounts(ctx, []int64{storeID})
+	accounts, err := r.StoreAccounts(ctx, []uuid.UUID{storeID})
 	if err != nil {
 		return nil, fmt.Errorf("解析收件店家帳號：%w", err)
 	}
@@ -178,23 +177,23 @@ func StoreRecipient(ctx context.Context, r Resolver, storeID int64, actors ...Pr
 }
 
 type PageRequest struct {
-	After      int64
+	After      uuid.UUID
 	Limit      int
 	OccurredAt time.Time
 }
 
 type Target struct {
-	ID     int64
+	ID     uuid.UUID
 	Params any
 }
 
 type TargetPage struct {
 	Targets []Target
-	Next    int64
+	Next    uuid.UUID
 	Done    bool
 }
 
-func FollowersCursor(page []FollowerRef, after int64, limit int) (next int64, done bool) {
+func FollowersCursor(page []FollowerRef, after uuid.UUID, limit int) (next uuid.UUID, done bool) {
 	if len(page) == 0 {
 		return after, true
 	}
@@ -207,6 +206,6 @@ type Broadcast[P any] struct {
 	Targets func(ctx context.Context, r Resolver, p P, req PageRequest) (TargetPage, error)
 }
 
-func SpawnedKey(childName, parentKey string, targetID int64) string {
-	return scopedKey(childName, parentKey+"/"+strconv.FormatInt(targetID, 10))
+func SpawnedKey(childName, parentKey string, targetID uuid.UUID) string {
+	return scopedKey(childName, parentKey+"/"+targetID.String())
 }

@@ -40,7 +40,11 @@ func newDB(t *testing.T) *db.DB {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 2000), nil })
+	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+	})
 }
 
 var epoch = time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)
@@ -52,7 +56,7 @@ func id() uuid.UUID {
 func ptr[T any](v T) *T { return &v }
 
 type chain struct {
-	buyer                                               int64
+	buyer                                               uuid.UUID
 	request, revision, conversation, turn, candidateSet uuid.UUID
 	candidate, approval, publication                    uuid.UUID
 	invite, sellerResponse, acceptance, run             uuid.UUID
@@ -61,7 +65,7 @@ type chain struct {
 
 var storeID = idfixture.Store(900)
 
-func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, published bool) chain {
+func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID uuid.UUID, published bool) chain {
 	t.Helper()
 	c := chain{buyer: buyerID, request: id(), revision: id(), conversation: id(), turn: id(), candidateSet: id(), candidate: id(),
 		run: id(), acceptanceClientRequest: id()}
@@ -128,7 +132,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID int64, pu
 	return c
 }
 
-func acceptanceParams(c chain, buyerID int64, acceptanceID, clientRequest uuid.UUID) store.InsertAcceptanceParams {
+func acceptanceParams(c chain, buyerID uuid.UUID, acceptanceID, clientRequest uuid.UUID) store.InsertAcceptanceParams {
 	return store.InsertAcceptanceParams{
 		ID: acceptanceID, BuyerID: &buyerID, RequestID: c.request, PublicationID: c.publication, SellerResponseID: c.sellerResponse, SellerResponseVersion: 1,
 		SellerResponsePayloadHash: "h1", SellerFacingHash: "h2", StoreID: storeID, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 100,
@@ -155,7 +159,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if err != nil || req.Status != "CLARIFYING" {
 		t.Fatalf("GetRequestForBuyer = %+v, %v", req, err)
 	}
-	other := int64(12)
+	other := idfixture.Store(12)
 	if _, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: c.request, BuyerID: &other}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("別的買家讀不到：%v", err)
 	}
@@ -490,7 +494,7 @@ func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T
 	}
 	unfinishedPreview(ctx, t, d, published)
 	bystander := seed(ctx, t, q, idfixture.Buyer(42), true)
-	exec(ctx, t, d, `INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at) VALUES (41, $1, $3), (42, $2, $3)`, id(), id(), epoch)
+	exec(ctx, t, d, `INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at) VALUES ('00000000-0000-7000-800b-000000000029', $1, $3), ('00000000-0000-7000-800b-00000000002a', $2, $3)`, id(), id(), epoch)
 	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Now: time.Now, Logger: slog.New(slog.DiscardHandler), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties()})
 
 	deleteBuyer := func() error {
@@ -537,7 +541,7 @@ func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T
 	if b := snap(ctx, t, d, bystander); b.requests != 1 || b.conversations != 1 || b.turns != 1 || b.runs != 1 || b.usage != 1 || b.publishedRequestBuyerNull {
 		t.Fatalf("別的買家不受影響：%+v", b)
 	}
-	if mine, others := count(ctx, t, d, "deleted_run_keys", "buyer_id = 41"), count(ctx, t, d, "deleted_run_keys", "buyer_id = 42"); mine != 0 || others != 1 {
+	if mine, others := count(ctx, t, d, "deleted_run_keys", "buyer_id = '00000000-0000-7000-800b-000000000029'"), count(ctx, t, d, "deleted_run_keys", "buyer_id = '00000000-0000-7000-800b-00000000002a'"); mine != 0 || others != 1 {
 		t.Fatalf("刪掉的送出鍵：本人 %d 列要 0，別人 %d 列要 1", mine, others)
 	}
 	if err := deleteBuyer(); err != nil {
@@ -576,7 +580,7 @@ func TestSellerResponseRequiresAnInviteForTheStore(t *testing.T) {
 	d := newDB(t)
 	q := store.New(d.Pool())
 	c := seed(ctx, t, q, idfixture.Buyer(62), true)
-	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id(), PublicationID: c.publication, RequestID: c.request, StoreID: storeID + idfixture.Store(1), Now: epoch})
+	err := q.InsertSellerResponse(ctx, store.InsertSellerResponseParams{ID: id(), PublicationID: c.publication, RequestID: c.request, StoreID: idfixture.Offset(storeID, 1), Now: epoch})
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23503" || pgErr.ConstraintName != "seller_responses_invite_fk" {
 		t.Fatalf("沒被邀請的店寫回價列要被外鍵擋下，得到 %v", err)

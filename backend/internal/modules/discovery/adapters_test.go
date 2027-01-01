@@ -25,19 +25,19 @@ var (
 
 type ratingReads struct {
 	calls int
-	out   map[int64]review.StoreRating
+	out   map[uuid.UUID]review.StoreRating
 	err   error
 }
 
-func (f *ratingReads) StoreRatingStats(context.Context, []int64) (map[int64]review.StoreRating, error) {
+func (f *ratingReads) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]review.StoreRating, error) {
 	f.calls++
 	return f.out, f.err
 }
 
 func TestDiscoveryReviewsConvertsTheReviewStats(t *testing.T) {
-	src := &ratingReads{out: map[int64]review.StoreRating{7: {Count: 3, Average: 4.5}}}
-	got, err := discoveryReviews{src}.StoreRatingStats(t.Context(), []int64{idfixture.Store(7)})
-	if err != nil || len(got) != 1 || got[7] != (RatingStats{Count: 3, Average: 4.5}) || src.calls != 1 {
+	src := &ratingReads{out: map[uuid.UUID]review.StoreRating{idfixture.Store(7): {Count: 3, Average: 4.5}}}
+	got, err := discoveryReviews{src}.StoreRatingStats(t.Context(), []uuid.UUID{idfixture.Store(7)})
+	if err != nil || len(got) != 1 || got[idfixture.Store(7)] != (RatingStats{Count: 3, Average: 4.5}) || src.calls != 1 {
 		t.Fatalf("got=%v err=%v calls=%d", got, err, src.calls)
 	}
 }
@@ -52,7 +52,7 @@ func TestDiscoveryReviewsSkipsTheSourceForAnEmptyList(t *testing.T) {
 
 func TestDiscoveryReviewsPropagatesSourceErrors(t *testing.T) {
 	boom := errors.New("讀取失敗")
-	if _, err := (discoveryReviews{&ratingReads{err: boom}}).StoreRatingStats(t.Context(), []int64{idfixture.Store(1)}); !errors.Is(err, boom) {
+	if _, err := (discoveryReviews{&ratingReads{err: boom}}).StoreRatingStats(t.Context(), []uuid.UUID{idfixture.Store(1)}); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 }

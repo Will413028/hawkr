@@ -129,8 +129,8 @@ type AfterSaleFacts struct {
 	AfterSaleID uuid.UUID
 	OrderID     uuid.UUID
 	OrderNo     string
-	BuyerID     int64
-	StoreID     int64
+	BuyerID     uuid.UUID
+	StoreID     uuid.UUID
 	Currency    string
 	Amount      int64
 	Reason      string

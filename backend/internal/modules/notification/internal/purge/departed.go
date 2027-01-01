@@ -19,7 +19,7 @@ const departedBatch = 500
 type DepartedCursor struct {
 	Stores         bool      `json:"stores"`
 	AfterAccountID uuid.UUID `json:"after_account_id,omitzero"`
-	AfterStoreID   int64     `json:"after_store_id"`
+	AfterStoreID   uuid.UUID `json:"after_store_id"`
 }
 
 func (s *Service) SweepDepartedPage(ctx context.Context, c DepartedCursor) (*DepartedCursor, error) {
@@ -77,7 +77,7 @@ func (s *Service) sweepRetiredStores(ctx context.Context, c DepartedCursor) (*De
 			return s.enqueue(ctx, RecipientArgs{AccountID: r.AccountID, Audience: string(model.AudienceStore), StoreID: r.StoreID})
 		})
 		if err != nil {
-			failures = append(failures, fmt.Errorf("帳號 %s 的店家 %d：%w", r.AccountID, r.StoreID, err))
+			failures = append(failures, fmt.Errorf("帳號 %s 的店家 %s：%w", r.AccountID, r.StoreID, err))
 		}
 	}
 	if len(ids) < departedBatch {

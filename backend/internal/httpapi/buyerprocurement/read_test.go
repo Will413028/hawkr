@@ -139,7 +139,7 @@ func TestGetSnapshotMapsEveryFieldAndRejectsUnspecified(t *testing.T) {
 
 func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 	now := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
-	cand := func(store int64, selected bool) procurement.Candidate {
+	cand := func(store uuid.UUID, selected bool) procurement.Candidate {
 		return procurement.Candidate{
 			ID: uuid.NewV7(), StoreID: store, Selected: selected, FactsAsOf: now,
 			MatchedFacts:      []procurement.MatchedFact{{SlotKey: "ITEM", Label: "品項"}},
@@ -163,11 +163,11 @@ func TestGetCandidateSearchAssemblesStoreCardsAndFacts(t *testing.T) {
 		t.Fatalf("成功 = %v", got)
 	}
 	first, second := got.GetCandidates()[0], got.GetCandidates()[1]
-	if first.GetStore().GetName() != "店900" || !first.GetSelected() || first.GetMatchedFacts()[0].GetSlotKey() != pb.SlotKey_SLOT_KEY_ITEM ||
+	if first.GetStore().GetName() != "店"+idfixture.Store(900).String() || !first.GetSelected() || first.GetMatchedFacts()[0].GetSlotKey() != pb.SlotKey_SLOT_KEY_ITEM ||
 		first.GetUnverifiableFacts()[0].GetDescription() != "請確認數量 3" || !first.GetFactsTime().AsTime().Equal(now) {
 		t.Errorf("候選 = %v", first)
 	}
-	if second.GetStore().GetName() != "店901" || second.GetSelected() {
+	if second.GetStore().GetName() != "店"+idfixture.Store(901).String() || second.GetSelected() {
 		t.Errorf("第二個候選 = %v", second)
 	}
 	m.search.Candidates = append(m.search.Candidates, cand(idfixture.Store(404), false))

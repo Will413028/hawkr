@@ -13,15 +13,15 @@ import (
 )
 
 const accountIDsByStoreIDs = `-- name: AccountIDsByStoreIDs :many
-SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY ($1::bigint[])
+SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY ($1::uuid[])
 `
 
 type AccountIDsByStoreIDsRow struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AccountID uuid.UUID
 }
 
-func (q *Queries) AccountIDsByStoreIDs(ctx context.Context, storeIds []int64) ([]AccountIDsByStoreIDsRow, error) {
+func (q *Queries) AccountIDsByStoreIDs(ctx context.Context, storeIds []uuid.UUID) ([]AccountIDsByStoreIDsRow, error) {
 	rows, err := q.db.Query(ctx, accountIDsByStoreIDs, storeIds)
 	if err != nil {
 		return nil, err
@@ -48,7 +48,7 @@ ON CONFLICT (store_id, kind, source_id) DO NOTHING
 `
 
 type AddClosingReasonParams struct {
-	StoreID               int64
+	StoreID               uuid.UUID
 	Kind                  string
 	SourceID              uuid.UUID
 	Now                   time.Time
@@ -135,7 +135,7 @@ WHERE st.status = ANY($1::text[])
   )
   AND (
     $10::timestamptz IS NULL OR
-    (st.created_at, st.store_id) < ($10::timestamptz, $11::bigint)
+    (st.created_at, st.store_id) < ($10::timestamptz, $11::uuid)
   )
 ORDER BY st.created_at DESC, st.store_id DESC
 LIMIT $12
@@ -152,7 +152,7 @@ type AdminStoresParams struct {
 	Suspended         *bool
 	SuspendedAccounts []uuid.UUID
 	AfterCreatedAt    *time.Time
-	AfterID           *int64
+	AfterID           *uuid.UUID
 	PageSize          int32
 }
 
@@ -226,7 +226,7 @@ func (q *Queries) AdminStores(ctx context.Context, arg AdminStoresParams) ([]Sel
 const archiveClosingReasons = `-- name: ArchiveClosingReasons :execrows
 WITH taken AS (
     DELETE FROM seller.store_closing_reasons r
-    WHERE r.store_id = $2::bigint
+    WHERE r.store_id = $2::uuid
     RETURNING r.store_id, r.kind, r.source_id, r.created_at, r.cancel_unshipped_orders
 )
 INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
@@ -236,7 +236,7 @@ FROM taken t
 
 type ArchiveClosingReasonsParams struct {
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) ArchiveClosingReasons(ctx context.Context, arg ArchiveClosingReasonsParams) (int64, error) {
@@ -258,7 +258,7 @@ WHERE store_id = $2 AND status <> 'CLOSED'
 
 type CloseStoreParams struct {
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) CloseStore(ctx context.Context, arg CloseStoreParams) error {
@@ -269,11 +269,11 @@ func (q *Queries) CloseStore(ctx context.Context, arg CloseStoreParams) error {
 const closingCancelsUnshippedOrders = `-- name: ClosingCancelsUnshippedOrders :one
 SELECT EXISTS (
     SELECT 1 FROM seller.store_closing_reasons
-    WHERE store_id = $1::bigint AND cancel_unshipped_orders
+    WHERE store_id = $1::uuid AND cancel_unshipped_orders
 ) AS found
 `
 
-func (q *Queries) ClosingCancelsUnshippedOrders(ctx context.Context, storeID int64) (bool, error) {
+func (q *Queries) ClosingCancelsUnshippedOrders(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, closingCancelsUnshippedOrders, storeID)
 	var found bool
 	err := row.Scan(&found)
@@ -283,11 +283,11 @@ func (q *Queries) ClosingCancelsUnshippedOrders(ctx context.Context, storeID int
 const closingReasons = `-- name: ClosingReasons :many
 SELECT store_id, kind, source_id, created_at, cancel_unshipped_orders
 FROM seller.store_closing_reasons
-WHERE store_id = ANY($1::bigint[])
+WHERE store_id = ANY($1::uuid[])
 ORDER BY store_id, kind, source_id
 `
 
-func (q *Queries) ClosingReasons(ctx context.Context, storeIds []int64) ([]SellerStoreClosingReason, error) {
+func (q *Queries) ClosingReasons(ctx context.Context, storeIds []uuid.UUID) ([]SellerStoreClosingReason, error) {
 	rows, err := q.db.Query(ctx, closingReasons, storeIds)
 	if err != nil {
 		return nil, err
@@ -315,20 +315,21 @@ func (q *Queries) ClosingReasons(ctx context.Context, storeIds []int64) ([]Selle
 
 const createStore = `-- name: CreateStore :one
 INSERT INTO seller.stores (
-    store_code, account_id, store_name, currency, description, contact_phone, region_code, postal_code, administrative_area, locality,
+    store_id, store_code, account_id, store_name, currency, description, contact_phone, region_code, postal_code, administrative_area, locality,
     address_line1, address_line2, prize,
     created_at, updated_at
 )
 VALUES (
-    $1, $2, $3::text, $4::text, $5, $6,
-    $7, $8, $9, $10,
-    $11, $12, $13, $14, $14
+    $1, $2, $3, $4::text, $5::text, $6, $7,
+    $8, $9, $10, $11,
+    $12, $13, $14, $15, $15
 )
 ON CONFLICT (store_code) DO NOTHING
 RETURNING store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
 `
 
 type CreateStoreParams struct {
+	StoreID            uuid.UUID
 	StoreCode          int64
 	AccountID          uuid.UUID
 	StoreName          string
@@ -347,6 +348,7 @@ type CreateStoreParams struct {
 
 func (q *Queries) CreateStore(ctx context.Context, arg CreateStoreParams) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, createStore,
+		arg.StoreID,
 		arg.StoreCode,
 		arg.AccountID,
 		arg.StoreName,
@@ -452,11 +454,11 @@ const currentStoreClosureReasons = `-- name: CurrentStoreClosureReasons :many
 SELECT r.store_id, r.closed_at, r.kind, r.source_id, r.requested_at, r.cancel_unshipped_orders, r.released_at
 FROM seller.store_closure_reasons r
 JOIN seller.store_closures c ON c.store_id = r.store_id AND c.closed_at = r.closed_at
-WHERE r.store_id = ANY($1::bigint[]) AND c.reopened_at IS NULL
+WHERE r.store_id = ANY($1::uuid[]) AND c.reopened_at IS NULL
 ORDER BY r.store_id, r.kind, r.source_id
 `
 
-func (q *Queries) CurrentStoreClosureReasons(ctx context.Context, storeIds []int64) ([]SellerStoreClosureReason, error) {
+func (q *Queries) CurrentStoreClosureReasons(ctx context.Context, storeIds []uuid.UUID) ([]SellerStoreClosureReason, error) {
 	rows, err := q.db.Query(ctx, currentStoreClosureReasons, storeIds)
 	if err != nil {
 		return nil, err
@@ -487,10 +489,10 @@ func (q *Queries) CurrentStoreClosureReasons(ctx context.Context, storeIds []int
 const currentStoreClosures = `-- name: CurrentStoreClosures :many
 SELECT store_id, closed_at, reopened_at, open_closed_at
 FROM seller.store_closures
-WHERE store_id = ANY($1::bigint[]) AND reopened_at IS NULL
+WHERE store_id = ANY($1::uuid[]) AND reopened_at IS NULL
 `
 
-func (q *Queries) CurrentStoreClosures(ctx context.Context, storeIds []int64) ([]SellerStoreClosure, error) {
+func (q *Queries) CurrentStoreClosures(ctx context.Context, storeIds []uuid.UUID) ([]SellerStoreClosure, error) {
 	rows, err := q.db.Query(ctx, currentStoreClosures, storeIds)
 	if err != nil {
 		return nil, err
@@ -519,7 +521,7 @@ const currentStoreExists = `-- name: CurrentStoreExists :one
 SELECT EXISTS (SELECT 1 FROM seller.stores WHERE store_id = $1 AND status <> 'CLOSED')
 `
 
-func (q *Queries) CurrentStoreExists(ctx context.Context, storeID int64) (bool, error) {
+func (q *Queries) CurrentStoreExists(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, currentStoreExists, storeID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -532,7 +534,7 @@ WHERE store_id = $1 AND kind = $2 AND source_id = $3
 `
 
 type DeleteClosingReasonParams struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	Kind     string
 	SourceID uuid.UUID
 }
@@ -550,7 +552,7 @@ WHERE store_id = $2 AND reopened_at IS NULL
 
 type EndStoreClosureParams struct {
 	Now     *time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) EndStoreClosure(ctx context.Context, arg EndStoreClosureParams) (int64, error) {
@@ -565,7 +567,7 @@ const exposedStoresAfter = `-- name: ExposedStoresAfter :many
 SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
 FROM seller.stores s
 WHERE ($1::timestamptz IS NULL
-       OR (s.created_at, s.store_id) > ($1::timestamptz, $2::bigint))
+       OR (s.created_at, s.store_id) > ($1::timestamptz, $2::uuid))
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($3::timestamptz) e)
 ORDER BY s.created_at, s.store_id
 LIMIT $4::int
@@ -573,7 +575,7 @@ LIMIT $4::int
 
 type ExposedStoresAfterParams struct {
 	AfterCreatedAt *time.Time
-	AfterStoreID   *int64
+	AfterStoreID   *uuid.UUID
 	At             time.Time
 	BatchSize      int32
 }
@@ -689,18 +691,18 @@ func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID uuid.UUID)
 const listClosingStoreAccounts = `-- name: ListClosingStoreAccounts :many
 SELECT store_id, account_id
 FROM seller.stores
-WHERE status = 'CLOSING' AND store_id > $1::bigint
+WHERE status = 'CLOSING' AND store_id > $1::uuid
 ORDER BY store_id
 LIMIT $2::int
 `
 
 type ListClosingStoreAccountsParams struct {
-	AfterStoreID int64
+	AfterStoreID uuid.UUID
 	PageSize     int32
 }
 
 type ListClosingStoreAccountsRow struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -733,12 +735,12 @@ LIMIT $2
 `
 
 type ListLiveStoreAccountsParams struct {
-	AfterStoreID int64
+	AfterStoreID uuid.UUID
 	PageSize     int32
 }
 
 type ListLiveStoreAccountsRow struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -831,7 +833,7 @@ WHERE store_id = $1
 FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockStore(ctx context.Context, storeID int64) (SellerStore, error) {
+func (q *Queries) LockStore(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, lockStore, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -879,7 +881,7 @@ WHERE store_id = $1
 FOR KEY SHARE
 `
 
-func (q *Queries) LockStoreKeyShare(ctx context.Context, storeID int64) (SellerStore, error) {
+func (q *Queries) LockStoreKeyShare(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, lockStoreKeyShare, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -927,7 +929,7 @@ WHERE store_id = $1
 FOR SHARE
 `
 
-func (q *Queries) LockStoreShared(ctx context.Context, storeID int64) (SellerStore, error) {
+func (q *Queries) LockStoreShared(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, lockStoreShared, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -977,7 +979,7 @@ WHERE store_id = $2 AND status = 'ACTIVE'
 
 type MarkClosingParams struct {
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) MarkClosing(ctx context.Context, arg MarkClosingParams) error {
@@ -991,7 +993,7 @@ VALUES ($1, $2)
 `
 
 type OpenStoreClosureParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Now     time.Time
 }
 
@@ -1011,7 +1013,7 @@ ORDER BY k.tax_id, s.store_id, k.created_at DESC
 
 type OpenStoresByTaxIDsRow struct {
 	TaxID       string
-	StoreID     int64
+	StoreID     uuid.UUID
 	StoreName   *string
 	CompanyName *string
 	KycStatus   string
@@ -1074,7 +1076,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 
 type ReopenStoreParams struct {
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) ReopenStore(ctx context.Context, arg ReopenStoreParams) (SellerStore, error) {
@@ -1129,7 +1131,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 
 type ResumeStoreParams struct {
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) ResumeStore(ctx context.Context, arg ResumeStoreParams) (SellerStore, error) {
@@ -1226,7 +1228,7 @@ FROM seller.stores
 WHERE store_id = $1
 `
 
-func (q *Queries) StoreByID(ctx context.Context, storeID int64) (SellerStore, error) {
+func (q *Queries) StoreByID(ctx context.Context, storeID uuid.UUID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, storeByID, storeID)
 	var i SellerStore
 	err := row.Scan(
@@ -1274,7 +1276,7 @@ WHERE store_id = $1
 ORDER BY closed_at
 `
 
-func (q *Queries) StoreClosures(ctx context.Context, storeID int64) ([]SellerStoreClosure, error) {
+func (q *Queries) StoreClosures(ctx context.Context, storeID uuid.UUID) ([]SellerStoreClosure, error) {
 	rows, err := q.db.Query(ctx, storeClosures, storeID)
 	if err != nil {
 		return nil, err
@@ -1306,15 +1308,15 @@ WHERE account_id = $1
 ORDER BY store_id
 `
 
-func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]int64, error) {
+func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, storeIDsByAccount, accountID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -1329,11 +1331,11 @@ func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([
 const storeIsClosing = `-- name: StoreIsClosing :one
 SELECT EXISTS (
     SELECT 1 FROM seller.stores
-    WHERE store_id = $1::bigint AND status = 'CLOSING'
+    WHERE store_id = $1::uuid AND status = 'CLOSING'
 ) AS found
 `
 
-func (q *Queries) StoreIsClosing(ctx context.Context, storeID int64) (bool, error) {
+func (q *Queries) StoreIsClosing(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, storeIsClosing, storeID)
 	var found bool
 	err := row.Scan(&found)
@@ -1343,10 +1345,10 @@ func (q *Queries) StoreIsClosing(ctx context.Context, storeID int64) (bool, erro
 const storesByIDs = `-- name: StoresByIDs :many
 SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
 FROM seller.stores
-WHERE store_id = ANY($1::bigint[])
+WHERE store_id = ANY($1::uuid[])
 `
 
-func (q *Queries) StoresByIDs(ctx context.Context, storeIds []int64) ([]SellerStore, error) {
+func (q *Queries) StoresByIDs(ctx context.Context, storeIds []uuid.UUID) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, storesByIDs, storeIds)
 	if err != nil {
 		return nil, err
@@ -1476,7 +1478,7 @@ type UpdateCoverParams struct {
 	CoverKey        *string
 	CoverAssetID    *uuid.UUID
 	Now             time.Time
-	StoreID         int64
+	StoreID         uuid.UUID
 	ExpectedVersion int64
 }
 
@@ -1542,7 +1544,7 @@ type UpdateLogoParams struct {
 	LogoKey         *string
 	LogoAssetID     *uuid.UUID
 	Now             time.Time
-	StoreID         int64
+	StoreID         uuid.UUID
 	ExpectedVersion int64
 }
 
@@ -1637,7 +1639,7 @@ type UpdateProfileParams struct {
 	WebsiteUrl          *string
 	OnboardingCompleted bool
 	Now                 time.Time
-	StoreID             int64
+	StoreID             uuid.UUID
 	ExpectedVersion     int64
 }
 

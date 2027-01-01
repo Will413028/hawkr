@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -31,14 +32,14 @@ func readOnboarding(ctx context.Context, log *slog.Logger, store model.Store, ky
 	return model.OnboardingTasksOf(uitext.LocaleFrom(ctx), in)
 }
 
-func readShippingFee(ctx context.Context, log *slog.Logger, storeID int64, configured bool, err error) model.OnboardingShippingFeeRead {
+func readShippingFee(ctx context.Context, log *slog.Logger, storeID uuid.UUID, configured bool, err error) model.OnboardingShippingFeeRead {
 	if err != nil {
 		log.WarnContext(ctx, "seller.onboarding_shipping_unavailable", "store_id", storeID, "error", err)
 	}
 	return model.OnboardingShippingFeeRead{Configured: configured, Err: err}
 }
 
-func readPaymentAccount(ctx context.Context, log *slog.Logger, storeID int64, payments PaymentReader) model.OnboardingPaymentRead {
+func readPaymentAccount(ctx context.Context, log *slog.Logger, storeID uuid.UUID, payments PaymentReader) model.OnboardingPaymentRead {
 	if payments == nil {
 		return model.OnboardingPaymentRead{Err: errors.New("httpapi/seller：沒有收款帳戶的來源")}
 	}

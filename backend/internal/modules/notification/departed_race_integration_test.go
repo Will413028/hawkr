@@ -73,16 +73,16 @@ type hookedStores struct {
 	hook *checkHook
 }
 
-func (s *hookedStores) RequireNotRetired(ctx context.Context, storeID int64) error {
+func (s *hookedStores) RequireNotRetired(ctx context.Context, storeID uuid.UUID) error {
 	err := s.Stores.RequireNotRetired(ctx, storeID)
 	s.hook.fire(ctx, "store")
 	return err
 }
 
 type departingBuyers interface {
-	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (int64, error)
-	BeginDeletion(ctx context.Context, buyerID int64) error
-	CloseForDeletion(ctx context.Context, buyerID int64) error
+	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error)
+	BeginDeletion(ctx context.Context, buyerID uuid.UUID) error
+	CloseForDeletion(ctx context.Context, buyerID uuid.UUID) error
 }
 
 func departAccount(t *testing.T, accounts *identity.Module, buyers departingBuyers, accountID uuid.UUID) func() {
@@ -177,7 +177,7 @@ func TestAStoreInboxRowCommittedAfterItsStoreRetiredIsClearedBySweep(t *testing.
 	f.wantNoRecipientData(t, acct)
 }
 
-func (f *fixture) retireWithoutWaiting(t *testing.T, storeID int64) {
+func (f *fixture) retireWithoutWaiting(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	tx, err := f.db.Pool().Begin(ctx)
@@ -192,7 +192,7 @@ func (f *fixture) retireWithoutWaiting(t *testing.T, storeID int64) {
 	}{
 		{`SET LOCAL lock_timeout = '2s'`, nil},
 		{`SELECT store_id FROM seller.stores WHERE store_id = $1 FOR UPDATE`, []any{storeID}},
-		{`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1::bigint, $2::timestamptz) RETURNING store_id, closed_at),
+		{`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1::uuid, $2::timestamptz) RETURNING store_id, closed_at),
 			reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
 				SELECT store_id, closed_at, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', closed_at, FALSE FROM closure)
 			UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, []any{storeID, epoch}},

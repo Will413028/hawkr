@@ -20,7 +20,7 @@ import (
 )
 
 type ExecuteInput struct {
-	BuyerID                                                    int64
+	BuyerID                                                    uuid.UUID
 	RequestID, ClientRequestID, ApprovalID, ExpectedRevisionID uuid.UUID
 	ApprovalVersion                                            int32
 	PayloadHash                                                string

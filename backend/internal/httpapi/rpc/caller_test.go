@@ -21,9 +21,9 @@ import (
 
 type callerBuyers struct{ accounts []uuid.UUID }
 
-func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
+func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	b.accounts = append(b.accounts, accountID)
-	return idfixture.Number(accountID) + 100, nil
+	return idfixture.Buyer(idfixture.Number(accountID) + 100), nil
 }
 
 type callerStores struct {
@@ -34,12 +34,12 @@ type callerStores struct {
 
 func (s *callerStores) CurrentStore(_ context.Context, accountID uuid.UUID) (seller.Store, error) {
 	s.looked++
-	return seller.Store{StoreID: idfixture.Number(accountID) + 200}, s.err
+	return seller.Store{StoreID: idfixture.Store(idfixture.Number(accountID) + 200)}, s.err
 }
 
 func (s *callerStores) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
 	s.acted = append(s.acted, c)
-	return seller.Store{StoreID: idfixture.Number(accountID) + 300}, s.err
+	return seller.Store{StoreID: idfixture.Store(idfixture.Number(accountID) + 300)}, s.err
 }
 
 func declaredCtx(access Access) context.Context {
@@ -128,8 +128,8 @@ func TestCallerResolvesTheGivenAccount(t *testing.T) {
 	stores := &callerStores{}
 	c := NewCaller(&callerBuyers{}, stores)
 	ctx := declaredCtx(Access{Identities: CallerBuyer | CallerStore, Seller: Exempt("x")})
-	if id, err := c.BuyerOf(ctx, idfixture.Account(1)); err != nil || id != 101 {
-		t.Errorf("BuyerOf = %d %v", id, err)
+	if id, err := c.BuyerOf(ctx, idfixture.Account(1)); err != nil || id != idfixture.Buyer(101) {
+		t.Errorf("BuyerOf = %s %v", id, err)
 	}
 	if st, err := c.StoreOf(ctx, idfixture.Account(1)); err != nil || st.StoreID != idfixture.Store(201) || len(stores.acted) != 0 {
 		t.Errorf("StoreOf = %+v %v %v", st, err, stores.acted)

@@ -43,7 +43,7 @@ type DelegatedWrite struct {
 	Version *int64
 }
 
-func (m *Module) operableStore(ctx context.Context, storeID int64) (seller.Store, error) {
+func (m *Module) operableStore(ctx context.Context, storeID uuid.UUID) (seller.Store, error) {
 	st, state, err := readStore(ctx, m.seller, storeID)
 	switch {
 	case err != nil:
@@ -293,7 +293,7 @@ func (m *Module) recordStoreWrite(ctx context.Context, e seller.StoreProfileWrit
 		}
 		changed[i] = ChangedField{Field: f, Label: label}
 	}
-	id, name := strconv.FormatInt(e.StoreID, 10), AuditName(e.StoreName)
+	id, name := e.StoreID.String(), AuditName(e.StoreName)
 	return m.audit.RecordOperation(ctx, m.writeAuditInput(storeUpdateWrite, ResourceStorefront, a, id, name),
 		model.OperationOutcome{ResourceID: id, ResourceName: name, VersionAfter: e.Version, ChangedFields: changed})
 }
@@ -347,7 +347,7 @@ func (m *Module) recordPostWrite(ctx context.Context, w postWrite, e social.Post
 	return m.recordPostWriteBy(ctx, w, a, e.PostID, e.StoreID, e.Preview, e.Version)
 }
 
-func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID int64, preview string, version int64) error {
+func (m *Module) recordPostWriteBy(ctx context.Context, w postWrite, a *delegatedactor.Actor, postID uuid.UUID, storeID uuid.UUID, preview string, version int64) error {
 	if err := m.checkWriteStore(ctx, "貼文", storeID, a); err != nil {
 		return err
 	}
@@ -525,9 +525,9 @@ func (m *Module) OnSellerRefundIssued(ctx context.Context, e ordering.SellerRefu
 
 func BatchResourceName(n int) string { return fmt.Sprintf("%d 項商品", n) }
 
-func (m *Module) checkWriteStore(ctx context.Context, what string, storeID int64, a *delegatedactor.Actor) error {
+func (m *Module) checkWriteStore(ctx context.Context, what string, storeID uuid.UUID, a *delegatedactor.Actor) error {
 	if storeID != a.StoreID {
-		return fmt.Errorf("delegation：%s寫入事件的店家 %d 與代行者的店家 %d 不一致", what, storeID, a.StoreID)
+		return fmt.Errorf("delegation：%s寫入事件的店家 %s 與代行者的店家 %s 不一致", what, storeID, a.StoreID)
 	}
 	_, err := m.operableStore(ctx, a.StoreID)
 	return err

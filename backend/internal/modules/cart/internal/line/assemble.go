@@ -14,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) assemble(ctx context.Context, buyerID int64, lines []model.Line, selected []uuid.UUID) (model.Cart, error) {
+func (s *Service) assemble(ctx context.Context, buyerID uuid.UUID, lines []model.Line, selected []uuid.UUID) (model.Cart, error) {
 	ids := make([]uuid.UUID, len(lines))
 	for i, l := range lines {
 		ids[i] = l.SkuID
@@ -36,8 +36,8 @@ func (s *Service) assemble(ctx context.Context, buyerID int64, lines []model.Lin
 		return model.Cart{}, err
 	}
 	out := model.Cart{ShippingDestination: dest}
-	index := map[int64]int{}
-	quoteLines := map[int64][]shipping.ShippingQuoteLine{}
+	index := map[uuid.UUID]int{}
+	quoteLines := map[uuid.UUID][]shipping.ShippingQuoteLine{}
 	for _, l := range lines {
 		v := model.LineView{Line: l}
 		snap, ok := snaps[l.SkuID]
@@ -102,7 +102,7 @@ func quantityLimit(loc uitext.Locale, p catalog.Purchase) (int32, *uitext.Messag
 	return maxQuantity, &message
 }
 
-func (s *Service) destination(ctx context.Context, buyerID int64) (*model.ShippingDestination, error) {
+func (s *Service) destination(ctx context.Context, buyerID uuid.UUID) (*model.ShippingDestination, error) {
 	addr, ok, err := s.d.Buyers.DefaultAddress(ctx, buyerID)
 	if err != nil || !ok {
 		return nil, err
@@ -110,12 +110,12 @@ func (s *Service) destination(ctx context.Context, buyerID int64) (*model.Shippi
 	return &model.ShippingDestination{RegionCode: addr.Postal.RegionCode, AdministrativeArea: addr.Postal.AdministrativeArea, Locality: addr.Postal.Locality}, nil
 }
 
-func (s *Service) shippingSelections(ctx context.Context, buyerID int64) (map[int64]string, error) {
+func (s *Service) shippingSelections(ctx context.Context, buyerID uuid.UUID) (map[uuid.UUID]string, error) {
 	rows, err := s.q(ctx).ListShippingSelections(ctx, buyerID)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]string, len(rows))
+	out := make(map[uuid.UUID]string, len(rows))
 	for _, r := range rows {
 		if r.OptionID == nil {
 			out[r.StoreID] = shipping.CombinedOptionHandle
@@ -126,7 +126,7 @@ func (s *Service) shippingSelections(ctx context.Context, buyerID int64) (map[in
 	return out, nil
 }
 
-func (s *Service) preview(ctx context.Context, storeID int64, lines []shipping.ShippingQuoteLine, dest *model.ShippingDestination, stored map[int64]string) (model.ShippingFeePreview, error) {
+func (s *Service) preview(ctx context.Context, storeID uuid.UUID, lines []shipping.ShippingQuoteLine, dest *model.ShippingDestination, stored map[uuid.UUID]string) (model.ShippingFeePreview, error) {
 	if dest == nil {
 		return model.ShippingFeePreview{State: model.ShippingFeeAddressRequired}, nil
 	}

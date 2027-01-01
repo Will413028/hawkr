@@ -24,7 +24,7 @@ func setAvatar(t *testing.T, f *fixture, p Profile, token string) (Profile, erro
 	})
 }
 
-func avatarAssetOf(t *testing.T, f *fixture, buyerID int64) *uuid.UUID {
+func avatarAssetOf(t *testing.T, f *fixture, buyerID uuid.UUID) *uuid.UUID {
 	t.Helper()
 	var id *uuid.UUID
 	must(t, f.database.Conn(context.Background()).QueryRow(context.Background(),

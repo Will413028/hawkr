@@ -119,7 +119,7 @@ func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, aft
 	return out, nil
 }
 
-func toMovement(m store.PaymentMovement, storeID int64) model.Movement {
+func toMovement(m store.PaymentMovement, storeID uuid.UUID) model.Movement {
 	return model.Movement{
 		ID: m.ID, PaymentOrderID: m.PaymentOrderID, StoreID: storeID, Kind: model.MovementKind(m.Kind), TargetMovementID: m.TargetMovementID, Amount: m.Amount, Currency: m.Currency,
 		Status: model.MovementStatus(m.Status), FailureReason: derefString(m.FailureReason), ProviderErrorCode: derefString(m.ProviderErrorCode), CreatedAt: m.CreatedAt,

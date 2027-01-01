@@ -207,7 +207,7 @@ export function useFollowing(options: { enabled?: boolean } = {}) {
 		getNextPageParam: (last) => last.nextPageToken || undefined,
 	});
 	const unfollowMutation = useMutation({
-		mutationFn: ({ id }: { id: number | string }) => setSellerFollow(id, false),
+		mutationFn: ({ id }: { id: string }) => setSellerFollow(id, false),
 		onSuccess: async (_result, { id }) => {
 			await queryClient.cancelQueries({ queryKey });
 			queryClient.setQueryData<
@@ -230,8 +230,7 @@ export function useFollowing(options: { enabled?: boolean } = {}) {
 		},
 	});
 
-	const unfollow = (id: number | string) =>
-		unfollowMutation.mutateAsync({ id });
+	const unfollow = (id: string) => unfollowMutation.mutateAsync({ id });
 
 	const items = useMemo(
 		() => (signedIn && query.data?.pages.flatMap((page) => page.items)) || [],

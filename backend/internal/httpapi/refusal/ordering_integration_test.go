@@ -6,7 +6,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -98,7 +97,7 @@ func (w *world) order(t *testing.T, buyer, seller actor, status string) placed {
 	return placed{id: id.String(), orderNo: w.text(t, "SELECT order_no FROM ordering.orders WHERE id = $1", id), receiver: receiver}
 }
 
-func (w *world) ordersOf(buyerIDs ...int64) func(t *testing.T) string {
+func (w *world) ordersOf(buyerIDs ...uuid.UUID) func(t *testing.T) string {
 	var selections []selection
 	for _, buyerID := range buyerIDs {
 		mine := "(SELECT id FROM ordering.orders WHERE buyer_id = $1)"
@@ -512,7 +511,7 @@ type errorString []byte
 
 func (e errorString) Error() string { return string(e) }
 
-func (w *world) delegated(t *testing.T, store int64) (token, session string) {
+func (w *world) delegated(t *testing.T, store uuid.UUID) (token, session string) {
 	t.Helper()
 	ctx := context.Background()
 	token, err := w.dev.AdminToken("dev_" + nonce())
@@ -622,7 +621,7 @@ func (w *world) checkout(t *testing.T) checkout {
 	p := w.product(t, seller)
 	w.activate(t, seller, p.ID)
 	c := checkout{
-		a: a, b: b, store: strconv.FormatInt(seller.store, 10),
+		a: a, b: b, store: seller.store.String(),
 		item: &pb.CheckoutItemInput{SkuId: p.Skus[0].ID.String(), Quantity: 1, ExpectedUnitPrice: twd(100)},
 	}
 	res, err := w.preview(a, c, "")

@@ -41,12 +41,12 @@ func TestNewRequiresEvents(t *testing.T) {
 }
 
 func TestNewAcceptsBuyerLookupsAndEvents(t *testing.T) {
-	newModule(withMatchStubs(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	newModule(withMatchStubs(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, uuid.UUID) (bool, error) { return true, nil }}))
 }
 
 func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	complete := func() ports {
-		return withMatchStubs(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+		return withMatchStubs(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, uuid.UUID) (bool, error) { return true, nil }})
 	}
 	cases := map[string]func(*ports){
 		"Fingerprints":           func(d *ports) { d.Fingerprints = nil },
@@ -69,6 +69,6 @@ func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	}
 }
 
-func noBuyerAccounts(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }
+func noBuyerAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
 
-func anyBuyerNotClosed(context.Context, int64) error { return nil }
+func anyBuyerNotClosed(context.Context, uuid.UUID) error { return nil }

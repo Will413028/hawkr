@@ -18,7 +18,7 @@ WHERE buyer_id = $1 AND campaign_id = ANY($2::uuid[])
 `
 
 type DeleteTargetAccountsParams struct {
-	BuyerID     int64
+	BuyerID     uuid.UUID
 	CampaignIds []uuid.UUID
 }
 
@@ -32,26 +32,26 @@ func (q *Queries) DeleteTargetAccounts(ctx context.Context, arg DeleteTargetAcco
 
 const listErasableBuyersWithTargetAccounts = `-- name: ListErasableBuyersWithTargetAccounts :many
 SELECT DISTINCT buyer_id FROM coupon.coupon_target_accounts
-WHERE buyer_id > $1::bigint
+WHERE buyer_id > $1::uuid
   AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
 ORDER BY buyer_id
 LIMIT $2
 `
 
 type ListErasableBuyersWithTargetAccountsParams struct {
-	AfterBuyerID int64
+	AfterBuyerID uuid.UUID
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasableBuyersWithTargetAccounts(ctx context.Context, arg ListErasableBuyersWithTargetAccountsParams) ([]int64, error) {
+func (q *Queries) ListErasableBuyersWithTargetAccounts(ctx context.Context, arg ListErasableBuyersWithTargetAccountsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithTargetAccounts, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -74,10 +74,10 @@ FOR UPDATE OF t
 
 type LockTargetAccountsByBuyerRow struct {
 	CampaignID uuid.UUID
-	StoreID    *int64
+	StoreID    *uuid.UUID
 }
 
-func (q *Queries) LockTargetAccountsByBuyer(ctx context.Context, buyerID int64) ([]LockTargetAccountsByBuyerRow, error) {
+func (q *Queries) LockTargetAccountsByBuyer(ctx context.Context, buyerID uuid.UUID) ([]LockTargetAccountsByBuyerRow, error) {
 	rows, err := q.db.Query(ctx, lockTargetAccountsByBuyer, buyerID)
 	if err != nil {
 		return nil, err
@@ -105,7 +105,7 @@ RETURNING id, campaign_id
 
 type VoidAvailableVouchersByBuyerParams struct {
 	Now     *time.Time
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type VoidAvailableVouchersByBuyerRow struct {

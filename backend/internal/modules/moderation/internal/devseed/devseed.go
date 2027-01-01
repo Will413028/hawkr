@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -40,7 +41,7 @@ var clearSQL = []string{
 	`DELETE FROM moderation.authority_order_missing_evidence WHERE order_id IN (SELECT order_id FROM moderation.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.pub_store_standings() WHERE store_id = ANY($1)))`,
 	`DELETE FROM moderation.authority_order_hold_extensions WHERE order_id IN (SELECT order_id FROM moderation.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.pub_store_standings() WHERE store_id = ANY($1)))`,
 	`DELETE FROM moderation.authority_order_targets WHERE order_id IN (SELECT order_id FROM moderation.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.pub_store_standings() WHERE store_id = ANY($1)))`,
-	`DELETE FROM moderation.authority_orders WHERE id NOT IN (SELECT order_id FROM moderation.authority_order_targets) AND cardinality($1::bigint[]) >= 0`,
+	`DELETE FROM moderation.authority_orders WHERE id NOT IN (SELECT order_id FROM moderation.authority_order_targets) AND cardinality($1::uuid[]) >= 0`,
 	`DELETE FROM moderation.violations WHERE store_id = ANY($1)`,
 	`DELETE FROM moderation.evidence_accesses WHERE report_id IN (SELECT id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1)))`,
 	`DELETE FROM moderation.submission_evidence WHERE report_id IN (SELECT id FROM moderation.reports WHERE case_id IN (SELECT id FROM moderation.cases WHERE subject_store_id = ANY($1)))`,
@@ -71,7 +72,7 @@ SELECT t.order_id::text,
 FROM touching t
 ORDER BY 1`
 
-func (s *Service) Clear(ctx context.Context, storeIDs []int64) error {
+func (s *Service) Clear(ctx context.Context, storeIDs []uuid.UUID) error {
 	conn := s.db.Conn(ctx)
 	for _, stmt := range clearSQL {
 		if _, err := conn.Exec(ctx, stmt, storeIDs); err != nil {
@@ -81,7 +82,7 @@ func (s *Service) Clear(ctx context.Context, storeIDs []int64) error {
 	return nil
 }
 
-func (s *Service) MeasureIDs(ctx context.Context, storeIDs []int64) ([]string, error) {
+func (s *Service) MeasureIDs(ctx context.Context, storeIDs []uuid.UUID) ([]string, error) {
 	return lines(ctx, s.db.Conn(ctx), measureIDsSQL, func(rows scanner) (string, error) {
 		var id string
 		err := rows.Scan(&id)
@@ -89,7 +90,7 @@ func (s *Service) MeasureIDs(ctx context.Context, storeIDs []int64) ([]string, e
 	}, storeIDs)
 }
 
-func (s *Service) MixedAuthorityOrders(ctx context.Context, ids []int64) ([]string, error) {
+func (s *Service) MixedAuthorityOrders(ctx context.Context, ids []uuid.UUID) ([]string, error) {
 	conn := s.db.Conn(ctx)
 	mixed, err := lines(ctx, conn, mixedOrdersSQL, func(rows scanner) (string, error) {
 		var id string

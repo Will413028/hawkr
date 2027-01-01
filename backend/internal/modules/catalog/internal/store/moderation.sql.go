@@ -36,7 +36,7 @@ DELETE FROM catalog.match_holds WHERE product_id IN (
     WHERE p.store_id = $1 ORDER BY h.product_id FOR UPDATE OF h)
 `
 
-func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID int64) error {
+func (q *Queries) DeleteStoreMatchHolds(ctx context.Context, storeID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteStoreMatchHolds, storeID)
 	return err
 }
@@ -88,7 +88,7 @@ func (q *Queries) InsertMatchHold(ctx context.Context, arg InsertMatchHoldParams
 const listScreenableProducts = `-- name: ListScreenableProducts :many
 SELECT p.id
 FROM catalog.products p
-WHERE p.store_id = ANY($1::bigint[])
+WHERE p.store_id = ANY($1::uuid[])
   AND p.id > $2::uuid
   AND p.status <> 'DRAFT'
   AND p.deleted_at IS NULL
@@ -98,7 +98,7 @@ LIMIT $3::int
 `
 
 type ListScreenableProductsParams struct {
-	StoreIds []int64
+	StoreIds []uuid.UUID
 	AfterID  uuid.UUID
 	PageSize int32
 }

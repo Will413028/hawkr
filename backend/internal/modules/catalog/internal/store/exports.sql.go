@@ -60,7 +60,7 @@ type GetProductCardsParams struct {
 
 type GetProductCardsRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -136,7 +136,7 @@ ORDER BY p.id
 
 type GetProductStoreIDsRow struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) GetProductStoreIDs(ctx context.Context, ids []uuid.UUID) ([]GetProductStoreIDsRow, error) {
@@ -180,7 +180,7 @@ type GetSkuSnapshotsParams struct {
 type GetSkuSnapshotsRow struct {
 	SkuID             uuid.UUID
 	ProductID         uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	ShippingProfileID *uuid.UUID
 	Title             string
 	Status            string
@@ -260,15 +260,15 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
 ORDER BY p.store_id
 `
 
-func (q *Queries) ListStoresWithPublicProducts(ctx context.Context, at time.Time) ([]int64, error) {
+func (q *Queries) ListStoresWithPublicProducts(ctx context.Context, at time.Time) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listStoresWithPublicProducts, at)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

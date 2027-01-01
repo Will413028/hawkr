@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"uuid"
 
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -279,7 +280,7 @@ func requestSnapshotToProto(s procurement.RequestSnapshot) (*pb.GetSnapshotRespo
 	return out, nil
 }
 
-func candidateSearchToProto(s procurement.CandidateSearch, cards map[int64]*commonpb.StoreCard) (*pb.GetCandidateSearchResponse, error) {
+func candidateSearchToProto(s procurement.CandidateSearch, cards map[uuid.UUID]*commonpb.StoreCard) (*pb.GetCandidateSearchResponse, error) {
 	status, err := runStatusToProto(s.Status)
 	if err != nil {
 		return nil, err
@@ -293,7 +294,7 @@ func candidateSearchToProto(s procurement.CandidateSearch, cards map[int64]*comm
 	for _, c := range s.Candidates {
 		card, ok := cards[c.StoreID]
 		if !ok {
-			return nil, fmt.Errorf("buyerprocurement：候選 %s 的店 %d 沒有店家卡片（搜尋只收曾公開過的店）", c.ID, c.StoreID)
+			return nil, fmt.Errorf("buyerprocurement：候選 %s 的店 %s 沒有店家卡片（搜尋只收曾公開過的店）", c.ID, c.StoreID)
 		}
 		cand := &pb.Candidate{Id: c.ID.String(), FactsTime: timestamppb.New(c.FactsAsOf), Selected: c.Selected, Store: card}
 		for _, f := range c.MatchedFacts {

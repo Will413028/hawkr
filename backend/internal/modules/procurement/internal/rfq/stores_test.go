@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
@@ -12,17 +13,17 @@ import (
 )
 
 type fakeStores struct {
-	blocked, closed map[int64]struct{}
+	blocked, closed map[uuid.UUID]struct{}
 	blockErr        error
 	openErr         error
 }
 
-func (f fakeStores) StoreIDsBlockingBuyer(context.Context, int64, []int64) (map[int64]struct{}, error) {
+func (f fakeStores) StoreIDsBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	return f.blocked, f.blockErr
 }
 
-func (f fakeStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{}, error) {
-	out := map[int64]struct{}{}
+func (f fakeStores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	out := map[uuid.UUID]struct{}{}
 	for _, id := range ids {
 		if _, shut := f.closed[id]; !shut {
 			out[id] = struct{}{}
@@ -34,17 +35,17 @@ func (f fakeStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]stru
 func serviceWith(f fakeStores) Service { return Service{Blocks: f, Open: f} }
 
 func TestCheckStoresPassesWhenEveryStoreIsOpenAndNotBlocking(t *testing.T) {
-	if err := serviceWith(fakeStores{}).checkStores(context.Background(), idfixture.Buyer(1), []int64{idfixture.Store(10), idfixture.Store(20)}); err != nil {
+	if err := serviceWith(fakeStores{}).checkStores(context.Background(), idfixture.Buyer(1), []uuid.UUID{idfixture.Store(10), idfixture.Store(20)}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestCheckStoresRejectsABlockingOrClosedStoreWithTheSameConflict(t *testing.T) {
 	for name, f := range map[string]fakeStores{
-		"封鎖": {blocked: map[int64]struct{}{20: {}}},
-		"打烊": {closed: map[int64]struct{}{20: {}}},
+		"封鎖": {blocked: map[uuid.UUID]struct{}{idfixture.Store(20): {}}},
+		"打烊": {closed: map[uuid.UUID]struct{}{idfixture.Store(20): {}}},
 	} {
-		err := serviceWith(f).checkStores(context.Background(), idfixture.Buyer(1), []int64{idfixture.Store(10), idfixture.Store(20)})
+		err := serviceWith(f).checkStores(context.Background(), idfixture.Buyer(1), []uuid.UUID{idfixture.Store(10), idfixture.Store(20)})
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Kind() != apperr.KindVersionConflict || ae.Metadata["conflictTarget"] != TargetCandidateSet {
 			t.Fatalf("%s：要 VERSION_CONFLICT candidate_set，得到 %v", name, err)
@@ -61,7 +62,7 @@ func TestCheckStoresRejectsABlockingOrClosedStoreWithTheSameConflict(t *testing.
 func TestCheckStoresFailsClosedOnAnyPortError(t *testing.T) {
 	boom := errors.New("boom")
 	for name, f := range map[string]fakeStores{"封鎖查詢": {blockErr: boom}, "營業查詢": {openErr: boom}} {
-		err := serviceWith(f).checkStores(context.Background(), idfixture.Buyer(1), []int64{idfixture.Store(10)})
+		err := serviceWith(f).checkStores(context.Background(), idfixture.Buyer(1), []uuid.UUID{idfixture.Store(10)})
 		if !errors.Is(err, boom) || apperr.KindOf(err) == apperr.KindVersionConflict {
 			t.Fatalf("%s：要原樣回傳一般錯誤，得到 %v", name, err)
 		}
@@ -69,11 +70,11 @@ func TestCheckStoresFailsClosedOnAnyPortError(t *testing.T) {
 }
 
 func TestCheckStoresWithoutPortsIsAnAssemblyError(t *testing.T) {
-	if err := (Service{}).checkStores(context.Background(), idfixture.Buyer(1), []int64{idfixture.Store(10)}); err == nil || apperr.KindOf(err) == apperr.KindVersionConflict {
+	if err := (Service{}).checkStores(context.Background(), idfixture.Buyer(1), []uuid.UUID{idfixture.Store(10)}); err == nil || apperr.KindOf(err) == apperr.KindVersionConflict {
 		t.Fatalf("沒給 port 要回組裝錯誤，得到 %v", err)
 	}
 	f := fakeStores{}
-	if err := (Service{Blocks: f}).checkStores(context.Background(), idfixture.Buyer(1), []int64{idfixture.Store(10)}); err == nil {
+	if err := (Service{Blocks: f}).checkStores(context.Background(), idfixture.Buyer(1), []uuid.UUID{idfixture.Store(10)}); err == nil {
 		t.Fatal("缺 Open 也要失敗")
 	}
 }

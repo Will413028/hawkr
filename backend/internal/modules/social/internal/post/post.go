@@ -31,7 +31,7 @@ import (
 )
 
 type ProductVerifier interface {
-	VerifyProduct(ctx context.Context, productID uuid.UUID, storeID int64) error
+	VerifyProduct(ctx context.Context, productID uuid.UUID, storeID uuid.UUID) error
 }
 
 var (
@@ -56,8 +56,8 @@ type Deps struct {
 
 	Matcher           Matcher
 	Fingerprints      FingerprintReader
-	StoreAccount      func(context.Context, int64) (uuid.UUID, error)
-	StoreIDsByAccount func(context.Context, uuid.UUID) ([]int64, error)
+	StoreAccount      func(context.Context, uuid.UUID) (uuid.UUID, error)
+	StoreIDsByAccount func(context.Context, uuid.UUID) ([]uuid.UUID, error)
 }
 
 type Service struct{ d Deps }
@@ -101,7 +101,7 @@ func requirePublishable(ctx context.Context, body string, hasImage bool) error {
 	return nil
 }
 
-func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, storeID int64) error {
+func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, storeID uuid.UUID) error {
 	if productID == nil {
 		return nil
 	}
@@ -288,7 +288,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 	return out, nil
 }
 
-func (s *Service) lockOwned(ctx context.Context, q *store.Queries, storeID int64, id uuid.UUID) (store.SocialPost, error) {
+func (s *Service) lockOwned(ctx context.Context, q *store.Queries, storeID uuid.UUID, id uuid.UUID) (store.SocialPost, error) {
 	row, err := q.LockPost(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.SocialPost{}, notFound(ctx)

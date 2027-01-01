@@ -106,7 +106,7 @@ func TestGetCaseGivesEveryReportedImageItsViewURI(t *testing.T) {
 	}{
 		"chat and context": {
 			owner: "IM",
-			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, AuthorKind: "STORE", AuthorID: 4, Content: im.EvidenceContent{
+			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, AuthorKind: "STORE", AuthorID: idfixture.Store(4), Content: im.EvidenceContent{
 				Images: []im.EvidenceImage{{SecureAssetID: assets[0]}}, Seq: 2, Context: []im.EvidenceContext{{Seq: 1, Images: []im.EvidenceImage{{SecureAssetID: assets[1]}}, SentAt: time.Now()}},
 			}}}},
 			uris: func(s *adminpb.ReportedContentSnapshot) []string {

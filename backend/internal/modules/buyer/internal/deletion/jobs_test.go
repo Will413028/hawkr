@@ -11,7 +11,7 @@ import (
 )
 
 func TestCleanupPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{Preservation: &preservation.Module{}, Buyers: func(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }}).PeriodicJobs()
+	periodicJobs := New(Deps{Preservation: &preservation.Module{}, Buyers: func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}

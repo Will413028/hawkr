@@ -34,17 +34,17 @@ import (
 )
 
 type ProfileProductCounts interface {
-	ShippingProfileUsage(ctx context.Context, storeID int64) (map[uuid.UUID]int64, error)
+	ShippingProfileUsage(ctx context.Context, storeID uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
 type Module interface {
 	LookupBusinessRegistration(ctx context.Context, taxID string) (model.Registration, bool, error)
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
 	StoreOpening(ctx context.Context, accountID uuid.UUID) (model.StoreOpening, error)
-	Store(ctx context.Context, storeID int64) (model.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (model.Store, error)
 	AccountStores(ctx context.Context, accountID uuid.UUID) ([]model.Store, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput, *delegatedactor.Actor) (model.Store, error)
-	CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (model.Store, error)
+	CompleteOnboarding(ctx context.Context, storeID uuid.UUID, expectedVersion int64) (model.Store, error)
 	CloseCurrent(context.Context, uuid.UUID) (model.Store, error)
 	CancelClosing(context.Context, uuid.UUID) (model.Store, error)
 	SaveKYCDraft(context.Context, model.KYCDraftInput) (model.KYCApplication, error)
@@ -65,25 +65,25 @@ type Sanctions interface {
 }
 
 type Shipping interface {
-	ShippingProfiles(ctx context.Context, storeID int64) ([]modshipping.ShippingProfile, error)
-	ShippingProfile(ctx context.Context, storeID int64, profileID uuid.UUID) (modshipping.ShippingProfile, error)
-	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
+	ShippingProfiles(ctx context.Context, storeID uuid.UUID) ([]modshipping.ShippingProfile, error)
+	ShippingProfile(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID) (modshipping.ShippingProfile, error)
+	ShippingFeeConfigured(ctx context.Context, storeID uuid.UUID) (bool, error)
 	CreateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
 	UpdateShippingProfile(context.Context, modshipping.ShippingProfileInput) (modshipping.ShippingProfile, error)
-	DeleteShippingProfile(ctx context.Context, storeID int64, profileID uuid.UUID, expectedVersion int64) error
-	ShippingOptions(ctx context.Context, storeID int64) ([]modshipping.ShippingOption, error)
+	DeleteShippingProfile(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID, expectedVersion int64) error
+	ShippingOptions(ctx context.Context, storeID uuid.UUID) ([]modshipping.ShippingOption, error)
 	CreateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
 	UpdateShippingOption(context.Context, modshipping.ShippingOptionInput) (modshipping.ShippingOption, error)
-	DeleteShippingOption(ctx context.Context, storeID int64, optionID uuid.UUID, expectedVersion int64) error
+	DeleteShippingOption(ctx context.Context, storeID uuid.UUID, optionID uuid.UUID, expectedVersion int64) error
 }
 
 type Followers interface {
 	Subscribers(context.Context, buyer.SubscribersInput) (buyer.Page, error)
-	BatchDisplay(context.Context, []int64) ([]buyer.Display, error)
+	BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error)
 }
 
 type ClosingOrders interface {
-	CountUnsettledOrders(ctx context.Context, buyerID, storeID int64) (int32, error)
+	CountUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (int32, error)
 }
 
 type App struct {
@@ -192,7 +192,7 @@ func acceptances(in []*pb.AgreementAcceptance) []model.AgreementAcceptance {
 
 func (h *App) toStore(s model.Store) *pb.Store {
 	out := &pb.Store{
-		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), StoreName: s.StoreName,
+		Id: s.StoreID.String(), StoreCode: strconv.FormatInt(s.StoreCode, 10), StoreName: s.StoreName,
 		Description: deref(s.Description), ContactPhone: deref(s.ContactPhone),
 		ContactName: deref(s.ContactName), ContactMobile: deref(s.ContactMobile), SupportEmail: deref(s.SupportEmail),
 		Prize:               deref(s.Prize),
@@ -258,7 +258,7 @@ func (h *App) GetMyStoreOpening(ctx context.Context, _ *connect.Request[pb.GetMy
 func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRequest]) (*connect.Response[pb.GetMyStoreResponse], error) {
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		var out *pb.GetMyStoreResponse
-		err := httpdelegation.Read(ctx, h.runner, c, strconv.FormatInt(c.Session.Target.StoreID, 10), func(ctx context.Context, st model.Store) error {
+		err := httpdelegation.Read(ctx, h.runner, c, c.Session.Target.StoreID.String(), func(ctx context.Context, st model.Store) error {
 			response, err := h.storeResponse(ctx, st)
 			out = response
 			return err
@@ -284,7 +284,7 @@ func (h *App) storeClosing(ctx context.Context, current model.Store) (*pb.StoreC
 	if current.Status != model.Closing && current.Status != model.Closed {
 		return nil, nil
 	}
-	count, err := h.orders.CountUnsettledOrders(ctx, 0, current.StoreID)
+	count, err := h.orders.CountUnsettledOrders(ctx, uuid.Nil(), current.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -409,7 +409,7 @@ func (h *App) delegatedUpdate(ctx context.Context, c httpdelegation.Caller, req 
 		httpdelegation.Write[*pb.UpdateMyStoreResponse]{
 			Procedure: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure, Request: req, New: newUpdateMyStoreResponse,
 			Audit: moddelegation.DelegatedWrite{
-				RequestID: requestID, ResourceID: strconv.FormatInt(in.StoreID, 10), Version: &version,
+				RequestID: requestID, ResourceID: in.StoreID.String(), Version: &version,
 			},
 		},
 		func(ctx context.Context, _ model.Store, actor *delegatedactor.Actor) (*pb.UpdateMyStoreResponse, error) {
@@ -473,7 +473,7 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 	if err != nil {
 		return nil, err
 	}
-	buyerIDs := make([]int64, len(page.Items))
+	buyerIDs := make([]uuid.UUID, len(page.Items))
 	for i, item := range page.Items {
 		buyerIDs[i] = item.ID
 	}
@@ -481,7 +481,7 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 	if err != nil {
 		return nil, err
 	}
-	displayOf := make(map[int64]buyer.Display, len(displays))
+	displayOf := make(map[uuid.UUID]buyer.Display, len(displays))
 	for _, d := range displays {
 		displayOf[d.BuyerID] = d
 	}
@@ -494,7 +494,7 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 		if !ok {
 			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "buyer display data is incomplete")
 		}
-		card := &pb.BuyerCard{Id: rpc.FormatID(item.ID), Deleted: d.Deleted}
+		card := &pb.BuyerCard{Id: item.ID.String(), Deleted: d.Deleted}
 		if !d.Deleted {
 			card.DisplayName = deref(d.DisplayName)
 			if d.Avatar != nil {

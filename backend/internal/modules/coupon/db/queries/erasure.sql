@@ -17,7 +17,7 @@ WHERE buyer_id = sqlc.arg(buyer_id) AND campaign_id = ANY(sqlc.arg(campaign_ids)
 
 -- name: ListErasableBuyersWithTargetAccounts :many
 SELECT DISTINCT buyer_id FROM coupon.coupon_target_accounts
-WHERE buyer_id > sqlc.arg(after_buyer_id)::bigint
+WHERE buyer_id > sqlc.arg(after_buyer_id)::uuid
   AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
 ORDER BY buyer_id
 LIMIT sqlc.arg(max_rows);

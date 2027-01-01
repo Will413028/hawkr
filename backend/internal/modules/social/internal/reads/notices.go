@@ -11,7 +11,7 @@ import (
 
 type PostNoticeRow struct {
 	ID          uuid.UUID `db:"id"`
-	StoreID     int64     `db:"store_id"`
+	StoreID     uuid.UUID `db:"store_id"`
 	PublishedAt time.Time `db:"published_at"`
 }
 

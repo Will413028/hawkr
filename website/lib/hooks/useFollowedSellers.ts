@@ -70,9 +70,7 @@ export function useFollowedSellers(
 const LEGACY_FLAG_PREFIX = "hawkr:seller-follow:";
 let legacyFlagsSwept = false;
 
-export function useIsFollowedSeller(
-	sellerId: string | number,
-): boolean | undefined {
+export function useIsFollowedSeller(sellerId: string): boolean | undefined {
 	const { activeRole } = useAuth();
 	const identity = useQueryIdentity();
 	const id = String(sellerId);
@@ -96,7 +94,7 @@ export function useIsFollowedSeller(
 }
 
 export function useSetFollowedSeller(): (
-	sellerId: string | number,
+	sellerId: string,
 	followed: boolean,
 ) => void {
 	const identity = useQueryIdentity();

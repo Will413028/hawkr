@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai/internal/store"
@@ -30,7 +31,7 @@ func (s *Service) toQuota(ctx context.Context, r store.ImageaiQuota) (model.Admi
 	return model.AdminQuota{StoreID: r.StoreID, WeeklyLimit: r.WeeklyLimit, WeeklyUsage: used, Memo: r.Memo, Custom: true, Version: r.Version, UpdatedAt: r.UpdatedAt}, nil
 }
 
-func (s *Service) GetQuota(ctx context.Context, storeID int64) (model.AdminQuota, error) {
+func (s *Service) GetQuota(ctx context.Context, storeID uuid.UUID) (model.AdminQuota, error) {
 	if err := storeNotFound(ctx, s.d.Stores.Exists(ctx, storeID)); err != nil {
 		return model.AdminQuota{}, err
 	}
@@ -43,7 +44,7 @@ func (s *Service) GetQuota(ctx context.Context, storeID int64) (model.AdminQuota
 		return model.AdminQuota{StoreID: storeID, WeeklyLimit: model.DefaultWeeklyLimit, WeeklyUsage: used}, nil
 	}
 	if err != nil {
-		return model.AdminQuota{}, fmt.Errorf("admin：讀店家 %d 的額度：%w", storeID, err)
+		return model.AdminQuota{}, fmt.Errorf("admin：讀店家 %s 的額度：%w", storeID, err)
 	}
 	return s.toQuota(ctx, row)
 }
@@ -73,11 +74,11 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 				return apperr.DeveloperOnly(apperr.KindAlreadyExists, "the store already has a custom quota").WithReason(apperr.ReasonVersionConflict)
 			}
 			if err != nil {
-				return fmt.Errorf("admin：建立店家 %d 的額度：%w", in.StoreID, err)
+				return fmt.Errorf("admin：建立店家 %s 的額度：%w", in.StoreID, err)
 			}
 			created = true
 		case err != nil:
-			return fmt.Errorf("admin：鎖定店家 %d 的額度：%w", in.StoreID, err)
+			return fmt.Errorf("admin：鎖定店家 %s 的額度：%w", in.StoreID, err)
 		case in.Version == 0:
 			return apperr.DeveloperOnly(apperr.KindAlreadyExists, "the store already has a custom quota").WithReason(apperr.ReasonVersionConflict)
 		default:
@@ -86,7 +87,7 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 				return quotaStale(ctx)
 			}
 			if err != nil {
-				return fmt.Errorf("admin：修改店家 %d 的額度：%w", in.StoreID, err)
+				return fmt.Errorf("admin：修改店家 %s 的額度：%w", in.StoreID, err)
 			}
 		}
 		return s.record(ctx, in.Actor, quotaTarget, fmt.Sprint(in.StoreID), map[string]any{"weekly_limit": row.WeeklyLimit, "created": created, "version": row.Version})
@@ -97,7 +98,7 @@ func (s *Service) UpdateQuota(ctx context.Context, in model.UpdateQuotaInput) (m
 	return s.toQuota(ctx, row)
 }
 
-func (s *Service) DeleteQuota(ctx context.Context, actor model.Actor, storeID int64, version int64) error {
+func (s *Service) DeleteQuota(ctx context.Context, actor model.Actor, storeID uuid.UUID, version int64) error {
 	return s.d.Tx(ctx, func(ctx context.Context) error {
 		q := s.d.Q(ctx)
 		old, err := q.LockQuota(ctx, storeID)
@@ -105,13 +106,13 @@ func (s *Service) DeleteQuota(ctx context.Context, actor model.Actor, storeID in
 			return apperr.ForUser(apperr.KindNotFound, text.AdminQuotaNotFound(loc(ctx)))
 		}
 		if err != nil {
-			return fmt.Errorf("admin：鎖定店家 %d 的額度：%w", storeID, err)
+			return fmt.Errorf("admin：鎖定店家 %s 的額度：%w", storeID, err)
 		}
 		if version != 0 && old.Version != version {
 			return quotaStale(ctx)
 		}
 		if _, err := q.DeleteQuota(ctx, storeID); err != nil {
-			return fmt.Errorf("admin：刪除店家 %d 的額度：%w", storeID, err)
+			return fmt.Errorf("admin：刪除店家 %s 的額度：%w", storeID, err)
 		}
 		return s.record(ctx, actor, quotaTarget, fmt.Sprint(storeID), map[string]any{"weekly_limit": old.WeeklyLimit})
 	})

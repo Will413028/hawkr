@@ -231,7 +231,7 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 		t.Fatalf("linked=%v", out.GetLinkedAccounts())
 	}
 	l := out.GetLinkedAccounts()[0]
-	if l.GetAccountId() != idfixture.Account(5).String() || l.GetStoreId() != "21" || l.GetStoreCode() != "2600000021" || l.GetMatchedIdentity() != modpb.LinkedIdentity_LINKED_IDENTITY_UBN || l.GetLinkedMeasureId() != linked.String() {
+	if l.GetAccountId() != idfixture.Account(5).String() || l.GetStoreId() != idfixture.Store(21).String() || l.GetStoreCode() != "2600000021" || l.GetMatchedIdentity() != modpb.LinkedIdentity_LINKED_IDENTITY_UBN || l.GetLinkedMeasureId() != linked.String() {
 		t.Fatalf("linked=%v", l)
 	}
 	if r := out.GetRevisions(); r[0].GetAuthor().GetAdminId() != idfixture.Admin(7).String() || r[0].GetAuthor().GetActor() == nil ||

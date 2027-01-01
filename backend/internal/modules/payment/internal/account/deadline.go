@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -51,7 +52,7 @@ func (s *Service) ScanDeadlines(ctx context.Context) (int, error) {
 	now := s.d.Now().UTC()
 	until := now.Add(deadlineWindow)
 	published := 0
-	var after int64
+	var after uuid.UUID
 	for {
 		var rows []store.PaymentAccountDeadlinesRow
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {

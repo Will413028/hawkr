@@ -21,7 +21,7 @@ import (
 
 type head struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -46,7 +46,7 @@ type head struct {
 }
 
 type scope struct {
-	storeID        int64
+	storeID        uuid.UUID
 	public         *time.Time
 	admin          bool
 	includeDeleted bool
@@ -79,11 +79,11 @@ type hashtagJSON struct {
 	DisplayName string `json:"display_name"`
 }
 
-func (s *Service) Get(ctx context.Context, storeID int64, productID uuid.UUID) (model.Product, error) {
+func (s *Service) Get(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) (model.Product, error) {
 	return s.load(ctx, s.q(ctx), productID, storeID, nil)
 }
 
-func (s *Service) OwnSku(ctx context.Context, storeID int64, skuID uuid.UUID) (model.SkuState, error) {
+func (s *Service) OwnSku(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID) (model.SkuState, error) {
 	r, err := s.q(ctx).GetOwnSkuState(ctx, store.GetOwnSkuStateParams{ID: skuID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.SkuState{}, model.ErrSkuNotFound
@@ -109,7 +109,7 @@ func (s *Service) GetAdmin(ctx context.Context, productID uuid.UUID) (model.Prod
 	return s.loadScoped(ctx, s.q(ctx), productID, scope{admin: true})
 }
 
-func (s *Service) load(ctx context.Context, q *store.Queries, id uuid.UUID, storeID int64, public *time.Time) (model.Product, error) {
+func (s *Service) load(ctx context.Context, q *store.Queries, id uuid.UUID, storeID uuid.UUID, public *time.Time) (model.Product, error) {
 	return s.loadScoped(ctx, q, id, scope{storeID: storeID, public: public})
 }
 
@@ -197,7 +197,7 @@ func pageSize(size int32) int32 {
 
 type summaryRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -274,7 +274,7 @@ func likePattern(q string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q) + "%"
 }
 
-func (s *Service) ListSeller(ctx context.Context, storeID int64, f model.SellerFilter, after *model.ListCursor, size int32) (model.ProductPage, error) {
+func (s *Service) ListSeller(ctx context.Context, storeID uuid.UUID, f model.SellerFilter, after *model.ListCursor, size int32) (model.ProductPage, error) {
 	if err := checkSellerFilter(f); err != nil {
 		return model.ProductPage{}, err
 	}
@@ -294,7 +294,7 @@ func (s *Service) ListSeller(ctx context.Context, storeID int64, f model.SellerF
 	return finishPage(out, size), nil
 }
 
-func (s *Service) CountSeller(ctx context.Context, storeID int64, f model.SellerFilter) (int32, error) {
+func (s *Service) CountSeller(ctx context.Context, storeID uuid.UUID, f model.SellerFilter) (int32, error) {
 	if err := checkSellerFilter(f); err != nil {
 		return 0, err
 	}
@@ -340,7 +340,7 @@ func (s *Service) ListAdmin(ctx context.Context, f model.AdminFilter, after *mod
 	return finishPage(out, size), total, nil
 }
 
-func (s *Service) AdminStats(ctx context.Context, storeID *int64) (model.AdminProductStats, error) {
+func (s *Service) AdminStats(ctx context.Context, storeID *uuid.UUID) (model.AdminProductStats, error) {
 	rows, err := s.q(ctx).AdminProductStatusCounts(ctx, storeID)
 	if err != nil {
 		return model.AdminProductStats{}, err

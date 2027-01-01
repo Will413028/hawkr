@@ -74,12 +74,12 @@ func mustInt(t *testing.T, s string) int64 {
 func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	rows := seedTable(t, accountSeedSQL(t), "seed_accounts (id, email, seller_store_id)")
 	var got []uuid.UUID
-	roleStore := map[uuid.UUID]int64{}
+	roleStore := map[uuid.UUID]uuid.UUID{}
 	for _, r := range rows {
 		id := mustUUID(t, r[0])
 		got = append(got, id)
 		if r[2] != "NULL" {
-			roleStore[id] = mustInt(t, r[2])
+			roleStore[id] = mustUUID(t, r[2])
 		}
 	}
 	want := slices.Clone(devSeedAccountIDs)
@@ -88,7 +88,7 @@ func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("01-account.sql 的種子帳號 %v 與 devSeedAccountIDs %v 不一致", got, want)
 	}
-	stores := map[uuid.UUID]int64{}
+	stores := map[uuid.UUID]uuid.UUID{}
 	for _, st := range devSeedStores() {
 		stores[st.AccountID] = st.StoreID
 	}
@@ -97,7 +97,7 @@ func TestDevSeedAccountIDsMatchTheAccountSeed(t *testing.T) {
 	}
 	for account, store := range stores {
 		if roleStore[account] != store {
-			t.Errorf("帳號 %s：01 的 seller_store_id = %d，devSeedStores 的 store_id = %d", account, roleStore[account], store)
+			t.Errorf("帳號 %s：01 的 seller_store_id = %s，devSeedStores 的 store_id = %s", account, roleStore[account], store)
 		}
 	}
 }
@@ -108,11 +108,11 @@ func TestEverySeedAccountHasExactlyOneBuyer(t *testing.T) {
 	for _, r := range seedTable(t, sql, "seed_accounts (id, email, seller_store_id)") {
 		unclaimed[mustUUID(t, r[0])] = true
 	}
-	buyers := map[int64]bool{}
+	buyers := map[uuid.UUID]bool{}
 	for _, r := range seedTable(t, sql, "seed_buyers (buyer_id, account_id, display_name, phone, gender, city)") {
-		buyerID, accountID := mustInt(t, r[0]), mustUUID(t, r[1])
+		buyerID, accountID := mustUUID(t, r[0]), mustUUID(t, r[1])
 		if buyers[buyerID] || !unclaimed[accountID] {
-			t.Errorf("買家 %d 重複，或帳號 %s 不在種子帳號內、已經有買家", buyerID, accountID)
+			t.Errorf("買家 %s 重複，或帳號 %s 不在種子帳號內、已經有買家", buyerID, accountID)
 		}
 		buyers[buyerID] = true
 		delete(unclaimed, accountID)
@@ -138,19 +138,24 @@ func TestAccountSeedAddressesMatchTheBuyerModule(t *testing.T) {
 	if len(n) != 2 || n[1] != strconv.Itoa(buyer.MaxAddresses) {
 		t.Errorf("01-account.sql 的 max_addresses %v 與買家模組的 MaxAddresses %d 不一致", n, buyer.MaxAddresses)
 	}
-	buyers := map[int64]bool{}
+	buyers := map[uuid.UUID]bool{}
 	for _, r := range seedTable(t, sql, "seed_buyers (buyer_id, account_id, display_name, phone, gender, city)") {
-		buyers[mustInt(t, r[0])] = true
+		buyers[mustUUID(t, r[0])] = true
 	}
-	defaults := map[int64]int{}
+	defaults := map[uuid.UUID]int{}
 	for _, r := range seedTable(t, sql, "seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default)") {
 		serial, ok := strings.CutPrefix(r[0], "019a0000-0000-7000-8000-")
 		if _, err := uuid.Parse(r[0]); err != nil || !ok {
 			t.Errorf("種子地址 %s 不是固定前綴的 UUIDv7", r[0])
 		}
-		id, buyer := mustInt(t, strings.TrimLeft(serial, "0")), mustInt(t, r[1])
-		if !buyers[buyer] || id/100 != buyer {
-			t.Errorf("種子地址 %d 的買家 %d 不在種子買家內或不符 address_id = buyer_id * 100 + 序號", id, buyer)
+		buyer := mustUUID(t, r[1])
+		buyerSerial, fixed := strings.CutPrefix(buyer.String(), "019a0000-0000-7000-8000-")
+		if !fixed {
+			t.Errorf("種子買家 %s 不是固定前綴的 UUIDv7", buyer)
+		}
+		id, buyerNumber := mustInt(t, strings.TrimLeft(serial, "0")), mustInt(t, strings.TrimLeft(buyerSerial, "0"))
+		if !buyers[buyer] || id/100 != buyerNumber {
+			t.Errorf("種子地址 %d 的買家 %s 不在種子買家內或不符 address_id = buyer_id * 100 + 序號", id, buyer)
 		}
 		if suffix := id % 100; suffix < 1 || suffix > 99 {
 			t.Errorf("種子地址 %d 的序號 %d 不在 1..99", id, suffix)
@@ -165,7 +170,7 @@ func TestAccountSeedAddressesMatchTheBuyerModule(t *testing.T) {
 	}
 	for buyer, n := range defaults {
 		if n > 1 {
-			t.Errorf("種子買家 %d 有 %d 個預設地址，每個買家最多一個", buyer, n)
+			t.Errorf("種子買家 %s 有 %d 個預設地址，每個買家最多一個", buyer, n)
 		}
 	}
 }

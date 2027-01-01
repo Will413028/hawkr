@@ -16,31 +16,31 @@ import (
 const hideTimeout = 5 * time.Minute
 
 type HideBuyerArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (HideBuyerArgs) Kind() string { return "procurement.hide_buyer" }
 
 func (HideBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueueHide(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
-		return fmt.Errorf("retention：停用的買家 %d 不合法", buyerID)
+func (s *Service) EnqueueHide(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
+		return fmt.Errorf("retention：停用的買家 %s 不合法", buyerID)
 	}
 	opts := HideBuyerArgs{}.InsertOpts()
 	return s.jobs.Enqueue(ctx, HideBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Hide(ctx context.Context, buyerID int64) error {
-	accounts, err := s.parties.Buyers(ctx, []int64{buyerID})
+func (s *Service) Hide(ctx context.Context, buyerID uuid.UUID) error {
+	accounts, err := s.parties.Buyers(ctx, []uuid.UUID{buyerID})
 	if err != nil {
-		return fmt.Errorf("retention：讀取買家 %d 的帳號：%w", buyerID, err)
+		return fmt.Errorf("retention：讀取買家 %s 的帳號：%w", buyerID, err)
 	}
 	return s.db.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.db.Conn(ctx))
 		images, err := q.LockBuyerPublicReferenceImages(ctx, &buyerID)
 		if err != nil {
-			return fmt.Errorf("retention：鎖買家 %d 的參考圖：%w", buyerID, err)
+			return fmt.Errorf("retention：鎖買家 %s 的參考圖：%w", buyerID, err)
 		}
 		published := make([]media.Published, len(images))
 		for i, image := range images {

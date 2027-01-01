@@ -3,7 +3,7 @@ INSERT INTO media.staged_uploads (
     id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5,
     state, tmp_key, expires_at, created_at, updated_at)
 VALUES (
-    sqlc.arg(id), sqlc.arg(token_hash), sqlc.narg(uploader_account_id), sqlc.narg(uploader_admin_id), sqlc.narg(delegated_store_id)::bigint, sqlc.arg(visibility),
+    sqlc.arg(id), sqlc.arg(token_hash), sqlc.narg(uploader_account_id), sqlc.narg(uploader_admin_id), sqlc.narg(delegated_store_id)::uuid, sqlc.arg(visibility),
     sqlc.arg(declared_size), sqlc.arg(declared_content_type)::text, sqlc.arg(declared_md5),
     'PENDING', sqlc.arg(tmp_key), sqlc.arg(expires_at), sqlc.arg(now), sqlc.arg(now));
 
@@ -12,7 +12,7 @@ INSERT INTO media.staged_uploads (
     id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size,
     state, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
 VALUES (
-    sqlc.arg(id), sqlc.arg(token_hash), sqlc.narg(uploader_account_id), sqlc.narg(uploader_admin_id), sqlc.narg(delegated_store_id)::bigint, 'SECURE', sqlc.arg(declared_size),
+    sqlc.arg(id), sqlc.arg(token_hash), sqlc.narg(uploader_account_id), sqlc.narg(uploader_admin_id), sqlc.narg(delegated_store_id)::uuid, 'SECURE', sqlc.arg(declared_size),
     'UPLOADING', sqlc.arg(planned_asset_id)::uuid, sqlc.arg(chunk_count)::integer, 0, sqlc.arg(kek_id)::text, sqlc.arg(wrapped_dek),
     sqlc.arg(expires_at), sqlc.arg(now), sqlc.arg(now));
 
@@ -148,7 +148,7 @@ INSERT INTO media.staged_uploads (
     id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type,
     state, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
 VALUES (
-    sqlc.arg(id), sqlc.arg(token_hash), sqlc.narg(uploader_account_id), sqlc.narg(uploader_admin_id), sqlc.narg(delegated_store_id)::bigint, 'SECURE',
+    sqlc.arg(id), sqlc.arg(token_hash), sqlc.narg(uploader_account_id), sqlc.narg(uploader_admin_id), sqlc.narg(delegated_store_id)::uuid, 'SECURE',
     sqlc.arg(declared_size), sqlc.arg(declared_content_type)::text, 'CONFIRMED', sqlc.arg(final_key), sqlc.arg(asset_id)::uuid, sqlc.arg(asset_id)::uuid,
     sqlc.arg(chunk_count)::integer, sqlc.arg(chunk_count)::integer, sqlc.arg(kek_id)::text, sqlc.arg(wrapped_dek), sqlc.arg(expires_at), sqlc.arg(now), sqlc.arg(now));
 

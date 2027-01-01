@@ -27,15 +27,15 @@ type Quota struct {
 }
 
 type QuotaSource interface {
-	TurnQuota(ctx context.Context, buyerID int64) (Quota, error)
+	TurnQuota(ctx context.Context, buyerID uuid.UUID) (Quota, error)
 }
 
 type Buyers interface {
-	RequireNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
 }
 
 type SubmitInput struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	RequestID       *uuid.UUID
 	Message         string
 	ClientRequestID uuid.UUID
@@ -132,7 +132,7 @@ func (s Submitter) resolve(ctx context.Context, q *store.Queries, in SubmitInput
 	return *in.RequestID, conv.ID, false, nil
 }
 
-func (s Submitter) create(ctx context.Context, q *store.Queries, buyerID int64) (uuid.UUID, uuid.UUID, error) {
+func (s Submitter) create(ctx context.Context, q *store.Queries, buyerID uuid.UUID) (uuid.UUID, uuid.UUID, error) {
 	now := s.Submitter.Ledger.Now()
 	requestID, conversationID := uuid.NewV7(), uuid.NewV7()
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: requestID, BuyerID: &buyerID, Now: now}); err != nil {

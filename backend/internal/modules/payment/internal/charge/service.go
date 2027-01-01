@@ -8,8 +8,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jackc/pgx/v5"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
@@ -112,7 +113,7 @@ func (s *Service) requireProvider(ctx context.Context) error {
 
 var errInTransaction = errors.New("charge: 會呼叫 provider 的方法不能在 transaction 內呼叫")
 
-func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orders []Order) (model.Payment, error) {
+func (s *Service) CreatePayment(ctx context.Context, buyerID uuid.UUID, orders []Order) (model.Payment, error) {
 	if err := s.requireProvider(ctx); err != nil {
 		return model.Payment{}, err
 	}
@@ -152,7 +153,7 @@ const MaxPaymentOrders = model.MaxCreatePaymentRequestOrderNos
 
 var errOrderTaken = errors.New("charge: 訂單已屬於另一筆付款")
 
-func (s *Service) ensureRow(ctx context.Context, buyerID int64, orders []Order) (store.PaymentPayment, error) {
+func (s *Service) ensureRow(ctx context.Context, buyerID uuid.UUID, orders []Order) (store.PaymentPayment, error) {
 	for attempt := 0; ; attempt++ {
 		row, err := s.ensureRowOnce(ctx, buyerID, orders)
 		if errors.Is(err, errOrderTaken) && attempt == 0 {
@@ -162,7 +163,7 @@ func (s *Service) ensureRow(ctx context.Context, buyerID int64, orders []Order) 
 	}
 }
 
-func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Order) (store.PaymentPayment, error) {
+func (s *Service) ensureRowOnce(ctx context.Context, buyerID uuid.UUID, orders []Order) (store.PaymentPayment, error) {
 	l := uitext.LocaleFrom(ctx)
 	var row store.PaymentPayment
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -360,7 +361,7 @@ func amountTooSmallRefusal(row store.PaymentPayment) error {
 	return nil
 }
 
-func (s *Service) GetPayment(ctx context.Context, buyerID int64, orderNo string) (model.Payment, error) {
+func (s *Service) GetPayment(ctx context.Context, buyerID uuid.UUID, orderNo string) (model.Payment, error) {
 	if err := s.requireProvider(ctx); err != nil {
 		return model.Payment{}, err
 	}

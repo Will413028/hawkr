@@ -4,11 +4,12 @@ package devseed_test
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/devseed"
@@ -27,9 +28,9 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: "moderation", Dir: moderation.Migrations()}))
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
-	var seedStore, otherStore int64
-	for i, dst := range []*int64{&seedStore, &otherStore} {
-		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
+	var seedStore, otherStore uuid.UUID
+	for i, dst := range []*uuid.UUID{&seedStore, &otherStore} {
+		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
 			i+1, idfixture.Account(int64(100+i)), now).Scan(dst); err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +57,7 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 		t.Fatal("刪掉中間的位置必須被資料庫擋下")
 	}
 
-	if err := devseed.New(d).Clear(ctx, []int64{seedStore}); err != nil {
+	if err := devseed.New(d).Clear(ctx, []uuid.UUID{seedStore}); err != nil {
 		t.Fatal(err)
 	}
 	var remaining []string
@@ -89,9 +90,9 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: "moderation", Dir: moderation.Migrations()}))
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
-	var seedStore, otherStore int64
-	for i, dst := range []*int64{&seedStore, &otherStore} {
-		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
+	var seedStore, otherStore uuid.UUID
+	for i, dst := range []*uuid.UUID{&seedStore, &otherStore} {
+		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
 			i+1, idfixture.Account(int64(100+i)), now).Scan(dst); err != nil {
 			t.Fatal(err)
 		}
@@ -102,12 +103,12 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 			t.Fatal(err)
 		}
 	}
-	var oldStore int64
+	var oldStore uuid.UUID
 	closeTx, err := d.Pool().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := closeTx.QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, status, current_closed_at, created_at, updated_at) VALUES (3, '00000000-0000-7000-800a-000000000064', '舊店', 'TWD', 'CLOSED', $1, $1, $1) RETURNING store_id`,
+	if err := closeTx.QueryRow(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, status, current_closed_at, created_at, updated_at) VALUES (uuidv7(), 3, '00000000-0000-7000-800a-000000000064', '舊店', 'TWD', 'CLOSED', $1, $1, $1) RETURNING store_id`,
 		now).Scan(&oldStore); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	}
 	for _, stmt := range []string{
 		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, starts_at, current_revision, created_by_admin_id, created_at, updated_at, source_authority_order_id)
-		 VALUES ('` + measureUID + `', '00000000-0000-7000-800a-000000000064', ` + itoa(oldStore) + `, 'SUSPENSION', 'RISK', 'FRAUD', '2026-10-20T00:00:00Z', 's', '2026-10-01T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z', '` + measureID + `')`,
+		 VALUES ('` + measureUID + `', '00000000-0000-7000-800a-000000000064', '` + oldStore.String() + `', 'SUSPENSION', 'RISK', 'FRAUD', '2026-10-20T00:00:00Z', 's', '2026-10-01T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z', '` + measureID + `')`,
 		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ('` + measureUID + `', 1, 's', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z')`,
 	} {
 		if _, err := tx.Exec(ctx, stmt); err != nil {
@@ -163,10 +164,10 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	}
 	for _, stmt := range []string{
 		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, starts_at, ends_at, current_revision, created_by_admin_id, created_at, updated_at)
-		 VALUES ('00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-800a-000000000064', ` + itoa(oldStore) + `, 'SUSPENSION', 'VIOLATION', '` + violation + `', 's', '2026-10-01T04:00:00Z', '2026-10-08T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
+		 VALUES ('00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-800a-000000000064', '` + oldStore.String() + `', 'SUSPENSION', 'VIOLATION', '` + violation + `', 's', '2026-10-01T04:00:00Z', '2026-10-08T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ('00000000-0000-7000-8000-0000000000a2', 1, 's', '2026-10-08T04:00:00Z', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.violations (id, store_id, account_id, category, severity, origin_measure_id, created_by_admin_id, created_at, updated_at)
-		 VALUES ('` + violation + `', ` + itoa(oldStore) + `, '00000000-0000-7000-800a-000000000064', 'FRAUD', 'LOW', '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
+		 VALUES ('` + violation + `', '` + oldStore.String() + `', '00000000-0000-7000-800a-000000000064', 'FRAUD', 'LOW', '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.measure_findings (measure_id, violation_id) VALUES ('00000000-0000-7000-8000-0000000000a2', '` + violation + `')`,
 		`INSERT INTO moderation.finding_authority_orders (violation_id, order_id) VALUES ('` + violation + `', '` + findingID + `')`,
 	} {
@@ -178,7 +179,7 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 		t.Fatal(err)
 	}
 
-	mixed, err := devseed.New(d).MixedAuthorityOrders(ctx, []int64{seedStore})
+	mixed, err := devseed.New(d).MixedAuthorityOrders(ctx, []uuid.UUID{seedStore})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,5 +202,3 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 		t.Fatalf("檢查混合來函不寫任何資料：orders=%d targets=%d", orders, targets)
 	}
 }
-
-func itoa(n int64) string { return strconv.FormatInt(n, 10) }

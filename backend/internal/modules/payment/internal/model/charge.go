@@ -58,7 +58,7 @@ func MovementStatusValues() []MovementStatus {
 type Movement struct {
 	ID               uuid.UUID
 	PaymentOrderID   uuid.UUID
-	StoreID          int64
+	StoreID          uuid.UUID
 	Kind             MovementKind
 	TargetMovementID *uuid.UUID
 	Amount           int64
@@ -125,7 +125,7 @@ func RefundStatusValues() []RefundStatus {
 type PaymentOrder struct {
 	ID       uuid.UUID
 	OrderNo  string
-	StoreID  int64
+	StoreID  uuid.UUID
 	Amount   int64
 	Currency string
 
@@ -134,7 +134,7 @@ type PaymentOrder struct {
 
 type Payment struct {
 	ID        uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	Amount    int64
 	Currency  string
 	Provider  string
@@ -156,7 +156,7 @@ type OrderPayment struct {
 type PaymentChanged struct {
 	OccurredAt time.Time
 	PaymentID  uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 
 	Amount   int64
 	Orders   []PaymentOrder
@@ -229,8 +229,8 @@ type RefundWaiverVoided struct {
 	RefundID   uuid.UUID
 	PaymentID  uuid.UUID
 	OrderNo    string
-	StoreID    int64
-	BuyerID    int64
+	StoreID    uuid.UUID
+	BuyerID    uuid.UUID
 	Amount     int64
 	RequestKey string
 }
@@ -262,8 +262,8 @@ type RefundChanged struct {
 	RefundID      uuid.UUID
 	PaymentID     uuid.UUID
 	OrderNo       string
-	StoreID       int64
-	BuyerID       int64
+	StoreID       uuid.UUID
+	BuyerID       uuid.UUID
 	Amount        int64
 	Currency      string
 	Auto          bool
@@ -276,7 +276,7 @@ type RefundChanged struct {
 type TransferSucceeded struct {
 	OccurredAt time.Time
 	TransferID uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	OrderNo    string
 	Amount     int64
 	Currency   string
@@ -287,8 +287,8 @@ type AutoRefundCompleted struct {
 	RefundID   uuid.UUID
 	PaymentID  uuid.UUID
 	OrderNo    string
-	StoreID    int64
-	BuyerID    int64
+	StoreID    uuid.UUID
+	BuyerID    uuid.UUID
 	Amount     int64
 }
 

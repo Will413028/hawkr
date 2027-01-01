@@ -1,8 +1,9 @@
 package model
 
-import "uuid"
-
-import "time"
+import (
+	"time"
+	"uuid"
+)
 
 type Requester string
 
@@ -29,5 +30,5 @@ type StoreDeletionPending struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	AccountID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 }

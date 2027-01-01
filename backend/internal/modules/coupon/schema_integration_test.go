@@ -73,7 +73,7 @@ func TestSchemaChecksAndUniqueKeys(t *testing.T) {
 	}
 	wantConstraint(t, f.exec(insertVoucher, "00000000-0000-7000-8000-000000000203", c2.ID, buyer2, "LOCKED", "OX", f.now()), "vouchers_lock_key_key")
 	const insertVoucherOrder = `INSERT INTO coupon.voucher_orders (lock_key, voucher_id, order_no, store_id, discount_amount, status)
-		VALUES ($1, $2, $3, 501, 10, $4)`
+		VALUES ($1, $2, $3, '00000000-0000-7000-800c-0000000001f5', 10, $4)`
 	if err := f.exec(insertVoucherOrder, "OX", "00000000-0000-7000-8000-000000000202", "ORD-X", "LOCKED"); err != nil {
 		t.Fatal(err)
 	}

@@ -81,7 +81,7 @@ SET status = 'VOIDED',
     closed_by_system_cause = 'STORE_CLOSED',
     version = version + 1,
     updated_at = sqlc.arg(now)
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[])
   AND status = 'OPEN'
 RETURNING *;
 

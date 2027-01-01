@@ -66,17 +66,17 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type noClosingOrders struct{}
 
-func (noClosingOrders) CountUnsettledOrders(context.Context, int64, int64) (int32, error) {
+func (noClosingOrders) CountUnsettledOrders(context.Context, uuid.UUID, uuid.UUID) (int32, error) {
 	return 0, nil
 }
 
 type noDashboardOrders struct{}
 
-func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (noDashboardOrders) SalesStats(context.Context, uuid.UUID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	return nil, errors.New("not used")
 }
 
-func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderStatusCounts, error) {
+func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
@@ -328,7 +328,7 @@ func (f *fixture) isSeller(t *testing.T) bool {
 	return slices.Contains(a.Roles, identity.RoleSeller)
 }
 
-func (f *fixture) storeID(t *testing.T) int64 {
+func (f *fixture) storeID(t *testing.T) uuid.UUID {
 	t.Helper()
 	s, err := f.module.CurrentStore(context.Background(), f.accountID)
 	if err != nil {

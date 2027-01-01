@@ -5,21 +5,22 @@ import (
 	"errors"
 	"log/slog"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
 type stubBuyers struct{}
 
-func (stubBuyers) RequireNotClosed(context.Context, int64) error { return nil }
+func (stubBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return nil }
 
 type stubOrders struct{}
 
-func (stubOrders) MyOrders(context.Context, int64, BuyerOrderQuery) (BuyerOrderList, error) {
+func (stubOrders) MyOrders(context.Context, uuid.UUID, BuyerOrderQuery) (BuyerOrderList, error) {
 	return BuyerOrderList{}, errors.New("stub")
 }
 
-func (stubOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error) {
+func (stubOrders) OrderDetail(context.Context, uuid.UUID, string) (BuyerOrder, error) {
 	return BuyerOrder{}, errors.New("stub")
 }
 

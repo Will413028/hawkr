@@ -87,7 +87,7 @@ func (h *Admin) SearchOrders(ctx context.Context, req *connect.Request[adminpb.S
 			return nil, err
 		}
 	}
-	scope := rpc.FilterScope(adminconnect.OrderingAdminServiceSearchOrdersProcedure, orderNo, rpc.FormatID(buyerID), rpc.FormatID(storeID), statusKey(statuses))
+	scope := rpc.FilterScope(adminconnect.OrderingAdminServiceSearchOrdersProcedure, orderNo, buyerID.String(), storeID.String(), statusKey(statuses))
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

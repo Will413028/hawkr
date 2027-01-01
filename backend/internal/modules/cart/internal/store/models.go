@@ -11,43 +11,43 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type CartCart struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
 type CartCartLine struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	SkuID     uuid.UUID
 	Quantity  int32
 	CreatedAt time.Time
 }
 
 type CartCartShippingSelection struct {
-	BuyerID   int64
-	StoreID   int64
+	BuyerID   uuid.UUID
+	StoreID   uuid.UUID
 	OptionID  *uuid.UUID
 	UpdatedAt time.Time
 }

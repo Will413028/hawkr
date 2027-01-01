@@ -63,7 +63,7 @@ func parentUnreadable(ctx context.Context) error {
 
 func authorOf(c store.SocialComment) model.Actor { return model.ActorFrom(c.ActorKind, c.ActorID) }
 
-func visibleComment(c store.SocialComment, postStore int64) model.Comment {
+func visibleComment(c store.SocialComment, postStore uuid.UUID) model.Comment {
 	return model.Comment{
 		ID: c.ID, PostID: c.PostID, ParentID: c.ParentID, ReplyToID: c.ReplyToID, State: model.CommentVisible,
 		Actor: authorOf(c), Body: model.BodyText(c.Body), CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
@@ -87,7 +87,7 @@ func (s *Service) withStats(ctx context.Context, q *store.Queries, c model.Calle
 	return out, nil
 }
 
-func (s *Service) currentOf(ctx context.Context, q *store.Queries, c model.Caller, row store.SocialComment, postStore int64) (model.Comment, error) {
+func (s *Service) currentOf(ctx context.Context, q *store.Queries, c model.Caller, row store.SocialComment, postStore uuid.UUID) (model.Comment, error) {
 	st, err := reads.One[reads.StateRow](ctx, s.d.DB.Conn(ctx), reads.CommentState(row.ID))
 	if err != nil {
 		return model.Comment{}, fmt.Errorf("social：讀取留言的狀態 %s：%w", row.ID, err)
@@ -111,7 +111,7 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 	var created store.SocialComment
 	var replayed model.Comment
 	var isReplay bool
-	var postStore int64
+	var postStore uuid.UUID
 	var replyTo *store.SocialComment
 	var a model.Actor
 	var hash []byte
@@ -253,7 +253,7 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		row, postStore, err := s.rows().EditableComment(ctx, c, id, now, fetch.Refusal{
 			NotFound: commentNotFound(ctx),
 			Denied:   apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx))),
-		}, func(author model.Actor, postStore int64) error {
+		}, func(author model.Actor, postStore uuid.UUID) error {
 			return s.d.Actors.ForAuthor(ctx, c, author, postStore, seller.CapMarketing)
 		})
 		if err != nil {
@@ -340,7 +340,7 @@ func toComment(r reads.CommentRow) model.Comment {
 }
 
 type scope struct {
-	ownerStore int64
+	ownerStore uuid.UUID
 	post       store.GetPostRow
 	readable   bool
 }
@@ -371,7 +371,7 @@ func (s *Service) scope(ctx context.Context, c model.Caller, postID uuid.UUID) (
 	return scope{post: post, readable: true}, nil
 }
 
-func (s *Service) finish(ctx context.Context, c model.Caller, storeID int64, rows []reads.CommentRow, size int32, readable func(postID uuid.UUID) bool) (model.CommentPage, error) {
+func (s *Service) finish(ctx context.Context, c model.Caller, storeID uuid.UUID, rows []reads.CommentRow, size int32, readable func(postID uuid.UUID) bool) (model.CommentPage, error) {
 	more := len(rows) > int(size)
 	if more {
 		rows = rows[:size]
@@ -417,7 +417,7 @@ func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, postID uuid.
 	at, id := after.Key()
 	pg := reads.CommentPage{AfterCreated: at, AfterID: id, Limit: int64(size) + 1}
 	var st reads.Stmt
-	if sc.ownerStore > 0 {
+	if sc.ownerStore != uuid.Nil() {
 		st = reads.ListOwnerTopLevelComments(postID, sc.ownerStore, pg)
 	} else {
 		st = reads.ListTopLevelComments(postID, s.d.Now().UTC(), actor.ViewerFor(c, sc.post.SocialPost.StoreID), pg)
@@ -506,7 +506,7 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, postID, paren
 	at, id := after.Key()
 	pg := reads.CommentPage{AfterCreated: at, AfterID: id, Limit: int64(size) + 1}
 	var st reads.Stmt
-	if sc.ownerStore > 0 {
+	if sc.ownerStore != uuid.Nil() {
 		st = reads.ListOwnerReplies(parentID, sc.ownerStore, pg)
 	} else {
 		st = reads.ListReplies(parentID, s.d.Now().UTC(), actor.ViewerFor(c, sc.post.SocialPost.StoreID), pg)

@@ -22,7 +22,7 @@ import (
 
 type Reader struct{ DB *db.DB }
 
-func (g Reader) Get(ctx context.Context, buyerID int64, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
+func (g Reader) Get(ctx context.Context, buyerID uuid.UUID, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
 	var out model.CandidateSearch
 	err := g.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -32,7 +32,7 @@ func (g Reader) Get(ctx context.Context, buyerID int64, requestID, runID uuid.UU
 	return out, err
 }
 
-func (g Reader) read(ctx context.Context, buyerID int64, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
+func (g Reader) read(ctx context.Context, buyerID uuid.UUID, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
 	q := store.New(g.DB.Conn(ctx))
 	if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
 		return model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))

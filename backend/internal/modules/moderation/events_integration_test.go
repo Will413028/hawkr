@@ -52,7 +52,7 @@ func TestSubmitPublishesReportReceivedForEachSubmissionButNotForResends(t *testi
 		t.Fatalf("events=%d", len(got))
 	}
 	e := got[0]
-	if e.ReportID != first.Report.ID || e.CaseID != first.Case.ID || e.Target != commentTarget(w.comment) || e.ReporterBuyerID != reporter || e.ReporterStoreID != idfixture.Store(0) ||
+	if e.ReportID != first.Report.ID || e.CaseID != first.Case.ID || e.Target != commentTarget(w.comment) || e.ReporterBuyerID != reporter || e.ReporterStoreID != uuid.Nil() ||
 		e.Category != policy.Harassment || e.EventID == uuid.Nil() || e.OccurredAt.IsZero() {
 		t.Fatalf("event=%+v report=%+v", e, first.Report)
 	}
@@ -167,7 +167,7 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	ctx := context.Background()
-	want := map[int64]uuid.UUID{}
+	want := map[uuid.UUID]uuid.UUID{}
 	var c Case
 	for range 5 {
 		reporter, _ := f.newBuyer(t)
@@ -175,30 +175,30 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 		want[reporter], c = res.Report.ID, res.Case
 		f.advance(1)
 	}
-	var got []int64
-	var after int64
+	var got []uuid.UUID
+	var after uuid.UUID
 	pages := 0
 	for {
 		page := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideBuyer, after, 2))
 		pages++
 		for _, r := range page.Items {
-			if r.StoreID != idfixture.Store(0) || want[r.BuyerID] != r.ReportID || r.BuyerID <= after {
-				t.Fatalf("reporter=%+v after=%d", r, after)
+			if r.StoreID != uuid.Nil() || want[r.BuyerID] != r.ReportID || r.BuyerID.Compare(after) <= 0 {
+				t.Fatalf("reporter=%+v after=%s", r, after)
 			}
 			got = append(got, r.BuyerID)
 		}
-		if page.Next == 0 {
+		if page.Next == uuid.Nil() {
 			break
 		}
 		after = page.Next
 	}
-	if pages != 3 || len(got) != len(want) || !slices.IsSorted(got) {
+	if pages != 3 || len(got) != len(want) || !slices.IsSortedFunc(got, uuid.UUID.Compare) {
 		t.Fatalf("pages=%d got=%v want=%v", pages, got, want)
 	}
-	if stores := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideStore, 0, 10)); len(stores.Items) != 0 || stores.Next != 0 {
+	if stores := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideStore, uuid.Nil(), 10)); len(stores.Items) != 0 || stores.Next != uuid.Nil() {
 		t.Fatalf("這個案件沒有店家檢舉人：%+v", stores)
 	}
-	if empty := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, uuid.NewV4(), ReporterSideBuyer, 0, 10)); len(empty.Items) != 0 || empty.Next != 0 {
+	if empty := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, uuid.NewV4(), ReporterSideBuyer, uuid.Nil(), 10)); len(empty.Items) != 0 || empty.Next != uuid.Nil() {
 		t.Fatalf("不存在的案件回空頁：%+v", empty)
 	}
 }

@@ -24,7 +24,7 @@ func (f *fixture) blockBuyer(t *testing.T, blocker, target buyerP) {
 	}
 }
 
-func (f *fixture) blockStore(t *testing.T, blocker buyerP, storeID int64) {
+func (f *fixture) blockStore(t *testing.T, blocker buyerP, storeID uuid.UUID) {
 	t.Helper()
 	changed, err := f.buyers.BlockStore(context.Background(), blocker.BuyerID, storeID)
 	if err != nil || !changed {
@@ -32,14 +32,14 @@ func (f *fixture) blockStore(t *testing.T, blocker buyerP, storeID int64) {
 	}
 }
 
-func (f *fixture) unblockStore(t *testing.T, blocker buyerP, storeID int64) {
+func (f *fixture) unblockStore(t *testing.T, blocker buyerP, storeID uuid.UUID) {
 	t.Helper()
 	if _, err := f.buyers.UnblockStore(context.Background(), blocker.BuyerID, storeID); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (f *fixture) storeBlocksBuyer(t *testing.T, storeID int64, b buyerP) {
+func (f *fixture) storeBlocksBuyer(t *testing.T, storeID uuid.UUID, b buyerP) {
 	t.Helper()
 	if err := sellerfixture.BlockBuyer(context.Background(), f.db, storeID, b.BuyerID, f.clock()); err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func (f *fixture) replies(t *testing.T, c social.Caller, parent social.Comment) 
 	return mustV[social.CommentPage](t)(f.module.ListReplies(context.Background(), c, parent.PostID, parent.ID, nil, 50))
 }
 
-func (f *fixture) forumTop(t *testing.T, c social.Caller, storeID int64) social.ForumPage {
+func (f *fixture) forumTop(t *testing.T, c social.Caller, storeID uuid.UUID) social.ForumPage {
 	t.Helper()
 	return mustV[social.ForumPage](t)(f.module.ListForumEntries(context.Background(), c, storeID, nil, 50))
 }

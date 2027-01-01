@@ -63,7 +63,7 @@ func isShippingFeeNotConfigured(err error) bool {
 	return errors.As(err, &ae) && ae.Kind() == apperr.KindFailedPrecondition && ae.Reason == apperr.ReasonShippingFeeNotConfigured
 }
 
-func (f *productFixture) setNoFee(storeID int64, missing bool) {
+func (f *productFixture) setNoFee(storeID uuid.UUID, missing bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.noFee[storeID] = missing

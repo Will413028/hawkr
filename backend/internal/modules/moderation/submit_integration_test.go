@@ -19,10 +19,10 @@ import (
 )
 
 type world struct {
-	storeID       int64
+	storeID       uuid.UUID
 	storeAccount  uuid.UUID
 	post          social.Post
-	author        int64
+	author        uuid.UUID
 	authorAccount uuid.UUID
 	comment       social.Comment
 }
@@ -37,7 +37,7 @@ func (f *fixture) world(t *testing.T) world {
 	return w
 }
 
-func (f *fixture) submit(t *testing.T, reporter int64, target Target, category policy.Category) SubmitResult {
+func (f *fixture) submit(t *testing.T, reporter uuid.UUID, target Target, category policy.Category) SubmitResult {
 	t.Helper()
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category}))
 }
@@ -241,7 +241,7 @@ func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	other, _ := f.newBuyer(t)
-	submit := func(reporter int64, tg Target, c policy.Category) error {
+	submit := func(reporter uuid.UUID, tg Target, c policy.Category) error {
 		_, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: tg, Category: c})
 		return err
 	}
@@ -277,7 +277,7 @@ func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 	}
 }
 
-func (f *fixture) storeOwnerBuyer(t *testing.T, w world) int64 {
+func (f *fixture) storeOwnerBuyer(t *testing.T, w world) uuid.UUID {
 	t.Helper()
 	p, err := f.buyer.Profile(context.Background(), w.storeAccount)
 	if err != nil {
@@ -291,7 +291,7 @@ func TestConcurrentReportsOfOneTargetShareExactlyOneOpenCase(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	const n = 25
-	reporters := make([]int64, n)
+	reporters := make([]uuid.UUID, n)
 	for i := range reporters {
 		reporters[i], _ = f.newBuyer(t)
 	}

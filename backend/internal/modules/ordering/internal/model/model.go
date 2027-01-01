@@ -33,16 +33,16 @@ const (
 	MaxBuyerNoteRunes      = 500
 )
 
-type SellerOrdersChanged struct{ StoreID int64 }
+type SellerOrdersChanged struct{ StoreID uuid.UUID }
 
 const SellerOrdersChangedSubscriber = "notification.seller_workspace"
 
-func PublishSellerOrdersChanged(ctx context.Context, bus *events.Bus, storeID int64) error {
+func PublishSellerOrdersChanged(ctx context.Context, bus *events.Bus, storeID uuid.UUID) error {
 	return events.PublishRequired(ctx, bus, SellerOrdersChanged{StoreID: storeID}, SellerOrdersChangedSubscriber)
 }
 
 type Owner struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -54,12 +54,12 @@ type CheckoutItemInput struct {
 }
 
 type PreviewStoreSelection struct {
-	StoreID              int64
+	StoreID              uuid.UUID
 	ShippingOptionHandle string
 }
 
 type ConfirmStoreSelection struct {
-	StoreID                  int64
+	StoreID                  uuid.UUID
 	ShippingOptionHandle     string
 	ExpectedShippingFee      int64
 	ExpectedShippingCurrency string
@@ -95,7 +95,7 @@ type CheckoutShippingOption struct {
 }
 
 type CheckoutStorePreview struct {
-	StoreID                      int64
+	StoreID                      uuid.UUID
 	Currency                     string
 	Items                        []CheckoutItemPreview
 	ItemsSubtotal                int64
@@ -130,7 +130,7 @@ type ConfirmCheckoutInput struct {
 type CreatedOrder struct {
 	OrderID        uuid.UUID
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	Status         Status
 	Currency       string
 	ItemsSubtotal  int64
@@ -167,8 +167,8 @@ func (r ShippingRecipient) AddressLines() (string, *string) {
 
 type AcceptanceOrderInput struct {
 	AcceptanceID   uuid.UUID
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 	Currency       string
 	GoodsAmount    int64
 	ShippingAmount int64
@@ -191,8 +191,8 @@ type OrderPlaced struct {
 	OrderID       uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	Status        Status
 	Currency      string
 	PayableAmount int64
@@ -215,8 +215,8 @@ type OrderPaid struct {
 	OrderID       uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	Currency      string
 	PayableAmount int64
 	PaidAt        time.Time
@@ -227,8 +227,8 @@ type OrderCancelled struct {
 	OrderID      uuid.UUID
 	OrderNo      string
 	CheckoutID   *uuid.UUID
-	BuyerID      int64
-	StoreID      int64
+	BuyerID      uuid.UUID
+	StoreID      uuid.UUID
 	Role         CancellationRole
 	ReasonCode   CancellationReason
 	CancelledAt  time.Time
@@ -251,7 +251,7 @@ type OrderPersonalDataCleared struct {
 
 type CheckoutPaid struct {
 	CheckoutID   uuid.UUID
-	BuyerID      int64
+	BuyerID      uuid.UUID
 	Currency     string
 	OrderIDs     []uuid.UUID
 	OrderNos     []string
@@ -262,7 +262,7 @@ type CheckoutPaid struct {
 type OrderHandlingDueSoon struct {
 	OrderID       uuid.UUID
 	OrderNo       string
-	StoreID       int64
+	StoreID       uuid.UUID
 	HandlingDueAt time.Time
 	WarnAt        time.Time
 }
@@ -371,8 +371,8 @@ type OrderShipped struct {
 	OrderID         uuid.UUID
 	OrderNo         string
 	CheckoutID      *uuid.UUID
-	BuyerID         int64
-	StoreID         int64
+	BuyerID         uuid.UUID
+	StoreID         uuid.UUID
 	Carrier         Carrier
 	CarrierName     *string
 	TrackingNo      string
@@ -385,8 +385,8 @@ type OrderReceiptConfirmed struct {
 	OrderID         uuid.UUID
 	OrderNo         string
 	CheckoutID      *uuid.UUID
-	BuyerID         int64
-	StoreID         int64
+	BuyerID         uuid.UUID
+	StoreID         uuid.UUID
 	ConfirmedAt     time.Time
 	CompletionDueAt time.Time
 }
@@ -395,8 +395,8 @@ type OrderCompleted struct {
 	OrderID       uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	Currency      string
 	PayableAmount int64
 	CompletedAt   time.Time

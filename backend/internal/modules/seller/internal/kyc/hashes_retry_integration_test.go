@@ -38,7 +38,7 @@ func TestRehashCursorComesFromTheAttemptThatCommitted(t *testing.T) {
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 	))
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	var storeIDs []int64
+	var storeIDs []uuid.UUID
 	for range 2 {
 		account, err := sellerfixture.NewAccount(ctx, d, now)
 		if err != nil {
@@ -54,7 +54,10 @@ func TestRehashCursorComesFromTheAttemptThatCommitted(t *testing.T) {
 		}
 		storeIDs = append(storeIDs, storeID)
 	}
-	low, high := min(storeIDs[0], storeIDs[1]), max(storeIDs[0], storeIDs[1])
+	low, high := storeIDs[0], storeIDs[1]
+	if low.Compare(high) > 0 {
+		low, high = high, low
+	}
 	mac := sealtest.MAC(t)
 	var failed func() bool
 	interfered := false
@@ -74,6 +77,6 @@ func TestRehashCursorComesFromTheAttemptThatCommitted(t *testing.T) {
 		t.Fatal(err)
 	}
 	if applications != 1 || stores != 1 || last != low {
-		t.Fatalf("applications = %d, stores = %d, last = %d; want 1, 1, %d", applications, stores, last, low)
+		t.Fatalf("applications = %d, stores = %d, last = %s; want 1, 1, %s", applications, stores, last, low)
 	}
 }

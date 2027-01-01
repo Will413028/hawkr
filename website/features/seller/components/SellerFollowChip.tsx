@@ -15,7 +15,7 @@ import { useLoginRequiredOverlay } from "@/lib/state/use-login-required-overlay"
 const CLICK_THROTTLE_MS = 350;
 
 interface SellerFollowChipProps {
-	sellerId: string | number;
+	sellerId: string;
 	className?: string;
 	label?: React.ReactNode;
 	activeLabel?: React.ReactNode;

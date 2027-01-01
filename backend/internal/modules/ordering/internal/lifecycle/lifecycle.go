@@ -46,7 +46,7 @@ type Coupon interface {
 }
 
 type Payments interface {
-	CreatePayment(ctx context.Context, buyerID int64, orders []payment.PaymentOrder) (payment.Payment, error)
+	CreatePayment(ctx context.Context, buyerID uuid.UUID, orders []payment.PaymentOrder) (payment.Payment, error)
 	CreatePaymentRefund(ctx context.Context, in payment.RefundRequest) (payment.PaymentRefund, error)
 	CloseOrderPayment(ctx context.Context, orderNo string) (bool, error)
 }
@@ -79,7 +79,7 @@ type repo interface {
 	ReopenCancellationRefund(ctx context.Context, orderID uuid.UUID) error
 	MarkRefundAccepted(ctx context.Context, arg store.MarkRefundAcceptedParams) error
 	PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
-	PublishSellerOrdersChanged(ctx context.Context, storeID int64) error
+	PublishSellerOrdersChanged(ctx context.Context, storeID uuid.UUID) error
 	PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error
 	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
 }
@@ -143,7 +143,7 @@ func (r pgRepo) InsertCancellation(ctx context.Context, arg store.InsertCancella
 	return r.q(ctx).InsertCancellation(ctx, arg)
 }
 
-func (r pgRepo) PublishSellerOrdersChanged(ctx context.Context, storeID int64) error {
+func (r pgRepo) PublishSellerOrdersChanged(ctx context.Context, storeID uuid.UUID) error {
 	return model.PublishSellerOrdersChanged(ctx, r.events, storeID)
 }
 
@@ -319,7 +319,7 @@ func (s *Service) refundLatePayment(ctx context.Context, paymentID uuid.UUID, po
 }
 
 func (s *Service) OnStoreSuspended(ctx context.Context, evt seller.StoreSuspended) error {
-	if evt.StoreID <= 0 {
+	if evt.StoreID == uuid.Nil() {
 		return nil
 	}
 	args := CancelStorePendingOrdersArgs{StoreID: evt.StoreID, SuspensionEventID: evt.EventID}
@@ -342,7 +342,7 @@ func (s *Service) CancelExpiredPayments(ctx context.Context) error {
 		if err != nil {
 			return errors.Join(append(failures, err)...)
 		}
-		spec := systemGroupCancel(model.CancelReasonPaymentTimeout, 0, nil)
+		spec := systemGroupCancel(model.CancelReasonPaymentTimeout, uuid.Nil(), nil)
 		if err := s.cancelEach(ctx, uniqueTargetsFromExpired(rows), spec, now, &failures); err != nil {
 			return errors.Join(append(failures, err)...)
 		}
@@ -353,8 +353,8 @@ func (s *Service) CancelExpiredPayments(ctx context.Context) error {
 	}
 }
 
-func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID int64, suspensionEventID uuid.UUID) error {
-	if storeID <= 0 {
+func (s *Service) CancelStorePendingOrders(ctx context.Context, storeID uuid.UUID, suspensionEventID uuid.UUID) error {
+	if storeID == uuid.Nil() {
 		return nil
 	}
 	var suspension *uuid.UUID
@@ -430,8 +430,8 @@ type pendingCandidate struct {
 	orderNo      string
 	checkoutID   *uuid.UUID
 	sourceKind   string
-	buyerID      int64
-	storeID      int64
+	buyerID      uuid.UUID
+	storeID      uuid.UUID
 	voucherID    *uuid.UUID
 	paymentDueAt time.Time
 }
@@ -548,12 +548,12 @@ func (s *Service) loadCancelCandidates(ctx context.Context, target cancelTarget)
 type groupCancel struct {
 	role             model.CancellationRole
 	baseReason       model.CancellationReason
-	triggeredStoreID int64
+	triggeredStoreID uuid.UUID
 	suspensionID     *uuid.UUID
 	mustInclude      uuid.UUID
 }
 
-func systemGroupCancel(reason model.CancellationReason, triggeredStoreID int64, suspensionID *uuid.UUID) groupCancel {
+func systemGroupCancel(reason model.CancellationReason, triggeredStoreID uuid.UUID, suspensionID *uuid.UUID) groupCancel {
 	return groupCancel{role: model.RoleSystem, baseReason: reason, triggeredStoreID: triggeredStoreID, suspensionID: suspensionID}
 }
 
@@ -586,7 +586,7 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 		err = s.repo.InTx(ctx, func(ctx context.Context) error {
 			for _, c := range candidates {
 				if c.sourceKind == string(model.SourceCatalog) && c.checkoutID != nil && len(itemsByOrder[c.id]) > 0 {
-					deductKey := fmt.Sprintf("checkout:%s:store:%d", *c.checkoutID, c.storeID)
+					deductKey := model.StockDeductionKey(*c.checkoutID, c.storeID)
 					restoreKey := "cancel:" + c.id.String()
 					if err := s.d.Catalog.RestoreStock(ctx, restoreKey, deductKey, itemsByOrder[c.id]); err != nil {
 						return err
@@ -665,7 +665,7 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 	return nil
 }
 
-func reasonForCandidate(c pendingCandidate, baseReason model.CancellationReason, triggeredStoreID int64, now time.Time) model.CancellationReason {
+func reasonForCandidate(c pendingCandidate, baseReason model.CancellationReason, triggeredStoreID uuid.UUID, now time.Time) model.CancellationReason {
 	switch baseReason {
 	case model.CancelReasonStoreSuspended:
 		if c.storeID == triggeredStoreID {

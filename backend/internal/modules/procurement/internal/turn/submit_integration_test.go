@@ -25,11 +25,11 @@ type txQuota struct {
 }
 
 const lockHeldSQL = `SELECT EXISTS (
-  SELECT 1 FROM pg_locks l, (SELECT hashtextextended('procurement.run_submit:' || $1::bigint, 0) AS h) x
+  SELECT 1 FROM pg_locks l, (SELECT hashtextextended('procurement.run_submit:' || $1::uuid::text, 0) AS h) x
   WHERE l.locktype = 'advisory' AND l.pid = pg_backend_pid() AND l.granted AND l.objsubid = 1
     AND l.classid = ((x.h >> 32) & 4294967295)::oid AND l.objid = (x.h & 4294967295)::oid)`
 
-func (q *txQuota) TurnQuota(ctx context.Context, buyerID int64) (turn.Quota, error) {
+func (q *txQuota) TurnQuota(ctx context.Context, buyerID uuid.UUID) (turn.Quota, error) {
 	q.calls++
 	_, q.inTx = db.TxFrom(ctx)
 	if q.conn != nil {
@@ -48,7 +48,7 @@ func newSubmitter(f *fixture, q turn.QuotaSource) turn.Submitter {
 
 type openBuyers struct{}
 
-func (openBuyers) RequireNotClosed(context.Context, int64) error { return nil }
+func (openBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return nil }
 
 func TestSubmitReadsTheQuotaInsideTheTransaction(t *testing.T) {
 	f := newFixture(t)
@@ -108,6 +108,6 @@ func TestReplayDoesNotReadTheQuotaAndMismatchesAreRejected(t *testing.T) {
 
 type failingQuota struct{}
 
-func (failingQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
+func (failingQuota) TurnQuota(context.Context, uuid.UUID) (turn.Quota, error) {
 	return turn.Quota{}, errors.New("額度來源不可用")
 }

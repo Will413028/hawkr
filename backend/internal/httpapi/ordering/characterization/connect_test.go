@@ -23,7 +23,7 @@ import (
 
 type who struct {
 	Account      uuid.UUID
-	Buyer, Store int64
+	Buyer, Store uuid.UUID
 }
 
 type connectDriver struct {
@@ -53,7 +53,7 @@ func (d *connectDriver) Client(c ch.Caller) orderingv1alpha1connect.OrderingAppS
 	return d.clients[c]
 }
 
-func (d *connectDriver) BuyerID(c ch.Caller) string { return strconv.FormatInt(d.ids[c].Buyer, 10) }
+func (d *connectDriver) BuyerID(c ch.Caller) string { return d.ids[c].Buyer.String() }
 
 var productSeq atomic.Int64
 
@@ -76,7 +76,7 @@ func (d *connectDriver) NewProduct(ctx context.Context, t ch.T, seller ch.Caller
 		Skus:       []catalog.SkuInput{{Currency: "TWD", Price: price, StockQty: stock}},
 	}, nil)))
 	p = ch.Must(t, ch.Ret(d.m.catalog.SetProductStatus(ctx, w.Store, p.ID, p.Version, catalog.StatusActive, nil)))
-	return Product{StoreID: strconv.FormatInt(w.Store, 10), SkuID: p.Skus[0].ID, Price: price, Stock: stock}
+	return Product{StoreID: w.Store.String(), SkuID: p.Skus[0].ID, Price: price, Stock: stock}
 }
 
 func (d *connectDriver) Pay(ctx context.Context, t ch.T, buyer ch.Caller, orderNo string) {
@@ -110,6 +110,6 @@ func (d *connectDriver) CompleteDueOrders(ctx context.Context, t ch.T) {
 	}
 }
 
-func exposableStore(ctx context.Context, m *monolith, account uuid.UUID) (int64, error) {
+func exposableStore(ctx context.Context, m *monolith, account uuid.UUID) (uuid.UUID, error) {
 	return sellerfixture.ExposableStoreNamed(ctx, m.db, account, time.Now(), "特性測試店"+account.String(), shippingfixture.DefaultProfile(m.db, func() time.Time { return time.Now() }))
 }

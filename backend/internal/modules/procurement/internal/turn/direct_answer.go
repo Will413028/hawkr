@@ -20,7 +20,7 @@ import (
 )
 
 type AnswerSlotInput struct {
-	BuyerID            int64
+	BuyerID            uuid.UUID
 	RequestID          uuid.UUID
 	Slot               model.SlotKey
 	OptionID           string

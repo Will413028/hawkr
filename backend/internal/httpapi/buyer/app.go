@@ -28,10 +28,10 @@ type Module interface {
 	Profile(context.Context, uuid.UUID) (model.Profile, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error)
 	PageAddresses(context.Context, model.AddressListInput) (model.AddressPage, error)
-	GetAddress(context.Context, int64, uuid.UUID) (model.Address, error)
+	GetAddress(context.Context, uuid.UUID, uuid.UUID) (model.Address, error)
 	AddAddress(context.Context, model.AddressInput) (model.Address, error)
 	UpdateAddress(context.Context, model.AddressInput) (model.Address, error)
-	DeleteAddress(context.Context, int64, uuid.UUID, int64) error
+	DeleteAddress(context.Context, uuid.UUID, uuid.UUID, int64) error
 }
 
 type App struct {
@@ -58,7 +58,7 @@ func NewApp(m Module, callers rpc.Caller, images rpc.Images, ports Ports, stats 
 var ErrBlockingRequired = errors.New("httpapi/buyer：封鎖需要內容作者的來源與跨身分規則的身分來源")
 
 func (h *App) toProfile(p model.Profile) *pb.Profile {
-	out := &pb.Profile{Id: rpc.FormatID(p.BuyerID), DisplayName: p.DisplayName, Status: statusPB(p.Status), CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt), Etag: rpc.Etag(p.Version)}
+	out := &pb.Profile{Id: p.BuyerID.String(), DisplayName: p.DisplayName, Status: statusPB(p.Status), CreateTime: timestamppb.New(p.CreatedAt), UpdateTime: timestamppb.New(p.UpdatedAt), Etag: rpc.Etag(p.Version)}
 	if p.Phone != nil {
 		out.Phone = *p.Phone
 	}
@@ -131,7 +131,7 @@ func genderModel(g pb.Gender) (model.Gender, error) {
 	return "", rpc.DeveloperError(connect.CodeInvalidArgument, "gender is not valid")
 }
 
-func addressInput(buyerID int64, addressID uuid.UUID, expected int64, a *pb.Address) model.AddressInput {
+func addressInput(buyerID uuid.UUID, addressID uuid.UUID, expected int64, a *pb.Address) model.AddressInput {
 	return model.AddressInput{
 		BuyerID:         buyerID,
 		AddressID:       addressID,

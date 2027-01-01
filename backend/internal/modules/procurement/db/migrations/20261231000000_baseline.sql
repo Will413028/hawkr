@@ -5,12 +5,11 @@ CREATE SCHEMA procurement;
 
 CREATE TABLE procurement.requests (
     id UUID PRIMARY KEY,
-    buyer_id BIGINT,
+    buyer_id UUID,
     status TEXT NOT NULL DEFAULT 'CLARIFYING',
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT requests_status_check CHECK (status IN ('CLARIFYING', 'REQUIREMENT_READY', 'MATCHING')),
-    CONSTRAINT requests_buyer_check CHECK (buyer_id > 0)
+    CONSTRAINT requests_status_check CHECK (status IN ('CLARIFYING', 'REQUIREMENT_READY', 'MATCHING'))
 );
 CREATE INDEX requests_buyer ON procurement.requests (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
 
@@ -82,7 +81,7 @@ CREATE UNIQUE INDEX request_reference_images_asset ON procurement.request_refere
 
 CREATE TABLE procurement.conversations (
     id UUID PRIMARY KEY,
-    buyer_id BIGINT NOT NULL,
+    buyer_id UUID NOT NULL,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     title TEXT NOT NULL DEFAULT '',
     title_source TEXT NOT NULL DEFAULT 'AUTO',
@@ -90,7 +89,6 @@ CREATE TABLE procurement.conversations (
     deleted_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT conversations_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT conversations_title_source_check CHECK (title_source IN ('AUTO', 'USER')),
     CONSTRAINT conversations_title_check CHECK (char_length(title) <= 40 AND title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT conversations_preview_check CHECK (char_length(last_message_preview) <= 200 AND last_message_preview !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
@@ -103,7 +101,7 @@ CREATE TABLE procurement.turns (
     id UUID PRIMARY KEY,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     conversation_id UUID NOT NULL REFERENCES procurement.conversations (id) ON DELETE CASCADE,
-    buyer_id BIGINT NOT NULL,
+    buyer_id UUID NOT NULL,
     result_revision_id UUID NOT NULL REFERENCES procurement.request_revisions (id) ON DELETE CASCADE,
     source TEXT NOT NULL,
     buyer_message TEXT NOT NULL DEFAULT '',
@@ -116,7 +114,6 @@ CREATE TABLE procurement.turns (
     command_slot TEXT,
     client_request_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT turns_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT turns_source_check CHECK (source IN ('LLM_EXTRACT', 'ANSWER', 'REWIND')),
     CONSTRAINT turns_buyer_message_check CHECK (char_length(buyer_message) <= 2000 AND buyer_message !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT turns_assistant_reply_check CHECK (char_length(assistant_reply) <= 4000 AND assistant_reply !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
@@ -138,22 +135,20 @@ CREATE TABLE procurement.candidate_sets (
     id UUID PRIMARY KEY,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     request_revision_id UUID NOT NULL REFERENCES procurement.request_revisions (id) ON DELETE CASCADE,
-    buyer_id BIGINT,
-    created_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT candidate_sets_buyer_check CHECK (buyer_id > 0)
+    buyer_id UUID,
+    created_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX candidate_sets_request ON procurement.candidate_sets (request_id, created_at DESC);
 
 CREATE TABLE procurement.candidates (
     id UUID PRIMARY KEY,
     candidate_set_id UUID NOT NULL REFERENCES procurement.candidate_sets (id) ON DELETE CASCADE,
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     source_id TEXT NOT NULL,
     rank INT NOT NULL DEFAULT 0,
     selected BOOLEAN NOT NULL DEFAULT FALSE,
     selected_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT candidates_store_check CHECK (store_id > 0),
     CONSTRAINT candidates_source_check CHECK (char_length(source_id) >= 1),
     CONSTRAINT candidates_selected_check CHECK (selected = (selected_at IS NOT NULL))
 );
@@ -163,7 +158,7 @@ CREATE INDEX candidates_set_rank ON procurement.candidates (candidate_set_id, ra
 CREATE TABLE procurement.rfq_publication_approvals (
     id UUID PRIMARY KEY,
     version INT NOT NULL DEFAULT 1,
-    buyer_id BIGINT,
+    buyer_id UUID,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     request_revision_id UUID NOT NULL REFERENCES procurement.request_revisions (id) ON DELETE CASCADE,
     currency TEXT NOT NULL,
@@ -180,7 +175,6 @@ CREATE TABLE procurement.rfq_publication_approvals (
     expires_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT rfq_publication_approvals_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT rfq_publication_approvals_version_check CHECK (version >= 1),
     CONSTRAINT rfq_publication_approvals_state_check CHECK (state IN ('PENDING', 'EXECUTING', 'SUCCEEDED')),
     CONSTRAINT rfq_publication_approvals_schema_check CHECK (char_length(schema_version) >= 1),
@@ -194,17 +188,16 @@ CREATE INDEX rfq_publication_approvals_request ON procurement.rfq_publication_ap
 CREATE TABLE procurement.rfq_publication_approval_recipients (
     approval_id UUID NOT NULL REFERENCES procurement.rfq_publication_approvals (id) ON DELETE CASCADE,
     position INT NOT NULL,
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     PRIMARY KEY (approval_id, position),
-    CONSTRAINT rfq_publication_approval_recipients_position_check CHECK (position >= 0),
-    CONSTRAINT rfq_publication_approval_recipients_store_check CHECK (store_id > 0)
+    CONSTRAINT rfq_publication_approval_recipients_position_check CHECK (position >= 0)
 );
 CREATE UNIQUE INDEX rfq_publication_approval_recipients_store ON procurement.rfq_publication_approval_recipients (approval_id, store_id);
 
 CREATE TABLE procurement.rfq_publications (
     id UUID PRIMARY KEY,
     version INT NOT NULL DEFAULT 1,
-    buyer_id BIGINT,
+    buyer_id UUID,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     request_revision_id UUID NOT NULL REFERENCES procurement.request_revisions (id) ON DELETE CASCADE,
     approval_id UUID NOT NULL REFERENCES procurement.rfq_publication_approvals (id) ON DELETE CASCADE,
@@ -215,7 +208,6 @@ CREATE TABLE procurement.rfq_publications (
     published_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT rfq_publications_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT rfq_publications_version_check CHECK (version >= 1),
     CONSTRAINT rfq_publications_state_check CHECK (state IN ('PUBLISHED')),
     CONSTRAINT rfq_publications_approval_version_check CHECK (approval_version >= 1),
@@ -229,11 +221,10 @@ CREATE TABLE procurement.rfq_publication_invites (
     id UUID PRIMARY KEY,
     publication_id UUID NOT NULL REFERENCES procurement.rfq_publications (id) ON DELETE CASCADE,
     position INT NOT NULL,
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT rfq_publication_invites_position_check CHECK (position >= 0),
-    CONSTRAINT rfq_publication_invites_store_check CHECK (store_id > 0)
+    CONSTRAINT rfq_publication_invites_position_check CHECK (position >= 0)
 );
 CREATE UNIQUE INDEX rfq_publication_invites_store ON procurement.rfq_publication_invites (publication_id, store_id);
 CREATE UNIQUE INDEX rfq_publication_invites_position ON procurement.rfq_publication_invites (publication_id, position);
@@ -242,7 +233,7 @@ CREATE TABLE procurement.seller_responses (
     id UUID PRIMARY KEY,
     publication_id UUID NOT NULL REFERENCES procurement.rfq_publications (id) ON DELETE CASCADE,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     latest_version INT NOT NULL DEFAULT 0,
     withdrawn_version INT,
     withdrawn_at TIMESTAMPTZ,
@@ -253,7 +244,6 @@ CREATE TABLE procurement.seller_responses (
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT seller_responses_invite_fk FOREIGN KEY (publication_id, store_id) REFERENCES procurement.rfq_publication_invites (publication_id, store_id),
-    CONSTRAINT seller_responses_store_check CHECK (store_id > 0),
     CONSTRAINT seller_responses_latest_check CHECK (latest_version >= 0),
     CONSTRAINT seller_responses_withdrawn_pair CHECK ((withdrawn_version IS NULL) = (withdrawn_at IS NULL)),
     CONSTRAINT seller_responses_write_closed_pair CHECK ((write_closed_at IS NULL) = (write_closed_reason IS NULL)),
@@ -314,14 +304,14 @@ CREATE UNIQUE INDEX buyer_shortlist_entries_response ON procurement.buyer_shortl
 
 CREATE TABLE procurement.buyer_quote_acceptances (
     id UUID PRIMARY KEY,
-    buyer_id BIGINT,
+    buyer_id UUID,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     publication_id UUID NOT NULL REFERENCES procurement.rfq_publications (id) ON DELETE CASCADE,
     seller_response_id UUID NOT NULL REFERENCES procurement.seller_responses (id) ON DELETE CASCADE,
     seller_response_version INT NOT NULL,
     seller_response_payload_hash TEXT NOT NULL,
     seller_facing_hash TEXT NOT NULL,
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     currency TEXT NOT NULL,
     goods_amount BIGINT NOT NULL,
     shipping_amount BIGINT NOT NULL,
@@ -335,9 +325,7 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     order_data_cleared_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT buyer_quote_acceptances_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT buyer_quote_acceptances_version_check CHECK (seller_response_version >= 1),
-    CONSTRAINT buyer_quote_acceptances_store_check CHECK (store_id > 0),
     CONSTRAINT buyer_quote_acceptances_state_check CHECK (state IN ('ACTIVE', 'CANCELLED')),
     CONSTRAINT buyer_quote_acceptances_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0),
@@ -352,7 +340,7 @@ CREATE INDEX buyer_quote_acceptances_response ON procurement.buyer_quote_accepta
 
 CREATE TABLE procurement.agent_runs (
     id UUID PRIMARY KEY,
-    buyer_id BIGINT NOT NULL,
+    buyer_id UUID NOT NULL,
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     conversation_id UUID REFERENCES procurement.conversations (id) ON DELETE CASCADE,
     interrupt_id UUID,
@@ -370,7 +358,6 @@ CREATE TABLE procurement.agent_runs (
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT agent_runs_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT agent_runs_type_check CHECK (run_type IN ('TURN', 'CANDIDATE_SEARCH', 'CLARIFICATION_RESUME')),
     CONSTRAINT agent_runs_status_check CHECK (status IN ('QUEUED', 'RUNNING', 'WAITING_FOR_INPUT', 'CANCEL_REQUESTED', 'SUCCEEDED', 'FAILED', 'CANCELLED')),
     CONSTRAINT agent_runs_failure_check CHECK (failure_reason IS NULL OR failure_reason IN ('WORKER_LOST', 'SEARCH_FAILED', 'TURN_PIPELINE_ERROR', 'MODEL_UNAVAILABLE', 'ITEM_CATEGORY_UNAVAILABLE', 'ANSWER_REJECTED')),
@@ -431,20 +418,18 @@ CREATE UNIQUE INDEX agent_run_interrupts_pending ON procurement.agent_run_interr
 ALTER TABLE procurement.agent_runs ADD CONSTRAINT agent_runs_interrupt_fkey FOREIGN KEY (interrupt_id) REFERENCES procurement.agent_run_interrupts (id) ON DELETE CASCADE;
 
 CREATE TABLE procurement.deleted_run_keys (
-    buyer_id BIGINT NOT NULL,
+    buyer_id UUID NOT NULL,
     client_request_id UUID NOT NULL,
     deleted_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (buyer_id, client_request_id),
-    CONSTRAINT deleted_run_keys_buyer_check CHECK (buyer_id > 0)
+    PRIMARY KEY (buyer_id, client_request_id)
 );
 CREATE INDEX deleted_run_keys_deleted_at ON procurement.deleted_run_keys (deleted_at);
 
 CREATE TABLE procurement.usage (
-    buyer_id BIGINT NOT NULL,
+    buyer_id UUID NOT NULL,
     period_start TIMESTAMPTZ NOT NULL,
     used INT NOT NULL DEFAULT 0,
     updated_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (buyer_id, period_start),
-    CONSTRAINT usage_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT usage_used_check CHECK (used >= 0)
 );

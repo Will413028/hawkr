@@ -62,8 +62,8 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
-		if _, err := c.Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
-			SELECT 2900000000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(100000 + g), 12, '0'))::uuid, 'x', 'TWD', $1, $1 FROM generate_series(1, $2::int) g`, f.now, accounts); err != nil {
+		if _, err := c.Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at)
+			SELECT uuidv7(), 2900000000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(100000 + g), 12, '0'))::uuid, 'x', 'TWD', $1, $1 FROM generate_series(1, $2::int) g`, f.now, accounts); err != nil {
 			return err
 		}
 		_, err := c.Exec(ctx, `INSERT INTO seller.restrictions (id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, basis, risk_ground)
@@ -200,7 +200,7 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 		ids[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)
 	}
 	for a := 1; a <= 14; a++ {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, idfixture.Account(int64(100000+a)), now)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at) VALUES (uuidv7(), $1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, idfixture.Account(int64(100000+a)), now)
 		must(t, err)
 	}
 	for i, m := range cases {

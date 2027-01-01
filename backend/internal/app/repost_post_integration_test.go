@@ -24,7 +24,7 @@ type repostPosts struct {
 	*dispositionFixture
 	job       *moderation.Repost
 	accountID uuid.UUID
-	storeID   int64
+	storeID   uuid.UUID
 	source    contentkind.ContentRef
 	measure   moderation.Measure
 	hash      pdq.Hash

@@ -34,7 +34,7 @@ RETURNING *;
 SELECT * FROM procurement.agent_runs WHERE id = @id FOR UPDATE;
 
 -- name: RequesterClosed :one
-SELECT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = @buyer_id::bigint) AS closed;
+SELECT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = @buyer_id::uuid) AS closed;
 
 -- name: SetRunJob :exec
 UPDATE procurement.agent_runs SET job_id = @job_id WHERE id = @id;
@@ -88,7 +88,7 @@ SELECT count(*)::bigint AS events FROM deleted;
 SELECT * FROM procurement.agent_runs WHERE buyer_id = @buyer_id AND client_request_id = @client_request_id;
 
 -- name: LockBuyerSubmits :exec
-SELECT pg_advisory_xact_lock(hashtextextended('procurement.run_submit:' || @buyer_id::bigint, 0));
+SELECT pg_advisory_xact_lock(hashtextextended('procurement.run_submit:' || sqlc.arg(buyer_id)::uuid::text, 0));
 
 -- name: CountBuyerActiveRuns :one
 SELECT count(*) FROM procurement.agent_runs

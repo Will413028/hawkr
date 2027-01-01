@@ -44,7 +44,7 @@ func TestAdminWritesRecordOneAuditRowEach(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	c := f.adminDraft(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1}
 		in.Issuer = coupon.Issuer{StoreID: storeA}
 	})
 	if c.Status != coupon.StatusDraft || c.IssuerAdminID == nil || *c.IssuerAdminID != adminID || c.IssuerStoreID != nil {
@@ -53,7 +53,7 @@ func TestAdminWritesRecordOneAuditRowEach(t *testing.T) {
 	if err := f.m.AdminPublishCampaign(ctx, actor("publish"), c.ID); err != nil {
 		t.Fatal(err)
 	}
-	granted, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer2}})
+	granted, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{buyer2}})
 	if err != nil || granted.Issued != 1 {
 		t.Fatalf("指定發放：%+v %v", granted, err)
 	}
@@ -139,18 +139,18 @@ func TestAdminReadsWriteNoAuditRow(t *testing.T) {
 func TestAdminGetSellerQuotaIsScopedToStore(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	for storeID, quota := range map[int64]int32{storeA: 8, storeB: 13} {
+	for storeID, quota := range map[uuid.UUID]int32{storeA: 8, storeB: 13} {
 		if err := f.m.AdminSetSellerQuota(ctx, actor("set-quota"), storeID, quota); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for storeID, want := range map[int64]int32{storeA: 8, storeB: 13} {
+	for storeID, want := range map[uuid.UUID]int32{storeA: 8, storeB: 13} {
 		got, err := f.m.AdminGetSellerQuota(ctx, storeID)
 		if err != nil || got != want {
-			t.Errorf("店家 %d 配額 = %d，err=%v，預期 %d", storeID, got, err, want)
+			t.Errorf("店家 %s 配額 = %d，err=%v，預期 %d", storeID, got, err, want)
 		}
 	}
-	f.dir.missing[503] = true
+	f.dir.missing[idfixture.Store(503)] = true
 	if got, err := f.m.AdminGetSellerQuota(ctx, idfixture.Store(503)); apperr.KindOf(err) != apperr.KindNotFound || coupon.ReasonOf(err) != coupon.ReasonStoreNotFound || got != 0 {
 		t.Errorf("不存在的店家配額 = %d，err=%v，預期 not_found", got, err)
 	}
@@ -181,10 +181,10 @@ func TestAdminListCampaignsFiltersAndPages(t *testing.T) {
 	f.advance(time.Second)
 	shopA := f.sellerCampaign(storeA)
 	f.advance(time.Second)
-	shopB := f.sellerCampaign(storeA + 1)
+	shopB := f.sellerCampaign(idfixture.Offset(storeA, int64(1)))
 	f.advance(time.Second)
 	draft := f.adminDraft()
-	if _, err := f.m.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: shopB.ID, StoreID: storeA + 1}); err != nil {
+	if _, err := f.m.EndCampaign(ctx, coupon.EndCampaignInput{CampaignID: shopB.ID, StoreID: idfixture.Offset(storeA, int64(1))}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -256,7 +256,7 @@ func TestAdminGetCampaignShowsLimitIssuedAndCounts(t *testing.T) {
 	}
 }
 
-func (f *fixture) platformDesignated(buyers ...int64) coupon.Campaign {
+func (f *fixture) platformDesignated(buyers ...uuid.UUID) coupon.Campaign {
 	f.t.Helper()
 	c := f.adminDraft(func(in *coupon.CreateCampaignInput) {
 		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, buyers
@@ -270,9 +270,9 @@ func (f *fixture) platformDesignated(buyers ...int64) coupon.Campaign {
 func TestAdminIssueRejectsAStoreCampaign(t *testing.T) {
 	f := setup(t)
 	shop := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1}
 	})
-	_, err := f.m.AdminIssue(context.Background(), actor("grant"), coupon.IssueInput{CampaignID: shop.ID, BuyerIDs: []int64{buyer2}})
+	_, err := f.m.AdminIssue(context.Background(), actor("grant"), coupon.IssueInput{CampaignID: shop.ID, BuyerIDs: []uuid.UUID{buyer2}})
 	wantReason(t, err, coupon.ReasonCampaignNotFound)
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", shop.ID); n != 0 {
 		t.Fatalf("店家活動不該被發出券，有 %d 張", n)
@@ -304,9 +304,9 @@ func TestAdminIssueDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	c := f.platformDesignated(buyer1)
-	ids := make([]int64, 0, coupon.MaxIssueBatch+1)
+	ids := make([]uuid.UUID, 0, coupon.MaxIssueBatch+1)
 	for i := range coupon.MaxIssueBatch {
-		ids = append(ids, int64(10000+i))
+		ids = append(ids, idfixture.Store(int64(10000+i)))
 	}
 	res, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: append(slices.Clone(ids), ids[0])})
 	if err != nil || res.Issued != coupon.MaxIssueBatch {
@@ -315,7 +315,7 @@ func TestAdminIssueDeduplicatesBeforeTheBatchLimit(t *testing.T) {
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); n != coupon.MaxIssueBatch {
 		t.Fatalf("券 %d 張，預期 %d", n, coupon.MaxIssueBatch)
 	}
-	_, err = f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: append(slices.Clone(ids), 99999)})
+	_, err = f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: append(slices.Clone(ids), idfixture.Store(99999))})
 	if err == nil {
 		t.Fatal("501 個不重複要被拒")
 	}
@@ -351,7 +351,7 @@ func TestAdminIssueAuditRecordsTheDeduplicatedBuyerCount(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	c := f.platformDesignated(buyer1)
-	if _, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer2, buyer3, buyer2, buyer3, buyer2}}); err != nil {
+	if _, err := f.m.AdminIssue(ctx, actor("grant"), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{buyer2, buyer3, buyer2, buyer3, buyer2}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.scalar("SELECT (detail->>'granted_buyers')::bigint FROM adminaudit.records WHERE action = 'grant'"); n != 2 {
@@ -397,7 +397,7 @@ func TestAdminCreateDesignatedCampaignHasNoStoreScope(t *testing.T) {
 	f.dir.firstExposed[storeA] = true
 	in := coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "指定名單活動", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
-		TargetType:   coupon.TargetDesignated, TargetBuyers: []int64{buyer1},
+		TargetType:   coupon.TargetDesignated, TargetBuyers: []uuid.UUID{buyer1},
 	}
 	c, err := f.m.AdminCreateCampaign(context.Background(), actor("create"), in)
 	if err != nil || c.StoreID != nil || c.TargetType != coupon.TargetDesignated {
@@ -410,14 +410,14 @@ func TestAdminCreateCampaignLooksUpBuyersOnlyForDesignated(t *testing.T) {
 	f.buyers.missing[buyer1] = true
 	_, err := f.m.AdminCreateCampaign(context.Background(), actor("create"), coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "全平台", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
-		TargetType:   coupon.TargetAll, TargetBuyers: []int64{buyer1},
+		TargetType:   coupon.TargetAll, TargetBuyers: []uuid.UUID{buyer1},
 	})
 	if err == nil || strings.Contains(errsentence.Of(err), "買家不存在") || len(f.buyers.calls) != 0 {
 		t.Fatalf("err=%v 買家查詢=%d 次，預期不查買家且不是買家不存在", err, len(f.buyers.calls))
 	}
 	_, err = f.m.AdminCreateCampaign(context.Background(), actor("create"), coupon.CreateCampaignInput{Currency: "TWD",
 		CampaignSpec: coupon.CampaignSpec{Title: "指定", DiscountType: coupon.DiscountCash, DiscountAmount: 100, StartAt: base.Add(-time.Hour), EndAt: base.Add(windowLen)},
-		TargetType:   coupon.TargetDesignated, TargetBuyers: []int64{buyer2, buyer1},
+		TargetType:   coupon.TargetDesignated, TargetBuyers: []uuid.UUID{buyer2, buyer1},
 	})
 	if err == nil || !strings.Contains(errsentence.Of(err), "買家不存在") {
 		t.Fatalf("DESIGNATED 的未知買家：err=%v", err)

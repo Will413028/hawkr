@@ -34,7 +34,7 @@ func (e *ImageUnavailableError) Error() string { return e.Err.Error() }
 func (e *ImageUnavailableError) Unwrap() error { return e.Err }
 
 type FreezeInput struct {
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 	CapturedAt time.Time
 }
@@ -65,7 +65,7 @@ type Content struct {
 
 type Snapshot struct {
 	ID         uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	CapturedAt time.Time
 	Content    Content
 }
@@ -80,7 +80,7 @@ type Service struct {
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, pres *preservation.Module, media model.Media, exposures *exposure.Service, stores func(context.Context, []int64) (map[int64]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, pres *preservation.Module, media model.Media, exposures *exposure.Service, stores func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, exposure: exposures, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSeller, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -99,7 +99,7 @@ func (s *Service) LockTarget(ctx context.Context, in FreezeInput) (Target, error
 	if !ok {
 		return Target{}, errors.New("seller: evidence freeze requires the caller's transaction")
 	}
-	if in.StoreID <= 0 || in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
+	if in.StoreID == uuid.Nil() || in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
 		return Target{}, errors.New("seller: invalid evidence freeze input")
 	}
 	notFound := apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
@@ -221,7 +221,7 @@ func (s *Service) reuse(ctx context.Context, row store.LockEvidenceSnapshotByHas
 	return snapshot, s.holds.Place(ctx, row.ID, holder)
 }
 
-func decode(id uuid.UUID, storeID int64, capturedAt time.Time, raw []byte) (Snapshot, error) {
+func decode(id uuid.UUID, storeID uuid.UUID, capturedAt time.Time, raw []byte) (Snapshot, error) {
 	var content Content
 	if err := json.Unmarshal(raw, &content); err != nil {
 		return Snapshot{}, fmt.Errorf("seller: decode evidence snapshot: %w", err)

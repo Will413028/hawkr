@@ -10,7 +10,7 @@ import (
 type AuditLogFilter struct {
 	SessionID    *uuid.UUID
 	AdminID      *uuid.UUID
-	StoreID      *int64
+	StoreID      *uuid.UUID
 	Action       AuditAction
 	ResourceType AuditResourceType
 	Result       AuditResult
@@ -54,7 +54,7 @@ type DelegationSummary struct {
 
 type DelegationSessionFilter struct {
 	AdminID     *uuid.UUID
-	StoreID     *int64
+	StoreID     *uuid.UUID
 	DisplayCode string
 
 	From *time.Time

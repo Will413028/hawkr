@@ -107,20 +107,20 @@ var (
 	exampleDueAt             = exampleAt.Add(72 * time.Hour)
 )
 
-func storeExpand[P any](storeID func(P) int64) func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
+func storeExpand[P any](storeID func(P) uuid.UUID) func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
 	return func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
 		return StoreRecipient(ctx, r, storeID(p))
 	}
 }
 
-func buyerExpand[P any](buyerID func(P) int64) func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
+func buyerExpand[P any](buyerID func(P) uuid.UUID) func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
 	return func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
 		return BuyerRecipient(ctx, r, buyerID(p))
 	}
 }
 
 type StoreSuspendedParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 
@@ -154,16 +154,16 @@ var storeSuspended = Define(withStore(Definition[StoreSuspendedParams]{
 	IdempotencySource: "moderation.MeasureCreated 或 moderation.TerminationTookEffect 的 MeasureID",
 	IdempotencyKey:    func(p StoreSuspendedParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreSuspendedParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p StoreSuspendedParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p StoreSuspendedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreSuspendedParams) (Content, error) {
 		return withAppealDeadline(l, Content{Title: text.StoreSuspendedTitle(l), Body: text.StoreSuspendedBody(l, text.StoreSuspendedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, p.AppealDeadline), nil
 	},
 	DeepLink: func(p StoreSuspendedParams) string { return measurePath(p.MeasureID) },
-	Example:  StoreSuspendedParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
+	Example:  StoreSuspendedParams{StoreID: exampleStoreID, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreContentTakenDownParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
 	ItemCount  int       `json:"item_count"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -177,7 +177,7 @@ var storeContentTakenDown = Define(withStore(Definition[StoreContentTakenDownPar
 	IdempotencySource: "moderation.MeasureCreated.MeasureID",
 	IdempotencyKey:    func(p StoreContentTakenDownParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreContentTakenDownParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p StoreContentTakenDownParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p StoreContentTakenDownParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreContentTakenDownParams) (Content, error) {
 		return withAppealDeadline(l, Content{
 			Title: text.StoreContentTakenDownTitle(l),
@@ -185,11 +185,11 @@ var storeContentTakenDown = Define(withStore(Definition[StoreContentTakenDownPar
 		}, p.AppealDeadline), nil
 	},
 	DeepLink: func(p StoreContentTakenDownParams) string { return measurePath(p.MeasureID) },
-	Example:  StoreContentTakenDownParams{StoreID: 11, MeasureID: exampleMeasureID, ItemCount: 2, OccurredAt: exampleAt},
+	Example:  StoreContentTakenDownParams{StoreID: exampleStoreID, MeasureID: exampleMeasureID, ItemCount: 2, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreMeasureIssuedParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
 	Kind       string    `json:"kind"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -228,11 +228,11 @@ var storeMeasureIssued = Define(withStore(Definition[StoreMeasureIssuedParams]{
 		return withAppealDeadline(l, out, p.AppealDeadline), nil
 	},
 	DeepLink: func(p StoreMeasureIssuedParams) string { return measurePath(p.MeasureID) },
-	Example:  StoreMeasureIssuedParams{StoreID: 11, MeasureID: exampleMeasureID, Kind: MeasureKindWarning, OccurredAt: exampleAt},
+	Example:  StoreMeasureIssuedParams{StoreID: exampleStoreID, MeasureID: exampleMeasureID, Kind: MeasureKindWarning, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreMeasureRevisedParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
 	Revision   int32     `json:"revision"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -246,7 +246,7 @@ var storeMeasureRevised = Define(withStore(Definition[StoreMeasureRevisedParams]
 		return p.MeasureID.String() + "/" + strconv.FormatInt(int64(p.Revision), 10)
 	},
 	OccurredAt: func(p StoreMeasureRevisedParams) time.Time { return p.OccurredAt },
-	Expand:     storeExpand(func(p StoreMeasureRevisedParams) int64 { return p.StoreID }),
+	Expand:     storeExpand(func(p StoreMeasureRevisedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreMeasureRevisedParams) (Content, error) {
 		return Content{
 			Title: text.StoreMeasureRevisedTitle(l),
@@ -254,11 +254,11 @@ var storeMeasureRevised = Define(withStore(Definition[StoreMeasureRevisedParams]
 		}, nil
 	},
 	DeepLink: func(p StoreMeasureRevisedParams) string { return measurePath(p.MeasureID) },
-	Example:  StoreMeasureRevisedParams{StoreID: 11, MeasureID: exampleMeasureID, Revision: 2, OccurredAt: exampleAt},
+	Example:  StoreMeasureRevisedParams{StoreID: exampleStoreID, MeasureID: exampleMeasureID, Revision: 2, OccurredAt: exampleAt},
 }, inboxPush))
 
 type StoreMeasureStateParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	MeasureID  uuid.UUID `json:"measure_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 
@@ -278,12 +278,12 @@ var storeMeasureEnded = Define(withStore(Definition[StoreMeasureStateParams]{
 	IdempotencySource: "moderation.MeasureEnded.MeasureID",
 	IdempotencyKey:    func(p StoreMeasureStateParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreMeasureStateParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p StoreMeasureStateParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p StoreMeasureStateParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreMeasureStateParams) (Content, error) {
 		return measureStateText(l, p, Content{Title: text.StoreMeasureEndedTitle(l), Body: text.StoreMeasureEndedBody(l, text.StoreMeasureEndedBodyArgs{Time: messageTime(l, p.OccurredAt)})})
 	},
 	DeepLink: func(p StoreMeasureStateParams) string { return measurePath(p.MeasureID) },
-	Example:  StoreMeasureStateParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
+	Example:  StoreMeasureStateParams{StoreID: exampleStoreID, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 var storeMeasureRevoked = Define(withStore(Definition[StoreMeasureStateParams]{
@@ -292,16 +292,16 @@ var storeMeasureRevoked = Define(withStore(Definition[StoreMeasureStateParams]{
 	IdempotencySource: "moderation.MeasureRevoked.MeasureID",
 	IdempotencyKey:    func(p StoreMeasureStateParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreMeasureStateParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p StoreMeasureStateParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p StoreMeasureStateParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreMeasureStateParams) (Content, error) {
 		return measureStateText(l, p, Content{Title: text.StoreMeasureRevokedTitle(l), Body: text.StoreMeasureRevokedBody(l, text.StoreMeasureRevokedBodyArgs{Time: messageTime(l, p.OccurredAt)})})
 	},
 	DeepLink: func(p StoreMeasureStateParams) string { return measurePath(p.MeasureID) },
-	Example:  StoreMeasureStateParams{StoreID: 11, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
+	Example:  StoreMeasureStateParams{StoreID: exampleStoreID, MeasureID: exampleMeasureID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreMeasureRequestDecidedParams struct {
-	StoreID     int64     `json:"store_id"`
+	StoreID     uuid.UUID `json:"store_id"`
 	MeasureID   uuid.UUID `json:"measure_id"`
 	RequestID   uuid.UUID `json:"request_id"`
 	RequestKind string    `json:"request_kind"`
@@ -363,11 +363,11 @@ var storeMeasureRequestDecided = Define(withStore(Definition[StoreMeasureRequest
 	},
 	Text:     requestDecidedWithSuspensionText,
 	DeepLink: func(p StoreMeasureRequestDecidedParams) string { return measurePath(p.MeasureID) },
-	Example:  StoreMeasureRequestDecidedParams{StoreID: 11, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: RequestKindAppeal, Outcome: RequestOutcomeRejected, OccurredAt: exampleAt},
+	Example:  StoreMeasureRequestDecidedParams{StoreID: exampleStoreID, MeasureID: exampleMeasureID, RequestID: exampleRequestID, RequestKind: RequestKindAppeal, Outcome: RequestOutcomeRejected, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type KYCDecisionParams struct {
-	StoreID       int64     `json:"store_id"`
+	StoreID       uuid.UUID `json:"store_id"`
 	ApplicationID uuid.UUID `json:"application_id"`
 	OccurredAt    time.Time `json:"occurred_at"`
 }
@@ -378,12 +378,12 @@ var kycApproved = Define(withStore(Definition[KYCDecisionParams]{
 	IdempotencySource: "seller.KYCApproved.ApplicationID",
 	IdempotencyKey:    func(p KYCDecisionParams) string { return p.ApplicationID.String() },
 	OccurredAt:        func(p KYCDecisionParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p KYCDecisionParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p KYCDecisionParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p KYCDecisionParams) (Content, error) {
 		return Content{Title: text.KycApprovedTitle(l), Body: text.KycApprovedBody(l, text.KycApprovedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(KYCDecisionParams) string { return sellerOnboardingPath },
-	Example:  KYCDecisionParams{StoreID: 11, ApplicationID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example:  KYCDecisionParams{StoreID: exampleStoreID, ApplicationID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 var kycRejected = Define(withStore(Definition[KYCDecisionParams]{
@@ -392,16 +392,16 @@ var kycRejected = Define(withStore(Definition[KYCDecisionParams]{
 	IdempotencySource: "seller.KYCRejected.ApplicationID",
 	IdempotencyKey:    func(p KYCDecisionParams) string { return p.ApplicationID.String() },
 	OccurredAt:        func(p KYCDecisionParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p KYCDecisionParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p KYCDecisionParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p KYCDecisionParams) (Content, error) {
 		return Content{Title: text.KycRejectedTitle(l), Body: text.KycRejectedBody(l, text.KycRejectedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(KYCDecisionParams) string { return sellerOnboardingPath },
-	Example:  KYCDecisionParams{StoreID: 11, ApplicationID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example:  KYCDecisionParams{StoreID: exampleStoreID, ApplicationID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreCaseInquiryParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	InquiryID  uuid.UUID `json:"inquiry_id"`
 	Kind       string    `json:"kind"`
 	DueAt      time.Time `json:"due_at"`
@@ -430,11 +430,11 @@ var storeCaseInquiry = Define(withStore(Definition[StoreCaseInquiryParams]{
 		return Content{}, fmt.Errorf("詢問種類 %q 沒有文案", p.Kind)
 	},
 	DeepLink: func(p StoreCaseInquiryParams) string { return "/seller/inquiries/" + p.InquiryID.String() },
-	Example:  StoreCaseInquiryParams{StoreID: 11, InquiryID: exampleRequestID, Kind: InquiryKindRecords, DueAt: exampleDueAt, OccurredAt: exampleAt},
+	Example:  StoreCaseInquiryParams{StoreID: exampleStoreID, InquiryID: exampleRequestID, Kind: InquiryKindRecords, DueAt: exampleDueAt, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreDeletionRequestedParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
@@ -444,16 +444,16 @@ var storeDeletionRequested = Define(withStore(Definition[StoreDeletionRequestedP
 	IdempotencySource: "offboarding.StoreDeletionPending.EventID",
 	IdempotencyKey:    func(p StoreDeletionRequestedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p StoreDeletionRequestedParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p StoreDeletionRequestedParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p StoreDeletionRequestedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p StoreDeletionRequestedParams) (Content, error) {
 		return Content{Title: text.StoreDeletionRequestedTitle(l), Body: text.StoreDeletionRequestedBody(l, text.StoreDeletionRequestedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	Example: StoreDeletionRequestedParams{StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example: StoreDeletionRequestedParams{StoreID: exampleStoreID, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, emailOnly))
 
 type StoreClosedParams struct {
 	AccountID  uuid.UUID `json:"account_id"`
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
@@ -468,11 +468,11 @@ var storeClosed = Define(withStore(Definition[StoreClosedParams]{
 		return Content{Title: text.StoreClosedTitle(l), Body: text.StoreClosedBody(l, text.StoreClosedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(StoreClosedParams) string { return sellerEarningsPath },
-	Example:  StoreClosedParams{AccountID: exampleAccountID, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example:  StoreClosedParams{AccountID: exampleAccountID, StoreID: exampleStoreID, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreResumedParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
@@ -493,11 +493,11 @@ var storeResumed = Define(withStore(Definition[StoreResumedParams]{
 		return Content{Title: text.StoreResumedTitle(l), Body: text.StoreResumedBody(l, text.StoreResumedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(StoreResumedParams) string { return sellerSuspendedPath },
-	Example:  StoreResumedParams{StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example:  StoreResumedParams{StoreID: exampleStoreID, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type BuyerDeletionRequestedParams struct {
-	BuyerID    int64     `json:"buyer_id"`
+	BuyerID    uuid.UUID `json:"buyer_id"`
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
@@ -511,15 +511,15 @@ var buyerDeletionRequested = Define(Definition[BuyerDeletionRequestedParams]{
 	IdempotencySource: "buyer.BuyerDeletionRequested.EventID",
 	IdempotencyKey:    func(p BuyerDeletionRequestedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p BuyerDeletionRequestedParams) time.Time { return p.OccurredAt },
-	Expand:            buyerExpand(func(p BuyerDeletionRequestedParams) int64 { return p.BuyerID }),
+	Expand:            buyerExpand(func(p BuyerDeletionRequestedParams) uuid.UUID { return p.BuyerID }),
 	Text: func(l uitext.Locale, p BuyerDeletionRequestedParams) (Content, error) {
 		return Content{Title: text.BuyerDeletionRequestedTitle(l), Body: text.BuyerDeletionRequestedBody(l, text.BuyerDeletionRequestedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	Example: BuyerDeletionRequestedParams{BuyerID: 42, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example: BuyerDeletionRequestedParams{BuyerID: exampleBuyerID, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 })
 
 type PayoutAccountActivatedParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
@@ -531,18 +531,18 @@ var payoutAccountActivated = Define(Definition[PayoutAccountActivatedParams]{
 	StateHint:         model.StateHintSellerStatus,
 	Channels:          inboxPushEmail,
 	IdempotencySource: "payment.PayoutAccountChanged.StoreID（只在第一次啟用發布一次）",
-	IdempotencyKey:    func(p PayoutAccountActivatedParams) string { return strconv.FormatInt(p.StoreID, 10) },
+	IdempotencyKey:    func(p PayoutAccountActivatedParams) string { return p.StoreID.String() },
 	OccurredAt:        func(p PayoutAccountActivatedParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p PayoutAccountActivatedParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p PayoutAccountActivatedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p PayoutAccountActivatedParams) (Content, error) {
 		return Content{Title: text.PayoutAccountActivatedTitle(l), Body: text.PayoutAccountActivatedBody(l, text.PayoutAccountActivatedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(PayoutAccountActivatedParams) string { return sellerEarningsPath },
-	Example:  PayoutAccountActivatedParams{StoreID: 11, OccurredAt: exampleAt},
+	Example:  PayoutAccountActivatedParams{StoreID: exampleStoreID, OccurredAt: exampleAt},
 })
 
 type PayoutAccountDeadlineParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	Deadline   time.Time `json:"deadline"`
 	Tier       string    `json:"tier"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -556,7 +556,7 @@ var payoutAccountDeadline = Define(Definition[PayoutAccountDeadlineParams]{
 	Channels:          inboxPushEmail,
 	IdempotencySource: "payment.PayoutDeadlineApproaching 的 StoreID、Deadline 與 Tier",
 	IdempotencyKey: func(p PayoutAccountDeadlineParams) string {
-		return strconv.FormatInt(p.StoreID, 10) + "/" + strconv.FormatInt(p.Deadline.Unix(), 10) + "/" + p.Tier
+		return p.StoreID.String() + "/" + strconv.FormatInt(p.Deadline.Unix(), 10) + "/" + p.Tier
 	},
 	OccurredAt: func(p PayoutAccountDeadlineParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p PayoutAccountDeadlineParams) (*Expansion, error) {
@@ -582,11 +582,11 @@ var payoutAccountDeadline = Define(Definition[PayoutAccountDeadlineParams]{
 		return Content{}, fmt.Errorf("補件期限檔位 %q 沒有文案", p.Tier)
 	},
 	DeepLink: func(PayoutAccountDeadlineParams) string { return sellerEarningsPath },
-	Example:  PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: DeadlineTierSevenDays, OccurredAt: exampleAt},
+	Example:  PayoutAccountDeadlineParams{StoreID: exampleStoreID, Deadline: exampleDueAt, Tier: DeadlineTierSevenDays, OccurredAt: exampleAt},
 })
 
 type RfqInvitedParams struct {
-	StoreID       int64     `json:"store_id"`
+	StoreID       uuid.UUID `json:"store_id"`
 	PublicationID uuid.UUID `json:"publication_id"`
 	InviteID      uuid.UUID `json:"invite_id"`
 	OccurredAt    time.Time `json:"occurred_at"`
@@ -601,12 +601,12 @@ var rfqInvited = Define(Definition[RfqInvitedParams]{
 	IdempotencySource: "procurement.RfqPublished.Invites[].InviteID",
 	IdempotencyKey:    func(p RfqInvitedParams) string { return p.InviteID.String() },
 	OccurredAt:        func(p RfqInvitedParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p RfqInvitedParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p RfqInvitedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, _ RfqInvitedParams) (Content, error) {
 		return Content{Title: text.RfqInvitedTitle(l), Body: text.RfqInvitedBody(l)}, nil
 	},
 	DeepLink: func(p RfqInvitedParams) string { return sellerRfqsPath + "/" + p.PublicationID.String() },
-	Example:  RfqInvitedParams{StoreID: 11, PublicationID: exampleReportID, InviteID: exampleRequestID, OccurredAt: exampleAt},
+	Example:  RfqInvitedParams{StoreID: exampleStoreID, PublicationID: exampleReportID, InviteID: exampleRequestID, OccurredAt: exampleAt},
 })
 
 func contentSourceLabel(l uitext.Locale, source string) (uitext.Message, error) {
@@ -623,7 +623,7 @@ func contentSourceLabel(l uitext.Locale, source string) (uitext.Message, error) 
 
 type ContentHiddenParams struct {
 	EnforcementID  uuid.UUID       `json:"enforcement_id"`
-	BuyerID        int64           `json:"buyer_id"`
+	BuyerID        uuid.UUID       `json:"buyer_id"`
 	Source         string          `json:"source"`
 	Category       policy.Category `json:"category"`
 	AppealDeadline time.Time       `json:"appeal_deadline"`
@@ -632,12 +632,12 @@ type ContentHiddenParams struct {
 
 type ContentHideLiftedParams struct {
 	EnforcementID uuid.UUID `json:"enforcement_id"`
-	BuyerID       int64     `json:"buyer_id"`
+	BuyerID       uuid.UUID `json:"buyer_id"`
 	Source        string    `json:"source"`
 	OccurredAt    time.Time `json:"occurred_at"`
 }
 
-func authorDefinition[P any](d Definition[P], buyerID func(P) int64, enforcementID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
+func authorDefinition[P any](d Definition[P], buyerID func(P) uuid.UUID, enforcementID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
 	d.Audiences = []model.Audience{model.AudienceBuyer}
 	d.Category = model.CategoryAccount
 	d.Presentation = model.PresentationAccount
@@ -671,11 +671,11 @@ var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 	},
 	DeepLink: func(p ContentHiddenParams) string { return enforcementPath(p.EnforcementID) },
 	Example: ContentHiddenParams{
-		EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceSocial, Category: policy.Spam,
+		EnforcementID: exampleBuyerMeasureID, BuyerID: exampleBuyerID, Source: ContentSourceSocial, Category: policy.Spam,
 		AppealDeadline: exampleAt.AddDate(1, 0, 0), OccurredAt: exampleAt,
 	},
 },
-	func(p ContentHiddenParams) int64 { return p.BuyerID },
+	func(p ContentHiddenParams) uuid.UUID { return p.BuyerID },
 	func(p ContentHiddenParams) uuid.UUID { return p.EnforcementID },
 	func(p ContentHiddenParams) time.Time { return p.OccurredAt }))
 
@@ -697,17 +697,17 @@ var contentHideLifted = Define(authorDefinition(Definition[ContentHideLiftedPara
 		}, nil
 	},
 	DeepLink: func(p ContentHideLiftedParams) string { return enforcementPath(p.EnforcementID) },
-	Example:  ContentHideLiftedParams{EnforcementID: exampleBuyerMeasureID, BuyerID: 42, Source: ContentSourceReview, OccurredAt: exampleAt},
+	Example:  ContentHideLiftedParams{EnforcementID: exampleBuyerMeasureID, BuyerID: exampleBuyerID, Source: ContentSourceReview, OccurredAt: exampleAt},
 },
-	func(p ContentHideLiftedParams) int64 { return p.BuyerID },
+	func(p ContentHideLiftedParams) uuid.UUID { return p.BuyerID },
 	func(p ContentHideLiftedParams) uuid.UUID { return p.EnforcementID },
 	func(p ContentHideLiftedParams) time.Time { return p.OccurredAt }))
 
 type ReportSubmissionParams struct {
 	ReportID      uuid.UUID `json:"report_id"`
 	SubmissionSeq int32     `json:"submission_seq,omitempty"`
-	BuyerID       int64     `json:"buyer_id,omitempty"`
-	StoreID       int64     `json:"store_id,omitempty"`
+	BuyerID       uuid.UUID `json:"buyer_id,omitzero"`
+	StoreID       uuid.UUID `json:"store_id,omitzero"`
 	OccurredAt    time.Time `json:"occurred_at"`
 }
 
@@ -720,16 +720,16 @@ func reportSubmissionKey(p ReportSubmissionParams) string {
 
 func reportPath(id uuid.UUID) string { return "/account/reports/" + id.String() }
 
-func buyerReporter(ctx context.Context, r Resolver, buyerID, storeID int64) (*Expansion, error) {
-	if storeID != 0 {
-		return nil, badParams("買家檢舉人的通知不能帶 store_id（%d）", storeID)
+func buyerReporter(ctx context.Context, r Resolver, buyerID, storeID uuid.UUID) (*Expansion, error) {
+	if storeID != uuid.Nil() {
+		return nil, badParams("買家檢舉人的通知不能帶 store_id（%s）", storeID)
 	}
 	return BuyerRecipient(ctx, r, buyerID)
 }
 
-func storeReporter(ctx context.Context, r Resolver, buyerID, storeID int64) (*Expansion, error) {
-	if buyerID != 0 {
-		return nil, badParams("店家檢舉人的通知不能帶 buyer_id（%d）", buyerID)
+func storeReporter(ctx context.Context, r Resolver, buyerID, storeID uuid.UUID) (*Expansion, error) {
+	if buyerID != uuid.Nil() {
+		return nil, badParams("店家檢舉人的通知不能帶 buyer_id（%s）", buyerID)
 	}
 	return StoreRecipient(ctx, r, storeID)
 }
@@ -752,7 +752,7 @@ var reportReceived = Define(Definition[ReportSubmissionParams]{
 	},
 	Text:     receivedText,
 	DeepLink: func(p ReportSubmissionParams) string { return reportPath(p.ReportID) },
-	Example:  ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, OccurredAt: exampleAt},
+	Example:  ReportSubmissionParams{ReportID: exampleReportID, BuyerID: exampleBuyerID, OccurredAt: exampleAt},
 })
 
 var storeReportReceived = Define(Definition[ReportSubmissionParams]{
@@ -768,7 +768,7 @@ var storeReportReceived = Define(Definition[ReportSubmissionParams]{
 		return storeReporter(ctx, r, p.BuyerID, p.StoreID)
 	},
 	Text:    receivedText,
-	Example: ReportSubmissionParams{ReportID: exampleReportID, StoreID: 11, OccurredAt: exampleAt},
+	Example: ReportSubmissionParams{ReportID: exampleReportID, StoreID: exampleStoreID, OccurredAt: exampleAt},
 })
 
 var reportInsufficient = Define(Definition[ReportSubmissionParams]{
@@ -787,7 +787,7 @@ var reportInsufficient = Define(Definition[ReportSubmissionParams]{
 		return Content{Title: text.ReportInsufficientTitle(l), Body: text.ReportInsufficientBody(l)}, nil
 	},
 	DeepLink: func(p ReportSubmissionParams) string { return reportPath(p.ReportID) },
-	Example:  ReportSubmissionParams{ReportID: exampleReportID, BuyerID: 42, OccurredAt: exampleAt},
+	Example:  ReportSubmissionParams{ReportID: exampleReportID, BuyerID: exampleBuyerID, OccurredAt: exampleAt},
 })
 
 var storeReportInsufficient = Define(Definition[ReportSubmissionParams]{
@@ -805,13 +805,13 @@ var storeReportInsufficient = Define(Definition[ReportSubmissionParams]{
 	Text: func(l uitext.Locale, _ ReportSubmissionParams) (Content, error) {
 		return Content{Title: text.ReportInsufficientTitle(l), Body: text.ReportInsufficientStoreBody(l)}, nil
 	},
-	Example: ReportSubmissionParams{ReportID: exampleReportID, StoreID: 11, OccurredAt: exampleAt},
+	Example: ReportSubmissionParams{ReportID: exampleReportID, StoreID: exampleStoreID, OccurredAt: exampleAt},
 })
 
 type ReportResolvedParams struct {
 	ReportID    uuid.UUID `json:"report_id"`
-	BuyerID     int64     `json:"buyer_id,omitempty"`
-	StoreID     int64     `json:"store_id,omitempty"`
+	BuyerID     uuid.UUID `json:"buyer_id,omitzero"`
+	StoreID     uuid.UUID `json:"store_id,omitzero"`
 	Outcome     string    `json:"outcome"`
 	CaseOutcome string    `json:"case_outcome,omitempty"`
 	OccurredAt  time.Time `json:"occurred_at"`
@@ -891,7 +891,7 @@ var reportResolved = Define(Definition[ReportResolvedParams]{
 	},
 	Text:     resolvedText,
 	DeepLink: func(p ReportResolvedParams) string { return reportPath(p.ReportID) },
-	Example:  ReportResolvedParams{ReportID: exampleReportID, BuyerID: 42, Outcome: ReportOutcomeActionTaken, OccurredAt: exampleAt},
+	Example:  ReportResolvedParams{ReportID: exampleReportID, BuyerID: exampleBuyerID, Outcome: ReportOutcomeActionTaken, OccurredAt: exampleAt},
 })
 
 var storeReportResolved = Define(Definition[ReportResolvedParams]{
@@ -908,7 +908,7 @@ var storeReportResolved = Define(Definition[ReportResolvedParams]{
 		return StoreRecipient(ctx, r, p.StoreID)
 	},
 	Text:    resolvedText,
-	Example: ReportResolvedParams{ReportID: exampleReportID, StoreID: 11, Outcome: ReportOutcomeNoViolation, OccurredAt: exampleAt},
+	Example: ReportResolvedParams{ReportID: exampleReportID, StoreID: exampleStoreID, Outcome: ReportOutcomeNoViolation, OccurredAt: exampleAt},
 })
 
 type ModerationCaseClosedParams struct {
@@ -940,8 +940,8 @@ func caseReporterTargets(ctx context.Context, r Resolver, p ModerationCaseClosed
 	}
 	page := TargetPage{Next: req.After, Done: len(refs) < req.Limit}
 	for _, ref := range refs {
-		if ref.ID <= page.Next {
-			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉人號碼 %d 沒有大於游標 %d", p.CaseID, ref.ID, page.Next)
+		if ref.ID.Compare(page.Next) <= 0 {
+			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉人號碼 %s 沒有大於游標 %s", p.CaseID, ref.ID, page.Next)
 		}
 		page.Next = ref.ID
 		child := ReportResolvedParams{ReportID: ref.ReportID, Outcome: outcome, OccurredAt: p.OccurredAt}
@@ -998,7 +998,7 @@ const (
 )
 
 type DelegationSessionEndedParams struct {
-	StoreID     int64     `json:"store_id"`
+	StoreID     uuid.UUID `json:"store_id"`
 	SessionID   uuid.UUID `json:"session_id"`
 	Reason      string    `json:"reason"`
 	EndKind     string    `json:"end_kind"`
@@ -1025,7 +1025,7 @@ var delegationSessionEnded = Define(withStore(Definition[DelegationSessionEndedP
 	IdempotencySource: "delegation.SessionEnded.SessionID",
 	IdempotencyKey:    func(p DelegationSessionEndedParams) string { return p.SessionID.String() },
 	OccurredAt:        func(p DelegationSessionEndedParams) time.Time { return p.OccurredAt },
-	Expand:            storeExpand(func(p DelegationSessionEndedParams) int64 { return p.StoreID }),
+	Expand:            storeExpand(func(p DelegationSessionEndedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, p DelegationSessionEndedParams) (Content, error) {
 		reason, err := delegationReasonText(l, p.Reason)
 		if err != nil {
@@ -1058,6 +1058,6 @@ var delegationSessionEnded = Define(withStore(Definition[DelegationSessionEndedP
 	},
 	DeepLink: func(DelegationSessionEndedParams) string { return sellerDelegationPath },
 	Example: DelegationSessionEndedParams{
-		StoreID: 11, SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000005"), Reason: DelegationReasonSellerRequest, EndKind: DelegationEndKindEnded, ReadCount: 3, ChangeCount: 2, RevealCount: 1, OccurredAt: exampleAt,
+		StoreID: exampleStoreID, SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000005"), Reason: DelegationReasonSellerRequest, EndKind: DelegationEndKindEnded, ReadCount: 3, ChangeCount: 2, RevealCount: 1, OccurredAt: exampleAt,
 	},
 }, inboxPushEmail))

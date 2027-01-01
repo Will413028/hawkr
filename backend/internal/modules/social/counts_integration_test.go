@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -209,7 +210,7 @@ func ignoreNotFound(err error) error {
 	return err
 }
 
-func indexOf(ps []buyerP, id int64) int {
+func indexOf(ps []buyerP, id uuid.UUID) int {
 	for i, p := range ps {
 		if p.BuyerID == id {
 			return i
@@ -288,7 +289,7 @@ func TestRecountAllIsBatchedAndOverwritesOnlyDriftedRows(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	f.exec(t, `INSERT INTO social.posts (id, store_id, status, version, created_at, updated_at)
-		SELECT uuidv7(), 1, 'DRAFT', 1, now(), now() FROM generate_series(1, 1200)`)
+		SELECT uuidv7(), '00000000-0000-7000-800c-000000000001', 'DRAFT', 1, now(), now() FROM generate_series(1, 1200)`)
 	storeID, _ := f.exposableStore(t)
 	p := f.publishedPost(t, storeID, "有留言的貼文")
 	b := f.newBuyer(t)

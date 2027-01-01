@@ -6,13 +6,14 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) terminateIn(ctx context.Context, storeID int64) error {
+func (f *fixture) terminateIn(ctx context.Context, storeID uuid.UUID) error {
 	_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureTermination, Statement: "終止合作", Note: "內部紀錄",
 		Termination: &TerminationBasis{Ground: seller.GroundOtherSerious},
@@ -20,9 +21,9 @@ func (f *fixture) terminateIn(ctx context.Context, storeID int64) error {
 	return err
 }
 
-func (f *fixture) storeHolds(t *testing.T, storeID int64) int64 {
+func (f *fixture) storeHolds(t *testing.T, storeID uuid.UUID) int64 {
 	t.Helper()
-	return f.countRows(t, "SELECT count(*) FROM preservation.holds WHERE subject_kind = 'STORE' AND subject_id = $1::bigint::text", storeID)
+	return f.countRows(t, "SELECT count(*) FROM preservation.holds WHERE subject_kind = 'STORE' AND subject_id = $1::uuid::text", storeID)
 }
 
 func TestSanctionsOfUnrelatedAccountsRegisterTheirHoldsAtTheSameTimeWithoutDeadlock(t *testing.T) {

@@ -34,7 +34,6 @@
 | 大量、只追加的紀錄 | `id uuid PRIMARY KEY DEFAULT uuidv7()`；只有量測證明鍵寬是瓶頸時才改 identity，另立 ADR |
 | 給人看的編號（訂單號、售後案號） | 不是主鍵：另開 `UNIQUE` 欄，由擁有的模組設計格式，不得由 ID 截斷或取模 |
 | 持有即授權的 token | 不是 ID：至少 128 bit 的 CSPRNG，只存雜湊（UUID 不能當權限憑證） |
-| 尚未換成 uuid 的模組（identity、buyer、seller 等） | `id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY` |
 
 注意事項：
 

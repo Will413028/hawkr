@@ -122,8 +122,8 @@ func TestANewRestrictionWaitsForTheAccountLockThatOpeningHolds(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	_, err = opening.Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
-		VALUES (2700000001, $1, 'x', 'TWD', $2, $2)`, accountID, f.now)
+	_, err = opening.Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at)
+		VALUES (uuidv7(), 2700000001, $1, 'x', 'TWD', $2, $2)`, accountID, f.now)
 	must(t, err)
 	must(t, opening.Commit(ctx))
 	if err := <-done; apperr.KindOf(err) != apperr.KindFailedPrecondition {

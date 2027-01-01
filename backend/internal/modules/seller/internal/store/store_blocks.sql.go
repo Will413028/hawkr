@@ -19,8 +19,8 @@ ON CONFLICT (store_id, buyer_id) DO NOTHING
 `
 
 type AddStoreBlockParams struct {
-	StoreID   int64
-	BuyerID   int64
+	StoreID   uuid.UUID
+	BuyerID   uuid.UUID
 	CreatedAt time.Time
 }
 
@@ -35,24 +35,24 @@ func (q *Queries) AddStoreBlock(ctx context.Context, arg AddStoreBlockParams) (i
 const buyersBlockedByStore = `-- name: BuyersBlockedByStore :many
 SELECT buyer_id
 FROM seller.store_blocks
-WHERE store_id = $1 AND buyer_id = ANY($2::bigint[])
+WHERE store_id = $1 AND buyer_id = ANY($2::uuid[])
 ORDER BY buyer_id
 `
 
 type BuyersBlockedByStoreParams struct {
-	StoreID int64
-	Column2 []int64
+	StoreID uuid.UUID
+	Column2 []uuid.UUID
 }
 
-func (q *Queries) BuyersBlockedByStore(ctx context.Context, arg BuyersBlockedByStoreParams) ([]int64, error) {
+func (q *Queries) BuyersBlockedByStore(ctx context.Context, arg BuyersBlockedByStoreParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, buyersBlockedByStore, arg.StoreID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -67,12 +67,12 @@ func (q *Queries) BuyersBlockedByStore(ctx context.Context, arg BuyersBlockedByS
 const deleteStoreBlocksOfStores = `-- name: DeleteStoreBlocksOfStores :exec
 DELETE
 FROM seller.store_blocks
-WHERE buyer_id = $1 AND store_id = ANY($2::bigint[])
+WHERE buyer_id = $1 AND store_id = ANY($2::uuid[])
 `
 
 type DeleteStoreBlocksOfStoresParams struct {
-	BuyerID  int64
-	StoreIds []int64
+	BuyerID  uuid.UUID
+	StoreIds []uuid.UUID
 }
 
 func (q *Queries) DeleteStoreBlocksOfStores(ctx context.Context, arg DeleteStoreBlocksOfStoresParams) error {
@@ -90,19 +90,19 @@ LIMIT $2
 `
 
 type ListErasableBlockedBuyerIDsParams struct {
-	AfterBuyerID int64
+	AfterBuyerID uuid.UUID
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasableBlockedBuyerIDs(ctx context.Context, arg ListErasableBlockedBuyerIDsParams) ([]int64, error) {
+func (q *Queries) ListErasableBlockedBuyerIDs(ctx context.Context, arg ListErasableBlockedBuyerIDsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listErasableBlockedBuyerIDs, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -118,21 +118,21 @@ const listStoreBlocks = `-- name: ListStoreBlocks :many
 SELECT buyer_id, created_at
 FROM seller.store_blocks
 WHERE store_id = $1
-  AND (NOT $2::boolean OR (created_at, buyer_id) < ($3::timestamptz, $4::bigint))
+  AND (NOT $2::boolean OR (created_at, buyer_id) < ($3::timestamptz, $4::uuid))
 ORDER BY created_at DESC, buyer_id DESC
 LIMIT $5
 `
 
 type ListStoreBlocksParams struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	HasAfter  bool
 	AfterTime time.Time
-	AfterID   int64
+	AfterID   uuid.UUID
 	PageLimit int32
 }
 
 type ListStoreBlocksRow struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	CreatedAt time.Time
 }
 
@@ -170,15 +170,15 @@ ORDER BY store_id
 FOR UPDATE
 `
 
-func (q *Queries) LockStoreBlocksAgainstBuyer(ctx context.Context, buyerID int64) ([]int64, error) {
+func (q *Queries) LockStoreBlocksAgainstBuyer(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockStoreBlocksAgainstBuyer, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -197,8 +197,8 @@ WHERE store_id = $1 AND buyer_id = $2
 `
 
 type RemoveStoreBlockParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) RemoveStoreBlock(ctx context.Context, arg RemoveStoreBlockParams) (int64, error) {
@@ -213,7 +213,7 @@ const storeAccountID = `-- name: StoreAccountID :one
 SELECT account_id FROM seller.stores WHERE store_id = $1
 `
 
-func (q *Queries) StoreAccountID(ctx context.Context, storeID int64) (uuid.UUID, error) {
+func (q *Queries) StoreAccountID(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, storeAccountID, storeID)
 	var account_id uuid.UUID
 	err := row.Scan(&account_id)
@@ -227,8 +227,8 @@ WHERE store_id = $1 AND buyer_id = $2)
 `
 
 type StoreBlocksBuyerParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) StoreBlocksBuyer(ctx context.Context, arg StoreBlocksBuyerParams) (bool, error) {
@@ -242,7 +242,7 @@ const storeExists = `-- name: StoreExists :one
 SELECT EXISTS(SELECT 1 FROM seller.stores WHERE store_id = $1)
 `
 
-func (q *Queries) StoreExists(ctx context.Context, storeID int64) (bool, error) {
+func (q *Queries) StoreExists(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, storeExists, storeID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -252,24 +252,24 @@ func (q *Queries) StoreExists(ctx context.Context, storeID int64) (bool, error) 
 const storesBlockingBuyer = `-- name: StoresBlockingBuyer :many
 SELECT store_id
 FROM seller.store_blocks
-WHERE buyer_id = $1 AND store_id = ANY($2::bigint[])
+WHERE buyer_id = $1 AND store_id = ANY($2::uuid[])
 ORDER BY store_id
 `
 
 type StoresBlockingBuyerParams struct {
-	BuyerID int64
-	Column2 []int64
+	BuyerID uuid.UUID
+	Column2 []uuid.UUID
 }
 
-func (q *Queries) StoresBlockingBuyer(ctx context.Context, arg StoresBlockingBuyerParams) ([]int64, error) {
+func (q *Queries) StoresBlockingBuyer(ctx context.Context, arg StoresBlockingBuyerParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, storesBlockingBuyer, arg.BuyerID, arg.Column2)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}

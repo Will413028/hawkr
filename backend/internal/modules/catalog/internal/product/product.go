@@ -35,18 +35,18 @@ type Deps struct {
 	Now            func() time.Time
 	Media          model.Media
 	Events         *events.Bus
-	ShippingFeeSet func(context.Context, int64) (bool, error)
-	ProfileInStore func(context.Context, int64, uuid.UUID) (bool, error)
-	RequireStore   func(context.Context, int64) error
-	StoreCurrency  func(context.Context, int64) (string, error)
+	ShippingFeeSet func(context.Context, uuid.UUID) (bool, error)
+	ProfileInStore func(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	RequireStore   func(context.Context, uuid.UUID) error
+	StoreCurrency  func(context.Context, uuid.UUID) (string, error)
 
 	Jobs jobs.Enqueuer
 	Gate retention.Gate
 
 	Matcher           Matcher
 	Fingerprints      FingerprintReader
-	StoreAccount      func(context.Context, int64) (uuid.UUID, error)
-	StoreIDsByAccount func(context.Context, uuid.UUID) ([]int64, error)
+	StoreAccount      func(context.Context, uuid.UUID) (uuid.UUID, error)
+	StoreIDsByAccount func(context.Context, uuid.UUID) ([]uuid.UUID, error)
 }
 
 type Service struct{ d Deps }
@@ -59,8 +59,8 @@ func (s *Service) written(p model.Product, actor *delegatedactor.Actor) model.Pr
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uploader, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
-	if storeID <= 0 {
+func (s *Service) Create(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
+	if storeID == uuid.Nil() {
 		return model.Product{}, model.Invalid("StoreID", model.ReasonRequired)
 	}
 	p, err := prepare(in)
@@ -127,7 +127,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 	return out, err
 }
 
-func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uploader, productID uuid.UUID, version int64, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
+func (s *Service) Update(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, productID uuid.UUID, version int64, in model.ProductInput, actor *delegatedactor.Actor) (model.Product, error) {
 	if version < 1 {
 		return model.Product{}, model.Invalid("Etag", model.ReasonRequired)
 	}
@@ -218,7 +218,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 	return out, err
 }
 
-func (s *Service) SetStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
+func (s *Service) SetStatus(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
 	if !to.Valid() {
 		return model.Product{}, model.Invalid("Status", model.ReasonUnknown)
 	}
@@ -255,7 +255,7 @@ func (s *Service) lockEvidence(ctx context.Context, productID uuid.UUID, include
 	return s.loadScoped(ctx, q, productID, scope{admin: true, includeDeleted: includeDeleted})
 }
 
-func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
+func (s *Service) setStatus(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, to model.ProductStatus, actor *delegatedactor.Actor) (model.Product, error) {
 	q := s.q(ctx)
 	cur, err := s.lock(ctx, q, storeID, productID)
 	if err != nil {
@@ -329,7 +329,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 	return out, nil
 }
 
-func (s *Service) UnpublishMany(ctx context.Context, storeID int64, items []model.VersionedProduct, actor *delegatedactor.Actor) ([]model.UnpublishedItem, error) {
+func (s *Service) UnpublishMany(ctx context.Context, storeID uuid.UUID, items []model.VersionedProduct, actor *delegatedactor.Actor) ([]model.UnpublishedItem, error) {
 	if len(items) == 0 {
 		return nil, model.Invalid("Items", model.ReasonRequired)
 	}
@@ -386,7 +386,7 @@ func (s *Service) UnpublishMany(ctx context.Context, storeID int64, items []mode
 	return out, nil
 }
 
-func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
+func (s *Service) Delete(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		cur, err := s.lock(ctx, q, storeID, productID)
@@ -419,7 +419,7 @@ func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID
 	})
 }
 
-func (s *Service) lock(ctx context.Context, q *store.Queries, storeID int64, productID uuid.UUID) (store.LockOwnProductRow, error) {
+func (s *Service) lock(ctx context.Context, q *store.Queries, storeID uuid.UUID, productID uuid.UUID) (store.LockOwnProductRow, error) {
 	row, err := q.LockOwnProduct(ctx, store.LockOwnProductParams{ID: productID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, model.ErrProductNotFound
@@ -639,7 +639,7 @@ func (s *Service) ContentChanged(ctx context.Context, productID uuid.UUID) error
 	return events.PublishRequired(ctx, s.d.Events, model.ProductContentChanged{ProductID: productID}, model.ContentSubscriber)
 }
 
-func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error {
+func (s *Service) StockWritten(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error {
 	out, err := s.load(ctx, s.q(ctx), productID, storeID, nil)
 	if err != nil {
 		return err
@@ -651,7 +651,7 @@ func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uui
 	return delegatedactor.Publish(ctx, s.d.Events, model.ProductStockAdjusted{ProductWritten: w, StockChange: change}, actor)
 }
 
-func (s *Service) keptProfile(ctx context.Context, storeID int64, stored, sent *uuid.UUID) (*uuid.UUID, error) {
+func (s *Service) keptProfile(ctx context.Context, storeID uuid.UUID, stored, sent *uuid.UUID) (*uuid.UUID, error) {
 	if sent == nil {
 		return nil, nil
 	}
@@ -665,7 +665,7 @@ func (s *Service) keptProfile(ctx context.Context, storeID int64, stored, sent *
 	return nil, model.Invalid("ShippingProfileID", model.ReasonUnknown)
 }
 
-func (s *Service) checkProfile(ctx context.Context, storeID int64, profileID *uuid.UUID) error {
+func (s *Service) checkProfile(ctx context.Context, storeID uuid.UUID, profileID *uuid.UUID) error {
 	if profileID == nil {
 		return nil
 	}
@@ -679,7 +679,7 @@ func (s *Service) checkProfile(ctx context.Context, storeID int64, profileID *uu
 	return nil
 }
 
-func (s *Service) ProfileUsage(ctx context.Context, storeID int64) (map[uuid.UUID]int64, error) {
+func (s *Service) ProfileUsage(ctx context.Context, storeID uuid.UUID) (map[uuid.UUID]int64, error) {
 	rows, err := s.q(ctx).ShippingProfileUsage(ctx, storeID)
 	if err != nil {
 		return nil, err
@@ -691,6 +691,6 @@ func (s *Service) ProfileUsage(ctx context.Context, storeID int64) (map[uuid.UUI
 	return out, nil
 }
 
-func (s *Service) ReleaseProfile(ctx context.Context, storeID int64, profileID uuid.UUID) error {
+func (s *Service) ReleaseProfile(ctx context.Context, storeID uuid.UUID, profileID uuid.UUID) error {
 	return s.q(ctx).ReleaseShippingProfile(ctx, store.ReleaseShippingProfileParams{StoreID: storeID, ProfileID: &profileID})
 }

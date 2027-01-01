@@ -276,7 +276,7 @@ RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id,
 type InsertCaseInquiryParams struct {
 	ID          uuid.UUID
 	CaseID      uuid.UUID
-	StoreID     int64
+	StoreID     uuid.UUID
 	Kind        string
 	Message     string
 	Now         time.Time

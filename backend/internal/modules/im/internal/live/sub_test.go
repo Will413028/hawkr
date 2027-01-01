@@ -14,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func msgPayload(c uuid.UUID, b, s, q int64) string { return Message(c, b, s, q).Encode() }
+func msgPayload(c uuid.UUID, b, s uuid.UUID, q int64) string { return Message(c, b, s, q).Encode() }
 
 func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 	t.Parallel()
@@ -27,8 +27,8 @@ func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.dispatch(msgPayload(c, 5, 9, 1))
-	h.dispatch(msgPayload(c, 5, 9, 2))
+	h.dispatch(msgPayload(c, idfixture.Buyer(5), idfixture.Store(9), 1))
+	h.dispatch(msgPayload(c, idfixture.Buyer(5), idfixture.Store(9), 2))
 	h.dispatch(Visible(c, idfixture.Buyer(5), idfixture.Store(9), 1).Encode())
 	h.dispatch(Visible(c, idfixture.Buyer(5), idfixture.Store(9), 2).Encode())
 	evs := drain(t, sub)
@@ -41,7 +41,7 @@ func TestCoalescedSignalsStillDeliverEveryMessageOnce(t *testing.T) {
 	if got := kinds(evs); got[len(got)-1] != EventReady {
 		t.Fatalf("補洞完成後交 Ready：%v", got)
 	}
-	h.dispatch(msgPayload(c, 5, 9, 2))
+	h.dispatch(msgPayload(c, idfixture.Buyer(5), idfixture.Store(9), 2))
 	if got := seqs(drain(t, sub), false); len(got) != 0 {
 		t.Fatalf("已交出的 seq 不重複：%v", got)
 	}
@@ -60,7 +60,7 @@ func TestUnreadIsComputedOncePerRound(t *testing.T) {
 	base := r.calls.unread
 	for q := int64(1); q <= 5; q++ {
 		r.add(c, q, model.PartyStore)
-		h.dispatch(msgPayload(c, 5, 9, q))
+		h.dispatch(msgPayload(c, idfixture.Buyer(5), idfixture.Store(9), q))
 	}
 	r.unread = 5
 	evs := drain(t, sub)
@@ -83,7 +83,7 @@ func TestOwnMessagesDoNotTriggerUnread(t *testing.T) {
 	sub, _ := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), map[uuid.UUID]int64{c: 0})
 	drain(t, sub)
 	r.add(c, 1, model.PartyBuyer)
-	h.dispatch(msgPayload(c, 5, 9, 1))
+	h.dispatch(msgPayload(c, idfixture.Buyer(5), idfixture.Store(9), 1))
 	for _, e := range drain(t, sub) {
 		if e.Kind == EventUnread {
 			t.Fatal("自己寄的訊息不該有 Unread")
@@ -103,7 +103,7 @@ func TestPartyKeyIncludesKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.dispatch(msgPayload(uuid.NewV7(), 5, 9, 1))
+	h.dispatch(msgPayload(uuid.NewV7(), idfixture.Buyer(5), idfixture.Store(9), 1))
 	buyer5.mu.Lock()
 	nb := len(buyer5.pending)
 	buyer5.mu.Unlock()
@@ -125,7 +125,7 @@ func TestPendingIsBoundedAndOverflowRequestsResync(t *testing.T) {
 	}
 	drain(t, sub)
 	for range 10 {
-		h.dispatch(msgPayload(uuid.NewV7(), 5, 9, 1))
+		h.dispatch(msgPayload(uuid.NewV7(), idfixture.Buyer(5), idfixture.Store(9), 1))
 	}
 	sub.mu.Lock()
 	n, over := len(sub.pending), sub.overflow
@@ -152,7 +152,7 @@ func TestMarkNeverBlocksOnAStalledConsumer(t *testing.T) {
 	go func() {
 		defer close(done)
 		for range 10000 {
-			h.dispatch(msgPayload(uuid.NewV7(), 5, 9, 1))
+			h.dispatch(msgPayload(uuid.NewV7(), idfixture.Buyer(5), idfixture.Store(9), 1))
 		}
 	}()
 	<-done
@@ -196,7 +196,7 @@ func TestForeignCursorsAreSilentlyIgnored(t *testing.T) {
 	r := newFakeReader()
 	h := newTestHub(t, r, Config{Logger: slog.New(slog.DiscardHandler)})
 	foreign := uuid.NewV7()
-	r.owner[foreign] = partyKey{model.PartyBuyer, 99}
+	r.owner[foreign] = partyKey{model.PartyBuyer, idfixture.Store(99)}
 	r.add(foreign, 1, model.PartyStore)
 	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), map[uuid.UUID]int64{foreign: 0})
 	if err != nil {
@@ -331,8 +331,8 @@ func TestBeatExtendsEveryStreamWithItsIdentity(t *testing.T) {
 		t.Fatal("沒有延長")
 	}
 	want := map[Stream]bool{
-		{ID: a.id, Kind: model.PartyBuyer, PartyID: 5}: true,
-		{ID: b.id, Kind: model.PartyStore, PartyID: 5}: true,
+		{ID: a.id, Kind: model.PartyBuyer, PartyID: idfixture.Buyer(5)}: true,
+		{ID: b.id, Kind: model.PartyStore, PartyID: idfixture.Store(5)}: true,
 	}
 	got := streams.extended[0]
 	if len(got) != len(want) {

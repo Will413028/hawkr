@@ -121,10 +121,10 @@ func TestDelegatedSessionWithStorefrontReadGetsTheStoreWithItsCurrency(t *testin
 	if got := resp.Msg.GetStore().GetCurrencyCode(); got != "TWD" {
 		t.Fatalf("currency_code = %q", got)
 	}
-	if got := resp.Msg.GetStore().GetId(); got != "5" {
+	if got := resp.Msg.GetStore().GetId(); got != idfixture.Store(5).String() {
 		t.Fatalf("store id = %q, want the session's store", got)
 	}
-	if !slices.Equal(r.runner.readIDs, []string{"5"}) {
+	if !slices.Equal(r.runner.readIDs, []string{idfixture.Store(5).String()}) {
 		t.Fatalf("read ids = %v", r.runner.readIDs)
 	}
 	if len(r.acting.calls) != 0 {
@@ -222,7 +222,7 @@ func TestDelegatedUpdatePassesTheActorAndOmitsTheOwnerContacts(t *testing.T) {
 	if in := r.module.update; in.StoreID != delegatedStore || in.ExpectedVersion != 3 || in.UploaderID != uuid.Nil() {
 		t.Fatalf("input = %+v", in)
 	}
-	if w := r.runner.writes[0]; w.Version == nil || *w.Version != 3 || w.ResourceID != "5" {
+	if w := r.runner.writes[0]; w.Version == nil || *w.Version != 3 || w.ResourceID != idfixture.Store(5).String() {
 		t.Fatalf("audit = %+v", w)
 	}
 }

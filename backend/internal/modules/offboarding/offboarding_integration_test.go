@@ -68,24 +68,24 @@ type testOrders struct {
 	calls      int
 	storeOpen  bool
 	storeErr   error
-	storeCalls []int64
+	storeCalls []uuid.UUID
 	cancelled  []uuid.UUID
-	paid       map[int64][]uuid.UUID
+	paid       map[uuid.UUID][]uuid.UUID
 	failOrder  map[uuid.UUID]error
-	onQuery    func(context.Context, int64)
-	failStore  map[int64]error
+	onQuery    func(context.Context, uuid.UUID)
+	failStore  map[uuid.UUID]error
 }
 
-func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var open bool
 	var err error
-	if buyerID > idfixture.Buyer(0) {
+	if buyerID.Compare(uuid.Nil()) > 0 {
 		o.calls++
 		open, err = o.open, o.err
 	}
-	if storeID > idfixture.Store(0) {
+	if storeID.Compare(uuid.Nil()) > 0 {
 		o.storeCalls = append(o.storeCalls, storeID)
 		open, err = open || o.storeOpen, errors.Join(err, o.storeErr, o.failStore[storeID])
 		if o.onQuery != nil {
@@ -95,7 +95,7 @@ func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID, storeID in
 	return open, err
 }
 
-func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var out []uuid.UUID
@@ -107,7 +107,7 @@ func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID int64, aft
 	return out, nil
 }
 
-func (o *testOrders) CancelTerminatedStoreOrder(_ context.Context, storeID int64, orderID uuid.UUID) error {
+func (o *testOrders) CancelTerminatedStoreOrder(_ context.Context, storeID uuid.UUID, orderID uuid.UUID) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if err := o.failOrder[orderID]; err != nil {
@@ -149,7 +149,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 
-func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID int64) {
+func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.identity.ReleaseErasure(ctx, accountID); err != nil {
@@ -163,7 +163,7 @@ func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID int64) {
 	}
 }
 
-func (f *fixture) account(t *testing.T) (uuid.UUID, int64) {
+func (f *fixture) account(t *testing.T) (uuid.UUID, uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	id := f.accountWithoutBuyer(t)
@@ -667,7 +667,7 @@ func (f *fixture) store(t *testing.T, accountID uuid.UUID) seller.Store {
 	return s
 }
 
-func (f *fixture) storeStatus(t *testing.T, storeID int64) seller.Status {
+func (f *fixture) storeStatus(t *testing.T, storeID uuid.UUID) seller.Status {
 	t.Helper()
 	s, err := f.seller.Store(context.Background(), storeID)
 	if err != nil {
@@ -676,7 +676,7 @@ func (f *fixture) storeStatus(t *testing.T, storeID int64) seller.Status {
 	return s.Status
 }
 
-func (f *fixture) buyerStatus(t *testing.T, buyerID int64) string {
+func (f *fixture) buyerStatus(t *testing.T, buyerID uuid.UUID) string {
 	t.Helper()
 	var status string
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT status FROM buyer.buyers WHERE buyer_id=$1", buyerID).Scan(&status); err != nil {

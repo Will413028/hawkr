@@ -193,7 +193,7 @@ FROM (
         WHERE k.product_id = p.id AND k.deleted_at IS NULL
     ) AS s
     WHERE p.deleted_at IS NULL
-      AND (sqlc.narg(store_id)::bigint IS NULL OR p.store_id = sqlc.narg(store_id)::bigint)
+      AND (sqlc.narg(store_id)::uuid IS NULL OR p.store_id = sqlc.narg(store_id)::uuid)
       AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
       AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
       AND (sqlc.narg(after_at)::timestamptz IS NULL OR (p.created_at, p.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -205,7 +205,7 @@ LIMIT sqlc.arg(row_limit);
 SELECT count(*)::integer
 FROM catalog.products p
 WHERE p.deleted_at IS NULL
-  AND (sqlc.narg(store_id)::bigint IS NULL OR p.store_id = sqlc.narg(store_id)::bigint)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR p.store_id = sqlc.narg(store_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text);
 
@@ -213,7 +213,7 @@ WHERE p.deleted_at IS NULL
 SELECT p.status, count(*)::integer AS total
 FROM catalog.products p
 WHERE p.deleted_at IS NULL
-  AND (sqlc.narg(store_id)::bigint IS NULL OR p.store_id = sqlc.narg(store_id)::bigint)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR p.store_id = sqlc.narg(store_id)::uuid)
 GROUP BY p.status;
 
 -- name: ListPublicProductsLatest :many
@@ -239,7 +239,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
           >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-  AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+  AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
   AND (NOT sqlc.arg(on_sale)::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
   AND (sqlc.narg(after_key)::bigint IS NULL OR (p.first_published_at, p.id) < ('epoch'::timestamptz + interval '1 microsecond' * sqlc.narg(after_key)::bigint, sqlc.narg(after_id)::uuid))
@@ -269,7 +269,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
           >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-  AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+  AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
   AND (NOT sqlc.arg(on_sale)::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
   AND (sqlc.narg(after_key)::bigint IS NULL OR (-p.min_price, p.id) < (sqlc.narg(after_key)::bigint, sqlc.narg(after_id)::uuid))
@@ -299,7 +299,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
           >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-  AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+  AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
   AND (NOT sqlc.arg(on_sale)::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
   AND (sqlc.narg(after_key)::bigint IS NULL OR (p.max_price, p.id) < (sqlc.narg(after_key)::bigint, sqlc.narg(after_id)::uuid))
@@ -329,7 +329,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
           >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-  AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+  AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
   AND (NOT sqlc.arg(on_sale)::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
   AND (sqlc.narg(after_key)::bigint IS NULL OR (p.sales_count, p.id) < (sqlc.narg(after_key)::bigint, sqlc.narg(after_id)::uuid))
@@ -359,7 +359,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
           >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-  AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+  AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
   AND (NOT sqlc.arg(on_sale)::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
   AND (sqlc.narg(after_key)::bigint IS NULL OR (round(p.rating_average * 1000)::bigint, p.id) < (sqlc.narg(after_key)::bigint, sqlc.narg(after_id)::uuid))
@@ -380,7 +380,7 @@ FROM (
       AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
               >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-      AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+      AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
       AND (NOT sqlc.arg(on_sale)::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
       AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
     LIMIT sqlc.arg(count_limit)
@@ -401,7 +401,7 @@ WITH matched AS MATERIALIZED (
       AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
               >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-      AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+      AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
       AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
 )
 SELECT m.category_id,
@@ -440,7 +440,7 @@ FROM (
       AND (cardinality(sqlc.arg(hashtags)::text[]) = 0
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY(sqlc.arg(hashtags)::text[]))
               >= CASE WHEN sqlc.arg(hashtag_all)::boolean THEN cardinality(sqlc.arg(hashtags)::text[]) ELSE 1 END)
-      AND (cardinality(sqlc.arg(store_ids)::bigint[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::bigint[]))
+      AND (cardinality(sqlc.arg(store_ids)::uuid[]) = 0 OR p.store_id = ANY(sqlc.arg(store_ids)::uuid[]))
       AND (NOT sqlc.arg(on_sale)::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
       AND (sqlc.arg(query_pattern)::text = '' OR p.searchable_text ILIKE sqlc.arg(query_pattern)::text)
 ) t

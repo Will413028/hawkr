@@ -17,8 +17,8 @@ SELECT count(*) FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2
 `
 
 type CountCustomerTagsParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) CountCustomerTags(ctx context.Context, arg CountCustomerTagsParams) (int64, error) {
@@ -34,8 +34,8 @@ WHERE store_id = $1 AND buyer_id = $2 AND tag_id = ANY($3::uuid[])
 `
 
 type CountCustomerTagsAmongParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 	TagIds  []uuid.UUID
 }
 
@@ -50,7 +50,7 @@ const countStoreTags = `-- name: CountStoreTags :one
 SELECT count(*) FROM crm.tags WHERE store_id = $1
 `
 
-func (q *Queries) CountStoreTags(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) CountStoreTags(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, countStoreTags, storeID)
 	var count int64
 	err := row.Scan(&count)
@@ -62,8 +62,8 @@ DELETE FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2 AND tag_id =
 `
 
 type DeleteCustomerTagParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 	TagID   uuid.UUID
 }
 
@@ -80,7 +80,7 @@ DELETE FROM crm.tags WHERE store_id = $1 AND id = $2
 `
 
 type DeleteTagParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	ID      uuid.UUID
 }
 
@@ -99,8 +99,8 @@ ON CONFLICT (store_id, buyer_id, tag_id) DO NOTHING
 `
 
 type InsertCustomerTagsParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 	Now     time.Time
 	TagIds  []uuid.UUID
 }
@@ -126,7 +126,7 @@ ON CONFLICT (store_id, name) DO NOTHING
 
 type InsertTagParams struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 	Name    string
 	Now     time.Time
 }
@@ -147,17 +147,17 @@ func (q *Queries) InsertTag(ctx context.Context, arg InsertTagParams) (int64, er
 const listCustomerTags = `-- name: ListCustomerTags :many
 SELECT ct.buyer_id, t.id, t.name
 FROM crm.customer_tags AS ct JOIN crm.tags AS t ON t.store_id = ct.store_id AND t.id = ct.tag_id
-WHERE ct.store_id = $1 AND ct.buyer_id = ANY($2::bigint[])
+WHERE ct.store_id = $1 AND ct.buyer_id = ANY($2::uuid[])
 ORDER BY ct.buyer_id, t.name, t.id
 `
 
 type ListCustomerTagsParams struct {
-	StoreID  int64
-	BuyerIds []int64
+	StoreID  uuid.UUID
+	BuyerIds []uuid.UUID
 }
 
 type ListCustomerTagsRow struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	ID      uuid.UUID
 	Name    string
 }
@@ -187,7 +187,7 @@ SELECT id, name FROM crm.tags WHERE store_id = $1 AND name = ANY($2::text[])
 `
 
 type ListTagIDsByNamesParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Names   []string
 }
 
@@ -228,7 +228,7 @@ type ListTagsRow struct {
 	Name string
 }
 
-func (q *Queries) ListTags(ctx context.Context, storeID int64) ([]ListTagsRow, error) {
+func (q *Queries) ListTags(ctx context.Context, storeID uuid.UUID) ([]ListTagsRow, error) {
 	rows, err := q.db.Query(ctx, listTags, storeID)
 	if err != nil {
 		return nil, err
@@ -255,8 +255,8 @@ FOR UPDATE
 `
 
 type LockCustomerParams struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) LockCustomer(ctx context.Context, arg LockCustomerParams) (string, error) {
@@ -267,10 +267,10 @@ func (q *Queries) LockCustomer(ctx context.Context, arg LockCustomerParams) (str
 }
 
 const lockStoreTags = `-- name: LockStoreTags :exec
-SELECT pg_advisory_xact_lock(hashtextextended('crm.tags:' || $1::bigint::text, 0))
+SELECT pg_advisory_xact_lock(hashtextextended('crm.tags:' || $1::uuid::text, 0))
 `
 
-func (q *Queries) LockStoreTags(ctx context.Context, storeID int64) error {
+func (q *Queries) LockStoreTags(ctx context.Context, storeID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockStoreTags, storeID)
 	return err
 }
@@ -284,7 +284,7 @@ RETURNING id, name
 type RenameTagParams struct {
 	Name    string
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 	ID      uuid.UUID
 }
 

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -82,8 +81,8 @@ var (
 type source struct {
 	products  map[uuid.UUID]httpbuyer.ProductInfo
 	skus      map[uuid.UUID]httpbuyer.RestockSku
-	stores    map[int64]seller.StoreCard
-	owners    map[int64]uuid.UUID
+	stores    map[uuid.UUID]seller.StoreCard
+	owners    map[uuid.UUID]uuid.UUID
 	summaries []httpbuyer.MerchantSummary
 	storesErr error
 }
@@ -97,13 +96,13 @@ func (s *source) RestockSku(_ context.Context, skuID uuid.UUID) (httpbuyer.Resto
 	return sku, ok, nil
 }
 
-func openCard(id int64, name string) seller.StoreCard {
-	return seller.StoreCard{StoreID: id, StoreCode: 2600000000 + id, Name: &name, Status: seller.CardOpen}
+func openCard(id uuid.UUID, name string) seller.StoreCard {
+	return seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 2600000000, Name: &name, Status: seller.CardOpen}
 }
 
 type storeSource struct{ *source }
 
-func (s storeSource) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (s storeSource) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	var out []seller.StoreCard
 	for _, id := range ids {
 		if c, ok := s.stores[id]; ok {
@@ -113,11 +112,11 @@ func (s storeSource) StoreCards(_ context.Context, ids []int64) ([]seller.StoreC
 	return out, s.storesErr
 }
 
-func (s storeSource) StoreCurrency(context.Context, int64) (string, error) {
+func (s storeSource) StoreCurrency(context.Context, uuid.UUID) (string, error) {
 	return "TWD", nil
 }
 
-func (s storeSource) PublicStores(_ context.Context, ids []int64) ([]seller.Store, error) {
+func (s storeSource) PublicStores(_ context.Context, ids []uuid.UUID) ([]seller.Store, error) {
 	var out []seller.Store
 	for _, id := range ids {
 		if owner, ok := s.owners[id]; ok {
@@ -127,15 +126,15 @@ func (s storeSource) PublicStores(_ context.Context, ids []int64) ([]seller.Stor
 	return out, nil
 }
 
-func (s *source) MerchantSummary(context.Context, int64) ([]httpbuyer.MerchantSummary, error) {
+func (s *source) MerchantSummary(context.Context, uuid.UUID) ([]httpbuyer.MerchantSummary, error) {
 	return s.summaries, nil
 }
-func (*source) SpendingRecords(context.Context, int64, int64, *httpbuyer.SpendingPosition, int) (httpbuyer.SpendingPage, error) {
+func (*source) SpendingRecords(context.Context, uuid.UUID, uuid.UUID, *httpbuyer.SpendingPosition, int) (httpbuyer.SpendingPage, error) {
 	return httpbuyer.SpendingPage{}, nil
 }
 func (*source) OpenOrders(context.Context, int64) (bool, error) { return false, nil }
-func (*source) VIPStatuses(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
+func (*source) VIPStatuses(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return map[uuid.UUID]bool{}, nil
 }
 
 type fixture struct {
@@ -152,7 +151,7 @@ type fixture struct {
 	id         *identity.Module
 	dev        *identity.DevAuth
 	accountID  uuid.UUID
-	buyerID    int64
+	buyerID    uuid.UUID
 	source     *source
 	stores     *switchStores
 	seller     *seller.Module
@@ -160,15 +159,15 @@ type fixture struct {
 
 type switchStores struct{ current httpbuyer.Stores }
 
-func (s *switchStores) StoreCards(ctx context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (s *switchStores) StoreCards(ctx context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	return s.current.StoreCards(ctx, ids)
 }
 
-func (s *switchStores) PublicStores(ctx context.Context, ids []int64) ([]seller.Store, error) {
+func (s *switchStores) PublicStores(ctx context.Context, ids []uuid.UUID) ([]seller.Store, error) {
 	return s.current.PublicStores(ctx, ids)
 }
 
-func (s *switchStores) StoreCurrency(ctx context.Context, id int64) (string, error) {
+func (s *switchStores) StoreCurrency(ctx context.Context, id uuid.UUID) (string, error) {
 	return s.current.StoreCurrency(ctx, id)
 }
 
@@ -219,7 +218,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	stores := &switchStores{}
-	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[uuid.UUID]httpbuyer.RestockSku{}, stores: map[int64]seller.StoreCard{}, owners: map[int64]uuid.UUID{}}
+	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[uuid.UUID]httpbuyer.RestockSku{}, stores: map[uuid.UUID]seller.StoreCard{}, owners: map[uuid.UUID]uuid.UUID{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -519,29 +518,29 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), idfixture.Account(999)
+	f.source.stores[idfixture.Store(3)], f.source.owners[idfixture.Store(3)] = openCard(idfixture.Store(3), "店家"), idfixture.Account(999)
 	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
-	if _, err := f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "3"})); err != nil {
+	if _, err := f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: idfixture.Store(3).String()})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}
 	f.source.summaries = []httpbuyer.MerchantSummary{{StoreID: idfixture.Store(3), Spent: 100}}
-	delete(f.source.stores, 3)
+	delete(f.source.stores, idfixture.Store(3))
 	follows, err := f.app.ListFollows(ctx, connect.NewRequest(&pb.ListFollowsRequest{}))
-	if err != nil || len(follows.Msg.GetFollows()) != 1 || follows.Msg.GetFollows()[0].GetStore() != nil || follows.Msg.GetFollows()[0].GetStoreId() != "3" {
+	if err != nil || len(follows.Msg.GetFollows()) != 1 || follows.Msg.GetFollows()[0].GetStore() != nil || follows.Msg.GetFollows()[0].GetStoreId() != idfixture.Store(3).String() {
 		t.Fatalf("follows=%v err=%v", follows, err)
 	}
 	members, err := f.app.ListMemberCards(ctx, connect.NewRequest(&pb.ListMemberCardsRequest{}))
-	if err != nil || len(members.Msg.GetMemberCards()) != 1 || members.Msg.GetMemberCards()[0].GetStore() != nil || members.Msg.GetMemberCards()[0].GetStoreId() != "3" {
+	if err != nil || len(members.Msg.GetMemberCards()) != 1 || members.Msg.GetMemberCards()[0].GetStore() != nil || members.Msg.GetMemberCards()[0].GetStoreId() != idfixture.Store(3).String() {
 		t.Fatalf("members=%v err=%v", members, err)
 	}
 	favorites, err := f.app.ListFavorites(ctx, connect.NewRequest(&pb.ListFavoritesRequest{}))
-	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != "3" || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailability() != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
+	if err != nil || len(favorites.Msg.GetFavorites()) != 1 || favorites.Msg.GetFavorites()[0].GetProduct().GetStore() != nil || favorites.Msg.GetFavorites()[0].GetProduct().GetStoreId() != idfixture.Store(3).String() || favorites.Msg.GetFavorites()[0].GetProduct().GetAvailability() != catalogpb.ProductAvailability_PRODUCT_AVAILABILITY_IN_STOCK {
 		t.Fatalf("favorites=%v err=%v", favorites, err)
 	}
-	if _, err := f.app.UnfollowStore(ctx, connect.NewRequest(&pb.UnfollowStoreRequest{StoreId: "3"})); err != nil {
+	if _, err := f.app.UnfollowStore(ctx, connect.NewRequest(&pb.UnfollowStoreRequest{StoreId: idfixture.Store(3).String()})); err != nil {
 		t.Fatal(err)
 	}
 	f.source.storesErr = errors.New("seller unavailable")
@@ -562,8 +561,8 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), idfixture.Account(999)
-	f.source.stores[4], f.source.owners[4] = openCard(4, "自己"), f.accountID
+	f.source.stores[idfixture.Store(3)], f.source.owners[idfixture.Store(3)] = openCard(idfixture.Store(3), "店家"), idfixture.Account(999)
+	f.source.stores[idfixture.Store(4)], f.source.owners[idfixture.Store(4)] = openCard(idfixture.Store(4), "自己"), f.accountID
 	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	_, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()}))
 	if err != nil {
@@ -601,16 +600,16 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 			t.Fatalf("unexpected product %v", item.GetProduct())
 		}
 	}
-	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "4"}))
+	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: idfixture.Store(4).String()}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
-	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "999"}))
+	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: idfixture.Store(999).String()}))
 	wantCode(t, err, connect.CodeNotFound, "")
 	if err := f.module.BeginDeletion(ctx, f.buyerID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product11.String()}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
-	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "3"}))
+	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: idfixture.Store(3).String()}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "")
 }
 
@@ -618,7 +617,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.source.stores[3] = openCard(3, "店家")
+	f.source.stores[idfixture.Store(3)] = openCard(idfixture.Store(3), "店家")
 	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Visible: true}
 	soldOut := uuid.MustParse("0190a000-0000-7000-8000-0000000000b1")
 	inStock := uuid.MustParse("0190a000-0000-7000-8000-0000000000b2")
@@ -670,7 +669,7 @@ func TestConnectDeleteAccount(t *testing.T) {
 	if account, err := f.id.Account(context.Background(), f.accountID); err != nil || !account.Deleted {
 		t.Fatalf("account=%+v err=%v", account, err)
 	}
-	if ds, err := f.module.BatchDisplay(context.Background(), []int64{f.buyerID}); err != nil || len(ds) != 1 || !ds[0].Deleted {
+	if ds, err := f.module.BatchDisplay(context.Background(), []uuid.UUID{f.buyerID}); err != nil || len(ds) != 1 || !ds[0].Deleted {
 		t.Fatalf("帳號刪了、買家沒關：display=%+v err=%v", ds, err)
 	}
 }
@@ -772,11 +771,11 @@ func TestRequiredFieldsAreEnforced(t *testing.T) {
 
 type noDashboardOrders struct{}
 
-func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (noDashboardOrders) SalesStats(context.Context, uuid.UUID, []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	return nil, errors.New("not used")
 }
 
-func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderStatusCounts, error) {
+func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
@@ -797,9 +796,9 @@ func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: strconv.FormatInt(opened.StoreID, 10)}))
+	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: opened.StoreID.String()}))
 	known := wantCode(t, err, connect.CodeNotFound, "")
-	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "999999"}))
+	_, err = f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: idfixture.Store(999999).String()}))
 	if unknown := wantCode(t, err, connect.CodeNotFound, ""); known != unknown {
 		t.Fatalf("不公開（%q）與不存在（%q）不同", known, unknown)
 	}

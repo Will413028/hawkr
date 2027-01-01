@@ -77,7 +77,7 @@ const (
 
 type CaseInquiry struct {
 	ID, CaseID       uuid.UUID
-	StoreID          int64
+	StoreID          uuid.UUID
 	Kind             InquiryKind
 	Message          string
 	CreatedAt        time.Time
@@ -92,7 +92,7 @@ type CaseInquiryCreated struct {
 	EventID    uuid.UUID
 	InquiryID  uuid.UUID
 	CaseID     uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 	Kind       InquiryKind
 	DueAt      time.Time

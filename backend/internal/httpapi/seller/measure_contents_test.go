@@ -73,7 +73,7 @@ func TestSellerMeasureCarriesExcerptAuthoredTimeAndLink(t *testing.T) {
 	if c[0].GetExcerpt() != "x" || !c[0].GetAuthoredTime().AsTime().Equal(evidenceAuthoredAt) || c[0].GetPostId() == "" || c[0].GetForumThread() != nil {
 		t.Errorf("貼文 %v", c[0])
 	}
-	if c[1].GetPostId() != "" || c[1].GetForumThread().GetStoreId() != "12" || c[1].GetForumThread().GetThreadId() != thread.String() {
+	if c[1].GetPostId() != "" || c[1].GetForumThread().GetStoreId() != idfixture.Store(12).String() || c[1].GetForumThread().GetThreadId() != thread.String() {
 		t.Errorf("討論區留言 %v", c[1])
 	}
 }

@@ -76,7 +76,7 @@ type fakeStreams struct {
 	nowCalls int
 }
 
-func (f *fakeStreams) Open(context.Context, model.PartyKind, int64, uuid.UUID, int, time.Duration) error {
+func (f *fakeStreams) Open(context.Context, model.PartyKind, uuid.UUID, uuid.UUID, int, time.Duration) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.open++
@@ -121,11 +121,11 @@ func newTestHubStreams(t *testing.T, r Reader, s Streams, cfg Config) *Hub {
 	return NewHub(r, s, cfg)
 }
 
-func buyerParty(id int64) model.Party { return model.Party{Kind: model.PartyBuyer, BuyerID: id} }
+func buyerParty(id uuid.UUID) model.Party { return model.Party{Kind: model.PartyBuyer, BuyerID: id} }
 
-func storeParty(id int64) model.Party {
+func storeParty(id uuid.UUID) model.Party {
 	st := seller.Store{
-		StoreID: id, AccountID: idfixture.Account(2000 + id), Status: seller.Active, Sanctions: seller.NoSanctions(),
+		StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), Status: seller.Active, Sanctions: seller.NoSanctions(),
 		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}
 	return model.Party{Kind: model.PartyStore, Store: &st}

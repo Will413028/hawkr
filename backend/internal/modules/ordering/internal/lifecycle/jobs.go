@@ -44,7 +44,7 @@ func (ClosePaymentArgs) InsertOpts() river.InsertOpts {
 }
 
 type CancelStorePendingOrdersArgs struct {
-	StoreID           int64     `json:"store_id"`
+	StoreID           uuid.UUID `json:"store_id"`
 	SuspensionEventID uuid.UUID `json:"suspension_event_id"`
 }
 

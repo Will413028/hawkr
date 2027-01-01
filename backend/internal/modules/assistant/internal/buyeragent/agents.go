@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
@@ -125,7 +126,7 @@ type Deps struct {
 	Orders Orders
 	Model  model.LLM
 
-	BuyerID int64
+	BuyerID uuid.UUID
 
 	Now func() time.Time
 

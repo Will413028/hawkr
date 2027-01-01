@@ -117,7 +117,7 @@ func (h *Admin) ResendDeliveries(ctx context.Context, req *connect.Request[admin
 	}
 	var accountID uuid.UUID
 	if raw := msg.GetAccountId(); raw != "" {
-		if accountID, err = rpc.ParseAccountID("account_id", raw); err != nil {
+		if accountID, err = rpc.ParseID("account_id", raw); err != nil {
 			return nil, err
 		}
 	}
@@ -153,8 +153,8 @@ func (h *Admin) ListUnreachedNotifications(ctx context.Context, req *connect.Req
 	out := &adminpb.ListUnreachedNotificationsResponse{UnreachedCount: page.Count, Notifications: make([]*adminpb.UnreachedNotification, len(page.Notifications))}
 	for i, n := range page.Notifications {
 		var storeID string
-		if n.StoreID != 0 {
-			storeID = rpc.FormatID(n.StoreID)
+		if n.StoreID != uuid.Nil() {
+			storeID = n.StoreID.String()
 		}
 		item := &adminpb.UnreachedNotification{
 			DeliveryId: n.DeliveryID.String(), IntentId: n.IntentID.String(), Type: n.Type,

@@ -18,9 +18,9 @@ import (
 type orderEnv struct {
 	*fixture
 	buyerAccount  uuid.UUID
-	buyerID       int64
+	buyerID       uuid.UUID
 	sellerAccount uuid.UUID
-	storeID       int64
+	storeID       uuid.UUID
 }
 
 func setupOrders(t *testing.T) *orderEnv {

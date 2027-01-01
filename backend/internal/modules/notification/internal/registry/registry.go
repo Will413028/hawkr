@@ -97,11 +97,11 @@ type AnnouncementText struct{ Title, Body string }
 type Sources interface {
 	Announcements(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]AnnouncementText, error)
 
-	StoreCodes(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
+	StoreCodes(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
 type Validity interface {
-	VoucherAvailable(ctx context.Context, buyerID int64, voucherID uuid.UUID) (bool, error)
+	VoucherAvailable(ctx context.Context, buyerID uuid.UUID, voucherID uuid.UUID) (bool, error)
 }
 
 type Loaded struct {
@@ -112,7 +112,7 @@ type Loaded struct {
 
 type Recipient struct {
 	AccountID uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
 type Resolved struct {
@@ -187,12 +187,12 @@ type Entry interface {
 
 type SpawnPage struct {
 	Items []Spawned
-	Next  int64
+	Next  uuid.UUID
 	Done  bool
 }
 
 type Spawned struct {
-	ID     int64
+	ID     uuid.UUID
 	Params json.RawMessage
 }
 
@@ -408,8 +408,8 @@ func (e *entry[P]) resolve(p P) (Resolved, error) {
 	if r.AccountID == uuid.Nil() {
 		return Resolved{}, fmt.Errorf("通知型別 %s 的參數沒有收件帳號", d.Name)
 	}
-	if (d.Audiences[0] == model.AudienceStore) != (r.StoreID > 0) || r.StoreID < 0 {
-		return Resolved{}, fmt.Errorf("通知型別 %s：受眾 %s 的收件人 StoreID 是 %d（STORE 一定有、BUYER 一定沒有）", d.Name, d.Audiences[0], r.StoreID)
+	if (d.Audiences[0] == model.AudienceStore) != (r.StoreID != uuid.Nil()) {
+		return Resolved{}, fmt.Errorf("通知型別 %s：受眾 %s 的收件人 StoreID 是 %s（STORE 一定有、BUYER 一定沒有）", d.Name, d.Audiences[0], r.StoreID)
 	}
 	out := Resolved{Recipient: r}
 	out.AggregationKey = e.aggregationKey(p)
@@ -491,8 +491,8 @@ func (e *entry[P]) Spawn(ctx context.Context, r Resolver, params json.RawMessage
 	if b == nil {
 		return SpawnPage{}, fmt.Errorf("%w：通知型別 %s 不是 fan-out 母意圖", ErrBadParams, e.d.Name)
 	}
-	if req.After < 0 || req.Limit < 1 || req.Limit > MaxFollowerPage {
-		return SpawnPage{}, fmt.Errorf("%w：fan-out 的頁要求不合法（游標 %d、每頁 %d，上限 %d）", ErrBadParams, req.After, req.Limit, MaxFollowerPage)
+	if req.Limit < 1 || req.Limit > MaxFollowerPage {
+		return SpawnPage{}, fmt.Errorf("%w：fan-out 的頁要求不合法（游標 %s、每頁 %d，上限 %d）", ErrBadParams, req.After, req.Limit, MaxFollowerPage)
 	}
 	page, err := b.Targets(ctx, r, p, req)
 	if err != nil {
@@ -504,8 +504,8 @@ func (e *entry[P]) Spawn(ctx context.Context, r Resolver, params json.RawMessage
 	out := SpawnPage{Items: make([]Spawned, len(page.Targets)), Next: page.Next, Done: page.Done}
 	prev := req.After
 	for i, t := range page.Targets {
-		if t.ID <= prev {
-			return SpawnPage{}, fmt.Errorf("%w：通知型別 %s 的收件人 ID 要大於游標且遞增（%d 之後是 %d）", ErrBadParams, e.d.Name, prev, t.ID)
+		if t.ID.Compare(prev) <= 0 {
+			return SpawnPage{}, fmt.Errorf("%w：通知型別 %s 的收件人 ID 要大於游標且遞增（%s 之後是 %s）", ErrBadParams, e.d.Name, prev, t.ID)
 		}
 		prev = t.ID
 		raw, err := json.Marshal(t.Params)
@@ -514,8 +514,8 @@ func (e *entry[P]) Spawn(ctx context.Context, r Resolver, params json.RawMessage
 		}
 		out.Items[i] = Spawned{ID: t.ID, Params: raw}
 	}
-	if !page.Done && (page.Next <= req.After || page.Next < prev) {
-		return SpawnPage{}, fmt.Errorf("%w：通知型別 %s 的下一頁游標 %d 沒有越過這頁（%d 之後、最後一個收件人 %d）", ErrBadParams, e.d.Name, page.Next, req.After, prev)
+	if !page.Done && (page.Next.Compare(req.After) <= 0 || page.Next.Compare(prev) < 0) {
+		return SpawnPage{}, fmt.Errorf("%w：通知型別 %s 的下一頁游標 %s 沒有越過這頁（%s 之後、最後一個收件人 %s）", ErrBadParams, e.d.Name, page.Next, req.After, prev)
 	}
 	return out, nil
 }
@@ -666,34 +666,38 @@ func (e *entry[P]) validate() []error {
 
 type echoResolver struct{}
 
-func (echoResolver) echo(ids []int64) map[int64]uuid.UUID {
-	out := make(map[int64]uuid.UUID, len(ids))
+func (echoResolver) echo(ids []uuid.UUID) map[uuid.UUID]uuid.UUID {
+	out := make(map[uuid.UUID]uuid.UUID, len(ids))
 	for _, id := range ids {
 		out[id] = uuid.NewV7()
 	}
 	return out
 }
 
-func (r echoResolver) BuyerAccounts(_ context.Context, ids []int64) (map[int64]uuid.UUID, error) {
+func (r echoResolver) BuyerAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	return r.echo(ids), nil
 }
 
-func (r echoResolver) StoreAccounts(_ context.Context, ids []int64) (map[int64]uuid.UUID, error) {
+func (r echoResolver) StoreAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	return r.echo(ids), nil
 }
 
-func (echoResolver) StoreSuspended(context.Context, int64) (bool, error) { return false, nil }
+func (echoResolver) StoreSuspended(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
-func (echoResolver) BuyersBlockedBetween(context.Context, int64, int64) (bool, error) {
+func (echoResolver) BuyersBlockedBetween(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	return false, nil
 }
-func (echoResolver) BuyerBlocksStore(context.Context, int64, int64) (bool, error) { return false, nil }
-func (echoResolver) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }
-func (echoResolver) StoreFollowers(context.Context, int64, int64, int, time.Time) ([]FollowerRef, error) {
+func (echoResolver) BuyerBlocksStore(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+func (echoResolver) StoreBlocksBuyer(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, nil
+}
+func (echoResolver) StoreFollowers(context.Context, uuid.UUID, uuid.UUID, int, time.Time) ([]FollowerRef, error) {
 	return nil, nil
 }
 
-func (echoResolver) CaseReporters(context.Context, uuid.UUID, model.Audience, int64, int) ([]ReporterRef, error) {
+func (echoResolver) CaseReporters(context.Context, uuid.UUID, model.Audience, uuid.UUID, int) ([]ReporterRef, error) {
 	return nil, nil
 }
 

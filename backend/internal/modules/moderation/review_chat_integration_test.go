@@ -22,12 +22,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID int64, rating int, content string, tokens ...string) review.Review {
+func (f *fixture) reviewBy(t *testing.T, b buyer.Profile, storeID uuid.UUID, rating int, content string, tokens ...string) review.Review {
 	t.Helper()
 	ctx := context.Background()
 	completedAt := f.clock().Add(-24 * time.Hour)
@@ -53,7 +52,7 @@ func (f *fixture) buyerProfile(t *testing.T) buyer.Profile {
 	return p
 }
 
-func (f *fixture) seedChat(t *testing.T, buyerID, storeID int64, n, imageSeq int) (conv uuid.UUID, ids map[int64]uuid.UUID) {
+func (f *fixture) seedChat(t *testing.T, buyerID, storeID uuid.UUID, n, imageSeq int) (conv uuid.UUID, ids map[int64]uuid.UUID) {
 	t.Helper()
 	conv = uuid.NewV7()
 	base := f.clock()
@@ -88,7 +87,7 @@ func (f *fixture) seedChat(t *testing.T, buyerID, storeID int64, n, imageSeq int
 	return conv, ids
 }
 
-func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID int64) Case {
+func (f *fixture) openStoreChatCase(t *testing.T, messageID uuid.UUID, reporterStoreID uuid.UUID) Case {
 	t.Helper()
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment})).Case
 }
@@ -187,7 +186,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	const seqSQL = "SELECT coalesce(max(seq), 0) FROM review.rating_recompute_queue WHERE product_id = $1"
 	before := f.count(t, seqSQL, r.ProductID)
 	mustV[CaseDetail](t)(f.decide(t, res.Case, ActionBuyerTakedown, policy.Spam))
-	if _, err := f.review.GetReview(ctx, r.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.review.GetReview(ctx, r.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏後 GetReview：%v", err)
 	}
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 0 {
@@ -209,7 +208,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	if len(d.Findings) != 1 || d.Findings[0].Enforced {
 		t.Fatalf("撤銷後認定要是撤銷狀態：%+v", d.Findings)
 	}
-	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, idfixture.Buyer(0))); got.ID != r.ID {
+	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, uuid.Nil())); got.ID != r.ID {
 		t.Fatalf("還原後 GetReview：%+v", got)
 	}
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 1 {
@@ -363,7 +362,7 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	party, _ := f.newBuyer(t)
 	stranger, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, party, storeID, 6, 0)
-	submit := func(reporter int64, kind TargetKind, id uuid.UUID) error {
+	submit := func(reporter uuid.UUID, kind TargetKind, id uuid.UUID) error {
 		_, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: kind, ContentID: id}, Category: policy.Harassment})
 		return err
 	}
@@ -587,7 +586,7 @@ func TestTakedownOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
 		visible func() bool
 	}{
 		{"review", Target{Kind: TargetReview, ContentID: r.ID}, func() bool {
-			_, err := f.review.GetReview(context.Background(), r.ID, idfixture.Buyer(0))
+			_, err := f.review.GetReview(context.Background(), r.ID, uuid.Nil())
 			return err == nil
 		}},
 		{"comment", commentTarget(w.comment), func() bool { return f.readable(t, social.TargetComment, w.comment.ID) }},

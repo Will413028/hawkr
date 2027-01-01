@@ -93,7 +93,7 @@ func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
 	}
 	for _, write := range []func() error{
 		func() error { return fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(10)) },
-		func() error { return fixture.module.Follow(ctx, buyer.BuyerID, 10) },
+		func() error { return fixture.module.Follow(ctx, buyer.BuyerID, idfixture.Store(10)) },
 	} {
 		if err := write(); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Fatalf("pending favorite/follow accepted: %v", err)
@@ -159,7 +159,7 @@ func TestLongSuggestedNicknameAndClosedPrincipals(t *testing.T) {
 	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
 	current := profile(t, fixture, idfixture.Account(2))
-	resolved, err := fixture.module.ResolvePrincipals(ctx, []int64{buyer.BuyerID, current.BuyerID, 999999})
+	resolved, err := fixture.module.ResolvePrincipals(ctx, []uuid.UUID{buyer.BuyerID, current.BuyerID, idfixture.Store(999999)})
 	must(t, err)
 	if len(resolved) != 1 || resolved[current.BuyerID] != idfixture.Account(2) {
 		t.Fatalf("closed or missing principal resolved: %v", resolved)
@@ -194,7 +194,7 @@ func TestOnlyReleasedBuyersAreSwept(t *testing.T) {
 	if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND pii_cleared_at IS NOT NULL", released.BuyerID) != 1 {
 		t.Fatal("released buyer not swept")
 	}
-	for _, buyerID := range []int64{closed.BuyerID, pending.BuyerID} {
+	for _, buyerID := range []uuid.UUID{closed.BuyerID, pending.BuyerID} {
 		if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND pii_cleared_at IS NULL AND display_name='測試買家'", buyerID) != 1 {
 			t.Fatal("closed but unreleased or pending PII cleared", buyerID)
 		}
@@ -261,7 +261,7 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 		return nil
 	})
 	must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(10)))
-	must(t, fixture.module.Follow(ctx, buyer.BuyerID, 20))
+	must(t, fixture.module.Follow(ctx, buyer.BuyerID, idfixture.Store(20)))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
 	visited, err := fixture.module.ListVisits(ctx, ProductListInput{BuyerID: buyer.BuyerID})
 	must(t, err)

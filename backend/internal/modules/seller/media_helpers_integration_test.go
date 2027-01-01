@@ -5,10 +5,11 @@ package seller_test
 import (
 	"context"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 )
@@ -57,7 +58,7 @@ func (f *fixture) objectKey(t *testing.T, assetID uuid.UUID) string {
 
 type storeAssetIDs struct{ logo, cover *uuid.UUID }
 
-func (f *fixture) storeAssets(t *testing.T, storeID int64) storeAssetIDs {
+func (f *fixture) storeAssets(t *testing.T, storeID uuid.UUID) storeAssetIDs {
 	t.Helper()
 	var out storeAssetIDs
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),

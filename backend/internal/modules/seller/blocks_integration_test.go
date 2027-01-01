@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -38,10 +39,10 @@ func TestStoreBlockAndUnblockAreIdempotent(t *testing.T) {
 	if changed, err := f.module.UnblockBuyer(ctx, s.StoreID, idfixture.Buyer(31)); err != nil || changed {
 		t.Fatalf("重複解除要回 false：%v %v", changed, err)
 	}
-	if _, err := f.module.BlockBuyer(ctx, s.StoreID+idfixture.Store(1000), idfixture.Buyer(31)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.BlockBuyer(ctx, idfixture.Offset(s.StoreID, 1000), idfixture.Buyer(31)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("店家不存在要 NotFound：%v", err)
 	}
-	for _, c := range [][2]int64{{0, 1}, {1, 0}, {-1, 1}} {
+	for _, c := range [][2]uuid.UUID{{uuid.Nil(), idfixture.Store(1)}, {idfixture.Store(1), uuid.Nil()}} {
 		if _, err := f.module.BlockBuyer(ctx, c[0], c[1]); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("非正數的 ID %v：%v", c, err)
 		}
@@ -66,7 +67,7 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	if _, err := f.module.BlockBuyer(ctx, b.StoreID, idfixture.Buyer(78)); err != nil {
 		t.Fatal(err)
 	}
-	check := func(storeID, buyerID int64) bool {
+	check := func(storeID, buyerID uuid.UUID) bool {
 		got, err := f.module.StoreBlocksBuyer(ctx, storeID, buyerID)
 		must(t, err)
 		return got
@@ -78,7 +79,7 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 		t.Fatal("店與買家的號碼空間不互換：買家 77 封鎖不是店 77")
 	}
 
-	got, err := f.module.StoresBlockingBuyer(ctx, buyer, []int64{a.StoreID, b.StoreID, c.StoreID, idfixture.Store(999999)})
+	got, err := f.module.StoresBlockingBuyer(ctx, buyer, []uuid.UUID{a.StoreID, b.StoreID, c.StoreID, idfixture.Store(999999)})
 	must(t, err)
 	if len(got) != 2 || !got[a.StoreID] || !got[c.StoreID] || got[b.StoreID] {
 		t.Fatalf("批次要只含封鎖了該買家的店：%v", got)
@@ -86,14 +87,14 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	if got, err = f.module.StoresBlockingBuyer(ctx, buyer, nil); err != nil || len(got) != 0 {
 		t.Fatalf("空輸入是空結果：%v %v", got, err)
 	}
-	over := make([]int64, MaxBatchSize+1)
+	over := make([]uuid.UUID, MaxBatchSize+1)
 	for i := range over {
-		over[i] = int64(i + 1)
+		over[i] = idfixture.Store(int64(i + 1))
 	}
 	if _, err := f.module.StoresBlockingBuyer(ctx, buyer, over); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("超過批次上限：%v", err)
 	}
-	if _, err := f.module.StoresBlockingBuyer(ctx, idfixture.Buyer(0), []int64{idfixture.Store(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.StoresBlockingBuyer(ctx, uuid.Nil(), []uuid.UUID{idfixture.Store(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正數的買家：%v", err)
 	}
 }
@@ -104,27 +105,27 @@ func TestBuyersBlockedByStoreReturnsOnlyThisStoresBlocks(t *testing.T) {
 	ctx := context.Background()
 	_, a := f.open(t)
 	_, b := f.open(t)
-	for _, e := range []struct{ store, buyer int64 }{{a.StoreID, idfixture.Buyer(11)}, {a.StoreID, idfixture.Buyer(13)}, {b.StoreID, idfixture.Buyer(12)}} {
+	for _, e := range []struct{ store, buyer uuid.UUID }{{a.StoreID, idfixture.Buyer(11)}, {a.StoreID, idfixture.Buyer(13)}, {b.StoreID, idfixture.Buyer(12)}} {
 		if _, err := f.module.BlockBuyer(ctx, e.store, e.buyer); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, []int64{idfixture.Buyer(11), idfixture.Buyer(12), idfixture.Buyer(13), idfixture.Buyer(999999)})
+	got, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, []uuid.UUID{idfixture.Buyer(11), idfixture.Buyer(12), idfixture.Buyer(13), idfixture.Buyer(999999)})
 	must(t, err)
-	if len(got) != 2 || !got[11] || !got[13] || got[12] {
+	if len(got) != 2 || !got[idfixture.Store(11)] || !got[idfixture.Store(13)] || got[idfixture.Store(12)] {
 		t.Fatalf("批次要只含被該店封鎖的買家：%v", got)
 	}
 	if got, err = f.module.BuyersBlockedByStore(ctx, a.StoreID, nil); err != nil || len(got) != 0 {
 		t.Fatalf("空輸入是空結果：%v %v", got, err)
 	}
-	over := make([]int64, MaxBatchSize+1)
+	over := make([]uuid.UUID, MaxBatchSize+1)
 	for i := range over {
-		over[i] = int64(i + 1)
+		over[i] = idfixture.Store(int64(i + 1))
 	}
 	if _, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, over); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("超過批次上限：%v", err)
 	}
-	if _, err := f.module.BuyersBlockedByStore(ctx, idfixture.Store(0), []int64{idfixture.Buyer(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.BuyersBlockedByStore(ctx, uuid.Nil(), []uuid.UUID{idfixture.Buyer(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正數的店：%v", err)
 	}
 }
@@ -137,7 +138,7 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	_, other := f.open(t)
 	base := f.now
 	for _, e := range []struct {
-		buyer int64
+		buyer uuid.UUID
 		at    time.Time
 	}{{idfixture.Buyer(5), base}, {idfixture.Buyer(9), base}, {idfixture.Buyer(3), base.Add(time.Minute)}, {idfixture.Buyer(8), base.Add(2 * time.Minute)}, {idfixture.Buyer(1), base.Add(3 * time.Minute)}} {
 		f.now = e.at
@@ -148,8 +149,8 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	if _, err := f.module.BlockBuyer(ctx, other.StoreID, idfixture.Buyer(99)); err != nil {
 		t.Fatal(err)
 	}
-	want := []int64{1, 8, 3, 9, 5}
-	var got []int64
+	want := []uuid.UUID{idfixture.Store(1), idfixture.Store(8), idfixture.Store(3), idfixture.Store(9), idfixture.Store(5)}
+	var got []uuid.UUID
 	var after *BlockedBuyerCursor
 	pages := 0
 	for {
@@ -175,7 +176,7 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	if _, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{StoreID: s.StoreID, After: &BlockedBuyerCursor{BuyerID: idfixture.Buyer(1)}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不合法的 cursor：%v", err)
 	}
-	if _, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{StoreID: idfixture.Store(0)}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{StoreID: uuid.Nil()}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正數的店：%v", err)
 	}
 }
@@ -186,7 +187,7 @@ func TestClearErasableBuyerBlocksDeletesOnlyThatBuyersRows(t *testing.T) {
 	ctx := context.Background()
 	_, a := f.open(t)
 	_, b := f.open(t)
-	for _, c := range [][2]int64{{a.StoreID, 91}, {b.StoreID, 91}, {a.StoreID, 92}} {
+	for _, c := range [][2]uuid.UUID{{a.StoreID, idfixture.Store(91)}, {b.StoreID, idfixture.Store(91)}, {a.StoreID, idfixture.Store(92)}} {
 		if _, err := f.module.BlockBuyer(ctx, c[0], c[1]); err != nil {
 			t.Fatal(err)
 		}
@@ -194,13 +195,13 @@ func TestClearErasableBuyerBlocksDeletesOnlyThatBuyersRows(t *testing.T) {
 	must(t, f.module.ClearErasableBuyerBlocks(ctx, idfixture.Buyer(91)))
 	must(t, f.module.ClearErasableBuyerBlocks(ctx, idfixture.Buyer(91)))
 	for _, c := range []struct {
-		store, buyer int64
+		store, buyer uuid.UUID
 		want         bool
 	}{{a.StoreID, idfixture.Buyer(91), false}, {b.StoreID, idfixture.Buyer(91), false}, {a.StoreID, idfixture.Buyer(92), true}} {
 		got, err := f.module.StoreBlocksBuyer(ctx, c.store, c.buyer)
 		must(t, err)
 		if got != c.want {
-			t.Fatalf("店 %d 對買家 %d：要 %v", c.store, c.buyer, c.want)
+			t.Fatalf("店 %s 對買家 %s：要 %v", c.store, c.buyer, c.want)
 		}
 	}
 }

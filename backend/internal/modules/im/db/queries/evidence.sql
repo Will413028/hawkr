@@ -18,7 +18,7 @@ WHERE capture_id = sqlc.arg(capture_id) AND content_kind = sqlc.arg(content_kind
 FOR UPDATE;
 
 -- name: ListEvidenceExcerptsByIDs :many
-SELECT id, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::bigint, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
+SELECT id, content_kind::text, content_id::uuid, store_id::uuid, author_kind::text, author_id::uuid, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
        left(content->>'body', sqlc.arg(excerpt_runes)::int) AS excerpt,
        jsonb_array_length(coalesce(content->'images', '[]'::jsonb))::int AS image_count
 FROM im.evidence_snapshots
@@ -33,14 +33,14 @@ FROM im.evidence_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
 SELECT id, content FROM im.evidence_snapshots WHERE id = sqlc.arg(id) FOR UPDATE;
 
 -- name: ClaimOldEvidenceSnapshots :many
-SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(c.buyer_id, 0)::bigint AS conversation_buyer_id
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE '00000000-0000-0000-0000-000000000000'::uuid END)::uuid AS author_buyer_id, COALESCE(c.buyer_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS conversation_buyer_id
 FROM im.evidence_snapshots s
 LEFT JOIN im.conversations c ON c.id = (s.content ->> 'conversation_id')::uuid
 WHERE s.created_at <= sqlc.arg(older_than) AND s.id > sqlc.arg(after_id)
 ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: ClaimEvidenceSnapshotsOfAuthor :many
-SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(c.buyer_id, 0)::bigint AS conversation_buyer_id
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE '00000000-0000-0000-0000-000000000000'::uuid END)::uuid AS author_buyer_id, COALESCE(c.buyer_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid AS conversation_buyer_id
 FROM im.evidence_snapshots s
 LEFT JOIN im.conversations c ON c.id = (s.content ->> 'conversation_id')::uuid
 WHERE s.author_kind = sqlc.arg(author_kind) AND s.author_id = sqlc.arg(author_id) AND s.id > sqlc.arg(after_id)

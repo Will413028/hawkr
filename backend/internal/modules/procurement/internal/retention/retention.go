@@ -53,7 +53,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.
 const eraseRequestBatch = 100
 
 type eraseBatch struct {
-	buyerID             int64
+	buyerID             uuid.UUID
 	requests, clearable []uuid.UUID
 }
 
@@ -133,14 +133,14 @@ func Covered() map[string]string {
 	return out
 }
 
-func (s *Service) StopBuyer(ctx context.Context, buyerID int64) error {
+func (s *Service) StopBuyer(ctx context.Context, buyerID uuid.UUID) error {
 	if err := s.canceller.CancelAllOfBuyer(ctx, buyerID); err != nil {
-		return fmt.Errorf("retention：停止買家 %d 的 run：%w", buyerID, err)
+		return fmt.Errorf("retention：停止買家 %s 的 run：%w", buyerID, err)
 	}
 	return s.EnqueueHide(ctx, buyerID)
 }
 
-func (s *Service) Erase(ctx context.Context, buyerID int64) error {
+func (s *Service) Erase(ctx context.Context, buyerID uuid.UUID) error {
 	if err := s.Hide(ctx, buyerID); err != nil {
 		return err
 	}
@@ -154,27 +154,27 @@ func (s *Service) Erase(ctx context.Context, buyerID int64) error {
 	}
 }
 
-func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID int64, after uuid.UUID) (uuid.UUID, error) {
+func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID uuid.UUID, after uuid.UUID) (uuid.UUID, error) {
 	var next uuid.UUID
 	err := s.db.InTx(ctx, func(ctx context.Context) error {
 		next = uuid.Nil()
 		q := store.New(s.db.Conn(ctx))
 		ids, err := q.ListBuyerRequestIDs(ctx, store.ListBuyerRequestIDsParams{BuyerID: buyerID, AfterID: after, MaxRows: eraseRequestBatch})
 		if err != nil {
-			return fmt.Errorf("retention：讀取買家 %d 的需求：%w", buyerID, err)
+			return fmt.Errorf("retention：讀取買家 %s 的需求：%w", buyerID, err)
 		}
 		if _, err := q.LockBuyerRuns(ctx, store.LockBuyerRunsParams{BuyerID: buyerID, RequestIds: ids}); err != nil {
-			return fmt.Errorf("retention：鎖買家 %d 的 run：%w", buyerID, err)
+			return fmt.Errorf("retention：鎖買家 %s 的 run：%w", buyerID, err)
 		}
 		if _, err := q.LockBuyerRevisions(ctx, store.LockBuyerRevisionsParams{BuyerID: &buyerID, RequestIds: ids}); err != nil {
-			return fmt.Errorf("retention：鎖買家 %d 的需求版本：%w", buyerID, err)
+			return fmt.Errorf("retention：鎖買家 %s 的需求版本：%w", buyerID, err)
 		}
 		if _, err := q.LockBuyerRequests(ctx, store.LockBuyerRequestsParams{BuyerID: &buyerID, RequestIds: ids}); err != nil {
-			return fmt.Errorf("retention：鎖買家 %d 的需求：%w", buyerID, err)
+			return fmt.Errorf("retention：鎖買家 %s 的需求：%w", buyerID, err)
 		}
 		shared, err := q.ListBuyerRequestStores(ctx, store.ListBuyerRequestStoresParams{BuyerID: &buyerID, RequestIds: ids})
 		if err != nil {
-			return fmt.Errorf("retention：讀取買家 %d 往來的店家：%w", buyerID, err)
+			return fmt.Errorf("retention：讀取買家 %s 往來的店家：%w", buyerID, err)
 		}
 		releasable, err := purgeBuyerHolds.Releasable(ctx, s.gate, requester{buyerID: buyerID})
 		if err != nil || !releasable {
@@ -201,7 +201,7 @@ func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID int64, after u
 				continue
 			}
 			if _, err := st.run(ctx, s, q, b); err != nil {
-				return fmt.Errorf("retention：清除買家 %d 的%s：%w", buyerID, st.name, err)
+				return fmt.Errorf("retention：清除買家 %s 的%s：%w", buyerID, st.name, err)
 			}
 		}
 		if more {
@@ -213,22 +213,22 @@ func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID int64, after u
 }
 
 type requester struct {
-	buyerID, storeID int64
+	buyerID, storeID uuid.UUID
 	requestID        uuid.UUID
 }
 
-func requesterBuyers(r requester) []int64 {
-	if r.buyerID == 0 {
+func requesterBuyers(r requester) []uuid.UUID {
+	if r.buyerID == uuid.Nil() {
 		return nil
 	}
-	return []int64{r.buyerID}
+	return []uuid.UUID{r.buyerID}
 }
 
-func requesterStores(r requester) []int64 {
-	if r.storeID == 0 {
+func requesterStores(r requester) []uuid.UUID {
+	if r.storeID == uuid.Nil() {
 		return nil
 	}
-	return []int64{r.storeID}
+	return []uuid.UUID{r.storeID}
 }
 
 var purgeBuyerHolds = platformretention.Policy[requester]{Job: "procurement.purge_buyer", Buyers: requesterBuyers, Stores: requesterStores}
@@ -244,13 +244,13 @@ func heldError(err error) error {
 	return nil
 }
 
-func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *int64, requestID uuid.UUID, extraStores ...int64) (bool, error) {
+func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *uuid.UUID, requestID uuid.UUID, extraStores ...uuid.UUID) (bool, error) {
 	stores, err := q.ListRequestStores(ctx, requestID)
 	if err != nil {
 		return false, fmt.Errorf("retention：讀取需求 %s 往來的店家：%w", requestID, err)
 	}
 	stores = append(stores, extraStores...)
-	var buyer int64
+	var buyer uuid.UUID
 	if buyerID != nil {
 		buyer = *buyerID
 	}

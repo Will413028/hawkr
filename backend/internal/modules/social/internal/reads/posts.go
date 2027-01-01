@@ -68,9 +68,9 @@ func ListFeedPosts(now time.Time, v visibility.Viewer, pg PostPage) SelectStatem
 	return postsWithStats(src).WHERE(src.Where(afterPost(src, pg))).ORDER_BY(newestFirst(src)...).LIMIT(pg.Limit)
 }
 
-func ListStorePublicPosts(storeID int64, now time.Time, v visibility.Viewer, pg PostPage) SelectStatement {
+func ListStorePublicPosts(storeID uuid.UUID, now time.Time, v visibility.Viewer, pg PostPage) SelectStatement {
 	src := visibility.ReadablePosts("p", now, v)
-	return postsWithStats(src).WHERE(src.Where(src.T.StoreID.EQ(Int64(storeID)), afterPost(src, pg))).ORDER_BY(newestFirst(src)...).LIMIT(pg.Limit)
+	return postsWithStats(src).WHERE(src.Where(src.T.StoreID.EQ(UUID(storeID)), afterPost(src, pg))).ORDER_BY(newestFirst(src)...).LIMIT(pg.Limit)
 }
 
 func ListHashtagPosts(name string, now time.Time, v visibility.Viewer, pg PostPage) SelectStatement {

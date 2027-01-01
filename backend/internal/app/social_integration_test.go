@@ -21,7 +21,7 @@ func TestSocialRecountRewritesDriftedCounts(t *testing.T) {
 	}
 	defer func() { _ = conn.Close(ctx) }()
 	if _, err := conn.Exec(ctx, `INSERT INTO social.posts (id, store_id, body, status, created_at, updated_at)
-		VALUES ('0196f2a0-0000-7000-8000-000000000001', 1, 'x', 'DRAFT', now(), now())`); err != nil {
+		VALUES ('0196f2a0-0000-7000-8000-000000000001', '00000000-0000-7000-800c-000000000001', 'x', 'DRAFT', now(), now())`); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer

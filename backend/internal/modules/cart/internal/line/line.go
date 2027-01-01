@@ -31,17 +31,17 @@ type Catalog interface {
 }
 
 type Stores interface {
-	StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]int64, error)
+	StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
 }
 
 type Shipping interface {
-	QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
+	QuoteStoreShippingFee(ctx context.Context, storeID uuid.UUID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error)
 }
 
 type Buyers interface {
-	DefaultAddress(ctx context.Context, buyerID int64) (buyer.Address, bool, error)
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
-	RequireNotClosed(ctx context.Context, buyerID int64) error
+	DefaultAddress(ctx context.Context, buyerID uuid.UUID) (buyer.Address, bool, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
 }
 
 type Deps struct {
@@ -50,7 +50,7 @@ type Deps struct {
 	Stores        Stores
 	Shipping      Shipping
 	Buyers        Buyers
-	BuyerAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
 	Preservation  *preservation.Module
@@ -67,7 +67,7 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) Get(ctx context.Context, buyerID int64, selected []uuid.UUID) (model.Cart, error) {
+func (s *Service) Get(ctx context.Context, buyerID uuid.UUID, selected []uuid.UUID) (model.Cart, error) {
 	selected = distinct(selected)
 	if len(selected) > model.MaxGetCartRequestSelectedSkuIds {
 		return model.Cart{}, apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxGetCartRequestSelectedSkuIds})).On("selected_sku_ids")
@@ -190,7 +190,7 @@ func parseHandle(ctx context.Context, handle string) (*uuid.UUID, error) {
 	return &id, nil
 }
 
-func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int64, handle string, selected []uuid.UUID) error {
+func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []uuid.UUID) error {
 	optionID, err := parseHandle(ctx, handle)
 	if err != nil {
 		return err
@@ -232,7 +232,7 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID int
 	})
 }
 
-func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
+func (s *Service) Remove(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.UUID) error {
 	skuIDs = distinct(skuIDs)
 	if len(skuIDs) == 0 || len(skuIDs) > model.MaxRemoveCartItemsRequestSkuIds {
 		return apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds})).On("sku_ids")
@@ -245,7 +245,7 @@ func (s *Service) Remove(ctx context.Context, buyerID int64, skuIDs []uuid.UUID)
 	})
 }
 
-func (s *Service) deleteLocked(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) error {
+func (s *Service) deleteLocked(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.UUID) error {
 	q := s.q(ctx)
 	locked, err := q.LockCart(ctx, buyerID)
 	if err != nil || len(locked) == 0 {
@@ -270,7 +270,7 @@ func distinct(ids []uuid.UUID) []uuid.UUID {
 	return out
 }
 
-func (s *Service) RemovePurchased(ctx context.Context, buyerID int64, purchased []model.Purchased) error {
+func (s *Service) RemovePurchased(ctx context.Context, buyerID uuid.UUID, purchased []model.Purchased) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errNoCallerTx
 	}
@@ -333,7 +333,7 @@ func skuNotFound(ctx context.Context) error {
 	return apperr.ForUser(apperr.KindNotFound, text.CartSkuNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func (s *Service) checkNotOwnStore(ctx context.Context, accountID uuid.UUID, storeID int64) error {
+func (s *Service) checkNotOwnStore(ctx context.Context, accountID uuid.UUID, storeID uuid.UUID) error {
 	own, err := s.d.Stores.StoreIDsByAccount(ctx, accountID)
 	if err != nil {
 		return err

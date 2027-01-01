@@ -155,7 +155,7 @@ func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 		t.Fatalf("open=%v", open)
 	}
 	first, second := open.GetTargets()[0], open.GetTargets()[1]
-	if first.GetAccountId() != idfixture.Account(5).String() || first.GetStoreId() != "12" || first.GetStoreName() != "範例小農" || len(first.GetCoveredStores()) != 1 ||
+	if first.GetAccountId() != idfixture.Account(5).String() || first.GetStoreId() != idfixture.Store(12).String() || first.GetStoreName() != "範例小農" || len(first.GetCoveredStores()) != 1 ||
 		first.GetCoveredStores()[0].GetCoverage() != adminpb.AuthorityStoreCoverage_AUTHORITY_STORE_COVERAGE_HELD || first.GetNoSellerData() || first.GetClearingStartedBeforeRegistration() || first.GetNotice() != nil {
 		t.Fatalf("first=%v", first)
 	}
@@ -180,7 +180,7 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	due := governanceNow.Add(5 * 24 * time.Hour)
 	_, err := h.CreateAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{
 		Agency: "衛生局", DocumentNo: "字第 1 號", ReceiveTime: timestamppb.New(governanceNow), Kind: adminpb.AuthorityOrderKind_AUTHORITY_ORDER_KIND_RESTRICT_PRODUCT, Summary: "下架",
-		Targets: []*adminpb.AuthorityOrderTarget{{AccountId: idfixture.Account(5).String(), StoreId: "12", ProductIds: []string{"p1"}}, {AccountId: idfixture.Account(6).String()}}, DueTime: timestamppb.New(due), RequestId: req.String(),
+		Targets: []*adminpb.AuthorityOrderTarget{{AccountId: idfixture.Account(5).String(), StoreId: idfixture.Store(12).String(), ProductIds: []string{"p1"}}, {AccountId: idfixture.Account(6).String()}}, DueTime: timestamppb.New(due), RequestId: req.String(),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -393,7 +393,7 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 	h := newTestAdmin(t, m)
 	order, cited := uuid.NewV7(), uuid.NewV7()
 	_, _ = h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "x", Note: "n", SourceAuthorityOrderId: order.String(),
 		Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
 			Finding: &adminpb.NewFinding{SourceAuthorityOrderIds: []string{cited.String()}},
 		}}},
@@ -402,8 +402,8 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 		t.Fatalf("in=%+v", m.in)
 	}
 	for name, r := range map[string]*adminpb.CreateMeasureRequest{
-		"來函不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, SourceAuthorityOrderId: "x"},
-		"引用的來函不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
+		"來函不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, SourceAuthorityOrderId: "x"},
+		"引用的來函不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{
 			Finding: &adminpb.NewFinding{SourceAuthorityOrderIds: []string{"x"}}}}}},
 	} {
 		_, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(r))

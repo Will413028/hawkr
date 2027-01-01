@@ -3,6 +3,7 @@ package seller
 import (
 	"context"
 	"math"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
@@ -44,9 +45,9 @@ func (h *App) GetMyPayoutStores(ctx context.Context, _ *connect.Request[pb.GetMy
 			return nil, err
 		}
 		out.Stores = append(out.Stores, &pb.PayoutStore{
-			StoreId: rpc.FormatID(s.StoreID), StoreName: s.StoreName, Status: rpc.EnumToProto[pb.StoreStatus](s.Status),
+			StoreId: s.StoreID.String(), StoreName: s.StoreName, Status: rpc.EnumToProto[pb.StoreStatus](s.Status),
 			PaymentAccount: account, PaymentTask: task,
-			StoreCode: rpc.FormatID(s.StoreCode), CreateTime: timestamppb.New(s.CreatedAt),
+			StoreCode: strconv.FormatInt(s.StoreCode, 10), CreateTime: timestamppb.New(s.CreatedAt),
 		})
 	}
 	return connect.NewResponse(out), nil

@@ -41,11 +41,11 @@ func (keptAssets) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
 
 type noOwners struct{}
 
-func (noOwners) ForgetOwners(context.Context, []int64) error { return nil }
+func (noOwners) ForgetOwners(context.Context, []uuid.UUID) error { return nil }
 
 var now = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 
-func closedStore(t *testing.T, retired bool) (*db.DB, int64) {
+func closedStore(t *testing.T, retired bool) (*db.DB, uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
@@ -84,7 +84,7 @@ func exec(t *testing.T, d *db.DB, sql string, args ...any) {
 
 func TestBatchesReportOnlyWhatTheCommittedRunDid(t *testing.T) {
 	t.Parallel()
-	type batch func(*purge.Service, context.Context) (int, int, *int64, error)
+	type batch func(*purge.Service, context.Context) (int, int, *uuid.UUID, error)
 	for name, c := range map[string]struct {
 		run     batch
 		table   string

@@ -14,7 +14,7 @@ import (
 
 type Party struct {
 	Side model.Audience `json:"side"`
-	ID   int64          `json:"id"`
+	ID   uuid.UUID      `json:"id"`
 }
 
 func (p Party) principal() Principal { return Principal(p) }
@@ -24,7 +24,7 @@ type CommentCreatedParams struct {
 	OccurredAt time.Time `json:"occurred_at"`
 	CommentID  uuid.UUID `json:"comment_id"`
 	PostID     uuid.UUID `json:"post_id"`
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	Actor      Party     `json:"actor"`
 }
 
@@ -33,7 +33,7 @@ type CommentRepliedParams struct {
 	OccurredAt time.Time `json:"occurred_at"`
 	CommentID  uuid.UUID `json:"comment_id"`
 	PostID     uuid.UUID `json:"post_id"`
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	ReplyTo    Party     `json:"reply_to"`
 	Actor      Party     `json:"actor"`
 }
@@ -43,7 +43,7 @@ type CommentLikedParams struct {
 	OccurredAt time.Time `json:"occurred_at"`
 	CommentID  uuid.UUID `json:"comment_id"`
 	PostID     uuid.UUID `json:"post_id"`
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	Author     Party     `json:"author"`
 	Actor      Party     `json:"actor"`
 }
@@ -52,23 +52,23 @@ type PostLikedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 	PostID     uuid.UUID `json:"post_id"`
-	StoreID    int64     `json:"store_id"`
-	BuyerID    int64     `json:"buyer_id"`
+	StoreID    uuid.UUID `json:"store_id"`
+	BuyerID    uuid.UUID `json:"buyer_id"`
 }
 
 type StoreFollowedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
-	StoreID    int64     `json:"store_id"`
-	BuyerID    int64     `json:"buyer_id"`
+	StoreID    uuid.UUID `json:"store_id"`
+	BuyerID    uuid.UUID `json:"buyer_id"`
 }
 
 type ReviewCreatedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 	ReviewID   uuid.UUID `json:"review_id"`
-	BuyerID    int64     `json:"buyer_id"`
-	StoreID    int64     `json:"store_id"`
+	BuyerID    uuid.UUID `json:"buyer_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	ProductID  uuid.UUID `json:"product_id"`
 }
 
@@ -76,19 +76,19 @@ type PostPublishedParams struct {
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 	PostID     uuid.UUID `json:"post_id"`
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 }
 
 type PostPublishedItemParams struct {
 	PostID  uuid.UUID `json:"post_id"`
-	StoreID int64     `json:"store_id"`
-	BuyerID int64     `json:"buyer_id"`
+	StoreID uuid.UUID `json:"store_id"`
+	BuyerID uuid.UUID `json:"buyer_id"`
 }
 
 type ProductRestockedParams struct {
 	EventID     uuid.UUID `json:"event_id"`
 	OccurredAt  time.Time `json:"occurred_at"`
-	BuyerID     int64     `json:"buyer_id"`
+	BuyerID     uuid.UUID `json:"buyer_id"`
 	ProductID   uuid.UUID `json:"product_id"`
 	ProductName string    `json:"product_name"`
 	ImageKey    string    `json:"image_key"`
@@ -98,8 +98,8 @@ type ChatMessageParams struct {
 	EventID        uuid.UUID `json:"event_id"`
 	OccurredAt     time.Time `json:"occurred_at"`
 	ConversationID uuid.UUID `json:"conversation_id"`
-	BuyerID        int64     `json:"buyer_id"`
-	StoreID        int64     `json:"store_id"`
+	BuyerID        uuid.UUID `json:"buyer_id"`
+	StoreID        uuid.UUID `json:"store_id"`
 }
 
 var (
@@ -107,11 +107,8 @@ var (
 	exampleObject  = uuid.MustParse("0190a000-0000-7000-8000-0000000000c2")
 	examplePostID  = uuid.MustParse("0190a000-0000-7000-8000-0000000000c3")
 	exampleStore   = Loaded{StoreCode: 20260001}
-)
-
-const (
-	exampleStoreID = 7
-	exampleBuyerID = 9
+	exampleStoreID = uuid.MustParse("0190a000-0000-7000-8000-0000000000d7")
+	exampleBuyerID = uuid.MustParse("0190a000-0000-7000-8000-0000000000d9")
 )
 
 var (
@@ -121,15 +118,15 @@ var (
 
 var interactionChannels = []model.Channel{model.ChannelInbox, model.ChannelPush}
 
-func storeCodeLoad[P any](storeID func(P) int64) func(context.Context, Sources, []P) ([]Loaded, error) {
+func storeCodeLoad[P any](storeID func(P) uuid.UUID) func(context.Context, Sources, []P) ([]Loaded, error) {
 	return func(ctx context.Context, src Sources, ps []P) ([]Loaded, error) {
-		ids := make([]int64, 0, len(ps))
+		ids := make([]uuid.UUID, 0, len(ps))
 		for _, p := range ps {
-			if id := storeID(p); id > 0 {
+			if id := storeID(p); id != uuid.Nil() {
 				ids = append(ids, id)
 			}
 		}
-		slices.Sort(ids)
+		slices.SortFunc(ids, uuid.UUID.Compare)
 		codes, err := src.StoreCodes(ctx, slices.Compact(ids))
 		if err != nil {
 			return nil, err
@@ -163,7 +160,7 @@ var commentCreated = Define(Definition[CommentCreatedParams]{
 	Expand: func(ctx context.Context, r Resolver, p CommentCreatedParams) (*Expansion, error) {
 		return StoreRecipient(ctx, r, p.StoreID, p.Actor.principal())
 	},
-	Load: storeCodeLoad(func(p CommentCreatedParams) int64 { return p.StoreID }),
+	Load: storeCodeLoad(func(p CommentCreatedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, _ CommentCreatedParams) (Content, error) {
 		return Content{Title: text.CommentCreatedTitle(l), Body: text.CommentCreatedBody(l)}, nil
 	},
@@ -187,7 +184,7 @@ func commentReplied(name string, aud model.Audience, recipient func(context.Cont
 		IdempotencyKey:    func(p CommentRepliedParams) string { return p.EventID.String() },
 		OccurredAt:        func(p CommentRepliedParams) time.Time { return p.OccurredAt },
 		Expand:            recipient,
-		Load:              storeCodeLoad(func(p CommentRepliedParams) int64 { return p.StoreID }),
+		Load:              storeCodeLoad(func(p CommentRepliedParams) uuid.UUID { return p.StoreID }),
 		Text: func(l uitext.Locale, _ CommentRepliedParams) (Content, error) {
 			return Content{Title: title(l), Body: body(l)}, nil
 		},
@@ -238,7 +235,7 @@ func commentLiked(name string, aud model.Audience, recipient func(context.Contex
 		Aggregatable:      true,
 		AggregationKey:    func(p CommentLikedParams) string { return "comment_like:" + p.CommentID.String() },
 		Expand:            recipient,
-		Load:              storeCodeLoad(func(p CommentLikedParams) int64 { return p.StoreID }),
+		Load:              storeCodeLoad(func(p CommentLikedParams) uuid.UUID { return p.StoreID }),
 		Text: func(l uitext.Locale, _ CommentLikedParams) (Content, error) {
 			return Content{Title: title(l), Body: body(l)}, nil
 		},
@@ -281,7 +278,7 @@ var postLiked = Define(Definition[PostLikedParams]{
 	Expand: func(ctx context.Context, r Resolver, p PostLikedParams) (*Expansion, error) {
 		return StoreRecipient(ctx, r, p.StoreID, Principal{Side: model.AudienceBuyer, ID: p.BuyerID})
 	},
-	Load: storeCodeLoad(func(p PostLikedParams) int64 { return p.StoreID }),
+	Load: storeCodeLoad(func(p PostLikedParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, _ PostLikedParams) (Content, error) {
 		return Content{Title: text.PostLikedTitle(l), Body: text.PostLikedBody(l)}, nil
 	},
@@ -300,7 +297,7 @@ var storeFollowed = Define(Definition[StoreFollowedParams]{
 	IdempotencyKey:    func(p StoreFollowedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p StoreFollowedParams) time.Time { return p.OccurredAt },
 	Aggregatable:      true,
-	AggregationKey:    func(p StoreFollowedParams) string { return "follow:" + strconv.FormatInt(p.StoreID, 10) },
+	AggregationKey:    func(p StoreFollowedParams) string { return "follow:" + p.StoreID.String() },
 	Expand: func(ctx context.Context, r Resolver, p StoreFollowedParams) (*Expansion, error) {
 		return StoreRecipient(ctx, r, p.StoreID, Principal{Side: model.AudienceBuyer, ID: p.BuyerID})
 	},
@@ -361,7 +358,7 @@ var postPublishedItem = Define(Definition[PostPublishedItemParams]{
 	Expand: func(ctx context.Context, r Resolver, p PostPublishedItemParams) (*Expansion, error) {
 		return BuyerRecipient(ctx, r, p.BuyerID, Principal{Side: model.AudienceStore, ID: p.StoreID})
 	},
-	Load: storeCodeLoad(func(p PostPublishedItemParams) int64 { return p.StoreID }),
+	Load: storeCodeLoad(func(p PostPublishedItemParams) uuid.UUID { return p.StoreID }),
 	Text: func(l uitext.Locale, _ PostPublishedItemParams) (Content, error) {
 		return Content{Title: text.PostPublishedItemTitle(l), Body: text.PostPublishedItemBody(l)}, nil
 	},
@@ -385,7 +382,7 @@ var chatMessageBuyer = Define(Definition[ChatMessageParams]{
 	Text: func(l uitext.Locale, _ ChatMessageParams) (Content, error) {
 		return Content{Title: text.ChatMessageBuyerTitle(l), Body: text.ChatMessageBuyerBody(l)}, nil
 	},
-	DeepLink: func(p ChatMessageParams) string { return "/account/messages/" + strconv.FormatInt(p.StoreID, 10) },
+	DeepLink: func(p ChatMessageParams) string { return "/account/messages/" + p.StoreID.String() },
 	Example: ChatMessageParams{
 		EventID: exampleEventID, OccurredAt: exampleAt, ConversationID: exampleObject, BuyerID: exampleBuyerID, StoreID: exampleStoreID,
 	},
@@ -406,7 +403,7 @@ var chatMessageStore = Define(Definition[ChatMessageParams]{
 	Text: func(l uitext.Locale, _ ChatMessageParams) (Content, error) {
 		return Content{Title: text.ChatMessageStoreTitle(l), Body: text.ChatMessageStoreBody(l)}, nil
 	},
-	DeepLink: func(p ChatMessageParams) string { return "/seller-center/messages/" + strconv.FormatInt(p.BuyerID, 10) },
+	DeepLink: func(p ChatMessageParams) string { return "/seller-center/messages/" + p.BuyerID.String() },
 	Example: ChatMessageParams{
 		EventID: exampleEventID, OccurredAt: exampleAt, ConversationID: exampleObject, BuyerID: exampleBuyerID, StoreID: exampleStoreID,
 	},

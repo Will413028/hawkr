@@ -47,17 +47,17 @@ WHERE c.buyer_id = @buyer_id AND c.sku_id = p.sku_id AND c.quantity > p.quantity
 -- name: ListExpiredCarts :many
 SELECT buyer_id, updated_at FROM cart.carts
 WHERE updated_at < @cutoff
-  AND (updated_at, buyer_id) > (@after_updated_at::timestamptz, @after_buyer_id::bigint)
+  AND (updated_at, buyer_id) > (@after_updated_at::timestamptz, @after_buyer_id::uuid)
 ORDER BY updated_at, buyer_id
 LIMIT @max_rows
 FOR UPDATE SKIP LOCKED;
 
 -- name: DeleteCarts :execrows
-DELETE FROM cart.carts WHERE buyer_id = ANY(@buyer_ids::bigint[]);
+DELETE FROM cart.carts WHERE buyer_id = ANY(@buyer_ids::uuid[]);
 
 -- name: ListErasableBuyersWithCarts :many
 SELECT buyer_id FROM cart.carts
-WHERE buyer_id > @after_buyer_id::bigint
+WHERE buyer_id > @after_buyer_id::uuid
   AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
 ORDER BY buyer_id
 LIMIT @max_rows;

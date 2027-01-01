@@ -80,7 +80,7 @@ type fakeReads struct {
 	post     social.Post
 	postErr  error
 	feed     social.PostPage
-	storeID  int64
+	storeID  uuid.UUID
 	comments social.CommentPage
 	replies  social.CommentPage
 	top      []social.Post
@@ -96,7 +96,7 @@ type fakeReads struct {
 	from, to   time.Time
 	trendN     int32
 	forum      social.ForumPage
-	forumStore int64
+	forumStore uuid.UUID
 	forumReply social.ForumPage
 	thread     social.ForumThreadView
 	threadErr  error
@@ -104,15 +104,15 @@ type fakeReads struct {
 	repliesTo  uuid.UUID
 
 	commentParents map[uuid.UUID]uuid.UUID
-	forumParents   map[uuid.UUID]int64
+	forumParents   map[uuid.UUID]uuid.UUID
 	repliesPost    uuid.UUID
-	repliesStore   int64
+	repliesStore   uuid.UUID
 	postReads      int
 	likedIDs       map[uuid.UUID]bool
 	likedAsked     [][]uuid.UUID
 }
 
-func (f *fakeReads) PostsLikedBy(_ context.Context, _ int64, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (f *fakeReads) PostsLikedBy(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	f.likedAsked = append(f.likedAsked, ids)
 	return f.likedIDs, nil
 }
@@ -132,17 +132,17 @@ func (f *fakeReads) TrendingHashtags(_ context.Context, from, to time.Time, limi
 	return f.tagCounts, nil
 }
 
-func (f *fakeReads) ListForumEntries(_ context.Context, _ social.Caller, storeID int64, _ *social.CommentCursor, _ int32) (social.ForumPage, error) {
+func (f *fakeReads) ListForumEntries(_ context.Context, _ social.Caller, storeID uuid.UUID, _ *social.CommentCursor, _ int32) (social.ForumPage, error) {
 	f.forumStore = storeID
 	return f.forumPage(f.forum), nil
 }
 
-func (f *fakeReads) GetForumThread(_ context.Context, _ social.Caller, storeID int64, threadID uuid.UUID, _ int32) (social.ForumThreadView, error) {
+func (f *fakeReads) GetForumThread(_ context.Context, _ social.Caller, storeID uuid.UUID, threadID uuid.UUID, _ int32) (social.ForumThreadView, error) {
 	f.threadAsk = [2]any{storeID, threadID}
 	return f.thread, f.threadErr
 }
 
-func (f *fakeReads) ListForumReplies(_ context.Context, _ social.Caller, storeID int64, parentID uuid.UUID, _ *social.CommentCursor, _ int32) (social.ForumPage, error) {
+func (f *fakeReads) ListForumReplies(_ context.Context, _ social.Caller, storeID uuid.UUID, parentID uuid.UUID, _ *social.CommentCursor, _ int32) (social.ForumPage, error) {
 	f.repliesTo, f.repliesStore = parentID, storeID
 	if owner, ok := f.forumParents[parentID]; f.forumParents != nil && (!ok || owner != storeID) {
 		return social.ForumPage{}, apperr.DeveloperOnly(apperr.KindNotFound, "entry")
@@ -161,7 +161,7 @@ func (f *fakeReads) ListFeed(_ context.Context, c social.Caller, _ *social.PostC
 	return f.postPage(f.feed), nil
 }
 
-func (f *fakeReads) ListStorePosts(_ context.Context, c social.Caller, storeID int64, _ *social.PostCursor, _ int32) (social.PostPage, error) {
+func (f *fakeReads) ListStorePosts(_ context.Context, c social.Caller, storeID uuid.UUID, _ *social.PostCursor, _ int32) (social.PostPage, error) {
 	f.callers = append(f.callers, c)
 	f.storeID = storeID
 	return f.postPage(f.feed), nil
@@ -185,14 +185,14 @@ func (f *fakeReads) TopPosts(_ context.Context, _ social.Caller, n int32) ([]soc
 }
 
 type fakeBuyers struct {
-	id           int64
+	id           uuid.UUID
 	displayCalls *int
-	displayIDs   *[][]int64
+	displayIDs   *[][]uuid.UUID
 }
 
-func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) { return f.id, nil }
+func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) { return f.id, nil }
 
-func (f fakeBuyers) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Display, error) {
+func (f fakeBuyers) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
 	if f.displayCalls != nil {
 		*f.displayCalls++
 	}
@@ -209,8 +209,8 @@ func (f fakeBuyers) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Displa
 
 type fakeStores struct {
 	own          *seller.Store
-	blocking     map[int64]bool
-	asked        [][]int64
+	blocking     map[uuid.UUID]bool
+	asked        [][]uuid.UUID
 	cardCalls    int
 	storeLookups int
 }
@@ -227,17 +227,17 @@ func (*fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (s
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (f *fakeStores) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (f *fakeStores) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	f.cardCalls++
 	name := "shop"
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: id, Name: &name}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name}
 	}
 	return out, nil
 }
 
-func (f *fakeStores) StoresBlockingBuyer(_ context.Context, _ int64, ids []int64) (map[int64]bool, error) {
+func (f *fakeStores) StoresBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	f.asked = append(f.asked, ids)
 	return f.blocking, nil
 }
@@ -294,7 +294,7 @@ func asBuyer(ctx context.Context) context.Context {
 	return rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)})
 }
 
-func post(storeID int64) social.Post {
+func post(storeID uuid.UUID) social.Post {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	return social.Post{ID: uuid.New(), StoreID: storeID, Body: "hi", PublishedAt: &at, UpdatedAt: at, Stats: social.PostStats{Views: 3}}
 }
@@ -302,7 +302,7 @@ func post(storeID int64) social.Post {
 func TestPublicPostResponsesNeverCarryThePendingSchedule(t *testing.T) {
 	p := post(idfixture.Store(9))
 	p.PendingSchedule = &social.PendingSchedule{PublishAt: trendNow, By: social.ScheduleByDelegation}
-	h := newPublic(t, &fakeReads{post: p}, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(9)}})
+	h := newPublic(t, &fakeReads{post: p}, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(9)}})
 	for name, ctx := range map[string]context.Context{"訪客": t.Context(), "店主": asBuyer(t.Context())} {
 		resp, err := h.GetPost(accessCtx("GetPost", ctx), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
 		if err != nil {
@@ -378,13 +378,13 @@ func TestGetPostViewerCanCommentFollowsStoreBlocks(t *testing.T) {
 		name  string
 		guest bool
 		store *seller.Store
-		block map[int64]bool
+		block map[uuid.UUID]bool
 		want  bool
 	}{
 		{"訪客", true, nil, nil, false},
 		{"買家沒被封鎖", false, nil, nil, true},
-		{"買家被這家店封鎖", false, nil, map[int64]bool{5: true}, false},
-		{"店主讀自己店的貼文，即使有封鎖紀錄", false, own, map[int64]bool{9: true}, true},
+		{"買家被這家店封鎖", false, nil, map[uuid.UUID]bool{idfixture.Store(5): true}, false},
+		{"店主讀自己店的貼文，即使有封鎖紀錄", false, own, map[uuid.UUID]bool{idfixture.Store(9): true}, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -393,7 +393,7 @@ func TestGetPostViewerCanCommentFollowsStoreBlocks(t *testing.T) {
 				p = post(idfixture.Store(9))
 			}
 			stores := &fakeStores{own: c.store, blocking: c.block}
-			h := newPublic(t, &fakeReads{post: p}, fakeBuyers{id: 7}, stores)
+			h := newPublic(t, &fakeReads{post: p}, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 			ctx := t.Context()
 			if !c.guest {
 				ctx = asBuyer(ctx)
@@ -422,7 +422,7 @@ func TestGetPostViewerCanCommentFollowsStoreBlocks(t *testing.T) {
 func TestPostViewerLikedFollowsTheBuyersLikes(t *testing.T) {
 	liked, other := post(idfixture.Store(5)), post(idfixture.Store(5))
 	reads := &fakeReads{feed: social.PostPage{Posts: []social.Post{liked, other}}, post: liked, likedIDs: map[uuid.UUID]bool{liked.ID: true}}
-	h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
+	h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{})
 	resp, err := h.GetPost(accessCtx("GetPost", asBuyer(t.Context())), connect.NewRequest(&pb.GetPostRequest{PostId: liked.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
@@ -464,8 +464,8 @@ func TestListPostsBatchesBlocksOncePerPageAndScopesTokens(t *testing.T) {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	posts := []social.Post{post(idfixture.Store(5)), post(idfixture.Store(5)), post(idfixture.Store(6))}
 	reads := &fakeReads{feed: social.PostPage{Posts: posts, Next: &social.PostCursor{PublishedAt: at, ID: posts[2].ID}}}
-	stores := &fakeStores{blocking: map[int64]bool{6: true}}
-	h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
+	stores := &fakeStores{blocking: map[uuid.UUID]bool{idfixture.Store(6): true}}
+	h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 	resp, err := h.ListPosts(accessCtx("ListPosts", asBuyer(t.Context())), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -480,7 +480,7 @@ func TestListPostsBatchesBlocksOncePerPageAndScopesTokens(t *testing.T) {
 	if token == "" {
 		t.Fatal("沒有 next_page_token")
 	}
-	storeID := "5"
+	storeID := idfixture.Store(5).String()
 	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{PageToken: token, StoreId: &storeID})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("換了 store_id 沿用 token：%v，預期 invalid_argument", err)
 	}
@@ -488,20 +488,20 @@ func TestListPostsBatchesBlocksOncePerPageAndScopesTokens(t *testing.T) {
 		t.Errorf("同一組篩選的 token：%v", err)
 	}
 	if _, err := h.ListPosts(accessCtx("ListPosts", t.Context()), connect.NewRequest(&pb.ListPostsRequest{StoreId: &storeID})); err != nil || reads.storeID != idfixture.Store(5) {
-		t.Errorf("store_id 篩選：err=%v store=%d", err, reads.storeID)
+		t.Errorf("store_id 篩選：err=%v store=%s", err, reads.storeID)
 	}
 }
 
 func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 	p := post(idfixture.Store(5))
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
-	mine := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 7}, Body: "a", CreatedAt: now, UpdatedAt: now}
-	other := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 8}, Body: "b", CreatedAt: now, UpdatedAt: now, LikedByMe: true}
-	holder := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentHidden, CreatedAt: now, UpdatedAt: now, ReplyCount: 2, Likes: 9, Body: "leak", LikedByMe: true, Actor: social.Actor{Kind: social.ActorBuyer, ID: 8}}
+	mine := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(7)}, Body: "a", CreatedAt: now, UpdatedAt: now}
+	other := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(8)}, Body: "b", CreatedAt: now, UpdatedAt: now, LikedByMe: true}
+	holder := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentHidden, CreatedAt: now, UpdatedAt: now, ReplyCount: 2, Likes: 9, Body: "leak", LikedByMe: true, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(8)}}
 	reads := &fakeReads{post: p, comments: social.CommentPage{Comments: []social.Comment{mine, other, holder}, StoreID: idfixture.Store(5)}}
 
 	t.Run("買家", func(t *testing.T) {
-		h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
+		h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{})
 		resp, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
@@ -534,7 +534,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 		}
 	})
 	t.Run("店主可以刪除別人的留言", func(t *testing.T) {
-		h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
+		h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(5)}})
 		resp, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
 		if err != nil {
 			t.Fatal(err)
@@ -546,10 +546,10 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 	t.Run("只有貼文所屬的店能回覆，買家不能", func(t *testing.T) {
 		for name, stores := range map[string]*fakeStores{
 			"沒有被封鎖的買家": {},
-			"被店家封鎖的買家": {blocking: map[int64]bool{5: true}},
+			"被店家封鎖的買家": {blocking: map[uuid.UUID]bool{idfixture.Store(5): true}},
 			"別家店的店主":   {own: &seller.Store{StoreID: idfixture.Store(6)}},
 		} {
-			h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
+			h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 			resp, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()}))
 			if err != nil {
 				t.Fatal(err)
@@ -580,7 +580,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 	t.Run("不另外讀貼文，店 id 取自模組回傳的頁", func(t *testing.T) {
 		reads := &fakeReads{comments: social.CommentPage{Comments: []social.Comment{other}, StoreID: idfixture.Store(5)}}
 		stores := &fakeStores{}
-		h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
+		h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 		if _, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || reads.postReads != 0 {
 			t.Fatalf("err=%v PublicPost 讀了 %d 次", err, reads.postReads)
 		}
@@ -591,7 +591,7 @@ func TestListCommentsFlagsAndPlaceholders(t *testing.T) {
 	t.Run("空頁與只有佔位項目不查店家與買家", func(t *testing.T) {
 		stores := &fakeStores{}
 		reads := &fakeReads{comments: social.CommentPage{StoreID: idfixture.Store(5)}}
-		h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
+		h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 		if _, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil || len(stores.asked) != 0 {
 			t.Fatalf("空頁：err=%v asked=%v", err, stores.asked)
 		}
@@ -689,19 +689,19 @@ func TestSuggestTrendingTagsWindow(t *testing.T) {
 
 func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
-	entry := func(store int64, state social.CommentState, buyerID int64) social.ForumEntry {
+	entry := func(store uuid.UUID, state social.CommentState, buyerID uuid.UUID) social.ForumEntry {
 		return social.ForumEntry{ID: uuid.New(), StoreID: store, State: state, Actor: social.Actor{Kind: social.ActorBuyer, ID: buyerID}, Body: "x", CreatedAt: now, UpdatedAt: now}
 	}
 	mine, other, holder := entry(idfixture.Store(5), social.CommentVisible, idfixture.Buyer(7)), entry(idfixture.Store(5), social.CommentVisible, idfixture.Buyer(8)), entry(idfixture.Store(5), social.CommentDeleted, idfixture.Buyer(8))
 	holder.Body, holder.UpdatedAt = "leak", now.Add(time.Hour)
 	reads := &fakeReads{forum: social.ForumPage{Entries: []social.ForumEntry{mine, other, holder}, Next: &social.CommentCursor{CreatedAt: now, ID: holder.ID}}}
-	id := "5"
+	id := idfixture.Store(5).String()
 
 	t.Run("買家", func(t *testing.T) {
-		h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
+		h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{})
 		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 		if err != nil || reads.forumStore != idfixture.Store(5) {
-			t.Fatalf("err=%v store=%d", err, reads.forumStore)
+			t.Fatalf("err=%v store=%s", err, reads.forumStore)
 		}
 		e := resp.Msg.GetEntries()
 		if !e[0].GetIsMine() || !e[0].GetViewerCanEdit() || !e[0].GetViewerCanDelete() || !e[0].GetViewerCanReply() {
@@ -710,7 +710,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 		if e[1].GetIsMine() || e[1].GetViewerCanEdit() || e[1].GetViewerCanDelete() || !e[1].GetViewerCanReply() {
 			t.Errorf("別人的 = %v", e[1])
 		}
-		want := &pb.ForumEntry{Id: holder.ID.String(), StoreId: "5", State: pb.CommentState_COMMENT_STATE_DELETED, CreateTime: timestamppb.New(now)}
+		want := &pb.ForumEntry{Id: holder.ID.String(), StoreId: idfixture.Store(5).String(), State: pb.CommentState_COMMENT_STATE_DELETED, CreateTime: timestamppb.New(now)}
 		if g := e[2]; !proto.Equal(g, want) {
 			t.Errorf("佔位只有 id、store_id、create_time、reply_count、state：%v", g)
 		}
@@ -721,7 +721,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 	t.Run("被店家封鎖的買家不能回覆", func(t *testing.T) {
 		blocked := *reads
 		blocked.forumClosed = true
-		h := newPublic(t, &blocked, fakeBuyers{id: 7}, &fakeStores{blocking: map[int64]bool{5: true}})
+		h := newPublic(t, &blocked, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{blocking: map[uuid.UUID]bool{idfixture.Store(5): true}})
 		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 		if err != nil || resp.Msg.GetEntries()[1].GetViewerCanReply() {
 			t.Errorf("err=%v", err)
@@ -741,16 +741,16 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 	})
 	t.Run("回覆", func(t *testing.T) {
 		known := uuid.New()
-		reads := &fakeReads{forumParents: map[uuid.UUID]int64{known: 5}, forumReply: social.ForumPage{Entries: []social.ForumEntry{entry(idfixture.Store(5), social.CommentVisible, idfixture.Buyer(8))}}}
+		reads := &fakeReads{forumParents: map[uuid.UUID]uuid.UUID{known: idfixture.Store(5)}, forumReply: social.ForumPage{Entries: []social.ForumEntry{entry(idfixture.Store(5), social.CommentVisible, idfixture.Buyer(8))}}}
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
 		parent := known.String()
 		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id, ParentId: &parent})); err != nil || reads.repliesTo != known || reads.repliesStore != idfixture.Store(5) {
-			t.Errorf("err=%v parent=%v store=%d", err, reads.repliesTo, reads.repliesStore)
+			t.Errorf("err=%v parent=%v store=%s", err, reads.repliesTo, reads.repliesStore)
 		}
 	})
 	t.Run("回覆：父留言不存在或屬於別家店是 not_found，即使頁面是空的", func(t *testing.T) {
 		known := uuid.New()
-		reads := &fakeReads{forumParents: map[uuid.UUID]int64{known: 6}}
+		reads := &fakeReads{forumParents: map[uuid.UUID]uuid.UUID{known: idfixture.Store(6)}}
 		h := newPublic(t, reads, fakeBuyers{}, &fakeStores{})
 		for name, parent := range map[string]string{"不存在": uuid.New().String(), "別家店的": known.String()} {
 			if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id, ParentId: &parent})); codeOf(t, err) != connect.CodeNotFound {
@@ -760,19 +760,19 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 	})
 	t.Run("空頁不另查封鎖（討論區可讀寫由模組隨資料回傳）", func(t *testing.T) {
 		stores := &fakeStores{}
-		h := newPublic(t, &fakeReads{}, fakeBuyers{id: 7}, stores)
+		h := newPublic(t, &fakeReads{}, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id})); err != nil || len(stores.asked) != 0 {
 			t.Errorf("err=%v asked=%v，預期不查封鎖", err, stores.asked)
 		}
 	})
 	t.Run("非空頁不查封鎖，觀看者與作者的名稱併成一次 BatchDisplay，店家作者查卡片，viewer_can_comment 與 viewer_can_reply 同源", func(t *testing.T) {
-		storeAuthored := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorStore, ID: 5}, Body: "s", CreatedAt: now, UpdatedAt: now}
+		storeAuthored := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(5)}, Body: "s", CreatedAt: now, UpdatedAt: now}
 		mixed := &fakeReads{forum: social.ForumPage{Entries: []social.ForumEntry{entry(idfixture.Store(5), social.CommentVisible, idfixture.Buyer(8)), entry(idfixture.Store(5), social.CommentVisible, idfixture.Buyer(9)), storeAuthored}}}
 		mixed.forumClosed = true
-		stores := &fakeStores{blocking: map[int64]bool{5: true}}
+		stores := &fakeStores{blocking: map[uuid.UUID]bool{idfixture.Store(5): true}}
 		var displayCalls int
-		var displayIDs [][]int64
-		h := newPublic(t, mixed, fakeBuyers{id: 7, displayCalls: &displayCalls, displayIDs: &displayIDs}, stores)
+		var displayIDs [][]uuid.UUID
+		h := newPublic(t, mixed, fakeBuyers{id: idfixture.Buyer(7), displayCalls: &displayCalls, displayIDs: &displayIDs}, stores)
 		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 		if err != nil {
 			t.Fatal(err)
@@ -780,7 +780,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 		if len(stores.asked) != 0 || stores.cardCalls != 1 || displayCalls != 1 {
 			t.Errorf("asked=%v cardCalls=%d displayCalls=%d，預期封鎖 0 次、卡片 1 次、名稱 1 次", stores.asked, stores.cardCalls, displayCalls)
 		}
-		if len(displayIDs) != 1 || !slices.Equal(uniqSorted(displayIDs[0]), []int64{7, 8, 9}) {
+		if len(displayIDs) != 1 || !slices.Equal(uniqSorted(displayIDs[0]), []uuid.UUID{idfixture.Buyer(7), idfixture.Buyer(8), idfixture.Buyer(9)}) {
 			t.Errorf("BatchDisplay 收到 %v，預期一次且同時含觀看者 7 與作者 8、9", displayIDs)
 		}
 		if resp.Msg.GetViewerCanComment() || resp.Msg.GetEntries()[0].GetViewerCanReply() {
@@ -796,20 +796,20 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 		cases := []struct {
 			name  string
 			store *seller.Store
-			block map[int64]bool
+			block map[uuid.UUID]bool
 			want  bool
 			asks  int
 		}{
 			{"未被封鎖的買家", nil, nil, true, 0},
-			{"被封鎖的買家", nil, map[int64]bool{5: true}, false, 0},
+			{"被封鎖的買家", nil, map[uuid.UUID]bool{idfixture.Store(5): true}, false, 0},
 			{"店主", own, nil, true, 0},
 		}
 		for pageName, page := range map[string]social.ForumPage{"空頁": {}, "全隱藏頁": hidden} {
 			for _, c := range cases {
 				stores := &fakeStores{own: c.store, blocking: c.block}
 				reads := &fakeReads{forum: page}
-				reads.forumClosed = c.block[5]
-				h := newPublic(t, reads, fakeBuyers{id: 7}, stores)
+				reads.forumClosed = c.block[idfixture.Store(5)]
+				h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 				resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
 				if err != nil {
 					t.Fatal(err)
@@ -826,7 +826,7 @@ func TestListForumEntriesFlagsAndScoping(t *testing.T) {
 			t.Errorf("store_id 格式：%v", err)
 		}
 		resp, _ := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: id}))
-		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "6", PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
+		if _, err := h.ListForumEntries(accessCtx("ListForumEntries", t.Context()), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: idfixture.Store(6).String(), PageToken: resp.Msg.GetNextPageToken()})); codeOf(t, err) != connect.CodeInvalidArgument {
 			t.Errorf("換店沿用 token：%v", err)
 		}
 	})
@@ -859,7 +859,7 @@ func (f *fakeViews) RecordView(_ context.Context, c social.Caller, postID uuid.U
 func TestGetPostDoesNotRecordAViewButRecordPostViewDoes(t *testing.T) {
 	p := post(idfixture.Store(5))
 	views := &fakeViews{}
-	h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: 7}, &fakeStores{})
+	h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{})
 	if _, err := h.GetPost(accessCtx("GetPost", asBuyer(t.Context())), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()})); err != nil {
 		t.Fatal(err)
 	}
@@ -878,7 +878,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 	p := post(idfixture.Store(5))
 	t.Run("訪客以來源與 User-Agent 計為匿名", func(t *testing.T) {
 		views := &fakeViews{}
-		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: 7}, &fakeStores{})
+		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{})
 		req := connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})
 		req.Header().Set("User-Agent", "ua-1")
 		if _, err := h.RecordPostView(accessCtx("RecordPostView", rpc.WithClientIP(t.Context(), "203.0.113.9")), req); err != nil {
@@ -891,7 +891,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 	})
 	t.Run("登入的買家帶帳號與買家身分", func(t *testing.T) {
 		views := &fakeViews{}
-		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: 11}, &fakeStores{})
+		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{id: idfixture.Buyer(11)}, &fakeStores{})
 		if _, err := h.RecordPostView(accessCtx("RecordPostView", asBuyer(t.Context())), connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
 			t.Fatal(err)
 		}
@@ -902,7 +902,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 	t.Run("店主的店交給模組排除，handler 不預讀貼文", func(t *testing.T) {
 		views := &fakeViews{}
 		reads := &fakeReads{post: post(idfixture.Store(9))}
-		h := newPublicWithViews(t, reads, views, fakeBuyers{id: 7}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(9)}})
+		h := newPublicWithViews(t, reads, views, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: &seller.Store{StoreID: idfixture.Store(9)}})
 		id := uuid.New()
 		if _, err := h.RecordPostView(accessCtx("RecordPostView", asBuyer(t.Context())), connect.NewRequest(&pb.RecordPostViewRequest{PostId: id.String()})); err != nil {
 			t.Fatal(err)
@@ -939,17 +939,17 @@ func TestPostViewerActorFollowsViewerIdentity(t *testing.T) {
 		name     string
 		guest    bool
 		store    *seller.Store
-		postShop int64
-		block    map[int64]bool
+		postShop uuid.UUID
+		block    map[uuid.UUID]bool
 		wantKind pb.ActorKind
 		wantID   string
 		wantName string
 	}{
-		{"訪客不設", true, nil, 5, nil, pb.ActorKind_ACTOR_KIND_UNSPECIFIED, "", ""},
-		{"買家是買家身分", false, nil, 5, nil, pb.ActorKind_ACTOR_KIND_BUYER, "7", "buyer"},
-		{"被封鎖的買家身分不變", false, nil, 5, map[int64]bool{5: true}, pb.ActorKind_ACTOR_KIND_BUYER, "7", "buyer"},
-		{"店主讀自己店的貼文是店家身分", false, own, 9, nil, pb.ActorKind_ACTOR_KIND_STORE, "9", "shop"},
-		{"店主讀別家店的貼文是買家身分", false, own, 5, nil, pb.ActorKind_ACTOR_KIND_BUYER, "7", "buyer"},
+		{"訪客不設", true, nil, idfixture.Store(5), nil, pb.ActorKind_ACTOR_KIND_UNSPECIFIED, "", ""},
+		{"買家是買家身分", false, nil, idfixture.Store(5), nil, pb.ActorKind_ACTOR_KIND_BUYER, idfixture.Buyer(7).String(), "buyer"},
+		{"被封鎖的買家身分不變", false, nil, idfixture.Store(5), map[uuid.UUID]bool{idfixture.Store(5): true}, pb.ActorKind_ACTOR_KIND_BUYER, idfixture.Buyer(7).String(), "buyer"},
+		{"店主讀自己店的貼文是店家身分", false, own, idfixture.Store(9), nil, pb.ActorKind_ACTOR_KIND_STORE, idfixture.Store(9).String(), "shop"},
+		{"店主讀別家店的貼文是買家身分", false, own, idfixture.Store(5), nil, pb.ActorKind_ACTOR_KIND_BUYER, idfixture.Buyer(7).String(), "buyer"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -971,7 +971,7 @@ func TestPostViewerActorFollowsViewerIdentity(t *testing.T) {
 			if !c.guest {
 				ctx = asBuyer(ctx)
 			}
-			h := newPublic(t, &fakeReads{post: p, feed: social.PostPage{Posts: []social.Post{p}}}, fakeBuyers{id: 7}, &fakeStores{own: c.store, blocking: c.block})
+			h := newPublic(t, &fakeReads{post: p, feed: social.PostPage{Posts: []social.Post{p}}}, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: c.store, blocking: c.block})
 			single, err := h.GetPost(accessCtx("GetPost", ctx), connect.NewRequest(&pb.GetPostRequest{PostId: p.ID.String()}))
 			if err != nil {
 				t.Fatal(err)
@@ -995,18 +995,18 @@ func TestForumListingViewerActorFollowsViewerIdentity(t *testing.T) {
 		name       string
 		guest      bool
 		store      *seller.Store
-		forumShop  int64
-		block      map[int64]bool
+		forumShop  uuid.UUID
+		block      map[uuid.UUID]bool
 		wantKind   pb.ActorKind
 		wantID     string
 		wantName   string
 		wantCanCmt bool
 	}{
-		{"訪客不設", true, nil, 5, nil, pb.ActorKind_ACTOR_KIND_UNSPECIFIED, "", "", false},
-		{"買家是買家身分", false, nil, 5, nil, pb.ActorKind_ACTOR_KIND_BUYER, "7", "buyer", true},
-		{"被封鎖的買家身分不變但不能留言", false, nil, 5, map[int64]bool{5: true}, pb.ActorKind_ACTOR_KIND_BUYER, "7", "buyer", false},
-		{"店主讀自己店的討論區是店家身分", false, own, 9, nil, pb.ActorKind_ACTOR_KIND_STORE, "9", "shop", true},
-		{"店主讀別家店的討論區是買家身分", false, own, 5, nil, pb.ActorKind_ACTOR_KIND_BUYER, "7", "buyer", true},
+		{"訪客不設", true, nil, idfixture.Store(5), nil, pb.ActorKind_ACTOR_KIND_UNSPECIFIED, "", "", false},
+		{"買家是買家身分", false, nil, idfixture.Store(5), nil, pb.ActorKind_ACTOR_KIND_BUYER, idfixture.Buyer(7).String(), "buyer", true},
+		{"被封鎖的買家身分不變但不能留言", false, nil, idfixture.Store(5), map[uuid.UUID]bool{idfixture.Store(5): true}, pb.ActorKind_ACTOR_KIND_BUYER, idfixture.Buyer(7).String(), "buyer", false},
+		{"店主讀自己店的討論區是店家身分", false, own, idfixture.Store(9), nil, pb.ActorKind_ACTOR_KIND_STORE, idfixture.Store(9).String(), "shop", true},
+		{"店主讀別家店的討論區是買家身分", false, own, idfixture.Store(5), nil, pb.ActorKind_ACTOR_KIND_BUYER, idfixture.Buyer(7).String(), "buyer", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1016,8 +1016,8 @@ func TestForumListingViewerActorFollowsViewerIdentity(t *testing.T) {
 			}
 			reads := &fakeReads{forum: social.ForumPage{}}
 			reads.forumClosed = c.block[c.forumShop]
-			h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{own: c.store, blocking: c.block})
-			resp, err := h.ListForumEntries(accessCtx("ListForumEntries", ctx), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: rpc.FormatID(c.forumShop)}))
+			h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: c.store, blocking: c.block})
+			resp, err := h.ListForumEntries(accessCtx("ListForumEntries", ctx), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: c.forumShop.String()}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1036,18 +1036,18 @@ func TestForumListingViewerActorFollowsViewerIdentity(t *testing.T) {
 	}
 }
 
-func uniqSorted(ids []int64) []int64 {
+func uniqSorted(ids []uuid.UUID) []uuid.UUID {
 	out := slices.Clone(ids)
-	slices.Sort(out)
+	slices.SortFunc(out, uuid.UUID.Compare)
 	return slices.Compact(out)
 }
 
 func TestListCommentsDoesNotLookUpBlocking(t *testing.T) {
 	p := post(idfixture.Store(5))
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
-	c := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 8}, Body: "b", CreatedAt: now, UpdatedAt: now}
+	c := social.Comment{ID: uuid.New(), PostID: p.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(8)}, Body: "b", CreatedAt: now, UpdatedAt: now}
 	stores := &fakeStores{}
-	h := newPublic(t, &fakeReads{post: p, comments: social.CommentPage{Comments: []social.Comment{c}, StoreID: idfixture.Store(5)}}, fakeBuyers{id: 7}, stores)
+	h := newPublic(t, &fakeReads{post: p, comments: social.CommentPage{Comments: []social.Comment{c}, StoreID: idfixture.Store(5)}}, fakeBuyers{id: idfixture.Buyer(7)}, stores)
 	if _, err := h.ListComments(accessCtx("ListComments", asBuyer(t.Context())), connect.NewRequest(&pb.ListCommentsRequest{PostId: p.ID.String()})); err != nil {
 		t.Fatal(err)
 	}
@@ -1059,36 +1059,36 @@ func TestListCommentsDoesNotLookUpBlocking(t *testing.T) {
 func TestGetForumThreadMapsTopRepliesAndScopesTheNextToken(t *testing.T) {
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	top := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), State: social.CommentDeleted, CreatedAt: now, UpdatedAt: now, Body: "leak", ReplyCount: 2}
-	reply := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), ParentID: &top.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 7}, Body: "r", CreatedAt: now, UpdatedAt: now}
+	reply := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), ParentID: &top.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(7)}, Body: "r", CreatedAt: now, UpdatedAt: now}
 	reads := &fakeReads{thread: social.ForumThreadView{Top: top, Replies: social.ForumPage{Entries: []social.ForumEntry{reply}, Next: &social.CommentCursor{CreatedAt: now, ID: reply.ID}}}}
-	h := newPublic(t, reads, fakeBuyers{id: 7}, &fakeStores{})
+	h := newPublic(t, reads, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{})
 	tid := top.ID.String()
 
-	resp, err := h.GetForumThread(accessCtx("GetForumThread", asBuyer(t.Context())), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: tid}))
-	if err != nil || reads.threadAsk != [2]any{int64(5), top.ID} {
+	resp, err := h.GetForumThread(accessCtx("GetForumThread", asBuyer(t.Context())), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: idfixture.Store(5).String(), ThreadId: tid}))
+	if err != nil || reads.threadAsk != [2]any{idfixture.Store(5), top.ID} {
 		t.Fatalf("err=%v ask=%v", err, reads.threadAsk)
 	}
-	want := &pb.ForumEntry{Id: tid, StoreId: "5", State: pb.CommentState_COMMENT_STATE_DELETED, CreateTime: timestamppb.New(now), ReplyCount: 2}
+	want := &pb.ForumEntry{Id: tid, StoreId: idfixture.Store(5).String(), State: pb.CommentState_COMMENT_STATE_DELETED, CreateTime: timestamppb.New(now), ReplyCount: 2}
 	if !proto.Equal(resp.Msg.GetEntry(), want) {
 		t.Errorf("頂層是佔位：%v", resp.Msg.GetEntry())
 	}
 	if r := resp.Msg.GetReplies(); len(r) != 1 || !r[0].GetIsMine() || !r[0].GetViewerCanReply() || !resp.Msg.GetViewerCanComment() {
 		t.Errorf("回覆 = %v", r)
 	}
-	reads.forumParents = map[uuid.UUID]int64{top.ID: 5}
+	reads.forumParents = map[uuid.UUID]uuid.UUID{top.ID: idfixture.Store(5)}
 	reads.forumReply = social.ForumPage{Entries: []social.ForumEntry{reply}}
-	if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5", ParentId: &tid, PageToken: resp.Msg.GetNextPageToken()})); err != nil {
+	if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: idfixture.Store(5).String(), ParentId: &tid, PageToken: resp.Msg.GetNextPageToken()})); err != nil {
 		t.Errorf("token 不能用在 ListForumEntries：%v", err)
 	}
-	if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: "5", PageToken: resp.Msg.GetNextPageToken()})); err == nil {
+	if _, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: idfixture.Store(5).String(), PageToken: resp.Msg.GetNextPageToken()})); err == nil {
 		t.Error("token 不該能用在頂層列表")
 	}
 
 	reads.threadErr = apperr.DeveloperOnly(apperr.KindNotFound, "thread")
-	if _, err := h.GetForumThread(accessCtx("GetForumThread", t.Context()), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: tid})); codeOf(t, err) != connect.CodeNotFound {
+	if _, err := h.GetForumThread(accessCtx("GetForumThread", t.Context()), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: idfixture.Store(5).String(), ThreadId: tid})); codeOf(t, err) != connect.CodeNotFound {
 		t.Errorf("not_found 要透傳：%v", err)
 	}
-	if _, err := h.GetForumThread(accessCtx("GetForumThread", t.Context()), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: "x"})); codeOf(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.GetForumThread(accessCtx("GetForumThread", t.Context()), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: idfixture.Store(5).String(), ThreadId: "x"})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("壞的 thread_id：%v", err)
 	}
 }

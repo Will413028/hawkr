@@ -81,7 +81,7 @@ type EnforcementPage struct {
 
 const enforcementPageMax = 100
 
-func (s *Service) Enforcements(ctx context.Context, buyerID int64, after *EnforcementCursor, size int32) (EnforcementPage, error) {
+func (s *Service) Enforcements(ctx context.Context, buyerID uuid.UUID, after *EnforcementCursor, size int32) (EnforcementPage, error) {
 	if err := sanction.Positive(buyerID); err != nil {
 		return EnforcementPage{}, err
 	}
@@ -96,7 +96,7 @@ func (s *Service) Enforcements(ctx context.Context, buyerID int64, after *Enforc
 		}
 		rows, err := s.q(ctx).MyEnforcements(ctx, p)
 		if err != nil {
-			return fmt.Errorf("moderation：列出買家 %d 的處分：%w", buyerID, err)
+			return fmt.Errorf("moderation：列出買家 %s 的處分：%w", buyerID, err)
 		}
 		more := len(rows) > int(size)
 		if more {
@@ -117,7 +117,7 @@ func (s *Service) Enforcements(ctx context.Context, buyerID int64, after *Enforc
 	return out, err
 }
 
-func (s *Service) Enforcement(ctx context.Context, buyerID int64, id uuid.UUID) (Enforcement, error) {
+func (s *Service) Enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (Enforcement, error) {
 	if err := sanction.Positive(buyerID); err != nil {
 		return Enforcement{}, err
 	}
@@ -130,7 +130,7 @@ func (s *Service) Enforcement(ctx context.Context, buyerID int64, id uuid.UUID) 
 	return out, err
 }
 
-func (s *Service) enforcement(ctx context.Context, buyerID int64, id uuid.UUID) (Enforcement, error) {
+func (s *Service) enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (Enforcement, error) {
 	q := s.q(ctx)
 	now := s.now()
 	row, err := q.BuyerMeasureByID(ctx, id)

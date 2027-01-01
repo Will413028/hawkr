@@ -196,7 +196,7 @@ func (s *Service) ListDocumentAccesses(ctx context.Context, in model.KYCAuditLis
 	return page, nil
 }
 
-func (s *Service) ForStore(ctx context.Context, storeID int64) (view model.KYCApplication, ok bool, err error) {
+func (s *Service) ForStore(ctx context.Context, storeID uuid.UUID) (view model.KYCApplication, ok bool, err error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.KYCApplication{}, false, err
 	}

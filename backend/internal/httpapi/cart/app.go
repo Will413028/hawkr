@@ -20,15 +20,15 @@ import (
 )
 
 type Module interface {
-	Cart(ctx context.Context, buyerID int64, selected []uuid.UUID) (cart.Cart, error)
+	Cart(ctx context.Context, buyerID uuid.UUID, selected []uuid.UUID) (cart.Cart, error)
 	AddItem(ctx context.Context, owner cart.Owner, skuID uuid.UUID, quantity int32) (cart.Cart, error)
 	SetItemQuantity(ctx context.Context, owner cart.Owner, skuID uuid.UUID, quantity int32) (cart.Cart, error)
-	RemoveItems(ctx context.Context, buyerID int64, skuIDs []uuid.UUID) (cart.Cart, error)
-	SetShippingSelection(ctx context.Context, buyerID, storeID int64, handle string, selected []uuid.UUID) (cart.Cart, error)
+	RemoveItems(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.UUID) (cart.Cart, error)
+	SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []uuid.UUID) (cart.Cart, error)
 }
 
 type StoreCards interface {
-	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
 }
 
 type App struct {
@@ -182,7 +182,7 @@ func (h *App) SetShippingSelection(ctx context.Context, req *connect.Request[pb.
 }
 
 func (h *App) toCart(ctx context.Context, c cart.Cart) (*pb.Cart, error) {
-	var storeIDs []int64
+	var storeIDs []uuid.UUID
 	for _, g := range c.Groups {
 		storeIDs = append(storeIDs, g.StoreID)
 	}
@@ -276,8 +276,8 @@ func unavailability(loc uitext.Locale, p catalog.Purchase) *pb.CartLineUnavailab
 	return &pb.CartLineUnavailability{Reason: reason, Message: rpc.LocalizedMessage(m)}
 }
 
-func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	out := make(map[int64]*commonpb.StoreCard, len(ids))
+func (h *App) storeCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
+	out := make(map[uuid.UUID]*commonpb.StoreCard, len(ids))
 	for start := 0; start < len(ids); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(ids))
 		rows, err := h.cards.StoreCards(ctx, ids[start:end])

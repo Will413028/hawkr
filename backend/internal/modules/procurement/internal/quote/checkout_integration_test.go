@@ -86,7 +86,7 @@ func TestPreviewCheckoutIsNotFoundWhereAcceptIs(t *testing.T) {
 	f := newFixture(t)
 	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	foreign := f.checkoutIn(r, 1)
-	foreign.BuyerID++
+	foreign.BuyerID = idfixture.Offset(foreign.BuyerID, 1)
 	_, err := f.service().PreviewCheckout(t.Context(), foreign)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(uuid.NewV7(), 1))

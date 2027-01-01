@@ -10,25 +10,25 @@ RETURNING post_id, comment_id, forum_entry_id;
 
 -- name: InvalidTakedownContents :many
 SELECT 'POST'::text AS content_kind, p::uuid AS content_id FROM unnest(sqlc.arg(post_ids)::uuid[]) AS p
-WHERE EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.store_id <> sqlc.arg(store_id)::bigint)
+WHERE EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.store_id <> sqlc.arg(store_id)::uuid)
 UNION ALL
 SELECT 'COMMENT'::text, c::uuid FROM unnest(sqlc.arg(comment_ids)::uuid[]) AS c
-WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'STORE' AND x.actor_id = sqlc.arg(store_id)::bigint))
+WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'STORE' AND x.actor_id = sqlc.arg(store_id)::uuid))
 UNION ALL
 SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest(sqlc.arg(forum_entry_ids)::uuid[]) AS f
-WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'STORE' AND x.actor_id = sqlc.arg(store_id)::bigint))
+WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'STORE' AND x.actor_id = sqlc.arg(store_id)::uuid))
 ORDER BY 1, 2;
 
 -- name: InvalidBuyerTakedownContents :many
 SELECT 'COMMENT'::text AS content_kind, c::uuid AS content_id FROM unnest(sqlc.arg(comment_ids)::uuid[]) AS c
-WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = sqlc.arg(buyer_id)::bigint))
+WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = sqlc.arg(buyer_id)::uuid))
 UNION ALL
 SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest(sqlc.arg(forum_entry_ids)::uuid[]) AS f
-WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = sqlc.arg(buyer_id)::bigint))
+WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = sqlc.arg(buyer_id)::uuid))
 ORDER BY 1, 2;
 
 -- name: ContentPreviewsByIDs :many
-SELECT c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
+SELECT c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, '00000000-0000-0000-0000-000000000000'::uuid AS store_id,
        (CASE WHEN c.deleted_at IS NULL THEN COALESCE(c.body, '') ELSE '' END)::text AS body
 FROM social.comments c
 WHERE c.id = ANY(sqlc.arg(ids)::uuid[])

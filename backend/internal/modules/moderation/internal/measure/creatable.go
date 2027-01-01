@@ -2,12 +2,13 @@ package measure
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-func (s *Service) CreatableKinds(ctx context.Context, storeID int64, takedown bool) ([]sanction.MeasureKind, error) {
+func (s *Service) CreatableKinds(ctx context.Context, storeID uuid.UUID, takedown bool) ([]sanction.MeasureKind, error) {
 	var out []sanction.MeasureKind
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		out = nil

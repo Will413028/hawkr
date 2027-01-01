@@ -109,7 +109,7 @@ func TestPreviewPublicationDirectBranches(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PreviewPublication(ctx, f.directIn(otherSet, otherCands[0]))
 	wantKind(t, err, apperr.KindNotFound)
-	foreign := f.sibling(buyer + idfixture.Buyer(1))
+	foreign := f.sibling(idfixture.Offset(buyer, 1))
 	theirSet, theirCands := foreign.searched(idfixture.Store(10))
 	_, err = f.service().PreviewPublication(ctx, f.directIn(theirSet, theirCands[0]))
 	wantKind(t, err, apperr.KindNotFound)
@@ -145,7 +145,7 @@ func TestPreviewPublicationStaleBranches(t *testing.T) {
 	_, err := f.service().PreviewPublication(ctx, stale)
 	wantConflict(t, err, "request_revision")
 
-	foreign := f.sibling(buyer + idfixture.Buyer(1))
+	foreign := f.sibling(idfixture.Offset(buyer, 1))
 	notMine := f.publicationIn()
 	notMine.RequestID, notMine.ExpectedRevisionID = foreign.request, foreign.revision
 	_, err = f.service().PreviewPublication(ctx, notMine)
@@ -347,7 +347,7 @@ func TestExecuteDirectWritesOneQueuedInvitePerRecipientInOrderAndTheEventCarries
 	if len(invites) != 3 {
 		t.Fatalf("邀請 %d 列", len(invites))
 	}
-	for i, want := range []int64{30, 10, 20} {
+	for i, want := range []uuid.UUID{idfixture.Store(30), idfixture.Store(10), idfixture.Store(20)} {
 		if invites[i].StoreID != want || invites[i].Position != int32(i) {
 			t.Fatalf("邀請 %d = %+v", i, invites[i])
 		}
@@ -479,7 +479,7 @@ func TestExecuteStaleBranchesLeaveTheApprovalPending(t *testing.T) {
 	_, err = f.execute(missing)
 	wantKind(t, err, apperr.KindNotFound)
 
-	foreign := f.sibling(buyer + idfixture.Buyer(1))
+	foreign := f.sibling(idfixture.Offset(buyer, 1))
 	theirs := foreign.approved(foreign.publicationIn())
 	notMine := f.executeIn(theirs)
 	_, err = f.service().ExecutePublication(ctx, notMine)

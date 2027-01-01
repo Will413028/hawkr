@@ -22,7 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func seedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer int64, status string, jobID *int64) uuid.UUID {
+func seedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer uuid.UUID, status string, jobID *int64) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.agent_runs (id, buyer_id, request_id, run_type, status, client_request_id, job_id, quota_period_start, created_at, updated_at)
@@ -32,7 +32,7 @@ func seedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer i
 	return id
 }
 
-func seedUsage(ctx context.Context, t *testing.T, d *db.DB, buyer int64, usedCount int) {
+func seedUsage(ctx context.Context, t *testing.T, d *db.DB, buyer uuid.UUID, usedCount int) {
 	t.Helper()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.usage (buyer_id, period_start, used, updated_at) VALUES ($1, $2, $3, $2)
 		ON CONFLICT (buyer_id, period_start) DO UPDATE SET used = EXCLUDED.used`, buyer, now, usedCount); err != nil {
@@ -215,7 +215,7 @@ func TestReconcilerSettlesEachRunJobStateCombination(t *testing.T) {
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			d := newDB(t)
-			buyer := int64(i + 1)
+			buyer := idfixture.Buyer(int64(i + 1))
 			req := seedRequest(ctx, t, d, buyer)
 			seedUsage(ctx, t, d, buyer, 1)
 			jobID := int64(100 + i)
@@ -326,7 +326,7 @@ func TestReconcilerSkipsARowLockedByAnotherWriter(t *testing.T) {
 	}
 }
 
-func submitOne(ctx context.Context, t *testing.T, d *db.DB, jobs run.JobQueue, buyer int64) uuid.UUID {
+func submitOne(ctx context.Context, t *testing.T, d *db.DB, jobs run.JobQueue, buyer uuid.UUID) uuid.UUID {
 	t.Helper()
 	id, err := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs}.Submit(ctx, input(buyer, seedRequest(ctx, t, d, buyer), 5))
 	if err != nil {
@@ -544,7 +544,7 @@ func TestCancelSettlesInTheSameTransactionWhenTheJobIsAlreadyCancelled(t *testin
 	}
 }
 
-func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer int64, req uuid.UUID) uuid.UUID {
+func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer uuid.UUID, req uuid.UUID) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	if err := store.New(d.Conn(ctx)).InsertConversation(ctx, store.InsertConversationParams{ID: id, BuyerID: buyer, RequestID: req, Now: now}); err != nil {
@@ -553,7 +553,7 @@ func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer int64, 
 	return id
 }
 
-func seedConversationRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer int64, conv uuid.UUID, status string) uuid.UUID {
+func seedConversationRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer uuid.UUID, conv uuid.UUID, status string) uuid.UUID {
 	t.Helper()
 	id := seedRun(ctx, t, d, req, buyer, status, nil)
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET conversation_id = $2 WHERE id = $1`, id, conv); err != nil {
@@ -697,7 +697,7 @@ func TestRunsTableTiesTheQuotaPeriodToTurnRuns(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := d.Pool().Exec(ctx, `INSERT INTO procurement.agent_runs (id, buyer_id, request_id, run_type, status, client_request_id, quota_period_start, created_at, updated_at)
-				VALUES ($1, 1, $2, $3, 'QUEUED', $4, $5, $6, $6)`, uuid.NewV7(), req, tc.runType, uuid.NewV7(), tc.period, now)
+				VALUES ($1, '00000000-0000-7000-800b-000000000001', $2, $3, 'QUEUED', $4, $5, $6, $6)`, uuid.NewV7(), req, tc.runType, uuid.NewV7(), tc.period, now)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("err = %v，wantErr = %v", err, tc.wantErr)
 			}

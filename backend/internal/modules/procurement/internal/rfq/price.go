@@ -14,7 +14,7 @@ import (
 )
 
 type PriceInput struct {
-	BuyerID                            int64
+	BuyerID                            uuid.UUID
 	RequestID, ExpectedRevisionID      uuid.UUID
 	LowerBoundAmount, UpperBoundAmount int64
 }

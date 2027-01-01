@@ -72,7 +72,7 @@ func expiryJobs(t *testing.T, f *fixture) map[string]time.Time {
 
 type consumers struct{ store, capability, acting, listed bool }
 
-func (f *fixture) consumersOf(t *testing.T, accountID uuid.UUID, storeID int64) consumers {
+func (f *fixture) consumersOf(t *testing.T, accountID uuid.UUID, storeID uuid.UUID) consumers {
 	t.Helper()
 	ctx := context.Background()
 	s, err := f.seller.Store(ctx, storeID)
@@ -95,7 +95,7 @@ func (f *fixture) consumersOf(t *testing.T, accountID uuid.UUID, storeID int64) 
 	return consumers{store: s.Suspended(), capability: missing, acting: apperr.KindOf(actingErr) == apperr.KindPermissionDenied, listed: listed}
 }
 
-func (f *fixture) wantSuspended(t *testing.T, label string, accountID uuid.UUID, storeID int64, want bool) {
+func (f *fixture) wantSuspended(t *testing.T, label string, accountID uuid.UUID, storeID uuid.UUID, want bool) {
 	t.Helper()
 	got := f.consumersOf(t, accountID, storeID)
 	if got != (consumers{want, want, want, want}) {
@@ -442,7 +442,7 @@ func TestCreateMeasureValidates(t *testing.T) {
 		"沒有給賣家的理由": func(in *CreateMeasureInput) { in.Statement = " " },
 		"沒有第一則註記":  func(in *CreateMeasureInput) { in.Note = "" },
 		"沒有管理員":    func(in *CreateMeasureInput) { in.AdminID = idfixture.Admin(0) },
-		"沒有店家":     func(in *CreateMeasureInput) { in.StoreID = idfixture.Store(0) },
+		"沒有店家":     func(in *CreateMeasureInput) { in.StoreID = uuid.Nil() },
 	} {
 		if err := missing(mut); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v", name, err)
@@ -2072,9 +2072,6 @@ func TestMeasureListsAcrossStintsAndFilters(t *testing.T) {
 	if len(queue.Items) != 1 || queue.Items[0].ID != suspension.ID || queue.Next != nil {
 		t.Fatalf("queue page 2=%+v", queue)
 	}
-	if _, err := f.module.AdminMeasures(ctx, AdminMeasureListInput{StoreID: -1}); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("negative id: %v", err)
-	}
 }
 
 func TestAdminMeasuresCarryTheStoreNameAndActionReasons(t *testing.T) {
@@ -2202,20 +2199,19 @@ func TestReportSchemaConstraints(t *testing.T) {
 	m := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
 	caseID, reportID := uuid.NewV7(), uuid.NewV7()
 	f.exec(t, "INSERT INTO moderation.cases (id, target_kind, subject_store_id, severity, due_at, opened_at) VALUES ($1, 'STORE', $2, 'MEDIUM', $3, $3)", caseID, s.StoreID, f.now)
-	f.exec(t, "INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, created_at) VALUES ($1, $2, 5, $3)", reportID, caseID, f.now)
+	f.exec(t, "INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, created_at) VALUES ($1, $2, '00000000-0000-7000-800b-000000000005', $3)", reportID, caseID, f.now)
 	f.exec(t, "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ($1, 1, 'FRAUD', $2)", reportID, f.now)
 	insertEvidence := "INSERT INTO moderation.submission_evidence (report_id, submission_seq, position, asset_id, object_key) VALUES ('" + reportID.String() + "', 1, %d, '019c0000-0000-7000-8000-0000000000a1', 'k')"
-	storeID, cid, rid, mid, violationID := fmt.Sprint(s.StoreID), caseID.String(), reportID.String(), m.ID.String(), m.Findings[0].ID.String()
+	storeID, cid, rid, mid, violationID := "'"+s.StoreID.String()+"'", caseID.String(), reportID.String(), m.ID.String(), m.Findings[0].ID.String()
 	insertReport := "INSERT INTO moderation.reports (id, case_id, created_at, reporter_buyer_id, reporter_store_id) VALUES (uuidv7(), '" + cid + "', now(), "
 	for _, v := range []struct{ name, constraint, sql string }{
 		{"同一家店第二個進行中的店家案件", "cases_one_open_store", "INSERT INTO moderation.cases (id, target_kind, subject_store_id, severity, due_at, opened_at) VALUES (uuidv7(), 'STORE', $1, 'LOW', now(), now())"},
 		{"案件版本是 0", "cases_version_check", "UPDATE moderation.cases SET version = 0 WHERE id = '" + cid + "'"},
 		{"結案沒有決定", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at, decided_by_admin_id = '00000000-0000-7000-8000-000000000001' WHERE id = '" + cid + "'"},
 		{"結案時間早於開案", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at - interval '1 day', decided_by_admin_id = '00000000-0000-7000-8000-000000000001', decision = 'NO_VIOLATION' WHERE id = '" + cid + "'"},
-		{"檢舉人不是正數", "reports_reporter_check", insertReport + "0, NULL)"},
 		{"沒有檢舉人", "reports_reporter_kind_check", insertReport + "NULL, NULL)"},
-		{"兩種檢舉人", "reports_reporter_kind_check", insertReport + "6, $1)"},
-		{"同一案件同一檢舉人第二筆", "reports_case_reporter_key", insertReport + "5, NULL)"},
+		{"兩種檢舉人", "reports_reporter_kind_check", insertReport + "'00000000-0000-7000-800b-000000000006', $1)"},
+		{"同一案件同一檢舉人第二筆", "reports_case_reporter_key", insertReport + "'00000000-0000-7000-800b-000000000005', NULL)"},
 		{"註記沒有時間和管理員", "reports_marked_together_check", "UPDATE moderation.reports SET mark = 'ABUSIVE' WHERE id = '" + rid + "'"},
 		{"補充超過 10 則", "report_submissions_seq_check", "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ('" + rid + "', 11, 'FRAUD', now())"},
 		{"類別是 PLATFORM_ABUSE（檢舉人不能選）", "report_submissions_category_check", "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ('" + rid + "', 2, 'PLATFORM_ABUSE', now())"},
@@ -2569,7 +2565,7 @@ func TestStoreOwnershipIsTakenFromTheStore(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	_, other := f.open(t)
-	missing := other.StoreID + idfixture.Store(1000)
+	missing := idfixture.Offset(other.StoreID, 1000)
 	reporter, _ := f.newBuyer(t)
 	root := f.contentMatchRoot(t, s.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)

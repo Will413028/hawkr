@@ -28,7 +28,7 @@ func TestStorefrontReadReturnsTheSessionStoreWithItsCurrency(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st.StoreID != o.storeID || st.Currency != "TWD" {
-		t.Fatalf("store=%d currency=%q, want store %d and TWD", st.StoreID, st.Currency, o.storeID)
+		t.Fatalf("store=%s currency=%q, want store %s and TWD", st.StoreID, st.Currency, o.storeID)
 	}
 }
 

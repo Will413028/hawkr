@@ -13,10 +13,10 @@ CREATE TABLE coupon.coupon_campaigns (
     threshold_amount    BIGINT      NOT NULL DEFAULT 0,
     currency            TEXT        NOT NULL,
     target_type         TEXT        NOT NULL,
-    store_id            BIGINT,
+    store_id            UUID,
     issuer_type         TEXT        NOT NULL,
     issuer_admin_id     UUID,
-    issuer_store_id     BIGINT,
+    issuer_store_id     UUID,
     start_at            TIMESTAMPTZ NOT NULL,
     end_at              TIMESTAMPTZ NOT NULL,
     total_limit         INTEGER,
@@ -35,11 +35,10 @@ CREATE TABLE coupon.coupon_campaigns (
     CONSTRAINT campaigns_threshold_check CHECK (threshold_amount >= 0),
     CONSTRAINT campaigns_discount_within_threshold_check CHECK (discount_type <> 'CASH' OR threshold_amount = 0 OR discount_amount <= threshold_amount),
     CONSTRAINT campaigns_target_type_check CHECK (target_type IN ('ALL', 'MEMBER', 'DESIGNATED')),
-    CONSTRAINT campaigns_store_check CHECK (store_id > 0),
     CONSTRAINT campaigns_store_scope_check CHECK (target_type <> 'MEMBER' OR store_id IS NOT NULL),
     CONSTRAINT campaigns_issuer_check CHECK (
         (issuer_type = 'ADMIN' AND issuer_admin_id IS NOT NULL AND issuer_store_id IS NULL) OR
-        (issuer_type = 'SELLER' AND issuer_store_id IS NOT NULL AND issuer_store_id > 0 AND issuer_admin_id IS NULL)
+        (issuer_type = 'SELLER' AND issuer_store_id IS NOT NULL AND issuer_admin_id IS NULL)
     ),
     CONSTRAINT campaigns_seller_scope_check CHECK (issuer_type <> 'SELLER' OR store_id IS NOT DISTINCT FROM issuer_store_id),
     CONSTRAINT campaigns_window_check CHECK (start_at <= end_at),
@@ -54,7 +53,7 @@ CREATE INDEX campaigns_admin_list ON coupon.coupon_campaigns (created_at DESC, i
 CREATE TABLE coupon.coupon_vouchers (
     id          UUID        PRIMARY KEY,
     campaign_id UUID        NOT NULL REFERENCES coupon.coupon_campaigns (id),
-    buyer_id    BIGINT      NOT NULL,
+    buyer_id    UUID      NOT NULL,
     origin      TEXT        NOT NULL,
     status      TEXT        NOT NULL,
     lock_key    TEXT,
@@ -64,7 +63,6 @@ CREATE TABLE coupon.coupon_vouchers (
     created_at  TIMESTAMPTZ NOT NULL,
     updated_at  TIMESTAMPTZ NOT NULL,
     CONSTRAINT vouchers_campaign_buyer_key UNIQUE (campaign_id, buyer_id),
-    CONSTRAINT vouchers_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT vouchers_origin_check CHECK (origin IN ('CLAIM', 'GRANT')),
     CONSTRAINT vouchers_status_check CHECK (status IN ('AVAILABLE', 'LOCKED', 'REDEEMED', 'VOIDED')),
     CONSTRAINT vouchers_lock_key_check CHECK (char_length(lock_key) >= 1 AND char_length(lock_key) <= 128),
@@ -83,13 +81,12 @@ CREATE TABLE coupon.voucher_orders (
     lock_key        TEXT   NOT NULL,
     voucher_id      UUID   NOT NULL REFERENCES coupon.coupon_vouchers (id),
     order_no        TEXT   NOT NULL,
-    store_id        BIGINT NOT NULL,
+    store_id        UUID NOT NULL,
     discount_amount BIGINT NOT NULL,
     status          TEXT   NOT NULL,
     PRIMARY KEY (lock_key, order_no),
     CONSTRAINT voucher_orders_lock_key_check CHECK (char_length(lock_key) >= 1 AND char_length(lock_key) <= 128),
     CONSTRAINT voucher_orders_order_no_check CHECK (char_length(order_no) >= 1 AND char_length(order_no) <= 128),
-    CONSTRAINT voucher_orders_store_check CHECK (store_id > 0),
     CONSTRAINT voucher_orders_discount_check CHECK (discount_amount >= 0),
     CONSTRAINT voucher_orders_status_check CHECK (status IN ('LOCKED', 'REDEEMED', 'RELEASED'))
 );
@@ -98,18 +95,16 @@ CREATE INDEX voucher_orders_by_voucher ON coupon.voucher_orders (voucher_id, loc
 
 CREATE TABLE coupon.coupon_target_accounts (
     campaign_id UUID        NOT NULL REFERENCES coupon.coupon_campaigns (id),
-    buyer_id    BIGINT      NOT NULL,
+    buyer_id    UUID      NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (campaign_id, buyer_id),
-    CONSTRAINT target_accounts_buyer_check CHECK (buyer_id > 0)
+    PRIMARY KEY (campaign_id, buyer_id)
 );
 CREATE INDEX target_accounts_by_buyer ON coupon.coupon_target_accounts (buyer_id);
 
 CREATE TABLE coupon.seller_coupon_quotas (
-    store_id           BIGINT      PRIMARY KEY,
+    store_id           UUID      PRIMARY KEY,
     max_campaign_count INTEGER     NOT NULL DEFAULT 5,
     updated_at         TIMESTAMPTZ NOT NULL,
-    CONSTRAINT seller_quotas_store_check CHECK (store_id > 0),
     CONSTRAINT seller_quotas_max_check CHECK (max_campaign_count >= 0)
 );
 
@@ -117,11 +112,11 @@ CREATE TABLE coupon.coupon_redemption_logs (
     id                UUID        PRIMARY KEY DEFAULT uuidv7(),
     campaign_id       UUID        NOT NULL,
     voucher_id        UUID,
-    buyer_id          BIGINT,
+    buyer_id          UUID,
     action            TEXT        NOT NULL,
     order_no          TEXT,
     operator_admin_id UUID,
-    operator_store_id BIGINT,
+    operator_store_id UUID,
     reason            TEXT,
     voided_count      INT,
     created_at        TIMESTAMPTZ NOT NULL,

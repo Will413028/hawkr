@@ -26,16 +26,16 @@ func wednesdayWeekStart() time.Time { return time.Date(2026, 11, 23, 0, 0, 0, 0,
 
 var admin = imageai.Actor{AdminID: idfixture.Admin(9), Action: "/test/Admin"}
 
-type stubStores struct{ missing map[int64]bool }
+type stubStores struct{ missing map[uuid.UUID]bool }
 
-func (s stubStores) Store(_ context.Context, id int64) (seller.Store, error) {
+func (s stubStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
 	if s.missing[id] {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no such store")
 	}
 	return seller.Store{StoreID: id}, nil
 }
 
-func (s stubStores) LockNotRetired(ctx context.Context, id int64) error {
+func (s stubStores) LockNotRetired(ctx context.Context, id uuid.UUID) error {
 	_, err := s.Store(ctx, id)
 	return err
 }
@@ -52,7 +52,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(),
 		testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}))
-	f := &adminFixture{d: d, media: mediatest.NewFake(), stores: stubStores{missing: map[int64]bool{404: true}}}
+	f := &adminFixture{d: d, media: mediatest.NewFake(), stores: stubStores{missing: map[uuid.UUID]bool{idfixture.Store(404): true}}}
 	f.m = imageai.NewForTest(imageai.Ports{
 		DB: d, Now: func() time.Time { return wednesday }, Seller: f.stores, Stores: f.stores, Media: f.media, NewID: uuid.NewV7,
 		Log: slog.New(slog.DiscardHandler),
@@ -388,7 +388,7 @@ func TestQuotaAdminAgainstTheRealStore(t *testing.T) {
 	if _, err := f.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{Actor: admin, StoreID: idfixture.Store(404), WeeklyLimit: 4}); kind(err) != apperr.KindNotFound {
 		t.Fatalf("店不存在：err = %v", err)
 	}
-	exec(t, f.d, `INSERT INTO imageai.usage (store_id, period_start, used, updated_at) VALUES (11, $1, 2, now())`, wednesdayWeekStart())
+	exec(t, f.d, `INSERT INTO imageai.usage (store_id, period_start, used, updated_at) VALUES ('00000000-0000-7000-800c-00000000000b', $1, 2, now())`, wednesdayWeekStart())
 	got, err = f.m.GetQuota(ctx, idfixture.Store(11))
 	if err != nil || got.WeeklyUsage != 2 || got.WeeklyLimit != 3 || !got.Custom {
 		t.Fatalf("額度 = %+v err=%v", got, err)
@@ -409,7 +409,7 @@ func TestDeleteQuotaOfARetiredStoreWorksWhileTheRowRemains(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.stores.missing[11] = true
+	f.stores.missing[idfixture.Store(11)] = true
 	if err := f.m.DeleteQuota(ctx, admin, idfixture.Store(11), created.Version); err != nil {
 		t.Fatalf("退場後額度列還在，要可以刪：%v", err)
 	}

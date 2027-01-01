@@ -118,7 +118,7 @@ func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort
 	if wrap != nil {
 		charge = wrap(f.fake)
 	}
-	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[int64]string{}}
+	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[uuid.UUID]string{}}
 	f.module = NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: clock}),
 		DB:           f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
@@ -127,15 +127,15 @@ func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort
 	return f
 }
 
-func (f *chargeFixture) order(no string, buyerID, storeID, amount int64) {
+func (f *chargeFixture) order(no string, buyerID, storeID uuid.UUID, amount int64) {
 	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: storeID, Amount: amount, Payable: true, Description: "商品"})
 }
 
-func (f *chargeFixture) unpayable(no string, buyerID int64) {
+func (f *chargeFixture) unpayable(no string, buyerID uuid.UUID) {
 	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: idfixture.Store(7), Amount: 100, Payable: false})
 }
 
-func (f *chargeFixture) pay(ctx context.Context, buyerID int64, orderNos ...string) (Payment, error) {
+func (f *chargeFixture) pay(ctx context.Context, buyerID uuid.UUID, orderNos ...string) (Payment, error) {
 	f.orders.mu.Lock()
 	orders := make([]PaymentOrder, len(orderNos))
 	for i, no := range orderNos {
@@ -184,7 +184,7 @@ func (f *chargeFixture) keyOf(t *testing.T, orderNo string) string {
 	return f.text(t, "SELECT id::text FROM payment.payment_attempts WHERE superseded_at IS NULL AND payment_id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = $1)", orderNo)
 }
 
-func (f *chargeFixture) create(t *testing.T, buyerID int64, orderNo string) Payment {
+func (f *chargeFixture) create(t *testing.T, buyerID uuid.UUID, orderNo string) Payment {
 	t.Helper()
 	p, err := f.pay(context.Background(), buyerID, orderNo)
 	must(t, err)
@@ -427,10 +427,10 @@ func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnEr
 	}()
 	f.awaitAdvisoryWaiter(t)
 	rival := uuid.NewV7()
-	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at, currency) VALUES ($1, 11, 100, $2, 'rival', now(), now(), 'TWD')`, rival, ChargeFakeName); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at, currency) VALUES ($1, '00000000-0000-7000-800b-00000000000b', 100, $2, 'rival', now(), now(), 'TWD')`, rival, ChargeFakeName); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, created_at, currency) VALUES ($1, $2, 'O-6c', 7, 100, now(), 'TWD')`, uuid.NewV7(), rival); err != nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, created_at, currency) VALUES ($1, $2, 'O-6c', '00000000-0000-7000-800c-000000000007', 100, now(), 'TWD')`, uuid.NewV7(), rival); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := gate.Exec(ctx, "SELECT pg_advisory_unlock(7002)"); err != nil {
@@ -453,12 +453,12 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	f.orders.put(PaymentOrder{OrderNo: "O-7z", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 0, Payable: true})
 	f.order("O-7o", idfixture.Buyer(12), idfixture.Store(7), 100)
 	for _, c := range []struct {
-		buyer int64
+		buyer uuid.UUID
 		nos   []string
 		kind  apperr.Kind
-	}{{idfixture.Buyer(11), []string{"O-7"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7z"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7o"}, apperr.KindNotFound}, {idfixture.Buyer(11), nil, apperr.KindInvalidInput}, {idfixture.Buyer(0), []string{"O-7"}, apperr.KindInvalidInput}} {
+	}{{idfixture.Buyer(11), []string{"O-7"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7z"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7o"}, apperr.KindNotFound}, {idfixture.Buyer(11), nil, apperr.KindInvalidInput}, {uuid.Nil(), []string{"O-7"}, apperr.KindInvalidInput}} {
 		if _, err := f.pay(ctx, c.buyer, c.nos...); apperr.KindOf(err) != c.kind {
-			t.Fatalf("buyer=%d orders=%v：%v，預期 %v", c.buyer, c.nos, err, c.kind)
+			t.Fatalf("buyer=%s orders=%v：%v，預期 %v", c.buyer, c.nos, err, c.kind)
 		}
 	}
 	if f.count(t, "SELECT count(*) FROM payment.payments") != 0 || f.fake.Intents() != 0 {
@@ -1027,7 +1027,7 @@ func TestThePaymentsTableRefusesACurrencyOutsideThePlatformTable(t *testing.T) {
 	ctx := context.Background()
 	f := setupCharge(t)
 	for _, currency := range []string{"USD", "XXX"} {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at, currency) VALUES ($1, 11, 100, $2, 'off-table', now(), now(), $3)`, uuid.NewV7(), ChargeFakeName, currency)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.payments (id, buyer_id, amount, provider, description, created_at, updated_at, currency) VALUES ($1, '00000000-0000-7000-800b-00000000000b', 100, $2, 'off-table', now(), now(), $3)`, uuid.NewV7(), ChargeFakeName, currency)
 		if err == nil || !strings.Contains(err.Error(), "payments_currency_check") {
 			t.Fatalf("currency %s: err = %v, want payments_currency_check violation", currency, err)
 		}

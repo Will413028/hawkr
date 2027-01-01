@@ -188,7 +188,7 @@ func (h *Admin) RequeryKYCRegistration(ctx context.Context, req *connect.Request
 
 func toKYCSummary(a model.KYCApplication) *adminpb.KYCApplicationSummary {
 	out := &adminpb.KYCApplicationSummary{
-		Id: a.ID.String(), StoreId: rpc.FormatID(a.StoreID), AccountId: a.AccountID.String(),
+		Id: a.ID.String(), StoreId: a.StoreID.String(), AccountId: a.AccountID.String(),
 		Status: rpc.EnumToProto[pb.KYCStatus](a.Status), SellerType: rpc.EnumToProto[adminpb.KYCSellerType](a.SellerType),
 		StoreName: deref(a.StoreName), CompanyName: deref(a.CompanyName), TaxId: deref(a.TaxID),
 	}
@@ -203,7 +203,7 @@ func toKYCSummary(a model.KYCApplication) *adminpb.KYCApplicationSummary {
 
 func toAdminKYC(a model.KYCAdminApplication) *adminpb.KYCApplication {
 	out := &adminpb.KYCApplication{
-		Id: a.ID.String(), StoreId: rpc.FormatID(a.StoreID), AccountId: a.AccountID.String(),
+		Id: a.ID.String(), StoreId: a.StoreID.String(), AccountId: a.AccountID.String(),
 		Status: rpc.EnumToProto[pb.KYCStatus](a.Status), Etag: kycAdminEtag(a.Version, a.RegistrationCheckSeq()),
 		ProductType:                         deref(a.ProductType),
 		WebsiteUrl:                          deref(a.WebsiteURL),

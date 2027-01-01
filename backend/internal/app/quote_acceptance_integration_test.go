@@ -36,8 +36,8 @@ type quoteWorld struct {
 	procurement  *procurement.Module
 	sellers      *seller.Module
 	now          time.Time
-	buyerID      int64
-	storeID      int64
+	buyerID      uuid.UUID
+	storeID      uuid.UUID
 	requestID    uuid.UUID
 	revisionID   uuid.UUID
 	publication  procurement.Publication

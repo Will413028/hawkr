@@ -17,7 +17,7 @@ type inactiveAuthorsTable struct {
 	postgres.Table
 
 	// Columns
-	BuyerID postgres.ColumnInteger
+	BuyerID postgres.ColumnString
 	Since   postgres.ColumnTimestampz
 
 	AllColumns     postgres.ColumnList
@@ -60,7 +60,7 @@ func newInactiveAuthorsTable(schemaName, tableName, alias string) *InactiveAutho
 
 func newInactiveAuthorsTableImpl(schemaName, tableName, alias string) inactiveAuthorsTable {
 	var (
-		BuyerIDColumn  = postgres.IntegerColumn("buyer_id")
+		BuyerIDColumn  = postgres.StringColumn("buyer_id")
 		SinceColumn    = postgres.TimestampzColumn("since")
 		allColumns     = postgres.ColumnList{BuyerIDColumn, SinceColumn}
 		mutableColumns = postgres.ColumnList{SinceColumn}

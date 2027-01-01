@@ -115,7 +115,7 @@ func newModule(d ports) *Module {
 		Audit:  adminaudit.New(d.DB, d.Now),
 		Media:  d.Media,
 		Stores: adminStores{read: d.Stores, guard: d.Seller},
-		Used: func(ctx context.Context, storeID int64) (int32, error) {
+		Used: func(ctx context.Context, storeID uuid.UUID) (int32, error) {
 			return q.Used(ctx, storeID, quota.WeekStart(d.Now()))
 		},
 		NewID: d.NewID,
@@ -129,12 +129,12 @@ type adminStores struct {
 	guard storeGuard
 }
 
-func (a adminStores) Exists(ctx context.Context, storeID int64) error {
+func (a adminStores) Exists(ctx context.Context, storeID uuid.UUID) error {
 	_, err := a.read.Store(ctx, storeID)
 	return err
 }
 
-func (a adminStores) LockNotRetired(ctx context.Context, storeID int64) error {
+func (a adminStores) LockNotRetired(ctx context.Context, storeID uuid.UUID) error {
 	return a.guard.LockNotRetired(ctx, storeID)
 }
 
@@ -146,17 +146,17 @@ func (m *Module) ListStyles(ctx context.Context, category StyleCategory) (StyleL
 	return m.styles.List(ctx, category)
 }
 
-func (m *Module) CurrentUsage(ctx context.Context, storeID int64) (Usage, error) {
+func (m *Module) CurrentUsage(ctx context.Context, storeID uuid.UUID) (Usage, error) {
 	return m.quota.Current(ctx, storeID)
 }
 
 func (m *Module) AcquireTransformSlot() (release func(), ok bool) { return m.limiter.TryAcquire() }
 
-func (m *Module) ConsumeQuota(ctx context.Context, storeID int64) (Usage, error) {
+func (m *Module) ConsumeQuota(ctx context.Context, storeID uuid.UUID) (Usage, error) {
 	return m.quota.Consume(ctx, storeID)
 }
 
-func (m *Module) RefundQuota(ctx context.Context, storeID int64, periodStart time.Time) error {
+func (m *Module) RefundQuota(ctx context.Context, storeID uuid.UUID, periodStart time.Time) error {
 	return m.quota.Refund(ctx, storeID, periodStart)
 }
 
@@ -188,7 +188,7 @@ func (m *Module) DeleteStyle(ctx context.Context, actor Actor, id uuid.UUID, ver
 	return m.admin.DeleteStyle(ctx, actor, id, version)
 }
 
-func (m *Module) GetQuota(ctx context.Context, storeID int64) (AdminQuota, error) {
+func (m *Module) GetQuota(ctx context.Context, storeID uuid.UUID) (AdminQuota, error) {
 	return m.admin.GetQuota(ctx, storeID)
 }
 
@@ -196,6 +196,6 @@ func (m *Module) UpdateQuota(ctx context.Context, in UpdateQuotaInput) (AdminQuo
 	return m.admin.UpdateQuota(ctx, in)
 }
 
-func (m *Module) DeleteQuota(ctx context.Context, actor Actor, storeID int64, version int64) error {
+func (m *Module) DeleteQuota(ctx context.Context, actor Actor, storeID uuid.UUID, version int64) error {
 	return m.admin.DeleteQuota(ctx, actor, storeID, version)
 }

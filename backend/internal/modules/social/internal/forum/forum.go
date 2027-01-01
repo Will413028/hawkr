@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -78,10 +77,10 @@ func (s *Service) currentOf(ctx context.Context, q *store.Queries, row store.Soc
 	return withStats(ctx, q, out)
 }
 
-func (s *Service) Readable(ctx context.Context, c model.Caller, storeID int64, now time.Time) (bool, error) {
+func (s *Service) Readable(ctx context.Context, c model.Caller, storeID uuid.UUID, now time.Time) (bool, error) {
 	ok, err := reads.Flag(ctx, s.d.DB.Conn(ctx), reads.ForumIsReadable(storeID, now, actor.ViewerFor(c, storeID)))
 	if err != nil {
-		return false, fmt.Errorf("social：讀取店家 %d：%w", storeID, err)
+		return false, fmt.Errorf("social：讀取店家 %s：%w", storeID, err)
 	}
 	return ok, nil
 }
@@ -209,7 +208,7 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, a model.Actor, r
 	return row, true, nil
 }
 
-func rpcID(storeID int64) string { return strconv.FormatInt(storeID, 10) }
+func rpcID(storeID uuid.UUID) string { return storeID.String() }
 
 func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, version int64, newText string) (model.ForumEntry, error) {
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.Comment, newText, model.MaxCommentBodyRunes, true)
@@ -223,7 +222,7 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		row, err := s.rows().EditableForumEntry(ctx, c, id, now, fetch.Refusal{
 			NotFound: entryNotFound(ctx),
 			Denied:   apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx))),
-		}, func(author model.Actor, storeID int64) error {
+		}, func(author model.Actor, storeID uuid.UUID) error {
 			return s.d.Actors.ForAuthor(ctx, c, author, storeID, seller.CapMarketing)
 		})
 		if err != nil {
@@ -304,7 +303,7 @@ func toEntry(r reads.EntryRow) model.ForumEntry {
 	return out
 }
 
-func (s *Service) finish(ctx context.Context, c model.Caller, storeID int64, rows []reads.EntryRow, size int32, now time.Time) (model.ForumPage, error) {
+func (s *Service) finish(ctx context.Context, c model.Caller, storeID uuid.UUID, rows []reads.EntryRow, size int32, now time.Time) (model.ForumPage, error) {
 	out := pageOf(rows, size)
 	if len(rows) == 0 {
 		var err error
@@ -331,7 +330,7 @@ func pageOf(rows []reads.EntryRow, size int32) model.ForumPage {
 	return out
 }
 
-func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, storeID int64, after *model.CommentCursor, size int32) (model.ForumPage, error) {
+func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, storeID uuid.UUID, after *model.CommentCursor, size int32) (model.ForumPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ForumPage{}, err
@@ -345,7 +344,7 @@ func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, storeID int6
 	return s.finish(ctx, c, storeID, rows, size, now)
 }
 
-func (s *Service) ListReplies(ctx context.Context, c model.Caller, storeID int64, parentID uuid.UUID, after *model.CommentCursor, size int32) (model.ForumPage, error) {
+func (s *Service) ListReplies(ctx context.Context, c model.Caller, storeID uuid.UUID, parentID uuid.UUID, after *model.CommentCursor, size int32) (model.ForumPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ForumPage{}, err
@@ -367,7 +366,7 @@ func (s *Service) ListReplies(ctx context.Context, c model.Caller, storeID int64
 	return s.finish(ctx, c, storeID, rows, size, now)
 }
 
-func (s *Service) GetThread(ctx context.Context, c model.Caller, storeID int64, threadID uuid.UUID, size int32) (model.ForumThreadView, error) {
+func (s *Service) GetThread(ctx context.Context, c model.Caller, storeID uuid.UUID, threadID uuid.UUID, size int32) (model.ForumThreadView, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ForumThreadView{}, err

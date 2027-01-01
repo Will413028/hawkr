@@ -63,8 +63,8 @@ var ErrOrderNotFound = errors.New("review：訂單不存在")
 
 type OrderForReview struct {
 	OrderNo       string
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	Status        string
 	CompletedAt   time.Time
 	FullyRefunded bool
@@ -112,8 +112,8 @@ type Review struct {
 	ID          uuid.UUID
 	OrderNo     string
 	OrderItemID uuid.UUID
-	BuyerID     int64
-	StoreID     int64
+	BuyerID     uuid.UUID
+	StoreID     uuid.UUID
 	ProductID   uuid.UUID
 	Rating      int
 	Content     string
@@ -127,8 +127,8 @@ type Review struct {
 
 type ReportedReview struct {
 	ID        uuid.UUID
-	BuyerID   int64
-	StoreID   int64
+	BuyerID   uuid.UUID
+	StoreID   uuid.UUID
 	ProductID uuid.UUID
 	Rating    int
 	Content   string
@@ -139,7 +139,7 @@ type ReportedReview struct {
 }
 
 type ReviewStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Public  bool
 }
 
@@ -159,7 +159,7 @@ type Filter struct {
 }
 
 type SubmitInput struct {
-	BuyerID      int64
+	BuyerID      uuid.UUID
 	OrderNo      string
 	OrderItemID  uuid.UUID
 	Rating       int
@@ -175,7 +175,7 @@ type ReplyInput struct {
 
 type ContentPreview struct {
 	ContentID uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	Body      string
 }
 
@@ -202,11 +202,11 @@ type ReviewCreated struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	ReviewID   uuid.UUID
-	BuyerID    int64
-	StoreID    int64
+	BuyerID    uuid.UUID
+	StoreID    uuid.UUID
 	ProductID  uuid.UUID
 }
 
 type Catalog interface {
-	SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID int64, changed bool, err error)
+	SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) (storeID uuid.UUID, changed bool, err error)
 }

@@ -19,7 +19,7 @@ import (
 )
 
 type SubmitInput struct {
-	StoreID                    int64
+	StoreID                    uuid.UUID
 	PublicationID              uuid.UUID
 	ClientRequestID            uuid.UUID
 	ExpectedPublicationVersion string

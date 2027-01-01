@@ -35,6 +35,6 @@ func TestPeriodicConfiguration(t *testing.T) {
 }
 
 func unitParties() retention.PartyAccounts {
-	none := func(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }
+	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
 	return retention.PartyAccounts{Buyers: none, Stores: none}
 }

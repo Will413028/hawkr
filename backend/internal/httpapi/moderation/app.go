@@ -28,9 +28,9 @@ import (
 type Reports interface {
 	SubmitReport(ctx context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error)
 	CountsTowardReportLimit(ctx context.Context, in moderation.SubmitInput) (bool, error)
-	MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (moderation.MyReport, error)
-	MyReports(ctx context.Context, buyerID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
-	MyStoreReports(ctx context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
+	MyReport(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (moderation.MyReport, error)
+	MyReports(ctx context.Context, buyerID uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
+	MyStoreReports(ctx context.Context, storeID uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
 
 type quota struct {
@@ -92,9 +92,9 @@ func targetPB(t moderation.Target) *pb.ReportTarget {
 	id := t.ContentID.String()
 	switch t.Kind {
 	case moderation.TargetBuyer:
-		id = rpc.FormatID(t.BuyerID)
+		id = t.BuyerID.String()
 	case moderation.TargetStore:
-		id = rpc.FormatID(t.StoreID)
+		id = t.StoreID.String()
 	case moderation.TargetPost, moderation.TargetComment, moderation.TargetForumEntry, moderation.TargetReview, moderation.TargetChatMessage, moderation.TargetReviewReply, moderation.TargetProduct:
 	}
 	return &pb.ReportTarget{Kind: rpc.EnumToProto[commonpb.SubjectKind](t.Kind), Id: id}

@@ -98,8 +98,8 @@ func (s *Service) due(ctx context.Context, rows []store.OrderingOrder) ([]store.
 	return out, nil
 }
 
-func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder) (map[int64]bool, error) {
-	buyerIDs := make([]int64, len(rows))
+func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder) (map[uuid.UUID]bool, error) {
+	buyerIDs := make([]uuid.UUID, len(rows))
 	for i, o := range rows {
 		buyerIDs[i] = o.BuyerID
 	}
@@ -107,7 +107,7 @@ func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]bool, len(ids))
+	out := make(map[uuid.UUID]bool, len(ids))
 	for _, id := range ids {
 		out[id] = true
 	}

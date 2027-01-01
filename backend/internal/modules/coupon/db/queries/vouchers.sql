@@ -5,7 +5,7 @@ VALUES (sqlc.arg(id), sqlc.arg(campaign_id), sqlc.arg(buyer_id), sqlc.arg(origin
 ON CONFLICT (campaign_id, buyer_id) DO NOTHING;
 
 -- name: ListHeldBuyers :many
-SELECT buyer_id FROM coupon.coupon_vouchers WHERE campaign_id = sqlc.arg(campaign_id) AND buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[]);
+SELECT buyer_id FROM coupon.coupon_vouchers WHERE campaign_id = sqlc.arg(campaign_id) AND buyer_id = ANY(sqlc.arg(buyer_ids)::uuid[]);
 
 -- name: GetVoucher :one
 SELECT * FROM coupon.coupon_vouchers WHERE id = sqlc.arg(id);

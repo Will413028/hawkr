@@ -292,8 +292,8 @@ func (e *RefusalError) Unwrap() error { return e.Err }
 
 type Order struct {
 	OrderNo string
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 
 	Amount   int64
 	Currency string

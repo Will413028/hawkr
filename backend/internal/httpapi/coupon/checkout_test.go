@@ -27,7 +27,7 @@ func storeAmount(storeID string, amount *moneypb.Money) *pb.CheckoutStoreAmount 
 
 func TestListMyVouchersPassesEveryStoreToTheModuleSortedByStore(t *testing.T) {
 	r := newRig(t)
-	co := storesCheckout(storeAmount("12", twd(200)), storeAmount("11", twd(300)))
+	co := storesCheckout(storeAmount(idfixture.Store(12).String(), twd(200)), storeAmount(idfixture.Store(11).String(), twd(300)))
 	if _, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: co})); err != nil {
 		t.Fatal(err)
 	}
@@ -48,10 +48,10 @@ func TestListMyVouchersRejectsBadStoreLists(t *testing.T) {
 	}{
 		"沒有店":    {storesCheckout(), "checkout.stores"},
 		"店數超過上限": {storesCheckout(tooMany...), "checkout.stores"},
-		"重複的店":   {storesCheckout(storeAmount("11", twd(1)), storeAmount("11", twd(2))), "checkout.stores[1].store_id"},
-		"混幣別":    {storesCheckout(storeAmount("11", twd(1)), storeAmount("12", &moneypb.Money{CurrencyCode: "JPY", Units: 1})), "checkout.stores[1].order_amount"},
-		"合計超過上限": {storesCheckout(storeAmount("11", twd(coupon.MaxOrderAmount)), storeAmount("12", twd(1))), "checkout.stores[1].order_amount"},
-		"金額是零":   {storesCheckout(storeAmount("11", twd(1)), storeAmount("12", twd(0))), "checkout.stores[1].order_amount"},
+		"重複的店":   {storesCheckout(storeAmount(idfixture.Store(11).String(), twd(1)), storeAmount(idfixture.Store(11).String(), twd(2))), "checkout.stores[1].store_id"},
+		"混幣別":    {storesCheckout(storeAmount(idfixture.Store(11).String(), twd(1)), storeAmount(idfixture.Store(12).String(), &moneypb.Money{CurrencyCode: "JPY", Units: 1})), "checkout.stores[1].order_amount"},
+		"合計超過上限": {storesCheckout(storeAmount(idfixture.Store(11).String(), twd(coupon.MaxOrderAmount)), storeAmount(idfixture.Store(12).String(), twd(1))), "checkout.stores[1].order_amount"},
+		"金額是零":   {storesCheckout(storeAmount(idfixture.Store(11).String(), twd(1)), storeAmount(idfixture.Store(12).String(), twd(0))), "checkout.stores[1].order_amount"},
 	} {
 		r := newRig(t)
 		_, err := r.app.ListMyVouchers(declared(signedIn(), "ListMyVouchers"), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: c.co}))
@@ -75,16 +75,16 @@ func TestListMyVouchersPageTokenBindsTheWholeStoreListRegardlessOfOrder(t *testi
 		}
 		return res.Msg.GetNextPageToken(), nil
 	}
-	token, err := list("", storesCheckout(storeAmount("11", twd(300)), storeAmount("12", twd(200))))
+	token, err := list("", storesCheckout(storeAmount(idfixture.Store(11).String(), twd(300)), storeAmount(idfixture.Store(12).String(), twd(200))))
 	if err != nil || token == "" {
 		t.Fatalf("err=%v token=%q", err, token)
 	}
-	if _, err := list(token, storesCheckout(storeAmount("12", twd(200)), storeAmount("11", twd(300)))); err != nil {
+	if _, err := list(token, storesCheckout(storeAmount(idfixture.Store(12).String(), twd(200)), storeAmount(idfixture.Store(11).String(), twd(300)))); err != nil {
 		t.Fatalf("同一份清單換順序的 token：%v", err)
 	}
 	for name, co := range map[string]*pb.Checkout{
-		"第二家店金額不同": storesCheckout(storeAmount("11", twd(300)), storeAmount("12", twd(201))),
-		"少一家店":     storesCheckout(storeAmount("11", twd(300))),
+		"第二家店金額不同": storesCheckout(storeAmount(idfixture.Store(11).String(), twd(300)), storeAmount(idfixture.Store(12).String(), twd(201))),
+		"少一家店":     storesCheckout(storeAmount(idfixture.Store(11).String(), twd(300))),
 	} {
 		if _, err := list(token, co); codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s 的 token：%v", name, err)

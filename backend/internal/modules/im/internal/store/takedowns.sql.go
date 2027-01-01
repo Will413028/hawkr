@@ -48,8 +48,8 @@ FOR NO KEY UPDATE OF m
 type LockMessagesForTakedownRow struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 	Seq            int64
 	SenderKind     string
 }
@@ -89,7 +89,7 @@ WHERE m.id = ANY($1::uuid[])
 
 type MessageContentsByIDsRow struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 	Body    string
 }
 

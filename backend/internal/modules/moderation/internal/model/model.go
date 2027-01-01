@@ -53,8 +53,8 @@ func (k TargetKind) Valid() bool { return slices.Contains(TargetKinds(), k) }
 type Target struct {
 	Kind      TargetKind
 	ContentID uuid.UUID
-	BuyerID   int64
-	StoreID   int64
+	BuyerID   uuid.UUID
+	StoreID   uuid.UUID
 }
 
 func (t Target) ContentIDPtr() *uuid.UUID {
@@ -64,14 +64,14 @@ func (t Target) ContentIDPtr() *uuid.UUID {
 	return &t.ContentID
 }
 
-func (t Target) BuyerIDPtr() *int64 {
+func (t Target) BuyerIDPtr() *uuid.UUID {
 	if t.Kind != TargetBuyer {
 		return nil
 	}
 	return &t.BuyerID
 }
 
-func (t Target) StoreIDPtr() *int64 {
+func (t Target) StoreIDPtr() *uuid.UUID {
 	if t.Kind != TargetStore {
 		return nil
 	}
@@ -84,12 +84,12 @@ func (t Target) Validate() bool {
 	}
 	switch t.Kind {
 	case TargetBuyer:
-		return t.BuyerID > 0 && t.StoreID == 0 && t.ContentID == uuid.UUID{}
+		return t.BuyerID != uuid.Nil() && t.StoreID == uuid.Nil() && t.ContentID == uuid.UUID{}
 	case TargetStore:
-		return t.StoreID > 0 && t.BuyerID == 0 && t.ContentID == uuid.UUID{}
+		return t.StoreID != uuid.Nil() && t.BuyerID == uuid.Nil() && t.ContentID == uuid.UUID{}
 	case TargetPost, TargetComment, TargetForumEntry, TargetReview, TargetChatMessage, TargetReviewReply, TargetProduct:
 	}
-	return t.ContentID != uuid.UUID{} && t.BuyerID == 0 && t.StoreID == 0
+	return t.ContentID != uuid.UUID{} && t.BuyerID == uuid.Nil() && t.StoreID == uuid.Nil()
 }
 
 func (k TargetKind) OwnsStoreReportFields() bool { return k == TargetProduct || k == TargetStore }
@@ -249,8 +249,8 @@ type Case struct {
 	ReportCount        int64
 	SupplementCount    int64
 	Categories         []policy.Category
-	SubjectStoreID     int64
-	SubjectBuyerID     int64
+	SubjectStoreID     uuid.UUID
+	SubjectBuyerID     uuid.UUID
 	AwaitingSeller     bool
 	StorePurged        bool
 	EvidenceOwnerKind  string
@@ -260,7 +260,7 @@ type Case struct {
 func (c Case) Open() bool { return c.ClosedAt == nil }
 
 func (c Case) CanCreateInquiry() bool {
-	return c.Open() && c.SubjectStoreID > 0 && !c.StorePurged && !c.AwaitingSeller
+	return c.Open() && c.SubjectStoreID != uuid.Nil() && !c.StorePurged && !c.AwaitingSeller
 }
 
 func (c Case) WarnsBeforeInquiry() bool {
@@ -282,8 +282,8 @@ type CaseMeasure struct {
 	Kind      string
 	State     string
 	EndsAt    *time.Time
-	StoreID   int64
-	BuyerID   int64
+	StoreID   uuid.UUID
+	BuyerID   uuid.UUID
 	Category  policy.Category
 }
 
@@ -307,8 +307,8 @@ type Report struct {
 	ID     uuid.UUID
 	CaseID uuid.UUID
 
-	ReporterBuyerID    int64
-	ReporterStoreID    int64
+	ReporterBuyerID    uuid.UUID
+	ReporterStoreID    uuid.UUID
 	Category           policy.Category
 	Description        string
 	EvidenceOwnerKind  string
@@ -322,8 +322,8 @@ type Report struct {
 }
 
 type SubmitInput struct {
-	ReporterBuyerID int64
-	ReporterStoreID int64
+	ReporterBuyerID uuid.UUID
+	ReporterStoreID uuid.UUID
 	Target          Target
 	Category        policy.Category
 	Description     string
@@ -410,8 +410,8 @@ type CaseSnapshot struct {
 	SnapshotID      uuid.UUID
 	ReportID        uuid.UUID
 	Seq             int32
-	ReporterBuyerID int64
-	ReporterStoreID int64
+	ReporterBuyerID uuid.UUID
+	ReporterStoreID uuid.UUID
 	CreatedAt       time.Time
 }
 
@@ -530,8 +530,8 @@ type CaseFilter struct {
 	TargetKinds    []TargetKind
 	Categories     []policy.Category
 	Severities     []policy.Severity
-	StoreID        int64
-	BuyerID        int64
+	StoreID        uuid.UUID
+	BuyerID        uuid.UUID
 	AwaitingSeller bool
 	Order          CaseOrder
 }
@@ -555,8 +555,8 @@ type ReportReceived struct {
 	SubmissionSeq   int32
 	CaseID          uuid.UUID
 	Target          Target
-	ReporterBuyerID int64
-	ReporterStoreID int64
+	ReporterBuyerID uuid.UUID
+	ReporterStoreID uuid.UUID
 	Category        policy.Category
 }
 
@@ -565,8 +565,8 @@ type ReportMarkedInsufficient struct {
 	OccurredAt      time.Time
 	ReportID        uuid.UUID
 	SubmissionSeq   int32
-	ReporterBuyerID int64
-	ReporterStoreID int64
+	ReporterBuyerID uuid.UUID
+	ReporterStoreID uuid.UUID
 }
 
 type CaseClosedEvent struct {
@@ -580,8 +580,8 @@ type CaseClosedEvent struct {
 
 type Reporter struct {
 	ReportID uuid.UUID
-	BuyerID  int64
-	StoreID  int64
+	BuyerID  uuid.UUID
+	StoreID  uuid.UUID
 	Mark     ReportMark
 }
 
@@ -594,5 +594,5 @@ const (
 
 type ReporterPage struct {
 	Items []Reporter
-	Next  int64
+	Next  uuid.UUID
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func closeBuyerOutside(d *db.DB, buyerID int64) error {
+func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)
@@ -53,7 +53,7 @@ func TestACartWriteCommittedAfterTheBuyerClosedIsPurgedByTheSweep(t *testing.T) 
 			f := setup(t)
 			ctx := context.Background()
 			if _, err := f.db.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
-				OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'x', now(), now())`, buyerA, accountA); err != nil {
+				VALUES ($1, $2, 'x', now(), now())`, buyerA, accountA); err != nil {
 				t.Fatal(err)
 			}
 			sku := f.sku(storeX, 10, 50)

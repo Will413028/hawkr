@@ -27,18 +27,18 @@ const (
 	EndIdleExpired           = model.EndIdleExpired
 )
 
-func (m *Module) StoreDelegationSessions(ctx context.Context, storeID int64, p DelegationPaging) (SellerSessionPage, error) {
+func (m *Module) StoreDelegationSessions(ctx context.Context, storeID uuid.UUID, p DelegationPaging) (SellerSessionPage, error) {
 	return m.session.StoreSessions(ctx, storeID, p)
 }
 
-func (m *Module) StoreDelegationActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p DelegationPaging) (SellerActionPage, error) {
+func (m *Module) StoreDelegationActions(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID, p DelegationPaging) (SellerActionPage, error) {
 	if _, err := m.session.StoreSession(ctx, storeID, sessionID); err != nil {
 		return SellerActionPage{}, err
 	}
 	return m.audit.StoreSessionActions(ctx, storeID, sessionID, p)
 }
 
-func (m *Module) StoreDelegationSession(ctx context.Context, storeID int64, sessionID uuid.UUID) (SellerSession, error) {
+func (m *Module) StoreDelegationSession(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID) (SellerSession, error) {
 	return m.session.StoreSession(ctx, storeID, sessionID)
 }
 

@@ -5,8 +5,8 @@ import (
 	"embed"
 	"io/fs"
 	"iter"
-	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -44,7 +44,9 @@ func (r *Retention) OnBuyerErasable(ctx context.Context, e BuyerErasable) error 
 	return r.svc.EnqueueErase(ctx, e.BuyerID)
 }
 
-func (r *Retention) Erase(ctx context.Context, buyerID int64) error { return r.svc.Erase(ctx, buyerID) }
+func (r *Retention) Erase(ctx context.Context, buyerID uuid.UUID) error {
+	return r.svc.Erase(ctx, buyerID)
+}
 
 func (r *Retention) SweepErase(ctx context.Context) (int, error) { return r.svc.SweepErase(ctx) }
 
@@ -81,7 +83,7 @@ func newModule(d ports) *Module {
 
 func openBuyerGuard(buyers buyerGuard) adksession.Guard {
 	return func(ctx context.Context, userID string) error {
-		buyerID, err := strconv.ParseInt(userID, 10, 64)
+		buyerID, err := uuid.Parse(userID)
 		if err != nil {
 			return err
 		}
@@ -95,13 +97,13 @@ func (m *Module) SubmitTurn(ctx context.Context, in SubmitTurnInput) (TurnRef, e
 	return m.turns.Submit(ctx, in)
 }
 
-func (m *Module) WatchTurn(ctx context.Context, buyerID int64, turnID, cursor string) (iter.Seq2[TurnEvent, error], error) {
+func (m *Module) WatchTurn(ctx context.Context, buyerID uuid.UUID, turnID, cursor string) (iter.Seq2[TurnEvent, error], error) {
 	return m.turns.Watch(ctx, buyerID, turnID, cursor)
 }
 
-func (m *Module) AbortTurn(buyerID int64, turnID string) { m.turns.Abort(buyerID, turnID) }
+func (m *Module) AbortTurn(buyerID uuid.UUID, turnID string) { m.turns.Abort(buyerID, turnID) }
 
-func (m *Module) LatestSession(ctx context.Context, buyerID int64) (History, error) {
+func (m *Module) LatestSession(ctx context.Context, buyerID uuid.UUID) (History, error) {
 	return history.Latest(ctx, m.sessions, buyerID)
 }
 

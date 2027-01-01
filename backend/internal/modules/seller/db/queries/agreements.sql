@@ -9,4 +9,4 @@ SET client_ip = NULL,
     user_agent = NULL,
     pii_purged_at = sqlc.arg(now)
 FROM seller.stores s
-WHERE a.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL;
+WHERE a.store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL;

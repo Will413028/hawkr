@@ -9,7 +9,7 @@ import (
 
 type RestrictInput struct {
 	MeasureID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	At        time.Time
 	EndsAt    *time.Time
 }

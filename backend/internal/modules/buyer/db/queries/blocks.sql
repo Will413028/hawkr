@@ -13,7 +13,7 @@ SELECT k.blocked_buyer_id, k.created_at
 FROM buyer.blocked_buyers k
 JOIN buyer.buyers b ON b.buyer_id = k.blocked_buyer_id AND b.status <> 'CLOSED'
 WHERE k.blocker_buyer_id = @blocker_buyer_id
-  AND (NOT @has_after::boolean OR (k.created_at, k.blocked_buyer_id) < (@after_time::timestamptz, @after_id::bigint))
+  AND (NOT @has_after::boolean OR (k.created_at, k.blocked_buyer_id) < (@after_time::timestamptz, @after_id::uuid))
 ORDER BY k.created_at DESC, k.blocked_buyer_id DESC
 LIMIT @page_limit;
 
@@ -36,7 +36,7 @@ WHERE blocker_buyer_id = $1 AND store_id = $2;
 SELECT store_id, created_at
 FROM buyer.blocked_stores
 WHERE blocker_buyer_id = @blocker_buyer_id
-  AND (NOT @has_after::boolean OR (created_at, store_id) < (@after_time::timestamptz, @after_id::bigint))
+  AND (NOT @has_after::boolean OR (created_at, store_id) < (@after_time::timestamptz, @after_id::uuid))
 ORDER BY created_at DESC, store_id DESC
 LIMIT @page_limit;
 
@@ -66,7 +66,7 @@ FOR UPDATE OF k;
 -- name: DeleteBlocksAgainstBuyer :exec
 DELETE
 FROM buyer.blocked_buyers
-WHERE blocked_buyer_id = sqlc.arg(buyer_id) AND blocker_buyer_id = ANY(sqlc.arg(blocker_buyer_ids)::bigint[]);
+WHERE blocked_buyer_id = sqlc.arg(buyer_id) AND blocker_buyer_id = ANY(sqlc.arg(blocker_buyer_ids)::uuid[]);
 
 -- name: ListErasableBlockedBuyers :many
 SELECT DISTINCT k.blocked_buyer_id

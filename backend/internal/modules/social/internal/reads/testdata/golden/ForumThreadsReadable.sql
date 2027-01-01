@@ -8,7 +8,7 @@ SELECT c.id AS "id",
           WHERE (ia.buyer_id = c.actor_id) AND (c.actor_kind = 'BUYER')
      )) THEN 'DELETED' ELSE 'HIDDEN' END) AS "state",
      COALESCE((CASE WHEN v.visible THEN c.actor_kind END), $1::text) AS "actor_kind",
-     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::bigint) AS "actor_id",
+     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::uuid) AS "actor_id",
      COALESCE((CASE WHEN v.visible THEN c.body END), $3::text) AS "body",
      c.created_at AS "created_at",
      c.updated_at AS "updated_at",
@@ -27,7 +27,7 @@ WHERE ((((c.store_id = c.store_id) AND (c.parent_id IS NULL)) AND (EXISTS (SELEC
 
 -- args:
 -- $1 = 
--- $2 = 0
+-- $2 = 00000000-0000-0000-0000-000000000000
 -- $3 = 
 -- $4 = 2026-10-23 12:00:00 +0000 UTC
 -- $5 = 018f0000-0000-7000-8000-000000000001

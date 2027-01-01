@@ -27,7 +27,7 @@ type AuthorEngagementRow struct {
 	PostID *uuid.UUID
 }
 
-func (q *Queries) AuthorEngagement(ctx context.Context, buyerID int64) ([]AuthorEngagementRow, error) {
+func (q *Queries) AuthorEngagement(ctx context.Context, buyerID uuid.UUID) ([]AuthorEngagementRow, error) {
 	rows, err := q.db.Query(ctx, authorEngagement, buyerID)
 	if err != nil {
 		return nil, err
@@ -51,15 +51,15 @@ const authorForumStores = `-- name: AuthorForumStores :many
 SELECT DISTINCT store_id FROM social.forum_entries WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY store_id
 `
 
-func (q *Queries) AuthorForumStores(ctx context.Context, buyerID int64) ([]int64, error) {
+func (q *Queries) AuthorForumStores(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, authorForumStores, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -76,7 +76,7 @@ SELECT EXISTS (SELECT 1 FROM social.inactive_authors WHERE buyer_id = $1 AND $2:
 `
 
 type AuthorIsInactiveParams struct {
-	ActorID   int64
+	ActorID   uuid.UUID
 	ActorKind string
 }
 
@@ -94,7 +94,7 @@ ON CONFLICT (buyer_id) DO NOTHING
 `
 
 type InsertInactiveAuthorParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Since   time.Time
 }
 
@@ -110,7 +110,7 @@ const lockAuthorCommentLikes = `-- name: LockAuthorCommentLikes :many
 SELECT comment_id FROM social.comment_likes WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY comment_id FOR UPDATE
 `
 
-func (q *Queries) LockAuthorCommentLikes(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+func (q *Queries) LockAuthorCommentLikes(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockAuthorCommentLikes, buyerID)
 	if err != nil {
 		return nil, err
@@ -143,7 +143,7 @@ type LockAuthorCommentsRow struct {
 	ParentID *uuid.UUID
 }
 
-func (q *Queries) LockAuthorComments(ctx context.Context, buyerID int64) ([]LockAuthorCommentsRow, error) {
+func (q *Queries) LockAuthorComments(ctx context.Context, buyerID uuid.UUID) ([]LockAuthorCommentsRow, error) {
 	rows, err := q.db.Query(ctx, lockAuthorComments, buyerID)
 	if err != nil {
 		return nil, err
@@ -175,7 +175,7 @@ type LockAuthorForumEntriesRow struct {
 	ParentID *uuid.UUID
 }
 
-func (q *Queries) LockAuthorForumEntries(ctx context.Context, buyerID int64) ([]LockAuthorForumEntriesRow, error) {
+func (q *Queries) LockAuthorForumEntries(ctx context.Context, buyerID uuid.UUID) ([]LockAuthorForumEntriesRow, error) {
 	rows, err := q.db.Query(ctx, lockAuthorForumEntries, buyerID)
 	if err != nil {
 		return nil, err
@@ -199,7 +199,7 @@ const lockAuthorPostLikes = `-- name: LockAuthorPostLikes :many
 SELECT post_id FROM social.post_likes WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE
 `
 
-func (q *Queries) LockAuthorPostLikes(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+func (q *Queries) LockAuthorPostLikes(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockAuthorPostLikes, buyerID)
 	if err != nil {
 		return nil, err
@@ -223,7 +223,7 @@ const lockAuthorPostShares = `-- name: LockAuthorPostShares :many
 SELECT post_id FROM social.post_shares WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE
 `
 
-func (q *Queries) LockAuthorPostShares(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+func (q *Queries) LockAuthorPostShares(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockAuthorPostShares, buyerID)
 	if err != nil {
 		return nil, err
@@ -249,15 +249,15 @@ WHERE NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id 
 ORDER BY b.buyer_id
 `
 
-func (q *Queries) MissingInactiveAuthors(ctx context.Context) ([]int64, error) {
+func (q *Queries) MissingInactiveAuthors(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, missingInactiveAuthors)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -274,7 +274,7 @@ UPDATE social.comment_stats SET like_count = like_count - 1
 WHERE comment_id IN (SELECT l.comment_id FROM social.comment_likes AS l WHERE l.actor_kind = 'BUYER' AND l.actor_id = $1)
 `
 
-func (q *Queries) UncountAuthorCommentLikes(ctx context.Context, buyerID int64) error {
+func (q *Queries) UncountAuthorCommentLikes(ctx context.Context, buyerID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, uncountAuthorCommentLikes, buyerID)
 	return err
 }
@@ -284,7 +284,7 @@ UPDATE social.post_stats SET like_count = like_count - 1
 WHERE post_id IN (SELECT l.post_id FROM social.post_likes AS l WHERE l.buyer_id = $1)
 `
 
-func (q *Queries) UncountAuthorPostLikes(ctx context.Context, buyerID int64) error {
+func (q *Queries) UncountAuthorPostLikes(ctx context.Context, buyerID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, uncountAuthorPostLikes, buyerID)
 	return err
 }
@@ -294,7 +294,7 @@ UPDATE social.post_stats SET share_count = share_count - 1
 WHERE post_id IN (SELECT s.post_id FROM social.post_shares AS s WHERE s.buyer_id = $1)
 `
 
-func (q *Queries) UncountAuthorPostShares(ctx context.Context, buyerID int64) error {
+func (q *Queries) UncountAuthorPostShares(ctx context.Context, buyerID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, uncountAuthorPostShares, buyerID)
 	return err
 }

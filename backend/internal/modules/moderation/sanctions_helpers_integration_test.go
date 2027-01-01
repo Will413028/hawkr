@@ -68,7 +68,7 @@ func (f *fixture) reject(t *testing.T, a seller.KYCApplication, issues ...seller
 	return rej
 }
 
-func (f *fixture) setPayment(t *testing.T, storeID int64, s payment.Snapshot) {
+func (f *fixture) setPayment(t *testing.T, storeID uuid.UUID, s payment.Snapshot) {
 	t.Helper()
 	sellerfixture.SetPayment(t, f.payments, f.paymentFake, storeID, s)
 }
@@ -96,12 +96,12 @@ func (f *fixture) exposable(t *testing.T) (uuid.UUID, seller.Store) {
 	return accountID, s
 }
 
-func (f *fixture) exposed(t *testing.T, ids ...int64) []int64 {
+func (f *fixture) exposed(t *testing.T, ids ...uuid.UUID) []uuid.UUID {
 	t.Helper()
 	return sellerfixture.Exposed(t, f.seller, ids...)
 }
 
-func (f *fixture) firstFingerprintAt(t *testing.T, storeID int64) time.Time {
+func (f *fixture) firstFingerprintAt(t *testing.T, storeID uuid.UUID) time.Time {
 	t.Helper()
 	var at time.Time
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
@@ -116,12 +116,12 @@ func (f *fixture) row(t *testing.T, table, key string, id any) map[string]any {
 	return out
 }
 
-func (f *fixture) purged(t *testing.T, storeID int64) bool {
+func (f *fixture) purged(t *testing.T, storeID uuid.UUID) bool {
 	t.Helper()
 	return sellerfixture.Purged(t, f.db, storeID)
 }
 
-func (f *fixture) retired(t *testing.T, storeID int64) bool {
+func (f *fixture) retired(t *testing.T, storeID uuid.UUID) bool {
 	t.Helper()
 	return sellerfixture.Retired(t, f.db, storeID)
 }
@@ -154,7 +154,7 @@ type closureRow struct {
 	by, measureID *string
 }
 
-func (f *fixture) closureOf(t *testing.T, storeID int64) closureRow {
+func (f *fixture) closureOf(t *testing.T, storeID uuid.UUID) closureRow {
 	t.Helper()
 	var r closureRow
 	ctx := context.Background()
@@ -162,7 +162,7 @@ func (f *fixture) closureOf(t *testing.T, storeID int64) closureRow {
 	return r
 }
 
-func (f *fixture) ownerClose(ctx context.Context, accountID uuid.UUID, storeID int64) error {
+func (f *fixture) ownerClose(ctx context.Context, accountID uuid.UUID, storeID uuid.UUID) error {
 	if _, err := f.seller.CloseCurrent(ctx, accountID); err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func (f *fixture) ownerClose(ctx context.Context, accountID uuid.UUID, storeID i
 	})
 }
 
-func (f *fixture) violate(t *testing.T, storeID int64, severity Severity, kind MeasureKind, endsAt *time.Time) Measure {
+func (f *fixture) violate(t *testing.T, storeID uuid.UUID, severity Severity, kind MeasureKind, endsAt *time.Time) Measure {
 	t.Helper()
 	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: kind, Statement: "商品頁宣稱有機但沒有認證", Note: "內部紀錄", EndsAt: endsAt,
@@ -182,7 +182,7 @@ func (f *fixture) violate(t *testing.T, storeID int64, severity Severity, kind M
 	return r.Measure
 }
 
-func (f *fixture) riskSuspend(t *testing.T, storeID int64) Measure {
+func (f *fixture) riskSuspend(t *testing.T, storeID uuid.UUID) Measure {
 	t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
 	r, err := f.module.CreateMeasure(context.Background(), CreateMeasureInput{Action: "test",
@@ -214,7 +214,7 @@ func (f *fixture) measureOf(t *testing.T, id uuid.UUID) Measure {
 	return m
 }
 
-func (f *fixture) suspend(t *testing.T, storeID int64) Measure { return f.riskSuspend(t, storeID) }
+func (f *fixture) suspend(t *testing.T, storeID uuid.UUID) Measure { return f.riskSuspend(t, storeID) }
 
 func (f *fixture) lift(ctx context.Context, m Measure) (Measure, error) {
 	current, err := f.module.Measure(ctx, m.ID)
@@ -225,7 +225,7 @@ func (f *fixture) lift(ctx context.Context, m Measure) (Measure, error) {
 	return f.module.EndMeasure(ctx, EndMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: current.Version})
 }
 
-func (f *fixture) isSuspended(t *testing.T, storeID int64) bool {
+func (f *fixture) isSuspended(t *testing.T, storeID uuid.UUID) bool {
 	t.Helper()
 	s, err := f.seller.Store(context.Background(), storeID)
 	must(t, err)
@@ -258,7 +258,7 @@ func wantBlocked(t *testing.T, err error, sentence string) {
 	}
 }
 
-func (f *fixture) everExposed(t *testing.T, storeID int64) {
+func (f *fixture) everExposed(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	_, err := f.db.Conn(context.Background()).Exec(context.Background(),
 		"UPDATE seller.stores SET first_exposed_at = COALESCE(first_exposed_at, $2) WHERE store_id = $1", storeID, f.now)
@@ -280,14 +280,14 @@ func race(a, b func() error) (error, error) {
 	return ea, eb
 }
 
-func (f *fixture) warningFrom(storeID int64) CreateMeasureInput {
+func (f *fixture) warningFrom(storeID uuid.UUID) CreateMeasureInput {
 	return CreateMeasureInput{Action: "test",
 		AdminID: idfixture.Admin(7), StoreID: storeID, Kind: MeasureWarning, Statement: "y", Note: "x",
 		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityLow}},
 	}
 }
 
-func storeReportWith(reporterBuyerID, storeID int64, tokens ...string) SubmitInput {
+func storeReportWith(reporterBuyerID, storeID uuid.UUID, tokens ...string) SubmitInput {
 	return SubmitInput{
 		RequestID: new(uuid.New()), ReporterBuyerID: reporterBuyerID, Target: Target{Kind: TargetStore, StoreID: storeID},
 		Category: policy.Fraud, Description: "附圖", EvidenceTokens: tokens,

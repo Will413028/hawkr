@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
+	"uuid"
 
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
@@ -17,8 +17,8 @@ const MaxMessages = 100
 
 const eventsPerMessage = 4
 
-func Latest(ctx context.Context, sessions session.Service, buyerID int64) (model.History, error) {
-	userID := strconv.FormatInt(buyerID, 10)
+func Latest(ctx context.Context, sessions session.Service, buyerID uuid.UUID) (model.History, error) {
+	userID := buyerID.String()
 	list, err := sessions.List(ctx, &session.ListRequest{AppName: buyeragent.AppName, UserID: userID})
 	if err != nil {
 		return model.History{}, fmt.Errorf("assistant：列對話：%w", err)

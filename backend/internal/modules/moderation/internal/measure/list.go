@@ -104,9 +104,6 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 	if err != nil {
 		return sanction.MeasurePage{}, err
 	}
-	if in.StoreID < 0 || in.BuyerID < 0 {
-		return sanction.MeasurePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
-	}
 	state, err := validState(in.State)
 	if err != nil {
 		return sanction.MeasurePage{}, err
@@ -136,12 +133,12 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		}
 		requestKind = (*string)(in.RequestKind)
 	}
-	var storeID, buyerID *int64
+	var storeID, buyerID *uuid.UUID
 	var accountID *uuid.UUID
-	if in.BuyerID > 0 {
+	if in.BuyerID != uuid.Nil() {
 		buyerID = &in.BuyerID
 	}
-	if in.StoreID > 0 {
+	if in.StoreID != uuid.Nil() {
 		storeID = &in.StoreID
 	}
 	if in.AccountID != uuid.Nil() {
@@ -203,7 +200,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 	return page, err
 }
 
-func (s *Service) StoreWithActive(ctx context.Context, storeID int64) (sanction.StoreMeasures, error) {
+func (s *Service) StoreWithActive(ctx context.Context, storeID uuid.UUID) (sanction.StoreMeasures, error) {
 	if err := sanction.Positive(storeID); err != nil {
 		return sanction.StoreMeasures{}, err
 	}

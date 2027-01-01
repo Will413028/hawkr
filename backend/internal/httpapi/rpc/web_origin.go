@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -60,12 +61,12 @@ func sitePrefix(locale uitext.Locale) (string, error) {
 	return "", fmt.Errorf("%w：%q", ErrUnsupportedLocale, locale)
 }
 
-func onboardingReturnPaths(page ReturnPage, locale uitext.Locale, storeID int64) (done, expired string, err error) {
+func onboardingReturnPaths(page ReturnPage, locale uitext.Locale, storeID uuid.UUID) (done, expired string, err error) {
 	prefix, err := sitePrefix(locale)
 	if err != nil {
 		return "", "", err
 	}
-	store := "&store=" + FormatID(storeID)
+	store := "&store=" + storeID.String()
 	switch page {
 	case ReturnPageCertification:
 		base := prefix + CertificationPath
@@ -85,7 +86,7 @@ const (
 	SellerAppReturnPath = "/seller-app/payment-return"
 )
 
-func (w WebOrigin) OnboardingReturnURLs(page ReturnPage, locale uitext.Locale, storeID int64) (done, expired string, err error) {
+func (w WebOrigin) OnboardingReturnURLs(page ReturnPage, locale uitext.Locale, storeID uuid.UUID) (done, expired string, err error) {
 	d, e, err := onboardingReturnPaths(page, locale, storeID)
 	if err != nil {
 		return "", "", err

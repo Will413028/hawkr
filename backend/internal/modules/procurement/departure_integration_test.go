@@ -26,7 +26,7 @@ type departingBuyers struct {
 	leave func()
 }
 
-func (d departingBuyers) RequireNotClosed(ctx context.Context, buyerID int64) error {
+func (d departingBuyers) RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error {
 	if err := d.Module.RequireNotClosed(ctx, buyerID); err != nil {
 		return err
 	}
@@ -34,10 +34,10 @@ func (d departingBuyers) RequireNotClosed(ctx context.Context, buyerID int64) er
 	return nil
 }
 
-func insertBuyer(ctx context.Context, t *testing.T, f *erasureFixture, buyerID int64, status string) {
+func insertBuyer(ctx context.Context, t *testing.T, f *erasureFixture, buyerID uuid.UUID, status string) {
 	t.Helper()
 	exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int + 1000), 12, '0'))::uuid, $2::text, '買家', now(), now(), CASE WHEN $2::text = 'CLOSED' THEN now() END, CASE WHEN $2::text = 'CLOSED' THEN now() END)`, buyerID, status)
+		VALUES ($1::uuid, $3::uuid, $2::text, '買家', now(), now(), CASE WHEN $2::text = 'CLOSED' THEN now() END, CASE WHEN $2::text = 'CLOSED' THEN now() END)`, buyerID, status, idfixture.Account(idfixture.Number(buyerID)+1000))
 }
 
 func TestABuyerLeavingAfterTheEntryCheckDoesNotWaitAndTheWriteStands(t *testing.T) {
@@ -99,16 +99,16 @@ func TestLateRowsOfAnErasableBuyerAreSweptAway(t *testing.T) {
 		}
 		exec(ctx, t, f.d, `UPDATE procurement.requests SET buyer_id = NULL WHERE id = $1`, anonymized.c.request)
 	}
-	for _, buyerID := range []int64{51, 52, 53} {
+	for _, buyerID := range []uuid.UUID{idfixture.Store(51), idfixture.Store(52), idfixture.Store(53)} {
 		insertBuyer(ctx, t, f, buyerID, "CLOSED")
 	}
 	if n, err := f.m.retention.SweepErase(ctx); err != nil || n != 3 {
 		t.Fatalf("補掃要排入三位晚寫入的買家 = %d, %v", n, err)
 	}
-	for _, buyerID := range []int64{51, 52, 53} {
+	for _, buyerID := range []uuid.UUID{idfixture.Store(51), idfixture.Store(52), idfixture.Store(53)} {
 		f.erase(buyerID)
 	}
 	f.want("晚寫入的需求", "requests", "id = $1", 0, demand.request)
-	f.want("晚寫入的 run", "agent_runs", "buyer_id = 52", 0)
-	f.want("晚寫入的候選清單", "candidate_sets", "buyer_id = 53", 0)
+	f.want("晚寫入的 run", "agent_runs", "buyer_id = '00000000-0000-7000-800b-000000000034'", 0)
+	f.want("晚寫入的候選清單", "candidate_sets", "buyer_id = '00000000-0000-7000-800b-000000000035'", 0)
 }

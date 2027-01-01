@@ -42,7 +42,7 @@ func grouped(key ColumnString, from ReadableTable, where BoolExpression, alias s
 	return t, StringColumn("key").From(t), IntegerColumn("n").From(t)
 }
 
-func activeBuyer(buyerID ColumnInteger) BoolExpression {
+func activeBuyer(buyerID ColumnString) BoolExpression {
 	ia := table.InactiveAuthors.AS("ia")
 	return NOT(EXISTS(SELECT(ia.BuyerID).FROM(ia).WHERE(ia.BuyerID.EQ(buyerID))))
 }

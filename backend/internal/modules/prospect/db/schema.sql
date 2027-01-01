@@ -11,7 +11,7 @@ CREATE TABLE prospect.prospects (
     outreach_status         TEXT NOT NULL DEFAULT 'NOT_CONTACTED',
     live                    BOOLEAN GENERATED ALWAYS AS (status <> 'ARCHIVED') STORED,
     tax_id                  TEXT,
-    converted_store_id      BIGINT,
+    converted_store_id      UUID,
     converted_at            TIMESTAMPTZ,
     merged_into             UUID REFERENCES prospect.prospects (prospect_id),
     category                TEXT,

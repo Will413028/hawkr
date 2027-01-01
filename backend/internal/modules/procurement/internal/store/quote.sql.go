@@ -39,7 +39,7 @@ WHERE r.id = $1 AND r.request_id = $2 AND p.buyer_id = $3
 type GetSellerResponseForBuyerParams struct {
 	ID        uuid.UUID
 	RequestID uuid.UUID
-	BuyerID   *int64
+	BuyerID   *uuid.UUID
 }
 
 func (q *Queries) GetSellerResponseForBuyer(ctx context.Context, arg GetSellerResponseForBuyerParams) (ProcurementSellerResponse, error) {
@@ -116,7 +116,7 @@ LIMIT $6
 type ListCurrentSellerResponsesParams struct {
 	RequestID      uuid.UUID
 	PublicationID  uuid.UUID
-	BuyerID        *int64
+	BuyerID        *uuid.UUID
 	AfterID        *uuid.UUID
 	AfterCreatedAt *time.Time
 	PageSize       int32

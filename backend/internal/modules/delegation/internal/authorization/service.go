@@ -16,15 +16,15 @@ type Deps struct {
 	Identity *identity.Module
 	Session  Sessions
 
-	StoreState func(ctx context.Context, storeID int64) (model.StoreState, error)
+	StoreState func(ctx context.Context, storeID uuid.UUID) (model.StoreState, error)
 
-	CancelSchedulesOfStore func(ctx context.Context, storeID int64) error
+	CancelSchedulesOfStore func(ctx context.Context, storeID uuid.UUID) error
 	NewID                  func() uuid.UUID
 	Now                    func() time.Time
 }
 
 type Sessions interface {
-	ActiveSessionsOfStore(ctx context.Context, storeID int64, now time.Time) (int64, error)
+	ActiveSessionsOfStore(ctx context.Context, storeID uuid.UUID, now time.Time) (int64, error)
 	RevokeActiveOfStore(ctx context.Context, in model.RevokeStoreSessionsInput) ([]uuid.UUID, error)
 }
 

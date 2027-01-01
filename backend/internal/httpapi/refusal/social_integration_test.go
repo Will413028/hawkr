@@ -4,7 +4,6 @@ package refusal_test
 
 import (
 	"context"
-	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -134,7 +133,7 @@ func (w *world) unpublishedPost(t *testing.T, seller actor) post {
 	return p
 }
 
-func (w *world) postsOf(storeID int64) func(t *testing.T) string {
+func (w *world) postsOf(storeID uuid.UUID) func(t *testing.T) string {
 	mine := "(SELECT id FROM social.posts WHERE store_id = $1)"
 	return w.snapshot(
 		from("social.posts WHERE store_id = $1", storeID),
@@ -397,10 +396,10 @@ type forumStage struct {
 	shown, gone  comment
 }
 
-func (w *world) forumEntry(t *testing.T, author actor, storeID int64) comment {
+func (w *world) forumEntry(t *testing.T, author actor, storeID uuid.UUID) comment {
 	t.Helper()
 	body := "討論" + nonce()
-	res, err := w.social().CreateForumEntry(context.Background(), as(author, &pb.CreateForumEntryRequest{StoreId: strconv.FormatInt(storeID, 10), Body: body, RequestId: newUUID()}))
+	res, err := w.social().CreateForumEntry(context.Background(), as(author, &pb.CreateForumEntryRequest{StoreId: storeID.String(), Body: body, RequestId: newUUID()}))
 	created := ok(t, res, err).GetEntry()
 	return comment{id: created.GetId(), etag: created.GetEtag(), body: body}
 }

@@ -12,7 +12,7 @@ import (
 )
 
 const contentPreviewsByIDs = `-- name: ContentPreviewsByIDs :many
-SELECT c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, 0::bigint AS store_id,
+SELECT c.id AS content_id, 'COMMENT'::text AS content_kind, c.post_id, '00000000-0000-0000-0000-000000000000'::uuid AS store_id,
        (CASE WHEN c.deleted_at IS NULL THEN COALESCE(c.body, '') ELSE '' END)::text AS body
 FROM social.comments c
 WHERE c.id = ANY($1::uuid[])
@@ -27,7 +27,7 @@ type ContentPreviewsByIDsRow struct {
 	ContentID   uuid.UUID
 	ContentKind string
 	PostID      uuid.UUID
-	StoreID     int64
+	StoreID     uuid.UUID
 	Body        string
 }
 
@@ -162,16 +162,16 @@ func (q *Queries) InsertTakedowns(ctx context.Context, arg InsertTakedownsParams
 
 const invalidBuyerTakedownContents = `-- name: InvalidBuyerTakedownContents :many
 SELECT 'COMMENT'::text AS content_kind, c::uuid AS content_id FROM unnest($1::uuid[]) AS c
-WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = $2::bigint))
+WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = $2::uuid))
 UNION ALL
 SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest($3::uuid[]) AS f
-WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = $2::bigint))
+WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'BUYER' AND x.actor_id = $2::uuid))
 ORDER BY 1, 2
 `
 
 type InvalidBuyerTakedownContentsParams struct {
 	CommentIds    []uuid.UUID
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	ForumEntryIds []uuid.UUID
 }
 
@@ -202,19 +202,19 @@ func (q *Queries) InvalidBuyerTakedownContents(ctx context.Context, arg InvalidB
 
 const invalidTakedownContents = `-- name: InvalidTakedownContents :many
 SELECT 'POST'::text AS content_kind, p::uuid AS content_id FROM unnest($1::uuid[]) AS p
-WHERE EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.store_id <> $2::bigint)
+WHERE EXISTS (SELECT 1 FROM social.posts AS x WHERE x.id = p AND x.store_id <> $2::uuid)
 UNION ALL
 SELECT 'COMMENT'::text, c::uuid FROM unnest($3::uuid[]) AS c
-WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'STORE' AND x.actor_id = $2::bigint))
+WHERE EXISTS (SELECT 1 FROM social.comments AS x WHERE x.id = c AND NOT (x.actor_kind = 'STORE' AND x.actor_id = $2::uuid))
 UNION ALL
 SELECT 'FORUM_ENTRY'::text, f::uuid FROM unnest($4::uuid[]) AS f
-WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'STORE' AND x.actor_id = $2::bigint))
+WHERE EXISTS (SELECT 1 FROM social.forum_entries AS x WHERE x.id = f AND NOT (x.actor_kind = 'STORE' AND x.actor_id = $2::uuid))
 ORDER BY 1, 2
 `
 
 type InvalidTakedownContentsParams struct {
 	PostIds       []uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	CommentIds    []uuid.UUID
 	ForumEntryIds []uuid.UUID
 }
@@ -301,15 +301,15 @@ const takedownForumStores = `-- name: TakedownForumStores :many
 SELECT DISTINCT store_id FROM social.forum_entries WHERE id = ANY($1::uuid[]) ORDER BY store_id
 `
 
-func (q *Queries) TakedownForumStores(ctx context.Context, ids []uuid.UUID) ([]int64, error) {
+func (q *Queries) TakedownForumStores(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, takedownForumStores, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -366,7 +366,7 @@ type TakedownPostStoresParams struct {
 
 type TakedownPostStoresRow struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) TakedownPostStores(ctx context.Context, arg TakedownPostStoresParams) ([]TakedownPostStoresRow, error) {

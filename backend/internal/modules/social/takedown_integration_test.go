@@ -28,7 +28,7 @@ func (f *fixture) takedowns(t *testing.T) takedowns {
 	return takedowns{f: f}
 }
 
-func (d takedowns) takedown(t *testing.T, storeID int64, refs []contentkind.ContentRef) contentaction.Takedown {
+func (d takedowns) takedown(t *testing.T, storeID uuid.UUID, refs []contentkind.ContentRef) contentaction.Takedown {
 	t.Helper()
 	return contentaction.Takedown{
 		MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: d.f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam,
@@ -46,7 +46,7 @@ func (d takedowns) apply(takedown contentaction.Takedown) error {
 	})
 }
 
-func (d takedowns) create(t *testing.T, storeID int64, refs ...contentkind.ContentRef) uuid.UUID {
+func (d takedowns) create(t *testing.T, storeID uuid.UUID, refs ...contentkind.ContentRef) uuid.UUID {
 	t.Helper()
 	d.f.jobs.reset()
 	takedown := d.takedown(t, storeID, refs)
@@ -54,7 +54,7 @@ func (d takedowns) create(t *testing.T, storeID int64, refs ...contentkind.Conte
 	return takedown.MeasureID
 }
 
-func (d takedowns) revoke(t *testing.T, storeID int64, id uuid.UUID, refs ...contentkind.ContentRef) {
+func (d takedowns) revoke(t *testing.T, storeID uuid.UUID, id uuid.UUID, refs ...contentkind.ContentRef) {
 	t.Helper()
 	d.f.jobs.reset()
 	must(t, d.f.db.InTx(context.Background(), func(ctx context.Context) error {
@@ -67,7 +67,7 @@ func ref(kind contentkind.Kind, id uuid.UUID) contentkind.ContentRef {
 }
 
 type takedownWorld struct {
-	storeID int64
+	storeID uuid.UUID
 	post    social.Post
 	other   social.Post
 	comment social.Comment
@@ -103,9 +103,11 @@ func (f *fixture) postVisible(t *testing.T, id uuid.UUID) (get, feed, store, tag
 	return get, in(feedPage.Posts), in(storePage.Posts), in(tagPage.Posts)
 }
 
-func (f *fixture) storeOf(t *testing.T, postID uuid.UUID) int64 {
+func (f *fixture) storeOf(t *testing.T, postID uuid.UUID) uuid.UUID {
 	t.Helper()
-	return f.scalar(t, "SELECT store_id FROM social.posts WHERE id = $1", postID)
+	var storeID uuid.UUID
+	must(t, f.db.Pool().QueryRow(context.Background(), "SELECT store_id FROM social.posts WHERE id = $1", postID).Scan(&storeID))
+	return storeID
 }
 
 func TestContentTakedownHidesTheContentAndRevokeRestoresItImmediately(t *testing.T) {

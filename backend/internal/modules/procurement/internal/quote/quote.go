@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -27,14 +28,14 @@ const (
 )
 
 type Buyers interface {
-	RequireActive(ctx context.Context, buyerID int64) error
-	LockActive(ctx context.Context, buyerID int64) error
-	RequireUnrestricted(ctx context.Context, buyerID int64) error
+	RequireActive(ctx context.Context, buyerID uuid.UUID) error
+	LockActive(ctx context.Context, buyerID uuid.UUID) error
+	RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error
 }
 
 type Stores interface {
-	RequireOpen(ctx context.Context, storeIDs []int64) error
-	LockOpen(ctx context.Context, storeIDs []int64) error
+	RequireOpen(ctx context.Context, storeIDs []uuid.UUID) error
+	LockOpen(ctx context.Context, storeIDs []uuid.UUID) error
 }
 
 type Orders interface {

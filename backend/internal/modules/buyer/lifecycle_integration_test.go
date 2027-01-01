@@ -76,10 +76,10 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 	end := start.AddDate(0, 0, 7)
 	previous := TimeWindow{Start: start.AddDate(0, 0, -7), End: start}
 	current := TimeWindow{Start: start, End: end}
-	var buyerIDs []int64
+	var buyerIDs []uuid.UUID
 	for index, follow := range []struct {
 		at    time.Time
-		store int64
+		store uuid.UUID
 	}{
 		{previous.Start.Add(-time.Second), idfixture.Store(20)},
 		{previous.Start, idfixture.Store(20)},
@@ -115,7 +115,7 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 	if got, err = fixture.module.SubscriberStats(ctx, idfixture.Store(21), []TimeWindow{current}); err != nil || got.Total != 1 || got.New[0] != 1 {
 		t.Fatalf("other store: %+v %v", got, err)
 	}
-	must(t, fixture.module.Unfollow(ctx, buyerIDs[3], 20))
+	must(t, fixture.module.Unfollow(ctx, buyerIDs[3], idfixture.Store(20)))
 	if got, err = fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{current}); err != nil || got.Total != 5 || got.New[0] != 1 {
 		t.Fatalf("after unfollow: %+v %v", got, err)
 	}
@@ -133,17 +133,17 @@ func TestReadErrorsReturnNilCollections(t *testing.T) {
 			t.Fatalf("failed read returned defaults: %#v, %v", value, err)
 		}
 	}
-	displays, err := fixture.module.BatchDisplay(ctx, []int64{buyer.BuyerID})
+	displays, err := fixture.module.BatchDisplay(ctx, []uuid.UUID{buyer.BuyerID})
 	assertNil(displays, err)
-	profiles, err := fixture.module.BatchMeta(ctx, []int64{buyer.BuyerID})
+	profiles, err := fixture.module.BatchMeta(ctx, []uuid.UUID{buyer.BuyerID})
 	assertNil(profiles, err)
-	principals, err := fixture.module.ResolvePrincipals(ctx, []int64{buyer.BuyerID})
+	principals, err := fixture.module.ResolvePrincipals(ctx, []uuid.UUID{buyer.BuyerID})
 	assertNil(principals, err)
 	addresses, err := fixture.module.ListAddresses(ctx, buyer.BuyerID)
 	assertNil(addresses, err)
 	favorites, err := fixture.module.BatchCheckFavorites(ctx, buyer.BuyerID, []uuid.UUID{pid(10)})
 	assertNil(favorites, err)
-	counts, err := fixture.module.SubscriberCounts(ctx, []int64{idfixture.Store(20)})
+	counts, err := fixture.module.SubscriberCounts(ctx, []uuid.UUID{idfixture.Store(20)})
 	assertNil(counts, err)
 	if stats, err := fixture.module.SubscriberStats(ctx, idfixture.Store(20), []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}}); err == nil || stats.New != nil || stats.Total != 0 {
 		t.Fatalf("failed read returned stats: %+v, %v", stats, err)

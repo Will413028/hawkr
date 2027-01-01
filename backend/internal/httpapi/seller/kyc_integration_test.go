@@ -439,7 +439,7 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 }
 
-func (f *fixture) suspendStore(t *testing.T, storeID int64) moderation.Measure {
+func (f *fixture) suspendStore(t *testing.T, storeID uuid.UUID) moderation.Measure {
 	t.Helper()
 	review := time.Now().Add(7 * 24 * time.Hour)
 	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
@@ -961,7 +961,7 @@ func TestSuspendedFlagCapabilityAndAdminListChangeTogetherOnEndAndRevoke(t *test
 		}
 		inFilter, flagged := false, false
 		for _, item := range filtered.Msg.GetStores() {
-			if item.GetStore().GetId() == strconv.FormatInt(storeID, 10) {
+			if item.GetStore().GetId() == storeID.String() {
 				inFilter, flagged = true, item.GetSuspended()
 			}
 		}

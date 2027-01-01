@@ -19,7 +19,7 @@ schema `imageai`，三張業務表，沒有預約表（A9-D9）（`styles.thumbn
 | `usage` | 每店一列（主鍵 `store_id`）：`period_start` 是計數所屬的週，`used` 計數器 `>= 0`；新的一週由扣額度的 UPSERT 重設 |
 
 - migration seed 每個用途（`PRODUCT`、`POST`）一筆中性預設風格（A9-D39）；伺服器沒有寫死的後備提示詞。預設風格不可刪（`failed_precondition`，不新增 ErrorReason）；`default_style` 是 OUTPUT_ONLY，換預設只有自訂方法 `SetDefaultAiStyle`（AIP-136）。
-- `store_id` 是 bigint 外部鍵，沒有跨 schema FK。店家退場（`seller.StoreRetired`）時，同 transaction 刪該店的 `quotas` 與 `usage` 列，冪等。
+- `store_id` 是 uuid 外部鍵，沒有跨 schema FK。店家退場（`seller.StoreRetired`）時，同 transaction 刪該店的 `quotas` 與 `usage` 列，冪等。
 
 ## 3. 額度
 

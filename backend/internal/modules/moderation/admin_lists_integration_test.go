@@ -241,7 +241,7 @@ func TestAdminReadsBuyerMeasuresAndTheirNotes(t *testing.T) {
 		must(t, err)
 		var out []uuid.UUID
 		for _, m := range page.Items {
-			if m.BuyerID != buyerID || m.StoreID != idfixture.Store(0) || len(m.Findings) != 1 {
+			if m.BuyerID != buyerID || m.StoreID != uuid.Nil() || len(m.Findings) != 1 {
 				t.Fatalf("措施 = %+v", m)
 			}
 			out = append(out, m.ID)
@@ -307,7 +307,7 @@ func TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives(t *testing.T) {
 	reporter, _ := f.newBuyer(t)
 	buyerCase := f.caseDetail(t, f.submit(t, reporter, commentTarget(w.comment), policy.Spam).Report.CaseID).Case
 	storeCase := f.caseDetail(t, f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.Spam).Report.CaseID).Case
-	if storeCase.SubjectBuyerID != idfixture.Buyer(0) {
+	if storeCase.SubjectBuyerID != uuid.Nil() {
 		t.Fatalf("店家案件沒有買家對象 = %+v", storeCase)
 	}
 	got, err := f.module.LiveBuyerAccountID(ctx, buyerCase.SubjectBuyerID)
@@ -334,8 +334,8 @@ func TestEnforcedBuyersAreOrderedByTheLatestRestrictionStartNotByID(t *testing.T
 	f.buyerMeasure(t, largerID, BuyerRestriction, forever)
 	f.advance(time.Hour)
 	f.buyerMeasure(t, smallerID, BuyerRestriction, forever)
-	list := func(filter EnforcedBuyerFilter) []int64 {
-		var out []int64
+	list := func(filter EnforcedBuyerFilter) []uuid.UUID {
+		var out []uuid.UUID
 		var after *EnforcedBuyerCursor
 		for {
 			page, err := f.module.EnforcedBuyers(ctx, filter, after, 1)
@@ -349,15 +349,15 @@ func TestEnforcedBuyersAreOrderedByTheLatestRestrictionStartNotByID(t *testing.T
 			after = page.Next
 		}
 	}
-	if got := list(EnforcedBuyerFilter{}); !slices.Equal(got, []int64{smallerID, largerID}) {
+	if got := list(EnforcedBuyerFilter{}); !slices.Equal(got, []uuid.UUID{smallerID, largerID}) {
 		t.Fatalf("最近被限制的在前：%v", got)
 	}
 	f.advance(time.Hour)
 	f.buyerMeasure(t, largerID, AccountSuspension, forever)
-	if got := list(EnforcedBuyerFilter{}); !slices.Equal(got, []int64{largerID, smallerID}) {
+	if got := list(EnforcedBuyerFilter{}); !slices.Equal(got, []uuid.UUID{largerID, smallerID}) {
 		t.Fatalf("新增措施把買家移到最前面：%v", got)
 	}
-	if got := list(EnforcedBuyerFilter{Kinds: []BuyerMeasureKind{BuyerRestriction}}); !slices.Equal(got, []int64{largerID, smallerID}) {
+	if got := list(EnforcedBuyerFilter{Kinds: []BuyerMeasureKind{BuyerRestriction}}); !slices.Equal(got, []uuid.UUID{largerID, smallerID}) {
 		t.Fatalf("排序看全部生效中的措施，kinds 只決定列誰：%v", got)
 	}
 }

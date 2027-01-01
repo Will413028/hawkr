@@ -62,10 +62,10 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		ShortenUnavailabilities:         toActionUnavailabilities(m, moderation.MeasureActionShorten),
 		RevokeUnavailabilities:          toActionUnavailabilities(m, moderation.MeasureActionRevoke),
 	}
-	if m.BuyerID > 0 {
-		out.BuyerId = rpc.FormatID(m.BuyerID)
+	if m.BuyerID != uuid.Nil() {
+		out.BuyerId = m.BuyerID.String()
 	} else {
-		out.StoreId = rpc.FormatID(m.StoreID)
+		out.StoreId = m.StoreID.String()
 	}
 	if m.RiskGround != nil {
 		out.RiskGround = rpc.EnumToProto[modsharedpb.RiskGround](*m.RiskGround)
@@ -138,7 +138,7 @@ func ToTerminationOption(e moderation.TerminationEffect) *modpb.TerminationOptio
 
 func toLinkedAccount(l moderation.LinkedAccount) *modpb.LinkedAccount {
 	out := &modpb.LinkedAccount{
-		AccountId: l.AccountID.String(), StoreId: rpc.FormatID(l.StoreID), StoreCode: rpc.FormatID(l.StoreCode),
+		AccountId: l.AccountID.String(), StoreId: l.StoreID.String(), StoreCode: strconv.FormatInt(l.StoreCode, 10),
 		MatchedIdentity: rpc.EnumToProto[modpb.LinkedIdentity](l.Matched), CanCreateLinkedTermination: l.CanCreateLinkedTermination,
 	}
 	if l.LinkedMeasureID != nil {
@@ -207,8 +207,8 @@ func ToAdminViolation(v moderation.Violation) *modpb.Violation {
 	if v.CaseID != nil {
 		out.CaseId = v.CaseID.String()
 	}
-	if v.StoreID > 0 {
-		out.StoreId = rpc.FormatID(v.StoreID)
+	if v.StoreID != uuid.Nil() {
+		out.StoreId = v.StoreID.String()
 	}
 	if v.EscalatedFrom != nil {
 		out.EscalatedFrom = rpc.EnumToProto[modsharedpb.ViolationSeverity](*v.EscalatedFrom)

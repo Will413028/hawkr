@@ -208,7 +208,7 @@ type GetUploadViewRow struct {
 	TokenHash           []byte
 	UploaderAccountID   *uuid.UUID
 	UploaderAdminID     *uuid.UUID
-	DelegatedStoreID    *int64
+	DelegatedStoreID    *uuid.UUID
 	Visibility          string
 	DeclaredSize        int64
 	DeclaredContentType *string
@@ -281,7 +281,7 @@ INSERT INTO media.staged_uploads (
     id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type,
     state, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
 VALUES (
-    $1, $2, $3, $4, $5::bigint, 'SECURE',
+    $1, $2, $3, $4, $5::uuid, 'SECURE',
     $6, $7::text, 'CONFIRMED', $8, $9::uuid, $9::uuid,
     $10::integer, $10::integer, $11::text, $12, $13, $14, $14)
 `
@@ -291,7 +291,7 @@ type InsertCopyUploadParams struct {
 	TokenHash           []byte
 	UploaderAccountID   *uuid.UUID
 	UploaderAdminID     *uuid.UUID
-	DelegatedStoreID    *int64
+	DelegatedStoreID    *uuid.UUID
 	DeclaredSize        int64
 	DeclaredContentType string
 	FinalKey            *string
@@ -360,7 +360,7 @@ INSERT INTO media.staged_uploads (
     id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size,
     state, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
 VALUES (
-    $1, $2, $3, $4, $5::bigint, 'SECURE', $6,
+    $1, $2, $3, $4, $5::uuid, 'SECURE', $6,
     'UPLOADING', $7::uuid, $8::integer, 0, $9::text, $10,
     $11, $12, $12)
 `
@@ -370,7 +370,7 @@ type InsertSecureUploadParams struct {
 	TokenHash         []byte
 	UploaderAccountID *uuid.UUID
 	UploaderAdminID   *uuid.UUID
-	DelegatedStoreID  *int64
+	DelegatedStoreID  *uuid.UUID
 	DeclaredSize      int64
 	PlannedAssetID    uuid.UUID
 	ChunkCount        int32
@@ -403,7 +403,7 @@ INSERT INTO media.staged_uploads (
     id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5,
     state, tmp_key, expires_at, created_at, updated_at)
 VALUES (
-    $1, $2, $3, $4, $5::bigint, $6,
+    $1, $2, $3, $4, $5::uuid, $6,
     $7, $8::text, $9,
     'PENDING', $10, $11, $12, $12)
 `
@@ -413,7 +413,7 @@ type InsertUploadParams struct {
 	TokenHash           []byte
 	UploaderAccountID   *uuid.UUID
 	UploaderAdminID     *uuid.UUID
-	DelegatedStoreID    *int64
+	DelegatedStoreID    *uuid.UUID
 	Visibility          string
 	DeclaredSize        int64
 	DeclaredContentType string

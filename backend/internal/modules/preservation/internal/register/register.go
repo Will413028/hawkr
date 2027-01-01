@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -38,29 +37,23 @@ const (
 )
 
 type Subject struct {
-	Kind      SubjectKind
-	ID        int64
-	AccountID uuid.UUID
+	Kind SubjectKind
+	ID   uuid.UUID
 }
 
-func Store(storeID int64) Subject { return Subject{Kind: SubjectStore, ID: storeID} }
+func Store(storeID uuid.UUID) Subject { return Subject{Kind: SubjectStore, ID: storeID} }
 
-func Account(accountID uuid.UUID) Subject { return Subject{Kind: SubjectAccount, AccountID: accountID} }
+func Account(accountID uuid.UUID) Subject { return Subject{Kind: SubjectAccount, ID: accountID} }
 
 func (s Subject) key() string {
-	if s.Kind == SubjectAccount {
-		return s.AccountID.String()
-	}
-	return strconv.FormatInt(s.ID, 10)
+	return s.ID.String()
 }
 
 func (s Subject) owner() (Owner, bool) {
 	owner, ok := s.Kind.owner()
 	switch s.Kind {
-	case SubjectStore:
-		return owner, ok && s.ID > 0
-	case SubjectAccount:
-		return owner, ok && s.AccountID != uuid.Nil()
+	case SubjectStore, SubjectAccount:
+		return owner, ok && s.ID != uuid.Nil()
 	case SubjectEvidenceSnapshot:
 		return owner, ok
 	default:
@@ -211,7 +204,7 @@ func (r *Registry) PeekHeldSubjects(ctx context.Context, subjects []Subject, now
 	return held, nil
 }
 
-func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []int64, accounts []uuid.UUID) (map[int64]bool, map[uuid.UUID]bool, error) {
+func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []uuid.UUID, accounts []uuid.UUID) (map[uuid.UUID]bool, map[uuid.UUID]bool, error) {
 	if err := r.lockForClearing(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -232,13 +225,13 @@ func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []int64, a
 	if err != nil {
 		return nil, nil, err
 	}
-	heldStores := make(map[int64]bool, len(heldStoreSubjects))
+	heldStores := make(map[uuid.UUID]bool, len(heldStoreSubjects))
 	for subject := range heldStoreSubjects {
 		heldStores[subject.ID] = true
 	}
 	heldAccounts := make(map[uuid.UUID]bool, len(heldAccountSubjects))
 	for subject := range heldAccountSubjects {
-		heldAccounts[subject.AccountID] = true
+		heldAccounts[subject.ID] = true
 	}
 	return heldStores, heldAccounts, nil
 }

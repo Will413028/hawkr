@@ -10,17 +10,17 @@ import (
 )
 
 type OwnerRow struct {
-	ActorKind string `db:"actor_kind"`
-	ActorID   int64  `db:"actor_id"`
-	StoreID   int64  `db:"store_id"`
-	ExistsNow bool   `db:"exists_now"`
-	Readable  bool   `db:"readable"`
+	ActorKind string    `db:"actor_kind"`
+	ActorID   uuid.UUID `db:"actor_id"`
+	StoreID   uuid.UUID `db:"store_id"`
+	ExistsNow bool      `db:"exists_now"`
+	Readable  bool      `db:"readable"`
 }
 
 type PostOwnerRow struct {
-	StoreID   int64 `db:"store_id"`
-	ExistsNow bool  `db:"exists_now"`
-	Readable  bool  `db:"readable"`
+	StoreID   uuid.UUID `db:"store_id"`
+	ExistsNow bool      `db:"exists_now"`
+	Readable  bool      `db:"readable"`
 }
 
 func GetCommentOwner(id uuid.UUID, now time.Time) SelectStatement {

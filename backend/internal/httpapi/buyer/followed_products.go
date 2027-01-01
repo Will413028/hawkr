@@ -3,6 +3,7 @@ package buyer
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -16,10 +17,10 @@ import (
 
 type FollowedProducts struct {
 	Follows interface {
-		FollowedStoreIDs(ctx context.Context, buyerID int64) ([]int64, error)
+		FollowedStoreIDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error)
 	}
 	Catalog interface {
-		ListPublicProductsOfStores(ctx context.Context, at time.Time, storeIDs []int64, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
+		ListPublicProductsOfStores(ctx context.Context, at time.Time, storeIDs []uuid.UUID, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
 	}
 	Cards *httpcatalog.Presenter
 

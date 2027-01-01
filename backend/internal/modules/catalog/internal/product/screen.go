@@ -34,17 +34,17 @@ func (s *Service) MatchContent(ctx context.Context, productID, onlyMeasureID uui
 	return out, err
 }
 
-func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentmatch.Content, int64, error) {
+func (s *Service) matchable(ctx context.Context, productID uuid.UUID) (contentmatch.Content, uuid.UUID, error) {
 	p, err := s.GetAdmin(ctx, productID)
 	if errors.Is(err, model.ErrProductNotFound) {
-		return contentmatch.Content{}, 0, nil
+		return contentmatch.Content{}, uuid.Nil(), nil
 	}
 	if err != nil {
-		return contentmatch.Content{}, 0, err
+		return contentmatch.Content{}, uuid.Nil(), err
 	}
 	assetIDs := model.ImageAssetIDs(p)
 	if p.Status == model.StatusDraft || len(assetIDs) == 0 {
-		return contentmatch.Content{}, 0, nil
+		return contentmatch.Content{}, uuid.Nil(), nil
 	}
 	content := contentmatch.Content{Kind: contentkind.Product, ID: p.ID, Identity: model.ProductIdentity(p), Title: p.Title}
 	byAsset, err := s.d.Fingerprints.ImageFingerprints(ctx, s.d.DB.Conn(ctx), assetIDs)
@@ -100,15 +100,15 @@ func (s *Service) ReleaseHold(ctx context.Context, productID uuid.UUID, identity
 	})
 }
 
-func (s *Service) ClearStoreHolds(ctx context.Context, storeID int64) error {
+func (s *Service) ClearStoreHolds(ctx context.Context, storeID uuid.UUID) error {
 	if err := s.q(ctx).DeleteStoreMatchHolds(ctx, storeID); err != nil {
-		return fmt.Errorf("catalog: clear match holds of store %d: %w", storeID, err)
+		return fmt.Errorf("catalog: clear match holds of store %s: %w", storeID, err)
 	}
 	return nil
 }
 
 func (s *Service) ListScreenable(ctx context.Context, accountIDs []uuid.UUID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
-	var storeIDs []int64
+	var storeIDs []uuid.UUID
 	for _, accountID := range accountIDs {
 		ids, err := s.d.StoreIDsByAccount(ctx, accountID)
 		if err != nil {
@@ -116,7 +116,7 @@ func (s *Service) ListScreenable(ctx context.Context, accountIDs []uuid.UUID, af
 		}
 		storeIDs = append(storeIDs, ids...)
 	}
-	slices.Sort(storeIDs)
+	slices.SortFunc(storeIDs, uuid.UUID.Compare)
 	storeIDs = slices.Compact(storeIDs)
 	if len(storeIDs) == 0 {
 		return nil, nil

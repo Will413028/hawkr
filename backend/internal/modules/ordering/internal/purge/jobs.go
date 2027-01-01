@@ -19,7 +19,7 @@ const (
 )
 
 type PersonalDataArgs struct {
-	BuyerID int64 `json:"buyer_id,omitempty"`
+	BuyerID uuid.UUID `json:"buyer_id,omitzero"`
 }
 
 func (PersonalDataArgs) Kind() string { return KindPurgePersonalData }
@@ -29,7 +29,7 @@ func (PersonalDataArgs) InsertOpts() river.InsertOpts {
 }
 
 type VisibilityArgs struct {
-	BuyerID int64 `json:"buyer_id,omitempty"`
+	BuyerID uuid.UUID `json:"buyer_id,omitzero"`
 }
 
 func (VisibilityArgs) Kind() string { return KindSyncVisibility }

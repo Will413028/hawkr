@@ -4,9 +4,9 @@ package refusal_test
 
 import (
 	"context"
-	"strconv"
 	"testing"
 	"time"
+	"uuid"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -41,7 +41,7 @@ func (w *world) address(t *testing.T, a actor, receiver string) *pb.Address {
 	return ok(t, res, err).GetAddress()
 }
 
-func (w *world) addressesOf(buyerID int64) func(t *testing.T) string {
+func (w *world) addressesOf(buyerID uuid.UUID) func(t *testing.T) string {
 	return w.snapshot(from("buyer.shipping_addresses WHERE buyer_id = $1", buyerID))
 }
 
@@ -95,7 +95,7 @@ func listSpendingRecordsCase(t *testing.T, w *world) probe {
 	list := func(who actor, storeID string) (proto.Message, error) {
 		return reply(w.buyer.ListSpendingRecords(context.Background(), as(who, &pb.ListSpendingRecordsRequest{StoreId: storeID})))
 	}
-	store := strconv.FormatInt(seller.store, 10)
+	store := seller.store.String()
 	return probe{
 		target: store, absent: missingNumber,
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return list(b, sent) },
@@ -118,7 +118,7 @@ func unblockBuyerCase(t *testing.T, w *world) probe {
 	unblock := func(who actor, id string) (proto.Message, error) {
 		return reply(w.buyer.UnblockBuyer(context.Background(), as(who, &pb.UnblockBuyerRequest{BuyerId: id})))
 	}
-	target := strconv.FormatInt(blocked.buyer, 10)
+	target := blocked.buyer.String()
 	return probe{
 		target: target, absent: missingNumber,
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return unblock(b, sent) },
@@ -140,7 +140,7 @@ func blockAuthorCase(t *testing.T, w *world) probe {
 	a, b, seller := w.customer(t), w.merchant(t), w.merchant(t)
 	ctx := context.Background()
 	question, err := w.chat.SendMessageToStore(ctx, as(a, &chatpb.SendMessageToStoreRequest{
-		StoreId: strconv.FormatInt(seller.store, 10), RequestId: newUUID(), Content: text("請問有貨嗎"),
+		StoreId: seller.store.String(), RequestId: newUUID(), Content: text("請問有貨嗎"),
 	}))
 	conversation := ok(t, question, err).GetMessage().GetConversationId()
 	secret := "店家回覆" + nonce()

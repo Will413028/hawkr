@@ -43,12 +43,12 @@ type ShippingProfile struct {
 const ShippingProfileCatalogSubscriber = "catalog.shipping_profile_deleted"
 
 type ShippingProfileDeleted struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	ProfileID uuid.UUID
 }
 
 type ShippingProfileInput struct {
-	StoreID         int64
+	StoreID         uuid.UUID
 	ProfileID       uuid.UUID
 	ExpectedVersion int64
 	Name            string
@@ -59,7 +59,7 @@ type ShippingProfileInput struct {
 
 type ShippingOption struct {
 	ID        uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	Name      string
 	Version   int64
 	ZoneCount int32
@@ -68,7 +68,7 @@ type ShippingOption struct {
 }
 
 type ShippingOptionInput struct {
-	StoreID         int64
+	StoreID         uuid.UUID
 	OptionID        uuid.UUID
 	ExpectedVersion int64
 	Name            string
@@ -149,9 +149,9 @@ func Present(ids ...uuid.UUID) error {
 	return nil
 }
 
-func Positive(ids ...int64) error {
+func Positive(ids ...uuid.UUID) error {
 	for _, id := range ids {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID must be positive")
 		}
 	}

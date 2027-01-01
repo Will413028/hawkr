@@ -2,11 +2,12 @@ package moderation
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"maps"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 
 	"google.golang.org/genproto/googleapis/type/date"
 
@@ -34,8 +35,8 @@ type Sanctions interface {
 	ViolatingImagesCleared(context.Context, uuid.UUID) (bool, error)
 	ReactivateSamples(context.Context, moderation.ReactivateSamplesInput) (moderation.SampleCorrection, error)
 	CorrectionStats(context.Context, time.Time, time.Time) (moderation.CorrectionStats, error)
-	PriorClearanceTimes(context.Context, int64, []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error)
-	ClearedSnapshotImages(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, int64) (map[uuid.UUID]time.Time, error)
+	PriorClearanceTimes(context.Context, uuid.UUID, []contentaction.ImagePrint) (map[uuid.UUID]time.Time, error)
+	ClearedSnapshotImages(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, uuid.UUID) (map[uuid.UUID]time.Time, error)
 	ResolveMatchReview(context.Context, moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error)
 	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
 	AdminMeasures(context.Context, moderation.AdminMeasureListInput) (moderation.MeasurePage, error)

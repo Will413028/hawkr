@@ -120,7 +120,7 @@ func TestAvailableLinksFollowDeletionAndReadabilityOfThreads(t *testing.T) {
 	mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(b), social.ForumInput{StoreID: storeID, Body: "串三的回覆", ParentID: &e3.ID, ReplyToID: &e3.ID}))
 	f.exec(t, "UPDATE social.posts SET deleted_at = now() WHERE id = $1", gone.ID)
 	f.exec(t, "UPDATE social.forum_entries SET deleted_at = now() WHERE id IN ($1, $2)", e2.ID, e3.ID)
-	threads := []social.ForumThread{{StoreID: storeID, ThreadID: e1.ID}, {StoreID: storeID, ThreadID: e2.ID}, {StoreID: storeID + idfixture.Store(999), ThreadID: e1.ID}, {StoreID: storeID, ThreadID: e3.ID}}
+	threads := []social.ForumThread{{StoreID: storeID, ThreadID: e1.ID}, {StoreID: storeID, ThreadID: e2.ID}, {StoreID: idfixture.Offset(storeID, 999), ThreadID: e1.ID}, {StoreID: storeID, ThreadID: e3.ID}}
 	got := mustV[social.LinkAvailability](t)(f.module.AvailableLinks(ctx, []uuidT{live.ID, gone.ID, down.ID, uuidNew()}, threads))
 	if !got.Posts[live.ID] || got.Posts[gone.ID] || !got.Posts[down.ID] || len(got.Posts) != 2 {
 		t.Errorf("貼文 %v", got.Posts)

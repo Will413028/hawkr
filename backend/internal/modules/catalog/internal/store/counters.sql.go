@@ -67,7 +67,7 @@ type SetProductRatingParams struct {
 }
 
 type SetProductRatingRow struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Changed bool
 }
 

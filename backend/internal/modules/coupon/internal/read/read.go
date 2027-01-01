@@ -60,7 +60,7 @@ func size(n int32) int {
 func rowLimit(want int) int32 { return int32(want + 1) } //nolint:gosec // want 最多 MaxPageSize
 
 type StoreAmount struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Amount  int64
 }
 
@@ -86,7 +86,7 @@ type VoucherView struct {
 }
 
 type VoucherListInput struct {
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	Statuses []model.VoucherStatus
 	Checkout *Checkout
 	Size     int32
@@ -99,7 +99,7 @@ type VoucherPage struct {
 }
 
 func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (VoucherPage, error) {
-	if in.BuyerID <= 0 {
+	if in.BuyerID == uuid.Nil() {
 		return VoucherPage{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	statuses := make([]string, 0, len(in.Statuses))
@@ -211,7 +211,7 @@ func (s *Service) voucherOrderNos(ctx context.Context, q *store.Queries, vs []st
 	return out, nil
 }
 
-func usable(ctx context.Context, qualifier *qualify.Service, c model.Campaign, buyerID int64, co Checkout, now time.Time) (int64, bool, error) {
+func usable(ctx context.Context, qualifier *qualify.Service, c model.Campaign, buyerID uuid.UUID, co Checkout, now time.Time) (int64, bool, error) {
 	discount, _, err := qualifier.Offer(ctx, c, buyerID, co.Members, now, co.OrderCurrency, co.shares())
 	if err != nil {
 		return 0, false, rejection(err)
@@ -227,8 +227,8 @@ func rejection(err error) error {
 }
 
 type ClaimableInput struct {
-	BuyerID int64
-	StoreID int64
+	BuyerID uuid.UUID
+	StoreID uuid.UUID
 	Size    int32
 	After   *Cursor
 	Members model.MemberStores
@@ -240,14 +240,8 @@ type CampaignPage struct {
 }
 
 func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (CampaignPage, error) {
-	if in.BuyerID < 0 {
-		return CampaignPage{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
-	}
-	if in.StoreID < 0 {
-		return CampaignPage{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
-	}
-	var storeID *int64
-	if in.StoreID > 0 {
+	var storeID *uuid.UUID
+	if in.StoreID != uuid.Nil() {
 		storeID = &in.StoreID
 	}
 	want := size(in.Size)
@@ -290,7 +284,7 @@ func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (Campaig
 }
 
 type SellerListInput struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Status  model.CampaignStatus
 	Size    int32
 	After   *Cursor
@@ -309,7 +303,7 @@ type SellerCampaign struct {
 }
 
 func (s *Service) ListSellerCampaigns(ctx context.Context, in SellerListInput) (SellerCampaignPage, error) {
-	if in.StoreID <= 0 {
+	if in.StoreID == uuid.Nil() {
 		return SellerCampaignPage{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	var status *string
@@ -348,7 +342,7 @@ func (s *Service) ListSellerCampaigns(ctx context.Context, in SellerListInput) (
 	return out, err
 }
 
-func (s *Service) quota(ctx context.Context, q *store.Queries, storeID int64) (int32, error) {
+func (s *Service) quota(ctx context.Context, q *store.Queries, storeID uuid.UUID) (int32, error) {
 	n, err := q.GetSellerQuota(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.DefaultSellerQuota, nil
@@ -356,8 +350,8 @@ func (s *Service) quota(ctx context.Context, q *store.Queries, storeID int64) (i
 	return n, err
 }
 
-func (s *Service) GetSellerQuota(ctx context.Context, storeID int64) (int32, error) {
-	if storeID <= 0 {
+func (s *Service) GetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32, error) {
+	if storeID == uuid.Nil() {
 		return 0, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	_, err := qualify.RequireStoreExists(ctx, s.d.StoreFacts, storeID)
@@ -369,15 +363,15 @@ func (s *Service) GetSellerQuota(ctx context.Context, storeID int64) (int32, err
 
 type CampaignDetail struct {
 	SellerCampaign
-	TargetBuyers []int64
+	TargetBuyers []uuid.UUID
 	Available    int32
 	Locked       int32
 	Redeemed     int32
 	Voided       int32
 }
 
-func (s *Service) GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (CampaignDetail, error) {
-	if storeID <= 0 {
+func (s *Service) GetSellerCampaign(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (CampaignDetail, error) {
+	if storeID == uuid.Nil() {
 		return CampaignDetail{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	return s.detail(ctx, id, func(c model.Campaign) bool {
@@ -432,7 +426,7 @@ func (s *Service) detail(ctx context.Context, id uuid.UUID, hidden func(model.Ca
 type AdminListInput struct {
 	Status       model.CampaignStatus
 	PlatformOnly bool
-	StoreID      int64
+	StoreID      uuid.UUID
 	Size         int32
 	After        *Cursor
 }
@@ -443,7 +437,7 @@ type AdminCampaignPage struct {
 }
 
 func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCampaignPage, error) {
-	if in.StoreID < 0 || (in.PlatformOnly && in.StoreID > 0) {
+	if in.PlatformOnly && in.StoreID != uuid.Nil() {
 		return AdminCampaignPage{}, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 	}
 	p := store.ListAdminCampaignsParams{MaxRows: rowLimit(size(in.Size))}
@@ -453,7 +447,7 @@ func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCa
 	switch {
 	case in.PlatformOnly:
 		p.IssuerType = rows.Ptr("ADMIN")
-	case in.StoreID > 0:
+	case in.StoreID != uuid.Nil():
 		p.IssuerType = rows.Ptr("SELLER")
 		p.IssuerStoreID = rows.Ptr(in.StoreID)
 	}
@@ -480,8 +474,8 @@ func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCa
 	return out, err
 }
 
-func (s *Service) GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (VoucherView, error) {
-	if buyerID <= 0 {
+func (s *Service) GetVoucher(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (VoucherView, error) {
+	if buyerID == uuid.Nil() {
 		return VoucherView{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	var out VoucherView

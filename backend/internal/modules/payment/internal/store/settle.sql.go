@@ -177,7 +177,7 @@ const requestSettleForStoreAccount = `-- name: RequestSettleForStoreAccount :exe
 WITH picked AS (
     SELECT o.id
     FROM payment.payment_orders o
-    WHERE o.store_id = $2::bigint
+    WHERE o.store_id = $2::uuid
       AND o.released_at IS NOT NULL
       AND o.settlement_net IS NOT NULL
       AND (SELECT t.conservative FROM payment.order_entitlements t WHERE t.payment_order_id = o.id)
@@ -196,7 +196,7 @@ ON CONFLICT (payment_order_id) DO UPDATE SET
 
 type RequestSettleForStoreAccountParams struct {
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) RequestSettleForStoreAccount(ctx context.Context, arg RequestSettleForStoreAccountParams) error {

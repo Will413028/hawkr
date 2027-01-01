@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -222,7 +221,7 @@ func (f *adminFixture) scan(t *testing.T, dest any, query string, args ...any) {
 	}
 }
 
-func sid(id int64) string { return strconv.FormatInt(id, 10) }
+func sid(id uuid.UUID) string { return id.String() }
 
 func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 	t.Parallel()
@@ -500,7 +499,7 @@ type deletionState struct {
 	attempts       int64
 }
 
-func (f *adminFixture) deletionState(t *testing.T, accountID uuid.UUID, storeID int64) deletionState {
+func (f *adminFixture) deletionState(t *testing.T, accountID uuid.UUID, storeID uuid.UUID) deletionState {
 	t.Helper()
 	ctx := context.Background()
 	account, err := f.id.Account(ctx, accountID)
@@ -658,7 +657,7 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 	}
 }
 
-func (f *adminFixture) suspendWithRisk(t *testing.T, storeID int64) uuid.UUID {
+func (f *adminFixture) suspendWithRisk(t *testing.T, storeID uuid.UUID) uuid.UUID {
 	t.Helper()
 	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{Action: "test",
 		AdminID: f.adminID, StoreID: storeID, Kind: moderation.MeasureSuspension, Statement: "風險處置", ReviewBy: ptr(f.now().Add(7 * 24 * time.Hour)), Note: "內部",
@@ -824,7 +823,7 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 			o.GetExplanation().GetLocale() != "zh-TW" ||
 			o.GetExplanation().GetMessage() != "立即生效：店家暫停營業。來源措施撤銷時，這筆會一併撤銷。賣家可對這筆單獨申覆。" ||
 			o.GetViolationRequirement() != modpb.TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_FORBIDDEN {
-			t.Fatalf("可建立的關聯帳號 %d 要帶立即生效的選項：%+v", s.StoreID, l)
+			t.Fatalf("可建立的關聯帳號 %s 要帶立即生效的選項：%+v", s.StoreID, l)
 		}
 	}
 	if _, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{Action: "test",
@@ -842,7 +841,7 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 	}
 }
 
-func (f *adminFixture) submitKYC(t *testing.T, storeID int64, taxID string) {
+func (f *adminFixture) submitKYC(t *testing.T, storeID uuid.UUID, taxID string) {
 	t.Helper()
 	ctx := context.Background()
 	var accountID uuid.UUID

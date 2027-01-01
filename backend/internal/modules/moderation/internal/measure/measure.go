@@ -46,7 +46,7 @@ type Content interface {
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
 	MatchContent(context.Context, contentkind.ContentRef, []uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, contentkind.ContentRef, string) (contentkind.EvidenceSnapshotRef, bool, error)
-	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, int64) ([]contentaction.ImagePrint, error)
+	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, contentkind.ContentRef, uuid.UUID) ([]contentaction.ImagePrint, error)
 }
 
 type Calendar interface {
@@ -93,7 +93,7 @@ type Deps struct {
 }
 
 type StoreClosures interface {
-	LockStoreClosures(context.Context, []int64) error
+	LockStoreClosures(context.Context, []uuid.UUID) error
 }
 
 type Service struct {
@@ -154,8 +154,8 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 		ids[i] = row.ID
 		index[row.ID] = i
 	}
-	storeIDs := make([]int64, 0, len(rows))
-	seen := make(map[int64]bool, len(rows))
+	storeIDs := make([]uuid.UUID, 0, len(rows))
+	seen := make(map[uuid.UUID]bool, len(rows))
 	for _, row := range rows {
 		if row.StoreID != nil && !seen[*row.StoreID] {
 			seen[*row.StoreID] = true
@@ -211,7 +211,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	for _, r := range requests {
 		i := index[r.MeasureID]
 		request := toRequest(r)
-		if out[i].BuyerID > 0 && request.Decider != nil && request.Decider.SystemCause != nil {
+		if out[i].BuyerID != uuid.Nil() && request.Decider != nil && request.Decider.SystemCause != nil {
 			cause := sanction.MeasureSystemCauseAccountDeleted
 			request.Decider = &sanction.MeasureActor{SystemCause: &cause}
 		}
@@ -502,9 +502,9 @@ func (s *Service) audit(ctx context.Context, adminID uuid.UUID, action string, m
 	})
 }
 
-func deref(p *int64) int64 {
+func deref(p *uuid.UUID) uuid.UUID {
 	if p == nil {
-		return 0
+		return uuid.Nil()
 	}
 	return *p
 }

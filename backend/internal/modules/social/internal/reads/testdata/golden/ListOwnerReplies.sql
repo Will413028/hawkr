@@ -14,13 +14,13 @@ SELECT c.id AS "id",
 FROM social.comments AS c
      INNER JOIN social.posts AS p ON (p.id = c.post_id)
      INNER JOIN social.comment_stats AS s ON (s.comment_id = c.id)
-WHERE (((c.parent_id = $1::uuid) AND c.counted) AND ((p.store_id = $2::bigint) AND (p.deleted_at IS NULL))) AND (ROW(c.created_at, c.id) > ROW($3::timestamp with time zone, $4::uuid))
+WHERE (((c.parent_id = $1::uuid) AND c.counted) AND ((p.store_id = $2::uuid) AND (p.deleted_at IS NULL))) AND (ROW(c.created_at, c.id) > ROW($3::timestamp with time zone, $4::uuid))
 ORDER BY c.created_at ASC, c.id ASC
 LIMIT $5;
 
 -- args:
 -- $1 = 018f0000-0000-7000-8000-000000000001
--- $2 = 7
+-- $2 = 018f0000-0000-7000-8000-000000000007
 -- $3 = 2026-10-23 12:00:00 +0000 UTC
 -- $4 = 018f0000-0000-7000-8000-000000000001
 -- $5 = 51

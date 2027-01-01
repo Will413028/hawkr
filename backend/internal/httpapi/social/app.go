@@ -20,9 +20,9 @@ import (
 )
 
 type Writes interface {
-	RecordShare(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error)
-	LikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error)
-	UnlikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error)
+	RecordShare(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error)
+	LikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error)
+	UnlikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error)
 	LikeComment(ctx context.Context, c social.Caller, commentID uuid.UUID) (bool, error)
 	UnlikeComment(ctx context.Context, c social.Caller, commentID uuid.UUID) (bool, error)
 	CreateComment(ctx context.Context, c social.Caller, in social.CommentInput) (social.Comment, error)
@@ -63,7 +63,7 @@ func newApp(table map[string]declaration, writes Writes, owner Owner, runner Del
 	return &App{runner: runner, idem: idem, presenter: &presenter{resolve: resolve, buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, owner: owner}, nil
 }
 
-func noViewerLikes(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func noViewerLikes(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return nil, nil
 }
 

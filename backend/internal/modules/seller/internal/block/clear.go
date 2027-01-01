@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -19,7 +20,7 @@ const SweepInterval = time.Hour
 const sweepBatch int32 = 100
 
 type ClearArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (ClearArgs) Kind() string { return "seller.clear_buyer_blocks" }
@@ -38,15 +39,15 @@ func (SweepArgs) InsertOpts() river.InsertOpts {
 	return o
 }
 
-type blockedStore struct{ buyerID, storeID int64 }
+type blockedStore struct{ buyerID, storeID uuid.UUID }
 
 var clearHolds = retention.Policy[blockedStore]{
 	Job:    "seller.clear_buyer_blocks",
-	Buyers: func(b blockedStore) []int64 { return retention.Self(b.buyerID) },
-	Stores: func(b blockedStore) []int64 { return retention.Self(b.storeID) },
+	Buyers: func(b blockedStore) []uuid.UUID { return retention.Self(b.buyerID) },
+	Stores: func(b blockedStore) []uuid.UUID { return retention.Self(b.storeID) },
 }
 
-func (s *Service) EnqueueClear(ctx context.Context, buyerID int64) error {
+func (s *Service) EnqueueClear(ctx context.Context, buyerID uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -57,7 +58,7 @@ func (s *Service) EnqueueClear(ctx context.Context, buyerID int64) error {
 	return s.d.Jobs.Enqueue(ctx, ClearArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Clear(ctx context.Context, buyerID int64) error {
+func (s *Service) Clear(ctx context.Context, buyerID uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -65,7 +66,7 @@ func (s *Service) Clear(ctx context.Context, buyerID int64) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		storeIDs, err := q.LockStoreBlocksAgainstBuyer(ctx, buyerID)
 		if err != nil {
-			return fmt.Errorf("seller：鎖定對買家 %d 的封鎖：%w", buyerID, err)
+			return fmt.Errorf("seller：鎖定對買家 %s 的封鎖：%w", buyerID, err)
 		}
 		rows := make([]blockedStore, len(storeIDs))
 		for i, id := range storeIDs {
@@ -75,7 +76,7 @@ func (s *Service) Clear(ctx context.Context, buyerID int64) error {
 		if err != nil || len(free) == 0 {
 			return err
 		}
-		releasable := make([]int64, len(free))
+		releasable := make([]uuid.UUID, len(free))
 		for i, row := range free {
 			releasable[i] = row.storeID
 		}
@@ -84,7 +85,7 @@ func (s *Service) Clear(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) Sweep(ctx context.Context) error {
-	var cursor int64
+	var cursor uuid.UUID
 	var failures []error
 	for {
 		buyerIDs, err := store.New(s.d.DB.Conn(ctx)).ListErasableBlockedBuyerIDs(ctx, store.ListErasableBlockedBuyerIDsParams{AfterBuyerID: cursor, MaxRows: sweepBatch})
@@ -97,7 +98,7 @@ func (s *Service) Sweep(ctx context.Context) error {
 		cursor = buyerIDs[len(buyerIDs)-1]
 		for _, buyerID := range buyerIDs {
 			if err := s.Clear(ctx, buyerID); err != nil {
-				failures = append(failures, fmt.Errorf("買家 %d：%w", buyerID, err))
+				failures = append(failures, fmt.Errorf("買家 %s：%w", buyerID, err))
 			}
 		}
 		if len(buyerIDs) < int(sweepBatch) {

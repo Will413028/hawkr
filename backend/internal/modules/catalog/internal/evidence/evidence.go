@@ -67,14 +67,14 @@ type productLocker interface {
 	GetAdmin(context.Context, uuid.UUID) (model.Product, error)
 }
 
-func productBelongsToStore(product model.Product, storeID int64) bool {
+func productBelongsToStore(product model.Product, storeID uuid.UUID) bool {
 	return product.StoreID == storeID
 }
 
 type Snapshot struct {
 	ID             uuid.UUID
 	ProductID      uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	CapturedAt     time.Time
 	ContentVersion int64
 	Content        SnapshotContent
@@ -138,10 +138,10 @@ type Service struct {
 	now          func() time.Time
 	newID        func() uuid.UUID
 	products     productLocker
-	storeAccount func(context.Context, int64) (uuid.UUID, error)
+	storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error)
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (uuid.UUID, error), storeAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)) *Service {
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error), storeAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)) *Service {
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -268,7 +268,7 @@ func contentHash(p model.Product) ([sha256.Size]byte, error) {
 		identity[id] = id
 	}
 	encoded, err := json.Marshal(struct {
-		StoreID int64
+		StoreID uuid.UUID
 		Content SnapshotContent
 	}{p.StoreID, contentOf(p, identity, nil)})
 	if err != nil {
@@ -277,7 +277,7 @@ func contentHash(p model.Product) ([sha256.Size]byte, error) {
 	return sha256.Sum256(encoded), nil
 }
 
-func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID int64) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
+func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID uuid.UUID) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
 	if ref.OwnerKind != contentkind.EvidenceOwnerCatalog {
 		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, &TakedownContentError{Kind: contentkind.Product, ID: productID}
 	}
@@ -331,7 +331,7 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 	})
 }
 
-func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID int64) ([]contentaction.ImagePrint, error) {
+func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID uuid.UUID) ([]contentaction.ImagePrint, error) {
 	if _, err := s.q(ctx).GetEvidenceSnapshot(ctx, ref.SnapshotID); errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "catalog: evidence snapshot is gone")
 	} else if err != nil {
@@ -435,7 +435,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event con
 			}
 			accountID, err := s.storeAccount(ctx, p.StoreID)
 			if err != nil {
-				return fmt.Errorf("catalog: read owner of authority evidence store %d: %w", p.StoreID, err)
+				return fmt.Errorf("catalog: read owner of authority evidence store %s: %w", p.StoreID, err)
 			}
 			if accountID != event.AccountID {
 				return &TakedownContentError{Kind: contentkind.Product, ID: productID}

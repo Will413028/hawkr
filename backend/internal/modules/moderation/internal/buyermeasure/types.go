@@ -41,7 +41,7 @@ type Period struct {
 type CreateInput struct {
 	Actor     adminaudit.Actor
 	RequestID *uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	Kind      Kind
 	Category  policy.Category
 	Severity  string
@@ -67,7 +67,7 @@ type RevokeInput struct {
 
 type Measure struct {
 	ID        uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 	Kind      Kind
 	Category  policy.Category
@@ -96,7 +96,7 @@ type BuyerMeasureCreated struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	AccountID      uuid.UUID
 	Kind           Kind
 	Category       policy.Category
@@ -110,7 +110,7 @@ type BuyerMeasureRevised struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	AccountID      uuid.UUID
 	Kind           Kind
 	Revision       int32
@@ -123,7 +123,7 @@ type BuyerMeasureEnded struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	AccountID      uuid.UUID
 	Kind           Kind
 	Cause          EndCause
@@ -138,7 +138,7 @@ type EnforcementAppealDecided struct {
 	OccurredAt    time.Time
 	RequestID     uuid.UUID
 	EnforcementID uuid.UUID
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	AccountID     uuid.UUID
 	Kind          EnforcementKind
 	Outcome       sanction.RequestState

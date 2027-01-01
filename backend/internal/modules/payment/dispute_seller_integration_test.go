@@ -6,13 +6,14 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *chargeFixture) sellerDisputes(t *testing.T, storeID int64, orderNo string) []SellerDispute {
+func (f *chargeFixture) sellerDisputes(t *testing.T, storeID uuid.UUID, orderNo string) []SellerDispute {
 	t.Helper()
 	got, err := f.module.OrderEarnings(context.Background(), storeID, orderNo)
 	must(t, err)
@@ -45,7 +46,7 @@ func TestAPartialDisputeIsOnlyShownToTheOrderItIsAssignedTo(t *testing.T) {
 	f := setupDispute(t)
 	f.twoStores(t)
 	ext := f.disputeOf(t, "PO-A", ChargeDisputeLost, 50, 50)
-	for store, orderNo := range map[int64]string{7: "PO-A", 8: "PO-B"} {
+	for store, orderNo := range map[uuid.UUID]string{idfixture.Store(7): "PO-A", idfixture.Store(8): "PO-B"} {
 		if got := f.sellerDisputes(t, store, orderNo); len(got) != 1 || got[0].Amount != nil {
 			t.Fatalf("指定前 %s=%+v", orderNo, got)
 		}

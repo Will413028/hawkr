@@ -71,7 +71,7 @@ func RecordIdentities(ctx context.Context, q *store.Queries, measureID uuid.UUID
 
 type identitySnapshots struct {
 	accountID uuid.UUID
-	storeIDs  []int64
+	storeIDs  []uuid.UUID
 }
 
 func (s *Service) Recompute(ctx context.Context, accountID uuid.UUID, now time.Time) error {

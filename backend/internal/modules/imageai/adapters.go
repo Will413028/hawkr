@@ -31,11 +31,11 @@ type Deps struct {
 }
 
 type storeReader interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type storeGuard interface {
-	LockNotRetired(ctx context.Context, storeID int64) error
+	LockNotRetired(ctx context.Context, storeID uuid.UUID) error
 }
 
 type ports struct {

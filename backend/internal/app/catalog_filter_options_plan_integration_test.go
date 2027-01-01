@@ -13,7 +13,7 @@ func TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf(t *testing
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
-	var storeIDs []int64
+	var storeIDs []uuid.UUID
 	for range 200 {
 		id, _ := f.store()
 		storeIDs = append(storeIDs, id)
@@ -42,7 +42,7 @@ func TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf(t *testing
 		t.Fatal(err)
 	}
 	f.exec(`INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, currency, searchable_text, created_at, updated_at)
-		SELECT uuidv7(), ($1::bigint[])[1 + (i % 200)], ($2::uuid[])[1 + (i % $3::int)], 'p' || i,
+		SELECT uuidv7(), ($1::uuid[])[1 + (i % 200)], ($2::uuid[])[1 + (i % $3::int)], 'p' || i,
 		       CASE WHEN i % 10 = 0 THEN 'DRAFT' ELSE 'ACTIVE' END,
 		       CASE WHEN i % 10 = 0 THEN NULL ELSE $4::timestamptz - (i || ' minutes')::interval END,
 		       50 + (i * 37) % 20000, 50 + (i * 37) % 20000 + (i % 7) * 100, 'TWD',
@@ -61,17 +61,17 @@ func TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf(t *testing
 		priceMin   *int64
 		priceMax   *int64
 		hashtags   []string
-		stores     []int64
+		stores     []uuid.UUID
 		onSale     bool
 		pattern    string
 	}
 	low, high := int64(100), int64(10000)
 	scenarios := []scenario{
-		{name: "unfiltered", categories: []uuid.UUID{}, hashtags: []string{}, stores: []int64{}},
-		{name: "one top category", categories: []uuid.UUID{top}, hashtags: []string{}, stores: []int64{}},
-		{name: "loose keyword", categories: []uuid.UUID{}, hashtags: []string{}, stores: []int64{}, pattern: "%茶葉%"},
+		{name: "unfiltered", categories: []uuid.UUID{}, hashtags: []string{}, stores: []uuid.UUID{}},
+		{name: "one top category", categories: []uuid.UUID{top}, hashtags: []string{}, stores: []uuid.UUID{}},
+		{name: "loose keyword", categories: []uuid.UUID{}, hashtags: []string{}, stores: []uuid.UUID{}, pattern: "%茶葉%"},
 		{name: "all conditions", categories: []uuid.UUID{top}, priceMin: &low, priceMax: &high, hashtags: []string{"tea"}, stores: storeIDs[20:80], onSale: true, pattern: "%茶葉%"},
-		{name: "few matches", categories: []uuid.UUID{}, hashtags: []string{}, stores: []int64{}, pattern: "%稀有%"},
+		{name: "few matches", categories: []uuid.UUID{}, hashtags: []string{}, stores: []uuid.UUID{}, pattern: "%稀有%"},
 	}
 	for _, s := range scenarios {
 		var currency any
@@ -161,7 +161,7 @@ func TestFilterOptionQueriesOverOneHundredThousandProductsInEveryLeaf(t *testing
 	}
 	sql, values := catalogStatement(t, "products.sql", "CountPublicProducts", map[string]any{
 		"at": f.now, "category_ids": []uuid.UUID{}, "price_min": nil, "price_max": nil, "price_currency": nil, "hashtags": []string{}, "hashtag_all": false,
-		"store_ids": []int64{}, "on_sale": false, "query_pattern": "", "count_limit": int32(math.MaxInt32),
+		"store_ids": []uuid.UUID{}, "on_sale": false, "query_pattern": "", "count_limit": int32(math.MaxInt32),
 	})
 	var got int32
 	if err := f.d.Pool().QueryRow(ctx, sql, values...).Scan(&got); err != nil {

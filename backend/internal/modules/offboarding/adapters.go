@@ -30,7 +30,7 @@ type Deps struct {
 }
 
 type orders interface {
-	HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error)
+	HasUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
 }
 
 type ports struct {

@@ -28,7 +28,7 @@ type seededContent struct {
 	buyerEntry, deletedEntry              uuid.UUID
 }
 
-func (f *adminFixture) seedContent(t *testing.T, storeID int64) seededContent {
+func (f *adminFixture) seedContent(t *testing.T, storeID uuid.UUID) seededContent {
 	t.Helper()
 	c := seededContent{post: uuid.NewV7(), comment: uuid.NewV7(), entry: uuid.NewV7(), buyerComment: uuid.NewV7(), deletedPost: uuid.NewV7(),
 		deletedCmt: uuid.NewV7(), buyerEntry: uuid.NewV7(), deletedEntry: uuid.NewV7()}
@@ -40,8 +40,8 @@ func (f *adminFixture) seedContent(t *testing.T, storeID int64) seededContent {
 		{`INSERT INTO social.posts (id, store_id, body, status, published_at, created_at, updated_at) VALUES ($1, $2, '貼文', 'PUBLISHED', $3, $3, $3)`, []any{c.post, storeID, now}},
 		{`INSERT INTO social.comments (id, post_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'STORE', $3, '留言', $4, $4)`, []any{c.comment, c.post, storeID, now}},
 		{`INSERT INTO social.forum_entries (id, store_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'STORE', $2, '討論', $3, $3)`, []any{c.entry, storeID, now}},
-		{`INSERT INTO social.comments (id, post_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'BUYER', 7, '買家的留言', $3, $3)`, []any{c.buyerComment, c.post, now}},
-		{`INSERT INTO social.forum_entries (id, store_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'BUYER', 7, '買家的討論', $3, $3)`, []any{c.buyerEntry, storeID, now}},
+		{`INSERT INTO social.comments (id, post_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'BUYER', '00000000-0000-7000-800b-000000000007', '買家的留言', $3, $3)`, []any{c.buyerComment, c.post, now}},
+		{`INSERT INTO social.forum_entries (id, store_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'BUYER', '00000000-0000-7000-800b-000000000007', '買家的討論', $3, $3)`, []any{c.buyerEntry, storeID, now}},
 		{`INSERT INTO social.posts (id, store_id, body, status, published_at, created_at, updated_at, deleted_at) VALUES ($1, $2, '已刪除的貼文', 'PUBLISHED', $3, $3, $3, $3)`, []any{c.deletedPost, storeID, now}},
 		{`INSERT INTO social.comments (id, post_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at) VALUES ($1, $2, 'STORE', $3, NULL, $4, $4, $4)`, []any{c.deletedCmt, c.post, storeID, now}},
 		{`INSERT INTO social.forum_entries (id, store_id, actor_kind, actor_id, body, created_at, updated_at, deleted_at) VALUES ($1, $2, 'STORE', $2, NULL, $3, $3, $3)`, []any{c.deletedEntry, storeID, now}},
@@ -53,7 +53,7 @@ func (f *adminFixture) seedContent(t *testing.T, storeID int64) seededContent {
 	return c
 }
 
-func (f *adminFixture) takedownRequest(storeID int64, refs ...*modsharedpb.ContentRef) *modpb.CreateMeasureRequest {
+func (f *adminFixture) takedownRequest(storeID uuid.UUID, refs ...*modsharedpb.ContentRef) *modpb.CreateMeasureRequest {
 	return &modpb.CreateMeasureRequest{
 		RequestId: uuid.New().String(), Subject: &modpb.CreateMeasureRequest_StoreId{StoreId: sid(storeID)}, Statement: "內容違規", Note: "內部紀錄",
 		Measure: &modpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &modpb.ContentTakedownInput{

@@ -1,7 +1,6 @@
 package retention
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,9 +12,9 @@ import (
 
 type Policy[T any] struct {
 	Job      string
-	Buyers   func(T) []int64
+	Buyers   func(T) []uuid.UUID
 	Accounts func(T) []uuid.UUID
-	Stores   func(T) []int64
+	Stores   func(T) []uuid.UUID
 }
 
 func Self[T any](id T) []T { return []T{id} }
@@ -65,8 +64,8 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	var free, held []T
 	for _, row := range rows {
 		if anyOf(row, p.Accounts, func(id uuid.UUID) bool { return heldAccounts[id] }) ||
-			anyOf(row, p.Buyers, func(id int64) bool { return heldAccounts[buyerAccounts[id]] }) ||
-			anyOf(row, p.Stores, func(id int64) bool { return heldStores[id] || heldAccounts[storeAccounts[id]] }) {
+			anyOf(row, p.Buyers, func(id uuid.UUID) bool { return heldAccounts[buyerAccounts[id]] }) ||
+			anyOf(row, p.Stores, func(id uuid.UUID) bool { return heldStores[id] || heldAccounts[storeAccounts[id]] }) {
 			held = append(held, row)
 			continue
 		}
@@ -142,8 +141,8 @@ func unique[I comparable](ids []I, compare func(I, I) int) []I {
 	return slices.Compact(out)
 }
 
-func resolve(ctx context.Context, lookup func(context.Context, []int64) (map[int64]uuid.UUID, error), ids []int64) ([]int64, map[int64]uuid.UUID, error) {
-	ids = unique(ids, cmp.Compare)
+func resolve(ctx context.Context, lookup func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error), ids []uuid.UUID) ([]uuid.UUID, map[uuid.UUID]uuid.UUID, error) {
+	ids = unique(ids, uuid.UUID.Compare)
 	if len(ids) == 0 {
 		return nil, nil, nil
 	}
@@ -153,7 +152,7 @@ func resolve(ctx context.Context, lookup func(context.Context, []int64) (map[int
 	}
 	for _, id := range ids {
 		if _, ok := accounts[id]; !ok {
-			return nil, nil, fmt.Errorf("no account for %d", id)
+			return nil, nil, fmt.Errorf("no account for %s", id)
 		}
 	}
 	return ids, accounts, nil

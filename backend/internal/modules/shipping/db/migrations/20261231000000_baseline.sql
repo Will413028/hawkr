@@ -2,7 +2,7 @@ CREATE SCHEMA shipping;
 
 CREATE TABLE shipping.shipping_profiles (
     profile_id UUID        PRIMARY KEY,
-    store_id   BIGINT      NOT NULL,
+    store_id   UUID      NOT NULL,
     position   INTEGER     NOT NULL,
     name       TEXT        NOT NULL,
     is_default BOOLEAN     NOT NULL,
@@ -43,7 +43,7 @@ CREATE TABLE shipping.shipping_zone_members (
 
 CREATE TABLE shipping.store_shipping_options (
     option_id  UUID        PRIMARY KEY,
-    store_id   BIGINT      NOT NULL,
+    store_id   UUID      NOT NULL,
     position   INTEGER     NOT NULL,
     name       TEXT        NOT NULL,
     version    BIGINT      NOT NULL DEFAULT 1,

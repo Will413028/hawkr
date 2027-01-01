@@ -13,10 +13,10 @@ import (
 )
 
 const authorInactive = `-- name: AuthorInactive :one
-SELECT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = $1::bigint)
+SELECT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = $1::uuid)
 `
 
-func (q *Queries) AuthorInactive(ctx context.Context, buyerID int64) (bool, error) {
+func (q *Queries) AuthorInactive(ctx context.Context, buyerID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, authorInactive, buyerID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -36,8 +36,8 @@ type GetReviewForDiagnosisRow struct {
 	ID             uuid.UUID
 	OrderNo        string
 	OrderItemID    uuid.UUID
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 	ProductID      uuid.UUID
 	Rating         int16
 	Content        *string
@@ -86,7 +86,7 @@ WHERE r.id = $1
 `
 
 type GetReviewStoreRow struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Public  bool
 }
 
@@ -108,8 +108,8 @@ type InsertReviewParams struct {
 	ID          uuid.UUID
 	OrderNo     string
 	OrderItemID uuid.UUID
-	BuyerID     int64
-	StoreID     int64
+	BuyerID     uuid.UUID
+	StoreID     uuid.UUID
 	ProductID   uuid.UUID
 	Rating      int16
 	Content     *string
@@ -188,7 +188,7 @@ LIMIT $5
 `
 
 type ListMyReviewsParams struct {
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	OrderItemID    *uuid.UUID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
@@ -334,7 +334,7 @@ type ReplyToReviewParams struct {
 	Content *string
 	Now     *time.Time
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) ReplyToReview(ctx context.Context, arg ReplyToReviewParams) (ReviewReview, error) {

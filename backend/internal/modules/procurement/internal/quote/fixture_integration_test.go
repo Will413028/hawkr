@@ -43,7 +43,7 @@ type fixture struct {
 	d           *db.DB
 	jobs        *jobs.Client
 	now         time.Time
-	buyer       int64
+	buyer       uuid.UUID
 	request     uuid.UUID
 	revision    uuid.UUID
 	publication uuid.UUID
@@ -65,13 +65,13 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) sibling(buyerID int64) *fixture {
+func (f *fixture) sibling(buyerID uuid.UUID) *fixture {
 	g := &fixture{t: f.t, d: f.d, jobs: f.jobs, now: f.now, bus: f.bus}
 	g.adopt(buyerID)
 	return g
 }
 
-func (f *fixture) adopt(buyerID int64) {
+func (f *fixture) adopt(buyerID uuid.UUID) {
 	ctx := context.Background()
 	f.buyer, f.request, f.revision = buyerID, uuid.NewV7(), uuid.NewV7()
 	q := store.New(f.d.Conn(ctx))
@@ -118,10 +118,11 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	set := uuid.NewV7()
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer, Now: f.now}))
 	var cands []uuid.UUID
-	for s := int64(inviteFirstStore); s <= inviteLastStore; s++ {
+	for n := int64(inviteFirstStore); n <= idfixture.Number(inviteLastStore); n++ {
+		s := idfixture.Store(n)
 		cand := uuid.NewV7()
 		cands = append(cands, cand)
-		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: cand, CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(s - inviteFirstStore), Now: f.now}))
+		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: cand, CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(n - int64(inviteFirstStore)), Now: f.now}))
 	}
 	f.exec(`INSERT INTO procurement.agent_runs (id, buyer_id, request_id, candidate_set_id, run_type, status, client_request_id, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, 'CANDIDATE_SEARCH', 'SUCCEEDED', $5, $6, $6)`, uuid.NewV7(), f.buyer, f.request, set, uuid.NewV7(), f.now)
@@ -139,16 +140,16 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	return pub.ID, pub.SellerFacingHash
 }
 
-const inviteFirstStore, inviteLastStore = 10, 21
+var inviteFirstStore, inviteLastStore = 10, idfixture.Store(21)
 
 type allStores struct{}
 
-func (allStores) StoreIDsBlockingBuyer(context.Context, int64, []int64) (map[int64]struct{}, error) {
-	return map[int64]struct{}{}, nil
+func (allStores) StoreIDsBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	return map[uuid.UUID]struct{}{}, nil
 }
 
-func (allStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{}, error) {
-	out := make(map[int64]struct{}, len(ids))
+func (allStores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	out := make(map[uuid.UUID]struct{}, len(ids))
 	for _, id := range ids {
 		out[id] = struct{}{}
 	}
@@ -164,14 +165,14 @@ type version struct {
 
 type fakeParties struct{ restricted error }
 
-func (fakeParties) RequireActive(context.Context, int64) error { return nil }
+func (fakeParties) RequireActive(context.Context, uuid.UUID) error { return nil }
 
-func (fakeParties) RequireOpen(context.Context, []int64) error { return nil }
+func (fakeParties) RequireOpen(context.Context, []uuid.UUID) error { return nil }
 
-func (fakeParties) LockActive(context.Context, int64) error { return nil }
+func (fakeParties) LockActive(context.Context, uuid.UUID) error { return nil }
 
-func (p fakeParties) RequireUnrestricted(context.Context, int64) error { return p.restricted }
-func (fakeParties) LockOpen(context.Context, []int64) error            { return nil }
+func (p fakeParties) RequireUnrestricted(context.Context, uuid.UUID) error { return p.restricted }
+func (fakeParties) LockOpen(context.Context, []uuid.UUID) error            { return nil }
 
 type fakeOrders struct{ err error }
 
@@ -188,12 +189,12 @@ func (f *fixture) service() quote.Service {
 	return quote.Service{DB: f.d, Now: func() time.Time { return f.now }, Buyers: fakeParties{}, Stores: fakeParties{}, Orders: fakeOrders{}}
 }
 
-func (f *fixture) respond(publication uuid.UUID, storeID int64, versions ...version) uuid.UUID {
+func (f *fixture) respond(publication uuid.UUID, storeID uuid.UUID, versions ...version) uuid.UUID {
 	f.t.Helper()
 	return f.respondAt(start, publication, storeID, versions...)
 }
 
-func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID int64, versions ...version) uuid.UUID {
+func (f *fixture) respondAt(created time.Time, publication uuid.UUID, storeID uuid.UUID, versions ...version) uuid.UUID {
 	f.t.Helper()
 	ctx := context.Background()
 	id := uuid.NewV7()

@@ -1,12 +1,12 @@
 -- name: InsertCollection :one
 INSERT INTO catalog.product_collections (id, kind, name, category_ids, price_min, price_max, currency, hashtags, hashtag_all, store_ids, on_sale, sort, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(name), sqlc.arg(category_ids)::uuid[], sqlc.narg(price_min), sqlc.narg(price_max), sqlc.narg(currency), sqlc.arg(hashtags)::text[], sqlc.arg(hashtag_all), sqlc.arg(store_ids)::bigint[], sqlc.arg(on_sale), sqlc.narg(sort), sqlc.arg(at), sqlc.arg(at))
+VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(name), sqlc.arg(category_ids)::uuid[], sqlc.narg(price_min), sqlc.narg(price_max), sqlc.narg(currency), sqlc.arg(hashtags)::text[], sqlc.arg(hashtag_all), sqlc.arg(store_ids)::uuid[], sqlc.arg(on_sale), sqlc.narg(sort), sqlc.arg(at), sqlc.arg(at))
 RETURNING *;
 
 -- name: UpdateCollection :one
 UPDATE catalog.product_collections
 SET name = sqlc.arg(name), category_ids = sqlc.arg(category_ids)::uuid[], price_min = sqlc.narg(price_min), price_max = sqlc.narg(price_max), currency = sqlc.narg(currency),
-    hashtags = sqlc.arg(hashtags)::text[], hashtag_all = sqlc.arg(hashtag_all), store_ids = sqlc.arg(store_ids)::bigint[], on_sale = sqlc.arg(on_sale),
+    hashtags = sqlc.arg(hashtags)::text[], hashtag_all = sqlc.arg(hashtag_all), store_ids = sqlc.arg(store_ids)::uuid[], on_sale = sqlc.arg(on_sale),
     sort = sqlc.narg(sort), version = version + 1, updated_at = sqlc.arg(at)
 WHERE id = sqlc.arg(id)
 RETURNING *;

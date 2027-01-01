@@ -363,8 +363,8 @@ type SeverityChange struct{ From, To Severity }
 type Measure struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
-	StoreID                     int64
-	BuyerID                     int64
+	StoreID                     uuid.UUID
+	BuyerID                     uuid.UUID
 	Kind                        MeasureKind
 	Basis                       seller.MeasureBasis
 	RiskGround                  *seller.RiskGround
@@ -408,7 +408,8 @@ func LinkedIdentityValues() []seller.LinkedIdentity {
 
 type LinkedAccount struct {
 	AccountID                  uuid.UUID
-	StoreID, StoreCode         int64
+	StoreID                    uuid.UUID
+	StoreCode                  int64
 	Matched                    seller.LinkedIdentity
 	LinkedMeasureID            *uuid.UUID
 	CanCreateLinkedTermination bool
@@ -710,7 +711,7 @@ func ActionUnavailableText(reason MeasureActionUnavailableReason, action Measure
 }
 
 func (m Measure) frozenByRequest() bool {
-	return m.BuyerID == 0 && (m.Appeal() != nil || m.PendingRemediation() != nil)
+	return m.BuyerID == uuid.Nil() && (m.Appeal() != nil || m.PendingRemediation() != nil)
 }
 
 func (m Measure) UpdateStatementUnavailableReasons() []MeasureActionUnavailableReason {
@@ -724,7 +725,7 @@ func (m Measure) UpdateStatementUnavailableReasons() []MeasureActionUnavailableR
 	if m.frozenByRequest() {
 		out = append(out, ActionReasonRequestPendingFrozen)
 	}
-	if m.BuyerID > 0 {
+	if m.BuyerID != uuid.Nil() {
 		out = append(out, ActionReasonBuyerStatementFixed)
 	}
 	return out
@@ -806,7 +807,7 @@ func (m Measure) RevokeUnavailableReasons() []MeasureActionUnavailableReason {
 	if m.Status != MeasureStatusEnforced {
 		out = append(out, ActionReasonRevoked)
 	}
-	if pending := m.Pending(); m.BuyerID == 0 && pending != nil && pending.Kind == RequestKindAppeal {
+	if pending := m.Pending(); m.BuyerID == uuid.Nil() && pending != nil && pending.Kind == RequestKindAppeal {
 		out = append(out, ActionReasonAppealPending)
 	}
 	return out
@@ -821,7 +822,7 @@ func (m Measure) LiftReasonRequired() bool { return LiftReasonRequired(m.Kind, m
 func (m Measure) CanRevoke() bool { return len(m.RevokeUnavailableReasons()) == 0 }
 
 func (m Measure) CanRevokeFindings() bool {
-	if m.Basis != BasisViolation || m.BuyerID > 0 {
+	if m.Basis != BasisViolation || m.BuyerID != uuid.Nil() {
 		return false
 	}
 	for _, f := range m.Findings {
@@ -927,7 +928,7 @@ type CreateMeasureInput struct {
 	Action    string
 	AdminID   uuid.UUID
 	RequestID *uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	Kind      MeasureKind
 	Statement string
 	EndsAt    *time.Time
@@ -981,7 +982,7 @@ type MatchReview struct {
 	MatchEventID     uuid.UUID
 	Version          int64
 	Status           MatchReviewStatus
-	StoreID          int64
+	StoreID          uuid.UUID
 	StoreName        string
 	AccountID        uuid.UUID
 	SourceMeasureID  uuid.UUID
@@ -1024,7 +1025,7 @@ const (
 )
 
 type AssessRepostInput struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	Content        contentkind.ContentRef
 	Identity       string
 	EvidenceRef    *contentkind.EvidenceSnapshotRef
@@ -1080,7 +1081,7 @@ type ResolveMatchReviewResult struct {
 
 type CreateContentMatchMeasureInput struct {
 	MatchEventID         uuid.UUID
-	StoreID              int64
+	StoreID              uuid.UUID
 	Statement            string
 	DerivedFromMeasureID uuid.UUID
 	Takedown             ContentTakedown
@@ -1238,9 +1239,9 @@ const (
 func SubjectKindValues() []SubjectKind { return []SubjectKind{SubjectStore, SubjectBuyer} }
 
 type AdminMeasureListInput struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	AccountID    uuid.UUID
-	BuyerID      int64
+	BuyerID      uuid.UUID
 	SubjectKind  *SubjectKind
 	State        *MeasureState
 	Basis        *seller.MeasureBasis
@@ -1270,7 +1271,7 @@ type MeasureCreated struct {
 	EventID              uuid.UUID
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
-	StoreID              int64
+	StoreID              uuid.UUID
 	AccountID            uuid.UUID
 	Kind                 MeasureKind
 	Basis                seller.MeasureBasis
@@ -1289,7 +1290,7 @@ type MeasureRevised struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 	Revision   int32
 	EndsAt     *time.Time
@@ -1307,7 +1308,7 @@ type TerminationTookEffect struct {
 	OccurredAt     time.Time
 	EventID        uuid.UUID
 	MeasureID      uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	AccountID      uuid.UUID
 	AppealDeadline *time.Time
 }
@@ -1316,7 +1317,7 @@ type MeasureEnded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 
 	RequestID  uuid.UUID
@@ -1327,7 +1328,7 @@ type MeasureRevoked struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
 	MeasureID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 	Reason     RevokeReason
 
@@ -1344,7 +1345,7 @@ type MeasureRequestSubmitted struct {
 	MeasureID  uuid.UUID
 	RequestID  uuid.UUID
 	Kind       RequestKind
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 }
 
@@ -1354,7 +1355,7 @@ type MeasureRequestDecided struct {
 	MeasureID  uuid.UUID
 	RequestID  uuid.UUID
 	Kind       RequestKind
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 	Outcome    RequestState
 	Suspension SuspensionAfter
@@ -1367,7 +1368,7 @@ type MeasureRequestClosed struct {
 	RequestID  uuid.UUID
 	Kind       RequestKind
 	Cause      RequestCloseCause
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 }
 

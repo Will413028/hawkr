@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -16,8 +17,8 @@ import (
 
 func TestPreviewRejectsAStoreThatBlocksTheBuyerOrIsNotOpen(t *testing.T) {
 	for name, set := range map[string]func(*fixture){
-		"封鎖這位買家": func(f *fixture) { f.stores.set(map[int64]bool{10: true}, nil, nil) },
-		"不是營業中":  func(f *fixture) { f.stores.set(nil, map[int64]bool{10: true}, nil) },
+		"封鎖這位買家": func(f *fixture) { f.stores.set(map[uuid.UUID]bool{idfixture.Store(10): true}, nil, nil) },
+		"不是營業中":  func(f *fixture) { f.stores.set(nil, map[uuid.UUID]bool{idfixture.Store(10): true}, nil) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -36,7 +37,7 @@ func TestPreviewRejectsWhenOnlyOneSelectedStoreIsBlocked(t *testing.T) {
 	f := newFixture(t)
 	set, c := f.searched(idfixture.Store(10), idfixture.Store(20), idfixture.Store(30))
 	in := f.directIn(set, c[0], c[1], c[2])
-	f.stores.set(map[int64]bool{20: true}, nil, nil)
+	f.stores.set(map[uuid.UUID]bool{idfixture.Store(20): true}, nil, nil)
 	_, err := f.service().PreviewPublication(context.Background(), in)
 	wantConflict(t, err, rfq.TargetCandidateSet)
 }
@@ -44,14 +45,14 @@ func TestPreviewRejectsWhenOnlyOneSelectedStoreIsBlocked(t *testing.T) {
 func TestPreviewIgnoresABlockingStoreThatWasNotSelected(t *testing.T) {
 	f := newFixture(t)
 	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
-	f.stores.set(map[int64]bool{20: true}, nil, nil)
+	f.stores.set(map[uuid.UUID]bool{idfixture.Store(20): true}, nil, nil)
 	f.approved(f.directIn(set, c[0]))
 }
 
 func TestExecuteRejectsAStoreThatBlocksTheBuyerOrClosedSinceThePreview(t *testing.T) {
 	for name, set := range map[string]func(*fixture){
-		"封鎖這位買家": func(f *fixture) { f.stores.set(map[int64]bool{10: true}, nil, nil) },
-		"不是營業中":  func(f *fixture) { f.stores.set(nil, map[int64]bool{10: true}, nil) },
+		"封鎖這位買家": func(f *fixture) { f.stores.set(map[uuid.UUID]bool{idfixture.Store(10): true}, nil, nil) },
+		"不是營業中":  func(f *fixture) { f.stores.set(nil, map[uuid.UUID]bool{idfixture.Store(10): true}, nil) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -96,7 +97,7 @@ func TestStoreConflictMessageDoesNotRevealWhichStore(t *testing.T) {
 	f := newFixture(t)
 	set, c := f.searched(idfixture.Store(10), idfixture.Store(20))
 	p := f.approved(f.directIn(set, c[0], c[1]))
-	f.stores.set(map[int64]bool{20: true}, map[int64]bool{10: true}, nil)
+	f.stores.set(map[uuid.UUID]bool{idfixture.Store(20): true}, map[uuid.UUID]bool{idfixture.Store(10): true}, nil)
 
 	_, previewErr := f.service().PreviewPublication(context.Background(), f.directIn(set, c[0], c[1]))
 	_, executeErr := f.execute(f.executeIn(p))

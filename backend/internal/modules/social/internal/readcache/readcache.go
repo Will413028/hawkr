@@ -11,7 +11,7 @@ import (
 )
 
 type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 const maxPostsPerJob = 200
@@ -21,7 +21,7 @@ type Cache struct {
 	Stores Stores
 }
 
-func (c Cache) BustPost(ctx context.Context, postID uuid.UUID, storeID int64) error {
+func (c Cache) BustPost(ctx context.Context, postID uuid.UUID, storeID uuid.UUID) error {
 	tags := []string{revalidate.PostTag(postID)}
 	store, err := c.Stores.Store(ctx, storeID)
 	switch {
@@ -34,7 +34,7 @@ func (c Cache) BustPost(ctx context.Context, postID uuid.UUID, storeID int64) er
 	return c.Jobs.Enqueue(ctx, revalidate.Args{Tags: tags}, nil)
 }
 
-func (c Cache) BustStore(ctx context.Context, storeID int64) error {
+func (c Cache) BustStore(ctx context.Context, storeID uuid.UUID) error {
 	store, err := c.Stores.Store(ctx, storeID)
 	switch {
 	case err == nil:

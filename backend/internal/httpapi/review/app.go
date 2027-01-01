@@ -100,7 +100,7 @@ func (h *App) ReplyReview(ctx context.Context, req *connect.Request[pb.ReplyRevi
 	if err != nil {
 		return nil, h.failure(err)
 	}
-	saved, err := h.toWrittenReview(ctx, r, 0)
+	saved, err := h.toWrittenReview(ctx, r, uuid.Nil())
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +146,7 @@ func (h *App) ListMyReviews(ctx context.Context, req *connect.Request[pb.ListMyR
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(reviewv1alpha1connect.ReviewAppServiceListMyReviewsProcedure, rpc.FormatID(buyerID), itemScope)
+	scope := rpc.FilterScope(reviewv1alpha1connect.ReviewAppServiceListMyReviewsProcedure, buyerID.String(), itemScope)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (h *App) ListOwnStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	scope := filterScope(reviewv1alpha1connect.ReviewAppServiceListOwnStoreReviewsProcedure, rpc.FormatID(st.StoreID), f)
+	scope := filterScope(reviewv1alpha1connect.ReviewAppServiceListOwnStoreReviewsProcedure, st.StoreID.String(), f)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -179,7 +179,7 @@ func (h *App) ListOwnStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, h.failure(err)
 	}
-	return respond(ctx, h.presenter, page, scope, true, 0, func(r []*pb.Review, token string) *pb.ListOwnStoreReviewsResponse {
+	return respond(ctx, h.presenter, page, scope, true, uuid.Nil(), func(r []*pb.Review, token string) *pb.ListOwnStoreReviewsResponse {
 		return &pb.ListOwnStoreReviewsResponse{Reviews: r, NextPageToken: token}
 	})
 }

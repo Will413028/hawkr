@@ -28,7 +28,7 @@ type NotificationDelivery struct {
 	IntentID      uuid.UUID
 	AccountID     uuid.UUID
 	Audience      string
-	StoreID       *int64
+	StoreID       *uuid.UUID
 	Channel       string
 	Status        string
 	Locale        *string
@@ -57,7 +57,7 @@ type NotificationInboxItem struct {
 	ID              uuid.UUID
 	AccountID       uuid.UUID
 	Audience        string
-	StoreID         *int64
+	StoreID         *uuid.UUID
 	Type            string
 	Params          []byte
 	AggregationKey  *string
@@ -82,7 +82,7 @@ type NotificationIntent struct {
 	OccurredAt     time.Time
 	CreatedAt      time.Time
 	KeptAccountID  *uuid.UUID
-	KeptStoreID    *int64
+	KeptStoreID    *uuid.UUID
 }
 
 type NotificationPreferenceOverride struct {
@@ -98,16 +98,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  uuid.UUID
 	FirstHitAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubReviewItem struct {
@@ -123,14 +123,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool

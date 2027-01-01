@@ -21,7 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) draft(t *testing.T, storeID int64) social.Post {
+func (f *fixture) draft(t *testing.T, storeID uuid.UUID) social.Post {
 	t.Helper()
 	p, err := f.module.CreatePost(context.Background(), f.store(t, storeID), social.CreatePostInput{
 		Body: "排程的貼文", ImageToken: fmt.Sprintf("tok-%d", f.next()),
@@ -36,7 +36,7 @@ func (f *fixture) delegated(ref string) social.ScheduledBy {
 	return social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: ref}
 }
 
-func scheduler(storeID int64, by social.ScheduledBy) *delegatedactor.Actor {
+func scheduler(storeID uuid.UUID, by social.ScheduledBy) *delegatedactor.Actor {
 	if by.Kind != social.ScheduleByDelegation {
 		return nil
 	}
@@ -76,12 +76,12 @@ func (f *fixture) runAttempt(ctx context.Context, id uuid.UUID, final bool) erro
 	return errors.Join(err, f.module.ExhaustSchedule(ctx, id, err))
 }
 
-func (f *fixture) current(t *testing.T, storeID int64, p social.Post) social.Post {
+func (f *fixture) current(t *testing.T, storeID uuid.UUID, p social.Post) social.Post {
 	t.Helper()
 	return mustV[social.Post](t)(f.module.OwnPost(context.Background(), storeID, p.ID))
 }
 
-func (f *fixture) schedule(t *testing.T, storeID int64, p social.Post, lead time.Duration, by social.ScheduledBy) social.Schedule {
+func (f *fixture) schedule(t *testing.T, storeID uuid.UUID, p social.Post, lead time.Duration, by social.ScheduledBy) social.Schedule {
 	t.Helper()
 	s, err := f.module.SchedulePost(context.Background(), f.store(t, storeID), social.SchedulePostInput{
 		PostID: p.ID, Version: f.current(t, storeID, p).Version, PublishAt: f.clock().Add(lead), By: by,
@@ -90,7 +90,7 @@ func (f *fixture) schedule(t *testing.T, storeID int64, p social.Post, lead time
 	return s.Schedule
 }
 
-func (f *fixture) cancelSchedule(t *testing.T, storeID int64, p social.Post) error {
+func (f *fixture) cancelSchedule(t *testing.T, storeID uuid.UUID, p social.Post) error {
 	t.Helper()
 	_, err := f.module.CancelPostSchedule(context.Background(), f.store(t, storeID), p.ID, f.current(t, storeID, p).Version, nil)
 	return err
@@ -269,7 +269,7 @@ func TestScheduleStateAndVersionRules(t *testing.T) {
 	}
 }
 
-func (f *fixture) pendingPosts(t *testing.T, storeID int64) []social.Post {
+func (f *fixture) pendingPosts(t *testing.T, storeID uuid.UUID) []social.Post {
 	t.Helper()
 	return mustV[social.CreatedPostPage](t)(f.module.ListMyPosts(context.Background(), f.store(t, storeID), "", ptr(true), nil, 50)).Posts
 }
@@ -555,7 +555,7 @@ func TestCancelScheduledByAndDelegatedSchedulesOfStore(t *testing.T) {
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	otherStore, _ := f.exposableStore(t)
-	mk := func(sid int64, by social.ScheduledBy) social.Schedule {
+	mk := func(sid uuid.UUID, by social.ScheduledBy) social.Schedule {
 		return f.schedule(t, sid, f.draft(t, sid), time.Hour, by)
 	}
 	s1, s2, s3 := mk(storeID, f.delegated("sess-1")), mk(storeID, f.delegated("sess-2")), mk(storeID, f.delegated("sess-3"))
@@ -967,26 +967,26 @@ func TestSubscriberFailureAfterPublishRollsBackInsteadOfCancelingAsNotPublishabl
 func TestEverySystemCancelBumpsThePostVersion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	cases := map[string]func(t *testing.T, f *fixture, storeID int64, p social.Post, s social.Schedule){
-		"CancelScheduledBy": func(t *testing.T, f *fixture, _ int64, _ social.Post, _ social.Schedule) {
+	cases := map[string]func(t *testing.T, f *fixture, storeID uuid.UUID, p social.Post, s social.Schedule){
+		"CancelScheduledBy": func(t *testing.T, f *fixture, _ uuid.UUID, _ social.Post, _ social.Schedule) {
 			mustV[[]uuid.UUID](t)(f.module.CancelScheduledBy(ctx, social.ScheduleByDelegation, []string{"sess"}, social.CancelAuthorityLost))
 		},
-		"CancelDelegatedSchedulesOfStore": func(t *testing.T, f *fixture, storeID int64, _ social.Post, _ social.Schedule) {
+		"CancelDelegatedSchedulesOfStore": func(t *testing.T, f *fixture, storeID uuid.UUID, _ social.Post, _ social.Schedule) {
 			mustV[[]uuid.UUID](t)(f.module.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost))
 		},
-		"takedown": func(t *testing.T, f *fixture, storeID int64, p social.Post, _ social.Schedule) {
+		"takedown": func(t *testing.T, f *fixture, storeID uuid.UUID, p social.Post, _ social.Schedule) {
 			f.takedowns(t).create(t, storeID, ref(contentkind.Post, p.ID))
 		},
-		"NOT_PUBLISHABLE": func(t *testing.T, f *fixture, _ int64, p social.Post, s social.Schedule) {
+		"NOT_PUBLISHABLE": func(t *testing.T, f *fixture, _ uuid.UUID, p social.Post, s social.Schedule) {
 			f.exec(t, "UPDATE social.posts SET body = '' WHERE id = $1", p.ID)
 			f.advance(time.Hour)
 			must(t, f.runDue(ctx, s.ID))
 		},
-		"EXPIRED": func(t *testing.T, f *fixture, _ int64, _ social.Post, s social.Schedule) {
+		"EXPIRED": func(t *testing.T, f *fixture, _ uuid.UUID, _ social.Post, s social.Schedule) {
 			f.advance(time.Hour + social.ScheduleExpiry + time.Minute)
 			must(t, f.runDue(ctx, s.ID))
 		},
-		"AUTHORITY_LOST at run time": func(t *testing.T, f *fixture, _ int64, _ social.Post, s social.Schedule) {
+		"AUTHORITY_LOST at run time": func(t *testing.T, f *fixture, _ uuid.UUID, _ social.Post, s social.Schedule) {
 			f.deleg.set(errScheduleDenied)
 			f.advance(time.Hour)
 			must(t, f.runDue(ctx, s.ID))

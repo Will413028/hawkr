@@ -8,11 +8,17 @@ import (
 const (
 	accountKind = 0x0a
 	adminKind   = 0x00
+	storeKind   = 0x0c
+	buyerKind   = 0x0b
 )
 
 func Account(n int64) uuid.UUID { return numbered(accountKind, n) }
 
 func Admin(n int64) uuid.UUID { return numbered(adminKind, n) }
+
+func Store(n int64) uuid.UUID { return numbered(storeKind, n) }
+
+func Buyer(n int64) uuid.UUID { return numbered(buyerKind, n) }
 
 func numbered(kind byte, n int64) uuid.UUID {
 	if n == 0 {
@@ -25,10 +31,6 @@ func numbered(kind byte, n int64) uuid.UUID {
 	binary.BigEndian.PutUint32(id[12:], uint32(n&0xffffffff))
 	return id
 }
-
-func Store(n int64) int64 { return n }
-
-func Buyer(n int64) int64 { return n }
 
 func Number(id uuid.UUID) int64 { return int64(binary.BigEndian.Uint32(id[12:])) }
 

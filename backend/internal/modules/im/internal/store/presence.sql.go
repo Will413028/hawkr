@@ -18,7 +18,7 @@ WHERE kind = $1 AND party_id = $2 AND expires_at > now()
 
 type CountLivePartyStreamsParams struct {
 	Kind    string
-	PartyID int64
+	PartyID uuid.UUID
 }
 
 func (q *Queries) CountLivePartyStreams(ctx context.Context, arg CountLivePartyStreamsParams) (int64, error) {
@@ -42,7 +42,7 @@ INSERT INTO im.presence_streams (stream_id, kind, party_id, expires_at)
 SELECT a.stream_id, k.kind, p.party_id, now() + $1::bigint * interval '1 millisecond'
 FROM unnest($2::uuid[]) WITH ORDINALITY AS a(stream_id, n)
 JOIN unnest($3::text[]) WITH ORDINALITY AS k(kind, n) ON k.n = a.n
-JOIN unnest($4::bigint[]) WITH ORDINALITY AS p(party_id, n) ON p.n = a.n
+JOIN unnest($4::uuid[]) WITH ORDINALITY AS p(party_id, n) ON p.n = a.n
 ON CONFLICT (stream_id) DO UPDATE SET expires_at = EXCLUDED.expires_at
 `
 
@@ -50,7 +50,7 @@ type ExtendPresenceStreamsParams struct {
 	TtlMs    int64
 	Ids      []uuid.UUID
 	Kinds    []string
-	PartyIds []int64
+	PartyIds []uuid.UUID
 }
 
 func (q *Queries) ExtendPresenceStreams(ctx context.Context, arg ExtendPresenceStreamsParams) (int64, error) {
@@ -74,7 +74,7 @@ VALUES ($1, $2, $3, now() + $4::bigint * interval '1 millisecond')
 type InsertPresenceStreamParams struct {
 	StreamID uuid.UUID
 	Kind     string
-	PartyID  int64
+	PartyID  uuid.UUID
 	TtlMs    int64
 }
 
@@ -89,12 +89,12 @@ func (q *Queries) InsertPresenceStream(ctx context.Context, arg InsertPresenceSt
 }
 
 const lockPartyStreams = `-- name: LockPartyStreams :exec
-SELECT pg_advisory_xact_lock(hashtextextended('im.streams:' || $1::text || ':' || $2::bigint::text, 0))
+SELECT pg_advisory_xact_lock(hashtextextended('im.streams:' || $1::text || ':' || $2::uuid::text, 0))
 `
 
 type LockPartyStreamsParams struct {
 	Kind    string
-	PartyID int64
+	PartyID uuid.UUID
 }
 
 func (q *Queries) LockPartyStreams(ctx context.Context, arg LockPartyStreamsParams) error {
@@ -124,20 +124,20 @@ SELECT c.id, c.buyer_id, c.store_id,
                  AND ps.expires_at > now())::boolean AS peer_online
 FROM im.conversations AS c
 WHERE c.id = ANY($2::uuid[])
-  AND (($1::text = 'BUYER' AND c.buyer_id = $3::bigint)
-    OR ($1::text = 'STORE' AND c.store_id = $3::bigint))
+  AND (($1::text = 'BUYER' AND c.buyer_id = $3::uuid)
+    OR ($1::text = 'STORE' AND c.store_id = $3::uuid))
 `
 
 type PresenceForPartyParams struct {
 	Kind    string
 	Ids     []uuid.UUID
-	PartyID int64
+	PartyID uuid.UUID
 }
 
 type PresenceForPartyRow struct {
 	ID               uuid.UUID
-	BuyerID          int64
-	StoreID          int64
+	BuyerID          uuid.UUID
+	StoreID          uuid.UUID
 	PeerInactive     bool
 	BuyerBlocksStore bool
 	PeerOnline       bool

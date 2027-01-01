@@ -139,7 +139,7 @@ func (w *world) illustrated(t *testing.T, buyer actor) *stage {
 	return s
 }
 
-func (w *world) procurementOf(buyerID int64) func(t *testing.T) string {
+func (w *world) procurementOf(buyerID uuid.UUID) func(t *testing.T) string {
 	requests := "(SELECT id FROM procurement.requests WHERE buyer_id = $1)"
 	selections := []selection{
 		from("procurement.requests WHERE buyer_id = $1", buyerID),

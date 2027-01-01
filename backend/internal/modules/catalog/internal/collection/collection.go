@@ -278,7 +278,7 @@ func (s *Service) checkRule(ctx context.Context, in model.CollectionInput) (mode
 		return in, model.Invalid("StoreIDs", model.ReasonDuplicate)
 	}
 	for _, id := range f.StoreIDs {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return in, model.Invalid("StoreIDs", model.ReasonInvalid)
 		}
 	}

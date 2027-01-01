@@ -136,7 +136,7 @@ func TestCreateAccountSendsOnlyMetadataThenTheUpdateForBothDashboards(t *testing
 		if r.Method != "POST" || r.URI != "/v2/core/accounts" || r.Idempotency != "42" || r.Authorization != "Bearer sk_test_x" || !strings.HasPrefix(r.ContentType, "application/json") {
 			t.Errorf("%s：建立請求 %+v", dash, r)
 		}
-		if !jsonEqual(decode(t, r.Body), decode(t, `{"metadata": {"store_id": "7", "hawkr_namespace": "env-a"}}`)) {
+		if !jsonEqual(decode(t, r.Body), decode(t, `{"metadata": {"store_id":"00000000-0000-7000-800c-000000000007", "hawkr_namespace": "env-a"}}`)) {
 			t.Errorf("%s：建立本文 %s", dash, r.Body)
 		}
 		u := reqs[1]
@@ -171,7 +171,7 @@ func TestARetryAfterALostCreateResponseWithAnotherEmailReusesTheAccountAndNeverH
 	s.resp = func(n int) (int, string, http.Header) {
 		r := s.requests()[n-1]
 		if r.Method == "POST" && r.URI == "/v2/core/accounts" {
-			if r.Body != `{"metadata":{"hawkr_namespace":"env-a","store_id":"7"}}` {
+			if r.Body != `{"metadata":{"hawkr_namespace":"env-a","store_id":"00000000-0000-7000-800c-000000000007"}}` {
 				return 409, `{"error":{"code":"idempotency_error","message":"different params"}}`, nil
 			}
 			if n == 1 {
@@ -233,7 +233,7 @@ func TestCreateAccountShellSendsOnlyTheStoreIDAndNamespaceMetadata(t *testing.T)
 		t.Fatalf("id=%q err=%v", id, err)
 	}
 	reqs := s.requests()
-	if len(reqs) != 1 || reqs[0].Idempotency != "k" || !jsonEqual(decode(t, reqs[0].Body), decode(t, `{"metadata":{"store_id":"9","hawkr_namespace":"env-a"}}`)) {
+	if len(reqs) != 1 || reqs[0].Idempotency != "k" || !jsonEqual(decode(t, reqs[0].Body), decode(t, `{"metadata":{"store_id":"00000000-0000-7000-800c-000000000009","hawkr_namespace":"env-a"}}`)) {
 		t.Fatalf("請求 %+v", reqs)
 	}
 }

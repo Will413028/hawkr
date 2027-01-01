@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -160,7 +161,7 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	f.seller = purger
 	h := f.startHeldPurge(t, linked)
 	t.Cleanup(func() { resume.Do(func() { close(proceed) }) })
-	lockable := func(storeID int64) int64 {
+	lockable := func(storeID uuid.UUID) int64 {
 		return f.countRows(t, "SELECT count(*) FROM (SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE SKIP LOCKED) s", storeID)
 	}
 	if a, b := lockable(sA.StoreID), lockable(sB.StoreID); a != 1 || b != 0 {

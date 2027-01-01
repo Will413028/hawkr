@@ -19,11 +19,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const (
-	callerBuyer = 7
-	callerStore = 11
-	otherBuyer  = 99
-	otherStore  = 12
+var (
+	callerBuyer = idfixture.Buyer(7)
+	callerStore = idfixture.Store(11)
+	otherBuyer  = idfixture.Buyer(99)
+	otherStore  = idfixture.Store(12)
 )
 
 func chatReport(messageID uuid.UUID) *pb.SubmitReportRequest {
@@ -50,7 +50,7 @@ func TestChatReportFromTheBuyerSideUsesTheBuyerIdentity(t *testing.T) {
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.in) != 1 || r.in[0].ReporterBuyerID != callerBuyer || r.in[0].ReporterStoreID != idfixture.Store(0) {
+	if len(r.in) != 1 || r.in[0].ReporterBuyerID != callerBuyer || r.in[0].ReporterStoreID != uuid.Nil() {
 		t.Fatalf("買家方的檢舉人：%+v", r.in)
 	}
 }
@@ -61,7 +61,7 @@ func TestChatReportFromTheStoreSideUsesTheCurrentStoreNotTheBuyer(t *testing.T) 
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.in) != 1 || r.in[0].ReporterStoreID != callerStore || r.in[0].ReporterBuyerID != idfixture.Buyer(0) {
+	if len(r.in) != 1 || r.in[0].ReporterStoreID != callerStore || r.in[0].ReporterBuyerID != uuid.Nil() {
 		t.Fatalf("店家方的檢舉人：%+v", r.in)
 	}
 	if r.in[0].Target != (moderation.Target{Kind: moderation.TargetChatMessage, ContentID: id}) {
@@ -139,8 +139,8 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.gotStore != callerStore || r.gotSize != 5 || r.gotBuyer != idfixture.Buyer(0) {
-		t.Fatalf("要以呼叫者此刻的店讀：store=%d size=%d buyer=%d", r.gotStore, r.gotSize, r.gotBuyer)
+	if r.gotStore != callerStore || r.gotSize != 5 || r.gotBuyer != uuid.Nil() {
+		t.Fatalf("要以呼叫者此刻的店讀：store=%s size=%d buyer=%s", r.gotStore, r.gotSize, r.gotBuyer)
 	}
 	got := resp.Msg.GetReports()
 	if len(got) != 1 || got[0].GetId() != id1.String() || got[0].GetTarget().GetKind() != commonpb.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE ||
@@ -166,7 +166,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 func TestListMyStoreReportsWithoutAStoreIsNotFound(t *testing.T) {
 	r := &fakeReports{}
 	e := newEnvIdentities(t, r, &fakeStores{}, identities{})
-	if _, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{})); connect.CodeOf(err) != connect.CodeNotFound || r.gotStore != idfixture.Store(0) {
-		t.Fatalf("沒有店：%v store=%d", err, r.gotStore)
+	if _, err := e.client.ListMyStoreReports(context.Background(), signedIn(&pb.ListMyStoreReportsRequest{})); connect.CodeOf(err) != connect.CodeNotFound || r.gotStore != uuid.Nil() {
+		t.Fatalf("沒有店：%v store=%s", err, r.gotStore)
 	}
 }

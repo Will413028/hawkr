@@ -83,14 +83,14 @@ func TestCreateMeasureRejectsBadRequestsBeforeTheModule(t *testing.T) {
 	h := newTestAdmin(t, m)
 	risk := &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: modsharedpb.RiskGround_RISK_GROUND_FRAUD}}}}
 	for name, req := range map[string]*adminpb.CreateMeasureRequest{
-		"request_id 不是 UUID": {RequestId: "x", Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: risk},
-		"request_id 不是 v4":   {RequestId: uuid.NewV7().String(), Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: risk},
-		"沒有指定措施種類":           {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}},
-		"停權沒有依據":             {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{}}},
-		"store_id":           {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "0"}, Measure: risk},
-		"引用的認定不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{
+		"request_id 不是 UUID": {RequestId: "x", Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: risk},
+		"request_id 不是 v4":   {RequestId: uuid.NewV7().String(), Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: risk},
+		"沒有指定措施種類":           {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}},
+		"停權沒有依據":             {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{}}},
+		"store_id":           {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: uuid.Nil().String()}, Measure: risk},
+		"引用的認定不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{
 			Violation: &adminpb.ViolationBasis{CitedFindingIds: []string{"x"}}}}},
-		"下架的內容 ID 不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
+		"下架的內容 ID 不是 UUID": {Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: takedownInputs(&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: "x"})}}},
 	} {
 		_, err := h.CreateMeasure(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
@@ -210,11 +210,11 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if in := m.measureList; in.State != nil || in.Basis != nil || in.RequestState != nil || in.RequestKind != nil || in.ReviewDue || in.StoreID != idfixture.Store(0) || in.AccountID != idfixture.Account(0) {
+	if in := m.measureList; in.State != nil || in.Basis != nil || in.RequestState != nil || in.RequestKind != nil || in.ReviewDue || in.StoreID != uuid.Nil() || in.AccountID != idfixture.Account(0) {
 		t.Fatalf("UNSPECIFIED 不是篩選值：%+v", in)
 	}
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{
-		StoreId: "12", AccountId: idfixture.Account(3).String(), State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE, Basis: modsharedpb.MeasureBasis_MEASURE_BASIS_RISK,
+		StoreId: idfixture.Store(12).String(), AccountId: idfixture.Account(3).String(), State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE, Basis: modsharedpb.MeasureBasis_MEASURE_BASIS_RISK,
 		RequestState: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING, RequestKind: modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_REMEDIATION, ReviewDue: true,
 	})); err != nil {
 		t.Fatal(err)
@@ -272,7 +272,7 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	source := uuid.NewV7()
 	cited := uuid.NewV7()
 	_, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "n",
 		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
 			Ground: modsharedpb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT, SourceMeasureId: source.String(),
 		}},
@@ -285,7 +285,7 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 		t.Fatalf("create=%+v", c)
 	}
 	_, err = h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "n",
 		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
 			Ground:    modsharedpb.TerminationGround_TERMINATION_GROUND_MATERIAL_BREACH,
 			Violation: &adminpb.ViolationBasis{CitedFindingIds: []string{cited.String()}},
@@ -299,7 +299,7 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 		t.Fatalf("create=%+v", c)
 	}
 	_, err = h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "n",
 		Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
 			Ground: modsharedpb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT, SourceMeasureId: "not-a-uuid",
 		}},
@@ -329,7 +329,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 	} {
 		m := &governanceModule{measure: riskMeasureFixture()}
 		h := newTestAdmin(t, m)
-		tc.input.Subject = &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}
+		tc.input.Subject = &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}
 		tc.input.Statement, tc.input.Note = "s", "n"
 		if _, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(tc.input)); err != nil {
 			t.Fatalf("%s：%v", name, err)
@@ -354,11 +354,11 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 		}
 		return reportErrFields(t, err)
 	}
-	warning := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: violation}}}
-	suspension := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: risk}}}
-	violationSuspension := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
+	warning := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: violation}}}
+	suspension := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: risk}}}
+	violationSuspension := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
 		Basis: &adminpb.SuspensionInput_Violation{Violation: violation}}}}
-	termination := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{Ground: modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE}}}
+	termination := &adminpb.CreateMeasureRequest{Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{Ground: modsharedpb.TerminationGround_TERMINATION_GROUND_NOTICE}}}
 	for name, tc := range map[string]struct {
 		req   *adminpb.CreateMeasureRequest
 		field string
@@ -390,7 +390,7 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	post, forum := uuid.NewV7(), uuid.NewV7()
 	h := newTestAdmin(t, m)
 	got, err := h.CreateMeasure(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: takedownInputs(
 				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: post.String()},
@@ -431,7 +431,7 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing.T) {
 	own, bad := uuid.NewV7(), uuid.NewV7()
 	req := &adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: takedownInputs(
 				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_POST, Id: own.String()},
@@ -455,7 +455,7 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.T) {
 	first, bad := uuid.NewV7(), uuid.NewV7()
 	req := &adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: takedownInputs(
 				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: first.String()},
@@ -479,7 +479,7 @@ func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.
 func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *testing.T) {
 	first, bad := uuid.NewV7(), uuid.NewV7()
 	req := &adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_ContentTakedown{ContentTakedown: &adminpb.ContentTakedownInput{
 			Contents: takedownInputs(
 				&modsharedpb.ContentRef{Kind: commonpb.SubjectKind_SUBJECT_KIND_PRODUCT, Id: first.String()},
@@ -577,9 +577,9 @@ func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 		owner social.ContentOwner
 		ok    bool
 	}{
-		"有內容":    {social.ContentOwner{Exists: true, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: 12}}, true},
-		"不存在":    {social.ContentOwner{Exists: false, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: 12}}, false},
-		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: idfixture.Store(99), Author: social.Actor{Kind: social.ActorStore, ID: 99}}, false},
+		"有內容":    {social.ContentOwner{Exists: true, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(12)}}, true},
+		"不存在":    {social.ContentOwner{Exists: false, StoreID: idfixture.Store(12), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(12)}}, false},
+		"別家店的內容": {social.ContentOwner{Exists: true, StoreID: idfixture.Store(99), Author: social.Actor{Kind: social.ActorStore, ID: idfixture.Store(99)}}, false},
 	} {
 		h := &Admin{contents: fixedOwner{tc.owner}}
 		got, err := h.takedownContents(context.Background(), idfixture.Store(12), ref)
@@ -671,7 +671,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	ends := governanceNow.Add(48 * time.Hour)
 	reqID := uuid.New()
 	_, err = h.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
-		RequestId: reqID.String(), Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
+		RequestId: reqID.String(), Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
 			EndTime: timestamppb.New(ends),
 			Basis: &adminpb.SuspensionInput_Violation{Violation: &adminpb.ViolationBasis{
@@ -689,7 +689,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	}
 	review := governanceNow.Add(5 * 24 * time.Hour)
 	_, err = h.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
-		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "d",
+		Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "d",
 		Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
 			ReviewBy: timestamppb.New(review),
 			Basis:    &adminpb.SuspensionInput_Risk{Risk: &adminpb.RiskBasis{Ground: modsharedpb.RiskGround_RISK_GROUND_SECURITY}},
@@ -733,7 +733,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 func TestListViolationsForwardsItsFilters(t *testing.T) {
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
-	if _, err := h.ListViolations(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: "12", AccountId: idfixture.Account(3).String()})); err != nil ||
+	if _, err := h.ListViolations(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: idfixture.Store(12).String(), AccountId: idfixture.Account(3).String()})); err != nil ||
 		m.violList.StoreID != idfixture.Store(12) || m.violList.AccountID != idfixture.Account(3) || m.violList.Status != nil {
 		t.Fatalf("violations in=%+v err=%v", m.violList, err)
 	}

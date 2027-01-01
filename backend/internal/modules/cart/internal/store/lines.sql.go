@@ -16,7 +16,7 @@ const countLines = `-- name: CountLines :one
 SELECT count(*)::integer FROM cart.cart_lines WHERE buyer_id = $1
 `
 
-func (q *Queries) CountLines(ctx context.Context, buyerID int64) (int32, error) {
+func (q *Queries) CountLines(ctx context.Context, buyerID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countLines, buyerID)
 	var column_1 int32
 	err := row.Scan(&column_1)
@@ -31,7 +31,7 @@ WHERE c.buyer_id = $1 AND c.sku_id = p.sku_id AND c.quantity > p.quantity
 `
 
 type DecrementPurchasedLinesParams struct {
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	SkuIds     []uuid.UUID
 	Quantities []int32
 }
@@ -45,10 +45,10 @@ func (q *Queries) DecrementPurchasedLines(ctx context.Context, arg DecrementPurc
 }
 
 const deleteCarts = `-- name: DeleteCarts :execrows
-DELETE FROM cart.carts WHERE buyer_id = ANY($1::bigint[])
+DELETE FROM cart.carts WHERE buyer_id = ANY($1::uuid[])
 `
 
-func (q *Queries) DeleteCarts(ctx context.Context, buyerIds []int64) (int64, error) {
+func (q *Queries) DeleteCarts(ctx context.Context, buyerIds []uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteCarts, buyerIds)
 	if err != nil {
 		return 0, err
@@ -61,7 +61,7 @@ DELETE FROM cart.cart_lines WHERE buyer_id = $1 AND sku_id = ANY($2::uuid[])
 `
 
 type DeleteLinesParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	SkuIds  []uuid.UUID
 }
 
@@ -82,7 +82,7 @@ WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id AND c.quantity <= p.quantity
 type DeletePurchasedLinesParams struct {
 	SkuIds     []uuid.UUID
 	Quantities []int32
-	BuyerID    int64
+	BuyerID    uuid.UUID
 }
 
 func (q *Queries) DeletePurchasedLines(ctx context.Context, arg DeletePurchasedLinesParams) (int64, error) {
@@ -98,7 +98,7 @@ SELECT quantity FROM cart.cart_lines WHERE buyer_id = $1 AND sku_id = $2
 `
 
 type LineQuantityParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	SkuID   uuid.UUID
 }
 
@@ -111,26 +111,26 @@ func (q *Queries) LineQuantity(ctx context.Context, arg LineQuantityParams) (int
 
 const listErasableBuyersWithCarts = `-- name: ListErasableBuyersWithCarts :many
 SELECT buyer_id FROM cart.carts
-WHERE buyer_id > $1::bigint
+WHERE buyer_id > $1::uuid
   AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
 ORDER BY buyer_id
 LIMIT $2
 `
 
 type ListErasableBuyersWithCartsParams struct {
-	AfterBuyerID int64
+	AfterBuyerID uuid.UUID
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasableBuyersWithCarts(ctx context.Context, arg ListErasableBuyersWithCartsParams) ([]int64, error) {
+func (q *Queries) ListErasableBuyersWithCarts(ctx context.Context, arg ListErasableBuyersWithCartsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithCarts, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -145,7 +145,7 @@ func (q *Queries) ListErasableBuyersWithCarts(ctx context.Context, arg ListErasa
 const listExpiredCarts = `-- name: ListExpiredCarts :many
 SELECT buyer_id, updated_at FROM cart.carts
 WHERE updated_at < $1
-  AND (updated_at, buyer_id) > ($2::timestamptz, $3::bigint)
+  AND (updated_at, buyer_id) > ($2::timestamptz, $3::uuid)
 ORDER BY updated_at, buyer_id
 LIMIT $4
 FOR UPDATE SKIP LOCKED
@@ -154,12 +154,12 @@ FOR UPDATE SKIP LOCKED
 type ListExpiredCartsParams struct {
 	Cutoff         time.Time
 	AfterUpdatedAt time.Time
-	AfterBuyerID   int64
+	AfterBuyerID   uuid.UUID
 	MaxRows        int32
 }
 
 type ListExpiredCartsRow struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	UpdatedAt time.Time
 }
 
@@ -201,7 +201,7 @@ type ListLinesRow struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) ListLines(ctx context.Context, buyerID int64) ([]ListLinesRow, error) {
+func (q *Queries) ListLines(ctx context.Context, buyerID uuid.UUID) ([]ListLinesRow, error) {
 	rows, err := q.db.Query(ctx, listLines, buyerID)
 	if err != nil {
 		return nil, err
@@ -228,11 +228,11 @@ WHERE buyer_id = $1
 `
 
 type ListShippingSelectionsRow struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	OptionID *uuid.UUID
 }
 
-func (q *Queries) ListShippingSelections(ctx context.Context, buyerID int64) ([]ListShippingSelectionsRow, error) {
+func (q *Queries) ListShippingSelections(ctx context.Context, buyerID uuid.UUID) ([]ListShippingSelectionsRow, error) {
 	rows, err := q.db.Query(ctx, listShippingSelections, buyerID)
 	if err != nil {
 		return nil, err
@@ -256,15 +256,15 @@ const lockCart = `-- name: LockCart :many
 SELECT buyer_id FROM cart.carts WHERE buyer_id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockCart(ctx context.Context, buyerID int64) ([]int64, error) {
+func (q *Queries) LockCart(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockCart, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -283,7 +283,7 @@ ON CONFLICT (buyer_id) DO UPDATE SET updated_at = GREATEST(cart.carts.updated_at
 `
 
 type OpenCartParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Now     time.Time
 }
 
@@ -298,7 +298,7 @@ UPDATE cart.carts SET updated_at = GREATEST(updated_at, $1) WHERE buyer_id = $2
 
 type TouchCartParams struct {
 	Now     time.Time
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) TouchCart(ctx context.Context, arg TouchCartParams) error {
@@ -313,7 +313,7 @@ WHERE buyer_id = $2 AND sku_id = $3
 
 type UpdateLineQuantityParams struct {
 	Quantity int32
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	SkuID    uuid.UUID
 }
 
@@ -332,7 +332,7 @@ ON CONFLICT (buyer_id, sku_id) DO UPDATE SET quantity = EXCLUDED.quantity
 `
 
 type UpsertLineParams struct {
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	SkuID    uuid.UUID
 	Quantity int32
 	Now      time.Time
@@ -355,8 +355,8 @@ ON CONFLICT (buyer_id, store_id) DO UPDATE SET option_id = EXCLUDED.option_id, u
 `
 
 type UpsertShippingSelectionParams struct {
-	BuyerID  int64
-	StoreID  int64
+	BuyerID  uuid.UUID
+	StoreID  uuid.UUID
 	OptionID *uuid.UUID
 	Now      time.Time
 }

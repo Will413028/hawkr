@@ -79,7 +79,7 @@ type found struct {
 	categoryGone bool
 }
 
-func (e Executor) find(ctx context.Context, buyerID int64, q candidate.Query, notBefore time.Time) (found, error) {
+func (e Executor) find(ctx context.Context, buyerID uuid.UUID, q candidate.Query, notBefore time.Time) (found, error) {
 	if q.CategoryID != uuid.Nil() {
 		_, leaf, err := e.Resolver.LeafAsOf(ctx, q.CategoryID, notBefore)
 		if err != nil {

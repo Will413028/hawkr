@@ -1,6 +1,6 @@
 
 -- name: LockStoreTags :exec
-SELECT pg_advisory_xact_lock(hashtextextended('crm.tags:' || sqlc.arg(store_id)::bigint::text, 0));
+SELECT pg_advisory_xact_lock(hashtextextended('crm.tags:' || sqlc.arg(store_id)::uuid::text, 0));
 
 -- name: CountStoreTags :one
 SELECT count(*) FROM crm.tags WHERE store_id = sqlc.arg(store_id);
@@ -50,5 +50,5 @@ DELETE FROM crm.customer_tags WHERE store_id = sqlc.arg(store_id) AND buyer_id =
 -- name: ListCustomerTags :many
 SELECT ct.buyer_id, t.id, t.name
 FROM crm.customer_tags AS ct JOIN crm.tags AS t ON t.store_id = ct.store_id AND t.id = ct.tag_id
-WHERE ct.store_id = sqlc.arg(store_id) AND ct.buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[])
+WHERE ct.store_id = sqlc.arg(store_id) AND ct.buyer_id = ANY(sqlc.arg(buyer_ids)::uuid[])
 ORDER BY ct.buyer_id, t.name, t.id;

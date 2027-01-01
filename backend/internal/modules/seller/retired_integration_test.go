@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -35,10 +38,10 @@ func TestRetiredStoresAndLockNotRetired(t *testing.T) {
 	if _, err := f.module.PurgePII(ctx); err != nil || f.retired(t, closed.StoreID) {
 		t.Fatalf("剛關店的店不該退場：%v", err)
 	}
-	isRetired := func(id int64) int64 {
+	isRetired := func(id uuid.UUID) int64 {
 		return f.count(t, "SELECT count(*) FROM seller.pub_retired_stores() r WHERE r.store_id = $1", id)
 	}
-	if isRetired(active.StoreID) != 0 || isRetired(pending.StoreID) != 0 || isRetired(closed.StoreID) != 0 || isRetired(999999) != 0 {
+	if isRetired(active.StoreID) != 0 || isRetired(pending.StoreID) != 0 || isRetired(closed.StoreID) != 0 || isRetired(idfixture.Store(999999)) != 0 {
 		t.Fatal("營運中、等待刪除、關店未退場與不存在的店不該在 pub_retired_stores")
 	}
 	if isRetired(retired.StoreID) != 1 {
@@ -48,14 +51,14 @@ func TestRetiredStoresAndLockNotRetired(t *testing.T) {
 		t.Fatal("沒有 transaction 時要拒絕：鎖在語句結束就放掉")
 	}
 	for _, c := range []struct {
-		id int64
+		id uuid.UUID
 		ok bool
-	}{{active.StoreID, true}, {pending.StoreID, true}, {closed.StoreID, true}, {retired.StoreID, false}, {999999, false}} {
+	}{{active.StoreID, true}, {pending.StoreID, true}, {closed.StoreID, true}, {retired.StoreID, false}, {idfixture.Store(999999), false}} {
 		err := f.db.InTx(ctx, func(ctx context.Context) error { return f.module.LockNotRetired(ctx, c.id) })
 		if c.ok {
 			must(t, err)
 		} else if apperr.KindOf(err) != apperr.KindNotFound {
-			t.Fatalf("店 %d：要 NotFound，得到 %v", c.id, err)
+			t.Fatalf("店 %s：要 NotFound，得到 %v", c.id, err)
 		}
 	}
 }
@@ -105,7 +108,7 @@ func TestPubRetiredStoresIsInlined(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	rows, err := f.db.Conn(ctx).Query(ctx, "EXPLAIN SELECT 1 FROM seller.stores o WHERE o.store_id = 1 AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() r WHERE r.store_id = o.store_id)")
+	rows, err := f.db.Conn(ctx).Query(ctx, "EXPLAIN SELECT 1 FROM seller.stores o WHERE o.store_id = '00000000-0000-7000-800c-000000000001' AND NOT EXISTS (SELECT 1 FROM seller.pub_retired_stores() r WHERE r.store_id = o.store_id)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +165,7 @@ func TestLockNotRetiredOnRetiredStoreHoldsNoLock(t *testing.T) {
 			return err
 		}
 		defer other.Rollback(ctx) //nolint:errcheck
-		var id int64
+		var id uuid.UUID
 		return other.QueryRow(ctx, "SELECT store_id FROM seller.stores WHERE store_id = $1 FOR UPDATE NOWAIT", s.StoreID).Scan(&id)
 	})
 	if err != nil {
@@ -183,7 +186,7 @@ func TestRequireNotRetiredRefusesLikeTheLockingCheckWithoutTakingALock(t *testin
 		INSERT INTO seller.store_closures (store_id, closed_at) SELECT store_id, current_closed_at FROM s`, retired.StoreID); err != nil {
 		t.Fatal(err)
 	}
-	for name, id := range map[string]int64{"active": active.StoreID, "retired": retired.StoreID, "missing": 999999} {
+	for name, id := range map[string]uuid.UUID{"active": active.StoreID, "retired": retired.StoreID, "missing": idfixture.Store(999999)} {
 		var plain, locked error
 		if err := f.db.InTx(ctx, func(ctx context.Context) error {
 			plain, locked = f.module.RequireNotRetired(ctx, id), f.module.LockNotRetired(ctx, id)
@@ -215,7 +218,7 @@ func TestRequireOpenRefusesLikeTheLockingCheckWithoutTakingALock(t *testing.T) {
 	ctx := context.Background()
 	_, open := f.exposable(t)
 	_, unfinished := f.open(t)
-	for name, ids := range map[string][]int64{"open": {open.StoreID}, "not open": {unfinished.StoreID}, "one of two": {open.StoreID, unfinished.StoreID}, "missing": {999999}} {
+	for name, ids := range map[string][]uuid.UUID{"open": {open.StoreID}, "not open": {unfinished.StoreID}, "one of two": {open.StoreID, unfinished.StoreID}, "missing": {idfixture.Store(999999)}} {
 		var plain, locked error
 		if err := f.db.InTx(ctx, func(ctx context.Context) error {
 			plain, locked = f.module.RequireOpen(ctx, ids), f.module.LockOpen(ctx, ids)
@@ -227,12 +230,12 @@ func TestRequireOpenRefusesLikeTheLockingCheckWithoutTakingALock(t *testing.T) {
 			t.Fatalf("%s：不上鎖 %v，上鎖 %v", name, plain, locked)
 		}
 	}
-	if err := f.module.RequireOpen(ctx, []int64{open.StoreID}); err != nil {
+	if err := f.module.RequireOpen(ctx, []uuid.UUID{open.StoreID}); err != nil {
 		t.Fatalf("營業中的店：%v", err)
 	}
 
 	if err := f.db.InTx(ctx, func(txCtx context.Context) error {
-		if err := f.module.RequireOpen(txCtx, []int64{open.StoreID}); err != nil {
+		if err := f.module.RequireOpen(txCtx, []uuid.UUID{open.StoreID}); err != nil {
 			return err
 		}
 		other, cancel := context.WithTimeout(ctx, 10*time.Second)

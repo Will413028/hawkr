@@ -38,11 +38,11 @@ func TestSetRatingReportsTheStoreAndSkipsAnUnchangedRating(t *testing.T) {
 	}
 
 	if store, changed, err := f.m.SetRating(f.ct, p.ID, 4.5, 10); err != nil || !changed || store != storeID {
-		t.Fatalf("第一次寫入：store=%d changed=%v err=%v", store, changed, err)
+		t.Fatalf("第一次寫入：store=%s changed=%v err=%v", store, changed, err)
 	}
 	written := updatedAt()
 	if store, changed, err := f.m.SetRating(f.ct, p.ID, 4.5, 10); err != nil || changed || store != storeID {
-		t.Fatalf("值相同不改：store=%d changed=%v err=%v", store, changed, err)
+		t.Fatalf("值相同不改：store=%s changed=%v err=%v", store, changed, err)
 	}
 	if got := updatedAt(); !got.Equal(written) {
 		t.Fatalf("值相同不能動 updated_at：%v -> %v", written, got)

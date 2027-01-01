@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, responseID uuid.UUID, expectedVersion, reasonCodeRaw string) (model.ResponseClosure, error) {
+func (s Service) Withdraw(ctx context.Context, storeID uuid.UUID, publicationID, responseID uuid.UUID, expectedVersion, reasonCodeRaw string) (model.ResponseClosure, error) {
 	if err := s.check(); err != nil {
 		return model.ResponseClosure{}, err
 	}
@@ -70,7 +70,7 @@ func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, res
 	return out, err
 }
 
-func (s Service) Decline(ctx context.Context, storeID int64, publicationID uuid.UUID, reasonCodeRaw string) (model.ResponseClosure, error) {
+func (s Service) Decline(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID, reasonCodeRaw string) (model.ResponseClosure, error) {
 	if err := s.check(); err != nil {
 		return model.ResponseClosure{}, err
 	}

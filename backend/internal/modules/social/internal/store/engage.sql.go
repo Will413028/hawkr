@@ -19,7 +19,7 @@ WHERE actor_kind = $1 AND actor_id = $2 AND comment_id = ANY($3::uuid[])
 
 type CommentsLikedByParams struct {
 	ActorKind  string
-	ActorID    int64
+	ActorID    uuid.UUID
 	CommentIds []uuid.UUID
 }
 
@@ -51,7 +51,7 @@ WHERE comment_id = $1 AND actor_kind = $2 AND actor_id = $3
 type DeleteCommentLikeParams struct {
 	CommentID uuid.UUID
 	ActorKind string
-	ActorID   int64
+	ActorID   uuid.UUID
 }
 
 func (q *Queries) DeleteCommentLike(ctx context.Context, arg DeleteCommentLikeParams) (int64, error) {
@@ -80,7 +80,7 @@ DELETE FROM social.post_likes WHERE post_id = $1 AND buyer_id = $2
 
 type DeletePostLikeParams struct {
 	PostID  uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) DeletePostLike(ctx context.Context, arg DeletePostLikeParams) (int64, error) {
@@ -100,7 +100,7 @@ ON CONFLICT (comment_id, actor_kind, actor_id) DO NOTHING
 type InsertCommentLikeParams struct {
 	CommentID uuid.UUID
 	ActorKind string
-	ActorID   int64
+	ActorID   uuid.UUID
 	Now       time.Time
 }
 
@@ -125,7 +125,7 @@ ON CONFLICT (post_id, buyer_id) DO NOTHING
 
 type InsertPostLikeParams struct {
 	PostID  uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 	Now     time.Time
 }
 
@@ -145,7 +145,7 @@ ON CONFLICT (post_id, buyer_id) DO NOTHING
 
 type InsertPostShareParams struct {
 	PostID  uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 	Now     time.Time
 }
 
@@ -182,7 +182,7 @@ SELECT post_id FROM social.post_likes WHERE buyer_id = $1 AND post_id = ANY($2::
 `
 
 type PostsLikedByParams struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	PostIds []uuid.UUID
 }
 

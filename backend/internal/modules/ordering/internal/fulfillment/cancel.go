@@ -3,7 +3,6 @@ package fulfillment
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -31,7 +30,7 @@ type CancelResult struct {
 }
 
 type SellerCancelInput struct {
-	StoreID int64
+	StoreID uuid.UUID
 	OrderNo string
 	Remark  string
 	Actor   *delegatedactor.Actor
@@ -46,14 +45,14 @@ type paidCancel struct {
 	actor     *delegatedactor.Actor
 }
 
-func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	if storeID <= 0 || limit < 1 || limit > sweepBatchSize {
+func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if storeID == uuid.Nil() || limit < 1 || limit > sweepBatchSize {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid store id or batch size")
 	}
 	return s.q(ctx).ListPaidStoreOrderIDs(ctx, store.ListPaidStoreOrderIDsParams{StoreID: storeID, AfterID: after, BatchSize: int32(limit)})
 }
 
-func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID int64, orderID uuid.UUID) error {
+func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID uuid.UUID, orderID uuid.UUID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("ordering：CancelTerminatedStoreOrder 必須在 transaction 內呼叫")
 	}
@@ -68,9 +67,9 @@ func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID int64,
 	return s.cancelPaid(ctx, o, paidCancel{role: model.RoleSystem, reason: model.CancelReasonStoreTerminated, at: s.d.Now().UTC()})
 }
 
-func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string) (CancelResult, error) {
+func (s *Service) CancelOrder(ctx context.Context, buyerID uuid.UUID, orderNo string) (CancelResult, error) {
 	orderNo = trimtext.Trim(orderNo)
-	if buyerID <= 0 || orderNo == "" {
+	if buyerID == uuid.Nil() || orderNo == "" {
 		return CancelResult{}, orderNotFound(ctx)
 	}
 	owned := func(o order) bool { return o.BuyerID == buyerID }
@@ -97,7 +96,7 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string
 
 func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (CancelResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
-	if in.StoreID <= 0 || orderNo == "" {
+	if in.StoreID == uuid.Nil() || orderNo == "" {
 		return CancelResult{}, orderNotFound(ctx)
 	}
 	remark := trimtext.Trim(in.Remark)
@@ -187,7 +186,7 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if len(stock) > 0 {
-			deductKey := fmt.Sprintf("checkout:%s:store:%d", *o.CheckoutID, o.StoreID)
+			deductKey := model.StockDeductionKey(*o.CheckoutID, o.StoreID)
 			if err := s.d.Catalog.RestoreStock(ctx, "cancel:"+o.ID.String(), deductKey, stock); err != nil {
 				return err
 			}

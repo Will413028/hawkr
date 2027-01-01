@@ -14,7 +14,7 @@ type Actor struct {
 	SessionID uuid.UUID
 	AdminID   uuid.UUID
 
-	StoreID int64
+	StoreID uuid.UUID
 
 	RequestID string
 

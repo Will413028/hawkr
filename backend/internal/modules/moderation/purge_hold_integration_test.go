@@ -8,11 +8,12 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 )
 
 type purgeStop struct {
 	f       *fixture
-	storeID int64
+	storeID uuid.UUID
 	key     int64
 	unlock  func()
 }
@@ -26,7 +27,7 @@ type purgeHold struct {
 	err   error
 }
 
-func (f *fixture) newPurgeStop(t *testing.T, storeID int64) *purgeStop {
+func (f *fixture) newPurgeStop(t *testing.T, storeID uuid.UUID) *purgeStop {
 	t.Helper()
 	ctx := context.Background()
 	stop := &purgeStop{f: f, storeID: storeID, key: purgeStopKeys.Add(1)}
@@ -52,11 +53,11 @@ func (f *fixture) newPurgeStop(t *testing.T, storeID int64) *purgeStop {
 	return stop
 }
 
-func (f *fixture) stopPurgeAt(t *testing.T, column string, storeID int64) *purgeStop {
+func (f *fixture) stopPurgeAt(t *testing.T, column string, storeID uuid.UUID) *purgeStop {
 	t.Helper()
 	stop := f.newPurgeStop(t, storeID)
-	f.exec(t, fmt.Sprintf(`CREATE TRIGGER hold_purge_%d BEFORE UPDATE ON seller.stores FOR EACH ROW
-		WHEN (OLD.store_id = %d AND OLD.%s IS NULL AND NEW.%s IS NOT NULL) EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, column, column, stop.key))
+	f.exec(t, fmt.Sprintf(`CREATE TRIGGER hold_purge_%s BEFORE UPDATE ON seller.stores FOR EACH ROW
+		WHEN (OLD.store_id = %s AND OLD.%s IS NULL AND NEW.%s IS NOT NULL) EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, column, column, stop.key))
 	return stop
 }
 
@@ -85,31 +86,31 @@ func (h *purgeHold) waitStopped(t *testing.T, stop *purgeStop) {
 		WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.objid = $1::bigint::oid AND NOT l.granted`, stop.key) == 0 {
 		select {
 		case <-h.done:
-			t.Fatalf("清理沒有停在店家 %d（n=%d err=%v）", stop.storeID, h.n, h.err)
+			t.Fatalf("清理沒有停在店家 %s（n=%d err=%v）", stop.storeID, h.n, h.err)
 		case <-deadline:
 			t.Fatal("清理沒有到達停住的位置")
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
 	if f.countRows(t, "SELECT count(*) FROM (SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE SKIP LOCKED) s", stop.storeID) != 0 {
-		t.Fatalf("清理停住時要鎖住店家 %d", stop.storeID)
+		t.Fatalf("清理停住時要鎖住店家 %s", stop.storeID)
 	}
 }
 
-func (f *fixture) holdPurgeAtRetirement(t *testing.T, storeID int64) *purgeHold {
+func (f *fixture) holdPurgeAtRetirement(t *testing.T, storeID uuid.UUID) *purgeHold {
 	t.Helper()
 	return f.startHeldPurge(t, f.stopPurgeAt(t, "retired_at", storeID))
 }
 
-func (f *fixture) holdPurgeAtHashExpiry(t *testing.T, storeID int64) *purgeHold {
+func (f *fixture) holdPurgeAtHashExpiry(t *testing.T, storeID uuid.UUID) *purgeHold {
 	t.Helper()
 	stop := f.newPurgeStop(t, storeID)
-	f.exec(t, fmt.Sprintf(`CREATE TRIGGER hold_purge_%d BEFORE DELETE ON seller.account_identity_hashes FOR EACH ROW
-		WHEN (OLD.source_store_id = %d) EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, stop.key))
+	f.exec(t, fmt.Sprintf(`CREATE TRIGGER hold_purge_%s BEFORE DELETE ON seller.account_identity_hashes FOR EACH ROW
+		WHEN (OLD.source_store_id = %s) EXECUTE FUNCTION public.wait_for_test(%d)`, storeID, storeID, stop.key))
 	return f.startHeldPurge(t, stop)
 }
 
-func (f *fixture) holdPurgeAtPIIPurge(t *testing.T, storeID int64) *purgeHold {
+func (f *fixture) holdPurgeAtPIIPurge(t *testing.T, storeID uuid.UUID) *purgeHold {
 	t.Helper()
 	return f.startHeldPurge(t, f.stopPurgeAt(t, "pii_purged_at", storeID))
 }

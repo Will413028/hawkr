@@ -35,7 +35,7 @@ type Delivery struct {
 
 type loadFunc func(ctx context.Context, after int64) (events []Event, ended bool, err error)
 
-func (w Watcher) Open(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (iter.Seq2[Delivery, error], error) {
+func (w Watcher) Open(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID, cursor string) (iter.Seq2[Delivery, error], error) {
 	after, err := parseCursor(cursor)
 	if err != nil {
 		return nil, err

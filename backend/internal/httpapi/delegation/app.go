@@ -14,8 +14,8 @@ import (
 )
 
 type ActivityModule interface {
-	StoreDelegationSessions(ctx context.Context, storeID int64, p moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error)
-	StoreDelegationActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
+	StoreDelegationSessions(ctx context.Context, storeID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error)
+	StoreDelegationActions(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID, p moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error)
 }
 
 type App struct {
@@ -27,10 +27,10 @@ var _ delegationv1alpha1connect.DelegationAppServiceHandler = (*App)(nil)
 
 func NewApp(m ActivityModule, caller rpc.Caller) *App { return &App{m: m, caller: caller} }
 
-func (h *App) ownStore(ctx context.Context) (int64, error) {
+func (h *App) ownStore(ctx context.Context) (uuid.UUID, error) {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	return st.StoreID, nil
 }
@@ -107,7 +107,7 @@ func (h *App) ListMyDelegationActions(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure, rpc.FormatID(storeID), sessionID.String())
+	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure, storeID.String(), sessionID.String())
 	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err

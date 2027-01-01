@@ -4,8 +4,8 @@ package refusal_test
 
 import (
 	"context"
-	"strconv"
 	"testing"
+	"uuid"
 
 	"google.golang.org/protobuf/proto"
 
@@ -53,8 +53,8 @@ func (w *world) finishedTurn(t *testing.T, who actor, message string) *pb.SendAs
 	return turn
 }
 
-func (w *world) sessionsOf(buyerID int64) func(t *testing.T) string {
-	id := strconv.FormatInt(buyerID, 10)
+func (w *world) sessionsOf(buyerID uuid.UUID) func(t *testing.T) string {
+	id := buyerID.String()
 	return w.snapshot(
 		from("assistant.sessions WHERE user_id = $1", id),
 		from("assistant.events WHERE user_id = $1", id),

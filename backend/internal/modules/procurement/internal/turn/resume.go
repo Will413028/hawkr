@@ -22,7 +22,7 @@ import (
 const MaxFreeTextRunes = 2000
 
 type ResumeInput struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	InterruptID     uuid.UUID
 	ClientRequestID uuid.UUID
 	OptionID        string

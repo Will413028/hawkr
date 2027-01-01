@@ -29,7 +29,7 @@ type Governance interface {
 	DelegationSessionSummary(ctx context.Context, id uuid.UUID) (moddelegation.DelegationSummary, error)
 	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
-	DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID int64) (moddelegation.DelegationAuthorizationPanel, error)
+	DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID uuid.UUID) (moddelegation.DelegationAuthorizationPanel, error)
 	GrantDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.GrantedAuthorization, error)
 	UpdateDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.DelegationAuthorization, error)
 	RevokeDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationRevocation) (moddelegation.RevokedAuthorization, error)
@@ -48,7 +48,7 @@ func NewAdmin(m Governance, d *db.DB, idem rpc.IdempotencyStore) *Admin {
 	return &Admin{m: m, db: d, idem: idem}
 }
 
-func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID uuid.UUID, storeID int64, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
+func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID uuid.UUID, storeID uuid.UUID, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
 	var zero Resp
 	hash, err := rpc.RequestHash(msg)
 	if err != nil {
@@ -119,7 +119,7 @@ func requireRequestID(raw string) (*uuid.UUID, error) {
 
 func total(n int64) int32 { return int32(min(n, int64(^uint32(0)>>1))) } //nolint:gosec // count is nonnegative and capped at MaxInt32
 
-func optionalID(path, raw string) (*int64, error) {
+func optionalID(path, raw string) (*uuid.UUID, error) {
 	if raw == "" {
 		return nil, nil
 	}
@@ -165,7 +165,7 @@ func idPB(id *uuid.UUID) *string {
 }
 
 func targetPB(t moddelegation.DelegationTarget) *adminpb.Target {
-	return &adminpb.Target{StoreId: rpc.FormatID(t.StoreID), SellerAccountId: t.SellerAccountID.String(), StoreName: t.StoreName}
+	return &adminpb.Target{StoreId: t.StoreID.String(), SellerAccountId: t.SellerAccountID.String(), StoreName: t.StoreName}
 }
 
 func actorPB(a moddelegation.DelegationActor) *adminpb.Actor {
@@ -196,7 +196,7 @@ func sessionPB(s moddelegation.DelegationSession) *adminpb.Session {
 func authorizationPB(a moddelegation.DelegationAuthorization) *adminpb.Authorization {
 	return &adminpb.Authorization{
 		Id:                    a.ID.String(),
-		StoreId:               rpc.FormatID(a.StoreID),
+		StoreId:               a.StoreID.String(),
 		Source:                rpc.EnumToProto[adminpb.AuthorizationSource](a.Source),
 		SourceReference:       a.SourceReference,
 		Capabilities:          capabilitiesToProto(a.Capabilities),
@@ -234,7 +234,7 @@ func (h *Admin) PreflightDelegation(ctx context.Context, req *connect.Request[ad
 		Capabilities: capabilitiesToProto(res.Capabilities),
 		TtlSeconds:   int32(res.TTL.Seconds()),
 		IdleSeconds:  int32(res.IdleTimeout.Seconds()),
-		Target:       &adminpb.Target{StoreId: rpc.FormatID(res.Target.StoreID)},
+		Target:       &adminpb.Target{StoreId: res.Target.StoreID.String()},
 	}
 	if res.TargetKnown {
 		out.Target = targetPB(res.Target)
@@ -275,7 +275,7 @@ func (h *Admin) StartDelegation(ctx context.Context, req *connect.Request[adminp
 		func() *adminpb.StartDelegationResponse { return &adminpb.StartDelegationResponse{} },
 		func(ctx context.Context) (*adminpb.StartDelegationResponse, error) {
 			var res moddelegation.StartedDelegation
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure, TargetType: "store", TargetID: rpc.FormatID(storeID), Start: &moddelegation.StartAuditDetail{Reason: reason, TTLSeconds: ttl}}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure, TargetType: "store", TargetID: storeID.String(), Start: &moddelegation.StartAuditDetail{Reason: reason, TTLSeconds: ttl}}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.StartDelegation(ctx, moddelegation.StartDelegationInput{
 					AdminID:       adminID,
@@ -627,7 +627,7 @@ func (h *Admin) GrantAuthorization(ctx context.Context, req *connect.Request[adm
 		func() *adminpb.GrantAuthorizationResponse { return &adminpb.GrantAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.GrantAuthorizationResponse, error) {
 			var res moddelegation.GrantedAuthorization
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure, TargetType: "store", TargetID: rpc.FormatID(in.StoreID), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure, TargetType: "store", TargetID: in.StoreID.String(), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.GrantDelegationAuthorization(ctx, in)
 				return err
@@ -665,7 +665,7 @@ func (h *Admin) UpdateAuthorization(ctx context.Context, req *connect.Request[ad
 		func() *adminpb.UpdateAuthorizationResponse { return &adminpb.UpdateAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.UpdateAuthorizationResponse, error) {
 			var a moddelegation.DelegationAuthorization
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure, TargetType: "store", TargetID: rpc.FormatID(in.StoreID), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure, TargetType: "store", TargetID: in.StoreID.String(), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
 				var err error
 				a, err = h.m.UpdateDelegationAuthorization(ctx, in)
 				return err
@@ -698,7 +698,7 @@ func (h *Admin) RevokeAuthorization(ctx context.Context, req *connect.Request[ad
 		func() *adminpb.RevokeAuthorizationResponse { return &adminpb.RevokeAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.RevokeAuthorizationResponse, error) {
 			var res moddelegation.RevokedAuthorization
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure, TargetType: "store", TargetID: rpc.FormatID(storeID)}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure, TargetType: "store", TargetID: storeID.String()}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.RevokeDelegationAuthorization(ctx, moddelegation.DelegationAuthorizationRevocation{
 					AdminID: adminID, StoreID: storeID, Reason: req.Msg.GetReason(),
@@ -746,7 +746,7 @@ func (h *Admin) ListAuthorizationHistory(ctx context.Context, req *connect.Reque
 		entry := &adminpb.AuthorizationHistoryEntry{
 			Id:                   e.ID.String(),
 			AuthorizationId:      e.AuthorizationID.String(),
-			StoreId:              rpc.FormatID(e.StoreID),
+			StoreId:              e.StoreID.String(),
 			Action:               rpc.EnumToProto[adminpb.AuthorizationAction](e.Action),
 			ActorAdminId:         e.ActorAdminID.String(),
 			ActorDisplayName:     e.ActorDisplayName,

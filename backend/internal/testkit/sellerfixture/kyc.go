@@ -81,7 +81,7 @@ func Reject(m *seller.Module, a seller.KYCApplication, issues ...seller.KYCIssue
 	return m.RejectKYC(context.Background(), seller.RejectKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: idfixture.Admin(9), Reason: "請補件", Issues: issues})
 }
 
-func SetPayment(t testing.TB, payments *payment.Module, fake *paymenttest.Fake, storeID int64, s payment.Snapshot) {
+func SetPayment(t testing.TB, payments *payment.Module, fake *paymenttest.Fake, storeID uuid.UUID, s payment.Snapshot) {
 	t.Helper()
 	ctx := context.Background()
 	account := func() payment.Account {
@@ -110,20 +110,20 @@ func SetPayment(t testing.TB, payments *payment.Module, fake *paymenttest.Fake, 
 	}
 }
 
-func Exposed(t testing.TB, m *seller.Module, ids ...int64) []int64 {
+func Exposed(t testing.TB, m *seller.Module, ids ...uuid.UUID) []uuid.UUID {
 	t.Helper()
 	got, err := m.ExposableStores(context.Background(), ids)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := make([]int64, 0, len(got))
+	out := make([]uuid.UUID, 0, len(got))
 	for _, e := range got {
 		out = append(out, e.StoreID)
 	}
 	return out
 }
 
-func countStores(t testing.TB, d *db.DB, query string, storeID int64) int {
+func countStores(t testing.TB, d *db.DB, query string, storeID uuid.UUID) int {
 	t.Helper()
 	var n int
 	if err := d.Conn(context.Background()).QueryRow(context.Background(), query, storeID).Scan(&n); err != nil {
@@ -132,12 +132,12 @@ func countStores(t testing.TB, d *db.DB, query string, storeID int64) int {
 	return n
 }
 
-func Purged(t testing.TB, d *db.DB, storeID int64) bool {
+func Purged(t testing.TB, d *db.DB, storeID uuid.UUID) bool {
 	t.Helper()
 	return countStores(t, d, "SELECT count(*) FROM seller.stores WHERE store_id=$1 AND pii_purged_at IS NOT NULL", storeID) == 1
 }
 
-func Retired(t testing.TB, d *db.DB, storeID int64) bool {
+func Retired(t testing.TB, d *db.DB, storeID uuid.UUID) bool {
 	t.Helper()
 	return countStores(t, d, "SELECT count(*) FROM seller.stores WHERE store_id=$1 AND retired_at IS NOT NULL", storeID) == 1
 }

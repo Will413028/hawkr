@@ -45,7 +45,7 @@ type fakeAdmin struct {
 	}
 	listed   []*imageai.StyleCategory
 	quotaIn  []imageai.UpdateQuotaInput
-	quotaDel []int64
+	quotaDel []uuid.UUID
 	quotaVer []int64
 }
 
@@ -86,14 +86,16 @@ func (m *fakeAdmin) DeleteStyle(_ context.Context, a imageai.Actor, id uuid.UUID
 	return nil
 }
 
-func (m *fakeAdmin) GetQuota(context.Context, int64) (imageai.AdminQuota, error) { return m.quota, nil }
+func (m *fakeAdmin) GetQuota(context.Context, uuid.UUID) (imageai.AdminQuota, error) {
+	return m.quota, nil
+}
 
 func (m *fakeAdmin) UpdateQuota(_ context.Context, in imageai.UpdateQuotaInput) (imageai.AdminQuota, error) {
 	m.quotaIn = append(m.quotaIn, in)
 	return m.quota, nil
 }
 
-func (m *fakeAdmin) DeleteQuota(_ context.Context, _ imageai.Actor, id, version int64) error {
+func (m *fakeAdmin) DeleteQuota(_ context.Context, _ imageai.Actor, id uuid.UUID, version int64) error {
 	m.quotaDel = append(m.quotaDel, id)
 	m.quotaVer = append(m.quotaVer, version)
 	return nil
@@ -358,12 +360,12 @@ func TestDeleteAiStyleEtagIsOptionalButParsedWhenGiven(t *testing.T) {
 func TestGetAiQuotaDefaultHasNoEtag(t *testing.T) {
 	m := newFakeAdmin()
 	c := setupAdmin(t, m)
-	resp, err := c.GetAiQuota(context.Background(), connect.NewRequest(&adminpb.GetAiQuotaRequest{StoreId: "11"}))
+	resp, err := c.GetAiQuota(context.Background(), connect.NewRequest(&adminpb.GetAiQuotaRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	q := resp.Msg.GetAiQuota()
-	if q.GetStoreId() != "11" || q.GetWeeklyLimit() != 10 || q.GetWeeklyUsage() != 2 || q.GetCustom() || q.GetEtag() != "" || q.GetUpdateTime() != nil {
+	if q.GetStoreId() != idfixture.Store(11).String() || q.GetWeeklyLimit() != 10 || q.GetWeeklyUsage() != 2 || q.GetCustom() || q.GetEtag() != "" || q.GetUpdateTime() != nil {
 		t.Fatalf("quota = %v", q)
 	}
 	_, err = c.GetAiQuota(context.Background(), connect.NewRequest(&adminpb.GetAiQuotaRequest{StoreId: "abc"}))
@@ -375,7 +377,7 @@ func TestUpdateAiQuotaMaskKeepsTheCurrentLimitAndPassesTheEtag(t *testing.T) {
 	m.quota = imageai.AdminQuota{StoreID: idfixture.Store(11), WeeklyLimit: 30, Custom: true, Version: 2, UpdatedAt: created}
 	c := setupAdmin(t, m)
 	resp, err := c.UpdateAiQuota(context.Background(), connect.NewRequest(&adminpb.UpdateAiQuotaRequest{
-		AiQuota:    &adminpb.AiQuota{StoreId: "11", Memo: "活動", WeeklyLimit: 999, Etag: "2"},
+		AiQuota:    &adminpb.AiQuota{StoreId: idfixture.Store(11).String(), Memo: "活動", WeeklyLimit: 999, Etag: "2"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"memo"}},
 	}))
 	if err != nil {
@@ -396,7 +398,7 @@ func TestUpdateAiQuotaWithoutAnEtagSendsVersionZero(t *testing.T) {
 	m := newFakeAdmin()
 	c := setupAdmin(t, m)
 	if _, err := c.UpdateAiQuota(context.Background(), connect.NewRequest(&adminpb.UpdateAiQuotaRequest{
-		AiQuota: &adminpb.AiQuota{StoreId: "11", WeeklyLimit: 50}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"weekly_limit"}},
+		AiQuota: &adminpb.AiQuota{StoreId: idfixture.Store(11).String(), WeeklyLimit: 50}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"weekly_limit"}},
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +411,7 @@ func TestUpdateAiQuotaWithAnEtagSkipsTheCreateOnlyWeeklyLimitCheck(t *testing.T)
 	m := newFakeAdmin()
 	c := setupAdmin(t, m)
 	if _, err := c.UpdateAiQuota(context.Background(), connect.NewRequest(&adminpb.UpdateAiQuotaRequest{
-		AiQuota: &adminpb.AiQuota{StoreId: "11", Memo: "活動", Etag: "3"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"memo"}},
+		AiQuota: &adminpb.AiQuota{StoreId: idfixture.Store(11).String(), Memo: "活動", Etag: "3"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"memo"}},
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -420,8 +422,8 @@ func TestUpdateAiQuotaWithAnEtagSkipsTheCreateOnlyWeeklyLimitCheck(t *testing.T)
 
 func TestUpdateAiQuotaCreateRequiresWeeklyLimit(t *testing.T) {
 	for name, req := range map[string]*adminpb.UpdateAiQuotaRequest{
-		"mask 沒有 weekly_limit": {AiQuota: &adminpb.AiQuota{StoreId: "11", Memo: "活動", WeeklyLimit: 50}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"memo"}}},
-		"沒有 mask 且為 0":         {AiQuota: &adminpb.AiQuota{StoreId: "11", Memo: "活動"}},
+		"mask 沒有 weekly_limit": {AiQuota: &adminpb.AiQuota{StoreId: idfixture.Store(11).String(), Memo: "活動", WeeklyLimit: 50}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"memo"}}},
+		"沒有 mask 且為 0":         {AiQuota: &adminpb.AiQuota{StoreId: idfixture.Store(11).String(), Memo: "活動"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newFakeAdmin()
@@ -439,7 +441,7 @@ func TestUpdateAiQuotaCreateRequiresWeeklyLimit(t *testing.T) {
 	t.Run("沒有 mask 且非零可以建立", func(t *testing.T) {
 		m := newFakeAdmin()
 		c := setupAdmin(t, m)
-		if _, err := c.UpdateAiQuota(context.Background(), connect.NewRequest(&adminpb.UpdateAiQuotaRequest{AiQuota: &adminpb.AiQuota{StoreId: "11", WeeklyLimit: 7}})); err != nil {
+		if _, err := c.UpdateAiQuota(context.Background(), connect.NewRequest(&adminpb.UpdateAiQuotaRequest{AiQuota: &adminpb.AiQuota{StoreId: idfixture.Store(11).String(), WeeklyLimit: 7}})); err != nil {
 			t.Fatal(err)
 		}
 		if len(m.quotaIn) != 1 || m.quotaIn[0].WeeklyLimit != 7 {
@@ -452,12 +454,12 @@ func TestUpdateAiQuotaStoreIDCannotBeChangedThroughTheMask(t *testing.T) {
 	m := newFakeAdmin()
 	c := setupAdmin(t, m)
 	if _, err := c.UpdateAiQuota(context.Background(), connect.NewRequest(&adminpb.UpdateAiQuotaRequest{
-		AiQuota: &adminpb.AiQuota{StoreId: "11", WeeklyLimit: 5}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_id", "weekly_limit"}},
+		AiQuota: &adminpb.AiQuota{StoreId: idfixture.Store(11).String(), WeeklyLimit: 5}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_id", "weekly_limit"}},
 	})); err != nil {
 		t.Fatal(err)
 	}
 	if m.quotaIn[0].StoreID != idfixture.Store(11) {
-		t.Fatalf("storeID = %d", m.quotaIn[0].StoreID)
+		t.Fatalf("storeID = %s", m.quotaIn[0].StoreID)
 	}
 }
 
@@ -465,12 +467,12 @@ func TestDeleteAiQuotaPassesTheStoreAndOptionalEtag(t *testing.T) {
 	m := newFakeAdmin()
 	c := setupAdmin(t, m)
 	ctx := context.Background()
-	if _, err := c.DeleteAiQuota(ctx, connect.NewRequest(&adminpb.DeleteAiQuotaRequest{StoreId: "11", Etag: "3"})); err != nil {
+	if _, err := c.DeleteAiQuota(ctx, connect.NewRequest(&adminpb.DeleteAiQuotaRequest{StoreId: idfixture.Store(11).String(), Etag: "3"})); err != nil {
 		t.Fatal(err)
 	}
-	_, err := c.DeleteAiQuota(ctx, connect.NewRequest(&adminpb.DeleteAiQuotaRequest{StoreId: "0"}))
+	_, err := c.DeleteAiQuota(ctx, connect.NewRequest(&adminpb.DeleteAiQuotaRequest{StoreId: uuid.Nil().String()}))
 	wantCode(t, err, connect.CodeInvalidArgument)
-	if len(m.quotaDel) != 1 || m.quotaDel[0] != 11 || m.quotaVer[0] != 3 {
+	if len(m.quotaDel) != 1 || m.quotaDel[0] != idfixture.Store(11) || m.quotaVer[0] != 3 {
 		t.Fatalf("quotaDel=%v ver=%v", m.quotaDel, m.quotaVer)
 	}
 }

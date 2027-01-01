@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -327,12 +326,12 @@ func (d *connectDriver) ensureCustomers(ctx context.Context, c ch.Caller, accoun
 	if len(accounts) == 0 || d.ids[c].Store == "" {
 		return nil
 	}
-	store, err := strconv.ParseInt(d.ids[c].Store, 10, 64)
+	store, err := uuid.Parse(d.ids[c].Store)
 	if err != nil {
 		return err
 	}
 	for _, b := range d.buyerIDs(accounts) {
-		buyerID, err := strconv.ParseInt(b, 10, 64)
+		buyerID, err := uuid.Parse(b)
 		if err != nil {
 			continue
 		}

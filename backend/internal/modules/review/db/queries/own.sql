@@ -57,4 +57,4 @@ WHERE r.id = sqlc.arg(id);
 SELECT * FROM review.reviews WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
 
 -- name: AuthorInactive :one
-SELECT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = sqlc.arg(buyer_id)::bigint);
+SELECT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = sqlc.arg(buyer_id)::uuid);

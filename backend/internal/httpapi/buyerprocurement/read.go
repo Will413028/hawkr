@@ -3,6 +3,7 @@ package buyerprocurement
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -138,7 +139,7 @@ func (h *App) GetCandidateSearch(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, len(res.Candidates))
+	ids := make([]uuid.UUID, len(res.Candidates))
 	for i, c := range res.Candidates {
 		ids[i] = c.StoreID
 	}
@@ -153,8 +154,8 @@ func (h *App) GetCandidateSearch(ctx context.Context, req *connect.Request[pb.Ge
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) storeCards(ctx context.Context, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	out := make(map[int64]*commonpb.StoreCard, len(ids))
+func (h *App) storeCards(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
+	out := make(map[uuid.UUID]*commonpb.StoreCard, len(ids))
 	for start := 0; start < len(ids); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(ids))
 		rows, err := h.cards.StoreCards(ctx, ids[start:end])

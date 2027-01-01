@@ -32,7 +32,7 @@ type EvidenceKey struct {
 
 type EvidenceLink struct {
 	PostID   uuid.UUID
-	StoreID  int64
+	StoreID  uuid.UUID
 	ThreadID uuid.UUID
 }
 
@@ -114,7 +114,7 @@ func ApplyEvidence(ctx context.Context, src ContentSource, ms []moderation.Measu
 				refs[j].Link = &modsharedpb.ContentRef_PostId{PostId: e.Link.PostID.String()}
 				refs[j].LinkAvailable = av.Posts[e.Link.PostID]
 			case e.Link.ThreadID != uuid.Nil():
-				refs[j].Link = &modsharedpb.ContentRef_ForumThread{ForumThread: &modsharedpb.ForumThreadLink{StoreId: rpc.FormatID(e.Link.StoreID), ThreadId: e.Link.ThreadID.String()}}
+				refs[j].Link = &modsharedpb.ContentRef_ForumThread{ForumThread: &modsharedpb.ForumThreadLink{StoreId: e.Link.StoreID.String(), ThreadId: e.Link.ThreadID.String()}}
 				refs[j].LinkAvailable = av.Threads[social.ForumThread{StoreID: e.Link.StoreID, ThreadID: e.Link.ThreadID}]
 			}
 			if bodies != nil {

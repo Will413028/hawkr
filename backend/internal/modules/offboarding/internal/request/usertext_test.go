@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"unicode"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -14,7 +15,7 @@ import (
 
 func TestAFailedOpenOrderCheckAnswersInTheRequestLocale(t *testing.T) {
 	t.Parallel()
-	s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), HasUnsettledOrders: func(context.Context, int64, int64) (bool, error) {
+	s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), HasUnsettledOrders: func(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 		return false, errors.New("orders unavailable")
 	}}}
 	_, err := s.openOrders(uitext.WithLocale(t.Context(), uitext.EN), snapshot{})

@@ -176,7 +176,7 @@ func TestStripeAcquireAccountSendsTheGivenKeyAndAFixedBodyOnEveryAttempt(t *test
 			t.Fatalf("id=%q err=%v", id, err)
 		}
 	}
-	line := `POST /v2/core/accounts 6f1c0a52-0000-4000-8000-000000000001 {"metadata":{"hawkr_namespace":"env-a","store_id":"5"}}`
+	line := `POST /v2/core/accounts 6f1c0a52-0000-4000-8000-000000000001 {"metadata":{"hawkr_namespace":"env-a","store_id":"00000000-0000-7000-800c-000000000005"}}`
 	if fmt.Sprint(reqs) != "["+line+" "+line+"]" {
 		t.Errorf("請求 %v", reqs)
 	}

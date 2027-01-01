@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,7 +15,7 @@ import (
 )
 
 type Identities interface {
-	RecordBankFingerprints(ctx context.Context, q *store.Queries, storeID int64, provider string, fingerprints []string, now time.Time) error
+	RecordBankFingerprints(ctx context.Context, q *store.Queries, storeID uuid.UUID, provider string, fingerprints []string, now time.Time) error
 }
 
 type Deps struct {
@@ -33,7 +34,7 @@ func New(d Deps) *Service {
 }
 
 type Change struct {
-	StoreID         int64
+	StoreID         uuid.UUID
 	Provider        string
 	TransfersActive bool
 	Fingerprints    []string

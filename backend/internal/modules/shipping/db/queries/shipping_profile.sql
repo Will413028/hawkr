@@ -1,5 +1,5 @@
 -- name: LockStoreShipping :exec
-SELECT pg_advisory_xact_lock(hashtextextended('shipping.store:' || sqlc.arg(store_id)::bigint::text, 0));
+SELECT pg_advisory_xact_lock(hashtextextended('shipping.store:' || sqlc.arg(store_id)::uuid::text, 0));
 
 -- name: ShippingSettings :one
 WITH wanted AS (

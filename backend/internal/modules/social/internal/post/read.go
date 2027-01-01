@@ -58,7 +58,7 @@ func (s *Service) withTags(ctx context.Context, rows []postRow) ([]model.Post, e
 	return out, nil
 }
 
-func (s *Service) Own(ctx context.Context, storeID int64, id uuid.UUID) (model.Post, error) {
+func (s *Service) Own(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (model.Post, error) {
 	row, err := s.q(ctx).GetPost(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && row.SocialPost.StoreID != storeID {
 		return model.Post{}, notFound(ctx)
@@ -201,7 +201,7 @@ func (s *Service) ListFeed(ctx context.Context, c model.Caller, after *model.Pos
 	return s.feedPage(ctx, pr, size, more)
 }
 
-func (s *Service) ListStore(ctx context.Context, c model.Caller, storeID int64, after *model.PostCursor, size int32) (model.PostPage, error) {
+func (s *Service) ListStore(ctx context.Context, c model.Caller, storeID uuid.UUID, after *model.PostCursor, size int32) (model.PostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.PostPage{}, err
@@ -266,7 +266,7 @@ func (s *Service) markPendingSchedules(ctx context.Context, posts []model.Post) 
 	return nil
 }
 
-func (s *Service) ListOwn(ctx context.Context, storeID int64, status model.PostStatus, scheduled *bool, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
+func (s *Service) ListOwn(ctx context.Context, storeID uuid.UUID, status model.PostStatus, scheduled *bool, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.CreatedPostPage{}, err

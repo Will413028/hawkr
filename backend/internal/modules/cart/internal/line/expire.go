@@ -3,6 +3,7 @@ package line
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
@@ -20,7 +21,7 @@ const (
 
 var expireHolds = retention.Policy[store.ListExpiredCartsRow]{
 	Job:    "cart.expire",
-	Buyers: func(r store.ListExpiredCartsRow) []int64 { return retention.Self(r.BuyerID) },
+	Buyers: func(r store.ListExpiredCartsRow) []uuid.UUID { return retention.Self(r.BuyerID) },
 }
 
 func (s *Service) Expire(ctx context.Context) (int, error) {
@@ -34,7 +35,7 @@ func (s *Service) Expire(ctx context.Context) (int, error) {
 			if len(free) == 0 {
 				return 0, nil
 			}
-			buyerIDs := make([]int64, len(free))
+			buyerIDs := make([]uuid.UUID, len(free))
 			for i, r := range free {
 				buyerIDs[i] = r.BuyerID
 			}

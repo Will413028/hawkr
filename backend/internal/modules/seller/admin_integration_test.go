@@ -5,7 +5,6 @@ package seller_test
 import (
 	"context"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +29,7 @@ type closureRow struct {
 	measureID *string
 }
 
-func (f *fixture) closureOf(t *testing.T, storeID int64) closureRow {
+func (f *fixture) closureOf(t *testing.T, storeID uuid.UUID) closureRow {
 	t.Helper()
 	var r closureRow
 	ctx := context.Background()
@@ -142,8 +141,8 @@ func (f *fixture) openAt(t *testing.T, at time.Time, name string) Store {
 	return s
 }
 
-func storeIDs(items []StoreListItem) []int64 {
-	out := make([]int64, len(items))
+func storeIDs(items []StoreListItem) []uuid.UUID {
+	out := make([]uuid.UUID, len(items))
 	for i, item := range items {
 		out[i] = item.Store.StoreID
 	}
@@ -164,15 +163,15 @@ func TestAdminStoresKeysetPagesHaveNoGapsOrDuplicates(t *testing.T) {
 		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
 			return c
 		}
-		return int(b.StoreID - a.StoreID)
+		return b.StoreID.Compare(a.StoreID)
 	})
-	wantIDs := make([]int64, len(want))
+	wantIDs := make([]uuid.UUID, len(want))
 	for i, s := range want {
 		wantIDs[i] = s.StoreID
 	}
 
 	for _, size := range []int32{1, 2, 3, 7, 100} {
-		var got []int64
+		var got []uuid.UUID
 		var after *StoreCursor
 		pages := 0
 		for {
@@ -207,7 +206,7 @@ func TestAdminStoresKeysetPagesHaveNoGapsOrDuplicates(t *testing.T) {
 		after = page.Next
 	}
 	if !slices.Equal(got, wantIDs) || slices.Contains(got, late.StoreID) {
-		t.Fatalf("got %v want %v (late=%d)", got, wantIDs, late.StoreID)
+		t.Fatalf("got %v want %v (late=%s)", got, wantIDs, late.StoreID)
 	}
 }
 
@@ -236,12 +235,12 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 		must(t, err)
 		return page.Items
 	}
-	idsOf := func(in StoreListInput) []int64 { return storeIDs(list(in)) }
+	idsOf := func(in StoreListInput) []uuid.UUID { return storeIDs(list(in)) }
 
 	if got := idsOf(StoreListInput{}); slices.Contains(got, closing.StoreID) || len(got) != 3 {
 		t.Fatalf("default=%v", got)
 	}
-	if got := idsOf(StoreListInput{Statuses: []Status{Closed}}); !slices.Equal(got, []int64{closing.StoreID}) {
+	if got := idsOf(StoreListInput{Statuses: []Status{Closed}}); !slices.Equal(got, []uuid.UUID{closing.StoreID}) {
 		t.Fatalf("closed=%v", got)
 	}
 	if got := idsOf(StoreListInput{Statuses: []Status{Closed, Active}}); len(got) != 4 {
@@ -250,7 +249,7 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 	if got := idsOf(StoreListInput{Statuses: []Status{Closing}}); len(got) != 0 {
 		t.Fatalf("pending=%v", got)
 	}
-	if got := idsOf(StoreListInput{Query: "小農"}); !slices.Equal(got, []int64{farm.StoreID}) {
+	if got := idsOf(StoreListInput{Query: "小農"}); !slices.Equal(got, []uuid.UUID{farm.StoreID}) {
 		t.Fatalf("name=%v", got)
 	}
 	for _, q := range []string{"0222334", "0222334455"} {
@@ -258,7 +257,7 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 			t.Fatalf("contact phone %q matched %v", q, got)
 		}
 	}
-	if got := idsOf(StoreListInput{Query: "2600000222"}); !slices.Equal(got, []int64{other.StoreID}) {
+	if got := idsOf(StoreListInput{Query: "2600000222"}); !slices.Equal(got, []uuid.UUID{other.StoreID}) {
 		t.Fatalf("store code=%v", got)
 	}
 	for _, q := range []string{"%", "_", "小%農", "26000002"} {
@@ -266,7 +265,7 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 			t.Fatalf("query %q matched %v", q, got)
 		}
 	}
-	byID := map[int64]StoreListItem{}
+	byID := map[uuid.UUID]StoreListItem{}
 	for _, item := range list(StoreListInput{}) {
 		byID[item.Store.StoreID] = item
 	}
@@ -275,7 +274,7 @@ func TestAdminStoresFiltersAndDerivedFields(t *testing.T) {
 	}
 	for id, item := range byID {
 		if item.KYCStatus != nil {
-			t.Fatalf("store %d 沒有申請，卻有申請狀態 %s", id, *item.KYCStatus)
+			t.Fatalf("store %s 沒有申請，卻有申請狀態 %s", id, *item.KYCStatus)
 		}
 	}
 	if _, err := f.module.AdminStores(ctx, StoreListInput{Statuses: []Status{"WEIRD"}}); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -302,11 +301,11 @@ func TestAdminStoresFilterByKYCStatusAndShowTheFlow(t *testing.T) {
 	_, approvedStore, toApprove := f.submitted(t)
 	must(t, approve(f, toApprove))
 
-	list := func(status KYCStatus) map[int64]*KYCStatus {
+	list := func(status KYCStatus) map[uuid.UUID]*KYCStatus {
 		t.Helper()
 		page, err := f.module.AdminStores(ctx, StoreListInput{KYCStatus: &status})
 		must(t, err)
-		out := map[int64]*KYCStatus{}
+		out := map[uuid.UUID]*KYCStatus{}
 		for _, item := range page.Items {
 			out[item.Store.StoreID] = item.KYCStatus
 		}
@@ -325,7 +324,7 @@ func TestAdminStoresFilterByKYCStatusAndShowTheFlow(t *testing.T) {
 	}
 	page, err := f.module.AdminStores(ctx, StoreListInput{})
 	must(t, err)
-	statuses := map[int64]*KYCStatus{}
+	statuses := map[uuid.UUID]*KYCStatus{}
 	for _, item := range page.Items {
 		statuses[item.Store.StoreID] = item.KYCStatus
 	}
@@ -400,7 +399,7 @@ func TestStoreKYC(t *testing.T) {
 	if _, _, err := f.module.StoreKYC(ctx, idfixture.Store(987654)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("missing store: %v", err)
 	}
-	if _, _, err := f.module.StoreKYC(ctx, idfixture.Store(0)); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, _, err := f.module.StoreKYC(ctx, uuid.Nil()); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("zero store: %v", err)
 	}
 }
@@ -412,15 +411,15 @@ func (f *fixture) approvedWith(t *testing.T) (uuid.UUID, Store) {
 	return accountID, s
 }
 
-func listIDs(t *testing.T, f *fixture, in StoreListInput) []int64 {
+func listIDs(t *testing.T, f *fixture, in StoreListInput) []uuid.UUID {
 	t.Helper()
-	var out []int64
+	var out []uuid.UUID
 	for {
 		page, err := f.module.AdminStores(context.Background(), in)
 		must(t, err)
 		out = append(out, storeIDs(page.Items)...)
 		if page.Next == nil {
-			slices.Sort(out)
+			slices.SortFunc(out, uuid.UUID.Compare)
 			return out
 		}
 		in.After = page.Next
@@ -449,7 +448,7 @@ func TestAdminStoresKYCFilterOnlyMatchesTheCurrentApplication(t *testing.T) {
 			t.Fatalf("filter %s: %v", status, err)
 		}
 	}
-	if got := listIDs(t, f, StoreListInput{KYCAwaitingReview: true}); !slices.Equal(got, []int64{resubmitted.StoreID}) {
+	if got := listIDs(t, f, StoreListInput{KYCAwaitingReview: true}); !slices.Equal(got, []uuid.UUID{resubmitted.StoreID}) {
 		t.Fatalf("submitted=%v want=%v", got, resubmitted.StoreID)
 	}
 	approved, rejected := KYCStatusApproved, KYCStatusRejected
@@ -476,14 +475,14 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	_, third := f.approvedWith(t)
 	_, none := f.open(t)
 
-	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount}); !slices.Equal(got, []int64{bound.StoreID}) {
+	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount}); !slices.Equal(got, []uuid.UUID{bound.StoreID}) {
 		t.Fatalf("account=%v", got)
 	}
 	_, err := sellerfixture.Close(ctx, f.db, f.module, boundAccount)
 	must(t, err)
 	reopened, err := f.module.Apply(ctx, validApply(boundAccount))
 	must(t, err)
-	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount}); !slices.Equal(got, []int64{reopened.StoreID}) {
+	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount}); !slices.Equal(got, []uuid.UUID{reopened.StoreID}) {
 		t.Fatalf("current only=%v", got)
 	}
 	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount, Statuses: []Status{Active, Closed}}); len(got) != 2 {
@@ -500,10 +499,10 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	}
 
 	yes, no := true, false
-	check := func(label string, want []int64) {
+	check := func(label string, want []uuid.UUID) {
 		t.Helper()
 		got := listIDs(t, f, StoreListInput{Suspended: &yes})
-		slices.Sort(want)
+		slices.SortFunc(want, uuid.UUID.Compare)
 		if !slices.Equal(got, want) {
 			t.Fatalf("%s: suspended=%v want=%v", label, got, want)
 		}
@@ -515,23 +514,23 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 			s, err := f.module.Store(ctx, id)
 			must(t, err)
 			if s.Suspended() != slices.Contains(got, id) {
-				t.Fatalf("%s: store %d suspended=%v 與篩選不一致", label, id, s.Suspended())
+				t.Fatalf("%s: store %s suspended=%v 與篩選不一致", label, id, s.Suspended())
 			}
 		}
 	}
 	check("nobody", nil)
 	rec := f.suspend(t, second.StoreID)
-	check("risk suspension", []int64{second.StoreID})
+	check("risk suspension", []uuid.UUID{second.StoreID})
 	_, err = f.lift(ctx, rec)
 	must(t, err)
 	check("ended", nil)
 	ends := f.now.Add(48 * time.Hour)
 	f.violate(t, third.StoreID, &ends)
-	check("violation suspension", []int64{third.StoreID})
+	check("violation suspension", []uuid.UUID{third.StoreID})
 	f.now = ends.Add(time.Second)
 	check("violation suspension expired", nil)
 	f.suspend(t, none.StoreID)
-	check("risk suspension again", []int64{none.StoreID})
+	check("risk suspension again", []uuid.UUID{none.StoreID})
 }
 
 func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
@@ -544,26 +543,26 @@ func TestStoresByIDsKeepsRequestOrderDedupesAndFailsOnAMissingID(t *testing.T) {
 	_, err := sellerfixture.Close(ctx, f.db, f.module, ownerAccount)
 	must(t, err)
 
-	got, err := f.module.StoresByIDs(ctx, []int64{b.StoreID, closing.StoreID, a.StoreID, b.StoreID})
+	got, err := f.module.StoresByIDs(ctx, []uuid.UUID{b.StoreID, closing.StoreID, a.StoreID, b.StoreID})
 	must(t, err)
-	order := make([]int64, len(got))
+	order := make([]uuid.UUID, len(got))
 	for i, s := range got {
 		order[i] = s.StoreID
 	}
-	if !slices.Equal(order, []int64{b.StoreID, closing.StoreID, a.StoreID}) {
+	if !slices.Equal(order, []uuid.UUID{b.StoreID, closing.StoreID, a.StoreID}) {
 		t.Fatalf("request order, duplicates once, closed store included: %v", order)
 	}
 	if got[1].Closure == nil {
 		t.Fatalf("the closed store keeps its closure: %+v", got[1])
 	}
 
-	if _, err := f.module.StoresByIDs(ctx, []int64{a.StoreID, idfixture.Store(999999999)}); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.StoresByIDs(ctx, []uuid.UUID{a.StoreID, idfixture.Store(999999999)}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("a missing id fails the whole batch: %v", err)
 	}
 	if out, err := f.module.StoresByIDs(ctx, nil); err != nil || len(out) != 0 {
 		t.Fatalf("empty input: %v %v", out, err)
 	}
-	if _, err := f.module.StoresByIDs(ctx, []int64{idfixture.Store(0)}); err == nil {
+	if _, err := f.module.StoresByIDs(ctx, []uuid.UUID{uuid.Nil()}); err == nil {
 		t.Fatal("a non-positive id is rejected")
 	}
 }
@@ -596,7 +595,7 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 		t.Fatalf("revealed = %+v", got)
 	}
 	logged := records()
-	if len(logged) != 1 || logged[0].TargetID != strconv.FormatInt(opened.StoreID, 10) || logged[0].AdminID != idfixture.Admin(9) {
+	if len(logged) != 1 || logged[0].TargetID != opened.StoreID.String() || logged[0].AdminID != idfixture.Admin(9) {
 		t.Fatalf("records = %+v", logged)
 	}
 	for _, private := range []string{"王小明", "0912345678", "0222334455"} {
@@ -608,7 +607,7 @@ func TestAdminRevealContactWritesOneRecordWithoutContactDataOrReturnsNothing(t *
 	if err == nil || failed.ContactName != nil {
 		t.Fatalf("unrecorded reveal = %+v, %v", failed, err)
 	}
-	_, err = f.module.AdminRevealContact(ctx, actor, opened.StoreID+idfixture.Store(999), grounds)
+	_, err = f.module.AdminRevealContact(ctx, actor, idfixture.Offset(opened.StoreID, 999), grounds)
 	if apperr.KindOf(err) != apperr.KindNotFound || len(records()) != 1 {
 		t.Fatalf("missing store = %v, records %v", err, records())
 	}

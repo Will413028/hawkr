@@ -105,14 +105,14 @@ func moderationReportReceivedIntent(e moderation.ReportReceived) (name string, p
 	}, nil
 }
 
-func reporterNotice(reportID uuid.UUID, buyerID, storeID int64, buyerName, storeName string) (string, error) {
+func reporterNotice(reportID uuid.UUID, buyerID, storeID uuid.UUID, buyerName, storeName string) (string, error) {
 	switch {
-	case buyerID > 0 && storeID == 0:
+	case buyerID != uuid.Nil() && storeID == uuid.Nil():
 		return buyerName, nil
-	case storeID > 0 && buyerID == 0:
+	case storeID != uuid.Nil() && buyerID == uuid.Nil():
 		return storeName, nil
 	}
-	return "", fmt.Errorf("moderation 檢舉 %s 的檢舉人要恰好有買家或店家一個（%d、%d）", reportID, buyerID, storeID)
+	return "", fmt.Errorf("moderation 檢舉 %s 的檢舉人要恰好有買家或店家一個（%s、%s）", reportID, buyerID, storeID)
 }
 
 func delegationEndKind(r delegation.EndReason) string {

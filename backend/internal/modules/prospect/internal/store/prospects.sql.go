@@ -229,18 +229,18 @@ func (q *Queries) CarryProspectTaxID(ctx context.Context, arg CarryProspectTaxID
 }
 
 const claimedStores = `-- name: ClaimedStores :many
-SELECT converted_store_id::bigint AS store_id FROM prospect.prospects WHERE converted_store_id = ANY($1::bigint[])
+SELECT converted_store_id::uuid AS store_id FROM prospect.prospects WHERE converted_store_id = ANY($1::uuid[])
 `
 
-func (q *Queries) ClaimedStores(ctx context.Context, storeIds []int64) ([]int64, error) {
+func (q *Queries) ClaimedStores(ctx context.Context, storeIds []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, claimedStores, storeIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -308,7 +308,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type ConvertProspectParams struct {
-	StoreID    *int64
+	StoreID    *uuid.UUID
 	Now        *time.Time
 	AdminID    *uuid.UUID
 	ProspectID uuid.UUID

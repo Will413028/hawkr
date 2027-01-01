@@ -37,7 +37,7 @@ func (r Rows) lockedEntry(ctx context.Context, id uuid.UUID) (store.SocialForumE
 	return row, true, nil
 }
 
-func (r Rows) entryIsReadable(ctx context.Context, c model.Caller, id uuid.UUID, storeID int64, now time.Time) (bool, error) {
+func (r Rows) entryIsReadable(ctx context.Context, c model.Caller, id uuid.UUID, storeID uuid.UUID, now time.Time) (bool, error) {
 	ok, err := r.found(ctx, reads.ReadableForumEntry(id, now, actor.ViewerFor(c, storeID)))
 	if err != nil {
 		return false, fmt.Errorf("social：讀取討論區留言 %s：%w", id, err)
@@ -57,7 +57,7 @@ func (r Rows) ReadableForumEntry(ctx context.Context, c model.Caller, id uuid.UU
 	return row, true, nil
 }
 
-func (r Rows) EditableForumEntry(ctx context.Context, c model.Caller, id uuid.UUID, now time.Time, refuse Refusal, authorize func(author model.Actor, storeID int64) error) (store.SocialForumEntry, error) {
+func (r Rows) EditableForumEntry(ctx context.Context, c model.Caller, id uuid.UUID, now time.Time, refuse Refusal, authorize func(author model.Actor, storeID uuid.UUID) error) (store.SocialForumEntry, error) {
 	pre, ok, err := r.entryByID(ctx, id)
 	if err != nil {
 		return store.SocialForumEntry{}, err

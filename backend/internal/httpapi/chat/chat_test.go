@@ -46,7 +46,7 @@ type fakeReads struct {
 	partiesErr   error
 	convPage     im.ConversationPage
 	conversation im.Conversation
-	byBuyer      int64
+	byBuyer      uuid.UUID
 	msgPage      im.MessagePage
 	unread       int64
 	presence     []im.PresenceState
@@ -67,7 +67,7 @@ func (f *fakeReads) ListConversations(_ context.Context, p im.Party, after *im.C
 	return f.convPage, f.err
 }
 
-func (f *fakeReads) StoreConversationByBuyer(_ context.Context, p im.Party, buyerID int64) (im.Conversation, error) {
+func (f *fakeReads) StoreConversationByBuyer(_ context.Context, p im.Party, buyerID uuid.UUID) (im.Conversation, error) {
 	f.calls, f.party, f.byBuyer = append(f.calls, "StoreConversationByBuyer"), p, buyerID
 	return f.conversation, f.err
 }
@@ -129,21 +129,21 @@ func (f *fakeWrites) MarkAllRead(_ context.Context, p im.Party) error {
 
 type fakeBuyers struct {
 	displays []buyer.Display
-	batches  [][]int64
-	swapped  atomic.Int64
+	batches  [][]uuid.UUID
+	swapped  atomic.Pointer[uuid.UUID]
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
-	if id := f.swapped.Load(); id != 0 {
-		return id, nil
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+	if id := f.swapped.Load(); id != nil {
+		return *id, nil
 	}
 	if accountID != callerAccount {
-		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
 	return callerBuyer, nil
 }
 
-func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Display, error) {
+func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
 	f.batches = append(f.batches, slices.Clone(ids))
 	return f.displays, nil
 }
@@ -151,7 +151,7 @@ func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Displ
 type fakeStores struct {
 	own   *seller.Store
 	cards []seller.StoreCard
-	asked [][]int64
+	asked [][]uuid.UUID
 }
 
 func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
@@ -165,7 +165,7 @@ func (*fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (s
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (f *fakeStores) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (f *fakeStores) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	f.asked = append(f.asked, slices.Clone(ids))
 	return f.cards, nil
 }
@@ -267,14 +267,14 @@ func sampleMessage(seq int64) im.Message {
 func assertBuyerParty(t *testing.T, p im.Party) {
 	t.Helper()
 	if p.Kind != im.PartyBuyer || p.BuyerID != callerBuyer || p.Store != nil || p.ID() != callerBuyer {
-		t.Errorf("要以買家 %d 的身分傳給模組：%+v", callerBuyer, p)
+		t.Errorf("要以買家 %s 的身分傳給模組：%+v", callerBuyer, p)
 	}
 }
 
 func assertStoreParty(t *testing.T, p im.Party) {
 	t.Helper()
 	if p.Kind != im.PartyStore || p.Store == nil || p.Store.StoreID != callerStoreID || p.ID() != callerStoreID {
-		t.Errorf("要以店 %d 的身分傳給模組：%+v", callerStoreID, p)
+		t.Errorf("要以店 %s 的身分傳給模組：%+v", callerStoreID, p)
 	}
 }
 
@@ -323,7 +323,7 @@ func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertBuyerParty(t, e.writes.send.Sender)
-		if e.writes.send.ConversationID != convID || e.writes.send.CounterpartID != 0 {
+		if e.writes.send.ConversationID != convID || e.writes.send.CounterpartID != uuid.Nil() {
 			t.Errorf("以對話 ID 送出：%+v", e.writes.send)
 		}
 	})
@@ -339,22 +339,22 @@ func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 	t.Run("SendMessageToStore", func(t *testing.T) {
 		e := newEnv(t, ownStore())
 		e.writes.msg = sampleMessage(1)
-		if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", ctx), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: "99", RequestId: reqID, Content: text("嗨")})); err != nil {
+		if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", ctx), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: idfixture.Store(99).String(), RequestId: reqID, Content: text("嗨")})); err != nil {
 			t.Fatal(err)
 		}
 		assertBuyerParty(t, e.writes.send.Sender)
-		if e.writes.send.CounterpartID != 99 || e.writes.send.ConversationID != (uuid.UUID{}) {
+		if e.writes.send.CounterpartID != idfixture.Store(99) || e.writes.send.ConversationID != (uuid.UUID{}) {
 			t.Errorf("以對方 store_id 送出：%+v", e.writes.send)
 		}
 	})
 	t.Run("SendMessageToBuyer", func(t *testing.T) {
 		e := newEnv(t, ownStore())
 		e.writes.msg = sampleMessage(1)
-		if _, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", ctx), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: "5", RequestId: reqID, Content: text("嗨")})); err != nil {
+		if _, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", ctx), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: idfixture.Buyer(5).String(), RequestId: reqID, Content: text("嗨")})); err != nil {
 			t.Fatal(err)
 		}
 		assertStoreParty(t, e.writes.send.Sender)
-		if e.writes.send.CounterpartID != 5 {
+		if e.writes.send.CounterpartID != idfixture.Buyer(5) {
 			t.Errorf("以對方 buyer_id 送出：%+v", e.writes.send)
 		}
 	})
@@ -429,7 +429,7 @@ func TestStoreVersionsWithoutAStoreAreNotFoundAndNeverReachTheModule(t *testing.
 	ctx := signedIn()
 	calls := map[string]func() error{
 		"GetStoreConversationByBuyer": func() error {
-			_, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", ctx), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "5"}))
+			_, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", ctx), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: idfixture.Buyer(5).String()}))
 			return err
 		},
 		"ListStoreConversations": func() error {
@@ -437,7 +437,7 @@ func TestStoreVersionsWithoutAStoreAreNotFoundAndNeverReachTheModule(t *testing.
 			return err
 		},
 		"SendMessageToBuyer": func() error {
-			_, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", ctx), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: "5", RequestId: reqID, Content: text("嗨")}))
+			_, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", ctx), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: idfixture.Buyer(5).String(), RequestId: reqID, Content: text("嗨")}))
 			return err
 		},
 		"MarkAllStoreRead": func() error {
@@ -540,11 +540,11 @@ func TestSendMessageValidatesRequestIDAndContent(t *testing.T) {
 					return err
 				},
 				"SendMessageToStore": func() error {
-					_, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", ctx), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: "99", RequestId: c.reqID, Content: c.cont}))
+					_, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", ctx), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: idfixture.Store(99).String(), RequestId: c.reqID, Content: c.cont}))
 					return err
 				},
 				"SendMessageToBuyer": func() error {
-					_, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", ctx), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: "5", RequestId: c.reqID, Content: c.cont}))
+					_, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", ctx), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: idfixture.Buyer(5).String(), RequestId: c.reqID, Content: c.cont}))
 					return err
 				},
 			} {
@@ -562,7 +562,7 @@ func TestSendMessageValidatesRequestIDAndContent(t *testing.T) {
 	if _, err := e.app.SendMessage(accessCtx("SendMessage", signedIn()), connect.NewRequest(&pb.SendMessageRequest{ConversationId: "x", RequestId: reqID, Content: text("x")})); badField(err) != "conversation_id" {
 		t.Errorf("conversation_id 格式：%v", err)
 	}
-	if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: "0", RequestId: reqID, Content: text("x")})); badField(err) != "store_id" {
+	if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: uuid.Nil().String(), RequestId: reqID, Content: text("x")})); badField(err) != "store_id" {
 		t.Errorf("store_id 格式：%v", err)
 	}
 	if _, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", signedIn()), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: "-1", RequestId: reqID, Content: text("x")})); badField(err) != "buyer_id" {
@@ -581,7 +581,7 @@ func TestSendMessagePassesRequestIDAndContentToTheModule(t *testing.T) {
 		t.Errorf("文字：%+v", in)
 	}
 	img := &pb.MessageContent{Content: &pb.MessageContent_ImageStagedToken{ImageStagedToken: "tok"}}
-	if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: "99", RequestId: reqID, Content: img})); err != nil {
+	if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: idfixture.Store(99).String(), RequestId: reqID, Content: img})); err != nil {
 		t.Fatal(err)
 	}
 	in = e.writes.send
@@ -610,7 +610,7 @@ func TestSendMessageMapsModuleReasonsToTheContractReasons(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t, ownStore())
 			e.writes.err = c.err
-			_, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: "99", RequestId: reqID, Content: text("x")}))
+			_, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: idfixture.Store(99).String(), RequestId: reqID, Content: text("x")}))
 			if codeOf(err) != c.code || reasonOf(err) != c.reason {
 				t.Errorf("code=%v reason=%q，預期 %v %q", codeOf(err), reasonOf(err), c.code, c.reason)
 			}
@@ -629,10 +629,10 @@ func TestModuleFieldErrorsMapToTheRequestFields(t *testing.T) {
 	}
 	e := newEnv(t, ownStore())
 	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("CounterpartID")
-	if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: "99", RequestId: reqID, Content: text("x")})); badField(err) != "store_id" {
+	if _, err := e.app.SendMessageToStore(accessCtx("SendMessageToStore", signedIn()), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: idfixture.Store(99).String(), RequestId: reqID, Content: text("x")})); badField(err) != "store_id" {
 		t.Errorf("CounterpartID 要指向 store_id：%v", err)
 	}
-	if _, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", signedIn()), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: "5", RequestId: reqID, Content: text("x")})); badField(err) != "buyer_id" {
+	if _, err := e.app.SendMessageToBuyer(accessCtx("SendMessageToBuyer", signedIn()), connect.NewRequest(&pb.SendMessageToBuyerRequest{BuyerId: idfixture.Buyer(5).String(), RequestId: reqID, Content: text("x")})); badField(err) != "buyer_id" {
 		t.Errorf("CounterpartID 要指向 buyer_id：%v", err)
 	}
 }
@@ -747,7 +747,7 @@ func TestNewAppRejectsMissingReadsAndWrites(t *testing.T) {
 	}
 }
 
-func sampleConversation(id byte, storeID, buyerID int64) im.Conversation {
+func sampleConversation(id byte, storeID, buyerID uuid.UUID) im.Conversation {
 	txt := "最後一句"
 	return im.Conversation{
 		ID: uuid.UUID{id}, BuyerID: buyerID, StoreID: storeID, LastSeq: 9, Unread: 4, LastMessageAt: at, PeerReadSeq: 6,
@@ -764,7 +764,7 @@ func TestListConversationsBuyerViewAssemblesStoreCardAndPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(e.stores.asked) != 1 || !slices.Equal(e.stores.asked[0], []int64{99, 98}) {
+	if len(e.stores.asked) != 1 || !slices.Equal(e.stores.asked[0], []uuid.UUID{idfixture.Store(99), idfixture.Store(98)}) {
 		t.Errorf("店家卡片以一次批次查詢、去重：%v", e.stores.asked)
 	}
 	got := resp.Msg.GetConversations()
@@ -796,7 +796,7 @@ func TestListStoreConversationsAssemblesBuyerDisplayAndMarksDeletedBuyers(t *tes
 		t.Errorf("買家以一次批次查詢：%v", e.buyers.batches)
 	}
 	got := resp.Msg.GetConversations()
-	if b := got[0].GetBuyer(); b.GetId() != "5" || b.GetName() != "阿美" || b.GetAvatar().GetUriTemplate() != "https://media.example.test/i/{preset}/avatars/5.jpg" || b.GetDeleted() || got[0].Store != nil {
+	if b := got[0].GetBuyer(); b.GetId() != idfixture.Buyer(5).String() || b.GetName() != "阿美" || b.GetAvatar().GetUriTemplate() != "https://media.example.test/i/{preset}/avatars/5.jpg" || b.GetDeleted() || got[0].Store != nil {
 		t.Errorf("買家：%v", got[0])
 	}
 	for _, c := range got[1:] {
@@ -877,9 +877,11 @@ func TestConversationPageTokenRoundTripsAndIsBoundToProcedureAndIdentity(t *test
 
 type otherBuyerStub struct{}
 
-func (otherBuyerStub) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) { return 71, nil }
+func (otherBuyerStub) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+	return idfixture.Store(71), nil
+}
 
-func (otherBuyerStub) BatchDisplay(context.Context, []int64) ([]buyer.Display, error) {
+func (otherBuyerStub) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) {
 	return nil, nil
 }
 
@@ -1040,15 +1042,15 @@ func TestGetStoreConversationByBuyerDerivesTheStoreFromTheCallerAndAssemblesTheB
 	name := "阿美"
 	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name}}
 	e.reads.conversation = sampleConversation(1, callerStoreID, idfixture.Buyer(5))
-	resp, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "5"}))
+	resp, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: idfixture.Buyer(5).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertStoreParty(t, e.reads.party)
 	if e.reads.byBuyer != idfixture.Buyer(5) {
-		t.Errorf("buyer = %d", e.reads.byBuyer)
+		t.Errorf("buyer = %s", e.reads.byBuyer)
 	}
-	if b := resp.Msg.GetConversation().GetBuyer(); b.GetId() != "5" || b.GetName() != "阿美" || b.GetDeleted() || resp.Msg.GetConversation().Store != nil {
+	if b := resp.Msg.GetConversation().GetBuyer(); b.GetId() != idfixture.Buyer(5).String() || b.GetName() != "阿美" || b.GetDeleted() || resp.Msg.GetConversation().Store != nil {
 		t.Errorf("買家：%v", resp.Msg)
 	}
 }
@@ -1057,7 +1059,7 @@ func TestGetStoreConversationByBuyerMarksADeletedBuyer(t *testing.T) {
 	e := newEnv(t, ownStore())
 	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(6), Deleted: true}}
 	e.reads.conversation = sampleConversation(1, callerStoreID, idfixture.Buyer(6))
-	resp, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "6"}))
+	resp, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: idfixture.Buyer(6).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1078,11 +1080,11 @@ func TestGetStoreConversationByBuyerValidatesTheBuyerIDAndMapsModuleNotFound(t *
 		t.Errorf("驗證失敗不得呼叫模組：%v", e.reads.calls)
 	}
 	e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "no conversation")
-	if _, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "5"})); codeOf(err) != connect.CodeNotFound {
+	if _, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: idfixture.Buyer(5).String()})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("沒有對話：%v", err)
 	}
 	req := func(e *env) error {
-		_, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "5"}))
+		_, err := e.app.GetStoreConversationByBuyer(accessCtx("GetStoreConversationByBuyer", signedIn()), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: idfixture.Buyer(5).String()}))
 		return err
 	}
 	noStore := newEnv(t, nil)

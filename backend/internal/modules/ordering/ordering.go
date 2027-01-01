@@ -454,7 +454,7 @@ func (m *Module) CreateFromAcceptance(ctx context.Context, in AcceptanceOrderInp
 	return m.checkout.CreateFromAcceptance(ctx, in)
 }
 
-func (m *Module) CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (payment.Payment, error) {
+func (m *Module) CreatePayment(ctx context.Context, buyerID uuid.UUID, orderNos []string) (payment.Payment, error) {
 	return m.lifecycle.CreatePayment(ctx, buyerID, orderNos)
 }
 
@@ -470,15 +470,15 @@ func (m *Module) CancelExpiredPayments(ctx context.Context) error {
 	return m.lifecycle.CancelExpiredPayments(ctx)
 }
 
-func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID int64, suspensionEventID uuid.UUID) error {
+func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID uuid.UUID, suspensionEventID uuid.UUID) error {
 	return m.lifecycle.CancelStorePendingOrders(ctx, storeID, suspensionEventID)
 }
 
-func (m *Module) ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+func (m *Module) ListPaidStoreOrderIDs(ctx context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return m.fulfill.ListPaidStoreOrderIDs(ctx, storeID, after, limit)
 }
 
-func (m *Module) CancelTerminatedStoreOrder(ctx context.Context, storeID int64, orderID uuid.UUID) error {
+func (m *Module) CancelTerminatedStoreOrder(ctx context.Context, storeID uuid.UUID, orderID uuid.UUID) error {
 	return m.fulfill.CancelTerminatedStoreOrder(ctx, storeID, orderID)
 }
 
@@ -490,11 +490,11 @@ func (m *Module) ShipOrder(ctx context.Context, in ShipOrderInput) (ShipOrderRes
 	return m.fulfill.ShipOrder(ctx, in)
 }
 
-func (m *Module) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (ConfirmReceiptResult, error) {
+func (m *Module) ConfirmReceipt(ctx context.Context, buyerID uuid.UUID, orderNo string) (ConfirmReceiptResult, error) {
 	return m.fulfill.ConfirmReceipt(ctx, buyerID, orderNo)
 }
 
-func (m *Module) CancelOrder(ctx context.Context, buyerID int64, orderNo string) (CancelOrderResult, error) {
+func (m *Module) CancelOrder(ctx context.Context, buyerID uuid.UUID, orderNo string) (CancelOrderResult, error) {
 	return m.fulfill.CancelOrder(ctx, buyerID, orderNo)
 }
 
@@ -510,7 +510,7 @@ func (m *Module) ReportNotReceived(ctx context.Context, in ReportNotReceivedInpu
 	return m.afterSale.ReportNotReceived(ctx, in)
 }
 
-func (m *Module) WithdrawAfterSale(ctx context.Context, buyerID int64, id uuid.UUID) error {
+func (m *Module) WithdrawAfterSale(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
 	return m.afterSale.WithdrawAfterSale(ctx, buyerID, id)
 }
 
@@ -522,11 +522,11 @@ func (m *Module) ApproveReturnRequest(ctx context.Context, in ApproveReturnReque
 	return m.afterSale.ApproveReturnRequest(ctx, in)
 }
 
-func (m *Module) RejectReturnRequest(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
+func (m *Module) RejectReturnRequest(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error {
 	return m.afterSale.RejectReturnRequest(ctx, storeID, id, reason)
 }
 
-func (m *Module) RefundReturnWithoutShipping(ctx context.Context, storeID int64, id uuid.UUID) error {
+func (m *Module) RefundReturnWithoutShipping(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
 	return m.afterSale.RefundReturnWithoutShipping(ctx, storeID, id)
 }
 
@@ -534,15 +534,15 @@ func (m *Module) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnRecei
 	return m.afterSale.ConfirmReturnReceipt(ctx, in)
 }
 
-func (m *Module) ExtendReturnConfirmation(ctx context.Context, storeID int64, id uuid.UUID) error {
+func (m *Module) ExtendReturnConfirmation(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
 	return m.afterSale.ExtendReturnConfirmation(ctx, storeID, id)
 }
 
-func (m *Module) ApproveNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID) error {
+func (m *Module) ApproveNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID) error {
 	return m.afterSale.ApproveNotReceivedReport(ctx, storeID, id)
 }
 
-func (m *Module) RejectNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
+func (m *Module) RejectNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error {
 	return m.afterSale.RejectNotReceivedReport(ctx, storeID, id, reason)
 }
 
@@ -576,7 +576,7 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 }
 
 func (m *Module) PurgePersonalData(ctx context.Context, after uuid.UUID) (*uuid.UUID, error) {
-	return m.purge.PurgePage(ctx, 0, after)
+	return m.purge.PurgePage(ctx, uuid.Nil(), after)
 }
 
 func (m *Module) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {

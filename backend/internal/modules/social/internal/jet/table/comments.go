@@ -21,8 +21,8 @@ type commentsTable struct {
 	PostID      postgres.ColumnString
 	ParentID    postgres.ColumnString
 	ReplyToID   postgres.ColumnString
-	ActorKind   postgres.ColumnString // 互動者的種類：BUYER（actor_id 是 buyer_id）、STORE（actor_id 是 store_id）；買家與店家各自連號，同一個數值在兩邊是不同的人
-	ActorID     postgres.ColumnInteger
+	ActorKind   postgres.ColumnString // 互動者的種類：BUYER（actor_id 是 buyer_id）、STORE（actor_id 是 store_id）；比對時種類與 ID 要一起比
+	ActorID     postgres.ColumnString
 	Body        postgres.ColumnString // 內文；作者自己刪除時保留，買家刪帳的清除 job 之後設為 NULL（保留列讓討論串結構與佔位項目還在），所以 NULL 一定是已刪除的列（comments_scrubbed_check）
 	CreatedAt   postgres.ColumnTimestampz
 	UpdatedAt   postgres.ColumnTimestampz
@@ -78,7 +78,7 @@ func newCommentsTableImpl(schemaName, tableName, alias string) commentsTable {
 		ParentIDColumn    = postgres.StringColumn("parent_id")
 		ReplyToIDColumn   = postgres.StringColumn("reply_to_id")
 		ActorKindColumn   = postgres.StringColumn("actor_kind")
-		ActorIDColumn     = postgres.IntegerColumn("actor_id")
+		ActorIDColumn     = postgres.StringColumn("actor_id")
 		BodyColumn        = postgres.StringColumn("body")
 		CreatedAtColumn   = postgres.TimestampzColumn("created_at")
 		UpdatedAtColumn   = postgres.TimestampzColumn("updated_at")

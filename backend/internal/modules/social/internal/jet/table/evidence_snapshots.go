@@ -21,9 +21,9 @@ type evidenceSnapshotsTable struct {
 	CaptureID     postgres.ColumnString
 	ContentKind   postgres.ColumnString
 	ContentID     postgres.ColumnString
-	StoreID       postgres.ColumnInteger
+	StoreID       postgres.ColumnString
 	AuthorKind    postgres.ColumnString
-	AuthorID      postgres.ColumnInteger
+	AuthorID      postgres.ColumnString
 	CapturedAt    postgres.ColumnTimestampz
 	Content       postgres.ColumnString
 	ContentSha256 postgres.ColumnBytea
@@ -73,9 +73,9 @@ func newEvidenceSnapshotsTableImpl(schemaName, tableName, alias string) evidence
 		CaptureIDColumn     = postgres.StringColumn("capture_id")
 		ContentKindColumn   = postgres.StringColumn("content_kind")
 		ContentIDColumn     = postgres.StringColumn("content_id")
-		StoreIDColumn       = postgres.IntegerColumn("store_id")
+		StoreIDColumn       = postgres.StringColumn("store_id")
 		AuthorKindColumn    = postgres.StringColumn("author_kind")
-		AuthorIDColumn      = postgres.IntegerColumn("author_id")
+		AuthorIDColumn      = postgres.StringColumn("author_id")
 		CapturedAtColumn    = postgres.TimestampzColumn("captured_at")
 		ContentColumn       = postgres.StringColumn("content")
 		ContentSha256Column = postgres.ByteaColumn("content_sha256")

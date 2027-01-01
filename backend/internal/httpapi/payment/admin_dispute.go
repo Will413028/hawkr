@@ -65,7 +65,7 @@ func toAdminDispute(r payment.DisputeRecord) (*adminpb.PaymentDispute, error) {
 	}
 	charging := !r.Superseded && r.PlatformAbsorbedAt == nil && (r.Outcome == payment.DisputeOutcomeOpen || r.Outcome == payment.DisputeOutcomeLost)
 	for _, o := range r.Orders {
-		order := &adminpb.PaymentDisputeOrder{PaymentOrderId: o.PaymentOrderID.String(), OrderNo: o.OrderNo, StoreId: rpc.FormatID(o.StoreID), Allocated: o.Allocated}
+		order := &adminpb.PaymentDisputeOrder{PaymentOrderId: o.PaymentOrderID.String(), OrderNo: o.OrderNo, StoreId: o.StoreID.String(), Allocated: o.Allocated}
 		charged := rpc.NewAmounts(o.Currency)
 		order.Amount = charged.Of(o.OrderAmount)
 		if err := charged.Err(); err != nil {

@@ -24,7 +24,7 @@ func (f *fixture) reload(t *testing.T, c Case) Case {
 	return mustV[CaseDetail](t)(f.module.Case(context.Background(), c.ID)).Case
 }
 
-func (f *fixture) caseMeasure(buyerID int64, kind BuyerMeasureKind, caseID *uuid.UUID) (CreateBuyerMeasureResult, error) {
+func (f *fixture) caseMeasure(buyerID uuid.UUID, kind BuyerMeasureKind, caseID *uuid.UUID) (CreateBuyerMeasureResult, error) {
 	in := CreateBuyerMeasureInput{
 		Actor: buyerMeasureActor, BuyerID: buyerID, Kind: kind, Category: policy.Harassment, Severity: string(SeverityValues()[0]), Statement: "違反社群規範", CaseID: caseID,
 	}

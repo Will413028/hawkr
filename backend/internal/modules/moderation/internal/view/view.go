@@ -447,7 +447,7 @@ func caseListParams(f model.CaseFilter, after *model.CaseCursor) (store.ListCase
 		return p, "", err
 	}
 	p.Categories = categories
-	p.State, p.StoreID, p.BuyerID, p.AwaitingSeller = string(f.State), f.StoreID, f.BuyerID, f.AwaitingSeller
+	p.State, p.StoreID, p.BuyerID, p.AwaitingSeller = string(f.State), db.NullID(f.StoreID), db.NullID(f.BuyerID), f.AwaitingSeller
 	switch {
 	case after != nil:
 		p.AfterAt, p.AfterID = after.At, after.ID
@@ -592,14 +592,14 @@ func derefID(p *uuid.UUID) uuid.UUID {
 	return *p
 }
 
-func deref(p *int64) int64 {
+func deref(p *uuid.UUID) uuid.UUID {
 	if p == nil {
-		return 0
+		return uuid.Nil()
 	}
 	return *p
 }
 
-func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.ReporterSide, afterID int64, size int32) (model.ReporterPage, error) {
+func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.ReporterSide, afterID uuid.UUID, size int32) (model.ReporterPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ReporterPage{}, err

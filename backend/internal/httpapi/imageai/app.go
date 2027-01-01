@@ -3,6 +3,7 @@ package imageai
 import (
 	"context"
 	"log/slog"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -17,7 +18,7 @@ import (
 type Module interface {
 	Transform(ctx context.Context, in imageai.TransformInput) (imageai.TransformOutput, error)
 	ListStyles(ctx context.Context, category imageai.StyleCategory) (imageai.StyleList, error)
-	CurrentUsage(ctx context.Context, storeID int64) (imageai.Usage, error)
+	CurrentUsage(ctx context.Context, storeID uuid.UUID) (imageai.Usage, error)
 }
 
 type App struct {
@@ -39,13 +40,13 @@ var (
 	listPaths      = rpc.FieldPaths{"Category": "category"}
 )
 
-func (h *App) store(ctx context.Context) (int64, error) {
+func (h *App) store(ctx context.Context) (uuid.UUID, error) {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
-			return 0, rpc.CommonFailure(ctx, connect.CodePermissionDenied)
+			return uuid.Nil(), rpc.CommonFailure(ctx, connect.CodePermissionDenied)
 		}
-		return 0, err
+		return uuid.Nil(), err
 	}
 	return st.StoreID, nil
 }

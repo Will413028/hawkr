@@ -4,7 +4,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA payment;
 
 CREATE TABLE payment.accounts (
-    store_id               BIGINT      PRIMARY KEY,
+    store_id               UUID      PRIMARY KEY,
     owner_account_id       UUID      NOT NULL,
     provider               TEXT        NOT NULL,
     external_account_id    TEXT,
@@ -30,7 +30,6 @@ CREATE TABLE payment.accounts (
     requirements_deadline  TIMESTAMPTZ,
     first_activated_at     TIMESTAMPTZ,
     purge_deferred_at      TIMESTAMPTZ,
-    CONSTRAINT accounts_store_id_check CHECK (store_id > 0),
     CONSTRAINT accounts_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
     CONSTRAINT accounts_external_id_check CHECK (external_account_id IS NULL OR char_length(external_account_id) BETWEEN 1 AND 255),
     CONSTRAINT accounts_collection_check CHECK (requirement_collection IN ('PROVIDER', 'PLATFORM')),
@@ -61,7 +60,7 @@ CREATE INDEX accounts_purge_blocked ON payment.accounts (purge_blocked_at) WHERE
 
 CREATE TABLE payment.payments (
     id                     UUID        PRIMARY KEY,
-    buyer_id               BIGINT      NOT NULL,
+    buyer_id               UUID      NOT NULL,
     amount                 BIGINT      NOT NULL,
     currency               TEXT        NOT NULL,
     settlement_currency    TEXT,
@@ -80,7 +79,6 @@ CREATE TABLE payment.payments (
     fetched_at             TIMESTAMPTZ,
     created_at             TIMESTAMPTZ NOT NULL,
     updated_at             TIMESTAMPTZ NOT NULL,
-    CONSTRAINT payments_buyer_id_check CHECK (buyer_id > 0),
     CONSTRAINT payments_amount_check CHECK (amount > 0),
     CONSTRAINT payments_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT payments_settlement_check CHECK ((settlement_currency IS NULL) = (settlement_amount IS NULL) AND (settlement_currency IS NULL) = (settlement_fee IS NULL) AND (settlement_currency IS NULL) = (exchange_rate IS NULL)),
@@ -110,7 +108,7 @@ CREATE TABLE payment.payment_orders (
     id         UUID        PRIMARY KEY,
     payment_id UUID        NOT NULL,
     order_no   TEXT        NOT NULL,
-    store_id   BIGINT      NOT NULL,
+    store_id   UUID      NOT NULL,
     amount     BIGINT      NOT NULL,
     currency   TEXT        NOT NULL,
     settlement_currency   TEXT,
@@ -122,7 +120,6 @@ CREATE TABLE payment.payment_orders (
     settle_blocked_at     TIMESTAMPTZ,
     settle_retry_at       TIMESTAMPTZ,
     CONSTRAINT payment_orders_order_no_check CHECK (char_length(order_no) BETWEEN 1 AND 64),
-    CONSTRAINT payment_orders_store_id_check CHECK (store_id > 0),
     CONSTRAINT payment_orders_amount_check CHECK (amount > 0),
     CONSTRAINT payment_orders_payment_fk FOREIGN KEY (payment_id, currency) REFERENCES payment.payments (id, currency),
     CONSTRAINT payment_orders_payment_settlement_fk FOREIGN KEY (payment_id, currency, settlement_currency) REFERENCES payment.payments (id, currency, settlement_currency),
@@ -244,9 +241,8 @@ CREATE TABLE payment.earnings_mismatches (
 );
 
 CREATE TABLE payment.closed_stores (
-    store_id  BIGINT      PRIMARY KEY,
-    closed_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT closed_stores_store_check CHECK (store_id > 0)
+    store_id  UUID      PRIMARY KEY,
+    closed_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE payment.refunds (
@@ -382,7 +378,7 @@ CREATE INDEX dispute_orders_order ON payment.dispute_orders (payment_order_id);
 CREATE TABLE payment.earnings_entries (
     id                  UUID        PRIMARY KEY,
     payment_order_id    UUID        NOT NULL,
-    store_id            BIGINT      NOT NULL,
+    store_id            UUID      NOT NULL,
     source_kind         TEXT        NOT NULL,
     source_id           UUID        NOT NULL,
     seq                 INTEGER     NOT NULL,
@@ -394,7 +390,6 @@ CREATE TABLE payment.earnings_entries (
     occurred_at         TIMESTAMPTZ NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     CONSTRAINT earnings_entries_order_fk FOREIGN KEY (payment_order_id, currency) REFERENCES payment.payment_orders (id, settlement_currency),
-    CONSTRAINT earnings_entries_store_check CHECK (store_id > 0),
     CONSTRAINT earnings_entries_source_kind_check CHECK (source_kind IN ('CAPTURE', 'REFUND', 'DISPUTE', 'PLATFORM')),
     CONSTRAINT earnings_entries_kind_check CHECK (entry_kind IN ('ORIGINAL', 'ADJUSTMENT', 'REVERSAL')),
     CONSTRAINT earnings_entries_seq_check CHECK (seq >= 1 AND (seq = 1) = (entry_kind = 'ORIGINAL')),

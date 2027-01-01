@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"log/slog"
 	"slices"
 	"strings"
@@ -14,6 +13,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -195,7 +196,7 @@ var testTwin = registry.Define(registry.Definition[likeParams]{
 
 type storeNoteParams struct {
 	AccountID uuid.UUID `json:"account_id"`
-	StoreID   int64     `json:"store_id"`
+	StoreID   uuid.UUID `json:"store_id"`
 	EventID   string    `json:"event_id"`
 }
 
@@ -262,26 +263,26 @@ func (testRegistry) All() []registry.Entry {
 
 type fakeStores struct {
 	mu      sync.Mutex
-	retired map[int64]bool
+	retired map[uuid.UUID]bool
 }
 
-func (f *fakeStores) RequireNotRetired(ctx context.Context, storeID int64) error {
+func (f *fakeStores) RequireNotRetired(ctx context.Context, storeID uuid.UUID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		panic("RequireNotRetired 必須在 transaction 內呼叫")
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if storeID <= idfixture.Store(0) || f.retired[storeID] {
+	if storeID.Compare(uuid.Nil()) <= 0 || f.retired[storeID] {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "store retired")
 	}
 	return nil
 }
 
-func fakeStoreAccount(_ context.Context, storeID int64) (uuid.UUID, error) {
-	return idfixture.Account(storeID + 7000000), nil
+func fakeStoreAccount(_ context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(storeID, int64(7000000)))), nil
 }
 
-func (f *fakeStores) retire(storeID int64) {
+func (f *fakeStores) retire(storeID uuid.UUID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.retired[storeID] = true
@@ -342,7 +343,7 @@ func setupIntake(t *testing.T) *fixture {
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
 	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
-	stores := &fakeStores{retired: map[int64]bool{}}
+	stores := &fakeStores{retired: map[uuid.UUID]bool{}}
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[uuid.UUID]identity.ContactEmail{}}
 	hook := &checkHook{}
@@ -455,7 +456,7 @@ func TestSuspendedEventCreatesTheInboxRow(t *testing.T) {
 		t.Fatalf("排入 %d 個 job，預期 1", n)
 	}
 	var typ, aud string
-	var storeID *int64
+	var storeID *uuid.UUID
 	var params string
 	var readAt *time.Time
 	err := f.db.Pool().QueryRow(context.Background(),
@@ -813,6 +814,6 @@ func TestListInboxSkipsARowThatCannotRender(t *testing.T) {
 	}
 }
 
-func noBuyerAccount(_ context.Context, buyerID int64) (uuid.UUID, error) {
-	return uuid.Nil(), fmt.Errorf("notification 不查買家帳號，卻查了 %d", buyerID)
+func noBuyerAccount(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+	return uuid.Nil(), fmt.Errorf("notification 不查買家帳號，卻查了 %s", buyerID)
 }

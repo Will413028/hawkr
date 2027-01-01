@@ -1,5 +1,7 @@
 package model
 
+import "uuid"
+
 type CardStatus string
 
 const (
@@ -23,7 +25,8 @@ func CardStatusOf(status Status, exposable bool) CardStatus {
 }
 
 type StoreCard struct {
-	StoreID, StoreCode int64
+	StoreID            uuid.UUID
+	StoreCode          int64
 	Name               *string
 	RegionCode         *string
 	AdministrativeArea *string

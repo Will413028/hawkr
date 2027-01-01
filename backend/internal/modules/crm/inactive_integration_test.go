@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -14,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) markInactive(kind string, id int64) {
+func (f *fixture) markInactive(kind string, id uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	if kind == "BUYER" {
@@ -26,7 +29,7 @@ func (f *fixture) markInactive(kind string, id int64) {
 	}
 }
 
-func (f *fixture) retireLocked(ctx context.Context, storeID int64) error {
+func (f *fixture) retireLocked(ctx context.Context, storeID uuid.UUID) error {
 	store, err := f.gate.Store(ctx, storeID)
 	if err != nil {
 		return err
@@ -67,7 +70,7 @@ func TestInactiveBuyerIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 		wantKind(t, err, apperr.KindNotFound, crm.ReasonCustomerNotFound)
 	})
 	t.Run("VIPStatuses", func(t *testing.T) {
-		got, err := f.m.VIPStatuses(ctx, buyer1, []int64{f.storeA})
+		got, err := f.m.VIPStatuses(ctx, buyer1, []uuid.UUID{f.storeA})
 		if err != nil || got[f.storeA] {
 			t.Fatalf("got=%v err=%v，預期 false", got, err)
 		}
@@ -118,7 +121,7 @@ func TestInactiveStoreIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 		wantKind(t, err, apperr.KindNotFound, crm.ReasonTagNotFound)
 	})
 	t.Run("VIPStatuses", func(t *testing.T) {
-		got, err := f.m.VIPStatuses(ctx, buyer1, []int64{f.storeB})
+		got, err := f.m.VIPStatuses(ctx, buyer1, []uuid.UUID{f.storeB})
 		if err != nil || got[f.storeB] {
 			t.Fatalf("got=%v err=%v，預期 false", got, err)
 		}
@@ -156,15 +159,15 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	ctx := context.Background()
 	const parties = 230
 	f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', $1, $1, $1, $1 FROM generate_series(1000, $2::int) AS g`, epoch, 1000+parties-1)
-	f.exec("INSERT INTO crm.customers (store_id, buyer_id, updated_at) SELECT 5, g, $1 FROM generate_series(1000, $2::int) AS g", epoch, 1000+parties-1)
-	seen := func() map[int64]int {
+		SELECT ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', $1, $1, $1, $1 FROM generate_series(1000, $2::int) AS g`, epoch, 1000+parties-1)
+	f.exec("INSERT INTO crm.customers (store_id, buyer_id, updated_at) SELECT '00000000-0000-7000-800c-000000000005', ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, $1 FROM generate_series(1000, $2::int) AS g", epoch, 1000+parties-1)
+	seen := func() map[uuid.UUID]int {
 		f.q.mu.Lock()
 		defer f.q.mu.Unlock()
-		out := map[int64]int{}
+		out := map[uuid.UUID]int{}
 		for _, a := range f.q.args {
 			var v struct {
-				PartyID int64 `json:"party_id"`
+				PartyID uuid.UUID `json:"party_id"`
 			}
 			b, _ := json.Marshal(a)
 			if err := json.Unmarshal(b, &v); err != nil {
@@ -180,8 +183,8 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 			t.Fatalf("第 %d 輪掃到 %d 個身分 err=%v，預期 %d", round, n, err, parties)
 		}
 		got := seen()
-		if len(got) != parties || got[1000+parties-1] != round || got[1000] != round {
-			t.Fatalf("第 %d 輪後補排了 %d 個不同的身分，最後一個 %d 次、第一個 %d 次", round, len(got), got[1000+parties-1], got[1000])
+		if len(got) != parties || got[idfixture.Buyer(1000+parties-1)] != round || got[idfixture.Buyer(1000)] != round {
+			t.Fatalf("第 %d 輪後補排了 %d 個不同的身分，最後一個 %d 次、第一個 %d 次", round, len(got), got[idfixture.Buyer(1000+parties-1)], got[idfixture.Buyer(1000)])
 		}
 	}
 }

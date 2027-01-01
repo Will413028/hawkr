@@ -54,7 +54,7 @@ type Event struct {
 }
 
 type Hub struct {
-	read  func(ctx context.Context, key Key, storeID int64) (Inbox, error)
+	read  func(ctx context.Context, key Key, storeID uuid.UUID) (Inbox, error)
 	limit int
 	log   *slog.Logger
 
@@ -68,32 +68,32 @@ type Hub struct {
 	mu        sync.Mutex
 	down      bool
 	byKey     map[Key]map[*Subscription]struct{}
-	byStore   map[int64]map[*Subscription]struct{}
+	byStore   map[uuid.UUID]map[*Subscription]struct{}
 	byAccount map[uuid.UUID]int
 }
 
-func NewHub(read func(ctx context.Context, key Key, storeID int64) (Inbox, error), log *slog.Logger, now func() time.Time) *Hub {
+func NewHub(read func(ctx context.Context, key Key, storeID uuid.UUID) (Inbox, error), log *slog.Logger, now func() time.Time) *Hub {
 	required.Deps("stream.NewHub", map[string]bool{"Logger": log == nil})
 	h := newHub(read, MaxPerAccount, log)
 	h.now = now
 	return h
 }
 
-func newHub(read func(context.Context, Key, int64) (Inbox, error), limit int, log *slog.Logger) *Hub {
+func newHub(read func(context.Context, Key, uuid.UUID) (Inbox, error), limit int, log *slog.Logger) *Hub {
 	return &Hub{
 		log:  log,
 		read: read, limit: limit, listening: make(chan struct{}),
-		byKey: map[Key]map[*Subscription]struct{}{}, byStore: map[int64]map[*Subscription]struct{}{}, byAccount: map[uuid.UUID]int{},
+		byKey: map[Key]map[*Subscription]struct{}{}, byStore: map[uuid.UUID]map[*Subscription]struct{}{}, byAccount: map[uuid.UUID]int{},
 	}
 }
 
-func (h *Hub) Subscribe(ctx context.Context, key Key, storeID int64) (*Subscription, error) {
+func (h *Hub) Subscribe(ctx context.Context, key Key, storeID uuid.UUID) (*Subscription, error) {
 	switch {
 	case key.AccountID == uuid.Nil():
 		return nil, fmt.Errorf("notification/stream：帳號 %s 不合法", key.AccountID)
-	case key.Audience == model.AudienceStore && storeID <= 0:
+	case key.Audience == model.AudienceStore && storeID == uuid.Nil():
 		return nil, fmt.Errorf("notification/stream：STORE 受眾需要店家")
-	case key.Audience == model.AudienceBuyer && storeID != 0:
+	case key.Audience == model.AudienceBuyer && storeID != uuid.Nil():
 		return nil, fmt.Errorf("notification/stream：BUYER 受眾不帶店家")
 	case key.Audience != model.AudienceBuyer && key.Audience != model.AudienceStore:
 		return nil, fmt.Errorf("notification/stream：受眾 %q 不合法", key.Audience)
@@ -109,7 +109,7 @@ func (h *Hub) Subscribe(ctx context.Context, key Key, storeID int64) (*Subscript
 	}
 	h.byAccount[key.AccountID]++
 	add(h.byKey, key, s)
-	if storeID > 0 {
+	if storeID != uuid.Nil() {
 		add(h.byStore, storeID, s)
 	}
 	return s, nil
@@ -132,7 +132,7 @@ func remove[K comparable](m map[K]map[*Subscription]struct{}, k K, s *Subscripti
 	}
 }
 
-func (h *Hub) InboxChanged(key Key, storeID int64, hint model.StateHint, itemID uuid.UUID) {
+func (h *Hub) InboxChanged(key Key, storeID uuid.UUID, hint model.StateHint, itemID uuid.UUID) {
 	h.mu.Lock()
 	subs := make([]*Subscription, 0, len(h.byKey[key]))
 	for s := range h.byKey[key] {
@@ -152,7 +152,7 @@ func (h *Hub) InboxChanged(key Key, storeID int64, hint model.StateHint, itemID 
 	}
 }
 
-func (h *Hub) workspaceChanged(storeID int64, change SellerChange) {
+func (h *Hub) workspaceChanged(storeID uuid.UUID, change SellerChange) {
 	h.mu.Lock()
 	subs := make([]*Subscription, 0, len(h.byStore[storeID]))
 	for s := range h.byStore[storeID] {
@@ -171,7 +171,7 @@ func (h *Hub) workspaceChanged(storeID int64, change SellerChange) {
 type Subscription struct {
 	hub     *Hub
 	key     Key
-	storeID int64
+	storeID uuid.UUID
 	wake    chan struct{}
 
 	mu         sync.Mutex
@@ -278,7 +278,7 @@ func (s *Subscription) Close() {
 	h := s.hub
 	h.mu.Lock()
 	remove(h.byKey, s.key, s)
-	if s.storeID > 0 {
+	if s.storeID != uuid.Nil() {
 		remove(h.byStore, s.storeID, s)
 	}
 	if h.byAccount[s.key.AccountID]--; h.byAccount[s.key.AccountID] <= 0 {

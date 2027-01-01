@@ -13,13 +13,13 @@ import (
 )
 
 const getCandidateSetForBuyer = `-- name: GetCandidateSetForBuyer :one
-SELECT id, request_id, request_revision_id, buyer_id, created_at FROM procurement.candidate_sets WHERE id = $1 AND request_id = $2 AND buyer_id = $3::bigint
+SELECT id, request_id, request_revision_id, buyer_id, created_at FROM procurement.candidate_sets WHERE id = $1 AND request_id = $2 AND buyer_id = $3::uuid
 `
 
 type GetCandidateSetForBuyerParams struct {
 	ID        uuid.UUID
 	RequestID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 func (q *Queries) GetCandidateSetForBuyer(ctx context.Context, arg GetCandidateSetForBuyerParams) (ProcurementCandidateSet, error) {
@@ -44,7 +44,7 @@ LIMIT 1
 
 type GetLatestSucceededSearchSetParams struct {
 	RequestID uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 func (q *Queries) GetLatestSucceededSearchSet(ctx context.Context, arg GetLatestSucceededSearchSetParams) (*uuid.UUID, error) {
@@ -62,7 +62,7 @@ VALUES ($1, $2, $3, $4, $5, $6)
 type InsertCandidateParams struct {
 	ID             uuid.UUID
 	CandidateSetID uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	SourceID       string
 	Rank           int32
 	Now            time.Time
@@ -82,14 +82,14 @@ func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams
 
 const insertCandidateSet = `-- name: InsertCandidateSet :exec
 INSERT INTO procurement.candidate_sets (id, request_id, request_revision_id, buyer_id, created_at)
-VALUES ($1, $2, $3, $4::bigint, $5)
+VALUES ($1, $2, $3, $4::uuid, $5)
 `
 
 type InsertCandidateSetParams struct {
 	ID                uuid.UUID
 	RequestID         uuid.UUID
 	RequestRevisionID uuid.UUID
-	BuyerID           int64
+	BuyerID           uuid.UUID
 	Now               time.Time
 }
 
@@ -107,13 +107,13 @@ func (q *Queries) InsertCandidateSet(ctx context.Context, arg InsertCandidateSet
 const listCandidates = `-- name: ListCandidates :many
 SELECT c.id, c.candidate_set_id, c.store_id, c.source_id, c.rank, c.selected, c.selected_at, c.created_at FROM procurement.candidates c
 JOIN procurement.candidate_sets s ON s.id = c.candidate_set_id
-WHERE c.candidate_set_id = $1 AND s.buyer_id = $2::bigint
+WHERE c.candidate_set_id = $1 AND s.buyer_id = $2::uuid
 ORDER BY c.rank, c.id
 `
 
 type ListCandidatesParams struct {
 	CandidateSetID uuid.UUID
-	BuyerID        int64
+	BuyerID        uuid.UUID
 }
 
 func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) ([]ProcurementCandidate, error) {
@@ -149,7 +149,7 @@ const setCandidateSelected = `-- name: SetCandidateSelected :execrows
 UPDATE procurement.candidates c
 SET selected = $1::bool, selected_at = CASE WHEN $1::bool THEN $2::timestamptz ELSE NULL END
 FROM procurement.candidate_sets s
-WHERE c.id = $3 AND c.candidate_set_id = s.id AND s.id = $4 AND s.request_id = $5 AND s.buyer_id = $6::bigint
+WHERE c.id = $3 AND c.candidate_set_id = s.id AND s.id = $4 AND s.request_id = $5 AND s.buyer_id = $6::uuid
 `
 
 type SetCandidateSelectedParams struct {
@@ -158,7 +158,7 @@ type SetCandidateSelectedParams struct {
 	ID             uuid.UUID
 	CandidateSetID uuid.UUID
 	RequestID      uuid.UUID
-	BuyerID        int64
+	BuyerID        uuid.UUID
 }
 
 func (q *Queries) SetCandidateSelected(ctx context.Context, arg SetCandidateSelectedParams) (int64, error) {

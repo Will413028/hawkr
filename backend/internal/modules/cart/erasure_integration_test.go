@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) holdBuyer(buyerID int64) (release func()) {
+func (f *fixture) holdBuyer(buyerID uuid.UUID) (release func()) {
 	f.t.Helper()
 	ctx := context.Background()
 	account, err := f.buyers.AccountIDByBuyerID(ctx, buyerID)
@@ -37,10 +37,10 @@ func (f *fixture) holdBuyer(buyerID int64) (release func()) {
 	}
 }
 
-func (f *fixture) erasableBuyer(buyerID int64) {
+func (f *fixture) erasableBuyer(buyerID uuid.UUID) {
 	f.t.Helper()
 	if _, err := f.db.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, idfixture.Account(buyerID+5000)); err != nil {
+		VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID, int64(5000))))); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -84,7 +84,7 @@ func TestPurgeSweepQueuesOnlyErasableBuyersThatStillHaveACart(t *testing.T) {
 	f.add(ownerA, id, 1)
 	f.add(cart.Owner{BuyerID: buyerB, AccountID: idfixture.Account(9002)}, id, 1)
 	f.erasableBuyer(buyerA)
-	f.erasableBuyer(buyerA + 100)
+	f.erasableBuyer(idfixture.Buyer(idfixture.Number(idfixture.Offset(buyerA, int64(100)))))
 	n, err := f.m.SweepPurge(ctx)
 	if err != nil || n != 1 || len(f.jobs.args) != 1 || f.jobs.args[0].Kind() != "cart.purge_buyer" {
 		t.Fatalf("SweepPurge = %d %v %v", n, err, f.jobs.args)
@@ -125,10 +125,10 @@ func TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem(t *testing.T
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	old := f.now().Add(-cart.ExpireAfter - time.Hour)
-	const held, batch = int64(1000), int64(500)
+	var held, batch = idfixture.Buyer(1000), int64(500)
 	for i := range batch {
-		f.buyers.accounts[held+i] = idfixture.Account(held + 5000)
-		if _, err := f.db.Pool().Exec(ctx, "INSERT INTO cart.carts (buyer_id, created_at, updated_at) VALUES ($1, $2, $2)", held+i, old); err != nil {
+		f.buyers.accounts[idfixture.Offset(held, int64(i))] = idfixture.Account(idfixture.Number(idfixture.Offset(held, int64(5000))))
+		if _, err := f.db.Pool().Exec(ctx, "INSERT INTO cart.carts (buyer_id, created_at, updated_at) VALUES ($1, $2, $2)", idfixture.Offset(held, int64(i)), old); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem(t *testing.T
 	}
 	release := f.holdBuyer(held)
 	n, err := f.m.Expire(ctx)
-	if err != nil || n != 1 || f.hasCart(buyerB) || !f.hasCart(held) || !f.hasCart(held+batch-1) {
+	if err != nil || n != 1 || f.hasCart(buyerB) || !f.hasCart(held) || !f.hasCart(idfixture.Buyer(idfixture.Number(idfixture.Offset(idfixture.Offset(held, int64(batch)), -int64(1))))) {
 		t.Fatalf("Expire = %d, %v：保留的要留著、後面的要刪掉", n, err)
 	}
 	release()

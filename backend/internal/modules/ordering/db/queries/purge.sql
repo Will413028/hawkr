@@ -4,7 +4,7 @@ FROM ordering.orders o
 WHERE o.status IN ('COMPLETED', 'CANCELLED')
   AND o.personal_data_cleared_at IS NULL
   AND o.id > @after_id
-  AND (@buyer_id::bigint = 0 OR o.buyer_id = @buyer_id::bigint)
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR o.buyer_id = sqlc.narg(buyer_id)::uuid)
   AND (o.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e) OR COALESCE(o.completed_at, o.cancelled_at) <= @ended_until::timestamptz)
   AND NOT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open)
 ORDER BY o.id ASC
@@ -17,12 +17,12 @@ WHERE o.buyer_deleted_at IS NOT NULL
   AND o.personal_data_cleared_at IS NULL
   AND o.status IN ('COMPLETED', 'CANCELLED')
   AND o.id > @after_id
-  AND (@buyer_id::bigint = 0 OR o.buyer_id = @buyer_id::bigint)
+  AND (sqlc.narg(buyer_id)::uuid IS NULL OR o.buyer_id = sqlc.narg(buyer_id)::uuid)
 ORDER BY o.id ASC
 LIMIT @batch_size::int;
 
 -- name: ListErasableBuyersAmong :many
-SELECT e.buyer_id::bigint AS buyer_id FROM buyer.pub_erasable_buyers() e WHERE e.buyer_id = ANY (@buyer_ids::bigint[]);
+SELECT e.buyer_id::uuid AS buyer_id FROM buyer.pub_erasable_buyers() e WHERE e.buyer_id = ANY (@buyer_ids::uuid[]);
 
 -- name: ListClearedQuoteAcceptances :many
 SELECT o.quote_acceptance_id::uuid AS quote_acceptance_id

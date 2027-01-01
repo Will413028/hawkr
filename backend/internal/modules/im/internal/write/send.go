@@ -25,7 +25,7 @@ import (
 )
 
 type target struct {
-	buyerID int64
+	buyerID uuid.UUID
 	store   seller.Store
 }
 
@@ -164,7 +164,7 @@ func counterpart(k model.PartyKind) model.PartyKind {
 	return model.PartyBuyer
 }
 
-func partyID(k model.PartyKind, t target) int64 {
+func partyID(k model.PartyKind, t target) uuid.UUID {
 	if k == model.PartyBuyer {
 		return t.buyerID
 	}
@@ -172,7 +172,7 @@ func partyID(k model.PartyKind, t target) int64 {
 }
 
 func (s *Service) checkInput(l uitext.Locale, in *model.SendInput) (string, error) {
-	if !in.Sender.Kind.Valid() || in.Sender.ID() <= 0 || (in.Sender.Kind == model.PartyStore && in.Sender.Store == nil) {
+	if !in.Sender.Kind.Valid() || in.Sender.ID() == uuid.Nil() || (in.Sender.Kind == model.PartyStore && in.Sender.Store == nil) {
 		return "", errors.New("im：寄件人身分不完整")
 	}
 	if !requestid.IsV4(in.RequestID) {
@@ -206,7 +206,7 @@ func unavailable(l uitext.Locale, cause error) error {
 }
 
 func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInput) (target, uuid.UUID, error) {
-	var buyerID, storeID int64
+	var buyerID, storeID uuid.UUID
 	existing := in.ConversationID != (uuid.UUID{})
 	if existing {
 		c, err := s.q(ctx).GetConversation(ctx, in.ConversationID)
@@ -221,7 +221,7 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 		}
 		buyerID, storeID = c.BuyerID, c.StoreID
 	} else {
-		if in.CounterpartID <= 0 {
+		if in.CounterpartID == uuid.Nil() {
 			return target{}, uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, text.ImCounterpartRequired(l)).On("CounterpartID")
 		}
 		if in.Sender.Kind == model.PartyBuyer {

@@ -245,7 +245,7 @@ func (m *Module) ListConversations(ctx context.Context, p Party, after *Cursor, 
 	return m.read.ListConversations(ctx, p, after, size)
 }
 
-func (m *Module) StoreConversationByBuyer(ctx context.Context, p Party, buyerID int64) (Conversation, error) {
+func (m *Module) StoreConversationByBuyer(ctx context.Context, p Party, buyerID uuid.UUID) (Conversation, error) {
 	return m.read.StoreConversationByBuyer(ctx, p, buyerID)
 }
 
@@ -316,7 +316,7 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 	return m.purge.EnqueueErase(ctx, PartyBuyer, e.BuyerID)
 }
 
-func (m *Module) HideBuyerMessages(ctx context.Context, buyerID int64) error {
+func (m *Module) HideBuyerMessages(ctx context.Context, buyerID uuid.UUID) error {
 	return m.purge.Hide(ctx, buyerID)
 }
 
@@ -324,7 +324,7 @@ func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) erro
 	return m.purge.EnqueueErase(ctx, PartyStore, e.StoreID)
 }
 
-func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id int64) error {
+func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id uuid.UUID) error {
 	return m.purge.Erase(ctx, kind, id)
 }
 
@@ -365,7 +365,7 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	if err := m.write.TakedownCreated(ctx, takedown); err != nil {
 		return err
 	}
-	if takedown.BuyerID > 0 {
+	if takedown.BuyerID != uuid.Nil() {
 		return nil
 	}
 	for ref, evidenceRef := range takedown.EvidenceSnapshots {

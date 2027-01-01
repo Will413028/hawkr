@@ -134,7 +134,7 @@ func TestOnboardingReturnPagesExistInTheWebsiteRoutes(t *testing.T) {
 					t.Errorf("回跳網址 %q 不在網站的 origin %q 之下", raw, w.Origin())
 					continue
 				}
-				if u.Query().Get("store") != "12" {
+				if u.Query().Get("store") != idfixture.Store(12).String() {
 					t.Errorf("回跳網址 %q 沒有帶店家識別碼", raw)
 				}
 				path := u.Path

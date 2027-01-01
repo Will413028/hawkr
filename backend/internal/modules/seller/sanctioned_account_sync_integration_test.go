@@ -6,11 +6,12 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-func (f *fixture) bankFingerprintRowsAfter(t *testing.T, storeID int64, at time.Time) int64 {
+func (f *fixture) bankFingerprintRowsAfter(t *testing.T, storeID uuid.UUID, at time.Time) int64 {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM seller.account_identity_hashes WHERE source_store_id = $1 AND field = 'BANK_FINGERPRINT' AND created_at > $2", storeID, at)
 }

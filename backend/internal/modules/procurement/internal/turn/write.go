@@ -15,7 +15,7 @@ import (
 
 type turnWrite struct {
 	ids             ids
-	buyerID         int64
+	buyerID         uuid.UUID
 	parent          *uuid.UUID
 	d               decision
 	source, message string

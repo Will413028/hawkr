@@ -23,7 +23,7 @@ func New(database *db.DB, now func() time.Time, pres *preservation.Module) *Reta
 
 type OrderTarget struct {
 	AccountID uuid.UUID
-	StoreID   *int64
+	StoreID   *uuid.UUID
 }
 
 func (r *Retainer) OrderRegistered(ctx context.Context, orderID uuid.UUID, targets []OrderTarget, until time.Time) error {

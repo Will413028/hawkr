@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -12,7 +13,7 @@ import (
 
 type testStoreFacts struct{ fact StoreFact }
 
-func (s testStoreFacts) StoreFacts(context.Context, int64) (StoreFact, error) {
+func (s testStoreFacts) StoreFacts(context.Context, uuid.UUID) (StoreFact, error) {
 	return s.fact, nil
 }
 
@@ -104,7 +105,7 @@ func TestAllocatePlatformProportionalWithTieBreakerAndRoundedZero(t *testing.T) 
 
 func TestAllocateStoreVoucherExcludesOtherStores(t *testing.T) {
 	ctx := context.Background()
-	storeA := int64(10)
+	storeA := idfixture.Store(10)
 	c := model.Campaign{
 		Currency:        "TWD",
 		StoreID:         &storeA,

@@ -57,7 +57,7 @@ type auditor interface {
 	RecordFailure(ctx context.Context, in model.FailureAuditInput) error
 	DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter, p model.DelegationPaging) (model.AuditLogPage, error)
 	RecordScheduledPublish(ctx context.Context, in model.ScheduledPublishAuditInput) error
-	StoreSessionActions(ctx context.Context, storeID int64, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error)
+	StoreSessionActions(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID, p model.DelegationPaging) (model.SellerActionPage, error)
 	PurgeExpired(ctx context.Context) (int64, error)
 }
 
@@ -67,7 +67,7 @@ type Module struct {
 	seller               sellerStores
 	social               socialSchedules
 	jobs                 jobs.Enqueuer
-	cancelStoreSchedules func(ctx context.Context, storeID int64) error
+	cancelStoreSchedules func(ctx context.Context, storeID uuid.UUID) error
 	logger               *slog.Logger
 	authorization        *authorization.Module
 	audit                auditor
@@ -75,14 +75,14 @@ type Module struct {
 	newID                func() uuid.UUID
 }
 
-func storeStateOf(s sellerStores) func(context.Context, int64) (model.StoreState, error) {
-	return func(ctx context.Context, storeID int64) (model.StoreState, error) {
+func storeStateOf(s sellerStores) func(context.Context, uuid.UUID) (model.StoreState, error) {
+	return func(ctx context.Context, storeID uuid.UUID) (model.StoreState, error) {
 		_, out, err := readStore(ctx, s, storeID)
 		return out, err
 	}
 }
 
-func readStore(ctx context.Context, s sellerStores, storeID int64) (seller.Store, model.StoreState, error) {
+func readStore(ctx context.Context, s sellerStores, storeID uuid.UUID) (seller.Store, model.StoreState, error) {
 	st, err := s.Store(ctx, storeID)
 	switch {
 	case apperr.KindOf(err) == apperr.KindNotFound:
@@ -117,7 +117,7 @@ func newModule(d ports) *Module {
 	auditModule := audit.New(audit.Deps{
 		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: retention.NewStoreGate(d.Preservation, d.StoreAccounts),
 	})
-	cancelStoreSchedules := func(ctx context.Context, storeID int64) error {
+	cancelStoreSchedules := func(ctx context.Context, storeID uuid.UUID) error {
 		_, err := d.Social.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost)
 		return err
 	}
@@ -364,7 +364,7 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in ListDelegation
 	return m.authorization.DelegationAuthorizations(ctx, in)
 }
 
-func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID int64) (DelegationAuthorizationPanel, error) {
+func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID uuid.UUID) (DelegationAuthorizationPanel, error) {
 	return m.authorization.DelegationAuthorizationOfStore(ctx, adminID, storeID)
 }
 
@@ -440,7 +440,7 @@ func (m *Module) OnStoreClosing(ctx context.Context, e seller.StoreClosing) erro
 	return m.storeNotDelegable(ctx, e.StoreID)
 }
 
-func (m *Module) storeNotDelegable(ctx context.Context, storeID int64) error {
+func (m *Module) storeNotDelegable(ctx context.Context, storeID uuid.UUID) error {
 	if err := m.cancelStoreSchedules(ctx, storeID); err != nil {
 		return err
 	}

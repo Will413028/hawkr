@@ -105,6 +105,6 @@ func TestApproveRequestsThePaymentAccountForTheStoreOwner(t *testing.T) {
 	f := setup(t)
 	accountID, s := f.approvedStore(t)
 	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id=$1 AND owner_account_id=$2", s.StoreID, accountID); n != 1 {
-		t.Fatalf("payment account of store %d does not belong to account %s", s.StoreID, accountID)
+		t.Fatalf("payment account of store %s does not belong to account %s", s.StoreID, accountID)
 	}
 }

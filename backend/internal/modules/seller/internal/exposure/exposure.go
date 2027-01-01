@@ -27,7 +27,7 @@ func (s *Service) Classify(ctx context.Context, q *store.Queries, at time.Time, 
 		return []Verdict{}, nil
 	}
 	at = at.UTC()
-	storeIDs := make([]int64, len(rows))
+	storeIDs := make([]uuid.UUID, len(rows))
 	accountIDs := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID

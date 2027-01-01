@@ -58,8 +58,8 @@ type CancelPendingOrdersByIDsRow struct {
 	ID         uuid.UUID
 	OrderNo    string
 	CheckoutID *uuid.UUID
-	BuyerID    int64
-	StoreID    int64
+	BuyerID    uuid.UUID
+	StoreID    uuid.UUID
 }
 
 func (q *Queries) CancelPendingOrdersByIDs(ctx context.Context, arg CancelPendingOrdersByIDsParams) ([]CancelPendingOrdersByIDsRow, error) {
@@ -95,7 +95,7 @@ WHERE buyer_id = $1 AND idempotency_key = $2
 `
 
 type GetCheckoutByKeyParams struct {
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	IdempotencyKey string
 }
 
@@ -124,8 +124,8 @@ type GetOrderForFulfillmentByIDRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            int64
-	StoreID            int64
+	BuyerID            uuid.UUID
+	StoreID            uuid.UUID
 	Status             string
 	Currency           string
 	PayableAmount      int64
@@ -170,8 +170,8 @@ type GetOrderForFulfillmentByOrderNoRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            int64
-	StoreID            int64
+	BuyerID            uuid.UUID
+	StoreID            uuid.UUID
 	Status             string
 	Currency           string
 	PayableAmount      int64
@@ -215,8 +215,8 @@ type GetOrderForUpdateByOrderNoRow struct {
 	ID            uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	Status        string
 	Currency      string
 	PayableAmount int64
@@ -251,8 +251,8 @@ type GetPendingOrderByIDRow struct {
 	OrderNo      string
 	CheckoutID   *uuid.UUID
 	SourceKind   string
-	BuyerID      int64
-	StoreID      int64
+	BuyerID      uuid.UUID
+	StoreID      uuid.UUID
 	Status       string
 	VoucherID    *uuid.UUID
 	PaymentDueAt time.Time
@@ -323,7 +323,7 @@ ON CONFLICT (buyer_id, idempotency_key) DO NOTHING
 
 type InsertCheckoutParams struct {
 	ID             uuid.UUID
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	IdempotencyKey string
 	RequestHash    []byte
 	CreatedAt      time.Time
@@ -365,8 +365,8 @@ type InsertOrderParams struct {
 	CheckoutID             *uuid.UUID
 	QuoteAcceptanceID      *uuid.UUID
 	OrderNo                string
-	BuyerID                int64
-	StoreID                int64
+	BuyerID                uuid.UUID
+	StoreID                uuid.UUID
 	Status                 string
 	Currency               string
 	ItemsSubtotal          int64
@@ -701,7 +701,7 @@ type ListExpiredPendingOrdersParams struct {
 type ListExpiredPendingOrdersRow struct {
 	ID           uuid.UUID
 	CheckoutID   *uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	PaymentDueAt time.Time
 }
 
@@ -753,7 +753,7 @@ type ListHandlingWarningCandidatesParams struct {
 type ListHandlingWarningCandidatesRow struct {
 	ID            uuid.UUID
 	OrderNo       string
-	StoreID       int64
+	StoreID       uuid.UUID
 	PaidAt        *time.Time
 	HandlingDays  int32
 	HandlingDueAt *time.Time
@@ -837,7 +837,7 @@ ORDER BY store_id ASC, id ASC
 type ListOrdersByCheckoutIDRow struct {
 	ID             uuid.UUID
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	Status         string
 	Currency       string
 	ItemsSubtotal  int64
@@ -902,8 +902,8 @@ WHERE o.order_no = ANY($1::text[])
 
 type ListOrdersForPaymentRow struct {
 	OrderNo           string
-	BuyerID           int64
-	StoreID           int64
+	BuyerID           uuid.UUID
+	StoreID           uuid.UUID
 	Status            string
 	Currency          string
 	PayableAmount     int64
@@ -983,7 +983,7 @@ LIMIT $3
 `
 
 type ListPaidStoreOrderIDsParams struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AfterID   uuid.UUID
 	BatchSize int32
 }
@@ -1088,8 +1088,8 @@ type ListPendingOrdersByCheckoutIDRow struct {
 	OrderNo      string
 	CheckoutID   *uuid.UUID
 	SourceKind   string
-	BuyerID      int64
-	StoreID      int64
+	BuyerID      uuid.UUID
+	StoreID      uuid.UUID
 	Status       string
 	VoucherID    *uuid.UUID
 	PaymentDueAt time.Time
@@ -1134,7 +1134,7 @@ LIMIT $3
 `
 
 type ListPendingOrdersByStoreIDParams struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AfterID   uuid.UUID
 	BatchSize int32
 }
@@ -1142,7 +1142,7 @@ type ListPendingOrdersByStoreIDParams struct {
 type ListPendingOrdersByStoreIDRow struct {
 	ID         uuid.UUID
 	CheckoutID *uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 }
 
 func (q *Queries) ListPendingOrdersByStoreID(ctx context.Context, arg ListPendingOrdersByStoreIDParams) ([]ListPendingOrdersByStoreIDRow, error) {
@@ -1283,7 +1283,7 @@ FOR UPDATE
 
 type LockCheckoutRow struct {
 	ID      uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 func (q *Queries) LockCheckout(ctx context.Context, id uuid.UUID) (LockCheckoutRow, error) {
@@ -1306,8 +1306,8 @@ type LockOrderForFulfillmentByIDRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            int64
-	StoreID            int64
+	BuyerID            uuid.UUID
+	StoreID            uuid.UUID
 	Status             string
 	Currency           string
 	PayableAmount      int64
@@ -1353,8 +1353,8 @@ type LockOrderForFulfillmentByOrderNoRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            int64
-	StoreID            int64
+	BuyerID            uuid.UUID
+	StoreID            uuid.UUID
 	Status             string
 	Currency           string
 	PayableAmount      int64

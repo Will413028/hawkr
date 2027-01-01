@@ -21,13 +21,13 @@ type randomWorld struct {
 	rng      *rand.Rand
 	orders   []randomOrder
 	steps    []string
-	accounts map[int64]string
+	accounts map[uuid.UUID]string
 }
 
 type randomOrder struct {
 	no       string
 	amount   int64
-	store    int64
+	store    uuid.UUID
 	released bool
 }
 
@@ -52,7 +52,7 @@ func newRandomWorld(t *testing.T, seed uint64) *randomWorld {
 		f.sync(t, p.ID)
 		w.orders = append(w.orders, randomOrder{no: no, amount: amount, store: store})
 	}
-	w.accounts = map[int64]string{7: f.openAccount(t, idfixture.Store(7)), 8: f.openAccount(t, idfixture.Store(8))}
+	w.accounts = map[uuid.UUID]string{idfixture.Store(7): f.openAccount(t, idfixture.Store(7)), idfixture.Store(8): f.openAccount(t, idfixture.Store(8))}
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("seed=%d\n%s", seed, strings.Join(w.steps, "\n"))
@@ -142,9 +142,9 @@ func (w *randomWorld) step(t *testing.T) {
 		w.log("advance %v", d)
 		f.now = f.now.Add(d)
 	case 8:
-		store := int64(7 + w.rng.IntN(2))
+		store := idfixture.Store(int64(7 + w.rng.IntN(2)))
 		active := w.rng.IntN(3) != 0
-		w.log("account of store %d transfers active=%v", store, active)
+		w.log("account of store %s transfers active=%v", store, active)
 		f.setTransfers(t, store, w.accounts[store], active)
 	case 13:
 		w.log("drive calling movements")

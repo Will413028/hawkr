@@ -32,7 +32,11 @@ func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.Inser
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 5000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 7000), nil })
+	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(5000)))), nil
+	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(7000)))), nil
+	})
 }
 
 func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {
@@ -56,7 +60,7 @@ func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {
 	}
 }
 
-func (f *fixture) targetsAt(buyerID int64) (platform, store int64) {
+func (f *fixture) targetsAt(buyerID uuid.UUID) (platform, store int64) {
 	f.t.Helper()
 	const q = "SELECT count(*) FROM coupon.coupon_target_accounts t JOIN coupon.coupon_campaigns c ON c.id = t.campaign_id WHERE t.buyer_id = $1 AND "
 	return f.scalar(q+"c.store_id IS NULL", buyerID), f.scalar(q+"c.store_id = $2", buyerID, storeA)
@@ -67,12 +71,12 @@ func TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased(t *testing.
 	f := setup(t)
 	ctx := context.Background()
 	f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1, buyer2}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1, buyer2}
 	})
 	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1}
 	})
-	releaseBuyer := f.holdSubject(preservation.Account(idfixture.Account(buyer1 + 5000)))
+	releaseBuyer := f.holdSubject(preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(buyer1, int64(5000))))))
 	releaseStore := f.holdSubject(preservation.Store(storeA))
 	purge := func() {
 		if err := f.m.Purge(ctx, buyer1); err != nil {
@@ -89,7 +93,7 @@ func TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased(t *testing.
 		t.Fatalf("只留保留店家的名單：%d %d", p, s)
 	}
 	releaseStore()
-	releaseOwner := f.holdSubject(preservation.Account(idfixture.Account(int64(storeA) + 7000)))
+	releaseOwner := f.holdSubject(preservation.Account(idfixture.Account(idfixture.Number(storeA) + 7000)))
 	purge()
 	if _, s := f.targetsAt(buyer1); s != 1 {
 		t.Fatal("店主帳號被保留時店家名單要留著")
@@ -111,11 +115,11 @@ func TestPurgeSweepQueuesOnlyErasableBuyersStillOnATargetList(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1, buyer2}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1, buyer2}
 	})
-	for _, id := range []int64{buyer1, buyer2 + 100} {
+	for _, id := range []uuid.UUID{buyer1, idfixture.Offset(buyer2, int64(100))} {
 		if err := f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, idfixture.Account(id+5000)); err != nil {
+			VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(5000))))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,7 +134,7 @@ func TestClaimAndIssueLockTheBuyerBeforeTheCampaign(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	c := f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1, buyer2}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1, buyer2}
 	})
 	locks := 0
 	f.buyers.onLock = func(context.Context) {
@@ -139,14 +143,14 @@ func TestClaimAndIssueLockTheBuyerBeforeTheCampaign(t *testing.T) {
 			t.Errorf("鎖買家時活動列不該已被鎖住：%v", err)
 		}
 		f.buyers.mu.Lock()
-		f.buyers.missing = map[int64]bool{buyer1: true}
+		f.buyers.missing = map[uuid.UUID]bool{buyer1: true}
 		f.buyers.mu.Unlock()
 	}
 	if _, err := f.m.Claim(ctx, c.ID, buyer1, f.facts(buyer1)); err == nil {
 		t.Error("鎖到買家時已關閉，不能領券")
 	}
 	f.buyers.missing = nil
-	if _, err := f.m.Issue(ctx, coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer1}, AdminID: adminID}); err == nil {
+	if _, err := f.m.Issue(ctx, coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{buyer1}, AdminID: adminID}); err == nil {
 		t.Error("鎖到買家時已關閉，不能發券")
 	}
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); n != 0 || locks != 2 {

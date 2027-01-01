@@ -100,9 +100,9 @@ type Snapshot struct {
 	ID         uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AuthorKind string
-	AuthorID   int64
+	AuthorID   uuid.UUID
 	CapturedAt time.Time
 	Content    Content
 }
@@ -111,7 +111,7 @@ type Excerpt struct {
 	SnapshotID uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	Excerpt    string
 	ImageCount int32
 	AuthoredAt time.Time
@@ -124,7 +124,7 @@ type Service struct {
 	media        Media
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
-	storeAccount func(context.Context, int64) (uuid.UUID, error)
+	storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error)
 	linkedIDs    func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error)
 	reader       Reader
 	pres         *preservation.Module
@@ -134,7 +134,7 @@ type Service struct {
 	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, storeAccount func(context.Context, int64) (uuid.UUID, error), linkedIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, pres *preservation.Module, media Media, fingerprints FingerprintReader, matcher ContentMatcher, storeAccount func(context.Context, uuid.UUID) (uuid.UUID, error), linkedIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error), reader Reader, parties retention.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, storeAccount: storeAccount, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -311,9 +311,9 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		AuthoredAt time.Time   `json:"authored_at"`
 		PostID     uuid.UUID   `json:"post_id"`
 		ThreadID   uuid.UUID   `json:"thread_id"`
-		StoreID    int64       `json:"store_id"`
+		StoreID    uuid.UUID   `json:"store_id"`
 		AuthorKind string      `json:"author_kind"`
-		AuthorID   int64       `json:"author_id"`
+		AuthorID   uuid.UUID   `json:"author_id"`
 		ImageIDs   []uuid.UUID `json:"image_ids"`
 	}{Body: content.Body, AuthoredAt: content.AuthoredAt, PostID: content.PostID, ThreadID: content.ThreadID, StoreID: current.StoreID, AuthorKind: string(current.Author.Kind), AuthorID: current.Author.ID, ImageIDs: originalIDs})
 	if err != nil {
@@ -445,7 +445,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	})
 }
 
-func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind, authorID int64) (int64, error) {
+func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind, authorID uuid.UUID) (int64, error) {
 	return s.retention.Sweep(ctx, func(ctx context.Context, _ time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
 		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfAuthor(ctx, store.ClaimEvidenceSnapshotsOfAuthorParams{
 			AuthorKind: string(kind), AuthorID: authorID, AfterID: after, MaxRows: limit,
@@ -499,7 +499,7 @@ func (e *SnapshotNotOwnedError) Error() string {
 	return fmt.Sprintf("social: evidence snapshot %s is not a frozen copy of post %s", e.SnapshotID, e.PostID)
 }
 
-func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, postID uuid.UUID, storeID int64) (uuid.UUID, Content, error) {
+func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, postID uuid.UUID, storeID uuid.UUID) (uuid.UUID, Content, error) {
 	notOwned := &SnapshotNotOwnedError{SnapshotID: ref.SnapshotID, PostID: postID}
 	if ref.OwnerKind != contentkind.EvidenceOwnerSocial {
 		return uuid.Nil(), Content{}, notOwned
@@ -543,7 +543,7 @@ func (s *Service) RegisterViolatingImages(ctx context.Context, in contentaction.
 	})
 }
 
-func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, postID uuid.UUID, storeID int64) ([]contentaction.ImagePrint, error) {
+func (s *Service) SnapshotPrints(ctx context.Context, ref contentkind.EvidenceSnapshotRef, postID uuid.UUID, storeID uuid.UUID) ([]contentaction.ImagePrint, error) {
 	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, []uuid.UUID{ref.SnapshotID})
 	if err != nil {
 		return nil, err
@@ -620,7 +620,7 @@ func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints
 		return contentkind.EvidenceSnapshotRef{}, fmt.Errorf("social: encode screened evidence snapshot: %w", err)
 	}
 	hashInput, err := json.Marshal(struct {
-		StoreID int64
+		StoreID uuid.UUID
 		Version int64
 		Content Content
 	}{p.StoreID, p.Version, content})

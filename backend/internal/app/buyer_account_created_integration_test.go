@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestAccountCreationProvisionsBuyerInSameTransaction(t *testing.T) {
@@ -43,7 +43,7 @@ func TestAccountCreationProvisionsBuyerInSameTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if profile.BuyerID <= idfixture.Buyer(0) || profile.DisplayName != "新買家" {
+	if profile.BuyerID.Compare(uuid.Nil()) <= 0 || profile.DisplayName != "新買家" {
 		t.Fatalf("profile=%+v", profile)
 	}
 }

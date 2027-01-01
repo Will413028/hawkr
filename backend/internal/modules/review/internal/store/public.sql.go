@@ -48,16 +48,16 @@ WHERE r.id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
-    WHERE (bb.blocker_buyer_id = $2::bigint AND bb.blocked_buyer_id = r.buyer_id)
-       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = $2::bigint))
+    WHERE (bb.blocker_buyer_id = $2::uuid AND bb.blocked_buyer_id = r.buyer_id)
+       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = $2::uuid))
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_stores() bs
-    WHERE bs.blocker_buyer_id = $2::bigint AND bs.store_id = r.store_id)
+    WHERE bs.blocker_buyer_id = $2::uuid AND bs.store_id = r.store_id)
 `
 
 type GetPublicReviewForViewerParams struct {
 	ID            uuid.UUID
-	ViewerBuyerID int64
+	ViewerBuyerID uuid.UUID
 }
 
 func (q *Queries) GetPublicReviewForViewer(ctx context.Context, arg GetPublicReviewForViewerParams) (ReviewReview, error) {
@@ -152,11 +152,11 @@ WHERE r.product_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
-    WHERE (bb.blocker_buyer_id = $2::bigint AND bb.blocked_buyer_id = r.buyer_id)
-       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = $2::bigint))
+    WHERE (bb.blocker_buyer_id = $2::uuid AND bb.blocked_buyer_id = r.buyer_id)
+       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = $2::uuid))
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_stores() bs
-    WHERE bs.blocker_buyer_id = $2::bigint AND bs.store_id = r.store_id)
+    WHERE bs.blocker_buyer_id = $2::uuid AND bs.store_id = r.store_id)
   AND ($3::smallint = 0 OR r.rating = $3::smallint)
   AND (NOT $4::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
   AND ($5::timestamptz IS NULL OR (r.created_at, r.id) < ($5::timestamptz, $6::uuid))
@@ -166,7 +166,7 @@ LIMIT $7
 
 type ListProductReviewsForViewerParams struct {
 	ProductID      uuid.UUID
-	ViewerBuyerID  int64
+	ViewerBuyerID  uuid.UUID
 	Rating         int16
 	WithImages     bool
 	AfterCreatedAt *time.Time
@@ -230,7 +230,7 @@ LIMIT $6
 `
 
 type ListStoreReviewsAnonymousParams struct {
-	StoreID        int64
+	StoreID        uuid.UUID
 	Rating         int16
 	WithImages     bool
 	AfterCreatedAt *time.Time
@@ -287,11 +287,11 @@ WHERE r.store_id = $1
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
-    WHERE (bb.blocker_buyer_id = $2::bigint AND bb.blocked_buyer_id = r.buyer_id)
-       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = $2::bigint))
+    WHERE (bb.blocker_buyer_id = $2::uuid AND bb.blocked_buyer_id = r.buyer_id)
+       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = $2::uuid))
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_stores() bs
-    WHERE bs.blocker_buyer_id = $2::bigint AND bs.store_id = r.store_id)
+    WHERE bs.blocker_buyer_id = $2::uuid AND bs.store_id = r.store_id)
   AND ($3::smallint = 0 OR r.rating = $3::smallint)
   AND (NOT $4::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
   AND ($5::timestamptz IS NULL OR (r.created_at, r.id) < ($5::timestamptz, $6::uuid))
@@ -300,8 +300,8 @@ LIMIT $7
 `
 
 type ListStoreReviewsForViewerParams struct {
-	StoreID        int64
-	ViewerBuyerID  int64
+	StoreID        uuid.UUID
+	ViewerBuyerID  uuid.UUID
 	Rating         int16
 	WithImages     bool
 	AfterCreatedAt *time.Time
@@ -401,7 +401,7 @@ SELECT
     COUNT(*)::bigint                          AS total_count,
     ROUND(AVG(r.rating)::numeric, 2)::float8  AS avg_rating
 FROM review.reviews AS r
-WHERE r.store_id = ANY($1::bigint[])
+WHERE r.store_id = ANY($1::uuid[])
   AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
 GROUP BY r.store_id
@@ -409,12 +409,12 @@ ORDER BY r.store_id
 `
 
 type StoreRatingStatsRow struct {
-	StoreID    int64
+	StoreID    uuid.UUID
 	TotalCount int64
 	AvgRating  float64
 }
 
-func (q *Queries) StoreRatingStats(ctx context.Context, storeIds []int64) ([]StoreRatingStatsRow, error) {
+func (q *Queries) StoreRatingStats(ctx context.Context, storeIds []uuid.UUID) ([]StoreRatingStatsRow, error) {
 	rows, err := q.db.Query(ctx, storeRatingStats, storeIds)
 	if err != nil {
 		return nil, err
@@ -459,7 +459,7 @@ type StoreStatsRow struct {
 	Rating1Count int64
 }
 
-func (q *Queries) StoreStats(ctx context.Context, storeID int64) (StoreStatsRow, error) {
+func (q *Queries) StoreStats(ctx context.Context, storeID uuid.UUID) (StoreStatsRow, error) {
 	row := q.db.QueryRow(ctx, storeStats, storeID)
 	var i StoreStatsRow
 	err := row.Scan(

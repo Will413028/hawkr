@@ -40,8 +40,8 @@ func TestProcurementStoresNoRecipientDetails(t *testing.T) {
 func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	const mine = int64(71)
-	buyerID := int64(mine)
+	var mine = idfixture.Buyer(71)
+	buyerID := idfixture.Buyer(idfixture.Number(mine))
 	request, revision, conversation := id(), id(), id()
 	q := store.New(d.Pool())
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: request, BuyerID: &buyerID, Now: epoch}); err != nil {
@@ -194,7 +194,7 @@ func TestErasingABuyerClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
 	if after := areaOf(published); after != before {
 		t.Fatalf("修訂列與地區要保留：%+v -> %+v", before, after)
 	}
-	if n := count(ctx, t, d, "buyer_quote_acceptances", "id = $1 AND buyer_id = 42 AND request_hash IS NOT NULL", bystander.acceptance); n != 1 {
+	if n := count(ctx, t, d, "buyer_quote_acceptances", "id = $1 AND buyer_id = '00000000-0000-7000-800b-00000000002a' AND request_hash IS NOT NULL", bystander.acceptance); n != 1 {
 		t.Fatalf("別的買家的接受單不得動到，實際 %d 列", n)
 	}
 }

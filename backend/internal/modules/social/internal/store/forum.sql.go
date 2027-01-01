@@ -19,7 +19,7 @@ WHERE actor_kind = $1 AND actor_id = $2 AND request_id = $3
 
 type ForumEntryByRequestParams struct {
 	ActorKind string
-	ActorID   int64
+	ActorID   uuid.UUID
 	RequestID *uuid.UUID
 }
 
@@ -96,11 +96,11 @@ RETURNING id, store_id, parent_id, reply_to_id, actor_kind, actor_id, body, crea
 
 type InsertForumEntryParams struct {
 	ID          uuid.UUID
-	StoreID     int64
+	StoreID     uuid.UUID
 	ParentID    *uuid.UUID
 	ReplyToID   *uuid.UUID
 	ActorKind   string
-	ActorID     int64
+	ActorID     uuid.UUID
 	Body        string
 	Now         time.Time
 	RequestID   *uuid.UUID

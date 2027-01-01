@@ -53,7 +53,7 @@ func (r *racer) Settled() {
 			return
 		default:
 		}
-		if r.f.scalar(r.t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0 {
+		if r.f.scalar(r.t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") != 0 {
 			var q string
 			_ = r.f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT left(query, 60) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' LIMIT 1").Scan(&q)
 			r.t.Logf("op 卡在鎖上：%s", strings.ReplaceAll(q, "\n", " "))
@@ -342,12 +342,12 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 		return f.scalar(t, "SELECT count(*) FROM river.river_job WHERE kind = $1", kind)
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		for _, id := range []int64{7, 7, 8} {
+		for _, id := range []uuid.UUID{idfixture.Store(7), idfixture.Store(7), idfixture.Store(8)} {
 			if err := purge.EnqueueBuyer(ctx, client, id); err != nil {
 				return err
 			}
 		}
-		for _, id := range []int64{3, 3, 3, 4} {
+		for _, id := range []uuid.UUID{idfixture.Store(3), idfixture.Store(3), idfixture.Store(3), idfixture.Store(4)} {
 			if err := purge.EnqueueStore(ctx, client, id); err != nil {
 				return err
 			}
@@ -400,7 +400,7 @@ func TestReplyToStaysInTheThread(t *testing.T) {
 	}
 	ins := func(table, container string, containerID, parent, replyTo any) error {
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.`+table+` (id, `+container+`, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, 'STORE', 1, 'x', now(), now())`, uuidNew(), containerID, parent, replyTo)
+			VALUES ($1, $2, $3, $4, 'STORE', '00000000-0000-7000-800c-000000000001', 'x', now(), now())`, uuidNew(), containerID, parent, replyTo)
 		return err
 	}
 	if err := ins("comments", "post_id", p.ID, a.ID, b1.ID); err == nil || !strings.Contains(err.Error(), "comments_reply_to_fk") {
@@ -429,13 +429,13 @@ func TestBatchRecountDoesNotOverwriteAConcurrentWrite(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name  string
-		write func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID int64) error
+		write func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID uuid.UUID) error
 	}{
-		{"讚", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID int64) error {
+		{"讚", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID uuid.UUID) error {
 			_, err := f.module.LikePost(ctx, buyerID, postID)
 			return err
 		}},
-		{"留言", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID int64) error {
+		{"留言", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID uuid.UUID) error {
 			_, err := f.module.CreateComment(ctx, social.Caller{BuyerID: buyerID}, social.CommentInput{PostID: postID, Body: "並行的留言"})
 			return err
 		}},

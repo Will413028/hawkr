@@ -20,7 +20,7 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 	ctx := context.Background()
 	retiredEvents := record[seller.StoreRetired](f)
 	type evidenceHold struct {
-		storeID   int64
+		storeID   uuid.UUID
 		measureID uuid.UUID
 		snapshot  uuid.UUID
 	}
@@ -49,7 +49,7 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 	}
 	for _, hold := range holds {
 		if !f.retired(t, hold.storeID) {
-			t.Errorf("store %d was not retired", hold.storeID)
+			t.Errorf("store %s was not retired", hold.storeID)
 		}
 		var until time.Time
 		if err := f.db.Conn(ctx).QueryRow(ctx, `

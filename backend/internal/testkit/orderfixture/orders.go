@@ -11,8 +11,8 @@ import (
 )
 
 type Order struct {
-	StoreID     int64
-	BuyerID     int64
+	StoreID     uuid.UUID
+	BuyerID     uuid.UUID
 	Payable     int64
 	Status      string
 	CompletedAt time.Time

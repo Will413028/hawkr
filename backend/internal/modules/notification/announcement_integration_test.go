@@ -93,8 +93,8 @@ type testDirectory struct {
 	poison *announce.Recipient
 }
 
-func (d testDirectory) Buyers(ctx context.Context, after int64, limit int) ([]announce.Recipient, error) {
-	first := d.poison != nil && after == 0
+func (d testDirectory) Buyers(ctx context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
+	first := d.poison != nil && after == uuid.Nil()
 	n := limit
 	if first {
 		n = limit - 1
@@ -113,10 +113,10 @@ func (d testDirectory) Buyers(ctx context.Context, after int64, limit int) ([]an
 	return out, nil
 }
 
-func (d testDirectory) Stores(_ context.Context, after int64, limit int) ([]announce.Recipient, error) {
+func (d testDirectory) Stores(_ context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
 	var out []announce.Recipient
 	for _, s := range d.stores {
-		if s.Cursor > after && len(out) < limit {
+		if s.Cursor.Compare(after) > 0 && len(out) < limit {
 			out = append(out, s)
 		}
 	}
@@ -153,7 +153,7 @@ func setupAnnounce(t *testing.T, chunk int) *announceFixture {
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
 	buyers := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
-	stores := &fakeStores{retired: map[int64]bool{}}
+	stores := &fakeStores{retired: map[uuid.UUID]bool{}}
 	q := &jobQueue{}
 	dir := &testDirectory{buyers: buyers}
 	svc := announce.New(announce.Deps{
@@ -333,7 +333,7 @@ func TestBothAudiencesAreDispatchedInTurn(t *testing.T) {
 	f := setupAnnounce(t, 1)
 	acct := f.newAccount(t)
 	seller := f.newAccount(t)
-	f.dir.stores = []announce.Recipient{{AccountID: seller, StoreID: idfixture.Store(41), Cursor: 41}, {AccountID: acct, StoreID: idfixture.Store(42), Cursor: 42}}
+	f.dir.stores = []announce.Recipient{{AccountID: seller, StoreID: idfixture.Store(41), Cursor: idfixture.Store(41)}, {AccountID: acct, StoreID: idfixture.Store(42), Cursor: idfixture.Store(42)}}
 
 	a := f.create(t, announce.CreateInput{Audiences: []string{"STORE", "BUYER"}})
 	if len(a.Audiences) != 2 || a.Audiences[0] != "BUYER" || a.Audiences[1] != "STORE" {
@@ -343,7 +343,7 @@ func TestBothAudiencesAreDispatchedInTurn(t *testing.T) {
 	if n := f.scan(t, `SELECT count(*) FROM notification.inbox_items WHERE announcement_id = $1 AND audience = 'BUYER' AND store_id IS NULL`, a.ID); n != 2 {
 		t.Errorf("買家收件匣 %d 列，預期 2（兩個帳號都有買家）", n)
 	}
-	if n := f.scan(t, `SELECT count(*) FROM notification.inbox_items WHERE announcement_id = $1 AND audience = 'STORE' AND store_id IN (41, 42)`, a.ID); n != 2 {
+	if n := f.scan(t, `SELECT count(*) FROM notification.inbox_items WHERE announcement_id = $1 AND audience = 'STORE' AND store_id IN ('00000000-0000-7000-800c-000000000029', '00000000-0000-7000-800c-00000000002a')`, a.ID); n != 2 {
 		t.Errorf("店家收件匣 %d 列，預期 2（store 41、42）", n)
 	}
 	if got := f.reload(t); got.InboxCount != 4 || !got.Dispatched {
@@ -506,7 +506,7 @@ func TestOneRecipientThatCanNeverBeWrittenDoesNotStopTheAnnouncement(t *testing.
 	for range 4 {
 		accounts = append(accounts, f.newAccount(t))
 	}
-	f.dir.poison = &announce.Recipient{AccountID: accounts[0], StoreID: idfixture.Store(99), Cursor: 0}
+	f.dir.poison = &announce.Recipient{AccountID: accounts[0], StoreID: idfixture.Store(99), Cursor: uuid.Nil()}
 	a := f.create(t, announce.CreateInput{Audiences: []string{"BUYER"}})
 	f.drain(t)
 
@@ -617,7 +617,7 @@ func TestAnnouncementFanOutSignalsTheRecipientsStream(t *testing.T) {
 		t.Fatal("LISTEN 連線沒有建立")
 	}
 	acct := f.newAccount(t)
-	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, idfixture.Store(0))
+	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, uuid.Nil())
 	if err != nil {
 		t.Fatal(err)
 	}

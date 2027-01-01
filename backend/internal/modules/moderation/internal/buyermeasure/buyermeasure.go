@@ -35,11 +35,11 @@ import (
 )
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
-	RequireNotClosed(ctx context.Context, buyerID int64) error
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
 	RestrictBuyer(ctx context.Context, in buyer.RestrictInput) error
-	RescheduleRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, endsAt *time.Time) error
-	LiftRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, at time.Time) error
+	RescheduleRestriction(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, endsAt *time.Time) error
+	LiftRestriction(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, at time.Time) error
 }
 
 type Accounts interface {
@@ -151,7 +151,7 @@ func requestHash(in CreateInput) []byte {
 	if in.CaseID != nil {
 		caseID = in.CaseID.String()
 	}
-	return idempotency.Hash("buyer", strconv.FormatInt(in.BuyerID, 10), string(in.Kind), string(in.Category), in.Severity, in.Statement,
+	return idempotency.Hash("buyer", in.BuyerID.String(), string(in.Kind), string(in.Category), in.Severity, in.Statement,
 		endsAt, strconv.FormatBool(in.Period.UntilLifted), caseID)
 }
 
@@ -406,7 +406,7 @@ func (s *Service) refuseStoreOwner(ctx context.Context, accountID uuid.UUID) err
 	return nil
 }
 
-func (s *Service) otherActive(ctx context.Context, buyerID int64, measureID uuid.UUID, now time.Time) (bool, error) {
+func (s *Service) otherActive(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, now time.Time) (bool, error) {
 	other, err := s.q(ctx).BuyerHasOtherActiveMeasure(ctx, store.BuyerHasOtherActiveMeasureParams{BuyerID: &buyerID, MeasureID: measureID, Now: now})
 	if err != nil {
 		return false, fmt.Errorf("moderation：讀取其他生效中的買家措施：%w", err)

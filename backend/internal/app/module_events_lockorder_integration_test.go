@@ -341,7 +341,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if state := quotes.acceptanceState(reaccepted.ID); state != "CANCELLED" {
 		t.Fatalf("取消訂單後接受單 state = %s", state)
 	}
-	quotes.exec(`INSERT INTO assistant.sessions (app_name, user_id, id, created_at, updated_at) VALUES ('hawkr_ai', $1::bigint::text, 'lock-order', now(), now())`, buyerProfile.BuyerID)
+	quotes.exec(`INSERT INTO assistant.sessions (app_name, user_id, id, created_at, updated_at) VALUES ('hawkr_ai', $1::uuid::text, 'lock-order', now(), now())`, buyerProfile.BuyerID)
 	if _, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: buyerAccount, Requester: offboarding.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}

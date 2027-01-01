@@ -51,18 +51,18 @@ func (f *chargeFixture) ledgerAgrees(t *testing.T) {
 	}
 }
 
-func (f *chargeFixture) balances(t *testing.T, storeID int64) model.StoreBalances {
+func (f *chargeFixture) balances(t *testing.T, storeID uuid.UUID) model.StoreBalances {
 	t.Helper()
 	got, err := f.module.StoreBalances(context.Background(), storeID)
 	must(t, err)
 	return got
 }
 
-func (f *chargeFixture) wantBalances(t *testing.T, storeID int64, unknown int64, want ...model.CurrencyBalance) {
+func (f *chargeFixture) wantBalances(t *testing.T, storeID uuid.UUID, unknown int64, want ...model.CurrencyBalance) {
 	t.Helper()
 	got := f.balances(t, storeID)
 	if got.UnknownOrders != unknown || !slices.EqualFunc(got.Currencies, want, sameBalance) {
-		t.Fatalf("店家 %d 的餘額=%+v，預期 %+v、金額未知 %d 筆", storeID, got, want, unknown)
+		t.Fatalf("店家 %s 的餘額=%+v，預期 %+v、金額未知 %d 筆", storeID, got, want, unknown)
 	}
 }
 
@@ -71,7 +71,7 @@ func sameBalance(got, want model.CurrencyBalance) bool {
 		got.Held == want.Held && got.OwedBack == want.OwedBack && slices.Equal(got.PendingBy, want.PendingBy)
 }
 
-func (f *chargeFixture) balancesAddUp(t *testing.T, storeID int64) {
+func (f *chargeFixture) balancesAddUp(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	got := f.balances(t, storeID)
 	if got.UnknownOrders != 0 {
@@ -80,7 +80,7 @@ func (f *chargeFixture) balancesAddUp(t *testing.T, storeID int64) {
 	var sum int64
 	for _, b := range got.Currencies {
 		if b.Processing < 0 || b.Pending < 0 || b.Held < 0 || b.OwedBack < 0 {
-			t.Fatalf("店家 %d 有負的餘額：%+v", storeID, b)
+			t.Fatalf("店家 %s 有負的餘額：%+v", storeID, b)
 		}
 		sum += b.Processing + b.Pending + b.Held - b.OwedBack
 		var parts int64
@@ -88,14 +88,14 @@ func (f *chargeFixture) balancesAddUp(t *testing.T, storeID int64) {
 			parts += part.Amount
 		}
 		if parts != b.Pending {
-			t.Fatalf("店家 %d 的待轉入原因合計 %d，待轉入 %d", storeID, parts, b.Pending)
+			t.Fatalf("店家 %s 的待轉入原因合計 %d，待轉入 %d", storeID, parts, b.Pending)
 		}
 	}
 	recorded := f.count(t, "SELECT COALESCE(SUM(net), 0)::bigint FROM payment.earnings_entries WHERE store_id = $1", storeID)
 	moved := f.count(t, `SELECT COALESCE(SUM(CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END), 0)::bigint FROM payment.movements m
 JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.store_id = $1 AND m.status = 'SUCCEEDED'`, storeID)
 	if sum != recorded-moved {
-		t.Fatalf("店家 %d 的餘額合計 %d，明細 %d 減已轉入 %d：%+v", storeID, sum, recorded, moved, got)
+		t.Fatalf("店家 %s 的餘額合計 %d，明細 %d 減已轉入 %d：%+v", storeID, sum, recorded, moved, got)
 	}
 }
 

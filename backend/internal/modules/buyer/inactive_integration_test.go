@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -21,7 +22,7 @@ func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
 	ctx := context.Background()
 	active := profile(t, f, idfixture.Account(71))
 	leaving := profile(t, f, idfixture.Account(72))
-	inactive := func(id int64) int64 {
+	inactive := func(id uuid.UUID) int64 {
 		return count(t, f, "SELECT count(*) FROM buyer.pub_inactive_buyers() b WHERE b.buyer_id = $1", id)
 	}
 	var requested []BuyerDeletionRequested
@@ -68,12 +69,12 @@ func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	}
 	must(t, f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockActive(ctx, b.BuyerID) }))
 	for _, c := range []struct {
-		id   int64
+		id   uuid.UUID
 		kind apperr.Kind
-	}{{pending.BuyerID, apperr.KindFailedPrecondition}, {closed.BuyerID, apperr.KindNotFound}, {999999, apperr.KindNotFound}} {
+	}{{pending.BuyerID, apperr.KindFailedPrecondition}, {closed.BuyerID, apperr.KindNotFound}, {idfixture.Store(999999), apperr.KindNotFound}} {
 		err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockActive(ctx, c.id) })
 		if apperr.KindOf(err) != c.kind {
-			t.Fatalf("買家 %d：要 %v，得到 %v", c.id, c.kind, err)
+			t.Fatalf("買家 %s：要 %v，得到 %v", c.id, c.kind, err)
 		}
 	}
 
@@ -127,24 +128,24 @@ func TestClosedBuyersAndRequireNotClosed(t *testing.T) {
 	closed := profile(t, f, idfixture.Account(93))
 	must(t, f.module.BeginDeletion(ctx, pending.BuyerID))
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
-	isClosed := func(id int64) int64 {
+	isClosed := func(id uuid.UUID) int64 {
 		return count(t, f, "SELECT count(*) FROM buyer.pub_closed_buyers() b WHERE b.buyer_id = $1", id)
 	}
-	if isClosed(active.BuyerID) != 0 || isClosed(pending.BuyerID) != 0 || isClosed(999999) != 0 {
+	if isClosed(active.BuyerID) != 0 || isClosed(pending.BuyerID) != 0 || isClosed(idfixture.Store(999999)) != 0 {
 		t.Fatal("營運中、刪除中與不存在的買家不該在 pub_closed_buyers")
 	}
 	if isClosed(closed.BuyerID) != 1 {
 		t.Fatal("已關閉的買家要在 pub_closed_buyers")
 	}
 	for _, c := range []struct {
-		id int64
+		id uuid.UUID
 		ok bool
-	}{{active.BuyerID, true}, {pending.BuyerID, true}, {closed.BuyerID, false}, {999999, false}} {
+	}{{active.BuyerID, true}, {pending.BuyerID, true}, {closed.BuyerID, false}, {idfixture.Store(999999), false}} {
 		err := f.module.RequireNotClosed(ctx, c.id)
 		if c.ok {
 			must(t, err)
 		} else if apperr.KindOf(err) != apperr.KindNotFound {
-			t.Fatalf("買家 %d：要 NotFound，得到 %v", c.id, err)
+			t.Fatalf("買家 %s：要 NotFound，得到 %v", c.id, err)
 		}
 	}
 }
@@ -156,12 +157,12 @@ func TestLockExistingSkipsClosedBuyersAndBlocksClosingUntilCommit(t *testing.T) 
 	defer cancel()
 	open, closed := profile(t, f, idfixture.Account(95)), profile(t, f, idfixture.Account(96))
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
-	if _, err := f.module.LockExisting(ctx, []int64{open.BuyerID}); err == nil {
+	if _, err := f.module.LockExisting(ctx, []uuid.UUID{open.BuyerID}); err == nil {
 		t.Fatal("沒有 transaction 時要拒絕")
 	}
 	done := make(chan error, 1)
 	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
-		got, err := f.module.LockExisting(txCtx, []int64{open.BuyerID, closed.BuyerID, idfixture.Buyer(999999)})
+		got, err := f.module.LockExisting(txCtx, []uuid.UUID{open.BuyerID, closed.BuyerID, idfixture.Buyer(999999)})
 		if err != nil {
 			return err
 		}
@@ -186,7 +187,7 @@ func TestPubClosedBuyersIsInlined(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	rows, err := f.database.Conn(ctx).Query(ctx, "EXPLAIN SELECT 1 FROM buyer.buyers o WHERE o.buyer_id = 1 AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() b WHERE b.buyer_id = o.buyer_id)")
+	rows, err := f.database.Conn(ctx).Query(ctx, "EXPLAIN SELECT 1 FROM buyer.buyers o WHERE o.buyer_id = '00000000-0000-7000-800b-000000000001' AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() b WHERE b.buyer_id = o.buyer_id)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,12 +209,12 @@ func TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive(t *testing
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	states := map[string]func(int64){
-		"active":   func(int64) {},
-		"deleting": func(id int64) { must(t, f.module.BeginDeletion(ctx, id)) },
-		"closed":   func(id int64) { must(t, f.module.CloseForDeletion(ctx, id)) },
+	states := map[string]func(uuid.UUID){
+		"active":   func(uuid.UUID) {},
+		"deleting": func(id uuid.UUID) { must(t, f.module.BeginDeletion(ctx, id)) },
+		"closed":   func(id uuid.UUID) { must(t, f.module.CloseForDeletion(ctx, id)) },
 	}
-	ids := map[string]int64{"missing": 999999}
+	ids := map[string]uuid.UUID{"missing": idfixture.Store(999999)}
 	account := idfixture.Account(7100)
 	for name, move := range states {
 		account = idfixture.Offset(account, 1)

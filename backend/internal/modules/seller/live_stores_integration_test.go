@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -35,7 +36,7 @@ func TestListLiveStoreAccountsPagesByStoreIDAndExcludesRetired(t *testing.T) {
 
 	want := []StoreAccount{{StoreID: active.StoreID, AccountID: activeAccount}, {StoreID: pending.StoreID, AccountID: pending.AccountID}, {StoreID: closed.StoreID, AccountID: closedAccount}}
 	var got []StoreAccount
-	after, pages := int64(0), 0
+	after, pages := uuid.Nil(), 0
 	for {
 		page, err := f.module.ListLiveStoreAccounts(ctx, after, 2)
 		must(t, err)
@@ -55,9 +56,9 @@ func TestListLiveStoreAccountsPagesByStoreIDAndExcludesRetired(t *testing.T) {
 		}
 	}
 	for name, c := range map[string]struct {
-		after int64
+		after uuid.UUID
 		limit int
-	}{"limit 0": {0, 0}, "limit 過大": {0, MaxLiveStoresPage + 1}, "after 為負": {-1, 1}} {
+	}{"limit 0": {uuid.Nil(), 0}, "limit 過大": {uuid.Nil(), MaxLiveStoresPage + 1}} {
 		if _, err := f.module.ListLiveStoreAccounts(ctx, c.after, c.limit); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
 		}

@@ -86,7 +86,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	return f
 }
 
-func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID, storeID int64, itemID, productID uuid.UUID) {
+func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID, storeID uuid.UUID, itemID, productID uuid.UUID) {
 	f.t.Helper()
 	id, err := orderfixture.Insert(ctx, f.d, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 120, CompletedAt: f.now})
 	if err != nil {
@@ -123,7 +123,7 @@ func (f *catalogSocialReviewFixture) waitForWaiters(ctx context.Context, sql str
 	}
 }
 
-func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64) int64 {
+func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64) uuid.UUID {
 	f.t.Helper()
 	accountID, err := sellerfixture.NewAccount(ctx, f.d, f.now)
 	if err != nil {
@@ -136,7 +136,7 @@ func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64
 	return storeID
 }
 
-func (f *catalogSocialReviewFixture) newBuyer(ctx context.Context, subject string) int64 {
+func (f *catalogSocialReviewFixture) newBuyer(ctx context.Context, subject string) uuid.UUID {
 	f.t.Helper()
 	login, err := f.accts.Login(ctx, identity.LoginInput{
 		Identity: identity.ProviderIdentity{Provider: identity.ProviderGoogle, Subject: subject, Name: subject},
@@ -156,7 +156,7 @@ func (f *catalogSocialReviewFixture) newBuyer(ctx context.Context, subject strin
 	return p.BuyerID
 }
 
-func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID int64, accountID uuid.UUID, status catalog.ProductStatus) catalog.Product {
+func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID uuid.UUID, accountID uuid.UUID, status catalog.ProductStatus) catalog.Product {
 	f.t.Helper()
 	f.seq++
 	cats, err := f.catalog.Categories(ctx)
@@ -287,7 +287,7 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 		t.Fatalf("Submit 後評分應為 (4.5, 2)：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
 
-	var author int64
+	var author uuid.UUID
 	if err := f.d.Pool().QueryRow(ctx, "SELECT buyer_id FROM review.reviews WHERE id = $1", r1.ID).Scan(&author); err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +369,7 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, 2)
 	for _, tc := range []struct {
-		buyerID int64
+		buyerID uuid.UUID
 		orderNo string
 		itemID  uuid.UUID
 		rating  int
@@ -417,7 +417,7 @@ func TestAStaleRatingProjectionNeverOverwritesTheNewOwner(t *testing.T) {
 	b2 := f.newBuyer(ctx, "g-lease-2")
 	for i, o := range []struct {
 		no    string
-		buyer int64
+		buyer uuid.UUID
 	}{{"LEASE-1", b1}, {"LEASE-2", b2}} {
 		f.order(ctx, o.no, o.buyer, store1, reviewItemID(21+i), prod.ID)
 	}

@@ -32,7 +32,7 @@ func reviewIDs(refs []contentkind.ContentRef, kind contentkind.Kind) []uuid.UUID
 
 func (s *Service) TakedownCreated(ctx context.Context, e contentaction.Takedown) error {
 	kind := contentkind.ReviewReply
-	if e.BuyerID > 0 {
+	if e.BuyerID != uuid.Nil() {
 		kind = contentkind.Review
 	}
 	ids := reviewIDs(e.Contents, kind)

@@ -68,7 +68,7 @@ func TestSamePostIsEnforcedByTheDatabase(t *testing.T) {
 	c1 := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p1.ID, Body: "x"}))
 	ins := func(post, parent, replyTo any) error {
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.comments (id, post_id, parent_id, reply_to_id, actor_kind, actor_id, body, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, 'STORE', 1, 'x', now(), now())`, uuid.NewV7(), post, parent, replyTo)
+			VALUES ($1, $2, $3, $4, 'STORE', '00000000-0000-7000-800c-000000000001', 'x', now(), now())`, uuid.NewV7(), post, parent, replyTo)
 		return err
 	}
 	if err := ins(p2.ID, c1.ID, nil); err == nil {
@@ -86,7 +86,7 @@ func TestSamePostIsEnforcedByTheDatabase(t *testing.T) {
 	e1 := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(b), social.ForumInput{StoreID: storeID, Body: "x"}))
 	other, _ := f.exposableStore(t)
 	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.forum_entries (id, store_id, parent_id, actor_kind, actor_id, body, created_at, updated_at)
-		VALUES ($1, $2, $3, 'STORE', 1, 'x', now(), now())`, uuid.NewV7(), other, e1.ID)
+		VALUES ($1, $2, $3, 'STORE', '00000000-0000-7000-800c-000000000001', 'x', now(), now())`, uuid.NewV7(), other, e1.ID)
 	if err == nil {
 		t.Fatal("討論區的 parent 在別家店要被拒絕")
 	}

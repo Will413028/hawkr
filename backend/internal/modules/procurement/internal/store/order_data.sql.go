@@ -37,8 +37,8 @@ SELECT a.request_id, a.buyer_id, a.store_id FROM procurement.buyer_quote_accepta
 
 type GetAcceptancePartiesRow struct {
 	RequestID uuid.UUID
-	BuyerID   *int64
-	StoreID   int64
+	BuyerID   *uuid.UUID
+	StoreID   uuid.UUID
 }
 
 func (q *Queries) GetAcceptanceParties(ctx context.Context, acceptanceID uuid.UUID) (GetAcceptancePartiesRow, error) {

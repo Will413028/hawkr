@@ -130,7 +130,7 @@ const (
 )
 
 type AuthorityTargetStore struct {
-	StoreID              int64
+	StoreID              uuid.UUID
 	StoreName            *string
 	PurgedAt             *time.Time
 	Coverage             StoreCoverage
@@ -142,7 +142,7 @@ type AuthorityTargetStore struct {
 type AuthorityOrderTarget struct {
 	Position        int
 	AccountID       uuid.UUID
-	StoreID         *int64
+	StoreID         *uuid.UUID
 	ProductIDs      []string
 	Stores          []AuthorityTargetStore
 	NoSellerData    bool
@@ -150,7 +150,7 @@ type AuthorityOrderTarget struct {
 	Notice          *AuthorityNotice
 }
 
-func (t AuthorityOrderTarget) Names(accountID uuid.UUID, storeID int64) bool {
+func (t AuthorityOrderTarget) Names(accountID uuid.UUID, storeID uuid.UUID) bool {
 	return t.AccountID == accountID && (t.StoreID == nil || *t.StoreID == storeID)
 }
 
@@ -298,7 +298,7 @@ type AdminAuthorityOrder struct {
 
 type AuthorityTargetInput struct {
 	AccountID  uuid.UUID
-	StoreID    *int64
+	StoreID    *uuid.UUID
 	ProductIDs []string
 }
 

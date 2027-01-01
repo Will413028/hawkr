@@ -37,7 +37,7 @@ type Media interface {
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type Calendar interface {
@@ -94,11 +94,15 @@ func (s *Service) now() time.Time { return s.d.Now().UTC() }
 
 type order = store.LockOrderForFulfillmentByIDRow
 
-type viewer func(buyerID, storeID int64) bool
+type viewer func(buyerID, storeID uuid.UUID) bool
 
-func buyerIs(id int64) viewer { return func(buyerID, _ int64) bool { return id > 0 && buyerID == id } }
+func buyerIs(id uuid.UUID) viewer {
+	return func(buyerID uuid.UUID, _ uuid.UUID) bool { return id != uuid.Nil() && buyerID == id }
+}
 
-func storeIs(id int64) viewer { return func(_, storeID int64) bool { return id > 0 && storeID == id } }
+func storeIs(id uuid.UUID) viewer {
+	return func(_ uuid.UUID, storeID uuid.UUID) bool { return id != uuid.Nil() && storeID == id }
+}
 
 func (s *Service) afterSaleRef(ctx context.Context, id uuid.UUID, owns viewer) (store.GetAfterSaleOrderRow, error) {
 	ref, err := s.q(ctx).GetAfterSaleOrder(ctx, id)

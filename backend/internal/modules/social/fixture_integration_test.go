@@ -179,11 +179,11 @@ func (q *queue) kinds() []string {
 
 type products struct {
 	mu    sync.Mutex
-	owner map[uuid.UUID]int64
+	owner map[uuid.UUID]uuid.UUID
 	err   error
 }
 
-func (p *products) VerifyProduct(_ context.Context, productID uuid.UUID, storeID int64) error {
+func (p *products) VerifyProduct(_ context.Context, productID uuid.UUID, storeID uuid.UUID) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.err != nil {
@@ -202,7 +202,7 @@ func (p *products) VerifyProduct(_ context.Context, productID uuid.UUID, storeID
 type scheduledPublish struct {
 	ScheduleID uuid.UUID
 	PostID     uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	By         social.ScheduledBy
 	PublishAt  time.Time
 }
@@ -330,7 +330,7 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{
 		takedownEvidence: map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{},
 		db:               database, bus: events.NewBus(), jobs: &queue{},
-		products: &products{owner: map[uuid.UUID]int64{}}, deleg: &scheduleAuth{}, events: &eventLog{},
+		products: &products{owner: map[uuid.UUID]uuid.UUID{}}, deleg: &scheduleAuth{}, events: &eventLog{},
 		now: time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC),
 	}
 	logger := slog.New(slog.NewTextHandler(&f.logs, nil))
@@ -360,7 +360,7 @@ func setup(t *testing.T) *fixture {
 	socialPorts.StoreBlocks = storeBlocksFromTable{database}
 	socialPorts.Products = f.products
 	socialPorts.StoreIDsByAccount = f.sellerMod.StoreIDsByAccount
-	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (uuid.UUID, error) {
+	socialPorts.StoreAccount = func(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
 		st, err := f.sellerMod.Store(ctx, storeID)
 		return st.AccountID, err
 	}
@@ -409,7 +409,7 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 
 func (f *fixture) next() int64 { return f.ids.Add(1) + 100 }
 
-func (f *fixture) exposableStore(t *testing.T) (storeID int64, accountID uuid.UUID) {
+func (f *fixture) exposableStore(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	var err error
@@ -422,7 +422,7 @@ func (f *fixture) exposableStore(t *testing.T) (storeID int64, accountID uuid.UU
 	return storeID, accountID
 }
 
-func (f *fixture) setExposable(t *testing.T, storeID int64, ok bool) {
+func (f *fixture) setExposable(t *testing.T, storeID uuid.UUID, ok bool) {
 	t.Helper()
 	if err := sellerfixture.SetPayoutCapability(context.Background(), f.db, storeID, f.clock(), ok); err != nil {
 		t.Fatal(err)
@@ -435,7 +435,7 @@ func (f *fixture) beginAccountDeletion(t *testing.T, accountID uuid.UUID) {
 	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.accounts, f.buyers, f.sellerMod, accountID, true))
 }
 
-func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
+func (f *fixture) store(t *testing.T, storeID uuid.UUID) seller.Store {
 	t.Helper()
 	s, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {
@@ -444,7 +444,7 @@ func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
 	return s
 }
 
-func (f *fixture) asStore(t *testing.T, storeID int64) social.Caller {
+func (f *fixture) asStore(t *testing.T, storeID uuid.UUID) social.Caller {
 	t.Helper()
 	s := f.store(t, storeID)
 	return social.Caller{Store: &s}
@@ -466,7 +466,7 @@ func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 
 func (f *fixture) asBuyer(p buyer.Profile) social.Caller { return social.Caller{BuyerID: p.BuyerID} }
 
-func (f *fixture) publishedPost(t *testing.T, storeID int64, body string, tags ...string) social.Post {
+func (f *fixture) publishedPost(t *testing.T, storeID uuid.UUID, body string, tags ...string) social.Post {
 	t.Helper()
 	p, err := f.module.CreatePost(context.Background(), f.store(t, storeID), social.CreatePostInput{
 		Body: body, ImageToken: fmt.Sprintf("tok-%d", f.next()), Hashtags: tags, Publish: true,
@@ -505,7 +505,7 @@ func uuidNew() uuid.UUID { return uuid.NewV7() }
 
 type storeBlocksFromTable struct{ db *db.DB }
 
-func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buyerID int64) (bool, error) {
+func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error) {
 	var blocked bool
 	err := s.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM seller.store_blocks WHERE store_id = $1 AND buyer_id = $2)", storeID, buyerID).Scan(&blocked)
 	return blocked, err
@@ -519,13 +519,13 @@ func (f *fixture) takedown(ctx context.Context, measure uuid.UUID, target social
 		table = "forum_entries"
 	}
 	var kind string
-	var actor int64
+	var actor uuid.UUID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT actor_kind, actor_id FROM social."+table+" WHERE id = $1", target.ID).Scan(&kind, &actor); err != nil {
 		return err
 	}
 	in := contentaction.Takedown{MeasureID: measure, BuyerID: actor, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Kind(target.Kind), ID: target.ID}}}
 	if social.ActorKind(kind) == social.ActorStore {
-		in.BuyerID, in.StoreID = idfixture.Buyer(0), actor
+		in.BuyerID, in.StoreID = uuid.Nil(), actor
 	}
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		_, err := f.module.ApplyTakedown(ctx, in)

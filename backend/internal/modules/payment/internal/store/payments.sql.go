@@ -470,7 +470,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 
 type InsertPaymentParams struct {
 	ID          uuid.UUID
-	BuyerID     int64
+	BuyerID     uuid.UUID
 	Amount      int64
 	Currency    string
 	Provider    string
@@ -501,7 +501,7 @@ type InsertPaymentOrderParams struct {
 	ID        uuid.UUID
 	PaymentID uuid.UUID
 	OrderNo   string
-	StoreID   int64
+	StoreID   uuid.UUID
 	Amount    int64
 	Currency  string
 	Now       time.Time
@@ -1021,7 +1021,7 @@ RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount
 type ResetPaymentParams struct {
 	Provider    string
 	Description string
-	BuyerID     int64
+	BuyerID     uuid.UUID
 	Amount      int64
 	Now         time.Time
 	ID          uuid.UUID
@@ -1343,7 +1343,7 @@ RETURNING id, payment_id, order_no, store_id, amount, currency, settlement_curre
 `
 
 type UpdatePaymentOrderTermsParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Amount  int64
 	ID      uuid.UUID
 }

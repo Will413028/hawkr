@@ -107,7 +107,7 @@ type ListUnreachedNotificationsRow struct {
 	IntentCreatedAt time.Time
 	AccountID       uuid.UUID
 	Audience        string
-	StoreID         *int64
+	StoreID         *uuid.UUID
 	RefID           uuid.UUID
 	Channels        []string
 	Reasons         []string

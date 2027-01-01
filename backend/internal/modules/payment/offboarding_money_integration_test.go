@@ -6,18 +6,19 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *chargeFixture) closeStore(t *testing.T, storeID int64) {
+func (f *chargeFixture) closeStore(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
 }
 
-func (f *chargeFixture) reopenStore(t *testing.T, storeID int64) {
+func (f *chargeFixture) reopenStore(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreReopened(ctx, storeID) }))
 }
@@ -28,7 +29,7 @@ func (f *chargeFixture) wantPurgeDeferred(t *testing.T) {
 	f.closeStore(t, idfixture.Store(7))
 	f.clearJobs()
 	must(t, f.module.PurgeAccount(ctx, idfixture.Store(7), false))
-	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = 7 AND purge_deferred_at IS NOT NULL AND purge_pending_at IS NULL"); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = '00000000-0000-7000-800c-000000000007' AND purge_deferred_at IS NOT NULL AND purge_pending_at IS NULL"); n != 1 {
 		t.Fatalf("有未了結的款項時帳戶應保留且不標記清除：%d", n)
 	}
 	if _, _, err := f.module.SweepAccounts(ctx); err != nil {
@@ -42,7 +43,7 @@ func (f *chargeFixture) wantPurgeDeferred(t *testing.T) {
 func (f *chargeFixture) wantPurged(t *testing.T) {
 	t.Helper()
 	must(t, f.module.PurgeAccount(context.Background(), idfixture.Store(7), false))
-	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = 7"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = '00000000-0000-7000-800c-000000000007'"); n != 0 {
 		t.Fatalf("款項了結後帳戶應清除：%d", n)
 	}
 }
@@ -100,14 +101,14 @@ func TestRetryPurgeAndDeleteMappingRefuseWhileMoneyIsUnsettled(t *testing.T) {
 	f.paidPayment(t, "P-4", 100)
 	f.openAccount(t, idfixture.Store(7))
 	f.closeStore(t, idfixture.Store(7))
-	f.exec(t, "UPDATE payment.accounts SET purge_pending_at = $1, purge_blocked_at = $1, purge_blocked_reason = 'provider_refused' WHERE store_id = 7", f.now)
+	f.exec(t, "UPDATE payment.accounts SET purge_pending_at = $1, purge_blocked_at = $1, purge_blocked_reason = 'provider_refused' WHERE store_id = '00000000-0000-7000-800c-000000000007'", f.now)
 	if _, err := f.module.RetryAccountPurge(ctx, f.admin(), idfixture.Store(7)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("有未了結的撥款時重試清除 err=%v", err)
 	}
 	if err := f.module.DeleteAccountMapping(ctx, f.admin(), idfixture.Store(7)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("有未了結的撥款時刪除對應 err=%v", err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = 7 AND purge_blocked_at IS NOT NULL"); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = '00000000-0000-7000-800c-000000000007' AND purge_blocked_at IS NOT NULL"); n != 1 {
 		t.Fatalf("被拒後帳戶列不該改變：%d", n)
 	}
 }

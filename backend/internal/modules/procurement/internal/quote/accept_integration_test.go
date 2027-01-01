@@ -35,11 +35,11 @@ func TestAcceptFreezesThePriceAndRecordsTheOrderInTheSameTransaction(t *testing.
 	}
 	var goods, shipping, price int64
 	var state, sellerHash, payloadHash, orderNo string
-	var storeID int64
+	var storeID uuid.UUID
 	must(t, f.d.Pool().QueryRow(t.Context(), `SELECT goods_amount, shipping_amount, accepted_deal_price, state, seller_facing_hash, seller_response_payload_hash, store_id, order_no
 		FROM procurement.buyer_quote_acceptances WHERE id = $1`, a.ID).Scan(&goods, &shipping, &price, &state, &sellerHash, &payloadHash, &storeID, &orderNo))
 	if goods != 400 || shipping != 10 || price != 410 || state != "ACTIVE" || sellerHash != f.hash || len(payloadHash) != 64 || storeID != idfixture.Store(11) || orderNo != a.OrderNo {
-		t.Fatalf("接受單 = %d %d %d %s %s %s %d %s", goods, shipping, price, state, sellerHash, payloadHash, storeID, orderNo)
+		t.Fatalf("接受單 = %d %d %d %s %s %s %s %s", goods, shipping, price, state, sellerHash, payloadHash, storeID, orderNo)
 	}
 }
 

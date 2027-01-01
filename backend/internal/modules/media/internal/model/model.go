@@ -14,7 +14,7 @@ type Uploader struct {
 	AccountID uuid.UUID
 	AdminID   uuid.UUID
 
-	Store int64
+	Store uuid.UUID
 }
 
 var ErrUploadAlreadyConfirmed = errors.New("media：上傳已在別的 transaction 確認")

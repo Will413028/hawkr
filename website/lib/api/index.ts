@@ -1,5 +1,5 @@
 export interface SellerStats {
-	storeId?: number | string;
+	storeId?: string;
 	followers?: number;
 	rating?: number;
 	totalOrders?: number;

@@ -15,7 +15,7 @@ RETURNING post_id;
 -- name: ListScreenablePosts :many
 SELECT p.id
 FROM social.posts p
-WHERE p.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE p.store_id = ANY(sqlc.arg(store_ids)::uuid[])
   AND p.id > sqlc.arg(after_id)::uuid
   AND p.status <> 'DRAFT'
   AND p.deleted_at IS NULL

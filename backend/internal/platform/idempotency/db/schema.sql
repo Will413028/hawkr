@@ -3,7 +3,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA idempotency;
 
 CREATE TABLE idempotency.store_requests (
-    store_id     BIGINT      NOT NULL,
+    store_id     UUID      NOT NULL,
     method       TEXT        NOT NULL,
     request_id   UUID        NOT NULL,
     request_hash BYTEA       NOT NULL,

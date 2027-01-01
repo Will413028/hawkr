@@ -6,7 +6,7 @@ ON CONFLICT DO NOTHING;
 
 -- name: InsertStoreStockOperation :exec
 INSERT INTO catalog.stock_operations (id, kind, store_id, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(store_id)::bigint, sqlc.arg(now));
+VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(store_id)::uuid, sqlc.arg(now));
 
 -- name: GetStockOperationByKey :one
 SELECT * FROM catalog.stock_operations WHERE idempotency_key = sqlc.arg(idempotency_key)::text AND store_id IS NULL;

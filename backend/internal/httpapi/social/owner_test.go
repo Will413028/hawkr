@@ -128,7 +128,7 @@ func (f *fakeOwner) StoreSocialSummary(_ context.Context, st seller.Store) (soci
 	return f.summary, f.rec("summary", st)
 }
 
-func ownPost(storeID int64, status social.PostStatus) social.Post {
+func ownPost(storeID uuid.UUID, status social.PostStatus) social.Post {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	p := post(storeID)
 	p.Status, p.Version, p.CreatedAt, p.UpdatedAt, p.PublishedAt = status, 4, at, at.Add(time.Hour), nil
@@ -165,7 +165,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	if got.GetStatus() != pb.PostStatus_POST_STATUS_DRAFT || got.GetEtag() != "4" || got.GetCreateTime() == nil || got.GetProductId() != pid || got.GetUrl() == "" || !got.GetViewerCanComment() {
 		t.Errorf("CreatePost 回應 = %v", got)
 	}
-	if a := got.GetViewerActor(); a.GetKind() != pb.ActorKind_ACTOR_KIND_STORE || a.GetId() != "5" {
+	if a := got.GetViewerActor(); a.GetKind() != pb.ActorKind_ACTOR_KIND_STORE || a.GetId() != idfixture.Store(5).String() {
 		t.Errorf("店主寫入的回應 viewer_actor = %v，預期店家 5", a)
 	}
 	if f.store.StoreID != idfixture.Store(5) {
@@ -286,7 +286,7 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 		comments: social.CommentPage{
 			StoreID: idfixture.Store(5),
 			Comments: []social.Comment{
-				{ID: uuid.New(), PostID: uuid.New(), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: 9}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2},
+				{ID: uuid.New(), PostID: uuid.New(), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(9)}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2},
 				{ID: parent, PostID: uuid.New(), State: social.CommentDeleted, CreatedAt: at, ReplyCount: 1},
 			},
 			Next: &social.CommentCursor{CreatedAt: at, ID: parent},
@@ -421,7 +421,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	if err := rpc.CheckSellerDeclarations("httpapi/social", declarations, svc); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewApp(&fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: 7}, &fakeStores{}), fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler)); err != nil {
+	if _, err := NewApp(&fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}, &fakeProducts{}, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 	for procedure := range declarations {
@@ -540,9 +540,9 @@ func (r *reaching) StoreSocialSummary(ctx context.Context, st seller.Store) (s s
 	return
 }
 
-func storeIn(id int64, suspended, closed bool) seller.Store {
+func storeIn(id uuid.UUID, suspended, closed bool) seller.Store {
 	var st seller.Store
-	st.StoreID, st.AccountID, st.Status = id, idfixture.Account(id+7), seller.Active
+	st.StoreID, st.AccountID, st.Status = id, idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(7)))), seller.Active
 	st.Sanctions = seller.NoSanctions()
 	if suspended {
 		st.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})
@@ -631,7 +631,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 			name              string
 			suspended, closed bool
 		}{{"停權", true, false}, {"關閉", false, true}} {
-			st := storeIn(5, state.suspended, state.closed)
+			st := storeIn(idfixture.Store(5), state.suspended, state.closed)
 			r := &reaching{m: module, reached: map[string]bool{}}
 			e := newAppEnvWith(t, &fakeWrites{}, r, &fakeStores{own: &st})
 			err := c.do(e)
@@ -659,7 +659,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 
 func TestCreatePostWithoutMarketingCapabilityIsDenied(t *testing.T) {
 	module := unbackedSocial()
-	st := storeIn(5, true, false)
+	st := storeIn(idfixture.Store(5), true, false)
 	e := newAppEnvWith(t, &fakeWrites{}, &reaching{m: module, reached: map[string]bool{}}, &fakeStores{own: &st})
 	_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"}))
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -804,10 +804,10 @@ func TestNewAppRejectsADeclarationTableMissingARow(t *testing.T) {
 		short[k] = v
 	}
 	delete(short, socialv1alpha1connect.SocialAppServiceUpdatePostProcedure)
-	if _, err := newApp(short, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: 7}, &fakeStores{}), fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(short, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("缺一列的宣告表要不能啟動")
 	}
-	if _, err := newApp(declarations, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: 7}, &fakeStores{}), fakeBuyers{id: 7}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err != nil {
+	if _, err := newApp(declarations, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -907,7 +907,7 @@ func TestOwnerCancelPostScheduleReturnsTheNextEtagAndRequiresOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	if resp.Msg.GetEtag() != "5" || f.postID == nil || *f.postID != id || f.version != 4 || f.store.StoreID != idfixture.Store(5) {
-		t.Fatalf("etag %q、貼文 %v、版本 %d、店家 %d", resp.Msg.GetEtag(), f.postID, f.version, f.store.StoreID)
+		t.Fatalf("etag %q、貼文 %v、版本 %d、店家 %s", resp.Msg.GetEtag(), f.postID, f.version, f.store.StoreID)
 	}
 	f.calls = nil
 	for name, req := range map[string]*pb.CancelPostScheduleRequest{

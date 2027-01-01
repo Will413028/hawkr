@@ -72,11 +72,11 @@ func caseItem(id string, due time.Time) rq.Item {
 }
 
 type fakeNames struct {
-	names map[int64]string
-	calls [][]int64
+	names map[uuid.UUID]string
+	calls [][]uuid.UUID
 }
 
-func (f *fakeNames) StoreNames(_ context.Context, ids []int64) (map[int64]string, error) {
+func (f *fakeNames) StoreNames(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
 	f.calls = append(f.calls, slices.Clone(ids))
 	return f.names, nil
 }
@@ -122,12 +122,12 @@ func newAdmin(f *fakeLister) *Admin {
 }
 
 func TestStoreNamesAreFilledForItemsWithoutOne(t *testing.T) {
-	s1, s2 := int64(1), int64(2)
+	s1, s2 := idfixture.Store(1), idfixture.Store(2)
 	f := &fakeLister{items: []rq.Item{
 		{Kind: rq.PaymentAccountCreateFailed, ItemID: "1", StoreID: &s1, Start: now, Due: now.Add(24 * time.Hour)},
 		{Kind: rq.PaymentAccountCreateFailed, ItemID: "2", StoreID: &s2, StoreName: "已有店名", Start: now, Due: now.Add(25 * time.Hour)},
 	}}
-	names := &fakeNames{names: map[int64]string{1: "收款店", 2: "不該用到"}}
+	names := &fakeNames{names: map[uuid.UUID]string{idfixture.Store(1): "收款店", idfixture.Store(2): "不該用到"}}
 	h := NewAdmin(f, names, &fakeMismatches{}, func() time.Time { return now })
 	resp, err := list(t, h, asOwner, &adminpb.ListReviewQueueRequest{})
 	if err != nil {
@@ -136,7 +136,7 @@ func TestStoreNamesAreFilledForItemsWithoutOne(t *testing.T) {
 	if len(resp.Items) != 2 || resp.Items[0].GetStoreName() != "收款店" || resp.Items[1].GetStoreName() != "已有店名" {
 		t.Fatalf("items=%v", resp.Items)
 	}
-	if len(names.calls) != 1 || !slices.Equal(names.calls[0], []int64{1}) {
+	if len(names.calls) != 1 || !slices.Equal(names.calls[0], []uuid.UUID{idfixture.Store(1)}) {
 		t.Fatalf("店名查詢=%v", names.calls)
 	}
 }
@@ -535,7 +535,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 		if p.GetKind() == adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED || rpc.EnumFromProto[rq.Kind](p.GetKind()) != it.Kind {
 			t.Errorf("%s：kind 轉成 %v", it.Kind, p.GetKind())
 		}
-		if p.GetStoreId() != "42" || p.GetStoreName() != "範例小農" {
+		if p.GetStoreId() != idfixture.Store(42).String() || p.GetStoreName() != "範例小農" {
 			t.Errorf("%s：店家 %q/%q", it.Kind, p.GetStoreId(), p.GetStoreName())
 		}
 		if !p.GetDeadline().GetStartTime().AsTime().Equal(start) || !p.GetDeadline().GetDueTime().AsTime().Equal(due) {

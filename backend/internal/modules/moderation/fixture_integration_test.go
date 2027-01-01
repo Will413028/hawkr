@@ -148,7 +148,7 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (f *fixture) newBuyer(t *testing.T) (buyerID int64, accountID uuid.UUID) {
+func (f *fixture) newBuyer(t *testing.T) (buyerID uuid.UUID, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
@@ -164,17 +164,17 @@ func (f *fixture) newBuyer(t *testing.T) (buyerID int64, accountID uuid.UUID) {
 	return p.BuyerID, accountID
 }
 
-func (f *fixture) exposableStore(t *testing.T) (storeID int64, accountID uuid.UUID) {
+func (f *fixture) exposableStore(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID int64, accountID uuid.UUID) {
+func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID int64, accountID uuid.UUID) {
+func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID uuid.UUID, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	var err error
@@ -187,7 +187,7 @@ func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID int64, acc
 	return storeID, accountID
 }
 
-func (f *fixture) post(t *testing.T, storeID int64, body string) social.Post {
+func (f *fixture) post(t *testing.T, storeID uuid.UUID, body string) social.Post {
 	t.Helper()
 	st, err := f.sellerRd.Store(context.Background(), storeID)
 	if err != nil {
@@ -202,7 +202,7 @@ func (f *fixture) post(t *testing.T, storeID int64, body string) social.Post {
 	return p
 }
 
-func (f *fixture) comment(t *testing.T, postID uuid.UUID, buyerID int64, body string) social.Comment {
+func (f *fixture) comment(t *testing.T, postID uuid.UUID, buyerID uuid.UUID, body string) social.Comment {
 	t.Helper()
 	c, err := f.social.CreateComment(context.Background(), social.Caller{BuyerID: buyerID}, social.CommentInput{PostID: postID, Body: body})
 	if err != nil {

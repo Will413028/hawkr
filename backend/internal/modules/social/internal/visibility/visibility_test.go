@@ -75,7 +75,7 @@ func TestAnonymousReadsCarryNoBlockClause(t *testing.T) {
 	p, c, e := ReadablePosts("p", at, Anonymous), CommentsOf("c", Anonymous), ForumEntriesOf("e", Anonymous)
 	for name, q := range map[string]string{
 		"貼文": rendered(t, p.Where(), p.T), "留言": rendered(t, c.Where(), c.T), "討論區留言": rendered(t, e.Where(), e.T),
-		"討論區": rendered(t, ReadableForum(at, Anonymous, Int64(7)), nil),
+		"討論區": rendered(t, ReadableForum(at, Anonymous, UUID(idfixture.Store(7))), nil),
 	} {
 		if strings.Contains(q, "pub_blocked_") || strings.Contains(q, "IS NULL OR") {
 			t.Errorf("%s：匿名讀取不得有封鎖子句：%s", name, q)
@@ -100,7 +100,7 @@ func TestViewerReadsCarryTheBlockPredicates(t *testing.T) {
 	if strings.Contains(cq, "'STORE'") {
 		t.Errorf("店家作者不在留言入口排除（容器條件擋下整家店）：%s", cq)
 	}
-	fq := rendered(t, ReadableForum(at, v, Int64(7)), nil)
+	fq := rendered(t, ReadableForum(at, v, UUID(idfixture.Store(7))), nil)
 	if !strings.Contains(fq, "buyer.pub_blocked_stores()") || !strings.Contains(fq, "pub_exposable_stores") {
 		t.Errorf("討論區要店家可曝光而且沒被觀看者封鎖：%s", fq)
 	}

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"uuid"
@@ -55,7 +54,7 @@ func (f *fixture) suspended(t *testing.T, accountID uuid.UUID) bool {
 	return f.count(t, "SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)", accountID, f.clock()) > 0
 }
 
-func (f *fixture) warnings(t *testing.T, buyerID int64) int {
+func (f *fixture) warnings(t *testing.T, buyerID uuid.UUID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM moderation.measures WHERE buyer_id = $1 AND kind = 'WARNING'", buyerID)
 }
@@ -221,7 +220,7 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
-	var reporters []int64
+	var reporters []uuid.UUID
 	for range 3 {
 		r, _ := f.newBuyer(t)
 		reporters = append(reporters, r)
@@ -239,7 +238,7 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	if d.Case.SubjectStoreID != w.storeID {
-		t.Fatalf("案件的店家要是快照的店家 %d：%v", w.storeID, d.Case.SubjectStoreID)
+		t.Fatalf("案件的店家要是快照的店家 %s：%v", w.storeID, d.Case.SubjectStoreID)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND store_id = $2", decidedMeasure(d.CaseDetail), w.storeID); decidedMeasure(d.CaseDetail) == nil || n != 1 {
 		t.Fatalf("案件的 measure_id 要指向下架措施：%v", decidedMeasure(d.CaseDetail))
@@ -254,7 +253,7 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 		t.Fatal("貼文要隨措施下架")
 	}
 	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE target_type = 'moderation_case' AND target_id = $1 AND detail->>'action' = 'TAKEDOWN' AND detail->>'store_id' = $2 AND detail->>'severity' = $3",
-		c.ID.String(), strconv.FormatInt(w.storeID, 10), in.Severity); n != 1 {
+		c.ID.String(), w.storeID.String(), in.Severity); n != 1 {
 		t.Fatalf("下架決定的稽核 detail 要有 store_id 與 severity：%d", n)
 	}
 }

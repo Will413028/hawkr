@@ -305,7 +305,7 @@ func TestListPageTokensAreBoundToTheirList(t *testing.T) {
 	} else {
 		wantKind(t, err, apperr.KindInvalidInput)
 	}
-	f.sibling(buyerID+idfixture.Buyer(1), f.now.Add(time.Hour))
+	f.sibling(idfixture.Offset(buyerID, 1), f.now.Add(time.Hour))
 	first, err := svc.List(ctx, invitedStore, 1, "")
 	must(t, err)
 	if first.NextPageToken == "" {
@@ -745,7 +745,7 @@ func TestABuyerLeavingAfterTheSellerCheckDoesNotWaitAndTheQuoteStands(t *testing
 
 func TestAnRfqPublishedAfterItsBuyerLeftCannotBeQuoted(t *testing.T) {
 	f := newFixture(t)
-	const gone int64 = 77
+	var gone = idfixture.Buyer(77)
 	must(t, f.leave(t.Context(), gone))
 	late := f.sibling(gone, f.now)
 	d, err := f.service().Get(t.Context(), invitedStore, late.publication)
@@ -938,7 +938,7 @@ func TestOnlyTheAcceptedStoreSeesItsAcceptanceUntilTheOrderIsCancelled(t *testin
 	f.submit(otherInvitedStore, "", f.validQuote())
 	a, err := f.buyerQuotes().Accept(ctx, quote.AcceptInput{BuyerID: f.buyer, RequestID: f.request, ClientRequestID: uuid.NewV7(), ResponseID: mine.ResponseID, ExpectedVersion: 2, ExpectedSellerFacingHash: f.hash, Recipient: recipient()})
 	must(t, err)
-	acceptanceOf := func(store int64) (detail, listed *model.SellerAcceptance) {
+	acceptanceOf := func(store uuid.UUID) (detail, listed *model.SellerAcceptance) {
 		d, err := svc.Get(ctx, store, f.publication)
 		must(t, err)
 		page, err := svc.List(ctx, store, 0, "")

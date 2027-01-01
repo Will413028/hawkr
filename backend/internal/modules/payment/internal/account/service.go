@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -15,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"cmp"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
@@ -68,7 +68,7 @@ type Deps struct {
 	Now      func() time.Time
 	Logger   *slog.Logger
 
-	OnTransfersActivated func(ctx context.Context, storeID int64) error
+	OnTransfersActivated func(ctx context.Context, storeID uuid.UUID) error
 	Gate                 retention.Gate
 }
 
@@ -94,7 +94,7 @@ func New(d Deps) *Service {
 
 func (s *Service) Configured() bool { return s.d.Provider != nil }
 
-func (s *Service) RequestAccount(ctx context.Context, storeID int64, ownerAccountID uuid.UUID, now time.Time) error {
+func (s *Service) RequestAccount(ctx context.Context, storeID uuid.UUID, ownerAccountID uuid.UUID, now time.Time) error {
 	if s.d.Provider == nil {
 		return nil
 	}
@@ -121,7 +121,7 @@ func (s *Service) RequestAccount(ctx context.Context, storeID int64, ownerAccoun
 
 func requestOutcome(row store.PaymentAccount, ownerAccountID uuid.UUID) (enqueue bool, err error) {
 	if row.OwnerAccountID != ownerAccountID {
-		return false, apperr.DeveloperOnly(apperr.KindInternal, fmt.Sprintf("payment account of store %d belongs to account %s, not %s", row.StoreID, row.OwnerAccountID, ownerAccountID))
+		return false, apperr.DeveloperOnly(apperr.KindInternal, fmt.Sprintf("payment account of store %s belongs to account %s, not %s", row.StoreID, row.OwnerAccountID, ownerAccountID))
 	}
 	if row.PurgePendingAt != nil {
 		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentApprovalPurgePending())
@@ -154,7 +154,7 @@ func blockedAsUnresolved(r store.PaymentAccount) bool {
 	return r.PurgeBlockedReason != nil && strings.HasPrefix(*r.PurgeBlockedReason, blockUnresolvedCreation)
 }
 
-func (s *Service) Account(ctx context.Context, storeID int64) (model.PaymentAccount, error) {
+func (s *Service) Account(ctx context.Context, storeID uuid.UUID) (model.PaymentAccount, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.PaymentAccount{}, err
 	}
@@ -168,7 +168,7 @@ func (s *Service) Account(ctx context.Context, storeID int64) (model.PaymentAcco
 	return ToModel(row, s.d.Now().UTC()), nil
 }
 
-func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
+func (s *Service) Ensure(ctx context.Context, storeID uuid.UUID, final bool) error {
 	p := s.d.Provider
 	if p == nil {
 		return nil
@@ -253,7 +253,7 @@ func (s *Service) contactEmail(ctx context.Context, accountID uuid.UUID) (string
 	return c.Address, true, nil
 }
 
-func (s *Service) markCalled(ctx context.Context, storeID int64) (row store.PaymentAccount, ok bool, err error) {
+func (s *Service) markCalled(ctx context.Context, storeID uuid.UUID) (row store.PaymentAccount, ok bool, err error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -292,7 +292,7 @@ func (s *Service) callAcquire(ctx context.Context, row store.PaymentAccount) (st
 	return s.d.Provider.AcquireAccount(callCtx, AcquireInput{StoreID: row.StoreID, IdempotencyKey: row.CreateIdempotencyKey.String()})
 }
 
-func (s *Service) holdsExternal(ctx context.Context, storeID int64, id string) (bool, error) {
+func (s *Service) holdsExternal(ctx context.Context, storeID uuid.UUID, id string) (bool, error) {
 	row, err := store.New(s.d.DB.Conn(ctx)).PaymentAccountByStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -315,7 +315,7 @@ func keyExpired(row store.PaymentAccount, now time.Time) bool {
 	return calledWithoutID(row) && now.Sub(*row.CreateCalledAt) > IdempotencyRetention
 }
 
-func (s *Service) storeExternal(ctx context.Context, storeID int64, external string, forPurge bool) (stored bool, err error) {
+func (s *Service) storeExternal(ctx context.Context, storeID uuid.UUID, external string, forPurge bool) (stored bool, err error) {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -342,7 +342,7 @@ func (s *Service) storeExternal(ctx context.Context, storeID int64, external str
 	return stored && err == nil, err
 }
 
-func (s *Service) createFailed(ctx context.Context, storeID int64, callErr error, final bool) error {
+func (s *Service) createFailed(ctx context.Context, storeID uuid.UUID, callErr error, final bool) error {
 	permanent := errors.Is(callErr, ErrPermanent)
 	if !permanent && !final {
 		return callErr
@@ -364,7 +364,7 @@ func (s *Service) createFailed(ctx context.Context, storeID int64, callErr error
 	})
 }
 
-func (s *Service) Resolve(ctx context.Context, storeID int64, final bool) error {
+func (s *Service) Resolve(ctx context.Context, storeID uuid.UUID, final bool) error {
 	p := s.d.Provider
 	if p == nil {
 		return nil
@@ -400,7 +400,7 @@ func (s *Service) Resolve(ctx context.Context, storeID int64, final bool) error 
 	})
 }
 
-func (s *Service) storeResolved(ctx context.Context, storeID int64, id string) error {
+func (s *Service) storeResolved(ctx context.Context, storeID uuid.UUID, id string) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	locked, err := q.LockPaymentAccount(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -419,7 +419,7 @@ func (s *Service) storeResolved(ctx context.Context, storeID int64, id string) e
 	return nil
 }
 
-func (s *Service) Replay(ctx context.Context, storeID int64, final bool) error {
+func (s *Service) Replay(ctx context.Context, storeID uuid.UUID, final bool) error {
 	err := s.replay(ctx, storeID, final)
 	if err != nil && !final {
 		return err
@@ -430,7 +430,7 @@ func (s *Service) Replay(ctx context.Context, storeID int64, final bool) error {
 	return err
 }
 
-func (s *Service) clearReplayRequest(ctx context.Context, storeID int64) error {
+func (s *Service) clearReplayRequest(ctx context.Context, storeID uuid.UUID) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -446,7 +446,7 @@ func (s *Service) clearReplayRequest(ctx context.Context, storeID int64) error {
 	})
 }
 
-func (s *Service) replay(ctx context.Context, storeID int64, final bool) error {
+func (s *Service) replay(ctx context.Context, storeID uuid.UUID, final bool) error {
 	p := s.d.Provider
 	if p == nil {
 		return nil
@@ -508,7 +508,7 @@ func (s *Service) replay(ctx context.Context, storeID int64, final bool) error {
 	return nil
 }
 
-func (s *Service) closeOrphan(ctx context.Context, storeID int64, id string) error {
+func (s *Service) closeOrphan(ctx context.Context, storeID uuid.UUID, id string) error {
 	s.d.Logger.ErrorContext(ctx, "payment.account_row_missing", "store_id", storeID, "external_account_id", id)
 	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 	defer cancel()
@@ -540,7 +540,7 @@ func (s *Service) replayIntoPurge(ctx context.Context, q *store.Queries, locked 
 	return enqueuePurge(ctx, s.d.Jobs, locked.StoreID)
 }
 
-func (s *Service) ForgetOwners(ctx context.Context, storeIDs []int64) error {
+func (s *Service) ForgetOwners(ctx context.Context, storeIDs []uuid.UUID) error {
 	if len(storeIDs) == 0 {
 		return nil
 	}
@@ -587,12 +587,12 @@ const (
 	blockUnresolvedCreation  = "unresolved_creation"
 )
 
-var accountPurgeHolds = retention.Policy[int64]{Job: "payment.account_purge", Stores: retention.Self[int64]}
+var accountPurgeHolds = retention.Policy[uuid.UUID]{Job: "payment.account_purge", Stores: retention.Self[uuid.UUID]}
 
-func StoreAccounts(database *db.DB) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
-	return func(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error) {
+func StoreAccounts(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return func(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 		q := store.New(database.Conn(ctx))
-		out := make(map[int64]uuid.UUID, len(storeIDs))
+		out := make(map[uuid.UUID]uuid.UUID, len(storeIDs))
 		for _, id := range storeIDs {
 			row, err := q.PaymentAccountByStore(ctx, id)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -607,7 +607,7 @@ func StoreAccounts(database *db.DB) func(context.Context, []int64) (map[int64]uu
 	}
 }
 
-func (s *Service) deferIfHeld(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
+func (s *Service) deferIfHeld(ctx context.Context, q *store.Queries, storeID uuid.UUID) (bool, error) {
 	releasable, err := accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)
 	if err != nil || releasable {
 		return false, err
@@ -616,7 +616,7 @@ func (s *Service) deferIfHeld(ctx context.Context, q *store.Queries, storeID int
 	return true, err
 }
 
-func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
+func (s *Service) Purge(ctx context.Context, storeID uuid.UUID, final bool) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.PaymentAccountByStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -753,7 +753,7 @@ func (s *Service) blockPurge(ctx context.Context, row store.PaymentAccount, reas
 	return err
 }
 
-func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeID int64) (model.PaymentAccount, error) {
+func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID) (model.PaymentAccount, error) {
 	if err := model.Positive(storeID); err != nil {
 		return model.PaymentAccount{}, err
 	}
@@ -811,7 +811,7 @@ func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeI
 	return ToModel(out, s.d.Now().UTC()), nil
 }
 
-func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, storeID int64) error {
+func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID) error {
 	if err := model.Positive(storeID); err != nil {
 		return err
 	}
@@ -857,8 +857,8 @@ func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, sto
 
 const auditTargetType = "payment_account"
 
-func (s *Service) audit(ctx context.Context, actor adminaudit.Actor, storeID int64, detail map[string]any) error {
-	return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: auditTargetType, TargetID: strconv.FormatInt(storeID, 10), Detail: detail})
+func (s *Service) audit(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, detail map[string]any) error {
+	return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: auditTargetType, TargetID: storeID.String(), Detail: detail})
 }
 
 func codeOf(reason *string) string {
@@ -911,8 +911,8 @@ func (s *Service) deleteRow(ctx context.Context, row store.PaymentAccount, exter
 	})
 }
 
-func (s *Service) deleteLocked(ctx context.Context, q *store.Queries, storeID int64) error {
-	rows, err := q.DeletePaymentAccounts(ctx, []int64{storeID})
+func (s *Service) deleteLocked(ctx context.Context, q *store.Queries, storeID uuid.UUID) error {
+	rows, err := q.DeletePaymentAccounts(ctx, []uuid.UUID{storeID})
 	if err != nil || s.d.Inbox == nil {
 		return err
 	}

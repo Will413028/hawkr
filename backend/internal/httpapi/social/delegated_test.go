@@ -265,8 +265,8 @@ func (f *fakePosts) ListMyPosts(_ context.Context, st seller.Store, status socia
 
 type noBuyers struct{}
 
-func (noBuyers) CurrentBuyerID(context.Context, uuid.UUID) (int64, error)       { return 0, nil }
-func (noBuyers) BatchDisplay(context.Context, []int64) ([]buyer.Display, error) { return nil, nil }
+func (noBuyers) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error)       { return uuid.Nil(), nil }
+func (noBuyers) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) { return nil, nil }
 
 type delegatedCards struct{}
 
@@ -278,16 +278,16 @@ func (delegatedCards) CurrentStore(context.Context, uuid.UUID) (seller.Store, er
 	return seller.Store{}, nil
 }
 
-func (delegatedCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (delegatedCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	name := "shop"
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: id, Name: &name}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name}
 	}
 	return out, nil
 }
 
-func (delegatedCards) StoresBlockingBuyer(context.Context, int64, []int64) (map[int64]bool, error) {
+func (delegatedCards) StoresBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return nil, nil
 }
 
@@ -922,7 +922,7 @@ func TestDelegatedSummaryIsReadForTheSessionStoreAndNeedsPostsRead(t *testing.T)
 		t.Fatal(err)
 	}
 	if e.posts.store.StoreID != delegatedStore {
-		t.Fatalf("查的店 %d，預期 session 的 %d", e.posts.store.StoreID, delegatedStore)
+		t.Fatalf("查的店 %s，預期 session 的 %s", e.posts.store.StoreID, delegatedStore)
 	}
 	got, scheduled := map[pb.PostStatus]int64{}, map[pb.PostStatus]int64{}
 	for _, c := range resp.Msg.GetPostCounts() {

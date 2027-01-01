@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
@@ -25,7 +26,7 @@ func (s *Service) fanoutChunk() int {
 
 type FanoutArgs struct {
 	IntentID uuid.UUID `json:"intent_id"`
-	AfterID  int64     `json:"after_id"`
+	AfterID  uuid.UUID `json:"after_id"`
 }
 
 func (FanoutArgs) Kind() string { return "notification.fanout_intent" }

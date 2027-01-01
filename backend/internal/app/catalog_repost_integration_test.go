@@ -25,7 +25,7 @@ import (
 
 type repostScreen struct {
 	*visibilityFixture
-	storeID   int64
+	storeID   uuid.UUID
 	accountID uuid.UUID
 	source    catalog.Product
 	hash      pdq.Hash

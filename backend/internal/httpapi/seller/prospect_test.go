@@ -158,7 +158,7 @@ func TestProspectMapperFillsEveryResponseField(t *testing.T) {
 			t.Errorf("proto 欄位 %s 沒有被填（模組欄位沒有對應？）", fd.Name())
 		}
 	}
-	if got.GetId() != id9.String() || got.GetEtag() != "4" || got.GetTaxId() != "22223223" || got.GetConvertedStoreId() != "77" || got.GetMergedIntoId() != id5.String() ||
+	if got.GetId() != id9.String() || got.GetEtag() != "4" || got.GetTaxId() != "22223223" || got.GetConvertedStoreId() != idfixture.Store(77).String() || got.GetMergedIntoId() != id5.String() ||
 		got.GetCreatedByAdminId() != idfixture.Admin(11).String() || got.GetUpdatedByAdminId() != idfixture.Admin(12).String() || got.GetPriorityStars() != 3 ||
 		got.GetStatus() != adminpb.ProspectStatus_PROSPECT_STATUS_CONVERTED || got.GetOutreachStatus() != adminpb.OutreachStatus_OUTREACH_STATUS_CONVERTED ||
 		got.GetVendorType() != adminpb.VendorType_VENDOR_TYPE_BUSINESS || len(got.GetContacts()) != 2 ||
@@ -248,7 +248,7 @@ func TestProspectCommandsUseTheCallingAdmin(t *testing.T) {
 	must(err)
 	_, err = h.MergeProspects(ctx, connect.NewRequest(&adminpb.MergeProspectsRequest{WinnerId: id9.String(), WinnerEtag: "4", LoserId: id10.String(), LoserEtag: "6"}))
 	must(err)
-	_, err = h.ConvertProspect(ctx, connect.NewRequest(&adminpb.ConvertProspectRequest{Id: id9.String(), StoreId: "77", Etag: "4"}))
+	_, err = h.ConvertProspect(ctx, connect.NewRequest(&adminpb.ConvertProspectRequest{Id: id9.String(), StoreId: idfixture.Store(77).String(), Etag: "4"}))
 	must(err)
 	if a := m.archive; a.AdminID != idfixture.Admin(42) || a.ProspectID != id9 || a.ExpectedVersion != 4 {
 		t.Errorf("archive=%+v", a)
@@ -308,7 +308,7 @@ func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 	wantInvalidArgument(t, err)
 	_, err = h.MergeProspects(ctx, connect.NewRequest(&adminpb.MergeProspectsRequest{WinnerId: id9.String(), WinnerEtag: "1", LoserId: id10.String()}))
 	wantInvalidArgument(t, err)
-	_, err = h.ConvertProspect(ctx, connect.NewRequest(&adminpb.ConvertProspectRequest{Id: id9.String(), StoreId: "1"}))
+	_, err = h.ConvertProspect(ctx, connect.NewRequest(&adminpb.ConvertProspectRequest{Id: id9.String(), StoreId: idfixture.Store(1).String()}))
 	wantInvalidArgument(t, err)
 	if m.calls != 0 {
 		t.Fatalf("沒有 etag 的指令不能呼叫模組：%d", m.calls)
@@ -528,7 +528,7 @@ func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if x := tax.Msg.GetMatches(); len(x) != 1 || x[0].GetStoreId() != "70" || x[0].GetStoreName() != "店" || x[0].GetCompanyName() != "王記有限公司" ||
+	if x := tax.Msg.GetMatches(); len(x) != 1 || x[0].GetStoreId() != idfixture.Store(70).String() || x[0].GetStoreName() != "店" || x[0].GetCompanyName() != "王記有限公司" ||
 		x[0].GetKycStatus() != pb.KYCStatus_KYC_STATUS_APPROVED || x[0].GetProspect().GetId() != id9.String() {
 		t.Fatalf("tax=%v", tax.Msg)
 	}

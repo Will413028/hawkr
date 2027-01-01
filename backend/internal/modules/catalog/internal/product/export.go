@@ -40,7 +40,7 @@ func (s *Service) Cards(ctx context.Context, at time.Time, ids []uuid.UUID, incl
 	return out, nil
 }
 
-func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID int64) error {
+func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID uuid.UUID) error {
 	cards, err := s.Cards(ctx, s.d.Now(), []uuid.UUID{productID}, false)
 	if err != nil {
 		return err
@@ -55,11 +55,11 @@ func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, store
 	return nil
 }
 
-func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	if err := checkBatch(ids); err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]int64, len(ids))
+	out := make(map[uuid.UUID]uuid.UUID, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
@@ -73,7 +73,7 @@ func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
-func (s *Service) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]int64, error) {
+func (s *Service) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]uuid.UUID, error) {
 	ids, err := s.q(ctx).ListStoresWithPublicProducts(ctx, at)
 	if err != nil {
 		return nil, err

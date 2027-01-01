@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -19,7 +20,7 @@ func NewFingerprints(mac *seal.MAC) *Fingerprints {
 	return &Fingerprints{mac: mac}
 }
 
-func (f *Fingerprints) RecordBankFingerprints(ctx context.Context, q *store.Queries, storeID int64, provider string, fingerprints []string, now time.Time) error {
+func (f *Fingerprints) RecordBankFingerprints(ctx context.Context, q *store.Queries, storeID uuid.UUID, provider string, fingerprints []string, now time.Time) error {
 	if provider == "" {
 		return errors.New("kyc：寫入銀行帳號 fingerprint 需要 provider")
 	}

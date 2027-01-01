@@ -15,14 +15,13 @@ func TestAdjustRejectsInvalidInputBeforeTouchingTheDatabase(t *testing.T) {
 	s := New(Deps{})
 	sku := uuid.NewV7()
 	cases := map[string]struct {
-		store int64
+		store uuid.UUID
 		sku   uuid.UUID
 		delta int32
 	}{
-		"no store":       {idfixture.Store(0), sku, 1},
-		"zero delta":     {idfixture.Store(501), sku, 0},
-		"nil sku":        {idfixture.Store(501), uuid.Nil(), 1},
-		"negative store": {-1, sku, 1},
+		"no store":   {uuid.Nil(), sku, 1},
+		"zero delta": {idfixture.Store(501), sku, 0},
+		"nil sku":    {idfixture.Store(501), uuid.Nil(), 1},
 	}
 	for name, c := range cases {
 		if err := s.Adjust(context.Background(), c.store, c.sku, c.delta, nil); !errors.Is(err, model.ErrInvalidStockInput) {

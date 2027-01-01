@@ -96,7 +96,7 @@ func toAddress(addressRow store.BuyerShippingAddress) model.Address {
 	}
 }
 
-func (service *Service) List(ctx context.Context, buyerID int64) ([]model.Address, error) {
+func (service *Service) List(ctx context.Context, buyerID uuid.UUID) ([]model.Address, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
 	}
@@ -111,7 +111,7 @@ func (service *Service) List(ctx context.Context, buyerID int64) ([]model.Addres
 	return result, err
 }
 
-func (service *Service) Default(ctx context.Context, buyerID int64) (model.Address, bool, error) {
+func (service *Service) Default(ctx context.Context, buyerID uuid.UUID) (model.Address, bool, error) {
 	addresses, err := service.List(ctx, buyerID)
 	if err != nil {
 		return model.Address{}, false, err
@@ -154,7 +154,7 @@ func (service *Service) Page(ctx context.Context, input model.AddressListInput) 
 	return page, nil
 }
 
-func (service *Service) Get(ctx context.Context, buyerID int64, addressID uuid.UUID) (model.Address, error) {
+func (service *Service) Get(ctx context.Context, buyerID uuid.UUID, addressID uuid.UUID) (model.Address, error) {
 	if err := cmp.Or(model.Positive(buyerID), model.NonNil(addressID)); err != nil {
 		return model.Address{}, err
 	}
@@ -277,7 +277,7 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 	return toAddress(result), nil
 }
 
-func (service *Service) Delete(ctx context.Context, buyerID int64, addressID uuid.UUID, expectedVersion int64) error {
+func (service *Service) Delete(ctx context.Context, buyerID uuid.UUID, addressID uuid.UUID, expectedVersion int64) error {
 	if err := cmp.Or(model.Positive(buyerID), model.NonNil(addressID)); err != nil {
 		return err
 	}

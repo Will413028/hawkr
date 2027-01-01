@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/store"
@@ -32,17 +33,17 @@ func (s *Service) Recompute(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, s.fail(ctx, started, "seller", err)
 	}
-	ids := make([]int64, 0, len(publishedAt))
+	ids := make([]uuid.UUID, 0, len(publishedAt))
 	for id := range publishedAt {
 		ids = append(ids, id)
 	}
-	slices.Sort(ids)
+	slices.SortFunc(ids, uuid.UUID.Compare)
 
 	orderStats, err := s.d.Orders.StoreOrderStats(ctx, model.StatsWindowDays)
 	if err != nil {
 		return Result{}, s.fail(ctx, started, "order", err)
 	}
-	statsByStore := make(map[int64]model.OrderStats, len(orderStats))
+	statsByStore := make(map[uuid.UUID]model.OrderStats, len(orderStats))
 	for _, o := range orderStats {
 		statsByStore[o.StoreID] = o
 	}
@@ -99,15 +100,15 @@ func truncate(text string, n int) string {
 	return string([]rune(text)[:n-1]) + "…"
 }
 
-func (s *Service) exposable(ctx context.Context, ids []int64) (map[int64]time.Time, error) {
+func (s *Service) exposable(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]time.Time, error) {
 	ids = slices.Clone(ids)
-	slices.Sort(ids)
+	slices.SortFunc(ids, uuid.UUID.Compare)
 	ids = slices.Compact(ids)
-	asked := make(map[int64]bool, len(ids))
+	asked := make(map[uuid.UUID]bool, len(ids))
 	for _, id := range ids {
 		asked[id] = true
 	}
-	out := make(map[int64]time.Time, len(ids))
+	out := make(map[uuid.UUID]time.Time, len(ids))
 	for batch := range slices.Chunk(ids, seller.MaxBatchSize) {
 		got, err := s.d.Stores.ExposableStores(ctx, batch)
 		if err != nil {
@@ -115,7 +116,7 @@ func (s *Service) exposable(ctx context.Context, ids []int64) (map[int64]time.Ti
 		}
 		for _, e := range got {
 			if !asked[e.StoreID] {
-				return nil, fmt.Errorf("seller 回傳了沒有詢問的店家 %d", e.StoreID)
+				return nil, fmt.Errorf("seller 回傳了沒有詢問的店家 %s", e.StoreID)
 			}
 			out[e.StoreID] = e.PublishedAt
 		}
@@ -123,9 +124,9 @@ func (s *Service) exposable(ctx context.Context, ids []int64) (map[int64]time.Ti
 	return out, nil
 }
 
-func (s *Service) ratings(ctx context.Context, ids []int64) ([]model.RatingStats, error) {
+func (s *Service) ratings(ctx context.Context, ids []uuid.UUID) ([]model.RatingStats, error) {
 	out := make([]model.RatingStats, len(ids))
-	position := make(map[int64]int, len(ids))
+	position := make(map[uuid.UUID]int, len(ids))
 	for i, id := range ids {
 		position[id] = i
 	}
@@ -137,13 +138,13 @@ func (s *Service) ratings(ctx context.Context, ids []int64) ([]model.RatingStats
 		if err != nil {
 			return nil, err
 		}
-		inBatch := make(map[int64]bool, len(batch))
+		inBatch := make(map[uuid.UUID]bool, len(batch))
 		for _, id := range batch {
 			inBatch[id] = true
 		}
 		for id, r := range got {
 			if !inBatch[id] {
-				return nil, fmt.Errorf("review 回傳了沒有詢問的店家 %d", id)
+				return nil, fmt.Errorf("review 回傳了沒有詢問的店家 %s", id)
 			}
 			out[position[id]] = r
 		}
@@ -152,7 +153,7 @@ func (s *Service) ratings(ctx context.Context, ids []int64) ([]model.RatingStats
 }
 
 type scoreJSON struct {
-	StoreID               int64     `json:"store_id"`
+	StoreID               uuid.UUID `json:"store_id"`
 	Score                 float64   `json:"score"`
 	Demand                float64   `json:"demand"`
 	Quality               float64   `json:"quality"`

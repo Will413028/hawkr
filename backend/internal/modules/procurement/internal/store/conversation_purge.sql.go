@@ -55,7 +55,7 @@ SELECT EXISTS (
 
 type ConversationExpirableParams struct {
 	ID      uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 	Cutoff  time.Time
 	Today   time.Time
 	Now     time.Time
@@ -78,7 +78,7 @@ const deleteBuyerDeletedRunKeys = `-- name: DeleteBuyerDeletedRunKeys :execrows
 DELETE FROM procurement.deleted_run_keys WHERE buyer_id = $1
 `
 
-func (q *Queries) DeleteBuyerDeletedRunKeys(ctx context.Context, buyerID int64) (int64, error) {
+func (q *Queries) DeleteBuyerDeletedRunKeys(ctx context.Context, buyerID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteBuyerDeletedRunKeys, buyerID)
 	if err != nil {
 		return 0, err
@@ -187,7 +187,7 @@ type ListExpiredConversationsParams struct {
 
 type ListExpiredConversationsRow struct {
 	ID        uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	UpdatedAt time.Time
 }
 
@@ -290,7 +290,7 @@ SELECT EXISTS (SELECT 1 FROM procurement.deleted_run_keys WHERE buyer_id = $1 AN
 `
 
 type RunKeyDeletedParams struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	ClientRequestID uuid.UUID
 }
 

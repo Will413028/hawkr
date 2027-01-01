@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -35,12 +36,12 @@ const insertShippingProfileSQL = `WITH std AS (
 INSERT INTO shipping.shipping_rates (zone_id, option_id, kind, amount, free_shipping_threshold, currency, transit_days_min, transit_days_max)
 SELECT z.zone_id, express.option_id, 'FLAT', 150, NULL, $3, 1, 1 FROM z, express`
 
-func Seed(ctx context.Context, d *db.DB, storeIDs []int64, now time.Time) error {
+func Seed(ctx context.Context, d *db.DB, storeIDs []uuid.UUID, now time.Time) error {
 	currency, ok := money.CurrencyForRegion(postaladdr.SellerRegion)
 	if !ok {
 		return fmt.Errorf("shipping：賣家國別 %s 沒有對應的幣別", postaladdr.SellerRegion)
 	}
-	ids := slices.Sorted(slices.Values(storeIDs))
+	ids := slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare)
 	return d.InTx(ctx, func(ctx context.Context) error {
 		conn := d.Conn(ctx)
 		q := store.New(conn)

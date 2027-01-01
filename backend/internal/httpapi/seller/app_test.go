@@ -54,7 +54,7 @@ func (f *fakeModule) Apply(_ context.Context, in model.ApplyInput) (model.Store,
 	return f.updated, f.applyErr
 }
 
-func (f *fakeModule) CompleteOnboarding(_ context.Context, storeID, version int64) (model.Store, error) {
+func (f *fakeModule) CompleteOnboarding(_ context.Context, storeID uuid.UUID, version int64) (model.Store, error) {
 	f.update = model.UpdateProfileInput{StoreID: storeID, ExpectedVersion: version}
 	f.completed = true
 	return f.updated, nil
@@ -67,7 +67,7 @@ func (f *fakeModule) UpdateProfile(_ context.Context, in model.UpdateProfileInpu
 	return f.updated, nil
 }
 
-func (f *fakeModule) ShippingFeeConfigured(context.Context, int64) (bool, error) {
+func (f *fakeModule) ShippingFeeConfigured(context.Context, uuid.UUID) (bool, error) {
 	return false, nil
 }
 
@@ -306,7 +306,7 @@ func (f *fakeFollowers) Subscribers(_ context.Context, in buyer.SubscribersInput
 	return f.page, nil
 }
 
-func (f *fakeFollowers) BatchDisplay(context.Context, []int64) ([]buyer.Display, error) {
+func (f *fakeFollowers) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) {
 	return f.displays, nil
 }
 
@@ -314,7 +314,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name := "小明"
 	f := &fakeFollowers{
-		page:     buyer.Page{Items: []buyer.Item{{ID: 5, Time: at}, {ID: 4, Time: at}}, Next: &buyer.Cursor{ID: 4, Time: at}},
+		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5), Time: at}, {ID: idfixture.Buyer(4), Time: at}}, Next: &buyer.Cursor{ID: idfixture.Buyer(4), Time: at}},
 		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name}, {BuyerID: idfixture.Buyer(4), Deleted: true}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -327,7 +327,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 		got.GetFollowers()[0].GetBuyer().GetDisplayName() != "小明" || !got.GetFollowers()[1].GetBuyer().GetDeleted() || got.GetNextPageToken() == "" {
 		t.Fatalf("input=%+v resp=%v", f.input, got)
 	}
-	if _, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: got.GetNextPageToken()})); err != nil || f.input.After == nil || f.input.After.ID != 4 {
+	if _, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: got.GetNextPageToken()})); err != nil || f.input.After == nil || f.input.After.ID != idfixture.Buyer(4) {
 		t.Fatalf("err=%v input=%+v", err, f.input)
 	}
 	other := currentStore()
@@ -375,7 +375,7 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name, avatar := "小明", "https://cdn.example.com/a.png"
 	f := &fakeFollowers{
-		page:     buyer.Page{Items: []buyer.Item{{ID: 5, Time: at}}},
+		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Store(5), Time: at}}},
 		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name, Avatar: &avatar}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -388,10 +388,10 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 func TestListMyFollowersRejectsAMalformedCursor(t *testing.T) {
 	f := &fakeFollowers{}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	scope := rpc.PageScope(sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure, 11)
+	scope := rpc.PageScope(sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure, idfixture.Store(11))
 	token := rpc.TokenFor(scope, buyer.Cursor{})
 	_, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: token}))
-	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || f.input.StoreID != idfixture.Store(0) {
+	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || f.input.StoreID != uuid.Nil() {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -403,7 +403,7 @@ func TestUpdateMyStoreRejectsTheRemovedFoodBusinessPath(t *testing.T) {
 		Store:      &pb.Store{Etag: "3"},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"food_business"}},
 	}))
-	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || m.update.StoreID != idfixture.Store(0) {
+	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || m.update.StoreID != uuid.Nil() {
 		t.Fatalf("err=%v update=%+v", err, m.update)
 	}
 }

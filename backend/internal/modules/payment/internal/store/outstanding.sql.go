@@ -13,10 +13,10 @@ import (
 )
 
 const deleteClosedStore = `-- name: DeleteClosedStore :exec
-DELETE FROM payment.closed_stores WHERE store_id = $1::bigint
+DELETE FROM payment.closed_stores WHERE store_id = $1::uuid
 `
 
-func (q *Queries) DeleteClosedStore(ctx context.Context, storeID int64) error {
+func (q *Queries) DeleteClosedStore(ctx context.Context, storeID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteClosedStore, storeID)
 	return err
 }
@@ -52,29 +52,29 @@ func (q *Queries) InsertExternalPayout(ctx context.Context, arg InsertExternalPa
 }
 
 const lockClosedStoreShared = `-- name: LockClosedStoreShared :one
-SELECT store_id FROM payment.closed_stores WHERE store_id = $1::bigint FOR SHARE
+SELECT store_id FROM payment.closed_stores WHERE store_id = $1::uuid FOR SHARE
 `
 
-func (q *Queries) LockClosedStoreShared(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) LockClosedStoreShared(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockClosedStoreShared, storeID)
-	var store_id int64
+	var store_id uuid.UUID
 	err := row.Scan(&store_id)
 	return store_id, err
 }
 
 const lockClosedStores = `-- name: LockClosedStores :many
-SELECT store_id FROM payment.closed_stores WHERE store_id = ANY($1::bigint[]) ORDER BY store_id FOR UPDATE
+SELECT store_id FROM payment.closed_stores WHERE store_id = ANY($1::uuid[]) ORDER BY store_id FOR UPDATE
 `
 
-func (q *Queries) LockClosedStores(ctx context.Context, storeIds []int64) ([]int64, error) {
+func (q *Queries) LockClosedStores(ctx context.Context, storeIds []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockClosedStores, storeIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -89,12 +89,12 @@ func (q *Queries) LockClosedStores(ctx context.Context, storeIds []int64) ([]int
 const lockStorePayments = `-- name: LockStorePayments :many
 SELECT p.id
 FROM payment.payments p
-WHERE p.id IN (SELECT o.payment_id FROM payment.payment_orders o WHERE o.store_id = $1::bigint)
+WHERE p.id IN (SELECT o.payment_id FROM payment.payment_orders o WHERE o.store_id = $1::uuid)
 ORDER BY p.id
 FOR UPDATE
 `
 
-func (q *Queries) LockStorePayments(ctx context.Context, storeID int64) ([]uuid.UUID, error) {
+func (q *Queries) LockStorePayments(ctx context.Context, storeID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockStorePayments, storeID)
 	if err != nil {
 		return nil, err
@@ -116,12 +116,12 @@ func (q *Queries) LockStorePayments(ctx context.Context, storeID int64) ([]uuid.
 
 const markStoreClosed = `-- name: MarkStoreClosed :exec
 INSERT INTO payment.closed_stores (store_id, closed_at)
-VALUES ($1::bigint, $2::timestamptz)
+VALUES ($1::uuid, $2::timestamptz)
 ON CONFLICT (store_id) DO NOTHING
 `
 
 type MarkStoreClosedParams struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	ClosedAt time.Time
 }
 
@@ -131,10 +131,10 @@ func (q *Queries) MarkStoreClosed(ctx context.Context, arg MarkStoreClosedParams
 }
 
 const storeMarkedClosed = `-- name: StoreMarkedClosed :one
-SELECT EXISTS (SELECT 1 FROM payment.closed_stores WHERE store_id = $1::bigint) AS found
+SELECT EXISTS (SELECT 1 FROM payment.closed_stores WHERE store_id = $1::uuid) AS found
 `
 
-func (q *Queries) StoreMarkedClosed(ctx context.Context, storeID int64) (bool, error) {
+func (q *Queries) StoreMarkedClosed(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, storeMarkedClosed, storeID)
 	var found bool
 	err := row.Scan(&found)
@@ -147,25 +147,25 @@ SELECT
         SELECT 1
         FROM payment.refunds r
         JOIN payment.payment_orders o ON o.id = r.payment_order_id
-        WHERE o.store_id = $1::bigint AND r.status IN ('PENDING', 'REFUNDING', 'ANOMALY', 'NEEDS_ACTION')
+        WHERE o.store_id = $1::uuid AND r.status IN ('PENDING', 'REFUNDING', 'ANOMALY', 'NEEDS_ACTION')
     ) AS refunds,
     (EXISTS (
         SELECT 1
         FROM payment.movements m
         JOIN payment.payment_orders o ON o.id = m.payment_order_id
-        WHERE o.store_id = $1::bigint AND m.status IN ('CALLING', 'ANOMALY') AND m.kind = 'TRANSFER'
+        WHERE o.store_id = $1::uuid AND m.status IN ('CALLING', 'ANOMALY') AND m.kind = 'TRANSFER'
     ) OR v.owed)::boolean AS owed,
     (EXISTS (
         SELECT 1
         FROM payment.movements m
         JOIN payment.payment_orders o ON o.id = m.payment_order_id
-        WHERE o.store_id = $1::bigint AND m.status IN ('CALLING', 'ANOMALY') AND m.kind <> 'TRANSFER'
+        WHERE o.store_id = $1::uuid AND m.status IN ('CALLING', 'ANOMALY') AND m.kind <> 'TRANSFER'
     ) OR v.receivable)::boolean AS receivable,
     EXISTS (
         SELECT 1
         FROM payment.disputes s
         JOIN payment.payment_orders o ON o.payment_id = s.payment_id
-        WHERE o.store_id = $1::bigint AND s.closed_at IS NULL
+        WHERE o.store_id = $1::uuid AND s.closed_at IS NULL
     ) AS disputes
 FROM (
     SELECT
@@ -197,7 +197,7 @@ FROM (
         FROM payment.external_payouts e
         WHERE e.payment_order_id = o.id
     ) e
-    WHERE o.store_id = $1::bigint
+    WHERE o.store_id = $1::uuid
       AND p.status = 'SUCCEEDED'
 ) v
 `
@@ -209,7 +209,7 @@ type StoreOutstandingMoneyRow struct {
 	Disputes   bool
 }
 
-func (q *Queries) StoreOutstandingMoney(ctx context.Context, storeID int64) (StoreOutstandingMoneyRow, error) {
+func (q *Queries) StoreOutstandingMoney(ctx context.Context, storeID uuid.UUID) (StoreOutstandingMoneyRow, error) {
 	row := q.db.QueryRow(ctx, storeOutstandingMoney, storeID)
 	var i StoreOutstandingMoneyRow
 	err := row.Scan(

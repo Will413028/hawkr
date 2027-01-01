@@ -18,7 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
-func (f *productFixture) extraProfile(storeID int64, name string) uuid.UUID {
+func (f *productFixture) extraProfile(storeID uuid.UUID, name string) uuid.UUID {
 	f.t.Helper()
 	sellers, err := sellerfixture.NewModule(f.d, f.clock)
 	if err != nil {

@@ -60,7 +60,7 @@ func (f *fixture) awaitAdvisoryWaiter(t *testing.T, done chan error) {
 	}
 }
 
-func (f *fixture) createProfile(t *testing.T, storeID int64, name string, isDefault bool) func(context.Context) error {
+func (f *fixture) createProfile(t *testing.T, storeID uuid.UUID, name string, isDefault bool) func(context.Context) error {
 	t.Helper()
 	in := f.profileInput(t, storeID, name, isDefault, twZone("台灣", 60))
 	return func(ctx context.Context) error {

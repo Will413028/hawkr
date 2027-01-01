@@ -20,18 +20,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func takedownOf(ctx context.Context, f *fixture, measure, id uuid.UUID, kind contentkind.Kind) error {
-	var buyerID, store int64
+	var buyerID, store uuid.UUID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT buyer_id, store_id FROM review.reviews WHERE id = $1", id).Scan(&buyerID, &store); err != nil {
 		return err
 	}
 	party := contentaction.Takedown{MeasureID: measure, BuyerID: buyerID, OccurredAt: time.Now(), Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}
 	if kind == contentkind.ReviewReply {
-		party.BuyerID, party.StoreID = idfixture.Buyer(0), store
+		party.BuyerID, party.StoreID = uuid.Nil(), store
 	}
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		_, err := f.module.ApplyTakedown(ctx, party)
@@ -64,7 +63,7 @@ func TestRD1ViewerBlocksFilterBeforeThePageIsCut(t *testing.T) {
 	const product = 700
 	viewer := f.newBuyer(t)
 	var authors []review.Review
-	var buyersList []int64
+	var buyersList []uuid.UUID
 	for range 5 {
 		b := f.newBuyer(t)
 		buyersList = append(buyersList, b.BuyerID)
@@ -74,7 +73,7 @@ func TestRD1ViewerBlocksFilterBeforeThePageIsCut(t *testing.T) {
 	must[bool](t)(f.buyers.BlockBuyer(ctx, viewer.BuyerID, buyersList[4]))
 	must[bool](t)(f.buyers.BlockBuyer(ctx, buyersList[3], viewer.BuyerID))
 
-	anon := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(product), idfixture.Buyer(0), review.Filter{}, nil, 50))
+	anon := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(product), uuid.Nil(), review.Filter{}, nil, 50))
 	if !sameIDs(ids(anon), r5.ID, r4.ID, r3.ID, r2.ID, r1.ID) {
 		t.Fatalf("匿名看到全部：%v", ids(anon))
 	}
@@ -108,7 +107,7 @@ func TestRD1ViewerBlocksFilterBeforeThePageIsCut(t *testing.T) {
 	if got := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(product), viewer.BuyerID, review.Filter{}, nil, 50)); len(got.Reviews) != 0 {
 		t.Fatalf("封鎖店之後看不到：%v", ids(got))
 	}
-	if got := must[review.Page](t)(f.module.ListStoreReviews(ctx, storeID, idfixture.Buyer(0), review.Filter{}, nil, 50)); len(got.Reviews) != 5 {
+	if got := must[review.Page](t)(f.module.ListStoreReviews(ctx, storeID, uuid.Nil(), review.Filter{}, nil, 50)); len(got.Reviews) != 5 {
 		t.Fatalf("匿名不受影響：%d", len(got.Reviews))
 	}
 }
@@ -179,7 +178,7 @@ func TestRD2LengthIsCountedInRunes(t *testing.T) {
 	b := f.newBuyer(t)
 	long := strings.Repeat("字", 1000)
 	r := f.submit(t, b, storeID, 700, 5, long)
-	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, idfixture.Buyer(0))); len([]rune(got.Content)) != 1000 {
+	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, uuid.Nil())); len([]rune(got.Content)) != 1000 {
 		t.Fatalf("存下 1000 個字：%d", len([]rune(got.Content)))
 	}
 	it := f.order(b, storeID, 701)
@@ -215,7 +214,7 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	if len(afterHide) != 1 || afterHide[0].productID != pid(700) || afterHide[0].average != 0 || afterHide[0].count != 0 || f.jobs.count("revalidate") != 2 {
 		t.Fatalf("新隱藏：ratings=%+v jobs=%v", afterHide, f.jobs.kinds())
 	}
-	if _, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, r.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏後單筆讀取是 NotFound：%v", err)
 	}
 	var active *apperr.Error
@@ -236,7 +235,7 @@ func TestRD3HideCanBeRestoredAndHiddenAgain(t *testing.T) {
 	if len(afterRestore) != 2 || afterRestore[1].average != 3 || afterRestore[1].count != 1 {
 		t.Fatalf("還原：ratings=%+v", afterRestore)
 	}
-	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, idfixture.Buyer(0))); got.ID != r.ID {
+	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, uuid.Nil())); got.ID != r.ID {
 		t.Fatal("還原後可讀")
 	}
 	if st := must[review.ProductStats](t)(f.module.ProductStats(ctx, pid(700))); st.Count != 1 {
@@ -260,7 +259,7 @@ func TestRD6SnapshotComesFromTheOrderItem(t *testing.T) {
 	o := f.orders.byNo[it.orderNo]
 	o.Items[0].Price, o.Items[0].SkuName = 1, "改過"
 	f.orders.mu.Unlock()
-	got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)))
+	got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, uuid.Nil()))
 	if got.Price != 120 || got.SkuName != "紅茶 100g" {
 		t.Fatalf("快照建立後不變：%+v", got)
 	}
@@ -344,18 +343,18 @@ func TestRD10SingleReadUsesThePublicPredicate(t *testing.T) {
 	if _, err := f.module.GetReview(ctx, r.ID, viewer.BuyerID); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("觀看者封鎖作者：%v", err)
 	}
-	if _, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)); err != nil {
+	if _, err := f.module.GetReview(ctx, r.ID, uuid.Nil()); err != nil {
 		t.Fatalf("匿名照常可讀：%v", err)
 	}
 
 	hide(t, f, r.ID)
-	if _, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, r.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏的評價單筆讀取：%v", err)
 	}
 	if mine := must[review.Page](t)(f.module.ListMyReviews(ctx, author.BuyerID, nil, nil, 50)); len(mine.Reviews) != 0 {
 		t.Fatalf("作者的歷史不含隱藏的（舊行為）：%d", len(mine.Reviews))
 	}
-	if _, err := f.module.GetReview(ctx, uuid.UUID{}, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, uuid.UUID{}, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在：%v", err)
 	}
 
@@ -363,7 +362,7 @@ func TestRD10SingleReadUsesThePublicPredicate(t *testing.T) {
 	if err := f.buyers.BeginDeletion(ctx, r2.BuyerID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.module.GetReview(ctx, r2.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, r2.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("作者刪帳中：%v", err)
 	}
 	if st := must[review.ProductStats](t)(f.module.ProductStats(ctx, pid(700))); st.Count != 0 {
@@ -478,11 +477,11 @@ func TestStatsAndStoreRatings(t *testing.T) {
 	if st.Count != 2 || st.Average != 4.5 || st.Distribution != [5]int64{0, 0, 0, 1, 1} {
 		t.Fatalf("店家：%+v", st)
 	}
-	got := must[map[int64]review.StoreRating](t)(f.module.StoreRatingStats(ctx, []int64{s1, s2, s3, s1}))
+	got := must[map[uuid.UUID]review.StoreRating](t)(f.module.StoreRatingStats(ctx, []uuid.UUID{s1, s2, s3, s1}))
 	if len(got) != 2 || got[s1].Count != 2 || got[s2].Average != 3 {
 		t.Fatalf("批次（沒有評價的店不回、重複只算一次）：%+v", got)
 	}
-	for _, bad := range [][]int64{nil, {0}, {-1}, make([]int64, review.MaxStoreRatingStatsBatch+1)} {
+	for _, bad := range [][]uuid.UUID{nil, {uuid.Nil()}, make([]uuid.UUID, review.MaxStoreRatingStatsBatch+1)} {
 		if _, err := f.module.StoreRatingStats(ctx, bad); kindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%v 要被擋：%v", bad, err)
 		}
@@ -505,16 +504,16 @@ func TestListFiltersAndKeysetAcrossTimestamps(t *testing.T) {
 	f.advance(time.Minute)
 	plain := f.submit(t, f.newBuyer(t), storeID, 700, 5, "")
 
-	if got := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{WithImages: true}, nil, 50)); !sameIDs(ids(got), withImg.ID) {
+	if got := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{WithImages: true}, nil, 50)); !sameIDs(ids(got), withImg.ID) {
 		t.Fatalf("只看有圖：%v", ids(got))
 	}
-	if got := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{Rating: 5}, nil, 50)); !sameIDs(ids(got), plain.ID) {
+	if got := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{Rating: 5}, nil, 50)); !sameIDs(ids(got), plain.ID) {
 		t.Fatalf("只看 5 星：%v", ids(got))
 	}
-	if _, err := f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{Rating: 6}, nil, 50); kindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{Rating: 6}, nil, 50); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("評分篩選 6：%v", err)
 	}
-	all := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{}, nil, 0))
+	all := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{}, nil, 0))
 	if len(all.Reviews) != 2 || len(all.Reviews[1].Images) != 1 || all.Reviews[0].Images == nil {
 		t.Fatalf("預設頁大小與附圖：%+v", all.Reviews)
 	}
@@ -585,11 +584,11 @@ func TestReleasingAnotherMeasureLeavesTheReviewHidden(t *testing.T) {
 	r := f.submit(t, f.newBuyer(t), storeID, 700, 3, "普通")
 	measure := hide(t, f, r.ID)
 	restore(t, f, uuid.NewV7(), r.ID, contentkind.Review)
-	if _, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, r.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("解除別的措施時隱藏仍在：%v", err)
 	}
 	restore(t, f, measure, r.ID, contentkind.Review)
-	if _, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)); err != nil {
+	if _, err := f.module.GetReview(ctx, r.ID, uuid.Nil()); err != nil {
 		t.Fatalf("解除自己的措施後可讀：%v", err)
 	}
 }
@@ -608,19 +607,19 @@ func TestReviewBodyAndSellerReplyAreTakenDownAndRestoredIndependently(t *testing
 		t.Fatalf("同一則評價的回覆可以另外下架：%v", err)
 	}
 	restore(t, f, reply, r.ID, contentkind.ReviewReply)
-	if _, err := f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, r.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("恢復回覆不得讓本文回來：%v", err)
 	}
 	if err := takedownOf(ctx, f, reply, r.ID, contentkind.ReviewReply); err != nil {
 		t.Fatal(err)
 	}
 	restore(t, f, body, r.ID, contentkind.Review)
-	got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, idfixture.Buyer(0)))
+	got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, uuid.Nil()))
 	if got.Reply != nil {
 		t.Fatalf("恢復本文不得讓下架的回覆回來：%+v", got.Reply)
 	}
 	restore(t, f, reply, r.ID, contentkind.ReviewReply)
-	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, idfixture.Buyer(0))); got.Reply == nil {
+	if got := must[review.Review](t)(f.module.GetReview(ctx, r.ID, uuid.Nil())); got.Reply == nil {
 		t.Fatal("回覆恢復後可見")
 	}
 }
@@ -697,7 +696,7 @@ func TestProductStatsExcludeWhatThePublicListExcludes(t *testing.T) {
 	if st.Count != 2 || st.Average != 4.5 || st.Distribution != [5]int64{0, 0, 0, 1, 1} {
 		t.Fatalf("只計公開可讀的兩則（分佈同一個述詞）：%+v", st)
 	}
-	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(710), idfixture.Buyer(0), review.Filter{}, nil, 50))
+	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(710), uuid.Nil(), review.Filter{}, nil, 50))
 	if int64(len(page.Reviews)) != st.Count {
 		t.Fatalf("統計與公開列表不一致：%d vs %d", len(page.Reviews), st.Count)
 	}
@@ -733,7 +732,7 @@ func TestProductStatsWithImagesCountMatchesTheWithImagesFilter(t *testing.T) {
 	if st.Count != 3 || st.WithImagesCount != 2 {
 		t.Fatalf("公開可讀 3 則、其中附圖 2 則：%+v", st)
 	}
-	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(730), idfixture.Buyer(0), review.Filter{WithImages: true}, nil, 50))
+	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(730), uuid.Nil(), review.Filter{WithImages: true}, nil, 50))
 	if int64(len(page.Reviews)) != st.WithImagesCount {
 		t.Fatalf("附圖筆數與 with_images 列表不一致：%d vs %d", len(page.Reviews), st.WithImagesCount)
 	}

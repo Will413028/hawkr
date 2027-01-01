@@ -216,7 +216,7 @@ func optInt(v *int64) string {
 	if v == nil {
 		return ""
 	}
-	return rpc.FormatID(*v)
+	return strconv.FormatInt(*v, 10)
 }
 
 func requestID(raw string) (uuid.UUID, error) {

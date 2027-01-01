@@ -12,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 )
 
-func (f *fixture) sellerCampaign(store int64, mod ...func(*coupon.CreateCampaignInput)) coupon.Campaign {
+func (f *fixture) sellerCampaign(store uuid.UUID, mod ...func(*coupon.CreateCampaignInput)) coupon.Campaign {
 	f.t.Helper()
 	f.advance(time.Second)
 	return f.campaign(append([]func(*coupon.CreateCampaignInput){func(in *coupon.CreateCampaignInput) {
@@ -112,7 +112,7 @@ func TestListClaimableUsesTheClaimQualification(t *testing.T) {
 	soldOut := f.campaign(func(in *coupon.CreateCampaignInput) { in.TotalLimit = 1 })
 	f.claim(soldOut, buyer2)
 	f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer2}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer2}
 	})
 	f.campaign(func(in *coupon.CreateCampaignInput) {
 		in.StartAt, in.EndAt = base.Add(-time.Hour), base.Add(time.Minute)
@@ -145,7 +145,7 @@ func TestListClaimableForGuestsOnlyShowsCampaignsOpenToEveryBuyer(t *testing.T) 
 	open := f.sellerCampaign(storeA)
 	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
 	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1}
 	})
 	f.sellerCampaign(storeB)
 	f.stores.set(storeB, true)
@@ -192,7 +192,7 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 	f := setup(t)
 	a1 := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TotalLimit = 3 })
 	a2 := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer2, buyer3}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer2, buyer3}
 	})
 	b1 := f.sellerCampaign(storeB)
 	page, err := f.m.ListSellerCampaigns(context.Background(), coupon.SellerListInput{StoreID: storeA})
@@ -215,7 +215,7 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 		t.Fatalf("明細：%v %+v", err, d)
 	}
 	d2, err := f.m.GetSellerCampaign(context.Background(), storeA, a2.ID)
-	if err != nil || !slices.Equal(d2.TargetBuyers, []int64{buyer2, buyer3}) {
+	if err != nil || !slices.Equal(d2.TargetBuyers, []uuid.UUID{buyer2, buyer3}) {
 		t.Fatalf("名單：%v %v", err, d2.TargetBuyers)
 	}
 	_, errOther := f.m.GetSellerCampaign(context.Background(), storeA, b1.ID)
@@ -232,10 +232,10 @@ func TestSellerCampaignsListAndDetailAreScopedToTheStore(t *testing.T) {
 func TestListClaimableSkipsDesignatedCampaignsOfOtherBuyersBeforeAskingStores(t *testing.T) {
 	f := setup(t)
 	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer2}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer2}
 	})
 	mine := f.sellerCampaign(storeB, func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1}
 	})
 	f.stores.calls.Store(0)
 	p, err := f.m.ListClaimable(context.Background(), coupon.ClaimableInput{BuyerID: buyer1, Members: f.facts(buyer1)})

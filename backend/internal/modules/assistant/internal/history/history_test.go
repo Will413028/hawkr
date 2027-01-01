@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"testing"
 	"time"
+	"uuid"
 
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
@@ -43,9 +44,9 @@ func loadFixture(t *testing.T, name string) latestFixture {
 	return f
 }
 
-func newSession(t *testing.T, svc session.Service, buyerID int64, id string) session.Session {
+func newSession(t *testing.T, svc session.Service, buyerID uuid.UUID, id string) session.Session {
 	t.Helper()
-	resp, err := svc.Create(t.Context(), &session.CreateRequest{AppName: buyeragent.AppName, UserID: strconv.FormatInt(buyerID, 10), SessionID: id})
+	resp, err := svc.Create(t.Context(), &session.CreateRequest{AppName: buyeragent.AppName, UserID: buyerID.String(), SessionID: id})
 	if err != nil {
 		t.Fatal(err)
 	}

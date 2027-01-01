@@ -7,6 +7,7 @@ import (
 	"math/bits"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
@@ -14,7 +15,7 @@ import (
 )
 
 type StoreFact struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	Currency     string
 	Exists       bool
 	Closed       bool
@@ -24,7 +25,7 @@ type StoreFact struct {
 }
 
 type StoreFacts interface {
-	StoreFacts(ctx context.Context, storeID int64) (StoreFact, error)
+	StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreFact, error)
 }
 
 type Deps struct {
@@ -38,10 +39,10 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 type storeCache struct {
 	inner StoreFacts
-	facts map[int64]StoreFact
+	facts map[uuid.UUID]StoreFact
 }
 
-func (c *storeCache) StoreFacts(ctx context.Context, storeID int64) (StoreFact, error) {
+func (c *storeCache) StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreFact, error) {
 	if v, ok := c.facts[storeID]; ok {
 		return v, nil
 	}
@@ -53,17 +54,17 @@ func (c *storeCache) StoreFacts(ctx context.Context, storeID int64) (StoreFact, 
 	return v, nil
 }
 
-func (s *Service) StoreFacts(ctx context.Context, storeID int64) (StoreFact, error) {
+func (s *Service) StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreFact, error) {
 	return s.d.StoreFacts.StoreFacts(ctx, storeID)
 }
 
 func (s *Service) PerRequest() *Service {
 	d := s.d
-	d.StoreFacts = &storeCache{inner: s.d.StoreFacts, facts: map[int64]StoreFact{}}
+	d.StoreFacts = &storeCache{inner: s.d.StoreFacts, facts: map[uuid.UUID]StoreFact{}}
 	return &Service{d: d}
 }
 
-func RequireStoreExists(ctx context.Context, stores StoreFacts, storeID int64) (StoreFact, error) {
+func RequireStoreExists(ctx context.Context, stores StoreFacts, storeID uuid.UUID) (StoreFact, error) {
 	fact, err := stores.StoreFacts(ctx, storeID)
 	if err != nil {
 		return StoreFact{}, err
@@ -74,7 +75,7 @@ func RequireStoreExists(ctx context.Context, stores StoreFacts, storeID int64) (
 	return fact, nil
 }
 
-func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID int64, rejectClosed bool) (StoreFact, error) {
+func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID uuid.UUID, rejectClosed bool) (StoreFact, error) {
 	fact, err := RequireStoreExists(ctx, stores, storeID)
 	if err != nil {
 		return StoreFact{}, err
@@ -88,7 +89,7 @@ func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID int64,
 	return fact, nil
 }
 
-func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, members model.MemberStores, now time.Time) error {
+func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID uuid.UUID, members model.MemberStores, now time.Time) error {
 	if c.Status != model.StatusActive {
 		return model.Precondition(ctx, model.ReasonCampaignNotActive)
 	}
@@ -98,7 +99,7 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, me
 	if c.IssuerStoreID != nil {
 		fact, err := RequireStoreExists(ctx, s, *c.IssuerStoreID)
 		if err != nil {
-			return fmt.Errorf("coupon：讀店家 %d 的停權狀態：%w", *c.IssuerStoreID, err)
+			return fmt.Errorf("coupon：讀店家 %s 的停權狀態：%w", *c.IssuerStoreID, err)
 		}
 		if fact.Suspended || fact.Closing {
 			return model.Precondition(ctx, model.ReasonStoreSuspended)
@@ -114,7 +115,7 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, me
 	return nil
 }
 
-func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID int64, members model.MemberStores, now time.Time, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
+func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID uuid.UUID, members model.MemberStores, now time.Time, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
 	if err := s.Check(ctx, c, buyerID, members, now); err != nil {
 		return 0, nil, err
 	}
@@ -128,8 +129,8 @@ func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID int64, me
 	return discount, alloc, nil
 }
 
-func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64, members model.MemberStores) (bool, error) {
-	if buyerID <= 0 && c.TargetType != model.TargetAll {
+func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID uuid.UUID, members model.MemberStores) (bool, error) {
+	if buyerID == uuid.Nil() && c.TargetType != model.TargetAll {
 		return false, nil
 	}
 	switch c.TargetType {
@@ -141,7 +142,7 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64, 
 		}
 		ok, err := members.Spent(buyerID, *c.StoreID)
 		if err != nil {
-			return false, fmt.Errorf("coupon：讀買家 %d 在店家 %d 的消費紀錄：%w", buyerID, *c.StoreID, err)
+			return false, fmt.Errorf("coupon：讀買家 %s 在店家 %s 的消費紀錄：%w", buyerID, *c.StoreID, err)
 		}
 		return ok, nil
 	case model.TargetDesignated:
@@ -153,13 +154,13 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64, 
 
 type OrderShare struct {
 	OrderNo string
-	StoreID int64
+	StoreID uuid.UUID
 	Amount  int64
 }
 
 type OrderDiscount struct {
 	OrderNo  string
-	StoreID  int64
+	StoreID  uuid.UUID
 	Discount int64
 }
 
@@ -170,10 +171,10 @@ func Allocate(ctx context.Context, c model.Campaign, orderCurrency string, order
 	if orderCurrency == "" {
 		return 0, nil, model.Invalid(ctx, "OrderCurrency", model.InvalidOrderCurrencyRequired)
 	}
-	seenStores := make(map[int64]struct{}, len(orders))
+	seenStores := make(map[uuid.UUID]struct{}, len(orders))
 	sorted := slices.Clone(orders)
 	for _, o := range sorted {
-		if o.StoreID <= 0 {
+		if o.StoreID == uuid.Nil() {
 			return 0, nil, model.Invalid(ctx, "StoreID", model.InvalidStoreInvalid)
 		}
 		if _, dup := seenStores[o.StoreID]; dup {
@@ -185,7 +186,7 @@ func Allocate(ctx context.Context, c model.Campaign, orderCurrency string, order
 		}
 	}
 	slices.SortFunc(sorted, func(a, b OrderShare) int {
-		if d := cmp.Compare(a.StoreID, b.StoreID); d != 0 {
+		if d := a.StoreID.Compare(b.StoreID); d != 0 {
 			return d
 		}
 		return cmp.Compare(a.OrderNo, b.OrderNo)
@@ -224,7 +225,7 @@ func allocateProportionally(sorted []OrderShare, totalAmount, totalDiscount int6
 	type remEntry struct {
 		idx     int
 		rem     uint64
-		storeID int64
+		storeID uuid.UUID
 		orderNo string
 	}
 	out := make([]OrderDiscount, len(sorted))
@@ -243,7 +244,7 @@ func allocateProportionally(sorted []OrderShare, totalAmount, totalDiscount int6
 		if d := cmp.Compare(b.rem, a.rem); d != 0 {
 			return d
 		}
-		if d := cmp.Compare(a.storeID, b.storeID); d != 0 {
+		if d := a.storeID.Compare(b.storeID); d != 0 {
 			return d
 		}
 		return cmp.Compare(a.orderNo, b.orderNo)

@@ -47,7 +47,7 @@ type directState struct {
 }
 
 type command struct {
-	buyer           int64
+	buyer           uuid.UUID
 	request         uuid.UUID
 	clientRequestID uuid.UUID
 	expected        uuid.UUID

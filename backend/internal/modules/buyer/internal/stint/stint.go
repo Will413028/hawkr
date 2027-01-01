@@ -3,6 +3,7 @@ package stint
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
@@ -11,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func Require(ctx context.Context, queries *store.Queries, id int64, active bool) (store.BuyerBuyer, error) {
+func Require(ctx context.Context, queries *store.Queries, id uuid.UUID, active bool) (store.BuyerBuyer, error) {
 	l := uitext.LocaleFrom(ctx)
 	if err := model.Positive(id); err != nil {
 		return store.BuyerBuyer{}, err
@@ -29,7 +30,7 @@ func Require(ctx context.Context, queries *store.Queries, id int64, active bool)
 	return buyerRow, nil
 }
 
-func RequireActive(ctx context.Context, queries *store.Queries, id int64) error {
+func RequireActive(ctx context.Context, queries *store.Queries, id uuid.UUID) error {
 	if err := model.Positive(id); err != nil {
 		return err
 	}
@@ -37,7 +38,7 @@ func RequireActive(ctx context.Context, queries *store.Queries, id int64) error 
 	return judgeActive(ctx, buyerRow, err)
 }
 
-func RequireActiveShared(ctx context.Context, queries *store.Queries, id int64) error {
+func RequireActiveShared(ctx context.Context, queries *store.Queries, id uuid.UUID) error {
 	if err := model.Positive(id); err != nil {
 		return err
 	}
@@ -45,7 +46,7 @@ func RequireActiveShared(ctx context.Context, queries *store.Queries, id int64) 
 	return judgeActive(ctx, buyerRow, err)
 }
 
-func RequireNotClosed(ctx context.Context, queries *store.Queries, id int64) error {
+func RequireNotClosed(ctx context.Context, queries *store.Queries, id uuid.UUID) error {
 	if err := model.Positive(id); err != nil {
 		return err
 	}

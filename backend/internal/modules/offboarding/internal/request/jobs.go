@@ -71,7 +71,7 @@ func (CompleteAccountArgs) InsertOpts() river.InsertOpts {
 }
 
 type AdvanceStoreArgs struct {
-	StoreID int64 `json:"store_id" river:"unique"`
+	StoreID uuid.UUID `json:"store_id" river:"unique"`
 }
 
 func (AdvanceStoreArgs) Kind() string { return "offboarding.advance_closing_store" }

@@ -34,9 +34,9 @@ UPDATE procurement.request_reference_images SET asset_id = @kept_asset_id, publi
 UPDATE procurement.request_reference_images SET public_withdrawn = TRUE WHERE id = @id;
 
 -- name: ListDeactivatedBuyersWithPublicImages :many
-SELECT DISTINCT r.buyer_id::bigint AS buyer_id
+SELECT DISTINCT r.buyer_id::uuid AS buyer_id
 FROM procurement.requests r JOIN procurement.request_reference_images i ON i.request_id = r.id
-WHERE r.buyer_id > @after_id::bigint
+WHERE r.buyer_id > @after_id::uuid
   AND r.buyer_id IN (SELECT c.buyer_id FROM buyer.pub_closed_buyers() c)
   AND i.deleted_at IS NULL AND NOT i.public_withdrawn
 ORDER BY buyer_id

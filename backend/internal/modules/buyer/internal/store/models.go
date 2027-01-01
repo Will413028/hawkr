@@ -12,19 +12,19 @@ import (
 )
 
 type BuyerBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 	CreatedAt      time.Time
 }
 
 type BuyerBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 	CreatedAt      time.Time
 }
 
 type BuyerBuyer struct {
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	AccountID     uuid.UUID
 	Status        string
 	Version       int64
@@ -47,8 +47,8 @@ type BuyerEvidenceSnapshot struct {
 	ID            uuid.UUID
 	CaptureID     uuid.UUID
 	ContentKind   string
-	ContentID     int64
-	BuyerID       int64
+	ContentID     uuid.UUID
+	BuyerID       uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -56,28 +56,28 @@ type BuyerEvidenceSnapshot struct {
 }
 
 type BuyerFavorite struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	ProductID uuid.UUID
 	CreatedAt time.Time
 }
 
 type BuyerRestriction struct {
 	MeasureID    uuid.UUID
-	BuyerID      int64
+	BuyerID      uuid.UUID
 	RestrictedAt time.Time
 	EndsAt       *time.Time
 	ReleasedAt   *time.Time
 }
 
 type BuyerSellerSubscription struct {
-	BuyerID   int64
-	StoreID   int64
+	BuyerID   uuid.UUID
+	StoreID   uuid.UUID
 	CreatedAt time.Time
 }
 
 type BuyerShippingAddress struct {
 	AddressID          uuid.UUID
-	BuyerID            int64
+	BuyerID            uuid.UUID
 	ReceiverName       string
 	ReceiverPhone      string
 	RegionCode         string
@@ -93,7 +93,7 @@ type BuyerShippingAddress struct {
 }
 
 type BuyerVisitHistory struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	ProductID uuid.UUID
 	VisitedAt time.Time
 }

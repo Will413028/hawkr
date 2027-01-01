@@ -50,11 +50,11 @@ func TestListInboxItemsPaginatesNewestFirstAndTotalFollowsTheFilter(t *testing.T
 		if i%2 == 1 {
 			typ, params = "buyer_measure_ended", paramsLift
 		}
-		want = append([]string{s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), typ, params, i, nil)}, want...)
+		want = append([]string{s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), typ, params, i, nil)}, want...)
 	}
-	s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 10, nil)
+	s.item(t, idfixture.Account(8), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 10, nil)
 	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 11, nil)
-	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "retired_type", `{}`, 12, nil)
+	s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "retired_type", `{}`, 12, nil)
 
 	for _, size := range []int32{1, 2, 5, 0} {
 		ids, totals := listAll(t, s, idfixture.Account(7), buyer, nil, size)
@@ -103,7 +103,7 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 	}
 	for i := range 3 {
 		s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, i, nil)
-		s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, i, nil)
+		s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, i, nil)
 	}
 	first, err := s.client.ListInboxItems(ctx, as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer, PageSize: 1}), idfixture.Account(9)))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
@@ -131,8 +131,8 @@ func TestListInboxItemsRendersTheRequestLocale(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch.Add(time.Hour)
-	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_ended", paramsLift, 1, &readAt)
-	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_ended", paramsLift, 1, &readAt)
+	s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 2, nil)
 
 	get := func(lang string) []*pb.InboxItem {
 		resp, err := s.client.ListInboxItems(t.Context(), as(connect.NewRequest(&pb.ListInboxItemsRequest{Audience: buyer}), idfixture.Account(7), lang))
@@ -172,13 +172,13 @@ func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, &readAt)
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "retired_type", `{}`, 4, nil)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 3, &readAt)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "retired_type", `{}`, 4, nil)
 	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 5, nil)
 	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(91), "buyer_measure_issued", paramsSusp, 6, nil)
-	s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 7, nil)
+	s.item(t, idfixture.Account(8), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 7, nil)
 	for aud, want := range map[pb.NotificationAudience]int32{buyer: 2, store: 1} {
 		resp, err := s.client.GetUnreadCount(t.Context(), as(connect.NewRequest(&pb.GetUnreadCountRequest{Audience: aud}), idfixture.Account(9)))
 		if err != nil || resp.Msg.GetUnreadCount() != want {
@@ -190,8 +190,8 @@ func TestGetUnreadCountCountsOnlyTheCallersUnreadForTheAudience(t *testing.T) {
 func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
-	mine := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
-	theirs := s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
+	mine := s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
+	theirs := s.item(t, idfixture.Account(8), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
 	read := func(account uuid.UUID, id string) error {
 		_, err := s.client.MarkInboxItemRead(t.Context(), as(connect.NewRequest(&pb.MarkInboxItemReadRequest{Id: id}), account))
 		return err
@@ -225,11 +225,11 @@ func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	readAt := epoch
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, &readAt)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 2, nil)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 3, &readAt)
 	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 4, nil)
-	s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 5, nil)
+	s.item(t, idfixture.Account(8), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 5, nil)
 	mark := func(aud pb.NotificationAudience) int32 {
 		resp, err := s.client.MarkAllInboxItemsRead(t.Context(), as(connect.NewRequest(&pb.MarkAllInboxItemsReadRequest{Audience: aud}), idfixture.Account(9)))
 		if err != nil {
@@ -254,10 +254,10 @@ func TestMarkAllInboxItemsReadUpdatesOnlyTheAudience(t *testing.T) {
 func TestBatchDeleteInboxItemsIsAllOrNothing(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
-	a := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
-	b := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 2, nil)
-	c := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, nil)
-	theirs := s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 4, nil)
+	a := s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
+	b := s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 2, nil)
+	c := s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 3, nil)
+	theirs := s.item(t, idfixture.Account(8), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 4, nil)
 	del := func(ids ...string) error {
 		_, err := s.client.BatchDeleteInboxItems(t.Context(), as(connect.NewRequest(&pb.BatchDeleteInboxItemsRequest{Ids: ids}), idfixture.Account(7)))
 		return err
@@ -296,7 +296,7 @@ func TestStoreAudienceNeedsACurrentStoreAndIsIsolated(t *testing.T) {
 	ctx := t.Context()
 	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(90), "buyer_measure_issued", paramsSusp, 1, nil)
 	s.item(t, idfixture.Account(9), "STORE", idfixture.Store(89), "buyer_measure_issued", paramsSusp, 2, nil)
-	s.item(t, idfixture.Account(9), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 3, nil)
+	s.item(t, idfixture.Account(9), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 3, nil)
 	s.item(t, idfixture.Account(7), "STORE", idfixture.Store(70), "buyer_measure_issued", paramsSusp, 4, nil)
 
 	for name, call := range map[string]func() error{
@@ -535,7 +535,7 @@ func TestOnlyCustomerAccountsReachTheService(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	ctx := t.Context()
-	s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
+	s.item(t, idfixture.Account(7), "BUYER", uuid.Nil(), "buyer_measure_issued", paramsSusp, 1, nil)
 
 	req := connect.NewRequest(&pb.GetUnreadCountRequest{Audience: buyer})
 	_, err := s.client.GetUnreadCount(ctx, req)

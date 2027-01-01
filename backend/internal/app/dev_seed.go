@@ -7,11 +7,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
-const (
-	devSeedStoreA, devSeedStoreB = 1009, 1004
-)
-
 var (
+	devSeedStoreA         = uuid.MustParse("019a0000-0000-7000-8000-000000001009")
+	devSeedStoreB         = uuid.MustParse("019a0000-0000-7000-8000-000000001004")
 	devSeedSellerAccountA = uuid.MustParse("019a0000-0000-7000-8000-000000000009")
 	devSeedSellerAccountB = uuid.MustParse("019a0000-0000-7000-8000-000000000004")
 	devSeedBuyerAccountA  = uuid.MustParse("019a0000-0000-7000-8000-000000002001")

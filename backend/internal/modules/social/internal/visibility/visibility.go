@@ -2,6 +2,7 @@ package visibility
 
 import (
 	"time"
+	"uuid"
 
 	. "github.com/go-jet/jet/v2/postgres"
 
@@ -10,18 +11,18 @@ import (
 )
 
 type Viewer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 
 	SkipOwnBlocks bool
 }
 
 var Anonymous = Viewer{}
 
-func StoreExposable(at time.Time, storeID IntegerExpression) BoolExpression {
+func StoreExposable(at time.Time, storeID StringExpression) BoolExpression {
 	return pubsql.SellerExposableStoresHasStoreID(TimestampzT(at), storeID)
 }
 
-func (v Viewer) anonymous() bool { return v.BuyerID <= 0 }
+func (v Viewer) anonymous() bool { return v.BuyerID == uuid.Nil() }
 
 func and(parts ...BoolExpression) BoolExpression {
 	var out BoolExpression
@@ -40,26 +41,26 @@ func and(parts ...BoolExpression) BoolExpression {
 	return out
 }
 
-func storeBlocked(blocker IntegerExpression, store IntegerExpression) BoolExpression {
-	return pubsql.BuyerBlockedStoresHasBlockerBuyerID(blocker, IntegerColumn("store_id").EQ(store))
+func storeBlocked(blocker StringExpression, store StringExpression) BoolExpression {
+	return pubsql.BuyerBlockedStoresHasBlockerBuyerID(blocker, StringColumn("store_id").EQ(store))
 }
 
-func buyerBlocked(blocker IntegerExpression, blocked IntegerExpression) BoolExpression {
-	return pubsql.BuyerBlockedBuyersHasBlockerBuyerID(blocker, IntegerColumn("blocked_buyer_id").EQ(blocked))
+func buyerBlocked(blocker StringExpression, blocked StringExpression) BoolExpression {
+	return pubsql.BuyerBlockedBuyersHasBlockerBuyerID(blocker, StringColumn("blocked_buyer_id").EQ(blocked))
 }
 
-func storeNotBlocked(v Viewer, storeID IntegerExpression) BoolExpression {
+func storeNotBlocked(v Viewer, storeID StringExpression) BoolExpression {
 	if v.anonymous() || v.SkipOwnBlocks {
 		return nil
 	}
-	return NOT(storeBlocked(Int64(v.BuyerID), storeID))
+	return NOT(storeBlocked(UUID(v.BuyerID), storeID))
 }
 
-func authorAdmitted(v Viewer, kind ColumnString, id ColumnInteger) BoolExpression {
+func authorAdmitted(v Viewer, kind ColumnString, id ColumnString) BoolExpression {
 	if v.anonymous() {
 		return nil
 	}
-	viewer := Int64(v.BuyerID)
+	viewer := UUID(v.BuyerID)
 	if v.SkipOwnBlocks {
 		return kind.NOT_EQ(NewEnumValue("BUYER")).OR(NOT(buyerBlocked(id, viewer)))
 	}
@@ -90,9 +91,9 @@ func ReadablePosts(alias string, at time.Time, v Viewer) Posts {
 	return Posts{T: p, cond: and(PostPublished(p), postNotTakenDown(p), postNotHeld(p), StoreExposable(at, p.StoreID), storeNotBlocked(v, p.StoreID))}
 }
 
-func OwnerPosts(alias string, storeID int64) Posts {
+func OwnerPosts(alias string, storeID uuid.UUID) Posts {
 	p := table.Posts.AS(alias)
-	return Posts{T: p, cond: p.StoreID.EQ(Int64(storeID)).AND(p.DeletedAt.IS_NULL())}
+	return Posts{T: p, cond: p.StoreID.EQ(UUID(storeID)).AND(p.DeletedAt.IS_NULL())}
 }
 
 func (s Posts) Where(extra ...BoolExpression) BoolExpression {
@@ -101,7 +102,7 @@ func (s Posts) Where(extra ...BoolExpression) BoolExpression {
 
 func (s Posts) Condition() BoolExpression { return s.cond }
 
-func ReadableForum(at time.Time, v Viewer, storeID IntegerExpression) BoolExpression {
+func ReadableForum(at time.Time, v Viewer, storeID StringExpression) BoolExpression {
 	return and(StoreExposable(at, storeID), storeNotBlocked(v, storeID))
 }
 
@@ -110,7 +111,7 @@ func takenDown(target func(*table.ContentTakedownsTable) ColumnString, id String
 	return EXISTS(SELECT(t.MeasureID).FROM(t).WHERE(target(t).EQ(id)))
 }
 
-func authorInactive(kind ColumnString, id ColumnInteger) BoolExpression {
+func authorInactive(kind ColumnString, id ColumnString) BoolExpression {
 	ia := table.InactiveAuthors.AS("ia")
 	return EXISTS(SELECT(ia.BuyerID).FROM(ia).WHERE(ia.BuyerID.EQ(id).AND(kind.EQ(NewEnumValue("BUYER")))))
 }

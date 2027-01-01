@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"uuid"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -9,7 +10,7 @@ import (
 
 type sellerDashboardOrders struct{ reads *ordering.Reader }
 
-func (o sellerDashboardOrders) SalesStats(ctx context.Context, storeID int64, windows []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
+func (o sellerDashboardOrders) SalesStats(ctx context.Context, storeID uuid.UUID, windows []httpseller.SalesWindow) ([]httpseller.SalesStats, error) {
 	in := make([]ordering.StatsWindow, len(windows))
 	for i, w := range windows {
 		in[i] = ordering.StatsWindow{Start: w.Start, End: w.End}
@@ -25,7 +26,7 @@ func (o sellerDashboardOrders) SalesStats(ctx context.Context, storeID int64, wi
 	return out, nil
 }
 
-func (o sellerDashboardOrders) StatusCounts(ctx context.Context, storeID int64) (httpseller.OrderStatusCounts, error) {
+func (o sellerDashboardOrders) StatusCounts(ctx context.Context, storeID uuid.UUID) (httpseller.OrderStatusCounts, error) {
 	counts, err := o.reads.SellerOrderStatusCounts(ctx, storeID)
 	if err != nil {
 		return httpseller.OrderStatusCounts{}, err

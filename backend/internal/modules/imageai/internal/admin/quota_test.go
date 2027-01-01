@@ -34,7 +34,7 @@ func TestGetQuotaReturnsTheDefaultWhenThereIsNoCustomSetting(t *testing.T) {
 
 func TestQuotaMethodsReturnNotFoundForAStoreThatDoesNotExist(t *testing.T) {
 	h := newHarness(t)
-	h.stores.missing[404] = true
+	h.stores.missing[idfixture.Store(404)] = true
 	ctx := context.Background()
 	_, err := h.s.GetQuota(ctx, idfixture.Store(404))
 	wantKind(t, err, apperr.KindNotFound)
@@ -55,7 +55,7 @@ func TestUpdateQuotaWithoutAVersionCreatesWhenThereIsNoCustomSetting(t *testing.
 	if !got.Custom || got.WeeklyLimit != 30 || got.Memo != "活動" || got.Version != 1 {
 		t.Fatalf("got = %+v", got)
 	}
-	if len(h.audit.entries) != 1 || h.audit.entries[0].TargetType != "ai_quota" || h.audit.entries[0].TargetID != "11" {
+	if len(h.audit.entries) != 1 || h.audit.entries[0].TargetType != "ai_quota" || h.audit.entries[0].TargetID != idfixture.Store(11).String() {
 		t.Fatalf("稽核 = %v", h.audit.entries)
 	}
 }
@@ -71,7 +71,7 @@ func TestUpdateQuotaWithoutAVersionWhenACustomSettingExistsIsAlreadyExists(t *te
 	if reasonOf(err) != apperr.ReasonVersionConflict {
 		t.Fatalf("reason = %v，預期 VERSION_CONFLICT", reasonOf(err))
 	}
-	if h.q.quotas[11].WeeklyLimit != 30 || len(h.audit.entries) != 1 {
+	if h.q.quotas[idfixture.Store(11)].WeeklyLimit != 30 || len(h.audit.entries) != 1 {
 		t.Fatal("衝突時不該覆寫或寫稽核")
 	}
 }
@@ -107,7 +107,7 @@ func TestUpdateQuotaWeeklyLimitRange(t *testing.T) {
 		}
 	}
 	for _, n := range []int32{0, model.MaxWeeklyLimit} {
-		store := int64(100 + n)
+		store := idfixture.Store(int64(100 + n))
 		if _, err := h.s.UpdateQuota(ctx, model.UpdateQuotaInput{Actor: actor, StoreID: store, WeeklyLimit: n}); err != nil {
 			t.Fatalf("limit %d：%v", n, err)
 		}
@@ -130,13 +130,13 @@ func TestDeleteQuotaChecksTheVersionWhenGivenAndAudits(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantKind(t, h.s.DeleteQuota(ctx, actor, idfixture.Store(11), created.Version+1), apperr.KindVersionConflict)
-	if _, ok := h.q.quotas[11]; !ok {
+	if _, ok := h.q.quotas[idfixture.Store(11)]; !ok {
 		t.Fatal("版本不符不該刪除")
 	}
 	if err := h.s.DeleteQuota(ctx, actor, idfixture.Store(11), created.Version); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := h.q.quotas[11]; ok || len(h.audit.entries) != 2 {
+	if _, ok := h.q.quotas[idfixture.Store(11)]; ok || len(h.audit.entries) != 2 {
 		t.Fatalf("quotas=%v 稽核=%d", h.q.quotas, len(h.audit.entries))
 	}
 }

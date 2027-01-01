@@ -28,7 +28,7 @@ func TestCreateMeasurePassesTheCaseID(t *testing.T) {
 	caseID := uuid.NewV7()
 	request := func(raw string) *connect.Request[adminpb.CreateMeasureRequest] {
 		return connect.NewRequest(&adminpb.CreateMeasureRequest{
-			Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}, Statement: "s", Note: "n", CaseId: raw,
+			Subject: &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}, Statement: "s", Note: "n", CaseId: raw,
 			Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: &adminpb.ViolationBasis{Finding: &adminpb.NewFinding{
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_LOW,
 			}}}},
@@ -48,7 +48,7 @@ func TestCreateMeasureCaseErrorsPointAtCaseIDForEveryKind(t *testing.T) {
 	}}
 	later := timestamppb.New(governanceNow.Add(7 * 24 * time.Hour))
 	withCase := func(req *adminpb.CreateMeasureRequest) *adminpb.CreateMeasureRequest {
-		req.Subject = &adminpb.CreateMeasureRequest_StoreId{StoreId: "12"}
+		req.Subject = &adminpb.CreateMeasureRequest_StoreId{StoreId: idfixture.Store(12).String()}
 		req.Statement, req.Note, req.CaseId = "s", "n", uuid.NewV7().String()
 		return req
 	}

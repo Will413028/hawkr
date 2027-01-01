@@ -55,7 +55,7 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	open := toCaseInquiry(inquiryFixture(moderation.InquiryStateOpen))
 	if open.GetState() != modpb.CaseInquiryState_CASE_INQUIRY_STATE_OPEN ||
 		!open.GetReplyDeadline().GetStartTime().AsTime().Equal(governanceNow) || !open.GetReplyDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(moderation.InquiryDefaultDue)) || !open.GetCanRecordReply() || !open.GetCanWithdraw() || open.GetReply() != nil ||
-		open.GetKind() != modpb.CaseInquiryKind_CASE_INQUIRY_KIND_RECORDS || open.GetStoreId() != "12" || open.GetCreatedByAdminId() != idfixture.Admin(7).String() || open.GetMessage() != "請提供批次" {
+		open.GetKind() != modpb.CaseInquiryKind_CASE_INQUIRY_KIND_RECORDS || open.GetStoreId() != idfixture.Store(12).String() || open.GetCreatedByAdminId() != idfixture.Admin(7).String() || open.GetMessage() != "請提供批次" {
 		t.Fatalf("open=%v", open)
 	}
 	repliedFixture := inquiryFixture(moderation.InquiryStateReplied)

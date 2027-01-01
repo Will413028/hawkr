@@ -39,15 +39,15 @@ type Deps struct {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type EvidencePurger interface {
-	PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind, authorID int64) (int64, error)
+	PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind, authorID uuid.UUID) (int64, error)
 }
 
 type Service struct {
@@ -62,8 +62,8 @@ func New(d Deps) *Service {
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 type ErasePartyArgs struct {
-	PartyKind string `json:"party_kind" river:"unique"`
-	PartyID   int64  `json:"party_id" river:"unique"`
+	PartyKind string    `json:"party_kind" river:"unique"`
+	PartyID   uuid.UUID `json:"party_id" river:"unique"`
 }
 
 func (ErasePartyArgs) Kind() string { return "im.erase_party" }
@@ -72,14 +72,14 @@ func (ErasePartyArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueueErase(ctx context.Context, kind model.PartyKind, id int64) error {
-	if !kind.Valid() || id <= 0 {
-		return fmt.Errorf("im：可清除的身分 %q/%d 不合法", kind, id)
+func (s *Service) EnqueueErase(ctx context.Context, kind model.PartyKind, id uuid.UUID) error {
+	if !kind.Valid() || id == uuid.Nil() {
+		return fmt.Errorf("im：可清除的身分 %q/%s 不合法", kind, id)
 	}
 	return s.enqueue(ctx, kind, id)
 }
 
-func (s *Service) enqueue(ctx context.Context, kind model.PartyKind, id int64) error {
+func (s *Service) enqueue(ctx context.Context, kind model.PartyKind, id uuid.UUID) error {
 	opts := ErasePartyArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, ErasePartyArgs{PartyKind: string(kind), PartyID: id}, &opts)
 }
@@ -95,29 +95,29 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 type locked struct {
 	id      uuid.UUID
 	asset   *uuid.UUID
-	buyerID int64
-	storeID int64
+	buyerID uuid.UUID
+	storeID uuid.UUID
 }
 
 var eraseHolds = retention.Policy[locked]{
 	Job: "im.erase_party",
-	Buyers: func(m locked) []int64 {
-		if m.buyerID == 0 {
+	Buyers: func(m locked) []uuid.UUID {
+		if m.buyerID == uuid.Nil() {
 			return nil
 		}
-		return []int64{m.buyerID}
+		return []uuid.UUID{m.buyerID}
 	},
-	Stores: func(m locked) []int64 {
-		if m.storeID == 0 {
+	Stores: func(m locked) []uuid.UUID {
+		if m.storeID == uuid.Nil() {
 			return nil
 		}
-		return []int64{m.storeID}
+		return []uuid.UUID{m.storeID}
 	},
 }
 
-func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id int64) error {
-	if !kind.Valid() || id <= 0 {
-		return fmt.Errorf("im：抹除的身分 %q/%d 不合法", kind, id)
+func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id uuid.UUID) error {
+	if !kind.Valid() || id == uuid.Nil() {
+		return fmt.Errorf("im：抹除的身分 %q/%s 不合法", kind, id)
 	}
 	done, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]locked, error) {
@@ -140,7 +140,7 @@ func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id int64) err
 	return nil
 }
 
-func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id int64) (bool, error) {
+func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id uuid.UUID) (bool, error) {
 	releasable := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		party := locked{storeID: id}
@@ -154,7 +154,7 @@ func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id 
 	return releasable, err
 }
 
-func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id int64) (uuid.UUID, error) {
+func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id uuid.UUID) (uuid.UUID, error) {
 	if kind == model.PartyBuyer {
 		return s.d.Buyers.AccountIDByBuyerID(ctx, id)
 	}
@@ -162,7 +162,7 @@ func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id int
 	return st.AccountID, err
 }
 
-func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.PartyKind, id int64, after uuid.UUID) ([]locked, error) {
+func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.PartyKind, id uuid.UUID, after uuid.UUID) ([]locked, error) {
 	var batch []locked
 	if kind == model.PartyBuyer {
 		rs, err := q.LockBuyerMessageBatch(ctx, store.LockBuyerMessageBatchParams{BuyerID: id, AfterID: after, MaxRows: batchSize})
@@ -184,7 +184,7 @@ func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.Pa
 	return batch, nil
 }
 
-func (s *Service) eraseMessages(ctx context.Context, kind model.PartyKind, id int64, free, held []locked) error {
+func (s *Service) eraseMessages(ctx context.Context, kind model.PartyKind, id uuid.UUID, free, held []locked) error {
 	q := s.q(ctx)
 	var keptImages []image
 	for _, m := range held {

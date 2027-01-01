@@ -21,7 +21,7 @@ RETURNING i.asset_id
 
 type DeleteBuyerReferenceImagesParams struct {
 	Now        *time.Time
-	BuyerID    *int64
+	BuyerID    *uuid.UUID
 	RequestIds []uuid.UUID
 }
 
@@ -110,7 +110,7 @@ WHERE i.id = ANY($1::uuid[]) AND r.buyer_id = $2
 
 type ListBuyerReferenceImagesParams struct {
 	Ids     []uuid.UUID
-	BuyerID *int64
+	BuyerID *uuid.UUID
 }
 
 func (q *Queries) ListBuyerReferenceImages(ctx context.Context, arg ListBuyerReferenceImagesParams) ([]ProcurementRequestReferenceImage, error) {
@@ -143,9 +143,9 @@ func (q *Queries) ListBuyerReferenceImages(ctx context.Context, arg ListBuyerRef
 }
 
 const listDeactivatedBuyersWithPublicImages = `-- name: ListDeactivatedBuyersWithPublicImages :many
-SELECT DISTINCT r.buyer_id::bigint AS buyer_id
+SELECT DISTINCT r.buyer_id::uuid AS buyer_id
 FROM procurement.requests r JOIN procurement.request_reference_images i ON i.request_id = r.id
-WHERE r.buyer_id > $1::bigint
+WHERE r.buyer_id > $1::uuid
   AND r.buyer_id IN (SELECT c.buyer_id FROM buyer.pub_closed_buyers() c)
   AND i.deleted_at IS NULL AND NOT i.public_withdrawn
 ORDER BY buyer_id
@@ -153,19 +153,19 @@ LIMIT $2::int
 `
 
 type ListDeactivatedBuyersWithPublicImagesParams struct {
-	AfterID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]int64, error) {
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -222,7 +222,7 @@ type LockBuyerPublicReferenceImagesRow struct {
 	AssetID uuid.UUID
 }
 
-func (q *Queries) LockBuyerPublicReferenceImages(ctx context.Context, buyerID *int64) ([]LockBuyerPublicReferenceImagesRow, error) {
+func (q *Queries) LockBuyerPublicReferenceImages(ctx context.Context, buyerID *uuid.UUID) ([]LockBuyerPublicReferenceImagesRow, error) {
 	rows, err := q.db.Query(ctx, lockBuyerPublicReferenceImages, buyerID)
 	if err != nil {
 		return nil, err

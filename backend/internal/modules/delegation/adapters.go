@@ -16,12 +16,12 @@ import (
 )
 
 type sellerStores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type socialSchedules interface {
 	CancelScheduledBy(ctx context.Context, kind social.ScheduleKind, refs []string, reason social.CancelReason) ([]uuid.UUID, error)
-	CancelDelegatedSchedulesOfStore(ctx context.Context, storeID int64, reason social.CancelReason) ([]uuid.UUID, error)
+	CancelDelegatedSchedulesOfStore(ctx context.Context, storeID uuid.UUID, reason social.CancelReason) ([]uuid.UUID, error)
 	PendingSchedulerRefs(ctx context.Context, kind social.ScheduleKind) ([]string, error)
 	LockDueSchedule(ctx context.Context, scheduleID uuid.UUID) (social.LockedSchedule, bool, error)
 	PublishLockedSchedule(ctx context.Context, l social.LockedSchedule) error
@@ -34,7 +34,7 @@ type ports struct {
 	Events        *events.Bus
 	Identity      *identity.Module
 	Seller        sellerStores
-	StoreAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
+	StoreAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	Social        socialSchedules
 	Jobs          jobs.Enqueuer
 	NewID         func() uuid.UUID

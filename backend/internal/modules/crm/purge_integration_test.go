@@ -4,24 +4,26 @@ package crm_test
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) seedBuyerEverywhere(buyerID int64) {
+func (f *fixture) seedBuyerEverywhere(buyerID uuid.UUID) {
 	f.t.Helper()
-	for _, store := range []int64{f.storeA, f.storeB} {
+	for _, store := range []uuid.UUID{f.storeA, f.storeB} {
 		f.mustOrder(store, buyerID, 1000)
 		f.mustAddTags(store, buyerID, "常客")
 	}
 }
 
-func (f *fixture) deleteBuyer(buyerID int64) {
+func (f *fixture) deleteBuyer(buyerID uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	if err := f.owner.CloseForDeletion(ctx, buyerID); err != nil {
@@ -34,14 +36,14 @@ func (f *fixture) deleteBuyer(buyerID int64) {
 	}
 }
 
-func (f *fixture) retireStore(storeID int64) {
+func (f *fixture) retireStore(storeID uuid.UUID) {
 	f.t.Helper()
 	if err := f.retireStoreErr(storeID); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
-func (f *fixture) retireStoreErr(storeID int64) error {
+func (f *fixture) retireStoreErr(storeID uuid.UUID) error {
 	ctx := context.Background()
 	store, err := f.gate.Store(ctx, storeID)
 	if err != nil {
@@ -57,7 +59,7 @@ func (f *fixture) retireStoreErr(storeID int64) error {
 	return nil
 }
 
-func (f *fixture) rowsOfBuyer(buyerID int64) int64 {
+func (f *fixture) rowsOfBuyer(buyerID uuid.UUID) int64 {
 	return f.scalar(`SELECT (SELECT count(*) FROM crm.customers WHERE buyer_id = $1)
 	  + (SELECT count(*) FROM crm.customer_tags WHERE buyer_id = $1)`, buyerID)
 }

@@ -26,22 +26,22 @@ type fakeModule struct {
 	cart     cart.Cart
 	err      error
 	owners   []cart.Owner
-	buyers   []int64
+	buyers   []uuid.UUID
 	selected []uuid.UUID
 	skus     []uuid.UUID
 	qty      []int32
 	picked   struct {
-		buyer, store int64
+		buyer, store uuid.UUID
 		handle       string
 	}
 }
 
-func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID, storeID int64, handle string, selected []uuid.UUID) (cart.Cart, error) {
+func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID, storeID uuid.UUID, handle string, selected []uuid.UUID) (cart.Cart, error) {
 	m.picked.buyer, m.picked.store, m.picked.handle, m.selected = buyerID, storeID, handle, selected
 	return m.cart, m.err
 }
 
-func (m *fakeModule) Cart(_ context.Context, buyerID int64, selected []uuid.UUID) (cart.Cart, error) {
+func (m *fakeModule) Cart(_ context.Context, buyerID uuid.UUID, selected []uuid.UUID) (cart.Cart, error) {
 	m.buyers, m.selected = append(m.buyers, buyerID), selected
 	return m.cart, m.err
 }
@@ -56,27 +56,27 @@ func (m *fakeModule) SetItemQuantity(_ context.Context, o cart.Owner, sku uuid.U
 	return m.cart, m.err
 }
 
-func (m *fakeModule) RemoveItems(_ context.Context, buyerID int64, ids []uuid.UUID) (cart.Cart, error) {
+func (m *fakeModule) RemoveItems(_ context.Context, buyerID uuid.UUID, ids []uuid.UUID) (cart.Cart, error) {
 	m.buyers, m.skus = append(m.buyers, buyerID), ids
 	return m.cart, m.err
 }
 
-type fakeBuyers map[uuid.UUID]int64
+type fakeBuyers map[uuid.UUID]uuid.UUID
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	id, ok := b[accountID]
 	if !ok {
-		return 0, errors.New("沒有買家")
+		return uuid.Nil(), errors.New("沒有買家")
 	}
 	return id, nil
 }
 
 type fakeCards struct {
 	cards []seller.StoreCard
-	asked [][]int64
+	asked [][]uuid.UUID
 }
 
-func (c *fakeCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (c *fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	c.asked = append(c.asked, ids)
 	var out []seller.StoreCard
 	for _, card := range c.cards {
@@ -113,7 +113,7 @@ func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50}, nil), cards, images)
+	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50)}, nil), cards, images)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestGetCartUsesTheCallersBuyerAndPassesTheSelection(t *testing.T) {
 	if len(m.buyers) != 1 || m.buyers[0] != idfixture.Buyer(50) || len(m.selected) != 1 || m.selected[0] != skuA {
 		t.Fatalf("buyers=%v selected=%v", m.buyers, m.selected)
 	}
-	if len(cards.asked) != 1 || !slices.Equal(cards.asked[0], []int64{7, 8, 9}) {
+	if len(cards.asked) != 1 || !slices.Equal(cards.asked[0], []uuid.UUID{idfixture.Store(7), idfixture.Store(8), idfixture.Store(9)}) {
 		t.Fatalf("每一組的店家都查卡片：%v", cards.asked)
 	}
 }
@@ -199,7 +199,7 @@ func TestGetCartRendersLinesGroupsAndUnavailability(t *testing.T) {
 		t.Fatalf("cart=%v", c)
 	}
 	g := c.GetGroups()[0]
-	if g.GetStore().GetId() != "7" || g.GetSelectedSubtotal().GetUnits() != 240 || g.GetSelectedSubtotal().GetCurrencyCode() != "TWD" || g.GetShippingFeePreview().GetAmount().GetUnits() != 60 || g.GetShippingFeePreview().GetAmount().GetCurrencyCode() != "TWD" {
+	if g.GetStore().GetId() != idfixture.Store(7).String() || g.GetSelectedSubtotal().GetUnits() != 240 || g.GetSelectedSubtotal().GetCurrencyCode() != "TWD" || g.GetShippingFeePreview().GetAmount().GetUnits() != 60 || g.GetShippingFeePreview().GetAmount().GetCurrencyCode() != "TWD" {
 		t.Fatalf("group=%v", g)
 	}
 	a := g.GetLines()[0]
@@ -349,7 +349,7 @@ func TestGetCartRendersEveryShippingOptionTheSelectionAndTheChangedFlag(t *testi
 func TestSetShippingSelectionPassesTheBuyerStoreHandleAndSelectedSkus(t *testing.T) {
 	m := &fakeModule{cart: sampleCart()}
 	h := newTestApp(t, m, &fakeCards{})
-	res, err := h.SetShippingSelection(declared(accountCtx(idfixture.Account(5)), "SetShippingSelection"), connect.NewRequest(&pb.SetShippingSelectionRequest{StoreId: "7", OptionHandle: "combined", SelectedSkuIds: []string{skuA.String()}}))
+	res, err := h.SetShippingSelection(declared(accountCtx(idfixture.Account(5)), "SetShippingSelection"), connect.NewRequest(&pb.SetShippingSelectionRequest{StoreId: idfixture.Store(7).String(), OptionHandle: "combined", SelectedSkuIds: []string{skuA.String()}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,8 +364,8 @@ func TestSetShippingSelectionRejectsBadInputBeforeTheModule(t *testing.T) {
 	for name, req := range map[string]*pb.SetShippingSelectionRequest{
 		"沒有店家":      {OptionHandle: "4"},
 		"壞的店家":      {StoreId: "x", OptionHandle: "4"},
-		"沒有 handle": {StoreId: "7"},
-		"壞的規格":      {StoreId: "7", OptionHandle: "4", SelectedSkuIds: []string{"1"}},
+		"沒有 handle": {StoreId: idfixture.Store(7).String()},
+		"壞的規格":      {StoreId: idfixture.Store(7).String(), OptionHandle: "4", SelectedSkuIds: []string{"1"}},
 	} {
 		if _, err := h.SetShippingSelection(declared(accountCtx(idfixture.Account(5)), "SetShippingSelection"), connect.NewRequest(req)); err == nil {
 			t.Errorf("%s：應該失敗", name)

@@ -36,10 +36,10 @@ type fakeReports struct {
 	result   moderation.SubmitResult
 	page     moderation.ReportPage
 	err      error
-	gotBuyer int64
+	gotBuyer uuid.UUID
 	gotSize  int32
 	gotAfter *moderation.ReportCursor
-	gotStore int64
+	gotStore uuid.UUID
 	open     bool
 	mine     moderation.MyReport
 	mineErr  error
@@ -58,7 +58,7 @@ func (*fakeStores) ActingStore(context.Context, uuid.UUID, sellermod.Capability)
 	return sellermod.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (f *fakeReports) MyReport(_ context.Context, b int64, _ uuid.UUID) (moderation.MyReport, error) {
+func (f *fakeReports) MyReport(_ context.Context, b uuid.UUID, _ uuid.UUID) (moderation.MyReport, error) {
 	f.gotBuyer = b
 	return f.mine, f.mineErr
 }
@@ -73,7 +73,7 @@ func (f *fakeLimiter) Allow(limits ...rpc.Limit) (bool, time.Duration) {
 	return !f.deny, time.Minute
 }
 
-func (f *fakeReports) MyStoreReports(_ context.Context, storeID int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
+func (f *fakeReports) MyStoreReports(_ context.Context, storeID uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
 	f.gotStore, f.gotSize, f.gotAfter = storeID, size, after
 	return f.page, f.err
 }
@@ -87,18 +87,18 @@ func (f *fakeReports) SubmitReport(_ context.Context, in moderation.SubmitInput)
 	return f.result, f.err
 }
 
-func (f *fakeReports) MyReports(_ context.Context, b int64, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
+func (f *fakeReports) MyReports(_ context.Context, b uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
 	f.gotBuyer, f.gotSize, f.gotAfter = b, size, after
 	return f.page, f.err
 }
 
 type fakeBuyers struct{ missing bool }
 
-func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) {
+func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
 	if f.missing {
-		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
+		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 	}
-	return 7, nil
+	return idfixture.Buyer(7), nil
 }
 
 type fakeMessages struct {
@@ -196,7 +196,7 @@ func TestModerationAppRequiresALogin(t *testing.T) {
 			t.Errorf("%s 未登入回 %d，預期 401", name, resp.StatusCode)
 		}
 	}
-	if len(e.r.in) != 0 || e.r.gotBuyer != idfixture.Buyer(0) {
+	if len(e.r.in) != 0 || e.r.gotBuyer != uuid.Nil() {
 		t.Fatalf("未登入不該到模組：%v", e.r.in)
 	}
 }
@@ -271,7 +271,7 @@ func TestSubmitReportBuyerTargetUsesTheIntegerID(t *testing.T) {
 	r := &fakeReports{}
 	e := newEnv(t, r)
 	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_BUYER, Id: "42"},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_BUYER, Id: idfixture.Buyer(42).String()},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_HARASSMENT,
 	}))
 	if err != nil || len(r.in) != 1 || r.in[0].Target != (moderation.Target{Kind: moderation.TargetBuyer, BuyerID: idfixture.Buyer(42)}) || r.in[0].RequestID != nil {
@@ -324,11 +324,11 @@ func TestListMyReportsMapsItemsAndPages(t *testing.T) {
 		!a.GetCreateTime().AsTime().Equal(at) || !a.GetResolveTime().AsTime().Equal(closed) {
 		t.Fatalf("第一筆：%v", a)
 	}
-	if b.GetTarget().GetKind() != commonpb.SubjectKind_SUBJECT_KIND_BUYER || b.GetTarget().GetId() != "9" || b.Outcome != nil || b.ResolveTime != nil {
+	if b.GetTarget().GetKind() != commonpb.SubjectKind_SUBJECT_KIND_BUYER || b.GetTarget().GetId() != idfixture.Buyer(9).String() || b.Outcome != nil || b.ResolveTime != nil {
 		t.Fatalf("第二筆：%v", b)
 	}
 	if r.gotBuyer != idfixture.Buyer(7) || r.gotSize != 5 || resp.Msg.GetNextPageToken() == "" {
-		t.Fatalf("要以呼叫者的買家身分讀、帶頁大小與下一頁 token：%d %d %q", r.gotBuyer, r.gotSize, resp.Msg.GetNextPageToken())
+		t.Fatalf("要以呼叫者的買家身分讀、帶頁大小與下一頁 token：%s %d %q", r.gotBuyer, r.gotSize, resp.Msg.GetNextPageToken())
 	}
 	if _, err := e.client.ListMyReports(context.Background(), signedIn(&pb.ListMyReportsRequest{PageToken: resp.Msg.GetNextPageToken()})); err != nil || r.gotAfter == nil || r.gotAfter.ID != id2 {
 		t.Fatalf("游標：%v %+v", err, r.gotAfter)
@@ -378,7 +378,7 @@ func TestReviewAndChatMessageTargetsAreContentIDs(t *testing.T) {
 		commonpb.SubjectKind_SUBJECT_KIND_REVIEW_REPLY: moderation.TargetReviewReply,
 	} {
 		got, err := target(&pb.ReportTarget{Kind: kind, Id: id.String()})
-		if err != nil || got.Kind != want || got.ContentID != id || got.BuyerID != idfixture.Buyer(0) {
+		if err != nil || got.Kind != want || got.ContentID != id || got.BuyerID != uuid.Nil() {
 			t.Errorf("%v：%+v %v", kind, got, err)
 		}
 		if back := targetPB(got); back.GetKind() != kind || back.GetId() != id.String() {
@@ -391,7 +391,7 @@ func TestSubmitReportCountsTheAccountQuotasOfSubmitReport(t *testing.T) {
 	r := &fakeReports{open: true}
 	e := newEnv(t, r)
 	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_STORE, Id: "12"},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_STORE, Id: idfixture.Store(12).String()},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", OrderNo: "A1", EvidenceStagedTokens: []string{"t1"}, RequestId: uuid.New().String(),
 	}))
 	if err != nil {
@@ -428,7 +428,7 @@ func TestSubmitReportPointsAtTheRejectedEvidenceToken(t *testing.T) {
 	r := &fakeReports{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "image unusable").On("EvidenceTokens[1]")}
 	e := newEnv(t, r)
 	_, err := e.client.SubmitReport(context.Background(), signedIn(&pb.SubmitReportRequest{
-		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_STORE, Id: "12"},
+		Target:   &pb.ReportTarget{Kind: commonpb.SubjectKind_SUBJECT_KIND_STORE, Id: idfixture.Store(12).String()},
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", EvidenceStagedTokens: []string{"ok", "expired"}, RequestId: uuid.New().String(),
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {

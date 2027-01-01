@@ -248,9 +248,9 @@ func TestThirdPartyFieldGuard(t *testing.T) {
 		DisplayName string `json:"display_name"`
 	}
 	type reference struct {
-		ImageKey string  `json:"image_key"`
-		ActorID  int64   `json:"actor_id"`
-		Ids      []int64 `json:"ids"`
+		ImageKey string    `json:"image_key"`
+		ActorID  uuid.UUID `json:"actor_id"`
+		Ids      []int64   `json:"ids"`
 	}
 	type topImage struct {
 		Image string `json:"image"`

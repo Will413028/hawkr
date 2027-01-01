@@ -29,7 +29,7 @@ func (f *fixture) waitUntilBlocked(t *testing.T) {
 	}
 }
 
-func (f *fixture) lockOpen(storeIDs ...int64) error {
+func (f *fixture) lockOpen(storeIDs ...uuid.UUID) error {
 	return f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.LockOpen(ctx, storeIDs) })
 }
 
@@ -55,7 +55,7 @@ func TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders(t *testing.T
 			defer open()
 			go func() {
 				checkout <- f.db.InTx(ctx, func(ctx context.Context) error {
-					if err := f.module.LockOpen(ctx, []int64{s.StoreID}); err != nil {
+					if err := f.module.LockOpen(ctx, []uuid.UUID{s.StoreID}); err != nil {
 						return err
 					}
 					close(held)
@@ -204,8 +204,8 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 	must(t, err)
 	second, err := f.module.Apply(ctx, validApply(lowAccount))
 	must(t, err)
-	if first.StoreID >= second.StoreID {
-		t.Fatalf("store order must be the reverse of account order: %d %d", first.StoreID, second.StoreID)
+	if first.StoreID.Compare(second.StoreID) >= 0 {
+		t.Fatalf("store order must be the reverse of account order: %s %s", first.StoreID, second.StoreID)
 	}
 	held, checkouts := make(chan struct{}), make(chan error, 2)
 	started := false
@@ -216,7 +216,7 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 		}
 		if !started {
 			started = true
-			for _, ids := range [][]int64{{first.StoreID, second.StoreID}, {second.StoreID, first.StoreID}} {
+			for _, ids := range [][]uuid.UUID{{first.StoreID, second.StoreID}, {second.StoreID, first.StoreID}} {
 				go func() { checkouts <- f.lockOpen(ids...) }()
 			}
 			close(held)
@@ -291,6 +291,6 @@ func TestTheLatestStoreOfAnAccountIsTheLastCreatedOneNotTheLargestID(t *testing.
 	latest, err := f.module.LatestStoreStanding(ctx, accountID)
 	must(t, err)
 	if latest.StoreID != smallerID.StoreID {
-		t.Fatalf("最近的 stint 是 %d，got %d", smallerID.StoreID, latest.StoreID)
+		t.Fatalf("最近的 stint 是 %s，got %s", smallerID.StoreID, latest.StoreID)
 	}
 }

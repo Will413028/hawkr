@@ -11,11 +11,11 @@ import (
 )
 
 type fakeHolds struct {
-	stores   []int64
+	stores   []uuid.UUID
 	accounts []uuid.UUID
 }
 
-func (f fakeHolds) HeldPartiesForClearing(_ context.Context, stores []int64, accounts []uuid.UUID) (map[int64]bool, map[uuid.UUID]bool, error) {
+func (f fakeHolds) HeldPartiesForClearing(_ context.Context, stores []uuid.UUID, accounts []uuid.UUID) (map[uuid.UUID]bool, map[uuid.UUID]bool, error) {
 	return held(stores, f.stores), held(accounts, f.accounts), nil
 }
 
@@ -30,7 +30,7 @@ func held[T comparable](asked, holding []T) map[T]bool {
 }
 
 type policyRow struct {
-	buyer, store int64
+	buyer, store uuid.UUID
 	account      uuid.UUID
 }
 
@@ -44,17 +44,17 @@ func nonZeroSubject[T comparable](id T) []T {
 
 var threeSubjects = retention.Policy[policyRow]{
 	Job:      "test.purge",
-	Buyers:   func(r policyRow) []int64 { return nonZeroSubject(r.buyer) },
-	Stores:   func(r policyRow) []int64 { return nonZeroSubject(r.store) },
+	Buyers:   func(r policyRow) []uuid.UUID { return nonZeroSubject(r.buyer) },
+	Stores:   func(r policyRow) []uuid.UUID { return nonZeroSubject(r.store) },
 	Accounts: func(r policyRow) []uuid.UUID { return nonZeroSubject(r.account) },
 }
 
-func offsetAccounts(offset int64, unknown ...int64) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
-	return func(_ context.Context, ids []int64) (map[int64]uuid.UUID, error) {
-		out := map[int64]uuid.UUID{}
+func offsetAccounts(offset int64, unknown ...uuid.UUID) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return func(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+		out := map[uuid.UUID]uuid.UUID{}
 		for _, id := range ids {
 			if !slices.Contains(unknown, id) {
-				out[id] = idfixture.Account(id + offset)
+				out[id] = idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(offset))))
 			}
 		}
 		return out, nil
@@ -62,12 +62,12 @@ func offsetAccounts(offset int64, unknown ...int64) func(context.Context, []int6
 }
 
 func policyGate(holds retention.Holds) retention.Gate {
-	return retention.NewGate(holds, retention.PartyAccounts{Buyers: offsetAccounts(1000, 404), Stores: offsetAccounts(2000)})
+	return retention.NewGate(holds, retention.PartyAccounts{Buyers: offsetAccounts(1000, idfixture.Buyer(404)), Stores: offsetAccounts(2000)})
 }
 
 func TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld(t *testing.T) {
 	t.Parallel()
-	gate := policyGate(fakeHolds{stores: []int64{idfixture.Store(2)}, accounts: []uuid.UUID{idfixture.Account(1001), idfixture.Account(2003), idfixture.Account(77)}})
+	gate := policyGate(fakeHolds{stores: []uuid.UUID{idfixture.Store(2)}, accounts: []uuid.UUID{idfixture.Account(1001), idfixture.Account(2003), idfixture.Account(77)}})
 	rows := []policyRow{{buyer: idfixture.Buyer(1)}, {store: idfixture.Store(2)}, {store: idfixture.Store(3)}, {account: idfixture.Account(77)}, {buyer: idfixture.Buyer(5), store: idfixture.Store(2)}, {buyer: idfixture.Buyer(1), store: idfixture.Store(9)}, {buyer: idfixture.Buyer(5), store: idfixture.Store(9)}, {account: idfixture.Account(78)}}
 
 	free, held, err := threeSubjects.Split(t.Context(), gate, rows)
@@ -93,7 +93,7 @@ func TestSplitRefusesToGuessAMissingAccount(t *testing.T) {
 	}
 }
 
-func noAccounts(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }
+func noAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
 
 func TestGateConstructorsRefuseMissingDependencies(t *testing.T) {
 	t.Parallel()
@@ -123,18 +123,18 @@ func TestGateConstructorsRefuseMissingDependencies(t *testing.T) {
 func TestPartialGatesRefuseSubjectsTheyCannotCheck(t *testing.T) {
 	t.Parallel()
 	account, buyer := retention.NewAccountGate(fakeHolds{}), retention.NewBuyerGate(fakeHolds{}, noAccounts)
-	buyers := retention.Policy[int64]{Job: "j", Buyers: retention.Self[int64]}
-	stores := retention.Policy[int64]{Job: "j", Stores: retention.Self[int64]}
+	buyers := retention.Policy[uuid.UUID]{Job: "j", Buyers: retention.Self[uuid.UUID]}
+	stores := retention.Policy[uuid.UUID]{Job: "j", Stores: retention.Self[uuid.UUID]}
 	for name, c := range map[string]struct {
 		gate   retention.Gate
-		policy retention.Policy[int64]
+		policy retention.Policy[uuid.UUID]
 	}{
 		"account gate, buyers": {account, buyers},
 		"account gate, stores": {account, stores},
 		"buyer gate, stores":   {buyer, stores},
 		"store gate, buyers":   {retention.NewStoreGate(fakeHolds{}, noAccounts), buyers},
 	} {
-		for _, rows := range [][]int64{nil, {1}} {
+		for _, rows := range [][]uuid.UUID{nil, {idfixture.Store(1)}} {
 			free, held, err := c.policy.Split(t.Context(), c.gate, rows)
 			if err == nil || len(free) != 0 || len(held) != 0 {
 				t.Errorf("%s rows=%v: free=%v held=%v err=%v", name, rows, free, held, err)

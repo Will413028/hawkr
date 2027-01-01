@@ -66,7 +66,7 @@ func (h *Public) ListStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	scope := filterScope(reviewv1alpha1connect.ReviewPublicServiceListStoreReviewsProcedure, rpc.FormatID(storeID), f)
+	scope := filterScope(reviewv1alpha1connect.ReviewPublicServiceListStoreReviewsProcedure, storeID.String(), f)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

@@ -104,20 +104,20 @@ func TestListAdminsPagesWithAnOpaqueToken(t *testing.T) {
 }
 
 type fakeAccountBuyers struct {
-	id         int64
+	id         uuid.UUID
 	restricted bool
 	err        error
 }
 
-func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
-	out := map[uuid.UUID]int64{}
-	if f.id != 0 {
+func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := map[uuid.UUID]uuid.UUID{}
+	if f.id != uuid.Nil() {
 		out[accountIDs[0]] = f.id
 	}
 	return out, f.err
 }
 
-func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (uuid.UUID, error) {
+func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
 	if buyerID != f.id {
 		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	}
@@ -133,7 +133,7 @@ type fakeBuyerKinds struct {
 	err   error
 }
 
-func (f fakeBuyerKinds) CreatableBuyerMeasureKinds(context.Context, int64) ([]moderation.MeasureKind, error) {
+func (f fakeBuyerKinds) CreatableBuyerMeasureKinds(context.Context, uuid.UUID) ([]moderation.MeasureKind, error) {
 	return f.kinds, f.err
 }
 
@@ -142,7 +142,7 @@ func adminContext() context.Context {
 }
 
 func TestAccountReadsMaskTheEmail(t *testing.T) {
-	h := NewAdmin(&fakeAccounts{account: identity.Account{ID: idfixture.Account(4), Email: "will@example.com"}}, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{})
+	h := NewAdmin(&fakeAccounts{account: identity.Account{ID: idfixture.Account(4), Email: "will@example.com"}}, nil, nil, fakeAccountBuyers{id: idfixture.Buyer(7)}, fakeBuyerKinds{})
 	list, err := h.ListAccounts(adminContext(), connect.NewRequest(&adminpb.ListAccountsRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestAccountReadsMaskTheEmail(t *testing.T) {
 
 func TestListAccountsFillsTheCurrentBuyerAndFiltersByBuyerID(t *testing.T) {
 	f := &fakeAccounts{account: identity.Account{ID: idfixture.Account(4)}}
-	h := NewAdmin(f, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{})
+	h := NewAdmin(f, nil, nil, fakeAccountBuyers{id: idfixture.Buyer(7)}, fakeBuyerKinds{})
 	list := func(req *adminpb.ListAccountsRequest) (*adminpb.ListAccountsResponse, error) {
 		res, err := h.ListAccounts(adminContext(), connect.NewRequest(req))
 		if err != nil {
@@ -172,18 +172,18 @@ func TestListAccountsFillsTheCurrentBuyerAndFiltersByBuyerID(t *testing.T) {
 		}
 		return res.Msg, nil
 	}
-	got, err := list(&adminpb.ListAccountsRequest{BuyerId: "7"})
-	if err != nil || len(got.GetAccounts()) != 1 || got.GetAccounts()[0].GetBuyerId() != "7" {
+	got, err := list(&adminpb.ListAccountsRequest{BuyerId: idfixture.Buyer(7).String()})
+	if err != nil || len(got.GetAccounts()) != 1 || got.GetAccounts()[0].GetBuyerId() != idfixture.Buyer(7).String() {
 		t.Fatalf("list = %v, %v", got, err)
 	}
 	if len(f.listed) != 1 || f.listed[0].Filter.Owner != idfixture.Account(4) {
 		t.Fatalf("filter = %+v", f.listed)
 	}
-	got, err = list(&adminpb.ListAccountsRequest{BuyerId: "8"})
+	got, err = list(&adminpb.ListAccountsRequest{BuyerId: idfixture.Buyer(8).String()})
 	if err != nil || len(got.GetAccounts()) != 0 || got.GetTotalSize() != 0 || len(f.listed) != 1 {
 		t.Fatalf("unknown buyer = %v, %v, %d", got, err, len(f.listed))
 	}
-	_, err = list(&adminpb.ListAccountsRequest{BuyerId: "7", Email: "a@example.com"})
+	_, err = list(&adminpb.ListAccountsRequest{BuyerId: idfixture.Buyer(7).String(), Email: "a@example.com"})
 	if rpc.ConnectError(context.Background(), err).Code() != connect.CodeInvalidArgument || len(f.listed) != 1 {
 		t.Fatalf("buyer_id with email = %v", err)
 	}
@@ -230,7 +230,7 @@ func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.
 		restricted bool
 		kinds      []moderationpb.MeasureKind
 	}{
-		"受限中":    {fakeAccountBuyers{id: 7, restricted: true}, "7", true, []moderationpb.MeasureKind{moderationpb.MeasureKind_MEASURE_KIND_WARNING, moderationpb.MeasureKind_MEASURE_KIND_BUYER_RESTRICTION}},
+		"受限中":    {fakeAccountBuyers{id: idfixture.Buyer(7), restricted: true}, idfixture.Buyer(7).String(), true, []moderationpb.MeasureKind{moderationpb.MeasureKind_MEASURE_KIND_WARNING, moderationpb.MeasureKind_MEASURE_KIND_BUYER_RESTRICTION}},
 		"沒有買家身分": {fakeAccountBuyers{}, "", false, nil},
 	} {
 		h := NewAdmin(account, nil, nil, tc.buyers, warning)
@@ -242,7 +242,7 @@ func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.
 			t.Errorf("%s = %v", name, got.Msg)
 		}
 	}
-	h := NewAdmin(account, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{err: apperr.DeveloperOnly(apperr.KindInternal, "boom")})
+	h := NewAdmin(account, nil, nil, fakeAccountBuyers{id: idfixture.Buyer(7)}, fakeBuyerKinds{err: apperr.DeveloperOnly(apperr.KindInternal, "boom")})
 	if _, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: idfixture.Account(4).String()})); err == nil {
 		t.Fatal("查可用種類失敗不能當成沒有可用種類")
 	}

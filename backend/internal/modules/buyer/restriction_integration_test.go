@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func restrictInput(f *fixture, buyerID int64, endsAt *time.Time) RestrictInput {
+func restrictInput(f *fixture, buyerID uuid.UUID, endsAt *time.Time) RestrictInput {
 	return RestrictInput{MeasureID: uuid.New(), BuyerID: buyerID, At: f.now.Add(-2 * time.Hour), EndsAt: endsAt}
 }
 
@@ -110,7 +110,7 @@ func TestRestrictionInputsAndBuyerStates(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	b := profile(t, f, idfixture.Account(1))
-	if err := f.module.RestrictBuyer(ctx, restrictInput(f, b.BuyerID+idfixture.Buyer(1000), nil)); apperr.KindOf(err) != apperr.KindNotFound {
+	if err := f.module.RestrictBuyer(ctx, restrictInput(f, idfixture.Offset(b.BuyerID, 1000), nil)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的買家：%v", err)
 	}
 
@@ -189,19 +189,19 @@ func TestARestrictedBuyerCanRepeatAFollowButNotStartOne(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	b := profile(t, f, idfixture.Account(1))
-	if err := f.module.Follow(ctx, b.BuyerID, 11); err != nil {
+	if err := f.module.Follow(ctx, b.BuyerID, idfixture.Store(11)); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.module.RestrictBuyer(ctx, restrictInput(f, b.BuyerID, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.module.Follow(ctx, b.BuyerID, 11); err != nil {
+	if err := f.module.Follow(ctx, b.BuyerID, idfixture.Store(11)); err != nil {
 		t.Fatalf("受限買家重送追蹤要成功：%v", err)
 	}
-	if err := f.module.Follow(ctx, b.BuyerID, 12); apperr.KindOf(err) != apperr.KindPermissionDenied {
+	if err := f.module.Follow(ctx, b.BuyerID, idfixture.Store(12)); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("受限買家追蹤新店要被拒：%v", err)
 	}
-	following, err := f.module.CheckFollow(ctx, b.BuyerID, 12)
+	following, err := f.module.CheckFollow(ctx, b.BuyerID, idfixture.Store(12))
 	if err != nil || following {
 		t.Fatalf("被拒的追蹤留下了列：%v, %v", following, err)
 	}

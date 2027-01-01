@@ -11,25 +11,25 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type ModerationAuthorityOrder struct {
@@ -77,14 +77,14 @@ type ModerationAuthorityOrderPrepurgedAccount struct {
 
 type ModerationAuthorityOrderPrepurgedStore struct {
 	OrderID uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type ModerationAuthorityOrderTarget struct {
 	OrderID                 uuid.UUID
 	Position                int16
 	AccountID               uuid.UUID
-	StoreID                 *int64
+	StoreID                 *uuid.UUID
 	ProductIds              []uuid.UUID
 	Notice                  *string
 	NotifiedAt              *time.Time
@@ -112,8 +112,8 @@ type ModerationCase struct {
 	ID               uuid.UUID
 	TargetKind       string
 	ContentID        *uuid.UUID
-	SubjectBuyerID   *int64
-	SubjectStoreID   *int64
+	SubjectBuyerID   *uuid.UUID
+	SubjectStoreID   *uuid.UUID
 	Severity         string
 	SeveritySetAt    *time.Time
 	DueAt            time.Time
@@ -129,7 +129,7 @@ type ModerationCase struct {
 type ModerationCaseInquiry struct {
 	ID                     uuid.UUID
 	CaseID                 uuid.UUID
-	StoreID                int64
+	StoreID                uuid.UUID
 	Kind                   string
 	Message                string
 	CreatedAt              time.Time
@@ -212,7 +212,7 @@ type ModerationMatchCorrectionReactivation struct {
 type ModerationMatchReview struct {
 	ID                  uuid.UUID
 	MatchEventID        uuid.UUID
-	StoreID             int64
+	StoreID             uuid.UUID
 	AccountID           uuid.UUID
 	SourceMeasureID     uuid.UUID
 	ContentKind         string
@@ -234,8 +234,8 @@ type ModerationMatchReview struct {
 type ModerationMeasure struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
-	StoreID                     *int64
-	BuyerID                     *int64
+	StoreID                     *uuid.UUID
+	BuyerID                     *uuid.UUID
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
@@ -294,7 +294,7 @@ type ModerationMeasureLinkedReview struct {
 type ModerationMeasureRequest struct {
 	ID               uuid.UUID
 	MeasureID        uuid.UUID
-	BuyerID          *int64
+	BuyerID          *uuid.UUID
 	RequestID        *uuid.UUID
 	Kind             string
 	State            string
@@ -328,8 +328,8 @@ type ModerationMeasureRevision struct {
 type ModerationReport struct {
 	ID              uuid.UUID
 	CaseID          uuid.UUID
-	ReporterBuyerID *int64
-	ReporterStoreID *int64
+	ReporterBuyerID *uuid.UUID
+	ReporterStoreID *uuid.UUID
 	CreatedAt       time.Time
 	Mark            *string
 	MarkedAt        *time.Time
@@ -339,8 +339,8 @@ type ModerationReport struct {
 }
 
 type ModerationReportRequest struct {
-	ReporterBuyerID *int64
-	ReporterStoreID *int64
+	ReporterBuyerID *uuid.UUID
+	ReporterStoreID *uuid.UUID
 	RequestID       uuid.UUID
 	ReportID        uuid.UUID
 	SubmissionSeq   int16
@@ -360,8 +360,8 @@ type ModerationReportSubmission struct {
 }
 
 type ModerationReporterDailyCount struct {
-	ReporterBuyerID *int64
-	ReporterStoreID *int64
+	ReporterBuyerID *uuid.UUID
+	ReporterStoreID *uuid.UUID
 	Day             time.Time
 	Submitted       int32
 }
@@ -386,8 +386,8 @@ type ModerationSubmissionEvidence struct {
 
 type ModerationViolation struct {
 	ID                          uuid.UUID
-	StoreID                     *int64
-	BuyerID                     *int64
+	StoreID                     *uuid.UUID
+	BuyerID                     *uuid.UUID
 	AccountID                   uuid.UUID
 	CaseID                      *uuid.UUID
 	Category                    string
@@ -409,16 +409,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  uuid.UUID
 	FirstHitAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubReviewItem struct {
@@ -434,14 +434,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool

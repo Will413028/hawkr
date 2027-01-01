@@ -69,7 +69,7 @@ type Content struct {
 type Context struct {
 	Seq        int64     `json:"seq"`
 	SenderKind string    `json:"sender_kind"`
-	SenderID   int64     `json:"sender_id"`
+	SenderID   uuid.UUID `json:"sender_id"`
 	Type       string    `json:"type"`
 	Body       string    `json:"body,omitempty"`
 	SentAt     time.Time `json:"sent_at"`
@@ -90,7 +90,7 @@ type Excerpt struct {
 	SnapshotID uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	Excerpt    string
 	ImageCount int32
 	AuthoredAt time.Time
@@ -100,9 +100,9 @@ type Snapshot struct {
 	ID         uuid.UUID
 	Kind       contentkind.Kind
 	ContentID  uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AuthorKind string
-	AuthorID   int64
+	AuthorID   uuid.UUID
 	CapturedAt time.Time
 	Content    Content
 }
@@ -202,7 +202,7 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 	type contextHash struct {
 		Seq        int64
 		SenderKind string
-		SenderID   int64
+		SenderID   uuid.UUID
 		Type       string
 		Body       string
 		SentAt     time.Time
@@ -241,9 +241,9 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 		Content    Content       `json:"content"`
 		ImageIDs   []uuid.UUID   `json:"image_ids"`
 		Context    []contextHash `json:"context"`
-		StoreID    int64         `json:"store_id"`
+		StoreID    uuid.UUID     `json:"store_id"`
 		AuthorKind string        `json:"author_kind"`
-		AuthorID   int64         `json:"author_id"`
+		AuthorID   uuid.UUID     `json:"author_id"`
 	}{Content: content, ImageIDs: func() []uuid.UUID {
 		if targetImageID == nil {
 			return []uuid.UUID{}
@@ -378,9 +378,9 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snaps
 	hashBytes, err := json.Marshal(struct {
 		Content    Content     `json:"content"`
 		ImageIDs   []uuid.UUID `json:"image_ids"`
-		StoreID    int64       `json:"store_id"`
+		StoreID    uuid.UUID   `json:"store_id"`
 		AuthorKind string      `json:"author_kind"`
-		AuthorID   int64       `json:"author_id"`
+		AuthorID   uuid.UUID   `json:"author_id"`
 	}{Content: content, ImageIDs: originalIDs, StoreID: m.StoreID, AuthorKind: m.SenderKind, AuthorID: authorID})
 	if err != nil {
 		return Snapshot{}, false, err
@@ -503,7 +503,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	})
 }
 
-func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind, authorID int64) (int64, error) {
+func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind, authorID uuid.UUID) (int64, error) {
 	return s.retention.Sweep(ctx, func(ctx context.Context, _ time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
 		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfAuthor(ctx, store.ClaimEvidenceSnapshotsOfAuthorParams{AuthorKind: string(kind), AuthorID: authorID, AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))

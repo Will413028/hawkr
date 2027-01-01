@@ -110,7 +110,7 @@ func sweep(ctx context.Context, list func(context.Context, uuid.UUID) ([]uuid.UU
 	}
 }
 
-func anyParty(int64, int64) bool { return true }
+func anyParty(uuid.UUID, uuid.UUID) bool { return true }
 
 func ignoreMissing(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) || apperr.KindOf(err) == apperr.KindNotFound {

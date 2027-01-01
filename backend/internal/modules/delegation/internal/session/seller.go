@@ -41,8 +41,8 @@ func recordsExpired(issuedAt, now time.Time) bool {
 	return issuedAt.Before(model.AuditRetentionCutoff(now))
 }
 
-func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.DelegationPaging) (model.SellerSessionPage, error) {
-	if storeID <= 0 {
+func (m *Module) StoreSessions(ctx context.Context, storeID uuid.UUID, p model.DelegationPaging) (model.SellerSessionPage, error) {
+	if storeID == uuid.Nil() {
 		return model.SellerSessionPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	p, err := p.Normalize()
@@ -79,7 +79,7 @@ func (m *Module) StoreSessions(ctx context.Context, storeID int64, p model.Deleg
 	return out, nil
 }
 
-func (m *Module) StoreSession(ctx context.Context, storeID int64, sessionID uuid.UUID) (model.SellerSession, error) {
+func (m *Module) StoreSession(ctx context.Context, storeID uuid.UUID, sessionID uuid.UUID) (model.SellerSession, error) {
 	q := m.q(ctx)
 	r, err := q.GetStoreDelegationSession(ctx, store.GetStoreDelegationSessionParams{ID: sessionID, TargetStoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -5,7 +5,6 @@ package characterization
 import (
 	"context"
 	"errors"
-	"strconv"
 	"testing"
 	"uuid"
 
@@ -144,7 +143,7 @@ func TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires(t *testing
 	wantCode(t, err, connect.CodeAborted)
 }
 
-func (m *monolith) delegateAgain(t *testing.T, key string, store int64, caps ...delegation.Capability) delegatedSession {
+func (m *monolith) delegateAgain(t *testing.T, key string, store uuid.UUID, caps ...delegation.Capability) delegatedSession {
 	t.Helper()
 	ctx := t.Context()
 	a, err := m.identity.Authenticate(ctx, m.adminToken)
@@ -165,7 +164,7 @@ func (m *monolith) delegateAgain(t *testing.T, key string, store int64, caps ...
 	}
 }
 
-func (m *monolith) products(t *testing.T, storeID int64) int {
+func (m *monolith) products(t *testing.T, storeID uuid.UUID) int {
 	t.Helper()
 	var n int
 	if err := m.db.Pool().QueryRow(t.Context(), `SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID).Scan(&n); err != nil {
@@ -178,10 +177,7 @@ func TestTheSameRequestIDFromAnotherSessionDoesNotRerun(t *testing.T) {
 	m := startMonolith(t)
 	ctx := t.Context()
 	token, store := m.newCustomer(t, true)
-	storeID, err := strconv.ParseInt(store, 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeID := uuid.MustParse(store)
 	owner := m.ownerClient(token)
 	a := m.delegate(t, "idem-a", store, productCaps...)
 	category := m.leafCategory(t)
@@ -222,10 +218,7 @@ func TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason(t *testing
 	m := startMonolith(t)
 	ctx := t.Context()
 	token, store := m.newCustomer(t, true)
-	storeID, err := strconv.ParseInt(store, 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeID := uuid.MustParse(store)
 	owner := m.ownerClient(token)
 	category := m.leafCategory(t)
 
@@ -236,7 +229,7 @@ func TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason(t *testing
 		t.Fatal(err)
 	}
 	defer func() { _ = holder.Rollback(context.WithoutCancel(ctx)) }()
-	if _, err := holder.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('idempotency:' || $1::bigint::text || ':' || $2::text || ':' || $3::uuid::text, 0))`,
+	if _, err := holder.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('idempotency:' || $1::uuid::text || ':' || $2::text || ':' || $3::uuid::text, 0))`,
 		storeID, catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, rid); err != nil {
 		t.Fatal(err)
 	}
@@ -322,10 +315,7 @@ func TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain(t *testing.T) {
 	if m.storeRequests(t, rid) != 1 {
 		t.Fatal("成功後應留一筆冪等紀錄")
 	}
-	storeID, err := strconv.ParseInt(store, 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeID := uuid.MustParse(store)
 	if n := m.products(t, storeID); n != 1 {
 		t.Fatalf("商品數 = %d，預期 1", n)
 	}

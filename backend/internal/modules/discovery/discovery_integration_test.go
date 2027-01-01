@@ -42,16 +42,16 @@ var clock = time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
 type fakes struct {
 	mu sync.Mutex
 
-	public      []int64
-	exposable   map[int64]time.Time
-	orders      map[int64]OrderStats
-	ratings     map[int64]RatingStats
+	public      []uuid.UUID
+	exposable   map[uuid.UUID]time.Time
+	orders      map[uuid.UUID]OrderStats
+	ratings     map[uuid.UUID]RatingStats
 	productErr  error
 	productAt   []time.Time
 	orderErr    error
 	sellerErr   error
-	ratingErr   map[int64]error
-	ratingExtra map[int64]RatingStats
+	ratingErr   map[uuid.UUID]error
+	ratingExtra map[uuid.UUID]RatingStats
 
 	onOrders func()
 	onSeller func()
@@ -63,10 +63,10 @@ type fakes struct {
 }
 
 func newFakes() *fakes {
-	return &fakes{exposable: map[int64]time.Time{}, orders: map[int64]OrderStats{}, ratings: map[int64]RatingStats{}, ratingErr: map[int64]error{}, ratingExtra: map[int64]RatingStats{}}
+	return &fakes{exposable: map[uuid.UUID]time.Time{}, orders: map[uuid.UUID]OrderStats{}, ratings: map[uuid.UUID]RatingStats{}, ratingErr: map[uuid.UUID]error{}, ratingExtra: map[uuid.UUID]RatingStats{}}
 }
 
-func (f *fakes) add(id int64, opened time.Time) {
+func (f *fakes) add(id uuid.UUID, opened time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.public = append(f.public, id)
@@ -94,7 +94,7 @@ func (f *fakes) StoreOrderStats(_ context.Context, days int) ([]OrderStats, erro
 	return out, nil
 }
 
-func (f *fakes) StoresWithPublicProducts(_ context.Context, at time.Time) ([]int64, error) {
+func (f *fakes) StoresWithPublicProducts(_ context.Context, at time.Time) ([]uuid.UUID, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.productAt = append(f.productAt, at)
@@ -104,11 +104,11 @@ func (f *fakes) StoresWithPublicProducts(_ context.Context, at time.Time) ([]int
 	return slices.Clone(f.public), nil
 }
 
-func (f *fakes) StoreRatingStats(_ context.Context, ids []int64) (map[int64]RatingStats, error) {
+func (f *fakes) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ratingBatches = append(f.ratingBatches, len(ids))
-	out := map[int64]RatingStats{}
+	out := map[uuid.UUID]RatingStats{}
 	for _, id := range ids {
 		if err := f.ratingErr[id]; err != nil {
 			return nil, err
@@ -123,7 +123,7 @@ func (f *fakes) StoreRatingStats(_ context.Context, ids []int64) (map[int64]Rati
 	return out, nil
 }
 
-func (f *fakes) ExposableStores(_ context.Context, ids []int64) ([]seller.ExposableStore, error) {
+func (f *fakes) ExposableStores(_ context.Context, ids []uuid.UUID) ([]seller.ExposableStore, error) {
 	f.mu.Lock()
 	hook := f.onSeller
 	f.onSeller = nil
@@ -147,7 +147,7 @@ func (f *fakes) ExposableStores(_ context.Context, ids []int64) ([]seller.Exposa
 	return out, nil
 }
 
-func (f *fakes) suspend(ids ...int64) {
+func (f *fakes) suspend(ids ...uuid.UUID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, id := range ids {
@@ -246,7 +246,7 @@ func (x *fixture) recompute(t *testing.T) int {
 	return r.Candidates
 }
 
-func (x *fixture) recommended(t *testing.T, limit int) []int64 {
+func (x *fixture) recommended(t *testing.T, limit int) []uuid.UUID {
 	t.Helper()
 	got, err := x.module.RecommendedSellers(context.Background(), limit)
 	if err != nil {
@@ -255,8 +255,8 @@ func (x *fixture) recommended(t *testing.T, limit int) []int64 {
 	return storeIDs(got.Sellers)
 }
 
-func storeIDs(rows []RankedSeller) []int64 {
-	ids := make([]int64, len(rows))
+func storeIDs(rows []RankedSeller) []uuid.UUID {
+	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		ids[i] = r.StoreID
 	}
@@ -277,14 +277,14 @@ func days(n int) time.Time { return clock.AddDate(0, 0, -n) }
 func TestRecomputeWritesTheSnapshotAndReadFollowsScoreOrder(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(1, days(200))
-	x.f.add(2, days(200))
-	x.f.add(3, days(1))
-	x.f.add(4, days(200))
-	x.f.orders[1] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 40, QualifyingOrders: 60}
-	x.f.orders[4] = OrderStats{StoreID: idfixture.Store(4), DistinctBuyers: 3, QualifyingOrders: 3, SellerCancelledOrders: 30}
-	x.f.orders[99] = OrderStats{StoreID: idfixture.Store(99), DistinctBuyers: 500, QualifyingOrders: 500}
-	x.f.ratings[1] = RatingStats{Count: 50, Average: 4.8}
+	x.f.add(idfixture.Store(1), days(200))
+	x.f.add(idfixture.Store(2), days(200))
+	x.f.add(idfixture.Store(3), days(1))
+	x.f.add(idfixture.Store(4), days(200))
+	x.f.orders[idfixture.Store(1)] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 40, QualifyingOrders: 60}
+	x.f.orders[idfixture.Store(4)] = OrderStats{StoreID: idfixture.Store(4), DistinctBuyers: 3, QualifyingOrders: 3, SellerCancelledOrders: 30}
+	x.f.orders[idfixture.Store(99)] = OrderStats{StoreID: idfixture.Store(99), DistinctBuyers: 500, QualifyingOrders: 500}
+	x.f.ratings[idfixture.Store(1)] = RatingStats{Count: 50, Average: 4.8}
 
 	if n := x.recompute(t); n != 4 {
 		t.Fatalf("candidates = %d", n)
@@ -299,10 +299,10 @@ func TestRecomputeWritesTheSnapshotAndReadFollowsScoreOrder(t *testing.T) {
 		t.Fatalf("rows with version and computed_at = %d", got)
 	}
 	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE rating_average IS NULL AND rating_count = 0") != 3 ||
-		x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = 1 AND rating_count = 50 AND rating_average = 4.8 AND distinct_buyers = 40 AND qualifying_orders = 60") != 1 {
+		x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000001' AND rating_count = 50 AND rating_average = 4.8 AND distinct_buyers = 40 AND qualifying_orders = 60") != 1 {
 		t.Fatal("stored inputs do not match")
 	}
-	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = 99") != 0 {
+	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000063'") != 0 {
 		t.Fatal("store without public products must not be stored")
 	}
 	rec, err := x.module.RecommendedSellers(context.Background(), 10)
@@ -310,7 +310,7 @@ func TestRecomputeWritesTheSnapshotAndReadFollowsScoreOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := rec.Sellers
-	if ids := storeIDs(got); !slices.Equal(ids, []int64{1, 3, 2, 4}) {
+	if ids := storeIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Store(1), idfixture.Store(3), idfixture.Store(2), idfixture.Store(4)}) {
 		t.Fatalf("order = %v", ids)
 	}
 	if got[0].RecentOrders != 60 || got[1].RecentOrders != 0 {
@@ -319,7 +319,7 @@ func TestRecomputeWritesTheSnapshotAndReadFollowsScoreOrder(t *testing.T) {
 	if rec.ComputedAt == nil || !rec.ComputedAt.Equal(x.clock()) {
 		t.Fatalf("ComputedAt = %v, want the run's start %v", rec.ComputedAt, x.clock())
 	}
-	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = 4 AND reliability_penalty > 0.5") != 1 {
+	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000004' AND reliability_penalty > 0.5") != 1 {
 		t.Fatal("penalty not stored")
 	}
 }
@@ -327,14 +327,14 @@ func TestRecomputeWritesTheSnapshotAndReadFollowsScoreOrder(t *testing.T) {
 func TestStoresWithoutPublicProductsOrExposureAreNotCandidates(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(1, days(5))
-	x.f.add(2, days(5))
-	x.f.exposable[3] = days(5)
-	x.f.public = append(x.f.public, 4)
+	x.f.add(idfixture.Store(1), days(5))
+	x.f.add(idfixture.Store(2), days(5))
+	x.f.exposable[idfixture.Store(3)] = days(5)
+	x.f.public = append(x.f.public, idfixture.Store(4))
 	if n := x.recompute(t); n != 2 {
 		t.Fatalf("candidates = %d", n)
 	}
-	if got := x.recommended(t, 10); !slices.Equal(got, []int64{2, 1}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2), idfixture.Store(1)}) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -342,12 +342,12 @@ func TestStoresWithoutPublicProductsOrExposureAreNotCandidates(t *testing.T) {
 func TestReplaceDropsStoresThatAreNoLongerCandidatesAndEmptyClears(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(1, days(5))
-	x.f.add(2, days(5))
+	x.f.add(idfixture.Store(1), days(5))
+	x.f.add(idfixture.Store(2), days(5))
 	x.recompute(t)
-	x.f.public = []int64{2}
+	x.f.public = []uuid.UUID{idfixture.Store(2)}
 	x.recompute(t)
-	if got := x.recommended(t, 10); !slices.Equal(got, []int64{2}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2)}) {
 		t.Fatalf("got %v", got)
 	}
 	x.f.public = nil
@@ -366,18 +366,18 @@ func TestUpstreamFailureKeepsThePreviousSnapshot(t *testing.T) {
 		"product": func(f *fakes) { f.productErr = boom },
 		"order":   func(f *fakes) { f.orderErr = boom },
 		"seller":  func(f *fakes) { f.sellerErr = boom },
-		"review":  func(f *fakes) { f.ratingErr[2] = boom },
+		"review":  func(f *fakes) { f.ratingErr[idfixture.Store(2)] = boom },
 	}
 	for name, breakIt := range cases {
 		t.Run(name, func(t *testing.T) {
 			x := newFixture(t)
-			x.f.add(1, days(5))
-			x.f.add(2, days(3))
-			x.f.orders[1] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 5, QualifyingOrders: 5}
+			x.f.add(idfixture.Store(1), days(5))
+			x.f.add(idfixture.Store(2), days(3))
+			x.f.orders[idfixture.Store(1)] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 5, QualifyingOrders: 5}
 			x.recompute(t)
 			before := x.recommended(t, 10)
 
-			x.f.add(3, days(1))
+			x.f.add(idfixture.Store(3), days(1))
 			breakIt(x.f)
 			if _, err := x.module.RecomputeSellerScores(context.Background()); !errors.Is(err, boom) {
 				t.Fatalf("err = %v", err)
@@ -396,10 +396,11 @@ func TestUpstreamFailureKeepsThePreviousSnapshot(t *testing.T) {
 func TestFailedRatingIsNeverTurnedIntoZero(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	for id := int64(1); id <= 30; id++ {
+	for n := int64(1); n <= int64(30); n++ {
+		id := idfixture.Store(n)
 		x.f.add(id, days(5))
 	}
-	x.f.ratingErr[17] = errors.New("review down")
+	x.f.ratingErr[idfixture.Store(17)] = errors.New("review down")
 	if _, err := x.module.RecomputeSellerScores(context.Background()); err == nil {
 		t.Fatal("a failed rating fetch must fail the run")
 	}
@@ -411,11 +412,12 @@ func TestFailedRatingIsNeverTurnedIntoZero(t *testing.T) {
 func TestRatingsAreFetchedInBatchesOfAtMostOneHundredAndEveryCandidateIsAskedOnce(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	for id := int64(1); id <= 250; id++ {
+	for n := int64(1); n <= int64(250); n++ {
+		id := idfixture.Store(n)
 		x.f.add(id, days(5))
 	}
-	x.f.ratings[7] = RatingStats{Count: 3, Average: 4}
-	x.f.ratings[250] = RatingStats{Count: 12, Average: 5}
+	x.f.ratings[idfixture.Store(7)] = RatingStats{Count: 3, Average: 4}
+	x.f.ratings[idfixture.Store(250)] = RatingStats{Count: 12, Average: 5}
 	if n := x.recompute(t); n != 250 {
 		t.Fatalf("candidates = %d", n)
 	}
@@ -423,7 +425,7 @@ func TestRatingsAreFetchedInBatchesOfAtMostOneHundredAndEveryCandidateIsAskedOnc
 		t.Fatalf("rating batches = %v", x.f.ratingBatches)
 	}
 	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE rating_count > 0") != 2 ||
-		x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = 250 AND rating_count = 12 AND rating_average = 5") != 1 {
+		x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-0000000000fa' AND rating_count = 12 AND rating_average = 5") != 1 {
 		t.Fatal("ratings not stored as returned")
 	}
 }
@@ -431,9 +433,9 @@ func TestRatingsAreFetchedInBatchesOfAtMostOneHundredAndEveryCandidateIsAskedOnc
 func TestReviewReturningAnUnaskedStoreFailsTheRun(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(1, days(5))
+	x.f.add(idfixture.Store(1), days(5))
 	x.recompute(t)
-	x.f.ratingExtra[999] = RatingStats{Count: 1, Average: 5}
+	x.f.ratingExtra[idfixture.Store(999)] = RatingStats{Count: 1, Average: 5}
 	x.advance(time.Minute)
 	if _, err := x.module.RecomputeSellerScores(context.Background()); err == nil || !strings.Contains(err.Error(), "review") {
 		t.Fatalf("a contract violation must fail the run and name the upstream: %v", err)
@@ -446,7 +448,8 @@ func TestReviewReturningAnUnaskedStoreFailsTheRun(t *testing.T) {
 func TestEligibilityIsAskedInBatchesOfAtMostMaxBatchSize(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	for id := int64(1); id <= 250; id++ {
+	for n := int64(1); n <= int64(250); n++ {
+		id := idfixture.Store(n)
 		x.f.add(id, days(5))
 	}
 	if n := x.recompute(t); n != 250 {
@@ -460,15 +463,15 @@ func TestEligibilityIsAskedInBatchesOfAtMostMaxBatchSize(t *testing.T) {
 func TestStoreSuspendedAfterTheRunIsFilteredAtReadTime(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(1, days(1))
-	x.f.add(2, days(2))
-	x.f.add(3, days(3))
+	x.f.add(idfixture.Store(1), days(1))
+	x.f.add(idfixture.Store(2), days(2))
+	x.f.add(idfixture.Store(3), days(3))
 	x.recompute(t)
-	if got := x.recommended(t, 10); !slices.Equal(got, []int64{1, 2, 3}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3)}) {
 		t.Fatalf("before: %v", got)
 	}
-	x.f.suspend(1)
-	if got := x.recommended(t, 10); !slices.Equal(got, []int64{2, 3}) {
+	x.f.suspend(idfixture.Store(1))
+	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2), idfixture.Store(3)}) {
 		t.Fatalf("after suspension: %v", got)
 	}
 	if x.count(t, "SELECT count(*) FROM discovery.seller_scores") != 3 {
@@ -495,19 +498,21 @@ func TestLimitMustBeBetweenOneAndFifty(t *testing.T) {
 func TestReadPagesPastManyFilteredTopRows(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	const total = 260
-	for i := int64(1); i <= total; i++ {
-		x.f.add(i, clock.Add(-time.Duration(i)*time.Hour))
+	const total = int64(260)
+	for n := int64(1); n <= total; n++ {
+		i := idfixture.Store(n)
+		x.f.add(i, clock.Add(-time.Duration(n)*time.Hour))
 	}
 	x.recompute(t)
-	for i := int64(1); i <= 150; i++ {
+	for n := int64(1); n <= int64(150); n++ {
+		i := idfixture.Store(n)
 		x.f.suspend(i)
 	}
 	x.f.sellerBatch = nil
 	got := x.recommended(t, 50)
-	want := make([]int64, 50)
+	want := make([]uuid.UUID, 50)
 	for i := range want {
-		want[i] = int64(151 + i)
+		want[i] = idfixture.Store(int64(151 + i))
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v", got)
@@ -516,7 +521,8 @@ func TestReadPagesPastManyFilteredTopRows(t *testing.T) {
 		t.Fatalf("eligibility batches = %v", x.f.sellerBatch)
 	}
 
-	for i := int64(151); i <= total; i++ {
+	for n := int64(151); n <= total; n++ {
+		i := idfixture.Store(n)
 		x.f.suspend(i)
 	}
 	x.f.sellerBatch = nil
@@ -531,12 +537,12 @@ func TestReadPagesPastManyFilteredTopRows(t *testing.T) {
 func TestEqualScoresOrderByPublishedAtThenStoreIDDescending(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(5, days(100))
-	x.f.add(9, days(100))
-	x.f.add(2, days(50))
-	x.f.add(7, days(100))
+	x.f.add(idfixture.Store(5), days(100))
+	x.f.add(idfixture.Store(9), days(100))
+	x.f.add(idfixture.Store(2), days(50))
+	x.f.add(idfixture.Store(7), days(100))
 	x.recompute(t)
-	if got := x.recommended(t, 10); !slices.Equal(got, []int64{2, 9, 7, 5}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(2), idfixture.Store(9), idfixture.Store(7), idfixture.Store(5)}) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -552,7 +558,7 @@ func TestEmptySnapshotReadsAsEmpty(t *testing.T) {
 func TestEligibilityErrorAtReadTimeFailsTheRead(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(1, days(1))
+	x.f.add(idfixture.Store(1), days(1))
 	x.recompute(t)
 	x.f.sellerErr = fmt.Errorf("seller down")
 	if _, err := x.module.RecommendedSellers(context.Background(), 5); err == nil {
@@ -560,29 +566,29 @@ func TestEligibilityErrorAtReadTimeFailsTheRead(t *testing.T) {
 	}
 }
 
-func (x *fixture) insertScore(id int64, score, demand string, ratingCount int, ratingAverage string) error {
+func (x *fixture) insertScore(id uuid.UUID, score, demand string, ratingCount int, ratingAverage string) error {
 	_, err := x.d.Pool().Exec(context.Background(), fmt.Sprintf(`INSERT INTO discovery.seller_scores
 		(store_id, score, demand, quality, reliability_penalty, newness, distinct_buyers, qualifying_orders, seller_cancelled_orders, rating_count, rating_average, published_at, formula_version, computed_at)
-		VALUES (%d, %s, %s, 0, 0, 0, 0, 0, 0, %d, %s, now(), 1, now())`, id, score, demand, ratingCount, ratingAverage))
+		VALUES ('%s', %s, %s, 0, 0, 0, 0, 0, 0, %d, %s, now(), 1, now())`, id, score, demand, ratingCount, ratingAverage))
 	return err
 }
 
 func TestSchemaChecksComponentsAndFiniteScoreButNotTheFormulaWeights(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	if err := x.insertScore(1, "0", "1.5", 0, "NULL"); err == nil {
+	if err := x.insertScore(idfixture.Store(1), "0", "1.5", 0, "NULL"); err == nil {
 		t.Fatal("component above 1 accepted")
 	}
-	if err := x.insertScore(2, "0", "0", 0, "4"); err == nil {
+	if err := x.insertScore(idfixture.Store(2), "0", "0", 0, "4"); err == nil {
 		t.Fatal("rating average without reviews accepted")
 	}
 	for _, bad := range []string{"'NaN'", "'Infinity'", "'-Infinity'"} {
-		if err := x.insertScore(3, bad, "0", 0, "NULL"); err == nil {
+		if err := x.insertScore(idfixture.Store(3), bad, "0", 0, "NULL"); err == nil {
 			t.Fatalf("score %s accepted", bad)
 		}
 	}
 	for i, ok := range []string{"-3", "0", "7.5"} {
-		if err := x.insertScore(int64(10+i), ok, "0", 0, "NULL"); err != nil {
+		if err := x.insertScore(idfixture.Store(int64(10+i)), ok, "0", 0, "NULL"); err != nil {
 			t.Fatalf("finite score %s rejected: %v", ok, err)
 		}
 	}
@@ -620,21 +626,21 @@ func TestNewnessCountsFromTheFirstExposableDay(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
 	runAt := x.clock().Add(time.Minute)
-	x.f.add(1, runAt)
-	x.f.add(2, runAt.AddDate(0, 0, -29))
-	x.f.add(3, runAt.AddDate(0, 0, -400))
-	x.f.add(4, runAt.AddDate(0, 0, -200))
+	x.f.add(idfixture.Store(1), runAt)
+	x.f.add(idfixture.Store(2), runAt.AddDate(0, 0, -29))
+	x.f.add(idfixture.Store(3), runAt.AddDate(0, 0, -400))
+	x.f.add(idfixture.Store(4), runAt.AddDate(0, 0, -200))
 	x.recompute(t)
-	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = 1 AND newness = 1") != 1 {
+	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000001' AND newness = 1") != 1 {
 		t.Fatal("a store on its first exposable day must get the full newness")
 	}
-	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = 2 AND newness > 0 AND newness < 0.1") != 1 {
+	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000002' AND newness > 0 AND newness < 0.1") != 1 {
 		t.Fatal("a store 29 days into its exposure must have almost none left")
 	}
-	if got := x.recommended(t, 10); !slices.Equal(got, []int64{1, 2, 4, 3}) {
+	if got := x.recommended(t, 10); !slices.Equal(got, []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(4), idfixture.Store(3)}) {
 		t.Fatalf("got %v", got)
 	}
-	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = 1 AND published_at = $1", runAt) != 1 {
+	if x.count(t, "SELECT count(*) FROM discovery.seller_scores WHERE store_id = '00000000-0000-7000-800c-000000000001' AND published_at = $1", runAt) != 1 {
 		t.Fatal("published_at not stored as returned by seller")
 	}
 }
@@ -642,10 +648,10 @@ func TestNewnessCountsFromTheFirstExposableDay(t *testing.T) {
 func TestRankedSellersCarryTheFactsUsedForRanking(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
-	x.f.add(1, days(100))
-	x.f.add(2, days(100))
-	x.f.orders[1] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 4, QualifyingOrders: 9}
-	x.f.ratings[1] = RatingStats{Count: 50, Average: 4.8}
+	x.f.add(idfixture.Store(1), days(100))
+	x.f.add(idfixture.Store(2), days(100))
+	x.f.orders[idfixture.Store(1)] = OrderStats{StoreID: idfixture.Store(1), DistinctBuyers: 4, QualifyingOrders: 9}
+	x.f.ratings[idfixture.Store(1)] = RatingStats{Count: 50, Average: 4.8}
 	x.recompute(t)
 	rec, err := x.module.RecommendedSellers(context.Background(), 10)
 	if err != nil {
@@ -722,10 +728,11 @@ func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	t.Parallel()
 	x := newFixture(t)
 	ctx := context.Background()
-	for id := int64(1); id <= 3; id++ {
+	for n := int64(1); n <= int64(3); n++ {
+		id := idfixture.Store(n)
 		x.f.add(id, days(100))
 	}
-	x.f.ratings[1] = RatingStats{Count: 10, Average: 5}
+	x.f.ratings[idfixture.Store(1)] = RatingStats{Count: 10, Average: 5}
 
 	entered, release := make(chan struct{}), make(chan struct{})
 	x.f.onOrders = func() {
@@ -746,8 +753,8 @@ func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	<-entered
 
 	x.f.mu.Lock()
-	delete(x.f.ratings, 1)
-	x.f.ratings[3] = RatingStats{Count: 10, Average: 5}
+	delete(x.f.ratings, idfixture.Store(1))
+	x.f.ratings[idfixture.Store(3)] = RatingStats{Count: 10, Average: 5}
 	x.f.mu.Unlock()
 	x.advance(time.Minute)
 	startedB := x.clock()
@@ -781,10 +788,10 @@ func TestAnOlderRunFinishingLaterDoesNotOverwriteANewerSnapshot(t *testing.T) {
 	}
 
 	x.f.mu.Lock()
-	x.f.ratings = map[int64]RatingStats{1: {Count: 10, Average: 1}, 2: {Count: 10, Average: 5}}
+	x.f.ratings = map[uuid.UUID]RatingStats{idfixture.Store(1): {Count: 10, Average: 1}, idfixture.Store(2): {Count: 10, Average: 5}}
 	x.f.mu.Unlock()
 	x.recompute(t)
-	if got := x.recommended(t, 1); !slices.Equal(got, []int64{2}) {
+	if got := x.recommended(t, 1); !slices.Equal(got, []uuid.UUID{idfixture.Store(2)}) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -793,18 +800,20 @@ func TestReadSeesOneSnapshotEvenWhenARecomputeCommitsBetweenPages(t *testing.T) 
 	t.Parallel()
 	x := newFixture(t)
 	ctx := context.Background()
-	const total = 150
-	for i := int64(1); i <= total; i++ {
-		x.f.add(i, x.clock().Add(-time.Duration(i)*time.Hour))
+	const total = int64(150)
+	for n := int64(1); n <= total; n++ {
+		i := idfixture.Store(n)
+		x.f.add(i, x.clock().Add(-time.Duration(n)*time.Hour))
 	}
 	x.recompute(t)
 	snapshotA := *mustComputedAt(t, x, ctx)
-	for i := int64(1); i <= 100; i++ {
+	for n := int64(1); n <= int64(100); n++ {
+		i := idfixture.Store(n)
 		x.f.suspend(i)
 	}
 	x.f.onSeller = func() {
 		x.f.mu.Lock()
-		x.f.orders[120] = OrderStats{StoreID: idfixture.Store(120), DistinctBuyers: 500, QualifyingOrders: 500}
+		x.f.orders[idfixture.Store(120)] = OrderStats{StoreID: idfixture.Store(120), DistinctBuyers: 500, QualifyingOrders: 500}
 		x.f.mu.Unlock()
 		x.advance(time.Minute)
 		r, err := x.module.RecomputeSellerScores(context.Background())
@@ -816,9 +825,9 @@ func TestReadSeesOneSnapshotEvenWhenARecomputeCommitsBetweenPages(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := make([]int64, 50)
+	want := make([]uuid.UUID, 50)
 	for i := range want {
-		want[i] = int64(101 + i)
+		want[i] = idfixture.Store(int64(101 + i))
 	}
 	if got := storeIDs(rec.Sellers); !slices.Equal(got, want) {
 		t.Fatalf("read mixed two snapshots: %v", got)

@@ -4,6 +4,9 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestPublicStoreUpdateTimeIsTheLastPublicEditOrCreation(t *testing.T) {
@@ -57,15 +60,15 @@ func TestBatchIDs(t *testing.T) {
 	if err := BatchIDs(nil); err != nil {
 		t.Fatalf("empty: %v", err)
 	}
-	if err := BatchIDs([]int64{1, 0}); err == nil {
+	if err := BatchIDs([]uuid.UUID{idfixture.Store(1), uuid.Nil()}); err == nil {
 		t.Fatal("non-positive id accepted")
 	}
-	if err := BatchIDs(make([]int64, MaxBatchSize+1)); err == nil {
+	if err := BatchIDs(make([]uuid.UUID, MaxBatchSize+1)); err == nil {
 		t.Fatal("oversized batch accepted")
 	}
-	ids := make([]int64, MaxBatchSize)
+	ids := make([]uuid.UUID, MaxBatchSize)
 	for i := range ids {
-		ids[i] = int64(i + 1)
+		ids[i] = idfixture.Store(int64(i + 1))
 	}
 	if err := BatchIDs(ids); err != nil {
 		t.Fatalf("max batch: %v", err)

@@ -160,21 +160,21 @@ func TestValidateMissingActionIsAWiringErrorNotUserInput(t *testing.T) {
 }
 
 func TestCheckTakedownStoreUsesTheSnapshotStore(t *testing.T) {
-	owner := func(author, store int64) social.ContentOwner {
+	owner := func(author, store uuid.UUID) social.ContentOwner {
 		return social.ContentOwner{Author: social.Actor{Kind: social.ActorStore, ID: author}, StoreID: store}
 	}
-	if err := CheckTakedownStore(owner(5, idfixture.Store(5)), idfixture.Store(5)); err != nil {
+	if err := CheckTakedownStore(owner(idfixture.Store(5), idfixture.Store(5)), idfixture.Store(5)); err != nil {
 		t.Fatalf("作者與歸屬都是快照店家：%v", err)
 	}
 	for name, c := range map[string]struct {
 		o social.ContentOwner
-		s int64
+		s uuid.UUID
 	}{
-		"現在的作者不是快照店家": {owner(6, idfixture.Store(6)), 5},
-		"歸屬不是快照店家":    {owner(5, idfixture.Store(6)), 5},
-		"快照沒有店家":      {owner(5, idfixture.Store(5)), 0},
-		"兩邊都沒有店家":     {owner(0, idfixture.Store(0)), 0},
-		"作者是買家":       {social.ContentOwner{Author: social.Actor{Kind: social.ActorBuyer, ID: 5}, StoreID: idfixture.Store(5)}, 5},
+		"現在的作者不是快照店家": {owner(idfixture.Store(6), idfixture.Store(6)), idfixture.Store(5)},
+		"歸屬不是快照店家":    {owner(idfixture.Store(5), idfixture.Store(6)), idfixture.Store(5)},
+		"快照沒有店家":      {owner(idfixture.Store(5), idfixture.Store(5)), uuid.Nil()},
+		"兩邊都沒有店家":     {owner(uuid.Nil(), uuid.Nil()), uuid.Nil()},
+		"作者是買家":       {social.ContentOwner{Author: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Store(5)}, StoreID: idfixture.Store(5)}, idfixture.Store(5)},
 	} {
 		if err := CheckTakedownStore(c.o, c.s); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Errorf("%s：%v", name, err)

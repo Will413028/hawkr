@@ -18,7 +18,7 @@ type postLikesTable struct {
 
 	// Columns
 	PostID    postgres.ColumnString
-	BuyerID   postgres.ColumnInteger
+	BuyerID   postgres.ColumnString
 	CreatedAt postgres.ColumnTimestampz
 
 	AllColumns     postgres.ColumnList
@@ -62,7 +62,7 @@ func newPostLikesTable(schemaName, tableName, alias string) *PostLikesTable {
 func newPostLikesTableImpl(schemaName, tableName, alias string) postLikesTable {
 	var (
 		PostIDColumn    = postgres.StringColumn("post_id")
-		BuyerIDColumn   = postgres.IntegerColumn("buyer_id")
+		BuyerIDColumn   = postgres.StringColumn("buyer_id")
 		CreatedAtColumn = postgres.TimestampzColumn("created_at")
 		allColumns      = postgres.ColumnList{PostIDColumn, BuyerIDColumn, CreatedAtColumn}
 		mutableColumns  = postgres.ColumnList{CreatedAtColumn}

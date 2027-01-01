@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -11,13 +12,13 @@ import (
 
 type noFollowers struct{}
 
-func (noFollowers) SubscriberCounts(context.Context, []int64) (map[int64]int64, error) {
+func (noFollowers) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return nil, nil
 }
 
 type noRatings struct{}
 
-func (noRatings) StoreRatingStats(context.Context, []int64) (map[int64]httpseller.RatingStats, error) {
+func (noRatings) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
 	return nil, nil
 }
 

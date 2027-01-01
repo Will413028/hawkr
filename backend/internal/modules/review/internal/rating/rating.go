@@ -63,7 +63,7 @@ type Deps struct {
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type Service struct {
@@ -140,7 +140,7 @@ func (s *Service) project(ctx context.Context, productID uuid.UUID) error {
 	return s.bust(ctx, storeID, productID)
 }
 
-func (s *Service) bust(ctx context.Context, storeID int64, productID uuid.UUID) error {
+func (s *Service) bust(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) error {
 	tags := []string{revalidate.ProductTag(productID)}
 	st, err := s.d.Stores.Store(ctx, storeID)
 	switch {

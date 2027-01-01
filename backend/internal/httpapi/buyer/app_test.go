@@ -40,7 +40,7 @@ type fakeModule struct {
 }
 
 func (f fakeModule) Profile(context.Context, uuid.UUID) (model.Profile, error) { return f.profile, nil }
-func (f fakeModule) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) {
+func (f fakeModule) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
 	return f.profile.BuyerID, nil
 }
 func (f fakeModule) UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error) {
@@ -50,14 +50,14 @@ func (f fakeModule) UpdateProfile(context.Context, model.UpdateProfileInput) (mo
 type lookupModule struct {
 	Module
 	calls *int
-	id    int64
+	id    uuid.UUID
 	err   error
 }
 
-func (m lookupModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
+func (m lookupModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	*m.calls++
 	if accountID != idfixture.Account(1) {
-		return 0, errors.New("wrong account")
+		return uuid.Nil(), errors.New("wrong account")
 	}
 	return m.id, m.err
 }
@@ -76,9 +76,9 @@ func (m profileModule) Profile(_ context.Context, accountID uuid.UUID) (model.Pr
 	return model.Profile{BuyerID: idfixture.Buyer(5007), AccountID: idfixture.Account(1), DisplayName: "買家甲", Version: 3}, m.err
 }
 
-func (m profileModule) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) {
+func (m profileModule) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
 	*m.calls += 100
-	return 0, errors.New("GetProfile 不該另外查 buyer_id")
+	return uuid.Nil(), errors.New("GetProfile 不該另外查 buyer_id")
 }
 
 func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
@@ -86,7 +86,7 @@ func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 	calls := 0
 	h := mustApp(t, profileModule{calls: &calls}, rpc.Images{}, Ports{})
 	resp, err := h.GetProfile(declared(ctx, "GetProfile"), connect.NewRequest(&pb.GetProfileRequest{}))
-	if err != nil || calls != 1 || resp.Msg.GetProfile().GetId() != "5007" {
+	if err != nil || calls != 1 || resp.Msg.GetProfile().GetId() != idfixture.Buyer(5007).String() {
 		t.Fatalf("resp=%v err=%v lookups=%d", resp, err, calls)
 	}
 	calls = 0
@@ -105,16 +105,16 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		ctx       context.Context
-		id        int64
+		id        uuid.UUID
 		err       error
 		wantCalls int
-		wantID    int64
+		wantID    uuid.UUID
 		wantErr   bool
 		wantKind  apperr.Kind
 		wantCode  connect.Code
 	}{
-		{name: "帳號", ctx: account(), id: 5007, wantCalls: 1, wantID: 5007},
-		{name: "賣家也是買家", ctx: account(identity.RoleSeller), id: 5007, wantCalls: 1, wantID: 5007},
+		{name: "帳號", ctx: account(), id: idfixture.Buyer(5007), wantCalls: 1, wantID: idfixture.Buyer(5007)},
+		{name: "賣家也是買家", ctx: account(identity.RoleSeller), id: idfixture.Buyer(5007), wantCalls: 1, wantID: idfixture.Buyer(5007)},
 		{name: "管理員", ctx: admin, wantCode: connect.CodePermissionDenied},
 		{name: "未登入", ctx: context.Background(), wantErr: true, wantKind: apperr.KindInternal},
 		{name: "存活的帳號沒有買家", ctx: account(), err: apperr.DeveloperOnly(apperr.KindNotFound, "buyer profile not found"), wantCalls: 1, wantErr: true, wantKind: apperr.KindInternal},
@@ -139,7 +139,7 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 				}
 			default:
 				if err != nil || got != tc.wantID {
-					t.Fatalf("caller=%d err=%v", got, err)
+					t.Fatalf("caller=%s err=%v", got, err)
 				}
 			}
 		})
@@ -151,7 +151,7 @@ type fakeRestocks struct {
 	subscribed map[uuid.UUID]bool
 }
 
-func (f fakeRestocks) BatchCheckRestock(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (f fakeRestocks) BatchCheckRestock(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return f.subscribed, nil
 }
 
@@ -165,22 +165,22 @@ func (f fakeProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.UUID]P
 
 type fakeStores struct {
 	cards       []seller.StoreCard
-	public      map[int64]seller.Store
+	public      map[uuid.UUID]seller.Store
 	currencyErr error
 }
 
-func (f fakeStores) StoreCurrency(context.Context, int64) (string, error) {
+func (f fakeStores) StoreCurrency(context.Context, uuid.UUID) (string, error) {
 	if f.currencyErr != nil {
 		return "", f.currencyErr
 	}
 	return "USD", nil
 }
 
-func (f fakeStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, error) {
+func (f fakeStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCard, error) {
 	return f.cards, nil
 }
 
-func (f fakeStores) PublicStores(_ context.Context, ids []int64) ([]seller.Store, error) {
+func (f fakeStores) PublicStores(_ context.Context, ids []uuid.UUID) ([]seller.Store, error) {
 	var out []seller.Store
 	for _, id := range ids {
 		if s, ok := f.public[id]; ok {
@@ -198,7 +198,7 @@ func TestProductCardsRestockSubscribed(t *testing.T) {
 	h := mustApp(t, fakeModule{}, images, Ports{
 		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
 		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
-		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
+		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(idfixture.Store(3), "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
 	cards, err := h.productCards(context.Background(), idfixture.Buyer(1), []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
 	if err != nil {
@@ -220,7 +220,7 @@ func TestProductCardsOfAProductTheBuyerCannotViewCarryOnlyTheIDAndVisible(t *tes
 	h := mustApp(t, fakeModule{}, images, Ports{
 		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
 		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: idfixture.Store(3), MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
-		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
+		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(idfixture.Store(3), "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
 	cards, err := h.productCards(context.Background(), idfixture.Buyer(1), []model.ProductItem{{ID: product9, Time: time.Now()}}, true)
 	if err != nil {
@@ -408,18 +408,20 @@ func TestUpdateProfileGender(t *testing.T) {
 var product9 = uuid.MustParse("0190a000-0000-7000-8000-000000000009")
 
 type visitCall struct {
-	buyerID   int64
+	buyerID   uuid.UUID
 	productID uuid.UUID
 }
 
 type visitModule struct {
 	fakeModule
 	calls   *[]visitCall
-	visitID int64
+	visitID uuid.UUID
 }
 
-func (m visitModule) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) { return m.visitID, nil }
-func (m visitModule) RecordVisit(_ context.Context, buyerID int64, productID uuid.UUID) error {
+func (m visitModule) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+	return m.visitID, nil
+}
+func (m visitModule) RecordVisit(_ context.Context, buyerID uuid.UUID, productID uuid.UUID) error {
 	*m.calls = append(*m.calls, visitCall{buyerID, productID})
 	return nil
 }
@@ -434,7 +436,7 @@ func (f forbiddenProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.U
 func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	var calls []visitCall
-	h := mustApp(t, visitModule{calls: &calls, visitID: 5007}, rpc.Images{}, Ports{Products: forbiddenProducts{t}})
+	h := mustApp(t, visitModule{calls: &calls, visitID: idfixture.Buyer(5007)}, rpc.Images{}, Ports{Products: forbiddenProducts{t}})
 	if _, err := h.RecordVisit(declared(ctx, "RecordVisit"), connect.NewRequest(&pb.RecordVisitRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}
@@ -443,8 +445,8 @@ func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	}
 }
 
-func openStoreCard(id int64, name, logo string) seller.StoreCard {
-	return seller.StoreCard{StoreID: id, StoreCode: 2600000000 + id, Name: &name, LogoKey: &logo, Status: seller.CardOpen}
+func openStoreCard(id uuid.UUID, name, logo string) seller.StoreCard {
+	return seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 2600000000, Name: &name, LogoKey: &logo, Status: seller.CardOpen}
 }
 
 func isInvalidArgument(err error) bool {

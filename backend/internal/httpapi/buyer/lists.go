@@ -34,20 +34,20 @@ type Ports struct {
 
 type listModule interface {
 	ListFavorites(context.Context, model.ProductListInput) (model.ProductPage, error)
-	FavoriteCount(context.Context, int64) (int64, error)
-	CheckFavorite(context.Context, int64, uuid.UUID) (bool, error)
-	BatchCheckFavorites(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error)
-	AddFavorite(context.Context, int64, uuid.UUID) error
-	RemoveFavorite(context.Context, int64, uuid.UUID) error
+	FavoriteCount(context.Context, uuid.UUID) (int64, error)
+	CheckFavorite(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	BatchCheckFavorites(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	AddFavorite(context.Context, uuid.UUID, uuid.UUID) error
+	RemoveFavorite(context.Context, uuid.UUID, uuid.UUID) error
 	ListFollows(context.Context, model.ListInput) (model.Page, error)
-	FollowCount(context.Context, int64) (int64, error)
-	CheckFollow(context.Context, int64, int64) (bool, error)
-	BatchCheckFollows(context.Context, int64, []int64) (map[int64]bool, error)
-	Follow(context.Context, int64, int64) error
-	Unfollow(context.Context, int64, int64) error
+	FollowCount(context.Context, uuid.UUID) (int64, error)
+	CheckFollow(context.Context, uuid.UUID, uuid.UUID) (bool, error)
+	BatchCheckFollows(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	Follow(context.Context, uuid.UUID, uuid.UUID) error
+	Unfollow(context.Context, uuid.UUID, uuid.UUID) error
 	ListVisits(context.Context, model.ProductListInput) (model.ProductPage, error)
-	RecordVisit(context.Context, int64, uuid.UUID) error
-	ClearVisits(context.Context, int64) error
+	RecordVisit(context.Context, uuid.UUID, uuid.UUID) error
+	ClearVisits(context.Context, uuid.UUID) error
 }
 
 func (h *App) lists() listModule { return h.m }
@@ -59,13 +59,13 @@ func encodeCursor[C any](scope string, c *C) string {
 	return rpc.TokenFor(scope, c)
 }
 
-func (h *App) storeCards(ctx context.Context, storeIDs []int64) (map[int64]*commonpb.StoreCard, error) {
+func (h *App) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
 	cards, err := h.ports.Stores.StoreCards(ctx, storeIDs)
 	if err != nil {
 		return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonStoreUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
-	out := make(map[int64]*commonpb.StoreCard, len(cards))
-	cardIDs := make([]int64, len(cards))
+	out := make(map[uuid.UUID]*commonpb.StoreCard, len(cards))
+	cardIDs := make([]uuid.UUID, len(cards))
 	rated := make([]*commonpb.StoreCard, len(cards))
 	for i, c := range cards {
 		if rated[i], err = httpseller.ToStoreCard(h.images, c); err != nil {
@@ -77,8 +77,8 @@ func (h *App) storeCards(ctx context.Context, storeIDs []int64) (map[int64]*comm
 	return out, nil
 }
 
-func ids(items []model.Item) []int64 {
-	out := make([]int64, len(items))
+func ids(items []model.Item) []uuid.UUID {
+	out := make([]uuid.UUID, len(items))
 	for i, item := range items {
 		out[i] = item.ID
 	}
@@ -93,23 +93,23 @@ func productIDs(items []model.ProductItem) []uuid.UUID {
 	return out
 }
 
-func (h *App) productCards(ctx context.Context, buyerID int64, items []model.ProductItem, includeInactive bool) (map[uuid.UUID]*pb.ProductCard, error) {
+func (h *App) productCards(ctx context.Context, buyerID uuid.UUID, items []model.ProductItem, includeInactive bool) (map[uuid.UUID]*pb.ProductCard, error) {
 	productIDs := productIDs(items)
 	products, err := h.ports.Products.Cards(ctx, productIDs, includeInactive)
 	if err != nil {
 		return nil, apperr.ForUser(apperr.KindUnavailable, text.CommonProductsUnavailable(uitext.LocaleFrom(ctx)))
 	}
-	storeSet := map[int64]bool{}
+	storeSet := map[uuid.UUID]bool{}
 	for _, p := range products {
 		if !p.Visible {
 			continue
 		}
-		if p.StoreID <= 0 {
+		if p.StoreID == uuid.Nil() {
 			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "the store data of a product is incomplete")
 		}
 		storeSet[p.StoreID] = true
 	}
-	storeIDs := make([]int64, 0, len(storeSet))
+	storeIDs := make([]uuid.UUID, 0, len(storeSet))
 	for id := range storeSet {
 		storeIDs = append(storeIDs, id)
 	}
@@ -139,7 +139,7 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 		if err := rpc.ObjectKey(p.ImageKey); err != nil {
 			return nil, err
 		}
-		card.Name, card.Image, card.StoreId, card.Store = p.Name, h.images.Image(p.ImageKey), rpc.FormatID(p.StoreID), store
+		card.Name, card.Image, card.StoreId, card.Store = p.Name, h.images.Image(p.ImageKey), p.StoreID.String(), store
 		amounts := rpc.NewAmounts(p.Currency)
 		card.MinPrice, card.MaxPrice, card.Rating = amounts.Of(p.MinPrice), amounts.Of(p.MaxPrice), p.Rating
 		if err := amounts.Err(); err != nil {
@@ -208,8 +208,8 @@ func (h *App) CheckFavorite(ctx context.Context, req *connect.Request[pb.CheckFa
 	return connect.NewResponse(&pb.CheckFavoriteResponse{Favorited: yes}), nil
 }
 
-func batchIDs(values []string, field string) ([]int64, error) {
-	ids := make([]int64, len(values))
+func batchIDs(values []string, field string) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, len(values))
 	for i, value := range values {
 		id, err := rpc.ParseID(field, value)
 		if err != nil {
@@ -312,7 +312,7 @@ func (h *App) ListFollows(ctx context.Context, req *connect.Request[pb.ListFollo
 	}
 	out := &pb.ListFollowsResponse{Follows: make([]*pb.Follow, len(page.Items)), NextPageToken: encodeCursor(s, page.Next), TotalSize: total}
 	for i, item := range page.Items {
-		out.Follows[i] = &pb.Follow{StoreId: rpc.FormatID(item.ID), Store: stores[item.ID], CreateTime: timestamppb.New(item.Time)}
+		out.Follows[i] = &pb.Follow{StoreId: item.ID.String(), Store: stores[item.ID], CreateTime: timestamppb.New(item.Time)}
 	}
 	return connect.NewResponse(out), nil
 }
@@ -364,7 +364,7 @@ func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowSto
 	if err != nil {
 		return nil, err
 	}
-	public, err := h.ports.Stores.PublicStores(ctx, []int64{id})
+	public, err := h.ports.Stores.PublicStores(ctx, []uuid.UUID{id})
 	if err != nil {
 		return nil, apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreLookupUnavailable(uitext.LocaleFrom(ctx)))
 	}

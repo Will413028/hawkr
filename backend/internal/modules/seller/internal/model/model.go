@@ -188,7 +188,8 @@ func (c Conditions) OnboardingComplete() bool { return c.KYCApproved && c.Transf
 
 type Store struct {
 	Profile
-	StoreID, StoreCode   int64
+	StoreID              uuid.UUID
+	StoreCode            int64
 	AccountID            uuid.UUID
 	Version              int64
 	Currency             string
@@ -227,10 +228,10 @@ func ClosedByValues() []ClosedBy {
 
 type StoreCursor struct {
 	CreatedAt time.Time
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
-func (c StoreCursor) Valid() bool { return c.StoreID > 0 && !c.CreatedAt.IsZero() }
+func (c StoreCursor) Valid() bool { return c.StoreID != uuid.Nil() && !c.CreatedAt.IsZero() }
 
 type StoreListInput struct {
 	Statuses []Status
@@ -272,7 +273,8 @@ type ApplyInput struct {
 }
 
 type UpdateProfileInput struct {
-	StoreID, ExpectedVersion  int64
+	StoreID                   uuid.UUID
+	ExpectedVersion           int64
 	StoreName                 *string
 	Description, ContactPhone *string
 
@@ -285,12 +287,13 @@ type UpdateProfileInput struct {
 }
 
 type StoreProfileWritten struct {
-	OccurredAt       time.Time
-	EventID          uuid.UUID
-	StoreID, Version int64
-	StoreName        string
-	ChangedFields    []string
-	Actor            *delegatedactor.Actor
+	OccurredAt    time.Time
+	EventID       uuid.UUID
+	StoreID       uuid.UUID
+	Version       int64
+	StoreName     string
+	ChangedFields []string
+	Actor         *delegatedactor.Actor
 }
 
 type StoreProfileUpdated struct{ StoreProfileWritten }
@@ -306,16 +309,17 @@ const (
 )
 
 type StoreOpened struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, StoreCode int64
-	AccountID          uuid.UUID
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	StoreID    uuid.UUID
+	StoreCode  int64
+	AccountID  uuid.UUID
 }
 
 type StoreSuspended struct {
 	OccurredAt   time.Time
 	EventID      uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	AccountID    uuid.UUID
 	SuspensionID uuid.UUID
 }
@@ -323,53 +327,58 @@ type StoreSuspended struct {
 type StoreUnsuspended struct {
 	OccurredAt   time.Time
 	EventID      uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	AccountID    uuid.UUID
 	SuspensionID uuid.UUID
 }
 
 type StoreClosing struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, StoreCode int64
-	AccountID          uuid.UUID
-	Reason             ClosedBy
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	StoreID    uuid.UUID
+	StoreCode  int64
+	AccountID  uuid.UUID
+	Reason     ClosedBy
 }
 
 type StoreClosingReasonAdded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	AccountID  uuid.UUID
 	Reason     ClosedBy
 }
 
 type StoreResumed struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, StoreCode int64
-	AccountID          uuid.UUID
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	StoreID    uuid.UUID
+	StoreCode  int64
+	AccountID  uuid.UUID
 }
 
 type StoreClosed struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, StoreCode int64
-	AccountID          uuid.UUID
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	StoreID    uuid.UUID
+	StoreCode  int64
+	AccountID  uuid.UUID
 }
 
 type StoreReopened struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, StoreCode int64
-	AccountID          uuid.UUID
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	StoreID    uuid.UUID
+	StoreCode  int64
+	AccountID  uuid.UUID
 }
 
 type StoreRetired struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, StoreCode int64
-	AccountID          uuid.UUID
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	StoreID    uuid.UUID
+	StoreCode  int64
+	AccountID  uuid.UUID
 }
 
 func Error(ctx context.Context, err error) error {
@@ -380,7 +389,7 @@ func Error(ctx context.Context, err error) error {
 }
 
 type StoreAccount struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -395,9 +404,9 @@ func NonNil(ids ...uuid.UUID) error {
 	return nil
 }
 
-func Positive(ids ...int64) error {
+func Positive(ids ...uuid.UUID) error {
 	for _, id := range ids {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID must be positive")
 		}
 	}

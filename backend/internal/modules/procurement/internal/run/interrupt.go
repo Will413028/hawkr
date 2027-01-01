@@ -68,12 +68,12 @@ type OpenInterrupt struct {
 	Processing bool
 }
 
-func (l Ledger) OpenInterruptForRun(ctx context.Context, buyerID int64, runID uuid.UUID) (OpenInterrupt, bool, error) {
+func (l Ledger) OpenInterruptForRun(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID) (OpenInterrupt, bool, error) {
 	i, err := store.New(l.DB.Conn(ctx)).GetOpenInterruptForRun(ctx, store.GetOpenInterruptForRunParams{RunID: runID, BuyerID: buyerID})
 	return foundInterrupt(openInterruptFrom(i.ID, i.RunID, i.RequestID, i.InterruptKind, i.Status, i.Payload, i.FactsAsOf, i.CreatedAt, i.ClosedAt, i.Processing), err)
 }
 
-func (l Ledger) OpenInterruptForRequest(ctx context.Context, buyerID int64, requestID uuid.UUID) (OpenInterrupt, bool, error) {
+func (l Ledger) OpenInterruptForRequest(ctx context.Context, buyerID uuid.UUID, requestID uuid.UUID) (OpenInterrupt, bool, error) {
 	i, err := store.New(l.DB.Conn(ctx)).GetOpenInterruptForRequest(ctx, store.GetOpenInterruptForRequestParams{RequestID: requestID, BuyerID: buyerID})
 	return foundInterrupt(openInterruptFrom(i.ID, i.RunID, i.RequestID, i.InterruptKind, i.Status, i.Payload, i.FactsAsOf, i.CreatedAt, i.ClosedAt, i.Processing), err)
 }

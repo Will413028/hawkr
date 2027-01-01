@@ -288,7 +288,7 @@ func DeniedLabel(d DelegationDenial) uitext.Message {
 type StoreState struct {
 	Found bool
 
-	StoreID         int64
+	StoreID         uuid.UUID
 	SellerAccountID uuid.UUID
 	Name            string
 

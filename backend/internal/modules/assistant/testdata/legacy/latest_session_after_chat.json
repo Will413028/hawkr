@@ -5,7 +5,7 @@
     "rpc": "BuyerLatestSession",
     "endpoint_key": "",
     "message": "",
-    "buyer_id": 4242,
+    "buyer_id": "00000000-0000-7000-800b-000000001092",
     "note": "pre-step: one BuyerChat turn 'ORD-1001 的詳細資訊？' with coordinator-\u003especialist-\u003etool"
   },
   "fake_tool_backend": {

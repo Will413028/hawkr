@@ -42,14 +42,14 @@ func (f *fakeModule) ListSellerResponses(_ context.Context, in procurement.ListS
 	return f.quote.page, f.quote.err
 }
 
-func (f *fakeModule) PutShortlistEntry(_ context.Context, _ int64, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
+func (f *fakeModule) PutShortlistEntry(_ context.Context, _ uuid.UUID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
 	f.quote.puts = append(f.quote.puts, version)
 	e := f.quote.entry
 	e.Version = version
 	return e, f.quote.err
 }
 
-func (f *fakeModule) DeleteShortlistEntry(_ context.Context, _ int64, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
+func (f *fakeModule) DeleteShortlistEntry(_ context.Context, _ uuid.UUID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
 	f.quote.deletes = append(f.quote.deletes, version)
 	e := f.quote.entry
 	e.Version, e.Present = version, false
@@ -195,7 +195,7 @@ func TestListSellerResponsesMapsTheRowsAndStoreCards(t *testing.T) {
 	}
 	first, second := got[0], got[1]
 	if first.GetSellerResponseVersion() != "2" || first.GetStatus() != pb.SellerResponseStatus_SELLER_RESPONSE_STATUS_ACTIVE || !first.GetOutsideBuyerRequestedRange() || !first.GetShortlisted() ||
-		first.GetAcceptability() != pb.QuoteAcceptability_QUOTE_ACCEPTABILITY_ACCEPTABLE || first.GetPayloadHash() != "p" || first.GetStore().GetName() != "店7" {
+		first.GetAcceptability() != pb.QuoteAcceptability_QUOTE_ACCEPTABILITY_ACCEPTABLE || first.GetPayloadHash() != "p" || first.GetStore().GetName() != "店"+idfixture.Store(7).String() {
 		t.Fatalf("第一筆 = %+v", first)
 	}
 	q := first.GetQuote()
@@ -313,7 +313,7 @@ func TestPreviewQuoteCheckoutMapsTheQuoteAndThePublishableKey(t *testing.T) {
 	if in.BuyerID != buyerID || in.RequestID.String() != goodID || in.ResponseID.String() != goodID || in.ExpectedVersion != 2 {
 		t.Fatalf("模組收到 %+v", in)
 	}
-	if r.GetStore().GetName() != "店7" || r.GetItem() != "帆布袋" || r.GetSpec() != "米白" || r.GetQuantity() != 50 || r.GetUnit() != commonpb.Unit_UNIT_PIECE ||
+	if r.GetStore().GetName() != "店"+idfixture.Store(7).String() || r.GetItem() != "帆布袋" || r.GetSpec() != "米白" || r.GetQuantity() != 50 || r.GetUnit() != commonpb.Unit_UNIT_PIECE ||
 		r.GetGoodsAmount().GetUnits() != 9000 || r.GetTotalAmount().GetUnits() != 9100 || r.GetAcceptability() != pb.QuoteAcceptability_QUOTE_ACCEPTABILITY_EXPIRED ||
 		r.GetPaymentPublishableKey() != "pk_test_quote" || r.GetSellerFacingPayloadHash() != "h" || r.GetSellerResponseVersion() != "2" || r.GetDeliveryArea().GetLocality() != "63000020" {
 		t.Fatalf("回應 = %v", r)

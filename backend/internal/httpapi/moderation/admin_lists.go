@@ -234,7 +234,7 @@ func (h *Admin) ListEnforcedBuyers(ctx context.Context, req *connect.Request[adm
 	byID := make(map[uuid.UUID]*adminpb.EnforcedBuyer, len(page.Items))
 	out := &adminpb.ListEnforcedBuyersResponse{Buyers: make([]*adminpb.EnforcedBuyer, len(page.Items)), TotalSize: int32(min(page.Total, math.MaxInt32))} //nolint:gosec
 	for i, b := range page.Items {
-		entry := &adminpb.EnforcedBuyer{BuyerId: rpc.FormatID(b.BuyerID), Measures: make([]*adminpb.EnforcedMeasure, len(b.Measures))}
+		entry := &adminpb.EnforcedBuyer{BuyerId: b.BuyerID.String(), Measures: make([]*adminpb.EnforcedMeasure, len(b.Measures))}
 		for j, m := range b.Measures {
 			entry.Measures[j] = &adminpb.EnforcedMeasure{MeasureId: m.ID.String(), Kind: rpc.EnumToProto[adminpb.MeasureKind](m.Kind), StartTime: timestamppb.New(m.StartsAt)}
 			if m.EndsAt != nil {

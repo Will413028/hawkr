@@ -33,8 +33,8 @@ func homeHTTPFixture(t *testing.T) (*httpapitest.CatalogWorld, *discoverymod.Mod
 	d := discoveryHTTPTestDB.NewDB(t, httpapitest.Migrations()...)
 	w := httpapitest.NewCatalogWorld(t, d)
 	cards := &fakeCards{}
-	followers := fakeFollowers{counts: map[int64]int64{}}
-	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
+	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
 	log := slog.New(slog.DiscardHandler)
 	stats, err := httpseller.NewStatsSource(followers, ratings, log)
 	if err != nil {
@@ -74,8 +74,8 @@ func TestListHomeBlocksCollectionProductsMatchCatalogCollectionFirstPage(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	followers := fakeFollowers{counts: map[int64]int64{}}
-	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
+	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
 	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -133,8 +133,8 @@ func TestListHomeBlocksPreservePositionAndOmitMissingOrEmptyCollections(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	followers := fakeFollowers{counts: map[int64]int64{}}
-	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
+	followers := fakeFollowers{counts: map[uuid.UUID]int64{}}
+	ratings := &fakeRatings{stats: map[uuid.UUID]httpseller.RatingStats{}}
 	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

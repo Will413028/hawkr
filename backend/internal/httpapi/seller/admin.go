@@ -25,26 +25,26 @@ import (
 )
 
 type AdminModule interface {
-	Store(ctx context.Context, storeID int64) (model.Store, error)
-	StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (model.Store, error)
+	StoresByIDs(ctx context.Context, storeIDs []uuid.UUID) ([]model.Store, error)
 	AdminStores(context.Context, model.StoreListInput) (model.StorePage, error)
 	AdminStoreStats(context.Context) (model.StoreStats, error)
-	StoreKYC(ctx context.Context, storeID int64) (model.KYCApplication, bool, error)
+	StoreKYC(ctx context.Context, storeID uuid.UUID) (model.KYCApplication, bool, error)
 	AdminKYCApplications(context.Context, model.KYCListInput) (model.KYCPage, error)
 	AdminKYCApplication(ctx context.Context, applicationID uuid.UUID) (model.KYCAdminApplication, error)
 	ListKYCDocumentAccesses(context.Context, model.KYCAuditListInput) (model.KYCDocumentAccessPage, error)
 	ApproveKYC(context.Context, model.ApproveKYCInput) (model.KYCAdminApplication, error)
 	RejectKYC(context.Context, model.RejectKYCInput) (model.KYCAdminApplication, error)
 	RequeryKYCRegistration(context.Context, model.RequeryKYCRegistrationInput) (model.RegistrationCheck, error)
-	AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID int64, grounds reveal.ContactGrounds) (model.Store, error)
+	AdminRevealContact(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, grounds reveal.ContactGrounds) (model.Store, error)
 }
 
 type ShippingFees interface {
-	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
+	ShippingFeeConfigured(ctx context.Context, storeID uuid.UUID) (bool, error)
 }
 
 type AdminSanctions interface {
-	StoreWithActiveMeasures(ctx context.Context, storeID int64) (moderation.StoreMeasures, error)
+	StoreWithActiveMeasures(ctx context.Context, storeID uuid.UUID) (moderation.StoreMeasures, error)
 }
 
 type Admin struct {
@@ -72,7 +72,7 @@ func (h *Admin) toStore(s model.Store) (*adminpb.Store, error) { return toAdminS
 
 func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 	out := &adminpb.Store{
-		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), AccountId: s.AccountID.String(),
+		Id: s.StoreID.String(), StoreCode: strconv.FormatInt(s.StoreCode, 10), AccountId: s.AccountID.String(),
 		StoreName: s.StoreName, Description: deref(s.Description), ContactPhone: redact.Phone(deref(s.ContactPhone)),
 		ContactName: redact.Name(deref(s.ContactName)), ContactMobile: redact.Phone(deref(s.ContactMobile)),
 		SupportEmail: deref(s.SupportEmail),
@@ -123,7 +123,7 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 	msg := req.Msg
 	in := model.StoreListInput{Query: msg.GetQuery(), PageSize: msg.GetPageSize(), KYCAwaitingReview: msg.GetKycAwaitingReview()}
 	if msg.GetAccountId() != "" {
-		accountID, err := rpc.ParseAccountID("account_id", msg.GetAccountId())
+		accountID, err := rpc.ParseID("account_id", msg.GetAccountId())
 		if err != nil {
 			return nil, err
 		}
@@ -189,7 +189,7 @@ func (h *Admin) BatchGetStores(ctx context.Context, req *connect.Request[adminpb
 	if len(raw) > maxBatchStores {
 		return nil, rpc.DeveloperFieldError("ids", "ids accepts at most "+strconv.Itoa(maxBatchStores))
 	}
-	ids := make([]int64, len(raw))
+	ids := make([]uuid.UUID, len(raw))
 	for i, s := range raw {
 		id, err := rpc.ParseID("ids", s)
 		if err != nil {

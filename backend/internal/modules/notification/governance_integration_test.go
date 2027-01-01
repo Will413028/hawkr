@@ -35,32 +35,31 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type fakeReporters struct {
 	items  []moderation.Reporter
-	afters []int64
+	afters []uuid.UUID
 	sides  []moderation.ReporterSide
 }
 
-func (f *fakeReporters) CaseReporters(_ context.Context, _ uuid.UUID, side moderation.ReporterSide, after int64, size int32) (moderation.ReporterPage, error) {
+func (f *fakeReporters) CaseReporters(_ context.Context, _ uuid.UUID, side moderation.ReporterSide, after uuid.UUID, size int32) (moderation.ReporterPage, error) {
 	f.afters = append(f.afters, after)
 	f.sides = append(f.sides, side)
-	var ids []int64
-	byID := map[int64]moderation.Reporter{}
+	var ids []uuid.UUID
+	byID := map[uuid.UUID]moderation.Reporter{}
 	for _, r := range f.items {
 		id := r.BuyerID
 		if side == moderation.ReporterSideStore {
 			id = r.StoreID
 		}
-		if id > after {
+		if id.Compare(after) > 0 {
 			ids = append(ids, id)
 			byID[id] = r
 		}
 	}
-	slices.Sort(ids)
+	slices.SortFunc(ids, uuid.UUID.Compare)
 	var page moderation.ReporterPage
 	for i, id := range ids {
 		if i == int(size) {
@@ -168,7 +167,7 @@ func (f *fixture) channels(t *testing.T, account uuid.UUID) []string {
 	return out
 }
 
-func (f *fixture) storeOwner(t *testing.T) (account uuid.UUID, storeID int64) {
+func (f *fixture) storeOwner(t *testing.T) (account uuid.UUID, storeID uuid.UUID) {
 	t.Helper()
 	account, _ = f.newBuyer(t)
 	return account, f.openStore(t, account)
@@ -235,7 +234,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		}
 	}
 	var audience string
-	var rowStore *int64
+	var rowStore *uuid.UUID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT audience, store_id FROM notification.inbox_items WHERE account_id = $1 LIMIT 1`, owner).Scan(&audience, &rowStore); err != nil || audience != "STORE" || rowStore == nil || *rowStore != storeID {
 		t.Fatalf("收件匣列的受眾與店 = %s %v（%v）", audience, rowStore, err)
 	}
@@ -480,20 +479,20 @@ func TestInsufficientReportersAreToldAtOnceAndAgainAfterASupplement(t *testing.T
 	buyerAccount, buyerID := f.newBuyer(t)
 	storeAccount, storeID := f.storeOwner(t)
 	report, storeReport := uuid.NewV7(), uuid.NewV7()
-	marked := func(id uuid.UUID, seq int32, buyer, store int64) moderation.ReportMarkedInsufficient {
+	marked := func(id uuid.UUID, seq int32, buyer, store uuid.UUID) moderation.ReportMarkedInsufficient {
 		return moderation.ReportMarkedInsufficient{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: id, SubmissionSeq: seq, ReporterBuyerID: buyer, ReporterStoreID: store}
 	}
 
-	emit(t, f, marked(report, 0, buyerID, idfixture.Store(0)))
-	emit(t, f, marked(report, 0, buyerID, idfixture.Store(0)))
+	emit(t, f, marked(report, 0, buyerID, uuid.Nil()))
+	emit(t, f, marked(report, 0, buyerID, uuid.Nil()))
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient"}) {
 		t.Fatalf("同一次送出只通知一次：%v", got)
 	}
-	emit(t, f, marked(report, 1, buyerID, idfixture.Store(0)))
+	emit(t, f, marked(report, 1, buyerID, uuid.Nil()))
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient", "report_insufficient"}) {
 		t.Fatalf("補充後再次標記要再通知：%v", got)
 	}
-	emit(t, f, marked(storeReport, 0, idfixture.Buyer(0), storeID))
+	emit(t, f, marked(storeReport, 0, uuid.Nil(), storeID))
 	if got := f.inboxTypes(t, storeAccount); !slices.Equal(got, []string{"store_report_insufficient"}) {
 		t.Fatalf("店家檢舉人 %v", got)
 	}
@@ -505,7 +504,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	f := setupGovernance(t, reporters)
 	type account struct {
 		account uuid.UUID
-		id      int64
+		id      uuid.UUID
 	}
 	var buyers, stores []account
 	for range 3 {
@@ -569,7 +568,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	}
 	fromStart := 0
 	for _, a := range reporters.afters {
-		if a == 0 {
+		if a == uuid.Nil() {
 			fromStart++
 		}
 	}

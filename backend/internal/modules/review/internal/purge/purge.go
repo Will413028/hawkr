@@ -29,7 +29,7 @@ const sweepBatch = 100
 const SweepInterval = 15 * time.Minute
 
 type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type Deps struct {
@@ -46,7 +46,7 @@ type Deps struct {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 }
 
 type Service struct {
@@ -61,7 +61,7 @@ func New(d Deps) *Service {
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 type PurgeAuthorArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeAuthorArgs) Kind() string { return "review.purge_author" }
@@ -70,36 +70,36 @@ func (PurgeAuthorArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueuePurge(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
-		return fmt.Errorf("review：可清除的買家 %d 不合法", buyerID)
+func (s *Service) EnqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
+		return fmt.Errorf("review：可清除的買家 %s 不合法", buyerID)
 	}
 	return s.enqueuePurge(ctx, buyerID)
 }
 
-func (s *Service) enqueuePurge(ctx context.Context, buyerID int64) error {
+func (s *Service) enqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
 	opts := PurgeAuthorArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, PurgeAuthorArgs{BuyerID: buyerID}, &opts)
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
 		return s.q(ctx).ListErasableBuyersWithReviews(ctx, store.ListErasableBuyersWithReviewsParams{AfterID: after, MaxRows: sweepBatch})
 	}, s.enqueuePurge)
 }
 
 type authoredReview struct {
-	buyerID int64
+	buyerID uuid.UUID
 	row     store.LockBuyerReviewBatchRow
 }
 
 var purgeHolds = retention.Policy[authoredReview]{
 	Job:    "review.purge_author",
-	Buyers: func(r authoredReview) []int64 { return retention.Self(r.buyerID) },
-	Stores: func(r authoredReview) []int64 { return retention.Self(r.row.StoreID) },
+	Buyers: func(r authoredReview) []uuid.UUID { return retention.Self(r.buyerID) },
+	Stores: func(r authoredReview) []uuid.UUID { return retention.Self(r.row.StoreID) },
 }
 
-func (s *Service) Purge(ctx context.Context, buyerID int64) error {
+func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
 	_, err := retention.Drain(ctx, s.d.DB, s.gate, purgeHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]authoredReview, error) {
 			locked, err := s.q(ctx).LockBuyerReviewBatch(ctx, store.LockBuyerReviewBatchParams{BuyerID: buyerID, AfterID: after, MaxRows: batchSize})
@@ -125,7 +125,7 @@ func (s *Service) purgeReviews(ctx context.Context, batch []authoredReview) erro
 	}
 	q := s.q(ctx)
 	ids := make([]uuid.UUID, len(batch))
-	stores, products := make([]int64, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
+	stores, products := make([]uuid.UUID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
 	for i, r := range batch {
 		ids[i] = r.row.ID
 		stores, products = append(stores, r.row.StoreID), append(products, r.row.ProductID)
@@ -159,8 +159,8 @@ func distinctProductIDs(productIDs []uuid.UUID) []uuid.UUID {
 	return slices.Compact(out)
 }
 
-func (s *Service) bust(ctx context.Context, storeIDs []int64, productIDs []uuid.UUID) error {
-	slices.Sort(storeIDs)
+func (s *Service) bust(ctx context.Context, storeIDs []uuid.UUID, productIDs []uuid.UUID) error {
+	slices.SortFunc(storeIDs, uuid.UUID.Compare)
 	slices.SortFunc(productIDs, uuid.UUID.Compare)
 	var tags []string
 	for _, id := range slices.Compact(productIDs) {

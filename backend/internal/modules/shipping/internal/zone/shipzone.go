@@ -41,7 +41,7 @@ type Zone struct {
 
 type Profile struct {
 	ID           uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	Name         string
 	IsDefault    bool
 	HandlingDays int32

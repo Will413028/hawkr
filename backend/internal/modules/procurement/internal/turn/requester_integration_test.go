@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type departingExtractor struct{ leave func() error }
@@ -27,7 +28,7 @@ func TestATurnOfABuyerWhoLeavesDuringTheModelCallWritesNothing(t *testing.T) {
 	f := newFixture(t)
 	id := f.submit("我要三件外套", uitext.ZhTW)
 	leave := func() error {
-		_, err := f.d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) OVERRIDING SYSTEM VALUE VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int + 1000), 12, '0'))::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer)
+		_, err := f.d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) VALUES ($1::uuid, $2::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer, idfixture.Account(idfixture.Number(buyer)+1000))
 		return err
 	}
 	if err := f.runWith(ctx, id, f.executor(departingExtractor{leave: leave})); err != nil {
@@ -43,7 +44,7 @@ func TestATurnOfABuyerWhoLeavesDuringTheModelCallWritesNothing(t *testing.T) {
 
 type refusingBuyers struct{ err error }
 
-func (b refusingBuyers) RequireNotClosed(context.Context, int64) error { return b.err }
+func (b refusingBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return b.err }
 
 func TestSubmitRefusesADepartedBuyerBeforeWritingAnything(t *testing.T) {
 	f := newFixture(t)

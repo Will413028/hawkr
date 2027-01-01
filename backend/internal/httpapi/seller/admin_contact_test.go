@@ -31,7 +31,7 @@ type contactModule struct {
 	err      error
 }
 
-func (m *contactModule) AdminRevealContact(_ context.Context, actor adminaudit.Actor, _ int64, grounds reveal.ContactGrounds) (model.Store, error) {
+func (m *contactModule) AdminRevealContact(_ context.Context, actor adminaudit.Actor, _ uuid.UUID, grounds reveal.ContactGrounds) (model.Store, error) {
 	m.actors, m.revealed = append(m.actors, actor), append(m.revealed, grounds)
 	if m.err != nil {
 		return storeWithContact(), m.err
@@ -70,7 +70,7 @@ func TestAdminStoreReadsMaskTheContact(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	batch, err := h.BatchGetStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{"1"}}))
+	batch, err := h.BatchGetStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.BatchGetStoresRequest{Ids: []string{idfixture.Store(1).String()}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestAdminStoreWithoutContactStaysEmpty(t *testing.T) {
 }
 
 func revealStoreRequest(reason commonpb.ContactRevealReason) *connect.Request[adminpb.RevealStoreContactRequest] {
-	return connect.NewRequest(&adminpb.RevealStoreContactRequest{Id: "1", Reason: reason, CaseReference: "HK-2026-1"})
+	return connect.NewRequest(&adminpb.RevealStoreContactRequest{Id: idfixture.Store(1).String(), Reason: reason, CaseReference: "HK-2026-1"})
 }
 
 func TestRevealStoreContactNamesTheAdminAndWithholdsOnFailure(t *testing.T) {

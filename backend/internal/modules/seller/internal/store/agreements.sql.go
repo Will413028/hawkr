@@ -21,7 +21,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7,
 
 type InsertAgreementAcceptanceParams struct {
 	AcceptanceID       uuid.UUID
-	StoreID            int64
+	StoreID            uuid.UUID
 	Kind               string
 	Version            string
 	AccountID          uuid.UUID
@@ -52,12 +52,12 @@ SET client_ip = NULL,
     user_agent = NULL,
     pii_purged_at = $1
 FROM seller.stores s
-WHERE a.store_id = ANY($2::bigint[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL
+WHERE a.store_id = ANY($2::uuid[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL
 `
 
 type PurgeAgreementSourcesParams struct {
 	Now      *time.Time
-	StoreIds []int64
+	StoreIds []uuid.UUID
 }
 
 func (q *Queries) PurgeAgreementSources(ctx context.Context, arg PurgeAgreementSourcesParams) (int64, error) {

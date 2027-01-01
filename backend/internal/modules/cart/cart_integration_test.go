@@ -38,12 +38,12 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 var accountA = idfixture.Account(9001)
 
-const (
-	buyerA   int64 = 101
-	buyerB   int64 = 102
-	storeX   int64 = 11
-	storeY   int64 = 12
-	storeOwn int64 = 13
+var (
+	buyerA   = idfixture.Buyer(101)
+	buyerB   = idfixture.Buyer(102)
+	storeX   = idfixture.Store(11)
+	storeY   = idfixture.Store(12)
+	storeOwn = idfixture.Store(13)
 )
 
 var ownerA = cart.Owner{BuyerID: buyerA, AccountID: accountA}
@@ -71,22 +71,22 @@ func (c *fakeCatalog) SkuCartInfo(_ context.Context, ids []uuid.UUID) (map[uuid.
 
 type fakeBuyers struct {
 	mu       sync.Mutex
-	defaults map[int64]buyer.Address
-	accounts map[int64]uuid.UUID
-	closed   map[int64]bool
+	defaults map[uuid.UUID]buyer.Address
+	accounts map[uuid.UUID]uuid.UUID
+	closed   map[uuid.UUID]bool
 	after    func()
 }
 
-func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (uuid.UUID, error) {
+func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if account, ok := b.accounts[buyerID]; ok {
 		return account, nil
 	}
-	return idfixture.Account(buyerID + 5000), nil
+	return idfixture.Account(idfixture.Number(idfixture.Offset(buyerID, int64(5000)))), nil
 }
 
-func (b *fakeBuyers) RequireNotClosed(_ context.Context, buyerID int64) error {
+func (b *fakeBuyers) RequireNotClosed(_ context.Context, buyerID uuid.UUID) error {
 	b.mu.Lock()
 	closed, hook := b.closed[buyerID], b.after
 	b.after = nil
@@ -112,14 +112,14 @@ func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.Inser
 	return nil
 }
 
-func (b *fakeBuyers) DefaultAddress(_ context.Context, buyerID int64) (buyer.Address, bool, error) {
+func (b *fakeBuyers) DefaultAddress(_ context.Context, buyerID uuid.UUID) (buyer.Address, bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	a, ok := b.defaults[buyerID]
 	return a, ok, nil
 }
 
-func (b *fakeBuyers) setDefault(buyerID int64, a *buyer.Address) {
+func (b *fakeBuyers) setDefault(buyerID uuid.UUID, a *buyer.Address) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if a == nil {
@@ -140,16 +140,16 @@ type fakeOption struct {
 }
 
 type fakeStores struct {
-	own    map[uuid.UUID][]int64
-	fees   map[int64][]fakeOption
-	served map[int64]string
+	own    map[uuid.UUID][]uuid.UUID
+	fees   map[uuid.UUID][]fakeOption
+	served map[uuid.UUID]string
 }
 
-func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID uuid.UUID) ([]int64, error) {
+func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	return s.own[accountID], nil
 }
 
-func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error) {
+func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID uuid.UUID, lines []shipping.ShippingQuoteLine, dest postaladdr.Address) (shipping.ShippingQuote, error) {
 	options, ok := s.fees[storeID]
 	if !ok {
 		return shipping.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
@@ -198,10 +198,10 @@ func setup(t *testing.T) *fixture {
 		db:      d,
 		catalog: &fakeCatalog{skus: map[uuid.UUID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
-			own:  map[uuid.UUID][]int64{accountA: {storeOwn}},
-			fees: map[int64][]fakeOption{storeX: {{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
+			own:  map[uuid.UUID][]uuid.UUID{accountA: {storeOwn}},
+			fees: map[uuid.UUID][]fakeOption{storeX: {{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
 		},
-		buyers: &fakeBuyers{defaults: map[int64]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[int64]uuid.UUID{}, closed: map[int64]bool{}},
+		buyers: &fakeBuyers{defaults: map[uuid.UUID]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[uuid.UUID]uuid.UUID{}, closed: map[uuid.UUID]bool{}},
 		jobs:   &recorder{},
 		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}
@@ -221,7 +221,7 @@ func (f *fixture) now() time.Time {
 	return f.clock
 }
 
-func (f *fixture) sku(storeID int64, price int64, stock int32) uuid.UUID {
+func (f *fixture) sku(storeID uuid.UUID, price int64, stock int32) uuid.UUID {
 	id := uuid.New()
 	f.catalog.mu.Lock()
 	defer f.catalog.mu.Unlock()
@@ -244,7 +244,7 @@ func (f *fixture) add(owner cart.Owner, id uuid.UUID, qty int32) {
 	}
 }
 
-func (f *fixture) hasCart(buyerID int64) bool {
+func (f *fixture) hasCart(buyerID uuid.UUID) bool {
 	f.t.Helper()
 	var ok bool
 	if err := f.db.Pool().QueryRow(context.Background(), "SELECT EXISTS (SELECT 1 FROM cart.carts WHERE buyer_id = $1)", buyerID).Scan(&ok); err != nil {
@@ -253,7 +253,7 @@ func (f *fixture) hasCart(buyerID int64) bool {
 	return ok
 }
 
-func (f *fixture) lines(buyerID int64) map[uuid.UUID]int32 {
+func (f *fixture) lines(buyerID uuid.UUID) map[uuid.UUID]int32 {
 	f.t.Helper()
 	rows, err := f.db.Pool().Query(context.Background(), "SELECT sku_id, quantity FROM cart.cart_lines WHERE buyer_id = $1", buyerID)
 	if err != nil {
@@ -452,7 +452,7 @@ func TestAddingASkuOfANonPublicProductLooksMissing(t *testing.T) {
 	ctx := context.Background()
 	_, missing := f.m.AddItem(ctx, ownerA, uuid.New(), 1)
 	wantErr(t, missing, apperr.KindNotFound, apperr.Reason{})
-	for name, storeID := range map[string]int64{"別人的店": storeX, "自己的店": storeOwn} {
+	for name, storeID := range map[string]uuid.UUID{"別人的店": storeX, "自己的店": storeOwn} {
 		unlisted := f.sku(storeID, 10, 50)
 		f.setSku(unlisted, func(s *catalog.SkuSnapshot) { s.Active, s.Public = false, false })
 		_, err := f.m.AddItem(ctx, ownerA, unlisted, 1)
@@ -568,7 +568,7 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 
 func TestCartPreviewQuotesTheDefaultAddress(t *testing.T) {
 	f := setup(t)
-	f.stores.served = map[int64]string{storeX: "63000010"}
+	f.stores.served = map[uuid.UUID]string{storeX: "63000010"}
 	sku := f.sku(storeX, 200, 50)
 	if _, err := f.m.AddItem(context.Background(), ownerA, sku, 2); err != nil {
 		t.Fatal(err)
@@ -970,7 +970,7 @@ func (f *fixture) twoOptions() {
 	}
 }
 
-func (f *fixture) previewOf(buyerID int64, selected []uuid.UUID) cart.ShippingFeePreview {
+func (f *fixture) previewOf(buyerID uuid.UUID, selected []uuid.UUID) cart.ShippingFeePreview {
 	f.t.Helper()
 	c, err := f.m.Cart(context.Background(), buyerID, selected)
 	if err != nil {
@@ -1066,9 +1066,9 @@ func TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart(t *testi
 	}
 	_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handleOf(99), selected)
 	wantErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
-	_, err = f.m.SetShippingSelection(ctx, buyerA, storeX+1000, handleOf(4), selected)
+	_, err = f.m.SetShippingSelection(ctx, buyerA, idfixture.Store(idfixture.Number(idfixture.Offset(storeX, int64(1000)))), handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
-	_, err = f.m.SetShippingSelection(ctx, buyerA+1, storeX, handleOf(4), selected)
+	_, err = f.m.SetShippingSelection(ctx, idfixture.Buyer(idfixture.Number(idfixture.Offset(buyerA, int64(1)))), storeX, handleOf(4), selected)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 	var rows int
 	if err := f.db.Pool().QueryRow(ctx, "SELECT count(*) FROM cart.cart_shipping_selections").Scan(&rows); err != nil || rows != 0 {
@@ -1081,7 +1081,7 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	f.twoOptions()
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
-	other := cart.Owner{BuyerID: buyerA + 1, AccountID: idfixture.Offset(accountA, 1)}
+	other := cart.Owner{BuyerID: idfixture.Buyer(idfixture.Number(idfixture.Offset(buyerA, int64(1)))), AccountID: idfixture.Offset(accountA, 1)}
 	f.add(other, sku, 1)
 	selected := []uuid.UUID{sku}
 	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected); err != nil {
@@ -1100,8 +1100,8 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	}
 }
 
-func noStoreAccount(_ context.Context, storeID int64) (uuid.UUID, error) {
-	return uuid.Nil(), fmt.Errorf("cart 不查店家帳號，卻查了 %d", storeID)
+func noStoreAccount(_ context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+	return uuid.Nil(), fmt.Errorf("cart 不查店家帳號，卻查了 %s", storeID)
 }
 
 func handleOf(n int) string { return uuid.UUID{0: 0xab, 6: 0x70, 8: 0x80, 15: byte(n)}.String() }

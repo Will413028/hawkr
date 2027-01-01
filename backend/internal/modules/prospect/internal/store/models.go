@@ -19,7 +19,7 @@ type ProspectProspect struct {
 	OutreachStatus   string
 	Live             *bool
 	TaxID            *string
-	ConvertedStoreID *int64
+	ConvertedStoreID *uuid.UUID
 	ConvertedAt      *time.Time
 	MergedInto       *uuid.UUID
 	Category         *string

@@ -28,8 +28,8 @@ func ProductTag(productID uuid.UUID) string {
 	return "product:" + productID.String()
 }
 
-func StoreTags(storeID, storeCode int64) []string {
-	return []string{"seller:" + strconv.FormatInt(storeID, 10), "seller:" + strconv.FormatInt(storeCode, 10)}
+func StoreTags(storeID uuid.UUID, storeCode int64) []string {
+	return []string{"seller:" + storeID.String(), "seller:" + strconv.FormatInt(storeCode, 10)}
 }
 
 type Args struct {

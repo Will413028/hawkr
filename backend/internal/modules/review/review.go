@@ -192,7 +192,7 @@ func (m *Module) Submit(ctx context.Context, in SubmitInput) (Review, error) {
 	return m.write.Submit(ctx, in)
 }
 
-func (m *Module) ItemStates(ctx context.Context, buyerID int64, items []StateCandidate) (map[uuid.UUID]ItemState, error) {
+func (m *Module) ItemStates(ctx context.Context, buyerID uuid.UUID, items []StateCandidate) (map[uuid.UUID]ItemState, error) {
 	return m.write.ItemStates(ctx, buyerID, items)
 }
 
@@ -204,27 +204,27 @@ func (m *Module) ContentPreviews(ctx context.Context, reviewIDs []uuid.UUID) ([]
 	return m.read.ContentPreviews(ctx, reviewIDs)
 }
 
-func (m *Module) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f Filter, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID uuid.UUID, f Filter, after *Cursor, size int32) (Page, error) {
 	return m.read.ListProductReviews(ctx, productID, viewerBuyerID, f, after, size)
 }
 
-func (m *Module) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID int64, f Filter, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID uuid.UUID, f Filter, after *Cursor, size int32) (Page, error) {
 	return m.read.ListStoreReviews(ctx, storeID, viewerBuyerID, f, after, size)
 }
 
-func (m *Module) ListOwnStoreReviews(ctx context.Context, storeID int64, f Filter, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListOwnStoreReviews(ctx context.Context, storeID uuid.UUID, f Filter, after *Cursor, size int32) (Page, error) {
 	return m.read.ListOwnStoreReviews(ctx, storeID, f, after, size)
 }
 
-func (m *Module) ListMyReviews(ctx context.Context, buyerID int64, orderItemID *uuid.UUID, after *Cursor, size int32) (Page, error) {
+func (m *Module) ListMyReviews(ctx context.Context, buyerID uuid.UUID, orderItemID *uuid.UUID, after *Cursor, size int32) (Page, error) {
 	return m.read.ListMyReviews(ctx, buyerID, orderItemID, after, size)
 }
 
-func (m *Module) GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (Review, error) {
+func (m *Module) GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (Review, error) {
 	return m.read.GetReview(ctx, id, viewerBuyerID)
 }
 
-func (m *Module) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (ReportedReview, error) {
+func (m *Module) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (ReportedReview, error) {
 	return m.read.ReviewForReport(ctx, id, viewerBuyerID)
 }
 
@@ -232,11 +232,11 @@ func (m *Module) ProductStats(ctx context.Context, productID uuid.UUID) (Product
 	return m.read.ProductStats(ctx, productID)
 }
 
-func (m *Module) StoreStats(ctx context.Context, storeID int64) (StoreStats, error) {
+func (m *Module) StoreStats(ctx context.Context, storeID uuid.UUID) (StoreStats, error) {
 	return m.read.StoreStats(ctx, storeID)
 }
 
-func (m *Module) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]StoreRating, error) {
+func (m *Module) StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]StoreRating, error) {
 	return m.read.StoreRatingStats(ctx, storeIDs)
 }
 
@@ -256,11 +256,11 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 	return m.purge.EnqueuePurge(ctx, e.BuyerID)
 }
 
-func (m *Module) HideAuthor(ctx context.Context, buyerID int64) error {
+func (m *Module) HideAuthor(ctx context.Context, buyerID uuid.UUID) error {
 	return m.purge.Hide(ctx, buyerID)
 }
 
-func (m *Module) PurgeAuthor(ctx context.Context, buyerID int64) error {
+func (m *Module) PurgeAuthor(ctx context.Context, buyerID uuid.UUID) error {
 	return m.purge.Purge(ctx, buyerID)
 }
 

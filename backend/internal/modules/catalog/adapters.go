@@ -9,7 +9,7 @@ import (
 
 type sellerPort struct{ module *seller.Module }
 
-func (p sellerPort) accountID(ctx context.Context, storeID int64) (uuid.UUID, error) {
+func (p sellerPort) accountID(ctx context.Context, storeID uuid.UUID) (uuid.UUID, error) {
 	store, err := p.module.Store(ctx, storeID)
 	if err != nil {
 		return uuid.Nil(), err

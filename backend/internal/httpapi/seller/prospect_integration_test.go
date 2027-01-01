@@ -10,6 +10,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -329,7 +331,7 @@ func TestProspectArchiveRestoreMergeConvertThroughTheWire(t *testing.T) {
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "etag" {
 		t.Fatalf("field=%q", field)
 	}
-	_, err = f.prospects.ConvertProspect(ctx, connect.NewRequest(&adminsellerpb.ConvertProspectRequest{Id: merged.GetId(), StoreId: "999999", Etag: merged.GetEtag()}))
+	_, err = f.prospects.ConvertProspect(ctx, connect.NewRequest(&adminsellerpb.ConvertProspectRequest{Id: merged.GetId(), StoreId: idfixture.Store(999999).String(), Etag: merged.GetEtag()}))
 	wantCode(t, err, connect.CodeNotFound, "")
 	converted, err := convert(merged.GetId(), merged.GetEtag())
 	if err != nil {
@@ -454,7 +456,7 @@ func TestProspectRequiredFieldsAreEnforced(t *testing.T) {
 			return &adminsellerpb.MergeProspectsRequest{WinnerId: existing.GetId(), WinnerEtag: "1", LoserId: uuid.NewV7().String(), LoserEtag: "1"}
 		},
 		"ConvertProspect": func() proto.Message {
-			return &adminsellerpb.ConvertProspectRequest{Id: existing.GetId(), StoreId: "9999", Etag: existing.GetEtag()}
+			return &adminsellerpb.ConvertProspectRequest{Id: existing.GetId(), StoreId: idfixture.Store(9999).String(), Etag: existing.GetEtag()}
 		},
 	}
 	call := func(m proto.Message) error {

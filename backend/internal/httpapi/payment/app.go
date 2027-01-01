@@ -3,6 +3,7 @@ package payment
 import (
 	"context"
 	"errors"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -14,11 +15,11 @@ import (
 )
 
 type Orders interface {
-	CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (payment.Payment, error)
+	CreatePayment(ctx context.Context, buyerID uuid.UUID, orderNos []string) (payment.Payment, error)
 }
 
 type AppModule interface {
-	GetPayment(ctx context.Context, buyerID int64, orderNo string) (payment.Payment, error)
+	GetPayment(ctx context.Context, buyerID uuid.UUID, orderNo string) (payment.Payment, error)
 }
 
 var (

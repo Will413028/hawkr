@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *moderationDecideFixture) report(ctx context.Context, reporter int64, target moderation.Target) (moderation.SubmitResult, error) {
+func (f *moderationDecideFixture) report(ctx context.Context, reporter uuid.UUID, target moderation.Target) (moderation.SubmitResult, error) {
 	return f.module.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: policy.MisleadingInfo})
 }
 

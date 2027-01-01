@@ -25,7 +25,7 @@ func monthBounds(m model.EarningsMonth) (from, until time.Time, err error) {
 	return from, from.AddDate(0, 1, 0), nil
 }
 
-func (s *Service) EarningsSummary(ctx context.Context, storeID int64, month model.EarningsMonth) ([]model.CurrencySummary, error) {
+func (s *Service) EarningsSummary(ctx context.Context, storeID uuid.UUID, month model.EarningsMonth) ([]model.CurrencySummary, error) {
 	from, until, err := monthBounds(month)
 	if err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func keysetStart(size int32, after *model.TimeCursor) (int32, *time.Time, *uuid.
 	return size, &at, &id, nil
 }
 
-func (s *Service) EarningsEntries(ctx context.Context, storeID int64, pageSize int32, after *model.TimeCursor) (model.EarningsEntryPage, error) {
+func (s *Service) EarningsEntries(ctx context.Context, storeID uuid.UUID, pageSize int32, after *model.TimeCursor) (model.EarningsEntryPage, error) {
 	size, beforeTime, beforeID, err := keysetStart(pageSize, after)
 	if err != nil {
 		return model.EarningsEntryPage{}, err
@@ -86,7 +86,7 @@ func (s *Service) EarningsEntries(ctx context.Context, storeID int64, pageSize i
 	return out, nil
 }
 
-func (s *Service) PayoutTransfers(ctx context.Context, storeID int64, pageSize int32, after *model.TimeCursor) (model.PayoutTransferPage, error) {
+func (s *Service) PayoutTransfers(ctx context.Context, storeID uuid.UUID, pageSize int32, after *model.TimeCursor) (model.PayoutTransferPage, error) {
 	size, beforeTime, beforeID, err := keysetStart(pageSize, after)
 	if err != nil {
 		return model.PayoutTransferPage{}, err

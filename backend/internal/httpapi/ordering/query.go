@@ -25,13 +25,13 @@ import (
 )
 
 type Reads interface {
-	ListOrders(ctx context.Context, buyerID int64, f modordering.OrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
-	BuyerOrderView(ctx context.Context, buyerID int64, orderNo string) (modordering.OrderDetail, error)
-	BuyerOrderStatusCounts(ctx context.Context, buyerID int64) (map[modordering.Status]int64, error)
-	ListSellerOrders(ctx context.Context, storeID int64, f modordering.SellerOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
-	SellerOrderView(ctx context.Context, storeID int64, orderNo string) (modordering.OrderDetail, error)
-	SellerOrderStatusCounts(ctx context.Context, storeID int64) (modordering.SellerOrderStatusCounts, error)
-	StoreOrder(ctx context.Context, storeID int64, orderNo string) (modordering.Order, error)
+	ListOrders(ctx context.Context, buyerID uuid.UUID, f modordering.OrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
+	BuyerOrderView(ctx context.Context, buyerID uuid.UUID, orderNo string) (modordering.OrderDetail, error)
+	BuyerOrderStatusCounts(ctx context.Context, buyerID uuid.UUID) (map[modordering.Status]int64, error)
+	ListSellerOrders(ctx context.Context, storeID uuid.UUID, f modordering.SellerOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
+	SellerOrderView(ctx context.Context, storeID uuid.UUID, orderNo string) (modordering.OrderDetail, error)
+	SellerOrderStatusCounts(ctx context.Context, storeID uuid.UUID) (modordering.SellerOrderStatusCounts, error)
+	StoreOrder(ctx context.Context, storeID uuid.UUID, orderNo string) (modordering.Order, error)
 }
 
 type Delegated = httpdelegation.Runner
@@ -91,9 +91,9 @@ func statusKey(statuses []modordering.Status) string {
 	return strings.Join(parts, ",")
 }
 
-func parseOptionalID(path, raw string) (int64, error) {
+func parseOptionalID(path, raw string) (uuid.UUID, error) {
 	if raw == "" {
-		return 0, nil
+		return uuid.Nil(), nil
 	}
 	return rpc.ParseID(path, raw)
 }
@@ -115,7 +115,7 @@ func parseTime(path string, t *timestamppb.Timestamp) (time.Time, error) {
 	return t.AsTime(), nil
 }
 
-func (h *App) itemStates(ctx context.Context, buyerID int64, orders []modordering.Order) (map[uuid.UUID]review.ItemState, error) {
+func (h *App) itemStates(ctx context.Context, buyerID uuid.UUID, orders []modordering.Order) (map[uuid.UUID]review.ItemState, error) {
 	var items []review.StateCandidate
 	for _, o := range orders {
 		var completedAt time.Time
@@ -146,7 +146,7 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure, rpc.FormatID(buyerID), statusKey(statuses))
+	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure, buyerID.String(), statusKey(statuses))
 	after, err := decodeCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -268,7 +268,7 @@ func (h *App) GetOrderStatusCounts(ctx context.Context, _ *connect.Request[pb.Ge
 	}), nil
 }
 
-func (h *App) sellerRead(ctx context.Context, resourceID string, fn func(ctx context.Context, storeID int64, delegated bool) error) error {
+func (h *App) sellerRead(ctx context.Context, resourceID string, fn func(ctx context.Context, storeID uuid.UUID, delegated bool) error) error {
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		return httpdelegation.Read(ctx, h.delegated, c, resourceID, func(ctx context.Context, st seller.Store) error {
 			return fn(ctx, st.StoreID, true)
@@ -334,9 +334,9 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 	}
 	filter := modordering.SellerOrderFilter{Statuses: statuses, BuyerID: buyerID, PlacedFrom: from, PlacedTo: to, Keyword: keyword}
 	out := &pb.ListSellerOrdersResponse{}
-	err = h.sellerRead(ctx, "", func(ctx context.Context, storeID int64, delegated bool) error {
-		scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListSellerOrdersProcedure, rpc.FormatID(storeID), statusKey(statuses),
-			rpc.FormatID(buyerID), from.Format(time.RFC3339Nano), to.Format(time.RFC3339Nano), keyword)
+	err = h.sellerRead(ctx, "", func(ctx context.Context, storeID uuid.UUID, delegated bool) error {
+		scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListSellerOrdersProcedure, storeID.String(), statusKey(statuses),
+			buyerID.String(), from.Format(time.RFC3339Nano), to.Format(time.RFC3339Nano), keyword)
 		after, err := decodeCursor(scope, msg.GetPageToken())
 		if err != nil {
 			return err
@@ -398,7 +398,7 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 		return nil, err
 	}
 	out := &pb.GetSellerOrderResponse{}
-	err = h.sellerRead(ctx, orderNo, func(ctx context.Context, storeID int64, delegated bool) error {
+	err = h.sellerRead(ctx, orderNo, func(ctx context.Context, storeID uuid.UUID, delegated bool) error {
 		d, err := h.m.SellerOrderView(ctx, storeID, orderNo)
 		if err != nil {
 			return err
@@ -449,7 +449,7 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 
 func (h *App) GetSellerOrderStatusCounts(ctx context.Context, _ *connect.Request[pb.GetSellerOrderStatusCountsRequest]) (*connect.Response[pb.GetSellerOrderStatusCountsResponse], error) {
 	out := &pb.GetSellerOrderStatusCountsResponse{}
-	err := h.sellerRead(ctx, "", func(ctx context.Context, storeID int64, _ bool) error {
+	err := h.sellerRead(ctx, "", func(ctx context.Context, storeID uuid.UUID, _ bool) error {
 		c, err := h.m.SellerOrderStatusCounts(ctx, storeID)
 		if err != nil {
 			return err
@@ -475,7 +475,7 @@ func (h *App) RevealRecipientContact(ctx context.Context, req *connect.Request[p
 		return nil, err
 	}
 	out := &pb.RevealRecipientContactResponse{}
-	err = h.sellerRead(ctx, orderNo, func(ctx context.Context, storeID int64, _ bool) error {
+	err = h.sellerRead(ctx, orderNo, func(ctx context.Context, storeID uuid.UUID, _ bool) error {
 		d, err := h.m.SellerOrderView(ctx, storeID, orderNo)
 		if err != nil {
 			return err

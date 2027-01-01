@@ -48,7 +48,7 @@ const (
 func EmbeddedRuntimeValues() []EmbeddedRuntime { return []EmbeddedRuntime{RuntimeStripeConnectJS} }
 
 type PaymentAccount struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	Provider string
 
 	ExternalAccountID     *string
@@ -97,7 +97,7 @@ func (StripeEmbeddedSession) onboardingSession() {}
 
 type PayoutAccountChanged struct {
 	OccurredAt           time.Time
-	StoreID              int64
+	StoreID              uuid.UUID
 	Provider             string
 	TransfersActive      bool
 	BankFingerprints     []string
@@ -114,7 +114,7 @@ const (
 
 type PayoutDeadlineApproaching struct {
 	OccurredAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Deadline   time.Time
 	Tier       DeadlineTier
 }
@@ -128,9 +128,9 @@ func NonNil(ids ...uuid.UUID) error {
 	return nil
 }
 
-func Positive(ids ...int64) error {
+func Positive(ids ...uuid.UUID) error {
 	for _, id := range ids {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 		}
 	}

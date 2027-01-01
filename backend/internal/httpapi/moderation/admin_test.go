@@ -71,7 +71,7 @@ func (f *fakeCases) ActiveTakedownOfContent(context.Context, contentkind.Content
 	return nil, nil
 }
 
-func (f *fakeCases) LiveBuyerAccountID(context.Context, int64) (uuid.UUID, error) {
+func (f *fakeCases) LiveBuyerAccountID(context.Context, uuid.UUID) (uuid.UUID, error) {
 	f.called("LiveBuyerAccountID")
 	return f.accountID, nil
 }
@@ -133,7 +133,7 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	}}
 	c := newAdminEnv(t, f)
 	res, err := c.ListCases(t.Context(), connect.NewRequest(&adminpb.ListCasesRequest{
-		PageSize: 2, State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_COMMENT}, StoreId: "12", AwaitingSeller: true, Order: adminpb.CaseOrder_CASE_ORDER_DUE_TIME,
+		PageSize: 2, State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_COMMENT}, StoreId: idfixture.Store(12).String(), AwaitingSeller: true, Order: adminpb.CaseOrder_CASE_ORDER_DUE_TIME,
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -146,7 +146,7 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("cases = %d", len(got))
 	}
-	if got[0].GetState() != adminpb.CaseState_CASE_STATE_OPEN || got[0].GetTarget().GetId() != "5" || got[0].GetEtag() != "3" ||
+	if got[0].GetState() != adminpb.CaseState_CASE_STATE_OPEN || got[0].GetTarget().GetId() != idfixture.Buyer(5).String() || got[0].GetEtag() != "3" ||
 		got[0].GetDecision() != adminpb.CaseDecision_CASE_DECISION_UNSPECIFIED || got[0].ResolveTime != nil || got[0].GetDecidedBy() != "" ||
 		got[0].GetReportCount() != 7 || got[0].DecisionNote != nil || got[0].StoreId != nil {
 		t.Fatalf("進行中的案件：%+v", got[0])
@@ -154,7 +154,7 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	if got[1].GetState() != adminpb.CaseState_CASE_STATE_CLOSED || got[1].GetDecision() != adminpb.CaseDecision_CASE_DECISION_VIOLATION ||
 		got[1].GetDecisionNote() != "已處理" ||
 		got[1].GetDecidedBy() != idfixture.Admin(9).String() || !got[1].GetResolveTime().AsTime().Equal(closed) ||
-		got[1].GetReportCount() != 2 || got[1].GetStoreId() != "12" {
+		got[1].GetReportCount() != 2 || got[1].GetStoreId() != idfixture.Store(12).String() {
 		t.Fatalf("已結案的案件：%+v", got[1])
 	}
 	if res.Msg.GetNextPageToken() == "" {
@@ -162,7 +162,7 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	}
 
 	if _, err := c.ListCases(t.Context(), connect.NewRequest(&adminpb.ListCasesRequest{
-		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_COMMENT}, StoreId: "12", AwaitingSeller: true,
+		State: adminpb.CaseState_CASE_STATE_OPEN, TargetKinds: []commonpb.SubjectKind{commonpb.SubjectKind_SUBJECT_KIND_COMMENT}, StoreId: idfixture.Store(12).String(), AwaitingSeller: true,
 		Order: adminpb.CaseOrder_CASE_ORDER_DUE_TIME, PageToken: res.Msg.GetNextPageToken(),
 	})); err != nil {
 		t.Fatal(err)
@@ -234,9 +234,9 @@ func TestGetCaseReturnsTheCaseWithItsReports(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("換案件沿用 token：%v", err)
 	}
-	if f.gotID != caseID || res.Msg.GetCase().GetId() != caseID.String() || len(r) != 1 || r[0].GetReporterBuyerId() != "11" || r[0].GetSubmissions()[0].GetDescription() != "廣告" ||
+	if f.gotID != caseID || res.Msg.GetCase().GetId() != caseID.String() || len(r) != 1 || r[0].GetReporterBuyerId() != idfixture.Buyer(11).String() || r[0].GetSubmissions()[0].GetDescription() != "廣告" ||
 		r[0].Outcome != nil || r[0].GetId() != reportID.String() ||
-		res.Msg.GetCase().GetReportCount() != 1 || res.Msg.GetCase().GetStoreId() != "" || res.Msg.GetCase().GetBuyerId() != "12" {
+		res.Msg.GetCase().GetReportCount() != 1 || res.Msg.GetCase().GetStoreId() != "" || res.Msg.GetCase().GetBuyerId() != idfixture.Buyer(12).String() {
 		t.Fatalf("response = %+v", res.Msg)
 	}
 	_, err = c.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: "not-a-uuid"}))
@@ -342,7 +342,7 @@ func TestGetCaseMapsTheFindingsAndMeasures(t *testing.T) {
 	}
 	if len(measures) != 1 || measures[0].GetRelation() != adminpb.CaseMeasureRelation_CASE_MEASURE_RELATION_LINKED ||
 		measures[0].GetKind() != adminpb.MeasureKind_MEASURE_KIND_WARNING || measures[0].GetState() != pb.MeasureState_MEASURE_STATE_ISSUED ||
-		measures[0].GetBuyerId() != "5" {
+		measures[0].GetBuyerId() != idfixture.Buyer(5).String() {
 		t.Errorf("measures = %+v", measures)
 	}
 }
@@ -540,9 +540,9 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 	}{
 		"社群": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "SOCIAL", SnapshotID: id},
-			readers: EvidenceOwners{Social: socialEvidenceFake{id: {ID: id, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: 7, StoreID: idfixture.Store(7), Content: social.EvidenceContent{Body: "本文", AuthoredAt: at, Images: []social.EvidenceImage{{SecureAssetID: uuid.NewV7()}}}}}},
+			readers: EvidenceOwners{Social: socialEvidenceFake{id: {ID: id, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(7), StoreID: idfixture.Store(7), Content: social.EvidenceContent{Body: "本文", AuthoredAt: at, Images: []social.EvidenceImage{{SecureAssetID: uuid.NewV7()}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
-				return s.GetSocial().GetAuthorId() == "7" && s.GetSocial().GetBody() == "本文" && len(s.GetSocial().GetImages()) == 1
+				return s.GetSocial().GetAuthorId() == idfixture.Store(7).String() && s.GetSocial().GetBody() == "本文" && len(s.GetSocial().GetImages()) == 1
 			},
 		},
 		"買家": {
@@ -554,24 +554,24 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 		},
 		"評價": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "REVIEW", SnapshotID: id},
-			readers: EvidenceOwners{Review: reviewEvidenceFake{id: {ID: id, Kind: "REVIEW", AuthorID: 9, StoreID: idfixture.Store(4), Content: review.EvidenceContent{Rating: 2, Body: "差", ReplyBody: "抱歉", AuthoredAt: at}}}},
+			readers: EvidenceOwners{Review: reviewEvidenceFake{id: {ID: id, Kind: "REVIEW", AuthorID: idfixture.Buyer(9), StoreID: idfixture.Store(4), Content: review.EvidenceContent{Rating: 2, Body: "差", ReplyBody: "抱歉", AuthoredAt: at}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
-				return s.GetReview().GetAuthorId() == "9" && s.GetReview().GetStoreId() == "4" && s.GetReview().GetRating() == 2 && s.GetReview().GetReplyBody() == "抱歉"
+				return s.GetReview().GetAuthorId() == idfixture.Buyer(9).String() && s.GetReview().GetStoreId() == idfixture.Store(4).String() && s.GetReview().GetRating() == 2 && s.GetReview().GetReplyBody() == "抱歉"
 			},
 		},
 		"評價回覆": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "REVIEW", SnapshotID: id},
 			readers: EvidenceOwners{Review: reviewEvidenceFake{id: {ID: id, Kind: "REVIEW_REPLY", ContentID: uuid.NewV7(), StoreID: idfixture.Store(4), Content: review.EvidenceContent{Body: "回覆", AuthoredAt: at}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
-				return s.GetReviewReply().GetStoreId() == "4" && s.GetReviewReply().GetBody() == "回覆"
+				return s.GetReviewReply().GetStoreId() == idfixture.Store(4).String() && s.GetReviewReply().GetBody() == "回覆"
 			},
 		},
 		"聊天": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "IM", SnapshotID: id},
-			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, StoreID: idfixture.Store(4), AuthorKind: "STORE", AuthorID: 4, Content: im.EvidenceContent{Body: "訊息", ConversationID: uuid.NewV7(), Seq: 6, Context: []im.EvidenceContext{{Seq: 5, SenderKind: "BUYER", SenderID: 9, Type: "TEXT", Hidden: true, SentAt: at}}}}}},
+			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, StoreID: idfixture.Store(4), AuthorKind: "STORE", AuthorID: idfixture.Store(4), Content: im.EvidenceContent{Body: "訊息", ConversationID: uuid.NewV7(), Seq: 6, Context: []im.EvidenceContext{{Seq: 5, SenderKind: "BUYER", SenderID: idfixture.Buyer(9), Type: "TEXT", Hidden: true, SentAt: at}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				x := s.GetChat()
-				return x.GetSeq() == 6 && len(x.GetContext()) == 1 && x.GetContext()[0].GetHidden() && x.GetContext()[0].GetSenderId() == "9"
+				return x.GetSeq() == 6 && len(x.GetContext()) == 1 && x.GetContext()[0].GetHidden() && x.GetContext()[0].GetSenderId() == idfixture.Buyer(9).String()
 			},
 		},
 	} {
@@ -594,7 +594,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 
 func TestGetCaseReadsEachOwnerOnceForItsSnapshots(t *testing.T) {
 	id, other, caseID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	reader := &countedSocialEvidence{row: social.EvidenceSnapshot{ID: id, Kind: "COMMENT", AuthorKind: "BUYER", AuthorID: 8}}
+	reader := &countedSocialEvidence{row: social.EvidenceSnapshot{ID: id, Kind: "COMMENT", AuthorKind: "BUYER", AuthorID: idfixture.Buyer(8)}}
 	f := &fakeCases{detail: moderation.CaseDetail{
 		Case:      moderation.Case{ID: caseID, Version: 1, OpenedAt: time.Now()},
 		Snapshots: []moderation.CaseSnapshot{{OwnerKind: "SOCIAL", SnapshotID: id, ReporterStoreID: idfixture.Store(7), Seq: 1}, {OwnerKind: "SOCIAL", SnapshotID: other, ReporterBuyerID: idfixture.Buyer(5)}},
@@ -606,8 +606,8 @@ func TestGetCaseReadsEachOwnerOnceForItsSnapshots(t *testing.T) {
 	if reader.calls != 1 || len(reader.ids) != 1 || !slices.Equal(reader.ids[0], []uuid.UUID{id, other}) {
 		t.Fatalf("GetCase must query each owner once: calls=%d ids=%v", reader.calls, reader.ids)
 	}
-	if len(resp.Msg.GetSnapshots()) != 1 || resp.Msg.GetSnapshots()[0].GetSocial().GetAuthorId() != "8" ||
-		resp.Msg.GetSnapshots()[0].GetLatestSubmission().GetReporterStoreId() != "7" || resp.Msg.GetSnapshots()[0].GetLatestSubmission().GetRef().GetSeq() != 1 {
+	if len(resp.Msg.GetSnapshots()) != 1 || resp.Msg.GetSnapshots()[0].GetSocial().GetAuthorId() != idfixture.Buyer(8).String() ||
+		resp.Msg.GetSnapshots()[0].GetLatestSubmission().GetReporterStoreId() != idfixture.Store(7).String() || resp.Msg.GetSnapshots()[0].GetLatestSubmission().GetRef().GetSeq() != 1 {
 		t.Fatalf("GetCase must still return the requested snapshot: %+v", resp.Msg.GetSnapshots())
 	}
 }
@@ -618,7 +618,7 @@ func TestGetCaseOmitsMismatchedOwnerSnapshot(t *testing.T) {
 		Case:      moderation.Case{ID: uuid.NewV7(), Version: 1, OpenedAt: time.Now()},
 		Snapshots: []moderation.CaseSnapshot{{OwnerKind: "SOCIAL", SnapshotID: expectedID}},
 	}}
-	owners := EvidenceOwners{Social: socialEvidenceFake{expectedID: {ID: returnedID, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: 8, StoreID: idfixture.Store(8)}}}
+	owners := EvidenceOwners{Social: socialEvidenceFake{expectedID: {ID: returnedID, Kind: "COMMENT", AuthorKind: "STORE", AuthorID: idfixture.Store(8), StoreID: idfixture.Store(8)}}}
 	resp, err := newAdminEnv(t, f, owners).GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))
 	if err != nil {
 		t.Fatal(err)
@@ -633,10 +633,10 @@ func TestReportsPBCarriesTheReporterKind(t *testing.T) {
 		{ID: uuid.NewV7(), ReporterBuyerID: idfixture.Buyer(5)},
 		{ID: uuid.NewV7(), ReporterStoreID: idfixture.Store(7)},
 	})
-	if got[0].GetReporterBuyerId() != "5" || got[0].GetReporterStoreId() != "" {
+	if got[0].GetReporterBuyerId() != idfixture.Buyer(5).String() || got[0].GetReporterStoreId() != "" {
 		t.Errorf("買家檢舉人：%+v", got[0])
 	}
-	if got[1].GetReporterStoreId() != "7" || got[1].GetReporterBuyerId() != "" {
+	if got[1].GetReporterStoreId() != idfixture.Store(7).String() || got[1].GetReporterBuyerId() != "" {
 		t.Errorf("店家檢舉人：%+v", got[1])
 	}
 }
@@ -658,7 +658,7 @@ func TestEveryCaseReturningRPCCarriesTheCaseSubject(t *testing.T) {
 		t.Fatal(err)
 	}
 	for method, got := range map[string]*adminpb.Case{"GetCase": get.Msg.GetCase(), "ListCases": list.Msg.GetCases()[0], "DecideCase": decided.Msg.GetCase()} {
-		if got.GetStoreId() != "7" || got.BuyerId != nil {
+		if got.GetStoreId() != idfixture.Store(7).String() || got.BuyerId != nil {
 			t.Errorf("%s：%+v", method, got)
 		}
 	}

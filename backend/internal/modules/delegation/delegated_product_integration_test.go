@@ -28,7 +28,7 @@ var (
 	methodProductBatch   = DelegatedMethod{Capability: CapabilityProductsPublish, Action: AuditProductBatchUnpublish, Resource: ResourceProduct}
 )
 
-func (f *fixture) productInput(t *testing.T, storeID int64, title string) catalog.ProductInput {
+func (f *fixture) productInput(t *testing.T, storeID uuid.UUID, title string) catalog.ProductInput {
 	t.Helper()
 	var leaf uuid.UUID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1`).Scan(&leaf); err != nil {
@@ -37,7 +37,7 @@ func (f *fixture) productInput(t *testing.T, storeID int64, title string) catalo
 	return catalog.ProductInput{Title: title, CategoryID: leaf, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: f.stage(t, f.uploader(storeID))}}}
 }
 
-func (f *fixture) uploader(storeID int64) sellerfixture.Uploader {
+func (f *fixture) uploader(storeID uuid.UUID) sellerfixture.Uploader {
 	return sellerfixture.Uploader{AdminID: idfixture.Admin(1), Store: storeID}
 }
 
@@ -124,7 +124,7 @@ func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalo
 	return auditID, err
 }
 
-func (f *fixture) productStatus(t *testing.T, storeID int64, id uuid.UUID) (catalog.ProductStatus, int64) {
+func (f *fixture) productStatus(t *testing.T, storeID uuid.UUID, id uuid.UUID) (catalog.ProductStatus, int64) {
 	t.Helper()
 	p, err := f.catalog.Product(context.Background(), storeID, id)
 	if err != nil {

@@ -387,7 +387,7 @@ func (d disabledSamples) accounts() []uuid.UUID {
 	return accounts
 }
 
-func (s *Service) mayReassess(ctx context.Context, disabled disabledSamples, storeID int64) (bool, error) {
+func (s *Service) mayReassess(ctx context.Context, disabled disabledSamples, storeID uuid.UUID) (bool, error) {
 	standing, err := s.d.Stores.StoreStanding(ctx, storeID)
 	if err != nil || standing.Retired() {
 		return false, err
@@ -613,7 +613,7 @@ func (s *Service) reopenIfOnlyDisabled(ctx context.Context, q *store.Queries, re
 	})
 }
 
-func (s *Service) chosenImagesDisabled(ctx context.Context, q *store.Queries, measureID uuid.UUID, storeID int64, ref contentkind.ContentRef, extra []contentmatch.Sample) (int, bool, error) {
+func (s *Service) chosenImagesDisabled(ctx context.Context, q *store.Queries, measureID uuid.UUID, storeID uuid.UUID, ref contentkind.ContentRef, extra []contentmatch.Sample) (int, bool, error) {
 	content, err := q.MeasureContentImages(ctx, store.MeasureContentImagesParams{MeasureID: measureID, ContentKind: string(ref.Kind), ContentID: ref.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil

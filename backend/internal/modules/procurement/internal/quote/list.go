@@ -21,7 +21,7 @@ import (
 )
 
 type ListInput struct {
-	BuyerID                  int64
+	BuyerID                  uuid.UUID
 	RequestID, PublicationID uuid.UUID
 	PageSize                 int32
 	PageToken                string
@@ -57,7 +57,7 @@ func DecodeToken(kind, raw string) (Token, bool) {
 	return t, true
 }
 
-func publishedRequest(ctx context.Context, q *store.Queries, buyerID int64, requestID, approvalID uuid.UUID) (store.ProcurementRfqPublicationApproval, store.ProcurementRequestRevision, error) {
+func publishedRequest(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID, approvalID uuid.UUID) (store.ProcurementRfqPublicationApproval, store.ProcurementRequestRevision, error) {
 	approval, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &buyerID})
 	if err != nil {
 		return store.ProcurementRfqPublicationApproval{}, store.ProcurementRequestRevision{}, fmt.Errorf("quote：讀取核准 %s：%w", approvalID, err)

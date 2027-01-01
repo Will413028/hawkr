@@ -2,7 +2,7 @@
 CREATE TYPE payment.pub_review_item AS (
     kind TEXT,
     item_id TEXT,
-    store_id BIGINT,
+    store_id UUID,
     start_at TIMESTAMPTZ,
     due_at TIMESTAMPTZ,
     order_no TEXT
@@ -132,7 +132,7 @@ BEGIN ATOMIC
     FROM payment.disputes d
     JOIN payment.dispute_states s ON s.dispute_id = d.id
     CROSS JOIN LATERAL (
-        SELECT (CASE WHEN COUNT(DISTINCT p.store_id) = 1 THEN (array_agg(p.store_id))[1] END)::bigint AS store_id, MIN(p.order_no)::text AS order_no
+        SELECT (CASE WHEN COUNT(DISTINCT p.store_id) = 1 THEN (array_agg(p.store_id))[1] END)::uuid AS store_id, MIN(p.order_no)::text AS order_no
         FROM payment.payment_orders p
         WHERE p.payment_id = d.payment_id
     ) o
@@ -142,7 +142,7 @@ BEGIN ATOMIC
     FROM payment.disputes d
     JOIN payment.dispute_states s ON s.dispute_id = d.id
     CROSS JOIN LATERAL (
-        SELECT (CASE WHEN COUNT(DISTINCT p.store_id) = 1 THEN (array_agg(p.store_id))[1] END)::bigint AS store_id, MIN(p.order_no)::text AS order_no
+        SELECT (CASE WHEN COUNT(DISTINCT p.store_id) = 1 THEN (array_agg(p.store_id))[1] END)::uuid AS store_id, MIN(p.order_no)::text AS order_no
         FROM payment.payment_orders p
         WHERE p.payment_id = d.payment_id
     ) o

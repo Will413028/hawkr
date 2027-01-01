@@ -27,7 +27,7 @@ type OrderFilter struct {
 
 type SellerOrderFilter struct {
 	Statuses       []Status
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	PlacedFrom     time.Time
 	PlacedTo       time.Time
 	Keyword        string
@@ -36,8 +36,8 @@ type SellerOrderFilter struct {
 
 type SearchOrderFilter struct {
 	OrderNo  string
-	BuyerID  int64
-	StoreID  int64
+	BuyerID  uuid.UUID
+	StoreID  uuid.UUID
 	Statuses []Status
 }
 
@@ -67,8 +67,8 @@ type OrderLine struct {
 type Order struct {
 	ID                 uuid.UUID
 	OrderNo            string
-	BuyerID            int64
-	StoreID            int64
+	BuyerID            uuid.UUID
+	StoreID            uuid.UUID
 	Source             SourceKind
 	Status             Status
 	Currency           string

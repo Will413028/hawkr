@@ -62,7 +62,7 @@ func (f *fakeCoupon) Release(_ context.Context, orderNo string) (coupon.ReleaseR
 }
 
 type createCall struct {
-	buyerID int64
+	buyerID uuid.UUID
 	orders  []payment.PaymentOrder
 }
 
@@ -72,7 +72,7 @@ type fakePayments struct {
 	created   []createCall
 }
 
-func (f *fakePayments) CreatePayment(_ context.Context, buyerID int64, orders []payment.PaymentOrder) (payment.Payment, error) {
+func (f *fakePayments) CreatePayment(_ context.Context, buyerID uuid.UUID, orders []payment.PaymentOrder) (payment.Payment, error) {
 	f.created = append(f.created, createCall{buyerID: buyerID, orders: orders})
 	return payment.Payment{BuyerID: buyerID}, nil
 }
@@ -112,7 +112,7 @@ func (f *fakeRepo) MarkRefundAccepted(_ context.Context, arg store.MarkRefundAcc
 	return nil
 }
 
-func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, int64) error {
+func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, uuid.UUID) error {
 	return nil
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -70,7 +71,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 type acting struct{ w *httpapitest.CatalogWorld }
 
 func (a acting) ActingStore(ctx context.Context, accountID uuid.UUID, _ seller.Capability) (seller.Store, error) {
-	var id int64
+	var id uuid.UUID
 	if err := a.w.DB.Pool().QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, accountID).Scan(&id); err != nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
@@ -96,11 +97,11 @@ var integrationAccess = map[string]rpc.Access{
 
 type cards struct{}
 
-func (cards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (cards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		name := "店" + strconv.FormatInt(id, 10)
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: id, Name: &name, Status: seller.CardOpen}
+		name := "店" + id.String()
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id), Name: &name, Status: seller.CardOpen}
 	}
 	return out, nil
 }
@@ -189,7 +190,7 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	storeA, acctA := e.w.Store()
 	storeB, acctB := e.w.Store()
 	if storeA == storeB || acctA == acctB {
-		t.Fatalf("測試的店家 ID（%d、%d）與帳號 ID（%s、%s）要互不相同", storeA, storeB, acctA, acctB)
+		t.Fatalf("測試的店家 ID（%s、%s）與帳號 ID（%s、%s）要互不相同", storeA, storeB, acctA, acctB)
 	}
 	a := e.w.Active(storeA, acctA, e.w.Input(acctA, "A 店的山藥", 5))
 	sku := a.Skus[0].ID.String()
@@ -371,7 +372,7 @@ func TestNonExposableStoreProductsAreInvisibleToThePublic(t *testing.T) {
 	if categories := options.Msg.GetCategories(); options.Msg.GetTotalSize() != 1 || len(categories) != 1 || categories[0].GetProductCount() != 1 {
 		t.Fatalf("不可曝光的店的商品計入了選項：total=%d categories=%v", options.Msg.GetTotalSize(), categories)
 	}
-	byStore, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(hiddenStore, 10)}}}))
+	byStore, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{hiddenStore.String()}}}))
 	if err != nil || len(byStore.Msg.GetProducts()) != 0 {
 		t.Fatalf("指定不可曝光的店 = %v, %v", byStore, err)
 	}
@@ -445,7 +446,7 @@ func TestPublicListPagesWithoutRepeatOrGap(t *testing.T) {
 				t.Fatalf("重複：%s", p.GetId())
 			}
 			seen[p.GetId()] = true
-			if p.GetStore().GetId() != strconv.FormatInt(store, 10) || p.GetCoverImage() == nil {
+			if p.GetStore().GetId() != store.String() || p.GetCoverImage() == nil {
 				t.Fatalf("卡片的店家或主圖沒有組：%v", p)
 			}
 		}
@@ -586,7 +587,7 @@ func TestPublicListCardCarriesCompareAtRangeAndSingleSkuID(t *testing.T) {
 	}
 	many := e.w.Active(store, acct, multi)
 	plain := e.w.Active(store, acct, e.w.Input(acct, "無劃線", 3))
-	r, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{strconv.FormatInt(store, 10)}}}))
+	r, err := e.public.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{store.String()}}}))
 	if err != nil {
 		t.Fatal(err)
 	}

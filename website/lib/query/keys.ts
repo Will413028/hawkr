@@ -74,7 +74,7 @@ export const queryKeys = {
 			["buyer", ...idPrefix(id), "blocked-stores"] as const,
 		blockedBuyers: (id: QueryIdentity) =>
 			["buyer", ...idPrefix(id), "blocked-buyers"] as const,
-		subscription: (id: QueryIdentity, sellerId: string | number) =>
+		subscription: (id: QueryIdentity, sellerId: string) =>
 			["buyer", ...idPrefix(id), "subscription", String(sellerId)] as const,
 		history: (id: QueryIdentity, params?: Record<string, unknown>) =>
 			["buyer", ...idPrefix(id), "history", params ?? {}] as const,
@@ -281,7 +281,7 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "rfqs", "detail", publicationId] as const,
 		forum: (
 			id: QueryIdentity,
-			sellerId: string | number,
+			sellerId: string,
 			params?: Record<string, unknown>,
 		) =>
 			[
@@ -292,11 +292,11 @@ export const queryKeys = {
 				params ?? {},
 			] as const,
 
-		forumThreads: (id: QueryIdentity, sellerId: string | number) =>
+		forumThreads: (id: QueryIdentity, sellerId: string) =>
 			["seller", ...idPrefix(id), "forum-thread", String(sellerId)] as const,
 		forumThread: (
 			id: QueryIdentity,
-			sellerId: string | number,
+			sellerId: string,
 			threadId: string | number,
 		) =>
 			[
@@ -308,7 +308,7 @@ export const queryKeys = {
 			] as const,
 		forumReplies: (
 			id: QueryIdentity,
-			sellerId: string | number,
+			sellerId: string,
 			threadId: string | number,
 			params?: Record<string, unknown>,
 		) =>
@@ -320,14 +320,14 @@ export const queryKeys = {
 				String(threadId),
 				params ?? {},
 			] as const,
-		forumPostCreate: (id: QueryIdentity, sellerId: string | number) =>
+		forumPostCreate: (id: QueryIdentity, sellerId: string) =>
 			[
 				"seller",
 				...idPrefix(id),
 				"forum-post-create",
 				String(sellerId),
 			] as const,
-		forumReplyCreate: (id: QueryIdentity, sellerId: string | number) =>
+		forumReplyCreate: (id: QueryIdentity, sellerId: string) =>
 			[
 				"seller",
 				...idPrefix(id),
@@ -345,7 +345,7 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "coupons", params ?? {}] as const,
 		posts: (
 			id: QueryIdentity,
-			sellerId: string | number,
+			sellerId: string,
 			params?: Record<string, unknown>,
 		) =>
 			[

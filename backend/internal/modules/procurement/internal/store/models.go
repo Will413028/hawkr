@@ -11,30 +11,30 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type ProcurementAgentRun struct {
 	ID               uuid.UUID
-	BuyerID          int64
+	BuyerID          uuid.UUID
 	RequestID        uuid.UUID
 	ConversationID   *uuid.UUID
 	InterruptID      *uuid.UUID
@@ -85,14 +85,14 @@ type ProcurementAgentRunInterrupt struct {
 
 type ProcurementBuyerQuoteAcceptance struct {
 	ID                        uuid.UUID
-	BuyerID                   *int64
+	BuyerID                   *uuid.UUID
 	RequestID                 uuid.UUID
 	PublicationID             uuid.UUID
 	SellerResponseID          uuid.UUID
 	SellerResponseVersion     int32
 	SellerResponsePayloadHash string
 	SellerFacingHash          string
-	StoreID                   int64
+	StoreID                   uuid.UUID
 	Currency                  string
 	GoodsAmount               int64
 	ShippingAmount            int64
@@ -120,7 +120,7 @@ type ProcurementBuyerShortlistEntry struct {
 type ProcurementCandidate struct {
 	ID             uuid.UUID
 	CandidateSetID uuid.UUID
-	StoreID        int64
+	StoreID        uuid.UUID
 	SourceID       string
 	Rank           int32
 	Selected       bool
@@ -132,13 +132,13 @@ type ProcurementCandidateSet struct {
 	ID                uuid.UUID
 	RequestID         uuid.UUID
 	RequestRevisionID uuid.UUID
-	BuyerID           *int64
+	BuyerID           *uuid.UUID
 	CreatedAt         time.Time
 }
 
 type ProcurementConversation struct {
 	ID                 uuid.UUID
-	BuyerID            int64
+	BuyerID            uuid.UUID
 	RequestID          uuid.UUID
 	Title              string
 	TitleSource        string
@@ -149,14 +149,14 @@ type ProcurementConversation struct {
 }
 
 type ProcurementDeletedRunKey struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	ClientRequestID uuid.UUID
 	DeletedAt       time.Time
 }
 
 type ProcurementRequest struct {
 	ID        uuid.UUID
-	BuyerID   *int64
+	BuyerID   *uuid.UUID
 	Status    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -199,7 +199,7 @@ type ProcurementRequestRevision struct {
 type ProcurementRfqPublication struct {
 	ID                uuid.UUID
 	Version           int32
-	BuyerID           *int64
+	BuyerID           *uuid.UUID
 	RequestID         uuid.UUID
 	RequestRevisionID uuid.UUID
 	ApprovalID        uuid.UUID
@@ -215,7 +215,7 @@ type ProcurementRfqPublication struct {
 type ProcurementRfqPublicationApproval struct {
 	ID                 uuid.UUID
 	Version            int32
-	BuyerID            *int64
+	BuyerID            *uuid.UUID
 	RequestID          uuid.UUID
 	RequestRevisionID  uuid.UUID
 	Currency           string
@@ -237,14 +237,14 @@ type ProcurementRfqPublicationApproval struct {
 type ProcurementRfqPublicationApprovalRecipient struct {
 	ApprovalID uuid.UUID
 	Position   int32
-	StoreID    int64
+	StoreID    uuid.UUID
 }
 
 type ProcurementRfqPublicationInvite struct {
 	ID            uuid.UUID
 	PublicationID uuid.UUID
 	Position      int32
-	StoreID       int64
+	StoreID       uuid.UUID
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
@@ -253,7 +253,7 @@ type ProcurementSellerResponse struct {
 	ID                    uuid.UUID
 	PublicationID         uuid.UUID
 	RequestID             uuid.UUID
-	StoreID               int64
+	StoreID               uuid.UUID
 	LatestVersion         int32
 	WithdrawnVersion      *int32
 	WithdrawnAt           *time.Time
@@ -291,7 +291,7 @@ type ProcurementTurn struct {
 	ID               uuid.UUID
 	RequestID        uuid.UUID
 	ConversationID   uuid.UUID
-	BuyerID          int64
+	BuyerID          uuid.UUID
 	ResultRevisionID uuid.UUID
 	Source           string
 	BuyerMessage     string
@@ -307,7 +307,7 @@ type ProcurementTurn struct {
 }
 
 type ProcurementUsage struct {
-	BuyerID     int64
+	BuyerID     uuid.UUID
 	PeriodStart time.Time
 	Used        int32
 	UpdatedAt   time.Time

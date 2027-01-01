@@ -76,7 +76,7 @@ type CountStorePostsByStatusRow struct {
 	Scheduled int64
 }
 
-func (q *Queries) CountStorePostsByStatus(ctx context.Context, storeID int64) ([]CountStorePostsByStatusRow, error) {
+func (q *Queries) CountStorePostsByStatus(ctx context.Context, storeID uuid.UUID) ([]CountStorePostsByStatusRow, error) {
 	rows, err := q.db.Query(ctx, countStorePostsByStatus, storeID)
 	if err != nil {
 		return nil, err
@@ -154,7 +154,7 @@ RETURNING id, store_id, body, image_key, image_asset_id, product_id, status, pub
 
 type InsertPostParams struct {
 	ID           uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	Body         string
 	ImageKey     *string
 	ImageAssetID *uuid.UUID
@@ -337,7 +337,7 @@ LIMIT $6
 `
 
 type ListOwnPostsParams struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	Status       string
 	Scheduled    *bool
 	AfterCreated time.Time

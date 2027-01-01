@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"uuid"
 
 	"connectrpc.com/connect"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
@@ -173,7 +174,7 @@ func parseShippingZone(ctx context.Context, i int, z *pb.ShippingZone) (modshipp
 	return out, nil
 }
 
-func parseShippingProfileInput(ctx context.Context, storeID int64, msg *pb.ShippingProfile) (modshipping.ShippingProfileInput, error) {
+func parseShippingProfileInput(ctx context.Context, storeID uuid.UUID, msg *pb.ShippingProfile) (modshipping.ShippingProfileInput, error) {
 	in := modshipping.ShippingProfileInput{StoreID: storeID, Name: msg.GetName(), IsDefault: msg.GetIsDefault(), HandlingDays: msg.GetHandlingDays()}
 	for i, z := range msg.GetZones() {
 		zone, err := parseShippingZone(ctx, i, z)
@@ -185,7 +186,7 @@ func parseShippingProfileInput(ctx context.Context, storeID int64, msg *pb.Shipp
 	return in, nil
 }
 
-func (h *App) shippingProfileResponse(ctx context.Context, storeID int64, saved modshipping.ShippingProfile) (*pb.ShippingProfile, error) {
+func (h *App) shippingProfileResponse(ctx context.Context, storeID uuid.UUID, saved modshipping.ShippingProfile) (*pb.ShippingProfile, error) {
 	usage, err := h.counts.ShippingProfileUsage(ctx, storeID)
 	if err != nil {
 		return nil, err

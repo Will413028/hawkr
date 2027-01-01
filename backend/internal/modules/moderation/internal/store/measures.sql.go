@@ -107,7 +107,7 @@ const activeMeasureEvidenceRefsByStore = `-- name: ActiveMeasureEvidenceRefsBySt
 SELECT m.id AS measure_id, c.evidence_owner_kind
 FROM moderation.measures m
 JOIN moderation.measure_contents c ON c.measure_id = m.id
-WHERE m.store_id = ANY($1::bigint[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
+WHERE m.store_id = ANY($1::uuid[]) AND m.kind = 'CONTENT_TAKEDOWN' AND m.status = 'ENFORCED' AND c.evidence_owner_kind IS NOT NULL
 ORDER BY m.id, c.evidence_owner_kind
 `
 
@@ -116,7 +116,7 @@ type ActiveMeasureEvidenceRefsByStoreRow struct {
 	EvidenceOwnerKind *string
 }
 
-func (q *Queries) ActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds []int64) ([]ActiveMeasureEvidenceRefsByStoreRow, error) {
+func (q *Queries) ActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds []uuid.UUID) ([]ActiveMeasureEvidenceRefsByStoreRow, error) {
 	rows, err := q.db.Query(ctx, activeMeasureEvidenceRefsByStore, storeIds)
 	if err != nil {
 		return nil, err
@@ -137,21 +137,21 @@ func (q *Queries) ActiveMeasureEvidenceRefsByStore(ctx context.Context, storeIds
 }
 
 const activeMeasuresOfBuyers = `-- name: ActiveMeasuresOfBuyers :many
-SELECT m.id, m.buyer_id::bigint AS buyer_id, m.kind, m.starts_at, m.ends_at
+SELECT m.id, m.buyer_id::uuid AS buyer_id, m.kind, m.starts_at, m.ends_at
 FROM moderation.measures m
-WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id = ANY($1::bigint[])
+WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id = ANY($1::uuid[])
   AND m.starts_at <= $2::timestamptz AND (m.ends_at IS NULL OR m.ends_at > $2::timestamptz)
 ORDER BY m.buyer_id, m.starts_at, m.id
 `
 
 type ActiveMeasuresOfBuyersParams struct {
-	BuyerIds []int64
+	BuyerIds []uuid.UUID
 	Now      time.Time
 }
 
 type ActiveMeasuresOfBuyersRow struct {
 	ID       uuid.UUID
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	Kind     string
 	StartsAt time.Time
 	EndsAt   *time.Time
@@ -226,9 +226,9 @@ func (q *Queries) ActiveTakedownOfContents(ctx context.Context, arg ActiveTakedo
 const adminMeasures = `-- name: AdminMeasures :many
 SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_ground, m.lead_finding_id, m.review_by, m.statement, m.starts_at, m.ends_at, m.termination_ground, m.derived_from_measure_id, m.derivation, m.status, m.version, m.current_revision, m.request_id, m.request_hash, m.created_by_admin_id, m.system_cause, m.automated_detection, m.automated_decision, m.created_at, m.updated_at, m.revoked_reason, m.revoked_by_admin_id, m.revoked_by_system_cause, m.revoked_at, m.revoked_cascade_from_measure_id, m.source_authority_order_id, m.cancel_unshipped_orders, m.end_notified_at
 FROM moderation.measures m
-WHERE ($1::bigint IS NULL OR m.store_id = $1)
+WHERE ($1::uuid IS NULL OR m.store_id = $1)
   AND ($2::uuid IS NULL OR m.account_id = $2)
-  AND ($3::bigint IS NULL OR m.buyer_id = $3)
+  AND ($3::uuid IS NULL OR m.buyer_id = $3)
   AND ($4::text IS NULL
     OR ($4::text = 'STORE' AND m.store_id IS NOT NULL)
     OR ($4::text = 'BUYER' AND m.buyer_id IS NOT NULL))
@@ -262,9 +262,9 @@ LIMIT $15
 `
 
 type AdminMeasuresParams struct {
-	StoreID                *int64
+	StoreID                *uuid.UUID
 	AccountID              *uuid.UUID
-	BuyerID                *int64
+	BuyerID                *uuid.UUID
 	SubjectKind            *string
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
@@ -355,9 +355,9 @@ SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_groun
 FROM moderation.measures m
 JOIN moderation.measure_requests q ON q.measure_id = m.id AND q.state = 'PENDING'
   AND (q.kind = 'APPEAL' OR m.id = ANY($1::uuid[]))
-WHERE ($2::bigint IS NULL OR m.store_id = $2)
+WHERE ($2::uuid IS NULL OR m.store_id = $2)
   AND ($3::uuid IS NULL OR m.account_id = $3)
-  AND ($4::bigint IS NULL OR m.buyer_id = $4)
+  AND ($4::uuid IS NULL OR m.buyer_id = $4)
   AND ($5::text IS NULL
     OR ($5::text = 'STORE' AND m.store_id IS NOT NULL)
     OR ($5::text = 'BUYER' AND m.buyer_id IS NOT NULL))
@@ -387,9 +387,9 @@ LIMIT $14
 
 type AdminMeasuresPendingRequestsParams struct {
 	ActiveIds              []uuid.UUID
-	StoreID                *int64
+	StoreID                *uuid.UUID
 	AccountID              *uuid.UUID
-	BuyerID                *int64
+	BuyerID                *uuid.UUID
 	SubjectKind            *string
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
@@ -483,9 +483,9 @@ SELECT m.id, m.account_id, m.store_id, m.buyer_id, m.kind, m.basis, m.risk_groun
 FROM moderation.measures m
 WHERE m.store_id IS NOT NULL
   AND m.id IN (SELECT r.measure_id FROM moderation.review_measure_review($1::timestamptz) r)
-  AND ($2::bigint IS NULL OR m.store_id = $2)
+  AND ($2::uuid IS NULL OR m.store_id = $2)
   AND ($3::uuid IS NULL OR m.account_id = $3)
-  AND ($4::bigint IS NULL OR m.buyer_id = $4)
+  AND ($4::uuid IS NULL OR m.buyer_id = $4)
   AND ($5::text IS NULL
     OR ($5::text = 'STORE' AND m.store_id IS NOT NULL)
     OR ($5::text = 'BUYER' AND m.buyer_id IS NOT NULL))
@@ -516,9 +516,9 @@ LIMIT $15
 
 type AdminMeasuresReviewDueParams struct {
 	Now                    time.Time
-	StoreID                *int64
+	StoreID                *uuid.UUID
 	AccountID              *uuid.UUID
-	BuyerID                *int64
+	BuyerID                *uuid.UUID
 	SubjectKind            *string
 	SourceAuthorityOrderID *uuid.UUID
 	Basis                  *string
@@ -613,7 +613,7 @@ const adminViolations = `-- name: AdminViolations :many
 SELECT id, store_id, buyer_id, account_id, case_id, category, severity, escalated_from, status, origin_measure_id, created_by_admin_id, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id
 FROM moderation.violations v
 WHERE v.store_id IS NOT NULL
-  AND ($1::bigint IS NULL OR v.store_id = $1)
+  AND ($1::uuid IS NULL OR v.store_id = $1)
   AND ($2::uuid IS NULL OR v.account_id = $2)
   AND ($3::text IS NULL OR v.status = $3)
   AND (
@@ -625,7 +625,7 @@ LIMIT $6
 `
 
 type AdminViolationsParams struct {
-	StoreID        *int64
+	StoreID        *uuid.UUID
 	AccountID      *uuid.UUID
 	Status         *string
 	AfterCreatedAt *time.Time
@@ -709,8 +709,8 @@ type AdvanceMeasureRevisionParams struct {
 type AdvanceMeasureRevisionRow struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
-	StoreID                     *int64
-	BuyerID                     *int64
+	StoreID                     *uuid.UUID
+	BuyerID                     *uuid.UUID
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
@@ -802,7 +802,7 @@ SELECT EXISTS (
 `
 
 type BuyerHasOtherActiveMeasureParams struct {
-	BuyerID   *int64
+	BuyerID   *uuid.UUID
 	MeasureID uuid.UUID
 	Now       time.Time
 }
@@ -1580,8 +1580,8 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 type InsertMeasureParams struct {
 	ID                     uuid.UUID
 	AccountID              uuid.UUID
-	StoreID                *int64
-	BuyerID                *int64
+	StoreID                *uuid.UUID
+	BuyerID                *uuid.UUID
 	Kind                   string
 	Basis                  string
 	RiskGround             *string
@@ -1607,8 +1607,8 @@ type InsertMeasureParams struct {
 type InsertMeasureRow struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
-	StoreID                     *int64
-	BuyerID                     *int64
+	StoreID                     *uuid.UUID
+	BuyerID                     *uuid.UUID
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
@@ -1752,7 +1752,7 @@ func (q *Queries) InsertMeasureFinding(ctx context.Context, arg InsertMeasureFin
 
 const insertMeasureRequest = `-- name: InsertMeasureRequest :one
 INSERT INTO moderation.measure_requests (id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, basis)
-SELECT $1::uuid, m.id, $2::bigint, $3::uuid, $4::text, 'PENDING', $5::text,
+SELECT $1::uuid, m.id, $2::uuid, $3::uuid, $4::text, 'PENDING', $5::text,
     $6::integer, $7::timestamptz, m.basis
 FROM moderation.measures m
 WHERE m.id = $8
@@ -1761,7 +1761,7 @@ RETURNING id, measure_id, buyer_id, request_id, kind, state, reason, revision, s
 
 type InsertMeasureRequestParams struct {
 	ID        uuid.UUID
-	BuyerID   *int64
+	BuyerID   *uuid.UUID
 	RequestID *uuid.UUID
 	Kind      string
 	Reason    string
@@ -1826,8 +1826,8 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 type InsertMeasureWithAdminRequestParams struct {
 	ID                     uuid.UUID
 	AccountID              uuid.UUID
-	StoreID                *int64
-	BuyerID                *int64
+	StoreID                *uuid.UUID
+	BuyerID                *uuid.UUID
 	Kind                   string
 	Basis                  string
 	RiskGround             *string
@@ -1853,8 +1853,8 @@ type InsertMeasureWithAdminRequestParams struct {
 type InsertMeasureWithAdminRequestRow struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
-	StoreID                     *int64
-	BuyerID                     *int64
+	StoreID                     *uuid.UUID
+	BuyerID                     *uuid.UUID
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
@@ -1979,8 +1979,8 @@ SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_findin
 type InsertMeasureWithSystemRequestParams struct {
 	ID                     uuid.UUID
 	AccountID              uuid.UUID
-	StoreID                *int64
-	BuyerID                *int64
+	StoreID                *uuid.UUID
+	BuyerID                *uuid.UUID
 	Kind                   string
 	Basis                  string
 	RiskGround             *string
@@ -2006,8 +2006,8 @@ type InsertMeasureWithSystemRequestParams struct {
 type InsertMeasureWithSystemRequestRow struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
-	StoreID                     *int64
-	BuyerID                     *int64
+	StoreID                     *uuid.UUID
+	BuyerID                     *uuid.UUID
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
@@ -2143,8 +2143,8 @@ RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escal
 
 type InsertViolationParams struct {
 	ID              uuid.UUID
-	StoreID         *int64
-	BuyerID         *int64
+	StoreID         *uuid.UUID
+	BuyerID         *uuid.UUID
 	AccountID       uuid.UUID
 	CaseID          *uuid.UUID
 	Category        string
@@ -2302,7 +2302,7 @@ func (q *Queries) LinkedMeasuresOf(ctx context.Context, sourceID *uuid.UUID) ([]
 }
 
 const listEnforcedBuyers = `-- name: ListEnforcedBuyers :many
-SELECT m.buyer_id::bigint AS buyer_id, ((array_agg(m.account_id))[1])::uuid AS account_id,
+SELECT m.buyer_id::uuid AS buyer_id, ((array_agg(m.account_id))[1])::uuid AS account_id,
        max(m.starts_at)::timestamptz AS latest_starts_at
 FROM moderation.measures m
 WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENSION') AND m.buyer_id IS NOT NULL
@@ -2310,7 +2310,7 @@ WHERE m.status = 'ENFORCED' AND m.kind IN ('BUYER_RESTRICTION', 'ACCOUNT_SUSPENS
 GROUP BY m.buyer_id
 HAVING bool_or(m.kind = ANY($2::text[]))
   AND (NOT $3::bool
-       OR (max(m.starts_at), m.buyer_id) < ($4::timestamptz, $5::bigint))
+       OR (max(m.starts_at), m.buyer_id) < ($4::timestamptz, $5::uuid))
 ORDER BY max(m.starts_at) DESC, m.buyer_id DESC
 LIMIT $6::int
 `
@@ -2320,12 +2320,12 @@ type ListEnforcedBuyersParams struct {
 	Kinds          []string
 	HasCursor      bool
 	BeforeStartsAt time.Time
-	BeforeBuyerID  int64
+	BeforeBuyerID  uuid.UUID
 	MaxRows        int32
 }
 
 type ListEnforcedBuyersRow struct {
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	AccountID      uuid.UUID
 	LatestStartsAt time.Time
 }
@@ -2943,14 +2943,14 @@ func (q *Queries) MeasuresCitingFindings(ctx context.Context, arg MeasuresCiting
 const myEnforcements = `-- name: MyEnforcements :many
 SELECT m.id, m.created_at
 FROM moderation.measures m
-WHERE m.buyer_id = $1::bigint
+WHERE m.buyer_id = $1::uuid
   AND ($2::uuid IS NULL OR (m.created_at, m.id) < ($3::timestamptz, $2::uuid))
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT $4
 `
 
 type MyEnforcementsParams struct {
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	AfterID        *uuid.UUID
 	AfterCreatedAt *time.Time
 	PageSize       int32
@@ -3104,7 +3104,7 @@ ORDER BY r.id
 
 type PendingBuyerAppealsOfAccountRow struct {
 	ID        uuid.UUID
-	BuyerID   *int64
+	BuyerID   *uuid.UUID
 	MeasureID uuid.UUID
 }
 
@@ -3164,11 +3164,11 @@ func (q *Queries) QualifyingCitedFindings(ctx context.Context, arg QualifyingCit
 }
 
 const requestByBuyerRequestID = `-- name: RequestByBuyerRequestID :one
-SELECT id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause FROM moderation.measure_requests WHERE buyer_id = $1::bigint AND request_id = $2::uuid
+SELECT id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause FROM moderation.measure_requests WHERE buyer_id = $1::uuid AND request_id = $2::uuid
 `
 
 type RequestByBuyerRequestIDParams struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	RequestID uuid.UUID
 }
 

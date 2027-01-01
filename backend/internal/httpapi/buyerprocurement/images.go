@@ -12,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 )
 
-func (h *App) fillReferenceImages(ctx context.Context, buyerID int64, slots *pb.Slots) error {
+func (h *App) fillReferenceImages(ctx context.Context, buyerID uuid.UUID, slots *pb.Slots) error {
 	if len(slots.GetReferenceImages()) == 0 {
 		return nil
 	}
@@ -32,7 +32,7 @@ func (h *App) fillReferenceImages(ctx context.Context, buyerID int64, slots *pb.
 	return nil
 }
 
-func (h *App) turnResult(ctx context.Context, buyerID int64, raw []byte) (*pb.TurnResult, error) {
+func (h *App) turnResult(ctx context.Context, buyerID uuid.UUID, raw []byte) (*pb.TurnResult, error) {
 	out, err := turnResultToProto(raw)
 	if err != nil {
 		return nil, err

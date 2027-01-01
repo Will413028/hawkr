@@ -17,15 +17,15 @@ import (
 )
 
 func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
-	for name, publish := range map[string]func(ctx context.Context, bus *events.Bus, storeID int64) error{
-		"StoreSuspended": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: idfixture.Account(storeID + idfixture.Store(100)), SuspensionID: uuid.NewV7()})
+	for name, publish := range map[string]func(ctx context.Context, bus *events.Bus, storeID uuid.UUID) error{
+		"StoreSuspended": func(ctx context.Context, bus *events.Bus, storeID uuid.UUID) error {
+			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(storeID, 100))), SuspensionID: uuid.NewV7()})
 		},
-		"StoreClosing": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreClosing{Reason: seller.ClosedByOwner, EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: idfixture.Account(storeID + idfixture.Store(100))})
+		"StoreClosing": func(ctx context.Context, bus *events.Bus, storeID uuid.UUID) error {
+			return events.Publish(ctx, bus, seller.StoreClosing{Reason: seller.ClosedByOwner, EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: idfixture.Number(storeID) + 200, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(storeID, 100)))})
 		},
-		"StoreClosed": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreClosed{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: idfixture.Account(storeID + idfixture.Store(100))})
+		"StoreClosed": func(ctx context.Context, bus *events.Bus, storeID uuid.UUID) error {
+			return events.Publish(ctx, bus, seller.StoreClosed{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: idfixture.Number(storeID) + 200, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(storeID, 100)))})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -47,7 +47,7 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			session := func(admin uuid.UUID, storeID int64, code string) uuid.UUID {
+			session := func(admin uuid.UUID, storeID uuid.UUID, code string) uuid.UUID {
 				var id uuid.UUID
 				if err := d.Pool().QueryRow(ctx, `INSERT INTO delegation.delegated_operation_sessions (
 					id, display_code, actor_admin_id, actor_display_name, target_store_id,

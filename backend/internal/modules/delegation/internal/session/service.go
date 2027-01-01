@@ -22,7 +22,7 @@ type Deps struct {
 
 	RoleAllows func(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error)
 
-	StoreState func(ctx context.Context, storeID int64) (model.StoreState, error)
+	StoreState func(ctx context.Context, storeID uuid.UUID) (model.StoreState, error)
 
 	CancelSchedules func(ctx context.Context, sessionIDs []uuid.UUID) error
 

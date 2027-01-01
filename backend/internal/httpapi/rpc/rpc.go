@@ -116,7 +116,7 @@ func BuyerInvariant(accountID uuid.UUID, err error) error {
 }
 
 type BuyerLookup interface {
-	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (int64, error)
+	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error)
 }
 
 var ErrNoPrincipal = errors.New("httpapi/rpc：ctx 裡沒有呼叫者")

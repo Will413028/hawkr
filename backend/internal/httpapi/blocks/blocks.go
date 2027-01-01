@@ -16,11 +16,11 @@ import (
 )
 
 type BuyerAccounts interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 }
 
 type StoreReader interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type Identities struct {
@@ -28,7 +28,7 @@ type Identities struct {
 	Stores StoreReader
 }
 
-func (i Identities) RejectSamePerson(ctx context.Context, buyerID, storeID int64) error {
+func (i Identities) RejectSamePerson(ctx context.Context, buyerID, storeID uuid.UUID) error {
 	store, err := i.Stores.Store(ctx, storeID)
 	if err != nil {
 		return err
@@ -48,7 +48,7 @@ type Authors interface {
 }
 
 type Reviews interface {
-	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.Review, error)
+	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (review.Review, error)
 }
 
 type Messages interface {
@@ -129,7 +129,7 @@ func (s Sources) reviewAuthor(ctx context.Context, c social.Caller, rawID string
 		return social.ContentAuthor{}, err
 	}
 	if c.Store != nil {
-		r, err := s.Reviews.GetReview(ctx, id, 0)
+		r, err := s.Reviews.GetReview(ctx, id, uuid.Nil())
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return social.ContentAuthor{}, nil
 		}
@@ -176,18 +176,18 @@ func (s Sources) messageAuthor(ctx context.Context, c social.Caller, rawID strin
 }
 
 type BuyerView struct {
-	ID          int64
+	ID          uuid.UUID
 	Deleted     bool
 	DisplayName string
 	Avatar      *string
 }
 
 type BuyerDisplays interface {
-	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
 }
 
-func BuyerViews(ctx context.Context, d BuyerDisplays, ids []int64) (map[int64]BuyerView, error) {
-	out := make(map[int64]BuyerView, len(ids))
+func BuyerViews(ctx context.Context, d BuyerDisplays, ids []uuid.UUID) (map[uuid.UUID]BuyerView, error) {
+	out := make(map[uuid.UUID]BuyerView, len(ids))
 	if len(ids) == 0 {
 		return out, nil
 	}
@@ -213,8 +213,8 @@ func BuyerViews(ctx context.Context, d BuyerDisplays, ids []int64) (map[int64]Bu
 	return out, nil
 }
 
-func LiveBuyer(ctx context.Context, d BuyerDisplays, buyerID int64) error {
-	views, err := BuyerViews(ctx, d, []int64{buyerID})
+func LiveBuyer(ctx context.Context, d BuyerDisplays, buyerID uuid.UUID) error {
+	views, err := BuyerViews(ctx, d, []uuid.UUID{buyerID})
 	if err != nil {
 		return err
 	}

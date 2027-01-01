@@ -23,7 +23,7 @@ func (l Ledger) StopIfRequesterClosed(ctx context.Context, runID uuid.UUID) (boo
 		}
 		closed, err := store.New(l.DB.Conn(ctx)).RequesterClosed(ctx, r.BuyerID)
 		if err != nil {
-			return fmt.Errorf("run：讀取買家 %d 是否已離開：%w", r.BuyerID, err)
+			return fmt.Errorf("run：讀取買家 %s 是否已離開：%w", r.BuyerID, err)
 		}
 		if !closed {
 			return nil

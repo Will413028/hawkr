@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
@@ -63,7 +64,7 @@ func lateOutcomeOf(row model.PaymentStatus, snap State) lateOutcome {
 	return lateRecord
 }
 
-func newPaymentParams(id uuid.UUID, buyerID int64, orders []Order, provider string, now time.Time) store.InsertPaymentParams {
+func newPaymentParams(id uuid.UUID, buyerID uuid.UUID, orders []Order, provider string, now time.Time) store.InsertPaymentParams {
 	return store.InsertPaymentParams{ID: id, BuyerID: buyerID, Amount: totalOf(orders), Currency: orders[0].Currency, Provider: provider, Description: paymentDescription(orders[0]), Now: now}
 }
 

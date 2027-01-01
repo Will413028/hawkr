@@ -21,7 +21,7 @@ import (
 
 type restockBuyer struct {
 	account uuid.UUID
-	id      int64
+	id      uuid.UUID
 }
 
 func (f *productFixture) buyer() restockBuyer {
@@ -30,14 +30,14 @@ func (f *productFixture) buyer() restockBuyer {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	var id int64
+	var id uuid.UUID
 	if err := f.d.Pool().QueryRow(f.ct, `SELECT buyer_id FROM buyer.buyers WHERE account_id = $1`, account).Scan(&id); err != nil {
 		f.t.Fatal(err)
 	}
 	return restockBuyer{account: account, id: id}
 }
 
-func (f *productFixture) subscribe(buyerID int64, product, sku uuid.UUID) {
+func (f *productFixture) subscribe(buyerID uuid.UUID, product, sku uuid.UUID) {
 	f.t.Helper()
 	if err := f.m.SubscribeRestock(f.ct, buyerID, product, sku); err != nil {
 		f.t.Fatal(err)
@@ -49,7 +49,7 @@ func (f *productFixture) subscriptions(where string, args ...any) int {
 	return f.count(`SELECT count(*) FROM catalog.restock_subscriptions WHERE `+where, args...)
 }
 
-func (f *productFixture) listed(buyerID int64) []Restock {
+func (f *productFixture) listed(buyerID uuid.UUID) []Restock {
 	f.t.Helper()
 	page, err := f.m.ListRestock(f.ct, RestockListInput{BuyerID: buyerID})
 	if err != nil {
@@ -58,7 +58,7 @@ func (f *productFixture) listed(buyerID int64) []Restock {
 	return page.Items
 }
 
-func (f *productFixture) subscribed(buyerID int64, product uuid.UUID) bool {
+func (f *productFixture) subscribed(buyerID uuid.UUID, product uuid.UUID) bool {
 	f.t.Helper()
 	got, err := f.m.BatchCheckRestock(f.ct, buyerID, []uuid.UUID{product})
 	if err != nil {
@@ -96,7 +96,7 @@ func (f *productFixture) release(b restockBuyer) {
 	}
 }
 
-func (f *productFixture) twoSizes(storeID int64, acct uuid.UUID) (Product, uuid.UUID, uuid.UUID) {
+func (f *productFixture) twoSizes(storeID uuid.UUID, acct uuid.UUID) (Product, uuid.UUID, uuid.UUID) {
 	f.t.Helper()
 	in := f.input("兩個尺寸")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
@@ -123,7 +123,7 @@ func TestRestockNotifiesEverySubscriberExactlyOncePerSKU(t *testing.T) {
 	f.arm(small)
 	f.drain()
 
-	got := map[int64]int{}
+	got := map[uuid.UUID]int{}
 	ids := map[uuid.UUID]bool{}
 	for _, event := range f.rn.notified {
 		if event.SKUID != small || event.ProductID != p.ID || event.ProductName != "兩個尺寸" || !event.OccurredAt.Equal(f.clock()) {
@@ -149,7 +149,7 @@ func TestRestockNotificationBatchesCommitSeparatelyWithTheirEvents(t *testing.T)
 	storeID, acct := f.store()
 	p, sku := f.stocked(storeID, acct, "分批", 0, true)
 	const subscribers = 2*model.MaxRestockBatch + 5
-	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at) SELECT g, $1, $2, $3 FROM generate_series(1, $4::int) g`, sku, p.ID, f.clock(), subscribers)
+	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at) SELECT ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, $1, $2, $3 FROM generate_series(1, $4::int) g`, sku, p.ID, f.clock(), subscribers)
 	f.setStock(storeID, sku, 5, 0)
 	f.drain()
 	f.advance(time.Hour)
@@ -382,7 +382,7 @@ func TestErasableBuyerSubscriptionsArePurgedUnlessHeld(t *testing.T) {
 		t.Fatal("closing alone purges nothing")
 	}
 	f.release(leaving)
-	if !slices.Equal(f.jobs.purges, []int64{leaving.id}) || f.subscriptions(`buyer_id = $1`, leaving.id) != 1 {
+	if !slices.Equal(f.jobs.purges, []uuid.UUID{leaving.id}) || f.subscriptions(`buyer_id = $1`, leaving.id) != 1 {
 		t.Fatalf("the release only enqueues the purge: %v", f.jobs.purges)
 	}
 	lift := f.hold(leaving.account)
@@ -415,7 +415,7 @@ func TestBuyerPurgeSweepCatchesLostJobsAndRowsWrittenAfterClosing(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 || !slices.Equal(f.jobs.purges, []int64{leaving.id}) {
+	if n != 1 || !slices.Equal(f.jobs.purges, []uuid.UUID{leaving.id}) {
 		t.Fatalf("swept %d, jobs %v", n, f.jobs.purges)
 	}
 	if err := f.m.PurgeRestockBuyer(f.ct, leaving.id); err != nil {

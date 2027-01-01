@@ -21,7 +21,7 @@ type readable struct {
 	feed     bool
 }
 
-func (f *fixture) readable(t *testing.T, postID uuidT, storeID int64) readable {
+func (f *fixture) readable(t *testing.T, postID uuidT, storeID uuid.UUID) readable {
 	t.Helper()
 	ctx := context.Background()
 	var r readable

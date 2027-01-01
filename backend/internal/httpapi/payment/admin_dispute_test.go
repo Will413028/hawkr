@@ -25,7 +25,7 @@ const (
 func disputeOrders(n int, allocated bool) []payment.DisputeOrder {
 	out := make([]payment.DisputeOrder, n)
 	for i := range out {
-		out[i] = payment.DisputeOrder{PaymentOrderID: uuid.NewV7(), OrderNo: "O" + string(rune('A'+i)), StoreID: int64(7 + i), OrderAmount: 100, Currency: "USD", Allocated: allocated}
+		out[i] = payment.DisputeOrder{PaymentOrderID: uuid.NewV7(), OrderNo: "O" + string(rune('A'+i)), StoreID: idfixture.Store(int64(7 + i)), OrderAmount: 100, Currency: "USD", Allocated: allocated}
 		if allocated {
 			debit := int64(30)
 			out[i].Debited, out[i].Deduction = &debit, 30
@@ -106,7 +106,7 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 	o := d.GetOrders()[0]
 	if d.GetExternalDisputeId() != "dp_1" || d.GetStatus() != paymentpb.PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_LOST || !proto.Equal(d.GetAmount(), moneyOf("USD", 50)) ||
 		!proto.Equal(d.GetDebitedAmount(), moneyOf("USD", 45)) || !d.GetOpenTime().AsTime().Equal(opened) || !d.GetCloseTime().AsTime().Equal(closed) || !d.GetNeedsAssignment() ||
-		o.GetOrderNo() != "OA" || o.GetStoreId() != "7" || !o.GetAllocated() || !proto.Equal(o.GetDeduction(), moneyOf("USD", 30)) || !proto.Equal(o.GetAmount(), moneyOf("USD", 100)) {
+		o.GetOrderNo() != "OA" || o.GetStoreId() != idfixture.Store(7).String() || !o.GetAllocated() || !proto.Equal(o.GetDeduction(), moneyOf("USD", 30)) || !proto.Equal(o.GetAmount(), moneyOf("USD", 100)) {
 		t.Fatalf("dispute = %v", d)
 	}
 	for i, r := range got.Msg.GetDisputes()[1:] {

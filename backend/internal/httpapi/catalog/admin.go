@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -69,7 +70,7 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 		}
 		amounts := rpc.NewAmounts(s.Currency)
 		out[i] = &adminpb.ProductSummary{
-			Id: s.ID.String(), StoreId: rpc.FormatID(s.StoreID), Title: s.Title, Status: rpc.EnumToProto[pb.ProductStatus](s.Status),
+			Id: s.ID.String(), StoreId: s.StoreID.String(), Title: s.Title, Status: rpc.EnumToProto[pb.ProductStatus](s.Status),
 			CoverImage: h.images.Image(s.CoverKey), MinPrice: amounts.Of(s.MinPrice), MaxPrice: amounts.Of(s.MaxPrice),
 			FirstPublishTime: optTime(s.FirstPublishedAt), CreateTime: timestamppb.New(s.CreatedAt), CategoryId: s.CategoryID.String(),
 		}
@@ -84,7 +85,7 @@ func (h *Admin) GetProductStats(ctx context.Context, req *connect.Request[adminp
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	var storeID *int64
+	var storeID *uuid.UUID
 	if raw := req.Msg.GetStoreId(); raw != "" {
 		id, err := rpc.ParseID("store_id", raw)
 		if err != nil {
@@ -119,7 +120,7 @@ func (h *Admin) GetProduct(ctx context.Context, req *connect.Request[adminpb.Get
 	}
 	amounts := rpc.NewAmounts(p.Currency)
 	product := &adminpb.Product{
-		Id: p.ID.String(), StoreId: rpc.FormatID(p.StoreID), CategoryId: p.CategoryID.String(), Title: p.Title,
+		Id: p.ID.String(), StoreId: p.StoreID.String(), CategoryId: p.CategoryID.String(), Title: p.Title,
 		Status: rpc.EnumToProto[pb.ProductStatus](p.Status), FirstPublishTime: optTime(p.FirstPublishedAt),
 		MinPrice: amounts.Of(p.MinPrice), MaxPrice: amounts.Of(p.MaxPrice), SalesCount: p.SalesCount, FavoriteCount: p.FavoriteCount,
 		RatingAverage: rating(p.RatingAverage, p.ReviewCount), ReviewCount: p.ReviewCount,
@@ -202,7 +203,7 @@ func EvidenceSnapshotPB(snapshot catalog.EvidenceSnapshot) (*adminpb.EvidenceSna
 		return nil, err
 	}
 	return &adminpb.EvidenceSnapshot{
-		SnapshotId: snapshot.ID.String(), ProductId: snapshot.ProductID.String(), StoreId: rpc.FormatID(snapshot.StoreID),
+		SnapshotId: snapshot.ID.String(), ProductId: snapshot.ProductID.String(), StoreId: snapshot.StoreID.String(),
 		ContentVersion: snapshot.ContentVersion, CapturedAt: timestamppb.New(snapshot.CapturedAt),
 		Title: snapshot.Content.Title, CategoryId: snapshot.Content.CategoryID.String(), MinPrice: minPrice, MaxPrice: maxPrice,
 		Gallery: gallery, Description: description, Axes: axes, Skus: skus, Hashtags: hashtags,

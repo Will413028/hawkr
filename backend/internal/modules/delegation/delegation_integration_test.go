@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	stdimage "image"
 	"image/png"
 	"log/slog"
@@ -15,6 +14,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
@@ -47,7 +48,7 @@ type fixture struct {
 	db         *db.DB
 	bus        *events.Bus
 	now        time.Time
-	storeFn    func(id int64) (seller.Store, error)
+	storeFn    func(id uuid.UUID) (seller.Store, error)
 	social     SocialSchedules
 	jobs       *queue
 	realSocial *social.Module
@@ -63,13 +64,15 @@ func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []str
 	return nil, nil
 }
 
-func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, int64, social.CancelReason) ([]uuid.UUID, error) {
+func (noSchedules) CancelDelegatedSchedulesOfStore(context.Context, uuid.UUID, social.CancelReason) ([]uuid.UUID, error) {
 	return nil, nil
 }
 
 type fakeSeller struct{ f *fixture }
 
-func (s fakeSeller) Store(_ context.Context, id int64) (seller.Store, error) { return s.f.storeFn(id) }
+func (s fakeSeller) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+	return s.f.storeFn(id)
+}
 
 func setup(t *testing.T) *fixture { return build(t, false) }
 
@@ -153,7 +156,9 @@ func build(t *testing.T, withSocial bool) *fixture {
 func (f *fixture) deps() ports {
 	parties := partyfixture.DB(f.db)
 	if f.realSocial == nil {
-		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (uuid.UUID, error) { return idfixture.Account(-storeID), nil })
+		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID uuid.UUID) (uuid.UUID, error) {
+			return idfixture.Account(idfixture.Number(storeID) + 900000), nil
+		})
 	}
 	ports := portsOf(Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Events: f.bus, Identity: f.identity,
 		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler)})
@@ -255,8 +260,8 @@ func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([
 	return nil, nil
 }
 
-func noBuyerAccount(_ context.Context, buyerID int64) (uuid.UUID, error) {
-	return uuid.Nil(), fmt.Errorf("delegation 不查買家帳號，卻查了 %d", buyerID)
+func noBuyerAccount(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+	return uuid.Nil(), fmt.Errorf("delegation 不查買家帳號，卻查了 %s", buyerID)
 }
 
 func (f *fixture) stage(t *testing.T, uploader sellerfixture.Uploader) string {
@@ -272,7 +277,7 @@ func (f *fixture) stage(t *testing.T, uploader sellerfixture.Uploader) string {
 	return staged.Token
 }
 
-func (f *fixture) postToken(t *testing.T, storeID int64) string {
+func (f *fixture) postToken(t *testing.T, storeID uuid.UUID) string {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {

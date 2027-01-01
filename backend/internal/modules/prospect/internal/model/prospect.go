@@ -177,7 +177,7 @@ type Prospect struct {
 	Status           ProspectStatus
 	OutreachStatus   OutreachStatus
 	TaxID            *string
-	ConvertedStore   *int64
+	ConvertedStore   *uuid.UUID
 	ConvertedAt      *time.Time
 	MergedInto       *uuid.UUID
 	Category         *string
@@ -333,12 +333,12 @@ type DuplicatePage struct {
 type TaxIDMatchCursor struct {
 	CreatedAt  time.Time
 	ProspectID uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 }
 
 type TaxIDMatch struct {
 	Prospect    Prospect
-	StoreID     int64
+	StoreID     uuid.UUID
 	StoreName   *string
 	CompanyName *string
 	KYCStatus   seller.KYCStatus
@@ -373,9 +373,10 @@ type MergeProspectsInput struct {
 }
 
 type ConvertProspectInput struct {
-	ProspectID               uuid.UUID
-	StoreID, ExpectedVersion int64
-	AdminID                  uuid.UUID
+	ProspectID      uuid.UUID
+	StoreID         uuid.UUID
+	ExpectedVersion int64
+	AdminID         uuid.UUID
 }
 
 const ProspectIDsMetadataKey = "prospectIds"

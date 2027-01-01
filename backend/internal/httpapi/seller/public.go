@@ -21,7 +21,7 @@ import (
 type PublicModule interface {
 	PublicStoreByCode(ctx context.Context, storeCode int64) (model.PublicStore, error)
 	ListPublicStores(ctx context.Context, in model.ListPublicStoresInput) (model.PublicStorePage, error)
-	StoreCards(ctx context.Context, storeIDs []int64) ([]model.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]model.StoreCard, error)
 }
 
 type ViewRecorder interface {
@@ -29,7 +29,7 @@ type ViewRecorder interface {
 }
 
 type FollowerCounts interface {
-	SubscriberCounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
+	SubscriberCounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
 type RatingStats struct {
@@ -38,7 +38,7 @@ type RatingStats struct {
 }
 
 type Ratings interface {
-	StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]RatingStats, error)
+	StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]RatingStats, error)
 }
 
 const maxBatchStores = model.MaxBatchSize
@@ -85,9 +85,9 @@ func (h *Public) GetSellerAgreements(context.Context, *connect.Request[pb.GetSel
 }
 
 func (h *Public) GetStore(ctx context.Context, req *connect.Request[pb.GetStoreRequest]) (*connect.Response[pb.GetStoreResponse], error) {
-	code, err := rpc.ParseID("store_code", req.Msg.GetStoreCode())
-	if err != nil {
-		return nil, err
+	code, err := strconv.ParseInt(req.Msg.GetStoreCode(), 10, 64)
+	if err != nil || code <= 0 {
+		return nil, rpc.DeveloperFieldError("store_code", "store_code must be a valid ID")
 	}
 	s, err := h.m.PublicStoreByCode(ctx, code)
 	if err != nil {
@@ -104,7 +104,7 @@ func (h *Public) GetStore(ctx context.Context, req *connect.Request[pb.GetStoreR
 
 func (h *Public) toPublicStore(s model.PublicStore) (*pb.PublicStore, error) {
 	out := &pb.PublicStore{
-		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), StoreName: s.StoreName,
+		Id: s.StoreID.String(), StoreCode: strconv.FormatInt(s.StoreCode, 10), StoreName: s.StoreName,
 		Description: deref(s.Description), RegionCode: regionOf(s.Address), AdministrativeArea: areaOf(s.Address), Locality: localityOf(s.Address), Prize: deref(s.Prize), WebsiteUrl: deref(s.WebsiteURL),
 		UpdateTime: timestamppb.New(s.UpdateTime),
 	}
@@ -153,7 +153,7 @@ func (h *Public) BatchGetStores(ctx context.Context, req *connect.Request[pb.Bat
 	if len(raw) > maxBatchStores {
 		return nil, rpc.DeveloperFieldError("ids", "ids accepts at most "+strconv.Itoa(maxBatchStores))
 	}
-	ids := make([]int64, len(raw))
+	ids := make([]uuid.UUID, len(raw))
 	for i, s := range raw {
 		id, err := rpc.ParseID("ids", s)
 		if err != nil {
@@ -166,7 +166,7 @@ func (h *Public) BatchGetStores(ctx context.Context, req *connect.Request[pb.Bat
 		return nil, err
 	}
 	out := &pb.BatchGetStoresResponse{Stores: make([]*commonpb.StoreCard, len(cards))}
-	storeIDs := make([]int64, len(cards))
+	storeIDs := make([]uuid.UUID, len(cards))
 	for i, c := range cards {
 		if out.Stores[i], err = ToStoreCard(h.images, c); err != nil {
 			return nil, err

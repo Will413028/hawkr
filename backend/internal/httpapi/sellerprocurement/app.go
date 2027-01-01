@@ -18,11 +18,11 @@ import (
 )
 
 type Module interface {
-	ListSellerPublications(ctx context.Context, storeID int64, pageSize int32, pageToken string) (procurement.SellerPublicationPage, error)
-	GetSellerPublication(ctx context.Context, storeID int64, publicationID uuid.UUID) (procurement.SellerPublicationDetail, error)
+	ListSellerPublications(ctx context.Context, storeID uuid.UUID, pageSize int32, pageToken string) (procurement.SellerPublicationPage, error)
+	GetSellerPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID) (procurement.SellerPublicationDetail, error)
 	SubmitSellerResponse(ctx context.Context, in procurement.SubmitSellerResponseInput) (procurement.SellerResponseVersion, error)
-	WithdrawSellerResponse(ctx context.Context, storeID int64, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (procurement.SellerResponseClosure, error)
-	DeclineRfqPublication(ctx context.Context, storeID int64, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
+	WithdrawSellerResponse(ctx context.Context, storeID uuid.UUID, publicationID, sellerResponseID uuid.UUID, expectedVersion, reasonCode string) (procurement.SellerResponseClosure, error)
+	DeclineRfqPublication(ctx context.Context, storeID uuid.UUID, publicationID uuid.UUID, reasonCode string) (procurement.SellerResponseClosure, error)
 }
 
 type App struct {
@@ -56,10 +56,10 @@ func newApp(table map[string]rpc.SellerAccess, m Module, caller rpc.Caller, log 
 	return &App{m: m, caller: caller, log: log}, nil
 }
 
-func (h *App) storeID(ctx context.Context) (int64, error) {
+func (h *App) storeID(ctx context.Context) (uuid.UUID, error) {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	return st.StoreID, nil
 }

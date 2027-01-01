@@ -35,7 +35,7 @@ func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {
 	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test", MeasureID: id, ExpectedVersion: m.Version, AdminID: idfixture.Admin(7), Reason: RevokeAdminCorrection}))
 }
 
-func (f *fixture) storeParty(t *testing.T, storeID int64) im.Party {
+func (f *fixture) storeParty(t *testing.T, storeID uuid.UUID) im.Party {
 	t.Helper()
 	st := mustV[seller.Store](t)(f.sellerRd.Store(context.Background(), storeID))
 	return im.Party{Kind: im.PartyStore, Store: &st}
@@ -102,7 +102,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	if decidedMeasure(d) == nil {
 		t.Fatal("要建立措施")
 	}
-	got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, idfixture.Buyer(0)))
+	got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, uuid.Nil()))
 	if got.Reply != nil || got.Content != "普通" {
 		t.Fatalf("只遮回覆：%+v", got)
 	}
@@ -114,7 +114,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	}
 
 	f.revokeMeasure(t, *decidedMeasure(d))
-	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, idfixture.Buyer(0))); got.Reply == nil || got.Reply.Content != "不實的回覆" {
+	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, uuid.Nil())); got.Reply == nil || got.Reply.Content != "不實的回覆" {
 		t.Fatalf("撤銷後回覆回來：%+v", got.Reply)
 	}
 }
@@ -171,12 +171,12 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	otherStore, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, b, storeID, 4, 0)
-	submit := func(store int64, kind TargetKind, id uuid.UUID, rid *uuid.UUID) (SubmitResult, error) {
+	submit := func(store uuid.UUID, kind TargetKind, id uuid.UUID, rid *uuid.UUID) (SubmitResult, error) {
 		return f.module.SubmitReport(ctx, SubmitInput{ReporterStoreID: store, Target: Target{Kind: kind, ContentID: id}, Category: policy.Harassment, RequestID: rid})
 	}
 	rid := uuid.New()
 	first, err := submit(storeID, TargetChatMessage, ids[1], &rid)
-	if err != nil || !first.Created || first.Report.ReporterStoreID != storeID || first.Report.ReporterBuyerID != idfixture.Buyer(0) {
+	if err != nil || !first.Created || first.Report.ReporterStoreID != storeID || first.Report.ReporterBuyerID != uuid.Nil() {
 		t.Fatalf("店家檢舉買家寄的訊息：%+v %v", first, err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_store_id = $2 AND reporter_buyer_id IS NULL`, first.Report.ID, storeID); n != 1 {
@@ -243,11 +243,11 @@ func TestReporterKindCheckRejectsNoneAndBoth(t *testing.T) {
 	caseArg := map[string]bool{"reports 皆空": true, "reports 皆有": true, "requests 皆空": true, "requests 皆有": true}
 	for name, sql := range map[string]string{
 		"reports 皆空":      `INSERT INTO moderation.reports (id, case_id, created_at) VALUES (gen_random_uuid(), $1, now())`,
-		"reports 皆有":      `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, created_at) VALUES (gen_random_uuid(), $1, 8, 9, now())`,
+		"reports 皆有":      `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, reporter_store_id, created_at) VALUES (gen_random_uuid(), $1, '00000000-0000-7000-800b-000000000008', '00000000-0000-7000-800c-000000000009', now())`,
 		"requests 皆空":     `INSERT INTO moderation.report_requests (request_id, report_id, submission_seq, request_hash) VALUES (gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), 0, '\x0000000000000000000000000000000000000000000000000000000000000000')`,
-		"requests 皆有":     `INSERT INTO moderation.report_requests (reporter_buyer_id, reporter_store_id, request_id, report_id, submission_seq, request_hash) VALUES (8, 9, gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), 0, '\x0000000000000000000000000000000000000000000000000000000000000000')`,
+		"requests 皆有":     `INSERT INTO moderation.report_requests (reporter_buyer_id, reporter_store_id, request_id, report_id, submission_seq, request_hash) VALUES ('00000000-0000-7000-800b-000000000008', '00000000-0000-7000-800c-000000000009', gen_random_uuid(), (SELECT id FROM moderation.reports WHERE case_id = $1 LIMIT 1), 0, '\x0000000000000000000000000000000000000000000000000000000000000000')`,
 		"daily counts 皆空": `INSERT INTO moderation.reporter_daily_counts (day, submitted) VALUES (current_date, 1)`,
-		"daily counts 皆有": `INSERT INTO moderation.reporter_daily_counts (reporter_buyer_id, reporter_store_id, day, submitted) VALUES (8, 9, current_date, 1)`,
+		"daily counts 皆有": `INSERT INTO moderation.reporter_daily_counts (reporter_buyer_id, reporter_store_id, day, submitted) VALUES ('00000000-0000-7000-800b-000000000008', '00000000-0000-7000-800c-000000000009', current_date, 1)`,
 	} {
 		var args []any
 		if caseArg[name] {
@@ -269,7 +269,7 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	otherStore, _ := f.exposableStore(t)
 	b, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, b, storeID, 2, 0)
-	create := func(store int64, id uuid.UUID) error {
+	create := func(store uuid.UUID, id uuid.UUID) error {
 		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",
 			AdminID: idfixture.Admin(3), StoreID: store, Kind: MeasureContentTakedown, Statement: "下架", Note: "測試",
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: Severity(SeverityValues()[0])}},

@@ -28,7 +28,7 @@ type AdminDisputeOrdersRow struct {
 	DisputeID        uuid.UUID
 	PaymentOrderID   uuid.UUID
 	OrderNo          string
-	StoreID          int64
+	StoreID          uuid.UUID
 	OrderAmount      int64
 	Currency         string
 	Allocated        bool

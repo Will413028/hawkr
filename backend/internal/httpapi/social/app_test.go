@@ -26,7 +26,7 @@ import (
 type recordedWrite struct {
 	op     string
 	caller social.Caller
-	buyer  int64
+	buyer  uuid.UUID
 	id     uuid.UUID
 	body   string
 	ver    int64
@@ -44,15 +44,15 @@ type fakeWrites struct {
 
 func (f *fakeWrites) rec(c recordedWrite) error { f.calls = append(f.calls, c); return f.err }
 
-func (f *fakeWrites) RecordShare(_ context.Context, b int64, id uuid.UUID) (bool, error) {
+func (f *fakeWrites) RecordShare(_ context.Context, b uuid.UUID, id uuid.UUID) (bool, error) {
 	return true, f.rec(recordedWrite{op: "share", buyer: b, id: id})
 }
 
-func (f *fakeWrites) LikePost(_ context.Context, b int64, id uuid.UUID) (bool, error) {
+func (f *fakeWrites) LikePost(_ context.Context, b uuid.UUID, id uuid.UUID) (bool, error) {
 	return true, f.rec(recordedWrite{op: "likePost", buyer: b, id: id})
 }
 
-func (f *fakeWrites) UnlikePost(_ context.Context, b int64, id uuid.UUID) (bool, error) {
+func (f *fakeWrites) UnlikePost(_ context.Context, b uuid.UUID, id uuid.UUID) (bool, error) {
 	return true, f.rec(recordedWrite{op: "unlikePost", buyer: b, id: id})
 }
 
@@ -136,7 +136,7 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 		t.Fatal(err)
 	}
 	idem := &fakeIdem{}
-	h, err := NewApp(w, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: 7}, s), fakeBuyers{id: 7}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, s), fakeBuyers{id: idfixture.Buyer(7)}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestSocialAppSuccessPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal("CreateComment", err)
 	}
-	if got := cc.Msg.GetComment(); got.GetBody() != "好吃" || !got.GetIsMine() || !got.GetViewerCanEdit() || !got.GetViewerCanDelete() || got.GetParentId() != pid || got.GetAuthor().GetId() != "7" {
+	if got := cc.Msg.GetComment(); got.GetBody() != "好吃" || !got.GetIsMine() || !got.GetViewerCanEdit() || !got.GetViewerCanDelete() || got.GetParentId() != pid || got.GetAuthor().GetId() != idfixture.Buyer(7).String() {
 		t.Errorf("CreateComment 回應 = %v", got)
 	}
 	uc, err := e.client.UpdateComment(ctx, signedIn(&pb.UpdateCommentRequest{Comment: &pb.Comment{Id: id.String(), Etag: "3", Body: "改過"}, UpdateMask: mask("body")}))
@@ -225,11 +225,11 @@ func TestSocialAppSuccessPaths(t *testing.T) {
 	if _, err := e.client.DeleteComment(ctx, signedIn(&pb.DeleteCommentRequest{CommentId: id.String()})); err != nil {
 		t.Fatal("DeleteComment", err)
 	}
-	cf, err := e.client.CreateForumEntry(ctx, signedIn(&pb.CreateForumEntryRequest{StoreId: "5", Body: "請問", RequestId: rid}))
+	cf, err := e.client.CreateForumEntry(ctx, signedIn(&pb.CreateForumEntryRequest{StoreId: idfixture.Store(5).String(), Body: "請問", RequestId: rid}))
 	if err != nil {
 		t.Fatal("CreateForumEntry", err)
 	}
-	if got := cf.Msg.GetEntry(); got.GetBody() != "請問" || got.GetStoreId() != "5" || !got.GetIsMine() {
+	if got := cf.Msg.GetEntry(); got.GetBody() != "請問" || got.GetStoreId() != idfixture.Store(5).String() || !got.GetIsMine() {
 		t.Errorf("CreateForumEntry 回應 = %v", got)
 	}
 	uf, err := e.client.UpdateForumEntry(ctx, signedIn(&pb.UpdateForumEntryRequest{Entry: &pb.ForumEntry{Id: id.String(), Etag: "5", Body: "改過"}, UpdateMask: mask("body")}))
@@ -313,7 +313,7 @@ func TestSocialAppPropagatesModuleRefusals(t *testing.T) {
 	if _, err := e.client.CreateComment(ctx, signedIn(&pb.CreateCommentRequest{PostId: pid, Body: "a"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("被封鎖者留言：%v", err)
 	}
-	if _, err := e.client.CreateForumEntry(ctx, signedIn(&pb.CreateForumEntryRequest{StoreId: "5", Body: "a"})); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := e.client.CreateForumEntry(ctx, signedIn(&pb.CreateForumEntryRequest{StoreId: idfixture.Store(5).String(), Body: "a"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("被封鎖者發言：%v", err)
 	}
 	if _, err := e.client.LikePost(ctx, signedIn(&pb.LikePostRequest{PostId: pid})); connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -357,18 +357,18 @@ func TestForumWriteResponsesDoNotLookUpTheViewerIdentity(t *testing.T) {
 	}
 	rid := uuid.New().String()
 	rid = rid[:14] + "4" + rid[15:]
-	var displayIDs [][]int64
+	var displayIDs [][]uuid.UUID
 	stores := &fakeStores{}
 	w := &fakeWrites{}
-	h, err := NewApp(w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: 7, displayIDs: &displayIDs}, stores), fakeBuyers{id: 7, displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7), displayIDs: &displayIDs}, stores), fakeBuyers{id: idfixture.Buyer(7), displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, err := h.CreateForumEntry(accessCtx("CreateForumEntry", asBuyer(t.Context())), connect.NewRequest(&pb.CreateForumEntryRequest{StoreId: "5", Body: "請問", RequestId: rid}))
+	resp, err := h.CreateForumEntry(accessCtx("CreateForumEntry", asBuyer(t.Context())), connect.NewRequest(&pb.CreateForumEntryRequest{StoreId: idfixture.Store(5).String(), Body: "請問", RequestId: rid}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(stores.asked) != 0 || stores.cardCalls != 0 || len(displayIDs) != 1 || !slices.Equal(displayIDs[0], []int64{7}) {
+	if len(stores.asked) != 0 || stores.cardCalls != 0 || len(displayIDs) != 1 || !slices.Equal(displayIDs[0], []uuid.UUID{idfixture.Buyer(7)}) {
 		t.Errorf("asked=%v cardCalls=%d displayIDs=%v，預期封鎖 0 次（可讀性由模組隨資料回傳）、卡片 0 次、名稱 1 次且只有作者 7", stores.asked, stores.cardCalls, displayIDs)
 	}
 	if !resp.Msg.GetEntry().GetViewerCanReply() || !resp.Msg.GetEntry().GetIsMine() {

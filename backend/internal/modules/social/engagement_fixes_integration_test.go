@@ -21,7 +21,7 @@ func TestCommentUpdateAndDeleteUseTheVersion(t *testing.T) {
 	p := f.publishedPost(t, storeID, "貼文")
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "原文"}))
 	if c.Version != 1 || c.StoreID != storeID {
-		t.Fatalf("新留言 version=%d store=%d", c.Version, c.StoreID)
+		t.Fatalf("新留言 version=%d store=%s", c.Version, c.StoreID)
 	}
 	liker := f.newBuyer(t)
 	mustV[bool](t)(f.module.LikeComment(ctx, f.asBuyer(liker), c.ID))

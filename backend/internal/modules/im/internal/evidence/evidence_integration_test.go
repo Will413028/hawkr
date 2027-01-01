@@ -45,7 +45,11 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 2000), nil })
+	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+	})
 }
 
 var now = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
@@ -67,7 +71,7 @@ func newWorld(t *testing.T) *world {
 	return &world{t: t, d: d, media: fake, service: evidence.New(d, preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), fake, testParties(), func() time.Time { return now }, uuid.NewV7)}
 }
 
-func (w *world) insert(authorID int64, secure ...uuid.UUID) uuid.UUID {
+func (w *world) insert(authorID uuid.UUID, secure ...uuid.UUID) uuid.UUID {
 	w.t.Helper()
 	id := uuid.NewV7()
 	images := ""
@@ -79,7 +83,7 @@ func (w *world) insert(authorID int64, secure ...uuid.UUID) uuid.UUID {
 	}
 	content := `{"body":"x","images":[` + images + `]}`
 	if _, err := w.d.Pool().Exec(context.Background(), `INSERT INTO im.evidence_snapshots (id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
-		VALUES ($1, $2, 'CHAT_MESSAGE', $3, 1, 'BUYER', $4, $5, $6::jsonb, decode(repeat('ab', 32), 'hex'), $5)`, id, uuid.NewV7(), uuid.NewV7(), authorID, now.Add(-time.Hour), content); err != nil {
+		VALUES ($1, $2, 'CHAT_MESSAGE', $3, '00000000-0000-7000-800c-000000000001', 'BUYER', $4, $5, $6::jsonb, decode(repeat('ab', 32), 'hex'), $5)`, id, uuid.NewV7(), uuid.NewV7(), authorID, now.Add(-time.Hour), content); err != nil {
 		w.t.Fatal(err)
 	}
 	return id
@@ -115,9 +119,9 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	keptCopy, goneA, goneB := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	kept := w.insert(1, keptCopy)
+	kept := w.insert(idfixture.Store(1), keptCopy)
 	w.held(kept)
-	gone := w.insert(2, goneA, goneB, goneA)
+	gone := w.insert(idfixture.Store(2), goneA, goneB, goneA)
 	n, err := w.service.Cleanup(context.Background())
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
@@ -133,9 +137,9 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 func TestPurgeUnheldOfAuthorKeepsOtherAuthorsAndHeldSnapshots(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	mine, theirs, heldMine := w.insert(7), w.insert(8), w.insert(7)
+	mine, theirs, heldMine := w.insert(idfixture.Store(7)), w.insert(idfixture.Store(8)), w.insert(idfixture.Store(7))
 	w.held(heldMine)
-	n, err := w.service.PurgeUnheldOfAuthor(context.Background(), model.PartyBuyer, 7)
+	n, err := w.service.PurgeUnheldOfAuthor(context.Background(), model.PartyBuyer, idfixture.Store(7))
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
@@ -152,12 +156,12 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		owner   preservation.Owner
 	}{
 		{"author account", preservation.Account(idfixture.Account(1002)), preservation.OwnerIdentity},
-		{"store", preservation.Subject{Kind: preservation.SubjectStore, ID: 1}, preservation.OwnerSeller},
+		{"store", preservation.Subject{Kind: preservation.SubjectStore, ID: idfixture.Store(1)}, preservation.OwnerSeller},
 		{"store owner account", preservation.Account(idfixture.Account(2001)), preservation.OwnerIdentity},
 	} {
 		w := newWorld(t)
 		ctx := context.Background()
-		id := w.insert(2)
+		id := w.insert(idfixture.Store(2))
 		registry := preservation.New(preservation.Deps{DB: w.d, Now: time.Now})
 		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 		if err := w.d.InTx(ctx, func(ctx context.Context) error {
@@ -182,13 +186,13 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
 	conversationID, messageID := uuid.NewV7(), uuid.NewV7()
-	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at) VALUES ($1, 1, 1, 1, $2, $2)`, conversationID, now); err != nil {
+	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000001', '00000000-0000-7000-800c-000000000001', 1, $2, $2)`, conversationID, now); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, request_id, message_type, content, created_at) VALUES ($1, $2, 1, 'BUYER', $3, 'TEXT', 'x', $4)`, messageID, conversationID, uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	reported := model.ReportedMessage{ConversationID: conversationID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(1), Message: model.ReportedChatMessage{ID: messageID, Seq: 1, SenderKind: model.PartyBuyer, SenderID: 1, Type: model.TypeText, Text: "x", CreatedAt: now}}
+	reported := model.ReportedMessage{ConversationID: conversationID, BuyerID: idfixture.Buyer(1), StoreID: idfixture.Store(1), Message: model.ReportedChatMessage{ID: messageID, Seq: 1, SenderKind: model.PartyBuyer, SenderID: idfixture.Store(1), Type: model.TypeText, Text: "x", CreatedAt: now}}
 	var target evidence.Target
 	lock := func(ctx context.Context) error {
 		locked, err := w.service.LockReportTarget(ctx, messageID)
@@ -233,7 +237,7 @@ func TestCleanupReleasesTheCopiesOfTheReportedMessageAndItsContext(t *testing.T)
 	content := `{"body":"x","seq":2,"images":[` + image(reported) + `],"context":[{"seq":1,"images":[` + image(before) + `]},{"seq":3,"images":[` + image(after) + `]}]}`
 	id := uuid.NewV7()
 	if _, err := w.d.Pool().Exec(context.Background(), `INSERT INTO im.evidence_snapshots (id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
-		VALUES ($1, $2, 'CHAT_MESSAGE', $3, 1, 'BUYER', 2, $4, $5::jsonb, decode(repeat('cd', 32), 'hex'), $4)`, id, uuid.NewV7(), uuid.NewV7(), now.Add(-time.Hour), content); err != nil {
+		VALUES ($1, $2, 'CHAT_MESSAGE', $3, '00000000-0000-7000-800c-000000000001', 'BUYER', '00000000-0000-7000-800b-000000000002', $4, $5::jsonb, decode(repeat('cd', 32), 'hex'), $4)`, id, uuid.NewV7(), uuid.NewV7(), now.Add(-time.Hour), content); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := w.service.Cleanup(context.Background()); err != nil || n != 1 || w.exists(id) {

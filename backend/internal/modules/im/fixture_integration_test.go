@@ -90,7 +90,7 @@ type orders struct {
 	paidCalls int
 }
 
-func (o *orders) PaidOrderBetween(ctx context.Context, _, _ int64) (bool, error) {
+func (o *orders) PaidOrderBetween(ctx context.Context, _, _ uuid.UUID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.paidCalls++
@@ -100,7 +100,7 @@ func (o *orders) PaidOrderBetween(ctx context.Context, _, _ int64) (bool, error)
 	return o.paid, o.err
 }
 
-func (o *orders) OpenOrderBetween(ctx context.Context, _, _ int64) (bool, error) {
+func (o *orders) OpenOrderBetween(ctx context.Context, _, _ uuid.UUID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls++
@@ -112,43 +112,47 @@ func (o *orders) OpenOrderBetween(ctx context.Context, _, _ int64) (bool, error)
 
 type buyers struct {
 	mu       sync.Mutex
-	accounts map[int64]uuid.UUID
+	accounts map[uuid.UUID]uuid.UUID
 	blocking bool
 	blockErr error
 	owner    *buyer.Module
 }
 
-func seedBuyers(t *testing.T, d *db.DB, buyerIDs []int64) {
+func seedBuyers(t *testing.T, d *db.DB, buyerIDs []uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
+	accountIDs := make([]uuid.UUID, len(buyerIDs))
+	for i, id := range buyerIDs {
+		accountIDs[i] = idfixture.Account(idfixture.Number(id) + 1000)
+	}
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
-		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000 + g::int), 12, '0'))::uuid, 'b', now(), now() FROM unnest($1::bigint[]) AS g`, buyerIDs); err != nil {
+		SELECT g.buyer_id, g.account_id, 'b', now(), now() FROM unnest($1::uuid[], $2::uuid[]) AS g(buyer_id, account_id)`, buyerIDs, accountIDs); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (b *buyers) RequireNotClosed(ctx context.Context, id int64) error {
+func (b *buyers) RequireNotClosed(ctx context.Context, id uuid.UUID) error {
 	return b.owner.RequireNotClosed(ctx, id)
 }
 
-func (b *buyers) RequireUnrestricted(ctx context.Context, id int64) error {
+func (b *buyers) RequireUnrestricted(ctx context.Context, id uuid.UUID) error {
 	return b.owner.RequireUnrestricted(ctx, id)
 }
 
-func (b *buyers) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
+func (b *buyers) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if a, ok := b.accounts[id]; ok {
 		return a, nil
 	}
-	return idfixture.Account(1000 + id), nil
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
 }
 
-func (b *buyers) ProfileByBuyerID(context.Context, int64) (buyer.Profile, error) {
+func (b *buyers) ProfileByBuyerID(context.Context, uuid.UUID) (buyer.Profile, error) {
 	return buyer.Profile{}, nil
 }
 
-func (b *buyers) IsBlockingStore(context.Context, int64, int64) (bool, error) {
+func (b *buyers) IsBlockingStore(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.blocking, b.blockErr
@@ -157,14 +161,14 @@ func (b *buyers) IsBlockingStore(context.Context, int64, int64) (bool, error) {
 type stores struct {
 	mu         sync.Mutex
 	owner      *seller.Module
-	byID       map[int64]seller.Store
+	byID       map[uuid.UUID]seller.Store
 	err        error
 	block      bool
 	blockErr   error
 	afterCheck func()
 }
 
-func (s *stores) Store(ctx context.Context, id int64) (seller.Store, error) {
+func (s *stores) Store(ctx context.Context, id uuid.UUID) (seller.Store, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
@@ -176,7 +180,7 @@ func (s *stores) Store(ctx context.Context, id int64) (seller.Store, error) {
 	return s.owner.Store(ctx, id)
 }
 
-func (s *stores) RequireNotRetired(ctx context.Context, id int64) error {
+func (s *stores) RequireNotRetired(ctx context.Context, id uuid.UUID) error {
 	err := s.owner.RequireNotRetired(ctx, id)
 	if err == nil && s.afterCheck != nil {
 		s.afterCheck()
@@ -184,24 +188,24 @@ func (s *stores) RequireNotRetired(ctx context.Context, id int64) error {
 	return err
 }
 
-func (s *stores) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) {
+func (s *stores) StoreBlocksBuyer(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.block, s.blockErr
 }
 
-func (s *stores) StoresBlockingBuyer(_ context.Context, _ int64, ids []int64) (map[int64]bool, error) {
+func (s *stores) StoresBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return s.blockedAll(ids)
 }
 
-func (s *stores) BuyersBlockedByStore(_ context.Context, _ int64, ids []int64) (map[int64]bool, error) {
+func (s *stores) BuyersBlockedByStore(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return s.blockedAll(ids)
 }
 
-func (s *stores) blockedAll(ids []int64) (map[int64]bool, error) {
+func (s *stores) blockedAll(ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := map[int64]bool{}
+	out := map[uuid.UUID]bool{}
 	if s.block {
 		for _, id := range ids {
 			out[id] = true
@@ -210,7 +214,7 @@ func (s *stores) blockedAll(ids []int64) (map[int64]bool, error) {
 	return out, s.blockErr
 }
 
-func activeStore(id int64, account uuid.UUID) seller.Store {
+func activeStore(id uuid.UUID, account uuid.UUID) seller.Store {
 	return seller.Store{
 		StoreID: id, AccountID: account, Status: seller.Active, Sanctions: seller.NoSanctions(),
 		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
@@ -233,8 +237,8 @@ type fixture struct {
 
 	clockMu sync.Mutex
 	now     time.Time
-	s1      int64
-	s2      int64
+	s1      uuid.UUID
+	s2      uuid.UUID
 	sent    []im.MessageSent
 }
 
@@ -264,7 +268,7 @@ func setup(t *testing.T) *fixture {
 	))
 	f := &fixture{
 		db: database, bus: events.NewBus(), jobs: &queue{},
-		buyers: &buyers{accounts: map[int64]uuid.UUID{}}, stores: &stores{byID: map[int64]seller.Store{}}, orders: &orders{paid: true},
+		buyers: &buyers{accounts: map[uuid.UUID]uuid.UUID{}}, stores: &stores{byID: map[uuid.UUID]seller.Store{}}, orders: &orders{paid: true},
 		now: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
 	}
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
@@ -278,7 +282,7 @@ func setup(t *testing.T) *fixture {
 	identityModule := sellerfixture.NewIdentity(database, bus, jobs.NewDiscard(), f.clock, logger)
 	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
 	f.stores.owner = seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), Buyer: buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media}), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, owners.Jobs, f.clock, logger), Jobs: owners.Jobs, Media: f.media, Registry: owners.Registry})
-	seedBuyers(t, database, []int64{b1, b2, idfixture.Buyer(5), idfixture.Buyer(7)})
+	seedBuyers(t, database, []uuid.UUID{b1, b2, idfixture.Buyer(5), idfixture.Buyer(7)})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())
 		if err != nil {
@@ -355,9 +359,11 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 	return n
 }
 
-func (f *fixture) buyerParty(id int64) im.Party { return im.Party{Kind: im.PartyBuyer, BuyerID: id} }
+func (f *fixture) buyerParty(id uuid.UUID) im.Party {
+	return im.Party{Kind: im.PartyBuyer, BuyerID: id}
+}
 
-func (f *fixture) storeParty(t *testing.T, id int64) im.Party {
+func (f *fixture) storeParty(t *testing.T, id uuid.UUID) im.Party {
 	t.Helper()
 	st, err := f.stores.Store(context.Background(), id)
 	if err != nil {
@@ -366,7 +372,7 @@ func (f *fixture) storeParty(t *testing.T, id int64) im.Party {
 	return im.Party{Kind: im.PartyStore, Store: &st}
 }
 
-func (f *fixture) say(t *testing.T, from im.Party, counterpart int64, text string) im.Message {
+func (f *fixture) say(t *testing.T, from im.Party, counterpart uuid.UUID, text string) im.Message {
 	t.Helper()
 	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart, Type: im.TypeText, Text: text})
 	if err != nil {
@@ -377,7 +383,7 @@ func (f *fixture) say(t *testing.T, from im.Party, counterpart int64, text strin
 
 func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
-func (f *fixture) conversation(t *testing.T, buyerID, storeID int64) uuid.UUID {
+func (f *fixture) conversation(t *testing.T, buyerID, storeID uuid.UUID) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM im.conversations WHERE buyer_id = $1 AND store_id = $2", buyerID, storeID).Scan(&id); err != nil {
@@ -387,7 +393,7 @@ func (f *fixture) conversation(t *testing.T, buyerID, storeID int64) uuid.UUID {
 }
 
 func (f *fixture) takedown(ctx context.Context, measure, id uuid.UUID) error {
-	var buyerID int64
+	var buyerID uuid.UUID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT c.buyer_id FROM im.messages AS m JOIN im.conversations AS c ON c.id = m.conversation_id WHERE m.id = $1", id).Scan(&buyerID); err != nil {
 		return err
 	}

@@ -18,13 +18,13 @@ import (
 
 type noFollowerCounts struct{}
 
-func (noFollowerCounts) SubscriberCounts(context.Context, []int64) (map[int64]int64, error) {
+func (noFollowerCounts) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return nil, nil
 }
 
 type noRatings struct{}
 
-func (noRatings) StoreRatingStats(context.Context, []int64) (map[int64]httpseller.RatingStats, error) {
+func (noRatings) StoreRatingStats(context.Context, []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
 	return nil, nil
 }
 
@@ -33,14 +33,16 @@ type unusedBlocking struct{}
 func (unusedBlocking) ContentAuthorFor(context.Context, social.Caller, social.Target) (social.ContentAuthor, error) {
 	panic("unused")
 }
-func (unusedBlocking) GetReview(context.Context, uuid.UUID, int64) (review.Review, error) {
+func (unusedBlocking) GetReview(context.Context, uuid.UUID, uuid.UUID) (review.Review, error) {
 	panic("unused")
 }
 func (unusedBlocking) MessageParties(context.Context, uuid.UUID) (im.ConversationParties, error) {
 	panic("unused")
 }
-func (unusedBlocking) AccountIDByBuyerID(context.Context, int64) (uuid.UUID, error) { panic("unused") }
-func (unusedBlocking) Store(context.Context, int64) (seller.Store, error)           { panic("unused") }
+func (unusedBlocking) AccountIDByBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+	panic("unused")
+}
+func (unusedBlocking) Store(context.Context, uuid.UUID) (seller.Store, error) { panic("unused") }
 
 func unusedSources() blocks.Sources {
 	return blocks.Sources{Authors: unusedBlocking{}, Reviews: unusedBlocking{}, Messages: unusedBlocking{}, Identities: blocks.Identities{Buyers: unusedBlocking{}, Stores: unusedBlocking{}}}

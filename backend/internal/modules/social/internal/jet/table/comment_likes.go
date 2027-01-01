@@ -19,7 +19,7 @@ type commentLikesTable struct {
 	// Columns
 	CommentID postgres.ColumnString
 	ActorKind postgres.ColumnString
-	ActorID   postgres.ColumnInteger
+	ActorID   postgres.ColumnString
 	CreatedAt postgres.ColumnTimestampz
 
 	AllColumns     postgres.ColumnList
@@ -64,7 +64,7 @@ func newCommentLikesTableImpl(schemaName, tableName, alias string) commentLikesT
 	var (
 		CommentIDColumn = postgres.StringColumn("comment_id")
 		ActorKindColumn = postgres.StringColumn("actor_kind")
-		ActorIDColumn   = postgres.IntegerColumn("actor_id")
+		ActorIDColumn   = postgres.StringColumn("actor_id")
 		CreatedAtColumn = postgres.TimestampzColumn("created_at")
 		allColumns      = postgres.ColumnList{CommentIDColumn, ActorKindColumn, ActorIDColumn, CreatedAtColumn}
 		mutableColumns  = postgres.ColumnList{CreatedAtColumn}

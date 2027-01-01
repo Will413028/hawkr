@@ -42,7 +42,7 @@ var (
 )
 
 type Key struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	Method    string
 	RequestID uuid.UUID
 }
@@ -75,7 +75,7 @@ func NewStore(d Deps) *Store {
 	return &Store{d: d}
 }
 
-const lockSQL = `SELECT pg_try_advisory_xact_lock(hashtextextended('idempotency:' || $1::bigint::text || ':' || $2::text || ':' || $3::uuid::text, 0))`
+const lockSQL = `SELECT pg_try_advisory_xact_lock(hashtextextended('idempotency:' || $1::uuid::text || ':' || $2::text || ':' || $3::uuid::text, 0))`
 
 const lookupSQL = `SELECT request_hash, outcome, response, error, error_kind, error_reason FROM idempotency.store_requests
 WHERE store_id = $1 AND method = $2 AND request_id = $3 AND expires_at > $4`
@@ -90,7 +90,7 @@ WHERE idempotency.store_requests.expires_at <= EXCLUDED.created_at`
 const purgeSQL = `DELETE FROM idempotency.store_requests WHERE expires_at <= $1`
 
 func (k Key) valid() error {
-	if k.StoreID <= 0 || k.Method == "" || len(k.Method) > 255 || k.RequestID == uuid.Nil() {
+	if k.StoreID == uuid.Nil() || k.Method == "" || len(k.Method) > 255 || k.RequestID == uuid.Nil() {
 		return fmt.Errorf("idempotency：鍵不完整：%+v", k)
 	}
 	return nil

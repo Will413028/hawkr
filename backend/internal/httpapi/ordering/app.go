@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -33,19 +32,19 @@ type Module interface {
 	PreviewCheckout(ctx context.Context, in modordering.PreviewCheckoutInput) (modordering.PreviewCheckoutResult, error)
 	ConfirmCheckout(ctx context.Context, in modordering.ConfirmCheckoutInput) (modordering.ConfirmCheckoutResult, error)
 	ShipOrder(ctx context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error)
-	ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (modordering.ConfirmReceiptResult, error)
-	CancelOrder(ctx context.Context, buyerID int64, orderNo string) (modordering.CancelOrderResult, error)
+	ConfirmReceipt(ctx context.Context, buyerID uuid.UUID, orderNo string) (modordering.ConfirmReceiptResult, error)
+	CancelOrder(ctx context.Context, buyerID uuid.UUID, orderNo string) (modordering.CancelOrderResult, error)
 	CancelSellerOrder(ctx context.Context, in modordering.CancelSellerOrderInput) (modordering.CancelOrderResult, error)
 	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error)
 	AfterSales
 }
 
 type ReviewStates interface {
-	ItemStates(ctx context.Context, buyerID int64, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error)
+	ItemStates(ctx context.Context, buyerID uuid.UUID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error)
 }
 
 type StoreCards interface {
-	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
 }
 
 type App struct {
@@ -472,7 +471,7 @@ func parseOptionalUUID(path, raw string) (*uuid.UUID, error) {
 }
 
 func (h *App) toPreviewResponse(ctx context.Context, res modordering.PreviewCheckoutResult) (*pb.PreviewCheckoutResponse, error) {
-	storeIDs := make([]int64, len(res.Stores))
+	storeIDs := make([]uuid.UUID, len(res.Stores))
 	for i, s := range res.Stores {
 		storeIDs[i] = s.StoreID
 	}
@@ -554,7 +553,7 @@ func toConfirmResponse(res modordering.ConfirmCheckoutResult) (*pb.ConfirmChecko
 		orders[i] = &pb.CheckoutCreatedOrder{
 			OrderId:        o.OrderID.String(),
 			OrderNo:        o.OrderNo,
-			StoreId:        strconv.FormatInt(o.StoreID, 10),
+			StoreId:        o.StoreID.String(),
 			Status:         toOrderStatus(o.Status),
 			ItemsSubtotal:  amounts.Of(o.ItemsSubtotal),
 			ShippingFee:    amounts.Of(o.ShippingFee),
@@ -609,8 +608,8 @@ func toOrderStatus(s modordering.Status) pb.OrderStatus {
 	}
 }
 
-func storeCards(ctx context.Context, source StoreCards, images rpc.Images, ids []int64) (map[int64]*commonpb.StoreCard, error) {
-	out := make(map[int64]*commonpb.StoreCard, len(ids))
+func storeCards(ctx context.Context, source StoreCards, images rpc.Images, ids []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
+	out := make(map[uuid.UUID]*commonpb.StoreCard, len(ids))
 	for start := 0; start < len(ids); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(ids))
 		rows, err := source.StoreCards(ctx, ids[start:end])

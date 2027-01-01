@@ -3,7 +3,6 @@ package social
 import (
 	"context"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -331,7 +330,7 @@ func (h *App) ListMyPosts(ctx context.Context, req *connect.Request[pb.ListMyPos
 	}
 	out := &pb.ListMyPostsResponse{}
 	err = h.read(ctx, "", func(ctx context.Context, st seller.Store) error {
-		scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListMyPostsProcedure, strconv.FormatInt(st.StoreID, 10), string(status), optionalBoolKey(msg.HasPendingSchedule))
+		scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListMyPostsProcedure, st.StoreID.String(), string(status), optionalBoolKey(msg.HasPendingSchedule))
 		after, err := rpc.ValidCursor[createdPostCursor](scope, msg.GetPageToken())
 		if err != nil {
 			return err
@@ -547,7 +546,7 @@ func (h *App) ListStoreComments(ctx context.Context, req *connect.Request[pb.Lis
 	if postID != nil {
 		scopePost = postID.String()
 	}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListStoreCommentsProcedure, strconv.FormatInt(st.StoreID, 10), scopePost, boolKey(msg.GetUnreplied()))
+	scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListStoreCommentsProcedure, st.StoreID.String(), scopePost, boolKey(msg.GetUnreplied()))
 	after, err := rpc.ValidCursor[commentCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

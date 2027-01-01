@@ -39,7 +39,7 @@ type fixedSeller struct {
 	err   error
 }
 
-func (s fixedSeller) Store(context.Context, int64) (seller.Store, error) { return s.store, s.err }
+func (s fixedSeller) Store(context.Context, uuid.UUID) (seller.Store, error) { return s.store, s.err }
 
 func storeIn(status seller.Status) seller.Store {
 	var st seller.Store
@@ -263,7 +263,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 				t.Errorf("明確傳給 do 的代行者 = %+v", a)
 			}
 			if st.StoreID != idfixture.Store(5) {
-				t.Errorf("交給 do 的店家 = %d", st.StoreID)
+				t.Errorf("交給 do 的店家 = %s", st.StoreID)
 			}
 			return nil
 		})
@@ -355,10 +355,10 @@ func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 			return m.OnStoreClosing(t.Context(), seller.StoreClosing{StoreID: idfixture.Store(5)})
 		},
 	} {
-		var got int64
-		m := &Module{logger: slog.New(slog.DiscardHandler), cancelStoreSchedules: func(_ context.Context, id int64) error { got = id; return boom }}
-		if err := trigger(m); !errors.Is(err, boom) || got != 5 {
-			t.Errorf("%s：err=%v 取消的店家=%d，預期取消先執行並回傳它的錯誤", name, err, got)
+		var got uuid.UUID
+		m := &Module{logger: slog.New(slog.DiscardHandler), cancelStoreSchedules: func(_ context.Context, id uuid.UUID) error { got = id; return boom }}
+		if err := trigger(m); !errors.Is(err, boom) || got != idfixture.Store(5) {
+			t.Errorf("%s：err=%v 取消的店家=%s，預期取消先執行並回傳它的錯誤", name, err, got)
 		}
 	}
 }

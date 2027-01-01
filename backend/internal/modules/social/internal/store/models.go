@@ -11,41 +11,41 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  uuid.UUID
 	FirstHitAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubReviewItem struct {
@@ -61,14 +61,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool
@@ -81,9 +81,9 @@ type SocialComment struct {
 	PostID    uuid.UUID
 	ParentID  *uuid.UUID
 	ReplyToID *uuid.UUID
-	// 互動者的種類：BUYER（actor_id 是 buyer_id）、STORE（actor_id 是 store_id）；買家與店家各自連號，同一個數值在兩邊是不同的人
+	// 互動者的種類：BUYER（actor_id 是 buyer_id）、STORE（actor_id 是 store_id）；比對時種類與 ID 要一起比
 	ActorKind string
-	ActorID   int64
+	ActorID   uuid.UUID
 	// 內文；作者自己刪除時保留，買家刪帳的清除 job 之後設為 NULL（保留列讓討論串結構與佔位項目還在），所以 NULL 一定是已刪除的列（comments_scrubbed_check）
 	Body      *string
 	CreatedAt time.Time
@@ -103,7 +103,7 @@ type SocialComment struct {
 type SocialCommentLike struct {
 	CommentID uuid.UUID
 	ActorKind string
-	ActorID   int64
+	ActorID   uuid.UUID
 	CreatedAt time.Time
 }
 
@@ -125,9 +125,9 @@ type SocialEvidenceSnapshot struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AuthorKind    string
-	AuthorID      int64
+	AuthorID      uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -136,11 +136,11 @@ type SocialEvidenceSnapshot struct {
 
 type SocialForumEntry struct {
 	ID        uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	ParentID  *uuid.UUID
 	ReplyToID *uuid.UUID
 	ActorKind string
-	ActorID   int64
+	ActorID   uuid.UUID
 	// 內文；作者自己刪除時保留，買家刪帳的清除 job 之後設為 NULL（保留列讓討論串結構與佔位項目還在），所以 NULL 一定是已刪除的列（forum_entries_scrubbed_check）
 	Body      *string
 	CreatedAt time.Time
@@ -163,7 +163,7 @@ type SocialForumEntryStat struct {
 }
 
 type SocialInactiveAuthor struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Since   time.Time
 }
 
@@ -174,7 +174,7 @@ type SocialMatchHold struct {
 
 type SocialPost struct {
 	ID           uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	Body         string
 	ImageKey     *string
 	ImageAssetID *uuid.UUID
@@ -202,14 +202,14 @@ type SocialPostHashtag struct {
 
 type SocialPostLike struct {
 	PostID    uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	CreatedAt time.Time
 }
 
 type SocialPostSchedule struct {
 	ID              uuid.UUID
 	PostID          uuid.UUID
-	StoreID         int64
+	StoreID         uuid.UUID
 	PublishAt       time.Time
 	ScheduledByKind string
 	// 發起者擁有格式的不透明字串；DELEGATION 放代行 session 的 ID，OWNER 放店家帳號 ID 的十進位字串
@@ -223,7 +223,7 @@ type SocialPostSchedule struct {
 
 type SocialPostShare struct {
 	PostID    uuid.UUID
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	CreatedAt time.Time
 }
 

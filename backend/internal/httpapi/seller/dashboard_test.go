@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -27,7 +28,7 @@ type dashSources struct {
 	salesErr        error
 	salesHangs      bool
 	salesWindow     []SalesWindow
-	salesStore      int64
+	salesStore      uuid.UUID
 	counts          OrderStatusCounts
 	countsErr       error
 	countsHangs     bool
@@ -35,7 +36,7 @@ type dashSources struct {
 	followersErr    error
 	followersHangs  bool
 	followerWindows []buyer.TimeWindow
-	followerStore   int64
+	followerStore   uuid.UUID
 	followerCalls   int
 	viewsCurrent    int64
 	viewsPrev       int64
@@ -49,7 +50,7 @@ func hang(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (f *dashSources) SalesStats(ctx context.Context, storeID int64, windows []SalesWindow) ([]SalesStats, error) {
+func (f *dashSources) SalesStats(ctx context.Context, storeID uuid.UUID, windows []SalesWindow) ([]SalesStats, error) {
 	f.salesStore, f.salesWindow = storeID, windows
 	if f.salesHangs {
 		return nil, hang(ctx)
@@ -57,14 +58,14 @@ func (f *dashSources) SalesStats(ctx context.Context, storeID int64, windows []S
 	return f.sales, f.salesErr
 }
 
-func (f *dashSources) StatusCounts(ctx context.Context, _ int64) (OrderStatusCounts, error) {
+func (f *dashSources) StatusCounts(ctx context.Context, _ uuid.UUID) (OrderStatusCounts, error) {
 	if f.countsHangs {
 		return OrderStatusCounts{}, hang(ctx)
 	}
 	return f.counts, f.countsErr
 }
 
-func (f *dashSources) SubscriberStats(ctx context.Context, storeID int64, windows []buyer.TimeWindow) (buyer.SubscriberStats, error) {
+func (f *dashSources) SubscriberStats(ctx context.Context, storeID uuid.UUID, windows []buyer.TimeWindow) (buyer.SubscriberStats, error) {
 	f.followerCalls++
 	f.followerStore, f.followerWindows = storeID, windows
 	if f.followersHangs {
@@ -73,7 +74,7 @@ func (f *dashSources) SubscriberStats(ctx context.Context, storeID int64, window
 	return f.followers, f.followersErr
 }
 
-func (f *dashSources) ProductViewsBetween(ctx context.Context, _ int64, start, end time.Time) (int64, error) {
+func (f *dashSources) ProductViewsBetween(ctx context.Context, _ uuid.UUID, start, end time.Time) (int64, error) {
 	f.viewRanges = append(f.viewRanges, [2]time.Time{start, end})
 	if f.viewsHangs {
 		return 0, hang(ctx)
@@ -184,7 +185,7 @@ func TestDashboardPeriodsFollowTheTaipeiDayAndPassTheSameWindowsToEveryPort(t *t
 				t.Fatalf("current_period.first_date=%v", gotFirst)
 			}
 			if src.salesStore != idfixture.Store(11) || src.followerStore != idfixture.Store(11) {
-				t.Fatalf("來源收到的店家不是 ctx 裡的店家：sales=%d followers=%d", src.salesStore, src.followerStore)
+				t.Fatalf("來源收到的店家不是 ctx 裡的店家：sales=%s followers=%s", src.salesStore, src.followerStore)
 			}
 		})
 	}
@@ -288,7 +289,7 @@ func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) 
 	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("err=%v", err)
 	}
-	if src.salesStore != idfixture.Store(0) || len(src.viewRanges) != 0 || src.followerCalls != 0 {
+	if src.salesStore != uuid.Nil() || len(src.viewRanges) != 0 || src.followerCalls != 0 {
 		t.Fatal("沒有店家卻讀了來源")
 	}
 }

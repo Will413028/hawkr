@@ -2,12 +2,13 @@ package profile
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 )
 
-func (s *Service) CurrentStoreExists(ctx context.Context, storeID int64) (bool, error) {
+func (s *Service) CurrentStoreExists(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	return store.New(s.d.DB.Conn(ctx)).CurrentStoreExists(ctx, storeID)
 }
 

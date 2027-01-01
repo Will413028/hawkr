@@ -32,7 +32,7 @@ type CancelOutcome struct {
 	Disposition string
 }
 
-func (c Canceller) Cancel(ctx context.Context, buyerID int64, runID uuid.UUID) (CancelOutcome, error) {
+func (c Canceller) Cancel(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID) (CancelOutcome, error) {
 	var out CancelOutcome
 	err := c.DB.InTx(ctx, func(ctx context.Context) error {
 		var err error
@@ -42,7 +42,7 @@ func (c Canceller) Cancel(ctx context.Context, buyerID int64, runID uuid.UUID) (
 	return out, err
 }
 
-func (c Canceller) CancelAllOfRequest(ctx context.Context, buyerID int64, requestID uuid.UUID) error {
+func (c Canceller) CancelAllOfRequest(ctx context.Context, buyerID uuid.UUID, requestID uuid.UUID) error {
 	ids, err := store.New(c.DB.Conn(ctx)).ListUnfinishedRunIDsByRequest(ctx, store.ListUnfinishedRunIDsByRequestParams{RequestID: requestID, BuyerID: buyerID})
 	if err != nil {
 		return fmt.Errorf("run：列出需求還沒結束的 run：%w", err)
@@ -55,7 +55,7 @@ func (c Canceller) CancelAllOfRequest(ctx context.Context, buyerID int64, reques
 	return nil
 }
 
-func (c Canceller) CancelAllOfBuyer(ctx context.Context, buyerID int64) error {
+func (c Canceller) CancelAllOfBuyer(ctx context.Context, buyerID uuid.UUID) error {
 	ids, err := store.New(c.DB.Conn(ctx)).ListBuyerUnfinishedRunIDs(ctx, buyerID)
 	if err != nil {
 		return fmt.Errorf("run：列出買家還沒結束的 run：%w", err)
@@ -68,7 +68,7 @@ func (c Canceller) CancelAllOfBuyer(ctx context.Context, buyerID int64) error {
 	return nil
 }
 
-func (c Canceller) cancelLocked(ctx context.Context, buyerID int64, runID uuid.UUID) (CancelOutcome, error) {
+func (c Canceller) cancelLocked(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID) (CancelOutcome, error) {
 	r, err := c.Ledger.lockRun(ctx, runID)
 	if err != nil {
 		return CancelOutcome{}, err

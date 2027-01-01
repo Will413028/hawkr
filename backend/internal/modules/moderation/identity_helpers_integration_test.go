@@ -23,17 +23,17 @@ func (f *fixture) identityBlocked(t *testing.T, taxID string) bool {
 	return sellerfixture.IdentityBlocked(t, f.seller, accountID, taxID)
 }
 
-func (f *fixture) fingerprintRows(t *testing.T, storeID int64) int64 {
+func (f *fixture) fingerprintRows(t *testing.T, storeID uuid.UUID) int64 {
 	t.Helper()
 	return sellerfixture.FingerprintRows(t, f.db, storeID)
 }
 
-func (f *fixture) copyTaxHashes(t *testing.T, fromStore, toStore int64) {
+func (f *fixture) copyTaxHashes(t *testing.T, fromStore, toStore uuid.UUID) {
 	t.Helper()
 	sellerfixture.CopyTaxHashes(t, f.db, fromStore, toStore, f.now)
 }
 
-func (f *fixture) firstFingerprintAfter(t *testing.T, storeID int64, after time.Time) time.Time {
+func (f *fixture) firstFingerprintAfter(t *testing.T, storeID uuid.UUID, after time.Time) time.Time {
 	t.Helper()
 	var at time.Time
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
@@ -41,7 +41,7 @@ func (f *fixture) firstFingerprintAfter(t *testing.T, storeID int64, after time.
 	return at
 }
 
-func (f *fixture) gainedIdentities(t *testing.T, sanction func(storeID int64) Measure) (m Measure, accountO uuid.UUID, accountR uuid.UUID) {
+func (f *fixture) gainedIdentities(t *testing.T, sanction func(storeID uuid.UUID) Measure) (m Measure, accountO uuid.UUID, accountR uuid.UUID) {
 	t.Helper()
 	_, storeS, subS := f.submittedCompany(t, taxIDOne)
 	must(t, approve(f, subS))

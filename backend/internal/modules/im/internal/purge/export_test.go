@@ -8,7 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
-func (s *Service) EraseBatchForTest(ctx context.Context, kind model.PartyKind, id int64) (int, error) {
+func (s *Service) EraseBatchForTest(ctx context.Context, kind model.PartyKind, id uuid.UUID) (int, error) {
 	done, err := retention.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]locked, error) {
 			return s.lockBatch(ctx, s.q(ctx), kind, id, after)

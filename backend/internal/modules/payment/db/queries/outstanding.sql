@@ -1,7 +1,7 @@
 -- name: LockStorePayments :many
 SELECT p.id
 FROM payment.payments p
-WHERE p.id IN (SELECT o.payment_id FROM payment.payment_orders o WHERE o.store_id = sqlc.arg(store_id)::bigint)
+WHERE p.id IN (SELECT o.payment_id FROM payment.payment_orders o WHERE o.store_id = sqlc.arg(store_id)::uuid)
 ORDER BY p.id
 FOR UPDATE;
 
@@ -11,25 +11,25 @@ SELECT
         SELECT 1
         FROM payment.refunds r
         JOIN payment.payment_orders o ON o.id = r.payment_order_id
-        WHERE o.store_id = sqlc.arg(store_id)::bigint AND r.status IN ('PENDING', 'REFUNDING', 'ANOMALY', 'NEEDS_ACTION')
+        WHERE o.store_id = sqlc.arg(store_id)::uuid AND r.status IN ('PENDING', 'REFUNDING', 'ANOMALY', 'NEEDS_ACTION')
     ) AS refunds,
     (EXISTS (
         SELECT 1
         FROM payment.movements m
         JOIN payment.payment_orders o ON o.id = m.payment_order_id
-        WHERE o.store_id = sqlc.arg(store_id)::bigint AND m.status IN ('CALLING', 'ANOMALY') AND m.kind = 'TRANSFER'
+        WHERE o.store_id = sqlc.arg(store_id)::uuid AND m.status IN ('CALLING', 'ANOMALY') AND m.kind = 'TRANSFER'
     ) OR v.owed)::boolean AS owed,
     (EXISTS (
         SELECT 1
         FROM payment.movements m
         JOIN payment.payment_orders o ON o.id = m.payment_order_id
-        WHERE o.store_id = sqlc.arg(store_id)::bigint AND m.status IN ('CALLING', 'ANOMALY') AND m.kind <> 'TRANSFER'
+        WHERE o.store_id = sqlc.arg(store_id)::uuid AND m.status IN ('CALLING', 'ANOMALY') AND m.kind <> 'TRANSFER'
     ) OR v.receivable)::boolean AS receivable,
     EXISTS (
         SELECT 1
         FROM payment.disputes s
         JOIN payment.payment_orders o ON o.payment_id = s.payment_id
-        WHERE o.store_id = sqlc.arg(store_id)::bigint AND s.closed_at IS NULL
+        WHERE o.store_id = sqlc.arg(store_id)::uuid AND s.closed_at IS NULL
     ) AS disputes
 FROM (
     SELECT
@@ -61,27 +61,27 @@ FROM (
         FROM payment.external_payouts e
         WHERE e.payment_order_id = o.id
     ) e
-    WHERE o.store_id = sqlc.arg(store_id)::bigint
+    WHERE o.store_id = sqlc.arg(store_id)::uuid
       AND p.status = 'SUCCEEDED'
 ) v;
 
 -- name: MarkStoreClosed :exec
 INSERT INTO payment.closed_stores (store_id, closed_at)
-VALUES (sqlc.arg(store_id)::bigint, sqlc.arg(closed_at)::timestamptz)
+VALUES (sqlc.arg(store_id)::uuid, sqlc.arg(closed_at)::timestamptz)
 ON CONFLICT (store_id) DO NOTHING;
 
 -- name: DeleteClosedStore :exec
-DELETE FROM payment.closed_stores WHERE store_id = sqlc.arg(store_id)::bigint;
+DELETE FROM payment.closed_stores WHERE store_id = sqlc.arg(store_id)::uuid;
 
 -- name: LockClosedStoreShared :one
-SELECT store_id FROM payment.closed_stores WHERE store_id = sqlc.arg(store_id)::bigint FOR SHARE;
+SELECT store_id FROM payment.closed_stores WHERE store_id = sqlc.arg(store_id)::uuid FOR SHARE;
 
 -- name: LockClosedStores :many
-SELECT store_id FROM payment.closed_stores WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) ORDER BY store_id FOR UPDATE;
+SELECT store_id FROM payment.closed_stores WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[]) ORDER BY store_id FOR UPDATE;
 
 -- name: InsertExternalPayout :exec
 INSERT INTO payment.external_payouts (id, payment_order_id, amount, currency, transferred_on, reference, admin_id, created_at)
 VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(amount), sqlc.arg(currency), sqlc.arg(transferred_on), sqlc.arg(reference), sqlc.arg(admin_id), sqlc.arg(now));
 
 -- name: StoreMarkedClosed :one
-SELECT EXISTS (SELECT 1 FROM payment.closed_stores WHERE store_id = sqlc.arg(store_id)::bigint) AS found;
+SELECT EXISTS (SELECT 1 FROM payment.closed_stores WHERE store_id = sqlc.arg(store_id)::uuid) AS found;

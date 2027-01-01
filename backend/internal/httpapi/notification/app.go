@@ -99,7 +99,7 @@ func (h *App) ListInboxItems(ctx context.Context, req *connect.Request[pb.ListIn
 		c := rpc.EnumFromProto[notification.Category](req.Msg.GetCategory())
 		category, categoryName = &c, string(c)
 	}
-	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAppServiceListInboxItemsProcedure, r.AccountID.String(), string(r.Audience), rpc.FormatID(r.StoreID), categoryName)
+	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAppServiceListInboxItemsProcedure, r.AccountID.String(), string(r.Audience), r.StoreID.String(), categoryName)
 	after, err := rpc.ValidCursor[notification.InboxCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

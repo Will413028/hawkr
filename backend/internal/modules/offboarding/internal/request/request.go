@@ -27,23 +27,23 @@ import (
 )
 
 type Buyer interface {
-	CurrentBuyerID(context.Context, uuid.UUID) (int64, error)
-	ProfileByBuyerID(context.Context, int64) (buyer.Profile, error)
-	LockForDeletion(context.Context, int64) error
-	BeginDeletion(context.Context, int64) error
-	CloseForDeletion(context.Context, int64) error
+	CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error)
+	ProfileByBuyerID(context.Context, uuid.UUID) (buyer.Profile, error)
+	LockForDeletion(context.Context, uuid.UUID) error
+	BeginDeletion(context.Context, uuid.UUID) error
+	CloseForDeletion(context.Context, uuid.UUID) error
 }
 
 type Seller interface {
 	CurrentStore(context.Context, uuid.UUID) (seller.Store, error)
-	LockForDeletion(context.Context, int64) error
-	BeginDeletion(context.Context, int64) error
-	CloseForDeletion(context.Context, int64) error
-	ListClosingStores(context.Context, int64, int) ([]seller.StoreAccount, error)
-	Store(context.Context, int64) (seller.Store, error)
-	StoreIsClosing(context.Context, int64) (bool, error)
-	CancelsUnshippedOrders(context.Context, int64) (bool, error)
-	CloseIfClosing(context.Context, int64) (bool, error)
+	LockForDeletion(context.Context, uuid.UUID) error
+	BeginDeletion(context.Context, uuid.UUID) error
+	CloseForDeletion(context.Context, uuid.UUID) error
+	ListClosingStores(context.Context, uuid.UUID, int) ([]seller.StoreAccount, error)
+	Store(context.Context, uuid.UUID) (seller.Store, error)
+	StoreIsClosing(context.Context, uuid.UUID) (bool, error)
+	CancelsUnshippedOrders(context.Context, uuid.UUID) (bool, error)
+	CloseIfClosing(context.Context, uuid.UUID) (bool, error)
 }
 type Identity interface {
 	Account(context.Context, uuid.UUID) (identity.Account, error)
@@ -53,8 +53,8 @@ type Identity interface {
 }
 
 type Ordering interface {
-	ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error)
-	CancelTerminatedStoreOrder(ctx context.Context, storeID int64, orderID uuid.UUID) error
+	ListPaidStoreOrderIDs(ctx context.Context, storeID uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	CancelTerminatedStoreOrder(ctx context.Context, storeID uuid.UUID, orderID uuid.UUID) error
 }
 
 type Deps struct {
@@ -62,7 +62,7 @@ type Deps struct {
 	Identity           Identity
 	Buyer              Buyer
 	Seller             Seller
-	HasUnsettledOrders func(ctx context.Context, buyerID, storeID int64) (bool, error)
+	HasUnsettledOrders func(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
 	Ordering           Ordering
 	Events             *events.Bus
 	Jobs               jobs.Enqueuer
@@ -111,7 +111,7 @@ func (s *Service) lockAccount(ctx context.Context, accountID uuid.UUID) error {
 
 type snapshot struct {
 	deleted, seller bool
-	buyerID         int64
+	buyerID         uuid.UUID
 	store           *seller.Store
 }
 
@@ -160,7 +160,7 @@ func (s *Service) withStore(ctx context.Context, accountID uuid.UUID, snap *snap
 }
 
 func (s *Service) openOrders(ctx context.Context, snap snapshot) (bool, error) {
-	var storeID int64
+	var storeID uuid.UUID
 	if snap.store != nil {
 		storeID = snap.store.StoreID
 	}

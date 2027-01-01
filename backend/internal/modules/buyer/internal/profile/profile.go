@@ -31,6 +31,7 @@ type Deps struct {
 	Media          model.Media
 	Now            func() time.Time
 	NicknameNumber func() int
+	NewID          func() uuid.UUID
 	Logger         *slog.Logger
 }
 
@@ -63,6 +64,7 @@ func (service *Service) Create(ctx context.Context, accountID uuid.UUID, suggest
 		name = string([]rune(name)[:100])
 	}
 	_, err := store.New(service.deps.DB.Conn(ctx)).CreateBuyer(ctx, store.CreateBuyerParams{
+		BuyerID:     service.deps.NewID(),
 		AccountID:   accountID,
 		DisplayName: &name,
 		CreatedAt:   service.deps.Now().UTC(),
@@ -84,30 +86,30 @@ func (service *Service) Profile(ctx context.Context, id uuid.UUID) (model.Profil
 	return stint.Profile(buyerRow), nil
 }
 
-func (service *Service) CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (int64, error) {
+func (service *Service) CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error) {
 	if err := model.NonNil(accountID); err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	id, err := store.New(service.deps.DB.Conn(ctx)).CurrentBuyerID(ctx, accountID)
 	if err != nil {
-		return 0, model.Error(ctx, err)
+		return uuid.Nil(), model.Error(ctx, err)
 	}
 	return id, nil
 }
 
-func (service *Service) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+func (service *Service) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	rows, err := store.New(service.deps.DB.Conn(ctx)).CurrentBuyerIDs(ctx, accountIDs)
 	if err != nil {
 		return nil, model.Error(ctx, err)
 	}
-	out := make(map[uuid.UUID]int64, len(rows))
+	out := make(map[uuid.UUID]uuid.UUID, len(rows))
 	for _, row := range rows {
 		out[row.AccountID] = row.BuyerID
 	}
 	return out, nil
 }
 
-func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.Profile, error) {
+func (service *Service) ProfileByBuyerID(ctx context.Context, id uuid.UUID) (model.Profile, error) {
 	if err := model.Positive(id); err != nil {
 		return model.Profile{}, err
 	}
@@ -121,15 +123,15 @@ func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.P
 	return stint.Profile(buyerRow), nil
 }
 
-func (service *Service) RequireActive(ctx context.Context, id int64) error {
+func (service *Service) RequireActive(ctx context.Context, id uuid.UUID) error {
 	return stint.RequireActive(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
-func (service *Service) RequireNotClosed(ctx context.Context, id int64) error {
+func (service *Service) RequireNotClosed(ctx context.Context, id uuid.UUID) error {
 	return stint.RequireNotClosed(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
-func (service *Service) LockActive(ctx context.Context, id int64) error {
+func (service *Service) LockActive(ctx context.Context, id uuid.UUID) error {
 	if err := model.Positive(id); err != nil {
 		return err
 	}
@@ -139,7 +141,7 @@ func (service *Service) LockActive(ctx context.Context, id int64) error {
 	return stint.RequireActiveShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
-func (service *Service) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+func (service *Service) LockExisting(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
 	}
@@ -164,7 +166,7 @@ func (service *Service) ClosedByAccount(ctx context.Context, accountID uuid.UUID
 	return stint.Closed(row.Status, row.PiiClearedAt), nil
 }
 
-func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (uuid.UUID, error) {
+func (service *Service) AccountIDByBuyerID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	if err := model.Positive(id); err != nil {
 		return uuid.Nil(), err
 	}
@@ -175,8 +177,8 @@ func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (uuid.
 	return row.AccountID, nil
 }
 
-func (service *Service) ListLiveAccounts(ctx context.Context, afterBuyerID int64, limit int) ([]model.AccountRef, error) {
-	if afterBuyerID < 0 || limit < 1 || limit > model.MaxLiveAccountsPage {
+func (service *Service) ListLiveAccounts(ctx context.Context, afterBuyerID uuid.UUID, limit int) ([]model.AccountRef, error) {
+	if limit < 1 || limit > model.MaxLiveAccountsPage {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid buyer page parameters")
 	}
 	rows, err := store.New(service.deps.DB.Conn(ctx)).ListLiveAccounts(ctx, store.ListLiveAccountsParams{AfterBuyerID: afterBuyerID, PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
@@ -190,7 +192,7 @@ func (service *Service) ListLiveAccounts(ctx context.Context, afterBuyerID int64
 	return out, nil
 }
 
-func (service *Service) BatchDisplay(ctx context.Context, ids []int64) ([]model.Display, error) {
+func (service *Service) BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]model.Display, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
 	}
@@ -216,7 +218,7 @@ func (service *Service) BatchDisplay(ctx context.Context, ids []int64) ([]model.
 	return result, err
 }
 
-func (service *Service) BatchMeta(ctx context.Context, ids []int64) ([]model.Profile, error) {
+func (service *Service) BatchMeta(ctx context.Context, ids []uuid.UUID) ([]model.Profile, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
 	}
@@ -231,7 +233,7 @@ func (service *Service) BatchMeta(ctx context.Context, ids []int64) ([]model.Pro
 	return result, err
 }
 
-func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
+func (service *Service) ResolvePrincipals(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
 	}
@@ -239,14 +241,14 @@ func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map
 	if err != nil {
 		return nil, err
 	}
-	result := map[int64]uuid.UUID{}
+	result := map[uuid.UUID]uuid.UUID{}
 	for _, row := range rows {
 		result[row.BuyerID] = row.AccountID
 	}
 	return result, err
 }
 
-func (service *Service) BuyerIDsByAccount(ctx context.Context, id uuid.UUID) ([]int64, error) {
+func (service *Service) BuyerIDsByAccount(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
 	if err := model.NonNil(id); err != nil {
 		return nil, err
 	}
@@ -478,13 +480,13 @@ func equalBirthDate(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
-	return func(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error) {
+func AccountLookup(database *db.DB) func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return func(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 		rows, err := store.New(database.Conn(ctx)).AccountIDsByBuyerIDs(ctx, buyerIDs)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[int64]uuid.UUID, len(rows))
+		out := make(map[uuid.UUID]uuid.UUID, len(rows))
 		for _, row := range rows {
 			out[row.BuyerID] = row.AccountID
 		}

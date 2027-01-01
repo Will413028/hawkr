@@ -32,8 +32,8 @@ import (
 
 var callerAccount = idfixture.Account(3001)
 
-const (
-	callerStore = 9002
+var (
+	callerStore = idfixture.Store(9002)
 )
 
 var fixedNow = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
@@ -48,12 +48,12 @@ type fakeModule struct {
 	options      catalog.FilterOptions
 	currencies   []string
 	collection   catalog.Collection
-	stores       []int64
+	stores       []uuid.UUID
 	uploader     []uuid.UUID
 	at           []time.Time
 	filters      []catalog.PublicFilter
 	adminFilters []catalog.AdminFilter
-	statsStores  []*int64
+	statsStores  []*uuid.UUID
 	stats        catalog.AdminProductStats
 	sorts        []catalog.ProductSort
 	sizes        []int32
@@ -125,25 +125,25 @@ func (f *fakeModule) TrendingHashtags(_ context.Context, at time.Time, _ int32) 
 
 func (f *fakeModule) Categories(context.Context) ([]catalog.Category, error) { return nil, f.err }
 
-func (f *fakeModule) ListSellerProducts(_ context.Context, storeID int64, _ catalog.SellerFilter, _ *catalog.ListCursor, _ int32) (catalog.ProductPage, error) {
+func (f *fakeModule) ListSellerProducts(_ context.Context, storeID uuid.UUID, _ catalog.SellerFilter, _ *catalog.ListCursor, _ int32) (catalog.ProductPage, error) {
 	f.rec("ListSellerProducts")
 	f.stores = append(f.stores, storeID)
 	return f.page, f.err
 }
 
-func (f *fakeModule) CountSellerProducts(_ context.Context, storeID int64, _ catalog.SellerFilter) (int32, error) {
+func (f *fakeModule) CountSellerProducts(_ context.Context, storeID uuid.UUID, _ catalog.SellerFilter) (int32, error) {
 	f.rec("CountSellerProducts")
 	f.stores = append(f.stores, storeID)
 	return 0, f.err
 }
 
-func (f *fakeModule) Product(_ context.Context, storeID int64, _ uuid.UUID) (catalog.Product, error) {
+func (f *fakeModule) Product(_ context.Context, storeID uuid.UUID, _ uuid.UUID) (catalog.Product, error) {
 	f.rec("Product")
 	f.stores = append(f.stores, storeID)
 	return f.product, f.err
 }
 
-func (f *fakeModule) OwnSku(_ context.Context, storeID int64, _ uuid.UUID) (catalog.SkuState, error) {
+func (f *fakeModule) OwnSku(_ context.Context, storeID uuid.UUID, _ uuid.UUID) (catalog.SkuState, error) {
 	f.rec("OwnSku")
 	f.stores = append(f.stores, storeID)
 	if f.sku.Sku.Currency == "" {
@@ -152,31 +152,31 @@ func (f *fakeModule) OwnSku(_ context.Context, storeID int64, _ uuid.UUID) (cata
 	return f.sku, f.err
 }
 
-func (f *fakeModule) CreateProduct(_ context.Context, storeID int64, up media.Uploader, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) CreateProduct(_ context.Context, storeID uuid.UUID, up media.Uploader, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("CreateProduct")
 	f.stores, f.uploader = append(f.stores, storeID), append(f.uploader, up.AccountID)
 	return f.product, f.err
 }
 
-func (f *fakeModule) UpdateProduct(_ context.Context, storeID int64, up media.Uploader, _ uuid.UUID, version int64, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) UpdateProduct(_ context.Context, storeID uuid.UUID, up media.Uploader, _ uuid.UUID, version int64, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("UpdateProduct")
 	f.stores, f.uploader, f.versions = append(f.stores, storeID), append(f.uploader, up.AccountID), append(f.versions, version)
 	return f.product, f.err
 }
 
-func (f *fakeModule) SetProductStatus(_ context.Context, storeID int64, _ uuid.UUID, version int64, _ catalog.ProductStatus, _ *delegatedactor.Actor) (catalog.Product, error) {
+func (f *fakeModule) SetProductStatus(_ context.Context, storeID uuid.UUID, _ uuid.UUID, version int64, _ catalog.ProductStatus, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("SetProductStatus")
 	f.stores, f.versions = append(f.stores, storeID), append(f.versions, version)
 	return f.product, f.err
 }
 
-func (f *fakeModule) DeleteProduct(_ context.Context, storeID int64, _ uuid.UUID, version int64, _ *delegatedactor.Actor) error {
+func (f *fakeModule) DeleteProduct(_ context.Context, storeID uuid.UUID, _ uuid.UUID, version int64, _ *delegatedactor.Actor) error {
 	f.rec("DeleteProduct")
 	f.stores, f.versions = append(f.stores, storeID), append(f.versions, version)
 	return f.err
 }
 
-func (f *fakeModule) UnpublishProducts(_ context.Context, storeID int64, items []catalog.VersionedProduct, _ *delegatedactor.Actor) ([]catalog.UnpublishedItem, error) {
+func (f *fakeModule) UnpublishProducts(_ context.Context, storeID uuid.UUID, items []catalog.VersionedProduct, _ *delegatedactor.Actor) ([]catalog.UnpublishedItem, error) {
 	f.rec("UnpublishProducts")
 	f.stores = append(f.stores, storeID)
 	out := make([]catalog.UnpublishedItem, len(items))
@@ -186,13 +186,13 @@ func (f *fakeModule) UnpublishProducts(_ context.Context, storeID int64, items [
 	return out, f.err
 }
 
-func (f *fakeModule) AdjustStock(_ context.Context, storeID int64, _ uuid.UUID, delta int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) AdjustStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, delta int32, _ *delegatedactor.Actor) error {
 	f.rec("AdjustStock")
 	f.stores, f.deltas = append(f.stores, storeID), append(f.deltas, delta)
 	return f.err
 }
 
-func (f *fakeModule) SetStock(_ context.Context, storeID int64, _ uuid.UUID, _, _ int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) SetStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _, _ int32, _ *delegatedactor.Actor) error {
 	f.rec("SetStock")
 	f.stores = append(f.stores, storeID)
 	return f.err
@@ -209,7 +209,7 @@ func (f *fakeModule) ListAdminProducts(_ context.Context, flt catalog.AdminFilte
 	return f.page, 0, f.err
 }
 
-func (f *fakeModule) AdminProductStats(_ context.Context, storeID *int64) (catalog.AdminProductStats, error) {
+func (f *fakeModule) AdminProductStats(_ context.Context, storeID *uuid.UUID) (catalog.AdminProductStats, error) {
 	f.rec("AdminProductStats")
 	f.statsStores = append(f.statsStores, storeID)
 	return f.stats, f.err
@@ -238,12 +238,12 @@ func (a *fakeActing) ActingStore(_ context.Context, accountID uuid.UUID, c selle
 
 type fakeCards struct{}
 
-func (fakeCards) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCard, error) {
+func (fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCard, error) {
 	out := make([]seller.StoreCard, len(ids))
 	for i, id := range ids {
-		name := "店" + rpc.FormatID(id)
+		name := "店" + id.String()
 		logo, cover, region, area, town := "logo/"+name, "cover/"+name, "TW", "63000", "63000010"
-		out[i] = seller.StoreCard{StoreID: id, StoreCode: id + 5, Name: &name, Status: seller.CardOpen, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &town}
+		out[i] = seller.StoreCard{StoreID: id, StoreCode: idfixture.Number(id) + 5, Name: &name, Status: seller.CardOpen, LogoKey: &logo, CoverKey: &cover, RegionCode: &region, AdministrativeArea: &area, Locality: &town}
 	}
 	return out, nil
 }
@@ -407,7 +407,7 @@ func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
 	}
 	for _, s := range r.m.stores {
 		if s != callerStore {
-			t.Fatalf("模組收到的店家 = %d，預期推導出的 %d（帳號是 %s）", s, callerStore, callerAccount)
+			t.Fatalf("模組收到的店家 = %s，預期推導出的 %s（帳號是 %s）", s, callerStore, callerAccount)
 		}
 	}
 	for _, u := range r.m.uploader {
@@ -560,7 +560,7 @@ func TestPublicListAndSearchInputRules(t *testing.T) {
 		{"店家太多", func() error {
 			ids := make([]string, int(maxFilterStores)+1)
 			for i := range ids {
-				ids[i] = rpc.FormatID(int64(i + 1))
+				ids[i] = idfixture.Store(int64(i + 1)).String()
 			}
 			_, e := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: ids}}))
 			return e
@@ -615,7 +615,7 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	r := newRig(t)
 	r.m.page = catalog.ProductPage{Items: []catalog.ProductSummary{{ID: uuid.UUID{1}, StoreID: idfixture.Store(7), Currency: "TWD"}}, Next: &catalog.ListCursor{Key: 5, ID: uuid.UUID{1}}}
 	ctx := context.Background()
-	first, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}}))
+	first, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -623,24 +623,24 @@ func TestPageTokenIsBoundToTheFilter(t *testing.T) {
 	if token == "" {
 		t.Fatal("有下一頁要回 token")
 	}
-	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: token})); err != nil {
+	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}, PageToken: token})); err != nil {
 		t.Fatalf("同一組篩選要接得上：%v", err)
 	}
 	for name, req := range map[string]*pb.SearchProductsRequest{
-		"換店家":            {Filter: &pb.ProductFilter{StoreIds: []string{"8"}}, PageToken: token},
-		"換排序":            {Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, Sort: pb.ProductSort_PRODUCT_SORT_SALES, PageToken: token},
-		"壞 token":        {Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: "garbage"},
-		"瀏覽的 token 拿去搜尋": {Query: "山", Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: token},
+		"換店家":            {Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(8).String()}}, PageToken: token},
+		"換排序":            {Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}, Sort: pb.ProductSort_PRODUCT_SORT_SALES, PageToken: token},
+		"壞 token":        {Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}, PageToken: "garbage"},
+		"瀏覽的 token 拿去搜尋": {Query: "山", Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}, PageToken: token},
 	} {
 		if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(req)); codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：code=%v，預期 invalid_argument", name, codeOf(err))
 		}
 	}
-	searched, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: "山", Filter: &pb.ProductFilter{StoreIds: []string{"7"}}}))
+	searched, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Query: "山", Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{"7"}}, PageToken: searched.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := r.pub.SearchProducts(ctx, connect.NewRequest(&pb.SearchProductsRequest{Filter: &pb.ProductFilter{StoreIds: []string{idfixture.Store(7).String()}}, PageToken: searched.Msg.GetNextPageToken()})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("搜尋的 token 不能拿去瀏覽：%v", err)
 	}
 	sellerFirst, err := r.app.ListMyProducts(declared(signedIn(), "ListMyProducts"), connect.NewRequest(&pb.ListMyProductsRequest{}))
@@ -797,7 +797,7 @@ func TestAdminGetEvidenceSnapshotReturnsTypedSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot := response.Msg.GetSnapshot()
-	if snapshot.GetSnapshotId() != snapshotID.String() || snapshot.GetProductId() != productID.String() || snapshot.GetStoreId() != rpc.FormatID(callerStore) || snapshot.GetContentVersion() != 9 || !snapshot.GetCapturedAt().AsTime().Equal(fixedNow) {
+	if snapshot.GetSnapshotId() != snapshotID.String() || snapshot.GetProductId() != productID.String() || snapshot.GetStoreId() != callerStore.String() || snapshot.GetContentVersion() != 9 || !snapshot.GetCapturedAt().AsTime().Equal(fixedNow) {
 		t.Fatalf("快照中繼資料錯誤：%+v", snapshot)
 	}
 	if snapshot.GetTitle() != "凍結標題" || snapshot.GetCategoryId() != categoryID.String() || snapshot.GetMinPrice().GetUnits() != 100 || snapshot.GetMaxPrice().GetUnits() != 200 || len(snapshot.GetGallery()) != 1 || snapshot.GetGallery()[0].GetOriginalAssetId() != originalID.String() || snapshot.GetGallery()[0].GetSecureAssetId() != secureID.String() || snapshot.GetGallery()[0].GetAlt() != "封面" || len(snapshot.GetDescription()) != 4 || snapshot.GetDescription()[0].GetParagraph() != "描述" || snapshot.GetDescription()[1].GetBulletList().GetItems()[0] != "項目" || snapshot.GetDescription()[2].GetTable().GetRows()[0].GetCells()[0] != "欄位" || len(snapshot.GetAxes()) != 1 || snapshot.GetAxes()[0].GetValues()[0] != "紅" || len(snapshot.GetSkus()) != 1 || snapshot.GetSkus()[0].GetCompareAtPrice().GetUnits() != compareAt || len(snapshot.GetHashtags()) != 1 || snapshot.GetHashtags()[0].GetDisplay() != "標籤" {

@@ -5,6 +5,7 @@ package buyer_test
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -68,13 +69,13 @@ func TestClosedBuyersStopCountingAsFollowers(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	leaving, staying := profile(t, f, idfixture.Account(1)), profile(t, f, idfixture.Account(2))
-	must(t, f.module.Follow(ctx, leaving.BuyerID, 9))
-	must(t, f.module.Follow(ctx, staying.BuyerID, 9))
+	must(t, f.module.Follow(ctx, leaving.BuyerID, idfixture.Store(9)))
+	must(t, f.module.Follow(ctx, staying.BuyerID, idfixture.Store(9)))
 	must(t, f.module.CloseForDeletion(ctx, leaving.BuyerID))
-	counts, err := f.module.SubscriberCounts(ctx, []int64{idfixture.Store(9)})
+	counts, err := f.module.SubscriberCounts(ctx, []uuid.UUID{idfixture.Store(9)})
 	must(t, err)
-	if counts[9] != 1 {
-		t.Fatalf("追蹤數 = %d", counts[9])
+	if counts[idfixture.Store(9)] != 1 {
+		t.Fatalf("追蹤數 = %d", counts[idfixture.Store(9)])
 	}
 	page, err := f.module.Subscribers(ctx, SubscribersInput{StoreID: idfixture.Store(9), PageSize: 10})
 	must(t, err)

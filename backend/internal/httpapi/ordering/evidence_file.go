@@ -25,7 +25,7 @@ const (
 var errEvidenceHidden = errors.New("httpapi/ordering: evidence is not visible to this account")
 
 type EvidenceModule interface {
-	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, int64, int64, error)
+	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID, error)
 	ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
 	StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID) (bool, error)
 }

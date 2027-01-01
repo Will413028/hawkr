@@ -87,7 +87,7 @@ func setupWebhook(t *testing.T, secret string) *webhookFixture {
 	m := newModule(ports{
 		Preservation:  preservation.New(preservation.Deps{DB: d, Now: time.Now}),
 		StoreAccounts: partyfixture.DB(d).Stores,
-		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[int64]bool{}}, Validity: noVouchers{}, Jobs: &jobQueue{}, Now: time.Now, NewID: uuid.NewV7, Logger: log,
+		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[uuid.UUID]bool{}}, Validity: noVouchers{}, Jobs: &jobQueue{}, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: &fakeContacts{m: map[uuid.UUID]identity.ContactEmail{}}, Locales: id,
 		Push: fcm.NewFake(nil), Mail: resend.NewFake(nil), Inbox: box, ResendWebhookSecret: secret, SuppressionKeys: testSuppressionKeys,
 	}, testRegistry{})

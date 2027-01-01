@@ -1,10 +1,12 @@
 package model
 
 import (
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"math"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var now = time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
@@ -190,7 +192,7 @@ func TestComputeKeepsInputOrderAndEchoesInputs(t *testing.T) {
 func TestComputeRejectsBadUpstreamData(t *testing.T) {
 	ok := Input{StoreID: idfixture.Store(1), PublishedAt: now}
 	for name, in := range map[string]Input{
-		"store id":           {StoreID: idfixture.Store(0), PublishedAt: now},
+		"store id":           {StoreID: uuid.Nil(), PublishedAt: now},
 		"negative buyers":    {StoreID: idfixture.Store(1), DistinctBuyers: -1},
 		"buyers > orders":    {StoreID: idfixture.Store(1), DistinctBuyers: 3, QualifyingOrders: 2},
 		"negative cancelled": {StoreID: idfixture.Store(1), SellerCancelledOrders: -1},

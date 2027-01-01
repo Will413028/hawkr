@@ -10,6 +10,8 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"log/slog"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/admin"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
@@ -27,7 +29,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
-	"log/slog"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -187,7 +188,7 @@ type Module struct {
 	purge       *purge.Service
 }
 
-func NewMemberStores(buyerID int64, members []int64) MemberStores {
+func NewMemberStores(buyerID uuid.UUID, members []uuid.UUID) MemberStores {
 	return model.NewMemberStores(buyerID, members)
 }
 
@@ -229,7 +230,7 @@ func newModule(d ports) *Module {
 }
 
 func (m *Module) CreateCampaign(ctx context.Context, in CreateCampaignInput) (Campaign, error) {
-	if in.Issuer.StoreID > 0 {
+	if in.Issuer.StoreID != uuid.Nil() {
 		fact, err := qualify.RequireCampaignStore(ctx, m.storeFacts, in.Issuer.StoreID, true)
 		if err != nil {
 			return Campaign{}, err
@@ -250,11 +251,11 @@ func (m *Module) EndCampaign(ctx context.Context, in EndCampaignInput) (EndCampa
 	return m.campaign.End(ctx, in)
 }
 
-func (m *Module) SetSellerQuota(ctx context.Context, storeID int64, maxCount int32) error {
+func (m *Module) SetSellerQuota(ctx context.Context, storeID uuid.UUID, maxCount int32) error {
 	return m.campaign.SetQuota(ctx, storeID, maxCount)
 }
 
-func (m *Module) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64, members MemberStores) (ClaimResult, error) {
+func (m *Module) Claim(ctx context.Context, campaignID uuid.UUID, buyerID uuid.UUID, members MemberStores) (ClaimResult, error) {
 	return m.voucher.Claim(ctx, campaignID, buyerID, members)
 }
 
@@ -294,11 +295,11 @@ func (m *Module) ListSellerCampaigns(ctx context.Context, in SellerListInput) (S
 	return m.read.ListSellerCampaigns(ctx, in)
 }
 
-func (m *Module) GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (CampaignDetail, error) {
+func (m *Module) GetSellerCampaign(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (CampaignDetail, error) {
 	return m.read.GetSellerCampaign(ctx, storeID, id)
 }
 
-func (m *Module) GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (VoucherView, error) {
+func (m *Module) GetVoucher(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (VoucherView, error) {
 	return m.read.GetVoucher(ctx, buyerID, id)
 }
 
@@ -327,6 +328,8 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 	return m.purge.EnqueuePurge(ctx, e.BuyerID)
 }
 
-func (m *Module) Purge(ctx context.Context, buyerID int64) error { return m.purge.Purge(ctx, buyerID) }
+func (m *Module) Purge(ctx context.Context, buyerID uuid.UUID) error {
+	return m.purge.Purge(ctx, buyerID)
+}
 
 func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }

@@ -18,9 +18,9 @@ import (
 )
 
 type Buyers interface {
-	Existing(ctx context.Context, ids []int64) ([]int64, error)
-	LockExisting(ctx context.Context, ids []int64) ([]int64, error)
-	RequireUnrestricted(ctx context.Context, buyerID int64) error
+	Existing(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	LockExisting(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error
 }
 
 type Deps struct {
@@ -49,7 +49,7 @@ func (s *Service) campaignForStoreFactGate(ctx context.Context, campaignID uuid.
 	return rows.Campaign(crow), nil
 }
 
-func (s *Service) requireVisibleCampaign(ctx context.Context, c model.Campaign, buyerID int64) error {
+func (s *Service) requireVisibleCampaign(ctx context.Context, c model.Campaign, buyerID uuid.UUID) error {
 	if c.Status == model.StatusDraft {
 		return model.NotFound(ctx, model.ReasonCampaignNotFound)
 	}
@@ -101,8 +101,8 @@ type ClaimResult struct {
 	Created bool
 }
 
-func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64, members model.MemberStores) (ClaimResult, error) {
-	if buyerID <= 0 {
+func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID uuid.UUID, members model.MemberStores) (ClaimResult, error) {
+	if buyerID == uuid.Nil() {
 		return ClaimResult{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	cardCampaign, err := s.campaignForStoreFactGate(ctx, campaignID)
@@ -122,7 +122,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		res = ClaimResult{}
 		q := s.q(ctx)
-		open, err := s.d.Buyers.LockExisting(ctx, []int64{buyerID})
+		open, err := s.d.Buyers.LockExisting(ctx, []uuid.UUID{buyerID})
 		if err != nil {
 			return err
 		}
@@ -168,7 +168,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	return res, err
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.UUID, buyerID int64, origin model.Origin, now time.Time) (model.Voucher, error) {
+func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.UUID, buyerID uuid.UUID, origin model.Origin, now time.Time) (model.Voucher, error) {
 	n, err := q.IncrementIssued(ctx, store.IncrementIssuedParams{ID: campaignID, Count: 1, Now: now})
 	if err != nil {
 		return model.Voucher{}, err
@@ -194,7 +194,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.
 
 type IssueInput struct {
 	CampaignID uuid.UUID
-	BuyerIDs   []int64
+	BuyerIDs   []uuid.UUID
 	AdminID    uuid.UUID
 }
 
@@ -256,11 +256,11 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 		if err != nil {
 			return err
 		}
-		isHeld := make(map[int64]struct{}, len(held))
+		isHeld := make(map[uuid.UUID]struct{}, len(held))
 		for _, b := range held {
 			isHeld[b] = struct{}{}
 		}
-		fresh := make([]int64, 0, len(buyers))
+		fresh := make([]uuid.UUID, 0, len(buyers))
 		for _, b := range buyers {
 			if _, ok := isHeld[b]; !ok {
 				fresh = append(fresh, b)
@@ -303,7 +303,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 
 type LockInput struct {
 	VoucherID     uuid.UUID
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	LockKey       string
 	OrderCurrency string
 	Orders        []qualify.OrderShare
@@ -367,7 +367,7 @@ func availability(ctx context.Context, v store.CouponCouponVoucher) error {
 type campaignReader func(context.Context, uuid.UUID) (store.CouponCouponCampaign, error)
 
 func (s *Service) load(ctx context.Context, q *store.Queries, campaign campaignReader, in LockInput) (store.CouponCouponVoucher, model.Campaign, error) {
-	if in.BuyerID <= 0 {
+	if in.BuyerID == uuid.Nil() {
 		return store.CouponCouponVoucher{}, model.Campaign{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	vrow, err := q.GetVoucher(ctx, in.VoucherID)
@@ -631,7 +631,7 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 		}
 		now := s.d.Now()
 		p := store.ReleaseVoucherParams{ID: cur.ID, LockKey: cur.LockKey, ToStatus: string(model.VoucherAvailable), Now: now}
-		existing, err := s.d.Buyers.Existing(ctx, []int64{cur.BuyerID})
+		existing, err := s.d.Buyers.Existing(ctx, []uuid.UUID{cur.BuyerID})
 		if err != nil {
 			return err
 		}

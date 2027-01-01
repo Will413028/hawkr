@@ -5,7 +5,7 @@ CREATE SCHEMA social;
 
 CREATE TABLE social.posts (
     id             UUID        PRIMARY KEY,
-    store_id       BIGINT      NOT NULL,
+    store_id       UUID      NOT NULL,
     body           TEXT        NOT NULL DEFAULT '',
     image_key      TEXT,
     image_asset_id UUID,
@@ -17,7 +17,6 @@ CREATE TABLE social.posts (
     updated_at     TIMESTAMPTZ NOT NULL,
     deleted_at     TIMESTAMPTZ,
     followers_notified_at TIMESTAMPTZ,
-    CONSTRAINT posts_store_check CHECK (store_id > 0),
     CONSTRAINT posts_body_check CHECK (char_length(body) <= 2200 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT posts_image_check CHECK ((image_key IS NULL) = (image_asset_id IS NULL)),
     CONSTRAINT posts_product_check CHECK (product_id <> '00000000-0000-0000-0000-000000000000'),
@@ -38,7 +37,7 @@ COMMENT ON COLUMN social.posts.version IS '樂觀鎖的版本，對外是 etag�
 CREATE TABLE social.post_schedules (
     id                UUID        PRIMARY KEY,
     post_id           UUID        NOT NULL REFERENCES social.posts (id),
-    store_id          BIGINT      NOT NULL,
+    store_id          UUID      NOT NULL,
     publish_at        TIMESTAMPTZ NOT NULL,
     scheduled_by_kind TEXT        NOT NULL,
     scheduled_by_ref  TEXT        NOT NULL,
@@ -46,7 +45,6 @@ CREATE TABLE social.post_schedules (
     cancel_reason     TEXT,
     created_at        TIMESTAMPTZ NOT NULL,
     resolved_at       TIMESTAMPTZ,
-    CONSTRAINT post_schedules_store_check CHECK (store_id > 0),
     CONSTRAINT post_schedules_by_kind_check CHECK (scheduled_by_kind IN ('OWNER', 'DELEGATION')),
     CONSTRAINT post_schedules_by_ref_check CHECK (char_length(scheduled_by_ref) >= 1 AND char_length(scheduled_by_ref) <= 200 AND scheduled_by_ref !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT post_schedules_state_check CHECK (state IN ('PENDING', 'PUBLISHED', 'CANCELED')),
@@ -67,7 +65,7 @@ CREATE TABLE social.comments (
     parent_id   UUID,
     reply_to_id UUID,
     actor_kind  TEXT        NOT NULL,
-    actor_id    BIGINT      NOT NULL,
+    actor_id    UUID      NOT NULL,
     body        TEXT,
     created_at  TIMESTAMPTZ NOT NULL,
     updated_at  TIMESTAMPTZ NOT NULL,
@@ -85,7 +83,6 @@ CREATE TABLE social.comments (
     CONSTRAINT comments_parent_fk FOREIGN KEY (post_id, parent_id) REFERENCES social.comments (post_id, id),
     CONSTRAINT comments_reply_to_fk FOREIGN KEY (post_id, parent_id, reply_to_id) REFERENCES social.comments (post_id, thread_id, id),
     CONSTRAINT comments_actor_kind_check CHECK (actor_kind IN ('BUYER', 'STORE')),
-    CONSTRAINT comments_actor_id_check CHECK (actor_id > 0),
     CONSTRAINT comments_body_check CHECK (char_length(body) >= 1 AND char_length(body) <= 2200 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT comments_scrubbed_check CHECK (body IS NOT NULL OR deleted_at IS NOT NULL),
     CONSTRAINT comments_parent_check CHECK (parent_id IS NULL OR parent_id <> id),
@@ -101,35 +98,33 @@ COMMENT ON COLUMN social.comments.body IS '內文；作者自己刪除時保留�
 COMMENT ON COLUMN social.comments.version IS '樂觀鎖的版本，對外是 etag；內文修改與刪除各加一';
 COMMENT ON COLUMN social.comments.request_id IS '建立時 client 帶的 request_id（AIP-155，選填）；範圍是 (互動者, request_id)，同一個互動者重送回這一列';
 COMMENT ON COLUMN social.comments.request_hash IS '建立輸入（貼文、父留言、被回覆的留言、內文）的 SHA-256；同一個 request_id 重送時比對內容是否相同，與 request_id 同時有或同時沒有';
-COMMENT ON COLUMN social.comments.actor_kind IS '互動者的種類：BUYER（actor_id 是 buyer_id）、STORE（actor_id 是 store_id）；買家與店家各自連號，同一個數值在兩邊是不同的人';
+COMMENT ON COLUMN social.comments.actor_kind IS '互動者的種類：BUYER（actor_id 是 buyer_id）、STORE（actor_id 是 store_id）；比對時種類與 ID 要一起比';
 
 CREATE TABLE social.comment_likes (
     comment_id UUID        NOT NULL REFERENCES social.comments (id),
     actor_kind TEXT        NOT NULL,
-    actor_id   BIGINT      NOT NULL,
+    actor_id   UUID      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (comment_id, actor_kind, actor_id),
-    CONSTRAINT comment_likes_actor_kind_check CHECK (actor_kind IN ('BUYER', 'STORE')),
-    CONSTRAINT comment_likes_actor_id_check CHECK (actor_id > 0)
+    CONSTRAINT comment_likes_actor_kind_check CHECK (actor_kind IN ('BUYER', 'STORE'))
 );
 CREATE INDEX comment_likes_actor ON social.comment_likes (actor_kind, actor_id, comment_id);
 
 CREATE TABLE social.post_likes (
     post_id    UUID        NOT NULL REFERENCES social.posts (id),
-    buyer_id   BIGINT      NOT NULL,
+    buyer_id   UUID      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (post_id, buyer_id),
-    CONSTRAINT post_likes_buyer_check CHECK (buyer_id > 0)
+    PRIMARY KEY (post_id, buyer_id)
 );
 CREATE INDEX post_likes_buyer ON social.post_likes (buyer_id, post_id);
 
 CREATE TABLE social.forum_entries (
     id          UUID        PRIMARY KEY,
-    store_id    BIGINT      NOT NULL,
+    store_id    UUID      NOT NULL,
     parent_id   UUID,
     reply_to_id UUID,
     actor_kind  TEXT        NOT NULL,
-    actor_id    BIGINT      NOT NULL,
+    actor_id    UUID      NOT NULL,
     body        TEXT,
     created_at  TIMESTAMPTZ NOT NULL,
     updated_at  TIMESTAMPTZ NOT NULL,
@@ -146,9 +141,7 @@ CREATE TABLE social.forum_entries (
     CONSTRAINT forum_entries_thread_key UNIQUE (store_id, thread_id, id),
     CONSTRAINT forum_entries_parent_fk FOREIGN KEY (store_id, parent_id) REFERENCES social.forum_entries (store_id, id),
     CONSTRAINT forum_entries_reply_to_fk FOREIGN KEY (store_id, parent_id, reply_to_id) REFERENCES social.forum_entries (store_id, thread_id, id),
-    CONSTRAINT forum_entries_store_check CHECK (store_id > 0),
     CONSTRAINT forum_entries_actor_kind_check CHECK (actor_kind IN ('BUYER', 'STORE')),
-    CONSTRAINT forum_entries_actor_id_check CHECK (actor_id > 0),
     CONSTRAINT forum_entries_body_check CHECK (char_length(body) >= 1 AND char_length(body) <= 2200 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT forum_entries_scrubbed_check CHECK (body IS NOT NULL OR deleted_at IS NOT NULL),
     CONSTRAINT forum_entries_parent_check CHECK (parent_id IS NULL OR parent_id <> id),
@@ -194,9 +187,8 @@ CREATE UNIQUE INDEX content_takedowns_comment ON social.content_takedowns (comme
 CREATE UNIQUE INDEX content_takedowns_forum_entry ON social.content_takedowns (forum_entry_id) WHERE forum_entry_id IS NOT NULL;
 
 CREATE TABLE social.inactive_authors (
-    buyer_id BIGINT      PRIMARY KEY,
-    since    TIMESTAMPTZ NOT NULL,
-    CONSTRAINT inactive_authors_buyer_check CHECK (buyer_id > 0)
+    buyer_id UUID      PRIMARY KEY,
+    since    TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE social.post_stats (
@@ -235,10 +227,9 @@ CREATE INDEX post_views_day ON social.post_views (view_day);
 
 CREATE TABLE social.post_shares (
     post_id    UUID        NOT NULL REFERENCES social.posts (id),
-    buyer_id   BIGINT      NOT NULL,
+    buyer_id   UUID      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (post_id, buyer_id),
-    CONSTRAINT post_shares_buyer_check CHECK (buyer_id > 0)
+    PRIMARY KEY (post_id, buyer_id)
 );
 CREATE INDEX post_shares_buyer ON social.post_shares (buyer_id, post_id);
 
@@ -247,16 +238,15 @@ CREATE TABLE social.evidence_snapshots (
     capture_id      UUID        NOT NULL,
     content_kind    TEXT        NOT NULL,
     content_id      UUID        NOT NULL,
-    store_id        BIGINT      NOT NULL,
+    store_id        UUID      NOT NULL,
     author_kind     TEXT        NOT NULL,
-    author_id       BIGINT      NOT NULL,
+    author_id       UUID      NOT NULL,
     captured_at     TIMESTAMPTZ NOT NULL,
     content         JSONB       NOT NULL,
     content_sha256  BYTEA       NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT evidence_snapshots_kind_check CHECK (content_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY')),
-    CONSTRAINT evidence_snapshots_author_check CHECK (author_kind IN ('BUYER', 'STORE') AND author_id > 0),
-    CONSTRAINT evidence_snapshots_store_check CHECK (store_id > 0),
+    CONSTRAINT evidence_snapshots_author_check CHECK (author_kind IN ('BUYER', 'STORE')),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
     UNIQUE (capture_id, content_kind, content_id, content_sha256)

@@ -46,7 +46,7 @@ type unreadableTarget struct{ error }
 func (e unreadableTarget) Unwrap() error { return e.error }
 
 type Reviews interface {
-	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.ReportedReview, error)
+	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (review.ReportedReview, error)
 	LockReportEvidenceTarget(ctx context.Context, in review.ReportEvidenceInput) (review.EvidenceTarget, error)
 	FreezeReportEvidence(ctx context.Context, target review.EvidenceTarget, caseID uuid.UUID) (review.EvidenceSnapshot, error)
 }
@@ -63,7 +63,7 @@ type Catalog interface {
 }
 
 type Orders interface {
-	ReportableOrder(ctx context.Context, buyerID, storeID int64, productID *uuid.UUID, orderNo string) error
+	ReportableOrder(ctx context.Context, buyerID, storeID uuid.UUID, productID *uuid.UUID, orderNo string) error
 }
 
 type Deps struct {
@@ -94,17 +94,11 @@ func New(d Deps) *Service {
 
 func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, error) {
 	l := uitext.LocaleFrom(ctx)
-	if (in.ReporterBuyerID > 0) == (in.ReporterStoreID > 0) || in.ReporterBuyerID < 0 || in.ReporterStoreID < 0 {
+	if (in.ReporterBuyerID != uuid.Nil()) == (in.ReporterStoreID != uuid.Nil()) {
 		fields := []string{"ReporterBuyerID", "ReporterStoreID"}
-		switch {
-		case in.ReporterBuyerID < 0 && in.ReporterStoreID <= 0:
-			fields = fields[:1]
-		case in.ReporterStoreID < 0 && in.ReporterBuyerID <= 0:
-			fields = fields[1:]
-		}
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportReporterRequired(l)).On(fields...)
 	}
-	if !in.Target.Validate() || (in.ReporterStoreID > 0 && in.Target.Kind != model.TargetChatMessage) {
+	if !in.Target.Validate() || (in.ReporterStoreID != uuid.Nil() && in.Target.Kind != model.TargetChatMessage) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(l)).On("Target")
 	}
 	if in.RequestID == nil {
@@ -156,7 +150,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Submi
 }
 
 func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (uuid.UUID, error) {
-	if in.ReporterStoreID > 0 {
+	if in.ReporterStoreID != uuid.Nil() {
 		st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
 		if err != nil {
 			return uuid.Nil(), err
@@ -168,7 +162,7 @@ func (s *Service) reporterAccountID(ctx context.Context, in model.SubmitInput) (
 
 func (s *Service) checkReporter(ctx context.Context, in model.SubmitInput) error {
 	var err error
-	if in.ReporterStoreID > 0 {
+	if in.ReporterStoreID != uuid.Nil() {
 		err = s.d.Seller.LockNotRetired(ctx, in.ReporterStoreID)
 	} else {
 		err = s.d.Buyer.RequireNotClosed(ctx, in.ReporterBuyerID)
@@ -502,7 +496,7 @@ func (s *Service) checkAttachmentLimit(ctx context.Context, q *store.Queries, re
 	return nil
 }
 
-func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID *int64) error {
+func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID *uuid.UUID) error {
 	if in.OrderNo == "" {
 		return nil
 	}
@@ -519,7 +513,7 @@ func (s *Service) checkOrder(ctx context.Context, in model.SubmitInput, storeID 
 func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) error {
 	var count int32
 	var err error
-	if in.ReporterStoreID > 0 {
+	if in.ReporterStoreID != uuid.Nil() {
 		count, err = q.StoreDailyCount(ctx, store.StoreDailyCountParams{ReporterStoreID: &in.ReporterStoreID, Day: twtime.Day(now)})
 	} else {
 		count, err = q.BuyerDailyCount(ctx, store.BuyerDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now)})
@@ -537,22 +531,22 @@ func (s *Service) quotaExceeded(ctx context.Context, now time.Time) error {
 	return apperr.ForUser(apperr.KindResourceExhausted, moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit})).WithRetryAfter(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now))
 }
 
-func buyerPtr(in model.SubmitInput) *int64 {
-	if in.ReporterBuyerID > 0 {
+func buyerPtr(in model.SubmitInput) *uuid.UUID {
+	if in.ReporterBuyerID != uuid.Nil() {
 		return &in.ReporterBuyerID
 	}
 	return nil
 }
 
-func storePtr(in model.SubmitInput) *int64 {
-	if in.ReporterStoreID > 0 {
+func storePtr(in model.SubmitInput) *uuid.UUID {
+	if in.ReporterStoreID != uuid.Nil() {
 		return &in.ReporterStoreID
 	}
 	return nil
 }
 
 func (s *Service) bump(ctx context.Context, q *store.Queries, in model.SubmitInput, now time.Time) (int32, error) {
-	if in.ReporterStoreID > 0 {
+	if in.ReporterStoreID != uuid.Nil() {
 		return q.BumpStoreDailyCount(ctx, store.BumpStoreDailyCountParams{ReporterStoreID: &in.ReporterStoreID, Day: twtime.Day(now), DailyLimit: model.DailyReportLimit})
 	}
 	return q.BumpDailyCount(ctx, store.BumpDailyCountParams{ReporterBuyerID: &in.ReporterBuyerID, Day: twtime.Day(now), DailyLimit: model.DailyReportLimit})
@@ -582,7 +576,7 @@ func requestHash(in model.SubmitInput) []byte {
 	return idempotency.Hash(append(parts, in.EvidenceTokens...)...)
 }
 
-func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {
+func (s *Service) MyReports(ctx context.Context, buyerID uuid.UUID, after *model.ReportCursor, size int32) (model.ReportPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ReportPage{}, err
@@ -602,7 +596,7 @@ func (s *Service) MyReports(ctx context.Context, buyerID int64, after *model.Rep
 	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func (s *Service) MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (model.MyReport, error) {
+func (s *Service) MyReport(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (model.MyReport, error) {
 	var out model.MyReport
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -632,7 +626,7 @@ func (s *Service) MyReport(ctx context.Context, buyerID int64, id uuid.UUID) (mo
 	return out, err
 }
 
-func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *model.ReportCursor, size int32) (model.ReportPage, error) {
+func (s *Service) MyStoreReports(ctx context.Context, storeID uuid.UUID, after *model.ReportCursor, size int32) (model.ReportPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ReportPage{}, err
@@ -652,7 +646,7 @@ func (s *Service) MyStoreReports(ctx context.Context, storeID int64, after *mode
 	return reportPage(items, rows, more, func(r store.ListReportsOfStoreReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID, storeID *int64, decision, decisionNote *string, closedAt *time.Time) model.ReportItem {
+func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID, storeID *uuid.UUID, decision, decisionNote *string, closedAt *time.Time) model.ReportItem {
 	t := model.Target{Kind: model.TargetKind(targetKind)}
 	if contentID != nil {
 		t.ContentID = *contentID
@@ -691,7 +685,7 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, in model.Submi
 		return store.ModerationCase{}, false, err
 	}
 	t := in.Target
-	var subjectBuyer, subjectStore *int64
+	var subjectBuyer, subjectStore *uuid.UUID
 	switch subject.Kind {
 	case social.ActorBuyer:
 		subjectBuyer = &subject.ID
@@ -828,7 +822,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		return model.EvidenceReview, snap.ID, subjectNames{}, nil
 	case model.TargetChatMessage:
 		party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
-		if in.ReporterStoreID > 0 {
+		if in.ReporterStoreID != uuid.Nil() {
 			st, err := s.d.Seller.Store(ctx, in.ReporterStoreID)
 			if err != nil {
 				return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)

@@ -7,13 +7,15 @@ package store
 
 import (
 	"context"
+
+	"uuid"
 )
 
 const deleteStoreQuota = `-- name: DeleteStoreQuota :execrows
 DELETE FROM imageai.quotas WHERE store_id = $1
 `
 
-func (q *Queries) DeleteStoreQuota(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) DeleteStoreQuota(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteStoreQuota, storeID)
 	if err != nil {
 		return 0, err
@@ -25,7 +27,7 @@ const deleteStoreUsage = `-- name: DeleteStoreUsage :execrows
 DELETE FROM imageai.usage WHERE store_id = $1
 `
 
-func (q *Queries) DeleteStoreUsage(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) DeleteStoreUsage(ctx context.Context, storeID uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteStoreUsage, storeID)
 	if err != nil {
 		return 0, err

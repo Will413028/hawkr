@@ -23,17 +23,17 @@ import (
 
 var taipei = postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000010"}
 
-func (f *fixture) standardOption(t *testing.T, storeID int64) uuid.UUID {
+func (f *fixture) standardOption(t *testing.T, storeID uuid.UUID) uuid.UUID {
 	t.Helper()
 	options, err := f.module.ShippingOptions(context.Background(), storeID)
 	must(t, err)
 	if len(options) == 0 {
-		t.Fatalf("店家 %d 沒有寄送選項", storeID)
+		t.Fatalf("店家 %s 沒有寄送選項", storeID)
 	}
 	return options[0].ID
 }
 
-func (f *fixture) profileInput(t *testing.T, storeID int64, name string, isDefault bool, zones ...Zone) ShippingProfileInput {
+func (f *fixture) profileInput(t *testing.T, storeID uuid.UUID, name string, isDefault bool, zones ...Zone) ShippingProfileInput {
 	t.Helper()
 	option := f.standardOption(t, storeID)
 	zones = slices.Clone(zones)
@@ -215,7 +215,7 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	in := func(id int64) ShippingProfileInput {
+	in := func(id uuid.UUID) ShippingProfileInput {
 		return f.profileInput(t, id, "一般", true, twZone("台灣", 60))
 	}
 	_, unapproved := f.open(t)
@@ -234,7 +234,7 @@ func TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore(t *testi
 		t.Fatalf("等待刪除：%v", err)
 	}
 	missing := in(suspended.StoreID)
-	missing.StoreID += idfixture.Store(100000)
+	missing.StoreID = idfixture.Offset(missing.StoreID, 100000)
 	if _, err := f.module.CreateShippingProfile(ctx, missing); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("店家不存在：%v", err)
 	}
@@ -330,7 +330,7 @@ func TestAProductWriteThatChecksAProfileDoesNotBlockItsDeletionAndTheStaleRefere
 	}
 }
 
-func (f *fixture) newOption(t *testing.T, storeID int64, name string) ShippingOption {
+func (f *fixture) newOption(t *testing.T, storeID uuid.UUID, name string) ShippingOption {
 	t.Helper()
 	o, err := f.module.CreateShippingOption(context.Background(), ShippingOptionInput{StoreID: storeID, Name: name})
 	must(t, err)

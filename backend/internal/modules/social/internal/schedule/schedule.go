@@ -119,7 +119,7 @@ func (c Canceler) ByScheduler(ctx context.Context, kind model.ScheduleKind, refs
 	return out, err
 }
 
-func (c Canceler) OfStoreByKind(ctx context.Context, storeID int64, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
+func (c Canceler) OfStoreByKind(ctx context.Context, storeID uuid.UUID, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
 	var out []uuid.UUID
 	err := c.DB.InTx(ctx, func(ctx context.Context) error {
 		out = nil

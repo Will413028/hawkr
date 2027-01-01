@@ -134,7 +134,7 @@ func Authorize(l uitext.Locale, s Store, c Capability) error {
 		return fmt.Errorf("seller: %q 不是可以授權的賣家能力", c)
 	}
 	if !s.Conditions.Derived {
-		return fmt.Errorf("seller: 店家 %d 的條件沒有推導過，不能授權", s.StoreID)
+		return fmt.Errorf("seller: 店家 %s 的條件沒有推導過，不能授權", s.StoreID)
 	}
 	missing := missingFor(c, s)
 	switch {

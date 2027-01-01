@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -17,17 +18,17 @@ import (
 )
 
 type batchRatings struct {
-	stats map[int64]RatingStats
+	stats map[uuid.UUID]RatingStats
 	err   error
-	calls [][]int64
+	calls [][]uuid.UUID
 }
 
-func (f *batchRatings) StoreRatingStats(_ context.Context, ids []int64) (map[int64]RatingStats, error) {
+func (f *batchRatings) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]RatingStats, error) {
 	f.calls = append(f.calls, slices.Clone(ids))
 	if f.err != nil {
 		return nil, f.err
 	}
-	out := map[int64]RatingStats{}
+	out := map[uuid.UUID]RatingStats{}
 	for _, id := range ids {
 		if s, ok := f.stats[id]; ok {
 			out[id] = s
@@ -55,7 +56,7 @@ func batchGet(t *testing.T, h *Public, ids ...string) (*pb.BatchGetStoresRespons
 
 func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 	notExposable := &fakeModule{}
-	followers := fakeFollowerCounts{counts: map[int64]int64{11: 5}}
+	followers := fakeFollowerCounts{counts: map[uuid.UUID]int64{idfixture.Store(11): 5}}
 	get := func(ratings Ratings) *pb.StoreStats {
 		t.Helper()
 		h := mustApp(t, notExposable, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(followers, ratings))
@@ -68,7 +69,7 @@ func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 		}
 		return resp.Msg.GetStats()
 	}
-	st := get(fakeRatings{stats: map[int64]RatingStats{11: {Count: 3, Average: 4.5}}})
+	st := get(fakeRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(11): {Count: 3, Average: 4.5}}})
 	if st == nil || st.FollowerCount == nil || *st.FollowerCount != 5 || st.ReviewCount == nil || *st.ReviewCount != 3 || st.RatingAverage == nil || *st.RatingAverage != 4.5 {
 		t.Fatalf("stats=%v", st)
 	}
@@ -79,17 +80,17 @@ func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 }
 
 func TestBatchGetStoresCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
-	ratings := &batchRatings{stats: map[int64]RatingStats{5: {Count: 12, Average: 4.5}}}
+	ratings := &batchRatings{stats: map[uuid.UUID]RatingStats{idfixture.Store(5): {Count: 12, Average: 4.5}}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := mustPublic(t, &fakePublic{cards: cardFixture()}, testStats(fakeFollowerCounts{}, ratings), images)
-	got, err := batchGet(t, h, "5", "6", "7")
+	got, err := batchGet(t, h, idfixture.Store(5).String(), idfixture.Store(6).String(), idfixture.Store(7).String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ratings.calls) != 1 || !slices.Equal(ratings.calls[0], []int64{5, 6, 7}) {
+	if len(ratings.calls) != 1 || !slices.Equal(ratings.calls[0], []uuid.UUID{idfixture.Store(5), idfixture.Store(6), idfixture.Store(7)}) {
 		t.Fatalf("評價讀了 %v，預期一次批次讀取三家", ratings.calls)
 	}
 	a, b, c := got.GetStores()[0], got.GetStores()[1], got.GetStores()[2]
@@ -111,7 +112,7 @@ func TestBatchGetStoresSurvivesAFailedRatingRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := mustPublic(t, &fakePublic{cards: cardFixture()}, testStats(fakeFollowerCounts{}, ratings), images)
-	got, err := batchGet(t, h, "5", "6", "7")
+	got, err := batchGet(t, h, idfixture.Store(5).String(), idfixture.Store(6).String(), idfixture.Store(7).String())
 	if err != nil || len(got.GetStores()) != 3 {
 		t.Fatalf("stores=%v err=%v", got.GetStores(), err)
 	}
@@ -127,13 +128,13 @@ func TestBatchGetStoresSurvivesAFailedRatingRead(t *testing.T) {
 
 func TestRateCardsSplitsLargeBatches(t *testing.T) {
 	const n = 250
-	ids := make([]int64, n)
+	ids := make([]uuid.UUID, n)
 	cards := make([]*commonpb.StoreCard, n)
-	stats := map[int64]RatingStats{}
+	stats := map[uuid.UUID]RatingStats{}
 	for i := range ids {
-		ids[i] = int64(i + 1)
+		ids[i] = idfixture.Store(int64(i + 1))
 		cards[i] = &commonpb.StoreCard{}
-		stats[ids[i]] = RatingStats{Count: ids[i], Average: 4}
+		stats[ids[i]] = RatingStats{Count: int64(i + 1), Average: 4}
 	}
 	ratings := &batchRatings{stats: stats}
 	testStats(fakeFollowerCounts{}, ratings).RateCards(context.Background(), ids, cards)

@@ -36,7 +36,7 @@ func (f *productFixture) leavesInTwoTopCategories() (first, second, firstTop uui
 	return first, second, firstTop
 }
 
-func (f *productFixture) inCategory(storeID int64, acct uuid.UUID, leaf uuid.UUID, title string, skus ...SkuInput) Product {
+func (f *productFixture) inCategory(storeID uuid.UUID, acct uuid.UUID, leaf uuid.UUID, title string, skus ...SkuInput) Product {
 	f.t.Helper()
 	in := f.input(title)
 	in.CategoryID, in.Skus = leaf, skus
@@ -66,7 +66,7 @@ func categoryCounts(t *testing.T, o FilterOptions) map[uuid.UUID]int32 {
 
 type optionsFixture struct {
 	*productFixture
-	store        int64
+	store        uuid.UUID
 	account      uuid.UUID
 	a, b, topOfA uuid.UUID
 }

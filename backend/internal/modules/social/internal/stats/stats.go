@@ -114,14 +114,14 @@ func (s *Service) Reevaluate(ctx context.Context, comments, entries []uuid.UUID)
 	return changed, err
 }
 
-func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID int64, since time.Time) (bool, error) {
+func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID uuid.UUID, since time.Time) (bool, error) {
 	inserted := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		inserted = false
 		q := store.New(s.d.DB.Conn(ctx))
 		n, err := q.InsertInactiveAuthor(ctx, store.InsertInactiveAuthorParams{BuyerID: buyerID, Since: since})
 		if err != nil {
-			return fmt.Errorf("social：記下不營運中的買家 %d：%w", buyerID, err)
+			return fmt.Errorf("social：記下不營運中的買家 %s：%w", buyerID, err)
 		}
 		if n == 0 {
 			return nil
@@ -193,7 +193,7 @@ func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID int64, since t
 	return inserted, err
 }
 
-func (s *Service) bustAuthor(ctx context.Context, q *store.Queries, buyerID int64, postIDs []uuid.UUID) error {
+func (s *Service) bustAuthor(ctx context.Context, q *store.Queries, buyerID uuid.UUID, postIDs []uuid.UUID) error {
 	if err := s.d.Cache.BustPosts(ctx, Sorted(postIDs)); err != nil {
 		return err
 	}

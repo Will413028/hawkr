@@ -5,7 +5,7 @@
     "rpc": "BuyerOrders",
     "endpoint_key": "orders",
     "message": "查我的訂單",
-    "buyer_id": 4242
+    "buyer_id": "00000000-0000-7000-800b-000000001092"
   },
   "fake_tool_backend": {
     "orders": [

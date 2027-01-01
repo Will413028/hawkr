@@ -52,7 +52,7 @@ func wantField(t *testing.T, what string, err error, field string) {
 	}
 }
 
-func newConversation(ctx context.Context, t *testing.T, d *db.DB, buyerID int64, at time.Time) uuid.UUID {
+func newConversation(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID, at time.Time) uuid.UUID {
 	t.Helper()
 	q := store.New(d.Conn(ctx))
 	req, conv := id(), id()
@@ -69,7 +69,7 @@ func TestReadMethodsAreNotFoundForAnotherBuyerOrUnknownIDs(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
 	c := seed(ctx, t, store.New(d.Conn(ctx)), idfixture.Buyer(7), false)
-	const other = int64(8)
+	var other = idfixture.Buyer(8)
 	_, err := m.GetSnapshot(ctx, other, c.request)
 	wantKind(t, "GetSnapshot 別人的", err, apperr.KindNotFound)
 	_, err = m.GetSnapshot(ctx, idfixture.Buyer(7), id())
@@ -138,7 +138,7 @@ func TestGetSnapshotIsKeyedByRequestAndRecomputesTheHash(t *testing.T) {
 	wantKind(t, "對話已刪除的需求", err, apperr.KindNotFound)
 }
 
-func partialRequest(ctx context.Context, t *testing.T, d *db.DB, buyerID int64) uuid.UUID {
+func partialRequest(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID) uuid.UUID {
 	t.Helper()
 	q := store.New(d.Conn(ctx))
 	req := id()

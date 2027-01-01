@@ -44,21 +44,21 @@ func DefaultProfile(d *db.DB, now func() time.Time) func(*events.Bus, *seller.Mo
 }
 
 type optionLister interface {
-	ShippingOptions(ctx context.Context, storeID int64) ([]shipping.ShippingOption, error)
+	ShippingOptions(ctx context.Context, storeID uuid.UUID) ([]shipping.ShippingOption, error)
 }
 
-func StandardOptionID(ctx context.Context, module optionLister, storeID int64) (uuid.UUID, error) {
+func StandardOptionID(ctx context.Context, module optionLister, storeID uuid.UUID) (uuid.UUID, error) {
 	options, err := module.ShippingOptions(ctx, storeID)
 	if err != nil {
 		return uuid.Nil(), err
 	}
 	if len(options) == 0 {
-		return uuid.Nil(), fmt.Errorf("shippingfixture: store %d has no shipping option", storeID)
+		return uuid.Nil(), fmt.Errorf("shippingfixture: store %s has no shipping option", storeID)
 	}
 	return options[0].ID, nil
 }
 
-func Profile(storeID int64, optionID uuid.UUID) shipping.ShippingProfileInput {
+func Profile(storeID uuid.UUID, optionID uuid.UUID) shipping.ShippingProfileInput {
 	return shipping.ShippingProfileInput{
 		StoreID: storeID, Name: "預設", IsDefault: true, HandlingDays: 3,
 		Zones: []shipping.Zone{{

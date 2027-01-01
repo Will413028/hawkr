@@ -56,8 +56,8 @@ func splitContents(cs []Content) (contentSet, error) {
 func (c contentSet) empty() bool { return len(c.posts)+len(c.comments)+len(c.entries) == 0 }
 
 type Party struct {
-	StoreID int64
-	BuyerID int64
+	StoreID uuid.UUID
+	BuyerID uuid.UUID
 }
 
 func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, party Party, at time.Time, contents []Content) error {
@@ -120,7 +120,7 @@ func (s *Service) checkTakedownOwnership(ctx context.Context, party Party, set c
 	if err != nil {
 		return contentSet{}, fmt.Errorf("social：讀取已刪除或已清除的下架內容：%w", err)
 	}
-	if party.BuyerID > 0 && len(deleted) > 0 {
+	if party.BuyerID != uuid.Nil() && len(deleted) > 0 {
 		return contentSet{}, ErrBuyerContentGone
 	}
 	gone := map[uuid.UUID]bool{}
@@ -132,7 +132,7 @@ func (s *Service) checkTakedownOwnership(ctx context.Context, party Party, set c
 
 func (s *Service) checkAuthor(ctx context.Context, party Party, set contentSet) error {
 	q := store.New(s.d.DB.Conn(ctx))
-	if party.BuyerID > 0 {
+	if party.BuyerID != uuid.Nil() {
 		if len(set.posts) > 0 {
 			return &TakedownContentError{Kind: contentkind.Post, ID: set.posts[0]}
 		}

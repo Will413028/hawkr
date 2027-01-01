@@ -37,8 +37,8 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 var start = time.Date(2026, 11, 23, 3, 0, 0, 0, time.UTC)
 
-const (
-	outsider int64 = 99
+var (
+	outsider = idfixture.Store(99)
 )
 
 var (
@@ -61,7 +61,7 @@ func (f *fakeStores) set(suspended, retired bool) {
 	f.suspended, f.retired = suspended, retired
 }
 
-func (f *fakeStores) RequireNotRetired(_ context.Context, _ int64) error {
+func (f *fakeStores) RequireNotRetired(_ context.Context, _ uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.retired {
@@ -70,7 +70,7 @@ func (f *fakeStores) RequireNotRetired(_ context.Context, _ int64) error {
 	return nil
 }
 
-func (f *fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
+func (f *fakeStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	st := seller.Store{StoreID: id, Status: seller.Active, Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true}}
@@ -80,7 +80,7 @@ func (f *fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	return st, nil
 }
 
-func (f *fakeStores) StoreCurrency(_ context.Context, _ int64) (string, error) { return "TWD", nil }
+func (f *fakeStores) StoreCurrency(_ context.Context, _ uuid.UUID) (string, error) { return "TWD", nil }
 
 type fixture struct {
 	exactMatch  bool
@@ -90,7 +90,7 @@ type fixture struct {
 	bus         *events.Bus
 	stores      *fakeStores
 	now         time.Time
-	buyer       int64
+	buyer       uuid.UUID
 	request     uuid.UUID
 	revision    uuid.UUID
 	publication uuid.UUID
@@ -110,13 +110,13 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) sibling(buyer int64, at time.Time) *fixture {
+func (f *fixture) sibling(buyer uuid.UUID, at time.Time) *fixture {
 	g := &fixture{t: f.t, d: f.d, jobs: f.jobs, bus: f.bus, stores: f.stores, now: at}
 	g.adopt(buyer)
 	return g
 }
 
-func (f *fixture) adopt(buyer int64) {
+func (f *fixture) adopt(buyer uuid.UUID) {
 	ctx := context.Background()
 	f.buyer, f.request, f.revision = buyer, uuid.NewV7(), uuid.NewV7()
 	q := store.New(f.d.Conn(ctx))
@@ -169,7 +169,7 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	set := uuid.NewV7()
 	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer, Now: f.now}))
 	var cands []uuid.UUID
-	for i, s := range []int64{invitedStore, otherInvitedStore} {
+	for i, s := range []uuid.UUID{invitedStore, otherInvitedStore} {
 		cand := uuid.NewV7()
 		cands = append(cands, cand)
 		must(f.t, q.InsertCandidate(ctx, store.InsertCandidateParams{ID: cand, CandidateSetID: set, StoreID: s, SourceID: "p", Rank: int32(i), Now: f.now}))
@@ -222,14 +222,14 @@ func (f *fixture) validQuote() model.QuoteInput {
 	}
 }
 
-func (f *fixture) submitIn(store int64, cid uuid.UUID, expectedResponse string, q model.QuoteInput) sellerside.SubmitInput {
+func (f *fixture) submitIn(store uuid.UUID, cid uuid.UUID, expectedResponse string, q model.QuoteInput) sellerside.SubmitInput {
 	return sellerside.SubmitInput{
 		StoreID: store, PublicationID: f.publication, ClientRequestID: cid, ExpectedPublicationVersion: "1", ExpectedSellerFacingHash: f.hash,
 		ExpectedResponseVersion: expectedResponse, Quote: q,
 	}
 }
 
-func (f *fixture) submit(store int64, expectedResponse string, q model.QuoteInput) model.SellerResponseVersion {
+func (f *fixture) submit(store uuid.UUID, expectedResponse string, q model.QuoteInput) model.SellerResponseVersion {
 	f.t.Helper()
 	v, err := f.service().Submit(context.Background(), f.submitIn(store, uuid.NewV7(), expectedResponse, q))
 	must(f.t, err)
@@ -271,12 +271,12 @@ func wantClosed(t *testing.T, err error, want apperr.Reason) {
 
 type allStores struct{}
 
-func (allStores) StoreIDsBlockingBuyer(context.Context, int64, []int64) (map[int64]struct{}, error) {
-	return map[int64]struct{}{}, nil
+func (allStores) StoreIDsBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	return map[uuid.UUID]struct{}{}, nil
 }
 
-func (allStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{}, error) {
-	out := make(map[int64]struct{}, len(ids))
+func (allStores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+	out := make(map[uuid.UUID]struct{}, len(ids))
 	for _, id := range ids {
 		out[id] = struct{}{}
 	}
@@ -285,14 +285,14 @@ func (allStores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{
 
 type acceptParties struct{}
 
-func (acceptParties) RequireActive(context.Context, int64) error { return nil }
+func (acceptParties) RequireActive(context.Context, uuid.UUID) error { return nil }
 
-func (acceptParties) RequireOpen(context.Context, []int64) error { return nil }
+func (acceptParties) RequireOpen(context.Context, []uuid.UUID) error { return nil }
 
-func (acceptParties) LockActive(context.Context, int64) error { return nil }
+func (acceptParties) LockActive(context.Context, uuid.UUID) error { return nil }
 
-func (acceptParties) RequireUnrestricted(context.Context, int64) error { return nil }
-func (acceptParties) LockOpen(context.Context, []int64) error          { return nil }
+func (acceptParties) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
+func (acceptParties) LockOpen(context.Context, []uuid.UUID) error          { return nil }
 
 type acceptOrders struct{}
 
@@ -300,7 +300,7 @@ func (acceptOrders) CreateFromAcceptance(_ context.Context, in ordering.Acceptan
 	return ordering.AcceptanceOrderResult{OrderNo: "O-" + in.AcceptanceID.String(), PayableAmount: in.DealPrice, PaymentDueAt: in.AcceptedAt.Add(30 * time.Minute)}, nil
 }
 
-func (f *fixture) leave(ctx context.Context, buyer int64) error {
-	_, err := f.d.Conn(ctx).Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) OVERRIDING SYSTEM VALUE VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int + 1000), 12, '0'))::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer)
+func (f *fixture) leave(ctx context.Context, buyer uuid.UUID) error {
+	_, err := f.d.Conn(ctx).Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) VALUES ($1::uuid, $2::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer, idfixture.Account(idfixture.Number(buyer)+1000))
 	return err
 }

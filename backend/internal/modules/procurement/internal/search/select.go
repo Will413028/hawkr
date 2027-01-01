@@ -18,7 +18,7 @@ import (
 )
 
 type SelectInput struct {
-	BuyerID                                int64
+	BuyerID                                uuid.UUID
 	RequestID, CandidateSetID, CandidateID uuid.UUID
 	Selected                               bool
 }
@@ -69,7 +69,7 @@ func (s Selector) Select(ctx context.Context, in SelectInput) error {
 	})
 }
 
-func IsEffective(ctx context.Context, q *store.Queries, req store.ProcurementRequest, buyerID int64, setID uuid.UUID) (bool, error) {
+func IsEffective(ctx context.Context, q *store.Queries, req store.ProcurementRequest, buyerID uuid.UUID, setID uuid.UUID) (bool, error) {
 	latest, err := q.GetLatestSucceededSearchSet(ctx, store.GetLatestSucceededSearchSetParams{RequestID: req.ID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

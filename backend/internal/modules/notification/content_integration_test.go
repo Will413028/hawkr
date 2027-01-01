@@ -38,12 +38,12 @@ var contentBase = time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 
 func contentClock() time.Time { return contentBase }
 
-func codeOfStore(storeID int64) int64 { return idfixture.Store(9_000_000) + storeID }
+func codeOfStore(storeID uuid.UUID) int64 { return idfixture.Number(storeID) + 9_000_000 }
 
-type fakeStoreCodes struct{ missing map[int64]bool }
+type fakeStoreCodes struct{ missing map[uuid.UUID]bool }
 
-func (f fakeStoreCodes) StoreCodes(_ context.Context, ids []int64) (map[int64]int64, error) {
-	out := map[int64]int64{}
+func (f fakeStoreCodes) StoreCodes(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := map[uuid.UUID]int64{}
 	for _, id := range ids {
 		if !f.missing[id] {
 			out[id] = codeOfStore(id)
@@ -52,7 +52,7 @@ func (f fakeStoreCodes) StoreCodes(_ context.Context, ids []int64) (map[int64]in
 	return out, nil
 }
 
-func setupContent(t *testing.T, missing map[int64]bool) *fixture {
+func setupContent(t *testing.T, missing map[uuid.UUID]bool) *fixture {
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
@@ -109,10 +109,10 @@ func (f *fixture) typeCount(t *testing.T, account uuid.UUID, typ string) int {
 
 type contentWorld struct {
 	ownerAccount  uuid.UUID
-	storeID       int64
+	storeID       uuid.UUID
 	buyerAAccount uuid.UUID
-	buyerA        int64
-	buyerB        int64
+	buyerA        uuid.UUID
+	buyerB        uuid.UUID
 }
 
 func newContentWorld(t *testing.T, f *fixture) contentWorld {
@@ -124,8 +124,8 @@ func newContentWorld(t *testing.T, f *fixture) contentWorld {
 }
 
 var (
-	storeSide = func(id int64) social.Actor { return social.Actor{Kind: social.ActorStore, ID: id} }
-	buyerSide = func(id int64) social.Actor { return social.Actor{Kind: social.ActorBuyer, ID: id} }
+	storeSide = func(id uuid.UUID) social.Actor { return social.Actor{Kind: social.ActorStore, ID: id} }
+	buyerSide = func(id uuid.UUID) social.Actor { return social.Actor{Kind: social.ActorBuyer, ID: id} }
 )
 
 func TestEachContentEventReachesItsRecipient(t *testing.T) {
@@ -212,12 +212,12 @@ func TestContentTypesSkipBlockedPairsInBothDirections(t *testing.T) {
 	now := contentBase
 	_, buyerC := f.newBuyer(t)
 	_, buyerD := f.newBuyer(t)
-	comment := func(actor int64) {
+	comment := func(actor uuid.UUID) {
 		f.publishEvent(t, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: now, CommentID: uuid.NewV7(), PostID: uuid.NewV7(), StoreID: w.storeID, Actor: buyerSide(actor)})
 		})
 	}
-	reply := func(recipient, actor int64) {
+	reply := func(recipient, actor uuid.UUID) {
 		f.publishEvent(t, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, social.CommentReplied{EventID: uuid.NewV7(), OccurredAt: now, CommentID: uuid.NewV7(), PostID: uuid.NewV7(), StoreID: w.storeID, ReplyToActor: buyerSide(recipient), Actor: buyerSide(actor)})
 		})
@@ -298,7 +298,7 @@ func TestContentDeepLinkUsesTheStoreCodeAndLocalePrefix(t *testing.T) {
 }
 
 func TestContentDeepLinkIsEmptyWhenTheStoreCodeDoesNotResolve(t *testing.T) {
-	missing := map[int64]bool{}
+	missing := map[uuid.UUID]bool{}
 	f := setupContent(t, missing)
 	w := newContentWorld(t, f)
 	missing[w.storeID] = true
@@ -335,7 +335,7 @@ func TestRepublishingAPostDoesNotNotifyFollowersAgain(t *testing.T) {
 func TestReviewCreatedSkipsABuyerTheStoreBlocked(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
-	publishReview := func(buyerID int64) {
+	publishReview := func(buyerID uuid.UUID) {
 		f.publishEvent(t, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, ReviewID: uuid.NewV7(), BuyerID: buyerID, StoreID: w.storeID, ProductID: uuid.UUID{15: 11}})
 		})
@@ -376,7 +376,7 @@ func TestAnInboxRowWithAnInvalidStoreIDDoesNotFailThePage(t *testing.T) {
 	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, occurred_at, created_at, updated_at)
 		VALUES ($1, $2, 'STORE', $3, 'comment_created', $4::jsonb, $5, $5, $5)`,
 		uuid.NewV7(), w.ownerAccount, w.storeID,
-		`{"event_id":"`+uuid.NewV7().String()+`","occurred_at":"2026-11-23T04:30:00Z","comment_id":"`+uuid.NewV7().String()+`","post_id":"`+post.String()+`","store_id":0,"actor":{"side":"BUYER","id":1}}`,
+		`{"event_id":"`+uuid.NewV7().String()+`","occurred_at":"2026-11-23T04:30:00Z","comment_id":"`+uuid.NewV7().String()+`","post_id":"`+post.String()+`","store_id":"00000000-0000-0000-0000-000000000000","actor":{"side":"BUYER","id":"00000000-0000-7000-800b-000000000001"}}`,
 		contentBase.Add(-time.Hour))
 	page, err := f.module.ListInbox(context.Background(), Recipient{AccountID: w.ownerAccount, Audience: AudienceStore, StoreID: w.storeID}, nil, uitext.ZhTW, nil, 10)
 	if err != nil || len(page.Items) != 2 {
@@ -419,11 +419,11 @@ func TestNewStoreCodesReadsStoreCodesFromTheRealSeller(t *testing.T) {
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT store_code FROM seller.stores WHERE store_id = $1`, exposed).Scan(&code); err != nil {
 		t.Fatal(err)
 	}
-	got, err := newStoreCodes(f.sellerMod).StoreCodes(context.Background(), []int64{exposed, hidden, exposed, idfixture.Store(987654321)})
+	got, err := newStoreCodes(f.sellerMod).StoreCodes(context.Background(), []uuid.UUID{exposed, hidden, exposed, idfixture.Store(987654321)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 1 || got[exposed] != code || code <= 0 {
-		t.Errorf("StoreCodes = %v，預期只有 {%d: %d}", got, exposed, code)
+		t.Errorf("StoreCodes = %v，預期只有 {%s: %d}", got, exposed, code)
 	}
 }

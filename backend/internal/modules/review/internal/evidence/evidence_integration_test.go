@@ -44,7 +44,11 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 2000), nil })
+	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+	})
 }
 
 var now = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
@@ -66,7 +70,7 @@ func newWorld(t *testing.T) *world {
 	return &world{t: t, d: d, media: fake, service: evidence.New(d, preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), fake, testParties(), func() time.Time { return now }, uuid.NewV7)}
 }
 
-func (w *world) insert(authorID int64, secure ...uuid.UUID) uuid.UUID {
+func (w *world) insert(authorID uuid.UUID, secure ...uuid.UUID) uuid.UUID {
 	w.t.Helper()
 	id := uuid.NewV7()
 	images := ""
@@ -78,7 +82,7 @@ func (w *world) insert(authorID int64, secure ...uuid.UUID) uuid.UUID {
 	}
 	content := `{"body":"x","images":[` + images + `]}`
 	if _, err := w.d.Pool().Exec(context.Background(), `INSERT INTO review.evidence_snapshots (id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
-		VALUES ($1, $2, 'REVIEW', $3, 1, 'BUYER', $4, $5, $6::jsonb, decode(repeat('ab', 32), 'hex'), $5)`, id, uuid.NewV7(), uuid.NewV7(), authorID, now.Add(-time.Hour), content); err != nil {
+		VALUES ($1, $2, 'REVIEW', $3, '00000000-0000-7000-800c-000000000001', 'BUYER', $4, $5, $6::jsonb, decode(repeat('ab', 32), 'hex'), $5)`, id, uuid.NewV7(), uuid.NewV7(), authorID, now.Add(-time.Hour), content); err != nil {
 		w.t.Fatal(err)
 	}
 	return id
@@ -114,9 +118,9 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	keptCopy, goneA, goneB := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	kept := w.insert(1, keptCopy)
+	kept := w.insert(idfixture.Store(1), keptCopy)
 	w.held(kept)
-	gone := w.insert(2, goneA, goneB, goneA)
+	gone := w.insert(idfixture.Store(2), goneA, goneB, goneA)
 	n, err := w.service.Cleanup(context.Background())
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
@@ -132,7 +136,7 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 func TestPurgeUnheldOfAuthorKeepsOtherAuthorsAndHeldSnapshots(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	mine, theirs, heldMine := w.insert(7), w.insert(8), w.insert(7)
+	mine, theirs, heldMine := w.insert(idfixture.Store(7)), w.insert(idfixture.Store(8)), w.insert(idfixture.Store(7))
 	w.held(heldMine)
 	n, err := w.service.PurgeUnheldOfAuthor(context.Background(), idfixture.Buyer(7))
 	if err != nil || n != 1 {
@@ -151,12 +155,12 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		owner   preservation.Owner
 	}{
 		{"author account", preservation.Account(idfixture.Account(1002)), preservation.OwnerIdentity},
-		{"store", preservation.Subject{Kind: preservation.SubjectStore, ID: 1}, preservation.OwnerSeller},
+		{"store", preservation.Subject{Kind: preservation.SubjectStore, ID: idfixture.Store(1)}, preservation.OwnerSeller},
 		{"store owner account", preservation.Account(idfixture.Account(2001)), preservation.OwnerIdentity},
 	} {
 		w := newWorld(t)
 		ctx := context.Background()
-		id := w.insert(2)
+		id := w.insert(idfixture.Store(2))
 		registry := preservation.New(preservation.Deps{DB: w.d, Now: time.Now})
 		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 		if err := w.d.InTx(ctx, func(ctx context.Context) error {
@@ -182,7 +186,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	ctx := context.Background()
 	reviewID := uuid.NewV7()
 	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, price, created_at, currency)
-		VALUES ($1, 'N1', $2, 1, 1, $3, 5, 'x', 's', 100, $4, 'TWD')`, reviewID, uuid.NewV7(), uuid.NewV7(), now); err != nil {
+		VALUES ($1, 'N1', $2, '00000000-0000-7000-800b-000000000001', '00000000-0000-7000-800c-000000000001', $3, 5, 'x', 's', 100, $4, 'TWD')`, reviewID, uuid.NewV7(), uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
 	var target evidence.Target

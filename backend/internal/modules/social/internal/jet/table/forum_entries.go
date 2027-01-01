@@ -18,11 +18,11 @@ type forumEntriesTable struct {
 
 	// Columns
 	ID          postgres.ColumnString
-	StoreID     postgres.ColumnInteger
+	StoreID     postgres.ColumnString
 	ParentID    postgres.ColumnString
 	ReplyToID   postgres.ColumnString
 	ActorKind   postgres.ColumnString
-	ActorID     postgres.ColumnInteger
+	ActorID     postgres.ColumnString
 	Body        postgres.ColumnString // 內文；作者自己刪除時保留，買家刪帳的清除 job 之後設為 NULL（保留列讓討論串結構與佔位項目還在），所以 NULL 一定是已刪除的列（forum_entries_scrubbed_check）
 	CreatedAt   postgres.ColumnTimestampz
 	UpdatedAt   postgres.ColumnTimestampz
@@ -74,11 +74,11 @@ func newForumEntriesTable(schemaName, tableName, alias string) *ForumEntriesTabl
 func newForumEntriesTableImpl(schemaName, tableName, alias string) forumEntriesTable {
 	var (
 		IDColumn          = postgres.StringColumn("id")
-		StoreIDColumn     = postgres.IntegerColumn("store_id")
+		StoreIDColumn     = postgres.StringColumn("store_id")
 		ParentIDColumn    = postgres.StringColumn("parent_id")
 		ReplyToIDColumn   = postgres.StringColumn("reply_to_id")
 		ActorKindColumn   = postgres.StringColumn("actor_kind")
-		ActorIDColumn     = postgres.IntegerColumn("actor_id")
+		ActorIDColumn     = postgres.StringColumn("actor_id")
 		BodyColumn        = postgres.StringColumn("body")
 		CreatedAtColumn   = postgres.TimestampzColumn("created_at")
 		UpdatedAtColumn   = postgres.TimestampzColumn("updated_at")

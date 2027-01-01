@@ -113,7 +113,7 @@ func (f *fixture) reportedSnapshots(t *testing.T) []imagedSnapshot {
 	return []imagedSnapshot{f.reportedPost(t), reviewed, f.imagedSnapshotOf(t, "IM", chat), avatar, product, store}
 }
 
-func (f *fixture) submitChat(t *testing.T, messageID uuid.UUID, reporterStoreID int64) SubmitResult {
+func (f *fixture) submitChat(t *testing.T, messageID uuid.UUID, reporterStoreID uuid.UUID) SubmitResult {
 	t.Helper()
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment}))
 }

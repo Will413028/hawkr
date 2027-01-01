@@ -51,7 +51,7 @@ type Catalog interface {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 }
 
 type Deps struct {
@@ -252,7 +252,7 @@ func (s *Service) audit(ctx context.Context, c model.Case, in model.DecideInput,
 		detail["action"] = string(in.Action)
 		detail["category"] = string(in.Category)
 		detail["severity"] = in.Severity
-		if res.storeID > 0 {
+		if res.storeID != uuid.Nil() {
 			detail["store_id"] = res.storeID
 		}
 		if in.Submission != nil {
@@ -327,7 +327,7 @@ func errCaseModified() error {
 
 type applied struct {
 	lockCase  func(context.Context) error
-	storeID   int64
+	storeID   uuid.UUID
 	measureID *uuid.UUID
 	evidence  *caseEvidence
 }
@@ -337,7 +337,7 @@ type caseEvidence struct {
 	snapshotID uuid.UUID
 	kind       model.TargetKind
 	contentID  uuid.UUID
-	storeID    int64
+	storeID    uuid.UUID
 	author     social.Actor
 }
 
@@ -380,7 +380,7 @@ func errContentGone() error {
 	return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideContentGone()).On("Action")
 }
 
-func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.DecideInput, buyerID int64, kind buyermeasure.Kind, res *applied) error {
+func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.DecideInput, buyerID uuid.UUID, kind buyermeasure.Kind, res *applied) error {
 	created, err := s.d.BuyerMeasures.CreateInTx(ctx, buyermeasure.CreateInput{
 		Actor: in.Actor, BuyerID: buyerID, Kind: kind, Category: in.Category, Severity: in.Severity, Statement: in.Text,
 		Period: buyermeasure.Period{EndsAt: in.EndsAt, UntilLifted: in.UntilLifted}, CaseID: &c.ID,
@@ -392,7 +392,7 @@ func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.Decid
 	return nil
 }
 
-func (s *Service) buyerTakedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, buyerID int64, res *applied) error {
+func (s *Service) buyerTakedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, buyerID uuid.UUID, res *applied) error {
 	if !owner.Exists {
 		return errContentGone()
 	}
@@ -556,8 +556,8 @@ func (s *Service) evidenceRef(ctx context.Context, q *store.Queries, caseID uuid
 	return ownerKind, snapshotID, nil
 }
 
-func CheckTakedownStore(owner social.ContentOwner, frozenStoreID int64) error {
-	if frozenStoreID <= 0 || owner.Author.Kind != social.ActorStore || owner.Author.ID != frozenStoreID || owner.StoreID != frozenStoreID {
+func CheckTakedownStore(owner social.ContentOwner, frozenStoreID uuid.UUID) error {
+	if frozenStoreID == uuid.Nil() || owner.Author.Kind != social.ActorStore || owner.Author.ID != frozenStoreID || owner.StoreID != frozenStoreID {
 		return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideTakedownWrongStore())
 	}
 	return nil
@@ -652,7 +652,7 @@ func (s *Service) LockCaseForMeasure(caseID uuid.UUID) func(context.Context) err
 	}
 }
 
-func CheckCaseSubject(author social.Actor, kind social.ActorKind, id int64) error {
+func CheckCaseSubject(author social.Actor, kind social.ActorKind, id uuid.UUID) error {
 	if author.Kind != kind || author.ID != id {
 		return apperr.ForUser(apperr.KindInvalidInput, text.CaseMeasureSubjectMismatch()).On("CaseID")
 	}

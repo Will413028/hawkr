@@ -82,7 +82,7 @@ func (s *Service) page(ctx context.Context, list []store.ReviewReview, size int3
 	return out, nil
 }
 
-func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
+func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID uuid.UUID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	rating, err := ratingArg(ctx, f)
 	if err != nil {
 		return model.Page{}, err
@@ -90,7 +90,7 @@ func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, v
 	size = pageSize(size)
 	at, id := cursorParams(after)
 	var list []store.ReviewReview
-	if viewerBuyerID > 0 {
+	if viewerBuyerID != uuid.Nil() {
 		list, err = s.q(ctx).ListProductReviewsForViewer(ctx, store.ListProductReviewsForViewerParams{
 			ProductID: productID, ViewerBuyerID: viewerBuyerID, Rating: rating, WithImages: f.WithImages, AfterCreatedAt: at, AfterID: id, PageSize: size + 1,
 		})
@@ -105,7 +105,7 @@ func (s *Service) ListProductReviews(ctx context.Context, productID uuid.UUID, v
 	return s.page(ctx, list, size)
 }
 
-func (s *Service) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID int64, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
+func (s *Service) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID uuid.UUID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
 	rating, err := ratingArg(ctx, f)
 	if err != nil {
 		return model.Page{}, err
@@ -113,7 +113,7 @@ func (s *Service) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID i
 	size = pageSize(size)
 	at, id := cursorParams(after)
 	var list []store.ReviewReview
-	if viewerBuyerID > 0 {
+	if viewerBuyerID != uuid.Nil() {
 		list, err = s.q(ctx).ListStoreReviewsForViewer(ctx, store.ListStoreReviewsForViewerParams{
 			StoreID: storeID, ViewerBuyerID: viewerBuyerID, Rating: rating, WithImages: f.WithImages, AfterCreatedAt: at, AfterID: id, PageSize: size + 1,
 		})
@@ -128,11 +128,11 @@ func (s *Service) ListStoreReviews(ctx context.Context, storeID, viewerBuyerID i
 	return s.page(ctx, list, size)
 }
 
-func (s *Service) ListOwnStoreReviews(ctx context.Context, storeID int64, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
-	return s.ListStoreReviews(ctx, storeID, 0, f, after, size)
+func (s *Service) ListOwnStoreReviews(ctx context.Context, storeID uuid.UUID, f model.Filter, after *model.Cursor, size int32) (model.Page, error) {
+	return s.ListStoreReviews(ctx, storeID, uuid.Nil(), f, after, size)
 }
 
-func (s *Service) ListMyReviews(ctx context.Context, buyerID int64, orderItemID *uuid.UUID, after *model.Cursor, size int32) (model.Page, error) {
+func (s *Service) ListMyReviews(ctx context.Context, buyerID uuid.UUID, orderItemID *uuid.UUID, after *model.Cursor, size int32) (model.Page, error) {
 	size = pageSize(size)
 	at, id := cursorParams(after)
 	list, err := s.q(ctx).ListMyReviews(ctx, store.ListMyReviewsParams{BuyerID: buyerID, OrderItemID: orderItemID, AfterCreatedAt: at, AfterID: id, PageSize: size + 1})
@@ -142,10 +142,10 @@ func (s *Service) ListMyReviews(ctx context.Context, buyerID int64, orderItemID 
 	return s.page(ctx, list, size)
 }
 
-func (s *Service) GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (model.Review, error) {
+func (s *Service) GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (model.Review, error) {
 	var r store.ReviewReview
 	var err error
-	if viewerBuyerID > 0 {
+	if viewerBuyerID != uuid.Nil() {
 		r, err = s.q(ctx).GetPublicReviewForViewer(ctx, store.GetPublicReviewForViewerParams{ID: id, ViewerBuyerID: viewerBuyerID})
 	} else {
 		r, err = s.q(ctx).GetPublicReviewAnonymous(ctx, id)
@@ -183,7 +183,7 @@ func (s *Service) takenDownReplies(ctx context.Context, ids []uuid.UUID) (map[uu
 	return out, nil
 }
 
-func (s *Service) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (model.ReportedReview, error) {
+func (s *Service) ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (model.ReportedReview, error) {
 	r, err := s.GetReview(ctx, id, viewerBuyerID)
 	if err != nil {
 		return model.ReportedReview{}, err
@@ -229,7 +229,7 @@ func (s *Service) ProductStats(ctx context.Context, productID uuid.UUID) (model.
 	}, err
 }
 
-func (s *Service) StoreStats(ctx context.Context, storeID int64) (model.StoreStats, error) {
+func (s *Service) StoreStats(ctx context.Context, storeID uuid.UUID) (model.StoreStats, error) {
 	r, err := s.q(ctx).StoreStats(ctx, storeID)
 	return model.StoreStats{
 		Count: r.TotalCount, Average: r.AvgRating,
@@ -237,12 +237,12 @@ func (s *Service) StoreStats(ctx context.Context, storeID int64) (model.StoreSta
 	}, err
 }
 
-func (s *Service) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]model.StoreRating, error) {
+func (s *Service) StoreRatingStats(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]model.StoreRating, error) {
 	if len(storeIDs) == 0 || len(storeIDs) > model.MaxStoreRatingStatsBatch {
 		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch})).On("StoreIDs")
 	}
 	for _, id := range storeIDs {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStoreIdsInvalid(uitext.LocaleFrom(ctx), text.ReviewStoreIdsInvalidArgs{Max: model.MaxStoreRatingStatsBatch})).On("StoreIDs")
 		}
 	}
@@ -250,7 +250,7 @@ func (s *Service) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[i
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]model.StoreRating, len(list))
+	out := make(map[uuid.UUID]model.StoreRating, len(list))
 	for _, r := range list {
 		out[r.StoreID] = model.StoreRating{Count: r.TotalCount, Average: r.AvgRating}
 	}

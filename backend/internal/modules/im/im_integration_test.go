@@ -23,9 +23,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-const (
-	b1 = int64(11)
-	b2 = int64(12)
+var (
+	b1 = idfixture.Buyer(11)
+	b2 = idfixture.Buyer(12)
 )
 
 func TestSeqIsConsecutiveUnderConcurrentFirstSends(t *testing.T) {
@@ -35,7 +35,7 @@ func TestSeqIsConsecutiveUnderConcurrentFirstSends(t *testing.T) {
 	var mu sync.Mutex
 	var seqs []int64
 	var wg sync.WaitGroup
-	send := func(from im.Party, counterpart int64) {
+	send := func(from im.Party, counterpart uuid.UUID) {
 		defer wg.Done()
 		for i := range 50 {
 			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: from, CounterpartID: counterpart, Type: im.TypeText, Text: fmt.Sprintf("m%d", i)})
@@ -210,7 +210,7 @@ func TestConversationAuthorizationIsByIDAndSide(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	seedBuyers(t, f.db, []int64{f.s1, f.s2})
+	seedBuyers(t, f.db, []uuid.UUID{f.s1, f.s2})
 	f.say(t, f.buyerParty(f.s2), f.s1, "hi")
 	conv := f.conversation(t, f.s2, f.s1)
 	wrong := []im.Party{f.buyerParty(b2), f.buyerParty(f.s1), f.storeParty(t, f.s2)}
@@ -323,7 +323,7 @@ func TestPreviewIsDerivedFromTheLastMessage(t *testing.T) {
 	}
 }
 
-func (f *fixture) buyerDeleted(t *testing.T, buyerID int64) {
+func (f *fixture) buyerDeleted(t *testing.T, buyerID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.buyers.owner.CloseForDeletion(ctx, buyerID); err != nil {
@@ -331,7 +331,7 @@ func (f *fixture) buyerDeleted(t *testing.T, buyerID int64) {
 	}
 }
 
-func (f *fixture) buyerErasable(t *testing.T, buyerID int64) {
+func (f *fixture) buyerErasable(t *testing.T, buyerID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
@@ -341,7 +341,7 @@ func (f *fixture) buyerErasable(t *testing.T, buyerID int64) {
 	}
 }
 
-func (f *fixture) storeRetired(t *testing.T, storeID int64) {
+func (f *fixture) storeRetired(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	store, err := f.stores.owner.Store(ctx, storeID)
@@ -447,7 +447,7 @@ func TestPartiesCannotSendOrReceiveAfterClosedOrRetired(t *testing.T) {
 	}
 }
 
-func mustMessageID(t *testing.T, f *fixture, buyerID int64) uuid.UUID {
+func mustMessageID(t *testing.T, f *fixture, buyerID uuid.UUID) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(),
@@ -583,7 +583,7 @@ func TestEraseJobBatchesAndIsRerunnable(t *testing.T) {
 	if again := f.scalar(t, "SELECT extract(epoch FROM max(erased_at))::bigint FROM im.messages"); again != firstRun {
 		t.Fatalf("重跑改了已抹除的列：%d -> %d", firstRun, again)
 	}
-	if err := f.m.ErasePartyMessages(ctx, "ROBOT", 1); err == nil {
+	if err := f.m.ErasePartyMessages(ctx, "ROBOT", idfixture.Store(1)); err == nil {
 		t.Fatal("不認得的身分要回錯誤")
 	}
 }
@@ -617,20 +617,20 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	const parties = 230
-	last := int64(1000 + parties - 1)
+	last := 1000 + parties - 1
 	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(1000, $1::bigint) AS g`, last)
+		SELECT ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(1000, $1::int) AS g`, last)
 	f.exec(t, `INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at)
-		SELECT gen_random_uuid(), g, $2, 1, now(), now() FROM generate_series(1000, $1::bigint) AS g`, last, f.s1)
+		SELECT gen_random_uuid(), ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, $2, 1, now(), now() FROM generate_series(1000, $1::int) AS g`, last, f.s1)
 	f.exec(t, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, message_type, content, created_at, request_id)
 		SELECT gen_random_uuid(), c.id, 1, 'BUYER', 'TEXT', 'x', now(), gen_random_uuid() FROM im.conversations AS c`)
-	seen := func() map[int64]int {
+	seen := func() map[uuid.UUID]int {
 		f.jobs.mu.Lock()
 		defer f.jobs.mu.Unlock()
-		out := map[int64]int{}
+		out := map[uuid.UUID]int{}
 		for _, a := range f.jobs.args {
 			var v struct {
-				PartyID int64 `json:"party_id"`
+				PartyID uuid.UUID `json:"party_id"`
 			}
 			b, _ := json.Marshal(a)
 			if err := json.Unmarshal(b, &v); err != nil {
@@ -646,8 +646,8 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 		t.Fatalf("掃到 %d 個身分 err=%v，預期 %d", n, err, parties)
 	}
 	got := seen()
-	if len(got) != parties || got[last] != 1 || got[1000] != 1 {
-		t.Fatalf("補排了 %d 個不同的身分，最後一個 %d 次、第一個 %d 次", len(got), got[last], got[1000])
+	if len(got) != parties || got[idfixture.Buyer(int64(last))] != 1 || got[idfixture.Buyer(1000)] != 1 {
+		t.Fatalf("補排了 %d 個不同的身分，最後一個 %d 次、第一個 %d 次", len(got), got[idfixture.Buyer(int64(last))], got[idfixture.Buyer(1000)])
 	}
 }
 
@@ -655,7 +655,7 @@ func TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	token, asset := f.stage(t, idfixture.Account(1000+b1))
+	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000)))))
 	m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token})
 	if err != nil || m.Image == nil || m.Image.AssetID != asset {
 		t.Fatalf("%+v %v", m, err)
@@ -679,7 +679,7 @@ func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	token, asset := f.stage(t, idfixture.Account(1000+b1))
+	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000)))))
 	fail := true
 	events.Subscribe(f.bus, func(context.Context, im.MessageSent) error {
 		if fail {
@@ -706,7 +706,7 @@ func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 func TestImageSendRefusesATokenStagedByAnotherAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	token, asset := f.stage(t, idfixture.Account(1000+b2))
+	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b2, int64(1000)))))
 	if _, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token}); err == nil {
 		t.Fatal("別的帳號的 token 應被拒絕")
 	}
@@ -784,12 +784,12 @@ func TestMessageForReportReturnsTombstonesForHiddenContext(t *testing.T) {
 	buyerSide := f.buyerParty(b1)
 	visibleText := f.say(t, buyerSide, f.s1, "可見的文字")
 	hiddenText := f.say(t, buyerSide, f.s1, "被隱藏的文字")
-	hidToken, _ := f.stage(t, idfixture.Account(1000+b1))
+	hidToken, _ := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000)))))
 	hiddenImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: hidToken})
 	if err != nil {
 		t.Fatal(err)
 	}
-	visToken, visAsset := f.stage(t, idfixture.Account(1000+b1))
+	visToken, visAsset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000)))))
 	visibleImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: visToken})
 	if err != nil {
 		t.Fatal(err)

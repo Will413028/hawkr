@@ -117,7 +117,7 @@ func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 	cat, lo := uuid.NewV7(), int64(100)
 	_, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{
 		Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "特價",
-		RuleFilter: &adminpb.CollectionRuleFilter{CategoryIds: []string{cat.String()}, PriceMin: twd(lo), StoreIds: []string{"12"}, OnSale: true, HashtagMatch: pb.HashtagMatch_HASHTAG_MATCH_ALL},
+		RuleFilter: &adminpb.CollectionRuleFilter{CategoryIds: []string{cat.String()}, PriceMin: twd(lo), StoreIds: []string{idfixture.Store(12).String()}, OnSale: true, HashtagMatch: pb.HashtagMatch_HASHTAG_MATCH_ALL},
 		RuleSort:   pb.ProductSort_PRODUCT_SORT_SALES,
 	}}))
 	if err != nil {
@@ -133,7 +133,7 @@ func TestAdminCollectionRoundTripsTheRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := got.Msg.GetCollection()
-	if c.GetEtag() != catalog.Etag(3) || c.GetRuleSort() != pb.ProductSort_PRODUCT_SORT_SALES || !c.GetRuleFilter().GetOnSale() || c.GetRuleFilter().GetStoreIds()[0] != "12" || c.GetRuleFilter().GetHashtagMatch() != pb.HashtagMatch_HASHTAG_MATCH_ALL {
+	if c.GetEtag() != catalog.Etag(3) || c.GetRuleSort() != pb.ProductSort_PRODUCT_SORT_SALES || !c.GetRuleFilter().GetOnSale() || c.GetRuleFilter().GetStoreIds()[0] != idfixture.Store(12).String() || c.GetRuleFilter().GetHashtagMatch() != pb.HashtagMatch_HASHTAG_MATCH_ALL {
 		t.Fatalf("output conversion: %+v", c)
 	}
 	if _, err := r.adm.CreateCollection(adminCtx(), connect.NewRequest(&adminpb.CreateCollectionRequest{Collection: &adminpb.CollectionInput{Kind: adminpb.CollectionKind_COLLECTION_KIND_RULE, Name: "x", RuleSort: pb.ProductSort_PRODUCT_SORT_RELEVANCE}})); codeOf(err) != connect.CodeInvalidArgument {

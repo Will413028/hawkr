@@ -46,22 +46,22 @@ const (
 
 type Party struct {
 	Kind    PartyKind
-	BuyerID int64
+	BuyerID uuid.UUID
 	Store   *seller.Store
 }
 
-func (p Party) ID() int64 {
+func (p Party) ID() uuid.UUID {
 	switch {
 	case p.Kind == PartyBuyer:
 		return p.BuyerID
 	case p.Kind == PartyStore && p.Store != nil:
 		return p.Store.StoreID
 	}
-	return 0
+	return uuid.Nil()
 }
 
 func (p Party) Authorize(l uitext.Locale) error {
-	if !p.Kind.Valid() || p.ID() <= 0 {
+	if !p.Kind.Valid() || p.ID() == uuid.Nil() {
 		return errors.New("im：呼叫者身分不完整")
 	}
 	if p.Kind == PartyStore {
@@ -100,8 +100,8 @@ func ReasonOf(err error) Reason {
 }
 
 type Orders interface {
-	OpenOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error)
-	PaidOrderBetween(ctx context.Context, buyerID, storeID int64) (bool, error)
+	OpenOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
+	PaidOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
 }
 
 type Image struct {
@@ -132,8 +132,8 @@ type Preview struct {
 
 type Conversation struct {
 	ID            uuid.UUID
-	BuyerID       int64
-	StoreID       int64
+	BuyerID       uuid.UUID
+	StoreID       uuid.UUID
 	LastSeq       int64
 	Unread        int64
 	LastMessageAt time.Time
@@ -169,7 +169,7 @@ const MaxPresenceConversations = 50
 type SendInput struct {
 	Sender         Party
 	ConversationID uuid.UUID
-	CounterpartID  int64
+	CounterpartID  uuid.UUID
 	Type           MessageType
 	Text           string
 	StagedToken    string
@@ -179,22 +179,22 @@ type SendInput struct {
 
 type ConversationParties struct {
 	ConversationID uuid.UUID
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type RelayMessage struct {
 	Message
-	BuyerID          int64
-	StoreID          int64
+	BuyerID          uuid.UUID
+	StoreID          uuid.UUID
 	ReceiverInactive bool
 	Preview          Preview
 }
 
 type ReportedMessage struct {
 	ConversationID uuid.UUID
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 	Message        ReportedChatMessage
 	Context        []ReportedChatMessage
 }
@@ -203,7 +203,7 @@ type ReportedChatMessage struct {
 	ID         uuid.UUID
 	Seq        int64
 	SenderKind PartyKind
-	SenderID   int64
+	SenderID   uuid.UUID
 	Type       MessageType
 	Text       string
 	AssetID    string
@@ -214,7 +214,7 @@ type ReportedChatMessage struct {
 
 type ContentPreview struct {
 	ContentID uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 	Body      string
 }
 
@@ -225,6 +225,6 @@ type MessageSent struct {
 	MessageID      uuid.UUID
 	Seq            int64
 	SenderKind     PartyKind
-	BuyerID        int64
-	StoreID        int64
+	BuyerID        uuid.UUID
+	StoreID        uuid.UUID
 }

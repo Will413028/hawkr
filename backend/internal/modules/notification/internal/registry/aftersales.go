@@ -13,8 +13,8 @@ import (
 )
 
 type AfterSaleParams struct {
-	BuyerID     int64                  `json:"buyer_id,omitempty"`
-	StoreID     int64                  `json:"store_id,omitempty"`
+	BuyerID     uuid.UUID              `json:"buyer_id,omitzero"`
+	StoreID     uuid.UUID              `json:"store_id,omitzero"`
 	AfterSaleID uuid.UUID              `json:"after_sale_id"`
 	OrderID     uuid.UUID              `json:"order_id"`
 	OrderNo     string                 `json:"order_no"`

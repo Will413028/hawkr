@@ -55,7 +55,7 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module, checker: checker}
 }
 
-func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID int64, accountID uuid.UUID) {
+func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID uuid.UUID, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
@@ -71,7 +71,7 @@ func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID int64, account
 	return p.BuyerID, accountID
 }
 
-func (f *moderationDecideFixture) post(t *testing.T, storeID int64, body string) social.Post {
+func (f *moderationDecideFixture) post(t *testing.T, storeID uuid.UUID, body string) social.Post {
 	t.Helper()
 	ctx := context.Background()
 	st, err := f.sellers.Store(ctx, storeID)
@@ -93,7 +93,7 @@ func (f *moderationDecideFixture) post(t *testing.T, storeID int64, body string)
 	return p
 }
 
-func (f *moderationDecideFixture) submit(t *testing.T, reporter int64, target moderation.Target, category policy.Category) moderation.SubmitResult {
+func (f *moderationDecideFixture) submit(t *testing.T, reporter uuid.UUID, target moderation.Target, category policy.Category) moderation.SubmitResult {
 	t.Helper()
 	return moderationDecideMustV[moderation.SubmitResult](t)(f.module.SubmitReport(context.Background(), moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category}))
 }
@@ -177,7 +177,7 @@ func (f *moderationDecideFixture) assertNoLockProblems(t *testing.T) {
 	}
 }
 
-func (f *moderationDecideFixture) exposableStore(t *testing.T) int64 {
+func (f *moderationDecideFixture) exposableStore(t *testing.T) uuid.UUID {
 	t.Helper()
 	_, ownerAccount := f.newBuyer(t)
 	storeID, err := sellerfixture.ExposableStore(context.Background(), f.db, ownerAccount, time.Now(), shippingfixture.DefaultProfile(f.db, func() time.Time { return time.Now() }))
@@ -264,7 +264,7 @@ func TestDecideAndADirectMeasureOnTheSameStoreKeepTheLockOrder(t *testing.T) {
 	f.assertNoLockProblems(t)
 }
 
-func (f *moderationDecideFixture) buyerCaseOf(t *testing.T, buyerID int64) moderation.Case {
+func (f *moderationDecideFixture) buyerCaseOf(t *testing.T, buyerID uuid.UUID) moderation.Case {
 	t.Helper()
 	reporter, _ := f.newBuyer(t)
 	return f.submit(t, reporter, moderation.Target{Kind: moderation.TargetBuyer, BuyerID: buyerID}, policy.Spam).Case

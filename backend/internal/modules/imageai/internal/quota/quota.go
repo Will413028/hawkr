@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -34,18 +35,18 @@ func NextWeekStart(periodStart time.Time) time.Time {
 	return time.Date(p.Year(), p.Month(), p.Day()+7, 0, 0, 0, 0, twtime.Taipei)
 }
 
-func (s *Service) Limit(ctx context.Context, storeID int64) (int32, error) {
+func (s *Service) Limit(ctx context.Context, storeID uuid.UUID) (int32, error) {
 	limit, err := store.New(s.db.Conn(ctx)).GetQuotaLimit(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.DefaultWeeklyLimit, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("quota：讀店家 %d 的額度上限：%w", storeID, err)
+		return 0, fmt.Errorf("quota：讀店家 %s 的額度上限：%w", storeID, err)
 	}
 	return limit, nil
 }
 
-func (s *Service) Consume(ctx context.Context, storeID int64) (model.Usage, error) {
+func (s *Service) Consume(ctx context.Context, storeID uuid.UUID) (model.Usage, error) {
 	now := s.now()
 	start := WeekStart(now)
 	u := model.Usage{PeriodStart: start, ResetTime: NextWeekStart(start)}
@@ -60,7 +61,7 @@ func (s *Service) Consume(ctx context.Context, storeID int64) (model.Usage, erro
 		return u, model.ErrQuotaExhausted
 	}
 	if err != nil {
-		return u, fmt.Errorf("quota：扣店家 %d 的額度：%w", storeID, err)
+		return u, fmt.Errorf("quota：扣店家 %s 的額度：%w", storeID, err)
 	}
 	u.Used = row.Used
 	u.PeriodStart = row.PeriodStart
@@ -68,20 +69,20 @@ func (s *Service) Consume(ctx context.Context, storeID int64) (model.Usage, erro
 	return u, nil
 }
 
-func (s *Service) Refund(ctx context.Context, storeID int64, periodStart time.Time) error {
+func (s *Service) Refund(ctx context.Context, storeID uuid.UUID, periodStart time.Time) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refundTimeout)
 	defer cancel()
 	n, err := store.New(s.db.Pool()).RefundUsage(ctx, store.RefundUsageParams{StoreID: storeID, PeriodStart: periodStart, Now: s.now()})
 	if err != nil {
-		return fmt.Errorf("quota：退店家 %d 的額度：%w", storeID, err)
+		return fmt.Errorf("quota：退店家 %s 的額度：%w", storeID, err)
 	}
 	if n == 0 {
-		return fmt.Errorf("quota：退店家 %d 的額度：%w", storeID, model.ErrNothingToRefund)
+		return fmt.Errorf("quota：退店家 %s 的額度：%w", storeID, model.ErrNothingToRefund)
 	}
 	return nil
 }
 
-func (s *Service) Current(ctx context.Context, storeID int64) (model.Usage, error) {
+func (s *Service) Current(ctx context.Context, storeID uuid.UUID) (model.Usage, error) {
 	start := WeekStart(s.now())
 	limit, err := s.Limit(ctx, storeID)
 	if err != nil {
@@ -94,24 +95,24 @@ func (s *Service) Current(ctx context.Context, storeID int64) (model.Usage, erro
 	return model.Usage{Used: used, Limit: limit, PeriodStart: start, ResetTime: NextWeekStart(start)}, nil
 }
 
-func (s *Service) Used(ctx context.Context, storeID int64, periodStart time.Time) (int32, error) {
+func (s *Service) Used(ctx context.Context, storeID uuid.UUID, periodStart time.Time) (int32, error) {
 	used, err := store.New(s.db.Conn(ctx)).GetUsage(ctx, store.GetUsageParams{StoreID: storeID, PeriodStart: periodStart})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("quota：讀店家 %d 的用量：%w", storeID, err)
+		return 0, fmt.Errorf("quota：讀店家 %s 的用量：%w", storeID, err)
 	}
 	return used, nil
 }
 
-func (s *Service) OnStoreRetired(ctx context.Context, storeID int64) error {
+func (s *Service) OnStoreRetired(ctx context.Context, storeID uuid.UUID) error {
 	q := store.New(s.db.Conn(ctx))
 	if _, err := q.DeleteStoreUsage(ctx, storeID); err != nil {
-		return fmt.Errorf("quota：清除店家 %d 的用量：%w", storeID, err)
+		return fmt.Errorf("quota：清除店家 %s 的用量：%w", storeID, err)
 	}
 	if _, err := q.DeleteStoreQuota(ctx, storeID); err != nil {
-		return fmt.Errorf("quota：清除店家 %d 的個別額度：%w", storeID, err)
+		return fmt.Errorf("quota：清除店家 %s 的個別額度：%w", storeID, err)
 	}
 	return nil
 }

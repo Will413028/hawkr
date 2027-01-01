@@ -7,8 +7,8 @@ CREATE TABLE moderation.cases (
     id                  UUID        PRIMARY KEY,
     target_kind         TEXT        NOT NULL,
     content_id          UUID,
-    subject_buyer_id    BIGINT,
-    subject_store_id    BIGINT,
+    subject_buyer_id    UUID,
+    subject_store_id    UUID,
     severity            TEXT        NOT NULL,
     severity_set_at     TIMESTAMPTZ,
     due_at              TIMESTAMPTZ NOT NULL,
@@ -22,7 +22,7 @@ CREATE TABLE moderation.cases (
     CONSTRAINT cases_id_subject_store_key UNIQUE (id, subject_store_id),
     CONSTRAINT cases_target_kind_check CHECK (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE', 'REVIEW_REPLY', 'PRODUCT', 'STORE')),
     CONSTRAINT cases_subject_check CHECK (
-        num_nonnulls(subject_buyer_id, subject_store_id) = 1 AND subject_buyer_id > 0 AND subject_store_id > 0
+        num_nonnulls(subject_buyer_id, subject_store_id) = 1
     ),
     CONSTRAINT cases_target_check CHECK (
         (target_kind = 'BUYER' AND content_id IS NULL AND subject_buyer_id IS NOT NULL)
@@ -54,8 +54,8 @@ CREATE INDEX cases_closed_by_time ON moderation.cases (closed_at) WHERE closed_a
 CREATE TABLE moderation.reports (
     id                UUID        PRIMARY KEY,
     case_id           UUID        NOT NULL REFERENCES moderation.cases (id),
-    reporter_buyer_id BIGINT,
-    reporter_store_id BIGINT,
+    reporter_buyer_id UUID,
+    reporter_store_id UUID,
     created_at        TIMESTAMPTZ NOT NULL,
     mark               TEXT,
     marked_at          TIMESTAMPTZ,
@@ -66,8 +66,6 @@ CREATE TABLE moderation.reports (
     CONSTRAINT reports_marked_together_check CHECK (num_nonnulls(mark, marked_at, marked_by_admin_id) IN (0, 3)),
     CONSTRAINT reports_case_reporter_key UNIQUE (case_id, reporter_buyer_id),
     CONSTRAINT reports_case_store_reporter_key UNIQUE (case_id, reporter_store_id),
-    CONSTRAINT reports_reporter_check CHECK (reporter_buyer_id > 0),
-    CONSTRAINT reports_reporter_store_check CHECK (reporter_store_id > 0),
     CONSTRAINT reports_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL))
 );
 CREATE INDEX reports_case_time ON moderation.reports (case_id, created_at, id);
@@ -118,16 +116,14 @@ CREATE TABLE moderation.submission_evidence (
 );
 
 CREATE TABLE moderation.report_requests (
-    reporter_buyer_id BIGINT,
-    reporter_store_id BIGINT,
+    reporter_buyer_id UUID,
+    reporter_store_id UUID,
     request_id        UUID   NOT NULL,
     report_id         UUID     NOT NULL,
     submission_seq    SMALLINT NOT NULL,
     request_hash      BYTEA  NOT NULL,
     CONSTRAINT report_requests_buyer_key UNIQUE (reporter_buyer_id, request_id),
     CONSTRAINT report_requests_store_key UNIQUE (reporter_store_id, request_id),
-    CONSTRAINT report_requests_reporter_check CHECK (reporter_buyer_id > 0),
-    CONSTRAINT report_requests_reporter_store_check CHECK (reporter_store_id > 0),
     CONSTRAINT report_requests_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL)),
     CONSTRAINT report_requests_hash_check CHECK (octet_length(request_hash) = 32),
     CONSTRAINT report_requests_submission_fkey FOREIGN KEY (report_id, submission_seq) REFERENCES moderation.report_submissions (report_id, seq)
@@ -135,14 +131,12 @@ CREATE TABLE moderation.report_requests (
 CREATE INDEX report_requests_report ON moderation.report_requests (report_id);
 
 CREATE TABLE moderation.reporter_daily_counts (
-    reporter_buyer_id BIGINT,
-    reporter_store_id BIGINT,
+    reporter_buyer_id UUID,
+    reporter_store_id UUID,
     day               DATE   NOT NULL,
     submitted         INT    NOT NULL,
     CONSTRAINT reporter_daily_counts_buyer_key UNIQUE (reporter_buyer_id),
     CONSTRAINT reporter_daily_counts_store_key UNIQUE (reporter_store_id),
-    CONSTRAINT reporter_daily_counts_reporter_check CHECK (reporter_buyer_id > 0),
-    CONSTRAINT reporter_daily_counts_reporter_store_check CHECK (reporter_store_id > 0),
     CONSTRAINT reporter_daily_counts_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL)),
     CONSTRAINT reporter_daily_counts_submitted_check CHECK (submitted >= 1 AND submitted <= 20)
 );
@@ -150,7 +144,7 @@ CREATE TABLE moderation.reporter_daily_counts (
 CREATE TABLE moderation.case_inquiries (
     id                         UUID PRIMARY KEY,
     case_id                    UUID NOT NULL,
-    store_id                   BIGINT NOT NULL,
+    store_id                   UUID NOT NULL,
     kind                       TEXT NOT NULL,
     message                    TEXT NOT NULL,
     created_at                 TIMESTAMPTZ NOT NULL,
@@ -204,8 +198,8 @@ CREATE TABLE moderation.case_inquiry_reply_evidence (
 
 CREATE TABLE moderation.violations (
     id                  UUID PRIMARY KEY,
-    store_id            BIGINT,
-    buyer_id            BIGINT,
+    store_id            UUID,
+    buyer_id            UUID,
     account_id          UUID NOT NULL,
     case_id             UUID REFERENCES moderation.cases (id),
     category            TEXT NOT NULL,
@@ -294,7 +288,7 @@ CREATE TABLE moderation.authority_order_targets (
     order_id                    UUID NOT NULL REFERENCES moderation.authority_orders (id),
     position                    SMALLINT NOT NULL,
     account_id                  UUID NOT NULL,
-    store_id                    BIGINT,
+    store_id                    UUID,
     product_ids                 UUID[] NOT NULL DEFAULT '{}',
     notice                      TEXT,
     notified_at                 TIMESTAMPTZ,
@@ -320,7 +314,7 @@ CREATE INDEX authority_order_targets_withheld ON moderation.authority_order_targ
 
 CREATE TABLE moderation.authority_order_prepurged_stores (
     order_id UUID NOT NULL REFERENCES moderation.authority_orders (id),
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     PRIMARY KEY (order_id, store_id)
 );
 
@@ -377,8 +371,8 @@ CREATE INDEX finding_authority_orders_order ON moderation.finding_authority_orde
 CREATE TABLE moderation.measures (
     id                  UUID PRIMARY KEY,
     account_id          UUID NOT NULL,
-    store_id            BIGINT,
-    buyer_id            BIGINT,
+    store_id            UUID,
+    buyer_id            UUID,
     kind                TEXT NOT NULL,
     basis               TEXT NOT NULL,
     risk_ground         TEXT,
@@ -604,7 +598,7 @@ CREATE INDEX governance_notes_case ON moderation.governance_notes (case_id, crea
 CREATE TABLE moderation.measure_requests (
     id                  UUID PRIMARY KEY,
     measure_id          UUID NOT NULL,
-    buyer_id            BIGINT,
+    buyer_id            UUID,
     request_id          UUID,
     kind                TEXT NOT NULL,
     state               TEXT NOT NULL,
@@ -642,7 +636,7 @@ CREATE INDEX measure_requests_pending ON moderation.measure_requests (submitted_
 CREATE TABLE moderation.match_reviews (
     id                     UUID PRIMARY KEY,
     match_event_id         UUID NOT NULL UNIQUE,
-    store_id               BIGINT NOT NULL,
+    store_id               UUID NOT NULL,
     account_id             UUID NOT NULL,
     source_measure_id      UUID NOT NULL REFERENCES moderation.measures (id),
     content_kind           TEXT NOT NULL,

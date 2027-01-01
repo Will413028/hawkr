@@ -23,14 +23,16 @@ type unusedBlocking struct{}
 func (unusedBlocking) ContentAuthorFor(context.Context, social.Caller, social.Target) (social.ContentAuthor, error) {
 	panic("unused")
 }
-func (unusedBlocking) GetReview(context.Context, uuid.UUID, int64) (review.Review, error) {
+func (unusedBlocking) GetReview(context.Context, uuid.UUID, uuid.UUID) (review.Review, error) {
 	panic("unused")
 }
 func (unusedBlocking) MessageParties(context.Context, uuid.UUID) (im.ConversationParties, error) {
 	panic("unused")
 }
-func (unusedBlocking) AccountIDByBuyerID(context.Context, int64) (uuid.UUID, error) { panic("unused") }
-func (unusedBlocking) Store(context.Context, int64) (model.Store, error)            { panic("unused") }
+func (unusedBlocking) AccountIDByBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+	panic("unused")
+}
+func (unusedBlocking) Store(context.Context, uuid.UUID) (model.Store, error) { panic("unused") }
 
 func unusedSources() blocks.Sources {
 	return blocks.Sources{Authors: unusedBlocking{}, Reviews: unusedBlocking{}, Messages: unusedBlocking{}, Identities: blocks.Identities{Buyers: unusedBlocking{}, Stores: unusedBlocking{}}}
@@ -58,7 +60,7 @@ func mustAgreementURL(t testing.TB, ref string) string {
 
 type noProfileProducts struct{}
 
-func (noProfileProducts) ShippingProfileUsage(context.Context, int64) (map[uuid.UUID]int64, error) {
+func (noProfileProducts) ShippingProfileUsage(context.Context, uuid.UUID) (map[uuid.UUID]int64, error) {
 	return map[uuid.UUID]int64{}, nil
 }
 

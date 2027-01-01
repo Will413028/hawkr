@@ -15,7 +15,7 @@ import (
 )
 
 type HideAuthorArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (HideAuthorArgs) Kind() string { return "review.hide_author" }
@@ -24,18 +24,18 @@ func (HideAuthorArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueueHide(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
-		return fmt.Errorf("review：停用的買家 %d 不合法", buyerID)
+func (s *Service) EnqueueHide(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
+		return fmt.Errorf("review：停用的買家 %s 不合法", buyerID)
 	}
 	opts := HideAuthorArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, HideAuthorArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Hide(ctx context.Context, buyerID int64) error {
+func (s *Service) Hide(ctx context.Context, buyerID uuid.UUID) error {
 	account, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
-		return fmt.Errorf("review：讀取買家 %d 的帳號：%w", buyerID, err)
+		return fmt.Errorf("review：讀取買家 %s 的帳號：%w", buyerID, err)
 	}
 	var after uuid.UUID
 	for {
@@ -50,7 +50,7 @@ func (s *Service) Hide(ctx context.Context, buyerID int64) error {
 	}
 }
 
-func (s *Service) hideBatch(ctx context.Context, buyerID int64, accountID uuid.UUID, after uuid.UUID) (uuid.UUID, int, error) {
+func (s *Service) hideBatch(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID, after uuid.UUID) (uuid.UUID, int, error) {
 	var next uuid.UUID
 	n := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -65,7 +65,7 @@ func (s *Service) hideBatch(ctx context.Context, buyerID int64, accountID uuid.U
 		}
 		next, n = batch[len(batch)-1].ID, len(batch)
 		ids := make([]uuid.UUID, len(batch))
-		stores, products := make([]int64, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
+		stores, products := make([]uuid.UUID, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
 		for i, r := range batch {
 			ids[i] = r.ID
 			stores, products = append(stores, r.StoreID), append(products, r.ProductID)

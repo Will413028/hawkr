@@ -4,8 +4,8 @@ FROM seller.stores s
 JOIN seller.store_closures c ON c.store_id = s.store_id AND c.reopened_at IS NULL
 WHERE s.status = 'CLOSED'
   AND CASE WHEN sqlc.arg(second_stage)::boolean THEN s.retired_at IS NOT NULL AND s.pii_purged_at IS NULL ELSE s.retired_at IS NULL END
-  AND (sqlc.narg(store_ids)::bigint[] IS NULL OR s.store_id = ANY(sqlc.narg(store_ids)::bigint[]))
-  AND (sqlc.narg(after_store_id)::bigint IS NULL OR s.store_id > sqlc.narg(after_store_id)::bigint)
+  AND (sqlc.narg(store_ids)::uuid[] IS NULL OR s.store_id = ANY(sqlc.narg(store_ids)::uuid[]))
+  AND (sqlc.narg(after_store_id)::uuid IS NULL OR s.store_id > sqlc.narg(after_store_id)::uuid)
   AND sqlc.arg(now)::timestamptz > c.closed_at + make_interval(hours => sqlc.arg(hours)::int)
 ORDER BY s.store_id
 LIMIT sqlc.arg(batch_limit)
@@ -22,7 +22,7 @@ SET description = NULL,
     cover_asset_id = NULL,
     retired_at = sqlc.arg(now),
     updated_at = sqlc.arg(now)
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND status = 'CLOSED' AND retired_at IS NULL
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND status = 'CLOSED' AND retired_at IS NULL
 RETURNING store_id;
 
 -- name: PurgeStores :many
@@ -40,7 +40,7 @@ SET store_name = NULL,
     address_line2 = NULL,
     pii_purged_at = sqlc.arg(now),
     updated_at = sqlc.arg(now)
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND retired_at IS NOT NULL AND pii_purged_at IS NULL
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND retired_at IS NOT NULL AND pii_purged_at IS NULL
 RETURNING store_id, store_code;
 
 -- name: PurgeKYCApplications :many
@@ -58,7 +58,7 @@ SET website_url = NULL,
     company_phone = NULL,
     pii_purged_at = sqlc.arg(now)
 FROM seller.stores s
-WHERE a.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL
+WHERE a.store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND s.store_id = a.store_id AND s.pii_purged_at IS NOT NULL AND a.pii_purged_at IS NULL
 RETURNING a.application_id;
 
 -- name: ExpiredIdentityHashStores :many
@@ -71,7 +71,7 @@ WHERE EXISTS (
     WHERE a.source_store_id = s.store_id
       AND sqlc.arg(now)::timestamptz > c.closed_at + make_interval(hours => sqlc.arg(hours)::int)
   )
-  AND (sqlc.narg(after_store_id)::bigint IS NULL OR s.store_id > sqlc.narg(after_store_id)::bigint)
+  AND (sqlc.narg(after_store_id)::uuid IS NULL OR s.store_id > sqlc.narg(after_store_id)::uuid)
 ORDER BY s.store_id
 LIMIT sqlc.arg(batch_limit)
 FOR UPDATE OF s SKIP LOCKED;
@@ -80,7 +80,7 @@ FOR UPDATE OF s SKIP LOCKED;
 DELETE FROM seller.account_identity_hashes a
 USING seller.store_closures c
 WHERE c.store_id = a.source_store_id AND c.reopened_at IS NULL
-  AND a.source_store_id = ANY(sqlc.arg(store_ids)::bigint[])
+  AND a.source_store_id = ANY(sqlc.arg(store_ids)::uuid[])
   AND sqlc.arg(now)::timestamptz > c.closed_at + make_interval(hours => sqlc.arg(hours)::int);
 
 -- name: PurgeKYCDocuments :many

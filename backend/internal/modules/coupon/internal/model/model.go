@@ -85,10 +85,10 @@ type Campaign struct {
 	Currency          string
 	TargetType        TargetType
 
-	StoreID *int64
+	StoreID *uuid.UUID
 
 	IssuerAdminID *uuid.UUID
-	IssuerStoreID *int64
+	IssuerStoreID *uuid.UUID
 	StartAt       time.Time
 	EndAt         time.Time
 
@@ -102,7 +102,7 @@ type Campaign struct {
 type Voucher struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	Origin     Origin
 	Status     VoucherStatus
 
@@ -277,11 +277,11 @@ func Invalid(ctx context.Context, field string, key InvalidKey) error {
 
 type Issuer struct {
 	AdminID uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (i Issuer) Valid() bool {
-	return (i.AdminID != uuid.Nil()) != (i.StoreID > 0) && i.StoreID >= 0
+	return (i.AdminID != uuid.Nil()) != (i.StoreID != uuid.Nil())
 }
 
 type CampaignSpec struct {
@@ -356,11 +356,11 @@ func Discount(c Campaign, orderAmount int64) int64 {
 	return min(orderAmount*int64(c.DiscountPercent)/100, c.MaxDiscountAmount)
 }
 
-func PositiveUnique(ctx context.Context, field string, ids []int64) ([]int64, error) {
-	seen := make(map[int64]struct{}, len(ids))
-	out := make([]int64, 0, len(ids))
+func PositiveUnique(ctx context.Context, field string, ids []uuid.UUID) ([]uuid.UUID, error) {
+	seen := make(map[uuid.UUID]struct{}, len(ids))
+	out := make([]uuid.UUID, 0, len(ids))
 	for _, id := range ids {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return nil, Invalid(ctx, field, InvalidIDPositive)
 		}
 		if _, dup := seen[id]; !dup {
@@ -376,7 +376,7 @@ const ExpiringHandler = "coupon.voucher-expiring"
 type VoucherExpiring struct {
 	EventID       uuid.UUID
 	OccurredAt    time.Time
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	VoucherID     uuid.UUID
 	CampaignID    uuid.UUID
 	CampaignTitle string

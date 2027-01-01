@@ -14,10 +14,10 @@ import (
 
 type EnforcedCursor struct {
 	StartsAt time.Time
-	BuyerID  int64
+	BuyerID  uuid.UUID
 }
 
-func (c EnforcedCursor) Valid() bool { return c.BuyerID > 0 && !c.StartsAt.IsZero() }
+func (c EnforcedCursor) Valid() bool { return c.BuyerID != uuid.Nil() && !c.StartsAt.IsZero() }
 
 type EnforcedMeasure struct {
 	ID       uuid.UUID
@@ -27,7 +27,7 @@ type EnforcedMeasure struct {
 }
 
 type EnforcedBuyer struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 	Measures  []EnforcedMeasure
 }
@@ -78,8 +78,8 @@ func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *E
 			rows = rows[:size]
 		}
 		out.Items = make([]EnforcedBuyer, len(rows))
-		ids := make([]int64, len(rows))
-		at := make(map[int64]int, len(rows))
+		ids := make([]uuid.UUID, len(rows))
+		at := make(map[uuid.UUID]int, len(rows))
 		for i, r := range rows {
 			out.Items[i] = EnforcedBuyer{BuyerID: r.BuyerID, AccountID: r.AccountID}
 			ids[i], at[r.BuyerID] = r.BuyerID, i
@@ -106,7 +106,7 @@ const (
 	enforcedMaxPageSize     = 100
 )
 
-func (s *Service) CreatableKinds(ctx context.Context, buyerID int64) ([]Kind, error) {
+func (s *Service) CreatableKinds(ctx context.Context, buyerID uuid.UUID) ([]Kind, error) {
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
 		return nil, err
@@ -129,7 +129,7 @@ func (s *Service) CreatableKinds(ctx context.Context, buyerID int64) ([]Kind, er
 	return kinds, nil
 }
 
-func (s *Service) LiveAccountID(ctx context.Context, buyerID int64) (uuid.UUID, error) {
+func (s *Service) LiveAccountID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return uuid.Nil(), nil

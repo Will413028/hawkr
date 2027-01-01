@@ -6,6 +6,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"google.golang.org/protobuf/proto"
 
@@ -35,7 +36,7 @@ func (w *world) unpaidOrder(t *testing.T, buyer, seller actor) string {
 	return orderNo
 }
 
-func (w *world) paymentsOf(buyerID int64) func(t *testing.T) string {
+func (w *world) paymentsOf(buyerID uuid.UUID) func(t *testing.T) string {
 	return w.snapshot(
 		from("ordering.orders WHERE buyer_id = $1", buyerID),
 		from("payment.payments WHERE buyer_id = $1", buyerID),

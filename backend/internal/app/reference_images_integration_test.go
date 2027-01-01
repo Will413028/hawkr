@@ -253,13 +253,13 @@ func TestAFourthReferenceImageIsRefused(t *testing.T) {
 
 func TestAnotherRequestsReferenceImageIsRefused(t *testing.T) {
 	w := newQuoteWorld(t)
-	for _, owner := range []int64{w.buyerID, w.buyerID + idfixture.Buyer(1000)} {
+	for _, owner := range []uuid.UUID{w.buyerID, idfixture.Offset(w.buyerID, 1000)} {
 		request, image := uuid.NewV7(), uuid.NewV7()
 		w.exec(`INSERT INTO procurement.requests (id, buyer_id, status, created_at, updated_at) VALUES ($1, $2, 'CLARIFYING', $3, $3)`, request, owner, w.now)
 		w.exec(`INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at) VALUES ($1, $2, $3, 'public/x.jpg', sha256('x'), $4)`, image, request, uuid.NewV7(), w.now)
 		err := w.attach(procurement.ReferenceImageInput{ID: image})
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Fatalf("帶別張需求（買家 %d）的參考圖 = %v，要 INVALID_INPUT", owner, err)
+			t.Fatalf("帶別張需求（買家 %s）的參考圖 = %v，要 INVALID_INPUT", owner, err)
 		}
 	}
 	if n := w.count("procurement.request_revisions WHERE request_id = $1 AND cardinality(reference_image_ids) > 0", w.requestID); n != 0 {

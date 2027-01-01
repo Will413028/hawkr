@@ -35,23 +35,23 @@ func (stubCalendar) Load(context.Context) (*bizcalendar.Calendar, error) {
 
 type stubBuyers struct{}
 
-func (stubBuyers) LockActive(context.Context, int64) error { return nil }
+func (stubBuyers) LockActive(context.Context, uuid.UUID) error { return nil }
 
-func (stubBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
+func (stubBuyers) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
 
-func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (uuid.UUID, error) {
-	return idfixture.Account(buyerID), nil
+func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(buyerID)), nil
 }
 
 type stubStores struct{}
 
-func (stubStores) LockOpen(context.Context, []int64) error                       { return nil }
-func (stubStores) StoreIDsByAccount(context.Context, uuid.UUID) ([]int64, error) { return nil, nil }
-func (stubStores) QuoteStoreShippingFee(context.Context, int64, []shipping.ShippingQuoteLine, postaladdr.Address) (shipping.ShippingQuote, error) {
+func (stubStores) LockOpen(context.Context, []uuid.UUID) error                       { return nil }
+func (stubStores) StoreIDsByAccount(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+func (stubStores) QuoteStoreShippingFee(context.Context, uuid.UUID, []shipping.ShippingQuoteLine, postaladdr.Address) (shipping.ShippingQuote, error) {
 	return shipping.ShippingQuote{}, nil
 }
 
-func (stubStores) Store(context.Context, int64) (seller.Store, error) { return seller.Store{}, nil }
+func (stubStores) Store(context.Context, uuid.UUID) (seller.Store, error) { return seller.Store{}, nil }
 
 type stubCatalog struct{}
 
@@ -66,7 +66,7 @@ func (stubCatalog) RestoreStock(context.Context, string, string, []catalog.Stock
 
 type stubCart struct{}
 
-func (stubCart) RemovePurchased(context.Context, int64, []cart.Purchased) error { return nil }
+func (stubCart) RemovePurchased(context.Context, uuid.UUID, []cart.Purchased) error { return nil }
 
 type stubCoupon struct{}
 
@@ -97,7 +97,7 @@ func (stubPayments) DisputesByOrderNos(context.Context, []string) ([]payment.Ord
 	return nil, nil
 }
 
-func (stubPayments) CreatePayment(context.Context, int64, []payment.PaymentOrder) (payment.Payment, error) {
+func (stubPayments) CreatePayment(context.Context, uuid.UUID, []payment.PaymentOrder) (payment.Payment, error) {
 	return payment.Payment{}, nil
 }
 func (stubPayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
@@ -176,6 +176,6 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	}
 }
 
-func noAccounts(context.Context, []int64) (map[int64]uuid.UUID, error) {
-	return map[int64]uuid.UUID{}, nil
+func noAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return map[uuid.UUID]uuid.UUID{}, nil
 }

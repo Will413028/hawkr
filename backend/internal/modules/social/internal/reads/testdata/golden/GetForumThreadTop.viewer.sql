@@ -8,7 +8,7 @@ SELECT c.id AS "id",
           WHERE (ia.buyer_id = c.actor_id) AND (c.actor_kind = 'BUYER')
      )) THEN 'DELETED' ELSE 'HIDDEN' END) AS "state",
      COALESCE((CASE WHEN v.visible THEN c.actor_kind END), $1::text) AS "actor_kind",
-     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::bigint) AS "actor_id",
+     COALESCE((CASE WHEN v.visible THEN c.actor_id END), $2::uuid) AS "actor_id",
      COALESCE((CASE WHEN v.visible THEN c.body END), $3::text) AS "body",
      c.created_at AS "created_at",
      c.updated_at AS "updated_at",
@@ -19,23 +19,23 @@ FROM social.forum_entries AS c
      CROSS JOIN LATERAL (
           SELECT c.counted AS "visible"
      ) AS v
-WHERE ((((((c.actor_kind != 'BUYER') OR ((NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = $4::bigint AND ((blocked_buyer_id = c.actor_id))))) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = c.actor_id AND ((blocked_buyer_id = $5::bigint))))))) AND (c.store_id = $6::bigint)) AND (c.parent_id IS NULL)) AND ((EXISTS (SELECT 1 FROM seller.pub_exposable_stores($7::timestamp with time zone) AS pub WHERE pub.store_id = $8::bigint)) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_stores() AS pub WHERE pub.blocker_buyer_id = $9::bigint AND ((store_id = $10::bigint))))))) AND (v.visible OR (EXISTS (
+WHERE ((((((c.actor_kind != 'BUYER') OR ((NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = $4::uuid AND ((blocked_buyer_id = c.actor_id))))) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = c.actor_id AND ((blocked_buyer_id = $5::uuid))))))) AND (c.store_id = $6::uuid)) AND (c.parent_id IS NULL)) AND ((EXISTS (SELECT 1 FROM seller.pub_exposable_stores($7::timestamp with time zone) AS pub WHERE pub.store_id = $8::uuid)) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_stores() AS pub WHERE pub.blocker_buyer_id = $9::uuid AND ((store_id = $10::uuid))))))) AND (v.visible OR (EXISTS (
            SELECT r.id AS "r.id"
            FROM social.forum_entries AS r
-           WHERE (((r.actor_kind != 'BUYER') OR ((NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = $11::bigint AND ((blocked_buyer_id = r.actor_id))))) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = r.actor_id AND ((blocked_buyer_id = $12::bigint))))))) AND (r.parent_id = c.id)) AND r.counted
+           WHERE (((r.actor_kind != 'BUYER') OR ((NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = $11::uuid AND ((blocked_buyer_id = r.actor_id))))) AND (NOT (EXISTS (SELECT 1 FROM buyer.pub_blocked_buyers() AS pub WHERE pub.blocker_buyer_id = r.actor_id AND ((blocked_buyer_id = $12::uuid))))))) AND (r.parent_id = c.id)) AND r.counted
       )))) AND (c.id = $13::uuid);
 
 -- args:
 -- $1 = 
--- $2 = 0
+-- $2 = 00000000-0000-0000-0000-000000000000
 -- $3 = 
--- $4 = 42
--- $5 = 42
--- $6 = 7
+-- $4 = 00000000-0000-7000-800b-00000000002a
+-- $5 = 00000000-0000-7000-800b-00000000002a
+-- $6 = 018f0000-0000-7000-8000-000000000007
 -- $7 = 2026-10-23 12:00:00 +0000 UTC
--- $8 = 7
--- $9 = 42
--- $10 = 7
--- $11 = 42
--- $12 = 42
+-- $8 = 018f0000-0000-7000-8000-000000000007
+-- $9 = 00000000-0000-7000-800b-00000000002a
+-- $10 = 018f0000-0000-7000-8000-000000000007
+-- $11 = 00000000-0000-7000-800b-00000000002a
+-- $12 = 00000000-0000-7000-800b-00000000002a
 -- $13 = 018f0000-0000-7000-8000-000000000001

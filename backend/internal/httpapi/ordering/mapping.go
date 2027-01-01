@@ -62,8 +62,8 @@ func (v views) lineImages(ctx context.Context, orders []modordering.Order) (map[
 	return out, nil
 }
 
-func (v views) storeCards(ctx context.Context, orders []modordering.Order) (map[int64]*commonpb.StoreCard, error) {
-	var ids []int64
+func (v views) storeCards(ctx context.Context, orders []modordering.Order) (map[uuid.UUID]*commonpb.StoreCard, error) {
+	var ids []uuid.UUID
 	for _, o := range orders {
 		if !slices.Contains(ids, o.StoreID) {
 			ids = append(ids, o.StoreID)
@@ -72,8 +72,8 @@ func (v views) storeCards(ctx context.Context, orders []modordering.Order) (map[
 	return storeCards(ctx, v.cards, v.images, ids)
 }
 
-func (v views) buyerViews(ctx context.Context, orders []modordering.Order) (map[int64]*pb.OrderBuyer, error) {
-	var ids []int64
+func (v views) buyerViews(ctx context.Context, orders []modordering.Order) (map[uuid.UUID]*pb.OrderBuyer, error) {
+	var ids []uuid.UUID
 	for _, o := range orders {
 		if !slices.Contains(ids, o.BuyerID) {
 			ids = append(ids, o.BuyerID)
@@ -83,9 +83,9 @@ func (v views) buyerViews(ctx context.Context, orders []modordering.Order) (map[
 	if err != nil {
 		return nil, fmt.Errorf("httpapi/ordering: read buyer names: %w", err)
 	}
-	out := make(map[int64]*pb.OrderBuyer, len(rows))
+	out := make(map[uuid.UUID]*pb.OrderBuyer, len(rows))
 	for id, row := range rows {
-		out[id] = &pb.OrderBuyer{BuyerId: rpc.FormatID(id), DisplayName: row.DisplayName, Deleted: row.Deleted}
+		out[id] = &pb.OrderBuyer{BuyerId: id.String(), DisplayName: row.DisplayName, Deleted: row.Deleted}
 	}
 	return out, nil
 }

@@ -224,7 +224,7 @@ func (f *checkoutFixture) leafCategory(t *testing.T) uuid.UUID {
 	return uuid.Nil()
 }
 
-func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount uuid.UUID, storeID int64, prod catalog.Product, skuID uuid.UUID, optionHandle string) {
+func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount uuid.UUID, storeID uuid.UUID, prod catalog.Product, skuID uuid.UUID, optionHandle string) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newAccountAndBuyer(t, subject)
@@ -250,7 +250,7 @@ func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName
 	}
 	opts, err := f.shippings.ShippingOptions(ctx, storeID)
 	if err != nil || len(opts) == 0 {
-		t.Fatalf("ShippingOptions(%d): opts=%v err=%v", storeID, opts, err)
+		t.Fatalf("ShippingOptions(%s): opts=%v err=%v", storeID, opts, err)
 	}
 	return sellerAccount, storeID, p, p.Skus[0].ID, opts[0].ID.String()
 }
@@ -359,7 +359,7 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	_, storeB, _, skuB, optB := f.createStoreAndProduct(t, "seller-happy-b", "免費券店", "香氛蠟燭", 200, 5)
 	profsB, err := f.shippings.ShippingProfiles(ctx, storeB)
 	if err != nil || len(profsB) == 0 {
-		t.Fatalf("ShippingProfiles(%d): profs=%v err=%v", storeB, profsB, err)
+		t.Fatalf("ShippingProfiles(%s): profs=%v err=%v", storeB, profsB, err)
 	}
 	optBID, err := uuid.Parse(optB)
 	if err != nil {
@@ -561,7 +561,7 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 		},
 		Destination: checkoutTWDest(),
 	})
-	if err != nil || len(previewMulti.Stores) != 2 || previewMulti.Stores[0].StoreID != min(storeA, storeB) || previewMulti.Stores[1].StoreID != max(storeA, storeB) {
+	if err != nil || len(previewMulti.Stores) != 2 || previewMulti.Stores[0].StoreID != storeA || previewMulti.Stores[1].StoreID != storeB {
 		t.Fatalf("expected multi-store preview sorted by store_id ASC, got %+v err=%v", previewMulti, err)
 	}
 

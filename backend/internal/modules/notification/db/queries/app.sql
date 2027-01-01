@@ -1,7 +1,7 @@
 -- name: ListInboxItems :many
 SELECT id, type, params, read_at, updated_at FROM notification.inbox_items
 WHERE account_id = sqlc.arg(account_id) AND audience = sqlc.arg(audience)
-  AND (store_id = sqlc.narg(store_id)::bigint OR (sqlc.narg(store_id)::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = sqlc.narg(store_id)::uuid OR (sqlc.narg(store_id)::uuid IS NULL AND store_id IS NULL))
   AND type = ANY(sqlc.arg(types)::text[])
   AND (sqlc.narg(after_updated_at)::timestamptz IS NULL OR (updated_at, id) < (sqlc.narg(after_updated_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY updated_at DESC, id DESC
@@ -10,20 +10,20 @@ LIMIT sqlc.arg(max_rows);
 -- name: CountInboxItems :one
 SELECT count(*) FROM notification.inbox_items
 WHERE account_id = sqlc.arg(account_id) AND audience = sqlc.arg(audience)
-  AND (store_id = sqlc.narg(store_id)::bigint OR (sqlc.narg(store_id)::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = sqlc.narg(store_id)::uuid OR (sqlc.narg(store_id)::uuid IS NULL AND store_id IS NULL))
   AND type = ANY(sqlc.arg(types)::text[]);
 
 -- name: CountUnreadInboxItems :one
 SELECT count(*) FROM notification.inbox_items
 WHERE account_id = sqlc.arg(account_id) AND audience = sqlc.arg(audience)
-  AND (store_id = sqlc.narg(store_id)::bigint OR (sqlc.narg(store_id)::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = sqlc.narg(store_id)::uuid OR (sqlc.narg(store_id)::uuid IS NULL AND store_id IS NULL))
   AND type = ANY(sqlc.arg(types)::text[])
   AND read_at IS NULL;
 
 -- name: LatestInboxItemID :one
 SELECT id FROM notification.inbox_items
 WHERE account_id = sqlc.arg(account_id) AND audience = sqlc.arg(audience)
-  AND (store_id = sqlc.narg(store_id)::bigint OR (sqlc.narg(store_id)::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = sqlc.narg(store_id)::uuid OR (sqlc.narg(store_id)::uuid IS NULL AND store_id IS NULL))
   AND type = ANY(sqlc.arg(types)::text[])
 ORDER BY updated_at DESC, id DESC LIMIT 1;
 
@@ -35,7 +35,7 @@ RETURNING id, audience, store_id;
 -- name: MarkAllInboxItemsRead :execrows
 UPDATE notification.inbox_items SET read_at = sqlc.arg(now)::timestamptz
 WHERE account_id = sqlc.arg(account_id) AND audience = sqlc.arg(audience)
-  AND (store_id = sqlc.narg(store_id)::bigint OR (sqlc.narg(store_id)::bigint IS NULL AND store_id IS NULL))
+  AND (store_id = sqlc.narg(store_id)::uuid OR (sqlc.narg(store_id)::uuid IS NULL AND store_id IS NULL))
   AND type = ANY(sqlc.arg(types)::text[])
   AND read_at IS NULL;
 

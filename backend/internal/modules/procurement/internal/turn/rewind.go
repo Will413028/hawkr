@@ -15,7 +15,7 @@ import (
 )
 
 type RewindInput struct {
-	BuyerID            int64
+	BuyerID            uuid.UUID
 	RequestID          uuid.UUID
 	Slot               model.SlotKey
 	ExpectedRevisionID uuid.UUID

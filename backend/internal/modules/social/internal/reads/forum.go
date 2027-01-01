@@ -12,12 +12,12 @@ import (
 
 type EntryRow struct {
 	ID         uuid.UUID
-	StoreID    int64
+	StoreID    uuid.UUID
 	ParentID   *uuid.UUID
 	ReplyToID  *uuid.UUID
 	State      string
 	ActorKind  string
-	ActorID    int64
+	ActorID    uuid.UUID
 	Body       string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
@@ -25,16 +25,16 @@ type EntryRow struct {
 	ReplyCount int64
 }
 
-func ListTopLevelForumEntries(storeID int64, now time.Time, v visibility.Viewer, pg CommentPage) SelectStatement {
+func ListTopLevelForumEntries(storeID uuid.UUID, now time.Time, v visibility.Viewer, pg CommentPage) SelectStatement {
 	c := visibility.ForumEntriesOf("c", v)
-	return topLevelForumEntries(Int64(storeID), now, v, afterComment(c.T.CreatedAt, c.T.ID, pg)).
+	return topLevelForumEntries(UUID(storeID), now, v, afterComment(c.T.CreatedAt, c.T.ID, pg)).
 		ORDER_BY(c.T.CreatedAt.ASC(), c.T.ID.ASC()).
 		LIMIT(pg.Limit)
 }
 
-func GetForumThreadTop(storeID int64, threadID uuid.UUID, now time.Time, v visibility.Viewer) SelectStatement {
+func GetForumThreadTop(storeID uuid.UUID, threadID uuid.UUID, now time.Time, v visibility.Viewer) SelectStatement {
 	c := visibility.ForumEntriesOf("c", v)
-	return topLevelForumEntries(Int64(storeID), now, v, c.T.ID.EQ(UUID(threadID)))
+	return topLevelForumEntries(UUID(storeID), now, v, c.T.ID.EQ(UUID(threadID)))
 }
 
 func ForumThreadsReadable(threadIDs []uuid.UUID, now time.Time) SelectStatement {
@@ -47,7 +47,7 @@ func ForumThreadsReadable(threadIDs []uuid.UUID, now time.Time) SelectStatement 
 	return topLevelForumEntries(c.T.StoreID, now, v, c.T.ID.IN(ids...))
 }
 
-func topLevelForumEntries(storeID IntegerExpression, now time.Time, v visibility.Viewer, extra BoolExpression) SelectStatement {
+func topLevelForumEntries(storeID StringExpression, now time.Time, v visibility.Viewer, extra BoolExpression) SelectStatement {
 	c := visibility.ForumEntriesOf("c", v)
 	r := visibility.ForumEntriesOf("r", v)
 	s := table.ForumEntryStats.AS("s")
@@ -59,7 +59,7 @@ func topLevelForumEntries(storeID IntegerExpression, now time.Time, v visibility
 		c.T.ID.AS("id"), c.T.StoreID.AS("store_id"), c.T.ParentID.AS("parent_id"), c.T.ReplyToID.AS("reply_to_id"),
 		state.AS("state"),
 		masked(visible, c.T.ActorKind, String("")).AS("actor_kind"),
-		masked(visible, c.T.ActorID, Int64(0)).AS("actor_id"),
+		masked(visible, c.T.ActorID, UUID(uuid.Nil())).AS("actor_id"),
 		masked(visible, c.T.Body, String("")).AS("body"),
 		c.T.CreatedAt.AS("created_at"), c.T.UpdatedAt.AS("updated_at"), c.T.Version.AS("version"), s.ReplyCount.AS("reply_count"),
 	).
@@ -101,10 +101,10 @@ func ReadableForumEntry(id uuid.UUID, now time.Time, v visibility.Viewer) Select
 		WHERE(e.Where(e.T.ID.EQ(UUID(id)), e.Counted(), visibility.ReadableForum(now, v, e.T.StoreID), e.ParentAdmitted()))
 }
 
-func ForumReplyTargetIsReadable(id uuid.UUID, storeID int64, threadID uuid.UUID, v visibility.Viewer) SelectStatement {
+func ForumReplyTargetIsReadable(id uuid.UUID, storeID uuid.UUID, threadID uuid.UUID, v visibility.Viewer) SelectStatement {
 	e := visibility.ForumEntriesOf("e", v)
 	return SELECT(EXISTS(SELECT(e.T.ID).FROM(e.T).WHERE(
-		e.Where(e.T.ID.EQ(UUID(id)), e.T.StoreID.EQ(Int64(storeID)), e.T.ThreadID.EQ(UUID(threadID)), e.Counted(), e.Admits(UUID(threadID))),
+		e.Where(e.T.ID.EQ(UUID(id)), e.T.StoreID.EQ(UUID(storeID)), e.T.ThreadID.EQ(UUID(threadID)), e.Counted(), e.Admits(UUID(threadID))),
 	)).AS("value"))
 }
 
@@ -112,8 +112,8 @@ func ForumEntryIsHidden(id uuid.UUID) SelectStatement {
 	return SELECT(visibility.ForumEntryHiddenBy(UUID(id)).AS("value"))
 }
 
-func ForumIsReadable(storeID int64, now time.Time, v visibility.Viewer) SelectStatement {
-	return SELECT(visibility.ReadableForum(now, v, Int64(storeID)).AS("value"))
+func ForumIsReadable(storeID uuid.UUID, now time.Time, v visibility.Viewer) SelectStatement {
+	return SELECT(visibility.ReadableForum(now, v, UUID(storeID)).AS("value"))
 }
 
 func ForumEntryState(id uuid.UUID) SelectStatement {

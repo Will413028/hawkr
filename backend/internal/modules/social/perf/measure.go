@@ -128,9 +128,18 @@ func main() {
 	only := flag.String("only", "", "只跑標籤符合這個正規表示式的情境（空字串是全部）")
 	ratio := flag.Float64("ratio", 3, "觀看者變體的 p95 對匿名對照的 p95 的倍數上限（超過且觀看者 p95 高於 -floor 毫秒才算退步）")
 	floor := flag.Float64("floor", 10, "比值判斷的雜訊下限（毫秒）：觀看者 p95 低於它的情境不比倍數")
-	viewer := flag.Int64("viewer", 0, "有觀看者的變體用的買家 ID（要先跑 step-1b-perf/seed-blocks.sql；0 是不跑變體）")
+	viewer := flag.String("viewer", "", "有觀看者的變體用的買家 ID（要先跑 step-1b-perf/seed-blocks.sql；空字串是不跑變體）")
 	flag.Parse()
-	if err := run(context.Background(), *dsn, *reps, *outDir, *queriesDir, *only, *viewer, *ratio, *floor); err != nil {
+	var viewerID uuid.UUID
+	if *viewer != "" {
+		id, err := uuid.Parse(*viewer)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		viewerID = id
+	}
+	if err := run(context.Background(), *dsn, *reps, *outDir, *queriesDir, *only, viewerID, *ratio, *floor); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -145,7 +154,7 @@ func scalar[T any](ctx context.Context, c *pgx.Conn, sql string, args ...any) T 
 	return v
 }
 
-func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only string, viewerID int64, ratioLimit, floorMs float64) error {
+func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only string, viewerID uuid.UUID, ratioLimit, floorMs float64) error {
 	queries, err := loadQueries(queriesDir)
 	if err != nil {
 		return err
@@ -162,8 +171,8 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 
 	published := `p.deleted_at IS NULL AND p.status = 'PUBLISHED'`
 	exposable := `EXISTS (SELECT 1 FROM seller.pub_exposable_stores($1::timestamptz) e WHERE e.store_id = p.store_id)`
-	hotStore := scalar[int64](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY count(*) DESC LIMIT 1`, now)
-	coldStore := scalar[int64](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY abs(count(*) - 3), p.store_id LIMIT 1`, now)
+	hotStore := scalar[uuid.UUID](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY count(*) DESC LIMIT 1`, now)
+	coldStore := scalar[uuid.UUID](ctx, conn, `SELECT p.store_id FROM social.posts p WHERE `+published+` AND `+exposable+` GROUP BY p.store_id ORDER BY abs(count(*) - 3), p.store_id LIMIT 1`, now)
 	hotTag := scalar[string](ctx, conn, `SELECT h.name FROM social.post_hashtags h JOIN social.posts p ON p.id = h.post_id WHERE `+published+` GROUP BY h.name ORDER BY count(*) DESC LIMIT 1`)
 	coldTag := scalar[string](ctx, conn, `SELECT h.name FROM social.post_hashtags h JOIN social.posts p ON p.id = h.post_id WHERE `+published+` GROUP BY h.name ORDER BY count(*), h.name LIMIT 1`)
 	cjkPrefix := scalar[string](ctx, conn, `SELECT left(h.name, 1) FROM social.post_hashtags h WHERE h.name >= E'一' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1`)
@@ -178,10 +187,10 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 	coldBatchUpper := scalar[string](ctx, conn, `SELECT post_id::text FROM social.post_stats ORDER BY post_id OFFSET 40500 LIMIT 1`)
 	hotParent := scalar[string](ctx, conn, `SELECT parent_id::text FROM social.comments WHERE post_id = $1::uuid AND parent_id IS NOT NULL GROUP BY parent_id ORDER BY count(*) DESC LIMIT 1`, hotPost)
 	hotReply := scalar[string](ctx, conn, `SELECT id::text FROM social.comments WHERE parent_id = $1::uuid ORDER BY created_at, id LIMIT 1`, hotParent)
-	hotForumStore := scalar[int64](ctx, conn, `SELECT store_id FROM social.forum_entries GROUP BY store_id ORDER BY count(*) DESC LIMIT 1`)
+	hotForumStore := scalar[uuid.UUID](ctx, conn, `SELECT store_id FROM social.forum_entries GROUP BY store_id ORDER BY count(*) DESC LIMIT 1`)
 	hotForumParent := scalar[string](ctx, conn, `SELECT parent_id::text FROM social.forum_entries WHERE store_id = $1 AND parent_id IS NOT NULL GROUP BY parent_id ORDER BY count(*) DESC LIMIT 1`, hotForumStore)
 	hotForumReply := scalar[string](ctx, conn, `SELECT id::text FROM social.forum_entries WHERE parent_id = $1::uuid ORDER BY created_at, id LIMIT 1`, hotForumParent)
-	hotPostStore := scalar[int64](ctx, conn, `SELECT store_id FROM social.posts WHERE id = $1::uuid`, hotPost)
+	hotPostStore := scalar[uuid.UUID](ctx, conn, `SELECT store_id FROM social.posts WHERE id = $1::uuid`, hotPost)
 
 	type cursor struct {
 		ts time.Time
@@ -316,7 +325,7 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 		{label: "歸屬 ReadableCommentPost（留言按讚）", query: "ReadableCommentPost", build: jet(reads.ReadableCommentPost(parseID(hotParent), now, v))},
 	}
 
-	if viewerID > 0 {
+	if viewerID != uuid.Nil() {
 		pair := func(label, query string, keyset bool, mk func(visibility.Viewer) func() (string, []any)) scenario {
 			return scenario{label: "觀看者 " + label, query: query, keyset: keyset, build: mk(vv), anon: mk(v)}
 		}

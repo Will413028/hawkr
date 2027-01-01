@@ -29,7 +29,7 @@ const (
 )
 
 type Stores interface {
-	CurrentStoreExists(ctx context.Context, storeID int64) (bool, error)
+	CurrentStoreExists(ctx context.Context, storeID uuid.UUID) (bool, error)
 	TaxIDStores(ctx context.Context, taxIDs []string) ([]seller.TaxIDStore, error)
 }
 

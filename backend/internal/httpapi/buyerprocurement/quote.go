@@ -56,7 +56,7 @@ func (h *App) ListSellerResponses(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, quotePaths)
 	}
-	ids := make([]int64, len(page.Responses))
+	ids := make([]uuid.UUID, len(page.Responses))
 	for i, r := range page.Responses {
 		ids[i] = r.StoreID
 	}
@@ -103,7 +103,7 @@ func (h *App) DeleteShortlistEntry(ctx context.Context, req *connect.Request[pb.
 	}), nil
 }
 
-func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVersion string) (buyerID int64, requestID, responseID uuid.UUID, version int32, err error) {
+func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVersion string) (buyerID uuid.UUID, requestID, responseID uuid.UUID, version int32, err error) {
 	if buyerID, err = h.callers.Buyer(ctx); err != nil {
 		return
 	}
@@ -141,7 +141,7 @@ func (h *App) PreviewQuoteCheckout(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, quotePaths)
 	}
-	cards, err := h.storeCards(ctx, []int64{c.StoreID})
+	cards, err := h.storeCards(ctx, []uuid.UUID{c.StoreID})
 	if err != nil {
 		return nil, err
 	}

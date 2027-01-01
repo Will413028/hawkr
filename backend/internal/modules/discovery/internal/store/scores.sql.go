@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const deleteSellerScores = `-- name: DeleteSellerScores :exec
@@ -27,7 +29,7 @@ LIMIT $1
 `
 
 type FirstSellerScoresRow struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	QualifyingOrders int64
 	RatingCount      int64
 	RatingAverage    *float64
@@ -70,7 +72,7 @@ INSERT INTO discovery.seller_scores (
 SELECT r.store_id, r.score, r.demand, r.quality, r.reliability_penalty, r.newness, r.distinct_buyers, r.qualifying_orders,
        r.seller_cancelled_orders, r.rating_count, r.rating_average, r.published_at, r.formula_version, r.computed_at
 FROM jsonb_to_recordset($1::jsonb) AS r(
-    store_id bigint, score double precision, demand double precision, quality double precision,
+    store_id uuid, score double precision, demand double precision, quality double precision,
     reliability_penalty double precision, newness double precision, distinct_buyers bigint, qualifying_orders bigint,
     seller_cancelled_orders bigint, rating_count bigint, rating_average double precision, published_at timestamptz,
     formula_version integer, computed_at timestamptz
@@ -85,7 +87,7 @@ func (q *Queries) InsertSellerScores(ctx context.Context, rows []byte) error {
 const nextSellerScores = `-- name: NextSellerScores :many
 SELECT store_id, qualifying_orders, rating_count, rating_average, score, published_at
 FROM discovery.seller_scores
-WHERE (score, published_at, store_id) < ($1::double precision, $2::timestamptz, $3::bigint)
+WHERE (score, published_at, store_id) < ($1::double precision, $2::timestamptz, $3::uuid)
 ORDER BY score DESC, published_at DESC, store_id DESC
 LIMIT $4
 `
@@ -93,12 +95,12 @@ LIMIT $4
 type NextSellerScoresParams struct {
 	AfterScore       float64
 	AfterPublishedAt time.Time
-	AfterStoreID     int64
+	AfterStoreID     uuid.UUID
 	PageSize         int32
 }
 
 type NextSellerScoresRow struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	QualifyingOrders int64
 	RatingCount      int64
 	RatingAverage    *float64

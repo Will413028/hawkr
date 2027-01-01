@@ -91,12 +91,12 @@ func toAuthorityOrder(o moderation.AdminAuthorityOrder) *adminpb.AuthorityOrder 
 			CanRecordNotice: len(noticeBlocks) == 0, RecordNoticeUnavailabilities: authorityUnavailabilities(noticeBlocks),
 		}
 		if t.StoreID != nil {
-			pt.StoreId = rpc.FormatID(*t.StoreID)
+			pt.StoreId = t.StoreID.String()
 		}
 		for _, s := range t.Stores {
 			name := derefString(s.StoreName)
 			pt.CoveredStores = append(pt.CoveredStores, &adminpb.AuthorityTargetStore{
-				StoreId: rpc.FormatID(s.StoreID), StoreName: name, Coverage: rpc.EnumToProto[adminpb.AuthorityStoreCoverage](s.Coverage),
+				StoreId: s.StoreID.String(), StoreName: name, Coverage: rpc.EnumToProto[adminpb.AuthorityStoreCoverage](s.Coverage),
 				CanCreateMeasure: s.CanCreateMeasure, CanCreateTermination: s.CanCreateTermination,
 			})
 			if t.StoreID != nil {
@@ -140,7 +140,7 @@ func (h *Admin) CreateAuthorityOrder(ctx context.Context, req *connect.Request[a
 		Kind: rpc.EnumFromProto[moderation.AuthorityOrderKind](msg.GetKind()), Summary: msg.GetSummary(), DueAt: rpc.OptionalTime(msg.GetDueTime()),
 	}
 	for i, t := range msg.GetTargets() {
-		account, err := rpc.ParseAccountID("targets["+strconv.Itoa(i)+"].account_id", t.GetAccountId())
+		account, err := rpc.ParseID("targets["+strconv.Itoa(i)+"].account_id", t.GetAccountId())
 		if err != nil {
 			return nil, err
 		}
@@ -203,7 +203,7 @@ func (h *Admin) ListAuthorityOrders(ctx context.Context, req *connect.Request[ad
 		in.State = &state
 	}
 	if msg.GetAccountId() != "" {
-		id, err := rpc.ParseAccountID("account_id", msg.GetAccountId())
+		id, err := rpc.ParseID("account_id", msg.GetAccountId())
 		if err != nil {
 			return nil, err
 		}

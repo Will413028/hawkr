@@ -17,18 +17,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type fakeBuyers map[int64]uuid.UUID
+type fakeBuyers map[uuid.UUID]uuid.UUID
 
-func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
+func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
 	if a, ok := f[id]; ok {
 		return a, nil
 	}
 	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
-type fakeStores map[int64]uuid.UUID
+type fakeStores map[uuid.UUID]uuid.UUID
 
-func (f fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
+func (f fakeStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
 	if a, ok := f[id]; ok {
 		return seller.Store{StoreID: id, AccountID: a}, nil
 	}
@@ -36,7 +36,7 @@ func (f fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 }
 
 func ids() Identities {
-	return Identities{Buyers: fakeBuyers{1: idfixture.Account(100), 2: idfixture.Account(200)}, Stores: fakeStores{10: idfixture.Account(100), 20: idfixture.Account(200)}}
+	return Identities{Buyers: fakeBuyers{idfixture.Buyer(1): idfixture.Account(100), idfixture.Buyer(2): idfixture.Account(200)}, Stores: fakeStores{idfixture.Store(10): idfixture.Account(100), idfixture.Store(20): idfixture.Account(200)}}
 }
 
 func TestRejectSamePersonRejectsABuyerBlockingTheirOwnStore(t *testing.T) {
@@ -54,9 +54,9 @@ func TestRejectSamePersonRejectsAStoreBlockingTheOwnersBuyerIdentity(t *testing.
 }
 
 func TestRejectSamePersonAllowsDifferentPeople(t *testing.T) {
-	for _, c := range []struct{ buyer, store int64 }{{idfixture.Buyer(1), idfixture.Store(20)}, {idfixture.Buyer(2), idfixture.Store(10)}} {
+	for _, c := range []struct{ buyer, store uuid.UUID }{{idfixture.Buyer(1), idfixture.Store(20)}, {idfixture.Buyer(2), idfixture.Store(10)}} {
 		if err := ids().RejectSamePerson(context.Background(), c.buyer, c.store); err != nil {
-			t.Fatalf("買家 %d 與店 %d 是不同的人：%v", c.buyer, c.store, err)
+			t.Fatalf("買家 %s 與店 %s 是不同的人：%v", c.buyer, c.store, err)
 		}
 	}
 }
@@ -83,7 +83,7 @@ func (f *fakeAuthors) ContentAuthorFor(_ context.Context, _ social.Caller, t soc
 
 func TestResolveAuthorReadsTheReferenceByItsKind(t *testing.T) {
 	id := uuid.UUID{1}
-	a := &fakeAuthors{got: social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: 5}}}
+	a := &fakeAuthors{got: social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(5)}}}
 	if _, err := (Sources{Authors: a}).ResolveAuthor(context.Background(), social.Caller{}, Ref{CommentID: id.String()}); err != nil || a.called.Kind != social.TargetComment || a.called.ID != id {
 		t.Fatalf("留言：%v %+v", err, a.called)
 	}
@@ -123,7 +123,7 @@ type fakeDisplays struct {
 	calls int
 }
 
-func (f *fakeDisplays) BatchDisplay(_ context.Context, _ []int64) ([]buyer.Display, error) {
+func (f *fakeDisplays) BatchDisplay(_ context.Context, _ []uuid.UUID) ([]buyer.Display, error) {
 	f.calls++
 	return f.rows, nil
 }
@@ -134,16 +134,16 @@ func TestBuyerViewsShowsClosedAndMissingBuyersAsDeletedWithOneLookup(t *testing.
 		{BuyerID: idfixture.Buyer(1), DisplayName: &name, Avatar: &avatar},
 		{BuyerID: idfixture.Buyer(2), DisplayName: &name, Avatar: &avatar, Deleted: true},
 	}}
-	got, err := BuyerViews(context.Background(), d, []int64{1, 2, 3})
+	got, err := BuyerViews(context.Background(), d, []uuid.UUID{idfixture.Buyer(1), idfixture.Buyer(2), idfixture.Buyer(3)})
 	if err != nil || d.calls != 1 {
 		t.Fatalf("批次一次：%v %d", err, d.calls)
 	}
-	if v := got[1]; v.Deleted || v.DisplayName != "Amy" || v.Avatar == nil {
+	if v := got[idfixture.Buyer(1)]; v.Deleted || v.DisplayName != "Amy" || v.Avatar == nil {
 		t.Fatalf("存活的買家：%+v", v)
 	}
-	for _, id := range []int64{2, 3} {
+	for _, id := range []uuid.UUID{idfixture.Buyer(2), idfixture.Buyer(3)} {
 		if v := got[id]; !v.Deleted || v.DisplayName != "" || v.Avatar != nil {
-			t.Fatalf("買家 %d 要顯示成已刪除、不帶名稱與頭像：%+v", id, v)
+			t.Fatalf("買家 %s 要顯示成已刪除、不帶名稱與頭像：%+v", id, v)
 		}
 	}
 }
@@ -154,9 +154,9 @@ func TestLiveBuyerRejectsClosedAndMissingBuyers(t *testing.T) {
 	if err := LiveBuyer(context.Background(), d, idfixture.Buyer(1)); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []int64{2, 3} {
+	for _, id := range []uuid.UUID{idfixture.Store(2), idfixture.Store(3)} {
 		if err := LiveBuyer(context.Background(), d, id); apperr.KindOf(err) != apperr.KindNotFound {
-			t.Fatalf("買家 %d：%v", id, err)
+			t.Fatalf("買家 %s：%v", id, err)
 		}
 	}
 }
@@ -165,11 +165,11 @@ type fakeReviews struct {
 	r         review.Review
 	err       error
 	gotID     uuid.UUID
-	gotViewer int64
+	gotViewer uuid.UUID
 	calls     int
 }
 
-func (f *fakeReviews) GetReview(_ context.Context, id uuid.UUID, viewer int64) (review.Review, error) {
+func (f *fakeReviews) GetReview(_ context.Context, id uuid.UUID, viewer uuid.UUID) (review.Review, error) {
 	f.calls++
 	f.gotID, f.gotViewer = id, viewer
 	return f.r, f.err
@@ -180,11 +180,11 @@ func TestResolveAuthorOfAReviewForABuyerIsTheReplyingStoreReadAsTheViewer(t *tes
 	f := &fakeReviews{r: review.Review{ID: id, BuyerID: idfixture.Buyer(3), StoreID: idfixture.Store(20), Reply: &review.Reply{Content: "謝謝"}}}
 	a := &fakeAuthors{}
 	got, err := (Sources{Authors: a, Reviews: f}).ResolveAuthor(context.Background(), social.Caller{BuyerID: idfixture.Buyer(5)}, Ref{ReviewID: id.String()})
-	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: 20}) || got.StoreID != idfixture.Store(20) {
+	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: idfixture.Store(20)}) || got.StoreID != idfixture.Store(20) {
 		t.Fatalf("買家以評價封鎖的是回覆它的店：%+v %v", got, err)
 	}
-	if f.gotID != id || f.gotViewer != 5 || a.called != (social.Target{}) {
-		t.Fatalf("評價參照只問 review，而且帶買家自己的封鎖當觀看者：%+v 觀看者 %d social %+v", f.gotID, f.gotViewer, a.called)
+	if f.gotID != id || f.gotViewer != idfixture.Buyer(5) || a.called != (social.Target{}) {
+		t.Fatalf("評價參照只問 review，而且帶買家自己的封鎖當觀看者：%+v 觀看者 %s social %+v", f.gotID, f.gotViewer, a.called)
 	}
 }
 
@@ -192,11 +192,11 @@ func TestResolveAuthorOfAReviewForAStoreIsTheReviewingBuyerReadAsAnAnonymousView
 	id := uuid.UUID{7}
 	f := &fakeReviews{r: review.Review{ID: id, BuyerID: idfixture.Buyer(3), StoreID: idfixture.Store(20)}}
 	got, err := (Sources{Reviews: f}).ResolveAuthor(context.Background(), social.Caller{Store: &seller.Store{StoreID: idfixture.Store(20)}}, Ref{ReviewID: id.String()})
-	if err != nil || got.Author != (social.Actor{Kind: social.ActorBuyer, ID: 3}) || got.StoreID != idfixture.Store(20) {
+	if err != nil || got.Author != (social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(3)}) || got.StoreID != idfixture.Store(20) {
 		t.Fatalf("店家以評價封鎖的是寫評價的買家：%+v %v", got, err)
 	}
-	if f.gotViewer != 0 {
-		t.Fatalf("店家以訪客的公開可讀規則讀評價：觀看者 %d", f.gotViewer)
+	if f.gotViewer != uuid.Nil() {
+		t.Fatalf("店家以訪客的公開可讀規則讀評價：觀看者 %s", f.gotViewer)
 	}
 }
 
@@ -244,11 +244,11 @@ func TestResolveAuthorOfAMessageIsTheCounterpartOfTheCaller(t *testing.T) {
 	id := uuid.UUID{7}
 	f := &fakeMessages{p: im.ConversationParties{BuyerID: idfixture.Buyer(3), StoreID: idfixture.Store(20)}}
 	got, err := (Sources{Messages: f}).ResolveAuthor(context.Background(), social.Caller{BuyerID: idfixture.Buyer(3)}, Ref{MessageID: id.String()})
-	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: 20}) || got.StoreID != idfixture.Store(20) {
+	if err != nil || got.Author != (social.Actor{Kind: social.ActorStore, ID: idfixture.Store(20)}) || got.StoreID != idfixture.Store(20) {
 		t.Fatalf("買家以訊息封鎖的是對話的店：%+v %v", got, err)
 	}
 	got, err = (Sources{Messages: f}).ResolveAuthor(context.Background(), social.Caller{Store: &seller.Store{StoreID: idfixture.Store(20)}}, Ref{MessageID: id.String()})
-	if err != nil || got.Author != (social.Actor{Kind: social.ActorBuyer, ID: 3}) || got.StoreID != idfixture.Store(20) {
+	if err != nil || got.Author != (social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(3)}) || got.StoreID != idfixture.Store(20) {
 		t.Fatalf("店家以訊息封鎖的是對話的買家：%+v %v", got, err)
 	}
 	if f.gotID != id {

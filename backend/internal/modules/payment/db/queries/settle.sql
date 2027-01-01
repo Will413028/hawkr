@@ -20,7 +20,7 @@ WHERE q.attempts = 0 AND q.failed_at IS NULL;
 WITH picked AS (
     SELECT o.id
     FROM payment.payment_orders o
-    WHERE o.store_id = sqlc.arg(store_id)::bigint
+    WHERE o.store_id = sqlc.arg(store_id)::uuid
       AND o.released_at IS NOT NULL
       AND o.settlement_net IS NOT NULL
       AND (SELECT t.conservative FROM payment.order_entitlements t WHERE t.payment_order_id = o.id)

@@ -66,7 +66,7 @@ func decodeToken(raw string) (token, bool) {
 
 var minTokenMicro = time.Date(-4712, 1, 2, 0, 0, 0, 0, time.UTC).UnixMicro()
 
-func (s Service) List(ctx context.Context, buyerID int64, pageSize int32, pageToken string) (model.ConversationPage, error) {
+func (s Service) List(ctx context.Context, buyerID uuid.UUID, pageSize int32, pageToken string) (model.ConversationPage, error) {
 	switch {
 	case pageSize < 0:
 		return model.ConversationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_size must not be negative").On("page_size")
@@ -119,7 +119,7 @@ func ValidTitle(l uitext.Locale, raw string) (string, error) {
 
 func isLineBreakOrControl(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }
 
-func (s Service) Rename(ctx context.Context, buyerID int64, id uuid.UUID, title string) error {
+func (s Service) Rename(ctx context.Context, buyerID uuid.UUID, id uuid.UUID, title string) error {
 	t, err := ValidTitle(uitext.LocaleFrom(ctx), title)
 	if err != nil {
 		return err
@@ -134,7 +134,7 @@ func (s Service) Rename(ctx context.Context, buyerID int64, id uuid.UUID, title 
 	return nil
 }
 
-func (s Service) Delete(ctx context.Context, buyerID int64, id uuid.UUID) error {
+func (s Service) Delete(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
 	return s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
 		if err := q.LockBuyerSubmits(ctx, buyerID); err != nil {

@@ -81,7 +81,7 @@ func TestReadRunsBeginActionCompleteInOrder(t *testing.T) {
 	r := &stepRecorder{}
 	err := Read(t.Context(), r, Caller{}, "x", func(_ context.Context, st seller.Store) error {
 		if st.StoreID != idfixture.Store(5) {
-			t.Errorf("store = %d", st.StoreID)
+			t.Errorf("store = %s", st.StoreID)
 		}
 		r.note("read")
 		return nil
@@ -162,7 +162,7 @@ func write(t *testing.T, r *stepRecorder, idem directIdem, actionErr error) erro
 	out, err := IdempotentWrite(t.Context(), r, idem, slog.New(slog.DiscardHandler), Caller{}, w,
 		func(_ context.Context, st seller.Store, actor *delegatedactor.Actor) (*wrapperspb.StringValue, error) {
 			if st.StoreID != idfixture.Store(5) || actor == nil || actor.StoreID != idfixture.Store(5) {
-				t.Errorf("store = %d, actor = %+v", st.StoreID, actor)
+				t.Errorf("store = %s, actor = %+v", st.StoreID, actor)
 			}
 			r.note("write")
 			return wrapperspb.String("out"), actionErr

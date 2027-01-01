@@ -48,18 +48,18 @@ var (
 
 type fakeStores struct {
 	mu        sync.Mutex
-	suspended map[int64]bool
+	suspended map[uuid.UUID]bool
 	calls     atomic.Int64
 }
 
-func (f *fakeStores) suspendedFor(_ context.Context, id int64) bool {
+func (f *fakeStores) suspendedFor(_ context.Context, id uuid.UUID) bool {
 	f.calls.Add(1)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.suspended[id]
 }
 
-func (f *fakeStores) set(id int64, v bool) {
+func (f *fakeStores) set(id uuid.UUID, v bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.suspended[id] = v
@@ -67,16 +67,16 @@ func (f *fakeStores) set(id int64, v bool) {
 
 type fakeBuyers struct {
 	mu      sync.Mutex
-	missing map[int64]bool
-	calls   [][]int64
+	missing map[uuid.UUID]bool
+	calls   [][]uuid.UUID
 	onLock  func(ctx context.Context)
 
 	restricted error
 }
 
-func (f *fakeBuyers) RequireUnrestricted(context.Context, int64) error { return f.restricted }
+func (f *fakeBuyers) RequireUnrestricted(context.Context, uuid.UUID) error { return f.restricted }
 
-func (f *fakeBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+func (f *fakeBuyers) LockExisting(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return nil, errors.New("LockExisting outside transaction")
 	}
@@ -86,11 +86,11 @@ func (f *fakeBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, er
 	return f.Existing(ctx, ids)
 }
 
-func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {
+func (f *fakeBuyers) Existing(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, slices.Clone(ids))
-	var out []int64
+	var out []uuid.UUID
 	for _, id := range ids {
 		if !f.missing[id] {
 			out = append(out, id)
@@ -101,14 +101,14 @@ func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {
 
 type fakeDirectory struct {
 	mu              sync.Mutex
-	missing         map[int64]bool
-	closed          map[int64]bool
-	firstExposed    map[int64]bool
-	pendingDeletion map[int64]bool
-	currency        map[int64]string
+	missing         map[uuid.UUID]bool
+	closed          map[uuid.UUID]bool
+	firstExposed    map[uuid.UUID]bool
+	pendingDeletion map[uuid.UUID]bool
+	currency        map[uuid.UUID]string
 }
 
-func (f *fakeDirectory) facts(id int64) coupon.StoreFact {
+func (f *fakeDirectory) facts(id uuid.UUID) coupon.StoreFact {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	currency := "TWD"
@@ -120,13 +120,13 @@ func (f *fakeDirectory) facts(id int64) coupon.StoreFact {
 	}
 }
 
-func (f *fakeDirectory) setCurrency(id int64, currency string) {
+func (f *fakeDirectory) setCurrency(id uuid.UUID, currency string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.currency[id] = currency
 }
 
-func (f *fakeDirectory) setPendingDeletion(id int64, pending bool) {
+func (f *fakeDirectory) setPendingDeletion(id uuid.UUID, pending bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pendingDeletion[id] = pending
@@ -137,7 +137,7 @@ type fakeCouponStoreFacts struct {
 	dir    *fakeDirectory
 }
 
-func (f fakeCouponStoreFacts) StoreFacts(ctx context.Context, id int64) (coupon.StoreFact, error) {
+func (f fakeCouponStoreFacts) StoreFacts(ctx context.Context, id uuid.UUID) (coupon.StoreFact, error) {
 	fact := f.dir.facts(id)
 	fact.Suspended = f.stores.suspendedFor(ctx, id)
 	return fact, nil
@@ -145,7 +145,7 @@ func (f fakeCouponStoreFacts) StoreFacts(ctx context.Context, id int64) (coupon.
 
 type fakeSpending struct {
 	mu      sync.Mutex
-	members map[[2]int64]bool
+	members map[[2]uuid.UUID]bool
 }
 
 type fixture struct {
@@ -162,16 +162,16 @@ type fixture struct {
 
 func (f *fixture) now() time.Time { return time.Unix(0, f.clock.Load()).UTC() }
 
-func (f *fixture) member(buyerID, storeID int64) {
+func (f *fixture) member(buyerID, storeID uuid.UUID) {
 	f.spent.mu.Lock()
 	defer f.spent.mu.Unlock()
-	f.spent.members[[2]int64{buyerID, storeID}] = true
+	f.spent.members[[2]uuid.UUID{buyerID, storeID}] = true
 }
 
-func (f *fixture) facts(buyerID int64) coupon.MemberStores {
+func (f *fixture) facts(buyerID uuid.UUID) coupon.MemberStores {
 	f.spent.mu.Lock()
 	defer f.spent.mu.Unlock()
-	var stores []int64
+	var stores []uuid.UUID
 	for key, spent := range f.spent.members {
 		if spent && key[0] == buyerID {
 			stores = append(stores, key[1])
@@ -180,7 +180,7 @@ func (f *fixture) facts(buyerID int64) coupon.MemberStores {
 	return coupon.NewMemberStores(buyerID, stores)
 }
 
-func (f *fixture) at(buyerID int64, co coupon.Checkout) *coupon.Checkout {
+func (f *fixture) at(buyerID uuid.UUID, co coupon.Checkout) *coupon.Checkout {
 	co.Members = f.facts(buyerID)
 	return &co
 }
@@ -193,9 +193,9 @@ func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{t: t, stores: &fakeStores{suspended: map[int64]bool{}},
-		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, firstExposed: map[int64]bool{}, pendingDeletion: map[int64]bool{}, currency: map[int64]string{}}}
-	f.spent = &fakeSpending{members: map[[2]int64]bool{}}
+	f := &fixture{t: t, stores: &fakeStores{suspended: map[uuid.UUID]bool{}},
+		buyers: &fakeBuyers{missing: map[uuid.UUID]bool{}}, dir: &fakeDirectory{missing: map[uuid.UUID]bool{}, closed: map[uuid.UUID]bool{}, firstExposed: map[uuid.UUID]bool{}, pendingDeletion: map[uuid.UUID]bool{}, currency: map[uuid.UUID]string{}}}
+	f.spent = &fakeSpending{members: map[[2]uuid.UUID]bool{}}
 	f.jobs = &recorder{}
 	f.clock.Store(base.UnixNano())
 	f.db = pg.NewDB(t, testdb.Migrations(
@@ -233,11 +233,11 @@ func (f *fixture) campaign(mod ...func(*coupon.CreateCampaignInput)) coupon.Camp
 	return c
 }
 
-func (f *fixture) claim(c coupon.Campaign, buyer int64) coupon.Voucher {
+func (f *fixture) claim(c coupon.Campaign, buyer uuid.UUID) coupon.Voucher {
 	f.t.Helper()
 	r, err := f.m.Claim(context.Background(), c.ID, buyer, f.facts(buyer))
 	if err != nil {
-		f.t.Fatalf("買家 %d 領券：%v", buyer, err)
+		f.t.Fatalf("買家 %s 領券：%v", buyer, err)
 	}
 	return r.Voucher
 }
@@ -328,7 +328,7 @@ func parallel(n int, fn func(i int) error) []error {
 	return errs
 }
 
-func (f *fixture) voucherOf(c coupon.Campaign, buyer int64) coupon.Voucher {
+func (f *fixture) voucherOf(c coupon.Campaign, buyer uuid.UUID) coupon.Voucher {
 	f.t.Helper()
 	return f.claim(c, buyer)
 }

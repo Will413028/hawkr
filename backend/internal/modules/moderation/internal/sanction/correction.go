@@ -43,7 +43,7 @@ type SameImageSubject struct {
 type SameImageSample struct {
 	SampleID        uuid.UUID
 	SourceMeasureID uuid.UUID
-	StoreID         int64
+	StoreID         uuid.UUID
 	StoreName       string
 	Snapshot        contentkind.EvidenceSnapshotRef
 	OriginalAssetID uuid.UUID

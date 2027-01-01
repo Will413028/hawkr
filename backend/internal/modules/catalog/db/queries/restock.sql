@@ -106,14 +106,14 @@ WHERE r.buyer_id = sqlc.arg(buyer_id) AND r.product_id = ANY(sqlc.arg(product_id
 -- name: LockDeletedSkuSubscriptions :many
 SELECT r.buyer_id, r.sku_id FROM catalog.restock_subscriptions AS r
 JOIN catalog.product_skus AS s ON s.id = r.sku_id AND s.deleted_at IS NOT NULL
-WHERE (r.sku_id, r.buyer_id) > (sqlc.arg(after_sku_id)::uuid, sqlc.arg(after_buyer_id)::bigint)
+WHERE (r.sku_id, r.buyer_id) > (sqlc.arg(after_sku_id)::uuid, sqlc.arg(after_buyer_id)::uuid)
 ORDER BY r.sku_id, r.buyer_id
 LIMIT sqlc.arg(max_rows)
 FOR UPDATE OF r;
 
 -- name: DeleteRestockSubscriptionsOfSkus :execrows
 DELETE FROM catalog.restock_subscriptions
-WHERE sku_id = ANY(sqlc.arg(sku_ids)::uuid[]) AND buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[]);
+WHERE sku_id = ANY(sqlc.arg(sku_ids)::uuid[]) AND buyer_id = ANY(sqlc.arg(buyer_ids)::uuid[]);
 
 -- name: LockRestockSubscriptionsOfBuyer :many
 SELECT sku_id FROM catalog.restock_subscriptions
@@ -126,7 +126,7 @@ DELETE FROM catalog.restock_subscriptions WHERE buyer_id = $1;
 
 -- name: ListErasableBuyersWithRestockSubscriptions :many
 SELECT DISTINCT buyer_id FROM catalog.restock_subscriptions
-WHERE buyer_id > sqlc.arg(after_buyer_id)::bigint
+WHERE buyer_id > sqlc.arg(after_buyer_id)::uuid
   AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
 ORDER BY buyer_id
 LIMIT sqlc.arg(max_rows);

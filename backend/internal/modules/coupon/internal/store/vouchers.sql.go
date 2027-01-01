@@ -101,7 +101,7 @@ SELECT id, campaign_id, buyer_id, origin, status, lock_key, locked_at, redeemed_
 
 type GetVoucherByCampaignBuyerParams struct {
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 }
 
 func (q *Queries) GetVoucherByCampaignBuyer(ctx context.Context, arg GetVoucherByCampaignBuyerParams) (CouponCouponVoucher, error) {
@@ -177,11 +177,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 type InsertLogParams struct {
 	CampaignID      uuid.UUID
 	VoucherID       *uuid.UUID
-	BuyerID         *int64
+	BuyerID         *uuid.UUID
 	Action          string
 	OrderNo         *string
 	OperatorAdminID *uuid.UUID
-	OperatorStoreID *int64
+	OperatorStoreID *uuid.UUID
 	Reason          *string
 	VoidedCount     *int32
 	Now             time.Time
@@ -212,7 +212,7 @@ ON CONFLICT (campaign_id, buyer_id) DO NOTHING
 type InsertVoucherParams struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 	Origin     string
 	Now        time.Time
 }
@@ -240,7 +240,7 @@ type InsertVoucherOrderParams struct {
 	LockKey        string
 	VoucherID      uuid.UUID
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	DiscountAmount int64
 }
 
@@ -265,7 +265,7 @@ LIMIT $5
 `
 
 type ListBuyerVouchersParams struct {
-	BuyerID        int64
+	BuyerID        uuid.UUID
 	Statuses       []string
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
@@ -311,23 +311,23 @@ func (q *Queries) ListBuyerVouchers(ctx context.Context, arg ListBuyerVouchersPa
 }
 
 const listHeldBuyers = `-- name: ListHeldBuyers :many
-SELECT buyer_id FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND buyer_id = ANY($2::bigint[])
+SELECT buyer_id FROM coupon.coupon_vouchers WHERE campaign_id = $1 AND buyer_id = ANY($2::uuid[])
 `
 
 type ListHeldBuyersParams struct {
 	CampaignID uuid.UUID
-	BuyerIds   []int64
+	BuyerIds   []uuid.UUID
 }
 
-func (q *Queries) ListHeldBuyers(ctx context.Context, arg ListHeldBuyersParams) ([]int64, error) {
+func (q *Queries) ListHeldBuyers(ctx context.Context, arg ListHeldBuyersParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listHeldBuyers, arg.CampaignID, arg.BuyerIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -381,7 +381,7 @@ ORDER BY lock_key ASC, store_id ASC, order_no ASC
 type ListVoucherOrdersByLockKeysRow struct {
 	LockKey        string
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	DiscountAmount int64
 	Status         string
 }
@@ -423,13 +423,13 @@ type LockVoucherParams struct {
 	LockKey *string
 	Now     *time.Time
 	ID      uuid.UUID
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type LockVoucherRow struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 }
 
 func (q *Queries) LockVoucher(ctx context.Context, arg LockVoucherParams) (LockVoucherRow, error) {
@@ -512,7 +512,7 @@ type RedeemVoucherParams struct {
 type RedeemVoucherRow struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 }
 
 func (q *Queries) RedeemVoucher(ctx context.Context, arg RedeemVoucherParams) (RedeemVoucherRow, error) {
@@ -557,7 +557,7 @@ type ReleaseVoucherParams struct {
 type ReleaseVoucherRow struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 }
 
 func (q *Queries) ReleaseVoucher(ctx context.Context, arg ReleaseVoucherParams) (ReleaseVoucherRow, error) {
@@ -606,7 +606,7 @@ type VoidVoucherParams struct {
 type VoidVoucherRow struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    int64
+	BuyerID    uuid.UUID
 }
 
 func (q *Queries) VoidVoucher(ctx context.Context, arg VoidVoucherParams) (VoidVoucherRow, error) {

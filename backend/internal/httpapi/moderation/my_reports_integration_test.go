@@ -27,7 +27,7 @@ func TestListMyReportsPagesOnlyTheCallersReports(t *testing.T) {
 
 	base := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Hour)
 	var want []string
-	report := func(reporter, target int64) string {
+	report := func(reporter, target uuid.UUID) string {
 		r, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: target}, Category: policy.Spam})
 		if err != nil {
 			t.Fatal(err)

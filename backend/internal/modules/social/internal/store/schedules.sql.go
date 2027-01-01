@@ -119,7 +119,7 @@ type CancelPendingSchedulesOfStoreByKindParams struct {
 	Reason  *string
 	Now     *time.Time
 	PostIds []uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 	Kind    string
 }
 
@@ -213,7 +213,7 @@ RETURNING id, post_id, store_id, publish_at, scheduled_by_kind, scheduled_by_ref
 type InsertScheduleParams struct {
 	ID              uuid.UUID
 	PostID          uuid.UUID
-	StoreID         int64
+	StoreID         uuid.UUID
 	PublishAt       time.Time
 	ScheduledByKind string
 	ScheduledByRef  string
@@ -252,7 +252,7 @@ SELECT id, store_id FROM social.posts WHERE id = ANY($1::uuid[]) ORDER BY id FOR
 
 type LockPostsByIDRow struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) LockPostsByID(ctx context.Context, ids []uuid.UUID) ([]LockPostsByIDRow, error) {
@@ -335,7 +335,7 @@ ORDER BY post_id
 `
 
 type PendingPostIDsOfStoreByKindParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Kind    string
 }
 

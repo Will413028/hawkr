@@ -228,7 +228,7 @@ func TestPartyIdentityIsolation(t *testing.T) {
 	f.run(t, f.m)
 	var otherBuyer = idfixture.Buyer(7)
 	sameID := f.s1
-	seedBuyers(t, f.db, []int64{sameID})
+	seedBuyers(t, f.db, []uuid.UUID{sameID})
 	x := f.say(t, f.buyerParty(sameID), f.s2, "buyer to another store").ConversationID
 	y := f.say(t, f.buyerParty(otherBuyer), sameID, "another buyer to same id store").ConversationID
 	buyer := f.subscribe(t, f.m, f.buyerParty(sameID), map[uuid.UUID]int64{y: 0})
@@ -245,13 +245,13 @@ func TestPartyIdentityIsolation(t *testing.T) {
 	evs := collectUntil(t, buyer, messageSeq(x, 2))
 	for _, m := range messages(evs, false) {
 		if m.ConversationID == y {
-			t.Fatalf("buyer %d 讀到同 ID 店家的對話：%+v", sameID, m)
+			t.Fatalf("buyer %s 讀到同 ID 店家的對話：%+v", sameID, m)
 		}
 	}
 	evs = collectUntil(t, store, messageSeq(y, 2))
 	for _, m := range messages(evs, false) {
 		if m.ConversationID == x {
-			t.Fatalf("store %d 讀到同 ID 買家的對話：%+v", sameID, m)
+			t.Fatalf("store %s 讀到同 ID 買家的對話：%+v", sameID, m)
 		}
 	}
 }
@@ -260,9 +260,9 @@ func TestStalledSubscriberDoesNotBlockSendAndResyncsOnResume(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	m := f.newModule(im.LiveConfig{Logger: slog.New(slog.DiscardHandler), MaxPending: 500})
-	buyerIDs := make([]int64, 0, 600)
+	buyerIDs := make([]uuid.UUID, 0, 600)
 	for i := range 600 {
-		buyerIDs = append(buyerIDs, int64(100+i))
+		buyerIDs = append(buyerIDs, idfixture.Buyer(int64(100+i)))
 	}
 	seedBuyers(t, f.db, buyerIDs)
 	f.run(t, m)
@@ -273,7 +273,7 @@ func TestStalledSubscriberDoesNotBlockSendAndResyncsOnResume(t *testing.T) {
 	go func() {
 		defer close(done)
 		for i := range 1000 {
-			f.say(t, f.buyerParty(int64(100+i%600)), f.s1, "x")
+			f.say(t, f.buyerParty(idfixture.Buyer(int64(100+i%600))), f.s1, "x")
 		}
 	}()
 	select {
@@ -688,7 +688,7 @@ func TestSubscribeLimitsAndAuthorization(t *testing.T) {
 		t.Fatalf("並行 Subscribe：成功 %d、被拒 %d，預期 10 與 2", ok, exhausted)
 	}
 
-	seedBuyers(t, f.db, []int64{idfixture.Buyer(99)})
+	seedBuyers(t, f.db, []uuid.UUID{idfixture.Buyer(99)})
 	f.exec(t, "ALTER TABLE im.presence_streams RENAME TO presence_streams_gone")
 	_, err = m1.Subscribe(ctx, f.buyerParty(idfixture.Buyer(99)), nil)
 	if err == nil || kindOf(err) == apperr.KindResourceExhausted {

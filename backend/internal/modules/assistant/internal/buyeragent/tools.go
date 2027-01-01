@@ -4,16 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"uuid"
+
+	"google.golang.org/adk/v2/agent"
+	"google.golang.org/adk/v2/tool/functiontool"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"google.golang.org/adk/v2/agent"
-	"google.golang.org/adk/v2/tool/functiontool"
 )
 
 const StateKeyBuyer = "buyer_id"
@@ -126,23 +127,23 @@ func upstream(err error) error {
 	return toolFail(codeUpstreamUnavailable, err)
 }
 
-func (d Deps) scopedBuyer(ctx agent.Context) (int64, error) {
+func (d Deps) scopedBuyer(ctx agent.Context) (uuid.UUID, error) {
 	raw, err := ctx.State().Get(StateKeyBuyer)
 	if err != nil {
-		return 0, ErrBuyerScope
+		return uuid.Nil(), ErrBuyerScope
 	}
 	s, ok := raw.(string)
 	if !ok {
-		return 0, ErrBuyerScope
+		return uuid.Nil(), ErrBuyerScope
 	}
-	id, err := strconv.ParseInt(s, 10, 64)
-	if err != nil || id <= 0 || id != d.BuyerID {
-		return 0, ErrBuyerScope
+	id, err := uuid.Parse(s)
+	if err != nil || len(s) != 36 || id == uuid.Nil() || id != d.BuyerID {
+		return uuid.Nil(), ErrBuyerScope
 	}
 	return id, nil
 }
 
-func newTool[In, Out any](d Deps, id model.Tool, name, description string, run func(ctx context.Context, buyerID int64, in In) (Out, error)) (*guardedTool, error) {
+func newTool[In, Out any](d Deps, id model.Tool, name, description string, run func(ctx context.Context, buyerID uuid.UUID, in In) (Out, error)) (*guardedTool, error) {
 	t, err := functiontool.New(functiontool.Config{Name: name, Description: description}, func(ctx agent.Context, in In) (Out, error) {
 		var zero Out
 		buyerID, err := d.scopedBuyer(ctx)
@@ -163,7 +164,7 @@ func newTool[In, Out any](d Deps, id model.Tool, name, description string, run f
 
 func (d Deps) myOrdersTool() (*guardedTool, error) {
 	return newTool(d, model.ToolGetMyOrders, "get_my_orders", "查詢這位買家的訂單清單，由新到舊，每筆有訂單編號、狀態碼、店家、商品名稱、金額（新台幣元）與下單時間，申請過退貨或「未收到」的訂單另有 after_sale 進度。買家沒有給訂單編號，或想找某段時間、某種狀態的訂單時使用，找某樣商品時給 keyword；已知訂單編號要看詳情時用 get_buyer_order_detail。has_more=true 表示符合條件的訂單不只這些，先加大 page_size 或給 keyword 再查；page_size 已是 20 仍為 true 時，告訴買家只列出最近的訂單，更早的請到訂單頁查看，不要說沒有這筆訂單。",
-		func(ctx context.Context, buyerID int64, in orderQueryInput) (orderQueryOutput, error) {
+		func(ctx context.Context, buyerID uuid.UUID, in orderQueryInput) (orderQueryOutput, error) {
 			q, err := in.query(d.Now())
 			if err != nil {
 				return orderQueryOutput{}, toolFail(codeInvalidArgument, err)
@@ -178,7 +179,7 @@ func (d Deps) myOrdersTool() (*guardedTool, error) {
 
 func (d Deps) orderDetailTool() (*guardedTool, error) {
 	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、商品明細、金額與運費（新台幣元）、店家、配送方式、下單時間，以及已經發生的出貨（物流商、物流單號、出貨時間）、完成與取消時間；ship_by 是賣家的出貨期限。需要先有訂單編號，沒有時先用 get_my_orders 找。沒有出現的欄位表示還沒發生或沒有資料。after_sale 是最近一次退貨或「未收到」申請的進度。不含付款方式、退款是否已入帳、自動完成時間、配送軌跡與預計送達時間；查不到這筆訂單時回 order_not_found。",
-		func(ctx context.Context, buyerID int64, in orderDetailInput) (orderDetailOutput, error) {
+		func(ctx context.Context, buyerID uuid.UUID, in orderDetailInput) (orderDetailOutput, error) {
 			o, err := d.Orders.OrderDetail(ctx, buyerID, in.OrderNo)
 			if err != nil {
 				return orderDetailOutput{}, upstream(err)
@@ -189,7 +190,7 @@ func (d Deps) orderDetailTool() (*guardedTool, error) {
 
 func (d Deps) trackingTool() (*guardedTool, error) {
 	return newTool(d, model.ToolTrackMyPackage, "track_my_package", "列出這位買家已付款到完成前的訂單（待出貨、已出貨），由新到舊、最多 10 筆，每筆有狀態碼、店家、商品名稱、配送方式與金額。已出貨的在 shipments 列出物流商、物流單號與出貨時間；待出貨的沒有 shipments，ship_by 是賣家的出貨期限；申請過退貨或「未收到」的另有 after_sale 進度。不需要參數，不能指定單一訂單。不含配送軌跡與預計送達時間；note 說明清單是否為空或不完整。",
-		func(ctx context.Context, buyerID int64, _ trackingInput) (trackingOutput, error) {
+		func(ctx context.Context, buyerID uuid.UUID, _ trackingInput) (trackingOutput, error) {
 			list, err := d.Orders.MyOrders(ctx, buyerID, OrderQuery{Statuses: trackingStatuses, Limit: trackingCount})
 			if err != nil {
 				return trackingOutput{}, upstream(err)

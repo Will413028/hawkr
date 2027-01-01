@@ -56,7 +56,7 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{}, nil, 20))
+	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{}, nil, 20))
 	if !sameIDs(ids(page), kept.ID) {
 		t.Fatalf("申請後只剩留下的：%v", ids(page))
 	}
@@ -66,7 +66,7 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 	if s := must[review.StoreStats](t)(f.module.StoreStats(ctx, storeID)); s.Count != 1 || s.Average != 5 {
 		t.Fatalf("申請後店家統計不計他：%+v", s)
 	}
-	if _, err := f.module.GetReview(ctx, gone.ID, idfixture.Buyer(0)); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, gone.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("單筆讀取不給刪帳者的評價：%v", err)
 	}
 	if n := f.reviewsOf(t, leaving); n != 1 {
@@ -144,7 +144,7 @@ func TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable(t *
 	if n := f.scalar(t, "SELECT count(*) FROM review.review_images WHERE review_id IN ($1, $2)", withImages.ID, withoutImages.ID); n != 0 {
 		t.Fatalf("附圖列隨評價刪除：%d", n)
 	}
-	if n := f.reviewsOf(t, staying); n != 1 || !sameIDs(ids(must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), idfixture.Buyer(0), review.Filter{}, nil, 20))), other.ID) {
+	if n := f.reviewsOf(t, staying); n != 1 || !sameIDs(ids(must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{}, nil, 20))), other.ID) {
 		t.Fatalf("別人的評價不動：%d", n)
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM review.review_images WHERE review_id = $1", other.ID); n != 1 {
@@ -237,12 +237,12 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	const buyers = 230
-	last := int64(100000 + buyers - 1)
+	last := 100000 + buyers - 1
 	storeID := f.exposableStore(t)
 	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(100000, $1::bigint) AS g`, last)
+		SELECT ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(100000, $1::int) AS g`, last)
 	f.exec(t, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, currency, created_at)
-		SELECT gen_random_uuid(), 'N' || g, gen_random_uuid(), g, $2, lpad(to_hex(700), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3 FROM generate_series(100000, $1::bigint) AS g`, last, storeID, f.clock())
+		SELECT gen_random_uuid(), 'N' || g, gen_random_uuid(), ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, $2, lpad(to_hex(700), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3 FROM generate_series(100000, $1::int) AS g`, last, storeID, f.clock())
 	f.jobs.reset()
 	n, err := f.module.SweepPurge(ctx)
 	if err != nil || n != buyers {
@@ -250,10 +250,10 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	}
 	f.jobs.mu.Lock()
 	defer f.jobs.mu.Unlock()
-	seen := map[int64]int{}
+	seen := map[uuid.UUID]int{}
 	for _, a := range f.jobs.args {
 		var v struct {
-			BuyerID int64 `json:"buyer_id"`
+			BuyerID uuid.UUID `json:"buyer_id"`
 		}
 		b, _ := json.Marshal(a)
 		if err := json.Unmarshal(b, &v); err != nil {
@@ -261,8 +261,8 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 		}
 		seen[v.BuyerID]++
 	}
-	if len(seen) != buyers || seen[last] != 1 || seen[100000] != 1 {
-		t.Fatalf("補排了 %d 位不同的買家，最後一位 %d 次、第一位 %d 次", len(seen), seen[last], seen[100000])
+	if len(seen) != buyers || seen[idfixture.Buyer(int64(last))] != 1 || seen[idfixture.Buyer(100000)] != 1 {
+		t.Fatalf("補排了 %d 位不同的買家，最後一位 %d 次、第一位 %d 次", len(seen), seen[idfixture.Buyer(int64(last))], seen[idfixture.Buyer(100000)])
 	}
 }
 
@@ -273,7 +273,7 @@ func TestPurgeRequestsProductRatingRecomputePerProduct(t *testing.T) {
 	s1, s2 := f.exposableStore(t), f.exposableStore(t)
 	b := f.newBuyer(t)
 	f.exec(t, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, currency, created_at)
-		SELECT gen_random_uuid(), 'N' || n, gen_random_uuid(), $1, CASE WHEN n % 2 = 0 THEN $2::bigint ELSE $3::bigint END, lpad(to_hex(700 + n % 2), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $4
+		SELECT gen_random_uuid(), 'N' || n, gen_random_uuid(), $1, CASE WHEN n % 2 = 0 THEN $2::uuid ELSE $3::uuid END, lpad(to_hex(700 + n % 2), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $4
 		FROM generate_series(1, 250) AS n`, b.BuyerID, s1, s2, f.clock())
 	f.ratings.setCurrent(pid(700), 5, 125)
 	f.ratings.setCurrent(pid(701), 5, 125)

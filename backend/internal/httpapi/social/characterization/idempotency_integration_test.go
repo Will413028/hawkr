@@ -30,7 +30,7 @@ type delegatedPostSession struct {
 	client socialv1alpha1connect.SocialAppServiceClient
 }
 
-func (m *monolith) delegatedStore(t *testing.T) int64 {
+func (m *monolith) delegatedStore(t *testing.T) uuid.UUID {
 	t.Helper()
 	account, _, err := m.identity.DevNewSession(t.Context())
 	if err != nil {
@@ -43,12 +43,12 @@ func (m *monolith) delegatedStore(t *testing.T) int64 {
 	return store
 }
 
-func (m *monolith) delegatePosts(t *testing.T, key string, store int64) delegatedPostSession {
+func (m *monolith) delegatePosts(t *testing.T, key string, store uuid.UUID) delegatedPostSession {
 	t.Helper()
 	return m.delegatePostsWith(t, key, store, delegation.CapabilityPostsRead, delegation.CapabilityPostsWrite)
 }
 
-func (m *monolith) delegatePostsWith(t *testing.T, key string, store int64, caps ...delegation.Capability) delegatedPostSession {
+func (m *monolith) delegatePostsWith(t *testing.T, key string, store uuid.UUID, caps ...delegation.Capability) delegatedPostSession {
 	t.Helper()
 	ctx := t.Context()
 	a, err := m.identity.Authenticate(ctx, m.adminToken)

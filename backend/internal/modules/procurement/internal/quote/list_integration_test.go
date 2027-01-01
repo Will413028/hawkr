@@ -37,7 +37,7 @@ func TestListShowsEachSellersCurrentVersionWithStatusAcceptabilityAndRange(t *te
 	uneven := f.respond(f.publication, idfixture.Store(19), version{goods: 302})
 	unevenAbove := f.respond(f.publication, idfixture.Store(20), version{goods: 1601, quantity: 8})
 	noVersions := uuid.NewV7()
-	f.exec(`INSERT INTO procurement.seller_responses (id, publication_id, request_id, store_id, created_at, updated_at) VALUES ($1, $2, $3, 18, $4, $4)`, noVersions, f.publication, f.request, start)
+	f.exec(`INSERT INTO procurement.seller_responses (id, publication_id, request_id, store_id, created_at, updated_at) VALUES ($1, $2, $3, '00000000-0000-7000-800c-000000000012', $4, $4)`, noVersions, f.publication, f.request, start)
 
 	page, err := f.service().List(t.Context(), f.listIn())
 	must(t, err)
@@ -114,7 +114,7 @@ func TestListPaginatesByIdentityCreationTimeThenIDWithoutDuplicatesOrGaps(t *tes
 	var rows []row
 	for i := range 7 {
 		at := start.Add(time.Duration(i/2) * time.Minute)
-		id := f.respondAt(at, f.publication, int64(100+i), version{goods: 400})
+		id := f.respondAt(at, f.publication, idfixture.Store(int64(100+i)), version{goods: 400})
 		rows = append(rows, row{id, at})
 	}
 	slices.SortFunc(rows, func(a, b row) int {
@@ -161,7 +161,7 @@ func TestListPaginationSurvivesASellerRevisingBetweenPages(t *testing.T) {
 	f := newFixture(t)
 	var ids []uuid.UUID
 	for i := range 4 {
-		ids = append(ids, f.respondAt(start.Add(time.Duration(i)*time.Minute), f.publication, int64(100+i), version{goods: 400}))
+		ids = append(ids, f.respondAt(start.Add(time.Duration(i)*time.Minute), f.publication, idfixture.Store(int64(100+i)), version{goods: 400}))
 	}
 	in := f.listIn()
 	in.PageSize = 2
@@ -188,7 +188,7 @@ func TestListPaginationSurvivesASellerRevisingBetweenPages(t *testing.T) {
 func TestListPageSizeBoundsAndTokens(t *testing.T) {
 	f := newFixture(t)
 	for i := range 101 {
-		f.respond(f.publication, int64(1000+i), version{goods: 400, submitted: start.Add(time.Duration(i) * time.Second)})
+		f.respond(f.publication, idfixture.Store(int64(1000+i)), version{goods: 400, submitted: start.Add(time.Duration(i) * time.Second)})
 	}
 	for name, c := range map[string]struct {
 		size int32

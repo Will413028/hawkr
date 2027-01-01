@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -21,8 +22,8 @@ import (
 
 type noFollowers struct{}
 
-func (noFollowers) SubscriberCounts(context.Context, []int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
+func (noFollowers) SubscriberCounts(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return map[uuid.UUID]int64{}, nil
 }
 
 func testStats(ratings httpseller.Ratings) *httpseller.StatsSource {
@@ -34,17 +35,17 @@ func testStats(ratings httpseller.Ratings) *httpseller.StatsSource {
 }
 
 type countedRatings struct {
-	stats map[int64]httpseller.RatingStats
+	stats map[uuid.UUID]httpseller.RatingStats
 	err   error
-	calls [][]int64
+	calls [][]uuid.UUID
 }
 
-func (f *countedRatings) StoreRatingStats(_ context.Context, ids []int64) (map[int64]httpseller.RatingStats, error) {
+func (f *countedRatings) StoreRatingStats(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]httpseller.RatingStats, error) {
 	f.calls = append(f.calls, slices.Clone(ids))
 	if f.err != nil {
 		return nil, f.err
 	}
-	out := map[int64]httpseller.RatingStats{}
+	out := map[uuid.UUID]httpseller.RatingStats{}
 	for _, id := range ids {
 		if s, ok := f.stats[id]; ok {
 			out[id] = s
@@ -61,22 +62,22 @@ type followModule struct {
 func (f followModule) ListFollows(context.Context, model.ListInput) (model.Page, error) {
 	return model.Page{Items: f.items}, nil
 }
-func (f followModule) FollowCount(context.Context, int64) (int64, error) {
+func (f followModule) FollowCount(context.Context, uuid.UUID) (int64, error) {
 	return int64(len(f.items)), nil
 }
 
 func followsFixture(t *testing.T, ratings *countedRatings) (*App, context.Context) {
 	region, area, town := "TW", "63000", "63000050"
-	cards := []seller.StoreCard{openStoreCard(1, "a", "stores/a"), openStoreCard(2, "b", "stores/b")}
+	cards := []seller.StoreCard{openStoreCard(idfixture.Store(1), "a", "stores/a"), openStoreCard(idfixture.Store(2), "b", "stores/b")}
 	cards[0].RegionCode, cards[0].AdministrativeArea, cards[0].Locality = &region, &area, &town
-	m := followModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, items: []model.Item{{ID: 1, Time: time.Unix(1, 0)}, {ID: 2, Time: time.Unix(2, 0)}}}
+	m := followModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, items: []model.Item{{ID: idfixture.Store(1), Time: time.Unix(1, 0)}, {ID: idfixture.Store(2), Time: time.Unix(2, 0)}}}
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	stats := testStats(ratings)
 	return mustApp(t, m, rpc.Images{}, Ports{Stores: fakeStores{cards: cards}}, stats), ctx
 }
 
 func TestFollowCardsCarryTownAndRatingsFromOneRead(t *testing.T) {
-	ratings := &countedRatings{stats: map[int64]httpseller.RatingStats{1: {Count: 8, Average: 4.25}}}
+	ratings := &countedRatings{stats: map[uuid.UUID]httpseller.RatingStats{idfixture.Store(1): {Count: 8, Average: 4.25}}}
 	h, ctx := followsFixture(t, ratings)
 	resp, err := h.ListFollows(declared(ctx, "ListFollows"), connect.NewRequest(&pb.ListFollowsRequest{}))
 	if err != nil {

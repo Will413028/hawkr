@@ -38,7 +38,7 @@ type holdWorld struct {
 	kind      contentkind.Kind
 	job       *moderation.Repost
 	accountID uuid.UUID
-	storeID   int64
+	storeID   uuid.UUID
 	hash      pdq.Hash
 }
 

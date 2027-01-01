@@ -24,7 +24,7 @@ func TestConcurrentClaimNeverOverIssues(t *testing.T) {
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) { in.TotalLimit = 5 })
 	errs := parallel(20, func(i int) error {
-		_, err := f.m.Claim(context.Background(), c.ID, 2000+int64(i), f.facts(2000+int64(i)))
+		_, err := f.m.Claim(context.Background(), c.ID, idfixture.Buyer(2000+int64(i)), f.facts(idfixture.Buyer(2000+int64(i))))
 		return err
 	})
 	ok := 0
@@ -89,7 +89,7 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 	f.claim(member, buyer1)
 
 	des := f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1}
 	})
 	f.claim(des, buyer1)
 	_, err = f.m.Claim(context.Background(), des.ID, buyer3, f.facts(buyer3))
@@ -122,7 +122,7 @@ func TestClaimRejectsInactiveAndOutOfWindowCampaigns(t *testing.T) {
 	_, err = f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonOutsideWindow)
 
-	_, err = f.m.Claim(context.Background(), draft.ID, idfixture.Buyer(0), f.facts(idfixture.Buyer(0)))
+	_, err = f.m.Claim(context.Background(), draft.ID, uuid.Nil(), f.facts(uuid.Nil()))
 	if err == nil {
 		t.Fatal("買家 0 要被擋下")
 	}
@@ -203,7 +203,7 @@ func TestLockRechecksEligibility(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1}
 	})
 	v := f.claim(c, buyer1)
 	if _, err := f.m.Quote(context.Background(), f.lockInput(v, "O1")); err != nil {
@@ -414,15 +414,15 @@ func TestIssueIsAllOrNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.TotalLimit = coupon.TargetDesignated, 3 })
-	r, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer1, buyer2, buyer1}, AdminID: adminID})
+	r, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{buyer1, buyer2, buyer1}, AdminID: adminID})
 	if err != nil || r.Issued != 2 || r.AlreadyHeld != 0 {
 		t.Fatalf("Issue = %+v, %v", r, err)
 	}
-	r, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer2}, AdminID: adminID})
+	r, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{buyer2}, AdminID: adminID})
 	if err != nil || r.Issued != 0 || r.AlreadyHeld != 1 {
 		t.Fatalf("重送 = %+v, %v", r, err)
 	}
-	_, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer3, idfixture.Buyer(1004)}, AdminID: adminID})
+	_, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{buyer3, idfixture.Buyer(1004)}, AdminID: adminID})
 	wantReason(t, err, coupon.ReasonIssueLimitReached)
 	if got := f.issued(c.ID); got != 2 {
 		t.Fatalf("issued_count = %d，要 2", got)
@@ -439,7 +439,7 @@ func TestIssueIsAllOrNothing(t *testing.T) {
 	}
 
 	all := f.campaign()
-	_, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: all.ID, BuyerIDs: []int64{buyer1}, AdminID: adminID})
+	_, err = f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: all.ID, BuyerIDs: []uuid.UUID{buyer1}, AdminID: adminID})
 	wantReason(t, err, coupon.ReasonNotDesignated)
 }
 
@@ -448,15 +448,15 @@ func TestConcurrentIssueAndClaimRespectTheLimit(t *testing.T) {
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.TotalLimit = coupon.TargetDesignated, 4 })
 	errs := parallel(10, func(i int) error {
-		b := 3000 + int64(i)
+		b := idfixture.Store(3000 + int64(i))
 		if i%2 == 0 {
-			_, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{b}, AdminID: adminID})
+			_, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{b}, AdminID: adminID})
 			return err
 		}
-		if _, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{b - 1000}, AdminID: adminID}); err != nil {
+		if _, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []uuid.UUID{idfixture.Store(idfixture.Number(idfixture.Offset(b, -1000)))}, AdminID: adminID}); err != nil {
 			return err
 		}
-		_, err := f.m.Claim(context.Background(), c.ID, b-1000, f.facts(b-1000))
+		_, err := f.m.Claim(context.Background(), c.ID, idfixture.Buyer(idfixture.Number(idfixture.Offset(b, -1000))), f.facts(idfixture.Buyer(idfixture.Number(idfixture.Offset(b, -1000)))))
 		return err
 	})
 	for _, err := range errs {
@@ -701,7 +701,7 @@ func TestLengthsCountRunesAndIssueFailureReturnsNoResult(t *testing.T) {
 	}
 
 	d := f.campaign(func(in *coupon.CreateCampaignInput) { in.TargetType, in.TotalLimit = coupon.TargetDesignated, 1 })
-	r, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: d.ID, BuyerIDs: []int64{buyer1, buyer2}, AdminID: adminID})
+	r, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: d.ID, BuyerIDs: []uuid.UUID{buyer1, buyer2}, AdminID: adminID})
 	wantReason(t, err, coupon.ReasonIssueLimitReached)
 	if r != (coupon.IssueResult{}) {
 		t.Fatalf("失敗的 Issue 要回空結果：%+v", r)

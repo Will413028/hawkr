@@ -35,7 +35,7 @@ func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.
 var reconcileIdentityHolds = retention.Policy[identitySnapshots]{
 	Job:      "seller.reconcile_suspensions",
 	Accounts: func(o identitySnapshots) []uuid.UUID { return retention.Self(o.accountID) },
-	Stores:   func(o identitySnapshots) []int64 { return o.storeIDs },
+	Stores:   func(o identitySnapshots) []uuid.UUID { return o.storeIDs },
 }
 
 func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {

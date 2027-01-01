@@ -94,7 +94,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	ctx := context.Background()
-	var storeIDs []int64
+	var storeIDs []uuid.UUID
 	for range 200 {
 		id, _ := f.store()
 		storeIDs = append(storeIDs, id)
@@ -107,7 +107,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.exec(`INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, currency, sales_count, searchable_text, created_at, updated_at)
-		SELECT uuidv7(), ($1::bigint[])[1 + (i % 200)], $2::uuid, 'p' || i,
+		SELECT uuidv7(), ($1::uuid[])[1 + (i % 200)], $2::uuid, 'p' || i,
 		       CASE WHEN i % 10 = 0 THEN 'DRAFT' WHEN i % 10 = 1 THEN 'ARCHIVED' ELSE 'ACTIVE' END,
 		       CASE WHEN i % 10 = 0 THEN NULL ELSE $3::timestamptz - (i || ' minutes')::interval END,
 		       100, 200, 'TWD', i % 500, 'p' || i, $3, $3
@@ -120,7 +120,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	}
 	type target struct {
 		id    uuid.UUID
-		store int64
+		store uuid.UUID
 	}
 	var targets []target
 	for rows.Next() {
@@ -168,11 +168,11 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 		}
 		for _, shape := range []struct {
 			label  string
-			stores []int64
+			stores []uuid.UUID
 			want   []string
 		}{
-			{"unfiltered", []int64{}, []string{m.index}},
-			{"store", []int64{storeIDs[100]}, []string{m.index, "products_store_idx"}},
+			{"unfiltered", []uuid.UUID{}, []string{m.index}},
+			{"store", []uuid.UUID{storeIDs[100]}, []string{m.index, "products_store_idx"}},
 		} {
 			sql, args := catalogStatement(t, "products.sql", "ListPublicProducts"+m.name, map[string]any{
 				"query": m.query, "at": f.now, "category_ids": []uuid.UUID{}, "price_min": nil, "price_max": nil, "price_currency": nil, "hashtags": []string{}, "hashtag_all": false, "on_sale": false,

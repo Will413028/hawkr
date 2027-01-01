@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -76,7 +77,7 @@ func TestCountingProductViewsUsesThePrimaryKey(t *testing.T) {
 		firstStore, stores, rows int
 	}{{1, 1, 100000}, {2, 40, 400000}} {
 		if _, err := d.Pool().Exec(ctx, `INSERT INTO catalog.product_views (store_id, view_day, product_id, viewer_key)
-			SELECT $1::int + i % $2::int, $3::date - (i % 14), uuidv7(), sha256(convert_to(i::text, 'UTF8')) FROM generate_series(1, $4::int) i`,
+			SELECT ('00000000-0000-7000-800c-' || lpad(to_hex($1::int + i % $2::int), 12, '0'))::uuid, $3::date - (i % 14), uuidv7(), sha256(convert_to(i::text, 'UTF8')) FROM generate_series(1, $4::int) i`,
 			seed.firstStore, seed.stores, today, seed.rows); err != nil {
 			t.Fatal(err)
 		}
@@ -84,7 +85,7 @@ func TestCountingProductViewsUsesThePrimaryKey(t *testing.T) {
 	if _, err := d.Pool().Exec(ctx, `VACUUM (ANALYZE) catalog.product_views`); err != nil {
 		t.Fatal(err)
 	}
-	sql, values := catalogStatement(t, "views.sql", "CountProductViews", map[string]any{"store_id": int64(1), "first_day": today.AddDate(0, 0, -6), "end_day": today.AddDate(0, 0, 1)})
+	sql, values := catalogStatement(t, "views.sql", "CountProductViews", map[string]any{"store_id": idfixture.Store(1), "first_day": today.AddDate(0, 0, -6), "end_day": today.AddDate(0, 0, 1)})
 	rows, err := d.Pool().Query(ctx, "EXPLAIN (ANALYZE, BUFFERS) "+sql, values...)
 	if err != nil {
 		t.Fatal(err)

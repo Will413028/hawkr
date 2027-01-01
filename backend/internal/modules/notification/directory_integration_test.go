@@ -67,9 +67,9 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 		}
 		wantBuyers = append(wantBuyers, announce.Recipient{AccountID: a, Cursor: bid})
 	}
-	slices.SortFunc(wantBuyers, func(x, y announce.Recipient) int { return int(x.Cursor - y.Cursor) })
+	slices.SortFunc(wantBuyers, func(x, y announce.Recipient) int { return x.Cursor.Compare(y.Cursor) })
 
-	first, err := dir.Buyers(ctx, 0, 2)
+	first, err := dir.Buyers(ctx, uuid.Nil(), 2)
 	if err != nil || !slices.Equal(first, wantBuyers[:2]) {
 		t.Fatalf("第一頁買家 = %+v（%v），預期 %+v", first, err, wantBuyers[:2])
 	}
@@ -86,8 +86,8 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 		}
 		wantStores = append(wantStores, announce.Recipient{AccountID: a, StoreID: s.StoreID, Cursor: s.StoreID})
 	}
-	slices.SortFunc(wantStores, func(x, y announce.Recipient) int { return int(x.Cursor - y.Cursor) })
-	stores, err := dir.Stores(ctx, 0, 5)
+	slices.SortFunc(wantStores, func(x, y announce.Recipient) int { return x.Cursor.Compare(y.Cursor) })
+	stores, err := dir.Stores(ctx, uuid.Nil(), 5)
 	if err != nil || !slices.Equal(stores, wantStores) {
 		t.Fatalf("店家 = %+v（%v），預期 %+v", stores, err, wantStores)
 	}

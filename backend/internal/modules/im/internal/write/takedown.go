@@ -37,13 +37,13 @@ func (s *Service) TakedownCreated(ctx context.Context, e contentaction.Takedown)
 		return nil
 	}
 	owns := func(r store.LockMessagesForTakedownRow) bool {
-		if e.BuyerID > 0 {
+		if e.BuyerID != uuid.Nil() {
 			return model.PartyKind(r.SenderKind) == model.PartyBuyer && r.BuyerID == e.BuyerID
 		}
 		return model.PartyKind(r.SenderKind) == model.PartyStore && r.StoreID == e.StoreID
 	}
 	required := 0
-	if e.BuyerID > 0 {
+	if e.BuyerID != uuid.Nil() {
 		required = len(ids)
 	}
 	return s.lockAndNotify(ctx, ids, required, owns, func(q *store.Queries) error {

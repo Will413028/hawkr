@@ -26,21 +26,21 @@ import (
 
 type Reads interface {
 	ListCustomers(ctx context.Context, in crm.CustomerListInput) (crm.CustomerPage, error)
-	GetCustomer(ctx context.Context, storeID, buyerID int64) (crm.Customer, error)
-	ListTags(ctx context.Context, storeID int64) ([]crm.Tag, error)
+	GetCustomer(ctx context.Context, storeID, buyerID uuid.UUID) (crm.Customer, error)
+	ListTags(ctx context.Context, storeID uuid.UUID) ([]crm.Tag, error)
 }
 
 type Writes interface {
-	SetCustomerType(ctx context.Context, storeID, buyerID int64, t crm.CustomerType) (crm.Customer, error)
-	CreateTag(ctx context.Context, storeID int64, name string) (crm.Tag, error)
-	RenameTag(ctx context.Context, storeID int64, tagID uuid.UUID, name string) (crm.Tag, error)
-	DeleteTag(ctx context.Context, storeID int64, tagID uuid.UUID) error
-	AddCustomerTags(ctx context.Context, storeID, buyerID int64, names []string) (crm.Customer, error)
-	RemoveCustomerTag(ctx context.Context, storeID, buyerID int64, tagID uuid.UUID) (crm.Customer, error)
+	SetCustomerType(ctx context.Context, storeID, buyerID uuid.UUID, t crm.CustomerType) (crm.Customer, error)
+	CreateTag(ctx context.Context, storeID uuid.UUID, name string) (crm.Tag, error)
+	RenameTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID, name string) (crm.Tag, error)
+	DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID) error
+	AddCustomerTags(ctx context.Context, storeID, buyerID uuid.UUID, names []string) (crm.Customer, error)
+	RemoveCustomerTag(ctx context.Context, storeID, buyerID uuid.UUID, tagID uuid.UUID) (crm.Customer, error)
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
 }
 
 type App struct {
@@ -74,7 +74,7 @@ func newApp(table map[string]rpc.SellerAccess, reads Reads, writes Writes, buyer
 	return &App{reads: reads, writes: writes, buyers: buyers, caller: caller, images: images, log: log, reasonOf: crm.ReasonOf}, nil
 }
 
-func (h *App) ownStore(ctx context.Context, storeID int64) error {
+func (h *App) ownStore(ctx context.Context, storeID uuid.UUID) error {
 	st, err := h.caller.Store(ctx)
 	if err != nil {
 		return err
@@ -114,10 +114,10 @@ var (
 type cursor struct {
 	Number  int64     `json:"n"`
 	At      time.Time `json:"a"`
-	BuyerID int64     `json:"b"`
+	BuyerID uuid.UUID `json:"b"`
 }
 
-func (c cursor) Valid() bool { return c.BuyerID > 0 }
+func (c cursor) Valid() bool { return c.BuyerID != uuid.Nil() }
 
 func decodeCursor(scope, token string) (*crm.CustomerCursor, error) {
 	c, err := rpc.ValidCursor[cursor](scope, token)
@@ -187,7 +187,7 @@ func (h *App) ListCustomers(ctx context.Context, req *connect.Request[pb.ListCus
 	if in.Sort, err = sortOf(msg.GetSort()); err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(procedure, rpc.FormatID(storeID), typeKey, tagKey, strconv.Itoa(int(in.Sort)), strconv.FormatBool(in.Desc))
+	scope := rpc.FilterScope(procedure, storeID.String(), typeKey, tagKey, strconv.Itoa(int(in.Sort)), strconv.FormatBool(in.Desc))
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
@@ -380,15 +380,15 @@ func (h *App) RemoveCustomerTag(ctx context.Context, req *connect.Request[pb.Rem
 	return connect.NewResponse(&pb.RemoveCustomerTagResponse{Customer: c}), nil
 }
 
-func (h *App) customerKey(ctx context.Context, rawStoreID, rawBuyerID, buyerField string) (storeID, buyerID int64, err error) {
+func (h *App) customerKey(ctx context.Context, rawStoreID, rawBuyerID, buyerField string) (storeID, buyerID uuid.UUID, err error) {
 	if storeID, err = rpc.ParseID("store_id", rawStoreID); err != nil {
-		return 0, 0, err
+		return uuid.Nil(), uuid.Nil(), err
 	}
 	if buyerID, err = rpc.ParseID(buyerField, rawBuyerID); err != nil {
-		return 0, 0, err
+		return uuid.Nil(), uuid.Nil(), err
 	}
 	if err := h.ownStore(ctx, storeID); err != nil {
-		return 0, 0, err
+		return uuid.Nil(), uuid.Nil(), err
 	}
 	return storeID, buyerID, nil
 }
@@ -412,13 +412,13 @@ func toTags(in []crm.Tag) []*pb.Tag {
 }
 
 func (h *App) toCustomers(ctx context.Context, in []crm.Customer) ([]*pb.Customer, error) {
-	ids := make([]int64, 0, len(in))
+	ids := make([]uuid.UUID, 0, len(in))
 	for _, c := range in {
 		if !slices.Contains(ids, c.BuyerID) {
 			ids = append(ids, c.BuyerID)
 		}
 	}
-	displays := make(map[int64]buyer.Display, len(ids))
+	displays := make(map[uuid.UUID]buyer.Display, len(ids))
 	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
 		rows, err := h.buyers.BatchDisplay(ctx, ids[start:min(start+buyer.MaxBatchSize, len(ids))])
 		if err != nil {
@@ -442,9 +442,9 @@ func (h *App) toCustomers(ctx context.Context, in []crm.Customer) ([]*pb.Custome
 func (h *App) toCustomer(c crm.Customer, d buyer.Display) (*pb.Customer, error) {
 	typ := rpc.EnumToProto[pb.CustomerType](c.Type)
 	if typ == pb.CustomerType_CUSTOMER_TYPE_UNSPECIFIED {
-		return nil, fmt.Errorf("httpapi/crm：客戶 %d 的分類 %q 不在契約的列舉", c.BuyerID, c.Type)
+		return nil, fmt.Errorf("httpapi/crm：客戶 %s 的分類 %q 不在契約的列舉", c.BuyerID, c.Type)
 	}
-	display := &pb.CustomerDisplay{Deleted: d.BuyerID == 0 || d.Deleted}
+	display := &pb.CustomerDisplay{Deleted: d.BuyerID == uuid.Nil() || d.Deleted}
 	if !display.Deleted {
 		display.Nickname = d.DisplayName
 		if d.Avatar != nil {
@@ -456,7 +456,7 @@ func (h *App) toCustomer(c crm.Customer, d buyer.Display) (*pb.Customer, error) 
 	}
 	amounts := rpc.NewAmounts(c.Currency)
 	out := &pb.Customer{
-		BuyerId:        rpc.FormatID(c.BuyerID),
+		BuyerId:        c.BuyerID.String(),
 		Display:        display,
 		Type:           typ,
 		TotalSpent:     amounts.Of(c.TotalSpent),

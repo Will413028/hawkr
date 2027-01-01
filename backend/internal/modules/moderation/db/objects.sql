@@ -11,7 +11,7 @@ CREATE TYPE moderation.pub_review_item AS (
     measure_id UUID,
     request_id UUID,
     match_review_id UUID,
-    store_id BIGINT,
+    store_id UUID,
     start_at TIMESTAMPTZ,
     due_at TIMESTAMPTZ
 );
@@ -20,7 +20,7 @@ CREATE FUNCTION moderation.review_moderation_case(at TIMESTAMPTZ) RETURNS SETOF 
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT 'MODERATION_CASE'::text, c.id::text, NULL::uuid, c.id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::uuid,
-           NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint,
+           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid,
            c.due_at - INTERVAL '24 hours', c.due_at
     FROM moderation.cases c
     WHERE c.closed_at IS NULL AND c.paused_at IS NULL;
@@ -47,7 +47,7 @@ END;
 CREATE FUNCTION moderation.review_authority_order(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'AUTHORITY_ORDER'::text, o.id::text, NULL::uuid, NULL::uuid, NULL::uuid, o.id, NULL::smallint, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, o.received_at, o.due_at
+    SELECT 'AUTHORITY_ORDER'::text, o.id::text, NULL::uuid, NULL::uuid, NULL::uuid, o.id, NULL::smallint, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, o.received_at, o.due_at
     FROM moderation.authority_orders o
     WHERE o.completed_at IS NULL AND o.revoked_at IS NULL;
 END;

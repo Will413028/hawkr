@@ -52,20 +52,22 @@ type buyerResolver struct {
 	buyers *buyer.Module
 }
 
-func (r buyerResolver) BuyerAccounts(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
+func (r buyerResolver) BuyerAccounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	return r.buyers.ResolvePrincipals(ctx, ids)
 }
 
 type noVouchers struct{}
 
-func (noVouchers) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) { return true, nil }
+func (noVouchers) VoucherAvailable(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return true, nil
+}
 
 type fakeVouchers struct {
 	mu          sync.Mutex
 	unavailable map[uuid.UUID]bool
 }
 
-func (f *fakeVouchers) VoucherAvailable(_ context.Context, _ int64, id uuid.UUID) (bool, error) {
+func (f *fakeVouchers) VoucherAvailable(_ context.Context, _ uuid.UUID, id uuid.UUID) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.unavailable[id], nil
@@ -106,7 +108,7 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	m := newModule(ports{
 		Preservation:  preservation.New(preservation.Deps{DB: d, Now: clock.Now}),
 		StoreAccounts: partyfixture.DB(d).Stores,
-		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[int64]bool{}}, Resolver: buyerResolver{buyers: buyers}, Validity: vouchers,
+		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[uuid.UUID]bool{}}, Resolver: buyerResolver{buyers: buyers}, Validity: vouchers,
 		Jobs: rec, Now: clock.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
 	}, testRegistry{})
@@ -115,12 +117,12 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	return &voucherEnv{fixture: f, clock: clock, vouchers: vouchers}
 }
 
-func (e *voucherEnv) expiring(t *testing.T, buyerID int64, voucher uuid.UUID) {
+func (e *voucherEnv) expiring(t *testing.T, buyerID uuid.UUID, voucher uuid.UUID) {
 	t.Helper()
 	e.expiringAt(t, buyerID, voucher, e.clock.Now().Add(24*time.Hour).UTC())
 }
 
-func (e *voucherEnv) expiringAt(t *testing.T, buyerID int64, voucher uuid.UUID, expiresAt time.Time) {
+func (e *voucherEnv) expiringAt(t *testing.T, buyerID uuid.UUID, voucher uuid.UUID, expiresAt time.Time) {
 	t.Helper()
 	err := e.db.InTx(context.Background(), func(ctx context.Context) error {
 		return events.PublishRequired(ctx, e.bus, coupon.VoucherExpiring{
@@ -133,7 +135,7 @@ func (e *voucherEnv) expiringAt(t *testing.T, buyerID int64, voucher uuid.UUID, 
 	e.run(t)
 }
 
-func (e *voucherEnv) buyerWithToken(t *testing.T, token string) (account uuid.UUID, buyerID int64) {
+func (e *voucherEnv) buyerWithToken(t *testing.T, token string) (account uuid.UUID, buyerID uuid.UUID) {
 	t.Helper()
 	account, buyerID = e.newBuyer(t)
 	e.addToken(t, account, "BUYER", token)

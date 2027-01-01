@@ -20,7 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *productFixture) stocked(storeID int64, acct uuid.UUID, title string, stock int32, active bool) (Product, uuid.UUID) {
+func (f *productFixture) stocked(storeID uuid.UUID, acct uuid.UUID, title string, stock int32, active bool) (Product, uuid.UUID) {
 	f.t.Helper()
 	in := f.input(title)
 	in.Skus[0].StockQty = stock
@@ -68,7 +68,7 @@ func (f *productFixture) arm(sku uuid.UUID) {
 		ON CONFLICT (sku_id) DO UPDATE SET due_at = $2, claimed_until = NULL, claim_token = NULL, attempts = 0, last_error = NULL, failed_at = NULL`, sku, f.clock())
 }
 
-func (f *productFixture) waitAs(buyerID int64, sku uuid.UUID) {
+func (f *productFixture) waitAs(buyerID uuid.UUID, sku uuid.UUID) {
 	f.t.Helper()
 	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at)
 		SELECT $1, s.id, s.product_id, $3 FROM catalog.product_skus s WHERE s.id = $2
@@ -108,7 +108,7 @@ func (f *productFixture) cycle() {
 	f.drain()
 }
 
-func (f *productFixture) setStock(storeID int64, sku uuid.UUID, quantity, expected int32) {
+func (f *productFixture) setStock(storeID uuid.UUID, sku uuid.UUID, quantity, expected int32) {
 	f.t.Helper()
 	if err := f.m.SetStock(f.ct, storeID, sku, quantity, expected, nil); err != nil {
 		f.t.Fatal(err)
@@ -119,7 +119,7 @@ func TestRestockIsNotifiedAfterStockReturnsByEveryPath(t *testing.T) {
 	t.Parallel()
 	type env struct {
 		f       *productFixture
-		storeID int64
+		storeID uuid.UUID
 		sku     uuid.UUID
 	}
 	paths := []struct {
@@ -223,26 +223,26 @@ func TestRestockIsNotifiedOnceTheProductIsVisibleAgain(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
-		hide func(f *productFixture, storeID int64, product uuid.UUID)
-		show func(f *productFixture, storeID int64, product uuid.UUID)
+		hide func(f *productFixture, storeID uuid.UUID, product uuid.UUID)
+		show func(f *productFixture, storeID uuid.UUID, product uuid.UUID)
 	}{
 		{"held for review",
-			func(f *productFixture, _ int64, p uuid.UUID) {
+			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
 				f.exec(`INSERT INTO catalog.match_holds (product_id, created_at) VALUES ($1, $2)`, p, f.clock())
 			},
-			func(f *productFixture, _ int64, p uuid.UUID) {
+			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
 				f.exec(`DELETE FROM catalog.match_holds WHERE product_id = $1`, p)
 			}},
 		{"taken down",
-			func(f *productFixture, _ int64, p uuid.UUID) {
+			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
 				f.exec(`INSERT INTO catalog.content_takedowns (measure_id, product_id) VALUES ($1, $2)`, uuid.NewV7(), p)
 			},
-			func(f *productFixture, _ int64, p uuid.UUID) {
+			func(f *productFixture, _ uuid.UUID, p uuid.UUID) {
 				f.exec(`DELETE FROM catalog.content_takedowns WHERE product_id = $1`, p)
 			}},
 		{"store suspended",
-			func(f *productFixture, storeID int64, _ uuid.UUID) { f.setExposable(storeID, false) },
-			func(f *productFixture, storeID int64, _ uuid.UUID) { f.setExposable(storeID, true) }},
+			func(f *productFixture, storeID uuid.UUID, _ uuid.UUID) { f.setExposable(storeID, false) },
+			func(f *productFixture, storeID uuid.UUID, _ uuid.UUID) { f.setExposable(storeID, true) }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -362,7 +362,7 @@ func TestRestockSoldOutDuringFanOutKeepsTheRemainingSubscribers(t *testing.T) {
 	storeID, acct := f.store()
 	p, sku := f.stocked(storeID, acct, "分批中賣完", 5, true)
 	const subscribers = model.MaxRestockBatch + 5
-	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at) SELECT g, $1, $2, $3 FROM generate_series(1, $4::int) g`, sku, p.ID, f.clock(), subscribers)
+	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at) SELECT ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, $1, $2, $3 FROM generate_series(1, $4::int) g`, sku, p.ID, f.clock(), subscribers)
 	f.drain()
 	f.advance(restock.Delay)
 	sold := false
@@ -397,11 +397,11 @@ func TestRestockAfterNotifyingAndSellingOutNotifiesNewSubscribers(t *testing.T) 
 	f.setStock(storeID, sku, 4, 0)
 	f.cycle()
 	f.cycle()
-	got := []int64{}
+	got := []uuid.UUID{}
 	for _, e := range f.rn.notified {
 		got = append(got, e.BuyerID)
 	}
-	if !slices.Equal(got, []int64{1, 2}) {
+	if !slices.Equal(got, []uuid.UUID{idfixture.Store(1), idfixture.Store(2)}) {
 		t.Fatalf("each subscription is notified exactly once, got %v", got)
 	}
 }

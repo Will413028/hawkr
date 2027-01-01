@@ -48,10 +48,10 @@ func New(d Deps) *Service {
 
 var expiredReportHolds = platformretention.Policy[purgeRow]{
 	Job: "moderation.purge_expired_reports",
-	Buyers: func(r purgeRow) []int64 {
+	Buyers: func(r purgeRow) []uuid.UUID {
 		return append(platformretention.Optional(r.reporterBuyer), platformretention.Optional(r.subjectBuyer)...)
 	},
-	Stores: func(r purgeRow) []int64 {
+	Stores: func(r purgeRow) []uuid.UUID {
 		return append(platformretention.Optional(r.reporterStore), platformretention.Optional(r.subjectStore)...)
 	},
 }
@@ -60,8 +60,9 @@ var eraseReporterHolds = platformretention.Policy[uuid.UUID]{Job: "moderation.er
 
 type purgeRow struct {
 	id, caseID                   uuid.UUID
-	reporterBuyer, reporterStore *int64
-	subjectBuyer, subjectStore   *int64
+	reporterBuyer, reporterStore *uuid.UUID
+	subjectBuyer                 *uuid.UUID
+	subjectStore                 *uuid.UUID
 }
 
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
@@ -144,7 +145,7 @@ func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (in
 }
 
 type EraseReporterArgs struct {
-	BuyerID   int64     `json:"buyer_id" river:"unique"`
+	BuyerID   uuid.UUID `json:"buyer_id" river:"unique"`
 	AccountID uuid.UUID `json:"account_id" river:"unique"`
 }
 
@@ -160,7 +161,7 @@ func (s *Service) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) er
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) EraseReporter(ctx context.Context, buyerID int64, accountID uuid.UUID) error {
+func (s *Service) EraseReporter(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		return s.clearReporter(ctx, buyerID, accountID)
 	})
@@ -175,18 +176,18 @@ func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseRepo
 	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
-func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID int64) error {
+func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID uuid.UUID) error {
 	q := store.New(d.Conn(ctx))
 	if _, err := q.DeleteStoreReporterDailyCount(ctx, &storeID); err != nil {
-		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的每日計數：%w", storeID, err)
+		return fmt.Errorf("moderation：刪除店家檢舉人 %s 的每日計數：%w", storeID, err)
 	}
 	if _, err := q.DeleteStoreReporterRequests(ctx, &storeID); err != nil {
-		return fmt.Errorf("moderation：刪除店家檢舉人 %d 的冪等紀錄：%w", storeID, err)
+		return fmt.Errorf("moderation：刪除店家檢舉人 %s 的冪等紀錄：%w", storeID, err)
 	}
 	return nil
 }
 
-func (s *Service) clearReporter(ctx context.Context, buyerID int64, accountID uuid.UUID) error {
+func (s *Service) clearReporter(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID) error {
 	releasable, err := eraseReporterHolds.Releasable(ctx, s.gate, accountID)
 	if err != nil || !releasable {
 		return err
@@ -201,10 +202,10 @@ func (s *Service) clearReporter(ctx context.Context, buyerID int64, accountID uu
 	q := store.New(s.d.DB.Conn(ctx))
 	for _, id := range ids {
 		if _, err := q.DeleteReporterDailyCount(ctx, &id); err != nil {
-			return fmt.Errorf("moderation：刪除檢舉人 %d 的每日計數：%w", id, err)
+			return fmt.Errorf("moderation：刪除檢舉人 %s 的每日計數：%w", id, err)
 		}
 		if _, err := q.DeleteReporterRequests(ctx, &id); err != nil {
-			return fmt.Errorf("moderation：刪除檢舉人 %d 的冪等紀錄：%w", id, err)
+			return fmt.Errorf("moderation：刪除檢舉人 %s 的冪等紀錄：%w", id, err)
 		}
 	}
 	return nil
@@ -216,7 +217,7 @@ const reporterSweepBatch int32 = 100
 
 func (s *Service) SweepReporters(ctx context.Context) (int, error) {
 	total := 0
-	var after int64
+	var after uuid.UUID
 	var failures []error
 	for {
 		ids, err := store.New(s.d.DB.Conn(ctx)).ListErasableBuyersWithReporterData(ctx, store.ListErasableBuyersWithReporterDataParams{AfterID: after, MaxRows: reporterSweepBatch})
@@ -226,7 +227,7 @@ func (s *Service) SweepReporters(ctx context.Context) (int, error) {
 		for _, id := range ids {
 			after = id
 			if err := s.enqueueReporter(ctx, id); err != nil {
-				failures = append(failures, fmt.Errorf("moderation：補排檢舉人 %d：%w", id, err))
+				failures = append(failures, fmt.Errorf("moderation：補排檢舉人 %s：%w", id, err))
 				continue
 			}
 			total++
@@ -237,7 +238,7 @@ func (s *Service) SweepReporters(ctx context.Context) (int, error) {
 	}
 }
 
-func (s *Service) enqueueReporter(ctx context.Context, buyerID int64) error {
+func (s *Service) enqueueReporter(ctx context.Context, buyerID uuid.UUID) error {
 	accountID, err := s.d.Buyer.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
 		return err

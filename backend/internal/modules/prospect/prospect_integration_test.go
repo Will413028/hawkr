@@ -113,7 +113,7 @@ func validApply(accountID uuid.UUID) seller.ApplyInput {
 	}
 }
 
-func (f *fixture) insertApplication(t *testing.T, storeID int64, taxID, status string) {
+func (f *fixture) insertApplication(t *testing.T, storeID uuid.UUID, taxID, status string) {
 	t.Helper()
 	_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO seller.kyc_applications (application_id, store_id, status, submission_seq, seller_type, company_name, tax_id, created_at, updated_at)
 		VALUES (gen_random_uuid(), $1, $2::text, CASE WHEN $2::text IN ('DRAFT', 'CANCELLED') THEN 0 ELSE 1 END, 'COMPANY', '測試公司', $3, $4, $4)`, storeID, status, taxID, f.now)
@@ -1082,7 +1082,7 @@ func TestConvertProspectToStore(t *testing.T) {
 	q := f.newProspect(t, "乙", nil)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindAlreadyExists)
-	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID + idfixture.Store(9999), AdminID: prospectAdmin, ExpectedVersion: q.Version})
+	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: idfixture.Offset(s.StoreID, 9999), AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = sellerfixture.Close(ctx, f.db, f.sellers, accountID)
 	must(t, err)
@@ -1105,7 +1105,7 @@ func TestConcurrentConversionOfOneProspectSucceedsOnce(t *testing.T) {
 	p := f.newProspect(t, "甲", nil)
 	var wg sync.WaitGroup
 	results := make([]error, 2)
-	for i, store := range []int64{a.StoreID, b.StoreID} {
+	for i, store := range []uuid.UUID{a.StoreID, b.StoreID} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -1122,7 +1122,7 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	insertApplication := func(storeID int64, taxID string, status string) { f.insertApplication(t, storeID, taxID, status) }
+	insertApplication := func(storeID uuid.UUID, taxID string, status string) { f.insertApplication(t, storeID, taxID, status) }
 	accountID, oldStint := f.open(t)
 	insertApplication(oldStint.StoreID, "55555555", "DRAFT")
 	_, err := sellerfixture.Close(ctx, f.db, f.sellers, accountID)
@@ -1149,11 +1149,11 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	}
 	for i, want := range []struct {
 		prospect Prospect
-		store    int64
+		store    uuid.UUID
 		status   seller.KYCStatus
 	}{{newOne, newStint.StoreID, seller.KYCStatusDraft}, {thirdOne, third.StoreID, seller.KYCStatusCancelled}} {
 		if all[i].Prospect.ID != want.prospect.ID || all[i].StoreID != want.store || all[i].KYCStatus != want.status || *all[i].CompanyName != "測試公司" {
-			t.Fatalf("match %d=%+v, want prospect %s store %d", i, all[i], want.prospect.ID, want.store)
+			t.Fatalf("match %d=%+v, want prospect %s store %s", i, all[i], want.prospect.ID, want.store)
 		}
 	}
 	for _, m := range all {
@@ -1252,7 +1252,7 @@ func TestTaxIDMatchesPageAcrossBatches(t *testing.T) {
 	ctx := context.Background()
 	type pair struct {
 		prospect uuid.UUID
-		store    int64
+		store    uuid.UUID
 	}
 	var want []pair
 	for i := range 9 {

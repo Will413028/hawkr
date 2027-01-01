@@ -117,13 +117,13 @@ func TestProductStoreIDsIncludeInactiveButNotDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[uuid.UUID]int64{active.ID: storeA, draft.ID: storeA, archived.ID: storeB}
+	want := map[uuid.UUID]uuid.UUID{active.ID: storeA, draft.ID: storeA, archived.ID: storeB}
 	if len(got) != len(want) {
 		t.Fatalf("store ids = %v, want %v", got, want)
 	}
 	for id, s := range want {
 		if got[id] != s {
-			t.Fatalf("store of %s = %d, want %d (all: %v)", id, got[id], s, got)
+			t.Fatalf("store of %s = %s, want %s (all: %v)", id, got[id], s, got)
 		}
 	}
 }
@@ -153,8 +153,8 @@ func TestStoresWithPublicProductsOnlyCountsActiveProductsOfExposableStores(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, []int64{withActive}) {
-		t.Fatalf("stores = %v, want only [%d] (once, even with two products)", got, withActive)
+	if !slices.Equal(got, []uuid.UUID{withActive}) {
+		t.Fatalf("stores = %v, want only [%s] (once, even with two products)", got, withActive)
 	}
 	empty := newProductFixture(t)
 	if got, err := empty.m.StoresWithPublicProducts(empty.ct, empty.clock()); err != nil || got == nil || len(got) != 0 {

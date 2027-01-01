@@ -18,7 +18,7 @@ type postSharesTable struct {
 
 	// Columns
 	PostID    postgres.ColumnString
-	BuyerID   postgres.ColumnInteger
+	BuyerID   postgres.ColumnString
 	CreatedAt postgres.ColumnTimestampz
 
 	AllColumns     postgres.ColumnList
@@ -62,7 +62,7 @@ func newPostSharesTable(schemaName, tableName, alias string) *PostSharesTable {
 func newPostSharesTableImpl(schemaName, tableName, alias string) postSharesTable {
 	var (
 		PostIDColumn    = postgres.StringColumn("post_id")
-		BuyerIDColumn   = postgres.IntegerColumn("buyer_id")
+		BuyerIDColumn   = postgres.StringColumn("buyer_id")
 		CreatedAtColumn = postgres.TimestampzColumn("created_at")
 		allColumns      = postgres.ColumnList{PostIDColumn, BuyerIDColumn, CreatedAtColumn}
 		mutableColumns  = postgres.ColumnList{CreatedAtColumn}

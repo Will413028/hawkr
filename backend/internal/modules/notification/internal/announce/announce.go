@@ -40,13 +40,13 @@ const (
 
 type Recipient struct {
 	AccountID uuid.UUID
-	StoreID   int64
-	Cursor    int64
+	StoreID   uuid.UUID
+	Cursor    uuid.UUID
 }
 
 type Directory interface {
-	Buyers(ctx context.Context, after int64, limit int) ([]Recipient, error)
-	Stores(ctx context.Context, after int64, limit int) ([]Recipient, error)
+	Buyers(ctx context.Context, after uuid.UUID, limit int) ([]Recipient, error)
+	Stores(ctx context.Context, after uuid.UUID, limit int) ([]Recipient, error)
 }
 
 type Deps struct {

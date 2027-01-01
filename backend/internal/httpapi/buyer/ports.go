@@ -11,7 +11,7 @@ import (
 
 type ProductInfo struct {
 	ID           uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	Name         string
 	ImageKey     string
 	MinPrice     int64
@@ -23,7 +23,7 @@ type ProductInfo struct {
 }
 
 type MerchantSummary struct {
-	StoreID  int64
+	StoreID  uuid.UUID
 	Spent    int64
 	Refunded int64
 }
@@ -57,9 +57,9 @@ type RestockSku struct {
 
 type Restocks interface {
 	ListRestock(context.Context, catalog.RestockListInput) (catalog.RestockPage, error)
-	SubscribeRestock(context.Context, int64, uuid.UUID, uuid.UUID) error
-	UnsubscribeRestock(context.Context, int64, uuid.UUID) error
-	BatchCheckRestock(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error)
+	SubscribeRestock(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
+	UnsubscribeRestock(context.Context, uuid.UUID, uuid.UUID) error
+	BatchCheckRestock(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 type Skus interface {
@@ -67,16 +67,16 @@ type Skus interface {
 }
 
 type Stores interface {
-	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
-	PublicStores(ctx context.Context, storeIDs []int64) ([]seller.Store, error)
-	StoreCurrency(ctx context.Context, storeID int64) (string, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
+	PublicStores(ctx context.Context, storeIDs []uuid.UUID) ([]seller.Store, error)
+	StoreCurrency(ctx context.Context, storeID uuid.UUID) (string, error)
 }
 
 type Orders interface {
-	MerchantSummary(context.Context, int64) ([]MerchantSummary, error)
-	SpendingRecords(context.Context, int64, int64, *SpendingPosition, int) (SpendingPage, error)
+	MerchantSummary(context.Context, uuid.UUID) ([]MerchantSummary, error)
+	SpendingRecords(context.Context, uuid.UUID, uuid.UUID, *SpendingPosition, int) (SpendingPage, error)
 }
 
 type CRM interface {
-	VIPStatuses(context.Context, int64, []int64) (map[int64]bool, error)
+	VIPStatuses(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
 }

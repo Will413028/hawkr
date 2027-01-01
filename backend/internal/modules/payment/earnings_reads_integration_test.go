@@ -19,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *chargeFixture) entryPages(t *testing.T, storeID int64, size int32) []model.EarningsEntry {
+func (f *chargeFixture) entryPages(t *testing.T, storeID uuid.UUID, size int32) []model.EarningsEntry {
 	t.Helper()
 	var out []model.EarningsEntry
 	var after *model.TimeCursor
@@ -34,7 +34,7 @@ func (f *chargeFixture) entryPages(t *testing.T, storeID int64, size int32) []mo
 	}
 }
 
-func (f *chargeFixture) transferPages(t *testing.T, storeID int64, size int32) []model.PayoutTransfer {
+func (f *chargeFixture) transferPages(t *testing.T, storeID uuid.UUID, size int32) []model.PayoutTransfer {
 	t.Helper()
 	var out []model.PayoutTransfer
 	var after *model.TimeCursor
@@ -49,7 +49,7 @@ func (f *chargeFixture) transferPages(t *testing.T, storeID int64, size int32) [
 	}
 }
 
-func (f *chargeFixture) summaryOf(t *testing.T, storeID int64, year int, month time.Month) []model.CurrencySummary {
+func (f *chargeFixture) summaryOf(t *testing.T, storeID uuid.UUID, year int, month time.Month) []model.CurrencySummary {
 	t.Helper()
 	got, err := f.module.EarningsSummary(context.Background(), storeID, model.EarningsMonth{Year: year, Month: month})
 	must(t, err)
@@ -102,7 +102,7 @@ func TestTransferredAmountsFallInTheMonthTheyMovedOrWereRecordedAsPaidOffPlatfor
 	f.settle(t)
 	f.paidPayment(t, "M-4", 50)
 	f.release(t, "M-4")
-	f.exec(t, "UPDATE payment.accounts SET transfers_active = false, status = 'DISABLED' WHERE store_id = 7")
+	f.exec(t, "UPDATE payment.accounts SET transfers_active = false, status = 'DISABLED' WHERE store_id = '00000000-0000-7000-800c-000000000007'")
 	f.settle(t)
 	f.closeStore(t, idfixture.Store(7))
 	november := f.summaryOf(t, idfixture.Store(7), 2026, time.November)
@@ -240,7 +240,7 @@ func TestThePayoutViewSessionWorksForBothCollectionModesAndNeedsACapableClient(t
 	f.fake.WithCapabilities(Capabilities{RequirementCollection: CollectionProvider})
 	providerRow := f.newStore(t)
 	f.ensure(t, providerRow)
-	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'stripe' WHERE store_id = ANY($1)", []int64{platformRow, providerRow})
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'stripe' WHERE store_id = ANY($1)", []uuid.UUID{platformRow, providerRow})
 	must(t, err)
 
 	client, paths := stripeSessionCalls(t)
@@ -249,19 +249,19 @@ func TestThePayoutViewSessionWorksForBothCollectionModesAndNeedsACapableClient(t
 	f.module = NewForTest(Ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Logger: slog.New(slog.DiscardHandler), Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	embedded := []EmbeddedRuntime{RuntimeStripeConnectJS}
 
-	for _, id := range []int64{platformRow, providerRow} {
+	for _, id := range []uuid.UUID{platformRow, providerRow} {
 		if _, err := f.module.CreatePayoutViewSession(ctx, id, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition {
-			t.Errorf("不能內嵌的 client，店家 %d：err=%v", id, err)
+			t.Errorf("不能內嵌的 client，店家 %s：err=%v", id, err)
 		}
 	}
 	if len(paths()) != 0 {
 		t.Fatalf("被拒的請求呼叫了金流商：%v", paths())
 	}
-	for _, id := range []int64{platformRow, providerRow} {
+	for _, id := range []uuid.UUID{platformRow, providerRow} {
 		got, err := f.module.CreatePayoutViewSession(ctx, id, embedded)
 		must(t, err)
 		if got.ClientSecret == "" || got.PublishableKey != "pk_test_x" {
-			t.Fatalf("店家 %d 的 session=%+v", id, got)
+			t.Fatalf("店家 %s 的 session=%+v", id, got)
 		}
 	}
 	if !slices.Equal(paths(), []string{"/v1/account_sessions", "/v1/account_sessions"}) {

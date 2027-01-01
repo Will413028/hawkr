@@ -60,7 +60,7 @@ func newApp(table map[string]declaration, m SellerModule, caller rpc.Caller, run
 }
 
 type scope struct {
-	storeID  int64
+	storeID  uuid.UUID
 	uploader media.Uploader
 	actor    *delegatedactor.Actor
 }
@@ -163,7 +163,7 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	out := &pb.ListMyProductsResponse{}
 	err = h.read(ctx, "", func(ctx context.Context, s scope) error {
-		sc := rpc.FilterScope(catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, rpc.FormatID(s.storeID), string(f.Status), string(f.StockStatus), f.Query)
+		sc := rpc.FilterScope(catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, s.storeID.String(), string(f.Status), string(f.StockStatus), f.Query)
 		after, err := decodeCursor(sc, msg.GetPageToken())
 		if err != nil {
 			return err
@@ -445,7 +445,7 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) stockResult(ctx context.Context, storeID int64, sku uuid.UUID) (*pb.Sku, error) {
+func (h *App) stockResult(ctx context.Context, storeID uuid.UUID, sku uuid.UUID) (*pb.Sku, error) {
 	st, err := h.m.OwnSku(ctx, storeID, sku)
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)

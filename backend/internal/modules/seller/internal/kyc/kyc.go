@@ -48,7 +48,7 @@ type Deps struct {
 
 type Payment interface {
 	Configured() bool
-	RequestAccount(ctx context.Context, storeID int64, ownerAccountID uuid.UUID, now time.Time) error
+	RequestAccount(ctx context.Context, storeID uuid.UUID, ownerAccountID uuid.UUID, now time.Time) error
 }
 
 type Service struct {
@@ -199,7 +199,7 @@ func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.
 	return out, nil
 }
 
-func (s *Service) draftBase(ctx context.Context, q *store.Queries, storeID, expectedVersion int64) (row store.SellerKycApplication, create bool, err error) {
+func (s *Service) draftBase(ctx context.Context, q *store.Queries, storeID uuid.UUID, expectedVersion int64) (row store.SellerKycApplication, create bool, err error) {
 	current, err := q.CurrentKYCApplication(ctx, storeID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -228,7 +228,7 @@ func requireEditable(ctx context.Context, row store.SellerKycApplication) error 
 	return model.ErrKYCNotEditable(status, uitext.LocaleFrom(ctx))
 }
 
-func (s *Service) lockCurrent(ctx context.Context, q *store.Queries, storeID int64) (*store.SellerKycApplication, error) {
+func (s *Service) lockCurrent(ctx context.Context, q *store.Queries, storeID uuid.UUID) (*store.SellerKycApplication, error) {
 	current, err := q.CurrentKYCApplication(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -425,7 +425,7 @@ func (s *Service) Cancel(ctx context.Context, in model.CancelKYCInput) (model.KY
 	return out, err
 }
 
-func (s *Service) lockOwn(ctx context.Context, q *store.Queries, storeID, expectedVersion int64, from ...model.KYCStatus) (store.SellerKycApplication, error) {
+func (s *Service) lockOwn(ctx context.Context, q *store.Queries, storeID uuid.UUID, expectedVersion int64, from ...model.KYCStatus) (store.SellerKycApplication, error) {
 	current, err := s.lockCurrent(ctx, q, storeID)
 	if err != nil {
 		return store.SellerKycApplication{}, err
@@ -518,7 +518,7 @@ func storeIncomplete(l uitext.Locale, missing []string) error {
 	return apperr.ForUser(apperr.KindFailedPrecondition, sellertext.KycStoreIncomplete(l, sellertext.KycStoreIncompleteArgs{Items: items}))
 }
 
-func (s *Service) missingStoreFields(ctx context.Context, q *store.Queries, storeID int64) ([]string, error) {
+func (s *Service) missingStoreFields(ctx context.Context, q *store.Queries, storeID uuid.UUID) ([]string, error) {
 	row, err := q.StoreByID(ctx, storeID)
 	if err != nil {
 		return nil, model.Error(ctx, err)

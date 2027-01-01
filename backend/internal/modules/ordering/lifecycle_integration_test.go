@@ -210,7 +210,7 @@ func (f *lifecycleFixture) newBuyer(t *testing.T, subject string) Owner {
 	return Owner{BuyerID: prof.BuyerID, AccountID: login.AccountID}
 }
 
-func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeName, title string, price int64, stock int32) (int64, uuid.UUID, string) {
+func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeName, title string, price int64, stock int32) (uuid.UUID, uuid.UUID, string) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newBuyer(t, subject)
@@ -250,7 +250,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 	return storeID, p.Skus[0].ID, opts[0].ID.String()
 }
 
-func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID, discount, threshold int64) uuid.UUID {
+func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID uuid.UUID, discount, threshold int64) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	c, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
@@ -281,7 +281,7 @@ func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID, discount,
 	return res.Voucher.ID
 }
 
-func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID, buyerID, discount, threshold int64) uuid.UUID {
+func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID, buyerID uuid.UUID, discount, threshold int64) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	c, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
@@ -349,12 +349,12 @@ func (f *lifecycleFixture) cancellationReason(t *testing.T, orderID uuid.UUID) s
 	return reason
 }
 
-func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID int64, optHandle string) {
+func (f *lifecycleFixture) setZeroShipping(t *testing.T, storeID uuid.UUID, optHandle string) {
 	t.Helper()
 	ctx := context.Background()
 	profs, err := f.shippings.ShippingProfiles(ctx, storeID)
 	if err != nil || len(profs) == 0 {
-		t.Fatalf("ShippingProfiles(%d): profs=%v err=%v", storeID, profs, err)
+		t.Fatalf("ShippingProfiles(%s): profs=%v err=%v", storeID, profs, err)
 	}
 	optID, err := uuid.Parse(optHandle)
 	if err != nil {
@@ -405,14 +405,14 @@ func (f *lifecycleFixture) assertLockOrderClean(t *testing.T) {
 	}
 }
 
-func orderByStore(t *testing.T, orders []CreatedOrder, storeID int64) CreatedOrder {
+func orderByStore(t *testing.T, orders []CreatedOrder, storeID uuid.UUID) CreatedOrder {
 	t.Helper()
 	for _, o := range orders {
 		if o.StoreID == storeID {
 			return o
 		}
 	}
-	t.Fatalf("store %d not found in orders %+v", storeID, orders)
+	t.Fatalf("store %s not found in orders %+v", storeID, orders)
 	return CreatedOrder{}
 }
 
@@ -601,7 +601,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 
 type mismatchedPayment struct {
 	paid, mismatched CreatedOrder
-	buyerID          int64
+	buyerID          uuid.UUID
 	paymentID        uuid.UUID
 }
 
@@ -881,10 +881,10 @@ func publishInTx[E any](ctx context.Context, d *db.DB, bus *events.Bus, e E) err
 
 type recordingWorkspace struct {
 	mu     sync.Mutex
-	stores []int64
+	stores []uuid.UUID
 }
 
-func (w *recordingWorkspace) SellerOrdersChanged(_ context.Context, storeID int64) error {
+func (w *recordingWorkspace) SellerOrdersChanged(_ context.Context, storeID uuid.UUID) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.stores = append(w.stores, storeID)
@@ -897,8 +897,8 @@ func (w *recordingWorkspace) subscribe(bus *events.Bus) {
 	})
 }
 
-func (w *recordingWorkspace) Stores() []int64 {
+func (w *recordingWorkspace) Stores() []uuid.UUID {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return append([]int64(nil), w.stores...)
+	return append([]uuid.UUID(nil), w.stores...)
 }

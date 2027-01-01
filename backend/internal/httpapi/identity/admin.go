@@ -37,13 +37,13 @@ type AdminAccounts interface {
 }
 
 type AccountBuyers interface {
-	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]int64, error)
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
+	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 	AccountRestricted(ctx context.Context, accountID uuid.UUID) (bool, error)
 }
 
 type BuyerMeasureKinds interface {
-	CreatableBuyerMeasureKinds(context.Context, int64) ([]moderation.MeasureKind, error)
+	CreatableBuyerMeasureKinds(context.Context, uuid.UUID) ([]moderation.MeasureKind, error)
 }
 
 type Admin struct {
@@ -158,7 +158,7 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 	return connect.NewResponse(out), nil
 }
 
-func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]*adminpb.Account, map[uuid.UUID]int64, error) {
+func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]*adminpb.Account, map[uuid.UUID]uuid.UUID, error) {
 	ids := make([]uuid.UUID, len(accounts))
 	for i, a := range accounts {
 		ids[i] = a.ID
@@ -171,7 +171,7 @@ func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]
 	for i, a := range accounts {
 		out[i] = AccountPB(a)
 		if buyerID, ok := buyerIDs[a.ID]; ok {
-			out[i].BuyerId = rpc.FormatID(buyerID)
+			out[i].BuyerId = buyerID.String()
 		}
 	}
 	return out, buyerIDs, nil
@@ -189,7 +189,7 @@ func AccountPB(a identity.Account) *adminpb.Account {
 }
 
 func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.GetAccountRequest]) (*connect.Response[adminpb.GetAccountResponse], error) {
-	id, err := rpc.ParseAccountID("account_id", req.Msg.GetAccountId())
+	id, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (h *Admin) RevealAccountEmail(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	accountID, err := rpc.ParseAccountID("account_id", req.Msg.GetAccountId())
+	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ func (h *Admin) DeleteAccount(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	accountID, err := rpc.ParseAccountID("account_id", req.Msg.GetAccountId())
+	accountID, err := rpc.ParseID("account_id", req.Msg.GetAccountId())
 	if err != nil {
 		return nil, err
 	}

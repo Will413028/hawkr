@@ -2,6 +2,7 @@ package intake
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -12,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-func partyOf(kind social.ActorKind, id int64) registry.Party {
+func partyOf(kind social.ActorKind, id uuid.UUID) registry.Party {
 	switch kind {
 	case social.ActorBuyer:
 		return registry.Party{Side: model.AudienceBuyer, ID: id}

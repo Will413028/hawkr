@@ -34,8 +34,8 @@ type delegatedScheduleWorld struct {
 	sellers     *seller.Module
 	closing     *offboarding.Module
 	sellerID    uuid.UUID
-	storeID     int64
-	reportBuyer int64
+	storeID     uuid.UUID
+	reportBuyer uuid.UUID
 	scheduleID  uuid.UUID
 	sessionID   uuid.UUID
 }

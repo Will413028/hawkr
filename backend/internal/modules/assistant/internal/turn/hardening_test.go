@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
 
 	adkmodel "google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/session"
@@ -206,7 +207,7 @@ func TestRetentionSweepAlsoRunsWhenANewTurnIsRegistered(t *testing.T) {
 
 type panicOrders struct{ fakeOrders }
 
-func (*panicOrders) MyOrders(context.Context, int64, buyeragent.OrderQuery) (buyeragent.OrderList, error) {
+func (*panicOrders) MyOrders(context.Context, uuid.UUID, buyeragent.OrderQuery) (buyeragent.OrderList, error) {
 	panic("order client exploded")
 }
 

@@ -24,7 +24,7 @@ CREATE INDEX categories_parent_idx ON catalog.categories (parent_id, position);
 
 CREATE TABLE catalog.products (
     id                 UUID             PRIMARY KEY,
-    store_id           BIGINT           NOT NULL,
+    store_id           UUID           NOT NULL,
     category_id        UUID             NOT NULL REFERENCES catalog.categories (id),
     title              TEXT             NOT NULL,
     description        JSONB            NOT NULL DEFAULT '[]',
@@ -44,7 +44,6 @@ CREATE TABLE catalog.products (
     shipping_profile_id UUID,
     created_at         TIMESTAMPTZ      NOT NULL,
     updated_at         TIMESTAMPTZ      NOT NULL,
-    CONSTRAINT products_store_check CHECK (store_id > 0),
     CONSTRAINT products_version_check CHECK (content_version >= 1),
     CONSTRAINT products_low_stock_check CHECK (low_stock_threshold IS NULL OR (low_stock_threshold >= 0 AND low_stock_threshold <= 9999)),
     CONSTRAINT products_title_check CHECK (char_length(title) >= 1 AND char_length(title) <= 100 AND title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
@@ -118,7 +117,7 @@ CREATE TABLE catalog.stock_operations (
     id                  UUID        PRIMARY KEY,
     idempotency_key     TEXT,
     kind                TEXT        NOT NULL,
-    store_id            BIGINT,
+    store_id            UUID,
     deduct_operation_id UUID        REFERENCES catalog.stock_operations (id),
     created_at          TIMESTAMPTZ NOT NULL,
     CONSTRAINT stock_operations_key_check CHECK ((kind IN ('DEDUCT', 'RESTORE')) = (idempotency_key IS NOT NULL) AND (idempotency_key IS NULL OR (char_length(idempotency_key) >= 1 AND char_length(idempotency_key) <= 200))),
@@ -172,7 +171,7 @@ CREATE TABLE catalog.sales_orders (
 );
 
 CREATE TABLE catalog.restock_subscriptions (
-    buyer_id   BIGINT NOT NULL,
+    buyer_id   UUID NOT NULL,
     sku_id     UUID NOT NULL REFERENCES catalog.product_skus (id),
     product_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
@@ -199,7 +198,7 @@ CREATE TABLE catalog.evidence_snapshots (
     content_kind    TEXT        NOT NULL,
     content_id      UUID        NOT NULL,
     product_id      UUID        NOT NULL REFERENCES catalog.products (id),
-    store_id        BIGINT      NOT NULL,
+    store_id        UUID      NOT NULL,
     captured_at     TIMESTAMPTZ NOT NULL,
     content_version BIGINT      NOT NULL,
     content         JSONB       NOT NULL,
@@ -207,7 +206,6 @@ CREATE TABLE catalog.evidence_snapshots (
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT evidence_snapshots_kind_check CHECK (content_kind = 'PRODUCT'),
     CONSTRAINT evidence_snapshots_content_id_check CHECK (content_id = product_id),
-    CONSTRAINT evidence_snapshots_store_check CHECK (store_id > 0),
     CONSTRAINT evidence_snapshots_content_version_check CHECK (content_version >= 1),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
@@ -224,7 +222,7 @@ CREATE TABLE catalog.product_collections (
     currency     TEXT,
     hashtags     TEXT[]      NOT NULL DEFAULT '{}',
     hashtag_all  BOOLEAN     NOT NULL DEFAULT false,
-    store_ids    BIGINT[]    NOT NULL DEFAULT '{}',
+    store_ids    UUID[]    NOT NULL DEFAULT '{}',
     on_sale      BOOLEAN     NOT NULL DEFAULT false,
     sort         TEXT,
     version      BIGINT      NOT NULL DEFAULT 1,
@@ -254,7 +252,7 @@ CREATE TABLE catalog.product_collection_items (
 CREATE INDEX product_collection_items_product_idx ON catalog.product_collection_items (product_id);
 
 CREATE TABLE catalog.product_views (
-    store_id   BIGINT NOT NULL,
+    store_id   UUID NOT NULL,
     view_day   DATE   NOT NULL,
     product_id UUID   NOT NULL,
     viewer_key BYTEA  NOT NULL,

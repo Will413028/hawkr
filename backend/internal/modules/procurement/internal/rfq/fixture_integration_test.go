@@ -36,7 +36,7 @@ func ptr[T any](v T) *T { return &v }
 type fixture struct {
 	t             *testing.T
 	d             *db.DB
-	buyer         int64
+	buyer         uuid.UUID
 	request       uuid.UUID
 	revision      uuid.UUID
 	revisionNo    int32
@@ -68,13 +68,13 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) sibling(buyerID int64) *fixture {
+func (f *fixture) sibling(buyerID uuid.UUID) *fixture {
 	g := &fixture{t: f.t, d: f.d, bus: f.bus, now: f.now}
 	g.adopt(buyerID)
 	return g
 }
 
-func (f *fixture) adopt(buyerID int64) {
+func (f *fixture) adopt(buyerID uuid.UUID) {
 	ctx := context.Background()
 	f.buyer, f.request, f.revision, f.revisionNo = buyerID, uuid.NewV7(), uuid.NewV7(), 0
 	q := store.New(f.d.Conn(ctx))
@@ -95,15 +95,15 @@ func (f *fixture) service() rfq.Service {
 
 type stores struct {
 	mu      sync.Mutex
-	blocked map[int64]bool
-	closed  map[int64]bool
+	blocked map[uuid.UUID]bool
+	closed  map[uuid.UUID]bool
 	err     error
 }
 
-func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ int64, ids []int64) (map[int64]struct{}, error) {
+func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := map[int64]struct{}{}
+	out := map[uuid.UUID]struct{}{}
 	for _, id := range ids {
 		if s.blocked[id] {
 			out[id] = struct{}{}
@@ -112,10 +112,10 @@ func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ int64, ids []int64) 
 	return out, s.err
 }
 
-func (s *stores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{}, error) {
+func (s *stores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := map[int64]struct{}{}
+	out := map[uuid.UUID]struct{}{}
 	for _, id := range ids {
 		if !s.closed[id] {
 			out[id] = struct{}{}
@@ -124,7 +124,7 @@ func (s *stores) OpenStoreIDs(_ context.Context, ids []int64) (map[int64]struct{
 	return out, s.err
 }
 
-func (s *stores) set(blocked, closed map[int64]bool, err error) {
+func (s *stores) set(blocked, closed map[uuid.UUID]bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.blocked, s.closed, s.err = blocked, closed, err
@@ -155,14 +155,14 @@ func (f *fixture) revise(edit func(*store.InsertRevisionParams)) {
 	f.revision = p.ID
 }
 
-func (f *fixture) searched(stores ...int64) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) searched(stores ...uuid.UUID) (uuid.UUID, []uuid.UUID) {
 	f.t.Helper()
 	set, ids := f.seedSearch(stores...)
 	f.exec(`UPDATE procurement.requests SET status = 'MATCHING' WHERE id = $1`, f.request)
 	return set, ids
 }
 
-func (f *fixture) seedSearch(stores ...int64) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) seedSearch(stores ...uuid.UUID) (uuid.UUID, []uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
@@ -299,4 +299,4 @@ func wantReason(t *testing.T, err error, reason apperr.Reason, present bool) {
 
 type fakeBuyer struct{ restricted error }
 
-func (b fakeBuyer) RequireUnrestricted(context.Context, int64) error { return b.restricted }
+func (b fakeBuyer) RequireUnrestricted(context.Context, uuid.UUID) error { return b.restricted }

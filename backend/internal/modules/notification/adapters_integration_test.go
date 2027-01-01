@@ -4,11 +4,12 @@ package notification
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -38,19 +39,19 @@ func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 	retained := direct.(interface{ Retained() registry.Resolver }).Retained()
 	validity := newValidity(coupons)
 	erasable := erasableBy(f.identity)
-	const missing = int64(987654321)
+	var missing = idfixture.Buyer(987654321)
 	missingAccount := idfixture.Account(987654321)
 	reads := map[string]func(context.Context) (int, error){
 		"店家帳號": func(ctx context.Context) (int, error) {
-			m, err := direct.StoreAccounts(ctx, []int64{missing})
+			m, err := direct.StoreAccounts(ctx, []uuid.UUID{missing})
 			return len(m), err
 		},
 		"停用店家的帳號": func(ctx context.Context) (int, error) {
-			m, err := retained.StoreAccounts(ctx, []int64{missing})
+			m, err := retained.StoreAccounts(ctx, []uuid.UUID{missing})
 			return len(m), err
 		},
 		"停用買家的帳號": func(ctx context.Context) (int, error) {
-			m, err := retained.BuyerAccounts(ctx, []int64{missing})
+			m, err := retained.BuyerAccounts(ctx, []uuid.UUID{missing})
 			return len(m), err
 		},
 		"票券": func(ctx context.Context) (int, error) {

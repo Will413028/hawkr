@@ -29,9 +29,3 @@ func TestVersionEtagSemantics(t *testing.T) {
 		t.Fatalf("field etag=%v", err)
 	}
 }
-
-func TestFormatID(t *testing.T) {
-	if got := FormatID(42); got != "42" {
-		t.Fatalf("FormatID = %q", got)
-	}
-}

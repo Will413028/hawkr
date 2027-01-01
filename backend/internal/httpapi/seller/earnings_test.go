@@ -27,7 +27,7 @@ type closedStores struct {
 	stores []model.Store
 }
 
-func (c closedStores) Store(_ context.Context, storeID int64) (model.Store, error) {
+func (c closedStores) Store(_ context.Context, storeID uuid.UUID) (model.Store, error) {
 	for _, s := range c.stores {
 		if s.StoreID == storeID {
 			return s, nil
@@ -46,32 +46,32 @@ func (c closedStores) AccountStores(_ context.Context, accountID uuid.UUID) ([]m
 	return out, nil
 }
 
-func (m *paymentModule) read(storeID int64) { m.reads = append(m.reads, storeID) }
+func (m *paymentModule) read(storeID uuid.UUID) { m.reads = append(m.reads, storeID) }
 
-func (m *paymentModule) StoreBalances(_ context.Context, storeID int64) (payment.StoreBalances, error) {
+func (m *paymentModule) StoreBalances(_ context.Context, storeID uuid.UUID) (payment.StoreBalances, error) {
 	m.read(storeID)
 	return m.balances, m.err
 }
 
-func (m *paymentModule) EarningsSummary(_ context.Context, storeID int64, month payment.EarningsMonth) ([]payment.CurrencySummary, error) {
+func (m *paymentModule) EarningsSummary(_ context.Context, storeID uuid.UUID, month payment.EarningsMonth) ([]payment.CurrencySummary, error) {
 	m.read(storeID)
 	m.month = month
 	return m.summaries, m.err
 }
 
-func (m *paymentModule) EarningsEntries(_ context.Context, storeID int64, _ int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error) {
+func (m *paymentModule) EarningsEntries(_ context.Context, storeID uuid.UUID, _ int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error) {
 	m.read(storeID)
 	m.after = after
 	return m.entries, m.err
 }
 
-func (m *paymentModule) PayoutTransfers(_ context.Context, storeID int64, _ int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error) {
+func (m *paymentModule) PayoutTransfers(_ context.Context, storeID uuid.UUID, _ int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error) {
 	m.read(storeID)
 	m.after = after
 	return m.transfers, m.err
 }
 
-func (m *paymentModule) CreatePayoutViewSession(_ context.Context, storeID int64, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error) {
+func (m *paymentModule) CreatePayoutViewSession(_ context.Context, storeID uuid.UUID, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error) {
 	m.read(storeID)
 	m.runtimes = runtimes
 	return payment.StripeEmbeddedSession{ClientSecret: "secret", PublishableKey: "pk"}, m.err
@@ -120,10 +120,10 @@ func ownedStoreCalls(app *App, storeID string) map[string]func(context.Context) 
 
 func ownershipFixture(t *testing.T) (*App, *paymentModule) {
 	t.Helper()
-	store := func(id int64, account uuid.UUID, status model.Status) model.Store {
+	store := func(id uuid.UUID, account uuid.UUID, status model.Status) model.Store {
 		s := currentStore()
 		s.StoreID, s.AccountID, s.Status = id, account, status
-		s.StoreCode, s.CreatedAt = id+100, time.Date(2026, 10, int(id), 1, 2, 3, 0, time.UTC)
+		s.StoreCode, s.CreatedAt = idfixture.Number(id)+100, time.Date(2026, 10, int(idfixture.Number(id)), 1, 2, 3, 0, time.UTC)
 		return s
 	}
 	suspended := store(idfixture.Store(14), idfixture.Account(7), model.Active)
@@ -137,7 +137,7 @@ func ownershipFixture(t *testing.T) (*App, *paymentModule) {
 
 func TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound(t *testing.T) {
 	t.Parallel()
-	for name, storeID := range map[string]string{"別人的店": "20", "不存在的店": "99"} {
+	for name, storeID := range map[string]string{"別人的店": idfixture.Store(20).String(), "不存在的店": idfixture.Store(99).String()} {
 		app, payments := ownershipFixture(t)
 		for method, call := range ownedStoreCalls(app, storeID) {
 			err := call(accountContext(idfixture.Account(7)))
@@ -145,7 +145,7 @@ func TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound(t *testing.T)
 				t.Errorf("%s %s：err=%v", name, method, err)
 			}
 		}
-		if len(payments.reads)+len(payments.syncedFor)+payments.calls != 0 || payments.earningsStore != idfixture.Store(0) {
+		if len(payments.reads)+len(payments.syncedFor)+payments.calls != 0 || payments.earningsStore != uuid.Nil() {
 			t.Errorf("%s：被拒的請求讀了 payment：%v", name, payments.reads)
 		}
 	}
@@ -153,7 +153,7 @@ func TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound(t *testing.T)
 
 func TestTheOwnerReadsEveryStoreWhateverItsStatus(t *testing.T) {
 	t.Parallel()
-	for name, storeID := range map[string]string{"營業中": "11", "關閉中": "12", "已關閉": "13", "停權": "14"} {
+	for name, storeID := range map[string]string{"營業中": idfixture.Store(11).String(), "關閉中": idfixture.Store(12).String(), "已關閉": idfixture.Store(13).String(), "停權": idfixture.Store(14).String()} {
 		app, _ := ownershipFixture(t)
 		for method, call := range ownedStoreCalls(app, storeID) {
 			if err := call(accountContext(idfixture.Account(7))); err != nil {
@@ -182,7 +182,7 @@ func TestPayoutStoresListEveryStoreOfTheAccount(t *testing.T) {
 		}
 	}
 	want := []pb.StoreStatus{pb.StoreStatus_STORE_STATUS_ACTIVE, pb.StoreStatus_STORE_STATUS_CLOSING, pb.StoreStatus_STORE_STATUS_CLOSED, pb.StoreStatus_STORE_STATUS_ACTIVE}
-	if !slices.Equal(ids, []string{"11", "12", "13", "14"}) || !slices.Equal(statuses, want) {
+	if !slices.Equal(ids, []string{idfixture.Store(11).String(), idfixture.Store(12).String(), idfixture.Store(13).String(), idfixture.Store(14).String()}) || !slices.Equal(statuses, want) {
 		t.Fatalf("ids=%v statuses=%v", ids, statuses)
 	}
 	if !slices.Equal(codes, []string{"111", "112", "113", "114"}) || !slices.Equal(created, []int{11, 12, 13, 14}) {
@@ -199,7 +199,7 @@ func TestOnlyAnOffPlatformTransferCarriesTheDateItWasSent(t *testing.T) {
 		{ID: uuid.NewV7(), Kind: "EXTERNAL", OrderNo: "A1", Amount: 50, Currency: "TWD", At: at, SentOn: &sent},
 		{ID: uuid.NewV7(), Kind: "TRANSFER", OrderNo: "A2", Amount: 50, Currency: "TWD", At: at},
 	}}
-	got, err := app.ListMyPayoutTransfers(declared(accountContext(idfixture.Account(7)), "ListMyPayoutTransfers"), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: "11"}))
+	got, err := app.ListMyPayoutTransfers(declared(accountContext(idfixture.Account(7)), "ListMyPayoutTransfers"), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestEarningsBalancesKeepEachCurrencyApart(t *testing.T) {
 		{Currency: "TWD", Processing: 1, Pending: 7, Held: 3, OwedBack: 4, PendingBy: []payment.HoldAmount{{Reason: "PAYOUT_ACCOUNT_INACTIVE", Amount: 5}, {Reason: "PROCESSING", Amount: 2}}},
 		{Currency: "USD", Processing: 636},
 	}}
-	got, err := app.GetMyEarningsBalances(declared(accountContext(idfixture.Account(7)), "GetMyEarningsBalances"), connect.NewRequest(&pb.GetMyEarningsBalancesRequest{StoreId: "11"}))
+	got, err := app.GetMyEarningsBalances(declared(accountContext(idfixture.Account(7)), "GetMyEarningsBalances"), connect.NewRequest(&pb.GetMyEarningsBalancesRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestEarningsEntriesPageTokensBelongToTheirStoreAndList(t *testing.T) {
 		}
 		return got.Msg, nil
 	}
-	first, err := list("11", "")
+	first, err := list(idfixture.Store(11).String(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,13 +261,13 @@ func TestEarningsEntriesPageTokensBelongToTheirStoreAndList(t *testing.T) {
 		capture.GetSource() != paymentpb.EarningsEntrySource_EARNINGS_ENTRY_SOURCE_CAPTURE || refund.GetKind() != paymentpb.EarningsEntryKind_EARNINGS_ENTRY_KIND_ADJUSTMENT {
 		t.Fatalf("entries=%v", first.GetEntries())
 	}
-	if _, err := list("11", first.GetNextPageToken()); err != nil || payments.after == nil || !payments.after.At.Equal(at) || payments.after.ID != id {
+	if _, err := list(idfixture.Store(11).String(), first.GetNextPageToken()); err != nil || payments.after == nil || !payments.after.At.Equal(at) || payments.after.ID != id {
 		t.Fatalf("after=%v err=%v", payments.after, err)
 	}
-	if _, err := list("12", first.GetNextPageToken()); err == nil {
+	if _, err := list(idfixture.Store(12).String(), first.GetNextPageToken()); err == nil {
 		t.Error("別間店的 page_token 被接受")
 	}
-	if _, err := app.ListMyPayoutTransfers(declared(accountContext(idfixture.Account(7)), "ListMyPayoutTransfers"), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: "11", PageToken: first.GetNextPageToken()})); err == nil {
+	if _, err := app.ListMyPayoutTransfers(declared(accountContext(idfixture.Account(7)), "ListMyPayoutTransfers"), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: idfixture.Store(11).String(), PageToken: first.GetNextPageToken()})); err == nil {
 		t.Error("別的清單的 page_token 被接受")
 	}
 }

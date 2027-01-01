@@ -18,7 +18,7 @@ type repostWorld struct {
 	*fixture
 	td      takedowns
 	tt      *testing.T
-	storeID int64
+	storeID uuid.UUID
 	source  social.Post
 	hash    pdq.Hash
 }

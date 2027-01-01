@@ -457,9 +457,9 @@ func TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund(t *testing.T)
 	}
 }
 
-func (f *lifecycleFixture) orderOwner(t *testing.T, orderNo string) int64 {
+func (f *lifecycleFixture) orderOwner(t *testing.T, orderNo string) uuid.UUID {
 	t.Helper()
-	var buyerID int64
+	var buyerID uuid.UUID
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT buyer_id FROM ordering.orders WHERE order_no = $1`, orderNo).Scan(&buyerID); err != nil {
 		t.Fatal(err)
 	}

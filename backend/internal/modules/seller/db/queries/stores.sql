@@ -11,7 +11,7 @@ WHERE store_id = $1;
 -- name: StoresByIDs :many
 SELECT *
 FROM seller.stores
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]);
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[]);
 
 -- name: StoreIDsByAccount :many
 SELECT store_id
@@ -28,7 +28,7 @@ WHERE store_code = $1;
 SELECT *
 FROM seller.stores s
 WHERE (sqlc.narg(after_created_at)::timestamptz IS NULL
-       OR (s.created_at, s.store_id) > (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_store_id)::bigint))
+       OR (s.created_at, s.store_id) > (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_store_id)::uuid))
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(at)::timestamptz) e)
 ORDER BY s.created_at, s.store_id
 LIMIT sqlc.arg(batch_size)::int;
@@ -53,12 +53,12 @@ FOR KEY SHARE;
 
 -- name: CreateStore :one
 INSERT INTO seller.stores (
-    store_code, account_id, store_name, currency, description, contact_phone, region_code, postal_code, administrative_area, locality,
+    store_id, store_code, account_id, store_name, currency, description, contact_phone, region_code, postal_code, administrative_area, locality,
     address_line1, address_line2, prize,
     created_at, updated_at
 )
 VALUES (
-    sqlc.arg(store_code), sqlc.arg(account_id), sqlc.arg(store_name)::text, sqlc.arg(currency)::text, sqlc.narg(description), sqlc.narg(contact_phone),
+    sqlc.arg(store_id), sqlc.arg(store_code), sqlc.arg(account_id), sqlc.arg(store_name)::text, sqlc.arg(currency)::text, sqlc.narg(description), sqlc.narg(contact_phone),
     sqlc.narg(region_code), sqlc.narg(postal_code), sqlc.narg(administrative_area), sqlc.narg(locality),
     sqlc.narg(address_line1), sqlc.narg(address_line2), sqlc.narg(prize), sqlc.arg(now), sqlc.arg(now)
 )
@@ -125,20 +125,20 @@ ON CONFLICT (store_id, kind, source_id) DO NOTHING;
 -- name: ListClosingStoreAccounts :many
 SELECT store_id, account_id
 FROM seller.stores
-WHERE status = 'CLOSING' AND store_id > sqlc.arg(after_store_id)::bigint
+WHERE status = 'CLOSING' AND store_id > sqlc.arg(after_store_id)::uuid
 ORDER BY store_id
 LIMIT sqlc.arg(page_size)::int;
 
 -- name: ClosingCancelsUnshippedOrders :one
 SELECT EXISTS (
     SELECT 1 FROM seller.store_closing_reasons
-    WHERE store_id = sqlc.arg(store_id)::bigint AND cancel_unshipped_orders
+    WHERE store_id = sqlc.arg(store_id)::uuid AND cancel_unshipped_orders
 ) AS found;
 
 -- name: StoreIsClosing :one
 SELECT EXISTS (
     SELECT 1 FROM seller.stores
-    WHERE store_id = sqlc.arg(store_id)::bigint AND status = 'CLOSING'
+    WHERE store_id = sqlc.arg(store_id)::uuid AND status = 'CLOSING'
 ) AS found;
 
 -- name: DeleteClosingReason :exec
@@ -156,7 +156,7 @@ RETURNING *;
 -- name: ArchiveClosingReasons :execrows
 WITH taken AS (
     DELETE FROM seller.store_closing_reasons r
-    WHERE r.store_id = sqlc.arg(store_id)::bigint
+    WHERE r.store_id = sqlc.arg(store_id)::uuid
     RETURNING r.*
 )
 INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
@@ -173,7 +173,7 @@ WHERE s.store_id = r.store_id AND s.account_id = sqlc.arg(account_id)::uuid
 -- name: ClosingReasons :many
 SELECT *
 FROM seller.store_closing_reasons
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[])
 ORDER BY store_id, kind, source_id;
 
 -- name: CloseStore :exec
@@ -205,7 +205,7 @@ WHERE store_id = sqlc.arg(store_id) AND reopened_at IS NULL;
 -- name: CurrentStoreClosures :many
 SELECT *
 FROM seller.store_closures
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND reopened_at IS NULL;
+WHERE store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND reopened_at IS NULL;
 
 -- name: StoreClosures :many
 SELECT *
@@ -217,7 +217,7 @@ ORDER BY closed_at;
 SELECT r.*
 FROM seller.store_closure_reasons r
 JOIN seller.store_closures c ON c.store_id = r.store_id AND c.closed_at = r.closed_at
-WHERE r.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND c.reopened_at IS NULL
+WHERE r.store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND c.reopened_at IS NULL
 ORDER BY r.store_id, r.kind, r.source_id;
 
 -- name: StoresOfAccount :many
@@ -267,7 +267,7 @@ WHERE st.status = ANY(sqlc.arg(statuses)::text[])
   )
   AND (
     sqlc.narg(after_created_at)::timestamptz IS NULL OR
-    (st.created_at, st.store_id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::bigint)
+    (st.created_at, st.store_id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid)
   )
 ORDER BY st.created_at DESC, st.store_id DESC
 LIMIT sqlc.arg(page_size);
@@ -291,7 +291,7 @@ ORDER BY store_id
 LIMIT sqlc.arg(page_size);
 
 -- name: AccountIDsByStoreIDs :many
-SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY (@store_ids::bigint[]);
+SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY (@store_ids::uuid[]);
 
 -- name: CurrentStoreExists :one
 SELECT EXISTS (SELECT 1 FROM seller.stores WHERE store_id = $1 AND status <> 'CLOSED');

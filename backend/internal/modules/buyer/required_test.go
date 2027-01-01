@@ -58,12 +58,14 @@ func TestNewEnrollmentNamesEveryMissingDependency(t *testing.T) {
 			Logger: slog.New(slog.DiscardHandler),
 			DB:     &db.DB{},
 			Now:    time.Now,
+			NewID:  uuid.NewV7,
 		}
 	}
 	NewEnrollment(complete())
 	for name, drop := range map[string]func(*EnrollmentDeps){
-		"DB":  func(d *EnrollmentDeps) { d.DB = nil },
-		"Now": func(d *EnrollmentDeps) { d.Now = nil },
+		"DB":    func(d *EnrollmentDeps) { d.DB = nil },
+		"Now":   func(d *EnrollmentDeps) { d.Now = nil },
+		"NewID": func(d *EnrollmentDeps) { d.NewID = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := complete()

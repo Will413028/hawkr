@@ -32,7 +32,7 @@ make -s dev-token args='-account 019a0000-0000-7000-8000-000000000009'          
 make -s dev-token args='-admin -user dev_ops'              # 後台
 ```
 
-- seed 帳號在 `infra/seed-data/01-account.sql`，帳號 ID 是固定的 uuid，`buyer_id` 與 `store_id` 是另外編的數字；買家對到哪個帳號看檔內的 `seed_buyers`。
+- seed 帳號在 `infra/seed-data/01-account.sql`，帳號 ID、`buyer_id`、`store_id` 都是固定的 uuid；買家對到哪個帳號看檔內的 `seed_buyers`。
 - 需要全新帳號時不帶 `-account`（`make -s dev-token`）：建立一個沒有登入身分的新帳號，ID 印到 stderr，不會動到其他測試資料。帳號 ID 不存在是錯誤，不會默默建立。
 - 驗證產生的資料用可辨識的前綴（店名、備註），驗完清掉；不要沿用前一輪留下的帳號或資料 ID。
 - token 是本機金鑰簽的，不要貼進 commit、issue 或 log。

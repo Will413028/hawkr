@@ -25,13 +25,13 @@ import (
 )
 
 type Reads interface {
-	ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
-	ListStoreReviews(ctx context.Context, storeID, viewerBuyerID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
-	ListOwnStoreReviews(ctx context.Context, storeID int64, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
-	ListMyReviews(ctx context.Context, buyerID int64, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error)
-	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.Review, error)
+	ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID uuid.UUID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
+	ListStoreReviews(ctx context.Context, storeID, viewerBuyerID uuid.UUID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
+	ListOwnStoreReviews(ctx context.Context, storeID uuid.UUID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
+	ListMyReviews(ctx context.Context, buyerID uuid.UUID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error)
+	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (review.Review, error)
 	ReviewStore(ctx context.Context, id uuid.UUID) (review.ReviewStore, error)
-	StoreStats(ctx context.Context, storeID int64) (review.StoreStats, error)
+	StoreStats(ctx context.Context, storeID uuid.UUID) (review.StoreStats, error)
 	ProductStats(ctx context.Context, productID uuid.UUID) (review.ProductStats, error)
 }
 
@@ -41,11 +41,11 @@ type Writes interface {
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
 }
 
 type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
+	Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error)
 }
 
 type Products interface {
@@ -74,10 +74,10 @@ func newPresenter(caller rpc.Caller, buyers Buyers, products Products, images rp
 	return &presenter{caller: caller, buyers: buyers, products: products, images: images, log: log, reasonOf: review.ReasonOf}, nil
 }
 
-func (p *presenter) viewer(ctx context.Context) (int64, error) {
+func (p *presenter) viewer(ctx context.Context) (uuid.UUID, error) {
 	pr, ok, err := p.caller.Viewer(ctx)
 	if err != nil || !ok {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	return p.caller.BuyerOf(ctx, pr.AccountID)
 }
@@ -125,7 +125,7 @@ func ratingOf(r *int32) int {
 	return int(*r)
 }
 
-func respond[T any](ctx context.Context, p *presenter, page review.Page, scope string, withOrder bool, viewer int64, build func([]*pb.Review, string) *T) (*connect.Response[T], error) {
+func respond[T any](ctx context.Context, p *presenter, page review.Page, scope string, withOrder bool, viewer uuid.UUID, build func([]*pb.Review, string) *T) (*connect.Response[T], error) {
 	reviews, err := p.toReviews(ctx, page.Reviews, withOrder, viewer)
 	if err != nil {
 		return nil, err
@@ -162,7 +162,7 @@ func (p *presenter) failure(err error) error {
 	return rpc.WithFieldPaths(err, reviewPaths)
 }
 
-func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder bool, viewer int64) ([]*pb.Review, error) {
+func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder bool, viewer uuid.UUID) ([]*pb.Review, error) {
 	covers, err := p.covers(ctx, in)
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder
 	return p.present(ctx, in, covers, withOrder, viewer)
 }
 
-func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer int64) (*pb.Review, error) {
+func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer uuid.UUID) (*pb.Review, error) {
 	in := []review.Review{r}
 	covers, err := p.covers(ctx, in)
 	if err != nil {
@@ -183,16 +183,16 @@ func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer
 	return out[0], nil
 }
 
-func (p *presenter) present(ctx context.Context, in []review.Review, covers map[uuid.UUID]string, withOrder bool, viewer int64) ([]*pb.Review, error) {
-	ids := make([]int64, 0, len(in))
-	seen := make(map[int64]bool, len(in))
+func (p *presenter) present(ctx context.Context, in []review.Review, covers map[uuid.UUID]string, withOrder bool, viewer uuid.UUID) ([]*pb.Review, error) {
+	ids := make([]uuid.UUID, 0, len(in))
+	seen := make(map[uuid.UUID]bool, len(in))
 	for _, r := range in {
 		if !seen[r.BuyerID] {
 			seen[r.BuyerID] = true
 			ids = append(ids, r.BuyerID)
 		}
 	}
-	displays := make(map[int64]buyer.Display, len(ids))
+	displays := make(map[uuid.UUID]buyer.Display, len(ids))
 	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
 		rows, err := p.buyers.BatchDisplay(ctx, ids[start:min(start+buyer.MaxBatchSize, len(ids))])
 		if err != nil {
@@ -238,19 +238,19 @@ func (p *presenter) covers(ctx context.Context, in []review.Review) (map[uuid.UU
 	return out, nil
 }
 
-func (p *presenter) toReview(r review.Review, d buyer.Display, cover string, withOrder bool, viewer int64) (*pb.Review, error) {
+func (p *presenter) toReview(r review.Review, d buyer.Display, cover string, withOrder bool, viewer uuid.UUID) (*pb.Review, error) {
 	amounts := rpc.NewAmounts(r.Currency)
 	out := &pb.Review{
 		Id:         r.ID.String(),
 		ProductId:  r.ProductID.String(),
-		StoreId:    rpc.FormatID(r.StoreID),
+		StoreId:    r.StoreID.String(),
 		Rating:     int32(r.Rating), //nolint:gosec // 評價分數由 reviews_rating_check 保證 1 到 5
 		Content:    r.Content,
 		SkuName:    r.SkuName,
 		Price:      amounts.Of(r.Price),
 		CreateTime: timestamppb.New(r.CreatedAt),
 		Author:     &pb.ReviewAuthor{},
-		IsMine:     viewer > 0 && r.BuyerID == viewer,
+		IsMine:     viewer != uuid.Nil() && r.BuyerID == viewer,
 	}
 	if err := amounts.Err(); err != nil {
 		return nil, err

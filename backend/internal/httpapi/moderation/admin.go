@@ -44,7 +44,7 @@ type Cases interface {
 	DecideCase(ctx context.Context, in moderation.DecideInput) (moderation.CaseDetail, error)
 	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
 	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
-	LiveBuyerAccountID(ctx context.Context, buyerID int64) (uuid.UUID, error)
+	LiveBuyerAccountID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 	ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*uuid.UUID, error)
 }
 
@@ -255,7 +255,7 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 	for _, k := range kinds {
 		creatable = append(creatable, rpc.EnumToProto[adminpb.MeasureKind](k))
 	}
-	if d.Case.SubjectBuyerID > 0 {
+	if d.Case.SubjectBuyerID != uuid.Nil() {
 		accountID, err := h.cases.LiveBuyerAccountID(ctx, d.Case.SubjectBuyerID)
 		if err != nil {
 			return nil, err
@@ -397,12 +397,12 @@ func casePB(c moderation.Case) *adminpb.Case {
 		Etag:        rpc.Etag(c.Version),
 		ReportCount: c.ReportCount,
 	}
-	if c.SubjectStoreID > 0 {
-		id := rpc.FormatID(c.SubjectStoreID)
+	if c.SubjectStoreID != uuid.Nil() {
+		id := c.SubjectStoreID.String()
 		out.StoreId = &id
 	}
-	if c.SubjectBuyerID > 0 {
-		id := rpc.FormatID(c.SubjectBuyerID)
+	if c.SubjectBuyerID != uuid.Nil() {
+		id := c.SubjectBuyerID.String()
 		out.BuyerId = &id
 	}
 	out.Severity = rpc.EnumToProto[modsharedpb.ViolationSeverity](c.Severity)
@@ -465,10 +465,10 @@ func caseMeasuresPB(measures []moderation.CaseMeasure) []*adminpb.CaseMeasure {
 		if m.EndsAt != nil {
 			out[i].EndTime = timestamppb.New(*m.EndsAt)
 		}
-		if m.StoreID > 0 {
-			out[i].Subject = &adminpb.CaseMeasure_StoreId{StoreId: rpc.FormatID(m.StoreID)}
+		if m.StoreID != uuid.Nil() {
+			out[i].Subject = &adminpb.CaseMeasure_StoreId{StoreId: m.StoreID.String()}
 		} else {
-			out[i].Subject = &adminpb.CaseMeasure_BuyerId{BuyerId: rpc.FormatID(m.BuyerID)}
+			out[i].Subject = &adminpb.CaseMeasure_BuyerId{BuyerId: m.BuyerID.String()}
 		}
 	}
 	return out
@@ -492,10 +492,10 @@ func reportsPB(c moderation.Case, reports []moderation.Report) []*adminpb.CaseRe
 		if r.MarkedAt != nil {
 			out[i].MarkTime = timestamppb.New(*r.MarkedAt)
 		}
-		if r.ReporterStoreID > 0 {
-			out[i].Reporter = &adminpb.CaseReport_ReporterStoreId{ReporterStoreId: rpc.FormatID(r.ReporterStoreID)}
+		if r.ReporterStoreID != uuid.Nil() {
+			out[i].Reporter = &adminpb.CaseReport_ReporterStoreId{ReporterStoreId: r.ReporterStoreID.String()}
 		} else {
-			out[i].Reporter = &adminpb.CaseReport_ReporterBuyerId{ReporterBuyerId: rpc.FormatID(r.ReporterBuyerID)}
+			out[i].Reporter = &adminpb.CaseReport_ReporterBuyerId{ReporterBuyerId: r.ReporterBuyerID.String()}
 		}
 	}
 	return out
@@ -546,10 +546,10 @@ func (h *Admin) snapshots(ctx context.Context, refs []moderation.CaseSnapshot) (
 		}
 		snapshot.Id = r.SnapshotID.String()
 		latest := &adminpb.SnapshotSubmission{Ref: &adminpb.CaseSubmissionRef{ReportId: r.ReportID.String(), Seq: r.Seq}, CreateTime: timestamppb.New(r.CreatedAt)}
-		if r.ReporterStoreID > 0 {
-			latest.Reporter = &adminpb.SnapshotSubmission_ReporterStoreId{ReporterStoreId: rpc.FormatID(r.ReporterStoreID)}
+		if r.ReporterStoreID != uuid.Nil() {
+			latest.Reporter = &adminpb.SnapshotSubmission_ReporterStoreId{ReporterStoreId: r.ReporterStoreID.String()}
 		} else {
-			latest.Reporter = &adminpb.SnapshotSubmission_ReporterBuyerId{ReporterBuyerId: rpc.FormatID(r.ReporterBuyerID)}
+			latest.Reporter = &adminpb.SnapshotSubmission_ReporterBuyerId{ReporterBuyerId: r.ReporterBuyerID.String()}
 		}
 		snapshot.LatestSubmission = latest
 		out = append(out, snapshot)
@@ -570,7 +570,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", image.RepostDetectable())
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Social{Social: &adminpb.SocialSnapshot{
-				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
+				AuthorKind: x.AuthorKind, AuthorId: x.AuthorID.String(), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
 			}}}
 		}
 	case "BUYER":
@@ -593,7 +593,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 		for _, x := range rows {
 			if string(x.Kind) == "REVIEW_REPLY" {
 				out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_ReviewReply{ReviewReply: &adminpb.ReviewReplySnapshot{
-					StoreId: rpc.FormatID(x.StoreID), ReviewId: x.ContentID.String(), ReviewerId: rpc.FormatID(x.Content.ReviewerID), Body: x.Content.Body, AuthoredTime: optionalTime(x.Content.AuthoredAt),
+					StoreId: x.StoreID.String(), ReviewId: x.ContentID.String(), ReviewerId: x.Content.ReviewerID.String(), Body: x.Content.Body, AuthoredTime: optionalTime(x.Content.AuthoredAt),
 				}}}
 				continue
 			}
@@ -606,7 +606,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				return fmt.Errorf("moderation: invalid review evidence rating %d", x.Content.Rating)
 			}
 			out[x.ID] = &adminpb.ReportedContentSnapshot{Content: &adminpb.ReportedContentSnapshot_Review{Review: &adminpb.ReviewSnapshot{
-				AuthorId: rpc.FormatID(x.AuthorID), StoreId: rpc.FormatID(x.StoreID), ProductId: x.Content.ProductID.String(), Rating: ratings[x.Content.Rating], Body: x.Content.Body,
+				AuthorId: x.AuthorID.String(), StoreId: x.StoreID.String(), ProductId: x.Content.ProductID.String(), Rating: ratings[x.Content.Rating], Body: x.Content.Body,
 				Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt), ReplyBody: x.Content.ReplyBody,
 			}}}
 		}
@@ -621,7 +621,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 				images[i] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 			}
 			chat := &adminpb.ChatSnapshot{
-				AuthorKind: x.AuthorKind, AuthorId: rpc.FormatID(x.AuthorID), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
+				AuthorKind: x.AuthorKind, AuthorId: x.AuthorID.String(), Body: x.Content.Body, Images: images, AuthoredTime: optionalTime(x.Content.AuthoredAt),
 				ConversationId: x.Content.ConversationID.String(), Seq: x.Content.Seq, Context: make([]*adminpb.ChatContextMessage, len(x.Content.Context)),
 			}
 			for i, m := range x.Content.Context {
@@ -630,7 +630,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 					contextImages[j] = evidencepb.Image(x.ID, image.OriginalAssetID, image.SecureAssetID, "", false)
 				}
 				chat.Context[i] = &adminpb.ChatContextMessage{
-					Seq: m.Seq, SenderKind: m.SenderKind, SenderId: rpc.FormatID(m.SenderID), Type: m.Type, Body: m.Body, Images: contextImages,
+					Seq: m.Seq, SenderKind: m.SenderKind, SenderId: m.SenderID.String(), Type: m.Type, Body: m.Body, Images: contextImages,
 					SendTime: timestamppb.New(m.SentAt), Hidden: m.Hidden, Erased: m.Erased,
 				}
 			}
@@ -667,7 +667,7 @@ func (h *Admin) ownerSnapshots(ctx context.Context, owner string, ids []uuid.UUI
 		}
 		for _, x := range rows {
 			store := &adminpb.StoreSnapshot{
-				StoreId: rpc.FormatID(x.StoreID), CaptureTime: timestamppb.New(x.CapturedAt), StoreName: x.Content.StoreName, Description: x.Content.Description,
+				StoreId: x.StoreID.String(), CaptureTime: timestamppb.New(x.CapturedAt), StoreName: x.Content.StoreName, Description: x.Content.Description,
 				Prize: x.Content.Prize, WebsiteUrl: x.Content.WebsiteURL, RegionCode: x.Content.RegionCode, AdministrativeArea: x.Content.AdministrativeArea, Locality: x.Content.Locality,
 			}
 			if x.Content.Logo != nil {

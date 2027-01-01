@@ -52,7 +52,7 @@ func (s *Service) Restrict(ctx context.Context, in model.RestrictInput) error {
 	})
 }
 
-func (s *Service) Reschedule(ctx context.Context, buyerID int64, measureID uuid.UUID, endsAt *time.Time) error {
+func (s *Service) Reschedule(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, endsAt *time.Time) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -66,13 +66,13 @@ func (s *Service) Reschedule(ctx context.Context, buyerID int64, measureID uuid.
 			return fmt.Errorf("buyer：改限制期限：%w", err)
 		}
 		if n != 1 {
-			return fmt.Errorf("buyer：買家 %d 沒有措施 %s 的未解除限制", buyerID, measureID)
+			return fmt.Errorf("buyer：買家 %s 沒有措施 %s 的未解除限制", buyerID, measureID)
 		}
 		return nil
 	})
 }
 
-func (s *Service) Lift(ctx context.Context, buyerID int64, measureID uuid.UUID, at time.Time) error {
+func (s *Service) Lift(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, at time.Time) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -88,10 +88,10 @@ func (s *Service) Lift(ctx context.Context, buyerID int64, measureID uuid.UUID, 
 	})
 }
 
-func (s *Service) Require(ctx context.Context, buyerID int64) error {
+func (s *Service) Require(ctx context.Context, buyerID uuid.UUID) error {
 	restricted, err := s.q(ctx).IsRestricted(ctx, store.IsRestrictedParams{BuyerID: buyerID, Now: s.deps.Now()})
 	if err != nil {
-		return fmt.Errorf("buyer：讀取買家 %d 是否受限：%w", buyerID, err)
+		return fmt.Errorf("buyer：讀取買家 %s 是否受限：%w", buyerID, err)
 	}
 	if restricted {
 		return model.RestrictedError()
@@ -129,7 +129,7 @@ func (s *Service) Current(ctx context.Context, accountID uuid.UUID) (model.Curre
 	return model.CurrentRestriction{MeasureID: row.MeasureID, RestrictedAt: row.RestrictedAt}, true, nil
 }
 
-func lockOpenBuyer(ctx context.Context, q *store.Queries, buyerID int64) error {
+func lockOpenBuyer(ctx context.Context, q *store.Queries, buyerID uuid.UUID) error {
 	buyerRow, err := q.LockBuyerForTransition(ctx, buyerID)
 	if err != nil {
 		return model.Error(ctx, err)

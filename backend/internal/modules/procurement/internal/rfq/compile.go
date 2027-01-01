@@ -17,10 +17,10 @@ type compiled struct {
 	payload      model.SellerFacing
 	sellerHash   string
 	audienceHash string
-	storeIDs     []int64
+	storeIDs     []uuid.UUID
 }
 
-func compile(ctx context.Context, q *store.Queries, buyerID int64, a store.ProcurementRfqPublicationApproval) (compiled, error) {
+func compile(ctx context.Context, q *store.Queries, buyerID uuid.UUID, a store.ProcurementRfqPublicationApproval) (compiled, error) {
 	owner := buyerID
 	rev, err := q.GetRevision(ctx, store.GetRevisionParams{ID: a.RequestRevisionID, RequestID: a.RequestID, BuyerID: &owner})
 	if err != nil {
@@ -33,7 +33,7 @@ func compile(ctx context.Context, q *store.Queries, buyerID int64, a store.Procu
 	if err != nil {
 		return compiled{}, fmt.Errorf("rfq：讀取核准 %s 的受眾：%w", a.ID, err)
 	}
-	c := compiled{storeIDs: make([]int64, 0, len(recipients))}
+	c := compiled{storeIDs: make([]uuid.UUID, 0, len(recipients))}
 	for _, r := range recipients {
 		c.storeIDs = append(c.storeIDs, r.StoreID)
 	}
@@ -77,7 +77,7 @@ func RequestChanged(a store.ProcurementRfqPublicationApproval, published store.P
 	return before != after, nil
 }
 
-func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID int64, requestID, approvalID uuid.UUID) (string, error) {
+func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID, approvalID uuid.UUID) (string, error) {
 	owner := buyerID
 	a, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &owner})
 	if err != nil {
@@ -87,7 +87,7 @@ func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID int64, requ
 	return c.sellerHash, err
 }
 
-func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []int64) rfqhash.AudienceInput {
+func audienceInput(a store.ProcurementRfqPublicationApproval, storeIDs []uuid.UUID) rfqhash.AudienceInput {
 	return rfqhash.AudienceInput{SchemaVersion: a.SchemaVersion, StoreIDs: storeIDs}
 }
 

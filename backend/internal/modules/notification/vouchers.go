@@ -15,7 +15,7 @@ func newValidity(c *coupon.Module) registry.Validity {
 	return validity{coupons: c}
 }
 
-func (v validity) VoucherAvailable(ctx context.Context, buyerID int64, voucherID uuid.UUID) (bool, error) {
+func (v validity) VoucherAvailable(ctx context.Context, buyerID uuid.UUID, voucherID uuid.UUID) (bool, error) {
 	view, err := v.coupons.GetVoucher(ctx, buyerID, voucherID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return false, nil

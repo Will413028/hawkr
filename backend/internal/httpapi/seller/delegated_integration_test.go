@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strconv"
 	"testing"
 	"uuid"
 
@@ -23,7 +22,7 @@ import (
 
 type delegatedStorefront struct {
 	f       *fixture
-	storeID int64
+	storeID uuid.UUID
 	adminID uuid.UUID
 	session uuid.UUID
 	client  sellerv1alpha1connect.SellerAppServiceClient
@@ -32,10 +31,7 @@ type delegatedStorefront struct {
 func (f *fixture) delegateStorefront(t *testing.T, store *pb.Store, caps ...delegation.Capability) delegatedStorefront {
 	t.Helper()
 	ctx := t.Context()
-	storeID, err := strconv.ParseInt(store.GetId(), 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeID := uuid.MustParse(store.GetId())
 	characterize.GrantAdminOwner(t, f.id, f.adminTok)
 	a, err := f.id.Authenticate(ctx, f.adminTok)
 	if err != nil {

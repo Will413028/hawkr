@@ -4,7 +4,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA seller;
 
 CREATE TABLE seller.stores (
-    store_id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    store_id             UUID PRIMARY KEY,
     store_code           BIGINT NOT NULL,
     account_id           UUID NOT NULL,
     status               TEXT NOT NULL DEFAULT 'ACTIVE',
@@ -91,7 +91,7 @@ CREATE INDEX stores_retire_pending ON seller.stores (store_id) WHERE status = 'C
 CREATE INDEX stores_purge_pending ON seller.stores (store_id) WHERE retired_at IS NOT NULL AND pii_purged_at IS NULL;
 
 CREATE TABLE seller.store_closures (
-    store_id             BIGINT NOT NULL REFERENCES seller.stores (store_id),
+    store_id             UUID NOT NULL REFERENCES seller.stores (store_id),
     closed_at            TIMESTAMPTZ NOT NULL,
     reopened_at          TIMESTAMPTZ,
     open_closed_at       TIMESTAMPTZ GENERATED ALWAYS AS (CASE WHEN reopened_at IS NULL THEN closed_at END) STORED,
@@ -102,7 +102,7 @@ CREATE TABLE seller.store_closures (
 CREATE UNIQUE INDEX store_closures_current ON seller.store_closures (store_id) WHERE reopened_at IS NULL;
 
 CREATE TABLE seller.store_closure_reasons (
-    store_id     BIGINT NOT NULL,
+    store_id     UUID NOT NULL,
     closed_at    TIMESTAMPTZ NOT NULL,
     kind         TEXT NOT NULL,
     source_id    UUID NOT NULL,
@@ -116,7 +116,7 @@ CREATE TABLE seller.store_closure_reasons (
 );
 
 CREATE TABLE seller.store_closing_reasons (
-    store_id   BIGINT NOT NULL REFERENCES seller.stores (store_id),
+    store_id   UUID NOT NULL REFERENCES seller.stores (store_id),
     kind       TEXT NOT NULL,
     source_id  UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
@@ -170,7 +170,7 @@ CREATE INDEX measure_identities_hash ON seller.measure_identities (hash);
 
 CREATE TABLE seller.kyc_applications (
     application_id          UUID PRIMARY KEY,
-    store_id                BIGINT NOT NULL REFERENCES seller.stores (store_id),
+    store_id                UUID NOT NULL REFERENCES seller.stores (store_id),
     status                  TEXT NOT NULL DEFAULT 'DRAFT',
     version                 BIGINT NOT NULL DEFAULT 1,
     seller_type             TEXT NOT NULL,
@@ -245,7 +245,7 @@ CREATE INDEX kyc_applications_submitted ON seller.kyc_applications (submitted_at
     WHERE status <> 'DRAFT' AND submitted_at IS NOT NULL;
 
 CREATE TABLE seller.account_identity_hashes (
-    source_store_id BIGINT NOT NULL REFERENCES seller.stores (store_id),
+    source_store_id UUID NOT NULL REFERENCES seller.stores (store_id),
     field           TEXT NOT NULL,
     key_id          TEXT NOT NULL,
     hash            BYTEA NOT NULL,
@@ -400,7 +400,7 @@ CREATE INDEX kyc_document_accesses_application ON seller.kyc_document_accesses (
 
 CREATE TABLE seller.agreement_acceptances (
     acceptance_id        UUID        PRIMARY KEY,
-    store_id             BIGINT      NOT NULL REFERENCES seller.stores (store_id),
+    store_id             UUID      NOT NULL REFERENCES seller.stores (store_id),
     kind                 TEXT        NOT NULL,
     version              TEXT        NOT NULL,
     account_id           UUID      NOT NULL,
@@ -423,16 +423,15 @@ CREATE INDEX agreement_acceptances_submission ON seller.agreement_acceptances (s
 CREATE INDEX agreement_acceptances_store ON seller.agreement_acceptances (store_id, accepted_at, acceptance_id);
 
 CREATE TABLE seller.store_blocks (
-    store_id   BIGINT NOT NULL REFERENCES seller.stores (store_id),
-    buyer_id   BIGINT NOT NULL,
+    store_id   UUID NOT NULL REFERENCES seller.stores (store_id),
+    buyer_id   UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (store_id, buyer_id),
-    CONSTRAINT store_blocks_buyer_id_check CHECK (buyer_id > 0)
+    PRIMARY KEY (store_id, buyer_id)
 );
 CREATE INDEX store_blocks_buyer ON seller.store_blocks (buyer_id, store_id);
 
 CREATE TABLE seller.payout_capabilities (
-    store_id         BIGINT      PRIMARY KEY REFERENCES seller.stores (store_id),
+    store_id         UUID      PRIMARY KEY REFERENCES seller.stores (store_id),
     provider         TEXT        NOT NULL,
     transfers_active BOOLEAN     NOT NULL,
     updated_at       TIMESTAMPTZ NOT NULL,
@@ -443,14 +442,14 @@ CREATE TABLE seller.evidence_snapshots (
     id              UUID        PRIMARY KEY,
     capture_id      UUID        NOT NULL,
     content_kind    TEXT        NOT NULL,
-    content_id      BIGINT      NOT NULL,
-    store_id        BIGINT      NOT NULL,
+    content_id      UUID      NOT NULL,
+    store_id        UUID      NOT NULL,
     captured_at     TIMESTAMPTZ NOT NULL,
     content         JSONB       NOT NULL,
     content_sha256  BYTEA       NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT evidence_snapshots_kind_check CHECK (content_kind = 'STORE'),
-    CONSTRAINT evidence_snapshots_store_check CHECK (store_id > 0 AND content_id = store_id),
+    CONSTRAINT evidence_snapshots_store_check CHECK (content_id = store_id),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
     UNIQUE (capture_id, content_kind, content_id, content_sha256)
@@ -522,7 +521,7 @@ BEGIN ATOMIC
     WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;
 END;
 
-CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id UUID, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
+CREATE TYPE seller.pub_store_standing AS (store_id UUID, account_id UUID, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing
 LANGUAGE sql STABLE
@@ -531,7 +530,7 @@ BEGIN ATOMIC
     FROM seller.stores s;
 END;
 
-CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id UUID, first_hit_at TIMESTAMPTZ, store_id BIGINT, restricted BOOLEAN);
+CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id UUID, first_hit_at TIMESTAMPTZ, store_id UUID, restricted BOOLEAN);
 
 CREATE FUNCTION seller.pub_bank_account_hits(at TIMESTAMPTZ) RETURNS SETOF seller.pub_bank_account_hit
 LANGUAGE sql STABLE
@@ -550,7 +549,7 @@ BEGIN ATOMIC
     GROUP BY h.measure_id, h.account_id, st.store_id;
 END;
 
-CREATE TYPE seller.pub_exposable_store AS (store_id BIGINT);
+CREATE TYPE seller.pub_exposable_store AS (store_id UUID);
 
 CREATE FUNCTION seller.pub_exposable_stores(at TIMESTAMPTZ) RETURNS SETOF seller.pub_exposable_store
 LANGUAGE sql STABLE
@@ -574,7 +573,7 @@ CREATE TYPE seller.review_item AS (
     request_id UUID,
     kyc_application_id UUID,
     match_review_id UUID,
-    store_id BIGINT,
+    store_id UUID,
     store_name TEXT,
     start_at TIMESTAMPTZ,
     due_at TIMESTAMPTZ
@@ -616,7 +615,7 @@ CREATE TYPE seller.pub_review_item AS (
     request_id UUID,
     kyc_application_id UUID,
     match_review_id UUID,
-    store_id BIGINT,
+    store_id UUID,
     store_name TEXT,
     start_at TIMESTAMPTZ,
     due_at TIMESTAMPTZ
@@ -628,7 +627,7 @@ BEGIN ATOMIC
     SELECT * FROM seller.review_kyc_application(at);
 END;
 
-CREATE TYPE seller.pub_retired_store AS (store_id BIGINT);
+CREATE TYPE seller.pub_retired_store AS (store_id UUID);
 
 CREATE FUNCTION seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store
 LANGUAGE sql STABLE

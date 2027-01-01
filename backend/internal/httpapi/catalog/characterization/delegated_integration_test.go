@@ -4,7 +4,6 @@ package characterization
 
 import (
 	"context"
-	"strconv"
 	"testing"
 	"time"
 	"uuid"
@@ -41,14 +40,14 @@ func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
 type delegatedSession struct {
 	id      uuid.UUID
 	adminID uuid.UUID
-	storeID int64
+	storeID uuid.UUID
 	client  catalogv1alpha1connect.SellerCatalogAppServiceClient
 }
 
 func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...delegation.Capability) delegatedSession {
 	t.Helper()
 	ctx := t.Context()
-	store, err := strconv.ParseInt(storeID, 10, 64)
+	store, err := uuid.Parse(storeID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,9 +151,9 @@ func TestDelegatedCallsToTheOwnerServiceWriteAuditRowsInTheSessionStore(t *testi
 	if err != nil || got.Msg.GetProduct().GetTitle() != "代行建立" {
 		t.Fatalf("代行讀回 = %v %v", got, err)
 	}
-	var owner int64
+	var owner uuid.UUID
 	if err := m.db.Pool().QueryRow(ctx, `SELECT store_id FROM catalog.products WHERE id = $1`, p.GetId()).Scan(&owner); err != nil || owner != s.storeID {
-		t.Fatalf("商品的店家 = %d（%v），預期 session 的店家 %d", owner, err, s.storeID)
+		t.Fatalf("商品的店家 = %s（%v），預期 session 的店家 %s", owner, err, s.storeID)
 	}
 	if _, err := s.client.AdjustStock(ctx, connect.NewRequest(&pb.AdjustStockRequest{RequestId: newRequestID(), SkuId: p.GetSkus()[0].GetId(), Delta: 3})); err != nil {
 		t.Fatal(err)

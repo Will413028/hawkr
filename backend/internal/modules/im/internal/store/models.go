@@ -11,25 +11,25 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type ImContentTakedown struct {
@@ -39,8 +39,8 @@ type ImContentTakedown struct {
 
 type ImConversation struct {
 	ID               uuid.UUID
-	BuyerID          int64
-	StoreID          int64
+	BuyerID          uuid.UUID
+	StoreID          uuid.UUID
 	LastSeq          int64
 	BuyerLastReadSeq int64
 	StoreLastReadSeq int64
@@ -53,9 +53,9 @@ type ImEvidenceSnapshot struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AuthorKind    string
-	AuthorID      int64
+	AuthorID      uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -80,7 +80,7 @@ type ImMessage struct {
 type ImPresenceStream struct {
 	StreamID  uuid.UUID
 	Kind      string
-	PartyID   int64
+	PartyID   uuid.UUID
 	ExpiresAt time.Time
 }
 
@@ -88,16 +88,16 @@ type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
 	AccountID  uuid.UUID
 	FirstHitAt time.Time
-	StoreID    int64
+	StoreID    uuid.UUID
 	Restricted bool
 }
 
 type SellerPubExposableStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubRetiredStore struct {
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type SellerPubReviewItem struct {
@@ -113,14 +113,14 @@ type SellerPubReviewItem struct {
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
-	StoreID          *int64
+	StoreID          *uuid.UUID
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
 }
 
 type SellerPubStoreStanding struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool

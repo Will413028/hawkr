@@ -13,7 +13,7 @@ CREATE TABLE moderation.pub_review_item (
     measure_id         UUID,
     request_id         UUID,
     match_review_id    UUID,
-    store_id           BIGINT,
+    store_id           UUID,
     start_at           TIMESTAMPTZ NOT NULL,
     due_at             TIMESTAMPTZ NOT NULL
 );

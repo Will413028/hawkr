@@ -55,7 +55,7 @@ func (w *world) createReview(who actor, orderNo, item, content string, images ..
 	return w.reviews().CreateReview(context.Background(), as(who, &pb.CreateReviewRequest{OrderNo: orderNo, OrderItemId: item, Rating: 5, Content: content, ImageStagedTokens: images}))
 }
 
-func (w *world) reviewsOf(buyerIDs ...int64) func(t *testing.T) string {
+func (w *world) reviewsOf(buyerIDs ...uuid.UUID) func(t *testing.T) string {
 	var selections []selection
 	for _, buyerID := range buyerIDs {
 		selections = append(selections,

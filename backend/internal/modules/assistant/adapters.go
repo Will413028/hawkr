@@ -39,7 +39,7 @@ type Deps struct {
 }
 
 type buyerGuard interface {
-	RequireNotClosed(ctx context.Context, buyerID int64) error
+	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
 }
 
 type ports struct {
@@ -66,7 +66,7 @@ type RetentionDeps struct {
 type retentionPorts struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Preservation  *preservation.Module
@@ -82,14 +82,14 @@ func newRetention(d retentionPorts) *Retention {
 }
 
 type orderViews interface {
-	ListOrders(ctx context.Context, buyerID int64, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
-	BuyerOrderView(ctx context.Context, buyerID int64, orderNo string) (ordering.OrderDetail, error)
+	ListOrders(ctx context.Context, buyerID uuid.UUID, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
+	BuyerOrderView(ctx context.Context, buyerID uuid.UUID, orderNo string) (ordering.OrderDetail, error)
 	OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error)
 	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]ordering.AfterSales, error)
 }
 
 type storeNameReader interface {
-	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
 }
 
 type buyerOrders struct {
@@ -99,8 +99,8 @@ type buyerOrders struct {
 
 var _ buyeragent.Orders = buyerOrders{}
 
-func (a buyerOrders) storeNames(ctx context.Context, storeIDs []int64) (map[int64]string, error) {
-	names := make(map[int64]string, len(storeIDs))
+func (a buyerOrders) storeNames(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	names := make(map[uuid.UUID]string, len(storeIDs))
 	if len(storeIDs) == 0 {
 		return names, nil
 	}
@@ -116,7 +116,7 @@ func (a buyerOrders) storeNames(ctx context.Context, storeIDs []int64) (map[int6
 	return names, nil
 }
 
-func (a buyerOrders) MyOrders(ctx context.Context, buyerID int64, q BuyerOrderQuery) (BuyerOrderList, error) {
+func (a buyerOrders) MyOrders(ctx context.Context, buyerID uuid.UUID, q BuyerOrderQuery) (BuyerOrderList, error) {
 	statuses := make([]ordering.Status, 0, len(q.Statuses))
 	for _, code := range q.Statuses {
 		statuses = append(statuses, ordering.Status(code))
@@ -126,7 +126,7 @@ func (a buyerOrders) MyOrders(ctx context.Context, buyerID int64, q BuyerOrderQu
 		return BuyerOrderList{}, err
 	}
 	orderIDs := make([]uuid.UUID, 0, len(page.Orders))
-	storeIDs := make([]int64, 0, len(page.Orders))
+	storeIDs := make([]uuid.UUID, 0, len(page.Orders))
 	for _, o := range page.Orders {
 		orderIDs = append(orderIDs, o.ID)
 		storeIDs = append(storeIDs, o.StoreID)
@@ -150,7 +150,7 @@ func (a buyerOrders) MyOrders(ctx context.Context, buyerID int64, q BuyerOrderQu
 	return out, nil
 }
 
-func (a buyerOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo string) (BuyerOrder, error) {
+func (a buyerOrders) OrderDetail(ctx context.Context, buyerID uuid.UUID, orderNo string) (BuyerOrder, error) {
 	d, err := a.orders.BuyerOrderView(ctx, buyerID, orderNo)
 	if err != nil {
 		if errors.Is(err, ordering.ErrOrderNotFound) {
@@ -162,7 +162,7 @@ func (a buyerOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo str
 	if err != nil {
 		return BuyerOrder{}, err
 	}
-	names, err := a.storeNames(ctx, []int64{d.StoreID})
+	names, err := a.storeNames(ctx, []uuid.UUID{d.StoreID})
 	if err != nil {
 		return BuyerOrder{}, err
 	}

@@ -32,7 +32,7 @@ DELETE FROM catalog.match_holds WHERE product_id IN (
 -- name: ListScreenableProducts :many
 SELECT p.id
 FROM catalog.products p
-WHERE p.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE p.store_id = ANY(sqlc.arg(store_ids)::uuid[])
   AND p.id > sqlc.arg(after_id)::uuid
   AND p.status <> 'DRAFT'
   AND p.deleted_at IS NULL

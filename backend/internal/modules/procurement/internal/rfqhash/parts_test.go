@@ -3,14 +3,15 @@ package rfqhash
 import (
 	"testing"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func ptr[T any](v T) *T { return &v }
 
 func audienceBase() AudienceInput {
-	return AudienceInput{SchemaVersion: SchemaV3, StoreIDs: []int64{idfixture.Store(7), idfixture.Store(3)}}
+	return AudienceInput{SchemaVersion: SchemaV3, StoreIDs: []uuid.UUID{idfixture.Store(7), idfixture.Store(3)}}
 }
 
 func sellerBase() SellerFacingInput {
@@ -26,7 +27,7 @@ func TestPartsAreDeterministicAndPinned(t *testing.T) {
 		got    func() (string, error)
 		golden string
 	}{
-		"audience": {func() (string, error) { return Audience(audienceBase()) }, "25b19dc61731a09f8c07713e6cf16db8bf4fcbc0c56be0cc87c44be46cc2ec8e"},
+		"audience": {func() (string, error) { return Audience(audienceBase()) }, "38c843571d33b993a81702658a34077964a1101b2e2737348aa09ed0bc398e43"},
 		"seller":   {func() (string, error) { return SellerFacing(sellerBase()) }, "0b87a4b7edf16062d7059c5a7c1729814f23c23b8e8ddc43828a262e12a16b2b"},
 	} {
 		a, err := tc.got()
@@ -58,12 +59,12 @@ func TestPartsRejectUnknownSchemaVersions(t *testing.T) {
 func TestEveryAudienceFieldChangesTheHash(t *testing.T) {
 	want, _ := Audience(audienceBase())
 	for name, f := range map[string]func(*AudienceInput){
-		"order":     func(i *AudienceInput) { i.StoreIDs = []int64{idfixture.Store(3), idfixture.Store(7)} },
-		"one fewer": func(i *AudienceInput) { i.StoreIDs = []int64{idfixture.Store(7)} },
+		"order":     func(i *AudienceInput) { i.StoreIDs = []uuid.UUID{idfixture.Store(3), idfixture.Store(7)} },
+		"one fewer": func(i *AudienceInput) { i.StoreIDs = []uuid.UUID{idfixture.Store(7)} },
 		"one more": func(i *AudienceInput) {
-			i.StoreIDs = []int64{idfixture.Store(7), idfixture.Store(3), idfixture.Store(9)}
+			i.StoreIDs = []uuid.UUID{idfixture.Store(7), idfixture.Store(3), idfixture.Store(9)}
 		},
-		"another store": func(i *AudienceInput) { i.StoreIDs = []int64{idfixture.Store(7), idfixture.Store(4)} },
+		"another store": func(i *AudienceInput) { i.StoreIDs = []uuid.UUID{idfixture.Store(7), idfixture.Store(4)} },
 	} {
 		in := audienceBase()
 		f(&in)
@@ -72,7 +73,7 @@ func TestEveryAudienceFieldChangesTheHash(t *testing.T) {
 		}
 	}
 	empty, nilIDs := audienceBase(), audienceBase()
-	empty.StoreIDs, nilIDs.StoreIDs = []int64{}, nil
+	empty.StoreIDs, nilIDs.StoreIDs = []uuid.UUID{}, nil
 	a, _ := Audience(empty)
 	b, _ := Audience(nilIDs)
 	if a != b {

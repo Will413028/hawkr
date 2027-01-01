@@ -107,7 +107,7 @@ func TestTaxIDGainedByTheSanctionedAccountAfterTheSanctionListsAndBlocksTheSameA
 func TestCurrentHashesStopHittingWhenTheSanctionIsRevoked(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
-	m, accountO, accountR := f.gainedIdentities(t, func(storeID int64) Measure { return f.suspend(t, storeID) })
+	m, accountO, accountR := f.gainedIdentities(t, func(storeID uuid.UUID) Measure { return f.suspend(t, storeID) })
 	want := []uuid.UUID{accountO, accountR}
 	slices.SortFunc(want, uuid.UUID.Compare)
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, want) {
@@ -132,7 +132,7 @@ func TestHitsStopAtExpiryWithoutWaitingForTheSnapshotCleanup(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	endsAt := f.now.Add(72 * time.Hour)
-	m, accountO, accountR := f.gainedIdentities(t, func(storeID int64) Measure {
+	m, accountO, accountR := f.gainedIdentities(t, func(storeID uuid.UUID) Measure {
 		return f.violate(t, storeID, SeverityHigh, MeasureSuspension, &endsAt)
 	})
 	want := []uuid.UUID{accountO, accountR}

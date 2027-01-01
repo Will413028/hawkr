@@ -45,8 +45,8 @@ type fakeReads struct {
 	detail     modordering.OrderDetail
 	admin      modordering.AdminOrderDetail
 	viewErr    error
-	buyerAsked []int64
-	storeAsked []int64
+	buyerAsked []uuid.UUID
+	storeAsked []uuid.UUID
 	after      *modordering.OrderCursor
 	filter     modordering.SellerOrderFilter
 	search     modordering.SearchOrderFilter
@@ -94,32 +94,32 @@ func (f *fakeReads) AdminRevealReturnDetails(_ context.Context, actor adminaudit
 	return modordering.RevealedReturn{ReturnAddress: request.ReturnAddress, Evidence: request.Evidence, Label: request.Label}, nil
 }
 
-func (f *fakeReads) ListOrders(_ context.Context, buyerID int64, _ modordering.OrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
+func (f *fakeReads) ListOrders(_ context.Context, buyerID uuid.UUID, _ modordering.OrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
 	f.buyerAsked, f.after = append(f.buyerAsked, buyerID), after
 	return f.page, nil
 }
 
-func (f *fakeReads) BuyerOrderView(_ context.Context, buyerID int64, _ string) (modordering.OrderDetail, error) {
+func (f *fakeReads) BuyerOrderView(_ context.Context, buyerID uuid.UUID, _ string) (modordering.OrderDetail, error) {
 	f.buyerAsked = append(f.buyerAsked, buyerID)
 	return f.detail, f.viewErr
 }
 
-func (f *fakeReads) BuyerOrderStatusCounts(_ context.Context, buyerID int64) (map[modordering.Status]int64, error) {
+func (f *fakeReads) BuyerOrderStatusCounts(_ context.Context, buyerID uuid.UUID) (map[modordering.Status]int64, error) {
 	f.buyerAsked = append(f.buyerAsked, buyerID)
 	return map[modordering.Status]int64{modordering.StatusPaid: 2}, nil
 }
 
-func (f *fakeReads) ListSellerOrders(_ context.Context, storeID int64, filter modordering.SellerOrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
+func (f *fakeReads) ListSellerOrders(_ context.Context, storeID uuid.UUID, filter modordering.SellerOrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
 	f.storeAsked, f.filter, f.after = append(f.storeAsked, storeID), filter, after
 	return f.page, nil
 }
 
-func (f *fakeReads) SellerOrderView(_ context.Context, storeID int64, _ string) (modordering.OrderDetail, error) {
+func (f *fakeReads) SellerOrderView(_ context.Context, storeID uuid.UUID, _ string) (modordering.OrderDetail, error) {
 	f.storeAsked = append(f.storeAsked, storeID)
 	return f.detail, f.viewErr
 }
 
-func (f *fakeReads) SellerOrderStatusCounts(_ context.Context, storeID int64) (modordering.SellerOrderStatusCounts, error) {
+func (f *fakeReads) SellerOrderStatusCounts(_ context.Context, storeID uuid.UUID) (modordering.SellerOrderStatusCounts, error) {
 	f.storeAsked = append(f.storeAsked, storeID)
 	return modordering.SellerOrderStatusCounts{PendingShipment: 1, Aftersales: 3}, nil
 }
@@ -135,7 +135,7 @@ func (f *fakeReads) AdminOrderView(context.Context, string) (modordering.AdminOr
 
 type fakeDisplays struct{ deleted bool }
 
-func (f fakeDisplays) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Display, error) {
+func (f fakeDisplays) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
 	name := "buyer name"
 	var out []buyer.Display
 	for _, id := range ids {
@@ -257,7 +257,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
 	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: idfixture.Store(700), Name: &shop}}}
-	f.app, err = NewApp(f.m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50}, f.acting), cards, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
+	f.app, err = NewApp(f.m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50)}, f.acting), cards, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 	if err != nil || counts.Msg.GetPaid() != 2 || counts.Msg.GetShipped() != 0 {
 		t.Fatalf("counts = %v, %v", counts, err)
 	}
-	if !slices.Equal(f.m.buyerAsked, []int64{50, 50, 50}) {
+	if !slices.Equal(f.m.buyerAsked, []uuid.UUID{idfixture.Buyer(50), idfixture.Buyer(50), idfixture.Buyer(50)}) {
 		t.Fatalf("buyers asked = %v", f.m.buyerAsked)
 	}
 	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{PageToken: list.Msg.GetNextPageToken()}))
@@ -418,12 +418,12 @@ func TestSellerListRejectsBadFiltersAndPassesGoodOnes(t *testing.T) {
 			t.Errorf("%s was accepted", name)
 		}
 	}
-	res, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", ctx), connect.NewRequest(&pb.ListSellerOrdersRequest{BuyerId: "50", Keyword: " tea "}))
+	res, err := f.app.ListSellerOrders(accessCtx("ListSellerOrders", ctx), connect.NewRequest(&pb.ListSellerOrdersRequest{BuyerId: idfixture.Buyer(50).String(), Keyword: " tea "}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	requireUnmasked(t, res.Msg.GetOrders()[0].GetRecipient())
-	if f.m.filter.BuyerID != idfixture.Buyer(50) || f.m.filter.Keyword != "tea" || !f.m.filter.MatchRecipient || f.acting.asked != seller.CapOrderFulfill || !slices.Equal(f.m.storeAsked, []int64{700}) {
+	if f.m.filter.BuyerID != idfixture.Buyer(50) || f.m.filter.Keyword != "tea" || !f.m.filter.MatchRecipient || f.acting.asked != seller.CapOrderFulfill || !slices.Equal(f.m.storeAsked, []uuid.UUID{idfixture.Store(700)}) {
 		t.Fatalf("filter = %+v, asked %v for stores %v", f.m.filter, f.acting.asked, f.m.storeAsked)
 	}
 	if len(f.delegated.calls) != 0 {
@@ -451,7 +451,7 @@ func TestDelegatedReadsAreScopedToTheSessionStoreAndMasked(t *testing.T) {
 	if err != nil || counts.Msg.GetAftersales() != 3 {
 		t.Fatalf("counts = %v, %v", counts, err)
 	}
-	if !slices.Equal(f.m.storeAsked, []int64{900, 900, 900}) {
+	if !slices.Equal(f.m.storeAsked, []uuid.UUID{idfixture.Store(900), idfixture.Store(900), idfixture.Store(900)}) {
 		t.Fatalf("stores = %v", f.m.storeAsked)
 	}
 	for _, c := range f.delegated.calls {
@@ -763,7 +763,7 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 		t.Fatalf("admin order = %v", m)
 	}
 	requireMasked(t, m.GetOrder().GetRecipient())
-	if _, err := h.SearchOrders(ctx, connect.NewRequest(&adminpb.SearchOrdersRequest{StoreId: "700", BuyerId: "50", OrderNo: "O1"})); err != nil {
+	if _, err := h.SearchOrders(ctx, connect.NewRequest(&adminpb.SearchOrdersRequest{StoreId: idfixture.Store(700).String(), BuyerId: idfixture.Buyer(50).String(), OrderNo: "O1"})); err != nil {
 		t.Fatal(err)
 	}
 	if reads.search.StoreID != idfixture.Store(700) || reads.search.BuyerID != idfixture.Buyer(50) || reads.search.OrderNo != "O1" {
@@ -774,7 +774,7 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 	}
 }
 
-func (f *fakeReads) StoreOrder(context.Context, int64, string) (modordering.Order, error) {
+func (f *fakeReads) StoreOrder(context.Context, uuid.UUID, string) (modordering.Order, error) {
 	return f.detail.Order, f.viewErr
 }
 

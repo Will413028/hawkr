@@ -50,7 +50,7 @@ func (h *Admin) ListSameImageSamples(ctx context.Context, req *connect.Request[a
 	for _, sample := range samples {
 		item := &adminpb.SameImageSample{
 			Id: sample.SampleID.String(), SourceMeasureId: sample.SourceMeasureID.String(),
-			StoreId: rpc.FormatID(sample.StoreID), StoreName: sample.StoreName,
+			StoreId: sample.StoreID.String(), StoreName: sample.StoreName,
 			SourceMeasureNeedsReview: sample.SourceNeedsManualReview,
 		}
 		if sample.SecureAssetID != uuid.Nil() {
@@ -146,8 +146,8 @@ func markCleared(images []*adminpb.EvidenceImage, cleared map[uuid.UUID]time.Tim
 	}
 }
 
-func (h *Admin) markSnapshotCleared(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID int64, images []*adminpb.EvidenceImage) error {
-	if (content.Kind != contentkind.Product && content.Kind != contentkind.Post) || storeID <= 0 || len(images) == 0 {
+func (h *Admin) markSnapshotCleared(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, content contentkind.ContentRef, storeID uuid.UUID, images []*adminpb.EvidenceImage) error {
+	if (content.Kind != contentkind.Product && content.Kind != contentkind.Post) || storeID == uuid.Nil() || len(images) == 0 {
 		return nil
 	}
 	cleared, err := h.sanctions.ClearedSnapshotImages(ctx, snapshot, content, storeID)

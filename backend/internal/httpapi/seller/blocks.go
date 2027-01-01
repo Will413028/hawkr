@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -18,8 +19,8 @@ import (
 )
 
 type blockModule interface {
-	BlockBuyer(ctx context.Context, storeID, buyerID int64) (bool, error)
-	UnblockBuyer(ctx context.Context, storeID, buyerID int64) (bool, error)
+	BlockBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error)
+	UnblockBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error)
 	ListBlockedBuyers(context.Context, model.BlockedBuyerListInput) (model.BlockedBuyerPage, error)
 }
 
@@ -85,7 +86,7 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]int64, len(page.Items))
+		ids := make([]uuid.UUID, len(page.Items))
 		for i, item := range page.Items {
 			ids[i] = item.BuyerID
 		}
@@ -98,7 +99,7 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 			if v.Deleted {
 				continue
 			}
-			card := &pb.BuyerCard{Id: rpc.FormatID(item.BuyerID), DisplayName: v.DisplayName}
+			card := &pb.BuyerCard{Id: item.BuyerID.String(), DisplayName: v.DisplayName}
 			if v.Avatar != nil {
 				if err := rpc.ObjectKey(*v.Avatar); err != nil {
 					return nil, err

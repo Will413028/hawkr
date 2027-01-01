@@ -19,23 +19,23 @@ import (
 )
 
 type fakeActivity struct {
-	sessionStores []int64
-	actionStores  []int64
+	sessionStores []uuid.UUID
+	actionStores  []uuid.UUID
 	sessions      moddelegation.SellerSessionPage
 	actions       moddelegation.SellerActionPage
 }
 
-func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID int64, _ moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error) {
+func (f *fakeActivity) StoreDelegationSessions(_ context.Context, storeID uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerSessionPage, error) {
 	f.sessionStores = append(f.sessionStores, storeID)
 	return f.sessions, nil
 }
 
-func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID int64, _ uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
+func (f *fakeActivity) StoreDelegationActions(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _ moddelegation.DelegationPaging) (moddelegation.SellerActionPage, error) {
 	f.actionStores = append(f.actionStores, storeID)
 	return f.actions, nil
 }
 
-type fakeStores map[uuid.UUID]int64
+type fakeStores map[uuid.UUID]uuid.UUID
 
 func (s fakeStores) ActingStore(_ context.Context, accountID uuid.UUID, _ seller.Capability) (seller.Store, error) {
 	return seller.Store{StoreID: s[accountID]}, nil
@@ -57,7 +57,7 @@ func declaredActivity(ctx context.Context, method string) context.Context {
 
 func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 	m := &fakeActivity{}
-	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): 77, idfixture.Account(6): 88}))
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77), idfixture.Account(6): idfixture.Store(88)}))
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	if _, err := h.ListMyDelegationSessions(declaredActivity(ctx, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 		Sessions: []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}},
 		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "0196a2b0-0000-7000-8000-000000000009"},
 	}}
-	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): 77, idfixture.Account(6): 88}))
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77), idfixture.Account(6): idfixture.Store(88)}))
 	mine := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	theirs := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(6)})
 	first, err := h.ListMyDelegationSessions(declaredActivity(mine, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
@@ -89,7 +89,7 @@ func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 
 func TestActivityRefusesAdminsAndAnonymousCallers(t *testing.T) {
 	m := &fakeActivity{}
-	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): 77}))
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77)}))
 	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(5)})
 	if _, err := h.ListMyDelegationSessions(declaredActivity(admin, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
 		t.Fatalf("管理員（含代行的操作者）不能讀：%v", err)
@@ -155,7 +155,7 @@ func TestSellerSessionsCarryTheRetentionFlagAndDays(t *testing.T) {
 		Sessions:           []moddelegation.SellerSession{{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000001"), RecordsExpired: true}, {ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000002")}},
 		AuditRetentionDays: 730,
 	}}
-	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): 77}))
+	h := NewApp(m, rpc.NewCaller(nil, fakeStores{idfixture.Account(5): idfixture.Store(77)}))
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	res, err := h.ListMyDelegationSessions(declaredActivity(ctx, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
 	if err != nil {

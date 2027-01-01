@@ -17,11 +17,11 @@ WHERE r.product_id = sqlc.arg(product_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
-    WHERE (bb.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::bigint AND bb.blocked_buyer_id = r.buyer_id)
-       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = sqlc.arg(viewer_buyer_id)::bigint))
+    WHERE (bb.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::uuid AND bb.blocked_buyer_id = r.buyer_id)
+       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = sqlc.arg(viewer_buyer_id)::uuid))
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_stores() bs
-    WHERE bs.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::bigint AND bs.store_id = r.store_id)
+    WHERE bs.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::uuid AND bs.store_id = r.store_id)
   AND (sqlc.arg(rating)::smallint = 0 OR r.rating = sqlc.arg(rating)::smallint)
   AND (NOT sqlc.arg(with_images)::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (r.created_at, r.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -46,11 +46,11 @@ WHERE r.store_id = sqlc.arg(store_id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
-    WHERE (bb.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::bigint AND bb.blocked_buyer_id = r.buyer_id)
-       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = sqlc.arg(viewer_buyer_id)::bigint))
+    WHERE (bb.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::uuid AND bb.blocked_buyer_id = r.buyer_id)
+       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = sqlc.arg(viewer_buyer_id)::uuid))
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_stores() bs
-    WHERE bs.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::bigint AND bs.store_id = r.store_id)
+    WHERE bs.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::uuid AND bs.store_id = r.store_id)
   AND (sqlc.arg(rating)::smallint = 0 OR r.rating = sqlc.arg(rating)::smallint)
   AND (NOT sqlc.arg(with_images)::boolean OR EXISTS (SELECT 1 FROM review.review_images AS ri WHERE ri.review_id = r.id))
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (r.created_at, r.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -70,11 +70,11 @@ WHERE r.id = sqlc.arg(id)
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_buyers() bb
-    WHERE (bb.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::bigint AND bb.blocked_buyer_id = r.buyer_id)
-       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = sqlc.arg(viewer_buyer_id)::bigint))
+    WHERE (bb.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::uuid AND bb.blocked_buyer_id = r.buyer_id)
+       OR (bb.blocker_buyer_id = r.buyer_id AND bb.blocked_buyer_id = sqlc.arg(viewer_buyer_id)::uuid))
   AND NOT EXISTS (
     SELECT 1 FROM buyer.pub_blocked_stores() bs
-    WHERE bs.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::bigint AND bs.store_id = r.store_id);
+    WHERE bs.blocker_buyer_id = sqlc.arg(viewer_buyer_id)::uuid AND bs.store_id = r.store_id);
 
 -- name: ProductStats :one
 SELECT
@@ -111,7 +111,7 @@ SELECT
     COUNT(*)::bigint                          AS total_count,
     ROUND(AVG(r.rating)::numeric, 2)::float8  AS avg_rating
 FROM review.reviews AS r
-WHERE r.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE r.store_id = ANY(sqlc.arg(store_ids)::uuid[])
   AND NOT EXISTS (SELECT 1 FROM review.content_takedowns AS h WHERE h.review_id = r.id AND h.content_kind = 'REVIEW')
   AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
 GROUP BY r.store_id

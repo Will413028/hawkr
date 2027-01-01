@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -149,29 +150,29 @@ func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {
 	events.Subscribe(bus, module.OnPayoutAccountChanged)
 }
 
-func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Provider, storeIDs []int64, out io.Writer) error {
+func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Provider, storeIDs []uuid.UUID, out io.Writer) error {
 	jc := jobs.NewDiscard()
 	m := payment.New(payment.Deps{Preservation: assembly.NewPreservation(c.DB, time.Now), DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: inbox.New(inbox.Deps{DB: c.DB, Jobs: jc, Now: time.Now, Logger: c.Logger}), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
 	for _, id := range storeIDs {
 		s, err := c.Seller.Store(ctx, id)
 		if err != nil {
-			return fmt.Errorf("讀取種子店家 %d：%w", id, err)
+			return fmt.Errorf("讀取種子店家 %s：%w", id, err)
 		}
 		if err := c.DB.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, id, s.AccountID, time.Now().UTC()) }); err != nil {
-			return fmt.Errorf("種子店家 %d 的收款帳戶：%w", id, err)
+			return fmt.Errorf("種子店家 %s 的收款帳戶：%w", id, err)
 		}
 		if err := m.EnsureAccount(ctx, id, false); err != nil {
-			return fmt.Errorf("種子店家 %d 建立收款帳戶：%w", id, err)
+			return fmt.Errorf("種子店家 %s 建立收款帳戶：%w", id, err)
 		}
 		if _, err := m.SyncAccount(ctx, id); err != nil {
-			return fmt.Errorf("種子店家 %d 同步收款帳戶：%w", id, err)
+			return fmt.Errorf("種子店家 %s 同步收款帳戶：%w", id, err)
 		}
 		acct, err := m.Account(ctx, id)
 		if err != nil {
 			return err
 		}
 		if acct.Provider != payment.FakeName {
-			if _, err := fmt.Fprintf(out, "提醒：種子店家 %d 的收款帳戶屬於 %s，種子沒有改它（開通閘門照該帳戶的狀態）\n", id, acct.Provider); err != nil {
+			if _, err := fmt.Fprintf(out, "提醒：種子店家 %s 的收款帳戶屬於 %s，種子沒有改它（開通閘門照該帳戶的狀態）\n", id, acct.Provider); err != nil {
 				return err
 			}
 			continue
@@ -180,7 +181,7 @@ func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Pr
 			continue
 		}
 		if s.Status != seller.Closed {
-			return fmt.Errorf("種子店家 %d 的收款帳戶沒有外部帳戶（建立沒有完成）", id)
+			return fmt.Errorf("種子店家 %s 的收款帳戶沒有外部帳戶（建立沒有完成）", id)
 		}
 	}
 	return nil

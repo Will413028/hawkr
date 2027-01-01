@@ -12,29 +12,29 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type SellerAccountIdentityHash struct {
-	SourceStoreID int64
+	SourceStoreID uuid.UUID
 	Field         string
 	KeyID         string
 	Hash          []byte
@@ -44,7 +44,7 @@ type SellerAccountIdentityHash struct {
 
 type SellerAgreementAcceptance struct {
 	AcceptanceID       uuid.UUID
-	StoreID            int64
+	StoreID            uuid.UUID
 	Kind               string
 	Version            string
 	AccountID          uuid.UUID
@@ -59,8 +59,8 @@ type SellerEvidenceSnapshot struct {
 	ID            uuid.UUID
 	CaptureID     uuid.UUID
 	ContentKind   string
-	ContentID     int64
-	StoreID       int64
+	ContentID     uuid.UUID
+	StoreID       uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -69,7 +69,7 @@ type SellerEvidenceSnapshot struct {
 
 type SellerKycApplication struct {
 	ApplicationID             uuid.UUID
-	StoreID                   int64
+	StoreID                   uuid.UUID
 	Status                    string
 	Version                   int64
 	SellerType                string
@@ -169,7 +169,7 @@ type SellerMeasureIdentity struct {
 }
 
 type SellerPayoutCapability struct {
-	StoreID         int64
+	StoreID         uuid.UUID
 	Provider        string
 	TransfersActive bool
 	UpdatedAt       time.Time
@@ -191,7 +191,7 @@ type SellerRestriction struct {
 }
 
 type SellerStore struct {
-	StoreID             int64
+	StoreID             uuid.UUID
 	StoreCode           int64
 	AccountID           uuid.UUID
 	Status              string
@@ -227,13 +227,13 @@ type SellerStore struct {
 }
 
 type SellerStoreBlock struct {
-	StoreID   int64
-	BuyerID   int64
+	StoreID   uuid.UUID
+	BuyerID   uuid.UUID
 	CreatedAt time.Time
 }
 
 type SellerStoreClosingReason struct {
-	StoreID               int64
+	StoreID               uuid.UUID
 	Kind                  string
 	SourceID              uuid.UUID
 	CreatedAt             time.Time
@@ -241,14 +241,14 @@ type SellerStoreClosingReason struct {
 }
 
 type SellerStoreClosure struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	ClosedAt     time.Time
 	ReopenedAt   *time.Time
 	OpenClosedAt *time.Time
 }
 
 type SellerStoreClosureReason struct {
-	StoreID               int64
+	StoreID               uuid.UUID
 	ClosedAt              time.Time
 	Kind                  string
 	SourceID              uuid.UUID
@@ -258,7 +258,7 @@ type SellerStoreClosureReason struct {
 }
 
 type SellerStoreRequirementFlag struct {
-	StoreID            int64
+	StoreID            uuid.UUID
 	AccountID          uuid.UUID
 	Active             bool
 	NotClosing         bool

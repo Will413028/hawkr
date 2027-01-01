@@ -52,8 +52,8 @@ type fakeReads struct {
 	err      error
 	calls    []string
 	listIn   crm.CustomerListInput
-	gotStore int64
-	gotBuyer int64
+	gotStore uuid.UUID
+	gotBuyer uuid.UUID
 }
 
 func (f *fakeReads) ListCustomers(_ context.Context, in crm.CustomerListInput) (crm.CustomerPage, error) {
@@ -62,13 +62,13 @@ func (f *fakeReads) ListCustomers(_ context.Context, in crm.CustomerListInput) (
 	return f.page, f.err
 }
 
-func (f *fakeReads) GetCustomer(_ context.Context, storeID, buyerID int64) (crm.Customer, error) {
+func (f *fakeReads) GetCustomer(_ context.Context, storeID, buyerID uuid.UUID) (crm.Customer, error) {
 	f.calls = append(f.calls, "GetCustomer")
 	f.gotStore, f.gotBuyer = storeID, buyerID
 	return f.customer, f.err
 }
 
-func (f *fakeReads) ListTags(_ context.Context, storeID int64) ([]crm.Tag, error) {
+func (f *fakeReads) ListTags(_ context.Context, storeID uuid.UUID) ([]crm.Tag, error) {
 	f.calls = append(f.calls, "ListTags")
 	f.gotStore = storeID
 	return f.tags, f.err
@@ -77,8 +77,8 @@ func (f *fakeReads) ListTags(_ context.Context, storeID int64) ([]crm.Tag, error
 type fakeWrites struct {
 	err      error
 	calls    []string
-	storeID  int64
-	buyerID  int64
+	storeID  uuid.UUID
+	buyerID  uuid.UUID
 	typ      crm.CustomerType
 	tagID    uuid.UUID
 	name     string
@@ -88,37 +88,37 @@ type fakeWrites struct {
 	renamed  crm.Tag
 }
 
-func (f *fakeWrites) SetCustomerType(_ context.Context, storeID, buyerID int64, t crm.CustomerType) (crm.Customer, error) {
+func (f *fakeWrites) SetCustomerType(_ context.Context, storeID, buyerID uuid.UUID, t crm.CustomerType) (crm.Customer, error) {
 	f.calls = append(f.calls, "SetCustomerType")
 	f.storeID, f.buyerID, f.typ = storeID, buyerID, t
 	return f.customer, f.err
 }
 
-func (f *fakeWrites) CreateTag(_ context.Context, storeID int64, name string) (crm.Tag, error) {
+func (f *fakeWrites) CreateTag(_ context.Context, storeID uuid.UUID, name string) (crm.Tag, error) {
 	f.calls = append(f.calls, "CreateTag")
 	f.storeID, f.name = storeID, name
 	return f.created, f.err
 }
 
-func (f *fakeWrites) RenameTag(_ context.Context, storeID int64, id uuid.UUID, name string) (crm.Tag, error) {
+func (f *fakeWrites) RenameTag(_ context.Context, storeID uuid.UUID, id uuid.UUID, name string) (crm.Tag, error) {
 	f.calls = append(f.calls, "RenameTag")
 	f.storeID, f.tagID, f.name = storeID, id, name
 	return f.renamed, f.err
 }
 
-func (f *fakeWrites) DeleteTag(_ context.Context, storeID int64, id uuid.UUID) error {
+func (f *fakeWrites) DeleteTag(_ context.Context, storeID uuid.UUID, id uuid.UUID) error {
 	f.calls = append(f.calls, "DeleteTag")
 	f.storeID, f.tagID = storeID, id
 	return f.err
 }
 
-func (f *fakeWrites) AddCustomerTags(_ context.Context, storeID, buyerID int64, names []string) (crm.Customer, error) {
+func (f *fakeWrites) AddCustomerTags(_ context.Context, storeID, buyerID uuid.UUID, names []string) (crm.Customer, error) {
 	f.calls = append(f.calls, "AddCustomerTags")
 	f.storeID, f.buyerID, f.names = storeID, buyerID, slices.Clone(names)
 	return f.customer, f.err
 }
 
-func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID, buyerID int64, id uuid.UUID) (crm.Customer, error) {
+func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID, buyerID uuid.UUID, id uuid.UUID) (crm.Customer, error) {
 	f.calls = append(f.calls, "RemoveCustomerTag")
 	f.storeID, f.buyerID, f.tagID = storeID, buyerID, id
 	return f.customer, f.err
@@ -126,10 +126,10 @@ func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID, buyerID int64
 
 type fakeBuyers struct {
 	displays []buyer.Display
-	batches  [][]int64
+	batches  [][]uuid.UUID
 }
 
-func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Display, error) {
+func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
 	f.batches = append(f.batches, slices.Clone(ids))
 	return f.displays, nil
 }
@@ -253,7 +253,7 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-func sampleCustomer(buyerID int64) crm.Customer {
+func sampleCustomer(buyerID uuid.UUID) crm.Customer {
 	return crm.Customer{
 		StoreID: callerStoreID, BuyerID: buyerID, Type: crm.TypeVIP, TotalSpent: 4200, Currency: "USD", OrderCount: 3, FirstOrderAt: at,
 		Tags: []crm.Tag{{ID: tagA, Name: "常客"}, {ID: tagB, Name: "批發"}},
@@ -269,12 +269,12 @@ func calls(e *env, storeID string) map[string]func(context.Context) error {
 			return err
 		},
 		crmv1alpha1connect.CrmAppServiceGetCustomerProcedure: func(ctx context.Context) error {
-			_, err := e.app.GetCustomer(declared(ctx, "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: storeID, BuyerId: "70"}))
+			_, err := e.app.GetCustomer(declared(ctx, "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: storeID, BuyerId: idfixture.Buyer(70).String()}))
 			return err
 		},
 		crmv1alpha1connect.CrmAppServiceUpdateCustomerProcedure: func(ctx context.Context) error {
 			_, err := e.app.UpdateCustomer(declared(ctx, "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{
-				StoreId: storeID, Customer: &pb.Customer{BuyerId: "70", Type: pb.CustomerType_CUSTOMER_TYPE_VIP}, UpdateMask: mask("type"),
+				StoreId: storeID, Customer: &pb.Customer{BuyerId: idfixture.Buyer(70).String(), Type: pb.CustomerType_CUSTOMER_TYPE_VIP}, UpdateMask: mask("type"),
 			}))
 			return err
 		},
@@ -297,11 +297,11 @@ func calls(e *env, storeID string) map[string]func(context.Context) error {
 			return err
 		},
 		crmv1alpha1connect.CrmAppServiceAddCustomerTagsProcedure: func(ctx context.Context) error {
-			_, err := e.app.AddCustomerTags(declared(ctx, "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: storeID, BuyerId: "70", TagNames: []string{"a"}}))
+			_, err := e.app.AddCustomerTags(declared(ctx, "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: storeID, BuyerId: idfixture.Buyer(70).String(), TagNames: []string{"a"}}))
 			return err
 		},
 		crmv1alpha1connect.CrmAppServiceRemoveCustomerTagProcedure: func(ctx context.Context) error {
-			_, err := e.app.RemoveCustomerTag(declared(ctx, "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: storeID, BuyerId: "70", TagId: tagA.String()}))
+			_, err := e.app.RemoveCustomerTag(declared(ctx, "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: storeID, BuyerId: idfixture.Buyer(70).String(), TagId: tagA.String()}))
 			return err
 		},
 	}
@@ -319,7 +319,7 @@ func seeded(e *env) {
 
 func TestEveryMethodIsCoveredByTheCallTable(t *testing.T) {
 	e := newEnv(t)
-	table := calls(e, "11")
+	table := calls(e, idfixture.Store(11).String())
 	svc := serviceDescriptor()
 	for i := range svc.Methods().Len() {
 		procedure := "/" + string(svc.FullName()) + "/" + string(svc.Methods().Get(i).Name())
@@ -333,11 +333,11 @@ func TestEveryMethodIsCoveredByTheCallTable(t *testing.T) {
 }
 
 func TestEveryMethodRequiresTheCallersOwnStoreAndTouchesNothingOtherwise(t *testing.T) {
-	for procedure := range calls(newEnv(t), "11") {
+	for procedure := range calls(newEnv(t), idfixture.Store(11).String()) {
 		t.Run(procedure, func(t *testing.T) {
 			e := newEnv(t)
 			seeded(e)
-			if err := calls(e, "11")[procedure](signedIn()); err != nil {
+			if err := calls(e, idfixture.Store(11).String())[procedure](signedIn()); err != nil {
 				t.Fatalf("自己的店：%v", err)
 			}
 
@@ -348,9 +348,9 @@ func TestEveryMethodRequiresTheCallersOwnStoreAndTouchesNothingOtherwise(t *test
 				setup func(*env)
 				want  connect.Code
 			}{
-				{"別人的店", "12", signedIn(), nil, connect.CodePermissionDenied},
-				{"沒有店", "11", signedIn(), func(e *env) { e.stores.own = nil }, connect.CodeNotFound},
-				{"管理員", "11", asAdmin(), nil, connect.CodePermissionDenied},
+				{"別人的店", idfixture.Store(12).String(), signedIn(), nil, connect.CodePermissionDenied},
+				{"沒有店", idfixture.Store(11).String(), signedIn(), func(e *env) { e.stores.own = nil }, connect.CodeNotFound},
+				{"管理員", idfixture.Store(11).String(), asAdmin(), nil, connect.CodePermissionDenied},
 				{"店家 ID 不是數字", "abc", signedIn(), nil, connect.CodeInvalidArgument},
 				{"沒有店家 ID", "", signedIn(), nil, connect.CodeInvalidArgument},
 				{"格式錯誤先於身分檢查", "abc", asAdmin(), nil, connect.CodeInvalidArgument},
@@ -391,12 +391,12 @@ func TestSellerCapabilityRejectionsComeFromTheModuleAndKeepTheirReasons(t *testi
 		if c.err == nil {
 			t.Fatalf("%s：seller.Authorize 沒有拒絕", c.name)
 		}
-		for procedure := range calls(newEnv(t), "11") {
+		for procedure := range calls(newEnv(t), idfixture.Store(11).String()) {
 			t.Run(c.name+procedure, func(t *testing.T) {
 				e := newEnv(t)
 				seeded(e)
 				e.reads.err, e.writes.err = c.err, c.err
-				err := calls(e, "11")[procedure](signedIn())
+				err := calls(e, idfixture.Store(11).String())[procedure](signedIn())
 				if reason, _ := detailsOf(err); err == nil || codeOf(err) != c.code || reason != c.reason {
 					t.Fatalf("code = %v reason = %q（%v），預期 %v %q", codeOf(err), reason, err, c.code, c.reason)
 				}
@@ -411,47 +411,47 @@ func TestSellerCapabilityRejectionsComeFromTheModuleAndKeepTheirReasons(t *testi
 func TestFieldFormatIsCheckedBeforeIdentityInEveryMethod(t *testing.T) {
 	bad := map[string]func(*env) error{
 		"ListCustomers 負的 page_size": func(e *env) error {
-			_, err := e.app.ListCustomers(declared(asAdmin(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: "11", PageSize: -1}))
+			_, err := e.app.ListCustomers(declared(asAdmin(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: idfixture.Store(11).String(), PageSize: -1}))
 			return err
 		},
 		"ListCustomers 不認得的排序": func(e *env) error {
-			_, err := e.app.ListCustomers(declared(asAdmin(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: "11", Sort: pb.CustomerSort(99)}))
+			_, err := e.app.ListCustomers(declared(asAdmin(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: idfixture.Store(11).String(), Sort: pb.CustomerSort(99)}))
 			return err
 		},
 		"GetCustomer 買家 ID": func(e *env) error {
-			_, err := e.app.GetCustomer(declared(asAdmin(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: "11", BuyerId: "x"}))
+			_, err := e.app.GetCustomer(declared(asAdmin(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: idfixture.Store(11).String(), BuyerId: "x"}))
 			return err
 		},
 		"UpdateCustomer 沒有 customer": func(e *env) error {
-			_, err := e.app.UpdateCustomer(declared(asAdmin(), "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{StoreId: "11", UpdateMask: mask("type")}))
+			_, err := e.app.UpdateCustomer(declared(asAdmin(), "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{StoreId: idfixture.Store(11).String(), UpdateMask: mask("type")}))
 			return err
 		},
 		"UpdateCustomer mask 沒有 type": func(e *env) error {
-			_, err := e.app.UpdateCustomer(declared(asAdmin(), "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{StoreId: "11", Customer: &pb.Customer{BuyerId: "70"}, UpdateMask: mask("display")}))
+			_, err := e.app.UpdateCustomer(declared(asAdmin(), "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{StoreId: idfixture.Store(11).String(), Customer: &pb.Customer{BuyerId: idfixture.Buyer(70).String()}, UpdateMask: mask("display")}))
 			return err
 		},
 		"UpdateTag 沒有 tag": func(e *env) error {
-			_, err := e.app.UpdateTag(declared(asAdmin(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", UpdateMask: mask("name")}))
+			_, err := e.app.UpdateTag(declared(asAdmin(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: idfixture.Store(11).String(), UpdateMask: mask("name")}))
 			return err
 		},
 		"UpdateTag mask 沒有 name": func(e *env) error {
-			_, err := e.app.UpdateTag(declared(asAdmin(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("id")}))
+			_, err := e.app.UpdateTag(declared(asAdmin(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: idfixture.Store(11).String(), Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("id")}))
 			return err
 		},
 		"DeleteTag 標籤 ID": func(e *env) error {
-			_, err := e.app.DeleteTag(declared(asAdmin(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: "x"}))
+			_, err := e.app.DeleteTag(declared(asAdmin(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: idfixture.Store(11).String(), TagId: "x"}))
 			return err
 		},
 		"AddCustomerTags 買家 ID": func(e *env) error {
-			_, err := e.app.AddCustomerTags(declared(asAdmin(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "x"}))
+			_, err := e.app.AddCustomerTags(declared(asAdmin(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: idfixture.Store(11).String(), BuyerId: "x"}))
 			return err
 		},
 		"RemoveCustomerTag 標籤 ID": func(e *env) error {
-			_, err := e.app.RemoveCustomerTag(declared(asAdmin(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "70", TagId: "x"}))
+			_, err := e.app.RemoveCustomerTag(declared(asAdmin(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagId: "x"}))
 			return err
 		},
 		"RemoveCustomerTag 買家 ID": func(e *env) error {
-			_, err := e.app.RemoveCustomerTag(declared(asAdmin(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "x", TagId: tagA.String()}))
+			_, err := e.app.RemoveCustomerTag(declared(asAdmin(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: idfixture.Store(11).String(), BuyerId: "x", TagId: tagA.String()}))
 			return err
 		},
 	}
@@ -506,7 +506,7 @@ func TestStartupFailsWhenTheDeclarationTableDoesNotMatchTheService(t *testing.T)
 func TestDeclarationsMatchTheModuleChecks(t *testing.T) {
 	suspended := seller.Store{StoreID: callerStoreID, Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true}}
 	closed := seller.Store{StoreID: callerStoreID, Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true}}
-	for procedure := range calls(newEnv(t), "11") {
+	for procedure := range calls(newEnv(t), idfixture.Store(11).String()) {
 		access, ok := declarations[procedure]
 		declared := access.Capability
 		if !ok {
@@ -533,7 +533,7 @@ func TestListCustomersMapsEveryFieldAndTheDisplayFromBuyer(t *testing.T) {
 		{BuyerID: idfixture.Buyer(71), Deleted: true},
 	}
 	e.reads.page = crm.CustomerPage{Customers: []crm.Customer{sampleCustomer(idfixture.Buyer(70)), sampleCustomer(idfixture.Buyer(71)), sampleCustomer(idfixture.Buyer(72))}}
-	resp, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: "11"}))
+	resp, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +542,7 @@ func TestListCustomersMapsEveryFieldAndTheDisplayFromBuyer(t *testing.T) {
 		t.Fatalf("customers = %d token = %q", len(got), resp.Msg.GetNextPageToken())
 	}
 	c := got[0]
-	if c.GetBuyerId() != "70" || c.GetType() != pb.CustomerType_CUSTOMER_TYPE_VIP || !proto.Equal(c.GetTotalSpent(), usd(4200)) || c.GetOrderCount() != 3 || !c.GetFirstOrderTime().AsTime().Equal(at) {
+	if c.GetBuyerId() != idfixture.Buyer(70).String() || c.GetType() != pb.CustomerType_CUSTOMER_TYPE_VIP || !proto.Equal(c.GetTotalSpent(), usd(4200)) || c.GetOrderCount() != 3 || !c.GetFirstOrderTime().AsTime().Equal(at) {
 		t.Errorf("基本欄位：%v", c)
 	}
 	if len(c.GetTags()) != 2 || c.GetTags()[0].GetId() != tagA.String() || c.GetTags()[0].GetName() != "常客" || c.GetTags()[1].GetName() != "批發" {
@@ -557,7 +557,7 @@ func TestListCustomersMapsEveryFieldAndTheDisplayFromBuyer(t *testing.T) {
 	if d := got[2].GetDisplay(); d.Nickname != nil || !d.GetDeleted() {
 		t.Errorf("buyer 沒有回的買家當成已刪除：%v", d)
 	}
-	if len(e.buyers.batches) != 1 || !slices.Equal(e.buyers.batches[0], []int64{70, 71, 72}) {
+	if len(e.buyers.batches) != 1 || !slices.Equal(e.buyers.batches[0], []uuid.UUID{idfixture.Buyer(70), idfixture.Buyer(71), idfixture.Buyer(72)}) {
 		t.Errorf("顯示資料要一次批次查詢：%v", e.buyers.batches)
 	}
 }
@@ -566,7 +566,7 @@ func TestListCustomersPassesFilterSortAndPaging(t *testing.T) {
 	e := newEnv(t)
 	typ, tag := pb.CustomerType_CUSTOMER_TYPE_VIP, tagA.String()
 	req := &pb.ListCustomersRequest{
-		StoreId: "11", Type: &typ, TagId: &tag, Sort: pb.CustomerSort_CUSTOMER_SORT_TOTAL_SPENT, Descending: true, PageSize: 7,
+		StoreId: idfixture.Store(11).String(), Type: &typ, TagId: &tag, Sort: pb.CustomerSort_CUSTOMER_SORT_TOTAL_SPENT, Descending: true, PageSize: 7,
 	}
 	if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(req)); err != nil {
 		t.Fatal(err)
@@ -584,7 +584,7 @@ func TestListCustomersPassesFilterSortAndPaging(t *testing.T) {
 		{pb.CustomerSort_CUSTOMER_SORT_TOTAL_SPENT, crm.SortTotalSpent},
 		{pb.CustomerSort_CUSTOMER_SORT_ORDER_COUNT, crm.SortOrderCount},
 	} {
-		if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: "11", Sort: c.sort})); err != nil || e.reads.listIn.Sort != c.want {
+		if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: idfixture.Store(11).String(), Sort: c.sort})); err != nil || e.reads.listIn.Sort != c.want {
 			t.Errorf("%v → %v（%v）", c.sort, e.reads.listIn.Sort, err)
 		}
 		if e.reads.listIn.Type != nil || e.reads.listIn.TagID != nil || e.reads.listIn.Desc {
@@ -598,11 +598,11 @@ func TestListCustomersRejectsBadFilters(t *testing.T) {
 	unspecified, badTag := pb.CustomerType_CUSTOMER_TYPE_UNSPECIFIED, "not-a-uuid"
 	unknownType := pb.CustomerType(99)
 	for name, req := range map[string]*pb.ListCustomersRequest{
-		"明確送出 UNSPECIFIED 的分類": {StoreId: "11", Type: &unspecified},
-		"不認得的分類":               {StoreId: "11", Type: &unknownType},
-		"標籤 ID 不是 UUID":        {StoreId: "11", TagId: &badTag},
-		"不認得的排序":               {StoreId: "11", Sort: pb.CustomerSort(99)},
-		"負的 page_size":         {StoreId: "11", PageSize: -1},
+		"明確送出 UNSPECIFIED 的分類": {StoreId: idfixture.Store(11).String(), Type: &unspecified},
+		"不認得的分類":               {StoreId: idfixture.Store(11).String(), Type: &unknownType},
+		"標籤 ID 不是 UUID":        {StoreId: idfixture.Store(11).String(), TagId: &badTag},
+		"不認得的排序":               {StoreId: idfixture.Store(11).String(), Sort: pb.CustomerSort(99)},
+		"負的 page_size":         {StoreId: idfixture.Store(11).String(), PageSize: -1},
 	} {
 		_, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(req))
 		if err == nil || codeOf(err) != connect.CodeInvalidArgument {
@@ -625,7 +625,7 @@ func TestListCustomersPageTokenRoundTripsAndOnlyFitsTheSameStoreFilterAndSort(t 
 		Customers: []crm.Customer{sampleCustomer(idfixture.Buyer(70))},
 		Next:      &crm.CustomerCursor{Number: 4200, At: at, BuyerID: idfixture.Buyer(70)},
 	}
-	base := &pb.ListCustomersRequest{StoreId: "11", Sort: pb.CustomerSort_CUSTOMER_SORT_TOTAL_SPENT, Descending: true}
+	base := &pb.ListCustomersRequest{StoreId: idfixture.Store(11).String(), Sort: pb.CustomerSort_CUSTOMER_SORT_TOTAL_SPENT, Descending: true}
 	resp, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(base))
 	if err != nil {
 		t.Fatal(err)
@@ -634,7 +634,7 @@ func TestListCustomersPageTokenRoundTripsAndOnlyFitsTheSameStoreFilterAndSort(t 
 	if token == "" {
 		t.Fatal("有下一頁要帶 token")
 	}
-	next := &pb.ListCustomersRequest{StoreId: "11", Sort: base.Sort, Descending: true, PageToken: token}
+	next := &pb.ListCustomersRequest{StoreId: idfixture.Store(11).String(), Sort: base.Sort, Descending: true, PageToken: token}
 	if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(next)); err != nil {
 		t.Fatal(err)
 	}
@@ -649,13 +649,13 @@ func TestListCustomersPageTokenRoundTripsAndOnlyFitsTheSameStoreFilterAndSort(t 
 		"換分類篩選": func(r *pb.ListCustomersRequest) { r.Type = &vip },
 		"換標籤篩選": func(r *pb.ListCustomersRequest) { r.TagId = &tag },
 	} {
-		r := &pb.ListCustomersRequest{StoreId: "11", Sort: base.Sort, Descending: true, PageToken: token}
+		r := &pb.ListCustomersRequest{StoreId: idfixture.Store(11).String(), Sort: base.Sort, Descending: true, PageToken: token}
 		mutate(r)
 		if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(r)); err == nil || codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s 不能沿用 token：%v", name, err)
 		}
 	}
-	if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: "11", PageToken: "garbage"})); err == nil || codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.app.ListCustomers(declared(signedIn(), "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: idfixture.Store(11).String(), PageToken: "garbage"})); err == nil || codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("亂填的 token：%v", err)
 	}
 }
@@ -663,18 +663,18 @@ func TestListCustomersPageTokenRoundTripsAndOnlyFitsTheSameStoreFilterAndSort(t 
 func TestGetCustomerReadsTheStoresCustomerAndMapsNotFound(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
-	resp, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: "11", BuyerId: "70"}))
+	resp, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.reads.gotStore != idfixture.Store(11) || e.reads.gotBuyer != idfixture.Buyer(70) || resp.Msg.GetCustomer().GetBuyerId() != "70" || len(resp.Msg.GetCustomer().GetTags()) != 2 {
-		t.Errorf("store=%d buyer=%d customer=%v", e.reads.gotStore, e.reads.gotBuyer, resp.Msg.GetCustomer())
+	if e.reads.gotStore != idfixture.Store(11) || e.reads.gotBuyer != idfixture.Buyer(70) || resp.Msg.GetCustomer().GetBuyerId() != idfixture.Buyer(70).String() || len(resp.Msg.GetCustomer().GetTags()) != 2 {
+		t.Errorf("store=%s buyer=%s customer=%v", e.reads.gotStore, e.reads.gotBuyer, resp.Msg.GetCustomer())
 	}
 	e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: "11", BuyerId: "70"})); codeOf(err) != connect.CodeNotFound {
+	if _, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String()})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("沒有這位客戶：%v", err)
 	}
-	if _, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: "11", BuyerId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: idfixture.Store(11).String(), BuyerId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("買家 ID 不合法：%v", err)
 	}
 }
@@ -682,7 +682,7 @@ func TestGetCustomerReadsTheStoresCustomerAndMapsNotFound(t *testing.T) {
 func TestUpdateCustomerSetsOnlyTheType(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
-	req := &pb.UpdateCustomerRequest{StoreId: "11", Customer: &pb.Customer{BuyerId: "70", Type: pb.CustomerType_CUSTOMER_TYPE_NORMAL}, UpdateMask: mask("type")}
+	req := &pb.UpdateCustomerRequest{StoreId: idfixture.Store(11).String(), Customer: &pb.Customer{BuyerId: idfixture.Buyer(70).String(), Type: pb.CustomerType_CUSTOMER_TYPE_NORMAL}, UpdateMask: mask("type")}
 	resp, err := e.app.UpdateCustomer(declared(signedIn(), "UpdateCustomer"), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
@@ -690,7 +690,7 @@ func TestUpdateCustomerSetsOnlyTheType(t *testing.T) {
 	if !slices.Equal(e.writes.calls, []string{"SetCustomerType"}) || e.writes.storeID != idfixture.Store(11) || e.writes.buyerID != idfixture.Buyer(70) || e.writes.typ != crm.TypeNormal {
 		t.Errorf("寫入：%v %+v", e.writes.calls, e.writes)
 	}
-	if resp.Msg.GetCustomer().GetBuyerId() != "70" || len(e.reads.calls) != 0 {
+	if resp.Msg.GetCustomer().GetBuyerId() != idfixture.Buyer(70).String() || len(e.reads.calls) != 0 {
 		t.Errorf("回應要是寫入回傳的客戶、不在 commit 之後另外讀：%v %v", resp.Msg.GetCustomer(), e.reads.calls)
 	}
 	for _, m := range []*fieldmaskpb.FieldMask{mask("*"), mask("type", "display")} {
@@ -709,7 +709,7 @@ func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 	}
 	wantCode, wantMsg := codeOf(notFound()), rpc.ConnectError(context.Background(), notFound()).Message()
 	wantSentence := errsentence.Of(notFound())
-	for procedure := range calls(newEnv(t), "11") {
+	for procedure := range calls(newEnv(t), idfixture.Store(11).String()) {
 		switch procedure {
 		case crmv1alpha1connect.CrmAppServiceGetCustomerProcedure, crmv1alpha1connect.CrmAppServiceUpdateCustomerProcedure,
 			crmv1alpha1connect.CrmAppServiceAddCustomerTagsProcedure, crmv1alpha1connect.CrmAppServiceRemoveCustomerTagProcedure:
@@ -720,7 +720,7 @@ func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 			e := newEnv(t)
 			seeded(e)
 			e.reads.err, e.writes.err = notFound(), notFound()
-			err := calls(e, "11")[procedure](signedIn())
+			err := calls(e, idfixture.Store(11).String())[procedure](signedIn())
 			if err == nil || codeOf(err) != connect.CodeNotFound || wantCode != connect.CodeNotFound {
 				t.Fatalf("code = %v（%v），預期 not_found", codeOf(err), err)
 			}
@@ -738,7 +738,7 @@ func TestDeletedDisplayOnlyMapsToDisplayDeleted(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
 	e.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(70), Deleted: true}}
-	res, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: "11", BuyerId: "70"}))
+	res, err := e.app.GetCustomer(declared(signedIn(), "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String()}))
 	if err != nil || !res.Msg.GetCustomer().GetDisplay().GetDeleted() {
 		t.Fatalf("res=%v err=%v，預期成功且 display.deleted", res, err)
 	}
@@ -746,7 +746,7 @@ func TestDeletedDisplayOnlyMapsToDisplayDeleted(t *testing.T) {
 
 func TestUpdateCustomerRejectsAnyMaskThatIsNotType(t *testing.T) {
 	cust := func() *pb.Customer {
-		return &pb.Customer{BuyerId: "70", Type: pb.CustomerType_CUSTOMER_TYPE_VIP, TotalSpent: &moneypb.Money{CurrencyCode: "TWD", Units: 1}, OrderCount: 1}
+		return &pb.Customer{BuyerId: idfixture.Buyer(70).String(), Type: pb.CustomerType_CUSTOMER_TYPE_VIP, TotalSpent: &moneypb.Money{CurrencyCode: "TWD", Units: 1}, OrderCount: 1}
 	}
 	for name, m := range map[string]*fieldmaskpb.FieldMask{
 		"累計金額":       mask("total_spent"),
@@ -759,9 +759,9 @@ func TestUpdateCustomerRejectsAnyMaskThatIsNotType(t *testing.T) {
 	} {
 		e := newEnv(t)
 		seeded(e)
-		req := &pb.UpdateCustomerRequest{StoreId: "11", Customer: cust(), UpdateMask: m}
+		req := &pb.UpdateCustomerRequest{StoreId: idfixture.Store(11).String(), Customer: cust(), UpdateMask: m}
 		if name == "空的 mask 路徑" {
-			req.Customer = &pb.Customer{BuyerId: "70"}
+			req.Customer = &pb.Customer{BuyerId: idfixture.Buyer(70).String()}
 		}
 		_, err := e.app.UpdateCustomer(declared(signedIn(), "UpdateCustomer"), connect.NewRequest(req))
 		if err == nil || codeOf(err) != connect.CodeInvalidArgument {
@@ -772,7 +772,7 @@ func TestUpdateCustomerRejectsAnyMaskThatIsNotType(t *testing.T) {
 		}
 	}
 	e := newEnv(t)
-	if _, err := e.app.UpdateCustomer(declared(signedIn(), "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{StoreId: "11", UpdateMask: mask("type")})); err == nil || codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.app.UpdateCustomer(declared(signedIn(), "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{StoreId: idfixture.Store(11).String(), UpdateMask: mask("type")})); err == nil || codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("沒有 customer：%v", err)
 	}
 }
@@ -781,7 +781,7 @@ func TestUpdateCustomerPassesAnUnspecifiedTypeToTheModuleWhichRejectsItOnTheType
 	e := newEnv(t)
 	seeded(e)
 	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad type").On("CustomerType")
-	req := &pb.UpdateCustomerRequest{StoreId: "11", Customer: &pb.Customer{BuyerId: "70"}, UpdateMask: mask("type")}
+	req := &pb.UpdateCustomerRequest{StoreId: idfixture.Store(11).String(), Customer: &pb.Customer{BuyerId: idfixture.Buyer(70).String()}, UpdateMask: mask("type")}
 	_, err := e.app.UpdateCustomer(declared(signedIn(), "UpdateCustomer"), connect.NewRequest(req))
 	if codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("code = %v", codeOf(err))
@@ -797,7 +797,7 @@ func TestUpdateCustomerPassesAnUnspecifiedTypeToTheModuleWhichRejectsItOnTheType
 func TestCreateTagMapsTheResultTheNameFieldAndBothReasons(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
-	resp, err := e.app.CreateTag(declared(signedIn(), "CreateTag"), connect.NewRequest(&pb.CreateTagRequest{StoreId: "11", Name: " 新標籤 "}))
+	resp, err := e.app.CreateTag(declared(signedIn(), "CreateTag"), connect.NewRequest(&pb.CreateTagRequest{StoreId: idfixture.Store(11).String(), Name: " 新標籤 "}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -814,13 +814,13 @@ func TestCreateTagMapsTheResultTheNameFieldAndBothReasons(t *testing.T) {
 		{withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "limit"), crm.ReasonCustomerTagLimit), connect.CodeFailedPrecondition, "CRM_CUSTOMER_TAG_LIMIT"},
 	} {
 		e.writes.err = c.err
-		_, err := e.app.CreateTag(declared(signedIn(), "CreateTag"), connect.NewRequest(&pb.CreateTagRequest{StoreId: "11", Name: "x"}))
+		_, err := e.app.CreateTag(declared(signedIn(), "CreateTag"), connect.NewRequest(&pb.CreateTagRequest{StoreId: idfixture.Store(11).String(), Name: "x"}))
 		if reason, _ := detailsOf(err); codeOf(err) != c.code || reason != c.reason {
 			t.Errorf("%v → code=%v reason=%q", c.err, codeOf(err), reason)
 		}
 	}
 	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On("Name")
-	_, err = e.app.CreateTag(declared(signedIn(), "CreateTag"), connect.NewRequest(&pb.CreateTagRequest{StoreId: "11", Name: ""}))
+	_, err = e.app.CreateTag(declared(signedIn(), "CreateTag"), connect.NewRequest(&pb.CreateTagRequest{StoreId: idfixture.Store(11).String(), Name: ""}))
 	if _, fields := detailsOf(err); codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"name"}) {
 		t.Errorf("名稱不合法：%v %v", codeOf(err), fields)
 	}
@@ -829,16 +829,16 @@ func TestCreateTagMapsTheResultTheNameFieldAndBothReasons(t *testing.T) {
 func TestListTagsReturnsTheStoresTags(t *testing.T) {
 	e := newEnv(t)
 	e.reads.tags = []crm.Tag{{ID: tagA, Name: "A"}, {ID: tagB, Name: "B"}}
-	resp, err := e.app.ListTags(declared(signedIn(), "ListTags"), connect.NewRequest(&pb.ListTagsRequest{StoreId: "11"}))
+	resp, err := e.app.ListTags(declared(signedIn(), "ListTags"), connect.NewRequest(&pb.ListTagsRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := resp.Msg.GetTags()
 	if e.reads.gotStore != idfixture.Store(11) || len(got) != 2 || got[0].GetId() != tagA.String() || got[0].GetName() != "A" || got[1].GetName() != "B" {
-		t.Errorf("store=%d tags=%v", e.reads.gotStore, got)
+		t.Errorf("store=%s tags=%v", e.reads.gotStore, got)
 	}
 	e.reads.tags = nil
-	resp, err = e.app.ListTags(declared(signedIn(), "ListTags"), connect.NewRequest(&pb.ListTagsRequest{StoreId: "11"}))
+	resp, err = e.app.ListTags(declared(signedIn(), "ListTags"), connect.NewRequest(&pb.ListTagsRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil || len(resp.Msg.GetTags()) != 0 {
 		t.Errorf("沒有標籤是空清單：%v %v", resp, err)
 	}
@@ -848,7 +848,7 @@ func TestUpdateTagRenamesAndReturnsTheWrittenTag(t *testing.T) {
 	e := newEnv(t)
 	e.writes.renamed = crm.Tag{ID: tagA, Name: "改名"}
 	resp, err := e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{
-		StoreId: "11", Tag: &pb.Tag{Id: tagA.String(), Name: "  改名  "}, UpdateMask: mask("name"),
+		StoreId: idfixture.Store(11).String(), Tag: &pb.Tag{Id: tagA.String(), Name: "  改名  "}, UpdateMask: mask("name"),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -867,7 +867,7 @@ func TestUpdateTagRenamesAndReturnsTheWrittenTag(t *testing.T) {
 func TestUpdateTagRejectsMasksOtherThanNameAndMapsErrors(t *testing.T) {
 	for name, m := range map[string]*fieldmaskpb.FieldMask{"id": mask("id"), "空": mask(), "不存在的欄位": mask("color")} {
 		e := newEnv(t)
-		req := &pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: m}
+		req := &pb.UpdateTagRequest{StoreId: idfixture.Store(11).String(), Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: m}
 		_, err := e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(req))
 		if err == nil || codeOf(err) != connect.CodeInvalidArgument || len(e.writes.calls) != 0 {
 			t.Errorf("%s：%v %v", name, err, e.writes.calls)
@@ -875,42 +875,42 @@ func TestUpdateTagRejectsMasksOtherThanNameAndMapsErrors(t *testing.T) {
 	}
 	e := newEnv(t)
 	for name, req := range map[string]*pb.UpdateTagRequest{
-		"沒有 tag":   {StoreId: "11", UpdateMask: mask("name")},
-		"標籤 ID 壞掉": {StoreId: "11", Tag: &pb.Tag{Id: "x"}, UpdateMask: mask("name")},
+		"沒有 tag":   {StoreId: idfixture.Store(11).String(), UpdateMask: mask("name")},
+		"標籤 ID 壞掉": {StoreId: idfixture.Store(11).String(), Tag: &pb.Tag{Id: "x"}, UpdateMask: mask("name")},
 	} {
 		if _, err := e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(req)); codeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
 	e.writes.err = withReason(apperr.DeveloperOnly(apperr.KindAlreadyExists, "taken"), crm.ReasonTagNameTaken)
-	_, err := e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String(), Name: "x"}, UpdateMask: mask("name")}))
+	_, err := e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: idfixture.Store(11).String(), Tag: &pb.Tag{Id: tagA.String(), Name: "x"}, UpdateMask: mask("name")}))
 	if reason, _ := detailsOf(err); codeOf(err) != connect.CodeAlreadyExists || reason != "CRM_TAG_NAME_TAKEN" {
 		t.Errorf("撞名：%v %q", codeOf(err), reason)
 	}
 	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On("Name")
-	_, err = e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("name")}))
+	_, err = e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: idfixture.Store(11).String(), Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("name")}))
 	if _, fields := detailsOf(err); !slices.Equal(fields, []string{"tag.name"}) {
 		t.Errorf("名稱欄位路徑：%v", fields)
 	}
 	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err = e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("name")})); codeOf(err) != connect.CodeNotFound {
+	if _, err = e.app.UpdateTag(declared(signedIn(), "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{StoreId: idfixture.Store(11).String(), Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("name")})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("標籤不存在：%v", err)
 	}
 }
 
 func TestDeleteTagPassesTheStoreAndTagAndMapsNotFound(t *testing.T) {
 	e := newEnv(t)
-	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: tagA.String()})); err != nil {
+	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: idfixture.Store(11).String(), TagId: tagA.String()})); err != nil {
 		t.Fatal(err)
 	}
 	if e.writes.storeID != idfixture.Store(11) || e.writes.tagID != tagA {
 		t.Errorf("寫入：%+v", e.writes)
 	}
-	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: idfixture.Store(11).String(), TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("標籤 ID 壞掉：%v", err)
 	}
 	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: tagA.String()})); codeOf(err) != connect.CodeNotFound {
+	if _, err := e.app.DeleteTag(declared(signedIn(), "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: idfixture.Store(11).String(), TagId: tagA.String()})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("標籤不存在：%v", err)
 	}
 }
@@ -918,7 +918,7 @@ func TestDeleteTagPassesTheStoreAndTagAndMapsNotFound(t *testing.T) {
 func TestAddCustomerTagsPassesTheNamesReturnsTheCustomerAndMapsErrors(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
-	resp, err := e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"常客", "批發"}}))
+	resp, err := e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagNames: []string{"常客", "批發"}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -931,21 +931,21 @@ func TestAddCustomerTagsPassesTheNamesReturnsTheCustomerAndMapsErrors(t *testing
 
 	for reason, want := range map[crm.Reason]string{crm.ReasonStoreTagLimit: "CRM_STORE_TAG_LIMIT", crm.ReasonCustomerTagLimit: "CRM_CUSTOMER_TAG_LIMIT"} {
 		e.writes.err = withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "limit"), reason)
-		_, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a"}}))
+		_, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagNames: []string{"a"}}))
 		if got, _ := detailsOf(err); codeOf(err) != connect.CodeFailedPrecondition || got != want {
 			t.Errorf("上限：%v %q，預期 %q", codeOf(err), got, want)
 		}
 	}
 	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On(apperr.IndexedField("Names", 1))
-	_, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a", ""}}))
+	_, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagNames: []string{"a", ""}}))
 	if _, fields := detailsOf(err); !slices.Equal(fields, []string{"tag_names[1]"}) {
 		t.Errorf("欄位路徑：%v", fields)
 	}
 	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a"}})); codeOf(err) != connect.CodeNotFound {
+	if _, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagNames: []string{"a"}})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("客戶不存在：%v", err)
 	}
-	if _, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "x", TagNames: []string{"a"}})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err = e.app.AddCustomerTags(declared(signedIn(), "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: idfixture.Store(11).String(), BuyerId: "x", TagNames: []string{"a"}})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("買家 ID 壞掉：%v", err)
 	}
 }
@@ -953,18 +953,18 @@ func TestAddCustomerTagsPassesTheNamesReturnsTheCustomerAndMapsErrors(t *testing
 func TestRemoveCustomerTagPassesIdsReturnsTheCustomerAndMapsErrors(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
-	resp, err := e.app.RemoveCustomerTag(declared(signedIn(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "70", TagId: tagB.String()}))
+	resp, err := e.app.RemoveCustomerTag(declared(signedIn(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagId: tagB.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.writes.storeID != idfixture.Store(11) || e.writes.buyerID != idfixture.Buyer(70) || e.writes.tagID != tagB || resp.Msg.GetCustomer().GetBuyerId() != "70" || len(e.reads.calls) != 0 {
+	if e.writes.storeID != idfixture.Store(11) || e.writes.buyerID != idfixture.Buyer(70) || e.writes.tagID != tagB || resp.Msg.GetCustomer().GetBuyerId() != idfixture.Buyer(70).String() || len(e.reads.calls) != 0 {
 		t.Errorf("寫入：%+v 回應：%v", e.writes, resp.Msg.GetCustomer())
 	}
-	if _, err = e.app.RemoveCustomerTag(declared(signedIn(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "70", TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
+	if _, err = e.app.RemoveCustomerTag(declared(signedIn(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("標籤 ID 壞掉：%v", err)
 	}
 	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err = e.app.RemoveCustomerTag(declared(signedIn(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "70", TagId: tagB.String()})); codeOf(err) != connect.CodeNotFound {
+	if _, err = e.app.RemoveCustomerTag(declared(signedIn(), "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: idfixture.Store(11).String(), BuyerId: idfixture.Buyer(70).String(), TagId: tagB.String()})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("客戶不存在：%v", err)
 	}
 }

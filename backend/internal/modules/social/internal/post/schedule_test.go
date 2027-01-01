@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -12,7 +13,7 @@ import (
 
 type failingStores struct{ err error }
 
-func (s failingStores) Store(context.Context, int64) (seller.Store, error) {
+func (s failingStores) Store(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, s.err
 }
 

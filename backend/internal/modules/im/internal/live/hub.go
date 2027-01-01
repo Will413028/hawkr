@@ -93,7 +93,7 @@ func (c Config) withDefaults() Config {
 
 type partyKey struct {
 	kind model.PartyKind
-	id   int64
+	id   uuid.UUID
 }
 
 type Hub struct {
@@ -251,7 +251,7 @@ func (h *Hub) dispatch(raw string) {
 		each(peer, func(s *Subscription) { s.markPeerRead(conv, p.Seq) })
 	case KindReadBatch:
 		k := buyer
-		if p.Buyer <= 0 {
+		if p.Buyer == uuid.Nil() {
 			k = store
 		}
 		each(k, func(s *Subscription) { s.markUnread() })

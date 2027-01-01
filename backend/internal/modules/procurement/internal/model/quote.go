@@ -44,7 +44,7 @@ type BuyerSellerResponse struct {
 	Status      string
 	PayloadHash string
 	SubmittedAt time.Time
-	StoreID     int64
+	StoreID     uuid.UUID
 	Quote       SellerQuote
 	Unit        string
 
@@ -59,7 +59,7 @@ type SellerResponsePage struct {
 }
 
 type QuoteCheckout struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	Item, Spec       string
 	ReferenceImages  []ReferenceImage
 	Quantity         int32

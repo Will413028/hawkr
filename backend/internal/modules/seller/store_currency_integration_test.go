@@ -5,6 +5,7 @@ package seller_test
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -37,7 +38,7 @@ func TestStoreCurrencyOfAnUnknownStoreIsNotFound(t *testing.T) {
 	if _, err := f.module.StoreCurrency(context.Background(), idfixture.Store(987654321)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("error = %v", err)
 	}
-	if _, err := f.module.StoreCurrency(context.Background(), idfixture.Store(0)); err == nil {
+	if _, err := f.module.StoreCurrency(context.Background(), uuid.Nil()); err == nil {
 		t.Fatal("a non-positive store id must be rejected")
 	}
 }

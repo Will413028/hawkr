@@ -23,7 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) deleteComment(t *testing.T, buyerID int64, id uuid.UUID) {
+func (f *fixture) deleteComment(t *testing.T, buyerID uuid.UUID, id uuid.UUID) {
 	t.Helper()
 	must(t, f.social.DeleteComment(context.Background(), social.Caller{BuyerID: buyerID}, id, 0))
 }
@@ -497,11 +497,11 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 		t.Fatalf("第二頁：%+v", p2)
 	}
 	for _, it := range append(p1.Items, p2.Items...) {
-		if it.Report.ReporterStoreID != storeID || it.Report.ReporterBuyerID != idfixture.Buyer(0) {
+		if it.Report.ReporterStoreID != storeID || it.Report.ReporterBuyerID != uuid.Nil() {
 			t.Fatalf("只能有這家店送出的檢舉：%+v", it.Report)
 		}
 	}
-	none, err := f.module.MyStoreReports(ctx, otherStore+idfixture.Store(1000), nil, 50)
+	none, err := f.module.MyStoreReports(ctx, idfixture.Offset(otherStore, 1000), nil, 50)
 	must(t, err)
 	if len(none.Items) != 0 {
 		t.Fatalf("沒送過檢舉的店：%+v", none)
@@ -515,7 +515,7 @@ func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
 	ctx := context.Background()
 	reporter, reporterAccount := f.newBuyer(t)
 	bystander, _ := f.newBuyer(t)
-	for _, id := range []int64{reporter, bystander} {
+	for _, id := range []uuid.UUID{reporter, bystander} {
 		rid := uuid.New()
 		mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: id, Target: commentTarget(w.comment), Category: policy.Spam, Description: "說明", RequestID: &rid}))
 	}

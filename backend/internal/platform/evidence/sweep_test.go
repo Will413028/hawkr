@@ -45,7 +45,7 @@ func (r registry) ReleaseSnapshots(_ context.Context, owner string, ids []uuid.U
 	return nil
 }
 
-func (r registry) HeldPartiesForClearing(_ context.Context, _ []int64, accounts []uuid.UUID) (map[int64]bool, map[uuid.UUID]bool, error) {
+func (r registry) HeldPartiesForClearing(_ context.Context, _ []uuid.UUID, accounts []uuid.UUID) (map[uuid.UUID]bool, map[uuid.UUID]bool, error) {
 	held := map[uuid.UUID]bool{}
 	for _, id := range accounts {
 		held[id] = slices.Contains(r.accounts, id)
@@ -105,10 +105,10 @@ func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	var deleted []uuid.UUID
 	sweeper := evidence.Retention[string]{
 		Registry: holds, Owner: "social", Now: time.Now,
-		Gate: retention.NewBuyerGate(holds, func(_ context.Context, ids []int64) (map[int64]uuid.UUID, error) {
-			out := map[int64]uuid.UUID{}
+		Gate: retention.NewBuyerGate(holds, func(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+			out := map[uuid.UUID]uuid.UUID{}
 			for _, id := range ids {
-				out[id] = idfixture.Account(id + 1000)
+				out[id] = idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000))))
 			}
 			return out, nil
 		}),
@@ -121,7 +121,7 @@ func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	}
 
 	n, err := sweeper.SweepInTx(t.Context(), func(context.Context, time.Time, uuid.UUID, int32) ([]evidence.Row, error) {
-		return []evidence.Row{{ID: own}, {ID: party, Buyers: []int64{idfixture.Buyer(7)}}, {ID: free, Buyers: []int64{idfixture.Buyer(8)}}}, nil
+		return []evidence.Row{{ID: own}, {ID: party, Buyers: []uuid.UUID{idfixture.Buyer(7)}}, {ID: free, Buyers: []uuid.UUID{idfixture.Buyer(8)}}}, nil
 	})
 
 	if err != nil || n != 1 || !slices.Equal(deleted, []uuid.UUID{free}) {

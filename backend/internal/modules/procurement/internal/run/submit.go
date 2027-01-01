@@ -61,7 +61,7 @@ func (l Limits) perMinute() int32 {
 }
 
 type SubmitInput struct {
-	BuyerID         int64
+	BuyerID         uuid.UUID
 	RequestID       uuid.UUID
 	ConversationID  *uuid.UUID
 	RunType         string
@@ -187,7 +187,7 @@ func (s Submitter) insertRun(ctx context.Context, q *store.Queries, p store.Inse
 	return n, nil
 }
 
-func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID int64, requestID *uuid.UUID, now time.Time) error {
+func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID *uuid.UUID, now time.Time) error {
 	if requestID != nil {
 		n, err := q.CountRequestActiveRuns(ctx, *requestID)
 		if err != nil {
@@ -274,7 +274,7 @@ func (s Submitter) start(ctx context.Context, q *store.Queries, id uuid.UUID, in
 	return nil
 }
 
-func (s Submitter) cancelSuperseded(ctx context.Context, q *store.Queries, buyerID int64, requestID uuid.UUID) error {
+func (s Submitter) cancelSuperseded(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) error {
 	ids, err := q.ListWaitingRunIDs(ctx, store.ListWaitingRunIDsParams{BuyerID: buyerID, RequestID: requestID})
 	if err != nil {
 		return fmt.Errorf("run：列出等待輸入的 run：%w", err)

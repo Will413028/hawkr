@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -53,7 +52,7 @@ LIMIT $2`
 type Deps struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Preservation  *preservation.Module
@@ -98,49 +97,49 @@ func Covered() map[string]string {
 	return out
 }
 
-var purgeBuyerHolds = platformretention.Policy[int64]{Job: "assistant.purge_buyer", Buyers: platformretention.Self[int64]}
+var purgeBuyerHolds = platformretention.Policy[uuid.UUID]{Job: "assistant.purge_buyer", Buyers: platformretention.Self[uuid.UUID]}
 
 var expiredChatHolds = platformretention.Policy[ownedSession]{
 	Job:    KindPurgeExpiredChats,
-	Buyers: func(e ownedSession) []int64 { return platformretention.Self(e.buyerID) },
+	Buyers: func(e ownedSession) []uuid.UUID { return platformretention.Self(e.buyerID) },
 }
 
 type ownedSession struct {
-	buyerID int64
+	buyerID uuid.UUID
 	session expiredSession
 }
 
-func buyerOf(userID string) (int64, error) {
-	id, err := strconv.ParseInt(userID, 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
+func buyerOf(userID string) (uuid.UUID, error) {
+	id, err := uuid.Parse(userID)
+	if err != nil || len(userID) != 36 || id == uuid.Nil() {
+		return uuid.Nil(), fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
 	}
 	return id, nil
 }
 
 type EraseBuyerArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (EraseBuyerArgs) Kind() string { return "assistant.purge_buyer" }
 
 func (EraseBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueueErase(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
-		return fmt.Errorf("retention：可清除的買家 %d 不合法", buyerID)
+func (s *Service) EnqueueErase(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
+		return fmt.Errorf("retention：可清除的買家 %s 不合法", buyerID)
 	}
 	opts := EraseBuyerArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, EraseBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Erase(ctx context.Context, buyerID int64) error {
-	userID := strconv.FormatInt(buyerID, 10)
+func (s *Service) Erase(ctx context.Context, buyerID uuid.UUID) error {
+	userID := buyerID.String()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		conn := s.d.DB.Conn(ctx)
 		for _, st := range steps {
 			if _, err := conn.Exec(ctx, st.lock, userID); err != nil {
-				return fmt.Errorf("retention：鎖定買家 %d 的%s：%w", buyerID, st.name, err)
+				return fmt.Errorf("retention：鎖定買家 %s 的%s：%w", buyerID, st.name, err)
 			}
 		}
 		releasable, err := purgeBuyerHolds.Releasable(ctx, s.gate, buyerID)
@@ -149,7 +148,7 @@ func (s *Service) Erase(ctx context.Context, buyerID int64) error {
 		}
 		for _, st := range steps {
 			if _, err := conn.Exec(ctx, st.query, userID); err != nil {
-				return fmt.Errorf("retention：清除買家 %d 的%s：%w", buyerID, st.name, err)
+				return fmt.Errorf("retention：清除買家 %s 的%s：%w", buyerID, st.name, err)
 			}
 		}
 		return nil

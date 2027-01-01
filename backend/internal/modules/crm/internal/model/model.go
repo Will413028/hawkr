@@ -52,8 +52,8 @@ type Tag struct {
 }
 
 type Customer struct {
-	StoreID      int64
-	BuyerID      int64
+	StoreID      uuid.UUID
+	BuyerID      uuid.UUID
 	Type         CustomerType
 	TotalSpent   int64
 	Currency     string
@@ -65,11 +65,11 @@ type Customer struct {
 type CustomerCursor struct {
 	Number  int64
 	At      time.Time
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type CustomerListInput struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Type    *CustomerType
 	TagID   *uuid.UUID
 	Sort    SortBy

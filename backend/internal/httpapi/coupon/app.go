@@ -1,7 +1,6 @@
 package coupon
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -27,28 +26,28 @@ import (
 type Module interface {
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 	ListClaimable(ctx context.Context, in coupon.ClaimableInput) (coupon.CampaignPage, error)
-	GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (coupon.VoucherView, error)
-	Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64, members coupon.MemberStores) (coupon.ClaimResult, error)
+	GetVoucher(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (coupon.VoucherView, error)
+	Claim(ctx context.Context, campaignID uuid.UUID, buyerID uuid.UUID, members coupon.MemberStores) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)
-	GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (coupon.CampaignDetail, error)
+	GetSellerCampaign(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (coupon.CampaignDetail, error)
 	EndCampaign(ctx context.Context, in coupon.EndCampaignInput) (coupon.EndCampaignResult, error)
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []int64) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
 }
 
 type Customers interface {
-	CustomersAmong(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error)
+	CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 type Spending interface {
-	StoresWithSpending(ctx context.Context, buyerID int64) ([]int64, error)
+	StoresWithSpending(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error)
 }
 
 type Stores interface {
-	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
+	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
 }
 
 type App struct {
@@ -90,7 +89,7 @@ func newApp(table map[string]rpc.SellerAccess, m Module, caller rpc.Caller, buye
 	return &App{module: m, caller: caller, buyers: buyers, customers: customers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}, nil
 }
 
-func (h *App) memberStores(ctx context.Context, buyerID int64) (coupon.MemberStores, error) {
+func (h *App) memberStores(ctx context.Context, buyerID uuid.UUID) (coupon.MemberStores, error) {
 	stores, err := h.spending.StoresWithSpending(ctx, buyerID)
 	if err != nil {
 		return coupon.MemberStores{}, err
@@ -144,7 +143,7 @@ var (
 	}
 )
 
-func (h *App) requireCustomers(ctx context.Context, storeID int64, raw []string, ids []int64) error {
+func (h *App) requireCustomers(ctx context.Context, storeID uuid.UUID, raw []string, ids []uuid.UUID) error {
 	have, err := h.customers.CustomersAmong(ctx, storeID, ids)
 	if err != nil {
 		return err
@@ -192,7 +191,7 @@ func parseCheckout(ctx context.Context, co *pb.Checkout) (coupon.Checkout, strin
 		return coupon.Checkout{}, "", rpc.DeveloperFieldError("checkout.stores", fmt.Sprintf("stores needs 1 to %d entries", coupon.MaxCheckoutStores))
 	}
 	out := coupon.Checkout{Stores: make([]coupon.StoreAmount, 0, len(stores))}
-	seen := make(map[int64]struct{}, len(stores))
+	seen := make(map[uuid.UUID]struct{}, len(stores))
 	var total int64
 	for i, st := range stores {
 		idPath := fmt.Sprintf("checkout.stores[%d].store_id", i)
@@ -219,10 +218,10 @@ func parseCheckout(ctx context.Context, co *pb.Checkout) (coupon.Checkout, strin
 		out.OrderCurrency = currency
 		out.Stores = append(out.Stores, coupon.StoreAmount{StoreID: storeID, Amount: amount})
 	}
-	slices.SortFunc(out.Stores, func(a, b coupon.StoreAmount) int { return cmp.Compare(a.StoreID, b.StoreID) })
+	slices.SortFunc(out.Stores, func(a, b coupon.StoreAmount) int { return a.StoreID.Compare(b.StoreID) })
 	key := out.OrderCurrency
 	for _, st := range out.Stores {
-		key += fmt.Sprintf("/%d:%d", st.StoreID, st.Amount)
+		key += fmt.Sprintf("/%s:%d", st.StoreID, st.Amount)
 	}
 	return out, key, nil
 }
@@ -263,7 +262,7 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	if in.BuyerID, err = h.caller.Buyer(ctx); err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(procedure, rpc.FormatID(in.BuyerID), fmt.Sprint(statusKeys), checkoutKey)
+	scope := rpc.FilterScope(procedure, in.BuyerID.String(), fmt.Sprint(statusKeys), checkoutKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
@@ -309,9 +308,9 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}
-	cards := map[int64]*commonpb.StoreCard{}
+	cards := map[uuid.UUID]*commonpb.StoreCard{}
 	if view.Campaign.StoreID != nil {
-		cards = h.storeCards(ctx, []int64{*view.Campaign.StoreID})
+		cards = h.storeCards(ctx, []uuid.UUID{*view.Campaign.StoreID})
 	}
 	voucher, err := toVoucher(view, cards, false)
 	if err != nil {
@@ -367,7 +366,7 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 		return nil, h.failure(err, createPaths)
 	}
 	var storeCard *commonpb.StoreCard
-	if create.Issuer.StoreID > 0 {
+	if create.Issuer.StoreID != uuid.Nil() {
 		storeCard = h.sellerResponseStoreCard(ctx, st)
 	}
 	campaign, err := toSellerCampaign(c, false, storeCard)
@@ -399,7 +398,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	}
 	storeCard := h.sellerResponseStoreCard(ctx, st)
 	in.StoreID = st.StoreID
-	scope := rpc.FilterScope(procedure, rpc.FormatID(st.StoreID), statusKey)
+	scope := rpc.FilterScope(procedure, st.StoreID.String(), statusKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}

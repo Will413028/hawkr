@@ -21,7 +21,7 @@ export interface SellerCardSeller {
 	name?: string;
 	prize?: string;
 	storeCode?: string | number;
-	storeId?: string | number;
+	storeId?: string;
 
 	followerCount?: number;
 	reviewCount?: number;

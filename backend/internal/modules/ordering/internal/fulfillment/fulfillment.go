@@ -130,8 +130,8 @@ type order struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            int64
-	StoreID            int64
+	BuyerID            uuid.UUID
+	StoreID            uuid.UUID
 	Status             string
 	Currency           string
 	PayableAmount      int64
@@ -143,7 +143,7 @@ type order struct {
 }
 
 type ShipInput struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	OrderNo     string
 	Carrier     model.Carrier
 	CarrierName string
@@ -167,7 +167,7 @@ type ConfirmReceiptResult struct {
 
 func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
-	if in.StoreID <= 0 || orderNo == "" {
+	if in.StoreID == uuid.Nil() || orderNo == "" {
 		return ShipResult{}, orderNotFound(ctx)
 	}
 	details, err := model.NewCarrierDetails(uitext.LocaleFrom(ctx), in.Carrier, in.CarrierName, in.TrackingNo)
@@ -244,9 +244,9 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 	return out, err
 }
 
-func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (ConfirmReceiptResult, error) {
+func (s *Service) ConfirmReceipt(ctx context.Context, buyerID uuid.UUID, orderNo string) (ConfirmReceiptResult, error) {
 	orderNo = trimtext.Trim(orderNo)
-	if buyerID <= 0 || orderNo == "" {
+	if buyerID == uuid.Nil() || orderNo == "" {
 		return ConfirmReceiptResult{}, orderNotFound(ctx)
 	}
 	var out ConfirmReceiptResult

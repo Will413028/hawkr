@@ -68,7 +68,7 @@ type ScheduledBy struct {
 type Schedule struct {
 	ID           uuid.UUID
 	PostID       uuid.UUID
-	StoreID      int64
+	StoreID      uuid.UUID
 	PublishAt    time.Time
 	By           ScheduledBy
 	State        ScheduleState

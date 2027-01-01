@@ -63,7 +63,7 @@ func TestAdminProductStatsMapsEveryCountAndTheStoreScope(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
 	r.m.stats = catalog.AdminProductStats{Total: 10, Draft: 2, Active: 5, Archived: 3}
-	got, err := r.adm.GetProductStats(adminCtx(), connect.NewRequest(&adminpb.GetProductStatsRequest{StoreId: "42"}))
+	got, err := r.adm.GetProductStats(adminCtx(), connect.NewRequest(&adminpb.GetProductStatsRequest{StoreId: idfixture.Store(42).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}

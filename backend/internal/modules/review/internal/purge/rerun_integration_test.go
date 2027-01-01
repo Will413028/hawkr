@@ -34,14 +34,14 @@ func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error {
 
 type ownStores struct{}
 
-func (ownStores) Store(_ context.Context, id int64) (seller.Store, error) {
-	return seller.Store{StoreID: id, AccountID: idfixture.Account(id + 1000)}, nil
+func (ownStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+	return seller.Store{StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000))))}, nil
 }
 
 type ownBuyers struct{}
 
-func (ownBuyers) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
-	return idfixture.Account(id + 2000), nil
+func (ownBuyers) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
 }
 
 func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T) {
@@ -54,10 +54,12 @@ func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T)
 	))
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, created_at, currency)
-		VALUES ($1, 'N1', $2, 7, 8, $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
+		VALUES ($1, 'N1', $2, '00000000-0000-7000-800b-000000000007', '00000000-0000-7000-800c-000000000008', $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }), NewID: uuid.NewV7, Now: func() time.Time { return now }})
+	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	}), NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {
 		if n, err := s.PurgeBatchForTest(ctx, idfixture.Buyer(7)); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應刪掉這一則：%d %v", n, err)

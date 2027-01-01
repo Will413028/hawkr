@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"cmp"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -22,7 +23,7 @@ import (
 
 type SubmitAppealInput struct {
 	AccountID     uuid.UUID
-	BuyerID       int64
+	BuyerID       uuid.UUID
 	EnforcementID uuid.UUID
 	Reason        string
 	RequestID     uuid.UUID

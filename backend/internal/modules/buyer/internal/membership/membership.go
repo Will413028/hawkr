@@ -3,6 +3,7 @@ package membership
 import (
 	"context"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
@@ -44,7 +45,7 @@ func nextMonth(current time.Time) time.Time {
 	return time.Date(year, month+1, min(day, last), current.Hour(), current.Minute(), current.Second(), current.Nanosecond(), time.UTC)
 }
 
-func (service *Service) Entitlement(ctx context.Context, buyerID int64) (model.Entitlement, error) {
+func (service *Service) Entitlement(ctx context.Context, buyerID uuid.UUID) (model.Entitlement, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return model.Entitlement{}, err
 	}

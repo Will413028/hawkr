@@ -27,14 +27,14 @@ var pg *testdb.Server
 
 type ownStores struct{}
 
-func (ownStores) Store(_ context.Context, id int64) (seller.Store, error) {
-	return seller.Store{StoreID: id, AccountID: idfixture.Account(id + 1000)}, nil
+func (ownStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
+	return seller.Store{StoreID: id, AccountID: idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000))))}, nil
 }
 
 type ownBuyers struct{}
 
-func (ownBuyers) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
-	return idfixture.Account(id + 2000), nil
+func (ownBuyers) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
 }
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
@@ -54,16 +54,18 @@ func TestEraseBatchCountsNothingWhenTheRerunFindsTheMessagesErased(t *testing.T)
 		}
 	}
 	conversation := uuid.NewV7()
-	exec("INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at) VALUES ($1, 7, 8, 1, $2, $2)", conversation, now)
+	exec("INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000007', '00000000-0000-7000-800c-000000000008', 1, $2, $2)", conversation, now)
 	exec("INSERT INTO im.messages (id, conversation_id, seq, sender_kind, request_id, message_type, content, created_at) VALUES ($1, $2, 1, 'BUYER', $3, 'TEXT', '哈囉', $4)", uuid.NewV7(), conversation, uuid.NewV7(), now)
-	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Media: mediatest.NewFake(), Buyers: ownBuyers{}, Stores: ownStores{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }), Now: func() time.Time { return now }})
+	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Media: mediatest.NewFake(), Buyers: ownBuyers{}, Stores: ownStores{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	}), Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "im.messages", "40001", func() {
-		if n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, 7); err != nil || n != 1 {
+		if n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Store(7)); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應抹除這一則：%d %v", n, err)
 		}
 	})
 
-	n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, 7)
+	n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Store(7))
 	if err != nil {
 		t.Fatal(err)
 	}

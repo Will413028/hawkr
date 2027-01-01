@@ -32,7 +32,7 @@ type onboardingModule struct {
 	shippingFeeErr        error
 }
 
-func (m *onboardingModule) Store(context.Context, int64) (model.Store, error) {
+func (m *onboardingModule) Store(context.Context, uuid.UUID) (model.Store, error) {
 	return currentStore(), nil
 }
 
@@ -40,7 +40,7 @@ func (m *onboardingModule) MyKYC(context.Context, uuid.UUID) (model.KYCApplicati
 	return m.kyc, m.kycErr
 }
 
-func (m *onboardingModule) ShippingFeeConfigured(context.Context, int64) (bool, error) {
+func (m *onboardingModule) ShippingFeeConfigured(context.Context, uuid.UUID) (bool, error) {
 	return m.shippingFeeConfigured, m.shippingFeeErr
 }
 
@@ -54,15 +54,15 @@ type onboardingAdminModule struct {
 	shippingFeeErr        error
 }
 
-func (m *onboardingAdminModule) Store(context.Context, int64) (model.Store, error) {
+func (m *onboardingAdminModule) Store(context.Context, uuid.UUID) (model.Store, error) {
 	return m.store, nil
 }
 
-func (m *onboardingAdminModule) StoreKYC(context.Context, int64) (model.KYCApplication, bool, error) {
+func (m *onboardingAdminModule) StoreKYC(context.Context, uuid.UUID) (model.KYCApplication, bool, error) {
 	return m.kyc, m.found, m.kycErr
 }
 
-func (m *onboardingAdminModule) ShippingFeeConfigured(context.Context, int64) (bool, error) {
+func (m *onboardingAdminModule) ShippingFeeConfigured(context.Context, uuid.UUID) (bool, error) {
 	return m.shippingFeeConfigured, m.shippingFeeErr
 }
 
@@ -172,16 +172,16 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	pay := &paymentModule{}
 	h := &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
-	if _, err := h.RefreshMyPaymentAccount(declared(accountContext(idfixture.Account(7)), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"})); err != nil {
+	if _, err := h.RefreshMyPaymentAccount(declared(accountContext(idfixture.Account(7)), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: idfixture.Store(11).String()})); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(pay.syncedFor, []int64{11}) {
+	if !slices.Equal(pay.syncedFor, []uuid.UUID{idfixture.Store(11)}) {
 		t.Fatalf("同步的店家=%v，要 [11]", pay.syncedFor)
 	}
 
 	pay = &paymentModule{syncErr: apperr.DeveloperOnly(apperr.KindUnavailable, "payment provider unavailable")}
 	h = &App{m: &onboardingModule{}, shipping: &onboardingModule{}, payments: pay, log: quietLog}
-	_, err := h.RefreshMyPaymentAccount(declared(accountContext(idfixture.Account(7)), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
+	_, err := h.RefreshMyPaymentAccount(declared(accountContext(idfixture.Account(7)), "RefreshMyPaymentAccount"), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: idfixture.Store(11).String()}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || len(pay.syncedFor) != 1 {
 		t.Fatalf("重讀失敗要回 unavailable：err=%v，同步 %v", err, pay.syncedFor)
 	}
@@ -232,7 +232,7 @@ func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T
 func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	m := &onboardingAdminModule{store: storeWithGate(true, true)}
 	h := NewAdmin(m, nil, m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, slog.New(slog.DiscardHandler))
-	got, err := h.GetStoreOnboarding(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
+	got, err := h.GetStoreOnboarding(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 
 	m = &onboardingAdminModule{store: storeWithGate(false, false), kycErr: errors.New("壞了"), shippingFeeErr: errors.New("壞了")}
 	h = NewAdmin(m, nil, m, rpc.Images{}, nil, fakeLinks{}, slog.New(slog.DiscardHandler))
-	got, err = h.GetStoreOnboarding(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
+	got, err = h.GetStoreOnboarding(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatalf("讀取失敗讓方法失敗：%v", err)
 	}

@@ -83,8 +83,8 @@ func TestEveryStoreReadMasksTheHiddenRecipient(t *testing.T) {
 
 func TestTheMaskGuardCatchesAnUnmaskedRead(t *testing.T) {
 	file, err := parser.ParseFile(token.NewFileSet(), "x.go", `package read
-func (s *Service) StoreExport(storeID int64) ([]model.Order, error) { return nil, nil }
-func (s *Service) StoreMasked(storeID int64) (o model.Order, err error) { maskForStore(&o); return }`, 0)
+func (s *Service) StoreExport(storeID uuid.UUID) ([]model.Order, error) { return nil, nil }
+func (s *Service) StoreMasked(storeID uuid.UUID) (o model.Order, err error) { maskForStore(&o); return }`, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ package refusal_test
 
 import (
 	"context"
+	"uuid"
 
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -14,7 +15,7 @@ type spending struct {
 	reads *ordering.Reader
 }
 
-func (s spending) SpendingRecords(ctx context.Context, buyerID, storeID int64, after *httpbuyer.SpendingPosition, size int) (httpbuyer.SpendingPage, error) {
+func (s spending) SpendingRecords(ctx context.Context, buyerID, storeID uuid.UUID, after *httpbuyer.SpendingPosition, size int) (httpbuyer.SpendingPage, error) {
 	var cursor *ordering.OrderCursor
 	if after != nil {
 		cursor = &ordering.OrderCursor{PlacedAt: after.PlacedAt, ID: after.ID}

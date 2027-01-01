@@ -68,7 +68,7 @@ func (h *Admin) ListPosts(ctx context.Context, req *connect.Request[adminpb.List
 	for i, p := range page.Posts {
 		item := &adminpb.AdminPost{
 			Id:              p.ID.String(),
-			StoreId:         rpc.FormatID(p.StoreID),
+			StoreId:         p.StoreID.String(),
 			Body:            p.Body,
 			UpdateTime:      timestamppb.New(p.UpdatedAt),
 			OpenReportCount: counts[p.ID],

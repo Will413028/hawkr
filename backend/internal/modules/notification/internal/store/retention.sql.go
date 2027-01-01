@@ -82,7 +82,7 @@ WHERE id = $3
 
 type KeepIntentForRecipientParams struct {
 	AccountID *uuid.UUID
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	ID        uuid.UUID
 }
 
@@ -158,25 +158,25 @@ func (q *Queries) ListAccountsHoldingData(ctx context.Context, arg ListAccountsH
 const listRetiredStoresAfter = `-- name: ListRetiredStoresAfter :many
 SELECT r.store_id
 FROM seller.pub_retired_stores() r
-WHERE r.store_id > $1::bigint
+WHERE r.store_id > $1::uuid
 ORDER BY r.store_id
 LIMIT $2
 `
 
 type ListRetiredStoresAfterParams struct {
-	AfterStoreID int64
+	AfterStoreID uuid.UUID
 	MaxRows      int32
 }
 
-func (q *Queries) ListRetiredStoresAfter(ctx context.Context, arg ListRetiredStoresAfterParams) ([]int64, error) {
+func (q *Queries) ListRetiredStoresAfter(ctx context.Context, arg ListRetiredStoresAfterParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listRetiredStoresAfter, arg.AfterStoreID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -189,29 +189,29 @@ func (q *Queries) ListRetiredStoresAfter(ctx context.Context, arg ListRetiredSto
 }
 
 const listStoreRecipientsHoldingData = `-- name: ListStoreRecipientsHoldingData :many
-SELECT inbox_items.account_id, inbox_items.store_id::bigint AS store_id
+SELECT inbox_items.account_id, inbox_items.store_id::uuid AS store_id
 FROM notification.inbox_items
-WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY($1::bigint[])
+WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY($1::uuid[])
 UNION
-SELECT d.account_id, d.store_id::bigint AS store_id
+SELECT d.account_id, d.store_id::uuid AS store_id
 FROM notification.deliveries d
 JOIN notification.intents i ON i.id = d.intent_id
-WHERE d.audience = 'STORE' AND d.store_id = ANY($1::bigint[])
+WHERE d.audience = 'STORE' AND d.store_id = ANY($1::uuid[])
   AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
     OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
 UNION
-SELECT k.kept_account_id::uuid AS account_id, k.kept_store_id::bigint AS store_id
+SELECT k.kept_account_id::uuid AS account_id, k.kept_store_id::uuid AS store_id
 FROM notification.intents k
-WHERE k.kept_store_id = ANY($1::bigint[]) AND k.params <> '{}'::jsonb
+WHERE k.kept_store_id = ANY($1::uuid[]) AND k.params <> '{}'::jsonb
 ORDER BY store_id, account_id
 `
 
 type ListStoreRecipientsHoldingDataRow struct {
 	AccountID uuid.UUID
-	StoreID   int64
+	StoreID   uuid.UUID
 }
 
-func (q *Queries) ListStoreRecipientsHoldingData(ctx context.Context, storeIds []int64) ([]ListStoreRecipientsHoldingDataRow, error) {
+func (q *Queries) ListStoreRecipientsHoldingData(ctx context.Context, storeIds []uuid.UUID) ([]ListStoreRecipientsHoldingDataRow, error) {
 	rows, err := q.db.Query(ctx, listStoreRecipientsHoldingData, storeIds)
 	if err != nil {
 		return nil, err
@@ -283,7 +283,7 @@ type LockExpiredDeliveriesParams struct {
 type LockExpiredDeliveriesRow struct {
 	ID        uuid.UUID
 	AccountID uuid.UUID
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	CreatedAt time.Time
 }
 
@@ -336,7 +336,7 @@ type LockExpiredInboxItemsParams struct {
 type LockExpiredInboxItemsRow struct {
 	ID        uuid.UUID
 	AccountID uuid.UUID
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	UpdatedAt time.Time
 }
 
@@ -393,9 +393,9 @@ type LockExpiredIntentsParams struct {
 type LockExpiredIntentsRow struct {
 	ID            uuid.UUID
 	AccountID     *uuid.UUID
-	StoreID       *int64
+	StoreID       *uuid.UUID
 	KeptAccountID *uuid.UUID
-	KeptStoreID   *int64
+	KeptStoreID   *uuid.UUID
 	CreatedAt     time.Time
 }
 
@@ -437,7 +437,7 @@ FROM notification.deliveries d
 WHERE d.id > $1::uuid
   AND d.account_id = $2
   AND ($3::text IS NULL OR d.audience = $3::text)
-  AND ($4::bigint IS NULL OR d.store_id = $4::bigint)
+  AND ($4::uuid IS NULL OR d.store_id = $4::uuid)
   AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
 ORDER BY d.id
 LIMIT $5
@@ -448,13 +448,13 @@ type LockRecipientDeliveryTextParams struct {
 	AfterID   uuid.UUID
 	AccountID uuid.UUID
 	Audience  *string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	MaxRows   int32
 }
 
 type LockRecipientDeliveryTextRow struct {
 	ID      uuid.UUID
-	StoreID *int64
+	StoreID *uuid.UUID
 }
 
 func (q *Queries) LockRecipientDeliveryText(ctx context.Context, arg LockRecipientDeliveryTextParams) ([]LockRecipientDeliveryTextRow, error) {
@@ -495,7 +495,7 @@ FROM notification.inbox_items x
 WHERE x.id > $1::uuid
   AND x.account_id = $2
   AND ($3::text IS NULL OR x.audience = $3::text)
-  AND ($4::bigint IS NULL OR x.store_id = $4::bigint)
+  AND ($4::uuid IS NULL OR x.store_id = $4::uuid)
 ORDER BY x.id
 LIMIT $5
 FOR UPDATE
@@ -505,13 +505,13 @@ type LockRecipientInboxItemsParams struct {
 	AfterID   uuid.UUID
 	AccountID uuid.UUID
 	Audience  *string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	MaxRows   int32
 }
 
 type LockRecipientInboxItemsRow struct {
 	ID        uuid.UUID
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	KeepsLink bool
 }
 
@@ -564,7 +564,7 @@ SELECT s.id, ARRAY(
     WHERE d.intent_id = s.id AND d.store_id IS NOT NULL
     UNION
     SELECT s.kept_store_id WHERE s.kept_store_id IS NOT NULL
-)::bigint[] AS store_ids
+)::uuid[] AS store_ids
 FROM notification.intents s
 WHERE s.id > $1::uuid
   AND s.params <> '{}'::jsonb
@@ -575,19 +575,19 @@ WHERE s.id > $1::uuid
     JOIN notification.inbox_items x ON x.id = l.inbox_item_id
     WHERE x.account_id = $2
       AND ($3::text IS NULL OR x.audience = $3::text)
-      AND ($4::bigint IS NULL OR x.store_id = $4::bigint)
+      AND ($4::uuid IS NULL OR x.store_id = $4::uuid)
     UNION
     SELECT d.intent_id
     FROM notification.deliveries d
     WHERE d.account_id = $2
       AND ($3::text IS NULL OR d.audience = $3::text)
-      AND ($4::bigint IS NULL OR d.store_id = $4::bigint)
+      AND ($4::uuid IS NULL OR d.store_id = $4::uuid)
     UNION
     SELECT k.id
     FROM notification.intents k
     WHERE k.kept_account_id = $2
       AND ($3::text IS NULL OR (k.kept_store_id IS NOT NULL) = ($3::text = 'STORE'))
-      AND ($4::bigint IS NULL OR k.kept_store_id = $4::bigint)
+      AND ($4::uuid IS NULL OR k.kept_store_id = $4::uuid)
   )
 ORDER BY s.id
 LIMIT $5
@@ -598,14 +598,14 @@ type LockRecipientIntentsParams struct {
 	AfterID   uuid.UUID
 	AccountID uuid.UUID
 	Audience  *string
-	StoreID   *int64
+	StoreID   *uuid.UUID
 	MaxRows   int32
 }
 
 type LockRecipientIntentsRow struct {
 	ID         uuid.UUID
 	AccountIds []uuid.UUID
-	StoreIds   []int64
+	StoreIds   []uuid.UUID
 }
 
 func (q *Queries) LockRecipientIntents(ctx context.Context, arg LockRecipientIntentsParams) ([]LockRecipientIntentsRow, error) {

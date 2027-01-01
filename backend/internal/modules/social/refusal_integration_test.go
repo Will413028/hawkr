@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -46,7 +47,7 @@ func sameRefusal(t *testing.T, kind apperr.Kind, missing error, hidden map[strin
 
 type refusalWorld struct {
 	f                                          *fixture
-	storeID                                    int64
+	storeID                                    uuid.UUID
 	store, author, other                       social.Caller
 	post, elsewhere, unpublished               social.Post
 	visible, deleted, hidden, unreadable, away social.Comment

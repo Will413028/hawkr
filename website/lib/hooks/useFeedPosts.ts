@@ -48,7 +48,7 @@ interface UseFeedPostsOptions {
 
 	initialNextPageToken?: string;
 	pageSize: number;
-	sellerId?: number | string;
+	sellerId?: string;
 	hashtag?: string;
 
 	initialSeedFailed?: boolean;

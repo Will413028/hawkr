@@ -3,6 +3,7 @@ package coupon
 import (
 	"context"
 	"slices"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -11,10 +12,10 @@ import (
 type couponStores struct{ sellers storeReader }
 
 type storeReader interface {
-	StoreFacts(ctx context.Context, storeID int64) (seller.StoreFacts, error)
+	StoreFacts(ctx context.Context, storeID uuid.UUID) (seller.StoreFacts, error)
 }
 
-func (s couponStores) StoreFacts(ctx context.Context, storeID int64) (StoreFact, error) {
+func (s couponStores) StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreFact, error) {
 	facts, err := s.sellers.StoreFacts(ctx, storeID)
 	if err != nil {
 		return StoreFact{}, err
@@ -28,17 +29,17 @@ func (s couponStores) StoreFacts(ctx context.Context, storeID int64) (StoreFact,
 type couponBuyers struct{ buyers buyerReader }
 
 type buyerReader interface {
-	BatchMeta(ctx context.Context, ids []int64) ([]buyer.Profile, error)
-	LockExisting(ctx context.Context, ids []int64) ([]int64, error)
-	RequireUnrestricted(ctx context.Context, buyerID int64) error
+	BatchMeta(ctx context.Context, ids []uuid.UUID) ([]buyer.Profile, error)
+	LockExisting(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error
 }
 
-func (b couponBuyers) RequireUnrestricted(ctx context.Context, buyerID int64) error {
+func (b couponBuyers) RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error {
 	return b.buyers.RequireUnrestricted(ctx, buyerID)
 }
 
-func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error) {
-	out := make([]int64, 0, len(ids))
+func (b couponBuyers) Existing(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, 0, len(ids))
 	for chunk := range slices.Chunk(ids, buyer.MaxBatchSize) {
 		ps, err := b.buyers.BatchMeta(ctx, chunk)
 		if err != nil {
@@ -51,9 +52,9 @@ func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error
 	return out, nil
 }
 
-func (b couponBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
-	out := make([]int64, 0, len(ids))
-	for chunk := range slices.Chunk(slices.Sorted(slices.Values(ids)), buyer.MaxBatchSize) {
+func (b couponBuyers) LockExisting(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	out := make([]uuid.UUID, 0, len(ids))
+	for chunk := range slices.Chunk(slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare), buyer.MaxBatchSize) {
 		existing, err := b.buyers.LockExisting(ctx, chunk)
 		if err != nil {
 			return nil, err

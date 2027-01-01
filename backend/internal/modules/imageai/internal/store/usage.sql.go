@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const consumeUsage = `-- name: ConsumeUsage :one
@@ -23,7 +25,7 @@ RETURNING used, period_start
 `
 
 type ConsumeUsageParams struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	PeriodStart time.Time
 	Now         time.Time
 	QuotaLimit  int32
@@ -51,7 +53,7 @@ SELECT used FROM imageai.usage WHERE store_id = $1 AND period_start = $2
 `
 
 type GetUsageParams struct {
-	StoreID     int64
+	StoreID     uuid.UUID
 	PeriodStart time.Time
 }
 
@@ -69,7 +71,7 @@ WHERE store_id = $2 AND period_start = $3 AND used > 0
 
 type RefundUsageParams struct {
 	Now         time.Time
-	StoreID     int64
+	StoreID     uuid.UUID
 	PeriodStart time.Time
 }
 

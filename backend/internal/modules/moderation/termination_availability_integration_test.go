@@ -33,13 +33,13 @@ func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 			withoutNotice = append(withoutNotice, g)
 		}
 	}
-	finding := func(storeID int64) uuid.UUID {
+	finding := func(storeID uuid.UUID) uuid.UUID {
 		warn := f.violate(t, storeID, SeverityLow, MeasureWarning, nil)
 		return warn.Findings[0].ID
 	}
 	type scene struct {
 		name    string
-		storeID int64
+		storeID uuid.UUID
 		want    []seller.TerminationGround
 		cited   uuid.UUID
 	}
@@ -293,7 +293,7 @@ func TestCascadeRevocationReopensOnlyAccountsWithNoOtherEffectiveTermination(t *
 	independent := f.terminate(t, sC.StoreID, seller.GroundCeasedBusiness)
 	for _, s := range []seller.Store{sA, sB, sC} {
 		if f.storeRow(t, s.StoreID).Status != seller.Closed {
-			t.Fatalf("店 %d 應該已關閉", s.StoreID)
+			t.Fatalf("店 %s 應該已關閉", s.StoreID)
 		}
 	}
 	f.now = f.now.Add(5 * 24 * time.Hour)
@@ -303,7 +303,7 @@ func TestCascadeRevocationReopensOnlyAccountsWithNoOtherEffectiveTermination(t *
 		want  seller.Status
 	}{{sA, seller.Active}, {sB, seller.Active}, {sC, seller.Closed}} {
 		if got := f.storeRow(t, tc.store.StoreID).Status; got != tc.want {
-			t.Fatalf("店 %d 狀態 %s，期望 %s", tc.store.StoreID, got, tc.want)
+			t.Fatalf("店 %s 狀態 %s，期望 %s", tc.store.StoreID, got, tc.want)
 		}
 	}
 	if len(reopened.all()) != 2 {

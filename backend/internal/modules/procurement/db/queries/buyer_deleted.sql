@@ -30,7 +30,7 @@ DELETE FROM procurement.agent_runs WHERE buyer_id = @buyer_id AND request_id = A
 
 -- name: DeleteBuyerCandidateSets :execrows
 DELETE FROM procurement.candidate_sets s
-WHERE s.buyer_id = @buyer_id::bigint AND s.request_id = ANY(@request_ids::uuid[])
+WHERE s.buyer_id = @buyer_id::uuid AND s.request_id = ANY(@request_ids::uuid[])
   AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publication_approvals a WHERE a.candidate_set_id = s.id);
 
 -- name: AnonymizeBuyerCandidateSets :execrows
@@ -67,7 +67,7 @@ WHERE buyer_id = @buyer_id AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED
 ORDER BY id;
 
 -- name: ListErasableBuyersWithProcurementData :many
-SELECT d.buyer_id::bigint AS buyer_id FROM (
+SELECT d.buyer_id::uuid AS buyer_id FROM (
     SELECT buyer_id FROM procurement.requests
     UNION SELECT buyer_id FROM procurement.conversations
     UNION SELECT buyer_id FROM procurement.agent_runs
@@ -75,20 +75,20 @@ SELECT d.buyer_id::bigint AS buyer_id FROM (
     UNION SELECT buyer_id FROM procurement.usage
     UNION SELECT buyer_id FROM procurement.deleted_run_keys
 ) d
-WHERE d.buyer_id > @after_id::bigint
+WHERE d.buyer_id > @after_id::uuid
   AND d.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e)
 ORDER BY d.buyer_id
 LIMIT @max_rows::int;
 
 -- name: ListBuyerRequestIDs :many
 SELECT d.request_id::uuid AS request_id FROM (
-    SELECT id AS request_id FROM procurement.requests WHERE buyer_id = @buyer_id::bigint
-    UNION SELECT request_id FROM procurement.conversations WHERE buyer_id = @buyer_id::bigint
-    UNION SELECT request_id FROM procurement.agent_runs WHERE buyer_id = @buyer_id::bigint
-    UNION SELECT request_id FROM procurement.candidate_sets WHERE buyer_id = @buyer_id::bigint
-    UNION SELECT request_id FROM procurement.rfq_publication_approvals WHERE buyer_id = @buyer_id::bigint
-    UNION SELECT request_id FROM procurement.rfq_publications WHERE buyer_id = @buyer_id::bigint
-    UNION SELECT request_id FROM procurement.buyer_quote_acceptances WHERE buyer_id = @buyer_id::bigint
+    SELECT id AS request_id FROM procurement.requests WHERE buyer_id = @buyer_id::uuid
+    UNION SELECT request_id FROM procurement.conversations WHERE buyer_id = @buyer_id::uuid
+    UNION SELECT request_id FROM procurement.agent_runs WHERE buyer_id = @buyer_id::uuid
+    UNION SELECT request_id FROM procurement.candidate_sets WHERE buyer_id = @buyer_id::uuid
+    UNION SELECT request_id FROM procurement.rfq_publication_approvals WHERE buyer_id = @buyer_id::uuid
+    UNION SELECT request_id FROM procurement.rfq_publications WHERE buyer_id = @buyer_id::uuid
+    UNION SELECT request_id FROM procurement.buyer_quote_acceptances WHERE buyer_id = @buyer_id::uuid
 ) d
 WHERE d.request_id > @after_id::uuid
 ORDER BY d.request_id

@@ -46,7 +46,7 @@ func optionalID(id uuid.UUID) string {
 
 func toCaseInquiry(i moderation.AdminInquiry) *modpb.CaseInquiry {
 	out := &modpb.CaseInquiry{
-		Id: i.ID.String(), CaseId: i.CaseID.String(), StoreId: rpc.FormatID(i.StoreID),
+		Id: i.ID.String(), CaseId: i.CaseID.String(), StoreId: i.StoreID.String(),
 		Kind: rpc.EnumToProto[modpb.CaseInquiryKind](i.Kind), Message: i.Message,
 		CreateTime: timestamppb.New(i.CreatedAt), CreatedByAdminId: i.CreatedByAdminID.String(),
 		State:          rpc.EnumToProto[modpb.CaseInquiryState](i.State()),

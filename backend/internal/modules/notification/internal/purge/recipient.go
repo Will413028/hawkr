@@ -19,7 +19,7 @@ import (
 type RecipientArgs struct {
 	AccountID uuid.UUID `json:"account_id"`
 	Audience  string    `json:"audience,omitempty"`
-	StoreID   int64     `json:"store_id,omitempty"`
+	StoreID   uuid.UUID `json:"store_id,omitzero"`
 }
 
 func (RecipientArgs) Kind() string { return "notification.purge_recipient" }
@@ -32,17 +32,17 @@ func (a RecipientArgs) validate() error {
 		return fmt.Errorf("清除範圍的帳號 %s 不合法", a.AccountID)
 	case a.Audience != "" && a.Audience != string(model.AudienceBuyer) && a.Audience != string(model.AudienceStore):
 		return fmt.Errorf("清除範圍的受眾 %q 不合法", a.Audience)
-	case a.StoreID < 0, a.StoreID > 0 && a.Audience != string(model.AudienceStore):
-		return fmt.Errorf("清除範圍的店 %d 只能搭配 STORE 受眾", a.StoreID)
+	case a.StoreID != uuid.Nil() && a.Audience != string(model.AudienceStore):
+		return fmt.Errorf("清除範圍的店 %s 只能搭配 STORE 受眾", a.StoreID)
 	}
 	return nil
 }
 
-func (a RecipientArgs) scope() (audience *string, storeID *int64) {
+func (a RecipientArgs) scope() (audience *string, storeID *uuid.UUID) {
 	if a.Audience != "" {
 		audience = &a.Audience
 	}
-	if a.StoreID > 0 {
+	if a.StoreID != uuid.Nil() {
 		storeID = &a.StoreID
 	}
 	return audience, storeID
@@ -51,14 +51,14 @@ func (a RecipientArgs) scope() (audience *string, storeID *int64) {
 type ownedRow struct {
 	id        uuid.UUID
 	accounts  []uuid.UUID
-	stores    []int64
+	stores    []uuid.UUID
 	keepsLink bool
 }
 
 var recipientHolds = retention.Policy[ownedRow]{
 	Job:      "notification.purge_recipient",
 	Accounts: func(r ownedRow) []uuid.UUID { return r.accounts },
-	Stores:   func(r ownedRow) []int64 { return r.stores },
+	Stores:   func(r ownedRow) []uuid.UUID { return r.stores },
 }
 
 func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
@@ -66,9 +66,9 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		return err
 	}
 	audience, storeID := a.scope()
-	var scopeStores []int64
+	var scopeStores []uuid.UUID
 	if storeID != nil {
-		scopeStores = []int64{*storeID}
+		scopeStores = []uuid.UUID{*storeID}
 	}
 	steps := []struct {
 		name  string
@@ -169,11 +169,11 @@ func rowIDs(rows []ownedRow) []uuid.UUID {
 	return ids
 }
 
-func optionalStore(id *int64) []int64 {
+func optionalStore(id *uuid.UUID) []uuid.UUID {
 	if id == nil {
 		return nil
 	}
-	return []int64{*id}
+	return []uuid.UUID{*id}
 }
 
 type recipientWorker struct {

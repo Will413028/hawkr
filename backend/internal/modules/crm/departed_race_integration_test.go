@@ -6,13 +6,14 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func closeBuyerOutside(d *db.DB, buyerID int64) error {
+func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)
@@ -29,7 +30,7 @@ func closeBuyerOutside(d *db.DB, buyerID int64) error {
 	return tx.Commit(ctx)
 }
 
-func retireStoreOutside(d *db.DB, storeID int64) error {
+func retireStoreOutside(d *db.DB, storeID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)

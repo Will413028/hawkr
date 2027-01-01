@@ -31,7 +31,7 @@ type Identity interface {
 }
 
 type Buyers interface {
-	BuyerIDsByAccount(context.Context, uuid.UUID) ([]int64, error)
+	BuyerIDsByAccount(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	AccountRestricted(context.Context, uuid.UUID) (bool, error)
 }
 
@@ -187,7 +187,7 @@ func (s *Service) insert(ctx context.Context, q *store.Queries, accountID uuid.U
 		}
 		c := model.ColumnsOf(p.Address)
 		row, err := q.CreateStore(ctx, store.CreateStoreParams{
-			StoreCode: code, AccountID: accountID, StoreName: p.StoreName, Currency: currency, Description: p.Description,
+			StoreID: s.d.NewID(), StoreCode: code, AccountID: accountID, StoreName: p.StoreName, Currency: currency, Description: p.Description,
 			ContactPhone: p.ContactPhone,
 			RegionCode:   c.RegionCode, PostalCode: c.PostalCode, AdministrativeArea: c.AdministrativeArea, Locality: c.Locality,
 			AddressLine1: c.AddressLine1, AddressLine2: c.AddressLine2,

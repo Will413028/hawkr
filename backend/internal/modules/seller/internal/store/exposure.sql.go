@@ -15,25 +15,25 @@ import (
 const exposableStoreIDs = `-- name: ExposableStoreIDs :many
 SELECT s.store_id
 FROM seller.stores s
-WHERE s.store_id = ANY($1::bigint[])
+WHERE s.store_id = ANY($1::uuid[])
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)
 ORDER BY s.store_id
 `
 
 type ExposableStoreIDsParams struct {
-	StoreIds []int64
+	StoreIds []uuid.UUID
 	At       time.Time
 }
 
-func (q *Queries) ExposableStoreIDs(ctx context.Context, arg ExposableStoreIDsParams) ([]int64, error) {
+func (q *Queries) ExposableStoreIDs(ctx context.Context, arg ExposableStoreIDsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, exposableStoreIDs, arg.StoreIds, arg.At)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -49,27 +49,27 @@ const firstExposedCandidates = `-- name: FirstExposedCandidates :many
 SELECT s.store_id
 FROM seller.stores s
 WHERE s.first_exposed_at IS NULL
-  AND s.store_id > $1::bigint
+  AND s.store_id > $1::uuid
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($2::timestamptz) e)
 ORDER BY s.store_id
 LIMIT $3::int
 `
 
 type FirstExposedCandidatesParams struct {
-	AfterStoreID int64
+	AfterStoreID uuid.UUID
 	At           time.Time
 	BatchSize    int32
 }
 
-func (q *Queries) FirstExposedCandidates(ctx context.Context, arg FirstExposedCandidatesParams) ([]int64, error) {
+func (q *Queries) FirstExposedCandidates(ctx context.Context, arg FirstExposedCandidatesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, firstExposedCandidates, arg.AfterStoreID, arg.At, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -84,12 +84,12 @@ func (q *Queries) FirstExposedCandidates(ctx context.Context, arg FirstExposedCa
 const stampFirstExposed = `-- name: StampFirstExposed :execrows
 UPDATE seller.stores
 SET first_exposed_at = $1
-WHERE store_id = ANY($2::bigint[]) AND first_exposed_at IS NULL
+WHERE store_id = ANY($2::uuid[]) AND first_exposed_at IS NULL
 `
 
 type StampFirstExposedParams struct {
 	Now      *time.Time
-	StoreIds []int64
+	StoreIds []uuid.UUID
 }
 
 func (q *Queries) StampFirstExposed(ctx context.Context, arg StampFirstExposedParams) (int64, error) {
@@ -123,13 +123,13 @@ func (q *Queries) StampFirstExposedIfExposableByAccount(ctx context.Context, arg
 const stampFirstExposedIfExposableByStore = `-- name: StampFirstExposedIfExposableByStore :execrows
 UPDATE seller.stores s
 SET first_exposed_at = $1::timestamptz
-WHERE s.store_id = $2::bigint AND s.first_exposed_at IS NULL
+WHERE s.store_id = $2::uuid AND s.first_exposed_at IS NULL
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)
 `
 
 type StampFirstExposedIfExposableByStoreParams struct {
 	Now     time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) StampFirstExposedIfExposableByStore(ctx context.Context, arg StampFirstExposedIfExposableByStoreParams) (int64, error) {
@@ -143,11 +143,11 @@ func (q *Queries) StampFirstExposedIfExposableByStore(ctx context.Context, arg S
 const storeRequirementFlags = `-- name: StoreRequirementFlags :many
 SELECT f.store_id, f.active, f.not_closing, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
 FROM seller.store_requirement_flags f
-WHERE f.store_id = ANY($1::bigint[])
+WHERE f.store_id = ANY($1::uuid[])
 `
 
 type StoreRequirementFlagsRow struct {
-	StoreID         int64
+	StoreID         uuid.UUID
 	Active          bool
 	NotClosing      bool
 	KycApproved     bool
@@ -157,7 +157,7 @@ type StoreRequirementFlagsRow struct {
 	HasAddress      bool
 }
 
-func (q *Queries) StoreRequirementFlags(ctx context.Context, storeIds []int64) ([]StoreRequirementFlagsRow, error) {
+func (q *Queries) StoreRequirementFlags(ctx context.Context, storeIds []uuid.UUID) ([]StoreRequirementFlagsRow, error) {
 	rows, err := q.db.Query(ctx, storeRequirementFlags, storeIds)
 	if err != nil {
 		return nil, err

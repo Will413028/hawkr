@@ -53,11 +53,11 @@ type paymentAdminModule struct {
 	duplicateOrderNo string
 	account          payment.Account
 	refreshedAccount payment.Account
-	refreshed        int64
-	retried          int64
+	refreshed        uuid.UUID
+	retried          uuid.UUID
 	retriedAck       bool
-	purgeRetried     int64
-	mappingDeleted   int64
+	purgeRetried     uuid.UUID
+	mappingDeleted   uuid.UUID
 	actors           []payment.AdminActor
 	err              error
 	disputes         payment.DisputeRecordPage
@@ -88,28 +88,28 @@ func (m *paymentAdminModule) SetDisputeAbsorbed(_ context.Context, actor payment
 	return m.err
 }
 
-func (m *paymentAdminModule) RetryAccountPurge(_ context.Context, actor payment.AdminActor, id int64) (payment.Account, error) {
+func (m *paymentAdminModule) RetryAccountPurge(_ context.Context, actor payment.AdminActor, id uuid.UUID) (payment.Account, error) {
 	m.purgeRetried = id
 	m.actors = append(m.actors, actor)
 	return m.account, m.err
 }
 
-func (m *paymentAdminModule) DeleteAccountMapping(_ context.Context, actor payment.AdminActor, id int64) error {
+func (m *paymentAdminModule) DeleteAccountMapping(_ context.Context, actor payment.AdminActor, id uuid.UUID) error {
 	m.mappingDeleted = id
 	m.actors = append(m.actors, actor)
 	return m.err
 }
 
-func (m *paymentAdminModule) Account(context.Context, int64) (payment.Account, error) {
+func (m *paymentAdminModule) Account(context.Context, uuid.UUID) (payment.Account, error) {
 	return m.account, m.err
 }
 
-func (m *paymentAdminModule) RefreshAccount(_ context.Context, id int64) (payment.Account, error) {
+func (m *paymentAdminModule) RefreshAccount(_ context.Context, id uuid.UUID) (payment.Account, error) {
 	m.refreshed = id
 	return m.refreshedAccount, m.err
 }
 
-func (m *paymentAdminModule) RetryAccountCreate(_ context.Context, actor payment.AdminActor, id int64, ack bool) (payment.Account, error) {
+func (m *paymentAdminModule) RetryAccountCreate(_ context.Context, actor payment.AdminActor, id uuid.UUID, ack bool) (payment.Account, error) {
 	m.retried, m.retriedAck = id, ack
 	m.actors = append(m.actors, actor)
 	return m.account, m.err
@@ -127,26 +127,26 @@ func TestAdminPaymentAccountHandlersMapTheAccountAndPassTheStore(t *testing.T) {
 	m.refreshedAccount.Status = payment.StatusEnabled
 	h := NewAdmin(m)
 	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})
-	got, err := h.GetPaymentAccount(context.Background(), connect.NewRequest(&adminpb.GetPaymentAccountRequest{StoreId: "11"}))
+	got, err := h.GetPaymentAccount(context.Background(), connect.NewRequest(&adminpb.GetPaymentAccountRequest{StoreId: idfixture.Store(11).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := got.Msg.GetAccount()
-	if a.GetStoreId() != "11" || a.GetProvider() != "stripe" || a.GetExternalAccountId() != "acct_1" || a.GetStatus() != paymentpb.PaymentAccountStatus_PAYMENT_ACCOUNT_STATUS_DISABLED ||
+	if a.GetStoreId() != idfixture.Store(11).String() || a.GetProvider() != "stripe" || a.GetExternalAccountId() != "acct_1" || a.GetStatus() != paymentpb.PaymentAccountStatus_PAYMENT_ACCOUNT_STATUS_DISABLED ||
 		a.GetStatusReason() != reason || a.GetCreateFailedTime() == nil || a.GetFetchTime() != nil {
 		t.Fatalf("account=%v", a)
 	}
-	refreshed, err := h.RefreshPaymentAccount(context.Background(), connect.NewRequest(&adminpb.RefreshPaymentAccountRequest{StoreId: "11"}))
-	if err != nil || m.refreshed != 11 {
-		t.Fatalf("refresh: %v %d", err, m.refreshed)
+	refreshed, err := h.RefreshPaymentAccount(context.Background(), connect.NewRequest(&adminpb.RefreshPaymentAccountRequest{StoreId: idfixture.Store(11).String()}))
+	if err != nil || m.refreshed != idfixture.Store(11) {
+		t.Fatalf("refresh: %v %s", err, m.refreshed)
 	}
-	if ra := refreshed.Msg.GetAccount(); ra.GetStoreId() != "11" || ra.GetStatus() != paymentpb.PaymentAccountStatus_PAYMENT_ACCOUNT_STATUS_ENABLED {
+	if ra := refreshed.Msg.GetAccount(); ra.GetStoreId() != idfixture.Store(11).String() || ra.GetStatus() != paymentpb.PaymentAccountStatus_PAYMENT_ACCOUNT_STATUS_ENABLED {
 		t.Fatalf("refresh 的回應沒有帶重讀後的帳戶：%v", ra)
 	}
-	if _, err := h.RetryPaymentAccountCreate(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: "11"})); err != nil || m.retried != 11 || m.retriedAck {
-		t.Fatalf("retry: %v %d ack=%v", err, m.retried, m.retriedAck)
+	if _, err := h.RetryPaymentAccountCreate(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: idfixture.Store(11).String()})); err != nil || m.retried != idfixture.Store(11) || m.retriedAck {
+		t.Fatalf("retry: %v %s ack=%v", err, m.retried, m.retriedAck)
 	}
-	if _, err := h.RetryPaymentAccountCreate(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: "11", AcknowledgeNoProviderAccount: true})); err != nil || !m.retriedAck {
+	if _, err := h.RetryPaymentAccountCreate(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: idfixture.Store(11).String(), AcknowledgeNoProviderAccount: true})); err != nil || !m.retriedAck {
 		t.Fatalf("retry 帶確認：%v ack=%v", err, m.retriedAck)
 	}
 	for name, call := range map[string]func() error{
@@ -159,7 +159,7 @@ func TestAdminPaymentAccountHandlersMapTheAccountAndPassTheStore(t *testing.T) {
 			return err
 		},
 		"Retry": func() error {
-			_, err := h.RetryPaymentAccountCreate(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: "0"}))
+			_, err := h.RetryPaymentAccountCreate(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: uuid.Nil().String()}))
 			return err
 		},
 	} {
@@ -175,18 +175,18 @@ func TestAdminPurgeHandlersPassTheStoreAndTheCallingAdmin(t *testing.T) {
 	m := &paymentAdminModule{account: payment.Account{StoreID: idfixture.Store(11), Provider: "stripe", PurgePendingAt: &blocked, PurgeBlockedAt: &blocked, PurgeBlockedReason: &reason, CreateUnresolved: true, CreatedAt: blocked, UpdatedAt: blocked}}
 	h := NewAdmin(m)
 	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})
-	got, err := h.RetryPaymentAccountPurge(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountPurgeRequest{StoreId: "11"}))
-	if err != nil || m.purgeRetried != 11 || got.Msg.GetAccount().GetPurgeBlockedReason() != reason || got.Msg.GetAccount().GetPurgeBlockedTime() == nil || !got.Msg.GetAccount().GetPurgePendingTime().AsTime().Equal(blocked) || !got.Msg.GetAccount().GetCreateUnresolved() {
-		t.Fatalf("retry purge: %v %d %v", err, m.purgeRetried, got)
+	got, err := h.RetryPaymentAccountPurge(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountPurgeRequest{StoreId: idfixture.Store(11).String()}))
+	if err != nil || m.purgeRetried != idfixture.Store(11) || got.Msg.GetAccount().GetPurgeBlockedReason() != reason || got.Msg.GetAccount().GetPurgeBlockedTime() == nil || !got.Msg.GetAccount().GetPurgePendingTime().AsTime().Equal(blocked) || !got.Msg.GetAccount().GetCreateUnresolved() {
+		t.Fatalf("retry purge: %v %s %v", err, m.purgeRetried, got)
 	}
 	ctx := adminCtx
-	if _, err := h.DeletePaymentAccountMapping(ctx, connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: "11"})); err != nil || m.mappingDeleted != 11 || m.actors[len(m.actors)-1].AdminID != idfixture.Admin(77) {
+	if _, err := h.DeletePaymentAccountMapping(ctx, connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: idfixture.Store(11).String()})); err != nil || m.mappingDeleted != idfixture.Store(11) || m.actors[len(m.actors)-1].AdminID != idfixture.Admin(77) {
 		t.Fatalf("delete mapping: %v %v %v", err, m.mappingDeleted, m.actors)
 	}
-	if _, err := h.DeletePaymentAccountMapping(context.Background(), connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: "11"})); !errors.Is(err, rpc.ErrNoPrincipal) {
+	if _, err := h.DeletePaymentAccountMapping(context.Background(), connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: idfixture.Store(11).String()})); !errors.Is(err, rpc.ErrNoPrincipal) {
 		t.Fatalf("沒有管理員 principal 時預期 rpc.ErrNoPrincipal：%v", err)
 	}
-	if _, err := h.DeletePaymentAccountMapping(ctx, connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: "0"})); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := h.DeletePaymentAccountMapping(ctx, connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: uuid.Nil().String()})); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("壞的 store_id 不是 invalid argument：%v", err)
 	}
 }
@@ -202,13 +202,13 @@ func TestWriteHandlersPassTheAdminAndTheProcedureNameAsTheAuditAction(t *testing
 	t.Cleanup(srv.Close)
 	c := paymentv1alpha1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
 	ctx := context.Background()
-	if _, err := c.RetryPaymentAccountCreate(ctx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: "11"})); err != nil {
+	if _, err := c.RetryPaymentAccountCreate(ctx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: idfixture.Store(11).String()})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.RetryPaymentAccountPurge(ctx, connect.NewRequest(&adminpb.RetryPaymentAccountPurgeRequest{StoreId: "11"})); err != nil {
+	if _, err := c.RetryPaymentAccountPurge(ctx, connect.NewRequest(&adminpb.RetryPaymentAccountPurgeRequest{StoreId: idfixture.Store(11).String()})); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.DeletePaymentAccountMapping(ctx, connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: "11"})); err != nil {
+	if _, err := c.DeletePaymentAccountMapping(ctx, connect.NewRequest(&adminpb.DeletePaymentAccountMappingRequest{StoreId: idfixture.Store(11).String()})); err != nil {
 		t.Fatal(err)
 	}
 	want := []payment.AdminActor{
@@ -258,7 +258,7 @@ func (m *paymentAdminModule) RecordExternalPayout(_ context.Context, actor payme
 	return m.err
 }
 
-func (m *paymentAdminModule) OrdersWaitingForAccount(context.Context, int64) (int64, error) {
+func (m *paymentAdminModule) OrdersWaitingForAccount(context.Context, uuid.UUID) (int64, error) {
 	return m.waiting, m.err
 }
 
@@ -297,10 +297,10 @@ func TestListPaymentsMapsEveryFieldAndPaginatesWithAFilterBoundToken(t *testing.
 		t.Fatalf("模組收到 filter=%v after=%v size=%d", m.paymentFilter, m.gotAfter, m.gotSize)
 	}
 	r := got.Msg.GetPayments()[0]
-	if len(r.GetOrders()) != 2 || r.GetOrders()[1].GetOrderNo() != "O2" || r.GetOrders()[1].GetStoreId() != "9" || !proto.Equal(r.GetOrders()[1].GetAmount(), moneyOf("USD", 50)) || r.GetOrders()[0].GetId() == "" {
+	if len(r.GetOrders()) != 2 || r.GetOrders()[1].GetOrderNo() != "O2" || r.GetOrders()[1].GetStoreId() != idfixture.Store(9).String() || !proto.Equal(r.GetOrders()[1].GetAmount(), moneyOf("USD", 50)) || r.GetOrders()[0].GetId() == "" {
 		t.Fatalf("orders=%v", r.GetOrders())
 	}
-	if r.GetId() != id.String() || r.GetOrders()[0].GetOrderNo() != "O1" || r.GetOrders()[0].GetStoreId() != "7" || r.GetBuyerId() != "8" || !proto.Equal(r.GetAmount(), moneyOf("USD", 120)) || r.GetProvider() != "stripe" || r.GetExternalPaymentId() != "pi_1" ||
+	if r.GetId() != id.String() || r.GetOrders()[0].GetOrderNo() != "O1" || r.GetOrders()[0].GetStoreId() != idfixture.Store(7).String() || r.GetBuyerId() != idfixture.Buyer(8).String() || !proto.Equal(r.GetAmount(), moneyOf("USD", 120)) || r.GetProvider() != "stripe" || r.GetExternalPaymentId() != "pi_1" ||
 		r.GetStatus() != st || r.GetPaidTime() == nil || r.GetLastError() != "card_declined" || r.GetCreateTime() == nil || r.GetUpdateTime() == nil {
 		t.Fatalf("payment=%v", r)
 	}
@@ -368,7 +368,7 @@ func TestListRefundsAndMovementsMapStatusesAndKinds(t *testing.T) {
 		t.Fatalf("filter=%v", m.movementFilter)
 	}
 	x := mr.Msg.GetMovements()[0]
-	if x.GetId() != mid.String() || x.GetStoreId() != "7" || x.GetKind() != kind || x.GetTargetMovementId() != target.String() || !proto.Equal(x.GetAmount(), moneyOf("USD", 40)) || x.GetStatus() != status ||
+	if x.GetId() != mid.String() || x.GetStoreId() != idfixture.Store(7).String() || x.GetKind() != kind || x.GetTargetMovementId() != target.String() || !proto.Equal(x.GetAmount(), moneyOf("USD", 40)) || x.GetStatus() != status ||
 		x.GetExternalId() != "trr_1" || x.GetPaymentOrderId() != oid.String() || x.GetPaymentId() != pid.String() || x.GetFailureReason() != "mismatch" || x.GetProviderErrorCode() != "code_1" || x.GetOrderNo() != "O1" {
 		t.Fatalf("movement=%v", x)
 	}
@@ -405,7 +405,7 @@ func TestListBlockedSettlementsMapsTheOutstandingAmountAndTheLastRefusedMovement
 		t.Fatalf("filter=%v after=%v size=%d", m.blockedFilter, m.blockedAfter, m.gotSize)
 	}
 	first, second := got.Msg.GetSettlements()[0], got.Msg.GetSettlements()[1]
-	if first.GetPaymentOrderId() != oid.String() || first.GetStoreId() != "7" || first.GetReason() != reason || !proto.Equal(first.GetOutstandingAmount(), moneyOf("USD", -30)) || !proto.Equal(first.GetLastRefusedMovement().GetAmount(), moneyOf("USD", 100)) ||
+	if first.GetPaymentOrderId() != oid.String() || first.GetStoreId() != idfixture.Store(7).String() || first.GetReason() != reason || !proto.Equal(first.GetOutstandingAmount(), moneyOf("USD", -30)) || !proto.Equal(first.GetLastRefusedMovement().GetAmount(), moneyOf("USD", 100)) ||
 		first.GetLastRefusedMovement().GetId() != mid.String() || first.GetLastRefusedMovement().GetProviderErrorCode() != "account_closed" || first.GetBlockedTime() == nil {
 		t.Fatalf("first=%v", first)
 	}

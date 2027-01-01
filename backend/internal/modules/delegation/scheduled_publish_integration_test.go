@@ -32,7 +32,7 @@ func (f *fixture) exec(t *testing.T, sql string, args ...any) {
 	}
 }
 
-func (f *fixture) exposableStore(t *testing.T) int64 {
+func (f *fixture) exposableStore(t *testing.T) uuid.UUID {
 	t.Helper()
 	account, err := sellerfixture.NewAccount(context.Background(), f.db, f.now)
 	if err != nil {
@@ -45,7 +45,7 @@ func (f *fixture) exposableStore(t *testing.T) int64 {
 	return storeID
 }
 
-func (f *fixture) draftPost(t *testing.T, storeID int64) social.Post {
+func (f *fixture) draftPost(t *testing.T, storeID uuid.UUID) social.Post {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {
@@ -58,7 +58,7 @@ func (f *fixture) draftPost(t *testing.T, storeID int64) social.Post {
 	return p
 }
 
-func (f *fixture) scheduledPost(t *testing.T, storeID int64, sessionID uuid.UUID, lead time.Duration) (social.Post, social.Schedule) {
+func (f *fixture) scheduledPost(t *testing.T, storeID uuid.UUID, sessionID uuid.UUID, lead time.Duration) (social.Post, social.Schedule) {
 	t.Helper()
 	p := f.draftPost(t, storeID)
 	st, err := f.sellers.Store(context.Background(), storeID)
@@ -119,7 +119,7 @@ func (f *fixture) publishDue(t *testing.T, s social.Schedule) {
 }
 
 type scheduler struct {
-	storeID int64
+	storeID uuid.UUID
 	admin   uuid.UUID
 	session issuedSession
 }

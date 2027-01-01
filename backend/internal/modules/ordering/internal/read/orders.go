@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -22,9 +23,9 @@ var (
 	lastOrderID      = uuid.UUID{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
 )
 
-func (s *Service) ListOrders(ctx context.Context, buyerID int64, f model.OrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
-	if buyerID <= 0 {
-		return model.OrderPage{}, fmt.Errorf("ordering/read: invalid buyer %d", buyerID)
+func (s *Service) ListOrders(ctx context.Context, buyerID uuid.UUID, f model.OrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
+	if buyerID == uuid.Nil() {
+		return model.OrderPage{}, fmt.Errorf("ordering/read: invalid buyer %s", buyerID)
 	}
 	if err := checkOrderPageSize(size); err != nil {
 		return model.OrderPage{}, err
@@ -48,9 +49,9 @@ func (s *Service) ListOrders(ctx context.Context, buyerID int64, f model.OrderFi
 	return s.page(ctx, orders, size)
 }
 
-func (s *Service) ListSellerOrders(ctx context.Context, storeID int64, f model.SellerOrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
-	if storeID <= 0 {
-		return model.OrderPage{}, fmt.Errorf("ordering/read: invalid store %d", storeID)
+func (s *Service) ListSellerOrders(ctx context.Context, storeID uuid.UUID, f model.SellerOrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
+	if storeID == uuid.Nil() {
+		return model.OrderPage{}, fmt.Errorf("ordering/read: invalid store %s", storeID)
 	}
 	if err := checkOrderPageSize(size); err != nil {
 		return model.OrderPage{}, err
@@ -64,7 +65,7 @@ func (s *Service) ListSellerOrders(ctx context.Context, storeID int64, f model.S
 	}
 	at, id := seek(after)
 	rows, err := s.q(ctx).ListStoreOrderPage(ctx, store.ListStoreOrderPageParams{
-		StoreID: storeID, Statuses: statusStrings(f.Statuses), BuyerID: f.BuyerID, PlacedFrom: from, PlacedTo: to,
+		StoreID: storeID, Statuses: statusStrings(f.Statuses), BuyerID: db.NullID(f.BuyerID), PlacedFrom: from, PlacedTo: to,
 		MatchRecipient: f.MatchRecipient, KeywordPattern: keywordPattern(f.Keyword), AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
 	})
 	if err != nil {
@@ -90,7 +91,7 @@ func (s *Service) SearchOrders(ctx context.Context, f model.SearchOrderFilter, a
 	}
 	at, id := seek(after)
 	rows, err := s.q(ctx).SearchOrderPage(ctx, store.SearchOrderPageParams{
-		OrderNo: f.OrderNo, BuyerID: f.BuyerID, StoreID: f.StoreID, Statuses: statusStrings(f.Statuses),
+		OrderNo: f.OrderNo, BuyerID: db.NullID(f.BuyerID), StoreID: db.NullID(f.StoreID), Statuses: statusStrings(f.Statuses),
 		AfterPlacedAt: at, AfterID: id, PageLimit: size + 1,
 	})
 	if err != nil {
@@ -103,14 +104,14 @@ func (s *Service) SearchOrders(ctx context.Context, f model.SearchOrderFilter, a
 	return s.page(ctx, orders, size)
 }
 
-func (s *Service) BuyerOrderView(ctx context.Context, buyerID int64, orderNo string) (model.OrderDetail, error) {
+func (s *Service) BuyerOrderView(ctx context.Context, buyerID uuid.UUID, orderNo string) (model.OrderDetail, error) {
 	return s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
 		r, err := s.q(ctx).GetBuyerOrder(ctx, store.GetBuyerOrderParams{OrderNo: orderNo, BuyerID: buyerID})
 		return r.OrderingOrder, err
 	})
 }
 
-func (s *Service) StoreOrder(ctx context.Context, storeID int64, orderNo string) (model.Order, error) {
+func (s *Service) StoreOrder(ctx context.Context, storeID uuid.UUID, orderNo string) (model.Order, error) {
 	r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
 	if err != nil {
 		return model.Order{}, notFound(ctx, err)
@@ -120,7 +121,7 @@ func (s *Service) StoreOrder(ctx context.Context, storeID int64, orderNo string)
 	return o, nil
 }
 
-func (s *Service) SellerOrderView(ctx context.Context, storeID int64, orderNo string) (model.OrderDetail, error) {
+func (s *Service) SellerOrderView(ctx context.Context, storeID uuid.UUID, orderNo string) (model.OrderDetail, error) {
 	d, err := s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
 		r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
 		return r.OrderingOrder, err
@@ -152,7 +153,7 @@ func (s *Service) AdminOrderView(ctx context.Context, orderNo string) (model.Adm
 	return out, nil
 }
 
-func (s *Service) BuyerOrderStatusCounts(ctx context.Context, buyerID int64) (map[model.Status]int64, error) {
+func (s *Service) BuyerOrderStatusCounts(ctx context.Context, buyerID uuid.UUID) (map[model.Status]int64, error) {
 	rows, err := s.q(ctx).CountBuyerOrderStatuses(ctx, buyerID)
 	if err != nil {
 		return nil, err

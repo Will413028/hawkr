@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -18,24 +19,24 @@ const (
 )
 
 type PurgeBuyerArgs struct {
-	BuyerID int64 `json:"buyer_id" river:"unique"`
+	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeBuyerArgs) Kind() string { return "cart.purge_buyer" }
 
 func (PurgeBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueuePurge(ctx context.Context, buyerID int64) error {
-	if buyerID <= 0 {
-		return fmt.Errorf("cart：可清除的買家 %d 不合法", buyerID)
+func (s *Service) EnqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
+	if buyerID == uuid.Nil() {
+		return fmt.Errorf("cart：可清除的買家 %s 不合法", buyerID)
 	}
 	opts := PurgeBuyerArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, PurgeBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-var purgeHolds = retention.Policy[int64]{Job: "cart.purge_buyer", Buyers: retention.Self[int64]}
+var purgeHolds = retention.Policy[uuid.UUID]{Job: "cart.purge_buyer", Buyers: retention.Self[uuid.UUID]}
 
-func (s *Service) Purge(ctx context.Context, buyerID int64) error {
+func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		locked, err := q.LockCart(ctx, buyerID)
@@ -46,13 +47,13 @@ func (s *Service) Purge(ctx context.Context, buyerID int64) error {
 		if err != nil || !releasable {
 			return err
 		}
-		_, err = q.DeleteCarts(ctx, []int64{buyerID})
+		_, err = q.DeleteCarts(ctx, []uuid.UUID{buyerID})
 		return err
 	})
 }
 
 func (s *Service) SweepPurge(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
 		return s.q(ctx).ListErasableBuyersWithCarts(ctx, store.ListErasableBuyersWithCartsParams{AfterBuyerID: after, MaxRows: sweepBatch})
 	}, s.EnqueuePurge)
 }

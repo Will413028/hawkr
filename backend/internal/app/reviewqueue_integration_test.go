@@ -47,7 +47,7 @@ func reviewQueueMust(t *testing.T, err error) {
 	}
 }
 
-func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) int64 {
+func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	accountID, err := sellerfixture.NewAccount(ctx, d, reviewQueueBase)
@@ -57,7 +57,7 @@ func reviewQueueSeedStore(t *testing.T, d *db.DB, n int, name string) int64 {
 	return id
 }
 
-func reviewQueueSeedDeadlineCase(t *testing.T, d *db.DB, storeID int64, limit time.Duration, opened time.Time) {
+func reviewQueueSeedDeadlineCase(t *testing.T, d *db.DB, storeID uuid.UUID, limit time.Duration, opened time.Time) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_store_id, severity, due_at, opened_at)
@@ -114,7 +114,7 @@ func reviewQueueReference(t *testing.T, d *db.DB, now time.Time) []reviewqueue.I
 	for rows.Next() {
 		var (
 			kind, id string
-			store    *int64
+			store    *uuid.UUID
 			name     *string
 			it       reviewqueue.Item
 		)
@@ -414,7 +414,7 @@ func TestPaymentItemsAreMergedIntoTheQueue(t *testing.T) {
 	d, m := newReviewQueueFixture(t)
 	ctx := context.Background()
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, create_failed_at, created_at, updated_at)
-		VALUES (42, '00000000-0000-7000-800a-00000000002a', 'fake', 'PROVIDER', $1, $1, $1)`, reviewQueueBase)
+		VALUES ('00000000-0000-7000-800c-00000000002a', '00000000-0000-7000-800a-00000000002a', 'fake', 'PROVIDER', $1, $1, $1)`, reviewQueueBase)
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
@@ -429,7 +429,7 @@ func TestPaymentPurgeStuckItemsAreMergedIntoTheQueue(t *testing.T) {
 	d, m := newReviewQueueFixture(t)
 	ctx := context.Background()
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, create_called_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, created_at, updated_at)
-		VALUES (43, '00000000-0000-7000-800a-00000000002b', 'fake', 'PROVIDER', $1, $1, $1, 'provider_refused：test', $1, $1)`, reviewQueueBase)
+		VALUES ('00000000-0000-7000-800c-00000000002b', '00000000-0000-7000-800a-00000000002b', 'fake', 'PROVIDER', $1, $1, $1, 'provider_refused：test', $1, $1)`, reviewQueueBase)
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
@@ -449,8 +449,8 @@ func reviewQueueSeedRefundWork(t *testing.T, d *db.DB) (refund, duplicate uuid.U
 		args []any
 	}{
 		{`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
-			VALUES ($1, 1, 100, 'TWD', 'fake', '測試', 'SUCCEEDED', 'pi_review', 'ch_review', $2, $2, $2)`, []any{paymentID, reviewQueueBase}},
-		{`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at) VALUES ($1, $2, 'RQ-1', 44, 100, 'TWD', $3)`, []any{orderID, paymentID, reviewQueueBase}},
+			VALUES ($1, '00000000-0000-7000-800b-000000000001', 100, 'TWD', 'fake', '測試', 'SUCCEEDED', 'pi_review', 'ch_review', $2, $2, $2)`, []any{paymentID, reviewQueueBase}},
+		{`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at) VALUES ($1, $2, 'RQ-1', '00000000-0000-7000-800c-00000000002c', 100, 'TWD', $3)`, []any{orderID, paymentID, reviewQueueBase}},
 		{`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, status, created_at, updated_at, status_changed_at)
 			VALUES ($1, $2, 'k', 10, 'TWD', 'NEEDS_ACTION', $3, $4, $3)`, []any{refund, orderID, reviewQueueBase, reviewQueueBase.Add(10 * time.Hour)}},
 		{`INSERT INTO payment.refund_attempts (id, refund_id, created_at) VALUES ($1, $2, $3)`, []any{attemptID, refund, reviewQueueBase}},
@@ -506,10 +506,10 @@ type reviewQueueCase struct {
 	decision string
 }
 
-func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *uuid.UUID, buyerID *int64) {
+func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *uuid.UUID, buyerID *uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
-	var subjectStore *int64
+	var subjectStore *uuid.UUID
 	if buyerID == nil {
 		subjectStore = new(idfixture.Store(1))
 	}
@@ -539,7 +539,7 @@ func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *u
 		hash := sha256.Sum256([]byte(c.id.String()))
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO social.evidence_snapshots
 			(id, capture_id, content_kind, content_id, store_id, author_kind, author_id, captured_at, content, content_sha256, created_at)
-			VALUES ($1, $2, $3, $4, 1, 'STORE', 1, $5, '{"body":"測試內容"}'::jsonb, $6, $5)`, snapshotID, c.id, c.target, *contentID, c.opened, hash[:])
+			VALUES ($1, $2, $3, $4, '00000000-0000-7000-800c-000000000001', 'STORE', '00000000-0000-7000-800c-000000000001', $5, '{"body":"測試內容"}'::jsonb, $6, $5)`, snapshotID, c.id, c.target, *contentID, c.opened, hash[:])
 		reviewQueueMust(t, err)
 	}
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at) VALUES ('EVIDENCE_SNAPSHOT', $1, ($2::uuid)::text, 'REPORT_CASE', $3, $4)`, map[string]string{"SOCIAL": "social", "BUYER": "buyer"}[owner], snapshotID, c.id, c.opened)
@@ -547,7 +547,7 @@ func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *u
 	for i := 0; i < c.reports; i++ {
 		reportID, at := uuid.NewV7(), c.opened.Add(time.Duration(i)*time.Minute)
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.reports (id, case_id, reporter_buyer_id, created_at) VALUES ($1, $2, $3, $4)`,
-			reportID, c.id, reviewQueueReporterSeq.Add(1), at)
+			reportID, c.id, idfixture.Buyer(reviewQueueReporterSeq.Add(1)), at)
 		reviewQueueMust(t, err)
 		_, err = d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.report_submissions (report_id, seq, category, evidence_owner_kind, evidence_snapshot_id, created_at)
 			VALUES ($1, 0, 'SPAM', $2, $3, $4)`, reportID, owner, snapshotID, at)
@@ -558,7 +558,7 @@ func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *u
 func reviewQueueModerationWorld(t *testing.T, d *db.DB) (open, other []reviewQueueCase) {
 	t.Helper()
 	post, comment, entry, reused := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	buyerA, buyerB := int64(501), int64(502)
+	buyerA, buyerB := idfixture.Buyer(501), idfixture.Buyer(502)
 	mk := func(opened time.Time, reports int, target, decision string) reviewQueueCase {
 		return reviewQueueCase{id: uuid.NewV7(), opened: opened, reports: reports, target: target, decision: decision}
 	}
@@ -645,7 +645,7 @@ func TestCrossSourceKeysetPagingWithModeration(t *testing.T) {
 	reviewQueueSeedDeadlineCase(t, d, store, 4*time.Hour, reviewQueueBase.Add(69*time.Hour))
 	for i, at := range []time.Time{reviewQueueBase.Add(49 * time.Hour), reviewQueueBase.Add(50 * time.Hour)} {
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, create_failed_at, created_at, updated_at)
-			VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int), 12, '0'))::uuid, 'fake', 'PROVIDER', $2, $2, $2)`, int64(900+i), at)
+			VALUES ($1::uuid, $3::uuid, 'fake', 'PROVIDER', $2, $2, $2)`, idfixture.Store(int64(900+i)), at, idfixture.Account(int64(900+i)))
 		reviewQueueMust(t, err)
 	}
 	now := reviewQueueBase.Add(200 * time.Hour)

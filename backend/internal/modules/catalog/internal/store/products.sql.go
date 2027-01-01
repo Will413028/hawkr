@@ -16,7 +16,7 @@ const adminProductStatusCounts = `-- name: AdminProductStatusCounts :many
 SELECT p.status, count(*)::integer AS total
 FROM catalog.products p
 WHERE p.deleted_at IS NULL
-  AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
+  AND ($1::uuid IS NULL OR p.store_id = $1::uuid)
 GROUP BY p.status
 `
 
@@ -25,7 +25,7 @@ type AdminProductStatusCountsRow struct {
 	Total  int32
 }
 
-func (q *Queries) AdminProductStatusCounts(ctx context.Context, storeID *int64) ([]AdminProductStatusCountsRow, error) {
+func (q *Queries) AdminProductStatusCounts(ctx context.Context, storeID *uuid.UUID) ([]AdminProductStatusCountsRow, error) {
 	rows, err := q.db.Query(ctx, adminProductStatusCounts, storeID)
 	if err != nil {
 		return nil, err
@@ -49,13 +49,13 @@ const countAdminProducts = `-- name: CountAdminProducts :one
 SELECT count(*)::integer
 FROM catalog.products p
 WHERE p.deleted_at IS NULL
-  AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
+  AND ($1::uuid IS NULL OR p.store_id = $1::uuid)
   AND ($2::text IS NULL OR p.status = $2::text)
   AND ($3::text = '' OR p.searchable_text ILIKE $3::text)
 `
 
 type CountAdminProductsParams struct {
-	StoreID      *int64
+	StoreID      *uuid.UUID
 	Status       *string
 	QueryPattern string
 }
@@ -81,7 +81,7 @@ FROM (
       AND (cardinality($6::text[]) = 0
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
               >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
-      AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+      AND (cardinality($8::uuid[]) = 0 OR p.store_id = ANY($8::uuid[]))
       AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
       AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
     LIMIT $11
@@ -96,7 +96,7 @@ type CountPublicProductsParams struct {
 	PriceCurrency *string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	OnSale        bool
 	QueryPattern  string
 	CountLimit    int32
@@ -138,7 +138,7 @@ WHERE p.store_id = $1 AND p.deleted_at IS NULL
 `
 
 type CountSellerProductsParams struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	Status           string
 	StockStatus      string
 	DefaultThreshold int32
@@ -216,7 +216,7 @@ type GetAdminProductParams struct {
 
 type GetAdminProductRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -288,12 +288,12 @@ FROM catalog.products p WHERE p.id = $1 AND p.store_id = $2 AND p.deleted_at IS 
 
 type GetOwnProductParams struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type GetOwnProductRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -373,7 +373,7 @@ type GetPublicProductParams struct {
 
 type GetPublicProductRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -472,7 +472,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7,
 
 type InsertProductParams struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Description       []byte
@@ -603,7 +603,7 @@ FROM (
         WHERE k.product_id = p.id AND k.deleted_at IS NULL
     ) AS s
     WHERE p.deleted_at IS NULL
-      AND ($1::bigint IS NULL OR p.store_id = $1::bigint)
+      AND ($1::uuid IS NULL OR p.store_id = $1::uuid)
       AND ($2::text = '' OR p.searchable_text ILIKE $2::text)
       AND ($3::text IS NULL OR p.status = $3::text)
       AND ($4::timestamptz IS NULL OR (p.created_at, p.id) < ($4::timestamptz, $5::uuid))
@@ -613,7 +613,7 @@ LIMIT $6
 `
 
 type ListAdminProductsParams struct {
-	StoreID      *int64
+	StoreID      *uuid.UUID
 	QueryPattern string
 	Status       *string
 	AfterAt      *time.Time
@@ -623,7 +623,7 @@ type ListAdminProductsParams struct {
 
 type ListAdminProductsRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -766,7 +766,7 @@ WITH matched AS MATERIALIZED (
       AND (cardinality($8::text[]) = 0
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($8::text[]))
               >= CASE WHEN $9::boolean THEN cardinality($8::text[]) ELSE 1 END)
-      AND (cardinality($10::bigint[]) = 0 OR p.store_id = ANY($10::bigint[]))
+      AND (cardinality($10::uuid[]) = 0 OR p.store_id = ANY($10::uuid[]))
       AND ($11::text = '' OR p.searchable_text ILIKE $11::text)
 )
 SELECT m.category_id,
@@ -791,7 +791,7 @@ type ListPublicFilterOptionRowsParams struct {
 	At            time.Time
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	QueryPattern  string
 }
 
@@ -868,7 +868,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality($6::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
           >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
-  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (cardinality($8::uuid[]) = 0 OR p.store_id = ANY($8::uuid[]))
   AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
   AND ($11::bigint IS NULL OR (p.first_published_at, p.id) < ('epoch'::timestamptz + interval '1 microsecond' * $11::bigint, $12::uuid))
@@ -884,7 +884,7 @@ type ListPublicProductsLatestParams struct {
 	PriceCurrency *string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	OnSale        bool
 	QueryPattern  string
 	AfterKey      *int64
@@ -894,7 +894,7 @@ type ListPublicProductsLatestParams struct {
 
 type ListPublicProductsLatestRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -997,7 +997,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality($6::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
           >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
-  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (cardinality($8::uuid[]) = 0 OR p.store_id = ANY($8::uuid[]))
   AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
   AND ($11::bigint IS NULL OR (-p.min_price, p.id) < ($11::bigint, $12::uuid))
@@ -1013,7 +1013,7 @@ type ListPublicProductsPriceAscParams struct {
 	PriceCurrency *string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	OnSale        bool
 	QueryPattern  string
 	AfterKey      *int64
@@ -1023,7 +1023,7 @@ type ListPublicProductsPriceAscParams struct {
 
 type ListPublicProductsPriceAscRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1126,7 +1126,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality($6::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
           >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
-  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (cardinality($8::uuid[]) = 0 OR p.store_id = ANY($8::uuid[]))
   AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
   AND ($11::bigint IS NULL OR (p.max_price, p.id) < ($11::bigint, $12::uuid))
@@ -1142,7 +1142,7 @@ type ListPublicProductsPriceDescParams struct {
 	PriceCurrency *string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	OnSale        bool
 	QueryPattern  string
 	AfterKey      *int64
@@ -1152,7 +1152,7 @@ type ListPublicProductsPriceDescParams struct {
 
 type ListPublicProductsPriceDescRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1255,7 +1255,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality($6::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
           >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
-  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (cardinality($8::uuid[]) = 0 OR p.store_id = ANY($8::uuid[]))
   AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
   AND ($11::bigint IS NULL OR (round(p.rating_average * 1000)::bigint, p.id) < ($11::bigint, $12::uuid))
@@ -1271,7 +1271,7 @@ type ListPublicProductsRatingParams struct {
 	PriceCurrency *string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	OnSale        bool
 	QueryPattern  string
 	AfterKey      *int64
@@ -1281,7 +1281,7 @@ type ListPublicProductsRatingParams struct {
 
 type ListPublicProductsRatingRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1386,7 +1386,7 @@ FROM (
       AND (cardinality($7::text[]) = 0
            OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($7::text[]))
               >= CASE WHEN $8::boolean THEN cardinality($7::text[]) ELSE 1 END)
-      AND (cardinality($9::bigint[]) = 0 OR p.store_id = ANY($9::bigint[]))
+      AND (cardinality($9::uuid[]) = 0 OR p.store_id = ANY($9::uuid[]))
       AND (NOT $10::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
       AND ($11::text = '' OR p.searchable_text ILIKE $11::text)
 ) t
@@ -1404,7 +1404,7 @@ type ListPublicProductsRelevanceParams struct {
 	PriceCurrency *string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	OnSale        bool
 	QueryPattern  string
 	AfterKey      *int64
@@ -1414,7 +1414,7 @@ type ListPublicProductsRelevanceParams struct {
 
 type ListPublicProductsRelevanceRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1518,7 +1518,7 @@ WHERE p.status = 'ACTIVE' AND p.deleted_at IS NULL AND p.store_id IN (SELECT e.s
   AND (cardinality($6::text[]) = 0
        OR (SELECT count(*) FROM catalog.product_hashtags h WHERE h.product_id = p.id AND h.name = ANY($6::text[]))
           >= CASE WHEN $7::boolean THEN cardinality($6::text[]) ELSE 1 END)
-  AND (cardinality($8::bigint[]) = 0 OR p.store_id = ANY($8::bigint[]))
+  AND (cardinality($8::uuid[]) = 0 OR p.store_id = ANY($8::uuid[]))
   AND (NOT $9::boolean OR EXISTS (SELECT 1 FROM catalog.product_skus o WHERE o.product_id = p.id AND o.deleted_at IS NULL AND o.compare_at_price IS NOT NULL))
   AND ($10::text = '' OR p.searchable_text ILIKE $10::text)
   AND ($11::bigint IS NULL OR (p.sales_count, p.id) < ($11::bigint, $12::uuid))
@@ -1534,7 +1534,7 @@ type ListPublicProductsSalesParams struct {
 	PriceCurrency *string
 	Hashtags      []string
 	HashtagAll    bool
-	StoreIds      []int64
+	StoreIds      []uuid.UUID
 	OnSale        bool
 	QueryPattern  string
 	AfterKey      *int64
@@ -1544,7 +1544,7 @@ type ListPublicProductsSalesParams struct {
 
 type ListPublicProductsSalesRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1633,19 +1633,19 @@ LIMIT $2
 `
 
 type ListRetiredStoresWithProductsParams struct {
-	AfterStoreID int64
+	AfterStoreID uuid.UUID
 	MaxRows      int32
 }
 
-func (q *Queries) ListRetiredStoresWithProducts(ctx context.Context, arg ListRetiredStoresWithProductsParams) ([]int64, error) {
+func (q *Queries) ListRetiredStoresWithProducts(ctx context.Context, arg ListRetiredStoresWithProductsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listRetiredStoresWithProducts, arg.AfterStoreID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var store_id int64
+		var store_id uuid.UUID
 		if err := rows.Scan(&store_id); err != nil {
 			return nil, err
 		}
@@ -1691,7 +1691,7 @@ LIMIT $8
 `
 
 type ListSellerProductsParams struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	Status           string
 	StockStatus      string
 	DefaultThreshold int32
@@ -1703,7 +1703,7 @@ type ListSellerProductsParams struct {
 
 type ListSellerProductsRow struct {
 	ID                uuid.UUID
-	StoreID           int64
+	StoreID           uuid.UUID
 	CategoryID        uuid.UUID
 	Title             string
 	Status            string
@@ -1832,7 +1832,7 @@ FOR UPDATE
 `
 
 type LockLiveStoreProductBatchParams struct {
-	StoreID int64
+	StoreID uuid.UUID
 	MaxRows int32
 }
 
@@ -1864,7 +1864,7 @@ FOR UPDATE
 
 type LockOwnProductParams struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 type LockOwnProductRow struct {
@@ -1903,7 +1903,7 @@ type LockProductForEvidenceParams struct {
 
 type LockProductForEvidenceRow struct {
 	ID      uuid.UUID
-	StoreID int64
+	StoreID uuid.UUID
 }
 
 func (q *Queries) LockProductForEvidence(ctx context.Context, arg LockProductForEvidenceParams) (LockProductForEvidenceRow, error) {
@@ -1940,7 +1940,7 @@ WHERE store_id = $1 AND shipping_profile_id = $2
 `
 
 type ReleaseShippingProfileParams struct {
-	StoreID   int64
+	StoreID   uuid.UUID
 	ProfileID *uuid.UUID
 }
 
@@ -1980,7 +1980,7 @@ type ShippingProfileUsageRow struct {
 	Products  int64
 }
 
-func (q *Queries) ShippingProfileUsage(ctx context.Context, storeID int64) ([]ShippingProfileUsageRow, error) {
+func (q *Queries) ShippingProfileUsage(ctx context.Context, storeID uuid.UUID) ([]ShippingProfileUsageRow, error) {
 	rows, err := q.db.Query(ctx, shippingProfileUsage, storeID)
 	if err != nil {
 		return nil, err

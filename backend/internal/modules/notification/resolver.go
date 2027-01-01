@@ -22,7 +22,7 @@ type resolver struct {
 }
 
 type caseReporters interface {
-	CaseReporters(ctx context.Context, caseID uuid.UUID, side moderation.ReporterSide, afterID int64, size int32) (moderation.ReporterPage, error)
+	CaseReporters(ctx context.Context, caseID uuid.UUID, side moderation.ReporterSide, afterID uuid.UUID, size int32) (moderation.ReporterPage, error)
 }
 
 func newResolver(b *buyer.Module, s *seller.Module, reporters caseReporters) registry.Resolver {
@@ -33,8 +33,8 @@ func (r resolver) Retained() registry.Resolver { return retainedResolver{r} }
 
 type retainedResolver struct{ resolver }
 
-func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error) {
-	out := make(map[int64]uuid.UUID, len(buyerIDs))
+func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := make(map[uuid.UUID]uuid.UUID, len(buyerIDs))
 	for _, id := range buyerIDs {
 		account, err := r.buyers.AccountIDByBuyerID(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -48,8 +48,8 @@ func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (
 	return out, nil
 }
 
-func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error) {
-	out := make(map[int64]uuid.UUID, len(storeIDs))
+func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := make(map[uuid.UUID]uuid.UUID, len(storeIDs))
 	for _, id := range storeIDs {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -63,13 +63,13 @@ func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []int64) (
 	return out, nil
 }
 
-func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error) {
+func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
 	return r.buyers.ResolvePrincipals(ctx, buyerIDs)
 }
 
-func (r resolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error) {
-	out := make(map[int64]uuid.UUID, len(storeIDs))
-	for _, id := range slices.Compact(slices.Sorted(slices.Values(storeIDs))) {
+func (r resolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := make(map[uuid.UUID]uuid.UUID, len(storeIDs))
+	for _, id := range slices.Compact(slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare)) {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			continue
@@ -85,7 +85,7 @@ func (r resolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int6
 	return out, nil
 }
 
-func (r resolver) StoreSuspended(ctx context.Context, storeID int64) (bool, error) {
+func (r resolver) StoreSuspended(ctx context.Context, storeID uuid.UUID) (bool, error) {
 	st, err := r.stores.Store(ctx, storeID)
 	if err != nil {
 		return false, err
@@ -93,19 +93,19 @@ func (r resolver) StoreSuspended(ctx context.Context, storeID int64) (bool, erro
 	return st.Suspended(), nil
 }
 
-func (r resolver) BuyersBlockedBetween(ctx context.Context, buyerA, buyerB int64) (bool, error) {
+func (r resolver) BuyersBlockedBetween(ctx context.Context, buyerA, buyerB uuid.UUID) (bool, error) {
 	return r.buyers.IsBlockedBetween(ctx, buyerA, buyerB)
 }
 
-func (r resolver) BuyerBlocksStore(ctx context.Context, buyerID, storeID int64) (bool, error) {
+func (r resolver) BuyerBlocksStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
 	return r.buyers.IsBlockingStore(ctx, buyerID, storeID)
 }
 
-func (r resolver) StoreBlocksBuyer(ctx context.Context, storeID, buyerID int64) (bool, error) {
+func (r resolver) StoreBlocksBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error) {
 	return r.stores.StoreBlocksBuyer(ctx, storeID, buyerID)
 }
 
-func (r resolver) StoreFollowers(ctx context.Context, storeID, afterBuyerID int64, limit int, followedBy time.Time) ([]registry.FollowerRef, error) {
+func (r resolver) StoreFollowers(ctx context.Context, storeID, afterBuyerID uuid.UUID, limit int, followedBy time.Time) ([]registry.FollowerRef, error) {
 	rows, err := r.buyers.ListLiveFollowerAccounts(ctx, storeID, afterBuyerID, limit, followedBy)
 	if err != nil {
 		return nil, err
@@ -121,9 +121,9 @@ type storeCodes struct{ stores *seller.Module }
 
 func newStoreCodes(s *seller.Module) app.StoreCodes { return storeCodes{stores: s} }
 
-func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
-	ids := slices.Compact(slices.Sorted(slices.Values(storeIDs)))
-	out := make(map[int64]int64, len(ids))
+func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	ids := slices.Compact(slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare))
+	out := make(map[uuid.UUID]int64, len(ids))
 	for chunk := range slices.Chunk(ids, seller.MaxBatchSize) {
 		cards, err := c.stores.StoreCards(ctx, chunk)
 		if err != nil {
@@ -136,7 +136,7 @@ func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []int64) (map[int64
 	return out, nil
 }
 
-func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID int64, limit int) ([]registry.ReporterRef, error) {
+func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID uuid.UUID, limit int) ([]registry.ReporterRef, error) {
 	side := moderation.ReporterSideBuyer
 	if audience == model.AudienceStore {
 		side = moderation.ReporterSideStore
@@ -154,7 +154,7 @@ func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience 
 			}
 			out = append(out, registry.ReporterRef{ID: id, ReportID: it.ReportID, Mark: string(it.Mark)})
 		}
-		if page.Next == 0 {
+		if page.Next == uuid.Nil() {
 			break
 		}
 		after = page.Next

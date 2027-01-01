@@ -12,6 +12,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
@@ -77,9 +79,9 @@ type fixture struct {
 	onNow   *atomic.Pointer[func()]
 	tick    *atomic.Int64
 	onNewID *atomic.Pointer[func()]
-	storeA  int64
-	storeB  int64
-	storeC  int64
+	storeA  uuid.UUID
+	storeB  uuid.UUID
+	storeC  uuid.UUID
 }
 
 type suspendable struct {
@@ -87,7 +89,7 @@ type suspendable struct {
 	suspended atomic.Bool
 }
 
-func (g *suspendable) Store(ctx context.Context, storeID int64) (seller.Store, error) {
+func (g *suspendable) Store(ctx context.Context, storeID uuid.UUID) (seller.Store, error) {
 	st, err := g.Module.Store(ctx, storeID)
 	if err == nil && g.suspended.Load() {
 		st.Sanctions = nil
@@ -95,17 +97,17 @@ func (g *suspendable) Store(ctx context.Context, storeID int64) (seller.Store, e
 	return st, err
 }
 
-func seedBuyers(t *testing.T, d *db.DB, lo, hi int64) {
+func seedBuyers(t *testing.T, d *db.DB, lo, hi uuid.UUID) {
 	t.Helper()
 	if _, err := d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
-		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'b', now(), now() FROM generate_series($1::bigint, $2::bigint) AS g`, lo, hi); err != nil {
+		SELECT ('00000000-0000-7000-800b-' || lpad(to_hex(g), 12, '0'))::uuid, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'b', now(), now() FROM generate_series($1::int, $2::int) AS g`, idfixture.Number(lo), idfixture.Number(hi)); err != nil {
 		t.Fatal(err)
 	}
 }
 
-const (
-	buyer1 = int64(100)
-	buyer2 = int64(101)
+var (
+	buyer1 = idfixture.Buyer(100)
+	buyer2 = idfixture.Buyer(101)
 )
 
 var epoch = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
@@ -147,7 +149,7 @@ func setup(t *testing.T) *fixture {
 	id := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), now, log)
 	sl := seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), Buyer: owner, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	gate := &suspendable{Module: sl}
-	storeIDs := make([]int64, 3)
+	storeIDs := make([]uuid.UUID, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {
 		accountID, err := sellerfixture.NewAccount(context.Background(), d, epoch)
 		if err != nil {
@@ -159,7 +161,7 @@ func setup(t *testing.T) *fixture {
 		}
 		storeIDs[i] = storeID
 	}
-	seedBuyers(t, d, buyer1, buyer1+99)
+	seedBuyers(t, d, buyer1, idfixture.Offset(buyer1, int64(99)))
 	ids, hook := newIDs(), &atomic.Pointer[func()]{}
 	newID := func() uuid.UUID {
 		if h := hook.Load(); h != nil {
@@ -200,7 +202,7 @@ func (f *fixture) scalar(sql string, args ...any) int64 {
 
 func (f *fixture) count(table string) int64 { return f.scalar("SELECT count(*) FROM " + table) }
 
-func (f *fixture) order(storeID, buyerID, amount int64, status string) uuid.UUID {
+func (f *fixture) order(storeID, buyerID uuid.UUID, amount int64, status string) uuid.UUID {
 	f.t.Helper()
 	at := epoch.Add(time.Duration(f.tick.Add(1)) * time.Second)
 	id, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{StoreID: storeID, BuyerID: buyerID, Payable: amount, Status: status, CompletedAt: at})
@@ -210,7 +212,7 @@ func (f *fixture) order(storeID, buyerID, amount int64, status string) uuid.UUID
 	return id
 }
 
-func (f *fixture) mustOrder(storeID, buyerID, amount int64) uuid.UUID {
+func (f *fixture) mustOrder(storeID, buyerID uuid.UUID, amount int64) uuid.UUID {
 	f.t.Helper()
 	return f.order(storeID, buyerID, amount, "COMPLETED")
 }

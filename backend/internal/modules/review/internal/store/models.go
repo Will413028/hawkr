@@ -11,25 +11,25 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID int64
-	BlockedBuyerID int64
+	BlockerBuyerID uuid.UUID
+	BlockedBuyerID uuid.UUID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID int64
-	StoreID        int64
+	BlockerBuyerID uuid.UUID
+	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
 type ReviewContentTakedown struct {
@@ -43,9 +43,9 @@ type ReviewEvidenceSnapshot struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AuthorKind    string
-	AuthorID      int64
+	AuthorID      uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -68,8 +68,8 @@ type ReviewReview struct {
 	ID           uuid.UUID
 	OrderNo      string
 	OrderItemID  uuid.UUID
-	BuyerID      int64
-	StoreID      int64
+	BuyerID      uuid.UUID
+	StoreID      uuid.UUID
 	ProductID    uuid.UUID
 	Rating       int16
 	Content      *string

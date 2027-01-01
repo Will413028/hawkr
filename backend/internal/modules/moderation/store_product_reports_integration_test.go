@@ -22,7 +22,7 @@ import (
 )
 
 type shop struct {
-	storeID int64
+	storeID uuid.UUID
 	account uuid.UUID
 	product uuid.UUID
 }
@@ -36,7 +36,7 @@ func (f *fixture) shop(t *testing.T) shop {
 	return s
 }
 
-func (f *fixture) listedProduct(t *testing.T, storeID int64, title string) uuid.UUID {
+func (f *fixture) listedProduct(t *testing.T, storeID uuid.UUID, title string) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	f.exec(t, `INSERT INTO catalog.products (id, store_id, category_id, title, status, first_published_at, min_price, max_price, currency, created_at, updated_at)
@@ -46,9 +46,9 @@ func (f *fixture) listedProduct(t *testing.T, storeID int64, title string) uuid.
 
 func productTarget(id uuid.UUID) Target { return Target{Kind: TargetProduct, ContentID: id} }
 
-func storeTarget(storeID int64) Target { return Target{Kind: TargetStore, StoreID: storeID} }
+func storeTarget(storeID uuid.UUID) Target { return Target{Kind: TargetStore, StoreID: storeID} }
 
-func storeReport(reporter int64, target Target, category policy.Category) SubmitInput {
+func storeReport(reporter uuid.UUID, target Target, category policy.Category) SubmitInput {
 	return SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category, Description: "商品標示不實"}
 }
 
@@ -69,7 +69,7 @@ func (f *fixture) attachments(t *testing.T, accountID uuid.UUID, n int) ([]strin
 	return tokens, assets
 }
 
-func (f *fixture) accountOfBuyer(t *testing.T, buyerID int64) uuid.UUID {
+func (f *fixture) accountOfBuyer(t *testing.T, buyerID uuid.UUID) uuid.UUID {
 	t.Helper()
 	id, err := f.buyer.AccountIDByBuyerID(context.Background(), buyerID)
 	must(t, err)
@@ -137,7 +137,7 @@ func TestOwnAndNeverPublicTargetsCannotBeReported(t *testing.T) {
 		"店家身分檢舉商品": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: productTarget(s.product), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"店家身分檢舉店家": {SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: otherStore, Target: storeTarget(s.storeID), Category: policy.Fraud, Description: "x"}, apperr.KindInvalidInput},
 		"從沒公開過的店":  {storeReport(reporter, storeTarget(hidden.StoreID), policy.Fraud), apperr.KindNotFound},
-		"不存在的店":    {storeReport(reporter, storeTarget(hidden.StoreID+idfixture.Store(1000)), policy.Fraud), apperr.KindNotFound},
+		"不存在的店":    {storeReport(reporter, storeTarget(idfixture.Offset(hidden.StoreID, 1000)), policy.Fraud), apperr.KindNotFound},
 		"沒上架過的商品":  {storeReport(reporter, productTarget(draft), policy.Fraud), apperr.KindNotFound},
 		"沒有說明":     {SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(s.storeID), Category: policy.Fraud}, apperr.KindInvalidInput},
 		"不認得的類別":   {storeReport(reporter, storeTarget(s.storeID), policy.Category("NOT_A_CATEGORY")), apperr.KindInvalidInput},
@@ -177,7 +177,7 @@ func TestReportOrderNumberMustBeTheReportersOwnOrderOfThatStore(t *testing.T) {
 	no := "O" + order.String()
 	unrelated := f.listedProduct(t, s.storeID, "沒買過")
 	for name, c := range map[string]struct {
-		reporter int64
+		reporter uuid.UUID
 		target   Target
 	}{
 		"別人的訂單":  {stranger, storeTarget(s.storeID)},

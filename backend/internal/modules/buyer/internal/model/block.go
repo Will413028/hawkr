@@ -1,22 +1,25 @@
 package model
 
-import "time"
+import (
+	"time"
+	"uuid"
+)
 
 type BlockedBuyerCursor struct {
 	Time    time.Time
-	BuyerID int64
+	BuyerID uuid.UUID
 }
 
-func (c BlockedBuyerCursor) Valid() bool { return c.BuyerID > 0 && !c.Time.IsZero() }
+func (c BlockedBuyerCursor) Valid() bool { return c.BuyerID != uuid.Nil() && !c.Time.IsZero() }
 
 type BlockedBuyerListInput struct {
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	PageSize int32
 	After    *BlockedBuyerCursor
 }
 
 type BlockedBuyerItem struct {
-	BuyerID int64
+	BuyerID uuid.UUID
 	Time    time.Time
 }
 
@@ -27,19 +30,19 @@ type BlockedBuyerPage struct {
 
 type BlockedStoreCursor struct {
 	Time    time.Time
-	StoreID int64
+	StoreID uuid.UUID
 }
 
-func (c BlockedStoreCursor) Valid() bool { return c.StoreID > 0 && !c.Time.IsZero() }
+func (c BlockedStoreCursor) Valid() bool { return c.StoreID != uuid.Nil() && !c.Time.IsZero() }
 
 type BlockedStoreListInput struct {
-	BuyerID  int64
+	BuyerID  uuid.UUID
 	PageSize int32
 	After    *BlockedStoreCursor
 }
 
 type BlockedStoreItem struct {
-	StoreID int64
+	StoreID uuid.UUID
 	Time    time.Time
 }
 

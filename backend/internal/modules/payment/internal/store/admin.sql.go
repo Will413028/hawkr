@@ -57,7 +57,7 @@ type AdminListBlockedSettlementsRow struct {
 	ID                  uuid.UUID
 	PaymentID           uuid.UUID
 	OrderNo             string
-	StoreID             int64
+	StoreID             uuid.UUID
 	SettleBlockedReason *string
 	SettleBlockedAt     *time.Time
 	StreakStart         time.Time
@@ -123,7 +123,7 @@ type AdminListMovementsRow struct {
 	PaymentID         uuid.UUID
 	PaymentOrderID    uuid.UUID
 	OrderNo           string
-	StoreID           int64
+	StoreID           uuid.UUID
 	Kind              string
 	TargetMovementID  *uuid.UUID
 	Amount            int64
@@ -393,7 +393,7 @@ type AdminPaymentOrdersRow struct {
 	ID        uuid.UUID
 	PaymentID uuid.UUID
 	OrderNo   string
-	StoreID   int64
+	StoreID   uuid.UUID
 	Amount    int64
 	Currency  string
 }

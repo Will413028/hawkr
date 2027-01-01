@@ -58,7 +58,7 @@ FROM delegation.admin_operation_audit_logs AS a
 JOIN delegation.delegated_operation_sessions AS s ON s.id = a.session_id
 WHERE (sqlc.narg(session_id)::uuid IS NULL OR a.session_id = sqlc.narg(session_id)::uuid)
   AND (sqlc.narg(actor_admin_id)::uuid IS NULL OR a.actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
-  AND (sqlc.narg(target_store_id)::bigint IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::bigint)
+  AND (sqlc.narg(target_store_id)::uuid IS NULL OR a.target_store_id = sqlc.narg(target_store_id)::uuid)
   AND (sqlc.arg(action)::text = '' OR a.action = sqlc.arg(action)::text)
   AND (sqlc.arg(action)::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action = ANY(sqlc.arg(read_actions)::text[])))
   AND (sqlc.arg(resource_type)::text = '' OR a.resource_type = sqlc.arg(resource_type)::text)
@@ -74,7 +74,7 @@ LIMIT sqlc.arg(row_limit);
 SELECT count(*) FROM delegation.admin_operation_audit_logs
 WHERE (sqlc.narg(session_id)::uuid IS NULL OR session_id = sqlc.narg(session_id)::uuid)
   AND (sqlc.narg(actor_admin_id)::uuid IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
-  AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
+  AND (sqlc.narg(target_store_id)::uuid IS NULL OR target_store_id = sqlc.narg(target_store_id)::uuid)
   AND (sqlc.arg(action)::text = '' OR action = sqlc.arg(action)::text)
   AND (sqlc.arg(action)::text <> '' OR NOT (result = 'SUCCEEDED' AND action = ANY(sqlc.arg(read_actions)::text[])))
   AND (sqlc.arg(resource_type)::text = '' OR resource_type = sqlc.arg(resource_type)::text)

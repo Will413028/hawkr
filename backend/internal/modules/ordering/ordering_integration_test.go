@@ -55,7 +55,7 @@ func mustUUID(t *testing.T) uuid.UUID {
 	return uuid.NewV7()
 }
 
-func insertCheckout(t *testing.T, ctx context.Context, conn db.DBTX, buyerID int64, key string) uuid.UUID {
+func insertCheckout(t *testing.T, ctx context.Context, conn db.DBTX, buyerID uuid.UUID, key string) uuid.UUID {
 	t.Helper()
 	id := mustUUID(t)
 	h := sha256.Sum256([]byte(key))
@@ -79,7 +79,7 @@ func insertCatalogOrder(ctx context.Context, conn db.DBTX, id, checkoutID uuid.U
 			shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
 			placed_at, payment_due_at
 		) VALUES (
-			$1, 'CATALOG', $2, NULL, $3, 101, 201,
+			$1, 'CATALOG', $2, NULL, $3, '00000000-0000-7000-800b-000000000065', '00000000-0000-7000-800c-0000000000c9',
 			'PENDING_PAYMENT', 'TWD', 100, 60, 0, 160,
 			'王小明', '0912345678', 'TW', '106', '63000', '63000030', '信義路 1 號',
 			'opt-1', '宅配', false, 2,
@@ -167,13 +167,13 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 
 	t.Run("checkouts", func(t *testing.T) {
 		badHash := []byte{1, 2, 3}
-		_, err := pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, 0, 'k', $2, $3)`, mustUUID(t), make([]byte, 32), now)
+		_, err := pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000000', 'k', $2, $3)`, mustUUID(t), make([]byte, 32), now)
 		assertPgCode(t, err, "23514", "checkouts_buyer_check")
 
-		_, err = pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, 101, 'k2', $2, $3)`, mustUUID(t), badHash, now)
+		_, err = pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000065', 'k2', $2, $3)`, mustUUID(t), badHash, now)
 		assertPgCode(t, err, "23514", "checkouts_request_hash_check")
 
-		_, err = pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, 101, 'idem-constraints', $2, $3)`, mustUUID(t), make([]byte, 32), now)
+		_, err = pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000065', 'idem-constraints', $2, $3)`, mustUUID(t), make([]byte, 32), now)
 		assertPgCode(t, err, "23505", "checkouts_buyer_idempotency_key")
 	})
 
@@ -186,7 +186,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
 				placed_at, payment_due_at
 			) VALUES (
-				$1, 'CATALOG', NULL, NULL, 'O444444444444', 101, 201,
+				$1, 'CATALOG', NULL, NULL, 'O444444444444', '00000000-0000-7000-800b-000000000065', '00000000-0000-7000-800c-0000000000c9',
 				'PENDING_PAYMENT', 'TWD', 100, 60, 0, 160,
 				'王小明', '0912345678', 'TW', '106', '63000', '63000030', '信義路 1 號',
 				'opt-1', '宅配', false, 2, $2, $3
@@ -201,7 +201,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
 				placed_at, payment_due_at
 			) VALUES (
-				$1, 'QUOTE', NULL, NULL, 'O444444444445', 101, 201,
+				$1, 'QUOTE', NULL, NULL, 'O444444444445', '00000000-0000-7000-800b-000000000065', '00000000-0000-7000-800c-0000000000c9',
 				'PENDING_PAYMENT', 'TWD', 100, 60, 0, 160,
 				'王小明', '0912345678', 'TW', '106', '63000', '63000030', '信義路 1 號',
 				NULL, NULL, NULL, 2, $2, $3
@@ -216,7 +216,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
 				placed_at, payment_due_at
 			) VALUES (
-				$1, 'QUOTE', NULL, $2, 'O444444444446', 101, 201,
+				$1, 'QUOTE', NULL, $2, 'O444444444446', '00000000-0000-7000-800b-000000000065', '00000000-0000-7000-800c-0000000000c9',
 				'DELIVERED', 'TWD', 100, 60, 0, 160,
 				'王小明', '0912345678', 'TW', '106', '63000', '63000030', '信義路 1 號',
 				NULL, NULL, NULL, 2, $3, $4
@@ -231,7 +231,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
 				placed_at, payment_due_at
 			) VALUES (
-				$1, 'QUOTE', NULL, $2, 'O444444444447', 101, 201,
+				$1, 'QUOTE', NULL, $2, 'O444444444447', '00000000-0000-7000-800b-000000000065', '00000000-0000-7000-800c-0000000000c9',
 				'PENDING_PAYMENT', 'USD', 100, 60, 0, 160,
 				'王小明', '0912345678', 'TW', '106', '63000', '63000030', '信義路 1 號',
 				NULL, NULL, NULL, 2, $3, $4
@@ -246,7 +246,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
 				placed_at, payment_due_at
 			) VALUES (
-				$1, 'QUOTE', NULL, $2, 'O444444444448', 101, 201,
+				$1, 'QUOTE', NULL, $2, 'O444444444448', '00000000-0000-7000-800b-000000000065', '00000000-0000-7000-800c-0000000000c9',
 				'PENDING_PAYMENT', 'TWD', 100, 60, 0, 160,
 				'王小明', '0912345678', 'TW', '106', '63000', '64000010', '信義路 1 號',
 				NULL, NULL, NULL, 2, $3, $4
@@ -261,7 +261,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 				shipping_option_handle, shipping_option_name, shipping_option_combined, handling_days,
 				placed_at, payment_due_at
 			) VALUES (
-				$1, 'QUOTE', NULL, $2, 'O444444444449', 101, 201,
+				$1, 'QUOTE', NULL, $2, 'O444444444449', '00000000-0000-7000-800b-000000000065', '00000000-0000-7000-800c-0000000000c9',
 				'PENDING_PAYMENT', 'TWD', 100, 60, 0, 160,
 				' 王小明', '0912345678', 'TW', '106', '63000', '63000030', '信義路 1 號',
 				NULL, NULL, NULL, 2, $3, $4

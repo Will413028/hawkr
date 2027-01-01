@@ -3,13 +3,14 @@ package intake
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 )
 
 func Blocked(ctx context.Context, r registry.Resolver, self registry.Principal, actors []registry.Actor) (bool, error) {
-	if self.ID <= 0 {
+	if self.ID == uuid.Nil() {
 		return false, nil
 	}
 	for _, a := range actors {
@@ -35,7 +36,7 @@ func blockedBetween(ctx context.Context, r registry.Resolver, self, other regist
 	return false, fmt.Errorf("封鎖檢查的身分面 %q、%q 不合法", self.Side, other.Side)
 }
 
-func eitherBlocks(ctx context.Context, r registry.Resolver, buyerID, storeID int64) (bool, error) {
+func eitherBlocks(ctx context.Context, r registry.Resolver, buyerID, storeID uuid.UUID) (bool, error) {
 	byBuyer, err := r.BuyerBlocksStore(ctx, buyerID, storeID)
 	if err != nil || byBuyer {
 		return byBuyer, err

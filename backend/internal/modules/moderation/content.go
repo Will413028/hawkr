@@ -33,7 +33,7 @@ type sampleOwner interface {
 	RegisterViolatingImages(context.Context, contentaction.SampleRegistration) (int, error)
 	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
-	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, uuid.UUID, int64) ([]contentaction.ImagePrint, error)
+	SnapshotPrints(context.Context, contentkind.EvidenceSnapshotRef, uuid.UUID, uuid.UUID) ([]contentaction.ImagePrint, error)
 }
 
 type reviewOwner interface {
@@ -82,7 +82,7 @@ func (o contentOwners) FreezeMatched(ctx context.Context, ref contentkind.Conten
 	return owner.FreezeMatched(ctx, ref.ID, identity)
 }
 
-func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID int64) ([]contentaction.ImagePrint, error) {
+func (o contentOwners) SnapshotPrints(ctx context.Context, snapshot contentkind.EvidenceSnapshotRef, ref contentkind.ContentRef, storeID uuid.UUID) ([]contentaction.ImagePrint, error) {
 	owner, err := o.sampled(ref.Kind)
 	if err != nil {
 		return nil, err

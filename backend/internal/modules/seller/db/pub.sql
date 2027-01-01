@@ -2,7 +2,7 @@
 CREATE SCHEMA seller;
 
 CREATE TABLE seller.pub_exposable_store (
-    store_id BIGINT NOT NULL
+    store_id UUID NOT NULL
 );
 
 CREATE FUNCTION seller.pub_exposable_stores(at TIMESTAMPTZ) RETURNS SETOF seller.pub_exposable_store
@@ -22,7 +22,7 @@ CREATE TABLE seller.pub_review_item (
     request_id UUID,
     kyc_application_id UUID,
     match_review_id UUID,
-    store_id BIGINT,
+    store_id UUID,
     store_name TEXT,
     start_at TIMESTAMPTZ NOT NULL,
     due_at TIMESTAMPTZ NOT NULL
@@ -33,7 +33,7 @@ LANGUAGE sql STABLE
 AS $$ SELECT * FROM seller.pub_review_item $$;
 
 CREATE TABLE seller.pub_retired_store (
-    store_id BIGINT NOT NULL
+    store_id UUID NOT NULL
 );
 
 CREATE FUNCTION seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store
@@ -41,7 +41,7 @@ LANGUAGE sql STABLE
 AS $$ SELECT * FROM seller.pub_retired_store $$;
 
 CREATE TABLE seller.pub_store_standing (
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     account_id UUID NOT NULL,
     store_name TEXT,
     closed BOOLEAN NOT NULL,
@@ -57,7 +57,7 @@ CREATE TABLE seller.pub_bank_account_hit (
     source_id UUID NOT NULL,
     account_id UUID NOT NULL,
     first_hit_at TIMESTAMPTZ NOT NULL,
-    store_id BIGINT NOT NULL,
+    store_id UUID NOT NULL,
     restricted BOOLEAN NOT NULL
 );
 

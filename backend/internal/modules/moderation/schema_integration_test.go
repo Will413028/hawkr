@@ -121,7 +121,7 @@ func TestCaseChecksRejectIllegalStates(t *testing.T) {
 	insert := func(decision, note *string, adminID *uuid.UUID, closedAt *time.Time) error {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.cases
 			(id, target_kind, content_id, subject_buyer_id, severity, due_at, opened_at, decision, decision_note, decided_by_admin_id, closed_at)
-			VALUES ($1, 'COMMENT', $2, 1, 'MEDIUM', $3, $3, $4, $5, $6, $7)`, uuid.NewV7(), uuid.NewV7(), opened, decision, note, adminID, closedAt)
+			VALUES ($1, 'COMMENT', $2, '00000000-0000-7000-800b-000000000001', 'MEDIUM', $3, $3, $4, $5, $6, $7)`, uuid.NewV7(), uuid.NewV7(), opened, decision, note, adminID, closedAt)
 		return err
 	}
 	violation, noViolation := ptr("VIOLATION"), ptr("NO_VIOLATION")

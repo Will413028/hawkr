@@ -29,7 +29,7 @@ type finishInput struct {
 	Reason       model.EndReason
 	ID           *uuid.UUID
 	ActorAdminID *uuid.UUID
-	StoreID      *int64
+	StoreID      *uuid.UUID
 	Revoke       *revocation
 }
 

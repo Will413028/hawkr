@@ -147,7 +147,7 @@ type InsertAnnouncementInboxParams struct {
 	ID             uuid.UUID
 	AccountID      uuid.UUID
 	Audience       string
-	StoreID        *int64
+	StoreID        *uuid.UUID
 	AnnouncementID uuid.UUID
 	OccurredAt     time.Time
 	Now            time.Time

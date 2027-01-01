@@ -33,7 +33,7 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	}
 	buyerID, storeID := profile.BuyerID, idfixture.Store(22)
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at)
-		OVERRIDING SYSTEM VALUE VALUES ($1, 2600000022, '00000000-0000-7000-800a-000000001b5a', 'x', 'TWD', now(), now())`, storeID); err != nil {
+		VALUES ($1, 2600000022, '00000000-0000-7000-800a-000000001b5a', 'x', 'TWD', now(), now())`, storeID); err != nil {
 		t.Fatal(err)
 	}
 	send := func(text string) error {

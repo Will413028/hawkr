@@ -68,7 +68,7 @@ SELECT s.id, ARRAY(
     WHERE d.intent_id = s.id AND d.store_id IS NOT NULL
     UNION
     SELECT s.kept_store_id WHERE s.kept_store_id IS NOT NULL
-)::bigint[] AS store_ids
+)::uuid[] AS store_ids
 FROM notification.intents s
 WHERE s.id > sqlc.arg(after_id)::uuid
   AND s.params <> '{}'::jsonb
@@ -79,19 +79,19 @@ WHERE s.id > sqlc.arg(after_id)::uuid
     JOIN notification.inbox_items x ON x.id = l.inbox_item_id
     WHERE x.account_id = sqlc.arg(account_id)
       AND (sqlc.narg(audience)::text IS NULL OR x.audience = sqlc.narg(audience)::text)
-      AND (sqlc.narg(store_id)::bigint IS NULL OR x.store_id = sqlc.narg(store_id)::bigint)
+      AND (sqlc.narg(store_id)::uuid IS NULL OR x.store_id = sqlc.narg(store_id)::uuid)
     UNION
     SELECT d.intent_id
     FROM notification.deliveries d
     WHERE d.account_id = sqlc.arg(account_id)
       AND (sqlc.narg(audience)::text IS NULL OR d.audience = sqlc.narg(audience)::text)
-      AND (sqlc.narg(store_id)::bigint IS NULL OR d.store_id = sqlc.narg(store_id)::bigint)
+      AND (sqlc.narg(store_id)::uuid IS NULL OR d.store_id = sqlc.narg(store_id)::uuid)
     UNION
     SELECT k.id
     FROM notification.intents k
     WHERE k.kept_account_id = sqlc.arg(account_id)
       AND (sqlc.narg(audience)::text IS NULL OR (k.kept_store_id IS NOT NULL) = (sqlc.narg(audience)::text = 'STORE'))
-      AND (sqlc.narg(store_id)::bigint IS NULL OR k.kept_store_id = sqlc.narg(store_id)::bigint)
+      AND (sqlc.narg(store_id)::uuid IS NULL OR k.kept_store_id = sqlc.narg(store_id)::uuid)
   )
 ORDER BY s.id
 LIMIT sqlc.arg(max_rows)
@@ -106,7 +106,7 @@ FROM notification.deliveries d
 WHERE d.id > sqlc.arg(after_id)::uuid
   AND d.account_id = sqlc.arg(account_id)
   AND (sqlc.narg(audience)::text IS NULL OR d.audience = sqlc.narg(audience)::text)
-  AND (sqlc.narg(store_id)::bigint IS NULL OR d.store_id = sqlc.narg(store_id)::bigint)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR d.store_id = sqlc.narg(store_id)::uuid)
   AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
 ORDER BY d.id
 LIMIT sqlc.arg(max_rows)
@@ -127,7 +127,7 @@ FROM notification.inbox_items x
 WHERE x.id > sqlc.arg(after_id)::uuid
   AND x.account_id = sqlc.arg(account_id)
   AND (sqlc.narg(audience)::text IS NULL OR x.audience = sqlc.narg(audience)::text)
-  AND (sqlc.narg(store_id)::bigint IS NULL OR x.store_id = sqlc.narg(store_id)::bigint)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR x.store_id = sqlc.narg(store_id)::uuid)
 ORDER BY x.id
 LIMIT sqlc.arg(max_rows)
 FOR UPDATE;
@@ -189,23 +189,23 @@ LIMIT sqlc.arg(max_rows);
 -- name: ListRetiredStoresAfter :many
 SELECT r.store_id
 FROM seller.pub_retired_stores() r
-WHERE r.store_id > sqlc.arg(after_store_id)::bigint
+WHERE r.store_id > sqlc.arg(after_store_id)::uuid
 ORDER BY r.store_id
 LIMIT sqlc.arg(max_rows);
 
 -- name: ListStoreRecipientsHoldingData :many
-SELECT inbox_items.account_id, inbox_items.store_id::bigint AS store_id
+SELECT inbox_items.account_id, inbox_items.store_id::uuid AS store_id
 FROM notification.inbox_items
-WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY(sqlc.arg(store_ids)::uuid[])
 UNION
-SELECT d.account_id, d.store_id::bigint AS store_id
+SELECT d.account_id, d.store_id::uuid AS store_id
 FROM notification.deliveries d
 JOIN notification.intents i ON i.id = d.intent_id
-WHERE d.audience = 'STORE' AND d.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+WHERE d.audience = 'STORE' AND d.store_id = ANY(sqlc.arg(store_ids)::uuid[])
   AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
     OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
 UNION
-SELECT k.kept_account_id::uuid AS account_id, k.kept_store_id::bigint AS store_id
+SELECT k.kept_account_id::uuid AS account_id, k.kept_store_id::uuid AS store_id
 FROM notification.intents k
-WHERE k.kept_store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND k.params <> '{}'::jsonb
+WHERE k.kept_store_id = ANY(sqlc.arg(store_ids)::uuid[]) AND k.params <> '{}'::jsonb
 ORDER BY store_id, account_id;

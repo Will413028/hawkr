@@ -65,7 +65,7 @@ BEGIN ATOMIC
     WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;
 END;
 
-CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id UUID, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
+CREATE TYPE seller.pub_store_standing AS (store_id UUID, account_id UUID, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing
 LANGUAGE sql STABLE
@@ -74,7 +74,7 @@ BEGIN ATOMIC
     FROM seller.stores s;
 END;
 
-CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id UUID, first_hit_at TIMESTAMPTZ, store_id BIGINT, restricted BOOLEAN);
+CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id UUID, first_hit_at TIMESTAMPTZ, store_id UUID, restricted BOOLEAN);
 
 CREATE FUNCTION seller.pub_bank_account_hits(at TIMESTAMPTZ) RETURNS SETOF seller.pub_bank_account_hit
 LANGUAGE sql STABLE
@@ -93,7 +93,7 @@ BEGIN ATOMIC
     GROUP BY h.measure_id, h.account_id, st.store_id;
 END;
 
-CREATE TYPE seller.pub_exposable_store AS (store_id BIGINT);
+CREATE TYPE seller.pub_exposable_store AS (store_id UUID);
 
 CREATE FUNCTION seller.pub_exposable_stores(at TIMESTAMPTZ) RETURNS SETOF seller.pub_exposable_store
 LANGUAGE sql STABLE
@@ -117,7 +117,7 @@ CREATE TYPE seller.review_item AS (
     request_id UUID,
     kyc_application_id UUID,
     match_review_id UUID,
-    store_id BIGINT,
+    store_id UUID,
     store_name TEXT,
     start_at TIMESTAMPTZ,
     due_at TIMESTAMPTZ
@@ -159,7 +159,7 @@ CREATE TYPE seller.pub_review_item AS (
     request_id UUID,
     kyc_application_id UUID,
     match_review_id UUID,
-    store_id BIGINT,
+    store_id UUID,
     store_name TEXT,
     start_at TIMESTAMPTZ,
     due_at TIMESTAMPTZ
@@ -171,7 +171,7 @@ BEGIN ATOMIC
     SELECT * FROM seller.review_kyc_application(at);
 END;
 
-CREATE TYPE seller.pub_retired_store AS (store_id BIGINT);
+CREATE TYPE seller.pub_retired_store AS (store_id UUID);
 
 CREATE FUNCTION seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store
 LANGUAGE sql STABLE

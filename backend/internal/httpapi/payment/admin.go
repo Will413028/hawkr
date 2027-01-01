@@ -25,17 +25,17 @@ import (
 )
 
 type AdminModule interface {
-	Account(ctx context.Context, storeID int64) (payment.Account, error)
-	RefreshAccount(ctx context.Context, storeID int64) (payment.Account, error)
-	RetryAccountCreate(ctx context.Context, actor payment.AdminActor, storeID int64, acknowledgeNoProviderAccount bool) (payment.Account, error)
-	RetryAccountPurge(ctx context.Context, actor payment.AdminActor, storeID int64) (payment.Account, error)
-	DeleteAccountMapping(ctx context.Context, actor payment.AdminActor, storeID int64) error
+	Account(ctx context.Context, storeID uuid.UUID) (payment.Account, error)
+	RefreshAccount(ctx context.Context, storeID uuid.UUID) (payment.Account, error)
+	RetryAccountCreate(ctx context.Context, actor payment.AdminActor, storeID uuid.UUID, acknowledgeNoProviderAccount bool) (payment.Account, error)
+	RetryAccountPurge(ctx context.Context, actor payment.AdminActor, storeID uuid.UUID) (payment.Account, error)
+	DeleteAccountMapping(ctx context.Context, actor payment.AdminActor, storeID uuid.UUID) error
 	ListPayments(ctx context.Context, f payment.PaymentFilter, after *payment.RecordCursor, size int32) (payment.PaymentRecordPage, error)
 	ListPaymentMovements(ctx context.Context, f payment.MovementFilter, after *payment.RecordCursor, size int32) (payment.MovementRecordPage, error)
 	ListBlockedSettlements(ctx context.Context, f payment.BlockedSettlementFilter, after *payment.BlockedCursor, size int32) (payment.BlockedSettlementPage, error)
 	RetryOrderSettlement(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, note string) error
 	RecordExternalPayout(ctx context.Context, actor payment.AdminActor, paymentOrderID uuid.UUID, in payment.ExternalPayout) error
-	OrdersWaitingForAccount(ctx context.Context, storeID int64) (int64, error)
+	OrdersWaitingForAccount(ctx context.Context, storeID uuid.UUID) (int64, error)
 	ListPaymentRefunds(ctx context.Context, f payment.RefundFilter, after *payment.RecordCursor, size int32) (payment.RefundRecordPage, error)
 	ResolveAnomaly(ctx context.Context, actor payment.AdminActor, kind payment.AnomalyKind, id uuid.UUID, outcome payment.AnomalyOutcome, reason payment.AnomalyResolutionReason, note, evidence string) error
 	RetryRefund(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, confirmedAtProvider bool, note string) error
@@ -86,7 +86,7 @@ func deref(s *string) string {
 
 func toAdminAccount(a payment.Account) *adminpb.PaymentAccount {
 	return &adminpb.PaymentAccount{
-		StoreId: rpc.FormatID(a.StoreID), Provider: a.Provider, ExternalAccountId: deref(a.ExternalAccountID),
+		StoreId: a.StoreID.String(), Provider: a.Provider, ExternalAccountId: deref(a.ExternalAccountID),
 		Status:                rpc.EnumToProto[paymentpb.PaymentAccountStatus](a.Status),
 		RequirementCollection: rpc.EnumToProto[paymentpb.RequirementCollection](a.RequirementCollection),
 		TransfersActive:       a.TransfersActive, PayoutsActive: a.PayoutsActive, Requirements: requirements(a.Requirements),
@@ -189,14 +189,14 @@ func toAdminPayment(r payment.PaymentRecord) (*adminpb.Payment, error) {
 	orders := make([]*adminpb.PaymentOrder, len(r.Orders))
 	for i, o := range r.Orders {
 		amounts := rpc.NewAmounts(o.Currency)
-		orders[i] = &adminpb.PaymentOrder{Id: o.ID.String(), OrderNo: o.OrderNo, StoreId: rpc.FormatID(o.StoreID), Amount: amounts.Of(o.Amount)}
+		orders[i] = &adminpb.PaymentOrder{Id: o.ID.String(), OrderNo: o.OrderNo, StoreId: o.StoreID.String(), Amount: amounts.Of(o.Amount)}
 		if err := amounts.Err(); err != nil {
 			return nil, err
 		}
 	}
 	amounts := rpc.NewAmounts(r.Currency)
 	out := &adminpb.Payment{
-		Id: r.ID.String(), Orders: orders, BuyerId: rpc.FormatID(r.BuyerID), Amount: amounts.Of(r.Amount), Provider: r.Provider,
+		Id: r.ID.String(), Orders: orders, BuyerId: r.BuyerID.String(), Amount: amounts.Of(r.Amount), Provider: r.Provider,
 		Status:            rpc.EnumToProto[paymentpb.PaymentStatus](r.Status),
 		ExternalPaymentId: r.ExternalPaymentID, PaidTime: optTimestamp(r.PaidAt), LastError: r.LastError, FailureReason: r.FailureReason,
 		CreateTime: timestamppb.New(r.CreatedAt), UpdateTime: timestamppb.New(r.UpdatedAt),
@@ -210,7 +210,7 @@ func toAdminPayment(r payment.PaymentRecord) (*adminpb.Payment, error) {
 func ToAdminMovement(m payment.PaymentMovement, paymentID uuid.UUID, orderNo, externalID string) (*adminpb.PaymentMovement, error) {
 	amounts := rpc.NewAmounts(m.Currency)
 	out := &adminpb.PaymentMovement{
-		Id: m.ID.String(), PaymentId: paymentID.String(), PaymentOrderId: m.PaymentOrderID.String(), OrderNo: orderNo, StoreId: rpc.FormatID(m.StoreID),
+		Id: m.ID.String(), PaymentId: paymentID.String(), PaymentOrderId: m.PaymentOrderID.String(), OrderNo: orderNo, StoreId: m.StoreID.String(),
 		Kind:   rpc.EnumToProto[paymentpb.PaymentMovementKind](m.Kind),
 		Amount: amounts.Of(m.Amount), Status: rpc.EnumToProto[paymentpb.PaymentMovementStatus](m.Status),
 		ExternalId: externalID, FailureReason: m.FailureReason, ProviderErrorCode: m.ProviderErrorCode, CreateTime: timestamppb.New(m.CreatedAt),
@@ -356,7 +356,7 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 	for i, b := range page.Settlements {
 		amounts := rpc.NewAmounts(b.SettlementCurrency)
 		item := &adminpb.BlockedSettlement{
-			PaymentOrderId: b.PaymentOrderID.String(), OrderNo: b.OrderNo, StoreId: rpc.FormatID(b.StoreID), PaymentId: b.PaymentID.String(),
+			PaymentOrderId: b.PaymentOrderID.String(), OrderNo: b.OrderNo, StoreId: b.StoreID.String(), PaymentId: b.PaymentID.String(),
 			Reason: rpc.EnumToProto[paymentpb.SettlementBlockedReason](b.Reason), BlockedTime: timestamppb.New(b.BlockedAt), OutstandingAmount: amounts.Opt(b.Outstanding),
 			CanRecordExternalPayout: b.CanRecordExternalPayout,
 		}

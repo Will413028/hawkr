@@ -114,7 +114,7 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	default:
 		return model.DelegationAuthorizationPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "status filter is invalid")
 	}
-	if f.StoreID != nil && *f.StoreID <= 0 {
+	if f.StoreID != nil && *f.StoreID == uuid.Nil() {
 		return model.DelegationAuthorizationPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	p, err := p.Normalize()
@@ -149,12 +149,12 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	return page, nil
 }
 
-func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID int64) (model.DelegationAuthorizationPanel, error) {
+func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID uuid.UUID) (model.DelegationAuthorizationPanel, error) {
 	q := m.q(ctx)
 	if _, err := m.governingAdmin(ctx, adminID); err != nil {
 		return model.DelegationAuthorizationPanel{}, err
 	}
-	if storeID <= 0 {
+	if storeID == uuid.Nil() {
 		return model.DelegationAuthorizationPanel{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	now := m.d.Now()
@@ -169,7 +169,7 @@ func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uui
 	return model.DelegationAuthorizationPanel{Exists: ok, Authorization: a, ActiveSessions: count}, nil
 }
 
-func (m *Module) authorizationOfStore(ctx context.Context, q *store.Queries, storeID int64, now time.Time) (model.DelegationAuthorization, bool, error) {
+func (m *Module) authorizationOfStore(ctx context.Context, q *store.Queries, storeID uuid.UUID, now time.Time) (model.DelegationAuthorization, bool, error) {
 	r, err := q.GetDelegationAuthorizationOfStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.DelegationAuthorization{}, false, nil
@@ -186,7 +186,7 @@ func (m *Module) authorizationOfStore(ctx context.Context, q *store.Queries, sto
 
 func validateAuthorizationChange(in model.DelegationAuthorizationChange) error {
 	switch {
-	case in.StoreID <= 0:
+	case in.StoreID == uuid.Nil():
 		return model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	case !in.Source.Valid():
 		return model.DenyDeveloper(model.DenialInvalidCommand, "source is not an allowed value")
@@ -314,7 +314,7 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 	if err != nil {
 		return model.RevokedAuthorization{}, err
 	}
-	if in.StoreID <= 0 {
+	if in.StoreID == uuid.Nil() {
 		return model.RevokedAuthorization{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > 200 {
@@ -368,7 +368,7 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in model.De
 	if _, err := m.governingAdmin(ctx, adminID); err != nil {
 		return model.AuthorizationHistoryPage{}, err
 	}
-	if storeID <= 0 {
+	if storeID == uuid.Nil() {
 		return model.AuthorizationHistoryPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	p, err := p.Normalize()
@@ -401,7 +401,7 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in model.De
 	return page, nil
 }
 
-func lockAuthorization(ctx context.Context, q *store.Queries, storeID int64) (store.DelegationSellerDelegationAuthorization, bool, error) {
+func lockAuthorization(ctx context.Context, q *store.Queries, storeID uuid.UUID) (store.DelegationSellerDelegationAuthorization, bool, error) {
 	a, err := q.LockDelegationAuthorizationOfStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, false, nil

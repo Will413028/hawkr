@@ -100,14 +100,14 @@ WHERE o.buyer_deleted_at IS NOT NULL
   AND o.personal_data_cleared_at IS NULL
   AND o.status IN ('COMPLETED', 'CANCELLED')
   AND o.id > $1
-  AND ($2::bigint = 0 OR o.buyer_id = $2::bigint)
+  AND ($2::uuid IS NULL OR o.buyer_id = $2::uuid)
 ORDER BY o.id ASC
 LIMIT $3::int
 `
 
 type ListDeactivatedBuyerOrdersParams struct {
 	AfterID   uuid.UUID
-	BuyerID   int64
+	BuyerID   *uuid.UUID
 	BatchSize int32
 }
 
@@ -178,18 +178,18 @@ func (q *Queries) ListDeactivatedBuyerOrders(ctx context.Context, arg ListDeacti
 }
 
 const listErasableBuyersAmong = `-- name: ListErasableBuyersAmong :many
-SELECT e.buyer_id::bigint AS buyer_id FROM buyer.pub_erasable_buyers() e WHERE e.buyer_id = ANY ($1::bigint[])
+SELECT e.buyer_id::uuid AS buyer_id FROM buyer.pub_erasable_buyers() e WHERE e.buyer_id = ANY ($1::uuid[])
 `
 
-func (q *Queries) ListErasableBuyersAmong(ctx context.Context, buyerIds []int64) ([]int64, error) {
+func (q *Queries) ListErasableBuyersAmong(ctx context.Context, buyerIds []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersAmong, buyerIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var buyer_id int64
+		var buyer_id uuid.UUID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -233,7 +233,7 @@ FROM ordering.orders o
 WHERE o.status IN ('COMPLETED', 'CANCELLED')
   AND o.personal_data_cleared_at IS NULL
   AND o.id > $1
-  AND ($2::bigint = 0 OR o.buyer_id = $2::bigint)
+  AND ($2::uuid IS NULL OR o.buyer_id = $2::uuid)
   AND (o.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e) OR COALESCE(o.completed_at, o.cancelled_at) <= $3::timestamptz)
   AND NOT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open)
 ORDER BY o.id ASC
@@ -242,7 +242,7 @@ LIMIT $4::int
 
 type ListPurgeCandidatesParams struct {
 	AfterID    uuid.UUID
-	BuyerID    int64
+	BuyerID    *uuid.UUID
 	EndedUntil time.Time
 	BatchSize  int32
 }
@@ -391,7 +391,7 @@ WHERE id IN (
 
 type MarkBuyerOrdersDeletedParams struct {
 	DeletedAt time.Time
-	BuyerID   int64
+	BuyerID   uuid.UUID
 }
 
 func (q *Queries) MarkBuyerOrdersDeleted(ctx context.Context, arg MarkBuyerOrdersDeletedParams) (int64, error) {

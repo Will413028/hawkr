@@ -18,7 +18,7 @@ type postsTable struct {
 
 	// Columns
 	ID                  postgres.ColumnString
-	StoreID             postgres.ColumnInteger
+	StoreID             postgres.ColumnString
 	Body                postgres.ColumnString
 	ImageKey            postgres.ColumnString
 	ImageAssetID        postgres.ColumnString
@@ -72,7 +72,7 @@ func newPostsTable(schemaName, tableName, alias string) *PostsTable {
 func newPostsTableImpl(schemaName, tableName, alias string) postsTable {
 	var (
 		IDColumn                  = postgres.StringColumn("id")
-		StoreIDColumn             = postgres.IntegerColumn("store_id")
+		StoreIDColumn             = postgres.StringColumn("store_id")
 		BodyColumn                = postgres.StringColumn("body")
 		ImageKeyColumn            = postgres.StringColumn("image_key")
 		ImageAssetIDColumn        = postgres.StringColumn("image_asset_id")

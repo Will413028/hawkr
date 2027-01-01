@@ -16,7 +16,7 @@ const (
 const ExpireAfter = 90 * 24 * time.Hour
 
 type Owner struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	AccountID uuid.UUID
 }
 
@@ -69,7 +69,7 @@ type ShippingDestination struct {
 }
 
 type StoreGroup struct {
-	StoreID          int64
+	StoreID          uuid.UUID
 	Currency         string
 	Lines            []LineView
 	SelectedSubtotal int64

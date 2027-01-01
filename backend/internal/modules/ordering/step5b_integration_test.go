@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type groupCapture struct {
@@ -61,7 +60,7 @@ func (f *lifecycleFixture) captureGroupEvents() *groupCapture {
 	return c
 }
 
-func (f *lifecycleFixture) twoStoreCheckout(t *testing.T, key string) (res ConfirmCheckoutResult, storeA, storeB int64) {
+func (f *lifecycleFixture) twoStoreCheckout(t *testing.T, key string) (res ConfirmCheckoutResult, storeA, storeB uuid.UUID) {
 	t.Helper()
 	storeA, skuA, optA := f.createStoreAndProduct(t, key+"-a", "店A-"+key, "品A-"+key, 200, 20)
 	storeB, skuB, optB := f.createStoreAndProduct(t, key+"-b", "店B-"+key, "品B-"+key, 400, 20)
@@ -116,7 +115,7 @@ func TestStep5bCheckoutPaidFiresOnlyWhenTheLastOrderOfTheGroupIsPaid(t *testing.
 	}
 	want := []string{ordA.OrderNo, ordB.OrderNo}
 	slices.Sort(want)
-	if got[0].CheckoutID != res.CheckoutID || got[0].BuyerID == idfixture.Buyer(0) || !slices.Equal(got[0].OrderNos, want) || len(got[0].OrderIDs) != 2 || got[0].PayableTotal != res.PayableTotal || got[0].Currency != "TWD" {
+	if got[0].CheckoutID != res.CheckoutID || got[0].BuyerID == uuid.Nil() || !slices.Equal(got[0].OrderNos, want) || len(got[0].OrderIDs) != 2 || got[0].PayableTotal != res.PayableTotal || got[0].Currency != "TWD" {
 		t.Fatalf("CheckoutPaid = %+v, want the two orders of checkout %s", got[0], res.CheckoutID)
 	}
 	f.payOnly(t, ordB)
@@ -412,7 +411,7 @@ func TestStep5bSuspensionCancellationCarriesTheSuspensionIdentityAndEveryGroupOr
 	}
 }
 
-func (f *lifecycleFixture) zeroYuanWithPendingSibling(t *testing.T, key string) (res ConfirmCheckoutResult, zeroStore, pendingStore int64) {
+func (f *lifecycleFixture) zeroYuanWithPendingSibling(t *testing.T, key string) (res ConfirmCheckoutResult, zeroStore, pendingStore uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newBuyer(t, key+"-buyer")

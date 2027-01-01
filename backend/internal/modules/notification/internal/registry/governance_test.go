@@ -38,7 +38,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 	caseID := exampleCaseID
 	refs := []ReporterRef{}
 	for i, mark := range []string{"", ReportOutcomeInsufficient, ReportOutcomeDuplicate, ReportOutcomeAbusive} {
-		refs = append(refs, ReporterRef{ID: int64(i + 1), ReportID: exampleReportID, Mark: mark})
+		refs = append(refs, ReporterRef{ID: idfixture.Store(int64(i + 1)), ReportID: exampleReportID, Mark: mark})
 	}
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: refs}}}
 	for decision, result := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
@@ -58,7 +58,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 			}
 		}
 	}
-	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: 1, ReportID: exampleReportID, Mark: "OTHER"}}}}}
+	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Store(1), ReportID: exampleReportID, Mark: "OTHER"}}}}}
 	if _, err := entryOf(t, "moderation_case_closed_buyers").Spawn(context.Background(), bad,
 		mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt}), PageRequest{Limit: 10, OccurredAt: exampleAt}); err == nil {
 		t.Error("不認得的標記要失敗")
@@ -69,19 +69,19 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 	caseID := exampleCaseID
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {
 		model.AudienceBuyer: {
-			{ID: 7, ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")},
-			{ID: 8, ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a4")},
-			{ID: 12, ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a6")},
+			{ID: idfixture.Store(7), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")},
+			{ID: idfixture.Store(8), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a4")},
+			{ID: idfixture.Store(12), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a6")},
 		},
 		model.AudienceStore: {
-			{ID: 21, ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a2")},
-			{ID: 22, ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a3")},
+			{ID: idfixture.Store(21), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a2")},
+			{ID: idfixture.Store(22), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a3")},
 		},
 	}}}
 	params := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt})
-	collect := func(parent string, store bool) (ids []int64, cursors []int64) {
+	collect := func(parent string, store bool) (ids []uuid.UUID, cursors []uuid.UUID) {
 		e := entryOf(t, parent)
-		var after int64
+		var after uuid.UUID
 		for {
 			cursors = append(cursors, after)
 			page, err := e.Spawn(context.Background(), r, params, PageRequest{After: after, Limit: 2, OccurredAt: exampleAt})
@@ -104,17 +104,17 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 			after = page.Next
 		}
 	}
-	if ids, cursors := collect("moderation_case_closed_buyers", false); !slices.Equal(ids, []int64{7, 8, 12}) || !slices.Equal(cursors, []int64{0, 8}) {
+	if ids, cursors := collect("moderation_case_closed_buyers", false); !slices.Equal(ids, []uuid.UUID{idfixture.Store(7), idfixture.Store(8), idfixture.Store(12)}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Store(8)}) {
 		t.Errorf("買家檢舉人 %v，游標 %v", ids, cursors)
 	}
-	if ids, cursors := collect("moderation_case_closed_stores", true); !slices.Equal(ids, []int64{21, 22}) || !slices.Equal(cursors, []int64{0, 22}) {
+	if ids, cursors := collect("moderation_case_closed_stores", true); !slices.Equal(ids, []uuid.UUID{idfixture.Store(21), idfixture.Store(22)}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Store(22)}) {
 		t.Errorf("店家檢舉人 %v，游標 %v", ids, cursors)
 	}
 }
 
 func TestCaseClosedFanoutRejectsAnUnknownOutcomeAndANonIncreasingReporter(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: 7, ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Store(7), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	bad := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: "OTHER", OccurredAt: exampleAt})
 	if _, err := e.Spawn(context.Background(), r, bad, PageRequest{Limit: 10}); !errors.Is(err, ErrBadParams) {
@@ -124,20 +124,20 @@ func TestCaseClosedFanoutRejectsAnUnknownOutcomeAndANonIncreasingReporter(t *tes
 	if _, err := e.Spawn(context.Background(), r, good, PageRequest{Limit: 10}); err != nil {
 		t.Errorf("第一頁：%v", err)
 	}
-	if _, err := e.Spawn(context.Background(), staleReporters{r}, good, PageRequest{After: 7, Limit: 10}); err == nil {
+	if _, err := e.Spawn(context.Background(), staleReporters{r}, good, PageRequest{After: idfixture.Store(7), Limit: 10}); err == nil {
 		t.Error("檢舉人號碼沒有大於游標要回錯誤")
 	}
 }
 
 type staleReporters struct{ fakeResolver }
 
-func (s staleReporters) CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, _ int64, limit int) ([]ReporterRef, error) {
-	return s.fakeResolver.CaseReporters(ctx, caseID, audience, 0, limit)
+func (s staleReporters) CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, _ uuid.UUID, limit int) ([]ReporterRef, error) {
+	return s.fakeResolver.CaseReporters(ctx, caseID, audience, uuid.Nil(), limit)
 }
 
 func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: 7, ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Store(7), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	for outcome, want := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
 		page, err := e.Spawn(context.Background(), r, mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: outcome, OccurredAt: exampleAt}), PageRequest{Limit: 10})
@@ -152,7 +152,7 @@ func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 }
 
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
-	r := fakeResolver{stores: map[int64]uuid.UUID{11: idfixture.Account(501)}}
+	r := fakeResolver{stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(501)}}
 	e := entryOf(t, "store_suspended")
 	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(11), MeasureID: exampleMeasureID, OccurredAt: exampleAt}))
 	if err != nil || !ok || x.Recipient != (Recipient{AccountID: idfixture.Account(501), StoreID: idfixture.Store(11)}) {
@@ -161,13 +161,13 @@ func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(12), MeasureID: exampleMeasureID, OccurredAt: exampleAt})); err != nil || ok {
 		t.Errorf("已關閉或不存在的店沒有收件人：ok=%v %v", ok, err)
 	}
-	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: idfixture.Store(0), MeasureID: exampleMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
+	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: uuid.Nil(), MeasureID: exampleMeasureID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
 		t.Errorf("店家號碼不合法要是永久錯誤：%v", err)
 	}
 }
 
 func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
-	r := fakeResolver{buyers: map[int64]uuid.UUID{42: idfixture.Account(4)}, stores: map[int64]uuid.UUID{11: idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[uuid.UUID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, gone := range map[string]ReportSubmissionParams{
 		"report_insufficient":       {ReportID: exampleReportID, BuyerID: idfixture.Buyer(43), OccurredAt: exampleAt},
 		"store_report_insufficient": {ReportID: exampleReportID, StoreID: idfixture.Store(12), OccurredAt: exampleAt},
@@ -179,7 +179,7 @@ func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
 }
 
 func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
-	r := fakeResolver{buyers: map[int64]uuid.UUID{42: idfixture.Account(4)}, stores: map[int64]uuid.UUID{11: idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[uuid.UUID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, c := range map[string]struct {
 		typ    string
 		params any
@@ -256,9 +256,9 @@ func TestConfirmationTypesAreEmailOnly(t *testing.T) {
 
 func TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders(t *testing.T) {
 	e := entryOf(t, "store_resumed")
-	raw := []byte(`{"store_id":11,"event_id":"0190a000-0000-7000-8000-000000000007","occurred_at":"2026-11-23T04:30:00Z"}`)
+	raw := []byte(`{"store_id":"00000000-0000-7000-800c-00000000000b","event_id":"0190a000-0000-7000-8000-000000000007","occurred_at":"2026-11-23T04:30:00Z"}`)
 	for suspended, want := range map[bool]bool{true: false, false: true} {
-		r := fakeResolver{stores: map[int64]uuid.UUID{11: idfixture.Account(5)}, suspended: map[int64]bool{11: suspended}}
+		r := fakeResolver{stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(5)}, suspended: map[uuid.UUID]bool{idfixture.Store(11): suspended}}
 		_, ok, err := e.Expand(context.Background(), r, raw)
 		if err != nil || ok != want {
 			t.Errorf("停權=%v：寄送=%v（%v），預期 %v", suspended, ok, err, want)

@@ -34,7 +34,7 @@ func TestBatchIDsParsesAndModuleOwnsTheLimit(t *testing.T) {
 			t.Fatalf("%q must fail", bad)
 		}
 	}
-	if storeIDs, err := batchIDs([]string{"9007199254740993"}, "store_ids"); err != nil || len(storeIDs) != 1 || storeIDs[0] != idfixture.Store(9007199254740993) {
+	if storeIDs, err := batchIDs([]string{idfixture.Store(5).String()}, "store_ids"); err != nil || len(storeIDs) != 1 || storeIDs[0] != idfixture.Store(5) {
 		t.Fatalf("ids=%v err=%v", storeIDs, err)
 	}
 }

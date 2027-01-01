@@ -42,8 +42,8 @@ FROM buyer.buyers
 WHERE account_id = $1;
 
 -- name: CreateBuyer :one
-INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at)
-VALUES ($1, $2, $3, $3)
+INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
+VALUES (sqlc.arg(buyer_id), sqlc.arg(account_id), sqlc.arg(display_name), sqlc.arg(created_at), sqlc.arg(created_at))
 RETURNING *;
 
 -- name: UpdateProfile :one
@@ -71,26 +71,26 @@ RETURNING *;
 -- name: BatchProfiles :many
 SELECT *
 FROM buyer.buyers
-WHERE buyer_id = ANY($1::bigint[]) AND status <> 'CLOSED' AND pii_cleared_at IS NULL
+WHERE buyer_id = ANY($1::uuid[]) AND status <> 'CLOSED' AND pii_cleared_at IS NULL
 ORDER BY buyer_id;
 
 -- name: LockExistingShared :many
 SELECT buyer_id
 FROM buyer.buyers
-WHERE buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[]) AND status <> 'CLOSED' AND pii_cleared_at IS NULL
+WHERE buyer_id = ANY(sqlc.arg(buyer_ids)::uuid[]) AND status <> 'CLOSED' AND pii_cleared_at IS NULL
 ORDER BY buyer_id
 FOR KEY SHARE;
 
 -- name: BatchDisplay :many
 SELECT buyer_id, display_name, avatar, avatar_asset_id, (status = 'CLOSED')::boolean AS deleted
 FROM buyer.buyers
-WHERE buyer_id = ANY($1::bigint[])
+WHERE buyer_id = ANY($1::uuid[])
 ORDER BY buyer_id;
 
 -- name: Principals :many
 SELECT buyer_id, account_id
 FROM buyer.buyers
-WHERE buyer_id = ANY($1::bigint[]) AND status <> 'CLOSED'
+WHERE buyer_id = ANY($1::uuid[]) AND status <> 'CLOSED'
 ORDER BY buyer_id;
 
 -- name: BuyerIDs :many
@@ -165,4 +165,4 @@ ORDER BY buyer_id
 LIMIT sqlc.arg(page_size);
 
 -- name: AccountIDsByBuyerIDs :many
-SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY (@buyer_ids::bigint[]);
+SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY (@buyer_ids::uuid[]);

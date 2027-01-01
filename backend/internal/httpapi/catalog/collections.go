@@ -176,7 +176,7 @@ func collectionProto(c catalog.Collection) (*adminpb.Collection, error) {
 			rf.HashtagMatch = pb.HashtagMatch_HASHTAG_MATCH_ALL
 		}
 		for _, id := range f.StoreIDs {
-			rf.StoreIds = append(rf.StoreIds, rpc.FormatID(id))
+			rf.StoreIds = append(rf.StoreIds, id.String())
 		}
 		out.RuleFilter = rf
 		out.RuleSort = rpc.EnumToProto[pb.ProductSort](c.Sort)

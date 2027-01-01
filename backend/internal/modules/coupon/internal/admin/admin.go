@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"strconv"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/campaign"
@@ -24,7 +23,7 @@ type Audit interface {
 }
 
 type Buyers interface {
-	Existing(ctx context.Context, ids []int64) ([]int64, error)
+	Existing(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
 type Deps struct {
@@ -43,14 +42,14 @@ func (s *Service) record(ctx context.Context, actor adminaudit.Actor, targetType
 	return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: targetType, TargetID: targetID, Detail: detail})
 }
 
-func uniqueBuyers(ctx context.Context, field string, raw []int64, limit int) (out []int64, index []int, err error) {
+func uniqueBuyers(ctx context.Context, field string, raw []uuid.UUID, limit int) (out []uuid.UUID, index []int, err error) {
 	if len(raw) > limit {
 		return nil, nil, model.Invalid(ctx, field, model.InvalidBuyerCountInvalid)
 	}
-	seen := make(map[int64]struct{}, len(raw))
-	out, index = make([]int64, 0, len(raw)), make([]int, 0, len(raw))
+	seen := make(map[uuid.UUID]struct{}, len(raw))
+	out, index = make([]uuid.UUID, 0, len(raw)), make([]int, 0, len(raw))
 	for i, id := range raw {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return nil, nil, model.Invalid(ctx, apperr.IndexedField(field, i), model.InvalidIDPositive)
 		}
 		if _, dup := seen[id]; !dup {
@@ -61,7 +60,7 @@ func uniqueBuyers(ctx context.Context, field string, raw []int64, limit int) (ou
 	return out, index, nil
 }
 
-func (s *Service) requireBuyers(ctx context.Context, field string, ids []int64, index []int) error {
+func (s *Service) requireBuyers(ctx context.Context, field string, ids []uuid.UUID, index []int) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -69,7 +68,7 @@ func (s *Service) requireBuyers(ctx context.Context, field string, ids []int64, 
 	if err != nil {
 		return err
 	}
-	have := make(map[int64]struct{}, len(existing))
+	have := make(map[uuid.UUID]struct{}, len(existing))
 	for _, id := range existing {
 		have[id] = struct{}{}
 	}
@@ -83,7 +82,7 @@ func (s *Service) requireBuyers(ctx context.Context, field string, ids []int64, 
 
 func (s *Service) CreateCampaign(ctx context.Context, actor adminaudit.Actor, in campaign.CreateInput) (model.Campaign, error) {
 	in.Issuer = model.Issuer{AdminID: actor.AdminID}
-	if in.StoreID != 0 {
+	if in.StoreID != uuid.Nil() {
 		return model.Campaign{}, model.Invalid(ctx, "StoreID", model.InvalidStoreOrTargetInvalid)
 	}
 	if in.TargetType == model.TargetDesignated && len(in.TargetBuyers) > 0 && len(in.TargetBuyers) <= model.MaxTargetBuyers {
@@ -123,7 +122,7 @@ func (s *Service) EndCampaign(ctx context.Context, actor adminaudit.Actor, in ca
 	if err != nil {
 		return campaign.EndResult{}, err
 	}
-	in.AdminID, in.StoreID, in.PlatformOnly, in.Reason = actor.AdminID, 0, true, reason
+	in.AdminID, in.StoreID, in.PlatformOnly, in.Reason = actor.AdminID, uuid.Nil(), true, reason
 	var out campaign.EndResult
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		res, err := s.d.Campaign.End(ctx, in)
@@ -173,11 +172,11 @@ func (s *Service) VoidVoucher(ctx context.Context, actor adminaudit.Actor, in vo
 	})
 }
 
-func (s *Service) SetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID int64, maxCount int32) error {
+func (s *Service) SetSellerQuota(ctx context.Context, actor adminaudit.Actor, storeID uuid.UUID, maxCount int32) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.d.Campaign.SetQuota(ctx, storeID, maxCount); err != nil {
 			return err
 		}
-		return s.record(ctx, actor, auditSellerQuota, strconv.FormatInt(storeID, 10), map[string]any{"max_count": maxCount})
+		return s.record(ctx, actor, auditSellerQuota, storeID.String(), map[string]any{"max_count": maxCount})
 	})
 }

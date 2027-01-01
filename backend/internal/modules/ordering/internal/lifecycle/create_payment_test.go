@@ -23,7 +23,7 @@ import (
 
 var createPaymentNow = time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
 
-func payableRow(orderNo string, buyerID, storeID, amount int64) store.ListOrdersForPaymentRow {
+func payableRow(orderNo string, buyerID, storeID uuid.UUID, amount int64) store.ListOrdersForPaymentRow {
 	return store.ListOrdersForPaymentRow{
 		OrderNo:           orderNo,
 		BuyerID:           buyerID,

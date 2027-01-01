@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"uuid"
 
 	"google.golang.org/adk/v2/agent"
 	adkmodel "google.golang.org/adk/v2/model"
@@ -65,7 +66,7 @@ type Config struct {
 }
 
 type SubmitInput struct {
-	BuyerID   int64
+	BuyerID   uuid.UUID
 	Topic     model.Topic
 	SessionID string
 	Message   string
@@ -80,7 +81,7 @@ type Ref struct {
 }
 
 type turnState struct {
-	buyerID int64
+	buyerID uuid.UUID
 	buf     *buffer
 	stop    context.CancelFunc
 }
@@ -96,8 +97,8 @@ type Executor struct {
 	closed  bool
 	turns   map[string]*turnState
 	active  map[string]struct{}
-	running map[int64]int
-	recent  map[int64][]time.Time
+	running map[uuid.UUID]int
+	recent  map[uuid.UUID][]time.Time
 	idem    map[string]*idemEntry
 }
 
@@ -129,7 +130,7 @@ func New(cfg Config) *Executor {
 		cfg.MaxSubmitsPerMinute = DefaultMaxSubmitsPerMinute
 	}
 	base, cancel := context.WithCancel(context.Background())
-	return &Executor{cfg: cfg, base: base, cancel: cancel, turns: map[string]*turnState{}, active: map[string]struct{}{}, running: map[int64]int{}, recent: map[int64][]time.Time{}, idem: map[string]*idemEntry{}}
+	return &Executor{cfg: cfg, base: base, cancel: cancel, turns: map[string]*turnState{}, active: map[string]struct{}{}, running: map[uuid.UUID]int{}, recent: map[uuid.UUID][]time.Time{}, idem: map[string]*idemEntry{}}
 }
 
 func (e *Executor) Shutdown(ctx context.Context) error {
@@ -155,7 +156,7 @@ func pruneBefore(ts []time.Time, cutoff time.Time) []time.Time {
 	return ts[i:]
 }
 
-func (e *Executor) rateWaitLocked(buyerID int64, now time.Time) (time.Duration, bool) {
+func (e *Executor) rateWaitLocked(buyerID uuid.UUID, now time.Time) (time.Duration, bool) {
 	ts := pruneBefore(e.recent[buyerID], now.Add(-submitWindow))
 	e.recent[buyerID] = ts
 	if len(ts) >= e.cfg.MaxSubmitsPerMinute {
@@ -164,7 +165,7 @@ func (e *Executor) rateWaitLocked(buyerID int64, now time.Time) (time.Duration, 
 	return 0, false
 }
 
-func (e *Executor) admitLocked(buyerID int64, now time.Time) error {
+func (e *Executor) admitLocked(buyerID uuid.UUID, now time.Time) error {
 	if wait, full := e.rateWaitLocked(buyerID, now); full {
 		return &model.LimitError{Err: model.ErrRateLimited, RetryAfter: wait}
 	}
@@ -172,7 +173,7 @@ func (e *Executor) admitLocked(buyerID int64, now time.Time) error {
 	return nil
 }
 
-func (e *Executor) unadmit(buyerID int64, at time.Time) {
+func (e *Executor) unadmit(buyerID uuid.UUID, at time.Time) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	ts := e.recent[buyerID]
@@ -181,8 +182,8 @@ func (e *Executor) unadmit(buyerID int64, at time.Time) {
 	}
 }
 
-func guardKey(buyerID int64, sessionID string) string {
-	return strconv.FormatInt(buyerID, 10) + "/" + sessionID
+func guardKey(buyerID uuid.UUID, sessionID string) string {
+	return buyerID.String() + "/" + sessionID
 }
 
 func (e *Executor) sweepLocked(now time.Time) {
@@ -203,7 +204,7 @@ func (e *Executor) sweepLocked(now time.Time) {
 	}
 }
 
-func (e *Executor) register(ctx context.Context, buyerID int64) (string, *turnState) {
+func (e *Executor) register(ctx context.Context, buyerID uuid.UUID) (string, *turnState) {
 	t := &turnState{buyerID: buyerID, buf: newBuffer(e.cfg.BufferCapacity)}
 	return e.install(ctx, t), t
 }
@@ -224,7 +225,7 @@ func (e *Executor) Submit(ctx context.Context, in SubmitInput) (Ref, error) {
 	if in.RequestID == "" {
 		return e.submit(ctx, in)
 	}
-	key := strconv.FormatInt(in.BuyerID, 10) + "/" + in.RequestID
+	key := in.BuyerID.String() + "/" + in.RequestID
 	hash := inputHash(in)
 	for {
 		e.mu.Lock()
@@ -314,7 +315,7 @@ func (e *Executor) submit(ctx context.Context, in SubmitInput) (Ref, error) {
 	if message == "" {
 		return Ref{}, model.ErrMessageRequired
 	}
-	userID := strconv.FormatInt(in.BuyerID, 10)
+	userID := in.BuyerID.String()
 
 	sessionID := in.SessionID
 	newSession := sessionID == ""
@@ -399,7 +400,7 @@ func (e *Executor) submit(ctx context.Context, in SubmitInput) (Ref, error) {
 	return Ref{TurnID: turnID, SessionID: sessionID}, nil
 }
 
-func (e *Executor) Abort(buyerID int64, turnID string) {
+func (e *Executor) Abort(buyerID uuid.UUID, turnID string) {
 	e.mu.Lock()
 	t, ok := e.turns[turnID]
 	var stop context.CancelFunc
@@ -412,7 +413,7 @@ func (e *Executor) Abort(buyerID int64, turnID string) {
 	}
 }
 
-func (e *Executor) release(buyerID int64, key string) {
+func (e *Executor) release(buyerID uuid.UUID, key string) {
 	e.mu.Lock()
 	delete(e.active, key)
 	if e.running[buyerID]--; e.running[buyerID] <= 0 {
@@ -564,7 +565,7 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 	return model.Event{Kind: model.EventFinished, SessionID: sessionID}
 }
 
-func (e *Executor) Watch(ctx context.Context, buyerID int64, turnID, cursor string) (iter.Seq2[model.Event, error], error) {
+func (e *Executor) Watch(ctx context.Context, buyerID uuid.UUID, turnID, cursor string) (iter.Seq2[model.Event, error], error) {
 	e.mu.Lock()
 	e.sweepLocked(e.cfg.Now())
 	t, ok := e.turns[turnID]

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -183,12 +185,12 @@ func TestPartyOfDoesNotGuessTheSide(t *testing.T) {
 		kind social.ActorKind
 		want registry.Party
 	}{
-		{social.ActorBuyer, registry.Party{Side: model.AudienceBuyer, ID: 5}},
-		{social.ActorStore, registry.Party{Side: model.AudienceStore, ID: 5}},
-		{social.ActorKind(""), registry.Party{ID: 5}},
-		{social.ActorKind("ADMIN"), registry.Party{ID: 5}},
+		{social.ActorBuyer, registry.Party{Side: model.AudienceBuyer, ID: idfixture.Store(5)}},
+		{social.ActorStore, registry.Party{Side: model.AudienceStore, ID: idfixture.Store(5)}},
+		{social.ActorKind(""), registry.Party{ID: idfixture.Store(5)}},
+		{social.ActorKind("ADMIN"), registry.Party{ID: idfixture.Store(5)}},
 	} {
-		if got := partyOf(c.kind, 5); got != c.want {
+		if got := partyOf(c.kind, idfixture.Store(5)); got != c.want {
 			t.Errorf("partyOf(%q) = %+v，預期 %+v", c.kind, got, c.want)
 		}
 	}

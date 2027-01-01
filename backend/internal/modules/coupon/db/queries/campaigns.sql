@@ -50,7 +50,7 @@ ON CONFLICT (store_id) DO UPDATE SET max_campaign_count = EXCLUDED.max_campaign_
 
 -- name: InsertTargetAccounts :execrows
 INSERT INTO coupon.coupon_target_accounts (campaign_id, buyer_id, created_at)
-SELECT sqlc.arg(campaign_id), b, sqlc.arg(now) FROM unnest(sqlc.arg(buyer_ids)::bigint[]) AS b
+SELECT sqlc.arg(campaign_id), b, sqlc.arg(now) FROM unnest(sqlc.arg(buyer_ids)::uuid[]) AS b
 ON CONFLICT (campaign_id, buyer_id) DO NOTHING;
 
 -- name: HasTargetAccount :one
@@ -70,7 +70,7 @@ LIMIT sqlc.arg(max_rows);
 SELECT * FROM coupon.coupon_campaigns
 WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
   AND (sqlc.narg(issuer_type)::text IS NULL OR issuer_type = sqlc.narg(issuer_type)::text)
-  AND (sqlc.narg(issuer_store_id)::bigint IS NULL OR issuer_store_id = sqlc.narg(issuer_store_id)::bigint)
+  AND (sqlc.narg(issuer_store_id)::uuid IS NULL OR issuer_store_id = sqlc.narg(issuer_store_id)::uuid)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (created_at, id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(max_rows);
@@ -80,7 +80,7 @@ SELECT c.* FROM coupon.coupon_campaigns c
 WHERE c.status = 'ACTIVE'
   AND c.start_at <= sqlc.arg(now)::timestamptz AND c.end_at >= sqlc.arg(now)::timestamptz
   AND (c.total_limit IS NULL OR c.issued_count < c.total_limit)
-  AND (sqlc.narg(store_id)::bigint IS NULL OR c.store_id IS NULL OR c.store_id = sqlc.narg(store_id)::bigint)
+  AND (sqlc.narg(store_id)::uuid IS NULL OR c.store_id IS NULL OR c.store_id = sqlc.narg(store_id)::uuid)
   AND (c.target_type <> 'DESIGNATED' OR EXISTS (SELECT 1 FROM coupon.coupon_target_accounts t WHERE t.campaign_id = c.id AND t.buyer_id = sqlc.arg(buyer_id)))
   AND NOT EXISTS (SELECT 1 FROM coupon.coupon_vouchers v WHERE v.campaign_id = c.id AND v.buyer_id = sqlc.arg(buyer_id))
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (c.created_at, c.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))

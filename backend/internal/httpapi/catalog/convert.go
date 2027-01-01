@@ -34,16 +34,16 @@ func NewPresenter(stores StoreSource, stats *httpseller.StatsSource, images rpc.
 	return &Presenter{stores: stores, stats: stats, images: images}, nil
 }
 
-func (p *Presenter) storeCards(ctx context.Context, storeIDs []int64) (map[int64]*commonpb.StoreCard, error) {
+func (p *Presenter) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]*commonpb.StoreCard, error) {
 	if len(storeIDs) == 0 {
-		return map[int64]*commonpb.StoreCard{}, nil
+		return map[uuid.UUID]*commonpb.StoreCard{}, nil
 	}
 	cards, err := p.stores.StoreCards(ctx, storeIDs)
 	if err != nil {
 		return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, httptext.CommonStoreUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
-	out := make(map[int64]*commonpb.StoreCard, len(cards))
-	ids := make([]int64, len(cards))
+	out := make(map[uuid.UUID]*commonpb.StoreCard, len(cards))
+	ids := make([]uuid.UUID, len(cards))
 	rated := make([]*commonpb.StoreCard, len(cards))
 	for i, c := range cards {
 		if rated[i], err = httpseller.ToStoreCard(p.images, c); err != nil {
@@ -55,9 +55,9 @@ func (p *Presenter) storeCards(ctx context.Context, storeIDs []int64) (map[int64
 	return out, nil
 }
 
-func distinctStores[T any](items []T, storeOf func(T) int64) []int64 {
-	seen := map[int64]bool{}
-	var out []int64
+func distinctStores[T any](items []T, storeOf func(T) uuid.UUID) []uuid.UUID {
+	seen := map[uuid.UUID]bool{}
+	var out []uuid.UUID
 	for _, it := range items {
 		if id := storeOf(it); !seen[id] {
 			seen[id] = true
@@ -68,7 +68,7 @@ func distinctStores[T any](items []T, storeOf func(T) int64) []int64 {
 }
 
 func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummary) ([]*pb.ProductSummary, error) {
-	cards, err := p.storeCards(ctx, distinctStores(items, func(s catalog.ProductSummary) int64 { return s.StoreID }))
+	cards, err := p.storeCards(ctx, distinctStores(items, func(s catalog.ProductSummary) uuid.UUID { return s.StoreID }))
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (p *Presenter) Summaries(ctx context.Context, items []catalog.ProductSummar
 }
 
 func (p *Presenter) Product(ctx context.Context, pr catalog.Product) (*pb.Product, error) {
-	cards, err := p.storeCards(ctx, []int64{pr.StoreID})
+	cards, err := p.storeCards(ctx, []uuid.UUID{pr.StoreID})
 	if err != nil {
 		return nil, err
 	}

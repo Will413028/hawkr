@@ -20,7 +20,7 @@ import (
 
 type authorityIn struct {
 	AdminID            uuid.UUID
-	StoreID            int64
+	StoreID            uuid.UUID
 	Now                time.Time
 	Permission         bool
 	MissingAdminDenies bool
@@ -89,7 +89,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 	}
 	if !st.Operable {
 		if st.UnavailableText.String() == "" {
-			return s, fmt.Errorf("delegation：店家 %d 不可營運但 seller 沒有給原因", in.StoreID)
+			return s, fmt.Errorf("delegation：店家 %s 不可營運但 seller 沒有給原因", in.StoreID)
 		}
 		d := model.DenialStoreNotOperable
 		if st.Closed {
@@ -109,7 +109,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 	return s, nil
 }
 
-func (m *Module) SessionAuthority(ctx context.Context, sessionID uuid.UUID, storeID int64) (ok bool, reason string, err error) {
+func (m *Module) SessionAuthority(ctx context.Context, sessionID uuid.UUID, storeID uuid.UUID) (ok bool, reason string, err error) {
 	q := m.q(ctx)
 	row, err := q.GetDelegationSession(ctx, sessionID)
 	if errors.Is(err, pgx.ErrNoRows) {

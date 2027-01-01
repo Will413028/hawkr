@@ -37,7 +37,7 @@ func (q *Queries) AvailableLinkPosts(ctx context.Context, postIds []uuid.UUID) (
 }
 
 const claimEvidenceSnapshotsOfAuthor = `-- name: ClaimEvidenceSnapshotsOfAuthor :many
-SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE '00000000-0000-0000-0000-000000000000'::uuid END)::uuid AS author_buyer_id
 FROM social.evidence_snapshots s
 WHERE s.author_kind = $1 AND s.author_id = $2 AND s.id > $3
 ORDER BY s.id
@@ -47,7 +47,7 @@ LIMIT $4
 
 type ClaimEvidenceSnapshotsOfAuthorParams struct {
 	AuthorKind string
-	AuthorID   int64
+	AuthorID   uuid.UUID
 	AfterID    uuid.UUID
 	MaxRows    int32
 }
@@ -55,8 +55,8 @@ type ClaimEvidenceSnapshotsOfAuthorParams struct {
 type ClaimEvidenceSnapshotsOfAuthorRow struct {
 	ID            uuid.UUID
 	Content       []byte
-	StoreID       int64
-	AuthorBuyerID int64
+	StoreID       uuid.UUID
+	AuthorBuyerID uuid.UUID
 }
 
 func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimEvidenceSnapshotsOfAuthorParams) ([]ClaimEvidenceSnapshotsOfAuthorRow, error) {
@@ -90,7 +90,7 @@ func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimE
 }
 
 const claimOldEvidenceSnapshots = `-- name: ClaimOldEvidenceSnapshots :many
-SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE '00000000-0000-0000-0000-000000000000'::uuid END)::uuid AS author_buyer_id
 FROM social.evidence_snapshots s
 WHERE s.created_at <= $1 AND s.id > $2
 ORDER BY s.id
@@ -107,8 +107,8 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID            uuid.UUID
 	Content       []byte
-	StoreID       int64
-	AuthorBuyerID int64
+	StoreID       uuid.UUID
+	AuthorBuyerID uuid.UUID
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -161,9 +161,9 @@ type InsertEvidenceSnapshotParams struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	StoreID       int64
+	StoreID       uuid.UUID
 	AuthorKind    string
-	AuthorID      int64
+	AuthorID      uuid.UUID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -191,7 +191,7 @@ func (q *Queries) InsertEvidenceSnapshot(ctx context.Context, arg InsertEvidence
 }
 
 const listEvidenceExcerptsByIDs = `-- name: ListEvidenceExcerptsByIDs :many
-SELECT id, content_kind::text, content_id::uuid, store_id::bigint, author_kind::text, author_id::bigint, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
+SELECT id, content_kind::text, content_id::uuid, store_id::uuid, author_kind::text, author_id::uuid, captured_at::timestamptz, coalesce(content->>'authored_at', '')::text AS authored_at,
        left(content->>'body', $1::int) AS excerpt,
        jsonb_array_length(coalesce(content->'images', '[]'::jsonb))::int AS image_count, coalesce(content->>'post_id', '')::text AS post_id, coalesce(content->>'thread_id', '')::text AS thread_id
 FROM social.evidence_snapshots
@@ -208,9 +208,9 @@ type ListEvidenceExcerptsByIDsRow struct {
 	ID          uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     int64
+	StoreID     uuid.UUID
 	AuthorKind  string
-	AuthorID    int64
+	AuthorID    uuid.UUID
 	CapturedAt  time.Time
 	AuthoredAt  string
 	Excerpt     string
@@ -264,9 +264,9 @@ type ListEvidenceSnapshotsByIDsRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     int64
+	StoreID     uuid.UUID
 	AuthorKind  string
-	AuthorID    int64
+	AuthorID    uuid.UUID
 	CapturedAt  time.Time
 	Content     []byte
 }
@@ -320,9 +320,9 @@ type LockEvidenceSnapshotByHashRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	StoreID     int64
+	StoreID     uuid.UUID
 	AuthorKind  string
-	AuthorID    int64
+	AuthorID    uuid.UUID
 	CapturedAt  time.Time
 	Content     []byte
 }
@@ -376,7 +376,7 @@ WHERE id = $1
 
 type ReadCommentForEvidenceRow struct {
 	ActorKind  string
-	ActorID    int64
+	ActorID    uuid.UUID
 	Body       *string
 	PostID     uuid.UUID
 	AuthoredAt time.Time
@@ -405,7 +405,7 @@ WHERE id = $1
 
 type ReadForumEntryForEvidenceRow struct {
 	ActorKind  string
-	ActorID    int64
+	ActorID    uuid.UUID
 	Body       *string
 	ThreadID   uuid.UUID
 	AuthoredAt time.Time
@@ -433,7 +433,7 @@ WHERE id = $1
 `
 
 type ReadPostForEvidenceRow struct {
-	StoreID      int64
+	StoreID      uuid.UUID
 	Body         string
 	ImageAssetID *uuid.UUID
 	AuthoredAt   time.Time

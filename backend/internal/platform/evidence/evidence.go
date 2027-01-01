@@ -20,8 +20,8 @@ const BatchSize = 100
 type Row struct {
 	ID      uuid.UUID
 	Content []byte
-	Buyers  []int64
-	Stores  []int64
+	Buyers  []uuid.UUID
+	Stores  []uuid.UUID
 }
 
 func ImageIDs(ids ...uuid.UUID) []uuid.UUID {
@@ -116,12 +116,12 @@ func (r Retention[O]) sweep(ctx context.Context, claim Claim, run func(context.C
 	}
 }
 
-func BuyersOf(row Row) []int64 { return row.Buyers }
+func BuyersOf(row Row) []uuid.UUID { return row.Buyers }
 
-func StoresOf(row Row) []int64 { return row.Stores }
+func StoresOf(row Row) []uuid.UUID { return row.Stores }
 
-func Parties(ids ...int64) []int64 {
-	return slices.DeleteFunc(ids, func(id int64) bool { return id <= 0 })
+func Parties(ids ...uuid.UUID) []uuid.UUID {
+	return slices.DeleteFunc(ids, func(id uuid.UUID) bool { return id == uuid.Nil() })
 }
 
 func (r Retention[O]) batch(ctx context.Context, claim Claim, after *uuid.UUID) (int, int, error) {

@@ -132,7 +132,7 @@ func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis
 	return m
 }
 
-type ownsEverything struct{ storeID int64 }
+type ownsEverything struct{ storeID uuid.UUID }
 
 func (o ownsEverything) ContentOwner(_ context.Context, _ social.Target) (social.ContentOwner, error) {
 	return social.ContentOwner{

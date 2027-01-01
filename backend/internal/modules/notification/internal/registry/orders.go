@@ -3,7 +3,6 @@ package registry
 import (
 	"context"
 	"net/url"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -20,7 +19,7 @@ const (
 )
 
 type OrderGroupParams struct {
-	BuyerID    int64      `json:"buyer_id"`
+	BuyerID    uuid.UUID  `json:"buyer_id"`
 	CheckoutID *uuid.UUID `json:"checkout_id,omitempty"`
 	OrderID    uuid.UUID  `json:"order_id"`
 	OrderNos   []string   `json:"order_nos"`
@@ -28,20 +27,20 @@ type OrderGroupParams struct {
 }
 
 type OrderStoreSuspendedParams struct {
-	BuyerID           int64     `json:"buyer_id"`
+	BuyerID           uuid.UUID `json:"buyer_id"`
 	SuspensionEventID uuid.UUID `json:"suspension_event_id"`
 	OccurredAt        time.Time `json:"occurred_at"`
 }
 
 type OrderStoreClosedParams struct {
-	BuyerID    int64     `json:"buyer_id"`
+	BuyerID    uuid.UUID `json:"buyer_id"`
 	OrderID    uuid.UUID `json:"order_id"`
 	OrderNo    string    `json:"order_no"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
 type OrderShippedParams struct {
-	BuyerID    int64            `json:"buyer_id"`
+	BuyerID    uuid.UUID        `json:"buyer_id"`
 	OrderID    uuid.UUID        `json:"order_id"`
 	OrderNo    string           `json:"order_no"`
 	Carrier    ordering.Carrier `json:"carrier"`
@@ -50,15 +49,15 @@ type OrderShippedParams struct {
 }
 
 type OrderParams struct {
-	BuyerID    int64     `json:"buyer_id,omitempty"`
-	StoreID    int64     `json:"store_id,omitempty"`
+	BuyerID    uuid.UUID `json:"buyer_id,omitzero"`
+	StoreID    uuid.UUID `json:"store_id,omitzero"`
 	OrderID    uuid.UUID `json:"order_id"`
 	OrderNo    string    `json:"order_no"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
 type OrderSellerCancelledParams struct {
-	BuyerID      int64     `json:"buyer_id"`
+	BuyerID      uuid.UUID `json:"buyer_id"`
 	OrderID      uuid.UUID `json:"order_id"`
 	OrderNo      string    `json:"order_no"`
 	Reason       string    `json:"reason"`
@@ -67,7 +66,7 @@ type OrderSellerCancelledParams struct {
 }
 
 type OrderDelegateCancelledParams struct {
-	StoreID      int64     `json:"store_id"`
+	StoreID      uuid.UUID `json:"store_id"`
 	OrderID      uuid.UUID `json:"order_id"`
 	OrderNo      string    `json:"order_no"`
 	Reason       string    `json:"reason"`
@@ -77,7 +76,7 @@ type OrderDelegateCancelledParams struct {
 }
 
 type OrderHandlingDueSoonParams struct {
-	StoreID       int64     `json:"store_id"`
+	StoreID       uuid.UUID `json:"store_id"`
 	OrderID       uuid.UUID `json:"order_id"`
 	OrderNo       string    `json:"order_no"`
 	HandlingDueAt time.Time `json:"handling_due_at"`
@@ -85,7 +84,7 @@ type OrderHandlingDueSoonParams struct {
 }
 
 type TransferSucceededParams struct {
-	StoreID    int64     `json:"store_id"`
+	StoreID    uuid.UUID `json:"store_id"`
 	TransferID uuid.UUID `json:"transfer_id"`
 	OccurredAt time.Time `json:"occurred_at"`
 }
@@ -187,7 +186,7 @@ var orderStoreSuspendedBuyer = Define(Definition[OrderStoreSuspendedParams]{
 	Channels:          inboxPushEmail,
 	IdempotencySource: "seller.StoreSuspended.EventID 與買家",
 	IdempotencyKey: func(p OrderStoreSuspendedParams) string {
-		return p.SuspensionEventID.String() + "/" + strconv.FormatInt(p.BuyerID, 10)
+		return p.SuspensionEventID.String() + "/" + p.BuyerID.String()
 	},
 	OccurredAt: func(p OrderStoreSuspendedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p OrderStoreSuspendedParams) (*Expansion, error) {
@@ -296,7 +295,7 @@ func storeOrderDefinition(name, source string, presentation model.Presentation, 
 var orderNewSeller = Define(func() Definition[OrderParams] {
 	d := storeOrderDefinition("order_new_seller", "ordering.OrderPaid.OrderID（0 元成立用 OrderPlaced.OrderID）", model.PresentationOrder, inboxPushEmail)
 	d.Aggregatable = true
-	d.AggregationKey = func(p OrderParams) string { return "new_order:" + strconv.FormatInt(p.StoreID, 10) }
+	d.AggregationKey = func(p OrderParams) string { return "new_order:" + p.StoreID.String() }
 	d.Text = func(l uitext.Locale, p OrderParams) (Content, error) {
 		return Content{Title: text.OrderNewSellerTitle(l), Body: text.OrderNewSellerBody(l, text.OrderNewSellerBodyArgs{OrderNo: p.OrderNo})}, nil
 	}
@@ -404,7 +403,7 @@ var transferSucceededSeller = Define(Definition[TransferSucceededParams]{
 	OccurredAt:        func(p TransferSucceededParams) time.Time { return p.OccurredAt },
 	Aggregatable:      true,
 	AggregationKey: func(p TransferSucceededParams) string {
-		return "transfer:" + strconv.FormatInt(p.StoreID, 10) + ":" + twtime.Midnight(p.OccurredAt).Format("20060102")
+		return "transfer:" + p.StoreID.String() + ":" + twtime.Midnight(p.OccurredAt).Format("20060102")
 	},
 	Expand: func(ctx context.Context, r Resolver, p TransferSucceededParams) (*Expansion, error) {
 		return StoreRecipient(ctx, r, p.StoreID)

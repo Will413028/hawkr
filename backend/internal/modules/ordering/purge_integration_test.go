@@ -548,7 +548,7 @@ func TestAnErasableBuyerSkipsTheWaitButNotTheConditions(t *testing.T) {
 	f.assertLockOrderClean(t)
 }
 
-func (f *purgeFixture) makeErasable(t *testing.T, buyerID int64) {
+func (f *purgeFixture) makeErasable(t *testing.T, buyerID uuid.UUID) {
 	t.Helper()
 	f.exec(t, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1`, buyerID)
 }
@@ -574,7 +574,7 @@ func (f *purgeFixture) hold(t *testing.T, subject preservation.Subject) (release
 	}
 }
 
-func (f *purgeFixture) storeAccount(t *testing.T, storeID int64) uuid.UUID {
+func (f *purgeFixture) storeAccount(t *testing.T, storeID uuid.UUID) uuid.UUID {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {
@@ -645,7 +645,7 @@ func (f *purgeFixture) workVisibilityJobs(t *testing.T) {
 
 func (f *purgeFixture) syncVisibility(t *testing.T) error {
 	t.Helper()
-	next, err := f.module.purge.SyncVisibilityPage(context.Background(), idfixture.Buyer(0), uuid.UUID{})
+	next, err := f.module.purge.SyncVisibilityPage(context.Background(), uuid.Nil(), uuid.UUID{})
 	if next != nil {
 		t.Fatal("one page is enough for this fixture")
 	}
@@ -826,7 +826,7 @@ func TestPurgeReachesOrdersBehindAFullPageOfBlockedOnes(t *testing.T) {
 	var cursor uuid.UUID
 	pages := 0
 	for {
-		next, err := svc.PurgePage(ctx, idfixture.Buyer(0), cursor)
+		next, err := svc.PurgePage(ctx, uuid.Nil(), cursor)
 		if err != nil {
 			t.Fatal(err)
 		}

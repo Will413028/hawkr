@@ -3,7 +3,7 @@ import { resolveCdnUrl } from "@/lib/media/cdn";
 import { sellerCardUrl } from "@/lib/seo/urls";
 
 export interface SellerShareSource {
-	storeId?: number | string | null;
+	storeId?: string | null;
 	city?: string | null;
 
 	coverImage?: string | null;

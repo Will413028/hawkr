@@ -132,7 +132,7 @@ func TestListPostsComposesPostsMeasureIDsAndOpenReportCounts(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("posts = %d", len(got))
 	}
-	if got[0].GetId() != taken.String() || got[0].GetStoreId() != "7" || got[0].GetTakedownMeasureId() != measure.String() ||
+	if got[0].GetId() != taken.String() || got[0].GetStoreId() != idfixture.Store(7).String() || got[0].GetTakedownMeasureId() != measure.String() ||
 		got[0].GetOpenReportCount() != 3 || got[0].GetStatus() != pb.PostStatus_POST_STATUS_PUBLISHED || !got[0].GetPublishTime().AsTime().Equal(published) {
 		t.Fatalf("下架的貼文：%+v", got[0])
 	}

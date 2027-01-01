@@ -31,7 +31,7 @@ func submitter(d *db.DB, jobs run.JobQueue, l run.Limits) run.Submitter {
 	return run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs, Limits: l}
 }
 
-func searchInput(buyer int64, request uuid.UUID) run.SubmitInput {
+func searchInput(buyer uuid.UUID, request uuid.UUID) run.SubmitInput {
 	in := input(buyer, request, 5)
 	in.RunType = run.RunTypeCandidateSearch
 	in.Message = ""
@@ -172,7 +172,7 @@ func TestAtMostTwoRunsInProgressPerBuyerUnderConcurrency(t *testing.T) {
 	if ok.Load() != 2 || full.Load() != int32(len(reqs)-2) {
 		t.Fatalf("進行中上限 2：成功 %d、被擋 %d", ok.Load(), full.Load())
 	}
-	if n := count(ctx, t, d, `SELECT count(*) FROM procurement.agent_runs WHERE buyer_id = 1`); n != 2 {
+	if n := count(ctx, t, d, `SELECT count(*) FROM procurement.agent_runs WHERE buyer_id = '00000000-0000-7000-800b-000000000001'`); n != 2 {
 		t.Fatalf("被擋的送出要連 run 一起回滾：runs = %d", n)
 	}
 	if used(ctx, t, d, idfixture.Buyer(1)) != 2 {
@@ -256,7 +256,7 @@ func TestAtMostTenSubmitsPerBuyerPerMinute(t *testing.T) {
 	}
 }
 
-func waitingParent(ctx context.Context, t *testing.T, d *db.DB, s run.Submitter, buyer int64) (uuid.UUID, uuid.UUID, uuid.UUID) {
+func waitingParent(ctx context.Context, t *testing.T, d *db.DB, s run.Submitter, buyer uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	req := seedRequest(ctx, t, d, buyer)
 	conv := seedConversation(ctx, t, d, buyer, req)

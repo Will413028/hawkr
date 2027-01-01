@@ -27,7 +27,7 @@ const (
 type InboxArgs struct {
 	AnnouncementID uuid.UUID      `json:"announcement_id"`
 	Audience       model.Audience `json:"audience"`
-	After          int64          `json:"after"`
+	After          uuid.UUID      `json:"after"`
 }
 
 func (InboxArgs) Kind() string { return "notification.announcement_inbox" }
@@ -35,7 +35,7 @@ func (InboxArgs) Kind() string { return "notification.announcement_inbox" }
 type PushArgs struct {
 	AnnouncementID uuid.UUID      `json:"announcement_id"`
 	Audience       model.Audience `json:"audience"`
-	After          int64          `json:"after"`
+	After          uuid.UUID      `json:"after"`
 }
 
 func (PushArgs) Kind() string { return "notification.announcement_push" }
@@ -53,7 +53,7 @@ func (s *Service) ProcessInbox(ctx context.Context, a InboxArgs) error {
 	return s.page(ctx, pageSpec{
 		id: a.AnnouncementID, audience: a.Audience, after: a.After,
 		write: s.writeInbox,
-		nextPage: func(after int64) river.JobArgs {
+		nextPage: func(after uuid.UUID) river.JobArgs {
 			return InboxArgs{AnnouncementID: a.AnnouncementID, Audience: a.Audience, After: after}
 		},
 		nextAudience: func(aud model.Audience) river.JobArgs {
@@ -78,7 +78,7 @@ func (s *Service) ProcessPush(ctx context.Context, a PushArgs) error {
 	return s.page(ctx, pageSpec{
 		id: a.AnnouncementID, audience: a.Audience, after: a.After,
 		write: s.writePush,
-		nextPage: func(after int64) river.JobArgs {
+		nextPage: func(after uuid.UUID) river.JobArgs {
 			return PushArgs{AnnouncementID: a.AnnouncementID, Audience: a.Audience, After: after}
 		},
 		nextAudience: func(aud model.Audience) river.JobArgs {
@@ -98,9 +98,9 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 type pageSpec struct {
 	id           uuid.UUID
 	audience     model.Audience
-	after        int64
+	after        uuid.UUID
 	write        func(context.Context, store.NotificationAnnouncement, model.Audience, Recipient) error
-	nextPage     func(after int64) river.JobArgs
+	nextPage     func(after uuid.UUID) river.JobArgs
 	nextAudience func(model.Audience) river.JobArgs
 	markDone     func(context.Context, *store.Queries, time.Time) error
 }
@@ -146,7 +146,7 @@ func permanent(err error) bool {
 	return errors.As(err, &pgErr) && (strings.HasPrefix(pgErr.Code, "22") || strings.HasPrefix(pgErr.Code, "23"))
 }
 
-func (s *Service) recipients(ctx context.Context, aud model.Audience, after int64) ([]Recipient, error) {
+func (s *Service) recipients(ctx context.Context, aud model.Audience, after uuid.UUID) ([]Recipient, error) {
 	switch aud {
 	case model.AudienceBuyer:
 		return s.d.Directory.Buyers(ctx, after, s.d.Chunk)
@@ -157,8 +157,8 @@ func (s *Service) recipients(ctx context.Context, aud model.Audience, after int6
 	}
 }
 
-func storeID(r Recipient) *int64 {
-	if r.StoreID > 0 {
+func storeID(r Recipient) *uuid.UUID {
+	if r.StoreID != uuid.Nil() {
 		return &r.StoreID
 	}
 	return nil

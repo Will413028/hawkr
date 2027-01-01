@@ -28,7 +28,7 @@ import (
 type refundingModule struct {
 	fakeModule
 	sellerRefundIn *modordering.RefundSellerOrderInput
-	rejected       []int64
+	rejected       []uuid.UUID
 }
 
 func (m *refundingModule) RefundSellerOrder(_ context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error) {
@@ -36,7 +36,7 @@ func (m *refundingModule) RefundSellerOrder(_ context.Context, in modordering.Re
 	return modordering.SellerRefund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "over").On("refund_amount").WithReason(apperr.ReasonRefundAmountExceeded)
 }
 
-func (m *refundingModule) RejectReturnRequest(_ context.Context, storeID int64, _ uuid.UUID, _ string) error {
+func (m *refundingModule) RejectReturnRequest(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _ string) error {
 	m.rejected = append(m.rejected, storeID)
 	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no").WithReason(apperr.ReasonReturnRejectionNotAllowed)
 }
@@ -47,7 +47,7 @@ func TestAfterSaleWritesUseTheContractCapabilityAndParseTheirInput(t *testing.T)
 	f.app.m = m
 	ctx := accountCtx(idfixture.Account(5))
 	_, err := f.app.RejectReturnRequest(accessCtx("RejectReturnRequest", ctx), connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: uuid.NewV7().String(), Reason: "x"}))
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || f.acting.asked != seller.CapOrderContract || len(m.rejected) != 1 || m.rejected[0] != 700 {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || f.acting.asked != seller.CapOrderContract || len(m.rejected) != 1 || m.rejected[0] != idfixture.Store(700) {
 		t.Fatalf("err = %v, capability = %s, calls = %v", err, f.acting.asked, m.rejected)
 	}
 	if _, err := f.app.RejectReturnRequest(accessCtx("RejectReturnRequest", ctx), connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: "nope", Reason: "x"})); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -226,7 +226,7 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 			handler http.Handler
 			ctx     context.Context
 		}{
-			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50}, &fakeActing{}), slog.New(slog.DiscardHandler)), evidenceCtx(idfixture.Account(5))},
+			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50)}, &fakeActing{}), slog.New(slog.DiscardHandler)), evidenceCtx(idfixture.Account(5))},
 			"admin": {NewAdminEvidenceFiles(typedEvidence{contentType: contentType}, slog.New(slog.DiscardHandler)), adminCtx()},
 		} {
 			r := httptest.NewRequestWithContext(h.ctx, http.MethodGet, "/", nil)
@@ -243,8 +243,8 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 
 type fakeEvidence struct{}
 
-func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (uuid.UUID, int64, int64, error) {
-	return uuid.NewV7(), 50, 700, nil
+func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID, error) {
+	return uuid.NewV7(), idfixture.Buyer(50), idfixture.Store(700), nil
 }
 
 func (fakeEvidence) ReadEvidence(context.Context, uuid.UUID) (io.ReadCloser, string, error) {
@@ -261,14 +261,14 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		account uuid.UUID
-		store   int64
+		store   uuid.UUID
 		want    int
 	}{
 		"order buyer":            {account: idfixture.Account(5), store: idfixture.Store(1), want: http.StatusOK},
 		"store member":           {account: idfixture.Account(6), store: idfixture.Store(700), want: http.StatusOK},
 		"another buyer or store": {account: idfixture.Account(6), store: idfixture.Store(701), want: http.StatusNotFound},
 	} {
-		h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50, idfixture.Account(6): 60}, &fakeActing{storeID: tc.store}), slog.New(slog.DiscardHandler))
+		h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50), idfixture.Account(6): idfixture.Buyer(60)}, &fakeActing{storeID: tc.store}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
@@ -287,7 +287,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 func TestEvidenceIsNotServedToAStoreMemberWithoutTheFulfilCapability(t *testing.T) {
 	t.Parallel()
 	acting := &fakeActing{storeID: idfixture.Store(700), err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no capability")}
-	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(6): 60}, acting), slog.New(slog.DiscardHandler))
+	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(6): idfixture.Buyer(60)}, acting), slog.New(slog.DiscardHandler))
 	r := httptest.NewRequestWithContext(evidenceCtx(idfixture.Account(6)), http.MethodGet, "/", nil)
 	r.SetPathValue("evidence", uuid.NewV7().String())
 	w := httptest.NewRecorder()
@@ -312,8 +312,8 @@ func TestEvidenceForAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
 
 type missingBuyer struct{}
 
-func (missingBuyer) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) {
-	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
+func (missingBuyer) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 }
 
 func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
@@ -325,7 +325,7 @@ func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 		"store member": {account: idfixture.Account(6), want: http.StatusNotFound},
 		"order buyer":  {account: idfixture.Account(5), want: http.StatusOK},
 	} {
-		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50, idfixture.Account(6): 60}, &fakeActing{storeID: idfixture.Store(700)}), slog.New(slog.DiscardHandler))
+		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50), idfixture.Account(6): idfixture.Buyer(60)}, &fakeActing{storeID: idfixture.Store(700)}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()

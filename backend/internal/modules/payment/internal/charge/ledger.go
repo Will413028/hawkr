@@ -99,7 +99,7 @@ func (s *Service) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs [
 	return out, nil
 }
 
-func (s *Service) StoreBalances(ctx context.Context, storeID int64) (model.StoreBalances, error) {
+func (s *Service) StoreBalances(ctx context.Context, storeID uuid.UUID) (model.StoreBalances, error) {
 	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsBalances(ctx, storeID)
 	if err != nil {
 		return model.StoreBalances{}, fmt.Errorf("charge：讀店家收入餘額：%w", err)

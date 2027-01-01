@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"time"
+	"uuid"
 )
 
 const (
@@ -29,7 +30,7 @@ const (
 )
 
 type Input struct {
-	StoreID int64
+	StoreID uuid.UUID
 
 	PublishedAt time.Time
 
@@ -54,29 +55,29 @@ type Score struct {
 
 func (in Input) Validate() error {
 	switch {
-	case in.StoreID <= 0:
-		return fmt.Errorf("store_id 必須是正數：%d", in.StoreID)
+	case in.StoreID == uuid.Nil():
+		return fmt.Errorf("store_id 不可為空：%s", in.StoreID)
 	case in.DistinctBuyers < 0 || in.QualifyingOrders < 0 || in.SellerCancelledOrders < 0 || in.RatingCount < 0:
-		return fmt.Errorf("店家 %d 的統計不可為負數", in.StoreID)
+		return fmt.Errorf("店家 %s 的統計不可為負數", in.StoreID)
 	case in.DistinctBuyers > in.QualifyingOrders:
-		return fmt.Errorf("店家 %d 的買家數 %d 大於成立訂單數 %d", in.StoreID, in.DistinctBuyers, in.QualifyingOrders)
+		return fmt.Errorf("店家 %s 的買家數 %d 大於成立訂單數 %d", in.StoreID, in.DistinctBuyers, in.QualifyingOrders)
 	case math.IsNaN(in.RatingAverage) || in.RatingAverage < 0 || in.RatingAverage > RatingMax:
-		return fmt.Errorf("店家 %d 的平均評分不合法：%v", in.StoreID, in.RatingAverage)
+		return fmt.Errorf("店家 %s 的平均評分不合法：%v", in.StoreID, in.RatingAverage)
 	case in.RatingCount == 0 && in.RatingAverage != 0:
-		return fmt.Errorf("店家 %d 沒有評價卻有平均評分 %v", in.StoreID, in.RatingAverage)
+		return fmt.Errorf("店家 %s 沒有評價卻有平均評分 %v", in.StoreID, in.RatingAverage)
 	}
 	return nil
 }
 
 func Compute(inputs []Input, now time.Time) ([]Score, error) {
-	seen := make(map[int64]bool, len(inputs))
+	seen := make(map[uuid.UUID]bool, len(inputs))
 	var maxLogBuyers, ratingSum, ratingN float64
 	for _, in := range inputs {
 		if err := in.Validate(); err != nil {
 			return nil, err
 		}
 		if seen[in.StoreID] {
-			return nil, fmt.Errorf("店家 %d 重複", in.StoreID)
+			return nil, fmt.Errorf("店家 %s 重複", in.StoreID)
 		}
 		seen[in.StoreID] = true
 		maxLogBuyers = max(maxLogBuyers, math.Log1p(float64(in.DistinctBuyers)))
@@ -124,7 +125,7 @@ func newness(publishedAt, now time.Time) float64 {
 func clamp(v, lo, hi float64) float64 { return min(max(v, lo), hi) }
 
 type OrderStats struct {
-	StoreID               int64
+	StoreID               uuid.UUID
 	DistinctBuyers        int64
 	QualifyingOrders      int64
 	SellerCancelledOrders int64

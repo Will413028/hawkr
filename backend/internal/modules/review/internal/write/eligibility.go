@@ -37,7 +37,7 @@ func productRefusal(productID uuid.UUID) error {
 	return nil
 }
 
-func (s *Service) ItemStates(ctx context.Context, buyerID int64, items []model.StateCandidate) (map[uuid.UUID]model.ItemState, error) {
+func (s *Service) ItemStates(ctx context.Context, buyerID uuid.UUID, items []model.StateCandidate) (map[uuid.UUID]model.ItemState, error) {
 	out := make(map[uuid.UUID]model.ItemState, len(items))
 	if len(items) == 0 {
 		return out, nil

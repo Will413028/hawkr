@@ -205,7 +205,7 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 	if err != nil {
 		return reopenTargets{}, err
 	}
-	storeIDs := make([]int64, len(rows))
+	storeIDs := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		storeIDs[i] = row.StoreID
 	}
@@ -440,7 +440,7 @@ type revokePlan struct {
 	rootFindings    []uuid.UUID
 	cascadeFindings []uuid.UUID
 	cascaded        []store.ModerationMeasure
-	reopen          []int64
+	reopen          []uuid.UUID
 	accounts        []uuid.UUID
 	reopenReviewIDs []uuid.UUID
 }
@@ -467,7 +467,7 @@ func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revoke
 		if err != nil {
 			return plan, err
 		}
-		if storeID != 0 {
+		if storeID != uuid.Nil() {
 			plan.reopen = append(plan.reopen, storeID)
 		}
 	}
@@ -841,7 +841,7 @@ func preservationOwner(owner contentkind.EvidenceOwnerKind) (preservation.Owner,
 }
 
 func (s *Service) lockStoreClosures(ctx context.Context, q *store.Queries, accountIDs []uuid.UUID) error {
-	var storeIDs []int64
+	var storeIDs []uuid.UUID
 	for _, accountID := range accountIDs {
 		latest, err := s.d.Stores.LatestStoreStanding(ctx, accountID)
 		if errors.Is(err, pgx.ErrNoRows) {

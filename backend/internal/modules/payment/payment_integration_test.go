@@ -4,7 +4,6 @@ package payment_test
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -100,11 +99,11 @@ func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, opts *river.Ins
 	return nil
 }
 
-func (q *queue) storeIDs(t *testing.T, kind string) []int64 {
+func (q *queue) storeIDs(t *testing.T, kind string) []uuid.UUID {
 	t.Helper()
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	var out []int64
+	var out []uuid.UUID
 	for _, a := range q.args {
 		if a.Kind() != kind {
 			continue
@@ -112,7 +111,7 @@ func (q *queue) storeIDs(t *testing.T, kind string) []int64 {
 		raw, err := json.Marshal(a)
 		must(t, err)
 		var v struct {
-			StoreID int64 `json:"store_id"`
+			StoreID uuid.UUID `json:"store_id"`
 		}
 		must(t, json.Unmarshal(raw, &v))
 		out = append(out, v.StoreID)
@@ -152,10 +151,10 @@ func (q *queue) outsideTx() bool {
 
 type owners struct {
 	mu     sync.Mutex
-	emails map[int64]string
+	emails map[uuid.UUID]string
 }
 
-func (o *owners) setEmail(storeID int64, email string) {
+func (o *owners) setEmail(storeID uuid.UUID, email string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if email == "" {
@@ -168,13 +167,15 @@ func (o *owners) setEmail(storeID int64, email string) {
 func (o *owners) ContactEmail(_ context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	email, ok := o.emails[idfixture.Number(accountID)-ownerAccountOffset]
+	email, ok := o.emails[idfixture.Store(idfixture.Number(accountID)-ownerAccountOffset)]
 	return identity.ContactEmail{Address: email}, ok, nil
 }
 
 const ownerAccountOffset = 7000000
 
-func ownerAccountOf(storeID int64) uuid.UUID { return idfixture.Account(storeID + ownerAccountOffset) }
+func ownerAccountOf(storeID uuid.UUID) uuid.UUID {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(storeID, int64(ownerAccountOffset))))
+}
 
 type fixture struct {
 	db      *db.DB
@@ -192,7 +193,7 @@ type fixture struct {
 	logs    bytes.Buffer
 }
 
-func (f *fixture) markClosed(t *testing.T, storeID int64) {
+func (f *fixture) markClosed(t *testing.T, storeID uuid.UUID) {
 	t.Helper()
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
 }
@@ -200,7 +201,7 @@ func (f *fixture) markClosed(t *testing.T, storeID int64) {
 func setup(t *testing.T, steps ...testdb.Step) *fixture {
 	t.Helper()
 	steps = append(steps, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
-	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: paymenttest.NewFake(), owners: &owners{emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: paymenttest.NewFake(), owners: &owners{emails: map[uuid.UUID]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
 	f.build(t, f.jobs)
 	events.Subscribe(f.bus, func(ctx context.Context, e PayoutAccountChanged) error {
 		_, ok := db.TxFrom(ctx)
@@ -250,7 +251,7 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int64 {
 
 var nextStore atomic.Int64
 
-func (f *fixture) request(t *testing.T, storeID int64, email string) {
+func (f *fixture) request(t *testing.T, storeID uuid.UUID, email string) {
 	t.Helper()
 	f.owners.setEmail(storeID, email)
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
@@ -258,14 +259,14 @@ func (f *fixture) request(t *testing.T, storeID int64, email string) {
 	}))
 }
 
-func (f *fixture) newStore(t *testing.T) int64 {
+func (f *fixture) newStore(t *testing.T) uuid.UUID {
 	t.Helper()
-	id := nextStore.Add(1) + 100
+	id := idfixture.Store(nextStore.Add(1) + 100)
 	f.request(t, id, "seller@example.com")
 	return id
 }
 
-func (f *fixture) key(t *testing.T, storeID int64) string {
+func (f *fixture) key(t *testing.T, storeID uuid.UUID) string {
 	t.Helper()
 	ctx := context.Background()
 	var k string
@@ -273,14 +274,14 @@ func (f *fixture) key(t *testing.T, storeID int64) string {
 	return k
 }
 
-func (f *fixture) account(t *testing.T, storeID int64) Account {
+func (f *fixture) account(t *testing.T, storeID uuid.UUID) Account {
 	t.Helper()
 	a, err := f.module.Account(context.Background(), storeID)
 	must(t, err)
 	return a
 }
 
-func (f *fixture) ensure(t *testing.T, storeID int64) string {
+func (f *fixture) ensure(t *testing.T, storeID uuid.UUID) string {
 	t.Helper()
 	must(t, f.module.EnsureAccount(context.Background(), storeID, false))
 	a := f.account(t, storeID)
@@ -290,7 +291,7 @@ func (f *fixture) ensure(t *testing.T, storeID int64) string {
 	return *a.ExternalAccountID
 }
 
-func (f *fixture) set(t *testing.T, storeID int64, s Snapshot) {
+func (f *fixture) set(t *testing.T, storeID uuid.UUID, s Snapshot) {
 	t.Helper()
 	external := ""
 	if a := f.account(t, storeID); a.Status != StatusNotCreated {
@@ -330,7 +331,7 @@ func TestRequestQueuesOneAccountCreationAndAReplayedCreateKeepsOneExternalAccoun
 	ctx := context.Background()
 	f := setup(t)
 	s := f.newStore(t)
-	if got := f.jobs.storeIDs(t, kindEnsure); !slices.Equal(got, []int64{s}) {
+	if got := f.jobs.storeIDs(t, kindEnsure); !slices.Equal(got, []uuid.UUID{s}) {
 		t.Fatalf("排入的建立 job=%v", got)
 	}
 	if ensures, _, _ := f.fake.Calls(); ensures != 0 {
@@ -344,7 +345,7 @@ func TestRequestQueuesOneAccountCreationAndAReplayedCreateKeepsOneExternalAccoun
 	if got := f.account(t, s); got.Status != StatusActionRequired {
 		t.Fatalf("建立後的狀態=%s", got.Status)
 	}
-	if got := f.jobs.storeIDs(t, kindSync); !slices.Equal(got, []int64{s}) {
+	if got := f.jobs.storeIDs(t, kindSync); !slices.Equal(got, []uuid.UUID{s}) {
 		t.Fatalf("建立後排入的同步 job=%v", got)
 	}
 	must(t, f.module.EnsureAccount(ctx, s, false))
@@ -372,15 +373,15 @@ func TestRequestKeepsAnExistingRow(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	f.request(t, idfixture.Store(7), "first@example.com")
-	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'other', created_at = created_at - interval '1 day' WHERE store_id = 7")
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'other', created_at = created_at - interval '1 day' WHERE store_id = '00000000-0000-7000-800c-000000000007'")
 	must(t, err)
 	f.request(t, idfixture.Store(7), "second@example.com")
-	if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = 7 AND provider = 'other'") != 1 {
+	if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = '00000000-0000-7000-800c-000000000007' AND provider = 'other'") != 1 {
 		t.Fatal("既有列被 RequestAccount 改寫")
 	}
-	_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'fake' WHERE store_id = 7")
+	_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'fake' WHERE store_id = '00000000-0000-7000-800c-000000000007'")
 	must(t, err)
-	if got := f.jobs.storeIDs(t, kindEnsure); !slices.Equal(got, []int64{7, 7}) {
+	if got := f.jobs.storeIDs(t, kindEnsure); !slices.Equal(got, []uuid.UUID{idfixture.Store(7), idfixture.Store(7)}) {
 		t.Fatalf("還沒有外部帳戶時的建立 job=%v", got)
 	}
 	f.ensure(t, idfixture.Store(7))
@@ -458,7 +459,7 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	f.fake = paymenttest.NewFake()
 	f.build(t, jc)
 	open := []string{"available", "scheduled", "running", "retryable", "pending"}
-	jobCount := func(kind string, storeID int64) int64 {
+	jobCount := func(kind string, storeID uuid.UUID) int64 {
 		return f.count(t, "SELECT count(*) FROM river.river_job WHERE kind=$1 AND args->>'store_id'=$2 AND state = ANY($3)", kind, fmt.Sprint(storeID), open)
 	}
 	f.request(t, idfixture.Store(1), "a@example.com")
@@ -485,7 +486,7 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 		t.Fatalf("兩個擁有者的同步 job=%d", n)
 	}
 	for range 2 {
-		must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{idfixture.Store(2)}) }))
+		must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []uuid.UUID{idfixture.Store(2)}) }))
 	}
 	if n := jobCount(kindPurge, idfixture.Store(2)); n != 1 {
 		t.Fatalf("同一擁有者的清理 job=%d，應該合併成一個", n)
@@ -570,7 +571,7 @@ func TestDuplicateProviderEventIsRecordedOnceAndDispatchedOnce(t *testing.T) {
 		t.Fatalf("payload=%q 保存期=%v", payload, retain)
 	}
 	must(t, f.inbox.Dispatch(ctx, FakeName, "evt_1"))
-	if got := f.jobs.storeIDs(t, kindSync)[syncs:]; !slices.Equal(got, []int64{s}) {
+	if got := f.jobs.storeIDs(t, kindSync)[syncs:]; !slices.Equal(got, []uuid.UUID{s}) {
 		t.Fatalf("派送排入的同步=%v", got)
 	}
 	if f.processed(t, "evt_1") {
@@ -663,7 +664,7 @@ func TestAFailedDispatchIsRetriedAndSweptAgain(t *testing.T) {
 	}
 	syncs := len(f.jobs.storeIDs(t, kindSync))
 	must(t, f.inbox.Dispatch(ctx, FakeName, "evt_1"))
-	if got := f.jobs.storeIDs(t, kindSync)[syncs:]; !slices.Equal(got, []int64{s}) {
+	if got := f.jobs.storeIDs(t, kindSync)[syncs:]; !slices.Equal(got, []uuid.UUID{s}) {
 		t.Fatalf("重試成功後排入的同步=%v", got)
 	}
 	if n, err := f.inbox.Sweep(ctx); err != nil || n != 0 {
@@ -675,19 +676,19 @@ func TestSweepQueuesSyncForOpenAndLiftableStatusesOnly(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	insert := func(storeID int64, status, external, reason any) {
+	insert := func(storeID uuid.UUID, status, external, reason any) {
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts
 			(store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, first_activated_at, status_reason, create_called_at, create_completed_at, created_at, updated_at)
 			VALUES ($1, $6, 'fake', $2, 'PROVIDER', $3, $3 = 'ENABLED', CASE WHEN $3 = 'ENABLED' THEN $5::timestamptz END, $4, CASE WHEN $2::text IS NULL THEN NULL ELSE $5::timestamptz END, CASE WHEN $2::text IS NULL THEN NULL ELSE $5::timestamptz END, $5, $5)`, storeID, external, status, reason, f.now.Add(-time.Hour), ownerAccountOf(storeID))
 		must(t, err)
 	}
-	byStatus := map[AccountStatus]int64{}
+	byStatus := map[AccountStatus]uuid.UUID{}
 	for i, st := range AccountStatusValues() {
-		id := int64(10 + i)
+		id := idfixture.Store(int64(10 + i))
 		byStatus[st] = id
 		var external any
 		if st != StatusNotCreated {
-			external = fmt.Sprintf("acct_%d", id)
+			external = fmt.Sprintf("acct_%s", id)
 		}
 		insert(id, string(st), external, nil)
 	}
@@ -699,14 +700,14 @@ func TestSweepQueuesSyncForOpenAndLiftableStatusesOnly(t *testing.T) {
 	f.markClosed(t, idfixture.Store(23))
 	synced, ensured, err := f.module.SweepAccounts(ctx)
 	must(t, err)
-	want := []int64{byStatus[StatusUnderReview], byStatus[StatusActionRequired], byStatus[StatusDisabled], 20}
+	want := []uuid.UUID{byStatus[StatusUnderReview], byStatus[StatusActionRequired], byStatus[StatusDisabled], idfixture.Store(20)}
 	got := f.jobs.storeIDs(t, kindSync)
-	slices.Sort(want)
-	slices.Sort(got)
+	slices.SortFunc(want, uuid.UUID.Compare)
+	slices.SortFunc(got, uuid.UUID.Compare)
 	if !slices.Equal(got, want) || synced != 4 {
 		t.Fatalf("輪詢排入的擁有者=%v（回報 %d），應該是 %v", got, synced, want)
 	}
-	if ensured != 1 || !slices.Equal(f.jobs.storeIDs(t, kindEnsure), []int64{byStatus[StatusNotCreated]}) {
+	if ensured != 1 || !slices.Equal(f.jobs.storeIDs(t, kindEnsure), []uuid.UUID{byStatus[StatusNotCreated]}) {
 		t.Fatalf("補排的建立=%v（回報 %d）", f.jobs.storeIDs(t, kindEnsure), ensured)
 	}
 }
@@ -716,8 +717,8 @@ func TestSweepQueuesSyncForAnOldUnprocessedEventOnAnEnabledAccount(t *testing.T)
 	ctx := context.Background()
 	f := setup(t)
 	old, fresh, done := f.newStore(t), f.newStore(t), f.newStore(t)
-	externals := map[int64]string{}
-	for _, s := range []int64{old, fresh, done} {
+	externals := map[uuid.UUID]string{}
+	for _, s := range []uuid.UUID{old, fresh, done} {
 		externals[s] = f.ensure(t, s)
 		f.set(t, s, enabledSnapshot)
 	}
@@ -731,8 +732,8 @@ func TestSweepQueuesSyncForAnOldUnprocessedEventOnAnEnabledAccount(t *testing.T)
 	synced, _, err := f.module.SweepAccounts(ctx)
 	must(t, err)
 	got := f.jobs.storeIDs(t, kindSync)[before:]
-	if !slices.Equal(got, []int64{old}) || synced != 1 {
-		t.Fatalf("輪詢排入的擁有者=%v（回報 %d），應該只有舊事件的 %d", got, synced, old)
+	if !slices.Equal(got, []uuid.UUID{old}) || synced != 1 {
+		t.Fatalf("輪詢排入的擁有者=%v（回報 %d），應該只有舊事件的 %s", got, synced, old)
 	}
 }
 
@@ -763,7 +764,7 @@ func TestEnsureSkipsAnInactiveOwner(t *testing.T) {
 
 type reviewRow struct {
 	kind, itemID string
-	storeID      int64
+	storeID      uuid.UUID
 	start, due   time.Time
 }
 
@@ -818,7 +819,7 @@ func TestCreateFailureAfterTheLastAttemptQueuesAReviewItemAndRetryClearsIt(t *te
 	if _, err := f.module.RetryAccountCreate(ctx, admin(actionRetryCreate), s, false); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("不是建立失敗的狀態重試 err=%v", err)
 	}
-	if _, err := f.module.RetryAccountCreate(ctx, admin(actionRetryCreate), s+1000, false); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.RetryAccountCreate(ctx, admin(actionRetryCreate), idfixture.Offset(s, int64(1000)), false); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有帳戶的擁有者重試 err=%v", err)
 	}
 	f.fake.FailAcquire(ErrPermanent)
@@ -864,10 +865,10 @@ func TestOnboardingSessionKeepsThePreconditionsWhateverTheCallerDeclares(t *test
 	ctx := context.Background()
 	f := setup(t)
 	f.fake.WithCapabilities(Capabilities{RequirementCollection: CollectionPlatform})
-	open := func(s int64) (OnboardingSession, error) {
+	open := func(s uuid.UUID) (OnboardingSession, error) {
 		return f.module.CreateOnboardingSession(ctx, s, "https://web.example.test/ok", "https://web.example.test/again", []EmbeddedRuntime{RuntimeStripeConnectJS})
 	}
-	if _, err := open(987654); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := open(idfixture.Store(987654)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有帳戶列 err=%v", err)
 	}
 	s := f.newStore(t)
@@ -942,7 +943,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	f.fake.WithCapabilities(Capabilities{RequirementCollection: CollectionProvider})
 	providerRow := f.newStore(t)
 	f.ensure(t, providerRow)
-	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'stripe' WHERE store_id = ANY($1)", []int64{platformRow, providerRow})
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET provider = 'stripe' WHERE store_id = ANY($1)", []uuid.UUID{platformRow, providerRow})
 	must(t, err)
 
 	embedded := []EmbeddedRuntime{RuntimeStripeConnectJS}
@@ -975,11 +976,11 @@ func TestForgetOwnersClosesTheExternalAccountThenDeletesTheRow(t *testing.T) {
 	gone, kept := f.newStore(t), f.newStore(t)
 	goneExternal := f.ensure(t, gone)
 	f.ensure(t, kept)
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{gone}) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []uuid.UUID{gone}) }))
 	if f.count(t, "SELECT count(*) FROM payment.accounts") != 2 || f.jobs.count(kindPurge) != 1 || len(f.fake.Closes()) != 0 {
 		t.Fatal("ForgetOwners 直接刪了列、呼叫了 provider 或沒有排 job")
 	}
-	if got := f.jobs.storeIDs(t, kindPurge); !slices.Equal(got, []int64{gone}) {
+	if got := f.jobs.storeIDs(t, kindPurge); !slices.Equal(got, []uuid.UUID{gone}) {
 		t.Fatalf("清理 job 的擁有者=%v", got)
 	}
 	must(t, f.module.PurgeAccount(ctx, gone, false))
@@ -1044,7 +1045,7 @@ func TestAFailedCloseKeepsTheRowMarkedExcludedFromPollingAndRetriedByTheSweep(t 
 	if synced != 0 || f.jobs.count(kindSync) != before {
 		t.Fatalf("等待清理的列被排了同步：synced=%d", synced)
 	}
-	if got := f.jobs.storeIDs(t, kindPurge); !slices.Equal(got, []int64{s}) {
+	if got := f.jobs.storeIDs(t, kindPurge); !slices.Equal(got, []uuid.UUID{s}) {
 		t.Fatalf("週期掃描沒有重排清理：%v", got)
 	}
 	if _, fetches, _ := f.fake.Calls(); fetches != 0 {
@@ -1132,7 +1133,7 @@ func TestAPurgeThatCannotReachTheProviderForSevenDaysEntersTheTerminalState(t *t
 	}
 }
 
-func (f *fixture) calledRow(t *testing.T) (storeID int64, providerID string) {
+func (f *fixture) calledRow(t *testing.T) (storeID uuid.UUID, providerID string) {
 	t.Helper()
 	storeID = f.newStore(t)
 	f.fake.FailAcquireAfterCreate(errors.New("timeout"))
@@ -1348,7 +1349,7 @@ func TestTheFirstStepIDIsKeptWhenTheSecondStepFailsAndAHalfCreatedRowIsNotOnboar
 	if len(f.fake.AcquireKeys()) != acquires || done.ExternalAccountID == nil || *done.ExternalAccountID != external || done.Status != StatusActionRequired || f.fake.Accounts() != 1 {
 		t.Fatalf("重試應該沿用已寫入的外部 ID 直接完成第二步：取得 %d→%d %+v", acquires, len(f.fake.AcquireKeys()), done)
 	}
-	if got := f.jobs.storeIDs(t, kindSync); !slices.Equal(got, []int64{s}) {
+	if got := f.jobs.storeIDs(t, kindSync); !slices.Equal(got, []uuid.UUID{s}) {
 		t.Fatalf("完成建立後排入的同步 job=%v", got)
 	}
 }
@@ -1419,7 +1420,7 @@ func TestAdminRetryPurgeAndDeleteMappingActOnlyOnTheTerminalStateAndLeaveARecord
 	got, err := f.audit.List(ctx, adminaudit.Filter{Action: actionDeleteMapping})
 	must(t, err)
 	if len(got) != 1 || got[0].TargetType != "payment_account" || got[0].TargetID != fmt.Sprint(s2) || got[0].AdminID != idfixture.Admin(7) || !got[0].OccurredAt.Equal(f.now) {
-		t.Fatalf("紀錄=%+v，預期對象 payment_account/%d、管理員 7、時間 %s", got, s2, f.now)
+		t.Fatalf("紀錄=%+v，預期對象 payment_account/%s、管理員 7、時間 %s", got, s2, f.now)
 	}
 	var detail map[string]any
 	must(t, json.Unmarshal(got[0].Detail, &detail))
@@ -1651,7 +1652,7 @@ func TestAdminRefreshRereadsSynchronouslyThroughTheSellerPath(t *testing.T) {
 	if _, err := f.module.RefreshAccount(ctx, f.newStore(t)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("還沒有外部帳戶：%v，要 FailedPrecondition", err)
 	}
-	if _, err := f.module.RefreshAccount(ctx, s+100000); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.RefreshAccount(ctx, idfixture.Offset(s, int64(100000))); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有帳戶列：%v，要 NotFound", err)
 	}
 }
@@ -1766,9 +1767,9 @@ func TestSweepWithoutAProviderRequeuesPurgeAndTheRowReachesTheTerminalStateAfter
 	synced, ensured, err := noProvider.SweepAccounts(ctx)
 	must(t, err)
 	queued := f.jobs.storeIDs(t, kindPurge)
-	slices.Sort(queued)
-	if synced != 0 || ensured != 0 || f.jobs.count(kindSync) != syncsBefore || f.jobs.count(kindEnsure) != ensuresBefore || !slices.Equal(queued, []int64{called}) {
-		t.Fatalf("沒有 provider 的掃描：同步 %d 建立 %d 清理 job=%v，預期不排同步與建立（%d 與 %d 這兩家有同步或建立可排）、只重排清理 %d", synced, ensured, queued, healthy, creating, called)
+	slices.SortFunc(queued, uuid.UUID.Compare)
+	if synced != 0 || ensured != 0 || f.jobs.count(kindSync) != syncsBefore || f.jobs.count(kindEnsure) != ensuresBefore || !slices.Equal(queued, []uuid.UUID{called}) {
+		t.Fatalf("沒有 provider 的掃描：同步 %d 建立 %d 清理 job=%v，預期不排同步與建立（%s 與 %s 這兩家有同步或建立可排）、只重排清理 %s", synced, ensured, queued, healthy, creating, called)
 	}
 	runQueuedPurges()
 	if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1 AND purge_pending_at IS NOT NULL AND purge_blocked_at IS NULL", called) != 1 {
@@ -1985,7 +1986,7 @@ func TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverRepla
 	if !blocked || !strings.HasPrefix(reason, "unresolved_creation") {
 		t.Fatalf("清理的列 blocked=%v reason=%q", blocked, reason)
 	}
-	kinds := map[int64]string{}
+	kinds := map[uuid.UUID]string{}
 	for _, r := range f.reviewItems(t, f.now) {
 		kinds[r.storeID] = r.kind
 	}
@@ -2273,13 +2274,13 @@ func TestAReplayThatFindsTheRowMarkedForPurgeKeepsTheIDAndPurgeClosesTheAccount(
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	failedRow := func() (int64, string) {
+	failedRow := func() (uuid.UUID, string) {
 		s, id := f.calledRow(t)
 		_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET create_failed_at = $2 WHERE store_id = $1", s, f.now)
 		must(t, err)
 		return s, id
 	}
-	mark := func(s int64, blockedReason string) {
+	mark := func(s uuid.UUID, blockedReason string) {
 		_, err := f.db.Conn(ctx).Exec(ctx, `UPDATE payment.accounts SET purge_pending_at = $2,
 			purge_blocked_at = CASE WHEN $3 = '' THEN NULL ELSE $2::timestamptz END, purge_blocked_reason = NULLIF($3, '') WHERE store_id = $1`, s, f.now, blockedReason)
 		must(t, err)
@@ -2330,7 +2331,7 @@ func TestRetryPurgeOfAnUnresolvedTerminalRowReplaysTheSameKeyWithinTheRetentionA
 	f.now = f.now.Add(UnresolvedDeadline).Add(time.Hour)
 	must(t, f.module.PurgeAccount(ctx, within, false))
 	must(t, f.module.PurgeAccount(ctx, past, false))
-	blocked := func(s int64) bool {
+	blocked := func(s uuid.UUID) bool {
 		return f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1 AND purge_blocked_at IS NOT NULL AND purge_blocked_reason LIKE 'unresolved_creation%'", s) == 1
 	}
 	if !blocked(within) || !blocked(past) || f.account(t, within).CreateUnresolved {
@@ -2453,7 +2454,7 @@ func TestRetryCreateAuditRecordsTheAcknowledgementOnlyWhenItWasRequiredAndActedO
 	}
 }
 
-func (f *fixture) unresolvedPurgeTerminal(t *testing.T) (int64, string) {
+func (f *fixture) unresolvedPurgeTerminal(t *testing.T) (uuid.UUID, string) {
 	t.Helper()
 	s, id := f.calledRow(t)
 	f.now = f.now.Add(UnresolvedDeadline).Add(time.Hour)
@@ -2533,7 +2534,7 @@ func TestAReplayThatFindsTheRowGoneClosesTheObtainedAccountAndLogsAnError(t *tes
 	}
 	var found bool
 	for _, line := range strings.Split(f.logs.String(), "\n") {
-		if strings.Contains(line, "level=ERROR") && strings.Contains(line, fmt.Sprintf("store_id=%d", s)) && strings.Contains(line, "external_account_id="+id) {
+		if strings.Contains(line, "level=ERROR") && strings.Contains(line, fmt.Sprintf("store_id=%s", s)) && strings.Contains(line, "external_account_id="+id) {
 			found = true
 		}
 	}
@@ -2664,7 +2665,7 @@ func TestScanPayoutDeadlinesPublishesTheTierForAccountsInsideTheWindow(t *testin
 	ctx := context.Background()
 	f := setup(t)
 	type seen struct {
-		store    int64
+		store    uuid.UUID
 		deadline time.Time
 		tier     DeadlineTier
 		inTx     bool
@@ -2675,7 +2676,7 @@ func TestScanPayoutDeadlinesPublishesTheTierForAccountsInsideTheWindow(t *testin
 		got = append(got, seen{e.StoreID, e.Deadline, e.Tier, ok})
 		return nil
 	})
-	withDeadline := func(d time.Duration) (int64, time.Time) {
+	withDeadline := func(d time.Duration) (uuid.UUID, time.Time) {
 		s := f.newStore(t)
 		deadline := f.now.Add(d).UTC()
 		snap := needsSellerSnapshot
@@ -2697,8 +2698,8 @@ func TestScanPayoutDeadlinesPublishesTheTierForAccountsInsideTheWindow(t *testin
 			t.Fatalf("第 %d 次掃描：published=%d err=%v", run, n, err)
 		}
 		want := []seen{{week, weekAt, DeadlineSevenDays, true}, {last, lastAt, DeadlineOneDay, true}}
-		slices.SortFunc(got, func(a, b seen) int { return cmp.Compare(a.store, b.store) })
-		slices.SortFunc(want, func(a, b seen) int { return cmp.Compare(a.store, b.store) })
+		slices.SortFunc(got, func(a, b seen) int { return a.store.Compare(b.store) })
+		slices.SortFunc(want, func(a, b seen) int { return a.store.Compare(b.store) })
 		if !slices.Equal(got, want) {
 			t.Fatalf("第 %d 次掃描的事件：\n got  %+v\n want %+v", run, got, want)
 		}
@@ -2716,7 +2717,7 @@ func TestAHeldStoreKeepsItsPayoutAccountUntilTheHoldIsLifted(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Store(gone), holder, preservation.Indefinite())
 	}))
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{gone}) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []uuid.UUID{gone}) }))
 
 	must(t, f.module.PurgeAccount(ctx, gone, false))
 	if len(f.fake.Closes()) != 0 || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", gone) != 1 {
@@ -2735,7 +2736,7 @@ func TestAHoldPausesThePurgeClockOfAPayoutAccount(t *testing.T) {
 	f := setup(t)
 	gone := f.newStore(t)
 	f.ensure(t, gone)
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{gone}) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []uuid.UUID{gone}) }))
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -2783,7 +2784,7 @@ func TestAHeldOwnerAccountKeepsThePayoutAccountUntilTheHoldIsLifted(t *testing.T
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return registry.PlaceSubject(ctx, preservation.Account(ownerAccountOf(gone)), holder, preservation.Indefinite())
 	}))
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{gone}) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []uuid.UUID{gone}) }))
 
 	must(t, f.module.PurgeAccount(ctx, gone, false))
 	if len(f.fake.Closes()) != 0 || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", gone) != 1 {

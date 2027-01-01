@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeSub struct {
@@ -431,7 +432,8 @@ func TestStreamGuardBuyerIdentityChangedEndsUnauthenticated(t *testing.T) {
 	se.push(t, im.Event{Kind: im.EventReady})
 	st := se.openBuyer(t, nil)
 	recv(t, st)
-	se.buyers.swapped.Store(71)
+	swapped := idfixture.Buyer(71)
+	se.buyers.swapped.Store(&swapped)
 	se.clk.fire(chkTimer, 1)
 	for st.Receive() {
 	}

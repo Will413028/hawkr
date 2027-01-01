@@ -64,7 +64,7 @@ type BlockedSettlement struct {
 	PaymentOrderID uuid.UUID
 	PaymentID      uuid.UUID
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	Reason         SettleBlockedReason
 	BlockedAt      time.Time
 
@@ -168,7 +168,7 @@ type DisputeFilter struct {
 type DisputeOrder struct {
 	PaymentOrderID uuid.UUID
 	OrderNo        string
-	StoreID        int64
+	StoreID        uuid.UUID
 	OrderAmount    int64
 	Currency       string
 	Allocated      bool
