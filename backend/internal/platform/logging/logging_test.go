@@ -155,3 +155,12 @@ func TestOnlyPlainValuesReachTheOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestSafeErrorCleansEveryJoinedError(t *testing.T) {
+	first := &pgconn.PgError{Code: "22P02", Message: "invalid input: first-leak"}
+	second := &pgconn.PgError{Code: "22003", Message: "out of range: second-leak"}
+	got := logging.SafeError(fmt.Errorf("sweep: %w", errors.Join(first, fmt.Errorf("row 2: %w", second))))
+	if strings.Contains(got, "leak") || strings.Count(got, "data exception") != 2 {
+		t.Fatalf("SafeError = %q", got)
+	}
+}

@@ -40,6 +40,10 @@ type Drift struct {
 	Before, After []int64
 }
 
+func (d Drift) String() string {
+	return fmt.Sprintf("%s %s %v->%v", d.Kind, d.ID, d.Before, d.After)
+}
+
 type Report struct {
 	Posts, Comments, ForumEntries int
 	FlagsFixed                    int

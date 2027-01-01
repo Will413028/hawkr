@@ -9,6 +9,7 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -109,9 +110,7 @@ func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID uu
 	if !strings.HasPrefix(contentType, "image/") {
 		w.Header().Set("Content-Disposition", `attachment; filename="after-sale-document.pdf"`)
 	}
-	if _, err := io.Copy(w, body); err != nil {
-		h.log.InfoContext(r.Context(), "httpapi.after_sale_evidence_write_failed", "error", err)
-	}
+	filebody.Send(w, r, h.log, body)
 }
 
 func (h *EvidenceFiles) visibleAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, error) {

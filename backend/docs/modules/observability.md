@@ -118,7 +118,7 @@ client 在每個 API 請求以 `X-Hawkr-Client: <名稱>/<版本>` 報上自己�
 |---|---|
 | Error | 需要有人處理。`http.request` 的伺服器錯誤結果碼（與指標 `error.type` 同一個函式）、5xx、panic；job 用盡重試被丟棄（`jobs.job_discarded`）或被取消（`jobs.job_cancelled`） |
 | Warn | 系統會自己恢復或已降級。資料庫時限中止；job 失敗但會重試（`jobs.job_failed`） |
-| Info | 正常結果（含使用者輸入錯誤）與啟動訊息 |
+| Info | 正常結果（含使用者輸入錯誤）與啟動訊息；`serve` 重啟時結束的長連線（`code` 是 `unavailable`）；下載途中使用者離開（`file.client_aborted`；來源讀取失敗是 Error 的 `file.source_read_failed`） |
 
 回傳錯誤的地方不記 log，由邊界記一次：請求是 `http.request`，job 是上表的三個事件。
 

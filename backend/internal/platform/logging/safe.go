@@ -1,8 +1,8 @@
 package logging
 
 import (
-	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -18,26 +18,37 @@ var emailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-
 
 func SafeError(err error) string {
 	s := err.Error()
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && strings.HasPrefix(pg.Code, pgDataExceptionClass) && pg.Message != "" {
-		s = strings.ReplaceAll(s, pg.Message, "data exception")
-	}
-	var described interface {
-		error
-		LogText() string
-	}
-	if errors.As(err, &described) {
-		s = strings.ReplaceAll(s, described.Error(), described.LogText())
-	}
-	var value genai.APIError
-	if errors.As(err, &value) {
-		s = replaceProviderText(s, value)
-	}
-	var pointer *genai.APIError
-	if errors.As(err, &pointer) && pointer != nil {
-		s = replaceProviderText(s, *pointer)
+	for _, e := range tree(err) {
+		switch t := any(e).(type) {
+		case *pgconn.PgError:
+			if strings.HasPrefix(t.Code, pgDataExceptionClass) && t.Message != "" {
+				s = strings.ReplaceAll(s, t.Message, "data exception")
+			}
+		case genai.APIError:
+			s = replaceProviderText(s, t)
+		case *genai.APIError:
+			s = replaceProviderText(s, *t)
+		case interface{ LogText() string }:
+			s = strings.ReplaceAll(s, e.Error(), t.LogText())
+		}
 	}
 	return scrub(s)
+}
+
+func tree(err error) []error {
+	if v := reflect.ValueOf(err); err == nil || v.Kind() == reflect.Pointer && v.IsNil() {
+		return nil
+	}
+	out := []error{err}
+	switch t := any(err).(type) {
+	case interface{ Unwrap() error }:
+		out = append(out, tree(t.Unwrap())...)
+	case interface{ Unwrap() []error }:
+		for _, e := range t.Unwrap() {
+			out = append(out, tree(e)...)
+		}
+	}
+	return out
 }
 
 func replaceProviderText(s string, e genai.APIError) string {

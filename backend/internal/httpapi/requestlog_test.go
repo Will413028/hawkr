@@ -64,6 +64,8 @@ func loggedServices(t *testing.T, log *slog.Logger) []service {
 			return nil, errors.New("broken")
 		case "db":
 			return nil, &pgconn.PgError{Severity: "ERROR", Code: "57014", Message: "canceling statement"}
+		case "restart":
+			return nil, rpc.PlannedEnd(apperr.DeveloperOnly(apperr.KindUnavailable, "restarting"))
 		case "panic":
 			panic("boom")
 		}
@@ -134,6 +136,8 @@ func TestEveryRequestWritesOneSummaryLine(t *testing.T) {
 			map[string]any{"level": "ERROR", "http_status": 500.0, "code": "internal", "error": "broken"}, nil},
 		{"database time limit", func(t *testing.T) *http.Request { return connectRequest(t, loggedProcedure, "db") }, nil,
 			map[string]any{"level": "WARN", "http_status": 503.0, "code": "unavailable"}, nil},
+		{"planned restart", func(t *testing.T) *http.Request { return connectRequest(t, loggedProcedure, "restart") }, nil,
+			map[string]any{"level": "INFO", "http_status": 503.0, "code": "unavailable"}, nil},
 		{"panic", func(t *testing.T) *http.Request { return connectRequest(t, loggedProcedure, "panic") }, nil,
 			map[string]any{"level": "ERROR", "route": loggedProcedure, "http_status": 500.0, "code": "internal", "panic": "boom"}, nil},
 		{"undecodable request", func(t *testing.T) *http.Request {
