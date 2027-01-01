@@ -23,11 +23,7 @@ export function onboardingSummaryOf(result: {
 }
 
 export type OnboardingTaskTone =
-	| "success"
-	| "warning"
-	| "info"
-	| "muted"
-	| "unknown";
+	"success" | "warning" | "info" | "muted" | "unknown";
 
 export type OnboardingTaskPresentation = {
 	icon: MaterialSymbolName;

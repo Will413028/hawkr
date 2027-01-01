@@ -23,8 +23,7 @@ export const IMMEDIATE_PROFILE = { expire: 0 } as const;
 export const DEFERRED_PROFILE = "max" as const;
 
 export type RevalidationProfile =
-	| typeof IMMEDIATE_PROFILE
-	| typeof DEFERRED_PROFILE;
+	typeof IMMEDIATE_PROFILE | typeof DEFERRED_PROFILE;
 
 export const MAX_REVALIDATION_TAGS = 128;
 export const MAX_REVALIDATION_TAG_LENGTH = 256;

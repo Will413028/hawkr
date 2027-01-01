@@ -99,11 +99,7 @@ export interface OwnerUpdateInput {
 }
 
 export type PostListFilter =
-	| "all"
-	| "published"
-	| "scheduled"
-	| "draft"
-	| "unpublished";
+	"all" | "published" | "scheduled" | "draft" | "unpublished";
 
 export interface PostListPage {
 	items: PostListItem[];

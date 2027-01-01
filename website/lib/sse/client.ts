@@ -2,11 +2,7 @@ import { AUTH_EXPIRED_EVENT, apiClient } from "@/lib/api/client";
 import { getStoredActiveRole, roleToHeader } from "@/lib/auth/active-role";
 
 export type SseConnectionStatus =
-	| "idle"
-	| "connecting"
-	| "connected"
-	| "offline"
-	| "unavailable";
+	"idle" | "connecting" | "connected" | "offline" | "unavailable";
 
 export interface SseReadyInfo {
 	topic: string;

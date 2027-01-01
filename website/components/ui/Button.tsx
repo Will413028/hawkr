@@ -6,20 +6,9 @@ import Link from "@/components/shared/Link";
 import { cn } from "@/lib/utils/cn";
 
 type ButtonVariant =
-	| "solid"
-	| "bordered"
-	| "light"
-	| "flat"
-	| "faded"
-	| "shadow"
-	| "ghost";
+	"solid" | "bordered" | "light" | "flat" | "faded" | "shadow" | "ghost";
 type ButtonColor =
-	| "default"
-	| "primary"
-	| "secondary"
-	| "success"
-	| "warning"
-	| "danger";
+	"default" | "primary" | "secondary" | "success" | "warning" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 type ButtonRadius = "none" | "sm" | "md" | "lg" | "full";
 

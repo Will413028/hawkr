@@ -1,6 +1,5 @@
 export type LegalListItem =
-	| string
-	| { readonly text: string; readonly sub: readonly string[] };
+	string | { readonly text: string; readonly sub: readonly string[] };
 
 export type LegalBlock =
 	| { readonly type: "h2" | "h3"; readonly text: string }

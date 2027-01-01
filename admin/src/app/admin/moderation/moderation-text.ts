@@ -71,12 +71,7 @@ export function caseDecisionText(decision: CaseDecision): string {
 }
 
 export type DecideAction =
-	| "hide"
-	| "warn"
-	| "restrict"
-	| "ban"
-	| "takedown"
-	| "record";
+	"hide" | "warn" | "restrict" | "ban" | "takedown" | "record";
 
 const ACTION_TEXT: Record<DecideAction, string> = {
 	hide: "隱藏內容",

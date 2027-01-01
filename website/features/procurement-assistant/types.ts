@@ -7,10 +7,7 @@ import type { PublicNarrativeBlock } from "./narrative";
 import type { AttachedImage } from "./reference-images";
 
 export type ProcurementStage =
-	| "clarifying"
-	| "ready"
-	| "searching"
-	| "candidates";
+	"clarifying" | "ready" | "searching" | "candidates";
 
 export interface RecordedField {
 	key: string;
@@ -79,9 +76,7 @@ export interface ProcurementSlots {
 }
 
 export type ProcurementRequestStatus =
-	| "CLARIFYING"
-	| "REQUIREMENT_READY"
-	| "MATCHING";
+	"CLARIFYING" | "REQUIREMENT_READY" | "MATCHING";
 
 export type ProcurementRunStatus =
 	| "QUEUED"

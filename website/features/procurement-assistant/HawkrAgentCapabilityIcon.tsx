@@ -1,9 +1,7 @@
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 
 export type HawkrAgentCapabilityIconName =
-	| "find-suppliers"
-	| "organise-requirements"
-	| "compare-candidates";
+	"find-suppliers" | "organise-requirements" | "compare-candidates";
 
 const CAPABILITY_ICONS: Readonly<
 	Record<HawkrAgentCapabilityIconName, AppIconName>

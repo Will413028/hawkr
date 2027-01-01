@@ -24,10 +24,7 @@ import type { StatusBannerTone } from "./status-tone";
 export type SellerType = "individual" | "business";
 
 export type CertificationSectionId =
-	| "company"
-	| "other"
-	| "documents"
-	| "confirm";
+	"company" | "other" | "documents" | "confirm";
 
 export interface KycForm {
 	sellerType: SellerType;

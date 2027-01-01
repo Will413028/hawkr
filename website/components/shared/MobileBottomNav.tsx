@@ -26,12 +26,7 @@ import { isStorelessEarnings } from "@/lib/seller/earnings-path";
 import { cn } from "@/lib/utils/cn";
 
 type MobileNavIconName =
-	| "home"
-	| "feed"
-	| "market"
-	| "search"
-	| "user"
-	| "login";
+	"home" | "feed" | "market" | "search" | "user" | "login";
 
 const baseItems = [
 	{ label: "首頁", href: "/", icon: "home" },

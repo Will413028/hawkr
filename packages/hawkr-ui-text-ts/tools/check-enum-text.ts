@@ -18,15 +18,7 @@ export interface ManifestEnum {
 }
 
 export type Form =
-	| "if"
-	| "else"
-	| "ternary"
-	| "and"
-	| "or"
-	| "guard"
-	| "case"
-	| "key"
-	| "pair";
+	"if" | "else" | "ternary" | "and" | "or" | "guard" | "case" | "key" | "pair";
 
 export const REPORT_FORMS: ReadonlySet<Form> = new Set<Form>([
 	"case",

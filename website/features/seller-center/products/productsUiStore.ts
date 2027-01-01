@@ -3,11 +3,7 @@
 import { createLocalPrivateStore } from "@/lib/state/createLocalPrivateStore";
 
 export type ProductStatusView =
-	| "draft"
-	| "active"
-	| "archived"
-	| "low_stock"
-	| undefined;
+	"draft" | "active" | "archived" | "low_stock" | undefined;
 
 type SellerProductsPersistedState = {
 	search: string;

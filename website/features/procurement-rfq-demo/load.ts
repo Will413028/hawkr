@@ -15,9 +15,7 @@ import type {
 } from "./types";
 
 export type DemoMissingField =
-	| "demoFieldItem"
-	| "demoFieldQuantity"
-	| "demoFieldUnit";
+	"demoFieldItem" | "demoFieldQuantity" | "demoFieldUnit";
 
 export class DemoRequirementIncompleteError extends Error {
 	readonly missing: DemoMissingField[];

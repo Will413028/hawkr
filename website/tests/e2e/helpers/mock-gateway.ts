@@ -473,18 +473,10 @@ export function measureJson(measure: MockMeasure) {
 }
 
 export type MockKycStatus =
-	| "NOT_STARTED"
-	| "DRAFT"
-	| "SUBMITTED"
-	| "REJECTED"
-	| "APPROVED";
+	"NOT_STARTED" | "DRAFT" | "SUBMITTED" | "REJECTED" | "APPROVED";
 
 export type MockOnboardingState =
-	| "COMPLETED"
-	| "ACTION_REQUIRED"
-	| "IN_PROGRESS"
-	| "LOCKED"
-	| "UNKNOWN";
+	"COMPLETED" | "ACTION_REQUIRED" | "IN_PROGRESS" | "LOCKED" | "UNKNOWN";
 
 export type MockOnboardingAction =
 	| "NONE"
@@ -503,11 +495,7 @@ export interface MockOnboardingTask {
 }
 
 export type MockPaymentAccountStatus =
-	| "NOT_CREATED"
-	| "UNDER_REVIEW"
-	| "ACTION_REQUIRED"
-	| "ENABLED"
-	| "DISABLED";
+	"NOT_CREATED" | "UNDER_REVIEW" | "ACTION_REQUIRED" | "ENABLED" | "DISABLED";
 
 const ONBOARDING_TITLE = {
 	PROFILE: "商店資料",
@@ -872,10 +860,7 @@ export async function mockMyMeasures(
 }
 
 export type MockStoreOpeningReason =
-	| "TERMINATED"
-	| "SUSPENDED"
-	| "ACCOUNT_DELETING"
-	| "STORE_EXISTS";
+	"TERMINATED" | "SUSPENDED" | "ACCOUNT_DELETING" | "STORE_EXISTS";
 
 export async function mockStoreOpening(
 	page: Page,

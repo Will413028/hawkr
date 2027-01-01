@@ -62,7 +62,7 @@ jobs:
     name: Playwright e2e (${{ matrix.shard }}/8)
     if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-24.04
-    container: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -74,7 +74,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
       - name: 確認 Playwright 版本與映像一致
-        run: test "$(pnpm exec playwright --version)" = "Version 1.66.0"
+        run: test "$(pnpm exec playwright --version)" = "Version 1.66.1"
       - run: pnpm run build
       - name: e2e
         env:
@@ -95,7 +95,7 @@ jobs:
     name: 元件 browser 測試
     if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-24.04
-    container: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,5 +103,5 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm-install
       - name: 確認 Playwright 版本與映像一致
-        run: test "$(pnpm exec playwright --version)" = "Version 1.66.0"
+        run: test "$(pnpm exec playwright --version)" = "Version 1.66.1"
       - run: pnpm run test:browser

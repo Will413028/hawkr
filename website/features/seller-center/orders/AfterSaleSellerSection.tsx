@@ -92,12 +92,7 @@ export default function AfterSaleSellerSection({
 }
 
 type OpenDialog =
-	| "approve"
-	| "reject"
-	| "refund"
-	| "approveReport"
-	| "receipt"
-	| null;
+	"approve" | "reject" | "refund" | "approveReport" | "receipt" | null;
 
 function AfterSaleCard({
 	order,

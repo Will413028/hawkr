@@ -47,9 +47,7 @@ const RENDERED_FIELDS = new Set([
 ]);
 
 type Outcome =
-	| { kind: "idle" }
-	| { kind: "error"; message: string }
-	| { kind: "done" };
+	{ kind: "idle" } | { kind: "error"; message: string } | { kind: "done" };
 
 export default function SupplementDialog({
 	open,

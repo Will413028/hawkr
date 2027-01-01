@@ -23,11 +23,7 @@ interface Props {
 }
 
 export type CartRowPendingAction =
-	| "commit-quantity"
-	| "decrement"
-	| "increment"
-	| "save-for-later"
-	| "remove";
+	"commit-quantity" | "decrement" | "increment" | "save-for-later" | "remove";
 
 export interface CartRowOperationCoordinator {
 	pendingBySku: Readonly<Record<string, CartRowPendingAction | undefined>>;

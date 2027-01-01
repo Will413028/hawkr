@@ -5,8 +5,7 @@ export const POLL_INTERVAL_MS = 2000;
 export const POLL_MAX_ATTEMPTS = 15;
 
 export type PollResult =
-	| { kind: "settled"; view: SettledView }
-	| { kind: "timeout" };
+	{ kind: "settled"; view: SettledView } | { kind: "timeout" };
 
 export interface PollOptions {
 	read: () => Promise<Payment | undefined>;

@@ -2,12 +2,7 @@ import type * as React from "react";
 import SellerSidebarIcon from "@/components/shared/SellerSidebarIcon";
 
 export type NavBadgeKey =
-	| "orders"
-	| "inventory"
-	| "messages"
-	| "notifications"
-	| "posts"
-	| "inquiries";
+	"orders" | "inventory" | "messages" | "notifications" | "posts" | "inquiries";
 
 export type NavBadgeMap = Partial<Record<NavBadgeKey, number>>;
 

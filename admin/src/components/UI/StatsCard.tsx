@@ -5,11 +5,7 @@ import {
 import type React from "react";
 
 export type StatCardVariant =
-	| "store"
-	| "warning"
-	| "danger"
-	| "success"
-	| "trending";
+	"store" | "warning" | "danger" | "success" | "trending";
 
 export interface StatsCardProps {
 	label: string;

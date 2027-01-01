@@ -12,12 +12,7 @@ import { ErrorReason } from "../gen/hawkr/common/v1alpha1/error_reason_pb";
 export const ERROR_DOMAIN = "hawkr";
 
 export type ErrorAction =
-	| "ignore"
-	| "retry"
-	| "reauthenticate"
-	| "reason"
-	| "fields"
-	| "message";
+	"ignore" | "retry" | "reauthenticate" | "reason" | "fields" | "message";
 
 export interface FieldError {
 	field: string;

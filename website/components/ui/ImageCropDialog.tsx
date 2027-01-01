@@ -165,12 +165,7 @@ export interface CropConfig {
 }
 
 export type CropPreset =
-	| "product"
-	| "post"
-	| "avatar"
-	| "sellerCover"
-	| "review"
-	| "photo";
+	"product" | "post" | "avatar" | "sellerCover" | "review" | "photo";
 
 export const CROP_PRESETS: Record<CropPreset, CropConfig> = {
 	product: {

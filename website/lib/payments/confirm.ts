@@ -13,8 +13,7 @@ export function paymentReturnUrl(
 }
 
 export type ConfirmOutcome =
-	| { kind: "declined"; message: string | undefined }
-	| PollResult;
+	{ kind: "declined"; message: string | undefined } | PollResult;
 
 export async function confirmAndSettle(options: {
 	stripe: Pick<Stripe, "confirmPayment">;

@@ -49,7 +49,4 @@ export interface Conversation {
 }
 
 export type ConnectionState =
-	| "disconnected"
-	| "connecting"
-	| "connected"
-	| "reconnecting";
+	"disconnected" | "connecting" | "connected" | "reconnecting";

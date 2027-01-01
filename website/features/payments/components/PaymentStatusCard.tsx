@@ -5,11 +5,7 @@ import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
 
 export type PaymentStatusKind =
-	| "waiting"
-	| "succeeded"
-	| "anomaly"
-	| "timeout"
-	| "error";
+	"waiting" | "succeeded" | "anomaly" | "timeout" | "error";
 
 interface PaymentStatusCardProps {
 	kind: PaymentStatusKind;
