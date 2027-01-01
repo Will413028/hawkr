@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "confirm-claims-without-locking-the-upload",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/store/uploads.sql.go",
+      "old": "FOR SHARE OF u\n",
+      "new": "",
+      "test": "internal/modules/media ^TestConfirmWaitsForReclaimAndSeesItsResult$",
+      "why": "確認不鎖暫存列，清理完成後用舊快照再認領一次"
+    },
+    {
+      "id": "confirm-skips-a-locked-upload",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/store/uploads.sql.go",
+      "old": "FOR SHARE OF u\n",
+      "new": "FOR SHARE OF u SKIP LOCKED\n",
+      "test": "internal/modules/media ^TestConfirmWaitsForReclaimAndSeesItsResult$",
+      "why": "確認不等清理提交就回覆"
+    }
+  ]
+}

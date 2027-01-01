@@ -839,6 +839,30 @@ func TestConfirmAndGC_ConcurrentOnlyOneSucceeds(t *testing.T) {
 	assertNoDanglingAssets(t, f)
 }
 
+func TestConfirmWaitsForReclaimAndSeesItsResult(t *testing.T) {
+	f := setup(t)
+	res := ready(t, f, owner)
+	var confirmErr error
+	waited := testdb.WaitsBehind(t, f.d, func(ctx context.Context) error {
+		_, err := f.d.Conn(ctx).Exec(ctx, `UPDATE media.staged_uploads SET state = 'DELETED' WHERE id = $1`, res.ID)
+		return err
+	}, func(context.Context) error {
+		_, confirmErr = confirmInTx(f, owner, res.Token)
+		return nil
+	})
+	if !waited {
+		t.Fatal("Confirm must wait for the transaction that is reclaiming the upload")
+	}
+	wantKind(t, confirmErr, apperr.KindFailedPrecondition)
+	var claims int
+	if err := f.d.Pool().QueryRow(t.Context(), `SELECT count(*) FROM media.upload_claims WHERE upload_id = $1`, res.ID).Scan(&claims); err != nil {
+		t.Fatal(err)
+	}
+	if claims != 0 {
+		t.Fatalf("a reclaimed upload was claimed again: %d claims", claims)
+	}
+}
+
 func TestConfirmAndGC_DeterministicInterleavings(t *testing.T) {
 	f := setup(t)
 	before := newClock()

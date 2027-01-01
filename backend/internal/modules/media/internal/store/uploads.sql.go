@@ -43,6 +43,7 @@ INSERT INTO media.upload_claims (upload_id, kind, asset_id, created_at)
 SELECT u.id, 'CONFIRMED', u.asset_id, $1
 FROM media.staged_uploads AS u
 WHERE u.id = $2 AND u.state = 'READY' AND u.expires_at > $1
+FOR SHARE OF u
 ON CONFLICT DO NOTHING
 RETURNING asset_id
 `
@@ -782,6 +783,7 @@ FROM media.staged_uploads AS u
 WHERE u.id = $2
   AND ((u.state IN ('PENDING', 'UPLOADING', 'READY', 'REJECTED') AND u.expires_at <= $1)
     OR (u.state = 'UPLOADED' AND u.expires_at <= $3))
+FOR NO KEY UPDATE OF u SKIP LOCKED
 ON CONFLICT DO NOTHING
 RETURNING upload_id
 `
