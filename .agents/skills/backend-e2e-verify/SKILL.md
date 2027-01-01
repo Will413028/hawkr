@@ -16,7 +16,8 @@ description: Proves a backend change end-to-end on the local stack (monolith, lo
 
 ```bash
 cd backend
-make infra-up            # Postgres、Garage、OTel collector
+make infra-up            # Garage、OTel collector
+make db-create           # 在本機 PostgreSQL 建立 hawkr
 make migrate             # 單體的 schema
 make serve               # 入口 :8080；Connect 在根路徑（/hawkr.<package>.<Service>/…）
 make worker              # River job；驗非同步結果時必須起，只起 serve 驗不到
@@ -47,7 +48,7 @@ curl -sS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
 Connect 的路徑與欄位以根目錄 `api/` 的 proto 為準。
 
 - **寫入回 200 不證明寫對了身分**：讀回來（GET 一次，或直接查 DB 的業務鍵欄位）才算。寫在錯的身分底下，從呼叫端看與成功一模一樣。
-- 查 DB：`docker exec -i hawkr-postgres psql -U dbadmin -d hawkr -c '<SQL>'`。表寫完整名稱（`identity.accounts`、`buyer.buyers`）。
+- 查 DB：`psql -h localhost hawkr -c '<SQL>'`。表寫完整名稱（`identity.accounts`、`buyer.buyers`）。
 - 業務表用業務鍵（`buyer_id`、`store_id`），`account_id` 只是登入 principal。斷言讀回的值落在哪個 ID 空間。
 
 ## 4. 情境矩陣

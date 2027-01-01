@@ -8,18 +8,31 @@
 在 `backend/` 目錄下：
 
 ```bash
-make infra-up            # 啟動 Postgres 等基礎設施
+make infra-up            # 啟動物件儲存與 OTel collector
+make db-create           # 建立資料庫 hawkr（已存在就略過）
 make migrate             # 套用單體的 migration
 make dev-seed            # 重置測試資料
 ```
 
 ## 前置需求
 
-### 1. Docker（OrbStack）
+### 1. PostgreSQL 19
 
-本地容器只跑在 OrbStack，由 `make infra-up` 以 `docker-compose-infra.yml` 啟動。資料庫 `hawkr` 在資料目錄第一次建立時由 compose 的 `POSTGRES_DB` 建立。
+本機資料庫用直接裝在機器上的 PostgreSQL，各專案共用同一個 server、各用自己的 database：
 
-### 2. Atlas CLI
+```bash
+brew install postgresql@19
+brew services start postgresql@19
+export PATH="$(brew --prefix postgresql@19)/bin:$PATH"
+```
+
+連線用作業系統的使用者，不設密碼。`make db-create` 以 `C.UTF-8` 建立 `hawkr`，排序依碼位，與 CI 的 Alpine 映像相同。進資料庫：`psql -h localhost hawkr`。
+
+### 2. Docker（OrbStack）
+
+物件儲存與 OTel collector 由 `make infra-up` 以 `docker-compose-infra.yml` 啟動；程式碼生成與整合測試用一次性的容器。
+
+### 3. Atlas CLI
 
 產生 migration（`scripts/rebaseline.sh`、`make atlas-diff`）需要 [Atlas](https://atlasgo.io/)：
 
@@ -29,14 +42,6 @@ brew install ariga/tap/atlas
 
 # Linux
 curl -sSf https://atlasgo.sh | sh
-```
-
-### 3. PostgreSQL Client（選用）
-
-要進本機資料庫，用容器內的 psql 就不必裝：
-
-```bash
-docker exec -it hawkr-postgres psql -U dbadmin -d hawkr
 ```
 
 ## 腳本說明
@@ -57,9 +62,8 @@ docker exec -it hawkr-postgres psql -U dbadmin -d hawkr
 
 ### Local 環境
 
-- **資料庫位置:** localhost:5432（`docker-compose-infra.yml` 的 `hawkr-postgres` 容器）
-- **啟動方式:** `make infra-up`
-- **帳號密碼:** 見 `docker-compose-infra.yml`
+- **資料庫位置:** localhost:5432 的 `hawkr`（本機的 PostgreSQL 19）
+- **啟動方式:** `brew services start postgresql@19`
 
 ### Dev / Prod
 
@@ -69,13 +73,13 @@ docker exec -it hawkr-postgres psql -U dbadmin -d hawkr
 
 ### Q: 服務起不來，說 database does not exist？
 
-**A:** 這台機器的 postgres volume 建立得比 `POSTGRES_DB` 的設定早。照下面「本地資料整組清掉」重建。
+**A:** 跑 `make db-create`，再跑 `make migrate`。
 
 ### Q: `make migrate` 或 `make dev-seed` 失敗？
 
 **A:** 依序檢查：
 
-1. **postgres 容器是否在跑？** `docker ps | grep hawkr-postgres`
+1. **PostgreSQL 是否在跑？** `pg_isready -h localhost`
 2. **migration 目錄是否完整？** 在 `backend/` 跑 `make atlas-validate-all`
 
 ## Migration
@@ -85,8 +89,10 @@ docker exec -it hawkr-postgres psql -U dbadmin -d hawkr
 ## 本地資料整組清掉
 
 ```bash
-docker compose -f docker-compose-infra.yml down -v
+dropdb -h localhost --if-exists hawkr
+docker compose -f docker-compose-infra.yml down -v --remove-orphans
 make infra-up
+make db-create
 make migrate
 make dev-seed
 ```

@@ -29,7 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 )
 
-const Image = "postgres:18-alpine"
+const Image = "postgres:19-alpine"
 
 const ExternalURLEnv = "HAWKR_TESTDB_URL"
 

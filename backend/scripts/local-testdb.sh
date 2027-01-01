@@ -28,7 +28,7 @@ initdb_path="$(pg_tool initdb)"
 pg_isready_path="$(pg_tool pg_isready)"
 version="$($pg_ctl_path --version)"
 [[ "$version" =~ \(PostgreSQL\)[[:space:]]+([0-9]+)\.([0-9]+) ]] || fail "無法辨識 PostgreSQL 版本：$version"
-[[ "${BASH_REMATCH[1]}" == 18 ]] || fail "PostgreSQL 主版本需為 18；目前是 ${BASH_REMATCH[1]}。"
+[[ "${BASH_REMATCH[1]}" == 19 ]] || fail "PostgreSQL 主版本需為 19；目前是 ${BASH_REMATCH[1]}。"
 
 case "${1:-}" in
   url)

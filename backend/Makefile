@@ -1,5 +1,5 @@
 .PHONY: lint-monolith atlas-validate-all \
-	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext money new-module new-characterization
+	infra-up infra-down db-create migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext money new-module new-characterization
 
 GOLANGCI_LINT_VERSION := $(shell cat .golangci-version)
 GOLANGCI_LINT_MONOLITH := GOTOOLCHAIN=go$(shell cat .go-version) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
@@ -17,7 +17,7 @@ atlas-validate-all:
 	@echo "=== All Atlas migration directories valid ==="
 
 INFRA_COMPOSE := docker compose -f docker-compose-infra.yml
-DATABASE_URL = postgres://dbadmin:Hawkr2024Admin@localhost:5432/hawkr?sslmode=disable
+DATABASE_URL = postgres://localhost:5432/hawkr?sslmode=disable
 MEDIA_STORAGE ?= s3compat
 MEDIA_S3_ENDPOINT ?= http://localhost:3900
 MEDIA_S3_REGION ?= garage
@@ -45,11 +45,15 @@ MONOLITH_ENV = HAWKR_DEV=$(HAWKR_DEV) DATABASE_URL='$(DATABASE_URL)' MEDIA_STORA
 	OTEL_EXPORTER_OTLP_ENDPOINT='$(OTEL_EXPORTER_OTLP_ENDPOINT)'
 
 infra-up:
-	$(INFRA_COMPOSE) up -d --wait
+	$(INFRA_COMPOSE) up -d --wait --remove-orphans
 	MEDIA_S3_BUCKET='$(MEDIA_S3_BUCKET)' MEDIA_GARAGE_ENV_FILE='$(MEDIA_GARAGE_ENV_FILE)' MEDIA_KEKS_FILE='$(MEDIA_KEKS_FILE)' bash scripts/garage-init.sh
 
 infra-down:
-	$(INFRA_COMPOSE) down
+	$(INFRA_COMPOSE) down --remove-orphans
+
+db-create:
+	@psql -X -h localhost -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hawkr'" | grep -qx 1 || \
+		createdb -h localhost -T template0 -E UTF8 --locale=C --locale-provider=builtin --builtin-locale=C.UTF-8 hawkr
 
 migrate:
 	$(MONOLITH_ENV) go run ./cmd/hawkr migrate

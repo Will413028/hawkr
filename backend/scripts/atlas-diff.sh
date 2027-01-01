@@ -11,7 +11,7 @@ container="atlasdev-$module-$$"
 cleanup() { docker rm -f "$container" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-docker run -d --rm --name "$container" -e POSTGRES_PASSWORD=atlas -p 127.0.0.1::5432 postgres:18-alpine >/dev/null
+docker run -d --rm --name "$container" -e POSTGRES_PASSWORD=atlas -p 127.0.0.1::5432 postgres:19-alpine >/dev/null
 for _ in $(seq 60); do
 	docker exec "$container" psql -U postgres -tAc 'SELECT 1' >/dev/null 2>&1 && break
 	sleep 1

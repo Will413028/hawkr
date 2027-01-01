@@ -20,13 +20,15 @@ Storage and runtime: PostgreSQL, River for background jobs, S3-compatible object
 ## Prerequisites
 
 - Go (version in [`.go-version`](.go-version))
-- Docker, for local infrastructure, code generators, and integration tests
+- PostgreSQL 19 running on `localhost:5432` (`brew install postgresql@19`)
+- Docker, for object storage, telemetry, code generators, and integration tests
 - libvips (`brew install vips` or `apt-get install libvips-dev`); on macOS also `export PKG_CONFIG_PATH="$(brew --prefix libarchive)/lib/pkgconfig"`
 
 ## Run locally
 
 ```bash
-make infra-up              # PostgreSQL and supporting services
+make infra-up              # object storage and the OpenTelemetry collector
+make db-create
 make migrate
 make serve                 # HTTP on :8080, /healthz and /readyz
 make worker                # background jobs

@@ -15,30 +15,28 @@ echo -e "${BLUE}Hawkr 測試資料初始化${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
-if ! docker inspect hawkr-postgres &>/dev/null; then
-  echo -e "${RED}錯誤: 找不到 hawkr-postgres 容器${NC}"
-  echo "請先啟動 infra: cd infra && docker compose up -d"
+DATABASE_URL="${MONOLITH_DATABASE_URL:-postgres://localhost:5432/hawkr?sslmode=disable}"
+
+if ! psql -X "$DATABASE_URL" -tAc 'SELECT 1' >/dev/null; then
+  echo -e "${RED}錯誤: 連不上資料庫${NC}"
+  echo "請確認本機 PostgreSQL 在跑，並在 backend 跑過 make db-create"
   exit 1
 fi
 
-if [ "$(docker exec hawkr-postgres psql -U dbadmin -d hawkr -tAc "SELECT to_regclass('identity.accounts') IS NOT NULL AND to_regclass('buyer.buyers') IS NOT NULL AND to_regclass('seller.stores') IS NOT NULL" 2>/dev/null)" != "t" ]; then
+if [ "$(psql -X "$DATABASE_URL" -tAc "SELECT to_regclass('identity.accounts') IS NOT NULL AND to_regclass('buyer.buyers') IS NOT NULL AND to_regclass('seller.stores') IS NOT NULL")" != "t" ]; then
   echo -e "${RED}錯誤: 單體的 identity、buyer 或 seller schema 不存在${NC}"
   echo "請先在 backend 跑 make migrate"
   exit 1
 fi
 
 declare -a SEEDS=(
-  "01-account.sql:hawkr:帳號與買家"
-  "@dev-seed-stores:hawkr:賣家（seller 模組）"
+  "01-account.sql:帳號與買家"
+  "@dev-seed-stores:賣家（seller 模組）"
 )
 
-declare -a MAKE_ARGS=()
-if [ -n "${MONOLITH_DATABASE_URL:-}" ]; then
-  MAKE_ARGS+=("DATABASE_URL=${MONOLITH_DATABASE_URL}")
-fi
 
 echo -n -e "${BLUE}[前提檢查]${NC} make dev-seed-check..."
-if output=$(make -C "$BACKEND_DIR" dev-seed-check ${MAKE_ARGS[@]+"${MAKE_ARGS[@]}"} 2>&1); then
+if output=$(make -C "$BACKEND_DIR" dev-seed-check "DATABASE_URL=$DATABASE_URL" 2>&1); then
   echo -e " ${GREEN}成功${NC}"
 else
   echo -e " ${RED}失敗，未寫入任何資料${NC}"
@@ -50,13 +48,13 @@ SUCCESS=0
 FAILED=0
 
 for entry in "${SEEDS[@]}"; do
-  IFS=':' read -r file db label <<< "$entry"
+  IFS=':' read -r file label <<< "$entry"
   filepath="${SEED_DIR}/${file}"
 
   if [[ "$file" == @* ]]; then
     target="${file#@}"
     echo -n -e "${BLUE}[${label}]${NC} make ${target}..."
-    if output=$(make -C "$BACKEND_DIR" "$target" ${MAKE_ARGS[@]+"${MAKE_ARGS[@]}"} 2>&1); then
+    if output=$(make -C "$BACKEND_DIR" "$target" "DATABASE_URL=$DATABASE_URL" 2>&1); then
       echo -e " ${GREEN}成功${NC}"
       ((SUCCESS+=1))
     else
@@ -74,15 +72,15 @@ for entry in "${SEEDS[@]}"; do
     continue
   fi
 
-  echo -n -e "${BLUE}[${label}]${NC} 匯入 ${db}..."
+  echo -n -e "${BLUE}[${label}]${NC} 匯入..."
 
-  if docker exec -i hawkr-postgres psql -v ON_ERROR_STOP=1 -U dbadmin -d "$db" < "$filepath" > /dev/null 2>&1; then
+  if output=$(psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$filepath" 2>&1); then
     echo -e " ${GREEN}成功${NC}"
     ((SUCCESS+=1))
   else
     echo -e " ${RED}失敗${NC}"
     echo -e "${RED}  錯誤詳情:${NC}"
-    docker exec -i hawkr-postgres psql -v ON_ERROR_STOP=1 -U dbadmin -d "$db" < "$filepath" 2>&1 | tail -20
+    echo "$output" | tail -20
     ((FAILED+=1))
   fi
 done

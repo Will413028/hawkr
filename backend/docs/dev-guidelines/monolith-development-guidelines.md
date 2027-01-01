@@ -24,7 +24,7 @@ Go modular monolith（`go.mod`、`cmd/`、`internal/`）的結構與規則全文
 
 ## 3. 本機環境與測試
 
-單體的本機設定值集中在 `Makefile`，指向 `docker-compose-infra.yml`；連別的 database 用 `make migrate DATABASE_URL=…`。`make serve`／`make worker` 帶上 `HAWKR_DEV=1` 與 `DEV_AUTH_KEY_FILE`（`make dev-key` 產生的本機 dev 金鑰）。dev 環境只由 `HAWKR_DEV=1` 決定：它與 `CF_ACCESS_*` 啟動時互斥；沒開時不接受 dev key，`serve` 必填 `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_ADMIN_AUD`、`ORIGIN_AUTH_SECRET`。顧客登入用的 Google、LINE 設定是 shell 環境變數（見 `backend/docs/modules/identity.md` §7），Makefile 不讀檔。
+單體的本機設定值集中在 `Makefile`：資料庫是本機的 PostgreSQL 19，其餘服務由 `docker-compose-infra.yml` 起；連別的 database 用 `make migrate DATABASE_URL=…`。`make serve`／`make worker` 帶上 `HAWKR_DEV=1` 與 `DEV_AUTH_KEY_FILE`（`make dev-key` 產生的本機 dev 金鑰）。dev 環境只由 `HAWKR_DEV=1` 決定：它與 `CF_ACCESS_*` 啟動時互斥；沒開時不接受 dev key，`serve` 必填 `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_ADMIN_AUD`、`ORIGIN_AUTH_SECRET`。顧客登入用的 Google、LINE 設定是 shell 環境變數（見 `backend/docs/modules/identity.md` §7），Makefile 不讀檔。
 
 integration 測試的 schema 由 `pg.NewDB(t, testdb.Jobs(), testdb.Migrations(…))` 給，不在測試裡套 migration（測 migration 本身的除外），獨立的測試加 `t.Parallel()`（`internal/platform/testdb`）。
 
@@ -58,7 +58,7 @@ integration 測試的 schema 由 `pg.NewDB(t, testdb.Jobs(), testdb.Migrations(�
 ### 排序、分頁與鎖
 
 - ID 不當時間用：`ORDER BY <時間欄>, <id>`，索引與游標帶同樣兩欄。不以 `id + 1` 接續批次，改用 `(時間欄, id) > (…)`。
-- PostgreSQL 18 沒有 uuid 的 `min`、`max`（[Aggregate Functions](https://www.postgresql.org/docs/18/functions-aggregate.html) 的適用型別清單沒有 uuid）：「最新的一筆」依時間欄取，群組內唯一值用 `(array_agg(x))[1]`。
+- PostgreSQL 19 沒有 uuid 的 `min`、`max`（[Aggregate Functions](https://www.postgresql.org/docs/19/functions-aggregate.html) 的適用型別清單沒有 uuid）：「最新的一筆」依時間欄取，群組內唯一值用 `(array_agg(x))[1]`。
 - 依 ID 鎖多列或成對時，SQL 的 `ORDER BY`、`LEAST`、`GREATEST` 與 Go 的 `slices.SortFunc(ids, uuid.UUID.Compare)` 都是位元組序。
 
 ### 換型別時一起查
