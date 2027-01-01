@@ -120,7 +120,7 @@ func TestGetKYCApplicationReturnsDocumentViewURIsAndAssetIDs(t *testing.T) {
 	docs := a.GetDocuments()
 	if len(docs) != 2 || docs[0].GetViewUri() != wantFirst || docs[1].GetViewUri() != wantSecond || docs[0].GetAssetId() != companyAssetID ||
 		docs[0].GetField() != pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS || docs[1].GetPosition() != 1 ||
-		a.GetEtag() != "3.0" || a.GetStoreId() != "11" || a.GetAccountId() != "7" {
+		a.GetEtag() != "3.0" || a.GetStoreId() != "11" || a.GetAccountId() != idfixture.Account(7).String() {
 		t.Fatalf("application=%+v", a)
 	}
 	if len(a.GetReviews()) != 2 || a.GetReviews()[0].GetReviewerAdminId() != idfixture.Admin(9).String() || a.GetReviews()[0].GetAction() != adminpb.KYCReviewAction_KYC_REVIEW_ACTION_APPROVE || a.GetReviews()[1].GetReviewerAdminId() != "" {
@@ -172,7 +172,7 @@ func TestApproveKYCUsesTheCallingAdminTheETagAndTheComment(t *testing.T) {
 	if _, err := h.ApproveKYC(context.Background(), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0"})); !errors.Is(err, rpc.ErrNoPrincipal) {
 		t.Fatalf("no principal: %v", err)
 	}
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	if _, err := h.ApproveKYC(customer, connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0"})); err == nil || !strings.Contains(err.Error(), "an administrator is required") {
 		t.Fatalf("customer: %v", err)
 	}
@@ -373,7 +373,7 @@ func serveDocument(t *testing.T, m *docModule, ctx context.Context, path string)
 func TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking(t *testing.T) {
 	app := uuid.NewV7().String()
 	path := "/api/files/admin/seller/kyc_applications/" + app + "/documents/0"
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	for name, c := range map[string]struct {
 		ctx  context.Context
 		want int

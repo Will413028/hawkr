@@ -443,7 +443,7 @@ func (s *Service) ReadDocument(ctx context.Context, in model.ReadKYCDocumentInpu
 }
 
 func (s *Service) ReadOwnDocument(ctx context.Context, in model.ReadOwnKYCDocumentInput) (model.FileContent, error) {
-	if err := model.Positive(in.AccountID); err != nil {
+	if err := model.NonNil(in.AccountID); err != nil {
 		return model.FileContent{}, err
 	}
 	if in.Position < 0 || in.Position >= model.MaxCompanyDocuments {

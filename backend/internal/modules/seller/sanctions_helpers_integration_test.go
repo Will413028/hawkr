@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -49,7 +50,7 @@ func (f *fixture) enterClosing(t *testing.T, s sanction) {
 	must(t, sellerfixture.EnterTermination(context.Background(), f.db, f.module, s, f.now))
 }
 
-func (f *fixture) terminated(t *testing.T, ground TerminationGround) (int64, Store, sanction) {
+func (f *fixture) terminated(t *testing.T, ground TerminationGround) (uuid.UUID, Store, sanction) {
 	t.Helper()
 	accountID, s := f.open(t)
 	m := f.terminate(t, s.StoreID, ground)
@@ -90,7 +91,7 @@ func (f *fixture) storeRow(t *testing.T, storeID int64) Store {
 	return s
 }
 
-func (f *fixture) closedStore(t *testing.T) (int64, Store) {
+func (f *fixture) closedStore(t *testing.T) (uuid.UUID, Store) {
 	t.Helper()
 	accountID, s := f.open(t)
 	_, err := sellerfixture.Close(context.Background(), f.db, f.module, accountID)
@@ -131,7 +132,7 @@ func (r *recorded[E]) all() []E {
 	return append([]E(nil), r.got...)
 }
 
-func (f *fixture) effectiveAt(t *testing.T, accountID int64, at time.Time) bool {
+func (f *fixture) effectiveAt(t *testing.T, accountID uuid.UUID, at time.Time) bool {
 	t.Helper()
 	return sellerfixture.EffectiveAt(t, f.db, accountID, at)
 }
@@ -146,7 +147,7 @@ func (f *fixture) openSuspensions(t *testing.T) int64 {
 	return f.count(t, "SELECT count(*) FROM seller.stores WHERE suspension_id IS NOT NULL")
 }
 
-func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
+func (f *fixture) beginDeletion(t *testing.T, accountID uuid.UUID, storeID int64) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -157,15 +158,15 @@ func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
 	}))
 }
 
-func (f *fixture) linkedAccountIDs(t *testing.T, s sanction) []int64 {
+func (f *fixture) linkedAccountIDs(t *testing.T, s sanction) []uuid.UUID {
 	t.Helper()
 	hits, err := f.module.LinkedAccountHits(context.Background(), f.now, s.ID, s.AccountID, nil)
 	must(t, err)
-	var out []int64
+	var out []uuid.UUID
 	for _, h := range hits {
 		out = append(out, h.AccountID)
 	}
-	slices.Sort(out)
+	slices.SortFunc(out, uuid.UUID.Compare)
 	return slices.Compact(out)
 }
 

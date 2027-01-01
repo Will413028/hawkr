@@ -12,13 +12,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestProfileVersionCAS(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 	first := "第一版"
 	updated, err := f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{BuyerID: p.BuyerID, ExpectedVersion: p.Version, DisplayName: &first})
 	must(t, err)
@@ -41,7 +42,7 @@ func TestAddressVersionCASAndDefaultBumps(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 	input := buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", Postal: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"忠孝東路一號"}}}
 	first, err := f.module.AddAddress(ctx, input)
 	must(t, err)
@@ -82,7 +83,7 @@ func TestAddressKeysetPaging(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 	input := buyer.AddressInput{BuyerID: p.BuyerID, ReceiverName: "王小明", ReceiverPhone: "0912345678", Postal: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"忠孝東路一號"}}}
 	for range buyer.MaxAddresses {
 		_, err := f.module.AddAddress(ctx, input)
@@ -116,7 +117,7 @@ func TestAvatarVersionCAS(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 	token, _ := stageAvatar(t, f, p.AccountID)
 	updated, err := f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{
 		BuyerID:           p.BuyerID,
@@ -145,7 +146,7 @@ func TestNoOpUpdateDoesNotBumpVersion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 
 	sameProfile, err := f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{
 		BuyerID:         p.BuyerID,
@@ -183,7 +184,7 @@ func TestAvatarAndTextInOneUpdate(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 	newName := "新暱稱"
 	token, _ := stageAvatar(t, f, p.AccountID)
 	updated, err := f.module.UpdateProfile(ctx, buyer.UpdateProfileInput{
@@ -214,7 +215,7 @@ func TestDeletionParticipantIdempotency(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 	must(t, f.module.BeginDeletion(ctx, p.BuyerID))
 	pending, err := f.module.Profile(ctx, p.AccountID)
 	must(t, err)

@@ -4,6 +4,7 @@ package partyfixture
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -18,18 +19,19 @@ func DB(d *db.DB) retention.PartyAccounts {
 	}
 }
 
-func Each(buyer, store func(context.Context, int64) (int64, error)) retention.PartyAccounts {
+func Each(buyer, store func(context.Context, int64) (uuid.UUID, error)) retention.PartyAccounts {
 	return retention.PartyAccounts{Buyers: batched(buyer), Stores: batched(store)}
 }
 
-func lookup(d *db.DB, query string) func(context.Context, []int64) (map[int64]int64, error) {
-	return func(ctx context.Context, ids []int64) (map[int64]int64, error) {
+func lookup(d *db.DB, query string) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
+	return func(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
 		rows, err := d.Conn(ctx).Query(ctx, query, ids)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[int64]int64, len(ids))
-		var id, account int64
+		out := make(map[int64]uuid.UUID, len(ids))
+		var id int64
+		var account uuid.UUID
 		_, err = pgx.ForEachRow(rows, []any{&id, &account}, func() error {
 			out[id] = account
 			return nil
@@ -38,9 +40,9 @@ func lookup(d *db.DB, query string) func(context.Context, []int64) (map[int64]in
 	}
 }
 
-func batched(one func(context.Context, int64) (int64, error)) func(context.Context, []int64) (map[int64]int64, error) {
-	return func(ctx context.Context, ids []int64) (map[int64]int64, error) {
-		out := make(map[int64]int64, len(ids))
+func batched(one func(context.Context, int64) (uuid.UUID, error)) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
+	return func(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
+		out := make(map[int64]uuid.UUID, len(ids))
 		for _, id := range ids {
 			account, err := one(ctx, id)
 			if err != nil {

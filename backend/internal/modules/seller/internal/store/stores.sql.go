@@ -18,7 +18,7 @@ SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY ($1::bigint[
 
 type AccountIDsByStoreIDsRow struct {
 	StoreID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) AccountIDsByStoreIDs(ctx context.Context, storeIds []int64) ([]AccountIDsByStoreIDsRow, error) {
@@ -112,7 +112,7 @@ const adminStores = `-- name: AdminStores :many
 SELECT st.store_id, st.store_code, st.account_id, st.status, st.version, st.store_name, st.currency, st.description, st.logo_key, st.logo_asset_id, st.cover_key, st.cover_asset_id, st.contact_phone, st.contact_name, st.contact_mobile, st.support_email, st.region_code, st.postal_code, st.administrative_area, st.locality, st.address_line1, st.address_line2, st.prize, st.website_url, st.onboarding_completed, st.created_at, st.updated_at, st.public_updated_at, st.pii_purged_at, st.first_exposed_at, st.current_closed_at, st.retired_at, st.suspension_id
 FROM seller.stores st
 WHERE st.status = ANY($1::text[])
-  AND ($2::bigint IS NULL OR st.account_id = $2::bigint)
+  AND ($2::uuid IS NULL OR st.account_id = $2::uuid)
   AND (
     $3::text IS NULL OR
     st.store_name ILIKE $3::text ESCAPE '\' OR
@@ -131,7 +131,7 @@ WHERE st.status = ANY($1::text[])
   )
   AND (
     $8::bool IS NULL OR
-    (st.account_id = ANY($9::bigint[])) = $8::bool
+    (st.account_id = ANY($9::uuid[])) = $8::bool
   )
   AND (
     $10::timestamptz IS NULL OR
@@ -143,14 +143,14 @@ LIMIT $12
 
 type AdminStoresParams struct {
 	Statuses          []string
-	AccountID         *int64
+	AccountID         *uuid.UUID
 	QueryPattern      *string
 	StoreCode         *int64
 	KycStatus         *string
 	KycAwaitingReview bool
 	Now               time.Time
 	Suspended         *bool
-	SuspendedAccounts []int64
+	SuspendedAccounts []uuid.UUID
 	AfterCreatedAt    *time.Time
 	AfterID           *int64
 	PageSize          int32
@@ -330,7 +330,7 @@ RETURNING store_id, store_code, account_id, status, version, store_name, currenc
 
 type CreateStoreParams struct {
 	StoreCode          int64
-	AccountID          int64
+	AccountID          uuid.UUID
 	StoreName          string
 	Currency           string
 	Description        *string
@@ -407,7 +407,7 @@ FROM seller.stores
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
 
-func (q *Queries) CurrentStore(ctx context.Context, accountID int64) (SellerStore, error) {
+func (q *Queries) CurrentStore(ctx context.Context, accountID uuid.UUID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, currentStore, accountID)
 	var i SellerStore
 	err := row.Scan(
@@ -645,7 +645,7 @@ ORDER BY created_at DESC, store_id DESC
 LIMIT 1
 `
 
-func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID int64) (SellerStore, error) {
+func (q *Queries) LatestStoreOfAccount(ctx context.Context, accountID uuid.UUID) (SellerStore, error) {
 	row := q.db.QueryRow(ctx, latestStoreOfAccount, accountID)
 	var i SellerStore
 	err := row.Scan(
@@ -701,7 +701,7 @@ type ListClosingStoreAccountsParams struct {
 
 type ListClosingStoreAccountsRow struct {
 	StoreID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ListClosingStoreAccounts(ctx context.Context, arg ListClosingStoreAccountsParams) ([]ListClosingStoreAccountsRow, error) {
@@ -739,7 +739,7 @@ type ListLiveStoreAccountsParams struct {
 
 type ListLiveStoreAccountsRow struct {
 	StoreID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ListLiveStoreAccounts(ctx context.Context, arg ListLiveStoreAccountsParams) ([]ListLiveStoreAccountsRow, error) {
@@ -770,7 +770,7 @@ ORDER BY store_id
 FOR UPDATE
 `
 
-func (q *Queries) LockAccountStores(ctx context.Context, accountID int64) ([]SellerStore, error) {
+func (q *Queries) LockAccountStores(ctx context.Context, accountID uuid.UUID) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, lockAccountStores, accountID)
 	if err != nil {
 		return nil, err
@@ -1047,13 +1047,13 @@ const releaseClosureReasons = `-- name: ReleaseClosureReasons :exec
 UPDATE seller.store_closure_reasons r
 SET released_at = $1::timestamptz
 FROM seller.stores s
-WHERE s.store_id = r.store_id AND s.account_id = $2::bigint
+WHERE s.store_id = r.store_id AND s.account_id = $2::uuid
   AND r.kind = 'TERMINATION' AND r.source_id = $3::uuid AND r.released_at IS NULL
 `
 
 type ReleaseClosureReasonsParams struct {
 	Now       time.Time
-	AccountID int64
+	AccountID uuid.UUID
 	SourceID  uuid.UUID
 }
 
@@ -1306,7 +1306,7 @@ WHERE account_id = $1
 ORDER BY store_id
 `
 
-func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error) {
+func (q *Queries) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]int64, error) {
 	rows, err := q.db.Query(ctx, storeIDsByAccount, accountID)
 	if err != nil {
 		return nil, err
@@ -1407,7 +1407,7 @@ WHERE account_id = $1
 ORDER BY created_at DESC, store_id DESC
 `
 
-func (q *Queries) StoresOfAccount(ctx context.Context, accountID int64) ([]SellerStore, error) {
+func (q *Queries) StoresOfAccount(ctx context.Context, accountID uuid.UUID) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, storesOfAccount, accountID)
 	if err != nil {
 		return nil, err

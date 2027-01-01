@@ -313,14 +313,14 @@ func TestTheCaseSubjectAccountIsGivenOnlyWhileTheAccountLives(t *testing.T) {
 	got, err := f.module.LiveBuyerAccountID(ctx, buyerCase.SubjectBuyerID)
 	must(t, err)
 	if got != w.authorAccount {
-		t.Fatalf("帳號 = %d，期望 %d", got, w.authorAccount)
+		t.Fatalf("帳號 = %s，期望 %s", got, w.authorAccount)
 	}
 	f.deleteComment(t, w.author, w.comment.ID)
 	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, w.authorAccount, false))
 	got, err = f.module.LiveBuyerAccountID(ctx, buyerCase.SubjectBuyerID)
 	must(t, err)
-	if got != 0 {
-		t.Fatalf("已刪除的帳號 = %d", got)
+	if got != uuid.Nil() {
+		t.Fatalf("已刪除的帳號 = %s", got)
 	}
 }
 

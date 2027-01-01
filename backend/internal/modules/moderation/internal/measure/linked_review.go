@@ -18,7 +18,7 @@ func (s *Service) MarkLinkedAccountReviewed(ctx context.Context, in sanction.Mar
 	if err := sanction.NonNil(in.AdminID); err != nil {
 		return err
 	}
-	if err := sanction.Positive(in.AccountID); err != nil {
+	if err := sanction.NonNil(in.AccountID); err != nil {
 		return err
 	}
 	q := store.New(s.d.DB.Conn(ctx))

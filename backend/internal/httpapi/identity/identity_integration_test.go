@@ -8,11 +8,11 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -71,7 +71,7 @@ type fixture struct {
 	buyers *buyer.Module
 
 	mu       sync.Mutex
-	accounts map[string]int64
+	accounts map[string]uuid.UUID
 }
 
 type options struct {
@@ -130,7 +130,7 @@ func (f *fixture) customerToken(t *testing.T, user string) string {
 			t.Fatal(err)
 		}
 		if f.accounts == nil {
-			f.accounts = map[string]int64{}
+			f.accounts = map[string]uuid.UUID{}
 		}
 		f.accounts[user] = id
 	}
@@ -183,7 +183,7 @@ func TestGetSessionCreatesTheAccountAsABuyer(t *testing.T) {
 		if a.GetId() == "" || len(a.GetRoles()) != 0 {
 			t.Fatalf("%s：GetSession = %v", tc.user, s)
 		}
-		accountID, err := strconv.ParseInt(a.GetId(), 10, 64)
+		accountID, err := uuid.Parse(a.GetId())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -207,7 +207,7 @@ func TestGetSessionCreatesTheAccountAsABuyer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerID, _ := strconv.ParseInt(s.Msg.GetAccount().GetId(), 10, 64)
+	sellerID := uuid.MustParse(s.Msg.GetAccount().GetId())
 	if err := f.m.GrantRole(ctx, identity.GrantRoleInput{AccountID: sellerID, Role: identity.RoleSeller}); err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +367,7 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 		id, display_code, actor_admin_id, actor_display_name, target_store_id,
 		target_seller_account_id, target_store_name, reason_code, case_reference, capabilities,
 		issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
-	) VALUES (uuidv7(), 'OPS-0000000000001', $1, 'ops', 1, 2, 'store',
+	) VALUES (uuidv7(), 'OPS-0000000000001', $1, 'ops', 1, '00000000-0000-7000-800a-000000000002', 'store',
 		'SELLER_REQUEST', 'HK-2026-0001', ARRAY['PRODUCTS_READ'],
 		date_trunc('second', now()), date_trunc('second', now()) + interval '30 minutes',
 		date_trunc('second', now()), 'ACTIVE', 'signout-test', 'signout-test')`, adminID)
@@ -437,12 +437,9 @@ func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	if err != nil || got.Msg.GetAccount().GetId() != aID || got.Msg.GetAccount().GetEmail() != "d***@dev.localhost" {
 		t.Fatalf("存活的帳號 = %v, %v", got, err)
 	}
-	_, err = admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "999999999"}))
+	_, err = admin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: idfixture.Account(999999999).String()}))
 	wantCode(t, err, connect.CodeNotFound)
-	id, err := strconv.ParseInt(aID, 10, 64)
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := uuid.MustParse(aID)
 	if err := f.m.DeleteAccount(ctx, id); err != nil {
 		t.Fatal(err)
 	}

@@ -52,7 +52,7 @@ func TestPostImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	matcher := &socialContentMatcher{}
 	service := &Service{
 		db: database, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil }, newID: uuid.NewV7,
+		linkedIDs: func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }, newID: uuid.NewV7,
 	}
 	digest := sha256.Sum256(content)
 	in := contentaction.SampleRegistration{

@@ -51,8 +51,8 @@ func New(deps Deps) *Service {
 	return &Service{deps: deps}
 }
 
-func (service *Service) Create(ctx context.Context, accountID int64, suggested string) error {
-	if err := model.Positive(accountID); err != nil {
+func (service *Service) Create(ctx context.Context, accountID uuid.UUID, suggested string) error {
+	if err := model.NonNil(accountID); err != nil {
 		return err
 	}
 	name := strings.TrimSpace(suggested)
@@ -73,8 +73,8 @@ func (service *Service) Create(ctx context.Context, accountID int64, suggested s
 	return nil
 }
 
-func (service *Service) Profile(ctx context.Context, id int64) (model.Profile, error) {
-	if err := model.Positive(id); err != nil {
+func (service *Service) Profile(ctx context.Context, id uuid.UUID) (model.Profile, error) {
+	if err := model.NonNil(id); err != nil {
 		return model.Profile{}, err
 	}
 	buyerRow, err := store.New(service.deps.DB.Conn(ctx)).Current(ctx, id)
@@ -84,8 +84,8 @@ func (service *Service) Profile(ctx context.Context, id int64) (model.Profile, e
 	return stint.Profile(buyerRow), nil
 }
 
-func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (int64, error) {
-	if err := model.Positive(accountID); err != nil {
+func (service *Service) CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (int64, error) {
+	if err := model.NonNil(accountID); err != nil {
 		return 0, err
 	}
 	id, err := store.New(service.deps.DB.Conn(ctx)).CurrentBuyerID(ctx, accountID)
@@ -95,12 +95,12 @@ func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (in
 	return id, nil
 }
 
-func (service *Service) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []int64) (map[int64]int64, error) {
+func (service *Service) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
 	rows, err := store.New(service.deps.DB.Conn(ctx)).CurrentBuyerIDs(ctx, accountIDs)
 	if err != nil {
 		return nil, model.Error(ctx, err)
 	}
-	out := make(map[int64]int64, len(rows))
+	out := make(map[uuid.UUID]int64, len(rows))
 	for _, row := range rows {
 		out[row.AccountID] = row.BuyerID
 	}
@@ -153,8 +153,8 @@ func (service *Service) LockExisting(ctx context.Context, ids []int64) ([]int64,
 	return existing, nil
 }
 
-func (service *Service) ClosedByAccount(ctx context.Context, accountID int64) (closed bool, err error) {
-	if err := model.Positive(accountID); err != nil {
+func (service *Service) ClosedByAccount(ctx context.Context, accountID uuid.UUID) (closed bool, err error) {
+	if err := model.NonNil(accountID); err != nil {
 		return false, err
 	}
 	row, err := store.New(service.deps.DB.Conn(ctx)).BuyerStateByAccount(ctx, accountID)
@@ -164,13 +164,13 @@ func (service *Service) ClosedByAccount(ctx context.Context, accountID int64) (c
 	return stint.Closed(row.Status, row.PiiClearedAt), nil
 }
 
-func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (int64, error) {
+func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (uuid.UUID, error) {
 	if err := model.Positive(id); err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	row, err := store.New(service.deps.DB.Conn(ctx)).ByID(ctx, id)
 	if err != nil {
-		return 0, model.Error(ctx, err)
+		return uuid.Nil(), model.Error(ctx, err)
 	}
 	return row.AccountID, nil
 }
@@ -231,7 +231,7 @@ func (service *Service) BatchMeta(ctx context.Context, ids []int64) ([]model.Pro
 	return result, err
 }
 
-func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map[int64]int64, error) {
+func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
 	if err := model.BatchIDs(ids); err != nil {
 		return nil, err
 	}
@@ -239,15 +239,15 @@ func (service *Service) ResolvePrincipals(ctx context.Context, ids []int64) (map
 	if err != nil {
 		return nil, err
 	}
-	result := map[int64]int64{}
+	result := map[int64]uuid.UUID{}
 	for _, row := range rows {
 		result[row.BuyerID] = row.AccountID
 	}
 	return result, err
 }
 
-func (service *Service) BuyerIDsByAccount(ctx context.Context, id int64) ([]int64, error) {
-	if err := model.Positive(id); err != nil {
+func (service *Service) BuyerIDsByAccount(ctx context.Context, id uuid.UUID) ([]int64, error) {
+	if err := model.NonNil(id); err != nil {
 		return nil, err
 	}
 	result, err := store.New(service.deps.DB.Conn(ctx)).BuyerIDs(ctx, id)
@@ -478,13 +478,13 @@ func equalBirthDate(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
-	return func(ctx context.Context, buyerIDs []int64) (map[int64]int64, error) {
+func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
+	return func(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error) {
 		rows, err := store.New(database.Conn(ctx)).AccountIDsByBuyerIDs(ctx, buyerIDs)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[int64]int64, len(rows))
+		out := make(map[int64]uuid.UUID, len(rows))
 		for _, row := range rows {
 			out[row.BuyerID] = row.AccountID
 		}

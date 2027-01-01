@@ -23,7 +23,7 @@ type Owner interface {
 	MatchContent(context.Context, uuid.UUID, uuid.UUID, ...uuid.UUID) (contentmatch.ContentHit, error)
 	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
 	ReleaseHold(context.Context, uuid.UUID, string) error
-	ListScreenable(context.Context, []int64, uuid.UUID, int32) ([]uuid.UUID, error)
+	ListScreenable(context.Context, []uuid.UUID, uuid.UUID, int32) ([]uuid.UUID, error)
 }
 
 type Decisions interface {

@@ -20,7 +20,7 @@ type registry struct {
 	calls    *[]string
 	refuse   error
 	heldIDs  []uuid.UUID
-	accounts []int64
+	accounts []uuid.UUID
 	released *[]uuid.UUID
 }
 
@@ -45,8 +45,8 @@ func (r registry) ReleaseSnapshots(_ context.Context, owner string, ids []uuid.U
 	return nil
 }
 
-func (r registry) HeldPartiesForClearing(_ context.Context, _, accounts []int64) (map[int64]bool, map[int64]bool, error) {
-	held := map[int64]bool{}
+func (r registry) HeldPartiesForClearing(_ context.Context, _ []int64, accounts []uuid.UUID) (map[int64]bool, map[uuid.UUID]bool, error) {
+	held := map[uuid.UUID]bool{}
 	for _, id := range accounts {
 		held[id] = slices.Contains(r.accounts, id)
 	}
@@ -101,14 +101,14 @@ func TestPlaceStopsWhenTheLockOrThePlacementCheckFails(t *testing.T) {
 func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	own, party, free := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	var released []uuid.UUID
-	holds := registry{heldIDs: []uuid.UUID{own}, accounts: []int64{idfixture.Account(1007)}, released: &released}
+	holds := registry{heldIDs: []uuid.UUID{own}, accounts: []uuid.UUID{idfixture.Account(1007)}, released: &released}
 	var deleted []uuid.UUID
 	sweeper := evidence.Retention[string]{
 		Registry: holds, Owner: "social", Now: time.Now,
-		Gate: retention.NewBuyerGate(holds, func(_ context.Context, ids []int64) (map[int64]int64, error) {
-			out := map[int64]int64{}
+		Gate: retention.NewBuyerGate(holds, func(_ context.Context, ids []int64) (map[int64]uuid.UUID, error) {
+			out := map[int64]uuid.UUID{}
 			for _, id := range ids {
-				out[id] = id + 1000
+				out[id] = idfixture.Account(id + 1000)
 			}
 			return out, nil
 		}),

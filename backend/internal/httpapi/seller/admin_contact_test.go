@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 
@@ -139,6 +140,6 @@ func TestContactRevealReasonsMatchTheContract(t *testing.T) {
 	}
 }
 
-func accountCtx(id int64) context.Context {
+func accountCtx(id uuid.UUID) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 }

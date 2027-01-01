@@ -58,11 +58,11 @@ func (f *offboardingFixture) openOrder(t *testing.T, buyerID, storeID int64) {
 	}
 }
 
-func (f *offboardingFixture) account(t *testing.T) (int64, int64) {
+func (f *offboardingFixture) account(t *testing.T) (uuid.UUID, int64) {
 	t.Helper()
 	ctx := context.Background()
-	var id int64
-	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&id); err != nil {
+	var id uuid.UUID
+	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: id, Name: "測試買家"}); err != nil {
@@ -75,7 +75,7 @@ func (f *offboardingFixture) account(t *testing.T) (int64, int64) {
 	return id, p.BuyerID
 }
 
-func (f *offboardingFixture) store(t *testing.T, accountID int64) seller.Store {
+func (f *offboardingFixture) store(t *testing.T, accountID uuid.UUID) seller.Store {
 	t.Helper()
 	s, err := f.sellers.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
 	if err != nil {
@@ -84,7 +84,7 @@ func (f *offboardingFixture) store(t *testing.T, accountID int64) seller.Store {
 	return s
 }
 
-func (f *offboardingFixture) count(t *testing.T, accountID int64) int {
+func (f *offboardingFixture) count(t *testing.T, accountID uuid.UUID) int {
 	t.Helper()
 	var n int
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM offboarding.deletion_requests WHERE account_id=$1", accountID).Scan(&n); err != nil {
@@ -93,7 +93,7 @@ func (f *offboardingFixture) count(t *testing.T, accountID int64) int {
 	return n
 }
 
-func offboardingAdminRequest(accountID int64) offboarding.RequestInput {
+func offboardingAdminRequest(accountID uuid.UUID) offboarding.RequestInput {
 	adminID := idfixture.Admin(99)
 	return offboarding.RequestInput{AccountID: accountID, Requester: offboarding.Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
 }
@@ -280,7 +280,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	}
 }
 
-func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID, buyerID, storeID int64, upper string, touched func() bool) {
+func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID uuid.UUID, buyerID, storeID int64, upper string, touched func() bool) {
 	t.Helper()
 	ctx := context.Background()
 	held, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
@@ -369,7 +369,7 @@ func TestClosingABuyerWaitsForAHeldAccountLockBeforeTouchingTheBuyer(t *testing.
 	}
 }
 
-func (f *offboardingFixture) behindHeldAccountLock(t *testing.T, accountID, buyerID int64, run func(context.Context) error) (waited, buyerLocked bool) {
+func (f *offboardingFixture) behindHeldAccountLock(t *testing.T, accountID uuid.UUID, buyerID int64, run func(context.Context) error) (waited, buyerLocked bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -566,16 +566,16 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 
 func TestDeletionCompletesAndPurgesTheDeviceTokensInOneTransaction(t *testing.T) {
 	t.Parallel()
-	request := func(f *offboardingFixture, ctx context.Context, id int64) (offboarding.State, error) {
+	request := func(f *offboardingFixture, ctx context.Context, id uuid.UUID) (offboarding.State, error) {
 		return f.deletion.Request(ctx, offboardingAdminRequest(id))
 	}
-	completePending := func(f *offboardingFixture, ctx context.Context, id int64) (offboarding.State, error) {
+	completePending := func(f *offboardingFixture, ctx context.Context, id uuid.UUID) (offboarding.State, error) {
 		return f.deletion.CompletePending(ctx, id)
 	}
 	for _, c := range []struct {
 		name     string
 		pending  bool
-		complete func(*offboardingFixture, context.Context, int64) (offboarding.State, error)
+		complete func(*offboardingFixture, context.Context, uuid.UUID) (offboarding.State, error)
 	}{
 		{"Request 立即完成", false, request},
 		{"Request 完成等待中的申請", true, request},

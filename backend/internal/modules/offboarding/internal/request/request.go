@@ -27,7 +27,7 @@ import (
 )
 
 type Buyer interface {
-	CurrentBuyerID(context.Context, int64) (int64, error)
+	CurrentBuyerID(context.Context, uuid.UUID) (int64, error)
 	ProfileByBuyerID(context.Context, int64) (buyer.Profile, error)
 	LockForDeletion(context.Context, int64) error
 	BeginDeletion(context.Context, int64) error
@@ -35,7 +35,7 @@ type Buyer interface {
 }
 
 type Seller interface {
-	CurrentStore(context.Context, int64) (seller.Store, error)
+	CurrentStore(context.Context, uuid.UUID) (seller.Store, error)
 	LockForDeletion(context.Context, int64) error
 	BeginDeletion(context.Context, int64) error
 	CloseForDeletion(context.Context, int64) error
@@ -46,10 +46,10 @@ type Seller interface {
 	CloseIfClosing(context.Context, int64) (bool, error)
 }
 type Identity interface {
-	Account(context.Context, int64) (identity.Account, error)
-	LockAccount(context.Context, int64) (bool, error)
-	BeginDeletion(context.Context, int64) error
-	DeleteAccount(context.Context, int64) error
+	Account(context.Context, uuid.UUID) (identity.Account, error)
+	LockAccount(context.Context, uuid.UUID) (bool, error)
+	BeginDeletion(context.Context, uuid.UUID) error
+	DeleteAccount(context.Context, uuid.UUID) error
 }
 
 type Ordering interface {
@@ -78,7 +78,7 @@ func New(d Deps) *Service {
 }
 
 func normalize(in model.RequestInput) (model.RequestInput, error) {
-	if in.AccountID <= 0 {
+	if in.AccountID == uuid.Nil() {
 		return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "account ID must be positive").On("AccountID")
 	}
 	switch in.Requester {
@@ -104,7 +104,7 @@ func normalize(in model.RequestInput) (model.RequestInput, error) {
 	return in, nil
 }
 
-func (s *Service) lockAccount(ctx context.Context, accountID int64) error {
+func (s *Service) lockAccount(ctx context.Context, accountID uuid.UUID) error {
 	_, err := s.d.Identity.LockAccount(ctx, accountID)
 	return err
 }
@@ -115,7 +115,7 @@ type snapshot struct {
 	store           *seller.Store
 }
 
-func (s *Service) snapshot(ctx context.Context, accountID int64) (snapshot, error) {
+func (s *Service) snapshot(ctx context.Context, accountID uuid.UUID) (snapshot, error) {
 	a, err := s.d.Identity.Account(ctx, accountID)
 	if err != nil {
 		return snapshot{}, err
@@ -139,7 +139,7 @@ func (s *Service) snapshot(ctx context.Context, accountID int64) (snapshot, erro
 	return snap, nil
 }
 
-func (s *Service) withStore(ctx context.Context, accountID int64, snap *snapshot) error {
+func (s *Service) withStore(ctx context.Context, accountID uuid.UUID, snap *snapshot) error {
 	if snap.deleted {
 		return nil
 	}
@@ -186,11 +186,11 @@ func pendingStore(snap snapshot) bool {
 	return snap.store != nil && snap.store.Status == seller.Closing
 }
 
-func (s *Service) brokenInvariant(accountID int64, what string, cause error) error {
+func (s *Service) brokenInvariant(accountID uuid.UUID, what string, cause error) error {
 	if cause != nil {
-		return fmt.Errorf("offboarding: account %d: %s (%s)", accountID, what, cause.Error())
+		return fmt.Errorf("offboarding: account %s: %s (%s)", accountID, what, cause.Error())
 	}
-	return fmt.Errorf("offboarding: account %d: %s", accountID, what)
+	return fmt.Errorf("offboarding: account %s: %s", accountID, what)
 }
 
 func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.State, error) {
@@ -295,8 +295,8 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 	return state, err
 }
 
-func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.State, error) {
-	if accountID <= 0 {
+func (s *Service) CompletePending(ctx context.Context, accountID uuid.UUID) (model.State, error) {
+	if accountID == uuid.Nil() {
 		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, "account ID must be positive")
 	}
 	before, err := s.snapshot(ctx, accountID)
@@ -398,7 +398,7 @@ func (s *Service) closeParticipants(ctx context.Context, snap snapshot) error {
 	return s.d.Seller.CloseForDeletion(ctx, snap.store.StoreID)
 }
 
-func (s *Service) recordCompleted(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (store.OffboardingDeletionRequest, error) {
+func (s *Service) recordCompleted(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) (store.OffboardingDeletionRequest, error) {
 	pending, err := q.PendingRequest(ctx, accountID)
 	if err == nil {
 		return s.completeRequest(ctx, q, pending, now)

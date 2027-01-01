@@ -162,7 +162,7 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: now}),
-		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
+		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (uuid.UUID, error) { return idfixture.Account(-buyerID), nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
 		DB:           f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
 		Now: now, Logger: log, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
@@ -199,7 +199,7 @@ func must(t *testing.T, err error) {
 
 func ptr[T any](v T) *T { return &v }
 
-func (f *fixture) account(t *testing.T) int64 {
+func (f *fixture) account(t *testing.T) uuid.UUID {
 	t.Helper()
 	return sellerfixture.NewSellerAccount(t, f.db)
 }
@@ -211,14 +211,14 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int64 {
 	return n
 }
 
-func (f *fixture) isSeller(t *testing.T, accountID int64) bool {
+func (f *fixture) isSeller(t *testing.T, accountID uuid.UUID) bool {
 	t.Helper()
 	a, err := f.identity.Account(context.Background(), accountID)
 	must(t, err)
 	return slices.Contains(a.Roles, identity.RoleSeller)
 }
 
-func validApply(accountID int64) ApplyInput { return sellerfixture.ValidApply(accountID) }
+func validApply(accountID uuid.UUID) ApplyInput { return sellerfixture.ValidApply(accountID) }
 
 func withAddress(in *ApplyInput, edit func(*postaladdr.Address)) *postaladdr.Address {
 	a := *in.Address
@@ -227,7 +227,7 @@ func withAddress(in *ApplyInput, edit func(*postaladdr.Address)) *postaladdr.Add
 	return &a
 }
 
-func (f *fixture) open(t *testing.T) (int64, Store) {
+func (f *fixture) open(t *testing.T) (uuid.UUID, Store) {
 	t.Helper()
 	accountID := f.account(t)
 	s, err := f.module.Apply(context.Background(), validApply(accountID))
@@ -272,9 +272,6 @@ func TestApplyCreatesStoreGrantsSellerAndPublishes(t *testing.T) {
 	if s.StoreName != "範例小農" || *s.ContactPhone != "0912345678" || s.Address == nil || s.Address.RegionCode != "TW" || s.Address.PostalCode != "100" || s.Address.Locality != "63000050" ||
 		!slices.Equal(s.Address.Lines, []string{"測試路一號"}) || s.Version != 1 || s.Status != Active || s.Suspended() {
 		t.Fatalf("store=%+v", s)
-	}
-	if s.StoreID == accountID {
-		t.Fatal("fixture must keep store_id and account_id apart")
 	}
 	if !f.isSeller(t, accountID) {
 		t.Fatal("SELLER not granted")
@@ -664,7 +661,7 @@ func TestActingStoreFailsClosed(t *testing.T) {
 	}
 	broken, cancel := context.WithCancel(ctx)
 	cancel()
-	for _, id := range []int64{accountID, f.account(t)} {
+	for _, id := range []uuid.UUID{accountID, f.account(t)} {
 		if acting, err := f.module.ActingStore(broken, id, CapAccountSelfRead); err == nil {
 			t.Fatalf("database failure must deny: acting=%+v", acting)
 		}

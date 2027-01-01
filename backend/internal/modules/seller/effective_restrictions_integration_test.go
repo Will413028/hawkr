@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -62,7 +63,7 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		c := f.db.Conn(ctx)
 		if _, err := c.Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
-			SELECT 2900000000 + g, 100000 + g, 'x', 'TWD', $1, $1 FROM generate_series(1, $2::int) g`, f.now, accounts); err != nil {
+			SELECT 2900000000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(100000 + g), 12, '0'))::uuid, 'x', 'TWD', $1, $1 FROM generate_series(1, $2::int) g`, f.now, accounts); err != nil {
 			return err
 		}
 		_, err := c.Exec(ctx, `INSERT INTO seller.restrictions (id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, basis, risk_ground)
@@ -199,7 +200,7 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 		ids[i] = fmt.Sprintf("00000000-0000-4000-8000-%012d", i+1)
 	}
 	for a := 1; a <= 14; a++ {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, 100000+a, now)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, idfixture.Account(int64(100000+a)), now)
 		must(t, err)
 	}
 	for i, m := range cases {
@@ -207,7 +208,7 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 			continue
 		}
 		r := Restriction{
-			AccountID: int64(100000 + m.account), SourceKind: RestrictionFromMeasure, SourceID: ids[i], Kind: RestrictionSuspended, AffectsIdentity: true,
+			AccountID: idfixture.Account(int64(100000 + m.account)), SourceKind: RestrictionFromMeasure, SourceID: ids[i], Kind: RestrictionSuspended, AffectsIdentity: true,
 			StartsAt: m.createdAt, EndsAt: m.revisions[len(m.revisions)-1], Basis: &m.basis,
 		}
 		if m.basis == risk {
@@ -221,9 +222,9 @@ func TestEffectiveRestrictionsPerAccountAndAllAccountsAgreeOnADataset(t *testing
 		must(t, f.module.ImposeRestriction(ctx, r))
 	}
 
-	var accounts []int64
+	var accounts []uuid.UUID
 	for a := 1; a <= 14; a++ {
-		accounts = append(accounts, int64(100000+a))
+		accounts = append(accounts, idfixture.Account(int64(100000+a)))
 	}
 	q := store.New(f.db.Conn(ctx))
 	perAccount := map[string]bool{}

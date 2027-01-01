@@ -21,7 +21,7 @@ func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	birth := fixture.now.AddDate(-20, 0, 0)
 	buyer, err := fixture.module.UpdateProfile(ctx, UpdateProfileInput{
 		BuyerID:         buyer.BuyerID,
@@ -104,7 +104,7 @@ func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
 func TestConcurrentProfilePatchesPreserveBothFields(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	ctx := context.Background()
 	start := make(chan struct{})
 	results := make(chan error, 2)
@@ -158,10 +158,10 @@ func TestLongSuggestedNicknameAndClosedPrincipals(t *testing.T) {
 		t.Fatal("nickname was not truncated at the rune limit")
 	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
-	current := profile(t, fixture, 2)
+	current := profile(t, fixture, idfixture.Account(2))
 	resolved, err := fixture.module.ResolvePrincipals(ctx, []int64{buyer.BuyerID, current.BuyerID, 999999})
 	must(t, err)
-	if len(resolved) != 1 || resolved[current.BuyerID] != 2 {
+	if len(resolved) != 1 || resolved[current.BuyerID] != idfixture.Account(2) {
 		t.Fatalf("closed or missing principal resolved: %v", resolved)
 	}
 }
@@ -170,7 +170,7 @@ func TestDefaultEntitlementQuota(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	entitlement, err := fixture.module.Entitlement(ctx, buyer.BuyerID)
 	must(t, err)
 	if entitlement.PlanCode != "free" || entitlement.MonthlyAnswerLimit != 100 {
@@ -182,9 +182,9 @@ func TestOnlyReleasedBuyersAreSwept(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	released := profile(t, fixture, 1)
-	closed := profile(t, fixture, 2)
-	pending := profile(t, fixture, 3)
+	released := profile(t, fixture, idfixture.Account(1))
+	closed := profile(t, fixture, idfixture.Account(2))
+	pending := profile(t, fixture, idfixture.Account(3))
 	must(t, fixture.module.CloseForDeletion(ctx, released.BuyerID))
 	must(t, fixture.module.CloseForDeletion(ctx, closed.BuyerID))
 	must(t, fixture.module.BeginDeletion(ctx, pending.BuyerID))
@@ -205,7 +205,7 @@ func TestCloseForDeletionEffects(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
 	var deleted []BuyerDeleted
 	events.Subscribe(fixture.bus, func(_ context.Context, event BuyerDeleted) error {
@@ -242,7 +242,7 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	timestamps := make(map[string]time.Time)
 	events.Subscribe(fixture.bus, func(_ context.Context, event FavoriteAdded) error {
 		timestamps["favorite.added"] = event.OccurredAt
@@ -276,7 +276,7 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 	}
 }
 
-func holdAccount(t *testing.T, fixture *fixture, accountID int64) (lift func()) {
+func holdAccount(t *testing.T, fixture *fixture, accountID uuid.UUID) (lift func()) {
 	t.Helper()
 	ctx := context.Background()
 	registry := preservation.New(preservation.Deps{DB: fixture.database, Now: time.Now})

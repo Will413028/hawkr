@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const consumeLoginFlow = `-- name: ConsumeLoginFlow :one
@@ -56,7 +58,7 @@ type InsertLoginFlowParams struct {
 	Nonce         string
 	ReturnPath    string
 	BindingHash   []byte
-	LinkAccountID *int64
+	LinkAccountID *uuid.UUID
 	Now           time.Time
 	ExpiresAt     time.Time
 }

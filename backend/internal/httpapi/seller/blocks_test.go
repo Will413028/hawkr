@@ -81,16 +81,16 @@ func (f *messagesFake) MessageParties(_ context.Context, id uuid.UUID) (im.Conve
 	return f.parties, f.err
 }
 
-type accountsOf map[int64]int64
+type accountsOf map[int64]uuid.UUID
 
-func (a accountsOf) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
+func (a accountsOf) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
 	if v, ok := a[id]; ok {
 		return v, nil
 	}
-	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
-type storesOf map[int64]int64
+type storesOf map[int64]uuid.UUID
 
 func (s storesOf) Store(_ context.Context, id int64) (model.Store, error) {
 	if v, ok := s[id]; ok {
@@ -121,7 +121,7 @@ func newBlockEnv(t *testing.T) *blockEnv {
 		t.Fatal(err)
 	}
 	msgs := &messagesFake{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
-	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{Buyers: accountsOf{70: 7, 80: 8, 81: 9}, Stores: storesOf{11: 7}}}
+	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{Buyers: accountsOf{70: idfixture.Account(7), 80: idfixture.Account(8), 81: idfixture.Account(9)}, Stores: storesOf{11: idfixture.Account(7)}}}
 	h, err := NewApp(m, rpc.Caller{}, m, m, noProfileProducts{}, &paymentModule{}, &closingOrders{}, f, images, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), src, &delegationRunner{}, newMemIdem(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

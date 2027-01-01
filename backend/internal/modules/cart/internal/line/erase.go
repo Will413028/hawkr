@@ -33,7 +33,7 @@ func (s *Service) EnqueuePurge(ctx context.Context, buyerID int64) error {
 	return s.d.Jobs.Enqueue(ctx, PurgeBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-var purgeHolds = retention.Policy[int64]{Job: "cart.purge_buyer", Buyers: retention.Self}
+var purgeHolds = retention.Policy[int64]{Job: "cart.purge_buyer", Buyers: retention.Self[int64]}
 
 func (s *Service) Purge(ctx context.Context, buyerID int64) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {

@@ -619,7 +619,7 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	const parties = 230
 	last := int64(1000 + parties - 1)
 	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(1000, $1::bigint) AS g`, last)
+		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(1000, $1::bigint) AS g`, last)
 	f.exec(t, `INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at)
 		SELECT gen_random_uuid(), g, $2, 1, now(), now() FROM generate_series(1000, $1::bigint) AS g`, last, f.s1)
 	f.exec(t, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, message_type, content, created_at, request_id)
@@ -655,7 +655,7 @@ func TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	token, asset := f.stage(t, 1000+b1)
+	token, asset := f.stage(t, idfixture.Account(1000+b1))
 	m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token})
 	if err != nil || m.Image == nil || m.Image.AssetID != asset {
 		t.Fatalf("%+v %v", m, err)
@@ -679,7 +679,7 @@ func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	token, asset := f.stage(t, 1000+b1)
+	token, asset := f.stage(t, idfixture.Account(1000+b1))
 	fail := true
 	events.Subscribe(f.bus, func(context.Context, im.MessageSent) error {
 		if fail {
@@ -706,7 +706,7 @@ func TestRolledBackImageSendLeavesTheAssetStaged(t *testing.T) {
 func TestImageSendRefusesATokenStagedByAnotherAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	token, asset := f.stage(t, 1000+b2)
+	token, asset := f.stage(t, idfixture.Account(1000+b2))
 	if _, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token}); err == nil {
 		t.Fatal("別的帳號的 token 應被拒絕")
 	}
@@ -784,12 +784,12 @@ func TestMessageForReportReturnsTombstonesForHiddenContext(t *testing.T) {
 	buyerSide := f.buyerParty(b1)
 	visibleText := f.say(t, buyerSide, f.s1, "可見的文字")
 	hiddenText := f.say(t, buyerSide, f.s1, "被隱藏的文字")
-	hidToken, _ := f.stage(t, 1000+b1)
+	hidToken, _ := f.stage(t, idfixture.Account(1000+b1))
 	hiddenImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: hidToken})
 	if err != nil {
 		t.Fatal(err)
 	}
-	visToken, visAsset := f.stage(t, 1000+b1)
+	visToken, visAsset := f.stage(t, idfixture.Account(1000+b1))
 	visibleImage, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: buyerSide, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: visToken})
 	if err != nil {
 		t.Fatal(err)

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
@@ -23,18 +24,18 @@ func validToken(token string) bool { return token != "" && len(token) <= MaxToke
 
 func (a App) valid() bool { return a == AppBuyer || a == AppSeller }
 
-func (s *Service) lockAccount(ctx context.Context, accountID int64) error {
+func (s *Service) lockAccount(ctx context.Context, accountID uuid.UUID) error {
 	deleted, err := s.d.Accounts.ShareLockAccount(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("鎖定帳號：%w", err)
 	}
 	if deleted {
-		return fmt.Errorf("帳號 %d 已刪除", accountID)
+		return fmt.Errorf("帳號 %s 已刪除", accountID)
 	}
 	return nil
 }
 
-func (s *Service) refuseSuspended(ctx context.Context, accountID int64) error {
+func (s *Service) refuseSuspended(ctx context.Context, accountID uuid.UUID) error {
 	account, err := s.d.Accounts.Account(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("讀取帳號：%w", err)
@@ -45,7 +46,7 @@ func (s *Service) refuseSuspended(ctx context.Context, accountID int64) error {
 	return nil
 }
 
-func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app App, token string) error {
+func (s *Service) RegisterDeviceToken(ctx context.Context, accountID uuid.UUID, app App, token string) error {
 	l := uitext.LocaleFrom(ctx)
 	switch {
 	case !validToken(token):
@@ -73,7 +74,7 @@ func (s *Service) RegisterDeviceToken(ctx context.Context, accountID int64, app 
 	return nil
 }
 
-func (s *Service) DeleteDeviceToken(ctx context.Context, accountID int64, token string) error {
+func (s *Service) DeleteDeviceToken(ctx context.Context, accountID uuid.UUID, token string) error {
 	if !validToken(token) {
 		return apperr.ForUser(apperr.KindInvalidInput, text.DeviceTokenInvalid(uitext.LocaleFrom(ctx))).On("Token")
 	}

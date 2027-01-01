@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type stubCalendar struct{}
@@ -38,14 +39,14 @@ func (stubBuyers) LockActive(context.Context, int64) error { return nil }
 
 func (stubBuyers) RequireUnrestricted(context.Context, int64) error { return nil }
 
-func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64, error) {
-	return buyerID, nil
+func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (uuid.UUID, error) {
+	return idfixture.Account(buyerID), nil
 }
 
 type stubStores struct{}
 
-func (stubStores) LockOpen(context.Context, []int64) error                   { return nil }
-func (stubStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) { return nil, nil }
+func (stubStores) LockOpen(context.Context, []int64) error                       { return nil }
+func (stubStores) StoreIDsByAccount(context.Context, uuid.UUID) ([]int64, error) { return nil, nil }
 func (stubStores) QuoteStoreShippingFee(context.Context, int64, []shipping.ShippingQuoteLine, postaladdr.Address) (shipping.ShippingQuote, error) {
 	return shipping.ShippingQuote{}, nil
 }
@@ -175,4 +176,6 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	}
 }
 
-func noAccounts(context.Context, []int64) (map[int64]int64, error) { return map[int64]int64{}, nil }
+func noAccounts(context.Context, []int64) (map[int64]uuid.UUID, error) {
+	return map[int64]uuid.UUID{}, nil
+}

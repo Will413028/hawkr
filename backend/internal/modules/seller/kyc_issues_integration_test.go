@@ -39,7 +39,7 @@ func fields(issues []KYCIssue) []string {
 	return out
 }
 
-func (f *fixture) outstanding(t *testing.T, accountID int64) []string {
+func (f *fixture) outstanding(t *testing.T, accountID uuid.UUID) []string {
 	t.Helper()
 	mine, err := f.module.MyKYC(context.Background(), accountID)
 	must(t, err)

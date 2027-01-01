@@ -1,5 +1,5 @@
 -- name: SharedBankAccountPendingAccounts :many
-SELECT h.account_id::bigint AS account_id
+SELECT h.account_id::uuid AS account_id
 FROM seller.pub_bank_account_hits(sqlc.arg(at)::timestamptz) h
 CROSS JOIN LATERAL moderation.pub_pending_linked_accounts(h.source_id, h.account_id, h.restricted, h.first_hit_at) p
 WHERE p.measure_id = sqlc.arg(measure_id)::uuid

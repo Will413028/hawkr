@@ -3,6 +3,7 @@ package ordering
 import (
 	"context"
 	"strings"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -58,7 +59,7 @@ func accessCtx(method string, ctx context.Context) context.Context {
 	panic("no access declaration for " + method)
 }
 
-func evidenceCtx(accountID int64) context.Context {
+func evidenceCtx(accountID uuid.UUID) context.Context {
 	return rpc.WithAccess(accountCtx(accountID), EvidenceRoute, rpc.Access{
 		Identities: rpc.CallerBuyer | rpc.CallerStoreOptional, Seller: rpc.AtResolver(seller.CapOrderFulfill),
 	})

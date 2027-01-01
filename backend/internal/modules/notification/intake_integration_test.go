@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -113,17 +114,17 @@ func (r *recorder) take() []intake.ProcessArgs {
 }
 
 type likeParams struct {
-	AccountID int64     `json:"account_id"`
+	AccountID uuid.UUID `json:"account_id"`
 	EventID   string    `json:"event_id"`
 	PostID    string    `json:"post_id"`
-	ActorID   int64     `json:"actor_id"`
+	ActorID   uuid.UUID `json:"actor_id"`
 	Note      string    `json:"note"`
 	At        time.Time `json:"at"`
 }
 
 type pushParams struct {
-	AccountID int64  `json:"account_id"`
-	EventID   string `json:"event_id"`
+	AccountID uuid.UUID `json:"account_id"`
+	EventID   string    `json:"event_id"`
 }
 
 var testPush = registry.Define(registry.Definition[pushParams]{
@@ -169,11 +170,11 @@ var testLike = registry.Define(registry.Definition[likeParams]{
 	Recipient:      func(p likeParams) registry.Recipient { return registry.Recipient{AccountID: p.AccountID} },
 	Aggregatable:   true,
 	AggregationKey: func(p likeParams) string { return "post:" + p.PostID },
-	Actors:         func(p likeParams) []int64 { return []int64{p.ActorID} },
+	Actors:         func(p likeParams) []uuid.UUID { return []uuid.UUID{p.ActorID} },
 	Text: func(l uitext.Locale, _ likeParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: likeParams{AccountID: idfixture.Account(1), EventID: "e", PostID: "p", ActorID: 2},
+	Example: likeParams{AccountID: idfixture.Account(1), EventID: "e", PostID: "p", ActorID: idfixture.Account(2)},
 })
 
 var testTwin = registry.Define(registry.Definition[likeParams]{
@@ -185,17 +186,17 @@ var testTwin = registry.Define(registry.Definition[likeParams]{
 	Recipient:         func(p likeParams) registry.Recipient { return registry.Recipient{AccountID: p.AccountID} },
 	Aggregatable:      true,
 	AggregationKey:    func(p likeParams) string { return "post:" + p.PostID },
-	Actors:            func(p likeParams) []int64 { return []int64{p.ActorID} },
+	Actors:            func(p likeParams) []uuid.UUID { return []uuid.UUID{p.ActorID} },
 	Text: func(l uitext.Locale, _ likeParams) (registry.Content, error) {
 		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
-	Example: likeParams{AccountID: idfixture.Account(1), EventID: "e", PostID: "p", ActorID: 2},
+	Example: likeParams{AccountID: idfixture.Account(1), EventID: "e", PostID: "p", ActorID: idfixture.Account(2)},
 })
 
 type storeNoteParams struct {
-	AccountID int64  `json:"account_id"`
-	StoreID   int64  `json:"store_id"`
-	EventID   string `json:"event_id"`
+	AccountID uuid.UUID `json:"account_id"`
+	StoreID   int64     `json:"store_id"`
+	EventID   string    `json:"event_id"`
 }
 
 var testStoreNote = registry.Define(registry.Definition[storeNoteParams]{
@@ -276,8 +277,8 @@ func (f *fakeStores) RequireNotRetired(ctx context.Context, storeID int64) error
 	return nil
 }
 
-func fakeStoreAccount(_ context.Context, storeID int64) (int64, error) {
-	return storeID + idfixture.Store(7000000), nil
+func fakeStoreAccount(_ context.Context, storeID int64) (uuid.UUID, error) {
+	return idfixture.Account(storeID + 7000000), nil
 }
 
 func (f *fakeStores) retire(storeID int64) {
@@ -343,7 +344,7 @@ func setupIntake(t *testing.T) *fixture {
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
 	stores := &fakeStores{retired: map[int64]bool{}}
 	rec := &recorder{}
-	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
+	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[uuid.UUID]identity.ContactEmail{}}
 	hook := &checkHook{}
 	checked := &hookedStores{stores, hook}
 	m := newModule(ports{
@@ -363,7 +364,7 @@ func setupIntake(t *testing.T) *fixture {
 	return &fixture{db: d, identity: id, buyer: buyers, stores: stores, bus: bus, jobs: rec, module: m, logs: logs, push: push, mail: mail, contacts: contacts, hook: hook, hookedStores: checked}
 }
 
-func (f *fixture) newAccount(t *testing.T) int64 {
+func (f *fixture) newAccount(t *testing.T) uuid.UUID {
 	t.Helper()
 	id, err := f.identity.DevNewAccount(context.Background())
 	if err != nil {
@@ -430,15 +431,15 @@ func (f *fixture) intentParamsScrubbed(t *testing.T) {
 	}
 }
 
-func (f *fixture) inboxCount(t *testing.T, account int64) int {
+func (f *fixture) inboxCount(t *testing.T, account uuid.UUID) int {
 	return f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1`, account)
 }
 
-func buyerMeasureCreated(account int64, id uuid.UUID, kind moderation.BuyerMeasureKind) moderation.BuyerMeasureCreated {
+func buyerMeasureCreated(account uuid.UUID, id uuid.UUID, kind moderation.BuyerMeasureKind) moderation.BuyerMeasureCreated {
 	return moderation.BuyerMeasureCreated{EventID: uuid.NewV7(), OccurredAt: epoch, MeasureID: id, BuyerID: idfixture.Buyer(1), AccountID: account, Kind: kind, Category: policy.Spam}
 }
 
-func suspended(account int64, id uuid.UUID) moderation.BuyerMeasureCreated {
+func suspended(account uuid.UUID, id uuid.UUID) moderation.BuyerMeasureCreated {
 	return buyerMeasureCreated(account, id, moderation.AccountSuspension)
 }
 
@@ -546,7 +547,7 @@ func TestPreferencesDisableOnlyDisableableCategories(t *testing.T) {
 	acct := f.newAccount(t)
 	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, 'BUYER', 'LIKE', 'INBOX', false, $2)`, acct, epoch)
 	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at) VALUES ($1, 'BUYER', 'ACCOUNT', 'INBOX', false, $2)`, acct, epoch)
-	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "like-1", PostID: "p1", ActorID: acct + 100})
+	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "like-1", PostID: "p1", ActorID: idfixture.Offset(acct, 100)})
 	f.publish(t, suspended(acct, uuid.NewV7()))
 	f.run(t)
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'test_like'`, acct); n != 0 {
@@ -592,13 +593,13 @@ func TestUnreadNotificationsWithTheSameAggregationKeyMerge(t *testing.T) {
 	if got := f.inboxCount(t, acct); got != 2 {
 		t.Fatalf("p1 兩個讚合併、p2 另一列，共 2 列；現在 %d", got)
 	}
-	var actors []int64
+	var actors []uuid.UUID
 	if err := f.db.Pool().QueryRow(context.Background(),
 		`SELECT actor_account_ids FROM notification.inbox_items WHERE account_id = $1 AND aggregation_key = 'test_like:post:p1'`, acct).Scan(&actors); err != nil {
 		t.Fatal(err)
 	}
-	if len(actors) != 2 || actors[0] != min(a, b) || actors[1] != max(a, b) {
-		t.Fatalf("合併後的 actor 是 %v，預期 [%d %d]", actors, a, b)
+	if want := slices.SortedFunc(slices.Values([]uuid.UUID{a, b}), uuid.UUID.Compare); !slices.Equal(actors, want) {
+		t.Fatalf("合併後的 actor 是 %v，預期 %v", actors, want)
 	}
 	f.mustExec(t, `UPDATE notification.inbox_items SET read_at = $2 WHERE account_id = $1 AND aggregation_key = 'test_like:post:p1'`, acct, epoch)
 	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "l4", PostID: "p1", ActorID: c})
@@ -627,7 +628,7 @@ func TestIntentArrivingAfterAccountDeletionWritesNothing(t *testing.T) {
 
 func TestIntentForAMissingAccountWritesNothingAndScrubsParams(t *testing.T) {
 	f := setupIntake(t)
-	const missing int64 = 987654321
+	missing := idfixture.Account(987654321)
 	other := f.newAccount(t)
 	f.accept(t, "test_like", likeParams{AccountID: missing, EventID: "m1", PostID: "p1", ActorID: other})
 	f.run(t)
@@ -695,7 +696,7 @@ func TestRetryOfAMergedIntentDoesNotCreateARowAfterTheRowWasRead(t *testing.T) {
 	}
 }
 
-func (f *fixture) inboxNote(t *testing.T, acct int64) (note string, occurredAt time.Time) {
+func (f *fixture) inboxNote(t *testing.T, acct uuid.UUID) (note string, occurredAt time.Time) {
 	t.Helper()
 	if err := f.db.Pool().QueryRow(context.Background(),
 		`SELECT params->>'note', occurred_at FROM notification.inbox_items WHERE account_id = $1`, acct).Scan(&note, &occurredAt); err != nil {
@@ -723,7 +724,7 @@ func TestMergeKeepsTheParamsOfTheNewerEventRegardlessOfProcessingOrder(t *testin
 			if note != "newer" || !at.Equal(newer) {
 				t.Fatalf("參數 = %q、事件時間 %v，預期 newer、%v", note, at, newer)
 			}
-			var actors []int64
+			var actors []uuid.UUID
 			if err := f.db.Pool().QueryRow(context.Background(), `SELECT actor_account_ids FROM notification.inbox_items WHERE account_id = $1`, acct).Scan(&actors); err != nil {
 				t.Fatal(err)
 			}
@@ -781,7 +782,7 @@ func TestSkippedIntentsAreLogged(t *testing.T) {
 func TestListInboxUsesTheInjectedRegistry(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "e1", PostID: "p", ActorID: acct + 1})
+	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "e1", PostID: "p", ActorID: idfixture.Offset(acct, 1)})
 	f.run(t)
 	page, err := f.module.ListInbox(context.Background(), Recipient{AccountID: acct, Audience: AudienceBuyer}, nil, uitext.ZhTW, nil, 10)
 	if err != nil || len(page.Items) != 1 || page.Total != 1 {
@@ -792,7 +793,7 @@ func TestListInboxUsesTheInjectedRegistry(t *testing.T) {
 func TestListInboxSkipsARowThatCannotRender(t *testing.T) {
 	f := setupIntake(t)
 	acct := f.newAccount(t)
-	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "e1", PostID: "p", ActorID: acct + 1})
+	f.accept(t, "test_like", likeParams{AccountID: acct, EventID: "e1", PostID: "p", ActorID: idfixture.Offset(acct, 1)})
 	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "e2"})
 	f.run(t)
 	var badID uuid.UUID
@@ -812,6 +813,6 @@ func TestListInboxSkipsARowThatCannotRender(t *testing.T) {
 	}
 }
 
-func noBuyerAccount(_ context.Context, buyerID int64) (int64, error) {
-	return 0, fmt.Errorf("notification 不查買家帳號，卻查了 %d", buyerID)
+func noBuyerAccount(_ context.Context, buyerID int64) (uuid.UUID, error) {
+	return uuid.Nil(), fmt.Errorf("notification 不查買家帳號，卻查了 %d", buyerID)
 }

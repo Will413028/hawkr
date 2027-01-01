@@ -136,7 +136,7 @@ func TestSocialTakedownRegistersEligiblePostFingerprint(t *testing.T) {
 	ownerID := f.store(t, w.storeID).AccountID
 	var kind string
 	var contentID uuid.UUID
-	var gotOwner int64
+	var gotOwner uuid.UUID
 	var linked []int64
 	var gotHash []byte
 	var quality int16
@@ -147,7 +147,7 @@ FROM contentmatch.bank_entries WHERE measure_id = $1`, measureID).Scan(&kind, &c
 		t.Fatal(err)
 	}
 	if kind != "POST" || contentID != w.post.ID || gotOwner != ownerID || len(linked) != 0 || !bytes.Equal(gotHash, hash[:]) || quality != 80 || title != "會被下架的貼文" {
-		t.Fatalf("registered bank row = %s %s %d %v %x %d %q", kind, contentID, gotOwner, linked, gotHash, quality, title)
+		t.Fatalf("registered bank row = %s %s %s %v %x %d %q", kind, contentID, gotOwner, linked, gotHash, quality, title)
 	}
 }
 

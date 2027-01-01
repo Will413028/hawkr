@@ -20,7 +20,7 @@ LIMIT 1
 `
 
 type CurrentAccountSuspensionParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Now       time.Time
 }
 
@@ -45,7 +45,7 @@ ON CONFLICT (measure_id) DO NOTHING
 
 type InsertAccountSuspensionParams struct {
 	MeasureID uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	Now       time.Time
 	EndsAt    *time.Time
 }
@@ -72,7 +72,7 @@ WHERE measure_id = $2 AND account_id = $3 AND released_at IS NULL
 type ReleaseAccountSuspensionParams struct {
 	Now       time.Time
 	MeasureID uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ReleaseAccountSuspension(ctx context.Context, arg ReleaseAccountSuspensionParams) (int64, error) {
@@ -91,7 +91,7 @@ WHERE account_id = $2 AND released_at IS NULL
 
 type ReleaseAllAccountSuspensionsParams struct {
 	Now       time.Time
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ReleaseAllAccountSuspensions(ctx context.Context, arg ReleaseAllAccountSuspensionsParams) (int64, error) {
@@ -111,7 +111,7 @@ WHERE measure_id = $2 AND account_id = $3 AND released_at IS NULL
 type RescheduleAccountSuspensionParams struct {
 	EndsAt    *time.Time
 	MeasureID uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) RescheduleAccountSuspension(ctx context.Context, arg RescheduleAccountSuspensionParams) (int64, error) {
@@ -124,23 +124,23 @@ func (q *Queries) RescheduleAccountSuspension(ctx context.Context, arg Reschedul
 
 const suspendedAccountIDs = `-- name: SuspendedAccountIDs :many
 SELECT DISTINCT account_id FROM identity.account_suspensions
-WHERE account_id = ANY($1::bigint[]) AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2::timestamptz)
+WHERE account_id = ANY($1::uuid[]) AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2::timestamptz)
 `
 
 type SuspendedAccountIDsParams struct {
-	AccountIds []int64
+	AccountIds []uuid.UUID
 	Now        time.Time
 }
 
-func (q *Queries) SuspendedAccountIDs(ctx context.Context, arg SuspendedAccountIDsParams) ([]int64, error) {
+func (q *Queries) SuspendedAccountIDs(ctx context.Context, arg SuspendedAccountIDsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, suspendedAccountIDs, arg.AccountIds, arg.Now)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var account_id int64
+		var account_id uuid.UUID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}

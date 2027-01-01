@@ -9,7 +9,7 @@ import (
 
 type DelegationTarget struct {
 	StoreID         int64
-	SellerAccountID int64
+	SellerAccountID uuid.UUID
 	StoreName       string
 }
 
@@ -132,7 +132,7 @@ type SessionEnded struct {
 
 	SessionID       uuid.UUID
 	StoreID         int64
-	SellerAccountID int64
+	SellerAccountID uuid.UUID
 	Reason          DelegationReason
 	EndReason       EndReason
 

@@ -5,6 +5,7 @@ package seller_test
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -28,7 +29,7 @@ func (f *fixture) failPaymentStoreState(t *testing.T, operation string) {
 	sellerfixture.FailPaymentStoreState(t, f.db, operation)
 }
 
-func (f *fixture) ownerClose(ctx context.Context, accountID, storeID int64) error {
+func (f *fixture) ownerClose(ctx context.Context, accountID uuid.UUID, storeID int64) error {
 	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
 		return err
 	}
@@ -38,7 +39,7 @@ func (f *fixture) ownerClose(ctx context.Context, accountID, storeID int64) erro
 	})
 }
 
-func (f *fixture) closeForDeletion(ctx context.Context, accountID, storeID int64) error {
+func (f *fixture) closeForDeletion(ctx context.Context, accountID uuid.UUID, storeID int64) error {
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
 			return err

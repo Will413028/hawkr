@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -57,7 +57,7 @@ func DeclaredBot(userAgent string) bool {
 }
 
 type Visitor struct {
-	AccountID int64
+	AccountID uuid.UUID
 	IP        string
 	UserAgent string
 }
@@ -119,8 +119,8 @@ func (s *Store) salt(ctx context.Context, day time.Time) ([]byte, error) {
 
 func digest(salt []byte, purpose Purpose, contentID string, v Visitor) []byte {
 	fields := []string{string(purpose), contentID}
-	if v.AccountID > 0 {
-		fields = append(fields, "account", strconv.FormatInt(v.AccountID, 10))
+	if v.AccountID != uuid.Nil() {
+		fields = append(fields, "account", v.AccountID.String())
 	} else {
 		fields = append(fields, "visitor", v.IP, v.UserAgent)
 	}

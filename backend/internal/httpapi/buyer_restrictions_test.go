@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -16,11 +17,12 @@ import (
 	modmoderation "github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	modsocial "github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type recordingRestrictions struct{ accounts []int64 }
+type recordingRestrictions struct{ accounts []uuid.UUID }
 
-func (r *recordingRestrictions) RequireAccountUnrestricted(_ context.Context, accountID int64) error {
+func (r *recordingRestrictions) RequireAccountUnrestricted(_ context.Context, accountID uuid.UUID) error {
 	r.accounts = append(r.accounts, accountID)
 	return apperr.DeveloperOnly(apperr.KindPermissionDenied, "restricted").WithReason(apperr.ReasonBuyerRestricted)
 }
@@ -88,7 +90,7 @@ func TestOnlyBlockedProceduresLookUpTheBuyerRestriction(t *testing.T) {
 		rec := callRestricted(t, h, "good", procedure)
 		if slices.Contains(procedureNamesBlockedForARestrictedBuyer, procedure) {
 			code, reason := reasonOf(t, rec.Body.Bytes())
-			if rec.Code != http.StatusForbidden || code != "permission_denied" || reason != "BUYER_RESTRICTED" || !slices.Equal(restrictions.accounts, []int64{9}) {
+			if rec.Code != http.StatusForbidden || code != "permission_denied" || reason != "BUYER_RESTRICTED" || !slices.Equal(restrictions.accounts, []uuid.UUID{idfixture.Account(9)}) {
 				t.Errorf("%s：%d %q %q 查了 %v，預期 BUYER_RESTRICTED", procedure, rec.Code, code, reason, restrictions.accounts)
 			}
 			continue

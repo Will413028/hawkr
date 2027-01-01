@@ -13,14 +13,14 @@ import (
 
 type ReportInput struct {
 	ProductID  uuid.UUID
-	AccountID  int64
+	AccountID  uuid.UUID
 	CapturedAt time.Time
 }
 
 type Target struct {
 	tx         db.DBTX
 	product    model.Product
-	accountID  int64
+	accountID  uuid.UUID
 	capturedAt time.Time
 }
 
@@ -31,7 +31,7 @@ func (s *Service) LockReportTarget(ctx context.Context, in ReportInput) (Target,
 	if !ok {
 		return Target{}, errors.New("catalog: report evidence target lock requires the caller's transaction")
 	}
-	if in.AccountID <= 0 || in.CapturedAt.IsZero() {
+	if in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
 		return Target{}, errors.New("catalog: invalid report evidence freeze input")
 	}
 	product, err := s.products.LockForReport(ctx, in.ProductID)

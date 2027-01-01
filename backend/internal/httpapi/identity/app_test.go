@@ -38,7 +38,7 @@ type appModule struct {
 	sessions []identity.SessionInfo
 	revoked  []uuid.UUID
 	listErr  error
-	linked   map[int64][]identity.LinkedIdentity
+	linked   map[uuid.UUID][]identity.LinkedIdentity
 
 	suspension    identity.AccountSuspension
 	suspended     bool
@@ -47,7 +47,7 @@ type appModule struct {
 	measureErr    error
 	measureCalls  []uuid.UUID
 
-	contacts   map[int64]identity.ContactEmail
+	contacts   map[uuid.UUID]identity.ContactEmail
 	contactErr error
 	setCalls   []string
 }
@@ -75,12 +75,12 @@ func (m *appModule) Login(_ context.Context, in identity.LoginInput) (identity.L
 	return identity.LoginResult{Token: "session-token", AccountID: idfixture.Account(7), AbsoluteExpiresAt: appNow.Add(90 * 24 * time.Hour)}, nil
 }
 
-func (m *appModule) LinkIdentity(_ context.Context, accountID int64, id identity.ProviderIdentity) error {
+func (m *appModule) LinkIdentity(_ context.Context, accountID uuid.UUID, id identity.ProviderIdentity) error {
 	m.links = append(m.links, linkCall{accountID, id})
 	return m.linkErr
 }
 
-func (m *appModule) ListSessions(_ context.Context, accountID int64) ([]identity.SessionInfo, error) {
+func (m *appModule) ListSessions(_ context.Context, accountID uuid.UUID) ([]identity.SessionInfo, error) {
 	var out []identity.SessionInfo
 	for _, s := range m.sessions {
 		if s.AccountID == accountID {
@@ -90,29 +90,29 @@ func (m *appModule) ListSessions(_ context.Context, accountID int64) ([]identity
 	return out, m.listErr
 }
 
-func (m *appModule) ListLinkedIdentities(_ context.Context, accountID int64) ([]identity.LinkedIdentity, error) {
+func (m *appModule) ListLinkedIdentities(_ context.Context, accountID uuid.UUID) ([]identity.LinkedIdentity, error) {
 	return m.linked[accountID], m.listErr
 }
 
-func (m *appModule) ContactEmail(_ context.Context, accountID int64) (identity.ContactEmail, bool, error) {
+func (m *appModule) ContactEmail(_ context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error) {
 	c, ok := m.contacts[accountID]
 	return c, ok, m.contactErr
 }
 
-func (m *appModule) SetSelfEnteredEmail(_ context.Context, accountID int64, email string) (identity.ContactEmail, error) {
+func (m *appModule) SetSelfEnteredEmail(_ context.Context, accountID uuid.UUID, email string) (identity.ContactEmail, error) {
 	m.setCalls = append(m.setCalls, email)
 	if m.contactErr != nil {
 		return identity.ContactEmail{}, m.contactErr
 	}
 	c := identity.ContactEmail{Address: email, Source: identity.ContactEmailSelfEntered}
 	if m.contacts == nil {
-		m.contacts = map[int64]identity.ContactEmail{}
+		m.contacts = map[uuid.UUID]identity.ContactEmail{}
 	}
 	m.contacts[accountID] = c
 	return c, nil
 }
 
-func (m *appModule) RevokeSession(_ context.Context, accountID int64, id identity.SessionID) error {
+func (m *appModule) RevokeSession(_ context.Context, accountID uuid.UUID, id identity.SessionID) error {
 	for i, s := range m.sessions {
 		if s.ID == id && s.AccountID == accountID {
 			m.sessions = append(m.sessions[:i], m.sessions[i+1:]...)
@@ -128,11 +128,11 @@ func (m *appModule) BuyerMeasure(_ context.Context, id uuid.UUID) (moderation.Bu
 	return m.measure, m.measureErr
 }
 
-func (m *appModule) CurrentSuspension(context.Context, int64) (identity.AccountSuspension, bool, error) {
+func (m *appModule) CurrentSuspension(context.Context, uuid.UUID) (identity.AccountSuspension, bool, error) {
 	return m.suspension, m.suspended, m.suspensionErr
 }
 
-func (m *appModule) Account(context.Context, int64) (identity.Account, error) {
+func (m *appModule) Account(context.Context, uuid.UUID) (identity.Account, error) {
 	return identity.Account{}, nil
 }
 
@@ -170,20 +170,20 @@ type appEnv struct {
 type fakeProfiles struct {
 	profile buyer.Profile
 	err     error
-	calls   []int64
+	calls   []uuid.UUID
 
 	restriction    *buyer.CurrentRestriction
 	restrictionErr error
 }
 
-func (f *fakeProfiles) CurrentRestriction(context.Context, int64) (buyer.CurrentRestriction, bool, error) {
+func (f *fakeProfiles) CurrentRestriction(context.Context, uuid.UUID) (buyer.CurrentRestriction, bool, error) {
 	if f.restriction == nil {
 		return buyer.CurrentRestriction{}, false, f.restrictionErr
 	}
 	return *f.restriction, true, f.restrictionErr
 }
 
-func (f *fakeProfiles) Profile(_ context.Context, accountID int64) (buyer.Profile, error) {
+func (f *fakeProfiles) Profile(_ context.Context, accountID uuid.UUID) (buyer.Profile, error) {
 	f.calls = append(f.calls, accountID)
 	return f.profile, f.err
 }
@@ -431,7 +431,7 @@ func declared(ctx context.Context, method string) context.Context {
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
-func callerContext(t *testing.T, account int64, session uuid.UUID, source rpc.CredentialSource) context.Context {
+func callerContext(t *testing.T, account uuid.UUID, session uuid.UUID, source rpc.CredentialSource) context.Context {
 	t.Helper()
 	ctx := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: account})
 	return rpc.WithSession(ctx, rpc.Session{ID: session, Client: identity.ClientWeb, Source: source})
@@ -440,7 +440,7 @@ func callerContext(t *testing.T, account int64, session uuid.UUID, source rpc.Cr
 func TestHandlersRefuseARequestWithoutASession(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	withPrincipalOnly := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
+	withPrincipalOnly := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	for name, call := range map[string]func() error{
 		"SignOut": func() error {
 			_, err := e.app.SignOut(declared(withPrincipalOnly, "SignOut"), connect.NewRequest(&pb.SignOutRequest{}))
@@ -515,7 +515,7 @@ func TestSignOutSucceedsWhenTheSessionIsAlreadyGone(t *testing.T) {
 	}
 }
 
-func sessionAt(account int64, created time.Time, last time.Time) identity.SessionInfo {
+func sessionAt(account uuid.UUID, created time.Time, last time.Time) identity.SessionInfo {
 	return identity.SessionInfo{
 		ID: uuid.NewV7(), AccountID: account, Client: identity.ClientWeb, CreatedAt: created, LastUsedAt: last,
 		AbsoluteExpiresAt: created.Add(90 * 24 * time.Hour), AuthTime: created,
@@ -678,9 +678,9 @@ func TestListLinkedIdentitiesReturnsOnlyTheCallersOwn(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
 	t1, t2, t3 := appNow.Add(-48*time.Hour), appNow.Add(-24*time.Hour), appNow.Add(-time.Hour)
-	e.m.linked = map[int64][]identity.LinkedIdentity{
-		42: {{Provider: identity.ProviderGoogle, LinkedAt: t1}, {Provider: identity.ProviderLine, LinkedAt: t2}, {Provider: identity.ProviderGoogle, LinkedAt: t3}},
-		43: {{Provider: identity.ProviderLine, LinkedAt: t1}},
+	e.m.linked = map[uuid.UUID][]identity.LinkedIdentity{
+		idfixture.Account(42): {{Provider: identity.ProviderGoogle, LinkedAt: t1}, {Provider: identity.ProviderLine, LinkedAt: t2}, {Provider: identity.ProviderGoogle, LinkedAt: t3}},
+		idfixture.Account(43): {{Provider: identity.ProviderLine, LinkedAt: t1}},
 	}
 	resp, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
 	if err != nil {
@@ -708,7 +708,7 @@ func TestListLinkedIdentitiesReturnsOnlyTheCallersOwn(t *testing.T) {
 func TestListLinkedIdentitiesRefusesAnUnknownProvider(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	e.m.linked = map[int64][]identity.LinkedIdentity{42: {{Provider: "FACEBOOK", LinkedAt: appNow}}}
+	e.m.linked = map[uuid.UUID][]identity.LinkedIdentity{idfixture.Account(42): {{Provider: "FACEBOOK", LinkedAt: appNow}}}
 	_, err := e.app.ListLinkedIdentities(declared(callerContext(t, idfixture.Account(42), uuid.New(), rpc.CredentialBearer), "ListLinkedIdentities"), connect.NewRequest(&pb.ListLinkedIdentitiesRequest{}))
 	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("不認得的 provider 要回內部錯誤，err = %v", err)
@@ -730,7 +730,7 @@ func TestGetSessionComposesTheBuyersDisplayData(t *testing.T) {
 	if got := resp.Msg.GetAvatar().GetUriTemplate(); got != "https://media.example.test/i/{preset}/avatars/a1.png" {
 		t.Fatalf("avatar = %q", got)
 	}
-	if len(e.profiles.calls) != 1 || e.profiles.calls[0] != 42 {
+	if len(e.profiles.calls) != 1 || e.profiles.calls[0] != idfixture.Account(42) {
 		t.Fatalf("profile reads = %v", e.profiles.calls)
 	}
 }
@@ -783,21 +783,21 @@ func TestGetSessionTreatsAClosedBuyerRecordAsExpected(t *testing.T) {
 func TestGetContactEmailReturnsTheCallersOwnWithItsSource(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	e.m.contacts = map[int64]identity.ContactEmail{
-		42: {Address: "v@example.com", Source: identity.ContactEmailVerified},
-		43: {Address: "s@example.com", Source: identity.ContactEmailSelfEntered},
+	e.m.contacts = map[uuid.UUID]identity.ContactEmail{
+		idfixture.Account(42): {Address: "v@example.com", Source: identity.ContactEmailVerified},
+		idfixture.Account(43): {Address: "s@example.com", Source: identity.ContactEmailSelfEntered},
 	}
-	for account, want := range map[int64]*pb.ContactEmail{
-		42: {Email: "v@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_VERIFIED},
-		43: {Email: "s@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_SELF_ENTERED},
-		99: nil,
+	for account, want := range map[uuid.UUID]*pb.ContactEmail{
+		idfixture.Account(42): {Email: "v@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_VERIFIED},
+		idfixture.Account(43): {Email: "s@example.com", Source: pb.ContactEmailSource_CONTACT_EMAIL_SOURCE_SELF_ENTERED},
+		idfixture.Account(99): nil,
 	} {
 		resp, err := e.app.GetContactEmail(declared(callerContext(t, account, uuid.New(), rpc.CredentialBearer), "GetContactEmail"), connect.NewRequest(&pb.GetContactEmailRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := resp.Msg.GetContactEmail(); !proto.Equal(got, want) {
-			t.Errorf("帳號 %d：contact_email = %v，預期 %v", account, got, want)
+			t.Errorf("帳號 %s：contact_email = %v，預期 %v", account, got, want)
 		}
 	}
 }

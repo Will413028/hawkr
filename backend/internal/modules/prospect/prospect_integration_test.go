@@ -97,7 +97,7 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int64 {
 	return n
 }
 
-func (f *fixture) open(t *testing.T) (int64, seller.Store) {
+func (f *fixture) open(t *testing.T) (uuid.UUID, seller.Store) {
 	t.Helper()
 	ctx := context.Background()
 	accountID := sellerfixture.NewSellerAccount(t, f.db)
@@ -106,7 +106,7 @@ func (f *fixture) open(t *testing.T) (int64, seller.Store) {
 	return accountID, s
 }
 
-func validApply(accountID int64) seller.ApplyInput {
+func validApply(accountID uuid.UUID) seller.ApplyInput {
 	return seller.ApplyInput{
 		AccountID: accountID, StoreName: " 範例小農 ", ContactPhone: "+886 912-345-678",
 		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, AcceptedAgreements: seller.CurrentApplyAcceptances(),
@@ -386,7 +386,7 @@ func TestSharedPlatformWebsitesAreNotMatchKeys(t *testing.T) {
 	d := f.newProspect(t, "丁", withContact("", "", "https://www.pinkoi.com/store/d", ""))
 	for _, p := range []Prospect{a, b, c, d} {
 		if len(p.Contacts) != 1 || len(f.matchKeys(t, p.ID)) != 0 {
-			t.Fatalf("prospect %d contacts=%v keys=%v", p.ID, contactsOf(p), f.matchKeys(t, p.ID))
+			t.Fatalf("prospect %s contacts=%v keys=%v", p.ID, contactsOf(p), f.matchKeys(t, p.ID))
 		}
 	}
 	if pairs := f.duplicatePairs(t); len(pairs) != 0 {
@@ -1073,9 +1073,6 @@ func TestConvertProspectToStore(t *testing.T) {
 		converted.ConvertedAt == nil || !converted.ConvertedAt.Equal(f.now) || converted.Version != p.Version+1 {
 		t.Fatalf("converted=%+v", converted)
 	}
-	if s.StoreID == accountID {
-		t.Fatal("fixture must keep store_id and account_id apart")
-	}
 	_, other := f.open(t)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: p.ID, StoreID: other.StoreID, AdminID: prospectAdmin, ExpectedVersion: converted.Version})
 	wantKind(t, err, apperr.KindFailedPrecondition)
@@ -1156,7 +1153,7 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 		status   seller.KYCStatus
 	}{{newOne, newStint.StoreID, seller.KYCStatusDraft}, {thirdOne, third.StoreID, seller.KYCStatusCancelled}} {
 		if all[i].Prospect.ID != want.prospect.ID || all[i].StoreID != want.store || all[i].KYCStatus != want.status || *all[i].CompanyName != "測試公司" {
-			t.Fatalf("match %d=%+v, want prospect %d store %d", i, all[i], want.prospect.ID, want.store)
+			t.Fatalf("match %d=%+v, want prospect %s store %d", i, all[i], want.prospect.ID, want.store)
 		}
 	}
 	for _, m := range all {
@@ -1630,7 +1627,7 @@ func wantTaxIDHeld(t *testing.T, err error, kind apperr.Kind, holder uuid.UUID, 
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != kind || ae.Reason != apperr.ReasonProspectTaxIDHeld ||
 		ae.Metadata["prospectIds"] != holder.String() || ae.DeveloperMessage() != message {
-		t.Fatalf("err=%v (kind=%v reason=%v metadata=%v), want %v PROSPECT_TAX_ID_HELD holder %d %q", err, apperr.KindOf(err), reasonOf(err), metadataOf(err), kind, holder, message)
+		t.Fatalf("err=%v (kind=%v reason=%v metadata=%v), want %v PROSPECT_TAX_ID_HELD holder %s %q", err, apperr.KindOf(err), reasonOf(err), metadataOf(err), kind, holder, message)
 	}
 }
 

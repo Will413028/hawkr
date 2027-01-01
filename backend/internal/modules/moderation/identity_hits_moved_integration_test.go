@@ -5,9 +5,9 @@ package moderation
 import (
 	"context"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -20,7 +20,7 @@ func TestFingerprintSyncedByTheSanctionedAccountAfterTheSanctionIsAHit(t *testin
 			t.Parallel()
 			f := setupSanctions(t)
 			_, sS := f.approvedWithFingerprints(t, fpOther)
-			var accountO int64
+			var accountO uuid.UUID
 			var sO seller.Store
 			if oFirst {
 				f.tick(time.Hour)
@@ -54,7 +54,7 @@ func TestFingerprintSyncedByTheSanctionedAccountAfterTheSanctionIsAHit(t *testin
 				t.Fatalf("待辦恰一筆：%+v", items)
 			}
 			got := items[0]
-			if got.ItemID != m.ID.String()+"/"+strconv.FormatInt(accountO, 10) || got.Start == nil || !got.Start.Equal(want) || got.Due == nil || !got.Due.Equal(want.Add(168*time.Hour)) {
+			if got.ItemID != m.ID.String()+"/"+accountO.String() || got.Start == nil || !got.Start.Equal(want) || got.Due == nil || !got.Due.Equal(want.Add(168*time.Hour)) {
 				t.Fatalf("待辦列：%+v 預期開始 %s", got, want)
 			}
 		})
@@ -79,8 +79,8 @@ func TestTaxIDGainedByTheSanctionedAccountAfterTheSanctionListsAndBlocksTheSameA
 	f.copyTaxHashes(t, storeO.StoreID, storeS.StoreID)
 	f.tick(time.Hour)
 	listed := f.linkedAccountIDs(t, m.ID)
-	wantSet := []int64{accountO, accountR}
-	slices.Sort(wantSet)
+	wantSet := []uuid.UUID{accountO, accountR}
+	slices.SortFunc(wantSet, uuid.UUID.Compare)
 	if !slices.Equal(listed, wantSet) {
 		t.Fatalf("關聯帳號 %v，預期 O 與 R %v", listed, wantSet)
 	}
@@ -108,8 +108,8 @@ func TestCurrentHashesStopHittingWhenTheSanctionIsRevoked(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	m, accountO, accountR := f.gainedIdentities(t, func(storeID int64) Measure { return f.suspend(t, storeID) })
-	want := []int64{accountO, accountR}
-	slices.Sort(want)
+	want := []uuid.UUID{accountO, accountR}
+	slices.SortFunc(want, uuid.UUID.Compare)
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, want) {
 		t.Fatalf("前提：撤銷前命中 O 與 R：%v", got)
 	}
@@ -135,8 +135,8 @@ func TestHitsStopAtExpiryWithoutWaitingForTheSnapshotCleanup(t *testing.T) {
 	m, accountO, accountR := f.gainedIdentities(t, func(storeID int64) Measure {
 		return f.violate(t, storeID, SeverityHigh, MeasureSuspension, &endsAt)
 	})
-	want := []int64{accountO, accountR}
-	slices.Sort(want)
+	want := []uuid.UUID{accountO, accountR}
+	slices.SortFunc(want, uuid.UUID.Compare)
 	if got := f.hitAccounts(t, m.ID, m.AccountID, f.now); !slices.Equal(got, want) {
 		t.Fatalf("前提：到期前命中 O 與 R：%v", got)
 	}

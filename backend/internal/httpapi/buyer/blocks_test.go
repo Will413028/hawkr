@@ -93,16 +93,16 @@ func (f *fakeMessages) MessageParties(_ context.Context, id uuid.UUID) (im.Conve
 	return f.parties, f.err
 }
 
-type accountsOf map[int64]int64
+type accountsOf map[int64]uuid.UUID
 
-func (a accountsOf) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
+func (a accountsOf) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
 	if v, ok := a[id]; ok {
 		return v, nil
 	}
-	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
-type storesOf map[int64]int64
+type storesOf map[int64]uuid.UUID
 
 func (s storesOf) Store(_ context.Context, id int64) (seller.Store, error) {
 	if v, ok := s[id]; ok {
@@ -129,15 +129,15 @@ func newBlockEnv(t *testing.T, cards ...seller.StoreCard) *blockEnv {
 	reviews := &fakeReviews{err: apperr.DeveloperOnly(apperr.KindNotFound, "no review")}
 	msgs := &fakeMessages{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
 	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{
-		Buyers: accountsOf{callerBuyerID: 1, 6: 2},
-		Stores: storesOf{10: 1, 20: 2},
+		Buyers: accountsOf{callerBuyerID: idfixture.Account(1), 6: idfixture.Account(2)},
+		Stores: storesOf{10: idfixture.Account(1), 20: idfixture.Account(2)},
 	}}
 	images, err := rpc.NewImages("http://localhost:8787")
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := mustAppWith(t, m, images, Ports{Stores: fakeStores{cards: cards}}, src)
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	return &blockEnv{h: h, m: m, authors: authors, reviews: reviews, msgs: msgs, ctx: ctx}
 }
 

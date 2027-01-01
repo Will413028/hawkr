@@ -19,10 +19,12 @@ import (
 )
 
 type world struct {
-	storeID, storeAccount int64
-	post                  social.Post
-	author, authorAccount int64
-	comment               social.Comment
+	storeID       int64
+	storeAccount  uuid.UUID
+	post          social.Post
+	author        int64
+	authorAccount uuid.UUID
+	comment       social.Comment
 }
 
 func (f *fixture) world(t *testing.T) world {

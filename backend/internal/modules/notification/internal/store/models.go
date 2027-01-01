@@ -26,7 +26,7 @@ type NotificationAnnouncement struct {
 type NotificationDelivery struct {
 	ID            uuid.UUID
 	IntentID      uuid.UUID
-	AccountID     int64
+	AccountID     uuid.UUID
 	Audience      string
 	StoreID       *int64
 	Channel       string
@@ -42,7 +42,7 @@ type NotificationDelivery struct {
 
 type NotificationDeviceToken struct {
 	Token            string
-	AccountID        int64
+	AccountID        uuid.UUID
 	App              string
 	LastRegisteredAt time.Time
 }
@@ -55,13 +55,13 @@ type NotificationEmailSuppression struct {
 
 type NotificationInboxItem struct {
 	ID              uuid.UUID
-	AccountID       int64
+	AccountID       uuid.UUID
 	Audience        string
 	StoreID         *int64
 	Type            string
 	Params          []byte
 	AggregationKey  *string
-	ActorAccountIds []int64
+	ActorAccountIds []uuid.UUID
 	OccurredAt      time.Time
 	ReadAt          *time.Time
 	CreatedAt       time.Time
@@ -81,12 +81,12 @@ type NotificationIntent struct {
 	Params         []byte
 	OccurredAt     time.Time
 	CreatedAt      time.Time
-	KeptAccountID  *int64
+	KeptAccountID  *uuid.UUID
 	KeptStoreID    *int64
 }
 
 type NotificationPreferenceOverride struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  string
 	Category  string
 	Channel   string
@@ -96,7 +96,7 @@ type NotificationPreferenceOverride struct {
 
 type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
-	AccountID  int64
+	AccountID  uuid.UUID
 	FirstHitAt time.Time
 	StoreID    int64
 	Restricted bool
@@ -118,7 +118,7 @@ type SellerPubReviewItem struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *int64
+	AccountID        *uuid.UUID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
@@ -131,7 +131,7 @@ type SellerPubReviewItem struct {
 
 type SellerPubStoreStanding struct {
 	StoreID     int64
-	AccountID   int64
+	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool
 	PiiPurgedAt *time.Time

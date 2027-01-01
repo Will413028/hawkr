@@ -161,7 +161,7 @@ func list(t *testing.T, h *Admin, who string, req *adminpb.ListReviewQueueReques
 		case asNoRole:
 			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(8)})
 		case asAccount:
-			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
+			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 		}
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}))
@@ -457,7 +457,7 @@ func TestModuleErrorsAreMappedByTheirCategory(t *testing.T) {
 
 func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 	id := func() *uuid.UUID { u := uuid.NewV7(); return &u }
-	pos, acc, store := int16(2), int64(901), idfixture.Store(42)
+	pos, acc, store := int16(2), idfixture.Account(901), idfixture.Store(42)
 	orderNo := "O-9"
 	start, due := now.Add(-time.Hour), now.Add(time.Hour)
 	for _, tt := range []struct {

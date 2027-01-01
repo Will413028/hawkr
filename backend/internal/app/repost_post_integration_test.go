@@ -22,11 +22,12 @@ import (
 
 type repostPosts struct {
 	*dispositionFixture
-	job                *moderation.Repost
-	accountID, storeID int64
-	source             contentkind.ContentRef
-	measure            moderation.Measure
-	hash               pdq.Hash
+	job       *moderation.Repost
+	accountID uuid.UUID
+	storeID   int64
+	source    contentkind.ContentRef
+	measure   moderation.Measure
+	hash      pdq.Hash
 }
 
 func newRepostPosts(t *testing.T) *repostPosts {

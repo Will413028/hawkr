@@ -50,7 +50,7 @@ func decidedMeasure(d CaseDetail) *uuid.UUID {
 	return nil
 }
 
-func (f *fixture) suspended(t *testing.T, accountID int64) bool {
+func (f *fixture) suspended(t *testing.T, accountID uuid.UUID) bool {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)", accountID, f.clock()) > 0
 }

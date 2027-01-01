@@ -247,7 +247,7 @@ func (r *Retention) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) 
 	return r.svc.OnBuyerErasable(ctx, e)
 }
 
-func (r *Retention) EraseReporter(ctx context.Context, buyerID, accountID int64) error {
+func (r *Retention) EraseReporter(ctx context.Context, buyerID int64, accountID uuid.UUID) error {
 	return r.svc.EraseReporter(ctx, buyerID, accountID)
 }
 
@@ -359,7 +359,7 @@ func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID int64) 
 	return out, nil
 }
 
-func (m *Module) LiveBuyerAccountID(ctx context.Context, buyerID int64) (int64, error) {
+func (m *Module) LiveBuyerAccountID(ctx context.Context, buyerID int64) (uuid.UUID, error) {
 	return m.buyers.LiveAccountID(ctx, buyerID)
 }
 

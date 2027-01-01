@@ -57,7 +57,7 @@ const (
 func (m *Module) Request(ctx context.Context, in RequestInput) (State, error) {
 	return m.request.Request(ctx, in)
 }
-func (m *Module) CompletePending(ctx context.Context, accountID int64) (State, error) {
+func (m *Module) CompletePending(ctx context.Context, accountID uuid.UUID) (State, error) {
 	return m.request.CompletePending(ctx, accountID)
 }
 
@@ -73,7 +73,7 @@ func (m *Module) EnqueuePendingAccounts(ctx context.Context) error {
 	return m.request.EnqueuePendingAccounts(ctx)
 }
 
-func (m *Module) CompletePendingAccount(ctx context.Context, accountID int64) error {
+func (m *Module) CompletePendingAccount(ctx context.Context, accountID uuid.UUID) error {
 	return m.request.CompletePendingAccount(ctx, accountID)
 }
 

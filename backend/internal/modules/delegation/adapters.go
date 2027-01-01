@@ -34,7 +34,7 @@ type ports struct {
 	Events        *events.Bus
 	Identity      *identity.Module
 	Seller        sellerStores
-	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	StoreAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	Social        socialSchedules
 	Jobs          jobs.Enqueuer
 	NewID         func() uuid.UUID

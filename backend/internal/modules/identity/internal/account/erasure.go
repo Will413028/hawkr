@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -20,9 +21,9 @@ const releaseMaxAttempts = 5
 
 const releaseSweepBatch int32 = 100
 
-var releaseHolds = retention.Policy[int64]{Job: "identity.release_erasure", Accounts: retention.Self}
+var releaseHolds = retention.Policy[uuid.UUID]{Job: "identity.release_erasure", Accounts: retention.Self[uuid.UUID]}
 
-func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
+func (m *Service) ReleaseErasure(ctx context.Context, accountID uuid.UUID) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
 		a, err := q.LockAccountRow(ctx, accountID)
@@ -38,13 +39,13 @@ func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
 		now := m.d.Now()
 		releasable, err := releaseHolds.Releasable(ctx, retention.NewAccountGate(m.holds), accountID)
 		if err != nil {
-			return fmt.Errorf("identity：讀取帳號 %d 的保留：%w", accountID, err)
+			return fmt.Errorf("identity：讀取帳號 %s 的保留：%w", accountID, err)
 		}
 		if !releasable {
 			return nil
 		}
 		if _, err := q.MarkAccountErasable(ctx, store.MarkAccountErasableParams{ID: accountID, Now: now}); err != nil {
-			return fmt.Errorf("identity：放行清除帳號 %d：%w", accountID, err)
+			return fmt.Errorf("identity：放行清除帳號 %s：%w", accountID, err)
 		}
 		if err := q.ScrubIdentitiesOfAccount(ctx, store.ScrubIdentitiesOfAccountParams{AccountID: accountID, Now: now}); err != nil {
 			return fmt.Errorf("identity：清除登入身分的個資：%w", err)
@@ -54,7 +55,7 @@ func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
 }
 
 func (m *Service) ReleaseErasureSweep(ctx context.Context) error {
-	var cursor int64
+	var cursor uuid.UUID
 	var failures []error
 	for {
 		ids, err := m.q(ctx).ListAccountsAwaitingErasure(ctx, store.ListAccountsAwaitingErasureParams{AfterID: cursor, MaxRows: releaseSweepBatch})
@@ -63,7 +64,7 @@ func (m *Service) ReleaseErasureSweep(ctx context.Context) error {
 		}
 		for _, id := range ids {
 			if err := m.ReleaseErasure(ctx, id); err != nil {
-				failures = append(failures, fmt.Errorf("帳號 %d：%w", id, err))
+				failures = append(failures, fmt.Errorf("帳號 %s：%w", id, err))
 			}
 			cursor = id
 		}
@@ -74,7 +75,7 @@ func (m *Service) ReleaseErasureSweep(ctx context.Context) error {
 }
 
 type ReleaseErasureArgs struct {
-	AccountID int64 `json:"account_id" river:"unique"`
+	AccountID uuid.UUID `json:"account_id" river:"unique"`
 }
 
 func (ReleaseErasureArgs) Kind() string { return "identity.release_erasure" }

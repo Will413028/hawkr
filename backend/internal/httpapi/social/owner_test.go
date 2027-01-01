@@ -542,7 +542,7 @@ func (r *reaching) StoreSocialSummary(ctx context.Context, st seller.Store) (s s
 
 func storeIn(id int64, suspended, closed bool) seller.Store {
 	var st seller.Store
-	st.StoreID, st.AccountID, st.Status = id, id+7, seller.Active
+	st.StoreID, st.AccountID, st.Status = id, idfixture.Account(id+7), seller.Active
 	st.Sanctions = seller.NoSanctions()
 	if suspended {
 		st.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})

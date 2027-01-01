@@ -30,8 +30,8 @@ WHERE id = $1
 `
 
 type BankEntryByIDRow struct {
-	OwnerAccountID   int64
-	LinkedAccountIds []int64
+	OwnerAccountID   uuid.UUID
+	LinkedAccountIds []uuid.UUID
 }
 
 func (q *Queries) BankEntryByID(ctx context.Context, id uuid.UUID) (BankEntryByIDRow, error) {
@@ -77,7 +77,7 @@ SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_
 FROM (
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
-    WHERE owner_account_id = $1::bigint
+    WHERE owner_account_id = $1::uuid
       AND $2::text = ANY(applicable_kinds)
       AND ($3::uuid IS NULL OR measure_id = $3::uuid)
       AND (ends_at IS NULL OR ends_at > $4::timestamptz - INTERVAL '180 days')
@@ -85,7 +85,7 @@ FROM (
     UNION ALL
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
-    WHERE linked_account_ids @> ARRAY[$1::bigint]
+    WHERE linked_account_ids @> ARRAY[$1::uuid]
       AND $2::text = ANY(applicable_kinds)
       AND ($3::uuid IS NULL OR measure_id = $3::uuid)
       AND (ends_at IS NULL OR ends_at > $4::timestamptz)
@@ -95,7 +95,7 @@ ORDER BY id
 `
 
 type CandidateBankEntriesParams struct {
-	AccountID     int64
+	AccountID     uuid.UUID
 	Kind          string
 	OnlyMeasureID *uuid.UUID
 	At            time.Time
@@ -107,7 +107,7 @@ type CandidateBankEntriesRow struct {
 	RootMeasureID  uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID int64
+	OwnerAccountID uuid.UUID
 	PdqHash        []byte
 	PdqQuality     int16
 	EndsAt         *time.Time
@@ -158,7 +158,7 @@ WITH picked AS (
     FOR UPDATE SKIP LOCKED
 )
 UPDATE contentmatch.bank_entries b
-SET linked_account_ids = '{}'::bigint[]
+SET linked_account_ids = '{}'::uuid[]
 FROM picked
 WHERE b.id = picked.id
 `
@@ -279,7 +279,7 @@ type DisabledEntriesOfContentRow struct {
 	MeasureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID int64
+	OwnerAccountID uuid.UUID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
@@ -367,7 +367,7 @@ func (q *Queries) EnableBankEntries(ctx context.Context, correctionID uuid.UUID)
 const enabledEntriesOfAccounts = `-- name: EnabledEntriesOfAccounts :many
 SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
 FROM contentmatch.bank_entries
-WHERE owner_account_id = ANY($1::bigint[]) AND disabled_at IS NULL
+WHERE owner_account_id = ANY($1::uuid[]) AND disabled_at IS NULL
 ORDER BY id
 `
 
@@ -376,13 +376,13 @@ type EnabledEntriesOfAccountsRow struct {
 	MeasureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID int64
+	OwnerAccountID uuid.UUID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
 }
 
-func (q *Queries) EnabledEntriesOfAccounts(ctx context.Context, accountIds []int64) ([]EnabledEntriesOfAccountsRow, error) {
+func (q *Queries) EnabledEntriesOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]EnabledEntriesOfAccountsRow, error) {
 	rows, err := q.db.Query(ctx, enabledEntriesOfAccounts, accountIds)
 	if err != nil {
 		return nil, err
@@ -442,7 +442,7 @@ type EntriesDisabledByCorrectionRow struct {
 	MeasureID      uuid.UUID
 	ContentKind    string
 	ContentID      uuid.UUID
-	OwnerAccountID int64
+	OwnerAccountID uuid.UUID
 	PdqHash        []byte
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
@@ -511,8 +511,8 @@ WHERE measure_id = $1
 `
 
 type MeasureSamplesRow struct {
-	OwnerAccountID   int64
-	LinkedAccountIds []int64
+	OwnerAccountID   uuid.UUID
+	LinkedAccountIds []uuid.UUID
 	ApplicableKinds  []string
 }
 
@@ -555,8 +555,8 @@ type RegisterBankEntryParams struct {
 	ApplicableKinds  []string
 	ContentKind      string
 	ContentID        uuid.UUID
-	OwnerAccountID   int64
-	LinkedAccountIds []int64
+	OwnerAccountID   uuid.UUID
+	LinkedAccountIds []uuid.UUID
 	PdqHash          []byte
 	PdqQuality       int16
 	Title            string

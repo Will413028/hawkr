@@ -42,7 +42,7 @@ type kycModule struct {
 	cancel     model.CancelKYCInput
 	listIn     moderation.AccountMeasureListInput
 	listOut    moderation.MeasurePage
-	getAccount int64
+	getAccount uuid.UUID
 	getID      uuid.UUID
 	measure    moderation.Measure
 	appealIn   moderation.SubmitAppealInput
@@ -60,7 +60,7 @@ func (m *kycModule) SaveKYCDraft(_ context.Context, in model.KYCDraftInput) (mod
 	return m.draftOut, m.draftErr
 }
 
-func (m *kycModule) MyKYC(_ context.Context, accountID int64) (model.KYCApplication, error) {
+func (m *kycModule) MyKYC(_ context.Context, accountID uuid.UUID) (model.KYCApplication, error) {
 	m.draft.AccountID = accountID
 	return m.draftOut, nil
 }
@@ -80,7 +80,7 @@ func (m *kycModule) AccountMeasures(_ context.Context, in moderation.AccountMeas
 	return m.listOut, nil
 }
 
-func (m *kycModule) AccountMeasure(_ context.Context, accountID int64, id uuid.UUID) (moderation.Measure, error) {
+func (m *kycModule) AccountMeasure(_ context.Context, accountID uuid.UUID, id uuid.UUID) (moderation.Measure, error) {
 	m.getAccount, m.getID = accountID, id
 	return m.measure, nil
 }
@@ -100,7 +100,7 @@ func (m *kycModule) AccountInquiries(_ context.Context, in moderation.AccountInq
 	return m.inquiryPage, nil
 }
 
-func (m *kycModule) AccountInquiry(_ context.Context, accountID int64, id uuid.UUID) (moderation.SellerInquiry, error) {
+func (m *kycModule) AccountInquiry(_ context.Context, accountID uuid.UUID, id uuid.UUID) (moderation.SellerInquiry, error) {
 	m.getAccount, m.getID = accountID, id
 	return m.inquiry, nil
 }

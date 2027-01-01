@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -114,11 +115,17 @@ func (h *Admin) ResendDeliveries(ctx context.Context, req *connect.Request[admin
 	for i, r := range msg.GetReasons() {
 		reasons[i] = strings.ToLower(rpc.EnumFromProto[string](r))
 	}
+	var accountID uuid.UUID
+	if raw := msg.GetAccountId(); raw != "" {
+		if accountID, err = rpc.ParseAccountID("account_id", raw); err != nil {
+			return nil, err
+		}
+	}
 	res, err := h.m.ResendDeliveries(ctx, notification.ResendInput{
 		Actor:     adminaudit.Actor{AdminID: admin, Action: req.Spec().Procedure},
 		FailStart: timeOf(msg.GetFailTimeStart()), FailEnd: timeOf(msg.GetFailTimeEnd()),
 		Category: rpc.EnumFromProto[notification.Category](msg.GetCategory()), Channel: rpc.EnumFromProto[notification.Channel](msg.GetChannel()),
-		Reasons: reasons, AccountID: msg.GetAccountId(), MaxCount: int(msg.GetMaxCount()), DryRun: msg.GetDryRun(),
+		Reasons: reasons, AccountID: accountID, MaxCount: int(msg.GetMaxCount()), DryRun: msg.GetDryRun(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, resendPaths)
@@ -145,11 +152,15 @@ func (h *Admin) ListUnreachedNotifications(ctx context.Context, req *connect.Req
 	}
 	out := &adminpb.ListUnreachedNotificationsResponse{UnreachedCount: page.Count, Notifications: make([]*adminpb.UnreachedNotification, len(page.Notifications))}
 	for i, n := range page.Notifications {
+		var storeID string
+		if n.StoreID != 0 {
+			storeID = rpc.FormatID(n.StoreID)
+		}
 		item := &adminpb.UnreachedNotification{
 			DeliveryId: n.DeliveryID.String(), IntentId: n.IntentID.String(), Type: n.Type,
 			Category:  rpc.EnumToProto[pb.NotificationCategory](n.Category),
 			Audience:  rpc.EnumToProto[pb.NotificationAudience](n.Audience),
-			AccountId: n.AccountID, StoreId: n.StoreID, CreateTime: timestamppb.New(n.CreatedAt),
+			AccountId: n.AccountID.String(), StoreId: storeID, CreateTime: timestamppb.New(n.CreatedAt),
 			Channels: make([]*adminpb.UnreachedChannel, len(n.Channels)),
 		}
 		for j, c := range n.Channels {

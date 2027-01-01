@@ -89,7 +89,7 @@ func start(t *testing.T) *stack {
 			for _, c := range id {
 				n = n*10 + int64(c-'0')
 			}
-			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: n}))
+			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(n)}))
 		}
 		handler.ServeHTTP(rw, req)
 	}))

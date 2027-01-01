@@ -26,4 +26,4 @@ LIMIT 1;
 
 -- name: SuspendedAccountIDs :many
 SELECT DISTINCT account_id FROM identity.account_suspensions
-WHERE account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND released_at IS NULL AND (ends_at IS NULL OR ends_at > sqlc.arg(now)::timestamptz);
+WHERE account_id = ANY(sqlc.arg(account_ids)::uuid[]) AND released_at IS NULL AND (ends_at IS NULL OR ends_at > sqlc.arg(now)::timestamptz);

@@ -17,16 +17,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type fakeBuyers map[int64]int64
+type fakeBuyers map[int64]uuid.UUID
 
-func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
+func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
 	if a, ok := f[id]; ok {
 		return a, nil
 	}
-	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
-type fakeStores map[int64]int64
+type fakeStores map[int64]uuid.UUID
 
 func (f fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	if a, ok := f[id]; ok {
@@ -36,7 +36,7 @@ func (f fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 }
 
 func ids() Identities {
-	return Identities{Buyers: fakeBuyers{1: 100, 2: 200}, Stores: fakeStores{10: 100, 20: 200}}
+	return Identities{Buyers: fakeBuyers{1: idfixture.Account(100), 2: idfixture.Account(200)}, Stores: fakeStores{10: idfixture.Account(100), 20: idfixture.Account(200)}}
 }
 
 func TestRejectSamePersonRejectsABuyerBlockingTheirOwnStore(t *testing.T) {

@@ -21,7 +21,7 @@ SELECT count(*) FROM (
       AND d.failure_reason = ANY($1::text[])
       AND d.updated_at >= $2::timestamptz AND d.updated_at < $3::timestamptz
       AND ($4::text IS NULL OR d.channel = $4::text)
-      AND ($5::bigint IS NULL OR d.account_id = $5::bigint)
+      AND ($5::uuid IS NULL OR d.account_id = $5::uuid)
       AND ($6::text[] IS NULL OR i.type = ANY($6::text[]))
     LIMIT $7
 ) c
@@ -32,7 +32,7 @@ type CountRequeueableDeliveriesParams struct {
 	StartTime time.Time
 	EndTime   time.Time
 	Channel   *string
-	AccountID *int64
+	AccountID *uuid.UUID
 	Types     []string
 	MaxRows   int32
 }
@@ -105,7 +105,7 @@ type ListUnreachedNotificationsRow struct {
 	IntentID        uuid.UUID
 	Type            string
 	IntentCreatedAt time.Time
-	AccountID       int64
+	AccountID       uuid.UUID
 	Audience        string
 	StoreID         *int64
 	RefID           uuid.UUID
@@ -159,7 +159,7 @@ WITH picked AS (
       AND d.failure_reason = ANY($2::text[])
       AND d.updated_at >= $3::timestamptz AND d.updated_at < $4::timestamptz
       AND ($5::text IS NULL OR d.channel = $5::text)
-      AND ($6::bigint IS NULL OR d.account_id = $6::bigint)
+      AND ($6::uuid IS NULL OR d.account_id = $6::uuid)
       AND ($7::text[] IS NULL OR i.type = ANY($7::text[]))
     ORDER BY d.updated_at, d.id
     LIMIT $8
@@ -178,7 +178,7 @@ type RequeueFailedDeliveriesParams struct {
 	StartTime time.Time
 	EndTime   time.Time
 	Channel   *string
-	AccountID *int64
+	AccountID *uuid.UUID
 	Types     []string
 	MaxRows   int32
 }

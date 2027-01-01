@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type gatedSub struct{ gate chan im.Event }
@@ -44,17 +45,17 @@ func (g gatedStreams) Subscribe(context.Context, im.Party, map[uuid.UUID]int64) 
 
 type chatBuyers struct{}
 
-func (chatBuyers) CurrentBuyerID(context.Context, int64) (int64, error) { return 70, nil }
+func (chatBuyers) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) { return 70, nil }
 func (chatBuyers) BatchDisplay(context.Context, []int64) ([]buyer.Display, error) {
 	return nil, nil
 }
 
 type chatStores struct{}
 
-func (chatStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+func (chatStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("unused")
 }
-func (chatStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (chatStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, errors.New("unused")
 }
 func (chatStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, error) { return nil, nil }
@@ -67,7 +68,7 @@ func (chatAuth) Authenticate(context.Context, string) (identity.Authenticated, e
 
 func asAccount(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7})))
+		next.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)})))
 	})
 }
 

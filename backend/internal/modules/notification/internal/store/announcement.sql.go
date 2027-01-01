@@ -145,7 +145,7 @@ ON CONFLICT (announcement_id, account_id, audience, store_id) WHERE announcement
 
 type InsertAnnouncementInboxParams struct {
 	ID             uuid.UUID
-	AccountID      int64
+	AccountID      uuid.UUID
 	Audience       string
 	StoreID        *int64
 	AnnouncementID uuid.UUID

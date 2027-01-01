@@ -172,7 +172,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, 'buyer_measure_issued', 'k1', '{}', $2, $2)`, intent, failedAt.Add(-time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	seed := func(account int64, channel, status, reason string) {
+	seed := func(account uuid.UUID, channel, status, reason string) {
 		t.Helper()
 		var r *string
 		if reason != "" {
@@ -193,7 +193,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 	}
 	n := unreached.Msg.GetNotifications()[0]
 	if n.GetType() != "buyer_measure_issued" || n.GetCategory() != pb.NotificationCategory_NOTIFICATION_CATEGORY_ACCOUNT || n.GetAudience() != pb.NotificationAudience_NOTIFICATION_AUDIENCE_BUYER ||
-		n.GetAccountId() != 1 || n.GetStoreId() != 0 || n.GetIntentId() != intent.String() || n.GetDeliveryId() == "" || n.GetCreateTime() == nil {
+		n.GetAccountId() != idfixture.Account(1).String() || n.GetStoreId() != "" || n.GetIntentId() != intent.String() || n.GetDeliveryId() == "" || n.GetCreateTime() == nil {
 		t.Errorf("明細 = %v", n)
 	}
 	if ch := n.GetChannels(); len(ch) != 1 || ch[0].GetChannel() != pb.NotificationChannel_NOTIFICATION_CHANNEL_EMAIL || ch[0].GetFailureReason() != adminpb.DeliveryFailureReason_DELIVERY_FAILURE_REASON_EMAIL_REJECTED {

@@ -155,7 +155,7 @@ func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 		t.Fatalf("open=%v", open)
 	}
 	first, second := open.GetTargets()[0], open.GetTargets()[1]
-	if first.GetAccountId() != "5" || first.GetStoreId() != "12" || first.GetStoreName() != "範例小農" || len(first.GetCoveredStores()) != 1 ||
+	if first.GetAccountId() != idfixture.Account(5).String() || first.GetStoreId() != "12" || first.GetStoreName() != "範例小農" || len(first.GetCoveredStores()) != 1 ||
 		first.GetCoveredStores()[0].GetCoverage() != adminpb.AuthorityStoreCoverage_AUTHORITY_STORE_COVERAGE_HELD || first.GetNoSellerData() || first.GetClearingStartedBeforeRegistration() || first.GetNotice() != nil {
 		t.Fatalf("first=%v", first)
 	}
@@ -180,7 +180,7 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	due := governanceNow.Add(5 * 24 * time.Hour)
 	_, err := h.CreateAuthorityOrder(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{
 		Agency: "衛生局", DocumentNo: "字第 1 號", ReceiveTime: timestamppb.New(governanceNow), Kind: adminpb.AuthorityOrderKind_AUTHORITY_ORDER_KIND_RESTRICT_PRODUCT, Summary: "下架",
-		Targets: []*adminpb.AuthorityOrderTarget{{AccountId: "5", StoreId: "12", ProductIds: []string{"p1"}}, {AccountId: "6"}}, DueTime: timestamppb.New(due), RequestId: req.String(),
+		Targets: []*adminpb.AuthorityOrderTarget{{AccountId: idfixture.Account(5).String(), StoreId: "12", ProductIds: []string{"p1"}}, {AccountId: idfixture.Account(6).String()}}, DueTime: timestamppb.New(due), RequestId: req.String(),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 	calls := m.calls
 	for name, r := range map[string]*adminpb.CreateAuthorityOrderRequest{
 		"帳號不是數字":              {Targets: []*adminpb.AuthorityOrderTarget{{AccountId: "x"}}},
-		"店家不是數字":              {Targets: []*adminpb.AuthorityOrderTarget{{AccountId: "1", StoreId: "x"}}},
+		"店家不是數字":              {Targets: []*adminpb.AuthorityOrderTarget{{AccountId: idfixture.Account(1).String(), StoreId: "x"}}},
 		"request_id 不是 UUID":  {RequestId: "x"},
 		"request_id 是 UUIDv7": {RequestId: uuid.NewV7().String()},
 	} {
@@ -219,8 +219,8 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 			h := newTestAdmin(t, m)
 			req := &adminpb.CreateAuthorityOrderRequest{
 				Targets: []*adminpb.AuthorityOrderTarget{
-					{AccountId: "5", ProductIds: []string{bad.String()}},
-					{AccountId: "6", ProductIds: []string{bad.String()}},
+					{AccountId: idfixture.Account(5).String(), ProductIds: []string{bad.String()}},
+					{AccountId: idfixture.Account(6).String(), ProductIds: []string{bad.String()}},
 				},
 			}
 			var logs strings.Builder
@@ -363,7 +363,7 @@ func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
 	cursor := &moderation.AuthorityCursor{At: governanceNow, ID: uuid.NewV7()}
 	m := &authorityModule{page: moderation.AdminAuthorityOrderPage{Items: []moderation.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
 	h := newTestAdmin(t, m)
-	req := &adminpb.ListAuthorityOrdersRequest{PageSize: 2, State: adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN, AccountId: "5"}
+	req := &adminpb.ListAuthorityOrdersRequest{PageSize: 2, State: adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN, AccountId: idfixture.Account(5).String()}
 	got, err := h.ListAuthorityOrders(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)

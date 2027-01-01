@@ -8,9 +8,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 )
 
-func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
-	var account *int64
-	if accountID != 0 {
+func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	var account *uuid.UUID
+	if accountID != uuid.Nil() {
 		account = &accountID
 	}
 	ids, err := q.ActiveMeasureIDs(ctx, store.ActiveMeasureIDsParams{Now: now, AccountID: account})
@@ -20,9 +20,9 @@ func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, no
 	return ids, err
 }
 
-func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
-	var account *int64
-	if accountID != 0 {
+func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	var account *uuid.UUID
+	if accountID != uuid.Nil() {
 		account = &accountID
 	}
 	ids, err := q.ScheduledMeasureIDs(ctx, store.ScheduledMeasureIDsParams{Now: now, AccountID: account})

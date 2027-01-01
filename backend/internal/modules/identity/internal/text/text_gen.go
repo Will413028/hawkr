@@ -9,16 +9,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-type IdentityAccountNotFoundArgs struct {
-	Id string
-}
-
-func IdentityAccountNotFound(l uitext.Locale, a IdentityAccountNotFoundArgs) uitext.Message {
+func IdentityAccountNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage("identity.identity.account_not_found", uitext.EN, "Account "+a.Id+" does not exist.")
+		return uitext.CatalogMessage("identity.identity.account_not_found", uitext.EN, "This account does not exist.")
 	}
-	return uitext.CatalogMessage("identity.identity.account_not_found", uitext.ZhTW, "帳號 "+a.Id+" 不存在")
+	return uitext.CatalogMessage("identity.identity.account_not_found", uitext.ZhTW, "帳號不存在")
 }
 
 type IdentityAdminNotFoundArgs struct {

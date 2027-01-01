@@ -8,13 +8,15 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const deleteAccountRoles = `-- name: DeleteAccountRoles :exec
 DELETE FROM identity.account_roles WHERE account_id = $1
 `
 
-func (q *Queries) DeleteAccountRoles(ctx context.Context, accountID int64) error {
+func (q *Queries) DeleteAccountRoles(ctx context.Context, accountID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteAccountRoles, accountID)
 	return err
 }
@@ -26,7 +28,7 @@ ON CONFLICT (account_id, role) DO NOTHING
 `
 
 type GrantAccountRoleParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Role      string
 	Now       time.Time
 }
@@ -38,16 +40,16 @@ func (q *Queries) GrantAccountRole(ctx context.Context, arg GrantAccountRolePara
 
 const listRolesOfAccounts = `-- name: ListRolesOfAccounts :many
 SELECT account_id, role FROM identity.account_roles
-WHERE account_id = ANY($1::bigint[])
+WHERE account_id = ANY($1::uuid[])
 ORDER BY account_id, role
 `
 
 type ListRolesOfAccountsRow struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Role      string
 }
 
-func (q *Queries) ListRolesOfAccounts(ctx context.Context, accountIds []int64) ([]ListRolesOfAccountsRow, error) {
+func (q *Queries) ListRolesOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]ListRolesOfAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listRolesOfAccounts, accountIds)
 	if err != nil {
 		return nil, err
@@ -73,7 +75,7 @@ WHERE account_id = $1 AND role = $2
 `
 
 type RevokeAccountRoleParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Role      string
 }
 

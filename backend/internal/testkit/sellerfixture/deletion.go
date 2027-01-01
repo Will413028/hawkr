@@ -4,6 +4,7 @@ package sellerfixture
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -11,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func RequestDeletion(ctx context.Context, d *db.DB, accounts *Identity, buyers *buyer.Module, sellers *seller.Module, accountID int64, ordersOpen bool) error {
+func RequestDeletion(ctx context.Context, d *db.DB, accounts *Identity, buyers *buyer.Module, sellers *seller.Module, accountID uuid.UUID, ordersOpen bool) error {
 	return d.InTx(ctx, func(ctx context.Context) error {
 		if _, err := accounts.LockAccount(ctx, accountID); err != nil {
 			return err

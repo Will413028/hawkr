@@ -67,12 +67,15 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 	return purged, nil
 }
 
-type storeOwner struct{ storeID, accountID int64 }
+type storeOwner struct {
+	storeID   int64
+	accountID uuid.UUID
+}
 
 var storeHolds = retention.Policy[storeOwner]{
 	Job:      "seller.purge_pii",
 	Stores:   func(o storeOwner) []int64 { return retention.Self(o.storeID) },
-	Accounts: func(o storeOwner) []int64 { return retention.Self(o.accountID) },
+	Accounts: func(o storeOwner) []uuid.UUID { return retention.Self(o.accountID) },
 }
 
 func (s *Service) holds(ctx context.Context, stores []storeOwner) (map[int64]bool, error) {

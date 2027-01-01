@@ -39,8 +39,8 @@ func (unusedBlocking) GetReview(context.Context, uuid.UUID, int64) (review.Revie
 func (unusedBlocking) MessageParties(context.Context, uuid.UUID) (im.ConversationParties, error) {
 	panic("unused")
 }
-func (unusedBlocking) AccountIDByBuyerID(context.Context, int64) (int64, error) { panic("unused") }
-func (unusedBlocking) Store(context.Context, int64) (seller.Store, error)       { panic("unused") }
+func (unusedBlocking) AccountIDByBuyerID(context.Context, int64) (uuid.UUID, error) { panic("unused") }
+func (unusedBlocking) Store(context.Context, int64) (seller.Store, error)           { panic("unused") }
 
 func unusedSources() blocks.Sources {
 	return blocks.Sources{Authors: unusedBlocking{}, Reviews: unusedBlocking{}, Messages: unusedBlocking{}, Identities: blocks.Identities{Buyers: unusedBlocking{}, Stores: unusedBlocking{}}}

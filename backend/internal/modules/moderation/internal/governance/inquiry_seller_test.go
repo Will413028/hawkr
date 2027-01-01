@@ -3,6 +3,7 @@ package governance
 import (
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -13,14 +14,14 @@ import (
 
 func TestOwnsInquiryOnlyForTheStoresAccount(t *testing.T) {
 	for name, c := range map[string]struct {
-		storeAccount, caller int64
-		want                 bool
+		storeAccount uuid.UUID
+		caller       uuid.UUID
+		want         bool
 	}{
-		"同一個帳號":   {idfixture.Account(7), 7, true},
-		"別的帳號":    {idfixture.Account(7), 8, false},
-		"帳號是 0":   {idfixture.Account(0), 0, false},
-		"帳號是負的":   {-1, -1, false},
-		"店家帳號為 0": {idfixture.Account(0), 7, false},
+		"同一個帳號":   {idfixture.Account(7), idfixture.Account(7), true},
+		"別的帳號":    {idfixture.Account(7), idfixture.Account(8), false},
+		"帳號是 0":   {idfixture.Account(0), uuid.Nil(), false},
+		"店家帳號為 0": {idfixture.Account(0), idfixture.Account(7), false},
 	} {
 		if got := ownsInquiry(c.storeAccount, c.caller); got != c.want {
 			t.Errorf("%s：got=%v", name, got)

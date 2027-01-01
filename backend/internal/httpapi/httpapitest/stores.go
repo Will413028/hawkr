@@ -6,13 +6,14 @@ import (
 	"context"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
-func SellingStore(t testing.TB, d *db.DB, accountID int64, now time.Time) int64 {
+func SellingStore(t testing.TB, d *db.DB, accountID uuid.UUID, now time.Time) int64 {
 	t.Helper()
 	ctx := context.Background()
 	storeID, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, now, "測試店", shippingfixture.DefaultProfile(d, func() time.Time { return now }))

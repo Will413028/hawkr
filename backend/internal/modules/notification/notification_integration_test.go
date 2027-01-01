@@ -70,7 +70,7 @@ func TestDeliveryIsUniquePerIntentRecipientAndChannel(t *testing.T) {
 	intent := newIntent(t, d, "k")
 	insert := func(channel string) error {
 		return exec(t, d, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, channel, status, created_at, updated_at)
-			VALUES ($1, $2, 7, 'BUYER', $3, 'PENDING', $4, $4)`, uuid.NewV7(), intent, channel, epoch)
+			VALUES ($1, $2, '00000000-0000-7000-800a-000000000007', 'BUYER', $3, 'PENDING', $4, $4)`, uuid.NewV7(), intent, channel, epoch)
 	}
 	if err := insert("EMAIL"); err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestRecipientShapeIsEnforced(t *testing.T) {
 	d := setup(t)
 	insert := func(audience string, storeID *int64) error {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, occurred_at, created_at, updated_at)
-			VALUES ($1, 7, $2, $3, 'buyer_measure_issued', '{}', $4, $4, $4)`, uuid.NewV7(), audience, storeID, epoch)
+			VALUES ($1, '00000000-0000-7000-800a-000000000007', $2, $3, 'buyer_measure_issued', '{}', $4, $4, $4)`, uuid.NewV7(), audience, storeID, epoch)
 	}
 	store := idfixture.Store(9)
 	if err := insert("BUYER", nil); err != nil {
@@ -104,7 +104,7 @@ func TestRecipientShapeIsEnforced(t *testing.T) {
 func TestUnreadAggregationKeyIsUniquePerRecipient(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
-	insert := func(account int64) error {
+	insert := func(account uuid.UUID) error {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, aggregation_key, occurred_at, created_at, updated_at)
 			VALUES ($1, $2, 'BUYER', 'buyer_measure_issued', '{}', 'like:1', $3, $3, $3)`, uuid.NewV7(), account, epoch)
 	}
@@ -115,7 +115,7 @@ func TestUnreadAggregationKeyIsUniquePerRecipient(t *testing.T) {
 		t.Fatalf("不同收件人不互相影響：%v", err)
 	}
 	wantConstraint(t, insert(idfixture.Account(7)), "23505", "inbox_items_unread_aggregation")
-	mustExec(t, d, `UPDATE notification.inbox_items SET read_at = $1 WHERE account_id = 7`, epoch)
+	mustExec(t, d, `UPDATE notification.inbox_items SET read_at = $1 WHERE account_id = '00000000-0000-7000-800a-000000000007'`, epoch)
 	if err := insert(idfixture.Account(7)); err != nil {
 		t.Fatalf("已讀之後可以另開一列：%v", err)
 	}
@@ -124,9 +124,9 @@ func TestUnreadAggregationKeyIsUniquePerRecipient(t *testing.T) {
 func TestDeviceTokenIsBoundToOneAccount(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
-	mustExec(t, d, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('t1', 7, 'BUYER', $1)`, epoch)
-	wantConstraint(t, exec(t, d, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('t1', 8, 'BUYER', $1)`, epoch), "23505", "device_tokens_pkey")
-	wantConstraint(t, exec(t, d, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('t2', 7, 'WEB', $1)`, epoch), "23514", "device_tokens_app_check")
+	mustExec(t, d, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('t1', '00000000-0000-7000-800a-000000000007', 'BUYER', $1)`, epoch)
+	wantConstraint(t, exec(t, d, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('t1', '00000000-0000-7000-800a-000000000008', 'BUYER', $1)`, epoch), "23505", "device_tokens_pkey")
+	wantConstraint(t, exec(t, d, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ('t2', '00000000-0000-7000-800a-000000000007', 'WEB', $1)`, epoch), "23514", "device_tokens_app_check")
 }
 
 func TestIntentLinksFollowEitherSideButNeverDeleteTheInboxItem(t *testing.T) {
@@ -135,7 +135,7 @@ func TestIntentLinksFollowEitherSideButNeverDeleteTheInboxItem(t *testing.T) {
 	intent := newIntent(t, d, "k")
 	item := uuid.NewV7()
 	mustExec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, aggregation_key, occurred_at, created_at, updated_at)
-		VALUES ($1, 7, 'BUYER', 'buyer_measure_issued', '{}', 'like:1', $2, $2, $2)`, item, epoch)
+		VALUES ($1, '00000000-0000-7000-800a-000000000007', 'BUYER', 'buyer_measure_issued', '{}', 'like:1', $2, $2, $2)`, item, epoch)
 	mustExec(t, d, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, intent, item)
 	wantConstraint(t, exec(t, d, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, intent, item), "23505", "inbox_item_intents_pkey")
 
@@ -164,7 +164,7 @@ func TestTwoStoresOfOneAccountAreSeparateRecipients(t *testing.T) {
 	intent := newIntent(t, d, "k")
 	insertItem := func(store int64) error {
 		return exec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, occurred_at, created_at, updated_at)
-			VALUES ($1, 7, 'STORE', $2, 'buyer_measure_issued', '{}', 'follow:1', $3, $3, $3)`, uuid.NewV7(), store, epoch)
+			VALUES ($1, '00000000-0000-7000-800a-000000000007', 'STORE', $2, 'buyer_measure_issued', '{}', 'follow:1', $3, $3, $3)`, uuid.NewV7(), store, epoch)
 	}
 	if err := insertItem(idfixture.Store(9)); err != nil {
 		t.Fatal(err)
@@ -176,7 +176,7 @@ func TestTwoStoresOfOneAccountAreSeparateRecipients(t *testing.T) {
 
 	insertDelivery := func(audience string, store *int64) error {
 		return exec(t, d, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, created_at, updated_at)
-			VALUES ($1, $2, 7, $3, $4, 'PUSH', 'PENDING', $5, $5)`, uuid.NewV7(), intent, audience, store, epoch)
+			VALUES ($1, $2, '00000000-0000-7000-800a-000000000007', $3, $4, 'PUSH', 'PENDING', $5, $5)`, uuid.NewV7(), intent, audience, store, epoch)
 	}
 	s9, s10 := int64(9), int64(10)
 	if err := insertDelivery("STORE", &s9); err != nil {
@@ -196,7 +196,7 @@ func TestBuyerAndStoreIdentitiesOfOneAccountDoNotCollide(t *testing.T) {
 	t.Parallel()
 	d := setup(t)
 	mustExec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, aggregation_key, occurred_at, created_at, updated_at)
-		VALUES ($1, 7, 'BUYER', 'buyer_measure_issued', '{}', 'k:1', $2, $2, $2)`, uuid.NewV7(), epoch)
+		VALUES ($1, '00000000-0000-7000-800a-000000000007', 'BUYER', 'buyer_measure_issued', '{}', 'k:1', $2, $2, $2)`, uuid.NewV7(), epoch)
 	mustExec(t, d, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, occurred_at, created_at, updated_at)
-		VALUES ($1, 7, 'STORE', 9, 'buyer_measure_issued', '{}', 'k:1', $2, $2, $2)`, uuid.NewV7(), epoch)
+		VALUES ($1, '00000000-0000-7000-800a-000000000007', 'STORE', 9, 'buyer_measure_issued', '{}', 'k:1', $2, $2, $2)`, uuid.NewV7(), epoch)
 }

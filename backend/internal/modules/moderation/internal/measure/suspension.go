@@ -16,13 +16,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-func suspensionAfter(ctx context.Context, q *store.Queries, accountID int64, wasInForce []uuid.UUID, ending []uuid.UUID, measureID uuid.UUID, now time.Time) (sanction.SuspensionAfter, error) {
+func suspensionAfter(ctx context.Context, q *store.Queries, accountID uuid.UUID, wasInForce []uuid.UUID, ending []uuid.UUID, measureID uuid.UUID, now time.Time) (sanction.SuspensionAfter, error) {
 	if !slices.Contains(wasInForce, measureID) {
 		return sanction.SuspensionUnaffected, nil
 	}
 	active, err := ActiveMeasureIDs(ctx, q, accountID, now)
 	if err != nil {
-		return "", fmt.Errorf("moderation：讀取帳號 %d 其他生效中的停權：%w", accountID, err)
+		return "", fmt.Errorf("moderation：讀取帳號 %s 其他生效中的停權：%w", accountID, err)
 	}
 	if slices.ContainsFunc(active, func(id uuid.UUID) bool { return !slices.Contains(ending, id) }) {
 		return sanction.SuspensionContinues, nil
@@ -40,7 +40,7 @@ func (s *Service) NotifyEnd(ctx context.Context, args endnotice.Args) error {
 		if err != nil {
 			return err
 		}
-		if err := s.d.Stores.LockAccountStores(ctx, []int64{row.AccountID}); err != nil {
+		if err := s.d.Stores.LockAccountStores(ctx, []uuid.UUID{row.AccountID}); err != nil {
 			return err
 		}
 		if row, err = q.MeasureByID(ctx, args.MeasureID); err != nil {

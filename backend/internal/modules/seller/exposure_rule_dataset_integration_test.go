@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 	"unicode"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
@@ -52,7 +53,7 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 		}
 		cases = append(cases, exposureCase{name: name, storeID: storeID, missing: missing, exposableAt: exposableAt})
 	}
-	exposable := func() (int64, int64) {
+	exposable := func() (uuid.UUID, int64) {
 		accountID, s := f.exposable(t)
 		return accountID, s.StoreID
 	}
@@ -236,7 +237,7 @@ func TestStoreNameCheckRejectsEveryUnicodeSpaceAtEitherEnd(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	insert := `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $1, $2, 'TWD', $3, $3)`
+	insert := `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, uuidv7(), $2, 'TWD', $3, $3)`
 	code := int64(3100000000)
 	var spaces []rune
 	for r := rune(0); r <= unicode.MaxRune; r++ {

@@ -80,7 +80,7 @@ type Issued struct {
 	AbsoluteExpiresAt time.Time
 }
 
-func (s *Service) Create(ctx context.Context, accountID int64, client model.ClientKind) (Issued, error) {
+func (s *Service) Create(ctx context.Context, accountID uuid.UUID, client model.ClientKind) (Issued, error) {
 	if !client.Valid() {
 		return Issued{}, fmt.Errorf("identity：未知的 client 種類 %q", client)
 	}
@@ -155,7 +155,7 @@ func (s *Service) SignOut(ctx context.Context, token string) error {
 	return nil
 }
 
-func (s *Service) List(ctx context.Context, accountID int64) ([]model.SessionInfo, error) {
+func (s *Service) List(ctx context.Context, accountID uuid.UUID) ([]model.SessionInfo, error) {
 	rows, err := s.q(ctx).ListSessionsOfAccount(ctx, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("identity：列出 session：%w", err)
@@ -170,7 +170,7 @@ func (s *Service) List(ctx context.Context, accountID int64) ([]model.SessionInf
 	return out, nil
 }
 
-func (s *Service) Revoke(ctx context.Context, accountID int64, id uuid.UUID) error {
+func (s *Service) Revoke(ctx context.Context, accountID uuid.UUID, id uuid.UUID) error {
 	n, err := s.q(ctx).DeleteSessionOfAccount(ctx, store.DeleteSessionOfAccountParams{ID: id, AccountID: accountID})
 	if err != nil {
 		return fmt.Errorf("identity：終止 session：%w", err)

@@ -28,19 +28,19 @@ import (
 )
 
 type appIdentity interface {
-	Account(ctx context.Context, id int64) (identity.Account, error)
-	LinkIdentity(ctx context.Context, accountID int64, id identity.ProviderIdentity) error
-	ListSessions(ctx context.Context, accountID int64) ([]identity.SessionInfo, error)
-	ListLinkedIdentities(ctx context.Context, accountID int64) ([]identity.LinkedIdentity, error)
-	RevokeSession(ctx context.Context, accountID int64, sessionID identity.SessionID) error
-	ContactEmail(ctx context.Context, accountID int64) (identity.ContactEmail, bool, error)
-	SetSelfEnteredEmail(ctx context.Context, accountID int64, email string) (identity.ContactEmail, error)
-	CurrentSuspension(ctx context.Context, accountID int64) (identity.AccountSuspension, bool, error)
+	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
+	LinkIdentity(ctx context.Context, accountID uuid.UUID, id identity.ProviderIdentity) error
+	ListSessions(ctx context.Context, accountID uuid.UUID) ([]identity.SessionInfo, error)
+	ListLinkedIdentities(ctx context.Context, accountID uuid.UUID) ([]identity.LinkedIdentity, error)
+	RevokeSession(ctx context.Context, accountID uuid.UUID, sessionID identity.SessionID) error
+	ContactEmail(ctx context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error)
+	SetSelfEnteredEmail(ctx context.Context, accountID uuid.UUID, email string) (identity.ContactEmail, error)
+	CurrentSuspension(ctx context.Context, accountID uuid.UUID) (identity.AccountSuspension, bool, error)
 }
 
 type buyerProfiles interface {
-	Profile(ctx context.Context, accountID int64) (buyer.Profile, error)
-	CurrentRestriction(ctx context.Context, accountID int64) (buyer.CurrentRestriction, bool, error)
+	Profile(ctx context.Context, accountID uuid.UUID) (buyer.Profile, error)
+	CurrentRestriction(ctx context.Context, accountID uuid.UUID) (buyer.CurrentRestriction, bool, error)
 }
 
 type suspensionMeasures interface {
@@ -124,7 +124,7 @@ func (h *App) GetSession(ctx context.Context, _ *connect.Request[pb.GetSessionRe
 	return connect.NewResponse(resp), nil
 }
 
-func (h *App) suspension(ctx context.Context, accountID int64, at time.Time) *pb.Suspension {
+func (h *App) suspension(ctx context.Context, accountID uuid.UUID, at time.Time) *pb.Suspension {
 	out := &pb.Suspension{SuspendedAt: timestamppb.New(at)}
 	rec, ok, err := h.m.CurrentSuspension(ctx, accountID)
 	if err != nil {
@@ -144,7 +144,7 @@ func (h *App) suspension(ctx context.Context, accountID int64, at time.Time) *pb
 	return out
 }
 
-func (h *App) restriction(ctx context.Context, accountID int64) *pb.Restriction {
+func (h *App) restriction(ctx context.Context, accountID uuid.UUID) *pb.Restriction {
 	current, ok, err := h.profiles.CurrentRestriction(ctx, accountID)
 	if err != nil {
 		h.log.WarnContext(ctx, "identity.session_restriction_unavailable", "account_id", accountID, "error", err)
@@ -226,7 +226,7 @@ func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSess
 	if err != nil {
 		return nil, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
-	scope := rpc.PageScope(identityv1alpha1connect.IdentityAppServiceListSessionsProcedure, p.AccountID)
+	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAppServiceListSessionsProcedure, p.AccountID.String())
 	after, err := rpc.ValidCursor[sessionCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -268,7 +268,7 @@ func (h *App) ListLinkedIdentities(ctx context.Context, _ *connect.Request[pb.Li
 	for _, li := range all {
 		provider := rpc.EnumToProto[pb.LoginProvider](li.Provider)
 		if provider == pb.LoginProvider_LOGIN_PROVIDER_UNSPECIFIED {
-			return nil, fmt.Errorf("httpapi/identity：帳號 %d 有不認得的登入方式 %q", p.AccountID, li.Provider)
+			return nil, fmt.Errorf("httpapi/identity：帳號 %s 有不認得的登入方式 %q", p.AccountID, li.Provider)
 		}
 		out.Identities = append(out.Identities, &pb.LinkedIdentity{Provider: provider, LinkTime: timestamppb.New(li.LinkedAt)})
 	}
@@ -357,5 +357,5 @@ func account(a identity.Account) *pb.Account {
 	for i, r := range a.Roles {
 		roles[i] = rpc.EnumToProto[pb.Role](r)
 	}
-	return &pb.Account{Id: rpc.FormatID(a.ID), Roles: roles}
+	return &pb.Account{Id: a.ID.String(), Roles: roles}
 }

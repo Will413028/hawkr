@@ -45,5 +45,5 @@ VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: AccountsWithOpenRequest :many
 SELECT DISTINCT account_id FROM offboarding.deletion_requests
-WHERE account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND status = 'PENDING_ORDERS'
+WHERE account_id = ANY(sqlc.arg(account_ids)::uuid[]) AND status = 'PENDING_ORDERS'
 ORDER BY account_id;

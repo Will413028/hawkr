@@ -1,10 +1,12 @@
 package retention
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -12,17 +14,17 @@ import (
 type Policy[T any] struct {
 	Job      string
 	Buyers   func(T) []int64
-	Accounts func(T) []int64
+	Accounts func(T) []uuid.UUID
 	Stores   func(T) []int64
 }
 
-func Self(id int64) []int64 { return []int64{id} }
+func Self[T any](id T) []T { return []T{id} }
 
-func Optional(id *int64) []int64 {
+func Optional[T any](id *T) []T {
 	if id == nil {
 		return nil
 	}
-	return []int64{*id}
+	return []T{*id}
 }
 
 func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error) {
@@ -56,13 +58,13 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	for _, id := range stores {
 		accounts = append(accounts, storeAccounts[id])
 	}
-	heldStores, heldAccounts, err := g.holds.HeldPartiesForClearing(ctx, stores, unique(accounts))
+	heldStores, heldAccounts, err := g.holds.HeldPartiesForClearing(ctx, stores, unique(accounts, uuid.UUID.Compare))
 	if err != nil {
 		return nil, nil, err
 	}
 	var free, held []T
 	for _, row := range rows {
-		if anyOf(row, p.Accounts, func(id int64) bool { return heldAccounts[id] }) ||
+		if anyOf(row, p.Accounts, func(id uuid.UUID) bool { return heldAccounts[id] }) ||
 			anyOf(row, p.Buyers, func(id int64) bool { return heldAccounts[buyerAccounts[id]] }) ||
 			anyOf(row, p.Stores, func(id int64) bool { return heldStores[id] || heldAccounts[storeAccounts[id]] }) {
 			held = append(held, row)
@@ -119,29 +121,29 @@ func Drain[T, C any](ctx context.Context, database *db.DB, g Gate, p Policy[T], 
 	}
 }
 
-func collect[T any](rows []T, of func(T) []int64) []int64 {
+func collect[T, I any](rows []T, of func(T) []I) []I {
 	if of == nil {
 		return nil
 	}
-	var out []int64
+	var out []I
 	for _, row := range rows {
 		out = append(out, of(row)...)
 	}
 	return out
 }
 
-func anyOf[T any](row T, of func(T) []int64, held func(int64) bool) bool {
+func anyOf[T, I any](row T, of func(T) []I, held func(I) bool) bool {
 	return of != nil && slices.ContainsFunc(of(row), held)
 }
 
-func unique(ids []int64) []int64 {
+func unique[I comparable](ids []I, compare func(I, I) int) []I {
 	out := slices.Clone(ids)
-	slices.Sort(out)
+	slices.SortFunc(out, compare)
 	return slices.Compact(out)
 }
 
-func resolve(ctx context.Context, lookup func(context.Context, []int64) (map[int64]int64, error), ids []int64) ([]int64, map[int64]int64, error) {
-	ids = unique(ids)
+func resolve(ctx context.Context, lookup func(context.Context, []int64) (map[int64]uuid.UUID, error), ids []int64) ([]int64, map[int64]uuid.UUID, error) {
+	ids = unique(ids, cmp.Compare)
 	if len(ids) == 0 {
 		return nil, nil, nil
 	}

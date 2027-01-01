@@ -17,9 +17,9 @@ import (
 )
 
 type RecipientArgs struct {
-	AccountID int64  `json:"account_id"`
-	Audience  string `json:"audience,omitempty"`
-	StoreID   int64  `json:"store_id,omitempty"`
+	AccountID uuid.UUID `json:"account_id"`
+	Audience  string    `json:"audience,omitempty"`
+	StoreID   int64     `json:"store_id,omitempty"`
 }
 
 func (RecipientArgs) Kind() string { return "notification.purge_recipient" }
@@ -28,8 +28,8 @@ func (RecipientArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10
 
 func (a RecipientArgs) validate() error {
 	switch {
-	case a.AccountID <= 0:
-		return fmt.Errorf("清除範圍的帳號 %d 不合法", a.AccountID)
+	case a.AccountID == uuid.Nil():
+		return fmt.Errorf("清除範圍的帳號 %s 不合法", a.AccountID)
 	case a.Audience != "" && a.Audience != string(model.AudienceBuyer) && a.Audience != string(model.AudienceStore):
 		return fmt.Errorf("清除範圍的受眾 %q 不合法", a.Audience)
 	case a.StoreID < 0, a.StoreID > 0 && a.Audience != string(model.AudienceStore):
@@ -50,14 +50,14 @@ func (a RecipientArgs) scope() (audience *string, storeID *int64) {
 
 type ownedRow struct {
 	id        uuid.UUID
-	accounts  []int64
+	accounts  []uuid.UUID
 	stores    []int64
 	keepsLink bool
 }
 
 var recipientHolds = retention.Policy[ownedRow]{
 	Job:      "notification.purge_recipient",
-	Accounts: func(r ownedRow) []int64 { return r.accounts },
+	Accounts: func(r ownedRow) []uuid.UUID { return r.accounts },
 	Stores:   func(r ownedRow) []int64 { return r.stores },
 }
 
@@ -125,7 +125,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 				}
 				scoped := make([]ownedRow, len(rows))
 				for i, r := range rows {
-					scoped[i] = ownedRow{id: r.id, keepsLink: r.keepsLink, accounts: append([]int64{a.AccountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
+					scoped[i] = ownedRow{id: r.id, keepsLink: r.keepsLink, accounts: append([]uuid.UUID{a.AccountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
 				}
 				return scoped, nil
 			},
@@ -149,7 +149,7 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		releasable, err := recipientHolds.Releasable(ctx, s.gate, ownedRow{accounts: []int64{a.AccountID}})
+		releasable, err := recipientHolds.Releasable(ctx, s.gate, ownedRow{accounts: []uuid.UUID{a.AccountID}})
 		if err != nil || !releasable {
 			return err
 		}

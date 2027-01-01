@@ -17,11 +17,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func ownsInquiry(storeAccountID, accountID int64) bool {
-	return accountID > 0 && storeAccountID == accountID
+func ownsInquiry(storeAccountID, accountID uuid.UUID) bool {
+	return accountID != uuid.Nil() && storeAccountID == accountID
 }
 
-func (s *Service) ownedInquiry(ctx context.Context, q *store.Queries, accountID int64, id uuid.UUID) (store.ModerationCaseInquiry, error) {
+func (s *Service) ownedInquiry(ctx context.Context, q *store.Queries, accountID uuid.UUID, id uuid.UUID) (store.ModerationCaseInquiry, error) {
 	row, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, errInquiryNotFound(ctx)
@@ -73,7 +73,7 @@ func sellerInquiries(ctx context.Context, q *store.Queries, rows []store.Moderat
 }
 
 func (s *Service) AccountInquiries(ctx context.Context, in sanction.AccountInquiryListInput) (sanction.SellerInquiryPage, error) {
-	if err := sanction.Positive(in.AccountID); err != nil {
+	if err := sanction.NonNil(in.AccountID); err != nil {
 		return sanction.SellerInquiryPage{}, err
 	}
 	size, err := inquiryPageSize(in.PageSize)
@@ -115,8 +115,8 @@ func (s *Service) AccountInquiries(ctx context.Context, in sanction.AccountInqui
 	return page, err
 }
 
-func (s *Service) AccountInquiry(ctx context.Context, accountID int64, id uuid.UUID) (sanction.SellerInquiry, error) {
-	if err := sanction.Positive(accountID); err != nil {
+func (s *Service) AccountInquiry(ctx context.Context, accountID uuid.UUID, id uuid.UUID) (sanction.SellerInquiry, error) {
+	if err := sanction.NonNil(accountID); err != nil {
 		return sanction.SellerInquiry{}, err
 	}
 	var out sanction.SellerInquiry
@@ -137,7 +137,7 @@ func (s *Service) AccountInquiry(ctx context.Context, accountID int64, id uuid.U
 }
 
 func (s *Service) ReplyToInquiry(ctx context.Context, in sanction.ReplyToInquiryInput) (sanction.SellerInquiry, error) {
-	if err := sanction.Positive(in.AccountID); err != nil {
+	if err := sanction.NonNil(in.AccountID); err != nil {
 		return sanction.SellerInquiry{}, err
 	}
 	l := uitext.LocaleFrom(ctx)

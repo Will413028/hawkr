@@ -23,8 +23,8 @@ func TestDeletionOfClosedBuyerIsNoOp(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	old := profile(t, fixture, 1)
-	other := profile(t, fixture, 2)
+	old := profile(t, fixture, idfixture.Account(1))
+	other := profile(t, fixture, idfixture.Account(2))
 	must(t, fixture.module.CloseForDeletion(ctx, old.BuyerID))
 	for range 2 {
 		must(t, fixture.module.CloseForDeletion(ctx, old.BuyerID))
@@ -43,7 +43,7 @@ func TestDeletionOfClosedBuyerIsNoOp(t *testing.T) {
 func TestDeletionRejectsCloseWhileWaiting(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
-	current := profile(t, fixture, 1)
+	current := profile(t, fixture, idfixture.Account(1))
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	completed := make(chan error, 1)
@@ -90,7 +90,7 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 		{start.Add(time.Hour), idfixture.Store(21)},
 	} {
 		fixture.now = follow.at
-		buyer := profile(t, fixture, int64(index+1))
+		buyer := profile(t, fixture, idfixture.Account(int64(index+1)))
 		must(t, fixture.module.Follow(ctx, buyer.BuyerID, follow.store))
 		buyerIDs = append(buyerIDs, buyer.BuyerID)
 	}
@@ -124,7 +124,7 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 func TestReadErrorsReturnNilCollections(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	assertNil := func(value any, err error) {
@@ -154,7 +154,7 @@ func TestMissingAddressNamesCorrectEntity(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	input := addressInput(buyer.BuyerID)
 	input.AddressID = uuid.NewV7()
 	input.ExpectedVersion = 1

@@ -23,7 +23,7 @@ import (
 )
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
 	ProfileByBuyerID(ctx context.Context, buyerID int64) (buyer.Profile, error)
 	IsBlockingStore(ctx context.Context, buyerID, storeID int64) (bool, error)
 

@@ -114,7 +114,7 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 			args []any
 		}{
 			{`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
-				SELECT 2900000000 + g, 100000 + g, 'x', 'TWD', $1, $1 FROM generate_series(1, $2::int) g`, []any{f.now, accounts}},
+				SELECT 2900000000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(100000 + g), 12, '0'))::uuid, 'x', 'TWD', $1, $1 FROM generate_series(1, $2::int) g`, []any{f.now, accounts}},
 			{`CREATE TEMP TABLE seed ON COMMIT DROP AS
 				SELECT g, md5('m' || g)::uuid AS id, st.store_id, st.account_id, $6::timestamptz - interval '100 days' + g * interval '1 minute' AS created_at,
 				       CASE WHEN g <= $2::int THEN 'RISK_OPEN' WHEN g <= $2::int + $3::int THEN 'RISK_EXPIRED' WHEN g <= $2::int + $3::int + $4::int THEN 'TIMED'
@@ -228,13 +228,13 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 		c := f.db.Conn(ctx)
 		exec := func(sql string, args ...any) error { _, err := c.Exec(ctx, sql, args...); return err }
 		for a := 1; a <= 14; a++ {
-			if err := exec(`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, 100000+a, now); err != nil {
+			if err := exec(`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3)`, 2900000000+a, idfixture.Account(int64(100000+a)), now); err != nil {
 				return err
 			}
 		}
 		for i, m := range cases {
 			var storeID int64
-			if err := c.QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, 100000+m.account).Scan(&storeID); err != nil {
+			if err := c.QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, idfixture.Account(int64(100000+m.account))).Scan(&storeID); err != nil {
 				return err
 			}
 			var finding, reviewBy, ground, revokedReason, revokedBy, revokedAt any
@@ -252,14 +252,14 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 			}
 			if m.basis == vio {
 				if err := exec(`INSERT INTO moderation.violations (id, store_id, account_id, category, severity, status, origin_measure_id, created_by_admin_id, created_at, updated_at)
-					VALUES ($1, $2, $3, 'FRAUD', 'LOW', 'ENFORCED', $1, '00000000-0000-7000-8000-000000000001', $4, $4)`, ids[i], storeID, 100000+m.account, m.createdAt); err != nil {
+					VALUES ($1, $2, $3, 'FRAUD', 'LOW', 'ENFORCED', $1, '00000000-0000-7000-8000-000000000001', $4, $4)`, ids[i], storeID, idfixture.Account(int64(100000+m.account)), m.createdAt); err != nil {
 					return err
 				}
 			}
 			if err := exec(`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, ends_at, status, version,
 					current_revision, created_by_admin_id, created_at, updated_at, starts_at, revoked_reason, revoked_by_admin_id, revoked_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'x', $15, $9, 1, $10, '00000000-0000-7000-8000-000000000001', $11, $11, $16, $12, $13, $14)`,
-				ids[i], 100000+m.account, storeID, string(m.kind), string(m.basis), ground, finding, reviewBy, status, len(m.revisions), m.createdAt,
+				ids[i], idfixture.Account(int64(100000+m.account)), storeID, string(m.kind), string(m.basis), ground, finding, reviewBy, status, len(m.revisions), m.createdAt,
 				revokedReason, revokedBy, revokedAt, m.revisions[len(m.revisions)-1], m.createdAt); err != nil {
 				return err
 			}

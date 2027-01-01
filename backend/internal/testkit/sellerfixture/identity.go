@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount int64, at time.Time) []int64 {
+func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount uuid.UUID, at time.Time) []uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := d.Conn(ctx).Query(ctx,
@@ -22,9 +22,9 @@ func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount int6
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	var out []int64
+	var out []uuid.UUID
 	for rows.Next() {
-		var id int64
+		var id uuid.UUID
 		if err := rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +36,7 @@ func HitAccounts(t testing.TB, d *db.DB, measureID uuid.UUID, exceptAccount int6
 	return out
 }
 
-func IdentityBlocked(t testing.TB, m *seller.Module, accountID int64, taxID string) bool {
+func IdentityBlocked(t testing.TB, m *seller.Module, accountID uuid.UUID, taxID string) bool {
 	t.Helper()
 	d := SaveDraft(t, m, CompanyDraft(accountID, taxID))
 	_, err := m.SubmitKYC(context.Background(), seller.SubmitKYCInput{AcceptedAgreements: seller.CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})

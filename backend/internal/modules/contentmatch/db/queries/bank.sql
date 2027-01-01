@@ -45,7 +45,7 @@ SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_
 FROM (
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
-    WHERE owner_account_id = sqlc.arg(account_id)::bigint
+    WHERE owner_account_id = sqlc.arg(account_id)::uuid
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
       AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz - INTERVAL '180 days')
@@ -53,7 +53,7 @@ FROM (
     UNION ALL
     SELECT id, measure_id, root_measure_id, content_kind, content_id, owner_account_id, pdq_hash, pdq_quality, ends_at
     FROM contentmatch.bank_entries
-    WHERE linked_account_ids @> ARRAY[sqlc.arg(account_id)::bigint]
+    WHERE linked_account_ids @> ARRAY[sqlc.arg(account_id)::uuid]
       AND sqlc.arg(kind)::text = ANY(applicable_kinds)
       AND (sqlc.narg(only_measure_id)::uuid IS NULL OR measure_id = sqlc.narg(only_measure_id)::uuid)
       AND (ends_at IS NULL OR ends_at > sqlc.arg(at)::timestamptz)
@@ -76,7 +76,7 @@ WITH picked AS (
     FOR UPDATE SKIP LOCKED
 )
 UPDATE contentmatch.bank_entries b
-SET linked_account_ids = '{}'::bigint[]
+SET linked_account_ids = '{}'::uuid[]
 FROM picked
 WHERE b.id = picked.id;
 
@@ -106,7 +106,7 @@ WHERE id = sqlc.arg(id);
 -- name: EnabledEntriesOfAccounts :many
 SELECT id, measure_id, content_kind, content_id, owner_account_id, pdq_hash, snapshot_id, asset_id
 FROM contentmatch.bank_entries
-WHERE owner_account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND disabled_at IS NULL
+WHERE owner_account_id = ANY(sqlc.arg(account_ids)::uuid[]) AND disabled_at IS NULL
 ORDER BY id;
 
 -- name: DisabledEntriesOfContent :many

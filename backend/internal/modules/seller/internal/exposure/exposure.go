@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
@@ -27,7 +28,7 @@ func (s *Service) Classify(ctx context.Context, q *store.Queries, at time.Time, 
 	}
 	at = at.UTC()
 	storeIDs := make([]int64, len(rows))
-	accountIDs := make([]int64, len(rows))
+	accountIDs := make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID
 	}

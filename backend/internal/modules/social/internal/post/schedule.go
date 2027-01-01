@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -61,7 +60,7 @@ func (s *Service) hasPendingSchedule(ctx context.Context, q *store.Queries, post
 func (s *Service) scheduledBy(st seller.Store, by model.ScheduledBy, actor *delegatedactor.Actor) (model.ScheduledBy, error) {
 	switch by.Kind {
 	case model.ScheduleByOwner:
-		return model.ScheduledBy{Kind: by.Kind, Ref: strconv.FormatInt(st.AccountID, 10)}, nil
+		return model.ScheduledBy{Kind: by.Kind, Ref: st.AccountID.String()}, nil
 	case model.ScheduleByDelegation:
 		if actor == nil {
 			return model.ScheduledBy{}, errors.New("social：代行排程必須帶操作者")

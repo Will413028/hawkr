@@ -35,7 +35,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 		id, display_code, actor_admin_id, actor_display_name, target_store_id,
 		target_seller_account_id, target_store_name, reason_code, case_reference, capabilities,
 		issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
-	) VALUES (uuidv7(), 'OPS-0000000000002', $1, 'ops', 1, 2, 'store',
+	) VALUES (uuidv7(), 'OPS-0000000000002', $1, 'ops', 1, '00000000-0000-7000-800a-000000000002', 'store',
 		'SELLER_REQUEST', 'HK-2026-0001', ARRAY['POSTS_PUBLISH'],
 		date_trunc('second', now()), date_trunc('second', now()) + interval '30 minutes',
 		date_trunc('second', now()), 'ACTIVE', 'wire-test', 'wire-test') RETURNING id`, adminID).Scan(&sessionID); err != nil {

@@ -22,7 +22,7 @@ import (
 type acceptanceRow struct {
 	ID                 uuid.UUID
 	Kind, Version      string
-	AccountID          int64
+	AccountID          uuid.UUID
 	AcceptedAt         time.Time
 	SubmissionReviewID *string
 	ClientIP           *string
@@ -64,7 +64,7 @@ func (f *fixture) submitReviewIDs(t *testing.T, storeID int64) []string {
 	return out
 }
 
-func (f *fixture) applyWith(accountID int64, agreements []AgreementAcceptance, ip, ua string) (Store, error) {
+func (f *fixture) applyWith(accountID uuid.UUID, agreements []AgreementAcceptance, ip, ua string) (Store, error) {
 	in := validApply(accountID)
 	in.AcceptedAgreements, in.ClientIP, in.UserAgent = agreements, ip, ua
 	return f.module.Apply(context.Background(), in)
@@ -196,7 +196,7 @@ func TestApplyRollsTheAcceptanceBackWithTheStore(t *testing.T) {
 	}
 }
 
-func (f *fixture) kycSubmit(accountID, version int64, agreements []AgreementAcceptance, ip, ua string) (KYCApplication, error) {
+func (f *fixture) kycSubmit(accountID uuid.UUID, version int64, agreements []AgreementAcceptance, ip, ua string) (KYCApplication, error) {
 	return f.module.SubmitKYC(context.Background(), SubmitKYCInput{
 		AccountID: accountID, ExpectedVersion: version, AcceptedAgreements: agreements, ClientIP: ip, UserAgent: ua,
 	})

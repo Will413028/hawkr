@@ -41,14 +41,14 @@ var entryNow = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 func (fakeAuth) Authenticate(_ context.Context, token string) (identity.Authenticated, error) {
 	switch token {
 	case "good":
-		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7, Roles: []identity.Role{identity.RoleSeller}}}, nil
+		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7), Roles: []identity.Role{identity.RoleSeller}}}, nil
 	case "session":
 		return identity.Authenticated{
-			Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9},
+			Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(9)},
 			Session:   &identity.SessionRef{ID: entrySessionID, Client: identity.ClientApp},
 		}, nil
 	case "new":
-		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 8}}, nil
+		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(8)}}, nil
 	case "admin":
 		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(3)}}, nil
 	case "denied":
@@ -144,7 +144,7 @@ func TestSessionMiddleware(t *testing.T) {
 	}
 
 	for _, r := range []*http.Request{withCookie("good"), withBearer("good")} {
-		if rec := do(h, r); !strings.Contains(rec.Body.String(), "principal=7 ok=true") || rec.Header().Get("Set-Cookie") != "" {
+		if rec := do(h, r); !strings.Contains(rec.Body.String(), "principal="+idfixture.Account(7).String()+" ok=true") || rec.Header().Get("Set-Cookie") != "" {
 			t.Fatalf("有效的 token = %q，Set-Cookie %q", rec.Body, rec.Header().Get("Set-Cookie"))
 		}
 	}
@@ -186,7 +186,7 @@ func TestSessionMiddleware(t *testing.T) {
 		r.Header.Set("Authorization", "Bearer new")
 		return r
 	}
-	if rec := do(h, newBuyerRequest()); !strings.Contains(rec.Body.String(), "principal=8 ok=true") {
+	if rec := do(h, newBuyerRequest()); !strings.Contains(rec.Body.String(), "principal="+idfixture.Account(8).String()+" ok=true") {
 		t.Fatalf("新帳號 = %q", rec.Body)
 	}
 	r = newBuyerRequest()
@@ -498,7 +498,7 @@ func TestEntryStartsItsOwnTrace(t *testing.T) {
 func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	keys := OriginAuth{Main: []byte("main-secret")}
 	h := withSession(fakeAuth{}, withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
-	for _, tc := range []struct{ token, want string }{{"good", "a:7"}, {"admin", "m:" + idfixture.Admin(3).String()}, {"dead", "v:192.0.2.1"}} {
+	for _, tc := range []struct{ token, want string }{{"good", "a:" + idfixture.Account(7).String()}, {"admin", "m:" + idfixture.Admin(3).String()}, {"dead", "v:192.0.2.1"}} {
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/files/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		r.Header.Set("Authorization", "Bearer "+tc.token)
@@ -529,9 +529,9 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 		subject  string
 	}{
 		"訪客，連線位址":                {ClientIP{}, "", "", "192.0.2.1", "v:192.0.2.1"},
-		"已登入，連線位址":               {ClientIP{}, "", "good", "192.0.2.1", "a:7"},
+		"已登入，連線位址":               {ClientIP{}, "", "good", "192.0.2.1", "a:" + idfixture.Account(7).String()},
 		"訪客，CDN 的 header":        {ClientIP{Header: "CF-Connecting-IP"}, "198.51.100.4", "", "198.51.100.4", "v:198.51.100.4"},
-		"已登入，CDN 的 header":       {ClientIP{Header: "CF-Connecting-IP"}, "198.51.100.4", "good", "198.51.100.4", "a:7"},
+		"已登入，CDN 的 header":       {ClientIP{Header: "CF-Connecting-IP"}, "198.51.100.4", "good", "198.51.100.4", "a:" + idfixture.Account(7).String()},
 		"沒有設定 header 時不讀 header": {ClientIP{}, "198.51.100.4", "", "192.0.2.1", "v:192.0.2.1"},
 	} {
 		got = ""
@@ -615,12 +615,12 @@ func TestCustomerFileRoutesReceiveTheirDeclarationAndBackOfficeRoutesDoNot(t *te
 
 type fileRouteStores struct{ asked []seller.Capability }
 
-func (f *fileRouteStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (f *fileRouteStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	f.asked = append(f.asked, "")
 	return seller.Store{}, nil
 }
 
-func (f *fileRouteStores) ActingStore(_ context.Context, _ int64, c seller.Capability) (seller.Store, error) {
+func (f *fileRouteStores) ActingStore(_ context.Context, _ uuid.UUID, c seller.Capability) (seller.Store, error) {
 	f.asked = append(f.asked, c)
 	return seller.Store{}, nil
 }

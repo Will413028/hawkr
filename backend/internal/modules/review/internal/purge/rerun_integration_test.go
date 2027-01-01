@@ -35,13 +35,13 @@ func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error {
 type ownStores struct{}
 
 func (ownStores) Store(_ context.Context, id int64) (seller.Store, error) {
-	return seller.Store{StoreID: id, AccountID: id + 1000}, nil
+	return seller.Store{StoreID: id, AccountID: idfixture.Account(id + 1000)}, nil
 }
 
 type ownBuyers struct{}
 
-func (ownBuyers) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
-	return id + 2000, nil
+func (ownBuyers) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
+	return idfixture.Account(id + 2000), nil
 }
 
 func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T) {
@@ -57,7 +57,7 @@ func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T)
 		VALUES ($1, 'N1', $2, 7, 8, $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }), NewID: uuid.NewV7, Now: func() time.Time { return now }})
+	s := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }), NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {
 		if n, err := s.PurgeBatchForTest(ctx, idfixture.Buyer(7)); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應刪掉這一則：%d %v", n, err)

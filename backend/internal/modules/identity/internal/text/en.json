@@ -1,7 +1,7 @@
 {
   "default": {
     "identity.account_not_found": {
-      "message": "Account {id} does not exist."
+      "message": "This account does not exist."
     },
     "identity.admin_not_found": {
       "message": "Administrator {id} does not exist."

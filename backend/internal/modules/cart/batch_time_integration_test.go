@@ -4,6 +4,7 @@ package cart_test
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ func TestReportsTheTimeOfAFullBatchClearingTransaction(t *testing.T) {
 	old := f.now().Add(-cart.ExpireAfter - time.Hour)
 	const first, batch = int64(1000), 500
 	for i := range int64(batch) {
-		f.buyers.accounts[first+i] = first + 5000
+		f.buyers.accounts[first+i] = idfixture.Account(first + 5000)
 		if _, err := f.db.Pool().Exec(ctx, "INSERT INTO cart.carts (buyer_id, created_at, updated_at) VALUES ($1, $2, $2)", first+i, old); err != nil {
 			t.Fatal(err)
 		}

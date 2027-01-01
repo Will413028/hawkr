@@ -57,13 +57,13 @@ ON CONFLICT DO NOTHING`); err != nil {
 	return f
 }
 
-func (f *dispositionFixture) store() (accountID, storeID int64) {
+func (f *dispositionFixture) store() (accountID uuid.UUID, storeID int64) {
 	f.t.Helper()
 	ctx := context.Background()
-	if err := f.d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
+	if err := f.d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
 		f.t.Fatal(err)
 	}
-	if err := f.m.Buyer.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: fmt.Sprintf("賣家%d", accountID)}); err != nil {
+	if err := f.m.Buyer.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: fmt.Sprintf("賣家%s", accountID)}); err != nil {
 		f.t.Fatal(err)
 	}
 	storeID, err := sellerfixture.ExposableStore(ctx, f.d, accountID, f.now, shippingfixture.DefaultProfile(f.d, func() time.Time { return f.now }))
@@ -73,7 +73,7 @@ func (f *dispositionFixture) store() (accountID, storeID int64) {
 	return accountID, storeID
 }
 
-func (f *dispositionFixture) post(accountID, storeID int64) contentkind.ContentRef {
+func (f *dispositionFixture) post(accountID uuid.UUID, storeID int64) contentkind.ContentRef {
 	f.t.Helper()
 	ctx := context.Background()
 	st, err := f.m.Seller.Store(ctx, storeID)
@@ -87,7 +87,7 @@ func (f *dispositionFixture) post(accountID, storeID int64) contentkind.ContentR
 	return contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}
 }
 
-func (f *dispositionFixture) product(accountID, storeID int64) contentkind.ContentRef {
+func (f *dispositionFixture) product(accountID uuid.UUID, storeID int64) contentkind.ContentRef {
 	f.t.Helper()
 	return contentkind.ContentRef{Kind: contentkind.Product, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID}
 }

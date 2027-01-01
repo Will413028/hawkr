@@ -60,7 +60,7 @@ type autoMedia struct {
 }
 
 func (m *autoMedia) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
-	key := fmt.Sprintf("%d/%s/%s", u.AccountID, u.AdminID, token)
+	key := fmt.Sprintf("%s/%s/%s", u.AccountID, u.AdminID, token)
 	m.mu.Lock()
 	real, ok := m.tokens[key]
 	if !ok {
@@ -360,7 +360,7 @@ func setup(t *testing.T) *fixture {
 	socialPorts.StoreBlocks = storeBlocksFromTable{database}
 	socialPorts.Products = f.products
 	socialPorts.StoreIDsByAccount = f.sellerMod.StoreIDsByAccount
-	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (int64, error) {
+	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (uuid.UUID, error) {
 		st, err := f.sellerMod.Store(ctx, storeID)
 		return st.AccountID, err
 	}
@@ -409,7 +409,7 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 
 func (f *fixture) next() int64 { return f.ids.Add(1) + 100 }
 
-func (f *fixture) exposableStore(t *testing.T) (storeID, accountID int64) {
+func (f *fixture) exposableStore(t *testing.T) (storeID int64, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	var err error
@@ -429,7 +429,7 @@ func (f *fixture) setExposable(t *testing.T, storeID int64, ok bool) {
 	}
 }
 
-func (f *fixture) beginAccountDeletion(t *testing.T, accountID int64) {
+func (f *fixture) beginAccountDeletion(t *testing.T, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.accounts, f.buyers, f.sellerMod, accountID, true))
@@ -452,8 +452,9 @@ func (f *fixture) asStore(t *testing.T, storeID int64) social.Caller {
 
 func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 	t.Helper()
-	id := f.next()
-	if err := f.buyers.OnAccountCreated(context.Background(), sellerfixture.AccountCreated(id, fmt.Sprintf("買家%d", id))); err != nil {
+	n := f.next()
+	id := idfixture.Account(n)
+	if err := f.buyers.OnAccountCreated(context.Background(), sellerfixture.AccountCreated(id, fmt.Sprintf("買家%d", n))); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyers.Profile(context.Background(), id)

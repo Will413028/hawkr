@@ -92,7 +92,7 @@ func TestTheNewAdminReadsThroughTheConnectEntry(t *testing.T) {
 	}
 
 	buyerID := got.Msg.GetCase().GetBuyerId()
-	var accountID int64
+	var accountID uuid.UUID
 	if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT account_id FROM buyer.buyers WHERE buyer_id = $1", w.commentAuthor).Scan(&accountID); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestTheNewAdminReadsThroughTheConnectEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Msg.GetCase().GetAccountId() != rpc.FormatID(accountID) || post.Msg.GetCase().GetAccountId() != "" {
+	if got.Msg.GetCase().GetAccountId() != accountID.String() || post.Msg.GetCase().GetAccountId() != "" {
 		t.Fatalf("案件的買家帳號 = %q、店家案件 = %q", got.Msg.GetCase().GetAccountId(), post.Msg.GetCase().GetAccountId())
 	}
 	created, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
@@ -140,12 +140,12 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 	t.Parallel()
 	s := startAdminStack(t)
 	ctx := t.Context()
-	account := func(buyerID int64) (int64, string) {
-		var id int64
+	account := func(buyerID int64) (uuid.UUID, string) {
+		var id uuid.UUID
 		if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT account_id FROM buyer.buyers WHERE buyer_id = $1", buyerID).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		return id, rpc.FormatID(id)
+		return id, id.String()
 	}
 	kinds := func(accountID string) []adminpb.MeasureKind {
 		res, err := s.accounts.GetAccount(ctx, connect.NewRequest(&identitypb.GetAccountRequest{AccountId: accountID}))

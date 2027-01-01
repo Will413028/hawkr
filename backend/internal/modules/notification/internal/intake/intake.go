@@ -26,11 +26,11 @@ import (
 )
 
 type Accounts interface {
-	Account(ctx context.Context, id int64) (identity.Account, error)
+	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
 }
 
 type Buyers interface {
-	ClosedByAccount(ctx context.Context, accountID int64) (closed bool, err error)
+	ClosedByAccount(ctx context.Context, accountID uuid.UUID) (closed bool, err error)
 }
 
 type Stores interface {
@@ -38,7 +38,7 @@ type Stores interface {
 }
 
 type Signals interface {
-	InboxChanged(ctx context.Context, accountID int64, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error
+	InboxChanged(ctx context.Context, accountID uuid.UUID, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error
 }
 
 type Registry interface {
@@ -46,7 +46,7 @@ type Registry interface {
 }
 
 type Deps struct {
-	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	StoreAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	DB            *db.DB
 	Accounts      Accounts
 	Buyers        Buyers
@@ -226,7 +226,7 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 
 var skippedIntentHolds = retention.Policy[registry.Recipient]{
 	Job:      KindProcessIntent,
-	Accounts: func(to registry.Recipient) []int64 { return retention.Self(to.AccountID) },
+	Accounts: func(to registry.Recipient) []uuid.UUID { return retention.Self(to.AccountID) },
 	Stores: func(to registry.Recipient) []int64 {
 		if to.StoreID <= 0 {
 			return nil
@@ -331,7 +331,7 @@ func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store
 	}
 	actors := slices.Clone(r.ActorAccounts)
 	if actors == nil {
-		actors = []int64{}
+		actors = []uuid.UUID{}
 	}
 	itemID, err := q.UpsertInboxItem(ctx, store.UpsertInboxItemParams{
 		ID: s.d.NewID(), AccountID: r.Recipient.AccountID, Audience: string(spec.Audience()), StoreID: storeID, Type: intent.Type,

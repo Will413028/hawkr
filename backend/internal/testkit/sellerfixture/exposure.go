@@ -84,7 +84,7 @@ func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup [
 	return module, nil
 }
 
-func stageLogo(ctx context.Context, d *db.DB, accountID int64, now func() time.Time) (string, error) {
+func stageLogo(ctx context.Context, d *db.DB, accountID uuid.UUID, now func() time.Time) (string, error) {
 	assets, err := NewMedia(d, jobs.NewDiscard(), NewMemoryStore(), now, discardLogger())
 	if err != nil {
 		return "", err
@@ -113,11 +113,11 @@ func fillSubscriber[E any](bus *events.Bus, name string) {
 	}
 }
 
-func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Time, setup ...func(*events.Bus, *seller.Module)) (int64, error) {
+func ExposableStore(ctx context.Context, d *db.DB, accountID uuid.UUID, now time.Time, setup ...func(*events.Bus, *seller.Module)) (int64, error) {
 	return ExposableStoreNamed(ctx, d, accountID, now, "測試店", setup...)
 }
 
-func NewAccount(ctx context.Context, d *db.DB, now time.Time) (int64, error) {
+func NewAccount(ctx context.Context, d *db.DB, now time.Time) (uuid.UUID, error) {
 	bus := events.NewBus()
 	events.Subscribe(bus, enrollment(d, func() time.Time { return now }).OnAccountCreated)
 	module := identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
@@ -127,12 +127,12 @@ func NewAccount(ctx context.Context, d *db.DB, now time.Time) (int64, error) {
 		Client:   identity.ClientApp,
 	})
 	if err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	return login.AccountID, nil
 }
 
-func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now time.Time, name string, setup ...func(*events.Bus, *seller.Module)) (int64, error) {
+func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID uuid.UUID, now time.Time, name string, setup ...func(*events.Bus, *seller.Module)) (int64, error) {
 	clock := func() time.Time { return now }
 	module, err := newModuleWithSetup(d, events.NewBus(), clock, setup)
 	if err != nil {
@@ -144,7 +144,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 		return 0, err
 	}
 	if !ok {
-		if _, err := identityModule.SetSelfEnteredEmail(ctx, accountID, fmt.Sprintf("sellerfixture-%d@example.test", accountID)); err != nil {
+		if _, err := identityModule.SetSelfEnteredEmail(ctx, accountID, fmt.Sprintf("sellerfixture-%s@example.test", accountID)); err != nil {
 			return 0, err
 		}
 	}
@@ -155,14 +155,14 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	if err != nil {
 		return 0, err
 	}
-	if created.StoreID == accountID || created.StoreCode == accountID || created.StoreID == created.StoreCode {
-		return 0, fmt.Errorf("sellerfixture: generated identifiers alias for store %d and account %d", created.StoreID, accountID)
+	if created.StoreID == created.StoreCode {
+		return 0, fmt.Errorf("sellerfixture: store ID and store code alias for store %d", created.StoreID)
 	}
 	logoToken, err := stageLogo(ctx, d, accountID, clock)
 	if err != nil {
 		return 0, err
 	}
-	supportEmail := fmt.Sprintf("sellerfixture-support-%d@example.test", accountID)
+	supportEmail := fmt.Sprintf("sellerfixture-support-%s@example.test", accountID)
 	if _, err := module.UpdateProfile(ctx, seller.UpdateProfileInput{
 		StoreID: created.StoreID, ExpectedVersion: created.Version, LogoToken: logoToken, UploaderID: accountID, SupportEmail: &supportEmail,
 	}, nil); err != nil {

@@ -6,7 +6,7 @@ CREATE SCHEMA seller;
 CREATE TABLE seller.stores (
     store_id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     store_code           BIGINT NOT NULL,
-    account_id           BIGINT NOT NULL,
+    account_id           UUID NOT NULL,
     status               TEXT NOT NULL DEFAULT 'ACTIVE',
     version              BIGINT NOT NULL DEFAULT 1,
     store_name           TEXT,
@@ -136,7 +136,7 @@ ALTER TABLE seller.stores
 
 CREATE TABLE seller.restrictions (
     id                        UUID PRIMARY KEY,
-    account_id                BIGINT NOT NULL,
+    account_id                UUID NOT NULL,
     kind                      TEXT NOT NULL,
     source_kind               TEXT NOT NULL,
     source_id                 TEXT NOT NULL,
@@ -150,8 +150,7 @@ CREATE TABLE seller.restrictions (
     CONSTRAINT restrictions_source_key UNIQUE (source_kind, source_id, kind),
     CONSTRAINT restrictions_kind_check CHECK (kind IN ('SUSPENDED', 'TERMINATED')),
     CONSTRAINT restrictions_source_kind_check CHECK (source_kind IN ('MEASURE')),
-    CONSTRAINT restrictions_source_id_check CHECK (source_id <> ''),
-    CONSTRAINT restrictions_account_check CHECK (account_id > 0)
+    CONSTRAINT restrictions_source_id_check CHECK (source_id <> '')
 );
 CREATE INDEX restrictions_account ON seller.restrictions (account_id, starts_at, ends_at);
 CREATE INDEX restrictions_active_timed ON seller.restrictions (ends_at, starts_at) WHERE lifted_at IS NULL AND ends_at IS NOT NULL;
@@ -250,7 +249,7 @@ CREATE TABLE seller.account_identity_hashes (
     field           TEXT NOT NULL,
     key_id          TEXT NOT NULL,
     hash            BYTEA NOT NULL,
-    account_id      BIGINT NOT NULL,
+    account_id      UUID NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (source_store_id, field, key_id, hash),
     CONSTRAINT account_identity_hashes_field_check CHECK (field IN ('TAX_ID', 'BANK_FINGERPRINT')),
@@ -404,7 +403,7 @@ CREATE TABLE seller.agreement_acceptances (
     store_id             BIGINT      NOT NULL REFERENCES seller.stores (store_id),
     kind                 TEXT        NOT NULL,
     version              TEXT        NOT NULL,
-    account_id           BIGINT      NOT NULL,
+    account_id           UUID      NOT NULL,
     accepted_at          TIMESTAMPTZ NOT NULL,
     submission_review_id UUID        REFERENCES seller.kyc_reviews (review_id),
     client_ip            INET,
@@ -412,7 +411,6 @@ CREATE TABLE seller.agreement_acceptances (
     pii_purged_at        TIMESTAMPTZ,
     CONSTRAINT agreement_acceptances_kind_check CHECK (kind IN ('SELLER_TERMS', 'KYC_PRIVACY_NOTICE')),
     CONSTRAINT agreement_acceptances_version_check CHECK (char_length(version) >= 1),
-    CONSTRAINT agreement_acceptances_account_check CHECK (account_id > 0),
     CONSTRAINT agreement_acceptances_user_agent_check CHECK (user_agent IS NULL OR char_length(user_agent) BETWEEN 1 AND 512),
     CONSTRAINT agreement_acceptances_source_check CHECK (
         (kind = 'SELLER_TERMS' AND submission_review_id IS NULL) OR
@@ -478,7 +476,7 @@ CROSS JOIN LATERAL (
            ) AS transfers_active
 ) c;
 
-CREATE TYPE seller.effective_restriction AS (id UUID, account_id BIGINT, source_kind TEXT, source_id TEXT, affects_identity BOOLEAN);
+CREATE TYPE seller.effective_restriction AS (id UUID, account_id UUID, source_kind TEXT, source_id TEXT, affects_identity BOOLEAN);
 
 CREATE FUNCTION seller.effective_restrictions(at TIMESTAMPTZ) RETURNS SETOF seller.effective_restriction
 LANGUAGE sql STABLE
@@ -488,7 +486,7 @@ BEGIN ATOMIC
     WHERE r.lifted_at IS NULL AND r.starts_at <= at AND (r.ends_at IS NULL OR r.ends_at > at);
 END;
 
-CREATE TYPE seller.measure_identity_source AS (measure_id UUID, account_id BIGINT, kind TEXT, key_id TEXT, hash BYTEA, created_at TIMESTAMPTZ);
+CREATE TYPE seller.measure_identity_source AS (measure_id UUID, account_id UUID, kind TEXT, key_id TEXT, hash BYTEA, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.measure_identity_sources(at TIMESTAMPTZ) RETURNS SETOF seller.measure_identity_source
 LANGUAGE sql STABLE
@@ -504,7 +502,7 @@ BEGIN ATOMIC
     WHERE e.affects_identity;
 END;
 
-CREATE TYPE seller.measure_identity_hit AS (measure_id UUID, account_id BIGINT, field TEXT, created_at TIMESTAMPTZ);
+CREATE TYPE seller.measure_identity_hit AS (measure_id UUID, account_id UUID, field TEXT, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.identity_hash_hits(sources seller.measure_identity_source[]) RETURNS SETOF seller.measure_identity_hit
 LANGUAGE sql STABLE
@@ -524,7 +522,7 @@ BEGIN ATOMIC
     WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;
 END;
 
-CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id BIGINT, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
+CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id UUID, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing
 LANGUAGE sql STABLE
@@ -533,7 +531,7 @@ BEGIN ATOMIC
     FROM seller.stores s;
 END;
 
-CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id BIGINT, first_hit_at TIMESTAMPTZ, store_id BIGINT, restricted BOOLEAN);
+CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id UUID, first_hit_at TIMESTAMPTZ, store_id BIGINT, restricted BOOLEAN);
 
 CREATE FUNCTION seller.pub_bank_account_hits(at TIMESTAMPTZ) RETURNS SETOF seller.pub_bank_account_hit
 LANGUAGE sql STABLE
@@ -571,7 +569,7 @@ CREATE TYPE seller.review_item AS (
     inquiry_id UUID,
     authority_order_id UUID,
     target_position SMALLINT,
-    account_id BIGINT,
+    account_id UUID,
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,
@@ -582,7 +580,7 @@ CREATE TYPE seller.review_item AS (
     due_at TIMESTAMPTZ
 );
 
-CREATE FUNCTION seller.account_sanction_lifted_at(lifted_account_id BIGINT, at TIMESTAMPTZ) RETURNS TIMESTAMPTZ
+CREATE FUNCTION seller.account_sanction_lifted_at(lifted_account_id UUID, at TIMESTAMPTZ) RETURNS TIMESTAMPTZ
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT max(least(r.ends_at, r.lifted_at))
@@ -613,7 +611,7 @@ CREATE TYPE seller.pub_review_item AS (
     inquiry_id UUID,
     authority_order_id UUID,
     target_position SMALLINT,
-    account_id BIGINT,
+    account_id UUID,
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,

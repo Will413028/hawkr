@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -64,26 +65,26 @@ func TestAccountLimiterUsesTheWindowOfEachCall(t *testing.T) {
 	now := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	l := newAccountLimiter(func() time.Time { return now })
 	for range 5 {
-		if ok, _ := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); !ok {
+		if ok, _ := l.Allow(rpc.Limit{Key: "submit|" + idfixture.Account(7).String(), Quota: 5, Window: time.Hour}); !ok {
 			t.Fatal("額度內的請求被擋下")
 		}
 	}
-	ok, wait := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour})
+	ok, wait := l.Allow(rpc.Limit{Key: "submit|" + idfixture.Account(7).String(), Quota: 5, Window: time.Hour})
 	if ok || wait != time.Hour {
 		t.Fatalf("ok=%v wait=%v", ok, wait)
 	}
-	if ok, _ := l.Allow(rpc.Limit{Key: "submit|8", Quota: 5, Window: time.Hour}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "submit|" + idfixture.Account(8).String(), Quota: 5, Window: time.Hour}); !ok {
 		t.Fatal("別的帳號被這個帳號的計數影響")
 	}
-	if ok, _ := l.Allow(rpc.Limit{Key: "lookup|7", Quota: 5, Window: time.Minute}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "lookup|" + idfixture.Account(7).String(), Quota: 5, Window: time.Minute}); !ok {
 		t.Fatal("同一個帳號的另一個方法被影響")
 	}
 	now = now.Add(rateWindow + time.Second)
-	if ok, wait := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); ok || wait <= 0 || wait > time.Hour {
+	if ok, wait := l.Allow(rpc.Limit{Key: "submit|" + idfixture.Account(7).String(), Quota: 5, Window: time.Hour}); ok || wait <= 0 || wait > time.Hour {
 		t.Fatalf("入口的一分鐘窗過後，一小時的額度不該歸零：ok=%v wait=%v", ok, wait)
 	}
 	now = now.Add(time.Hour)
-	if ok, _ := l.Allow(rpc.Limit{Key: "submit|7", Quota: 5, Window: time.Hour}); !ok {
+	if ok, _ := l.Allow(rpc.Limit{Key: "submit|" + idfixture.Account(7).String(), Quota: 5, Window: time.Hour}); !ok {
 		t.Fatal("時間窗過了應該重新計數")
 	}
 }
@@ -214,17 +215,17 @@ func TestWatchNotificationsHasItsOwnGenerousLimit(t *testing.T) {
 	}
 	h := withRateLimit(newRateLimiter(func() time.Time { return entryNow }), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	for i := range tierWatch.visitor {
-		if got := call(h, watch, "a:7"); got != http.StatusOK {
+		if got := call(h, watch, "a:"+idfixture.Account(7).String()); got != http.StatusOK {
 			t.Fatalf("第 %d 次開串流 = %d，額度內要放行", i+1, got)
 		}
 	}
-	if got := call(h, watch, "a:7"); got != http.StatusTooManyRequests {
+	if got := call(h, watch, "a:"+idfixture.Account(7).String()); got != http.StatusTooManyRequests {
 		t.Fatalf("第 %d 次開串流 = %d，要被擋", tierWatch.visitor+1, got)
 	}
-	if got := call(h, other, "a:7"); got != http.StatusOK {
+	if got := call(h, other, "a:"+idfixture.Account(7).String()); got != http.StatusOK {
 		t.Fatalf("串流額度用完後同帳號的其他呼叫 = %d，不該被擠掉", got)
 	}
-	if got := call(h, watch, "a:8"); got != http.StatusOK {
+	if got := call(h, watch, "a:"+idfixture.Account(8).String()); got != http.StatusOK {
 		t.Fatalf("別的帳號的串流 = %d，不該被擋", got)
 	}
 }

@@ -22,9 +22,9 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil || len(hits) == 0 {
 		return nil, err
 	}
-	matched := map[int64][]seller.LinkedIdentity{}
-	ground := map[int64]bool{}
-	var accounts []int64
+	matched := map[uuid.UUID][]seller.LinkedIdentity{}
+	ground := map[uuid.UUID]bool{}
+	var accounts []uuid.UUID
 	for _, h := range hits {
 		if _, ok := matched[h.AccountID]; !ok {
 			accounts = append(accounts, h.AccountID)
@@ -36,7 +36,7 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil {
 		return nil, err
 	}
-	linkedMeasure := make(map[int64]uuid.UUID, len(linked))
+	linkedMeasure := make(map[uuid.UUID]uuid.UUID, len(linked))
 	for _, l := range linked {
 		linkedMeasure[l.AccountID] = l.ID
 	}
@@ -44,7 +44,7 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil {
 		return nil, err
 	}
-	pending := make(map[int64]bool, len(pendingRows))
+	pending := make(map[uuid.UUID]bool, len(pendingRows))
 	for _, id := range pendingRows {
 		pending[id] = true
 	}
@@ -52,11 +52,11 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if err != nil {
 		return nil, err
 	}
-	reviewedAt := make(map[int64]time.Time, len(reviewRows))
+	reviewedAt := make(map[uuid.UUID]time.Time, len(reviewRows))
 	for _, r := range reviewRows {
 		reviewedAt[r.AccountID] = r.ReviewedAt
 	}
-	slices.Sort(accounts)
+	slices.SortFunc(accounts, uuid.UUID.Compare)
 	out := make([]sanction.LinkedAccount, 0, len(accounts))
 	for _, accountID := range accounts {
 		target, err := s.d.Stores.CurrentStoreStanding(ctx, accountID)

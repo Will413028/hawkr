@@ -61,9 +61,9 @@ func (m *fakeModule) RemoveItems(_ context.Context, buyerID int64, ids []uuid.UU
 	return m.cart, m.err
 }
 
-type fakeBuyers map[int64]int64
+type fakeBuyers map[uuid.UUID]int64
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
 	id, ok := b[accountID]
 	if !ok {
 		return 0, errors.New("沒有買家")
@@ -102,7 +102,7 @@ func declared(ctx context.Context, method string) context.Context {
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
-func accountCtx(id int64) context.Context {
+func accountCtx(id uuid.UUID) context.Context {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 	return uitext.WithLocale(ctx, uitext.ZhTW)
 }
@@ -113,7 +113,7 @@ func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{5: 50}, nil), cards, images)
+	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50}, nil), cards, images)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,7 @@ package account
 
 import (
 	"context"
-	"strconv"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -12,7 +12,7 @@ import (
 
 const revealAuditTarget = "account"
 
-func (m *Service) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID int64, grounds reveal.ContactGrounds) (string, error) {
+func (m *Service) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID uuid.UUID, grounds reveal.ContactGrounds) (string, error) {
 	if err := grounds.Validate(); err != nil {
 		return "", err
 	}
@@ -23,7 +23,7 @@ func (m *Service) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, 
 			return err
 		}
 		if a.Deleted {
-			return apperr.ForUser(apperr.KindNotFound, text.IdentityRevealAccountNotFound(text.IdentityRevealAccountNotFoundArgs{Id: strconv.FormatInt(accountID, 10)}))
+			return apperr.ForUser(apperr.KindNotFound, text.IdentityRevealAccountNotFound(text.IdentityRevealAccountNotFoundArgs{Id: accountID.String()}))
 		}
 		email = a.Email
 		return m.d.Audit.Record(ctx, revealEntry(actor, accountID, grounds))
@@ -34,6 +34,6 @@ func (m *Service) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, 
 	return email, nil
 }
 
-func revealEntry(actor adminaudit.Actor, accountID int64, grounds reveal.ContactGrounds) adminaudit.Entry {
-	return adminaudit.Entry{Actor: actor, TargetType: revealAuditTarget, TargetID: strconv.FormatInt(accountID, 10), Detail: grounds.AuditDetail()}
+func revealEntry(actor adminaudit.Actor, accountID uuid.UUID, grounds reveal.ContactGrounds) adminaudit.Entry {
+	return adminaudit.Entry{Actor: actor, TargetType: revealAuditTarget, TargetID: accountID.String(), Detail: grounds.AuditDetail()}
 }

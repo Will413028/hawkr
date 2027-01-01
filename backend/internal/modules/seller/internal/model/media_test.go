@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type stubMedia struct {
@@ -81,16 +82,16 @@ func TestConfirmAllReportsEveryRejectedItemAndStopsOnOtherErrors(t *testing.T) {
 		return out
 	}
 	ctx := context.Background()
-	assets, err := ConfirmAll(ctx, m, media.Uploader{AccountID: 1}, items("a", "c"), secureOnly)
+	assets, err := ConfirmAll(ctx, m, media.Uploader{AccountID: idfixture.Account(1)}, items("a", "c"), secureOnly)
 	if err != nil || len(assets) != 2 || assets[0].ObjectKey != "k/a" || assets[1].ObjectKey != "k/c" {
 		t.Fatalf("全部合格：%v %v", assets, err)
 	}
-	_, err = ConfirmAll(ctx, m, media.Uploader{AccountID: 1}, items("expired", "a", "unknown", "b"), secureOnly)
+	_, err = ConfirmAll(ctx, m, media.Uploader{AccountID: idfixture.Account(1)}, items("expired", "a", "unknown", "b"), secureOnly)
 	if got := violationFields(t, err); !slices.Equal(got, []string{"Docs[0]", "Docs[2]", "Docs[3]"}) {
 		t.Fatalf("欄位 = %v", got)
 	}
 	m.confirms = nil
-	_, err = ConfirmAll(ctx, m, media.Uploader{AccountID: 1}, items("a", "down", "c"), secureOnly)
+	_, err = ConfirmAll(ctx, m, media.Uploader{AccountID: idfixture.Account(1)}, items("a", "down", "c"), secureOnly)
 	if err == nil || apperr.KindOf(err) == apperr.KindInvalidInput || !slices.Equal(m.confirms, []string{"a", "down"}) {
 		t.Fatalf("內部錯誤要立刻停下：err=%v confirms=%v", err, m.confirms)
 	}

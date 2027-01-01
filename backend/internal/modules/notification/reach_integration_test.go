@@ -35,7 +35,7 @@ func (f *fixture) seedIntent(t *testing.T, typ string, created time.Time) uuid.U
 	return id
 }
 
-func (f *fixture) seedDelivery(t *testing.T, intent uuid.UUID, account int64, channel, status, reason string, updated time.Time) uuid.UUID {
+func (f *fixture) seedDelivery(t *testing.T, intent uuid.UUID, account uuid.UUID, channel, status, reason string, updated time.Time) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	var r *string
@@ -203,7 +203,7 @@ func TestResentDeliveryIsSentOnceAndNeverToADeletedRecipient(t *testing.T) {
 	f.addToken(t, live, "BUYER", "tok-live")
 	f.addToken(t, gone, "BUYER", "tok-gone")
 	intent := f.seedIntent(t, "test_push", reachClock.Add(-6*time.Hour))
-	f.mustExec(t, `UPDATE notification.intents SET params = $2 WHERE id = $1`, intent, `{"account_id": 1, "event_id": "e-resend"}`)
+	f.mustExec(t, `UPDATE notification.intents SET params = $2 WHERE id = $1`, intent, `{"account_id": "00000000-0000-7000-800a-000000000001", "event_id": "e-resend"}`)
 	failedAt := reachClock.Add(-3 * time.Hour)
 	liveID := f.seedDelivery(t, intent, live, "PUSH", "FAILED_PERMANENT", deliver.ReasonNoDeviceToken, failedAt)
 	goneID := f.seedDelivery(t, intent, gone, "PUSH", "FAILED_PERMANENT", deliver.ReasonNoDeviceToken, failedAt)
@@ -266,7 +266,7 @@ func TestUnreachedCountsOnlyTransactionalRecipientsWithoutAnySuccessfulChannel(t
 	f.seedDelivery(t, x, idfixture.Account(3), "EMAIL", "FAILED_PERMANENT", deliver.ReasonEmailRejected, failedAt)
 	f.seedDelivery(t, x, idfixture.Account(3), "PUSH", "SENT", "", failedAt)
 	inboxOnly := f.seedDelivery(t, x, idfixture.Account(4), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoEmailAddress, failedAt)
-	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, occurred_at, created_at, updated_at) VALUES ($1, 4, 'BUYER', 'buyer_measure_issued', '{}', $2, $2, $2)`, uuid.NewV7(), failedAt)
+	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, occurred_at, created_at, updated_at) VALUES ($1, '00000000-0000-7000-800a-000000000004', 'BUYER', 'buyer_measure_issued', '{}', $2, $2, $2)`, uuid.NewV7(), failedAt)
 	f.seedDelivery(t, x, idfixture.Account(5), "EMAIL", "PENDING", "", failedAt)
 	f.seedDelivery(t, x, idfixture.Account(6), "EMAIL", "FAILED_PERMANENT", deliver.ReasonNoLongerValid, failedAt)
 	f.seedDelivery(t, x, idfixture.Account(7), "EMAIL", "FAILED_PERMANENT", deliver.ReasonRecipientGone, failedAt)

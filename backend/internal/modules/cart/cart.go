@@ -77,7 +77,7 @@ type ports struct {
 	Stores        line.Stores
 	Shipping      line.Shipping
 	Buyers        line.Buyers
-	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
+	BuyerAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
 	Preservation  *preservation.Module

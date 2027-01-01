@@ -247,11 +247,11 @@ func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID int64, _ uuid.
 
 type noOwner struct{}
 
-func (noOwner) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+func (noOwner) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "a delegated request must not look up the owner's store")
 }
 
-func (noOwner) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (noOwner) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "a delegated request must not look up the owner's store")
 }
 

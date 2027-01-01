@@ -188,14 +188,15 @@ func (c Conditions) OnboardingComplete() bool { return c.KYCApproved && c.Transf
 
 type Store struct {
 	Profile
-	StoreID, StoreCode, AccountID int64
-	Version                       int64
-	Currency                      string
-	Status                        Status
-	Sanctions                     *Sanctions
-	Conditions                    Conditions
-	LogoKey, CoverKey             *string
-	CreatedAt, UpdatedAt          time.Time
+	StoreID, StoreCode   int64
+	AccountID            uuid.UUID
+	Version              int64
+	Currency             string
+	Status               Status
+	Sanctions            *Sanctions
+	Conditions           Conditions
+	LogoKey, CoverKey    *string
+	CreatedAt, UpdatedAt time.Time
 
 	Closure        *Closure
 	ClosingReasons []ClosingReason
@@ -239,7 +240,7 @@ type StoreListInput struct {
 
 	KYCAwaitingReview bool
 
-	AccountID *int64
+	AccountID *uuid.UUID
 
 	Suspended *bool
 	PageSize  int32
@@ -261,7 +262,7 @@ type StoreStats struct {
 }
 
 type ApplyInput struct {
-	AccountID                                   int64
+	AccountID                                   uuid.UUID
 	StoreName, Description, ContactPhone, Prize string
 
 	Address *postaladdr.Address
@@ -280,7 +281,7 @@ type UpdateProfileInput struct {
 	Prize, WebsiteURL                        *string
 
 	LogoToken, CoverToken string
-	UploaderID            int64
+	UploaderID            uuid.UUID
 }
 
 type StoreProfileWritten struct {
@@ -305,61 +306,70 @@ const (
 )
 
 type StoreOpened struct {
-	OccurredAt                    time.Time
-	EventID                       uuid.UUID
-	StoreID, StoreCode, AccountID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, StoreCode int64
+	AccountID          uuid.UUID
 }
 
 type StoreSuspended struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, AccountID int64
-	SuspensionID       uuid.UUID
+	OccurredAt   time.Time
+	EventID      uuid.UUID
+	StoreID      int64
+	AccountID    uuid.UUID
+	SuspensionID uuid.UUID
 }
 
 type StoreUnsuspended struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	StoreID, AccountID int64
-	SuspensionID       uuid.UUID
+	OccurredAt   time.Time
+	EventID      uuid.UUID
+	StoreID      int64
+	AccountID    uuid.UUID
+	SuspensionID uuid.UUID
 }
 
 type StoreClosing struct {
-	OccurredAt                    time.Time
-	EventID                       uuid.UUID
-	StoreID, StoreCode, AccountID int64
-	Reason                        ClosedBy
-}
-
-type StoreClosingReasonAdded struct {
 	OccurredAt         time.Time
 	EventID            uuid.UUID
-	StoreID, AccountID int64
+	StoreID, StoreCode int64
+	AccountID          uuid.UUID
 	Reason             ClosedBy
 }
 
+type StoreClosingReasonAdded struct {
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	StoreID    int64
+	AccountID  uuid.UUID
+	Reason     ClosedBy
+}
+
 type StoreResumed struct {
-	OccurredAt                    time.Time
-	EventID                       uuid.UUID
-	StoreID, StoreCode, AccountID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, StoreCode int64
+	AccountID          uuid.UUID
 }
 
 type StoreClosed struct {
-	OccurredAt                    time.Time
-	EventID                       uuid.UUID
-	StoreID, StoreCode, AccountID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, StoreCode int64
+	AccountID          uuid.UUID
 }
 
 type StoreReopened struct {
-	OccurredAt                    time.Time
-	EventID                       uuid.UUID
-	StoreID, StoreCode, AccountID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, StoreCode int64
+	AccountID          uuid.UUID
 }
 
 type StoreRetired struct {
-	OccurredAt                    time.Time
-	EventID                       uuid.UUID
-	StoreID, StoreCode, AccountID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, StoreCode int64
+	AccountID          uuid.UUID
 }
 
 func Error(ctx context.Context, err error) error {
@@ -369,7 +379,10 @@ func Error(ctx context.Context, err error) error {
 	return err
 }
 
-type StoreAccount struct{ StoreID, AccountID int64 }
+type StoreAccount struct {
+	StoreID   int64
+	AccountID uuid.UUID
+}
 
 const MaxLiveStoresPage = 1000
 

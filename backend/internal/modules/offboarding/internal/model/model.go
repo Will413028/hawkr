@@ -19,7 +19,7 @@ const (
 )
 
 type RequestInput struct {
-	AccountID       int64
+	AccountID       uuid.UUID
 	Requester       Requester
 	OperatorAdminID *uuid.UUID
 	Reason          string
@@ -28,6 +28,6 @@ type RequestInput struct {
 type StoreDeletionPending struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
-	AccountID  int64
+	AccountID  uuid.UUID
 	StoreID    int64
 }

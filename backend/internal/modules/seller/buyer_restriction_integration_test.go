@@ -17,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-func (f *fixture) buyerAccount(t *testing.T) (int64, int64) {
+func (f *fixture) buyerAccount(t *testing.T) (uuid.UUID, int64) {
 	t.Helper()
 	ctx := context.Background()
 	accountID := f.account(t)
@@ -43,12 +43,12 @@ func restrictionOf(buyerID int64) uuid.UUID {
 	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012d", buyerID))
 }
 
-func (f *fixture) apply(ctx context.Context, accountID int64) error {
+func (f *fixture) apply(ctx context.Context, accountID uuid.UUID) error {
 	_, err := f.module.Apply(ctx, ApplyInput{AcceptedAgreements: CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
 	return err
 }
 
-func (f *fixture) openingBlockers(t *testing.T, accountID int64) []OpeningBlocker {
+func (f *fixture) openingBlockers(t *testing.T, accountID uuid.UUID) []OpeningBlocker {
 	t.Helper()
 	opening, err := f.module.StoreOpening(context.Background(), accountID)
 	must(t, err)
@@ -75,7 +75,7 @@ func wantReason(t *testing.T, err error, kind apperr.Kind, reason apperr.Reason)
 	}
 }
 
-func (f *fixture) storesOf(t *testing.T, accountID int64) int64 {
+func (f *fixture) storesOf(t *testing.T, accountID uuid.UUID) int64 {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM seller.stores WHERE account_id = $1", accountID)
 }
@@ -122,8 +122,8 @@ func TestOpeningFailsForAnAccountWithoutABuyer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	var accountID int64
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&accountID))
+	var accountID uuid.UUID
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id, self_entered_email) VALUES ($1, 'seller@example.com') RETURNING id", uuid.NewV7()).Scan(&accountID))
 
 	if err := f.apply(ctx, accountID); err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("沒有買家列的帳號開店 = %v，預期內部錯誤", err)

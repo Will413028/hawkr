@@ -49,7 +49,7 @@ type requestSpec struct {
 }
 
 func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sanction.SubmitAppealInput) (sanction.Measure, error) {
-	if err := sanction.Positive(in.AccountID); err != nil {
+	if err := sanction.NonNil(in.AccountID); err != nil {
 		return sanction.Measure{}, err
 	}
 	if in.ExpectedVersion <= 0 {
@@ -180,7 +180,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	if err != nil {
 		return seller.StoreStanding{}, current, err
 	}
-	accounts := []int64{current.AccountID}
+	accounts := []uuid.UUID{current.AccountID}
 	if current.Kind == string(sanction.MeasureTermination) {
 		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
 		if err != nil {

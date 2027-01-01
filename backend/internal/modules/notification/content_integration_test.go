@@ -103,14 +103,16 @@ func (f *fixture) publishEvent(t *testing.T, publish func(ctx context.Context) e
 	f.runAll(t, f.module.intake)
 }
 
-func (f *fixture) typeCount(t *testing.T, account int64, typ string) int {
+func (f *fixture) typeCount(t *testing.T, account uuid.UUID, typ string) int {
 	return f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = $2`, account, typ)
 }
 
 type contentWorld struct {
-	ownerAccount, storeID int64
-	buyerAAccount, buyerA int64
-	buyerB                int64
+	ownerAccount  uuid.UUID
+	storeID       int64
+	buyerAAccount uuid.UUID
+	buyerA        int64
+	buyerB        int64
 }
 
 func newContentWorld(t *testing.T, f *fixture) contentWorld {
@@ -163,7 +165,7 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 	}
 	cases := []struct {
 		typ     string
-		account int64
+		account uuid.UUID
 		event   any
 	}{
 		{"comment_created", w.ownerAccount, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Actor: buyerSide(w.buyerB)}},
@@ -186,7 +188,7 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 
 	chatCases := []struct {
 		typ     string
-		account int64
+		account uuid.UUID
 		sender  im.PartyKind
 	}{
 		{"chat_message_buyer", w.buyerAAccount, im.PartyStore},
@@ -247,7 +249,7 @@ func TestFollowedStorePostFansOutToFollowersOnly(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
 	ctx := context.Background()
-	var accounts []int64
+	var accounts []uuid.UUID
 	for range 3 {
 		a, b := f.newBuyer(t)
 		accounts = append(accounts, a)

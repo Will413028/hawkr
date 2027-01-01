@@ -35,17 +35,17 @@ import (
 
 type fakeContacts struct {
 	mu sync.Mutex
-	m  map[int64]identity.ContactEmail
+	m  map[uuid.UUID]identity.ContactEmail
 }
 
-func (c *fakeContacts) ContactEmail(_ context.Context, id int64) (identity.ContactEmail, bool, error) {
+func (c *fakeContacts) ContactEmail(_ context.Context, id uuid.UUID) (identity.ContactEmail, bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.m[id]
 	return e, ok, nil
 }
 
-func (c *fakeContacts) set(id int64, address string, source identity.ContactEmailSource) {
+func (c *fakeContacts) set(id uuid.UUID, address string, source identity.ContactEmailSource) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.m[id] = identity.ContactEmail{Address: address, Source: source}
@@ -59,11 +59,11 @@ type deliveryState struct {
 	Locale *string
 }
 
-func (f *fixture) deliveryID(t *testing.T, account int64, channel string) uuid.UUID {
+func (f *fixture) deliveryID(t *testing.T, account uuid.UUID, channel string) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT id FROM notification.deliveries WHERE account_id = $1 AND channel = $2`, account, channel).Scan(&id); err != nil {
-		t.Fatalf("帳號 %d 的 %s 投遞紀錄：%v", account, channel, err)
+		t.Fatalf("帳號 %s 的 %s 投遞紀錄：%v", account, channel, err)
 	}
 	return id
 }
@@ -83,12 +83,12 @@ func (f *fixture) deliver(id uuid.UUID, final bool) error {
 	return f.module.deliver.Deliver(context.Background(), id, final)
 }
 
-func (f *fixture) addToken(t *testing.T, account int64, app, token string) {
+func (f *fixture) addToken(t *testing.T, account uuid.UUID, app, token string) {
 	t.Helper()
 	f.mustExec(t, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ($1, $2, $3, $4)`, token, account, app, time.Now())
 }
 
-func (f *fixture) tokens(t *testing.T, account int64) []string {
+func (f *fixture) tokens(t *testing.T, account uuid.UUID) []string {
 	t.Helper()
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT token FROM notification.device_tokens WHERE account_id = $1 ORDER BY token`, account)
 	if err != nil {
@@ -106,14 +106,14 @@ func (f *fixture) tokens(t *testing.T, account int64) []string {
 	return out
 }
 
-func (f *fixture) pushDelivery(t *testing.T, account int64, event string) uuid.UUID {
+func (f *fixture) pushDelivery(t *testing.T, account uuid.UUID, event string) uuid.UUID {
 	t.Helper()
 	f.accept(t, "test_push", pushParams{AccountID: account, EventID: event})
 	f.run(t)
 	return f.deliveryID(t, account, "PUSH")
 }
 
-func (f *fixture) emailDelivery(t *testing.T, account int64) uuid.UUID {
+func (f *fixture) emailDelivery(t *testing.T, account uuid.UUID) uuid.UUID {
 	t.Helper()
 	f.publish(t, suspended(account, uuid.NewV7()))
 	f.run(t)
@@ -355,7 +355,7 @@ func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
 	acct, other := f.newAccount(t), f.newAccount(t)
 	at := time.Now().UTC().Truncate(time.Microsecond)
 	for _, tok := range []struct {
-		account int64
+		account uuid.UUID
 		token   string
 		at      time.Time
 	}{
@@ -370,7 +370,7 @@ func TestSuspensionPurgesOnlyTheTokensRegisteredByThenInAJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	subscriber := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: client, Now: time.Now, Logger: slog.Default(), StoreAccounts: func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }})
+	subscriber := purge.New(purge.Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: client, Now: time.Now, Logger: slog.Default(), StoreAccounts: func(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }})
 	queued := func() [][]byte {
 		t.Helper()
 		args, err := jobsfixture.Args(ctx, f.db, purge.SuspendedTokensArgs{}.Kind())
@@ -503,13 +503,13 @@ func TestEmailOnlyGoesToAVerifiedAddress(t *testing.T) {
 	f := setupIntake(t)
 	selfEntered, none := f.newAccount(t), f.newAccount(t)
 	f.contacts.set(selfEntered, "self@example.com", identity.ContactEmailSelfEntered)
-	for _, acct := range []int64{selfEntered, none} {
+	for _, acct := range []uuid.UUID{selfEntered, none} {
 		id := f.emailDelivery(t, acct)
 		if err := f.deliver(id, false); err != nil {
 			t.Fatal(err)
 		}
 		if s := f.state(t, id); s.Status != "FAILED_PERMANENT" || s.Reason == nil || *s.Reason != deliver.ReasonNoEmailAddress {
-			t.Fatalf("帳號 %d：%+v", acct, s)
+			t.Fatalf("帳號 %s：%+v", acct, s)
 		}
 	}
 	if sent := f.mail.Sent(); len(sent) != 0 {
@@ -619,7 +619,7 @@ func TestTokenDeleteFailureAfterASuccessfulPushStillSettlesSent(t *testing.T) {
 	}
 }
 
-func (f *fixture) deletingService(acct int64) *deliver.Service {
+func (f *fixture) deletingService(acct uuid.UUID) *deliver.Service {
 	hook := beforeSend{push: f.push, mail: f.mail, hook: func() {
 		if err := f.identity.DeleteAccount(context.Background(), acct); err != nil {
 			panic(err)
@@ -791,7 +791,7 @@ func TestAnnouncementPushIsDeliveredWithTheAnnouncementText(t *testing.T) {
 	push := fcm.NewFake(nil)
 	svc := deliver.New(deliver.Deps{
 		Logger: slog.New(slog.DiscardHandler),
-		DB:     f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: f.buyers, Stores: f.stores}, Contacts: &fakeContacts{m: map[int64]identity.ContactEmail{}},
+		DB:     f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: f.buyers, Stores: f.stores}, Contacts: &fakeContacts{m: map[uuid.UUID]identity.ContactEmail{}},
 		Locales: f.identity, Registry: registry.Registry{}, Sources: f.inbox, Push: push, Mail: resend.NewFake(nil), Now: time.Now,
 	})
 	if err := svc.Deliver(context.Background(), id, false); err != nil {

@@ -35,7 +35,7 @@ RETURNING id
 type InsertDeliveryParams struct {
 	ID        uuid.UUID
 	IntentID  uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  string
 	StoreID   *int64
 	Channel   string
@@ -144,7 +144,7 @@ WHERE account_id = $1 AND audience = $2 AND category = $3
 `
 
 type PreferenceOverridesParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  string
 	Category  string
 }
@@ -177,7 +177,7 @@ func (q *Queries) PreferenceOverrides(ctx context.Context, arg PreferenceOverrid
 const upsertInboxItem = `-- name: UpsertInboxItem :one
 INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, actor_account_ids, occurred_at, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8::bigint[], $9, $10, $10)
+        $8::uuid[], $9, $10, $10)
 ON CONFLICT (account_id, audience, store_id, aggregation_key) WHERE aggregation_key IS NOT NULL AND read_at IS NULL
 DO UPDATE SET
     params = CASE WHEN EXCLUDED.occurred_at >= notification.inbox_items.occurred_at THEN EXCLUDED.params ELSE notification.inbox_items.params END,
@@ -189,13 +189,13 @@ RETURNING id
 
 type UpsertInboxItemParams struct {
 	ID              uuid.UUID
-	AccountID       int64
+	AccountID       uuid.UUID
 	Audience        string
 	StoreID         *int64
 	Type            string
 	Params          []byte
 	AggregationKey  *string
-	ActorAccountIds []int64
+	ActorAccountIds []uuid.UUID
 	OccurredAt      time.Time
 	Now             time.Time
 }

@@ -18,11 +18,11 @@ import (
 )
 
 func fakeRead(_ context.Context, key Key, storeID int64) (Inbox, error) {
-	return Inbox{UnreadCount: int32(key.AccountID*idfixture.Account(10) + storeID)}, nil
+	return Inbox{UnreadCount: int32(idfixture.Number(key.AccountID)*10 + storeID)}, nil
 }
 
-func buyer(account int64) Key    { return Key{AccountID: account, Audience: model.AudienceBuyer} }
-func storeKey(account int64) Key { return Key{AccountID: account, Audience: model.AudienceStore} }
+func buyer(account uuid.UUID) Key    { return Key{AccountID: account, Audience: model.AudienceBuyer} }
+func storeKey(account uuid.UUID) Key { return Key{AccountID: account, Audience: model.AudienceStore} }
 
 func next(t *testing.T, s *Subscription) Event {
 	t.Helper()

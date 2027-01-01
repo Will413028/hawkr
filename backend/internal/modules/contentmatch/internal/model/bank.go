@@ -18,8 +18,8 @@ type Registration struct {
 	ApplicableKinds  []contentkind.Kind
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
-	OwnerAccountID   int64
-	LinkedAccountIDs []int64
+	OwnerAccountID   uuid.UUID
+	LinkedAccountIDs []uuid.UUID
 	Fingerprint      pdq.Hash
 	Quality          int16
 	Title            string
@@ -35,7 +35,7 @@ type Candidate struct {
 	RootMeasureID  uuid.UUID
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
-	OwnerAccountID int64
+	OwnerAccountID uuid.UUID
 	Fingerprint    pdq.Hash
 	Quality        int16
 	Title          string
@@ -46,7 +46,7 @@ type MatchEventInput struct {
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
 	Identity       string
-	OwnerAccountID int64
+	OwnerAccountID uuid.UUID
 	Entry          Candidate
 	PDQDistance    int16
 	TitleJaccard   float64
@@ -60,7 +60,7 @@ type MatchEvent struct {
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
 	Identity         string
-	OwnerAccountID   int64
+	OwnerAccountID   uuid.UUID
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
 	RootMeasureID    uuid.UUID
@@ -77,7 +77,7 @@ type Sample struct {
 	MeasureID      uuid.UUID
 	ContentKind    contentkind.Kind
 	ContentID      uuid.UUID
-	OwnerAccountID int64
+	OwnerAccountID uuid.UUID
 	Fingerprint    pdq.Hash
 	SnapshotID     uuid.UUID
 	AssetID        uuid.UUID
@@ -85,14 +85,14 @@ type Sample struct {
 
 type SameImageSamples struct {
 	Basis      pdq.Hash
-	AccountIDs []int64
+	AccountIDs []uuid.UUID
 	Samples    []Sample
 }
 
 type Clearance struct {
 	ID         uuid.UUID
 	Basis      pdq.Hash
-	AccountIDs []int64
+	AccountIDs []uuid.UUID
 	AdminID    uuid.UUID
 }
 
@@ -112,6 +112,6 @@ type SampleAlignment struct {
 }
 
 type SampleScope struct {
-	AccountIDs []int64
+	AccountIDs []uuid.UUID
 	Kinds      []contentkind.Kind
 }

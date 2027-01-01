@@ -52,7 +52,7 @@ type buyerResolver struct {
 	buyers *buyer.Module
 }
 
-func (r buyerResolver) BuyerAccounts(ctx context.Context, ids []int64) (map[int64]int64, error) {
+func (r buyerResolver) BuyerAccounts(ctx context.Context, ids []int64) (map[int64]uuid.UUID, error) {
 	return r.buyers.ResolvePrincipals(ctx, ids)
 }
 
@@ -102,7 +102,7 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	rec := &recorder{}
 	clock := &testClock{t: time.Date(2026, 11, 24, 10, 0, 0, 0, twtime.Taipei)}
 	vouchers := &fakeVouchers{unavailable: map[uuid.UUID]bool{}}
-	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
+	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[uuid.UUID]identity.ContactEmail{}}
 	m := newModule(ports{
 		Preservation:  preservation.New(preservation.Deps{DB: d, Now: clock.Now}),
 		StoreAccounts: partyfixture.DB(d).Stores,
@@ -133,7 +133,7 @@ func (e *voucherEnv) expiringAt(t *testing.T, buyerID int64, voucher uuid.UUID, 
 	e.run(t)
 }
 
-func (e *voucherEnv) buyerWithToken(t *testing.T, token string) (account, buyerID int64) {
+func (e *voucherEnv) buyerWithToken(t *testing.T, token string) (account uuid.UUID, buyerID int64) {
 	t.Helper()
 	account, buyerID = e.newBuyer(t)
 	e.addToken(t, account, "BUYER", token)

@@ -24,7 +24,7 @@ type InsertAgreementAcceptanceParams struct {
 	StoreID            int64
 	Kind               string
 	Version            string
-	AccountID          int64
+	AccountID          uuid.UUID
 	AcceptedAt         time.Time
 	SubmissionReviewID *uuid.UUID
 	ClientIp           *netip.Addr

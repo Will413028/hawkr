@@ -28,7 +28,7 @@ const (
 
 type Principal struct {
 	Kind      PrincipalKind
-	AccountID int64
+	AccountID uuid.UUID
 	AdminID   uuid.UUID
 
 	Roles []Role
@@ -66,7 +66,7 @@ type AdminVerifier interface {
 }
 
 type Account struct {
-	ID int64
+	ID uuid.UUID
 
 	Email string
 
@@ -104,32 +104,32 @@ const (
 
 type SuspendInput struct {
 	MeasureID uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	At        time.Time
 	EndsAt    *time.Time
 }
 
 type AccountSuspension struct {
 	MeasureID   uuid.UUID
-	AccountID   int64
+	AccountID   uuid.UUID
 	SuspendedAt time.Time
 	EndsAt      *time.Time
 	ReleasedAt  *time.Time
 }
 
 type AccountSuspended struct {
-	AccountID    int64
+	AccountID    uuid.UUID
 	SuspensionID uuid.UUID
 	SuspendedAt  time.Time
 }
 
 type RemoveRoleInput struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Role      Role
 }
 
 type GrantRoleInput struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Role      Role
 }
 
@@ -181,7 +181,7 @@ type AccountFilter struct {
 
 	Email string
 
-	Owner int64
+	Owner uuid.UUID
 }
 
 type AdminCursor struct {
@@ -202,7 +202,7 @@ type ListAdminsInput struct {
 
 type AccountCursor struct {
 	CreatedAt time.Time
-	ID        int64
+	ID        uuid.UUID
 }
 
 type AccountPage struct {
@@ -220,17 +220,17 @@ type ListAccountsInput struct {
 }
 
 type AccountCreated struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Name      string
 }
 
 type AccountDeleted struct {
-	AccountID int64
+	AccountID uuid.UUID
 	DeletedAt time.Time
 }
 
 type AccountErasable struct {
-	AccountID  int64
+	AccountID  uuid.UUID
 	ErasableAt time.Time
 }
 
@@ -293,7 +293,7 @@ type LoginResult struct {
 	SessionID uuid.UUID
 
 	AbsoluteExpiresAt time.Time
-	AccountID         int64
+	AccountID         uuid.UUID
 
 	Created bool
 	Linked  bool
@@ -301,7 +301,7 @@ type LoginResult struct {
 
 type SessionInfo struct {
 	ID                uuid.UUID
-	AccountID         int64
+	AccountID         uuid.UUID
 	Client            ClientKind
 	CreatedAt         time.Time
 	LastUsedAt        time.Time
@@ -319,7 +319,7 @@ type LoginFlowInput struct {
 	Provider   Provider
 	ReturnPath string
 
-	LinkAccountID *int64
+	LinkAccountID *uuid.UUID
 }
 
 type LoginFlowStart struct {
@@ -334,7 +334,7 @@ type LoginFlow struct {
 	CodeVerifier  string
 	Nonce         string
 	ReturnPath    string
-	LinkAccountID *int64
+	LinkAccountID *uuid.UUID
 }
 
 func (AdminIdentity) LogValue() slog.Value { return slog.StringValue("***") }

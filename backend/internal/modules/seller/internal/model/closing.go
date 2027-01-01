@@ -64,6 +64,6 @@ func (c Closure) UndoneByRevoking(revoked []uuid.UUID) bool {
 
 func SortForLocking(stores []StoreAccount) {
 	slices.SortFunc(stores, func(a, b StoreAccount) int {
-		return cmp.Or(cmp.Compare(a.AccountID, b.AccountID), cmp.Compare(a.StoreID, b.StoreID))
+		return cmp.Or(a.AccountID.Compare(b.AccountID), cmp.Compare(a.StoreID, b.StoreID))
 	})
 }

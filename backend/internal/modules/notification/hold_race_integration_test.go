@@ -97,7 +97,7 @@ func TestPurgingARecipientWaitsForAHoldBeingPlaced(t *testing.T) {
 	if f.inboxCount(t, acct) != 1 {
 		t.Fatal("前提不成立：收件匣要有一列")
 	}
-	f.clearWhileHoldIsPlaced(t, preservation.Subject{Kind: preservation.SubjectAccount, ID: acct}, func(ctx context.Context) error {
+	f.clearWhileHoldIsPlaced(t, preservation.Account(acct), func(ctx context.Context) error {
 		return f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: acct})
 	})
 	if f.inboxCount(t, acct) != 1 {

@@ -453,8 +453,8 @@ type ResendDeliveriesRequest struct {
 	Channel v1alpha1.NotificationChannel `protobuf:"varint,4,opt,name=channel,proto3,enum=hawkr.notification.v1alpha1.NotificationChannel" json:"channel,omitempty"`
 	// 失敗原因；空表示全部可重送的原因，含不可重送的原因回 invalid_argument。
 	Reasons []DeliveryFailureReason `protobuf:"varint,5,rep,packed,name=reasons,proto3,enum=hawkr.admin.notification.v1alpha1.DeliveryFailureReason" json:"reasons,omitempty"`
-	// 收件人帳號；0 表示不限。
-	AccountId int64 `protobuf:"varint,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// 收件人帳號；空字串表示不限。
+	AccountId string `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// 一次最多重排的筆數，預設 100，上限 500。
 	MaxCount int32 `protobuf:"varint,7,opt,name=max_count,json=maxCount,proto3" json:"max_count,omitempty"`
 	// 為 true 只計算不改資料。
@@ -528,11 +528,11 @@ func (x *ResendDeliveriesRequest) GetReasons() []DeliveryFailureReason {
 	return nil
 }
 
-func (x *ResendDeliveriesRequest) GetAccountId() int64 {
+func (x *ResendDeliveriesRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
 	}
-	return 0
+	return ""
 }
 
 func (x *ResendDeliveriesRequest) GetMaxCount() int32 {
@@ -728,9 +728,9 @@ type UnreachedNotification struct {
 	Type      string                        `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
 	Category  v1alpha1.NotificationCategory `protobuf:"varint,4,opt,name=category,proto3,enum=hawkr.notification.v1alpha1.NotificationCategory" json:"category,omitempty"`
 	Audience  v1alpha1.NotificationAudience `protobuf:"varint,5,opt,name=audience,proto3,enum=hawkr.notification.v1alpha1.NotificationAudience" json:"audience,omitempty"`
-	AccountId int64                         `protobuf:"varint,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// STORE 受眾的店家 ID；BUYER 受眾為 0。
-	StoreId int64 `protobuf:"varint,7,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
+	AccountId string                        `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// STORE 受眾的店家 ID；BUYER 受眾為空字串。
+	StoreId string `protobuf:"bytes,7,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
 	// 通知意圖建立的時間。
 	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	Channels      []*UnreachedChannel    `protobuf:"bytes,9,rep,name=channels,proto3" json:"channels,omitempty"`
@@ -803,18 +803,18 @@ func (x *UnreachedNotification) GetAudience() v1alpha1.NotificationAudience {
 	return v1alpha1.NotificationAudience(0)
 }
 
-func (x *UnreachedNotification) GetAccountId() int64 {
+func (x *UnreachedNotification) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
 	}
-	return 0
+	return ""
 }
 
-func (x *UnreachedNotification) GetStoreId() int64 {
+func (x *UnreachedNotification) GetStoreId() string {
 	if x != nil {
 		return x.StoreId
 	}
-	return 0
+	return ""
 }
 
 func (x *UnreachedNotification) GetCreateTime() *timestamppb.Timestamp {
@@ -931,7 +931,7 @@ const file_hawkr_admin_notification_v1alpha1_notification_proto_rawDesc = "" +
 	"\achannel\x18\x04 \x01(\x0e20.hawkr.notification.v1alpha1.NotificationChannelR\achannel\x12R\n" +
 	"\areasons\x18\x05 \x03(\x0e28.hawkr.admin.notification.v1alpha1.DeliveryFailureReasonR\areasons\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x06 \x01(\x03R\taccountId\x12\x1b\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId\x12\x1b\n" +
 	"\tmax_count\x18\a \x01(\x05R\bmaxCount\x12\x17\n" +
 	"\adry_run\x18\b \x01(\bR\x06dryRun\"b\n" +
 	"\x18ResendDeliveriesResponse\x12&\n" +
@@ -953,8 +953,8 @@ const file_hawkr_admin_notification_v1alpha1_notification_proto_rawDesc = "" +
 	"\bcategory\x18\x04 \x01(\x0e21.hawkr.notification.v1alpha1.NotificationCategoryR\bcategory\x12M\n" +
 	"\baudience\x18\x05 \x01(\x0e21.hawkr.notification.v1alpha1.NotificationAudienceR\baudience\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x06 \x01(\x03R\taccountId\x12\x19\n" +
-	"\bstore_id\x18\a \x01(\x03R\astoreId\x12@\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId\x12\x19\n" +
+	"\bstore_id\x18\a \x01(\tR\astoreId\x12@\n" +
 	"\vcreate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
 	"createTime\x12O\n" +
 	"\bchannels\x18\t \x03(\v23.hawkr.admin.notification.v1alpha1.UnreachedChannelR\bchannels\"\xda\x01\n" +

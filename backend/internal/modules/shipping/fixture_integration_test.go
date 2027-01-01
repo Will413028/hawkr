@@ -101,7 +101,7 @@ func apperrOf(t *testing.T, err error) *apperr.Error {
 	return e
 }
 
-func (f *fixture) account(t *testing.T) int64 {
+func (f *fixture) account(t *testing.T) uuid.UUID {
 	t.Helper()
 	return sellerfixture.NewSellerAccount(t, f.db)
 }
@@ -113,7 +113,7 @@ func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
 	return s
 }
 
-func (f *fixture) open(t *testing.T) (int64, seller.Store) {
+func (f *fixture) open(t *testing.T) (uuid.UUID, seller.Store) {
 	t.Helper()
 	accountID := f.account(t)
 	s, err := f.sellers.Apply(context.Background(), seller.ApplyInput{
@@ -125,7 +125,7 @@ func (f *fixture) open(t *testing.T) (int64, seller.Store) {
 	return accountID, f.store(t, s.StoreID)
 }
 
-func (f *fixture) exposable(t *testing.T) (int64, seller.Store) {
+func (f *fixture) exposable(t *testing.T) (uuid.UUID, seller.Store) {
 	t.Helper()
 	accountID := f.account(t)
 	storeID, err := sellerfixture.ExposableStore(context.Background(), f.db, accountID, f.now, shippingfixture.DefaultOption(f.db, func() time.Time { return f.now }))
@@ -138,7 +138,7 @@ func (f *fixture) suspend(t *testing.T, storeID int64) {
 	must(t, sellerfixture.Suspend(context.Background(), f.db, f.sellers, storeID, f.now))
 }
 
-func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
+func (f *fixture) beginDeletion(t *testing.T, accountID uuid.UUID, storeID int64) {
 	t.Helper()
 	accounts := sellerfixture.NewIdentity(f.db, events.NewBus(), jobs.NewDiscard(), func() time.Time { return f.now }, slog.New(slog.DiscardHandler))
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {

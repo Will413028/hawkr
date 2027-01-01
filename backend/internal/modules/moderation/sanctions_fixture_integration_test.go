@@ -5,6 +5,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"maps"
 	"slices"
@@ -197,19 +198,19 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	return f
 }
 
-func (f *fixture) account(t *testing.T) int64 {
+func (f *fixture) account(t *testing.T) uuid.UUID {
 	t.Helper()
 	return sellerfixture.NewSellerAccount(t, f.db)
 }
 
-func validApply(accountID int64) seller.ApplyInput { return sellerfixture.ValidApply(accountID) }
+func validApply(accountID uuid.UUID) seller.ApplyInput { return sellerfixture.ValidApply(accountID) }
 
 func (f *fixture) setContact(t *testing.T, storeID int64) {
 	t.Helper()
 	sellerfixture.SetContact(t, f.db, storeID)
 }
 
-func (f *fixture) open(t *testing.T) (int64, seller.Store) {
+func (f *fixture) open(t *testing.T) (uuid.UUID, seller.Store) {
 	t.Helper()
 	accountID := f.account(t)
 	s, err := f.seller.Apply(context.Background(), validApply(accountID))
@@ -220,7 +221,7 @@ func (f *fixture) open(t *testing.T) (int64, seller.Store) {
 	return accountID, s
 }
 
-func (f *fixture) isSeller(t *testing.T, accountID int64) bool {
+func (f *fixture) isSeller(t *testing.T, accountID uuid.UUID) bool {
 	t.Helper()
 	a, err := f.identity.Account(context.Background(), accountID)
 	must(t, err)
@@ -359,7 +360,7 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	})
 	return sellers, newModule(ports{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
-		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},
+		Parties:      retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (uuid.UUID, error) { return idfixture.Account(-buyerID), nil }, nil).Buyers, Stores: partyfixture.DB(d).Stores},
 		DB:           d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,
 		Identity: f.identity, Media: f.probe, Payment: f.payments, Calendar: calendar, ContentMatch: f.matcher, Audit: audit,
 	}, f.content, orderRecorder{})

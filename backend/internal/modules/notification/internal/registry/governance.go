@@ -452,7 +452,7 @@ var storeDeletionRequested = Define(withStore(Definition[StoreDeletionRequestedP
 }, emailOnly))
 
 type StoreClosedParams struct {
-	AccountID  int64     `json:"account_id"`
+	AccountID  uuid.UUID `json:"account_id"`
 	StoreID    int64     `json:"store_id"`
 	EventID    uuid.UUID `json:"event_id"`
 	OccurredAt time.Time `json:"occurred_at"`
@@ -468,7 +468,7 @@ var storeClosed = Define(withStore(Definition[StoreClosedParams]{
 		return Content{Title: text.StoreClosedTitle(l), Body: text.StoreClosedBody(l, text.StoreClosedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
 	DeepLink: func(StoreClosedParams) string { return sellerEarningsPath },
-	Example:  StoreClosedParams{AccountID: 1, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
+	Example:  StoreClosedParams{AccountID: exampleAccountID, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
 type StoreResumedParams struct {

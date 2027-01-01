@@ -17,8 +17,8 @@ type ContentmatchBankEntry struct {
 	ApplicableKinds        []string
 	ContentKind            string
 	ContentID              uuid.UUID
-	OwnerAccountID         int64
-	LinkedAccountIds       []int64
+	OwnerAccountID         uuid.UUID
+	LinkedAccountIds       []uuid.UUID
 	PdqHash                []byte
 	PdqQuality             int16
 	Title                  string
@@ -34,7 +34,7 @@ type ContentmatchBankEntry struct {
 type ContentmatchImageClearance struct {
 	ID                 uuid.UUID
 	PdqHash            []byte
-	AccountIds         []int64
+	AccountIds         []uuid.UUID
 	AdminID            uuid.UUID
 	CreatedAt          time.Time
 	WithdrawnAt        *time.Time
@@ -47,7 +47,7 @@ type ContentmatchMatchEvent struct {
 	ContentKind      string
 	ContentID        uuid.UUID
 	ContentIdentity  string
-	OwnerAccountID   int64
+	OwnerAccountID   uuid.UUID
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
 	RootMeasureID    uuid.UUID
@@ -63,6 +63,6 @@ type ContentmatchMatchRelease struct {
 	ContentKind     string
 	ContentID       uuid.UUID
 	ContentIdentity string
-	OwnerAccountID  int64
+	OwnerAccountID  uuid.UUID
 	SampleIds       []uuid.UUID
 }

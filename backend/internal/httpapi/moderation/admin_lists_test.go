@@ -115,11 +115,12 @@ func TestListCasesPageTokensDoNotCrossCategoryOrSeverityFilters(t *testing.T) {
 
 func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
 	for name, tc := range map[string]struct {
-		subject, account int64
-		want             string
-		looked           int
+		subject int64
+		account uuid.UUID
+		want    string
+		looked  int
 	}{
-		"買家案件":     {5, idfixture.Account(77), "77", 1},
+		"買家案件":     {5, idfixture.Account(77), idfixture.Account(77).String(), 1},
 		"買家對不到帳號":  {5, idfixture.Account(0), "", 1},
 		"店家案件沒有買家": {0, idfixture.Account(77), "", 0},
 	} {
@@ -145,7 +146,7 @@ func TestListMeasuresPassesTheSubjectKindAndBindsItToThePageToken(t *testing.T) 
 		socialpb.ActorKind_ACTOR_KIND_STORE: moderation.SubjectStore,
 		socialpb.ActorKind_ACTOR_KIND_BUYER: moderation.SubjectBuyer,
 	} {
-		if err := list(&adminpb.ListMeasuresRequest{AccountId: "3", SubjectKind: kind}); err != nil {
+		if err := list(&adminpb.ListMeasuresRequest{AccountId: idfixture.Account(3).String(), SubjectKind: kind}); err != nil {
 			t.Fatal(err)
 		}
 		if got := m.measureList.SubjectKind; got == nil || *got != want || m.measureList.AccountID != idfixture.Account(3) {

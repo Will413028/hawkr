@@ -3,8 +3,8 @@ package account
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
@@ -25,16 +25,20 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	if in.Filter.Role != "" && in.Filter.Role != model.RoleSeller {
 		return model.AccountPage{}, fmt.Errorf("identity：未知的角色 %q", in.Filter.Role)
 	}
-	accountID := int64(0)
+	var accountID *uuid.UUID
 	if q := strings.TrimSpace(in.Filter.Query); q != "" {
 		id, ok := accountIDQuery(q)
 		if !ok {
 			return model.AccountPage{}, nil
 		}
-		accountID = id
+		accountID = &id
 	}
 	email := strings.ToLower(strings.TrimSpace(in.Filter.Email))
-	params := store.ListAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, OwnerID: in.Filter.Owner, MaxRows: in.Size + 1}
+	var owner *uuid.UUID
+	if in.Filter.Owner != uuid.Nil() {
+		owner = &in.Filter.Owner
+	}
+	params := store.ListAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, OwnerID: owner, MaxRows: in.Size + 1}
 	if in.After != nil {
 		params.HasCursor, params.AfterCreated, params.AfterID = true, in.After.CreatedAt, in.After.ID
 	}
@@ -43,7 +47,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	if err != nil {
 		return model.AccountPage{}, fmt.Errorf("identity：列出帳號：%w", err)
 	}
-	total, err := q.CountAccounts(ctx, store.CountAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, OwnerID: in.Filter.Owner})
+	total, err := q.CountAccounts(ctx, store.CountAccountsParams{Role: string(in.Filter.Role), AccountID: accountID, Email: email, OwnerID: owner})
 	if err != nil {
 		return model.AccountPage{}, fmt.Errorf("identity：計算帳號數：%w", err)
 	}
@@ -53,7 +57,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 		last := rows[len(rows)-1]
 		page.Next = &model.AccountCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
-	ids := make([]int64, len(rows))
+	ids := make([]uuid.UUID, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
@@ -61,7 +65,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	if err != nil {
 		return model.AccountPage{}, err
 	}
-	byID := make(map[int64]model.Account, len(accounts))
+	byID := make(map[uuid.UUID]model.Account, len(accounts))
 	for _, a := range accounts {
 		byID[a.ID] = a
 	}
@@ -71,7 +75,7 @@ func (m *Service) ListAccounts(ctx context.Context, in model.ListAccountsInput) 
 	return page, nil
 }
 
-func accountIDQuery(q string) (int64, bool) {
-	id, err := strconv.ParseInt(q, 10, 64)
-	return id, err == nil && id > 0
+func accountIDQuery(q string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(q)
+	return id, err == nil && len(q) == 36 && id != uuid.Nil()
 }

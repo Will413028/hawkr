@@ -141,7 +141,7 @@ type AuthorityTargetStore struct {
 
 type AuthorityOrderTarget struct {
 	Position        int
-	AccountID       int64
+	AccountID       uuid.UUID
 	StoreID         *int64
 	ProductIDs      []string
 	Stores          []AuthorityTargetStore
@@ -150,7 +150,7 @@ type AuthorityOrderTarget struct {
 	Notice          *AuthorityNotice
 }
 
-func (t AuthorityOrderTarget) Names(accountID, storeID int64) bool {
+func (t AuthorityOrderTarget) Names(accountID uuid.UUID, storeID int64) bool {
 	return t.AccountID == accountID && (t.StoreID == nil || *t.StoreID == storeID)
 }
 
@@ -297,7 +297,7 @@ type AdminAuthorityOrder struct {
 }
 
 type AuthorityTargetInput struct {
-	AccountID  int64
+	AccountID  uuid.UUID
 	StoreID    *int64
 	ProductIDs []string
 }
@@ -393,7 +393,7 @@ func (c AuthorityCursor) Valid() bool { return c.ID != uuid.Nil() && !c.At.IsZer
 
 type AuthorityOrderListInput struct {
 	State     *AuthorityOrderState
-	AccountID int64
+	AccountID uuid.UUID
 	PageSize  int32
 	After     *AuthorityCursor
 }

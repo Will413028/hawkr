@@ -135,7 +135,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 		t.Fatalf("內容不合法的 page token：err=%v", err)
 	}
 	if _, err := h.GetMyMeasure(declared(ctx, "GetMyMeasure"), connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: v.ID.String()})); err != nil || m.getAccount != idfixture.Account(7) || m.getID != v.ID {
-		t.Fatalf("err=%v account=%d id=%v", err, m.getAccount, m.getID)
+		t.Fatalf("err=%v account=%s id=%v", err, m.getAccount, m.getID)
 	}
 	if _, err := h.SubmitAppeal(declared(ctx, "SubmitAppeal"), connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: v.ID.String(), Etag: "3", Reason: "我沒有", EvidenceStagedTokens: []string{"t1"}})); err != nil {
 		t.Fatal(err)

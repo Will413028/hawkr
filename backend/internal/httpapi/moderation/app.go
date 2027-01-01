@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -140,7 +139,7 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	}), nil
 }
 
-func (h *App) submit(ctx context.Context, accountID int64, in moderation.SubmitInput) (moderation.SubmitResult, error) {
+func (h *App) submit(ctx context.Context, accountID uuid.UUID, in moderation.SubmitInput) (moderation.SubmitResult, error) {
 	if err := h.countReport(ctx, accountID, in); err != nil {
 		return moderation.SubmitResult{}, rpc.WithFieldPaths(err, submitPaths)
 	}
@@ -151,7 +150,7 @@ func (h *App) submit(ctx context.Context, accountID int64, in moderation.SubmitI
 	return res, nil
 }
 
-func (h *App) countReport(ctx context.Context, accountID int64, in moderation.SubmitInput) error {
+func (h *App) countReport(ctx context.Context, accountID uuid.UUID, in moderation.SubmitInput) error {
 	counts, err := h.reports.CountsTowardReportLimit(ctx, in)
 	if err != nil || !counts {
 		return err
@@ -159,7 +158,7 @@ func (h *App) countReport(ctx context.Context, accountID int64, in moderation.Su
 	limits := make([]rpc.Limit, len(reportQuotas))
 	for i, q := range reportQuotas {
 		limits[i] = rpc.Limit{
-			Key:   "report|" + q.window.String() + "|" + strconv.FormatInt(accountID, 10),
+			Key:   "report|" + q.window.String() + "|" + accountID.String(),
 			Quota: q.limit, Window: q.window,
 		}
 	}
@@ -262,7 +261,7 @@ func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation
 	switch {
 	case errors.Is(err, rpc.ErrBothChatParties):
 		h.log.ErrorContext(ctx, "chat.same_account_conversation", "account_id", acct.AccountID, "message_id", messageID.String())
-		return moderation.SubmitInput{}, fmt.Errorf("訊息 %s 所屬對話的買家方與店家方都是帳號 %d（不變量被破壞）", messageID, acct.AccountID)
+		return moderation.SubmitInput{}, fmt.Errorf("訊息 %s 所屬對話的買家方與店家方都是帳號 %s（不變量被破壞）", messageID, acct.AccountID)
 	case errors.Is(err, rpc.ErrNotChatParty):
 		return moderation.SubmitInput{}, chatMessageNotFound(ctx)
 	case err != nil:

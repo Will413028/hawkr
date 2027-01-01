@@ -1,9 +1,9 @@
 -- name: EffectiveRestrictions :many
 SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.termination_ground, r.basis, r.risk_ground
 FROM seller.restrictions r
-WHERE r.account_id = ANY(sqlc.arg(account_ids)::bigint[])
+WHERE r.account_id = ANY(sqlc.arg(account_ids)::uuid[])
   AND r.id IN (
-    SELECT e.id FROM seller.effective_restrictions(sqlc.arg(now)::timestamptz) e WHERE e.account_id = ANY(sqlc.arg(account_ids)::bigint[])
+    SELECT e.id FROM seller.effective_restrictions(sqlc.arg(now)::timestamptz) e WHERE e.account_id = ANY(sqlc.arg(account_ids)::uuid[])
   )
 ORDER BY r.account_id, r.id DESC;
 

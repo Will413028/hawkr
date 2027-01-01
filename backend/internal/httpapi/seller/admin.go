@@ -72,7 +72,7 @@ func (h *Admin) toStore(s model.Store) (*adminpb.Store, error) { return toAdminS
 
 func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 	out := &adminpb.Store{
-		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), AccountId: rpc.FormatID(s.AccountID),
+		Id: rpc.FormatID(s.StoreID), StoreCode: rpc.FormatID(s.StoreCode), AccountId: s.AccountID.String(),
 		StoreName: s.StoreName, Description: deref(s.Description), ContactPhone: redact.Phone(deref(s.ContactPhone)),
 		ContactName: redact.Name(deref(s.ContactName)), ContactMobile: redact.Phone(deref(s.ContactMobile)),
 		SupportEmail: deref(s.SupportEmail),
@@ -123,7 +123,7 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 	msg := req.Msg
 	in := model.StoreListInput{Query: msg.GetQuery(), PageSize: msg.GetPageSize(), KYCAwaitingReview: msg.GetKycAwaitingReview()}
 	if msg.GetAccountId() != "" {
-		accountID, err := rpc.ParseID("account_id", msg.GetAccountId())
+		accountID, err := rpc.ParseAccountID("account_id", msg.GetAccountId())
 		if err != nil {
 			return nil, err
 		}

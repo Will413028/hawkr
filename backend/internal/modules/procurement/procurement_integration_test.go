@@ -40,7 +40,7 @@ func newDB(t *testing.T) *db.DB {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })
+	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 2000), nil })
 }
 
 var epoch = time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)

@@ -20,7 +20,7 @@ func PreservationMigration() migrate.Module {
 	return migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}
 }
 
-func HoldAccount(ctx context.Context, d *db.DB, accountID int64, holderID uuid.UUID) error {
+func HoldAccount(ctx context.Context, d *db.DB, accountID uuid.UUID, holderID uuid.UUID) error {
 	return d.InTx(ctx, func(ctx context.Context) error {
 		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: holderID}
 		return Preservation(d, time.Now).PlaceSubject(ctx, preservation.Account(accountID), holder, preservation.Indefinite())

@@ -4,6 +4,7 @@ package notification
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"testing"
 	"time"
@@ -38,6 +39,7 @@ func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 	validity := newValidity(coupons)
 	erasable := erasableBy(f.identity)
 	const missing = int64(987654321)
+	missingAccount := idfixture.Account(987654321)
 	reads := map[string]func(context.Context) (int, error){
 		"店家帳號": func(ctx context.Context) (int, error) {
 			m, err := direct.StoreAccounts(ctx, []int64{missing})
@@ -56,7 +58,7 @@ func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 			return boolCount(ok), err
 		},
 		"可抹除帳號": func(ctx context.Context) (int, error) {
-			ok, err := erasable(ctx, missing)
+			ok, err := erasable(ctx, missingAccount)
 			return boolCount(ok), err
 		},
 	}

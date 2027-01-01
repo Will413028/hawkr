@@ -12,7 +12,7 @@ WHERE s.store_id = sqlc.arg(store_id)::bigint AND s.first_exposed_at IS NULL
 -- name: StampFirstExposedIfExposableByAccount :execrows
 UPDATE seller.stores s
 SET first_exposed_at = sqlc.arg(now)::timestamptz
-WHERE s.account_id = sqlc.arg(account_id)::bigint AND s.first_exposed_at IS NULL
+WHERE s.account_id = sqlc.arg(account_id)::uuid AND s.first_exposed_at IS NULL
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores(sqlc.arg(now)::timestamptz) e);
 
 -- name: FirstExposedCandidates :many

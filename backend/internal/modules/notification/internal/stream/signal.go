@@ -22,14 +22,14 @@ const (
 )
 
 type payload struct {
-	V        int    `json:"v"`
-	Kind     string `json:"k"`
-	Account  int64  `json:"a,omitempty"`
-	Audience string `json:"u,omitempty"`
-	Store    int64  `json:"s,omitempty"`
-	Hint     string `json:"h,omitempty"`
-	Item     string `json:"i,omitempty"`
-	Change   int    `json:"c,omitempty"`
+	V        int       `json:"v"`
+	Kind     string    `json:"k"`
+	Account  uuid.UUID `json:"a,omitzero"`
+	Audience string    `json:"u,omitempty"`
+	Store    int64     `json:"s,omitempty"`
+	Hint     string    `json:"h,omitempty"`
+	Item     string    `json:"i,omitempty"`
+	Change   int       `json:"c,omitempty"`
 }
 
 var errPayload = errors.New("notification/stream：不合法的通知")
@@ -52,7 +52,7 @@ func decode(s string) (payload, error) {
 	}
 	switch p.Kind {
 	case kindInbox:
-		if p.Account <= 0 || SellerChange(p.Change) != 0 {
+		if p.Account == uuid.Nil() || SellerChange(p.Change) != 0 {
 			return payload{}, fmt.Errorf("%w：收件匣通知缺欄位", errPayload)
 		}
 		switch model.Audience(p.Audience) {
@@ -103,7 +103,7 @@ func NotifyInbox(ctx context.Context, d *db.DB, key Key, storeID int64, hint mod
 		p.Item = itemID.String()
 	}
 	if _, err := decode(p.encode()); err != nil {
-		return fmt.Errorf("notification/stream：收件匣通知不合法（帳號 %d、受眾 %q、店 %d）", key.AccountID, key.Audience, storeID)
+		return fmt.Errorf("notification/stream：收件匣通知不合法（帳號 %s、受眾 %q、店 %d）", key.AccountID, key.Audience, storeID)
 	}
 	return notify(ctx, d, p)
 }

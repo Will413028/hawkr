@@ -29,7 +29,7 @@ import (
 )
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
 
 	RequireActive(ctx context.Context, buyerID int64) error
 }

@@ -19,7 +19,7 @@ VALUES (sqlc.arg(order_id), sqlc.arg(position), sqlc.arg(account_id), sqlc.narg(
 -- name: InsertAuthorityOrderPrepurgedAccounts :exec
 INSERT INTO moderation.authority_order_prepurged_accounts (order_id, account_id)
 SELECT sqlc.arg(order_id)::uuid, a.account_id
-FROM unnest(sqlc.arg(account_ids)::bigint[]) AS a(account_id);
+FROM unnest(sqlc.arg(account_ids)::uuid[]) AS a(account_id);
 
 -- name: InsertAuthorityOrderPrepurgedStores :exec
 INSERT INTO moderation.authority_order_prepurged_stores (order_id, store_id)
@@ -77,8 +77,8 @@ WHERE (sqlc.narg(state)::text IS NULL
         OR (sqlc.narg(state)::text = 'OPEN' AND o.completed_at IS NULL AND o.revoked_at IS NULL)
         OR (sqlc.narg(state)::text = 'COMPLETED' AND o.completed_at IS NOT NULL)
         OR (sqlc.narg(state)::text = 'REVOKED' AND o.revoked_at IS NOT NULL))
-  AND (sqlc.narg(account_id)::bigint IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.authority_order_targets t WHERE t.order_id = o.id AND t.account_id = sqlc.narg(account_id)::bigint))
+  AND (sqlc.narg(account_id)::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM moderation.authority_order_targets t WHERE t.order_id = o.id AND t.account_id = sqlc.narg(account_id)::uuid))
   AND (
     sqlc.narg(after_at)::timestamptz IS NULL
     OR (sqlc.narg(state)::text = 'OPEN' AND (o.due_at, o.id) > (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))

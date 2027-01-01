@@ -10,7 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func (s *Service) holdTerminationClosedStores(ctx context.Context, accountID int64) error {
+func (s *Service) holdTerminationClosedStores(ctx context.Context, accountID uuid.UUID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		rows, err := s.d.Stores.TerminationClosedStores(ctx, accountID, s.d.Now().UTC())
 		if err != nil {
@@ -32,13 +32,13 @@ func (s *Service) releaseMeasureHold(ctx context.Context, measureID uuid.UUID) e
 	})
 }
 
-func (s *Service) releaseRevokedTerminationHolds(ctx context.Context, measureID uuid.UUID, accountID int64) error {
+func (s *Service) releaseRevokedTerminationHolds(ctx context.Context, measureID uuid.UUID, accountID uuid.UUID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		if err := s.pres.Release(ctx, preservation.OwnerSeller, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureID}); err != nil {
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))
-		stores, err := s.d.Stores.UnpurgedStoreIDs(ctx, []int64{accountID})
+		stores, err := s.d.Stores.UnpurgedStoreIDs(ctx, []uuid.UUID{accountID})
 		if err != nil {
 			return err
 		}
@@ -55,7 +55,7 @@ func (s *Service) releaseRevokedTerminationHolds(ctx context.Context, measureID 
 	})
 }
 
-func (s *Service) holdSubmittedAppeal(ctx context.Context, measureID uuid.UUID, accountID int64, requestID uuid.UUID) error {
+func (s *Service) holdSubmittedAppeal(ctx context.Context, measureID uuid.UUID, accountID uuid.UUID, requestID uuid.UUID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		linked, err := store.New(s.d.DB.Conn(ctx)).LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
 		if err != nil {
@@ -65,27 +65,27 @@ func (s *Service) holdSubmittedAppeal(ctx context.Context, measureID uuid.UUID, 
 	})
 }
 
-func (s *Service) holdSourceAppeals(ctx context.Context, sourceMeasureID uuid.UUID, accountID int64) error {
+func (s *Service) holdSourceAppeals(ctx context.Context, sourceMeasureID uuid.UUID, accountID uuid.UUID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		requests, err := store.New(s.d.DB.Conn(ctx)).PendingAppealsOfMeasure(ctx, sourceMeasureID)
 		if err != nil {
 			return err
 		}
-		return s.holdForAppeals(ctx, []int64{accountID}, requests)
+		return s.holdForAppeals(ctx, []uuid.UUID{accountID}, requests)
 	})
 }
 
-func (s *Service) holdAppealsForNewStore(ctx context.Context, accountID int64) error {
+func (s *Service) holdAppealsForNewStore(ctx context.Context, accountID uuid.UUID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		requests, err := store.New(s.d.DB.Conn(ctx)).PendingAppealsCoveringAccount(ctx, accountID)
 		if err != nil {
 			return err
 		}
-		return s.holdForAppeals(ctx, []int64{accountID}, requests)
+		return s.holdForAppeals(ctx, []uuid.UUID{accountID}, requests)
 	})
 }
 
-func (s *Service) holdForAppeals(ctx context.Context, accounts []int64, requests []uuid.UUID) error {
+func (s *Service) holdForAppeals(ctx context.Context, accounts []uuid.UUID, requests []uuid.UUID) error {
 	if len(requests) == 0 {
 		return nil
 	}

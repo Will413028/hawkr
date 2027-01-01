@@ -12,5 +12,5 @@ DELETE FROM identity.account_roles WHERE account_id = $1;
 
 -- name: ListRolesOfAccounts :many
 SELECT account_id, role FROM identity.account_roles
-WHERE account_id = ANY(sqlc.arg(account_ids)::bigint[])
+WHERE account_id = ANY(sqlc.arg(account_ids)::uuid[])
 ORDER BY account_id, role;

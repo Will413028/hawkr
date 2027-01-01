@@ -79,13 +79,13 @@ func devSeedEnv(t *testing.T) *db.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	for id, email := range map[int64]string{9: "seller1@hawkr.test", 4: "seller2@hawkr.test"} {
-		if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id, email) OVERRIDING SYSTEM VALUE VALUES ($1, $2)`, id, email); err != nil {
+	for id, email := range map[uuid.UUID]string{devSeedSellerAccountA: "seller1@hawkr.test", devSeedSellerAccountB: "seller2@hawkr.test"} {
+		if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id, email) VALUES ($1, $2)`, id, email); err != nil {
 			t.Fatal(err)
 		}
 	}
 	identityModule := identity.New(identity.Deps{NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
-	for _, id := range []int64{9, 4} {
+	for _, id := range []uuid.UUID{devSeedSellerAccountA, devSeedSellerAccountB} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +102,7 @@ func count(t *testing.T, d *db.DB, query string, args ...any) int {
 	return n
 }
 
-func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
+func requestPendingDeletion(t *testing.T, d *db.DB, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	bus := events.NewBus()
@@ -138,8 +138,8 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	bus := events.NewBus()
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	r := newRealModules(t, d, bus)
-	product, err := r.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: 9}, catalog.ProductInput{
-		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: stagedImage(t, r.media, idfixture.Account(9))}},
+	product, err := r.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: devSeedSellerAccountA}, catalog.ProductInput{
+		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: stagedImage(t, r.media, devSeedSellerAccountA)}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -350,14 +350,14 @@ func TestDevSeedRerunLeavesNoOrphanedViewRows(t *testing.T) {
 	}
 }
 
-func newAccount(t *testing.T, d *db.DB, id int64) {
+func newAccount(t *testing.T, d *db.DB, id uuid.UUID) {
 	t.Helper()
-	if _, err := d.Pool().Exec(context.Background(), `INSERT INTO identity.accounts (id) OVERRIDING SYSTEM VALUE VALUES ($1)`, id); err != nil {
+	if _, err := d.Pool().Exec(context.Background(), `INSERT INTO identity.accounts (id) VALUES ($1)`, id); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func openStore(t *testing.T, accountID int64, name string) int64 {
+func openStore(t *testing.T, accountID uuid.UUID, name string) int64 {
 	t.Helper()
 	c, err := openSeller(context.Background(), nil, media.OpenStore)
 	if err != nil {
@@ -396,7 +396,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	insertRiskSuspension(t, d, ids[0], true)
 	updateSeedProfile(t, d, ids[1], "被改過", "63000050", "獎")
 	userBefore := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore)
-	roleBefore := rowJSON(t, d, `SELECT to_jsonb(r)::text FROM identity.account_roles r WHERE account_id = 50001`)
+	roleBefore := rowJSON(t, d, `SELECT to_jsonb(r)::text FROM identity.account_roles r WHERE account_id = '00000000-0000-7000-800a-00000000c351'`)
 	var seqBefore int64
 	if err := d.Pool().QueryRow(ctx, `SELECT last_value FROM pg_sequences WHERE schemaname = 'seller' AND sequencename = 'stores_store_id_seq'`).Scan(&seqBefore); err != nil {
 		t.Fatal(err)
@@ -436,7 +436,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	if now := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore); now != userBefore {
 		t.Errorf("使用者的店被改動：\n之前 %s\n之後 %s", userBefore, now)
 	}
-	if now := rowJSON(t, d, `SELECT to_jsonb(r)::text FROM identity.account_roles r WHERE account_id = 50001`); now != roleBefore {
+	if now := rowJSON(t, d, `SELECT to_jsonb(r)::text FROM identity.account_roles r WHERE account_id = '00000000-0000-7000-800a-00000000c351'`); now != roleBefore {
 		t.Errorf("使用者的 SELLER 角色被改動：%s → %s", roleBefore, now)
 	}
 	if n := count(t, d, `SELECT count(*) FROM seller.stores`); n != 3 {
@@ -463,7 +463,7 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("乾淨的資料庫上前提檢查應該成立：%v", err)
 	}
-	other := openStore(t, idfixture.Account(9), "種子帳號的店")
+	other := openStore(t, devSeedSellerAccountA, "種子帳號的店")
 	if err := devSeed(ctx, nil, new(bytes.Buffer)); err == nil {
 		t.Fatal("種子帳號名下有種子以外的店家時 dev-seed 不該寫入")
 	}
@@ -471,7 +471,7 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	if err == nil {
 		t.Fatal("前提檢查應該失敗")
 	}
-	for _, want := range []string{"店家 " + strconv.FormatInt(other, 10), "帳號 9", "重建本機資料庫", "不帶 -account"} {
+	for _, want := range []string{"店家 " + strconv.FormatInt(other, 10), "帳號 " + devSeedSellerAccountA.String(), "重建本機資料庫", "不帶 -account"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("錯誤訊息缺少 %q：%v", want, err)
 		}
@@ -479,11 +479,11 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	if n := count(t, d, `SELECT count(*) FROM seller.stores`); n != 1 {
 		t.Errorf("seller.stores 有 %d 列，want 只剩使用者的 1 家（沒有寫入、沒有刪除）", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM identity.account_roles WHERE account_id = 9 AND role = 'SELLER'`); n != 1 {
+	if n := count(t, d, `SELECT count(*) FROM identity.account_roles WHERE account_id = '019a0000-0000-7000-8000-000000000009' AND role = 'SELLER'`); n != 1 {
 		t.Errorf("SELLER 角色被動過")
 	}
-	newAccount(t, d, idfixture.Account(2001))
-	buyerStore := openStore(t, idfixture.Account(2001), "買家帳號的店")
+	newAccount(t, d, devSeedBuyerAccountA)
+	buyerStore := openStore(t, devSeedBuyerAccountA, "買家帳號的店")
 	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err == nil || !strings.Contains(err.Error(), "店家 "+strconv.FormatInt(buyerStore, 10)) {
 		t.Fatalf("種子買家帳號名下的店家應該被擋下：%v", err)
 	}
@@ -515,15 +515,15 @@ func TestDevSeedRefusesASeedStoreOwnedByAnotherAccount(t *testing.T) {
 	newAccount(t, d, idfixture.Account(60010))
 	var storeID int64
 	mustExec(t, d, `ALTER TABLE seller.stores DISABLE TRIGGER stores_account_immutable`)
-	if err := d.Pool().QueryRow(ctx, `UPDATE seller.stores SET account_id = 60010 WHERE store_id = (SELECT min(store_id) FROM seller.stores) RETURNING store_id`).Scan(&storeID); err != nil {
+	if err := d.Pool().QueryRow(ctx, `UPDATE seller.stores SET account_id = '00000000-0000-7000-800a-00000000ea6a' WHERE store_id = (SELECT min(store_id) FROM seller.stores) RETURNING store_id`).Scan(&storeID); err != nil {
 		t.Fatal(err)
 	}
 	mustExec(t, d, `ALTER TABLE seller.stores ENABLE TRIGGER stores_account_immutable`)
 	err := devSeed(ctx, nil, new(bytes.Buffer))
-	if err == nil || !strings.Contains(err.Error(), "種子店家 "+strconv.FormatInt(storeID, 10)+"：資料庫裡屬於帳號 60010") || !strings.Contains(err.Error(), "重建本機資料庫") {
+	if err == nil || !strings.Contains(err.Error(), "種子店家 "+strconv.FormatInt(storeID, 10)+"：資料庫裡屬於帳號 "+idfixture.Account(60010).String()) || !strings.Contains(err.Error(), "重建本機資料庫") {
 		t.Fatalf("種子店家屬於別的帳號時應該拒絕：%v", err)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND account_id = 60010`, storeID); n != 1 {
+	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND account_id = '00000000-0000-7000-800a-00000000ea6a'`, storeID); n != 1 {
 		t.Error("種子改了店家的擁有者")
 	}
 }
@@ -542,7 +542,7 @@ func TestDevSeedLeavesStoresOfNonSeedAccountsUntouched(t *testing.T) {
 	if now := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, other); now != before {
 		t.Errorf("非種子店家被改動：\n之前 %s\n之後 %s", before, now)
 	}
-	if n := count(t, d, `SELECT count(*) FROM identity.account_roles WHERE account_id = 3002 AND role = 'SELLER'`); n != 1 {
+	if n := count(t, d, `SELECT count(*) FROM identity.account_roles WHERE account_id = '00000000-0000-7000-800a-000000000bba' AND role = 'SELLER'`); n != 1 {
 		t.Errorf("非種子帳號的 SELLER 角色被動過")
 	}
 }
@@ -602,7 +602,7 @@ func insertTermination(t *testing.T, d *db.DB, storeID int64) {
 	}
 }
 
-func stagedEvidence(t *testing.T, d *db.DB, accountID int64) string {
+func stagedEvidence(t *testing.T, d *db.DB, accountID uuid.UUID) string {
 	t.Helper()
 	evidence := "%PDF-1.4\ndev seed evidence"
 	staged, err := assembly.New(testResources(t, d, events.NewBus())).Media.PutSecure(t.Context(), media.Uploader{AccountID: accountID}, strings.NewReader(evidence), int64(len(evidence)))
@@ -656,32 +656,32 @@ func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 	}{
 		{"風險停權措施", func(t *testing.T, d *db.DB) {
 			insertRiskSuspension(t, d, ids[0], false)
-		}, []string{"種子帳號 9", "生效中的停權措施（RISK）", "EndMeasure"}},
+		}, []string{"種子帳號 " + devSeedSellerAccountA.String(), "生效中的停權措施（RISK）", "EndMeasure"}},
 		{"依據認定的停權措施", func(t *testing.T, d *db.DB) {
 			measureID := insertViolationMeasure(t, d, ids[1], "SUSPENSION", false)
 			if n := count(t, d, `SELECT count(*) FROM moderation.measures WHERE id = $1 AND status = 'ENFORCED' AND kind = 'SUSPENSION'`, measureID); n != 1 {
 				t.Fatalf("建立的停權措施 %s 不存在或未生效：%d 列", measureID, n)
 			}
-		}, []string{"種子帳號 4", "生效中的停權措施（VIOLATION）", "RevokeMeasure"}},
+		}, []string{"種子帳號 " + devSeedSellerAccountB.String(), "生效中的停權措施（VIOLATION）", "RevokeMeasure"}},
 		{"生效中的終止合作", func(t *testing.T, d *db.DB) {
 			insertTermination(t, d, ids[0])
-		}, []string{"種子帳號 9", "生效中的終止合作措施", "RevokeMeasure"}},
+		}, []string{"種子帳號 " + devSeedSellerAccountA.String(), "生效中的終止合作措施", "RevokeMeasure"}},
 		{"進行中的停權期間", func(t *testing.T, d *db.DB) {
 			insertExpiredRiskSuspension(t, d, ids[0])
 		}, []string{"種子帳號名下的店家 1009", "進行中的停權期間"}},
 		{"等待刪除", func(t *testing.T, d *db.DB) {
-			requestPendingDeletion(t, d, idfixture.Account(4))
+			requestPendingDeletion(t, d, devSeedSellerAccountB)
 		}, []string{"種子帳號名下的店家 1004", "店家狀態 CLOSING", "重建本機資料庫"}},
 		{"已關閉", func(t *testing.T, d *db.DB) {
 			closeSeedStore(t, d, ids[0])
 		}, []string{"種子帳號名下的店家 1009", "店家狀態 CLOSED"}},
 		{"進行中的刪帳申請", func(t *testing.T, d *db.DB) {
-			requestPendingDeletion(t, d, idfixture.Account(4))
-		}, []string{"帳號 [4]", "刪帳申請"}},
+			requestPendingDeletion(t, d, devSeedSellerAccountB)
+		}, []string{"帳號 [" + devSeedSellerAccountB.String() + "]", "刪帳申請"}},
 		{"種子買家帳號有進行中的刪帳申請", func(t *testing.T, d *db.DB) {
-			newAccount(t, d, idfixture.Account(2001))
-			requestPendingDeletion(t, d, idfixture.Account(2001))
-		}, []string{"帳號 [2001]", "刪帳申請"}},
+			newAccount(t, d, devSeedBuyerAccountA)
+			requestPendingDeletion(t, d, devSeedBuyerAccountA)
+		}, []string{"帳號 [" + devSeedBuyerAccountA.String() + "]", "刪帳申請"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := devSeedEnv(t)
@@ -718,7 +718,7 @@ func TestDevSeedRefusesSanctionOnAnotherStintOfASeedAccount(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := devSeedEnv(t)
-			old := openStore(t, idfixture.Account(9), "舊任期")
+			old := openStore(t, devSeedSellerAccountA, "舊任期")
 			if tc.expired {
 				insertExpiredRiskSuspension(t, d, old)
 			} else {
@@ -732,7 +732,7 @@ func TestDevSeedRefusesSanctionOnAnotherStintOfASeedAccount(t *testing.T) {
 				}
 				who := "種子帳號名下的店家 " + strconv.FormatInt(old, 10)
 				if !tc.expired {
-					who = "種子帳號 9"
+					who = "種子帳號 " + devSeedSellerAccountA.String()
 				}
 				for _, w := range []string{who, tc.want} {
 					if !strings.Contains(err.Error(), w) {
@@ -762,7 +762,7 @@ func closeSeedStore(t *testing.T, d *db.DB, storeID int64) {
 func TestDevSeedCheckAllowsAClosedStoreOfASeedAccount(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)
-	closed := openStore(t, idfixture.Account(9), "開過又關掉的店")
+	closed := openStore(t, devSeedSellerAccountA, "開過又關掉的店")
 	closeSeedStore(t, d, closed)
 	if err := devSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err != nil {
 		t.Fatalf("已關閉的非種子店家不該擋前提檢查：%v", err)
@@ -893,7 +893,7 @@ func TestAccountSeedIsAnIdempotentUpsert(t *testing.T) {
 	}
 
 	newAccount(t, d, idfixture.Account(2050))
-	mustExec(t, d, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) OVERRIDING SYSTEM VALUE VALUES (52050, 2050, '使用者', now(), now())`)
+	mustExec(t, d, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) OVERRIDING SYSTEM VALUE VALUES (52050, '00000000-0000-7000-800a-000000000802', '使用者', now(), now())`)
 	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52050, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路1號', true, now(), now())`)
 	mustExec(t, d, `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者路2號', false, now(), now())`)
 	other := rowJSON(t, d, `SELECT jsonb_agg(to_jsonb(b))::text FROM buyer.buyers b WHERE buyer_id = 52050`)
@@ -936,10 +936,10 @@ func TestAccountSeedRefusesStateItWouldHaveToRevert(t *testing.T) {
 	for _, tc := range []struct {
 		name, setup, want string
 	}{
-		{"帳號等待刪除", `UPDATE identity.accounts SET deletion_pending_at = now() WHERE id = 2001`, "種子帳號 2001"},
+		{"帳號等待刪除", `UPDATE identity.accounts SET deletion_pending_at = now() WHERE id = '019a0000-0000-7000-8000-000000002001'`, "種子帳號 019a0000-0000-7000-8000-000000002001"},
 		{"買家等待刪除", `UPDATE buyer.buyers SET status = 'PENDING_DELETION' WHERE buyer_id = 52002`, "種子買家 52002"},
-		{"沒有種子店家的帳號有 SELLER 角色", `INSERT INTO identity.account_roles (account_id, role) VALUES (3001, 'SELLER')`, "種子帳號 3001"},
-		{"買家 ID 對不上", `UPDATE buyer.buyers SET account_id = 2999 WHERE buyer_id = 52001`, "52001"},
+		{"沒有種子店家的帳號有 SELLER 角色", `INSERT INTO identity.account_roles (account_id, role) VALUES ('019a0000-0000-7000-8000-000000003001', 'SELLER')`, "種子帳號 019a0000-0000-7000-8000-000000003001"},
+		{"買家 ID 對不上", `UPDATE buyer.buyers SET account_id = '00000000-0000-7000-800a-000000000bb7' WHERE buyer_id = 52001`, "52001"},
 		{"種子以外的預設地址", `UPDATE buyer.shipping_addresses SET is_default = false WHERE address_id = '019a0000-0000-7000-8000-000005200101';
 			INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default, created_at, updated_at) VALUES (uuidv7(), 52001, 'u', '0900000000', 'TW', '110', '63000', '63000020', '使用者預設路1號', true, now(), now())`, "種子買家 52001 有不在 fixture 內的預設地址"},
 		{"補回種子地址會超過上限", `DELETE FROM buyer.shipping_addresses WHERE address_id = '019a0000-0000-7000-8000-000005200102';
@@ -953,7 +953,7 @@ func TestAccountSeedRefusesStateItWouldHaveToRevert(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.name == "買家 ID 對不上" {
-				mustExec(t, d, `INSERT INTO identity.accounts (id) OVERRIDING SYSTEM VALUE VALUES (2999)`)
+				mustExec(t, d, `INSERT INTO identity.accounts (id) VALUES ('00000000-0000-7000-800a-000000000bb7')`)
 			}
 			mustExec(t, d, tc.setup)
 			const snapshot = `SELECT (SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY id), '[]') FROM identity.accounts a)::text || (SELECT coalesce(jsonb_agg(to_jsonb(b) ORDER BY buyer_id), '[]') FROM buyer.buyers b)::text || (SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY address_id), '[]') FROM buyer.shipping_addresses s)::text`

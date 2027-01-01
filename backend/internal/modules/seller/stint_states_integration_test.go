@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -16,7 +17,7 @@ import (
 
 type stintWorld struct {
 	exposed, pending, suspended, deleting, closed, reopened Store
-	closedAccount                                           int64
+	closedAccount                                           uuid.UUID
 	suspension                                              sanction
 }
 

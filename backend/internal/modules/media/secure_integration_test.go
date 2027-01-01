@@ -406,7 +406,7 @@ func TestSecureUpload_ChunkOfAnotherUploaderOrUnknownTokenIsNotFound(t *testing.
 		token string
 	}{
 		"other-user":   {other, b.Token},
-		"admin-twin":   {media.Uploader{AdminID: idfixture.Admin(owner.AccountID)}, b.Token},
+		"admin-twin":   {media.Uploader{AdminID: owner.AccountID}, b.Token},
 		"bad-token":    {owner, "not-a-token"},
 		"unknown-form": {owner, strings.Repeat("A", 43)},
 	} {
@@ -779,7 +779,7 @@ func insertCraftedSecure(t *testing.T, f *fixture, state string) (uploadID, asse
 	now := f.clock.Now()
 	if _, err := f.d.Pool().Exec(t.Context(), `INSERT INTO media.staged_uploads (id, token_hash, uploader_account_id, visibility, declared_size, declared_content_type, state, final_key,
 			planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
-		VALUES ($1, $2, 1001, 'SECURE', 10, 'application/pdf', $3, $4, $5, 1, 0, 'k1', $6, $7, $8, $8)`,
+		VALUES ($1, $2, '00000000-0000-7000-800a-0000000003e9', 'SECURE', 10, 'application/pdf', $3, $4, $5, 1, 0, 'k1', $6, $7, $8, $8)`,
 		uploadID, bytes.Repeat([]byte{7}, 32), state, "secure/"+assetID.String()+"/", assetID, []byte("wrapped"), now.Add(media.UploadTTL), now); err != nil {
 		t.Fatal(err)
 	}
@@ -1041,7 +1041,7 @@ func TestReadStagedSecure_OnlyTheUploaderCanPreviewBeforeConfirm(t *testing.T) {
 	}
 	_, err = f.m.ReadStagedSecure(t.Context(), other, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{AdminID: idfixture.Admin(owner.AccountID)}, res.Token)
+	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{AdminID: owner.AccountID}, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.m.ReadStagedSecure(t.Context(), owner, "not-a-token")
 	wantKind(t, err, apperr.KindNotFound)

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -73,7 +74,7 @@ type actingFake struct {
 	err   error
 }
 
-func (a *actingFake) ActingStore(_ context.Context, accountID int64, c model.Capability) (model.Store, error) {
+func (a *actingFake) ActingStore(_ context.Context, accountID uuid.UUID, c model.Capability) (model.Store, error) {
 	a.calls = append(a.calls, c)
 	s := a.store
 	s.AccountID = accountID
@@ -128,7 +129,7 @@ func declaredView(ctx context.Context) context.Context {
 	return rpc.WithAccess(ctx, sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure, rpc.Access{Identities: rpc.CallerAccount | rpc.CallerStoreOptional, ViewerReadable: true, Seller: SellerDeclarations()[sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure]})
 }
 
-func accountContext(id int64) context.Context {
+func accountContext(id uuid.UUID) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 }
 
@@ -235,8 +236,8 @@ func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []limiterCall{
-		{"seller|" + procedure + "|7", 5, time.Hour},
-		{"seller|" + procedure + "|8", 5, time.Hour},
+		{"seller|" + procedure + "|" + idfixture.Account(7).String(), 5, time.Hour},
+		{"seller|" + procedure + "|" + idfixture.Account(8).String(), 5, time.Hour},
 	}
 	if !slices.Equal(limiter.calls, want) || called != 2 {
 		t.Fatalf("calls=%+v called=%d", limiter.calls, called)

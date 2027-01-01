@@ -48,7 +48,7 @@ const (
 
 func Store(storeID int64) Subject { return register.Store(storeID) }
 
-func Account(accountID int64) Subject { return register.Account(accountID) }
+func Account(accountID uuid.UUID) Subject { return register.Account(accountID) }
 
 func Until(t time.Time) Deadline { return register.Until(t) }
 
@@ -92,11 +92,11 @@ func (m *Module) ReleaseSubjectExcept(ctx context.Context, subject Subject, kind
 	return m.register.ReleaseSubjectExcept(ctx, subject, kind, keep)
 }
 
-func (m *Module) PeekHeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
-	return m.register.PeekHeldSubjects(ctx, kind, ids, now, holders...)
+func (m *Module) PeekHeldSubjects(ctx context.Context, subjects []Subject, now time.Time, holders ...HolderKind) (map[Subject]bool, error) {
+	return m.register.PeekHeldSubjects(ctx, subjects, now, holders...)
 }
 
-func (m *Module) HeldPartiesForClearing(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
+func (m *Module) HeldPartiesForClearing(ctx context.Context, stores []int64, accounts []uuid.UUID) (map[int64]bool, map[uuid.UUID]bool, error) {
 	return m.register.HeldPartiesForClearing(ctx, stores, accounts)
 }
 

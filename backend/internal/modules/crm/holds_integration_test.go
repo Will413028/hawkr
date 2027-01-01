@@ -32,7 +32,7 @@ func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {
 	}
 }
 
-func (f *fixture) accountOfBuyer(buyerID int64) int64 {
+func (f *fixture) accountOfBuyer(buyerID int64) uuid.UUID {
 	f.t.Helper()
 	id, err := f.owner.AccountIDByBuyerID(context.Background(), buyerID)
 	if err != nil {

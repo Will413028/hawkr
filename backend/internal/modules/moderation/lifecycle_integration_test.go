@@ -554,7 +554,7 @@ func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectAccount, ID: account}, holder, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Account(account), holder, preservation.Indefinite())
 	}))
 	must(t, f.module.PurgeExpiredReports(ctx))
 	const kept = "SELECT count(*) FROM moderation.reports JOIN moderation.report_submissions ON report_id = id WHERE id = $1 AND description IS NOT NULL"

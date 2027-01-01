@@ -251,9 +251,9 @@ func (s *Service) releaseReviewHold(ctx context.Context, review store.Moderation
 	return s.pres.Release(ctx, hold.owner, hold.holder)
 }
 
-func repostAccounts(owner seller.StoreStanding, root, entry store.ModerationMeasure) []int64 {
-	accounts := []int64{owner.AccountID, root.AccountID, entry.AccountID}
-	slices.Sort(accounts)
+func repostAccounts(owner seller.StoreStanding, root, entry store.ModerationMeasure) []uuid.UUID {
+	accounts := []uuid.UUID{owner.AccountID, root.AccountID, entry.AccountID}
+	slices.SortFunc(accounts, uuid.UUID.Compare)
 	return slices.Compact(accounts)
 }
 
@@ -312,7 +312,7 @@ func validateAssessRepost(in sanction.AssessRepostInput) error {
 	if (in.Content.Kind != contentkind.Product && in.Content.Kind != contentkind.Post) || in.Content.ID == uuid.Nil() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind or id is invalid").On("Content")
 	}
-	if in.Candidate.ID == uuid.Nil() || in.Candidate.MeasureID == uuid.Nil() || in.Candidate.RootMeasureID == uuid.Nil() || in.Candidate.ContentID == uuid.Nil() || in.Candidate.OwnerAccountID <= 0 || !in.Candidate.ContentKind.Valid() || in.Candidate.Quality < 50 || in.Candidate.Quality > 100 {
+	if in.Candidate.ID == uuid.Nil() || in.Candidate.MeasureID == uuid.Nil() || in.Candidate.RootMeasureID == uuid.Nil() || in.Candidate.ContentID == uuid.Nil() || in.Candidate.OwnerAccountID == uuid.Nil() || !in.Candidate.ContentKind.Valid() || in.Candidate.Quality < 50 || in.Candidate.Quality > 100 {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "match candidate is invalid").On("Candidate")
 	}
 	return sanction.ValidateContentTargets("Content", []sanction.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}})
@@ -474,7 +474,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 				}
 			}
 			var scope revokeScope
-			var lockedAccounts []int64
+			var lockedAccounts []uuid.UUID
 			also := lift.also()
 			if in.Decision == sanction.MatchReviewRelease && row.MeasureID != nil {
 				also.accounts = append(also.accounts, row.AccountID)
@@ -490,7 +490,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					measures = append(measures, target)
 				}
 				measures = append(measures, also.measures...)
-				accounts := append([]int64{row.AccountID}, also.accounts...)
+				accounts := append([]uuid.UUID{row.AccountID}, also.accounts...)
 				identity := false
 				for _, m := range measures {
 					accounts = append(accounts, m.AccountID)
@@ -832,7 +832,7 @@ func (s *Service) selectMatchCategoryAndSeverity(contentKind contentkind.Kind, r
 	return category, severity, nil
 }
 
-func (s *Service) resolveMatchCategoryAndSeverityWithEscalationApplied(ctx context.Context, q *store.Queries, accountID int64, contentKind contentkind.Kind, rootCategory policy.Category, rootSeverity sanction.Severity, in sanction.ResolveMatchReviewInput, now time.Time) (policy.Category, sanction.Severity, *sanction.Severity, error) {
+func (s *Service) resolveMatchCategoryAndSeverityWithEscalationApplied(ctx context.Context, q *store.Queries, accountID uuid.UUID, contentKind contentkind.Kind, rootCategory policy.Category, rootSeverity sanction.Severity, in sanction.ResolveMatchReviewInput, now time.Time) (policy.Category, sanction.Severity, *sanction.Severity, error) {
 	category, severity, err := s.selectMatchCategoryAndSeverity(contentKind, rootCategory, rootSeverity, in)
 	if err != nil {
 		return "", "", nil, err

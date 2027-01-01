@@ -16,8 +16,8 @@ func TestReleaseRecordsAndPublishesBuyerErasableOnce(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
-	other := profile(t, f, 2)
+	p := profile(t, f, idfixture.Account(1))
+	other := profile(t, f, idfixture.Account(2))
 	var erasable []BuyerErasable
 	events.Subscribe(f.bus, func(_ context.Context, e BuyerErasable) error {
 		erasable = append(erasable, e)
@@ -54,7 +54,7 @@ func TestReleaseRejectsAnOpenBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 1)
+	p := profile(t, f, idfixture.Account(1))
 	err := f.database.InTx(ctx, func(ctx context.Context) error {
 		return f.module.OnAccountErasable(ctx, identity.AccountErasable{AccountID: p.AccountID, ErasableAt: f.now})
 	})
@@ -67,7 +67,7 @@ func TestClosedBuyersStopCountingAsFollowers(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	leaving, staying := profile(t, f, 1), profile(t, f, 2)
+	leaving, staying := profile(t, f, idfixture.Account(1)), profile(t, f, idfixture.Account(2))
 	must(t, f.module.Follow(ctx, leaving.BuyerID, 9))
 	must(t, f.module.Follow(ctx, staying.BuyerID, 9))
 	must(t, f.module.CloseForDeletion(ctx, leaving.BuyerID))

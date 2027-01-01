@@ -38,11 +38,11 @@ func (f *fixture) liftHold(t *testing.T, owner preservation.Owner, holder preser
 func TestHeldAccountOrStoreKeepsTheIdentitySnapshotUntilReconcileAfterRelease(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		subject func(int64, Store) preservation.Subject
+		subject func(uuid.UUID, Store) preservation.Subject
 		owner   preservation.Owner
 	}{
-		"account hold": {func(account int64, _ Store) preservation.Subject { return preservation.Account(account) }, preservation.OwnerIdentity},
-		"store hold":   {func(_ int64, s Store) preservation.Subject { return preservation.Store(s.StoreID) }, preservation.OwnerSeller},
+		"account hold": {func(account uuid.UUID, _ Store) preservation.Subject { return preservation.Account(account) }, preservation.OwnerIdentity},
+		"store hold":   {func(_ uuid.UUID, s Store) preservation.Subject { return preservation.Store(s.StoreID) }, preservation.OwnerSeller},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

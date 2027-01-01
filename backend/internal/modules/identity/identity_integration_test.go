@@ -156,15 +156,15 @@ func wantReason(t *testing.T, err error, want apperr.Reason) {
 	}
 }
 
-func (f *fixture) account(t *testing.T, user string) int64 {
+func (f *fixture) account(t *testing.T, user string) uuid.UUID {
 	t.Helper()
 	var email *string
 	if e := f.emails[user]; e != "" {
 		email = &e
 	}
-	var id int64
+	var id uuid.UUID
 	if err := f.db.Pool().QueryRow(context.Background(),
-		`INSERT INTO identity.accounts (email, created_at, updated_at) VALUES ($1, $2, $2) RETURNING id`, email, f.now).Scan(&id); err != nil {
+		`INSERT INTO identity.accounts (id, email, created_at, updated_at) VALUES ($3, $1, $2, $2) RETURNING id`, email, f.now, uuid.NewV7()).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.db.Pool().Exec(context.Background(),
@@ -175,7 +175,7 @@ func (f *fixture) account(t *testing.T, user string) int64 {
 	return id
 }
 
-func (f *fixture) sessionToken(t *testing.T, accountID int64) string {
+func (f *fixture) sessionToken(t *testing.T, accountID uuid.UUID) string {
 	t.Helper()
 	tok := fmt.Sprintf("%043d", f.sessionSeq.Add(1))
 	hash := sha256.Sum256([]byte(tok))
@@ -189,7 +189,7 @@ func (f *fixture) sessionToken(t *testing.T, accountID int64) string {
 
 func (f *fixture) authenticate(t *testing.T, user string) (Authenticated, error) {
 	t.Helper()
-	var id int64
+	var id uuid.UUID
 	err := f.db.Pool().QueryRow(context.Background(), `SELECT account_id FROM identity.account_identities WHERE provider = 'GOOGLE' AND subject = $1`, user).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		id = f.account(t, user)
@@ -260,6 +260,10 @@ func TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime(t *testin
 		if err := f.m.SuspendAccount(ctx, in); err != nil {
 			t.Fatal(err)
 		}
+	}
+	other := f.account(t, "user_2")
+	if _, ok, err := f.m.CurrentSuspension(ctx, other); err != nil || ok {
+		t.Fatalf("別的帳號的 CurrentSuspension = %v, %v，預期沒有停權", ok, err)
 	}
 	a, err := f.authenticate(t, "user_1")
 	if err != nil || a.Principal.AccountID != id || a.Principal.Kind != PrincipalAccount || a.SuspendedAt == nil || !a.SuspendedAt.Equal(f.now) {
@@ -481,7 +485,7 @@ func TestListAccounts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []int64
+	var ids []uuid.UUID
 	for i, email := range []string{"a_1@example.com", "b@example.com", "c@example.com"} {
 		user := "user_" + strconv.Itoa(i)
 		f.emails[user] = email
@@ -522,7 +526,7 @@ func TestListAccountsByExactEmail(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []int64
+	var ids []uuid.UUID
 	for i, email := range []string{"Shop@Example.com", "myshop@example.com", "x_y@example.com", "xzy@example.com"} {
 		user := "user_" + strconv.Itoa(i)
 		f.emails[user] = email
@@ -563,7 +567,7 @@ func TestListAccountsByID(t *testing.T) {
 	ctx := context.Background()
 	f.emails["user_1"] = "x@example.com"
 	id := f.account(t, "user_1")
-	q := strconv.FormatInt(id, 10)
+	q := id.String()
 	page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Query: " " + q + " "}, After: nil, Size: 0})
 	if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != id || page.Total != 1 {
 		t.Fatalf("搜尋 ID = %+v, %v", page, err)
@@ -584,13 +588,13 @@ func TestListAccountsOfABuyerOwnerIncludesADeletedAccount(t *testing.T) {
 	if err := f.m.DeleteAccount(ctx, gone); err != nil {
 		t.Fatal(err)
 	}
-	for _, owner := range []int64{gone, other} {
+	for _, owner := range []uuid.UUID{gone, other} {
 		page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: owner}})
 		if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != owner || page.Total != 1 {
-			t.Fatalf("owner %d = %+v, %v", owner, page, err)
+			t.Fatalf("owner %s = %+v, %v", owner, page, err)
 		}
 	}
-	page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: gone, Query: strconv.FormatInt(other, 10)}})
+	page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: gone, Query: other.String()}})
 	if err != nil || len(page.Accounts) != 0 || page.Total != 0 {
 		t.Fatalf("owner and query must both match = %+v, %v", page, err)
 	}
@@ -625,7 +629,7 @@ func TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing(t *testi
 		t.Fatalf("reveal = %q, %v", email, err)
 	}
 	got := records()
-	if len(got) != 1 || got[0].TargetID != strconv.FormatInt(id, 10) || got[0].AdminID != idfixture.Admin(9) {
+	if len(got) != 1 || got[0].TargetID != id.String() || got[0].AdminID != idfixture.Admin(9) {
 		t.Fatalf("records = %+v", got)
 	}
 	if detail := string(got[0].Detail); !strings.Contains(detail, "USER_SUPPORT") || !strings.Contains(detail, "HK-2026-1") || strings.Contains(detail, "owner") {
@@ -675,7 +679,7 @@ func TestDevAuth(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM identity.account_identities`); n != 0 {
 		t.Fatalf("dev 帳號不該有登入身分：%d 列", n)
 	}
-	_, err = f.m.DevSession(ctx, id+1000)
+	_, err = f.m.DevSession(ctx, idfixture.Offset(id, 1000))
 	wantKind(t, err, apperr.KindNotFound)
 	admin, _ := dev.AdminToken("dev_ops")
 	if adm, err := f.m.Authenticate(ctx, admin); err != nil || adm.Principal.Kind != PrincipalAdmin {

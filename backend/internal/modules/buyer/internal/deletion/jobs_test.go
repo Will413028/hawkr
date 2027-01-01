@@ -5,12 +5,13 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 )
 
 func TestCleanupPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{Preservation: &preservation.Module{}, Buyers: func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }}).PeriodicJobs()
+	periodicJobs := New(Deps{Preservation: &preservation.Module{}, Buyers: func(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}

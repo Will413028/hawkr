@@ -59,7 +59,7 @@ func (publicModule) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCa
 	return out, nil
 }
 
-func (publicModule) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (publicModule) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, nil
 }
 

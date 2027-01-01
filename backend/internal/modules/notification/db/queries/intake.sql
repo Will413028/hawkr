@@ -26,7 +26,7 @@ SELECT (EXISTS (
 -- name: UpsertInboxItem :one
 INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, actor_account_ids, occurred_at, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(audience), sqlc.narg(store_id), sqlc.arg(type), sqlc.arg(params), sqlc.narg(aggregation_key),
-        sqlc.arg(actor_account_ids)::bigint[], sqlc.arg(occurred_at), sqlc.arg(now), sqlc.arg(now))
+        sqlc.arg(actor_account_ids)::uuid[], sqlc.arg(occurred_at), sqlc.arg(now), sqlc.arg(now))
 ON CONFLICT (account_id, audience, store_id, aggregation_key) WHERE aggregation_key IS NOT NULL AND read_at IS NULL
 DO UPDATE SET
     params = CASE WHEN EXCLUDED.occurred_at >= notification.inbox_items.occurred_at THEN EXCLUDED.params ELSE notification.inbox_items.params END,

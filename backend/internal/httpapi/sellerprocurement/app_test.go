@@ -26,9 +26,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
+var callerAccount = idfixture.Account(1)
+
 const (
-	callerAccount = 1
-	callerStore   = 11
+	callerStore = 11
 )
 
 const goodID = "11111111-1111-4111-8111-111111111111"
@@ -76,14 +77,14 @@ func (f *fakeModule) DeclineRfqPublication(_ context.Context, storeID int64, _ u
 
 type fakeStores struct{ own bool }
 
-func (f fakeStores) CurrentStore(_ context.Context, accountID int64) (seller.Store, error) {
+func (f fakeStores) CurrentStore(_ context.Context, accountID uuid.UUID) (seller.Store, error) {
 	if accountID != callerAccount || !f.own {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return seller.Store{StoreID: callerStore}, nil
 }
 
-func (f fakeStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+func (f fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("這組方法只要求呼叫者有店家，不能要求能力")
 }
 

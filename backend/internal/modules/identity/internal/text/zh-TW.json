@@ -1,13 +1,8 @@
 {
   "default": {
     "identity.account_not_found": {
-      "message": "帳號 {id} 不存在",
-      "params": {
-        "id": {
-          "type": "string"
-        }
-      },
-      "description": "指定的帳號不存在。id 是帳號 ID。"
+      "message": "帳號不存在",
+      "description": "指定的帳號不存在。"
     },
     "identity.admin_not_found": {
       "message": "管理員 {id} 不存在",

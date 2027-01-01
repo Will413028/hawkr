@@ -240,7 +240,7 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	last := int64(100000 + buyers - 1)
 	storeID := f.exposableStore(t)
 	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(100000, $1::bigint) AS g`, last)
+		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(100000, $1::bigint) AS g`, last)
 	f.exec(t, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, currency, created_at)
 		SELECT gen_random_uuid(), 'N' || g, gen_random_uuid(), g, $2, lpad(to_hex(700), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3 FROM generate_series(100000, $1::bigint) AS g`, last, storeID, f.clock())
 	f.jobs.reset()

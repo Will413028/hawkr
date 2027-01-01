@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -22,10 +23,10 @@ func TestStoreOwnerAccountIsImmutable(t *testing.T) {
 	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
 		t.Fatalf("改擁有者帳號：%v，預期 check_violation", err)
 	}
-	var account int64
+	var account uuid.UUID
 	must(t, f.db.Pool().QueryRow(ctx, "SELECT account_id FROM seller.stores WHERE store_id = $1", store.StoreID).Scan(&account))
 	if account != owner {
-		t.Fatalf("擁有者帳號 = %d，預期維持 %d", account, owner)
+		t.Fatalf("擁有者帳號 = %s，預期維持 %s", account, owner)
 	}
 
 	for name, sql := range map[string]string{

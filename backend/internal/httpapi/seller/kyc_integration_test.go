@@ -234,7 +234,7 @@ func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	if errsentence.Of(ce) != "無法通過認證，請聯絡客服" {
 		t.Fatalf("message=%q sentence=%q", ce.Message(), errsentence.Of(ce))
 	}
-	for _, leak := range []string{testTaxID, "身分證", "統編", "停權", strconv.FormatInt(f.otherID, 10)} {
+	for _, leak := range []string{testTaxID, "身分證", "統編", "停權", f.otherID.String()} {
 		if strings.Contains(ce.Error(), leak) || strings.Contains(errsentence.Of(ce), leak) {
 			t.Fatalf("錯誤洩漏了 %q：%v", leak, ce)
 		}

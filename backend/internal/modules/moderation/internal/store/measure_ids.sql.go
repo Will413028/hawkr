@@ -15,12 +15,12 @@ import (
 const activeMeasureIDs = `-- name: ActiveMeasureIDs :many
 SELECT e.id::uuid AS id
 FROM moderation.active_measures($1::timestamptz) e
-WHERE $2::bigint IS NULL OR e.account_id = $2::bigint
+WHERE $2::uuid IS NULL OR e.account_id = $2::uuid
 `
 
 type ActiveMeasureIDsParams struct {
 	Now       time.Time
-	AccountID *int64
+	AccountID *uuid.UUID
 }
 
 func (q *Queries) ActiveMeasureIDs(ctx context.Context, arg ActiveMeasureIDsParams) ([]uuid.UUID, error) {
@@ -49,20 +49,20 @@ WITH timed AS (
   FROM moderation.measures m
   WHERE m.ends_at > $1::timestamptz
     AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.starts_at > $1::timestamptz
-    AND ($2::bigint IS NULL OR m.account_id = $2::bigint)
+    AND ($2::uuid IS NULL OR m.account_id = $2::uuid)
 ), open_ended AS (
   SELECT m.id
   FROM moderation.measures m
   WHERE m.ends_at IS NULL
     AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.starts_at > $1::timestamptz
-    AND ($2::bigint IS NULL OR m.account_id = $2::bigint)
+    AND ($2::uuid IS NULL OR m.account_id = $2::uuid)
 )
 SELECT id::uuid AS id FROM (SELECT id FROM timed UNION ALL SELECT id FROM open_ended) e
 `
 
 type ScheduledMeasureIDsParams struct {
 	Now       time.Time
-	AccountID *int64
+	AccountID *uuid.UUID
 }
 
 func (q *Queries) ScheduledMeasureIDs(ctx context.Context, arg ScheduledMeasureIDsParams) ([]uuid.UUID, error) {

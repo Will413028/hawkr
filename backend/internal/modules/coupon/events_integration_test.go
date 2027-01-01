@@ -5,6 +5,7 @@ package coupon_test
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"testing"
 	"uuid"
 
@@ -20,7 +21,7 @@ func (f *fixture) deleteBuyer(buyerID int64, fail bool) error {
 	bus := events.NewBus()
 	events.Subscribe(bus, f.m.OnBuyerDeleted)
 	return f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := events.Publish(ctx, bus, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerID, AccountID: buyerID}); err != nil {
+		if err := events.Publish(ctx, bus, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerID, AccountID: idfixture.Account(buyerID)}); err != nil {
 			return err
 		}
 		if fail {

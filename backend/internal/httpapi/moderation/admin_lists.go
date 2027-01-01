@@ -223,7 +223,7 @@ func (h *Admin) ListEnforcedBuyers(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, enforcedPaths)
 	}
-	ids := make([]int64, len(page.Items))
+	ids := make([]uuid.UUID, len(page.Items))
 	for i, b := range page.Items {
 		ids[i] = b.AccountID
 	}
@@ -231,7 +231,7 @@ func (h *Admin) ListEnforcedBuyers(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[int64]*adminpb.EnforcedBuyer, len(page.Items))
+	byID := make(map[uuid.UUID]*adminpb.EnforcedBuyer, len(page.Items))
 	out := &adminpb.ListEnforcedBuyersResponse{Buyers: make([]*adminpb.EnforcedBuyer, len(page.Items)), TotalSize: int32(min(page.Total, math.MaxInt32))} //nolint:gosec
 	for i, b := range page.Items {
 		entry := &adminpb.EnforcedBuyer{BuyerId: rpc.FormatID(b.BuyerID), Measures: make([]*adminpb.EnforcedMeasure, len(b.Measures))}

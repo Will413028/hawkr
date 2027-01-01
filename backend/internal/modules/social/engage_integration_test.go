@@ -240,7 +240,7 @@ func TestTopPostsRanksTheLatestThirtyByViews(t *testing.T) {
 	}
 	view := func(p social.Post, n int) {
 		for i := range n {
-			mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: int64(1000 + i)}))
+			mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: idfixture.Account(int64(1000 + i))}))
 		}
 	}
 	view(posts[0], 3)

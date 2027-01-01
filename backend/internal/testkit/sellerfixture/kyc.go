@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -38,12 +39,12 @@ const (
 
 var EnabledSnapshot = payment.Snapshot{Transfers: payment.CapabilityActive, PayoutsActive: true}
 
-func KYCDraft(accountID int64) seller.KYCDraftInput {
+func KYCDraft(accountID uuid.UUID) seller.KYCDraftInput {
 	sellerType, productType := seller.KYCIndividual, "蔬果"
 	return seller.KYCDraftInput{AccountID: accountID, SellerType: &sellerType, ProductType: &productType}
 }
 
-func CompanyDraft(accountID int64, taxID string) seller.KYCDraftInput {
+func CompanyDraft(accountID uuid.UUID, taxID string) seller.KYCDraftInput {
 	sellerType, companyName, productType := seller.KYCCompany, "範例小農有限公司", "蔬果"
 	return seller.KYCDraftInput{AccountID: accountID, SellerType: &sellerType, CompanyName: &companyName, TaxID: &taxID, ProductType: &productType}
 }

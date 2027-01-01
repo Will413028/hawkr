@@ -64,7 +64,7 @@ type checkoutFixture struct {
 	placed    []OrderPlaced
 }
 
-func stageProductImage(t *testing.T, assets *media.Module, accountID int64) string {
+func stageProductImage(t *testing.T, assets *media.Module, accountID uuid.UUID) string {
 	t.Helper()
 	var b bytes.Buffer
 	if err := png.Encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, 4, 4))); err != nil {
@@ -224,7 +224,7 @@ func (f *checkoutFixture) leafCategory(t *testing.T) uuid.UUID {
 	return uuid.Nil()
 }
 
-func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount int64, storeID int64, prod catalog.Product, skuID uuid.UUID, optionHandle string) {
+func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount uuid.UUID, storeID int64, prod catalog.Product, skuID uuid.UUID, optionHandle string) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newAccountAndBuyer(t, subject)

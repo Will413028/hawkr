@@ -12,7 +12,7 @@ import (
 
 type OffboardingDeletionRequest struct {
 	ID          uuid.UUID
-	AccountID   int64
+	AccountID   uuid.UUID
 	Status      string
 	RequestedAt time.Time
 	CompletedAt *time.Time

@@ -33,9 +33,9 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type fakeStores struct{ stores map[int64]int64 }
+type fakeStores struct{ stores map[uuid.UUID]int64 }
 
-func (f fakeStores) ActingStore(_ context.Context, accountID int64, c seller.Capability) (seller.Store, error) {
+func (f fakeStores) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
 	if c != seller.CapNotification {
 		return seller.Store{}, errors.New("通知只該要求 CapNotification")
 	}
@@ -46,15 +46,15 @@ func (f fakeStores) ActingStore(_ context.Context, accountID int64, c seller.Cap
 	return seller.Store{StoreID: id}, nil
 }
 
-func (fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the acting store, not the current one")
 }
 
 var (
 	epoch      = time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)
 	suspendID  = "0190a000-0000-7000-8000-000000000001"
-	paramsSusp = `{"account_id":7,"measure_id":"` + suspendID + `","kind":"ACCOUNT_SUSPENSION","category":"SPAM","occurred_at":"2026-11-23T04:30:00Z"}`
-	paramsLift = `{"account_id":7,"measure_id":"` + suspendID + `","kind":"ACCOUNT_SUSPENSION","cause":"REVOKED","occurred_at":"2026-11-23T04:30:00Z"}`
+	paramsSusp = `{"account_id":"00000000-0000-7000-800a-000000000007","measure_id":"` + suspendID + `","kind":"ACCOUNT_SUSPENSION","category":"SPAM","occurred_at":"2026-11-23T04:30:00Z"}`
+	paramsLift = `{"account_id":"00000000-0000-7000-800a-000000000007","measure_id":"` + suspendID + `","kind":"ACCOUNT_SUSPENSION","cause":"REVOKED","occurred_at":"2026-11-23T04:30:00Z"}`
 )
 
 type stack struct {
@@ -68,13 +68,13 @@ func setup(t *testing.T) *stack {
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	s := &stack{db: d, now: epoch}
 	log := slog.New(slog.DiscardHandler)
-	s.exec(t, `INSERT INTO identity.accounts (id) OVERRIDING SYSTEM VALUE SELECT generate_series(1, 100)`)
+	s.exec(t, `INSERT INTO identity.accounts (id) SELECT ('00000000-0000-7000-800a-' || lpad(to_hex(g), 12, '0'))::uuid FROM generate_series(1, 100) g`)
 	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: func() time.Time { return s.now }, Logger: log}).Notification
 	images, err := rpc.NewImages("https://media.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	app, err := NewApp(m, rpc.NewCaller(nil, fakeStores{stores: map[int64]int64{9: 90, 10: 100}}), images, log)
+	app, err := NewApp(m, rpc.NewCaller(nil, fakeStores{stores: map[uuid.UUID]int64{idfixture.Account(9): 90, idfixture.Account(10): 100}}), images, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +83,9 @@ func setup(t *testing.T) *stack {
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch kind, id, _ := cutPrincipal(r.Header.Get("X-Test-Principal")); kind {
 		case "account":
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: uuid.MustParse(id)}))
 		case "admin":
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(id)}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(adminNumber(t, id))}))
 		}
 		h.ServeHTTP(w, r)
 	}))
@@ -95,18 +95,25 @@ func setup(t *testing.T) *stack {
 	return s
 }
 
-func cutPrincipal(v string) (kind string, id int64, ok bool) {
-	for i := range len(v) {
-		if v[i] == ':' {
-			id, err := strconv.ParseInt(v[i+1:], 10, 64)
-			return v[:i], id, err == nil
-		}
+func adminNumber(t *testing.T, v string) int64 {
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		t.Error(err)
 	}
-	return "", 0, false
+	return n
 }
 
-func as[T any](req *connect.Request[T], account int64, lang ...string) *connect.Request[T] {
-	req.Header().Set("X-Test-Principal", "account:"+strconv.FormatInt(account, 10))
+func cutPrincipal(v string) (kind, value string, ok bool) {
+	for i := range len(v) {
+		if v[i] == ':' {
+			return v[:i], v[i+1:], true
+		}
+	}
+	return "", "", false
+}
+
+func as[T any](req *connect.Request[T], account uuid.UUID, lang ...string) *connect.Request[T] {
+	req.Header().Set("X-Test-Principal", "account:"+account.String())
 	if len(lang) > 0 {
 		req.Header().Set("Accept-Language", lang[0])
 	}
@@ -129,7 +136,7 @@ func (s *stack) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (s *stack) item(t *testing.T, account int64, audience string, storeID int64, typ, params string, updated int, readAt *time.Time) string {
+func (s *stack) item(t *testing.T, account uuid.UUID, audience string, storeID int64, typ, params string, updated int, readAt *time.Time) string {
 	t.Helper()
 	id := uuid.NewV7()
 	var store *int64

@@ -163,7 +163,7 @@ CREATE TABLE moderation.case_inquiries (
     reply_received_at          TIMESTAMPTZ,
     reply_recorded_at          TIMESTAMPTZ,
     reply_recorded_by_admin_id UUID,
-    replied_by_account_id      BIGINT,
+    replied_by_account_id      UUID,
     withdrawn_at               TIMESTAMPTZ,
     withdrawn_by_admin_id      UUID,
     withdraw_cause             TEXT,
@@ -179,7 +179,7 @@ CREATE TABLE moderation.case_inquiries (
         (char_length(reply_body) >= 1 AND char_length(reply_body) <= 4000
          AND reply_received_at >= created_at AND reply_recorded_at >= reply_received_at AND (
             (reply_channel IN ('PHONE', 'EMAIL', 'MESSAGING', 'OTHER') AND reply_recorded_by_admin_id IS NOT NULL AND replied_by_account_id IS NULL) OR
-            (reply_channel = 'SELLER_CENTER' AND replied_by_account_id > 0 AND reply_recorded_by_admin_id IS NULL)
+            (reply_channel = 'SELLER_CENTER' AND replied_by_account_id IS NOT NULL AND reply_recorded_by_admin_id IS NULL)
          ))
     ) IS TRUE),
     CONSTRAINT case_inquiries_withdraw_check CHECK ((
@@ -206,7 +206,7 @@ CREATE TABLE moderation.violations (
     id                  UUID PRIMARY KEY,
     store_id            BIGINT,
     buyer_id            BIGINT,
-    account_id          BIGINT NOT NULL,
+    account_id          UUID NOT NULL,
     case_id             UUID REFERENCES moderation.cases (id),
     category            TEXT NOT NULL,
     severity            TEXT NOT NULL,
@@ -293,7 +293,7 @@ CREATE INDEX authority_orders_received ON moderation.authority_orders (received_
 CREATE TABLE moderation.authority_order_targets (
     order_id                    UUID NOT NULL REFERENCES moderation.authority_orders (id),
     position                    SMALLINT NOT NULL,
-    account_id                  BIGINT NOT NULL,
+    account_id                  UUID NOT NULL,
     store_id                    BIGINT,
     product_ids                 UUID[] NOT NULL DEFAULT '{}',
     notice                      TEXT,
@@ -307,7 +307,6 @@ CREATE TABLE moderation.authority_order_targets (
     CONSTRAINT authority_order_targets_prev_fkey FOREIGN KEY (order_id, prev_position) REFERENCES moderation.authority_order_targets (order_id, position),
     CONSTRAINT authority_order_targets_position_check CHECK (position BETWEEN 0 AND 19),
     CONSTRAINT authority_order_targets_products_check CHECK (cardinality(product_ids) <= 50),
-    CONSTRAINT authority_order_targets_account_check CHECK (account_id > 0),
     CONSTRAINT authority_order_targets_notice_check CHECK ((
         (notice IS NULL AND notified_at IS NULL AND notice_note IS NULL AND recheck_on IS NULL AND notice_recorded_at IS NULL AND notice_recorded_by_admin_id IS NULL) OR
         (notice = 'NOTIFIED' AND notified_at IS NOT NULL AND recheck_on IS NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id IS NOT NULL) OR
@@ -327,9 +326,8 @@ CREATE TABLE moderation.authority_order_prepurged_stores (
 
 CREATE TABLE moderation.authority_order_prepurged_accounts (
     order_id   UUID NOT NULL REFERENCES moderation.authority_orders (id),
-    account_id BIGINT NOT NULL,
-    PRIMARY KEY (order_id, account_id),
-    CONSTRAINT authority_order_prepurged_accounts_account_check CHECK (account_id > 0)
+    account_id UUID NOT NULL,
+    PRIMARY KEY (order_id, account_id)
 );
 
 CREATE TABLE moderation.authority_order_missing_evidence (
@@ -378,7 +376,7 @@ CREATE INDEX finding_authority_orders_order ON moderation.finding_authority_orde
 
 CREATE TABLE moderation.measures (
     id                  UUID PRIMARY KEY,
-    account_id          BIGINT NOT NULL,
+    account_id          UUID NOT NULL,
     store_id            BIGINT,
     buyer_id            BIGINT,
     kind                TEXT NOT NULL,
@@ -645,7 +643,7 @@ CREATE TABLE moderation.match_reviews (
     id                     UUID PRIMARY KEY,
     match_event_id         UUID NOT NULL UNIQUE,
     store_id               BIGINT NOT NULL,
-    account_id             BIGINT NOT NULL,
+    account_id             UUID NOT NULL,
     source_measure_id      UUID NOT NULL REFERENCES moderation.measures (id),
     content_kind           TEXT NOT NULL,
     content_id             UUID NOT NULL,
@@ -731,7 +729,7 @@ CREATE TABLE moderation.snapshot_image_accesses (
 
 CREATE TABLE moderation.measure_linked_reviews (
     measure_id           UUID NOT NULL REFERENCES moderation.measures (id),
-    account_id           BIGINT NOT NULL,
+    account_id           UUID NOT NULL,
     reviewed_at          TIMESTAMPTZ NOT NULL,
     reviewed_by_admin_id UUID   NOT NULL,
     PRIMARY KEY (measure_id, account_id)
@@ -772,7 +770,7 @@ CREATE TYPE moderation.pub_review_item AS (
     inquiry_id UUID,
     authority_order_id UUID,
     target_position SMALLINT,
-    account_id BIGINT,
+    account_id UUID,
     measure_id UUID,
     request_id UUID,
     match_review_id UUID,
@@ -791,7 +789,7 @@ BEGIN ATOMIC
     WHERE c.closed_at IS NULL AND c.paused_at IS NULL;
 END;
 
-CREATE TYPE moderation.active_measure AS (id UUID, account_id BIGINT);
+CREATE TYPE moderation.active_measure AS (id UUID, account_id UUID);
 
 CREATE FUNCTION moderation.active_measures(at TIMESTAMPTZ) RETURNS SETOF moderation.active_measure
 LANGUAGE sql STABLE
@@ -853,9 +851,9 @@ BEGIN ATOMIC
       AND EXISTS (SELECT 1 FROM moderation.active_measures(at) e WHERE e.id = m.id);
 END;
 
-CREATE TYPE moderation.pub_pending_linked_account AS (measure_id UUID, account_id BIGINT, start_at TIMESTAMPTZ, due_at TIMESTAMPTZ);
+CREATE TYPE moderation.pub_pending_linked_account AS (measure_id UUID, account_id UUID, start_at TIMESTAMPTZ, due_at TIMESTAMPTZ);
 
-CREATE FUNCTION moderation.pub_pending_linked_accounts(source_measure_id UUID, hit_account_id BIGINT, hit_restricted BOOLEAN, hit_first_at TIMESTAMPTZ)
+CREATE FUNCTION moderation.pub_pending_linked_accounts(source_measure_id UUID, hit_account_id UUID, hit_restricted BOOLEAN, hit_first_at TIMESTAMPTZ)
 RETURNS SETOF moderation.pub_pending_linked_account
 LANGUAGE sql STABLE
 BEGIN ATOMIC

@@ -120,7 +120,7 @@ func inboxReader(a *app.Service) func(context.Context, stream.Key, int64) (strea
 
 type dbSignals struct{ db *db.DB }
 
-func (s dbSignals) InboxChanged(ctx context.Context, accountID int64, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error {
+func (s dbSignals) InboxChanged(ctx context.Context, accountID uuid.UUID, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error {
 	return stream.NotifyInbox(ctx, s.db, stream.Key{AccountID: accountID, Audience: audience}, storeID, hint, itemID)
 }
 
@@ -153,7 +153,7 @@ type StreamEvent = stream.Event
 type InboxSignal = stream.Inbox
 
 type WatchParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  Audience
 	StoreID   int64
 }
@@ -279,8 +279,8 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return purge.PeriodicJobs() }
 
-func erasableBy(accounts accounts) func(context.Context, int64) (bool, error) {
-	return func(ctx context.Context, accountID int64) (bool, error) {
+func erasableBy(accounts accounts) func(context.Context, uuid.UUID) (bool, error) {
+	return func(ctx context.Context, accountID uuid.UUID) (bool, error) {
 		a, err := accounts.Account(ctx, accountID)
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return false, nil

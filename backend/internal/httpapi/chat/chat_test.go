@@ -133,7 +133,7 @@ type fakeBuyers struct {
 	swapped  atomic.Int64
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
 	if id := f.swapped.Load(); id != 0 {
 		return id, nil
 	}
@@ -154,14 +154,14 @@ type fakeStores struct {
 	asked [][]int64
 }
 
-func (f *fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	if f.own == nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
 
-func (*fakeStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+func (*fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
@@ -877,7 +877,7 @@ func TestConversationPageTokenRoundTripsAndIsBoundToProcedureAndIdentity(t *test
 
 type otherBuyerStub struct{}
 
-func (otherBuyerStub) CurrentBuyerID(context.Context, int64) (int64, error) { return 71, nil }
+func (otherBuyerStub) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) { return 71, nil }
 
 func (otherBuyerStub) BatchDisplay(context.Context, []int64) ([]buyer.Display, error) {
 	return nil, nil

@@ -32,6 +32,7 @@ import (
 	modsocial "github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var suspendedSince = time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
@@ -39,7 +40,7 @@ var suspendedSince = time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
 type suspendedAuth struct{}
 
 func (suspendedAuth) Authenticate(_ context.Context, token string) (identity.Authenticated, error) {
-	a := identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9}}
+	a := identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(9)}}
 	switch token {
 	case "suspended":
 		a.SuspendedAt = &suspendedSince

@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const findAutoLinkAccountIDsByEmail = `-- name: FindAutoLinkAccountIDsByEmail :many
@@ -19,15 +21,15 @@ ORDER BY i.account_id
 LIMIT 2
 `
 
-func (q *Queries) FindAutoLinkAccountIDsByEmail(ctx context.Context, email string) ([]int64, error) {
+func (q *Queries) FindAutoLinkAccountIDsByEmail(ctx context.Context, email string) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, findAutoLinkAccountIDsByEmail, email)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var account_id int64
+		var account_id uuid.UUID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -74,14 +76,14 @@ RETURNING account_id
 type InsertIdentityParams struct {
 	Provider         string
 	Subject          string
-	AccountID        int64
+	AccountID        uuid.UUID
 	Email            *string
 	EmailVerified    bool
 	AutoLinkEligible bool
 	Now              time.Time
 }
 
-func (q *Queries) InsertIdentity(ctx context.Context, arg InsertIdentityParams) (int64, error) {
+func (q *Queries) InsertIdentity(ctx context.Context, arg InsertIdentityParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertIdentity,
 		arg.Provider,
 		arg.Subject,
@@ -91,7 +93,7 @@ func (q *Queries) InsertIdentity(ctx context.Context, arg InsertIdentityParams) 
 		arg.AutoLinkEligible,
 		arg.Now,
 	)
-	var account_id int64
+	var account_id uuid.UUID
 	err := row.Scan(&account_id)
 	return account_id, err
 }
@@ -107,7 +109,7 @@ type ListIdentitiesOfAccountRow struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) ListIdentitiesOfAccount(ctx context.Context, accountID int64) ([]ListIdentitiesOfAccountRow, error) {
+func (q *Queries) ListIdentitiesOfAccount(ctx context.Context, accountID uuid.UUID) ([]ListIdentitiesOfAccountRow, error) {
 	rows, err := q.db.Query(ctx, listIdentitiesOfAccount, accountID)
 	if err != nil {
 		return nil, err
@@ -135,7 +137,7 @@ WHERE account_id = $2
 
 type ScrubIdentitiesOfAccountParams struct {
 	Now       time.Time
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ScrubIdentitiesOfAccount(ctx context.Context, arg ScrubIdentitiesOfAccountParams) error {

@@ -35,14 +35,14 @@ func (e *ImageUnavailableError) Unwrap() error { return e.Err }
 
 type FreezeInput struct {
 	StoreID    int64
-	AccountID  int64
+	AccountID  uuid.UUID
 	CapturedAt time.Time
 }
 
 type Target struct {
 	tx         db.DBTX
 	row        store.SellerStore
-	accountID  int64
+	accountID  uuid.UUID
 	capturedAt time.Time
 }
 
@@ -80,7 +80,7 @@ type Service struct {
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, pres *preservation.Module, media model.Media, exposures *exposure.Service, stores func(context.Context, []int64) (map[int64]int64, error), now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, pres *preservation.Module, media model.Media, exposures *exposure.Service, stores func(context.Context, []int64) (map[int64]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, exposure: exposures, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerSeller, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -99,7 +99,7 @@ func (s *Service) LockTarget(ctx context.Context, in FreezeInput) (Target, error
 	if !ok {
 		return Target{}, errors.New("seller: evidence freeze requires the caller's transaction")
 	}
-	if in.StoreID <= 0 || in.AccountID <= 0 || in.CapturedAt.IsZero() {
+	if in.StoreID <= 0 || in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
 		return Target{}, errors.New("seller: invalid evidence freeze input")
 	}
 	notFound := apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))

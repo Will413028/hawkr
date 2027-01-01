@@ -32,7 +32,7 @@ type contentMatcher interface {
 	post.Matcher
 }
 
-type measureLinkedAccountIDs func(context.Context, db.DBTX, int64) ([]int64, error)
+type measureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error)
 
 type ports struct {
 	DB     *db.DB
@@ -43,8 +43,8 @@ type ports struct {
 	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs measureLinkedAccountIDs
 	Jobs                    jobs.Enqueuer
-	StoreAccount            func(context.Context, int64) (int64, error)
-	StoreIDsByAccount       func(context.Context, int64) ([]int64, error)
+	StoreAccount            func(context.Context, int64) (uuid.UUID, error)
+	StoreIDsByAccount       func(context.Context, uuid.UUID) ([]int64, error)
 	Buyers                  actor.Buyers
 	Stores                  readcache.Stores
 	Parties                 retention.PartyAccounts
@@ -67,7 +67,7 @@ func portsOf(d Deps) ports {
 		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, StoreIDsByAccount: d.Sellers.StoreIDsByAccount,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,
 		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs,
-		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
+		StoreAccount: func(ctx context.Context, storeID int64) (uuid.UUID, error) {
 			st, err := d.Sellers.Store(ctx, storeID)
 			return st.AccountID, err
 		},

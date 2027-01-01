@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"slices"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -71,7 +72,7 @@ func (f *fixture) setPayment(t *testing.T, storeID int64, s payment.Snapshot) {
 	sellerfixture.SetPayment(t, f.payments, f.payment, storeID, s)
 }
 
-func (f *fixture) setContactEmails(t *testing.T, accountID int64, verified, selfEntered *string) {
+func (f *fixture) setContactEmails(t *testing.T, accountID uuid.UUID, verified, selfEntered *string) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET email = $2, self_entered_email = $3 WHERE id = $1", accountID, verified, selfEntered)
@@ -134,7 +135,7 @@ func TestCreateUsesTheSelfEnteredEmailWhenThereIsNoVerifiedOne(t *testing.T) {
 	}
 }
 
-func (f *fixture) reapprove(t *testing.T, accountID int64, email string) {
+func (f *fixture) reapprove(t *testing.T, accountID uuid.UUID, email string) {
 	t.Helper()
 	ctx := context.Background()
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.kyc_applications SET status = 'CANCELLED', decided_at = NULL WHERE store_id IN (SELECT store_id FROM seller.stores WHERE account_id = $1)", accountID)

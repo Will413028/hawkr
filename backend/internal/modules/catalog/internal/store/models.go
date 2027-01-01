@@ -201,7 +201,7 @@ type CatalogStockOperation struct {
 
 type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
-	AccountID  int64
+	AccountID  uuid.UUID
 	FirstHitAt time.Time
 	StoreID    int64
 	Restricted bool
@@ -223,7 +223,7 @@ type SellerPubReviewItem struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *int64
+	AccountID        *uuid.UUID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
@@ -236,7 +236,7 @@ type SellerPubReviewItem struct {
 
 type SellerPubStoreStanding struct {
 	StoreID     int64
-	AccountID   int64
+	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool
 	PiiPurgedAt *time.Time

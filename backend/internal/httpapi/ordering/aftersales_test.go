@@ -226,7 +226,7 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 			handler http.Handler
 			ctx     context.Context
 		}{
-			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{5: 50}, &fakeActing{}), slog.New(slog.DiscardHandler)), evidenceCtx(idfixture.Account(5))},
+			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50}, &fakeActing{}), slog.New(slog.DiscardHandler)), evidenceCtx(idfixture.Account(5))},
 			"admin": {NewAdminEvidenceFiles(typedEvidence{contentType: contentType}, slog.New(slog.DiscardHandler)), adminCtx()},
 		} {
 			r := httptest.NewRequestWithContext(h.ctx, http.MethodGet, "/", nil)
@@ -260,7 +260,7 @@ func (hiddenEvidence) StoreEvidenceHidden(context.Context, uuid.UUID) (bool, err
 func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		account int64
+		account uuid.UUID
 		store   int64
 		want    int
 	}{
@@ -268,7 +268,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 		"store member":           {account: idfixture.Account(6), store: idfixture.Store(700), want: http.StatusOK},
 		"another buyer or store": {account: idfixture.Account(6), store: idfixture.Store(701), want: http.StatusNotFound},
 	} {
-		h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: tc.store}), slog.New(slog.DiscardHandler))
+		h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50, idfixture.Account(6): 60}, &fakeActing{storeID: tc.store}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
@@ -287,7 +287,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 func TestEvidenceIsNotServedToAStoreMemberWithoutTheFulfilCapability(t *testing.T) {
 	t.Parallel()
 	acting := &fakeActing{storeID: idfixture.Store(700), err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no capability")}
-	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{6: 60}, acting), slog.New(slog.DiscardHandler))
+	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(6): 60}, acting), slog.New(slog.DiscardHandler))
 	r := httptest.NewRequestWithContext(evidenceCtx(idfixture.Account(6)), http.MethodGet, "/", nil)
 	r.SetPathValue("evidence", uuid.NewV7().String())
 	w := httptest.NewRecorder()
@@ -312,20 +312,20 @@ func TestEvidenceForAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
 
 type missingBuyer struct{}
 
-func (missingBuyer) CurrentBuyerID(context.Context, int64) (int64, error) {
+func (missingBuyer) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) {
 	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 }
 
 func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		account int64
+		account uuid.UUID
 		want    int
 	}{
 		"store member": {account: idfixture.Account(6), want: http.StatusNotFound},
 		"order buyer":  {account: idfixture.Account(5), want: http.StatusOK},
 	} {
-		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: idfixture.Store(700)}), slog.New(slog.DiscardHandler))
+		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50, idfixture.Account(6): 60}, &fakeActing{storeID: idfixture.Store(700)}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()

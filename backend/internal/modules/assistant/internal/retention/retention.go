@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -52,7 +53,7 @@ LIMIT $2`
 type Deps struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
+	BuyerAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Preservation  *preservation.Module
@@ -97,7 +98,7 @@ func Covered() map[string]string {
 	return out
 }
 
-var purgeBuyerHolds = platformretention.Policy[int64]{Job: "assistant.purge_buyer", Buyers: platformretention.Self}
+var purgeBuyerHolds = platformretention.Policy[int64]{Job: "assistant.purge_buyer", Buyers: platformretention.Self[int64]}
 
 var expiredChatHolds = platformretention.Policy[ownedSession]{
 	Job:    KindPurgeExpiredChats,

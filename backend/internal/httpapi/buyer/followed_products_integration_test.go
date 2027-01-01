@@ -4,6 +4,7 @@ package buyer_test
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"strconv"
 	"testing"
@@ -31,10 +32,11 @@ import (
 
 type feedModule struct {
 	httpbuyer.Module
-	account, buyerID int64
+	account uuid.UUID
+	buyerID int64
 }
 
-func (m feedModule) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
+func (m feedModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
 	if accountID != m.account {
 		return 0, connect.NewError(connect.CodeNotFound, nil)
 	}
@@ -80,7 +82,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 	w.SetExposable(suspended, false)
 
 	w.Exec(`ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`)
-	const account = 42
+	account := idfixture.Account(42)
 	var buyerID int64
 	if err := w.DB.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at) VALUES ($1, '買家', $2, $2) RETURNING buyer_id`, account, w.Now()).Scan(&buyerID); err != nil {
 		t.Fatal(err)

@@ -17,7 +17,7 @@ func dateText(d *time.Time) *string {
 	return &s
 }
 
-func toApplication(row store.SellerKycApplication, accountID int64) model.KYCApplication {
+func toApplication(row store.SellerKycApplication, accountID uuid.UUID) model.KYCApplication {
 	return model.KYCApplication{
 		ID: row.ApplicationID, StoreID: row.StoreID, AccountID: accountID, Status: model.KYCStatus(row.Status),
 		Version: row.Version, SellerType: model.KYCSellerType(row.SellerType),

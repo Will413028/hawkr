@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -29,7 +30,7 @@ type appLoginModule interface {
 	IssueAppNonce(ctx context.Context) (string, time.Time, error)
 	ConsumeAppNonce(ctx context.Context, nonce string) error
 	Login(ctx context.Context, in identity.LoginInput) (identity.LoginResult, error)
-	LinkIdentity(ctx context.Context, accountID int64, id identity.ProviderIdentity) error
+	LinkIdentity(ctx context.Context, accountID uuid.UUID, id identity.ProviderIdentity) error
 }
 
 type AppLogin struct {

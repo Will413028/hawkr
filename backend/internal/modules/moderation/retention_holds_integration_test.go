@@ -358,7 +358,7 @@ func TestEndingANoticeReleasesItsHoldOnAnEarlierTerminationClosedStore(t *testin
 	}
 }
 
-func (f *fixture) holdAccountLock(t *testing.T, accountID int64) (release func()) {
+func (f *fixture) holdAccountLock(t *testing.T, accountID uuid.UUID) (release func()) {
 	t.Helper()
 	locked, proceed, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	go func() {

@@ -25,9 +25,10 @@ import (
 
 type repostScreen struct {
 	*visibilityFixture
-	storeID, accountID int64
-	source             catalog.Product
-	hash               pdq.Hash
+	storeID   int64
+	accountID uuid.UUID
+	source    catalog.Product
+	hash      pdq.Hash
 }
 
 func newRepostScreen(t *testing.T) *repostScreen {

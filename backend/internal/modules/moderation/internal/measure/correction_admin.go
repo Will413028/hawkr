@@ -218,7 +218,7 @@ func (s *Service) ReactivateSamples(ctx context.Context, in sanction.ReactivateS
 			if err != nil {
 				return err
 			}
-			var accounts []int64
+			var accounts []uuid.UUID
 			for _, sample := range samples {
 				accounts = append(accounts, sample.OwnerAccountID)
 			}

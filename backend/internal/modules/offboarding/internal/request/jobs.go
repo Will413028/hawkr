@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
@@ -18,7 +19,7 @@ const pendingBatchSize int32 = 100
 const advanceMaxAttempts = 5
 
 func (s *Service) EnqueuePendingAccounts(ctx context.Context) error {
-	var cursor int64
+	var cursor uuid.UUID
 	var failures []error
 	for {
 		accounts, err := store.New(s.d.DB.Conn(ctx)).PendingBatch(ctx, store.PendingBatchParams{AccountID: cursor, Limit: pendingBatchSize})
@@ -29,7 +30,7 @@ func (s *Service) EnqueuePendingAccounts(ctx context.Context) error {
 			args := CompleteAccountArgs{AccountID: accountID}
 			opts := args.InsertOpts()
 			if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
-				failures = append(failures, fmt.Errorf("帳號 %d：%w", accountID, err))
+				failures = append(failures, fmt.Errorf("帳號 %s：%w", accountID, err))
 			}
 			cursor = accountID
 		}
@@ -39,7 +40,7 @@ func (s *Service) EnqueuePendingAccounts(ctx context.Context) error {
 	}
 }
 
-func (s *Service) CompletePendingAccount(ctx context.Context, accountID int64) error {
+func (s *Service) CompletePendingAccount(ctx context.Context, accountID uuid.UUID) error {
 	_, err := store.New(s.d.DB.Conn(ctx)).PendingRequest(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -60,7 +61,7 @@ func (ReconcileArgs) InsertOpts() river.InsertOpts {
 }
 
 type CompleteAccountArgs struct {
-	AccountID int64 `json:"account_id" river:"unique"`
+	AccountID uuid.UUID `json:"account_id" river:"unique"`
 }
 
 func (CompleteAccountArgs) Kind() string { return "offboarding.complete_account" }

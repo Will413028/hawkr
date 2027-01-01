@@ -13,7 +13,7 @@ import (
 
 type PaymentAccount struct {
 	StoreID                int64
-	OwnerAccountID         int64
+	OwnerAccountID         uuid.UUID
 	Provider               string
 	ExternalAccountID      *string
 	RequirementCollection  string

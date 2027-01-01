@@ -57,7 +57,7 @@ SELECT s.id, ARRAY(
     WHERE d.intent_id = s.id
     UNION
     SELECT s.kept_account_id WHERE s.kept_account_id IS NOT NULL
-)::bigint[] AS account_ids, ARRAY(
+)::uuid[] AS account_ids, ARRAY(
     SELECT x.store_id
     FROM notification.inbox_item_intents l
     JOIN notification.inbox_items x ON x.id = l.inbox_item_id
@@ -153,7 +153,7 @@ SELECT h.account_id
 FROM (
     (SELECT account_id
     FROM notification.inbox_items
-    WHERE account_id > sqlc.arg(after_account_id)::bigint
+    WHERE account_id > sqlc.arg(after_account_id)::uuid
     GROUP BY account_id
     ORDER BY account_id
     LIMIT sqlc.arg(max_rows))
@@ -161,7 +161,7 @@ FROM (
     (SELECT d.account_id
     FROM notification.deliveries d
     JOIN notification.intents i ON i.id = d.intent_id
-    WHERE d.account_id > sqlc.arg(after_account_id)::bigint
+    WHERE d.account_id > sqlc.arg(after_account_id)::uuid
       AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
         OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
     GROUP BY d.account_id
@@ -170,14 +170,14 @@ FROM (
     UNION ALL
     (SELECT kept_account_id AS account_id
     FROM notification.intents
-    WHERE kept_account_id > sqlc.arg(after_account_id)::bigint AND params <> '{}'::jsonb
+    WHERE kept_account_id > sqlc.arg(after_account_id)::uuid AND params <> '{}'::jsonb
     GROUP BY kept_account_id
     ORDER BY kept_account_id
     LIMIT sqlc.arg(max_rows))
     UNION ALL
     (SELECT account_id
     FROM notification.preference_overrides
-    WHERE account_id > sqlc.arg(after_account_id)::bigint
+    WHERE account_id > sqlc.arg(after_account_id)::uuid
     GROUP BY account_id
     ORDER BY account_id
     LIMIT sqlc.arg(max_rows))
@@ -205,7 +205,7 @@ WHERE d.audience = 'STORE' AND d.store_id = ANY(sqlc.arg(store_ids)::bigint[])
   AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
     OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
 UNION
-SELECT k.kept_account_id::bigint AS account_id, k.kept_store_id::bigint AS store_id
+SELECT k.kept_account_id::uuid AS account_id, k.kept_store_id::bigint AS store_id
 FROM notification.intents k
 WHERE k.kept_store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND k.params <> '{}'::jsonb
 ORDER BY store_id, account_id;

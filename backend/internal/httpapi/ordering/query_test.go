@@ -257,7 +257,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	f.m.detail = modordering.OrderDetail{Order: o}
 	shop := "shop"
 	cards := &fakeCards{cards: []seller.StoreCard{{StoreID: idfixture.Store(700), Name: &shop}}}
-	f.app, err = NewApp(f.m, rpc.NewCaller(fakeBuyers{5: 50}, f.acting), cards, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
+	f.app, err = NewApp(f.m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): 50}, f.acting), cards, images, fakeDisplays{}, f.products, f.delegated, f.reviews, "pk_test_preview", time.Now, &fakeIdem{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppS
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5}
+		p := identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)}
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
 			p = identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)}
 		}

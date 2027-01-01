@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -42,11 +43,11 @@ var testAccess = map[string]rpc.Access{
 
 type buyerLookup struct{}
 
-func (buyerLookup) CurrentBuyerID(_ context.Context, account int64) (int64, error) {
+func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (int64, error) {
 	switch account {
 	case accountID:
 		return buyerID, nil
-	case accountID + idfixture.Account(1):
+	case idfixture.Offset(accountID, 1):
 		return buyerID + idfixture.Buyer(1), nil
 	}
 	return 0, fmt.Errorf("沒有買家")
@@ -124,7 +125,7 @@ func setup(t *testing.T, m Module, window time.Duration) (assistantv1alpha1conne
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Account") != "" {
-			acct, _ := strconv.ParseInt(r.Header.Get("X-Test-Account"), 10, 64)
+			acct := uuid.MustParse(r.Header.Get("X-Test-Account"))
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: acct}))
 		}
 		h.ServeHTTP(w, r)
@@ -134,8 +135,8 @@ func setup(t *testing.T, m Module, window time.Duration) (assistantv1alpha1conne
 	return assistantv1alpha1connect.NewAssistantAppServiceClient(srv.Client(), srv.URL), struct{}{}
 }
 
-func asAccount[T any](req *connect.Request[T], account int64) *connect.Request[T] {
-	req.Header().Set("X-Test-Account", strconv.FormatInt(account, 10))
+func asAccount[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {
+	req.Header().Set("X-Test-Account", account.String())
 	return req
 }
 
@@ -250,7 +251,7 @@ func TestRequestsWithoutAnAccountAreRejected(t *testing.T) {
 	}
 }
 
-func drain(t *testing.T, c assistantv1alpha1connect.AssistantAppServiceClient, req *pb.WatchAssistantTurnRequest, account int64) ([]*pb.WatchAssistantTurnResponse, error) {
+func drain(t *testing.T, c assistantv1alpha1connect.AssistantAppServiceClient, req *pb.WatchAssistantTurnRequest, account uuid.UUID) ([]*pb.WatchAssistantTurnResponse, error) {
 	t.Helper()
 	stream, err := c.WatchAssistantTurn(t.Context(), asAccount(connect.NewRequest(req), account))
 	if err != nil {

@@ -88,7 +88,7 @@ func TestRecipientArgsValidation(t *testing.T) {
 			t.Errorf("%+v 應合法：%v", a, err)
 		}
 	}
-	bad := []RecipientArgs{{}, {AccountID: -1}, {AccountID: idfixture.Account(1), Audience: "X"}, {AccountID: idfixture.Account(1), StoreID: idfixture.Store(5)}, {AccountID: idfixture.Account(1), Audience: "BUYER", StoreID: idfixture.Store(5)}, {AccountID: idfixture.Account(1), Audience: "STORE", StoreID: -1}}
+	bad := []RecipientArgs{{}, {AccountID: idfixture.Account(1), Audience: "X"}, {AccountID: idfixture.Account(1), StoreID: idfixture.Store(5)}, {AccountID: idfixture.Account(1), Audience: "BUYER", StoreID: idfixture.Store(5)}, {AccountID: idfixture.Account(1), Audience: "STORE", StoreID: -1}}
 	for _, a := range bad {
 		if err := a.validate(); err == nil {
 			t.Errorf("%+v 應不合法", a)

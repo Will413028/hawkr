@@ -23,13 +23,13 @@ type Notifications interface {
 	ValidateAudience(ctx context.Context, a notification.Audience) error
 	ListInbox(ctx context.Context, r notification.Recipient, category *notification.Category, l uitext.Locale, after *notification.InboxCursor, size int32) (notification.InboxPage, error)
 	UnreadCount(ctx context.Context, r notification.Recipient) (int64, error)
-	MarkInboxItemRead(ctx context.Context, accountID int64, id uuid.UUID) error
+	MarkInboxItemRead(ctx context.Context, accountID uuid.UUID, id uuid.UUID) error
 	MarkAllInboxItemsRead(ctx context.Context, r notification.Recipient) (int64, error)
-	BatchDeleteInboxItems(ctx context.Context, accountID int64, ids []uuid.UUID) error
+	BatchDeleteInboxItems(ctx context.Context, accountID uuid.UUID, ids []uuid.UUID) error
 	NotificationPreferences(ctx context.Context, r notification.Recipient) ([]notification.Preference, error)
 	UpdateNotificationPreference(ctx context.Context, r notification.Recipient, c notification.Category, ch notification.Channel, enabled bool) (notification.Preference, error)
-	RegisterDeviceToken(ctx context.Context, accountID int64, app notification.DeviceApp, token string) error
-	DeleteDeviceToken(ctx context.Context, accountID int64, token string) error
+	RegisterDeviceToken(ctx context.Context, accountID uuid.UUID, app notification.DeviceApp, token string) error
+	DeleteDeviceToken(ctx context.Context, accountID uuid.UUID, token string) error
 
 	Watch(ctx context.Context, p notification.WatchParams) (notification.Watcher, error)
 }
@@ -99,7 +99,7 @@ func (h *App) ListInboxItems(ctx context.Context, req *connect.Request[pb.ListIn
 		c := rpc.EnumFromProto[notification.Category](req.Msg.GetCategory())
 		category, categoryName = &c, string(c)
 	}
-	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAppServiceListInboxItemsProcedure, rpc.FormatID(r.AccountID), string(r.Audience), rpc.FormatID(r.StoreID), categoryName)
+	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAppServiceListInboxItemsProcedure, r.AccountID.String(), string(r.Audience), rpc.FormatID(r.StoreID), categoryName)
 	after, err := rpc.ValidCursor[notification.InboxCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

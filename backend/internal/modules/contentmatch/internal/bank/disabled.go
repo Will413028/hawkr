@@ -13,18 +13,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
-func (s *Service) HitScope(ctx context.Context, entryID uuid.UUID, fallback []int64) ([]int64, error) {
+func (s *Service) HitScope(ctx context.Context, entryID uuid.UUID, fallback []uuid.UUID) ([]uuid.UUID, error) {
 	row, err := s.queries(ctx).BankEntryByID(ctx, entryID)
-	var accounts []int64
+	var accounts []uuid.UUID
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		accounts = slices.Clone(fallback)
 	case err != nil:
 		return nil, err
 	default:
-		accounts = append([]int64{row.OwnerAccountID}, row.LinkedAccountIds...)
+		accounts = append([]uuid.UUID{row.OwnerAccountID}, row.LinkedAccountIds...)
 	}
-	slices.Sort(accounts)
+	slices.SortFunc(accounts, uuid.UUID.Compare)
 	return slices.Compact(accounts), nil
 }
 
@@ -35,7 +35,7 @@ func sample(row store.EnabledEntriesOfAccountsRow) model.Sample {
 	}
 }
 
-func (s *Service) EnabledSamplesOfAccounts(ctx context.Context, accountIDs []int64) ([]model.Sample, error) {
+func (s *Service) EnabledSamplesOfAccounts(ctx context.Context, accountIDs []uuid.UUID) ([]model.Sample, error) {
 	rows, err := s.queries(ctx).EnabledEntriesOfAccounts(ctx, accountIDs)
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func (s *Service) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID u
 	return err
 }
 
-func (s *Service) PriorClearances(ctx context.Context, accountID int64) ([]model.PriorClearance, error) {
+func (s *Service) PriorClearances(ctx context.Context, accountID uuid.UUID) ([]model.PriorClearance, error) {
 	rows, err := s.queries(ctx).ImageClearancesOfAccount(ctx, accountID)
 	if err != nil {
 		return nil, err

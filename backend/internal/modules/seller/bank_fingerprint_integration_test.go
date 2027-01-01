@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -22,7 +23,7 @@ const (
 	fpOther  = sellerfixture.FingerprintOther
 )
 
-func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string) (int64, Store) {
+func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string) (uuid.UUID, Store) {
 	t.Helper()
 	accountID, s, sub := f.submitted(t)
 	must(t, approve(f, sub))
@@ -120,7 +121,7 @@ func TestLinkedAccountLookupUsesTheFingerprintHashIndex(t *testing.T) {
 		c := f.db.Conn(ctx)
 		for _, sql := range []string{
 			`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
-				SELECT 2800000000 + g, 500000 + g, 'x', 'TWD', now(), now() FROM generate_series(1, 20000) g`,
+				SELECT 2800000000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(500000 + g), 12, '0'))::uuid, 'x', 'TWD', now(), now() FROM generate_series(1, 20000) g`,
 			`INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
 				SELECT s.store_id, 'BANK_FINGERPRINT', k, decode(md5(s.store_id::text || k) || md5(k || s.store_id::text), 'hex'), s.account_id, now()
 				FROM seller.stores s, (VALUES ('test1'), ('rot2')) v(k) WHERE s.store_code > 2800000000`,
@@ -161,7 +162,7 @@ func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 		c := f.db.Conn(ctx)
 		for _, sql := range []string{
 			`INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at)
-				SELECT 2800000000 + g, 500000 + g, 'x', 'TWD', now(), now() FROM generate_series(1, 20000) g`,
+				SELECT 2800000000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(500000 + g), 12, '0'))::uuid, 'x', 'TWD', now(), now() FROM generate_series(1, 20000) g`,
 			`INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
 				SELECT s.store_id, 'BANK_FINGERPRINT', k, decode(md5(s.store_id::text || k) || md5(k || s.store_id::text), 'hex'), s.account_id, now()
 				FROM seller.stores s, (VALUES ('test1'), ('rot2')) v(k) WHERE s.store_code > 2800000000`,

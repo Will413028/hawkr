@@ -45,7 +45,7 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })
+	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 2000), nil })
 }
 
 var now = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
@@ -151,9 +151,9 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		subject preservation.Subject
 		owner   preservation.Owner
 	}{
-		{"author account", preservation.Subject{Kind: preservation.SubjectAccount, ID: 1002}, preservation.OwnerIdentity},
+		{"author account", preservation.Account(idfixture.Account(1002)), preservation.OwnerIdentity},
 		{"store", preservation.Subject{Kind: preservation.SubjectStore, ID: 1}, preservation.OwnerSeller},
-		{"store owner account", preservation.Subject{Kind: preservation.SubjectAccount, ID: 2001}, preservation.OwnerIdentity},
+		{"store owner account", preservation.Account(idfixture.Account(2001)), preservation.OwnerIdentity},
 	} {
 		w := newWorld(t)
 		ctx := context.Background()

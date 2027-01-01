@@ -148,7 +148,7 @@ type fakeBuyers struct {
 	batches  [][]int64
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
 	if accountID != callerAccount {
 		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
@@ -198,14 +198,14 @@ func (f fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
-func (f fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (f fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	if f.own == nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
 
-func (fakeStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+func (fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 

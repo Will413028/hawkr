@@ -110,7 +110,7 @@ func TestAdminInquiryShowsWhoReplied(t *testing.T) {
 	seller := moderation.AdminInquiry{CaseInquiry: inquiryFixture(moderation.InquiryStateOpen).CaseInquiry}
 	seller.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: idfixture.Account(9)}
 	got := toCaseInquiry(seller).GetReply()
-	if got.GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != "9" || got.GetRecordedByAdminId() != "" {
+	if got.GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != idfixture.Account(9).String() || got.GetRecordedByAdminId() != "" {
 		t.Fatalf("reply=%v", got)
 	}
 	admin := moderation.AdminInquiry{CaseInquiry: inquiryFixture(moderation.InquiryStateOpen).CaseInquiry}

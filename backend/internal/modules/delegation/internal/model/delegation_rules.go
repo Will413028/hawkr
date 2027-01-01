@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -288,7 +289,7 @@ type StoreState struct {
 	Found bool
 
 	StoreID         int64
-	SellerAccountID int64
+	SellerAccountID uuid.UUID
 	Name            string
 
 	Operable bool

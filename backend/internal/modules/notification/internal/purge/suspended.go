@@ -14,7 +14,7 @@ import (
 )
 
 type SuspendedTokensArgs struct {
-	AccountID    int64     `json:"account_id"`
+	AccountID    uuid.UUID `json:"account_id"`
 	SuspensionID uuid.UUID `json:"suspension_id"`
 	SuspendedAt  time.Time `json:"suspended_at"`
 }

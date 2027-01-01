@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
@@ -41,12 +42,12 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 		params.KycStatus = &status
 	}
 	if in.AccountID != nil {
-		if err := model.Positive(*in.AccountID); err != nil {
+		if err := model.NonNil(*in.AccountID); err != nil {
 			return model.StorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "account ID is invalid").On("AccountID")
 		}
 		params.AccountID = in.AccountID
 	}
-	params.SuspendedAccounts = []int64{}
+	params.SuspendedAccounts = []uuid.UUID{}
 	if in.Suspended != nil {
 		params.Suspended = in.Suspended
 		accounts, err := stint.SuspendedAccounts(ctx, store.New(s.d.DB.Conn(ctx)), s.d.Now().UTC())
@@ -71,7 +72,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	if len(rows) == 0 {
 		return page, nil
 	}
-	storeIDs, accountIDs := make([]int64, len(rows)), make([]int64, len(rows))
+	storeIDs, accountIDs := make([]int64, len(rows)), make([]uuid.UUID, len(rows))
 	for i, row := range rows {
 		storeIDs[i], accountIDs[i] = row.StoreID, row.AccountID
 	}

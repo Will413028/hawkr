@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -35,7 +36,7 @@ func (m *onboardingModule) Store(context.Context, int64) (model.Store, error) {
 	return currentStore(), nil
 }
 
-func (m *onboardingModule) MyKYC(context.Context, int64) (model.KYCApplication, error) {
+func (m *onboardingModule) MyKYC(context.Context, uuid.UUID) (model.KYCApplication, error) {
 	return m.kyc, m.kycErr
 }
 

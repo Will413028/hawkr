@@ -31,7 +31,7 @@ make migrate
 make serve                 # HTTP on :8080, /healthz and /readyz
 make worker                # background jobs
 make dev-seed              # reset test data
-make dev-token args='-account 2001'          # customer session token
+make dev-token args='-account 019a0000-0000-7000-8000-000000002001'  # customer session token
 make dev-token args='-admin -user dev_ops'   # admin token
 ```
 

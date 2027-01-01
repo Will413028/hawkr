@@ -28,7 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 )
 
-func (f *adminFixture) submittedKYC(t *testing.T, name string) (int64, seller.Store, seller.KYCApplication) {
+func (f *adminFixture) submittedKYC(t *testing.T, name string) (uuid.UUID, seller.Store, seller.KYCApplication) {
 	t.Helper()
 	accountID, s := f.newSeller(t, name)
 	ctx := context.Background()
@@ -43,7 +43,7 @@ func (f *adminFixture) submittedKYC(t *testing.T, name string) (int64, seller.St
 	return accountID, s, submitted
 }
 
-func (f *adminFixture) submittedCompanyKYC(t *testing.T, name, taxID string) (int64, seller.Store, seller.KYCApplication) {
+func (f *adminFixture) submittedCompanyKYC(t *testing.T, name, taxID string) (uuid.UUID, seller.Store, seller.KYCApplication) {
 	t.Helper()
 	accountID, s := f.newSeller(t, name)
 	ctx := context.Background()
@@ -61,7 +61,7 @@ func (f *adminFixture) submittedCompanyKYC(t *testing.T, name, taxID string) (in
 	return accountID, s, submitted
 }
 
-func (f *adminFixture) companyDocument(t *testing.T, accountID int64, position int, name string) httpapitest.Upload {
+func (f *adminFixture) companyDocument(t *testing.T, accountID uuid.UUID, position int, name string) httpapitest.Upload {
 	t.Helper()
 	p := strconv.Itoa(position)
 	staged := f.uploads.Secure(t, media.Uploader{AccountID: accountID}, "doc"+p+"-"+name, []byte("%PDF-1.4 doc"+p+"-bytes"))

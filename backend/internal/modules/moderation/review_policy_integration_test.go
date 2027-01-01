@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -36,7 +35,7 @@ type reviewRow struct {
 	Kind, ItemID                               string
 	ReportID, CaseID, InquiryID, OrderID       *uuid.UUID
 	Position                                   *int16
-	AccountID                                  *int64
+	AccountID                                  *uuid.UUID
 	MeasureID, RequestID, KYCID, MatchReviewID *uuid.UUID
 	StoreID                                    *int64
 	StoreName                                  *string
@@ -150,7 +149,7 @@ func fmtTime(t *time.Time) string {
 	return t.Format(time.RFC3339Nano)
 }
 
-func (f *fixture) submitKYCFor(t *testing.T, accountID int64) seller.KYCApplication {
+func (f *fixture) submitKYCFor(t *testing.T, accountID uuid.UUID) seller.KYCApplication {
 	t.Helper()
 	d := f.savedDraft(t, kycDraft(accountID))
 	a, err := f.seller.SubmitKYC(context.Background(), seller.SubmitKYCInput{AcceptedAgreements: seller.CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})
@@ -309,7 +308,7 @@ func newReviewWorld(t *testing.T, f *fixture) *reviewWorld {
 	accountBankO, sBankO := f.approvedWithFingerprints(t, fpShared)
 	f.approvedWithFingerprints(t, fpOther)
 	bankStart := f.firstFingerprintAt(t, sBankO.StoreID)
-	add("SHARED_BANK_ACCOUNT", bankMeasure.ID.String()+"/"+strconv.FormatInt(accountBankO, 10), sBankO.StoreID, bankStart, bankStart.Add(168*hour))
+	add("SHARED_BANK_ACCOUNT", bankMeasure.ID.String()+"/"+accountBankO.String(), sBankO.StoreID, bankStart, bankStart.Add(168*hour))
 
 	f.tick(hour)
 	matchReviewID := uuid.NewV7()
@@ -537,7 +536,7 @@ func (f *fixture) goReviewSets(t *testing.T) (sets map[string]map[string]bool) {
 		for _, m := range page.Items {
 			for _, l := range f.measureOf(t, m.ID).LinkedAccounts {
 				if l.SharedBankAccountPending {
-					sets["SHARED_BANK_ACCOUNT"][m.ID.String()+"/"+strconv.FormatInt(l.AccountID, 10)] = true
+					sets["SHARED_BANK_ACCOUNT"][m.ID.String()+"/"+l.AccountID.String()] = true
 				}
 			}
 		}

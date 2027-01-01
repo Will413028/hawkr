@@ -5,15 +5,23 @@ import (
 	"uuid"
 )
 
-func Account(n int64) int64 { return n }
+const (
+	accountKind = 0x0a
+	adminKind   = 0x00
+)
 
-func Admin(n int64) uuid.UUID {
+func Account(n int64) uuid.UUID { return numbered(accountKind, n) }
+
+func Admin(n int64) uuid.UUID { return numbered(adminKind, n) }
+
+func numbered(kind byte, n int64) uuid.UUID {
 	if n == 0 {
 		return uuid.Nil()
 	}
 	var id uuid.UUID
 	id[6] = 0x70
 	id[8] = 0x80
+	id[9] = kind
 	binary.BigEndian.PutUint32(id[12:], uint32(n&0xffffffff))
 	return id
 }
@@ -21,3 +29,10 @@ func Admin(n int64) uuid.UUID {
 func Store(n int64) int64 { return n }
 
 func Buyer(n int64) int64 { return n }
+
+func Number(id uuid.UUID) int64 { return int64(binary.BigEndian.Uint32(id[12:])) }
+
+func Offset(id uuid.UUID, delta int64) uuid.UUID {
+	binary.BigEndian.PutUint32(id[12:], uint32((Number(id)+delta)&0xffffffff))
+	return id
+}

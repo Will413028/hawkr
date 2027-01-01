@@ -53,8 +53,8 @@ func errVersionConflict() error {
 	return apperr.DeveloperOnly(apperr.KindVersionConflict, "store profile was modified")
 }
 
-func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Store, error) {
-	if err := model.Positive(accountID); err != nil {
+func (s *Service) CurrentStore(ctx context.Context, accountID uuid.UUID) (model.Store, error) {
+	if err := model.NonNil(accountID); err != nil {
 		return model.Store{}, err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
@@ -65,8 +65,8 @@ func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Stor
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
 
-func (s *Service) AccountStores(ctx context.Context, accountID int64) ([]model.Store, error) {
-	if err := model.Positive(accountID); err != nil {
+func (s *Service) AccountStores(ctx context.Context, accountID uuid.UUID) ([]model.Store, error) {
+	if err := model.NonNil(accountID); err != nil {
 		return nil, err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
@@ -425,7 +425,7 @@ func (s *Service) UpdateProfile(ctx context.Context, in model.UpdateProfileInput
 		}
 	}
 	if len(changes) > 0 && actor == nil {
-		if err := model.Positive(in.UploaderID); err != nil {
+		if err := model.NonNil(in.UploaderID); err != nil {
 			return model.Store{}, err
 		}
 	}
@@ -703,8 +703,8 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (model.StoreFac
 	return facts, nil
 }
 
-func (s *Service) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error) {
-	if err := model.Positive(accountID); err != nil {
+func (s *Service) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]int64, error) {
+	if err := model.NonNil(accountID); err != nil {
 		return nil, err
 	}
 	ids, err := store.New(s.d.DB.Conn(ctx)).StoreIDsByAccount(ctx, accountID)
@@ -717,13 +717,13 @@ func (s *Service) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int
 	return ids, nil
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
-	return func(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
+func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
+	return func(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error) {
 		rows, err := store.New(database.Conn(ctx)).AccountIDsByStoreIDs(ctx, storeIDs)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[int64]int64, len(rows))
+		out := make(map[int64]uuid.UUID, len(rows))
 		for _, row := range rows {
 			out[row.StoreID] = row.AccountID
 		}

@@ -36,7 +36,7 @@ func (c closedStores) Store(_ context.Context, storeID int64) (model.Store, erro
 	return model.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "store not found")
 }
 
-func (c closedStores) AccountStores(_ context.Context, accountID int64) ([]model.Store, error) {
+func (c closedStores) AccountStores(_ context.Context, accountID uuid.UUID) ([]model.Store, error) {
 	var out []model.Store
 	for _, s := range c.stores {
 		if s.AccountID == accountID {
@@ -120,7 +120,7 @@ func ownedStoreCalls(app *App, storeID string) map[string]func(context.Context) 
 
 func ownershipFixture(t *testing.T) (*App, *paymentModule) {
 	t.Helper()
-	store := func(id, account int64, status model.Status) model.Store {
+	store := func(id int64, account uuid.UUID, status model.Status) model.Store {
 		s := currentStore()
 		s.StoreID, s.AccountID, s.Status = id, account, status
 		s.StoreCode, s.CreatedAt = id+100, time.Date(2026, 10, int(id), 1, 2, 3, 0, time.UTC)

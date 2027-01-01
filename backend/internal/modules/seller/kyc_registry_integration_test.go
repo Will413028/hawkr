@@ -86,7 +86,7 @@ func matchingRegistration() gcis.Registration {
 	}
 }
 
-func (f *fixture) companySubmission(t *testing.T, mutate func(*KYCDraftInput)) (int64, Store, KYCApplication) {
+func (f *fixture) companySubmission(t *testing.T, mutate func(*KYCDraftInput)) (uuid.UUID, Store, KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
 	in := companyDraft(accountID, taxIDOne)
@@ -780,7 +780,7 @@ func TestFoundCheckRequiresTheTaxIDNameAndStatus(t *testing.T) {
 	}
 }
 
-func (f *fixture) resubmit(t *testing.T, accountID int64, sub KYCApplication) KYCApplication {
+func (f *fixture) resubmit(t *testing.T, accountID uuid.UUID, sub KYCApplication) KYCApplication {
 	t.Helper()
 	ctx := context.Background()
 	view := f.adminView(t, sub.ID)

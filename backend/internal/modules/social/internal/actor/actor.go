@@ -3,6 +3,7 @@ package actor
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
@@ -15,7 +16,7 @@ import (
 type Buyers interface {
 	LockActive(ctx context.Context, buyerID int64) error
 	RequireUnrestricted(ctx context.Context, buyerID int64) error
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
 }
 
 type StoreBlocks interface {

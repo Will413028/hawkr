@@ -533,9 +533,11 @@ func TestScheduleWritesPostScheduleAuditAndThePublishInheritsItsReason(t *testin
 func TestStoreSuspendedAndClosedEndThatStoresSessions(t *testing.T) {
 	for name, event := range map[string]func(storeID int64) any{
 		"StoreSuspended": func(id int64) any {
-			return seller.StoreSuspended{StoreID: id, AccountID: id + 100, SuspensionID: uuid.NewV7()}
+			return seller.StoreSuspended{StoreID: id, AccountID: idfixture.Account(id + 100), SuspensionID: uuid.NewV7()}
 		},
-		"StoreClosed": func(id int64) any { return seller.StoreClosed{StoreID: id, StoreCode: id + 200, AccountID: id + 100} },
+		"StoreClosed": func(id int64) any {
+			return seller.StoreClosed{StoreID: id, StoreCode: id + 200, AccountID: idfixture.Account(id + 100)}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t)
@@ -618,7 +620,7 @@ func TestFailureReasonCheckRejectsUnknownCodes(t *testing.T) {
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, failure_reason)
-			VALUES ($1, $2, '00000000-0000-7000-8000-000000000001', 'x', $3, 0, 'x', 'INTERACTIVE', 'POSTS_WRITE', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW',
+			VALUES ($1, $2, '00000000-0000-7000-8000-000000000001', 'x', $3, '00000000-0000-0000-0000-000000000000', 'x', 'INTERACTIVE', 'POSTS_WRITE', 'POST_CREATE', 'POST', $4, 'r', 'c', 'LOW',
 			        $5, $6)`,
 			uuid.NewV7(), o.session.Session.ID, o.storeID, result, f.now, reason)
 		return err
@@ -649,7 +651,7 @@ func TestAuditLogRejectsRemovedCodesAndUnknownSessions(t *testing.T) {
 		_, err := f.db.Pool().Exec(context.Background(), `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, created_at)
-			VALUES ($1, $2, '00000000-0000-7000-8000-000000000001', 'x', $3, 0, 'x', 'INTERACTIVE', $4, $5, 'POST', 'SUCCEEDED', 'r', 'c', 'LOW', $6)`,
+			VALUES ($1, $2, '00000000-0000-7000-8000-000000000001', 'x', $3, '00000000-0000-0000-0000-000000000000', 'x', 'INTERACTIVE', $4, $5, 'POST', 'SUCCEEDED', 'r', 'c', 'LOW', $6)`,
 			uuid.NewV7(), sessionID, o.storeID, capability, action, f.now)
 		return err
 	}

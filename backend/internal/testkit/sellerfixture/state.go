@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -14,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func EffectiveAt(t testing.TB, d *db.DB, accountID int64, at time.Time) bool {
+func EffectiveAt(t testing.TB, d *db.DB, accountID uuid.UUID, at time.Time) bool {
 	t.Helper()
 	var n int64
 	if err := d.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM seller.effective_restrictions($2::timestamptz) WHERE account_id = $1", accountID, at).Scan(&n); err != nil {

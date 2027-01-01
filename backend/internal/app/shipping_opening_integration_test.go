@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -32,8 +33,8 @@ func TestOpeningAStoreCreatesOneDefaultShippingOptionInTheSameTransaction(t *tes
 			if c.subscribe {
 				subscribeShippingStoreOpened(bus, r.modules.Shipping)
 			}
-			var accountID int64
-			if err := d.Pool().QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
+			var accountID uuid.UUID
+			if err := d.Pool().QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
 				t.Fatal(err)
 			}
 			if err := sellerfixture.CreateBuyer(ctx, d, accountID); err != nil {

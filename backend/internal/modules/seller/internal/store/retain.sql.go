@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const terminationClosedStores = `-- name: TerminationClosedStores :many
@@ -26,7 +28,7 @@ ORDER BY s.store_id, r.source_id
 
 type TerminationClosedStoresParams struct {
 	Now       time.Time
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 type TerminationClosedStoresRow struct {
@@ -58,11 +60,11 @@ func (q *Queries) TerminationClosedStores(ctx context.Context, arg TerminationCl
 const unpurgedStoresOfAccounts = `-- name: UnpurgedStoresOfAccounts :many
 SELECT store_id
 FROM seller.stores
-WHERE account_id = ANY($1::bigint[]) AND pii_purged_at IS NULL
+WHERE account_id = ANY($1::uuid[]) AND pii_purged_at IS NULL
 ORDER BY store_id
 `
 
-func (q *Queries) UnpurgedStoresOfAccounts(ctx context.Context, accountIds []int64) ([]int64, error) {
+func (q *Queries) UnpurgedStoresOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]int64, error) {
 	rows, err := q.db.Query(ctx, unpurgedStoresOfAccounts, accountIds)
 	if err != nil {
 		return nil, err

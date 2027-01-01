@@ -79,7 +79,7 @@ func TestAnyPartysLegalHoldKeepsTheCaseData(t *testing.T) {
 	t.Parallel()
 	type held struct {
 		report  uuid.UUID
-		account int64
+		account uuid.UUID
 	}
 	for name, open := range map[string]func(t *testing.T, f *fixture) held{
 		"檢舉人是買家": func(t *testing.T, f *fixture) held {

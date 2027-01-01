@@ -23,10 +23,8 @@ import (
 )
 
 const (
-	devSeedProductReporter = 2001
-	devSeedStoreReporter   = 2002
-	devSeedAdminSubject    = "dev_ops"
-	devSeedProductTitle    = "檢舉種子商品"
+	devSeedAdminSubject = "dev_ops"
+	devSeedProductTitle = "檢舉種子商品"
 )
 
 var devSeedCategoryID = uuid.MustParse("01a21000-8800-79f0-854d-09f50d6a2ba8")
@@ -42,7 +40,7 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 		Push: fcm.NewFakeSender(fcm.NewFake(c.Logger)), Mail: resend.NewFakeSender(resend.NewFake(c.Logger)),
 		SuppressionKeys: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	})
-	for _, account := range []int64{devSeedProductReporter, devSeedStoreReporter} {
+	for _, account := range []uuid.UUID{devSeedBuyerAccountA, devSeedBuyerAccountB} {
 		if _, err := shared.Buyer.Profile(ctx, account); apperr.KindOf(err) == apperr.KindNotFound {
 			found = false
 		} else if err != nil {
@@ -63,11 +61,11 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 	if err != nil {
 		return fmt.Errorf("寫入種子商品：%w", err)
 	}
-	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedProductReporter, moderation.Target{Kind: moderation.TargetProduct, ContentID: productID}, policy.MisleadingInfo, "商品標示與實物不符。", nil); err != nil {
+	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedBuyerAccountA, moderation.Target{Kind: moderation.TargetProduct, ContentID: productID}, policy.MisleadingInfo, "商品標示與實物不符。", nil); err != nil {
 		return fmt.Errorf("寫入種子商品檢舉：%w", err)
 	}
 	var caseID uuid.UUID
-	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedStoreReporter, moderation.Target{Kind: moderation.TargetStore, StoreID: devSeedStoreA}, policy.Fraud, "店家要求場外匯款。", &caseID); err != nil {
+	if err := seedDevReport(ctx, shared, serve.Moderation, devSeedBuyerAccountB, moderation.Target{Kind: moderation.TargetStore, StoreID: devSeedStoreA}, policy.Fraud, "店家要求場外匯款。", &caseID); err != nil {
 		return fmt.Errorf("寫入種子店家檢舉：%w", err)
 	}
 	requestID := uuid.NewV7()
@@ -81,7 +79,7 @@ func seedDevReports(ctx context.Context, c *sellerCommand, out io.Writer) error 
 	return err
 }
 
-func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moderation.Module, account int64, target moderation.Target, category policy.Category, description string, caseID *uuid.UUID) error {
+func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moderation.Module, account uuid.UUID, target moderation.Target, category policy.Category, description string, caseID *uuid.UUID) error {
 	profile, err := shared.Buyer.Profile(ctx, account)
 	if err != nil {
 		return err

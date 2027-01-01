@@ -14,5 +14,5 @@ ORDER BY s.store_id, r.source_id;
 -- name: UnpurgedStoresOfAccounts :many
 SELECT store_id
 FROM seller.stores
-WHERE account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND pii_purged_at IS NULL
+WHERE account_id = ANY(sqlc.arg(account_ids)::uuid[]) AND pii_purged_at IS NULL
 ORDER BY store_id;

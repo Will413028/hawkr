@@ -139,7 +139,7 @@ func (m *Module) SampleActive(ctx context.Context, entryID uuid.UUID) (bool, err
 	return m.bank.SampleActive(ctx, entryID)
 }
 
-func (m *Module) SameImageSamples(ctx context.Context, event MatchEvent, fallbackAccounts []int64) (SameImageSamples, error) {
+func (m *Module) SameImageSamples(ctx context.Context, event MatchEvent, fallbackAccounts []uuid.UUID) (SameImageSamples, error) {
 	accounts, err := m.bank.HitScope(ctx, event.BankEntryID, fallbackAccounts)
 	if err != nil {
 		return SameImageSamples{}, err
@@ -176,7 +176,7 @@ func (m *Module) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID uu
 	return m.bank.WithdrawClearance(ctx, id, adminID)
 }
 
-func (m *Module) PriorClearances(ctx context.Context, accountID int64) ([]PriorClearance, error) {
+func (m *Module) PriorClearances(ctx context.Context, accountID uuid.UUID) ([]PriorClearance, error) {
 	return m.bank.PriorClearances(ctx, accountID)
 }
 

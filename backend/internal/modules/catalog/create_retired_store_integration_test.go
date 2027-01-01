@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -13,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *productFixture) closeStore(accountID int64) {
+func (f *productFixture) closeStore(accountID uuid.UUID) {
 	f.t.Helper()
 	sellers, err := sellerfixture.NewModule(f.d, f.clock)
 	if err != nil {

@@ -165,16 +165,16 @@ func (o *owners) setEmail(storeID int64, email string) {
 	o.emails[storeID] = email
 }
 
-func (o *owners) ContactEmail(_ context.Context, accountID int64) (identity.ContactEmail, bool, error) {
+func (o *owners) ContactEmail(_ context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	email, ok := o.emails[accountID-ownerAccountOffset]
+	email, ok := o.emails[idfixture.Number(accountID)-ownerAccountOffset]
 	return identity.ContactEmail{Address: email}, ok, nil
 }
 
 const ownerAccountOffset = 7000000
 
-func ownerAccountOf(storeID int64) int64 { return storeID + ownerAccountOffset }
+func ownerAccountOf(storeID int64) uuid.UUID { return idfixture.Account(storeID + ownerAccountOffset) }
 
 type fixture struct {
 	db      *db.DB
@@ -2802,7 +2802,7 @@ func TestRequestAccountRefusesAnotherOwnerAccount(t *testing.T) {
 	f := setup(t)
 	s := f.newStore(t)
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return f.module.RequestAccount(ctx, s, ownerAccountOf(s)+1, f.now)
+		return f.module.RequestAccount(ctx, s, idfixture.Offset(ownerAccountOf(s), 1), f.now)
 	})
 	if err == nil {
 		t.Fatal("帳號與既有列不同沒有回錯")

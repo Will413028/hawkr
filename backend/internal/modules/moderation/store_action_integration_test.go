@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
@@ -18,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
+func (f *fixture) beginDeletion(t *testing.T, accountID uuid.UUID, storeID int64) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
@@ -58,7 +59,7 @@ func (f *fixture) reasonsOf(t *testing.T, a seller.KYCApplication) (approve, rej
 	return v.ApproveUnavailable, v.RejectUnavailable, v.RequeryUnavailable
 }
 
-func (f *fixture) liftedAt(t *testing.T, accountID int64, at time.Time) *time.Time {
+func (f *fixture) liftedAt(t *testing.T, accountID uuid.UUID, at time.Time) *time.Time {
 	t.Helper()
 	var out *time.Time
 	ctx := context.Background()
@@ -66,7 +67,7 @@ func (f *fixture) liftedAt(t *testing.T, accountID int64, at time.Time) *time.Ti
 	return out
 }
 
-func (f *fixture) effectiveAt(t *testing.T, accountID int64, at time.Time) bool {
+func (f *fixture) effectiveAt(t *testing.T, accountID uuid.UUID, at time.Time) bool {
 	t.Helper()
 	return sellerfixture.EffectiveAt(t, f.db, accountID, at)
 }
@@ -292,7 +293,7 @@ func TestAwaitingReviewIsOneDefinitionAcrossTheQueueTheListAndTheStats(t *testin
 	t.Parallel()
 	f := setupSanctions(t)
 	ctx := context.Background()
-	sub := func(serial int) (int64, seller.Store, seller.KYCApplication) {
+	sub := func(serial int) (uuid.UUID, seller.Store, seller.KYCApplication) {
 		accountID, store := f.open(t)
 		return accountID, store, f.submitKYCFor(t, accountID)
 	}

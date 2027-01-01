@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -16,15 +17,16 @@ import (
 const departedBatch = 500
 
 type DepartedCursor struct {
-	Stores bool  `json:"stores"`
-	After  int64 `json:"after"`
+	Stores         bool      `json:"stores"`
+	AfterAccountID uuid.UUID `json:"after_account_id,omitzero"`
+	AfterStoreID   int64     `json:"after_store_id"`
 }
 
 func (s *Service) SweepDepartedPage(ctx context.Context, c DepartedCursor) (*DepartedCursor, error) {
 	if c.Stores {
 		return s.sweepRetiredStores(ctx, c)
 	}
-	rows, err := store.New(s.d.DB.Conn(ctx)).ListAccountsHoldingData(ctx, store.ListAccountsHoldingDataParams{AfterAccountID: c.After, MaxRows: departedBatch})
+	rows, err := store.New(s.d.DB.Conn(ctx)).ListAccountsHoldingData(ctx, store.ListAccountsHoldingDataParams{AfterAccountID: c.AfterAccountID, MaxRows: departedBatch})
 	if err != nil {
 		return nil, fmt.Errorf("找出還有資料的帳號：%w", err)
 	}
@@ -34,16 +36,16 @@ func (s *Service) SweepDepartedPage(ctx context.Context, c DepartedCursor) (*Dep
 			return nil, errors.Join(append(failures, err)...)
 		}
 		if err := s.sweepAccount(ctx, accountID); err != nil {
-			failures = append(failures, fmt.Errorf("帳號 %d：%w", accountID, err))
+			failures = append(failures, fmt.Errorf("帳號 %s：%w", accountID, err))
 		}
 	}
 	if len(rows) < departedBatch {
 		return &DepartedCursor{Stores: true}, errors.Join(failures...)
 	}
-	return &DepartedCursor{After: rows[len(rows)-1]}, errors.Join(failures...)
+	return &DepartedCursor{AfterAccountID: rows[len(rows)-1]}, errors.Join(failures...)
 }
 
-func (s *Service) sweepAccount(ctx context.Context, accountID int64) error {
+func (s *Service) sweepAccount(ctx context.Context, accountID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		erasable, err := s.d.Erasable(ctx, accountID)
 		if err != nil || !erasable {
@@ -55,7 +57,7 @@ func (s *Service) sweepAccount(ctx context.Context, accountID int64) error {
 
 func (s *Service) sweepRetiredStores(ctx context.Context, c DepartedCursor) (*DepartedCursor, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	ids, err := q.ListRetiredStoresAfter(ctx, store.ListRetiredStoresAfterParams{AfterStoreID: c.After, MaxRows: departedBatch})
+	ids, err := q.ListRetiredStoresAfter(ctx, store.ListRetiredStoresAfterParams{AfterStoreID: c.AfterStoreID, MaxRows: departedBatch})
 	if err != nil {
 		return nil, fmt.Errorf("找出已退場的店家：%w", err)
 	}
@@ -75,13 +77,13 @@ func (s *Service) sweepRetiredStores(ctx context.Context, c DepartedCursor) (*De
 			return s.enqueue(ctx, RecipientArgs{AccountID: r.AccountID, Audience: string(model.AudienceStore), StoreID: r.StoreID})
 		})
 		if err != nil {
-			failures = append(failures, fmt.Errorf("帳號 %d 的店家 %d：%w", r.AccountID, r.StoreID, err))
+			failures = append(failures, fmt.Errorf("帳號 %s 的店家 %d：%w", r.AccountID, r.StoreID, err))
 		}
 	}
 	if len(ids) < departedBatch {
 		return nil, errors.Join(failures...)
 	}
-	return &DepartedCursor{Stores: true, After: ids[len(ids)-1]}, errors.Join(failures...)
+	return &DepartedCursor{Stores: true, AfterStoreID: ids[len(ids)-1]}, errors.Join(failures...)
 }
 
 type DepartedSweepArgs struct{}

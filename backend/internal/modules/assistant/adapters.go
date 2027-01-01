@@ -66,7 +66,7 @@ type RetentionDeps struct {
 type retentionPorts struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
+	BuyerAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Preservation  *preservation.Module

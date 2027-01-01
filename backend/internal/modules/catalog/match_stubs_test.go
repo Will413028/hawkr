@@ -43,7 +43,7 @@ func withMatchStubs(d ports) ports {
 		d.ContentMatch = noMatches{}
 	}
 	if d.StoreIDsByAccount == nil {
-		d.StoreIDsByAccount = func(context.Context, int64) ([]int64, error) { return nil, nil }
+		d.StoreIDsByAccount = func(context.Context, uuid.UUID) ([]int64, error) { return nil, nil }
 	}
 	if d.ShippingProfileInStore == nil {
 		d.ShippingProfileInStore = func(context.Context, int64, uuid.UUID) (bool, error) { return true, nil }
@@ -55,12 +55,12 @@ func withMatchStubs(d ports) ports {
 		d.RequireStoreNotRetired = func(context.Context, int64) error { return nil }
 	}
 	if d.StoreAccount == nil {
-		d.StoreAccount = func(context.Context, int64) (int64, error) { return 0, nil }
+		d.StoreAccount = func(context.Context, int64) (uuid.UUID, error) { return uuid.Nil(), nil }
 	}
 	return d
 }
 
 func unitParties() retention.PartyAccounts {
-	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	none := func(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }
 	return retention.PartyAccounts{Buyers: none, Stores: none}
 }

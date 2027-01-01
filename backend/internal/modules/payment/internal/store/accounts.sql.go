@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const applyPaymentSnapshot = `-- name: ApplyPaymentSnapshot :one
@@ -304,7 +306,7 @@ ON CONFLICT (store_id) DO NOTHING
 
 type InsertPaymentAccountParams struct {
 	StoreID               int64
-	OwnerAccountID        int64
+	OwnerAccountID        uuid.UUID
 	Provider              string
 	RequirementCollection string
 	Now                   time.Time

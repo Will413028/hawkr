@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -58,13 +59,13 @@ func effective(a model.Audience, c model.PrefCategory, ch model.Channel, overrid
 	return p
 }
 
-func (s *Service) requireAccount(ctx context.Context, accountID int64) error {
+func (s *Service) requireAccount(ctx context.Context, accountID uuid.UUID) error {
 	account, err := s.d.Accounts.Account(ctx, accountID)
 	if err != nil {
 		return fmt.Errorf("讀取帳號：%w", err)
 	}
 	if account.Deleted {
-		return fmt.Errorf("帳號 %d 已刪除", accountID)
+		return fmt.Errorf("帳號 %s 已刪除", accountID)
 	}
 	return nil
 }

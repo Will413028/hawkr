@@ -265,16 +265,16 @@ func (f *fakePosts) ListMyPosts(_ context.Context, st seller.Store, status socia
 
 type noBuyers struct{}
 
-func (noBuyers) CurrentBuyerID(context.Context, int64) (int64, error)           { return 0, nil }
+func (noBuyers) CurrentBuyerID(context.Context, uuid.UUID) (int64, error)       { return 0, nil }
 func (noBuyers) BatchDisplay(context.Context, []int64) ([]buyer.Display, error) { return nil, nil }
 
 type delegatedCards struct{}
 
-func (delegatedCards) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+func (delegatedCards) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (delegatedCards) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (delegatedCards) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, nil
 }
 
@@ -338,7 +338,7 @@ func withTestPrincipal(next http.Handler) http.Handler {
 			switch r.Header.Get("X-Test-Principal") {
 			case "none":
 			case "account":
-				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5}))
+				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)}))
 			default:
 				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: delegatedAdmin}))
 			}

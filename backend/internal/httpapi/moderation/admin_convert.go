@@ -37,11 +37,11 @@ func optionalAdminID(id uuid.UUID) string {
 	return id.String()
 }
 
-func optionalID(id int64) string {
-	if id == 0 {
+func optionalID(id uuid.UUID) string {
+	if id == uuid.Nil() {
 		return ""
 	}
-	return rpc.FormatID(id)
+	return id.String()
 }
 
 func toCaseInquiry(i moderation.AdminInquiry) *modpb.CaseInquiry {

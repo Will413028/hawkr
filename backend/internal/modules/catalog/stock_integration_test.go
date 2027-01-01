@@ -28,9 +28,9 @@ type fixture struct {
 	rn             *restockRecorder
 	products       *productFixture
 	storeID        int64
-	accountID      int64
+	accountID      uuid.UUID
 	otherStoreID   int64
-	otherAccountID int64
+	otherAccountID uuid.UUID
 }
 
 func newFixture(t *testing.T) *fixture {

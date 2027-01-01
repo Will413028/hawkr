@@ -69,7 +69,7 @@ func PNG(t TB, seed string) []byte {
 func (u *Uploads) Public(t TB, by media.Uploader, name string) Upload {
 	t.Helper()
 	return u.stage(t, by, name, func(ctx context.Context) (string, error) {
-		r, err := u.media.PutPublic(ctx, by, bytes.NewReader(PNG(t, fmt.Sprintf("%d/%s/%s", by.AccountID, by.AdminID, name))))
+		r, err := u.media.PutPublic(ctx, by, bytes.NewReader(PNG(t, fmt.Sprintf("%s/%s/%s", by.AccountID, by.AdminID, name))))
 		return r.Token, err
 	})
 }

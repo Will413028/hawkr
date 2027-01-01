@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	stdimage "image"
 	"image/png"
 	"log/slog"
@@ -152,7 +153,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 func (f *fixture) deps() ports {
 	parties := partyfixture.DB(f.db)
 	if f.realSocial == nil {
-		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
+		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (uuid.UUID, error) { return idfixture.Account(-storeID), nil })
 	}
 	ports := portsOf(Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Events: f.bus, Identity: f.identity,
 		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler)})
@@ -254,8 +255,8 @@ func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([
 	return nil, nil
 }
 
-func noBuyerAccount(_ context.Context, buyerID int64) (int64, error) {
-	return 0, fmt.Errorf("delegation 不查買家帳號，卻查了 %d", buyerID)
+func noBuyerAccount(_ context.Context, buyerID int64) (uuid.UUID, error) {
+	return uuid.Nil(), fmt.Errorf("delegation 不查買家帳號，卻查了 %d", buyerID)
 }
 
 func (f *fixture) stage(t *testing.T, uploader sellerfixture.Uploader) string {

@@ -30,7 +30,7 @@ func TestAuditRetentionDeletesOnlyRowsOlderThan730DaysInBatches(t *testing.T) {
 		exec(`INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, created_at)
-			SELECT gen_random_uuid(), $1::uuid, '00000000-0000-7000-8000-000000000001', 'x', $2::bigint, 0, 'x', 'INTERACTIVE', 'PRODUCTS_WRITE', 'PRODUCT_BATCH_UNPUBLISH', 'PRODUCT',
+			SELECT gen_random_uuid(), $1::uuid, '00000000-0000-7000-8000-000000000001', 'x', $2::bigint, '00000000-0000-0000-0000-000000000000', 'x', 'INTERACTIVE', 'PRODUCTS_WRITE', 'PRODUCT_BATCH_UNPUBLISH', 'PRODUCT',
 			       'SUCCEEDED', $3::text, 'c', 'LOW', $4::timestamptz
 			FROM generate_series(1, $5::int)`, s.Session.ID, testStore, request, createdAt, rows)
 	}
@@ -127,7 +127,7 @@ func TestAuditRetentionCountsNothingWhenTheRerunFindsTheRowsGone(t *testing.T) {
 	if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.admin_operation_audit_logs
 		(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 		 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, created_at)
-		VALUES (gen_random_uuid(), $1::uuid, '00000000-0000-7000-8000-000000000001', 'x', $2, 4242, 'x', 'INTERACTIVE', 'PRODUCTS_WRITE', 'PRODUCT_BATCH_UNPUBLISH', 'PRODUCT',
+		VALUES (gen_random_uuid(), $1::uuid, '00000000-0000-7000-8000-000000000001', 'x', $2, '00000000-0000-7000-800a-000000001092', 'x', 'INTERACTIVE', 'PRODUCTS_WRITE', 'PRODUCT_BATCH_UNPUBLISH', 'PRODUCT',
 		       'SUCCEEDED', 'expired', 'c', 'LOW', $3)`, s.Session.ID, testStore, f.now.Add(-800*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}

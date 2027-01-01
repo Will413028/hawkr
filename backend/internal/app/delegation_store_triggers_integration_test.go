@@ -19,13 +19,13 @@ import (
 func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 	for name, publish := range map[string]func(ctx context.Context, bus *events.Bus, storeID int64) error{
 		"StoreSuspended": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: storeID + idfixture.Store(100), SuspensionID: uuid.NewV7()})
+			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: idfixture.Account(storeID + idfixture.Store(100)), SuspensionID: uuid.NewV7()})
 		},
 		"StoreClosing": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreClosing{Reason: seller.ClosedByOwner, EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: storeID + idfixture.Store(100)})
+			return events.Publish(ctx, bus, seller.StoreClosing{Reason: seller.ClosedByOwner, EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: idfixture.Account(storeID + idfixture.Store(100))})
 		},
 		"StoreClosed": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreClosed{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: storeID + idfixture.Store(100)})
+			return events.Publish(ctx, bus, seller.StoreClosed{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + idfixture.Store(200), AccountID: idfixture.Account(storeID + idfixture.Store(100))})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 					id, display_code, actor_admin_id, actor_display_name, target_store_id,
 					target_seller_account_id, target_store_name, reason_code, case_reference, capabilities,
 					issued_at, expires_at, last_active_at, status, create_request_id, create_correlation_id
-				) VALUES (uuidv7(), $1, $2, 'ops', $3, 2, 'store',
+				) VALUES (uuidv7(), $1, $2, 'ops', $3, '00000000-0000-7000-800a-000000000002', 'store',
 					'SELLER_REQUEST', 'HK-2026-0001', ARRAY['POSTS_READ'],
 					date_trunc('second', now()) - interval '5 minutes', date_trunc('second', now()) + interval '25 minutes',
 					date_trunc('second', now()), 'ACTIVE', $1, $1) RETURNING id`, code, admin, storeID).Scan(&id); err != nil {

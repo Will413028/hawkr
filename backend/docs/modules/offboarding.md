@@ -12,7 +12,7 @@
 
 ## 2. 資料表與約束
 
-- schema `offboarding`，沒有跨 schema FK；`account_id` 是 bigint。
+- schema `offboarding`，沒有跨 schema FK；`account_id` 是 uuid。
 - `deletion_requests`（流程狀態）：`status` 為 `PENDING_ORDERS` 或 `COMPLETED`，`COMPLETED` 若且唯若有 `completed_at`；同帳號只有一筆 `PENDING_ORDERS`（partial UNIQUE `deletion_requests_one_pending`），歷史申請可有多筆。
 - `request_attempts`（append-only 申請紀錄）：每次受理追加一筆，記 `requester`（`ACCOUNT_OWNER` 或 `ADMIN`）、`operator_admin_id`、`reason`、時間；`requester = 'ADMIN'` 若且唯若有 `operator_admin_id`；理由長度 ≤ 1000，管理員的理由非空且前後無空白。
 - 申請 id 與 attempt id 是應用層產生的 UUIDv7，無 DEFAULT。

@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const addBlockedBuyer = `-- name: AddBlockedBuyer :execrows
@@ -266,7 +268,7 @@ FOR UPDATE OF k
 
 type LockBlocksAgainstBuyerRow struct {
 	BlockerBuyerID   int64
-	BlockerAccountID int64
+	BlockerAccountID uuid.UUID
 }
 
 func (q *Queries) LockBlocksAgainstBuyer(ctx context.Context, buyerID int64) ([]LockBlocksAgainstBuyerRow, error) {

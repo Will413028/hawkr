@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func setAvatar(t *testing.T, f *fixture, p Profile, token string) (Profile, error) {
@@ -42,7 +43,7 @@ func uploadState(t *testing.T, f *fixture, assetID uuid.UUID) string {
 func TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	p := profile(t, f, 50)
+	p := profile(t, f, idfixture.Account(50))
 	firstToken, first := stageAvatar(t, f, p.AccountID)
 	cur, err := setAvatar(t, f, p, firstToken)
 	must(t, err)
@@ -69,7 +70,7 @@ func TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted(t *testing.T
 func TestFirstAvatarMarksNothingDeleted(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	p := profile(t, f, 51)
+	p := profile(t, f, idfixture.Account(51))
 	token, asset := stageAvatar(t, f, p.AccountID)
 	_, err := setAvatar(t, f, p, token)
 	must(t, err)
@@ -84,7 +85,7 @@ func TestFirstAvatarMarksNothingDeleted(t *testing.T) {
 func TestRolledBackAvatarWriteLeavesTheNewAssetStaged(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	p := profile(t, f, 52)
+	p := profile(t, f, idfixture.Account(52))
 	firstToken, first := stageAvatar(t, f, p.AccountID)
 	cur, err := setAvatar(t, f, p, firstToken)
 	must(t, err)
@@ -116,7 +117,7 @@ func TestRolledBackAvatarWriteLeavesTheNewAssetStaged(t *testing.T) {
 func TestRejectedAvatarWriteDoesNotConfirm(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	p := profile(t, f, 53)
+	p := profile(t, f, idfixture.Account(53))
 	token, asset := stageAvatar(t, f, p.AccountID)
 	stale := p
 	stale.Version = p.Version + 5
@@ -131,8 +132,8 @@ func TestRejectedAvatarWriteDoesNotConfirm(t *testing.T) {
 func TestAvatarTokenOfAnotherAccountIsRefused(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	p := profile(t, f, 54)
-	other := profile(t, f, 55)
+	p := profile(t, f, idfixture.Account(54))
+	other := profile(t, f, idfixture.Account(55))
 	token, asset := stageAvatar(t, f, other.AccountID)
 	if _, err := setAvatar(t, f, p, token); err == nil {
 		t.Fatal("別的帳號的 token 應被拒絕")
@@ -146,11 +147,11 @@ func TestClosingWithdrawsThePublicAvatarAndErasingDeletesTheKeptCopy(t *testing.
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 56)
+	p := profile(t, f, idfixture.Account(56))
 	token, asset := stageAvatar(t, f, p.AccountID)
 	_, err := setAvatar(t, f, p, token)
 	must(t, err)
-	bare := profile(t, f, 57)
+	bare := profile(t, f, idfixture.Account(57))
 
 	for range 2 {
 		must(t, f.module.CloseForDeletion(ctx, p.BuyerID))
@@ -180,7 +181,7 @@ func TestRolledBackEraseKeepsTheAvatarActive(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	p := profile(t, f, 58)
+	p := profile(t, f, idfixture.Account(58))
 	token, _ := stageAvatar(t, f, p.AccountID)
 	_, err := setAvatar(t, f, p, token)
 	must(t, err)
@@ -206,7 +207,7 @@ func TestRolledBackEraseKeepsTheAvatarActive(t *testing.T) {
 func TestSecureAssetCannotBeTheAvatar(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	p := profile(t, f, 59)
+	p := profile(t, f, idfixture.Account(59))
 	data := pngBytes(t)
 	put, err := f.media.PutSecure(context.Background(), media.Uploader{AccountID: p.AccountID}, bytes.NewReader(data), int64(len(data)))
 	must(t, err)

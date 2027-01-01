@@ -6,34 +6,35 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeDevSessions struct {
-	live    map[int64]bool
+	live    map[uuid.UUID]bool
 	created int
 	next    int64
 }
 
-func (f *fakeDevSessions) DevSession(_ context.Context, id int64) (string, error) {
+func (f *fakeDevSessions) DevSession(_ context.Context, id uuid.UUID) (string, error) {
 	if !f.live[id] {
-		return "", apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("account %d does not exist", id))
+		return "", apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("account %s does not exist", id))
 	}
 	return "tok-for-account", nil
 }
 
-func (f *fakeDevSessions) DevNewAccount(context.Context) (int64, error) {
+func (f *fakeDevSessions) DevNewAccount(context.Context) (uuid.UUID, error) {
 	f.created++
 	f.next++
-	id := 500 + f.next
+	id := idfixture.Account(500 + f.next)
 	f.live[id] = true
 	return id, nil
 }
 
 func TestIssueCustomerTokenForExistingAccount(t *testing.T) {
-	f := &fakeDevSessions{live: map[int64]bool{2001: true}}
+	f := &fakeDevSessions{live: map[uuid.UUID]bool{idfixture.Account(2001): true}}
 	var out, errOut bytes.Buffer
 	if err := issueCustomerToken(t.Context(), f, idfixture.Account(2001), &out, &errOut); err != nil {
 		t.Fatal(err)
@@ -44,10 +45,10 @@ func TestIssueCustomerTokenForExistingAccount(t *testing.T) {
 }
 
 func TestIssueCustomerTokenRefusesAMissingAccount(t *testing.T) {
-	f := &fakeDevSessions{live: map[int64]bool{}}
+	f := &fakeDevSessions{live: map[uuid.UUID]bool{}}
 	var out, errOut bytes.Buffer
 	err := issueCustomerToken(t.Context(), f, idfixture.Account(999999), &out, &errOut)
-	if err == nil || !strings.Contains(err.Error(), "999999") {
+	if err == nil || !strings.Contains(err.Error(), idfixture.Account(999999).String()) {
 		t.Fatalf("err = %v，預期帶帳號 ID 的錯誤", err)
 	}
 	if f.created != 0 || out.Len() != 0 {
@@ -56,12 +57,12 @@ func TestIssueCustomerTokenRefusesAMissingAccount(t *testing.T) {
 }
 
 func TestIssueCustomerTokenCreatesAnAccountOnlyWithoutAccountFlag(t *testing.T) {
-	f := &fakeDevSessions{live: map[int64]bool{}}
+	f := &fakeDevSessions{live: map[uuid.UUID]bool{}}
 	var out, errOut bytes.Buffer
 	if err := issueCustomerToken(t.Context(), f, idfixture.Account(0), &out, &errOut); err != nil {
 		t.Fatal(err)
 	}
-	if f.created != 1 || out.String() != "tok-for-account\n" || !strings.Contains(errOut.String(), "501") {
+	if f.created != 1 || out.String() != "tok-for-account\n" || !strings.Contains(errOut.String(), idfixture.Account(501).String()) {
 		t.Errorf("建立 %d、out = %q、err = %q", f.created, out.String(), errOut.String())
 	}
 }
@@ -73,12 +74,12 @@ func TestParseDevTokenArgs(t *testing.T) {
 		wantErr string
 	}{
 		{nil, devTokenOptions{user: "dev_buyer"}, ""},
-		{[]string{"-account", "2001"}, devTokenOptions{user: "dev_buyer", account: idfixture.Account(2001)}, ""},
+		{[]string{"-account", idfixture.Account(2001).String()}, devTokenOptions{user: "dev_buyer", account: idfixture.Account(2001)}, ""},
 		{[]string{"-admin", "-user", "dev_ops"}, devTokenOptions{admin: true, user: "dev_ops"}, ""},
 		{[]string{"-user", "dev_account_2001"}, devTokenOptions{}, "-account"},
-		{[]string{"-admin", "-account", "1"}, devTokenOptions{}, "不能與 -admin"},
-		{[]string{"-account", "0"}, devTokenOptions{}, "正的帳號 ID"},
-		{[]string{"-account", "-3"}, devTokenOptions{}, "正的帳號 ID"},
+		{[]string{"-admin", "-account", idfixture.Account(1).String()}, devTokenOptions{}, "不能與 -admin"},
+		{[]string{"-account", uuid.Nil().String()}, devTokenOptions{}, "36 字元的 uuid"},
+		{[]string{"-account", "2001"}, devTokenOptions{}, "36 字元的 uuid"},
 	} {
 		got, err := parseDevTokenArgs(tc.args)
 		if tc.wantErr != "" {

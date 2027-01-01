@@ -8,22 +8,24 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const countAccounts = `-- name: CountAccounts :one
 SELECT count(*) FROM identity.accounts a
-WHERE (a.deleted_at IS NULL OR a.id = $1::bigint)
-  AND ($1::bigint = 0 OR a.id = $1::bigint)
+WHERE (a.deleted_at IS NULL OR a.id = $1::uuid)
+  AND ($1::uuid IS NULL OR a.id = $1::uuid)
   AND ($2::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $2::text))
-  AND ($3::bigint = 0 OR a.id = $3::bigint)
+  AND ($3::uuid IS NULL OR a.id = $3::uuid)
   AND ($4::text = '' OR lower(a.email) = $4::text)
 `
 
 type CountAccountsParams struct {
-	OwnerID   int64
+	OwnerID   *uuid.UUID
 	Role      string
-	AccountID int64
+	AccountID *uuid.UUID
 	Email     string
 }
 
@@ -48,7 +50,7 @@ WHERE id = $2 AND deleted_at IS NULL
 
 type DeleteAccountParams struct {
 	Now time.Time
-	ID  int64
+	ID  uuid.UUID
 }
 
 func (q *Queries) DeleteAccount(ctx context.Context, arg DeleteAccountParams) (int64, error) {
@@ -63,7 +65,7 @@ const getAccount = `-- name: GetAccount :one
 SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1
 `
 
-func (q *Queries) GetAccount(ctx context.Context, id int64) (IdentityAccount, error) {
+func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, getAccount, id)
 	var i IdentityAccount
 	err := row.Scan(
@@ -81,10 +83,10 @@ func (q *Queries) GetAccount(ctx context.Context, id int64) (IdentityAccount, er
 }
 
 const getAccounts = `-- name: GetAccounts :many
-SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = ANY($1::bigint[]) ORDER BY id
+SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = ANY($1::uuid[]) ORDER BY id
 `
 
-func (q *Queries) GetAccounts(ctx context.Context, ids []int64) ([]IdentityAccount, error) {
+func (q *Queries) GetAccounts(ctx context.Context, ids []uuid.UUID) ([]IdentityAccount, error) {
 	rows, err := q.db.Query(ctx, getAccounts, ids)
 	if err != nil {
 		return nil, err
@@ -115,45 +117,46 @@ func (q *Queries) GetAccounts(ctx context.Context, ids []int64) ([]IdentityAccou
 }
 
 const insertFederatedAccount = `-- name: InsertFederatedAccount :one
-INSERT INTO identity.accounts (email, created_at, updated_at)
-VALUES ($1, $2, $2)
+INSERT INTO identity.accounts (id, email, created_at, updated_at)
+VALUES ($1, $2, $3, $3)
 RETURNING id
 `
 
 type InsertFederatedAccountParams struct {
+	ID    uuid.UUID
 	Email *string
 	Now   time.Time
 }
 
-func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederatedAccountParams) (int64, error) {
-	row := q.db.QueryRow(ctx, insertFederatedAccount, arg.Email, arg.Now)
-	var id int64
+func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederatedAccountParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertFederatedAccount, arg.ID, arg.Email, arg.Now)
+	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
 }
 
 const listAccounts = `-- name: ListAccounts :many
 SELECT a.id, a.email, a.self_entered_email, a.deleted_at, a.deletion_pending_at, a.erasable_at, a.preferred_locale, a.created_at, a.updated_at FROM identity.accounts a
-WHERE (a.deleted_at IS NULL OR a.id = $1::bigint)
-  AND ($1::bigint = 0 OR a.id = $1::bigint)
+WHERE (a.deleted_at IS NULL OR a.id = $1::uuid)
+  AND ($1::uuid IS NULL OR a.id = $1::uuid)
   AND ($2::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $2::text))
-  AND ($3::bigint = 0 OR a.id = $3::bigint)
+  AND ($3::uuid IS NULL OR a.id = $3::uuid)
   AND ($4::text = '' OR lower(a.email) = $4::text)
   AND (NOT $5::bool
-       OR (a.created_at, a.id) < ($6::timestamptz, $7::bigint))
+       OR (a.created_at, a.id) < ($6::timestamptz, $7::uuid))
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT $8
 `
 
 type ListAccountsParams struct {
-	OwnerID      int64
+	OwnerID      *uuid.UUID
 	Role         string
-	AccountID    int64
+	AccountID    *uuid.UUID
 	Email        string
 	HasCursor    bool
 	AfterCreated time.Time
-	AfterID      int64
+	AfterID      uuid.UUID
 	MaxRows      int32
 }
 
@@ -204,19 +207,19 @@ LIMIT $2
 `
 
 type ListAccountsAwaitingErasureParams struct {
-	AfterID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListAccountsAwaitingErasure(ctx context.Context, arg ListAccountsAwaitingErasureParams) ([]int64, error) {
+func (q *Queries) ListAccountsAwaitingErasure(ctx context.Context, arg ListAccountsAwaitingErasureParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listAccountsAwaitingErasure, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var id int64
+		var id uuid.UUID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -232,7 +235,7 @@ const lockAccountRow = `-- name: LockAccountRow :one
 SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockAccountRow(ctx context.Context, id int64) (IdentityAccount, error) {
+func (q *Queries) LockAccountRow(ctx context.Context, id uuid.UUID) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, lockAccountRow, id)
 	var i IdentityAccount
 	err := row.Scan(
@@ -253,7 +256,7 @@ const lockLiveAccount = `-- name: LockLiveAccount :one
 SELECT id, email, self_entered_email, deleted_at, deletion_pending_at, erasable_at, preferred_locale, created_at, updated_at FROM identity.accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
-func (q *Queries) LockLiveAccount(ctx context.Context, id int64) (IdentityAccount, error) {
+func (q *Queries) LockLiveAccount(ctx context.Context, id uuid.UUID) (IdentityAccount, error) {
 	row := q.db.QueryRow(ctx, lockLiveAccount, id)
 	var i IdentityAccount
 	err := row.Scan(
@@ -278,7 +281,7 @@ WHERE id = $2 AND deleted_at IS NOT NULL AND erasable_at IS NULL
 
 type MarkAccountErasableParams struct {
 	Now time.Time
-	ID  int64
+	ID  uuid.UUID
 }
 
 func (q *Queries) MarkAccountErasable(ctx context.Context, arg MarkAccountErasableParams) (int64, error) {
@@ -297,7 +300,7 @@ WHERE id = $2 AND deleted_at IS NULL AND deletion_pending_at IS NULL
 
 type MarkDeletionPendingParams struct {
 	Now time.Time
-	ID  int64
+	ID  uuid.UUID
 }
 
 func (q *Queries) MarkDeletionPending(ctx context.Context, arg MarkDeletionPendingParams) (int64, error) {
@@ -317,7 +320,7 @@ WHERE id = $3 AND deleted_at IS NULL AND preferred_locale <> $1
 type SetPreferredLocaleParams struct {
 	Locale string
 	Now    time.Time
-	ID     int64
+	ID     uuid.UUID
 }
 
 func (q *Queries) SetPreferredLocale(ctx context.Context, arg SetPreferredLocaleParams) (int64, error) {
@@ -337,7 +340,7 @@ WHERE id = $3 AND deleted_at IS NULL
 type SetSelfEnteredEmailParams struct {
 	SelfEnteredEmail *string
 	Now              time.Time
-	ID               int64
+	ID               uuid.UUID
 }
 
 func (q *Queries) SetSelfEnteredEmail(ctx context.Context, arg SetSelfEnteredEmailParams) (int64, error) {
@@ -352,7 +355,7 @@ const shareLockAccountRow = `-- name: ShareLockAccountRow :one
 SELECT deleted_at FROM identity.accounts WHERE id = $1 FOR SHARE
 `
 
-func (q *Queries) ShareLockAccountRow(ctx context.Context, id int64) (*time.Time, error) {
+func (q *Queries) ShareLockAccountRow(ctx context.Context, id uuid.UUID) (*time.Time, error) {
 	row := q.db.QueryRow(ctx, shareLockAccountRow, id)
 	var deleted_at *time.Time
 	err := row.Scan(&deleted_at)
@@ -368,7 +371,7 @@ WHERE id = $3 AND deleted_at IS NULL AND email IS DISTINCT FROM $1
 type UpdateAccountEmailParams struct {
 	Email *string
 	Now   time.Time
-	ID    int64
+	ID    uuid.UUID
 }
 
 func (q *Queries) UpdateAccountEmail(ctx context.Context, arg UpdateAccountEmailParams) (int64, error) {

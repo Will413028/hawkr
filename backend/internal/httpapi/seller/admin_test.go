@@ -97,7 +97,7 @@ func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 		"other query":   {Query: "別的", PageToken: token},
 		"other status":  {Query: "小農", Status: pb.StoreStatus_STORE_STATUS_CLOSED, PageToken: token},
 		"other kyc":     {Query: "小農", KycStatus: pb.KYCStatus_KYC_STATUS_APPROVED, PageToken: token},
-		"other account": {Query: "小農", AccountId: "7", PageToken: token},
+		"other account": {Query: "小農", AccountId: idfixture.Account(7).String(), PageToken: token},
 		"suspended":     {Query: "小農", Suspended: ptr(false), PageToken: token},
 	} {
 		_, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
@@ -132,7 +132,7 @@ func TestListStoresMapsFiltersAndLeavesUnspecifiedUnfiltered(t *testing.T) {
 		t.Fatalf("沒有設定的篩選不能出現在模組的輸入：%+v", m.list)
 	}
 	if _, err := h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{
-		AccountId: "7", Suspended: ptr(false),
+		AccountId: idfixture.Account(7).String(), Suspended: ptr(false),
 	})); err != nil {
 		t.Fatal(err)
 	}

@@ -159,7 +159,7 @@ WHERE tm.account_id = $1 AND tm.kind = 'TERMINATION' AND tm.status = 'ENFORCED'
 ORDER BY r.id
 `
 
-func (q *Queries) PendingAppealsCoveringAccount(ctx context.Context, accountID int64) ([]uuid.UUID, error) {
+func (q *Queries) PendingAppealsCoveringAccount(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, pendingAppealsCoveringAccount, accountID)
 	if err != nil {
 		return nil, err

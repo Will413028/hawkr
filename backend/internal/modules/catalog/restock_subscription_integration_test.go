@@ -19,7 +19,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-type restockBuyer struct{ account, id int64 }
+type restockBuyer struct {
+	account uuid.UUID
+	id      int64
+}
 
 func (f *productFixture) buyer() restockBuyer {
 	f.t.Helper()
@@ -64,7 +67,7 @@ func (f *productFixture) subscribed(buyerID int64, product uuid.UUID) bool {
 	return got[product]
 }
 
-func (f *productFixture) hold(account int64) (lift func()) {
+func (f *productFixture) hold(account uuid.UUID) (lift func()) {
 	f.t.Helper()
 	registry := preservation.New(preservation.Deps{DB: f.d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
@@ -93,7 +96,7 @@ func (f *productFixture) release(b restockBuyer) {
 	}
 }
 
-func (f *productFixture) twoSizes(storeID, acct int64) (Product, uuid.UUID, uuid.UUID) {
+func (f *productFixture) twoSizes(storeID int64, acct uuid.UUID) (Product, uuid.UUID, uuid.UUID) {
 	f.t.Helper()
 	in := f.input("兩個尺寸")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}

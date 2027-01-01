@@ -405,7 +405,7 @@ func TestStoreKYC(t *testing.T) {
 	}
 }
 
-func (f *fixture) approvedWith(t *testing.T) (int64, Store) {
+func (f *fixture) approvedWith(t *testing.T) (uuid.UUID, Store) {
 	t.Helper()
 	accountID, s, submitted := f.submitted(t)
 	must(t, approve(f, submitted))
@@ -489,12 +489,12 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	if got := listIDs(t, f, StoreListInput{AccountID: &boundAccount, Statuses: []Status{Active, Closed}}); len(got) != 2 {
 		t.Fatalf("with closed=%v", got)
 	}
-	for _, bad := range []int64{0, -1} {
+	for _, bad := range []uuid.UUID{uuid.Nil()} {
 		if _, err := f.module.AdminStores(ctx, StoreListInput{AccountID: &bad}); apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Fatalf("account %d: %v", bad, err)
+			t.Fatalf("account %s: %v", bad, err)
 		}
 	}
-	other := int64(987654)
+	other := idfixture.Account(987654)
 	if got := listIDs(t, f, StoreListInput{AccountID: &other}); len(got) != 0 {
 		t.Fatalf("other account=%v", got)
 	}

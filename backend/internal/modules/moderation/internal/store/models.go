@@ -72,7 +72,7 @@ type ModerationAuthorityOrderMissingEvidence struct {
 
 type ModerationAuthorityOrderPrepurgedAccount struct {
 	OrderID   uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 type ModerationAuthorityOrderPrepurgedStore struct {
@@ -83,7 +83,7 @@ type ModerationAuthorityOrderPrepurgedStore struct {
 type ModerationAuthorityOrderTarget struct {
 	OrderID                 uuid.UUID
 	Position                int16
-	AccountID               int64
+	AccountID               uuid.UUID
 	StoreID                 *int64
 	ProductIds              []uuid.UUID
 	Notice                  *string
@@ -142,7 +142,7 @@ type ModerationCaseInquiry struct {
 	ReplyReceivedAt        *time.Time
 	ReplyRecordedAt        *time.Time
 	ReplyRecordedByAdminID *uuid.UUID
-	RepliedByAccountID     *int64
+	RepliedByAccountID     *uuid.UUID
 	WithdrawnAt            *time.Time
 	WithdrawnByAdminID     *uuid.UUID
 	WithdrawCause          *string
@@ -213,7 +213,7 @@ type ModerationMatchReview struct {
 	ID                  uuid.UUID
 	MatchEventID        uuid.UUID
 	StoreID             int64
-	AccountID           int64
+	AccountID           uuid.UUID
 	SourceMeasureID     uuid.UUID
 	ContentKind         string
 	ContentID           uuid.UUID
@@ -233,7 +233,7 @@ type ModerationMatchReview struct {
 
 type ModerationMeasure struct {
 	ID                          uuid.UUID
-	AccountID                   int64
+	AccountID                   uuid.UUID
 	StoreID                     *int64
 	BuyerID                     *int64
 	Kind                        string
@@ -286,7 +286,7 @@ type ModerationMeasureFinding struct {
 
 type ModerationMeasureLinkedReview struct {
 	MeasureID         uuid.UUID
-	AccountID         int64
+	AccountID         uuid.UUID
 	ReviewedAt        time.Time
 	ReviewedByAdminID uuid.UUID
 }
@@ -388,7 +388,7 @@ type ModerationViolation struct {
 	ID                          uuid.UUID
 	StoreID                     *int64
 	BuyerID                     *int64
-	AccountID                   int64
+	AccountID                   uuid.UUID
 	CaseID                      *uuid.UUID
 	Category                    string
 	Severity                    string
@@ -407,7 +407,7 @@ type ModerationViolation struct {
 
 type SellerPubBankAccountHit struct {
 	SourceID   uuid.UUID
-	AccountID  int64
+	AccountID  uuid.UUID
 	FirstHitAt time.Time
 	StoreID    int64
 	Restricted bool
@@ -429,7 +429,7 @@ type SellerPubReviewItem struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *int64
+	AccountID        *uuid.UUID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KycApplicationID *uuid.UUID
@@ -442,7 +442,7 @@ type SellerPubReviewItem struct {
 
 type SellerPubStoreStanding struct {
 	StoreID     int64
-	AccountID   int64
+	AccountID   uuid.UUID
 	StoreName   *string
 	Closed      bool
 	PiiPurgedAt *time.Time

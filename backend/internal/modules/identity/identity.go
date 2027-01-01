@@ -188,7 +188,7 @@ func New(d Deps) *Module {
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
-	a := account.New(account.Deps{
+	a := account.New(account.Deps{NewID: d.NewID,
 		Preservation: d.Preservation,
 		DB:           d.DB, Events: d.Events,
 		Now: d.Now, Logger: d.Logger, Audit: d.Audit, Jobs: d.Jobs,
@@ -197,7 +197,7 @@ func New(d Deps) *Module {
 	return &Module{
 		account: a,
 		session: sess,
-		login:   login.New(login.Deps{DB: d.DB, Events: d.Events, Sessions: sess, Now: d.Now, Logger: d.Logger}),
+		login:   login.New(login.Deps{DB: d.DB, Events: d.Events, Sessions: sess, Now: d.Now, NewID: d.NewID, Logger: d.Logger}),
 		admin:   admin.New(admin.Deps{DB: d.DB, Events: d.Events, Now: d.Now, Logger: d.Logger}),
 		auth: auth.New(auth.Deps{
 			DB: d.DB, Sessions: sess, Admin: adminOf(d.Providers.Admin),
@@ -206,31 +206,31 @@ func New(d Deps) *Module {
 	}
 }
 
-func (m *Module) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID int64, grounds reveal.ContactGrounds) (string, error) {
+func (m *Module) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID uuid.UUID, grounds reveal.ContactGrounds) (string, error) {
 	return m.account.AdminRevealEmail(ctx, actor, accountID, grounds)
 }
 
-func (m *Module) Account(ctx context.Context, id int64) (Account, error) {
+func (m *Module) Account(ctx context.Context, id uuid.UUID) (Account, error) {
 	return m.account.Account(ctx, id)
 }
 
-func (m *Module) Accounts(ctx context.Context, ids []int64) ([]Account, error) {
+func (m *Module) Accounts(ctx context.Context, ids []uuid.UUID) ([]Account, error) {
 	return m.account.Accounts(ctx, ids)
 }
 
-func (m *Module) ContactEmail(ctx context.Context, accountID int64) (ContactEmail, bool, error) {
+func (m *Module) ContactEmail(ctx context.Context, accountID uuid.UUID) (ContactEmail, bool, error) {
 	return m.account.ContactEmail(ctx, accountID)
 }
 
-func (m *Module) PreferredLocale(ctx context.Context, accountID int64) (uitext.Locale, error) {
+func (m *Module) PreferredLocale(ctx context.Context, accountID uuid.UUID) (uitext.Locale, error) {
 	return m.account.PreferredLocale(ctx, accountID)
 }
 
-func (m *Module) SetPreferredLocale(ctx context.Context, accountID int64, locale uitext.Locale) (bool, error) {
+func (m *Module) SetPreferredLocale(ctx context.Context, accountID uuid.UUID, locale uitext.Locale) (bool, error) {
 	return m.account.SetPreferredLocale(ctx, accountID, locale)
 }
 
-func (m *Module) SetSelfEnteredEmail(ctx context.Context, accountID int64, email string) (ContactEmail, error) {
+func (m *Module) SetSelfEnteredEmail(ctx context.Context, accountID uuid.UUID, email string) (ContactEmail, error) {
 	return m.account.SetSelfEnteredEmail(ctx, accountID, email)
 }
 
@@ -242,15 +242,15 @@ func (m *Module) RemoveRole(ctx context.Context, in RemoveRoleInput) error {
 	return m.account.RemoveRole(ctx, in)
 }
 
-func (m *Module) BeginDeletion(ctx context.Context, accountID int64) error {
+func (m *Module) BeginDeletion(ctx context.Context, accountID uuid.UUID) error {
 	return m.account.BeginDeletion(ctx, accountID)
 }
 
-func (m *Module) LockAccount(ctx context.Context, id int64) (deleted bool, err error) {
+func (m *Module) LockAccount(ctx context.Context, id uuid.UUID) (deleted bool, err error) {
 	return m.account.LockAccount(ctx, id)
 }
 
-func (m *Module) ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error) {
+func (m *Module) ShareLockAccount(ctx context.Context, id uuid.UUID) (deleted bool, err error) {
 	return m.account.ShareLockAccount(ctx, id)
 }
 
@@ -258,19 +258,19 @@ func (m *Module) SuspendAccount(ctx context.Context, in SuspendInput) error {
 	return m.account.SuspendAccount(ctx, in)
 }
 
-func (m *Module) RescheduleSuspension(ctx context.Context, accountID int64, measureID uuid.UUID, endsAt *time.Time) error {
+func (m *Module) RescheduleSuspension(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID, endsAt *time.Time) error {
 	return m.account.RescheduleSuspension(ctx, accountID, measureID, endsAt)
 }
 
-func (m *Module) UnsuspendAccount(ctx context.Context, accountID int64, measureID uuid.UUID, at time.Time) error {
+func (m *Module) UnsuspendAccount(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID, at time.Time) error {
 	return m.account.UnsuspendAccount(ctx, accountID, measureID, at)
 }
 
-func (m *Module) CurrentSuspension(ctx context.Context, accountID int64) (AccountSuspension, bool, error) {
+func (m *Module) CurrentSuspension(ctx context.Context, accountID uuid.UUID) (AccountSuspension, bool, error) {
 	return m.account.CurrentSuspension(ctx, accountID)
 }
 
-func (m *Module) DeleteAccount(ctx context.Context, accountID int64) error {
+func (m *Module) DeleteAccount(ctx context.Context, accountID uuid.UUID) error {
 	return m.account.DeleteAccount(ctx, accountID)
 }
 
@@ -318,11 +318,11 @@ func (m *Module) Login(ctx context.Context, in LoginInput) (LoginResult, error) 
 	return m.login.Login(ctx, in)
 }
 
-func (m *Module) LinkIdentity(ctx context.Context, accountID int64, id ProviderIdentity) error {
+func (m *Module) LinkIdentity(ctx context.Context, accountID uuid.UUID, id ProviderIdentity) error {
 	return m.login.Link(ctx, accountID, id)
 }
 
-func (m *Module) ListLinkedIdentities(ctx context.Context, accountID int64) ([]LinkedIdentity, error) {
+func (m *Module) ListLinkedIdentities(ctx context.Context, accountID uuid.UUID) ([]LinkedIdentity, error) {
 	return m.login.ListLinked(ctx, accountID)
 }
 
@@ -330,11 +330,11 @@ func (m *Module) SignOut(ctx context.Context, token string) error {
 	return m.session.SignOut(ctx, token)
 }
 
-func (m *Module) ListSessions(ctx context.Context, accountID int64) ([]SessionInfo, error) {
+func (m *Module) ListSessions(ctx context.Context, accountID uuid.UUID) ([]SessionInfo, error) {
 	return m.session.List(ctx, accountID)
 }
 
-func (m *Module) RevokeSession(ctx context.Context, accountID int64, sessionID SessionID) error {
+func (m *Module) RevokeSession(ctx context.Context, accountID uuid.UUID, sessionID SessionID) error {
 	return m.session.Revoke(ctx, accountID, sessionID)
 }
 
@@ -354,7 +354,7 @@ func (m *Module) ConsumeAppNonce(ctx context.Context, nonce string) error {
 	return m.session.ConsumeAppNonce(ctx, nonce)
 }
 
-func (m *Module) DevSession(ctx context.Context, accountID int64) (string, error) {
+func (m *Module) DevSession(ctx context.Context, accountID uuid.UUID) (string, error) {
 	if err := m.account.RequireDevAccount(ctx, accountID); err != nil {
 		return "", err
 	}
@@ -365,20 +365,20 @@ func (m *Module) DevSession(ctx context.Context, accountID int64) (string, error
 	return issued.Token, nil
 }
 
-func (m *Module) DevNewAccount(ctx context.Context) (int64, error) {
+func (m *Module) DevNewAccount(ctx context.Context) (uuid.UUID, error) {
 	return m.account.CreateDevAccount(ctx)
 }
 
-func (m *Module) DevNewSession(ctx context.Context) (int64, string, error) {
+func (m *Module) DevNewSession(ctx context.Context) (uuid.UUID, string, error) {
 	id, err := m.DevNewAccount(ctx)
 	if err != nil {
-		return 0, "", err
+		return uuid.Nil(), "", err
 	}
 	tok, err := m.DevSession(ctx, id)
 	return id, tok, err
 }
 
-func (m *Module) ReleaseErasure(ctx context.Context, accountID int64) error {
+func (m *Module) ReleaseErasure(ctx context.Context, accountID uuid.UUID) error {
 	return m.account.ReleaseErasure(ctx, accountID)
 }
 

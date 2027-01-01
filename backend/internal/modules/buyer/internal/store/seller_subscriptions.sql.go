@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const addFollow = `-- name: AddFollow :execrows
@@ -204,7 +206,7 @@ type ListLiveFollowerAccountsParams struct {
 
 type ListLiveFollowerAccountsRow struct {
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ListLiveFollowerAccounts(ctx context.Context, arg ListLiveFollowerAccountsParams) ([]ListLiveFollowerAccountsRow, error) {

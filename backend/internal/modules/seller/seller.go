@@ -409,11 +409,11 @@ func (m *Module) Apply(ctx context.Context, in ApplyInput) (Store, error) {
 	return m.onboarding.Apply(ctx, in)
 }
 
-func (m *Module) StoreOpening(ctx context.Context, accountID int64) (StoreOpening, error) {
+func (m *Module) StoreOpening(ctx context.Context, accountID uuid.UUID) (StoreOpening, error) {
 	return m.onboarding.Opening(ctx, accountID)
 }
 
-func (m *Module) CurrentStore(ctx context.Context, accountID int64) (Store, error) {
+func (m *Module) CurrentStore(ctx context.Context, accountID uuid.UUID) (Store, error) {
 	return m.profile.CurrentStore(ctx, accountID)
 }
 
@@ -453,11 +453,11 @@ func (m *Module) StoreFacts(ctx context.Context, storeID int64) (StoreFacts, err
 	return m.profile.StoreFacts(ctx, storeID)
 }
 
-func (m *Module) StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error) {
+func (m *Module) StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]int64, error) {
 	return m.profile.StoreIDsByAccount(ctx, accountID)
 }
 
-func (m *Module) ActingStore(ctx context.Context, accountID int64, c Capability) (Store, error) {
+func (m *Module) ActingStore(ctx context.Context, accountID uuid.UUID, c Capability) (Store, error) {
 	return m.suspension.ActingStore(ctx, accountID, c)
 }
 
@@ -469,11 +469,11 @@ func (m *Module) CompleteOnboarding(ctx context.Context, storeID, expectedVersio
 	return m.profile.CompleteOnboarding(ctx, storeID, expectedVersion)
 }
 
-func (m *Module) CloseCurrent(ctx context.Context, accountID int64) (Store, error) {
+func (m *Module) CloseCurrent(ctx context.Context, accountID uuid.UUID) (Store, error) {
 	return m.closing.CloseCurrent(ctx, accountID)
 }
 
-func (m *Module) CancelClosing(ctx context.Context, accountID int64) (Store, error) {
+func (m *Module) CancelClosing(ctx context.Context, accountID uuid.UUID) (Store, error) {
 	return m.closing.CancelClosing(ctx, accountID)
 }
 
@@ -493,7 +493,7 @@ func StorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) Onboard
 	return model.StorePaymentTask(l, s, p)
 }
 
-func (m *Module) AccountStores(ctx context.Context, accountID int64) ([]Store, error) {
+func (m *Module) AccountStores(ctx context.Context, accountID uuid.UUID) ([]Store, error) {
 	return m.profile.AccountStores(ctx, accountID)
 }
 
@@ -557,7 +557,7 @@ type DevSeedStore = devseed.Store
 
 type DevSeedSanctions = devseed.Sanctions
 
-func (m *Module) SeedDevStores(ctx context.Context, stores []DevSeedStore, seedAccountIDs []int64, sanctions DevSeedSanctions) error {
+func (m *Module) SeedDevStores(ctx context.Context, stores []DevSeedStore, seedAccountIDs []uuid.UUID, sanctions DevSeedSanctions) error {
 	return m.devSeed.Seed(ctx, stores, seedAccountIDs, sanctions)
 }
 
@@ -565,7 +565,7 @@ func (m *Module) LockDevSeedStores(ctx context.Context, stores []DevSeedStore) e
 	return m.devSeed.Lock(ctx, stores)
 }
 
-func (m *Module) CheckDevSeed(ctx context.Context, stores []DevSeedStore, seedAccountIDs []int64, sanctions DevSeedSanctions) error {
+func (m *Module) CheckDevSeed(ctx context.Context, stores []DevSeedStore, seedAccountIDs []uuid.UUID, sanctions DevSeedSanctions) error {
 	return m.devSeed.Check(ctx, stores, seedAccountIDs, sanctions)
 }
 
@@ -577,11 +577,11 @@ func (m *Module) ExpireMeasure(ctx context.Context, measureID uuid.UUID, endsAt 
 	return m.suspension.Expire(ctx, measureID, endsAt)
 }
 
-func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID int64) ([]int64, error) {
+func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID uuid.UUID) ([]uuid.UUID, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return nil, errors.New("seller: measure linked account IDs require the caller's transaction")
 	}
-	if q == nil || accountID <= 0 {
+	if q == nil || accountID == uuid.Nil() {
 		return nil, errors.New("seller: invalid measure linked account ID query")
 	}
 	return m.kyc.MeasureLinkedAccountIDs(ctx, q, accountID)
@@ -591,7 +591,7 @@ func (m *Module) ReconcileSuspensions(ctx context.Context) (int, error) {
 	return m.suspension.Reconcile(ctx)
 }
 
-func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
+func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
 	return profile.AccountLookup(database)
 }
 

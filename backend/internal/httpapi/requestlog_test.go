@@ -239,7 +239,7 @@ func TestTheSummaryNamesWhoCalledAndFromWhere(t *testing.T) {
 		want                map[string]any
 		delegated           bool
 	}{
-		{"account", "good", session, map[string]any{"principal": "account:7", "client_ip": "203.0.113.9"}, false},
+		{"account", "good", session, map[string]any{"principal": "account:" + idfixture.Account(7).String(), "client_ip": "203.0.113.9"}, false},
 		{"admin delegating", "admin", session, map[string]any{"principal": "admin:" + idfixture.Admin(3).String(), "delegation_session_id": session}, true},
 		{"admin with a header that is not an id", "admin", "secret-leak", map[string]any{"principal": "admin:" + idfixture.Admin(3).String()}, false},
 	} {

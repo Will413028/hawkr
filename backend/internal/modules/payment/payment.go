@@ -214,7 +214,7 @@ func RequirementCollectionValues() []RequirementCollection {
 
 func (m *Module) Configured() bool { return m.accounts.Configured() }
 
-func (m *Module) RequestAccount(ctx context.Context, storeID, ownerAccountID int64, now time.Time) error {
+func (m *Module) RequestAccount(ctx context.Context, storeID int64, ownerAccountID uuid.UUID, now time.Time) error {
 	return m.accounts.RequestAccount(ctx, storeID, ownerAccountID, now)
 }
 

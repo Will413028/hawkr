@@ -122,7 +122,7 @@ func (h *App) toEvent(ev im.Event, info streamInfo) (*pb.ChatEvent, error) {
 
 const guardTimeout = 10 * time.Second
 
-func (h *App) guard(header http.Header, accountID int64, kind im.PartyKind, sub Subscription, reparty func(context.Context, int64) (im.Party, error), same func(im.Party) bool) func(context.Context) error {
+func (h *App) guard(header http.Header, accountID uuid.UUID, kind im.PartyKind, sub Subscription, reparty func(context.Context, uuid.UUID) (im.Party, error), same func(im.Party) bool) func(context.Context) error {
 	return func(ctx context.Context) error {
 		ctx, cancel := context.WithTimeout(ctx, guardTimeout)
 		defer cancel()
@@ -152,7 +152,7 @@ func (h *App) guard(header http.Header, accountID int64, kind im.PartyKind, sub 
 }
 
 func (h *App) serveStream(ctx context.Context, header http.Header, rawCursors map[string]int64, out func(*pb.ChatEvent) error,
-	party func(context.Context) (im.Party, error), reparty func(context.Context, int64) (im.Party, error)) error {
+	party func(context.Context) (im.Party, error), reparty func(context.Context, uuid.UUID) (im.Party, error)) error {
 	cursors, err := parseCursors(rawCursors)
 	if err != nil {
 		return err

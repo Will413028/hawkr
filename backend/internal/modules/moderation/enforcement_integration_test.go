@@ -37,13 +37,13 @@ func (f *fixture) watchEnforcements() *enforcementEvents {
 	return out
 }
 
-func (f *fixture) submitEnforcementAppeal(buyerID, accountID int64, id uuid.UUID, reason string, requestID uuid.UUID) (Enforcement, error) {
+func (f *fixture) submitEnforcementAppeal(buyerID int64, accountID uuid.UUID, id uuid.UUID, reason string, requestID uuid.UUID) (Enforcement, error) {
 	return f.module.SubmitEnforcementAppeal(context.Background(), SubmitEnforcementAppeal{
 		AccountID: accountID, BuyerID: buyerID, EnforcementID: id, Reason: reason, RequestID: requestID,
 	})
 }
 
-func (f *fixture) enforcementAppeal(t *testing.T, buyerID, accountID int64, id uuid.UUID) Enforcement {
+func (f *fixture) enforcementAppeal(t *testing.T, buyerID int64, accountID uuid.UUID, id uuid.UUID) Enforcement {
 	t.Helper()
 	return mustV[Enforcement](t)(f.submitEnforcementAppeal(buyerID, accountID, id, "我不同意", uuid.New()))
 }

@@ -9,7 +9,7 @@ CREATE TABLE moderation.pub_review_item (
     inquiry_id         UUID,
     authority_order_id UUID,
     target_position    SMALLINT,
-    account_id         BIGINT,
+    account_id         UUID,
     measure_id         UUID,
     request_id         UUID,
     match_review_id    UUID,
@@ -24,12 +24,12 @@ AS $$ SELECT * FROM moderation.pub_review_item $$;
 
 CREATE TABLE moderation.pub_pending_linked_account (
     measure_id UUID NOT NULL,
-    account_id BIGINT NOT NULL,
+    account_id UUID NOT NULL,
     start_at   TIMESTAMPTZ NOT NULL,
     due_at     TIMESTAMPTZ NOT NULL
 );
 
-CREATE FUNCTION moderation.pub_pending_linked_accounts(source_measure_id UUID, hit_account_id BIGINT, hit_restricted BOOLEAN, hit_first_at TIMESTAMPTZ)
+CREATE FUNCTION moderation.pub_pending_linked_accounts(source_measure_id UUID, hit_account_id UUID, hit_restricted BOOLEAN, hit_first_at TIMESTAMPTZ)
 RETURNS SETOF moderation.pub_pending_linked_account
 LANGUAGE sql STABLE
 AS $$ SELECT * FROM moderation.pub_pending_linked_account $$;

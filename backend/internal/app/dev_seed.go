@@ -11,13 +11,21 @@ const (
 	devSeedStoreA, devSeedStoreB = 1009, 1004
 )
 
-var devSeedAccountIDs = []int64{4, 9, 2001, 2002, 3001}
+var (
+	devSeedSellerAccountA = uuid.MustParse("019a0000-0000-7000-8000-000000000009")
+	devSeedSellerAccountB = uuid.MustParse("019a0000-0000-7000-8000-000000000004")
+	devSeedBuyerAccountA  = uuid.MustParse("019a0000-0000-7000-8000-000000002001")
+	devSeedBuyerAccountB  = uuid.MustParse("019a0000-0000-7000-8000-000000002002")
+	devSeedBothAccount    = uuid.MustParse("019a0000-0000-7000-8000-000000003001")
+)
+
+var devSeedAccountIDs = []uuid.UUID{devSeedSellerAccountB, devSeedSellerAccountA, devSeedBuyerAccountA, devSeedBuyerAccountB, devSeedBothAccount}
 
 func devSeedStores() []seller.DevSeedStore {
 	individual := seller.KYCIndividual
 	return []seller.DevSeedStore{
 		{
-			StoreID: devSeedStoreA, StoreCode: 9, AccountID: 9,
+			StoreID: devSeedStoreA, StoreCode: 9, AccountID: devSeedSellerAccountA,
 			Name:         "日常好物選品",
 			Description:  "帆布袋、文具與居家小物，接受客製印刷與大量訂購。",
 			ContactPhone: "0912345678",
@@ -29,7 +37,7 @@ func devSeedStores() []seller.DevSeedStore {
 			},
 		},
 		{
-			StoreID: devSeedStoreB, StoreCode: 4, AccountID: 4,
+			StoreID: devSeedStoreB, StoreCode: 4, AccountID: devSeedSellerAccountB,
 			Name:         "晴川辦公用品",
 			Description:  "辦公文具、耗材與包材，公司採購可開立統一編號。",
 			ContactPhone: "0923456789",

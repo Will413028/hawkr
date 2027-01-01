@@ -24,12 +24,15 @@ func permanent(err error) error {
 	return err
 }
 
-type FollowerRef struct{ BuyerID, AccountID int64 }
+type FollowerRef struct {
+	BuyerID   int64
+	AccountID uuid.UUID
+}
 
 type Resolver interface {
-	BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]int64, error)
+	BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error)
 
-	StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error)
+	StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error)
 
 	StoreSuspended(ctx context.Context, storeID int64) (bool, error)
 
@@ -57,7 +60,7 @@ type Principal struct {
 
 type Actor struct {
 	Principal
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 type Expansion struct {
@@ -76,7 +79,7 @@ type Expanded struct {
 
 func (x *Expansion) validate(aud model.Audience) error {
 	r := x.Recipient
-	if r.AccountID <= 0 {
+	if r.AccountID == uuid.Nil() {
 		return fmt.Errorf("%w：解析結果沒有收件帳號", ErrBadParams)
 	}
 	switch aud {
@@ -112,7 +115,7 @@ func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, e
 			return nil, fmt.Errorf("%w：actor 身分面 %q 不合法", ErrBadParams, p.Side)
 		}
 	}
-	var buyerAcc, storeAcc map[int64]int64
+	var buyerAcc, storeAcc map[int64]uuid.UUID
 	var err error
 	if len(buyers) > 0 {
 		if buyerAcc, err = r.BuyerAccounts(ctx, buyers); err != nil {

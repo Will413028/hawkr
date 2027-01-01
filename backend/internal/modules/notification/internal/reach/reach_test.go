@@ -29,7 +29,6 @@ func TestResendFilterRejectsBadInput(t *testing.T) {
 		"終點在未來":   func(in *ResendInput) { in.FailEnd = clock.Add(time.Second) },
 		"窗太長":     func(in *ResendInput) { in.FailStart = in.FailEnd.Add(-MaxResendWindow - time.Second) },
 		"筆數為負":    func(in *ResendInput) { in.MaxCount = -1 },
-		"帳號為負":    func(in *ResendInput) { in.AccountID = -1 },
 		"渠道是收件匣":  func(in *ResendInput) { in.Channel = model.ChannelInbox },
 		"不可重送的原因": func(in *ResendInput) { in.Reasons = []string{deliver.ReasonNoLongerValid} },
 		"停寄名單":    func(in *ResendInput) { in.Reasons = []string{deliver.ReasonSuppressed} },

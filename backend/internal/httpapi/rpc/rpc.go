@@ -108,15 +108,15 @@ func TraceID(ctx context.Context) string {
 	return ""
 }
 
-func BuyerInvariant(accountID int64, err error) error {
+func BuyerInvariant(accountID uuid.UUID, err error) error {
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return fmt.Errorf("存活的帳號 %d 沒有現任買家（不變量被破壞）", accountID)
+		return fmt.Errorf("存活的帳號 %s 沒有現任買家（不變量被破壞）", accountID)
 	}
 	return err
 }
 
 type BuyerLookup interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
+	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (int64, error)
 }
 
 var ErrNoPrincipal = errors.New("httpapi/rpc：ctx 裡沒有呼叫者")

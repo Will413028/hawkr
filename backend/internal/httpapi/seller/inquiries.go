@@ -45,7 +45,7 @@ func (h *App) ListMyInquiries(ctx context.Context, req *connect.Request[pb.ListM
 	}
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure, msg.GetState().String())
-	scope = rpc.PageScope(scope, p.AccountID)
+	scope = rpc.FilterScope(scope, p.AccountID.String())
 	after, err := rpc.ValidCursor[moderation.InquiryCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

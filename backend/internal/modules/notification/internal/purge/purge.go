@@ -26,9 +26,9 @@ const batchSize = 500
 const SweepInterval = 24 * time.Hour
 
 type Accounts interface {
-	ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error)
+	ShareLockAccount(ctx context.Context, id uuid.UUID) (deleted bool, err error)
 
-	Account(ctx context.Context, id int64) (identity.Account, error)
+	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
 }
 
 type Deps struct {
@@ -37,8 +37,8 @@ type Deps struct {
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Accounts      Accounts
-	Erasable      func(ctx context.Context, accountID int64) (bool, error)
-	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	Erasable      func(ctx context.Context, accountID uuid.UUID) (bool, error)
+	StoreAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	Preservation  *preservation.Module
 }
 
@@ -54,7 +54,7 @@ func New(d Deps) *Service {
 
 var expiryHolds = retention.Policy[expiredRow]{
 	Job:      "notification.retention_sweep",
-	Accounts: func(r expiredRow) []int64 { return retention.Optional(r.account) },
+	Accounts: func(r expiredRow) []uuid.UUID { return retention.Optional(r.account) },
 	Stores:   func(r expiredRow) []int64 { return retention.Optional(r.store) },
 }
 
@@ -62,7 +62,7 @@ type Swept struct{ Deliveries, Intents, InboxItems int64 }
 
 type expiredRow struct {
 	id      uuid.UUID
-	account *int64
+	account *uuid.UUID
 	store   *int64
 	at      time.Time
 }

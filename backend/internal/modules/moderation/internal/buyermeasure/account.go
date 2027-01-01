@@ -16,20 +16,20 @@ import (
 )
 
 type CloseDeletedArgs struct {
-	AccountID int64 `json:"account_id" river:"unique"`
+	AccountID uuid.UUID `json:"account_id" river:"unique"`
 }
 
 func (CloseDeletedArgs) Kind() string { return "moderation.close_deleted_account" }
 
 func (CloseDeletedArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(25) }
 
-func (s *Service) EnqueueCloseDeletedAccount(ctx context.Context, accountID int64) error {
+func (s *Service) EnqueueCloseDeletedAccount(ctx context.Context, accountID uuid.UUID) error {
 	args := CloseDeletedArgs{AccountID: accountID}
 	opts := args.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) CloseDeletedAccount(ctx context.Context, accountID int64) error {
+func (s *Service) CloseDeletedAccount(ctx context.Context, accountID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		deleted, err := s.d.Accounts.LockAccount(ctx, accountID)
 		if err != nil {

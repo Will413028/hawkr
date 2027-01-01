@@ -54,7 +54,7 @@ type Content struct {
 	Kind         contentkind.Kind
 	ID           uuid.UUID
 	Identity     string
-	AccountID    int64
+	AccountID    uuid.UUID
 	Title        string
 	Fingerprints []ImageFingerprint
 }

@@ -4,6 +4,7 @@ package devseed_test
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 	var seedStore, otherStore int64
 	for i, dst := range []*int64{&seedStore, &otherStore} {
 		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
-			i+1, 100+i, now).Scan(dst); err != nil {
+			i+1, idfixture.Account(int64(100+i)), now).Scan(dst); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -44,11 +45,11 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 	const bothID, otherID = "00000000-0000-7000-8000-000000000001", "00000000-0000-7000-8000-000000000002"
 	exec(order, bothID, now)
 	exec(order, otherID, now)
-	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, 100), ($1, 1, 101)`, bothID)
-	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, 101)`, otherID)
+	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, '00000000-0000-7000-800a-000000000064'), ($1, 1, '00000000-0000-7000-800a-000000000065')`, bothID)
+	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, '00000000-0000-7000-800a-000000000065')`, otherID)
 	exec(`INSERT INTO moderation.authority_order_prepurged_stores (order_id, store_id) VALUES ($1, $2)`, bothID, seedStore)
 
-	if _, err := d.Pool().Exec(ctx, `INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 3, 102)`, bothID); err == nil {
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 3, '00000000-0000-7000-800a-000000000066')`, bothID); err == nil {
 		t.Fatal("位置缺號必須被資料庫擋下")
 	}
 	if _, err := d.Pool().Exec(ctx, `DELETE FROM moderation.authority_order_targets WHERE order_id = $1 AND position = 0`, bothID); err == nil {
@@ -91,7 +92,7 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	var seedStore, otherStore int64
 	for i, dst := range []*int64{&seedStore, &otherStore} {
 		if err := d.Pool().QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, '店', 'TWD', $3, $3) RETURNING store_id`,
-			i+1, 100+i, now).Scan(dst); err != nil {
+			i+1, idfixture.Account(int64(100+i)), now).Scan(dst); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -106,7 +107,7 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := closeTx.QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, status, current_closed_at, created_at, updated_at) VALUES (3, 100, '舊店', 'TWD', 'CLOSED', $1, $1, $1) RETURNING store_id`,
+	if err := closeTx.QueryRow(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, status, current_closed_at, created_at, updated_at) VALUES (3, '00000000-0000-7000-800a-000000000064', '舊店', 'TWD', 'CLOSED', $1, $1, $1) RETURNING store_id`,
 		now).Scan(&oldStore); err != nil {
 		t.Fatal(err)
 	}
@@ -132,13 +133,13 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	for _, id := range []string{pureID, targetsID, measureID, findingID, untouchID, oldStintID} {
 		exec(order, id, now)
 	}
-	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, 100)`, pureID)
-	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, 100), ($1, 1, 101)`, targetsID)
+	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, '00000000-0000-7000-800a-000000000064')`, pureID)
+	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, '00000000-0000-7000-800a-000000000064'), ($1, 1, '00000000-0000-7000-800a-000000000065')`, targetsID)
 	for _, id := range []string{measureID, findingID} {
-		exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, 100)`, id)
+		exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, '00000000-0000-7000-800a-000000000064')`, id)
 	}
-	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, 101)`, untouchID)
-	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id, store_id) VALUES ($1, 0, 100, NULL), ($1, 1, 100, $2)`, oldStintID, oldStore)
+	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, '00000000-0000-7000-800a-000000000065')`, untouchID)
+	exec(`INSERT INTO moderation.authority_order_targets (order_id, position, account_id, store_id) VALUES ($1, 0, '00000000-0000-7000-800a-000000000064', NULL), ($1, 1, '00000000-0000-7000-800a-000000000064', $2)`, oldStintID, oldStore)
 
 	tx, err := d.Pool().Begin(ctx)
 	if err != nil {
@@ -146,7 +147,7 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	}
 	for _, stmt := range []string{
 		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, starts_at, current_revision, created_by_admin_id, created_at, updated_at, source_authority_order_id)
-		 VALUES ('` + measureUID + `', 100, ` + itoa(oldStore) + `, 'SUSPENSION', 'RISK', 'FRAUD', '2026-10-20T00:00:00Z', 's', '2026-10-01T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z', '` + measureID + `')`,
+		 VALUES ('` + measureUID + `', '00000000-0000-7000-800a-000000000064', ` + itoa(oldStore) + `, 'SUSPENSION', 'RISK', 'FRAUD', '2026-10-20T00:00:00Z', 's', '2026-10-01T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z', '` + measureID + `')`,
 		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ('` + measureUID + `', 1, 's', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z')`,
 	} {
 		if _, err := tx.Exec(ctx, stmt); err != nil {
@@ -162,10 +163,10 @@ func TestMixedAuthorityOrdersListsOnlyTheOrdersReachingBeyondTheSeed(t *testing.
 	}
 	for _, stmt := range []string{
 		`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, starts_at, ends_at, current_revision, created_by_admin_id, created_at, updated_at)
-		 VALUES ('00000000-0000-7000-8000-0000000000a2', 100, ` + itoa(oldStore) + `, 'SUSPENSION', 'VIOLATION', '` + violation + `', 's', '2026-10-01T04:00:00Z', '2026-10-08T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
+		 VALUES ('00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-800a-000000000064', ` + itoa(oldStore) + `, 'SUSPENSION', 'VIOLATION', '` + violation + `', 's', '2026-10-01T04:00:00Z', '2026-10-08T04:00:00Z', 1, '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ('00000000-0000-7000-8000-0000000000a2', 1, 's', '2026-10-08T04:00:00Z', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.violations (id, store_id, account_id, category, severity, origin_measure_id, created_by_admin_id, created_at, updated_at)
-		 VALUES ('` + violation + `', ` + itoa(oldStore) + `, 100, 'FRAUD', 'LOW', '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
+		 VALUES ('` + violation + `', ` + itoa(oldStore) + `, '00000000-0000-7000-800a-000000000064', 'FRAUD', 'LOW', '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-00000000001f', '2026-10-01T04:00:00Z', '2026-10-01T04:00:00Z')`,
 		`INSERT INTO moderation.measure_findings (measure_id, violation_id) VALUES ('00000000-0000-7000-8000-0000000000a2', '` + violation + `')`,
 		`INSERT INTO moderation.finding_authority_orders (violation_id, order_id) VALUES ('` + violation + `', '` + findingID + `')`,
 	} {

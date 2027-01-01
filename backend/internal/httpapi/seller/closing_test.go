@@ -16,14 +16,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type closingModule struct {
 	fakeModule
-	cancelled []int64
+	cancelled []uuid.UUID
 }
 
-func (m *closingModule) CancelClosing(_ context.Context, accountID int64) (model.Store, error) {
+func (m *closingModule) CancelClosing(_ context.Context, accountID uuid.UUID) (model.Store, error) {
 	m.cancelled = append(m.cancelled, accountID)
 	return currentStore(), nil
 }
@@ -90,7 +91,7 @@ func TestCancelMyStoreClosingWithdrawsForTheCallersAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(m.cancelled, []int64{7}) || resp.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_ACTIVE {
+	if !slices.Equal(m.cancelled, []uuid.UUID{idfixture.Account(7)}) || resp.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_ACTIVE {
 		t.Fatalf("cancelled=%v store=%v", m.cancelled, resp.Msg.GetStore())
 	}
 }

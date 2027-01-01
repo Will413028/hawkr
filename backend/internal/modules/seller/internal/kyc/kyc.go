@@ -27,7 +27,7 @@ import (
 )
 
 type Identity interface {
-	ContactEmail(ctx context.Context, accountID int64) (identity.ContactEmail, bool, error)
+	ContactEmail(ctx context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error)
 }
 
 type Deps struct {
@@ -48,7 +48,7 @@ type Deps struct {
 
 type Payment interface {
 	Configured() bool
-	RequestAccount(ctx context.Context, storeID, ownerAccountID int64, now time.Time) error
+	RequestAccount(ctx context.Context, storeID int64, ownerAccountID uuid.UUID, now time.Time) error
 }
 
 type Service struct {
@@ -63,7 +63,7 @@ func New(d Deps) *Service {
 	return &Service{d: d, p: protector{mac: d.MAC}}
 }
 
-func (s *Service) contactEmail(ctx context.Context, accountID int64) (string, bool, error) {
+func (s *Service) contactEmail(ctx context.Context, accountID uuid.UUID) (string, bool, error) {
 	c, ok, err := s.d.Identity.ContactEmail(ctx, accountID)
 	if err != nil || !ok {
 		return "", false, err
@@ -71,7 +71,7 @@ func (s *Service) contactEmail(ctx context.Context, accountID int64) (string, bo
 	return c.Address, true, nil
 }
 
-func (s *Service) requireContactEmail(ctx context.Context, accountID int64) (string, error) {
+func (s *Service) requireContactEmail(ctx context.Context, accountID uuid.UUID) (string, error) {
 	email, ok, err := s.contactEmail(ctx, accountID)
 	if err != nil {
 		return "", err
@@ -90,7 +90,7 @@ func errAlreadyExists() error {
 	return apperr.DeveloperOnly(apperr.KindAlreadyExists, "application already exists, update it with the version you read").WithReason(apperr.ReasonVersionConflict)
 }
 
-func (s *Service) actingStore(ctx context.Context, q *store.Queries, accountID int64, c model.Capability) (store.SellerStore, error) {
+func (s *Service) actingStore(ctx context.Context, q *store.Queries, accountID uuid.UUID, c model.Capability) (store.SellerStore, error) {
 	row, err := q.CurrentStore(ctx, accountID)
 	if err != nil {
 		return row, model.Error(ctx, err)
@@ -103,7 +103,7 @@ func (s *Service) actingStore(ctx context.Context, q *store.Queries, accountID i
 }
 
 func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.KYCApplication, error) {
-	if err := model.Positive(in.AccountID); err != nil {
+	if err := model.NonNil(in.AccountID); err != nil {
 		return model.KYCApplication{}, err
 	}
 	if in.ExpectedVersion < 0 {
@@ -243,8 +243,8 @@ func (s *Service) lockCurrent(ctx context.Context, q *store.Queries, storeID int
 	return &locked, nil
 }
 
-func (s *Service) Mine(ctx context.Context, accountID int64) (model.KYCApplication, error) {
-	if err := model.Positive(accountID); err != nil {
+func (s *Service) Mine(ctx context.Context, accountID uuid.UUID) (model.KYCApplication, error) {
+	if err := model.NonNil(accountID); err != nil {
 		return model.KYCApplication{}, err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
@@ -262,16 +262,16 @@ func (s *Service) Mine(ctx context.Context, accountID int64) (model.KYCApplicati
 	return s.sellerView(ctx, q, row, storeRow.AccountID)
 }
 
-func (s *Service) sellerView(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID int64) (model.KYCApplication, error) {
+func (s *Service) sellerView(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID uuid.UUID) (model.KYCApplication, error) {
 	return s.view(ctx, q, row, accountID)
 }
 
-func (s *Service) view(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID int64) (model.KYCApplication, error) {
+func (s *Service) view(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID uuid.UUID) (model.KYCApplication, error) {
 	out, _, err := s.viewWithReviews(ctx, q, row, accountID)
 	return out, err
 }
 
-func (s *Service) viewWithReviews(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID int64) (model.KYCApplication, []model.KYCReview, error) {
+func (s *Service) viewWithReviews(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID uuid.UUID) (model.KYCApplication, []model.KYCReview, error) {
 	out := toApplication(row, accountID)
 	docs, err := q.KYCDocuments(ctx, row.ApplicationID)
 	if err != nil {
@@ -300,7 +300,7 @@ func (s *Service) viewWithReviews(ctx context.Context, q *store.Queries, row sto
 }
 
 func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KYCApplication, error) {
-	if err := model.Positive(in.AccountID); err != nil {
+	if err := model.NonNil(in.AccountID); err != nil {
 		return model.KYCApplication{}, err
 	}
 	if err := model.CheckAgreements(uitext.LocaleFrom(ctx), model.SubmitKYCAgreements, in.AcceptedAgreements); err != nil {
@@ -376,7 +376,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 }
 
 func (s *Service) Cancel(ctx context.Context, in model.CancelKYCInput) (model.KYCApplication, error) {
-	if err := model.Positive(in.AccountID); err != nil {
+	if err := model.NonNil(in.AccountID); err != nil {
 		return model.KYCApplication{}, err
 	}
 	reason, err := auditreason.Optional(in.Reason, "Reason")

@@ -20,7 +20,7 @@ const terminationNotice = 720 * time.Hour
 
 type Sanction struct {
 	ID          uuid.UUID
-	AccountID   int64
+	AccountID   uuid.UUID
 	StoreID     int64
 	StartsAt    time.Time
 	EndsAt      *time.Time
@@ -102,7 +102,7 @@ func EnterTermination(ctx context.Context, d *db.DB, m *seller.Module, s Sanctio
 		if err != nil || !active {
 			return err
 		}
-		if err := m.LockAccountStores(ctx, []int64{s.AccountID}); err != nil {
+		if err := m.LockAccountStores(ctx, []uuid.UUID{s.AccountID}); err != nil {
 			return err
 		}
 		if err := m.RecomputeSuspension(ctx, s.AccountID, at); err != nil {
@@ -125,7 +125,7 @@ func EffectTermination(ctx context.Context, d *db.DB, m *seller.Module, s Sancti
 	})
 }
 
-func holdTerminationClosed(ctx context.Context, d *db.DB, m *seller.Module, accountID int64, now time.Time) error {
+func holdTerminationClosed(ctx context.Context, d *db.DB, m *seller.Module, accountID uuid.UUID, now time.Time) error {
 	rows, err := m.TerminationClosedStores(ctx, accountID, now.UTC())
 	if err != nil {
 		return err
@@ -182,7 +182,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 				if err := registry.Release(ctx, preservation.OwnerSeller, holder); err != nil {
 					return err
 				}
-				stores, err := m.UnpurgedStoreIDs(ctx, []int64{s.AccountID})
+				stores, err := m.UnpurgedStoreIDs(ctx, []uuid.UUID{s.AccountID})
 				if err != nil {
 					return err
 				}
@@ -206,7 +206,7 @@ func RevokeSanction(ctx context.Context, d *db.DB, m *seller.Module, s Sanction,
 	return s, err
 }
 
-func lockReopenOwners(ctx context.Context, d *db.DB, m *seller.Module, accountID int64, now time.Time) error {
+func lockReopenOwners(ctx context.Context, d *db.DB, m *seller.Module, accountID uuid.UUID, now time.Time) error {
 	clock := func() time.Time { return now }
 	bus := events.NewBus()
 	if _, err := NewIdentity(d, bus, jobs.NewDiscard(), clock, discardLogger()).LockAccount(ctx, accountID); err != nil {

@@ -19,7 +19,7 @@ CROSS JOIN LATERAL (
            ) AS transfers_active
 ) c;
 
-CREATE TYPE seller.effective_restriction AS (id UUID, account_id BIGINT, source_kind TEXT, source_id TEXT, affects_identity BOOLEAN);
+CREATE TYPE seller.effective_restriction AS (id UUID, account_id UUID, source_kind TEXT, source_id TEXT, affects_identity BOOLEAN);
 
 CREATE FUNCTION seller.effective_restrictions(at TIMESTAMPTZ) RETURNS SETOF seller.effective_restriction
 LANGUAGE sql STABLE
@@ -29,7 +29,7 @@ BEGIN ATOMIC
     WHERE r.lifted_at IS NULL AND r.starts_at <= at AND (r.ends_at IS NULL OR r.ends_at > at);
 END;
 
-CREATE TYPE seller.measure_identity_source AS (measure_id UUID, account_id BIGINT, kind TEXT, key_id TEXT, hash BYTEA, created_at TIMESTAMPTZ);
+CREATE TYPE seller.measure_identity_source AS (measure_id UUID, account_id UUID, kind TEXT, key_id TEXT, hash BYTEA, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.measure_identity_sources(at TIMESTAMPTZ) RETURNS SETOF seller.measure_identity_source
 LANGUAGE sql STABLE
@@ -45,7 +45,7 @@ BEGIN ATOMIC
     WHERE e.affects_identity;
 END;
 
-CREATE TYPE seller.measure_identity_hit AS (measure_id UUID, account_id BIGINT, field TEXT, created_at TIMESTAMPTZ);
+CREATE TYPE seller.measure_identity_hit AS (measure_id UUID, account_id UUID, field TEXT, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.identity_hash_hits(sources seller.measure_identity_source[]) RETURNS SETOF seller.measure_identity_hit
 LANGUAGE sql STABLE
@@ -65,7 +65,7 @@ BEGIN ATOMIC
     WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;
 END;
 
-CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id BIGINT, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
+CREATE TYPE seller.pub_store_standing AS (store_id BIGINT, account_id UUID, store_name TEXT, closed BOOLEAN, pii_purged_at TIMESTAMPTZ, created_at TIMESTAMPTZ);
 
 CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing
 LANGUAGE sql STABLE
@@ -74,7 +74,7 @@ BEGIN ATOMIC
     FROM seller.stores s;
 END;
 
-CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id BIGINT, first_hit_at TIMESTAMPTZ, store_id BIGINT, restricted BOOLEAN);
+CREATE TYPE seller.pub_bank_account_hit AS (source_id UUID, account_id UUID, first_hit_at TIMESTAMPTZ, store_id BIGINT, restricted BOOLEAN);
 
 CREATE FUNCTION seller.pub_bank_account_hits(at TIMESTAMPTZ) RETURNS SETOF seller.pub_bank_account_hit
 LANGUAGE sql STABLE
@@ -112,7 +112,7 @@ CREATE TYPE seller.review_item AS (
     inquiry_id UUID,
     authority_order_id UUID,
     target_position SMALLINT,
-    account_id BIGINT,
+    account_id UUID,
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,
@@ -123,7 +123,7 @@ CREATE TYPE seller.review_item AS (
     due_at TIMESTAMPTZ
 );
 
-CREATE FUNCTION seller.account_sanction_lifted_at(lifted_account_id BIGINT, at TIMESTAMPTZ) RETURNS TIMESTAMPTZ
+CREATE FUNCTION seller.account_sanction_lifted_at(lifted_account_id UUID, at TIMESTAMPTZ) RETURNS TIMESTAMPTZ
 LANGUAGE sql STABLE
 BEGIN ATOMIC
     SELECT max(least(r.ends_at, r.lifted_at))
@@ -154,7 +154,7 @@ CREATE TYPE seller.pub_review_item AS (
     inquiry_id UUID,
     authority_order_id UUID,
     target_position SMALLINT,
-    account_id BIGINT,
+    account_id UUID,
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,

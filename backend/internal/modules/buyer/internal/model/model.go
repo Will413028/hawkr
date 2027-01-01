@@ -40,8 +40,9 @@ func StatusValues() []Status { return []Status{Active, PendingDeletion, Closed} 
 func GenderValues() []Gender { return []Gender{Male, Female, Other} }
 
 type Profile struct {
-	BuyerID, AccountID int64
-	Version            int64
+	BuyerID   int64
+	AccountID uuid.UUID
+	Version   int64
 
 	Status                   Status
 	DisplayName              string
@@ -70,7 +71,10 @@ type Display struct {
 	Deleted             bool
 }
 
-type AccountRef struct{ BuyerID, AccountID int64 }
+type AccountRef struct {
+	BuyerID   int64
+	AccountID uuid.UUID
+}
 
 const MaxLiveAccountsPage = 1000
 
@@ -200,21 +204,24 @@ type SellerFollowed struct {
 }
 
 type BuyerDeleted struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	BuyerID, AccountID int64
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	BuyerID    int64
+	AccountID  uuid.UUID
 }
 
 type BuyerErasable struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	BuyerID, AccountID int64
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	BuyerID    int64
+	AccountID  uuid.UUID
 }
 
 type BuyerDeletionRequested struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	BuyerID, AccountID int64
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	BuyerID    int64
+	AccountID  uuid.UUID
 }
 
 func Error(ctx context.Context, err error) error {

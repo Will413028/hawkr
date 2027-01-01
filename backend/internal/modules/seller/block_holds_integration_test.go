@@ -17,7 +17,7 @@ func (f *fixture) markErasable(t *testing.T, buyerIDs ...int64) {
 	t.Helper()
 	for _, buyerID := range buyerIDs {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, buyerID+idfixture.Buyer(5000))
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, idfixture.Account(buyerID+5000))
 		must(t, err)
 	}
 }

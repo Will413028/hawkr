@@ -27,22 +27,25 @@ type Deps struct {
 	Media        model.Media
 	Evidence     *evidence.Service
 	Jobs         jobs.Enqueuer
-	Buyers       func(context.Context, []int64) (map[int64]int64, error)
+	Buyers       func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	Now          func() time.Time
 	Preservation *preservation.Module
 }
 
-var eraseHolds = retention.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []int64 { return retention.Self(b.accountID) }}
+var eraseHolds = retention.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []uuid.UUID { return retention.Self(b.accountID) }}
 
 var blockHolds = retention.Policy[blockOfBuyer]{
 	Job:      "buyer.cleanup_pii",
-	Accounts: func(b blockOfBuyer) []int64 { return retention.Self(b.blockerAccountID) },
+	Accounts: func(b blockOfBuyer) []uuid.UUID { return retention.Self(b.blockerAccountID) },
 	Buyers:   func(b blockOfBuyer) []int64 { return retention.Self(b.blockedBuyerID) },
 }
 
-type erasedBuyer struct{ accountID int64 }
+type erasedBuyer struct{ accountID uuid.UUID }
 
-type blockOfBuyer struct{ blockedBuyerID, blockerBuyerID, blockerAccountID int64 }
+type blockOfBuyer struct {
+	blockedBuyerID, blockerBuyerID int64
+	blockerAccountID               uuid.UUID
+}
 
 type Service struct {
 	deps Deps
@@ -151,7 +154,7 @@ func (service *Service) OnAccountErasable(ctx context.Context, e identity.Accoun
 			return err
 		}
 		if current.Status != string(model.Closed) {
-			return fmt.Errorf("buyer：帳號 %d 已放行清除，買家 %d 卻沒有關閉", e.AccountID, current.BuyerID)
+			return fmt.Errorf("buyer：帳號 %s 已放行清除，買家 %d 卻沒有關閉", e.AccountID, current.BuyerID)
 		}
 		if current.ErasableAt != nil {
 			return nil

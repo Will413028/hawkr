@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,6 +28,7 @@ type Deps struct {
 	Sessions *session.Service
 	Now      func() time.Time
 	Logger   *slog.Logger
+	NewID    func() uuid.UUID
 }
 
 type Service struct{ d Deps }
@@ -138,7 +139,7 @@ func (s *Service) login(ctx context.Context, in model.LoginInput) (model.LoginRe
 			return res, err
 		}
 		if !res.Linked {
-			accountID, err := q.InsertFederatedAccount(ctx, store.InsertFederatedAccountParams{Email: verifiedEmail(id), Now: now})
+			accountID, err := q.InsertFederatedAccount(ctx, store.InsertFederatedAccountParams{ID: s.d.NewID(), Email: verifiedEmail(id), Now: now})
 			if err != nil {
 				return res, fmt.Errorf("identity：建立帳號：%w", err)
 			}
@@ -182,26 +183,26 @@ func (s *Service) login(ctx context.Context, in model.LoginInput) (model.LoginRe
 	return res, nil
 }
 
-func (s *Service) linkTarget(ctx context.Context, q *store.Queries, id model.ProviderIdentity) (accountID int64, linked bool, err error) {
+func (s *Service) linkTarget(ctx context.Context, q *store.Queries, id model.ProviderIdentity) (accountID uuid.UUID, linked bool, err error) {
 	if !AutoLinkEligible(id) {
-		return 0, false, nil
+		return uuid.Nil(), false, nil
 	}
 	ids, err := q.FindAutoLinkAccountIDsByEmail(ctx, id.Email)
 	if err != nil {
-		return 0, false, fmt.Errorf("identity：以 email 找帳號：%w", err)
+		return uuid.Nil(), false, fmt.Errorf("identity：以 email 找帳號：%w", err)
 	}
 	if len(ids) != 1 {
-		return 0, false, nil
+		return uuid.Nil(), false, nil
 	}
 	if _, err := q.LockLiveAccount(ctx, ids[0]); errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, nil
+		return uuid.Nil(), false, nil
 	} else if err != nil {
-		return 0, false, fmt.Errorf("identity：鎖定帳號：%w", err)
+		return uuid.Nil(), false, fmt.Errorf("identity：鎖定帳號：%w", err)
 	}
 	return ids[0], true, nil
 }
 
-func (s *Service) insertIdentity(ctx context.Context, q *store.Queries, accountID int64, id model.ProviderIdentity) error {
+func (s *Service) insertIdentity(ctx context.Context, q *store.Queries, accountID uuid.UUID, id model.ProviderIdentity) error {
 	_, err := q.InsertIdentity(ctx, store.InsertIdentityParams{
 		Provider: string(id.Provider), Subject: id.Subject, AccountID: accountID, Email: nonEmpty(id.Email),
 		EmailVerified: id.EmailVerified, AutoLinkEligible: AutoLinkEligible(id), Now: s.d.Now(),
@@ -215,7 +216,7 @@ func (s *Service) insertIdentity(ctx context.Context, q *store.Queries, accountI
 	return nil
 }
 
-func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderIdentity) error {
+func (s *Service) Link(ctx context.Context, accountID uuid.UUID, in model.ProviderIdentity) error {
 	id, err := normalize(in)
 	if err != nil {
 		return err
@@ -223,7 +224,7 @@ func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderId
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if _, err := q.LockLiveAccount(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindNotFound, text.IdentityAccountNotFound(uitext.LocaleFrom(ctx), text.IdentityAccountNotFoundArgs{Id: strconv.FormatInt(accountID, 10)}))
+			return apperr.ForUser(apperr.KindNotFound, text.IdentityAccountNotFound(uitext.LocaleFrom(ctx)))
 		} else if err != nil {
 			return fmt.Errorf("identity：鎖定帳號：%w", err)
 		}
@@ -255,7 +256,7 @@ func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderId
 	})
 }
 
-func (s *Service) ListLinked(ctx context.Context, accountID int64) ([]model.LinkedIdentity, error) {
+func (s *Service) ListLinked(ctx context.Context, accountID uuid.UUID) ([]model.LinkedIdentity, error) {
 	rows, err := s.q(ctx).ListIdentitiesOfAccount(ctx, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("identity：列出已連結的身分：%w", err)

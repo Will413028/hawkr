@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 )
 
-func (f *productFixture) active(storeID, acct int64, in ProductInput) Product {
+func (f *productFixture) active(storeID int64, acct uuid.UUID, in ProductInput) Product {
 	f.t.Helper()
 	p := f.create(storeID, acct, in)
 	f.activate(storeID, p.ID)

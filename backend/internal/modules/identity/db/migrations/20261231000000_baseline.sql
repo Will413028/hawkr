@@ -4,7 +4,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE SCHEMA identity;
 
 CREATE TABLE identity.accounts (
-    id            BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id            UUID         PRIMARY KEY,
     email         TEXT,
     self_entered_email TEXT,
     deleted_at    TIMESTAMPTZ,
@@ -26,7 +26,7 @@ CREATE INDEX idx_accounts_awaiting_erasure ON identity.accounts (id) WHERE delet
 CREATE TABLE identity.account_identities (
     provider       TEXT         NOT NULL,
     subject        TEXT         NOT NULL,
-    account_id     BIGINT       NOT NULL REFERENCES identity.accounts (id),
+    account_id     UUID       NOT NULL REFERENCES identity.accounts (id),
     email          TEXT,
     email_verified BOOLEAN      NOT NULL DEFAULT FALSE,
     auto_link_eligible BOOLEAN  NOT NULL DEFAULT FALSE,
@@ -45,7 +45,7 @@ CREATE INDEX idx_account_identities_account_id ON identity.account_identities (a
 CREATE TABLE identity.sessions (
     id                  UUID         PRIMARY KEY DEFAULT uuidv7(),
     token_hash          BYTEA        NOT NULL,
-    account_id          BIGINT       NOT NULL REFERENCES identity.accounts (id),
+    account_id          UUID       NOT NULL REFERENCES identity.accounts (id),
     client              TEXT         NOT NULL,
     created_at          TIMESTAMPTZ  NOT NULL,
     last_used_at        TIMESTAMPTZ  NOT NULL,
@@ -67,7 +67,7 @@ CREATE TABLE identity.login_flows (
     nonce            TEXT         NOT NULL,
     return_path      TEXT         NOT NULL,
     binding_hash     BYTEA        NOT NULL,
-    link_account_id  BIGINT       REFERENCES identity.accounts (id),
+    link_account_id  UUID       REFERENCES identity.accounts (id),
     created_at       TIMESTAMPTZ  NOT NULL,
     expires_at       TIMESTAMPTZ  NOT NULL,
     CONSTRAINT login_flows_provider_check CHECK (provider::text IN ('GOOGLE', 'LINE')),
@@ -91,7 +91,7 @@ CREATE INDEX idx_app_login_nonces_expires_at ON identity.app_login_nonces (expir
 
 CREATE TABLE identity.account_suspensions (
     measure_id   UUID        PRIMARY KEY,
-    account_id   BIGINT      NOT NULL REFERENCES identity.accounts (id),
+    account_id   UUID      NOT NULL REFERENCES identity.accounts (id),
     suspended_at TIMESTAMPTZ NOT NULL,
     ends_at      TIMESTAMPTZ,
     released_at  TIMESTAMPTZ,
@@ -102,7 +102,7 @@ CREATE TABLE identity.account_suspensions (
 CREATE INDEX account_suspensions_unreleased ON identity.account_suspensions (account_id) WHERE released_at IS NULL;
 
 CREATE TABLE identity.account_roles (
-    account_id BIGINT       NOT NULL REFERENCES identity.accounts (id),
+    account_id UUID       NOT NULL REFERENCES identity.accounts (id),
     role       TEXT         NOT NULL,
     granted_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     PRIMARY KEY (account_id, role),

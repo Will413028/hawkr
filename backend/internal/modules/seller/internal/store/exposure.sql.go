@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const exposableStoreIDs = `-- name: ExposableStoreIDs :many
@@ -101,13 +103,13 @@ func (q *Queries) StampFirstExposed(ctx context.Context, arg StampFirstExposedPa
 const stampFirstExposedIfExposableByAccount = `-- name: StampFirstExposedIfExposableByAccount :execrows
 UPDATE seller.stores s
 SET first_exposed_at = $1::timestamptz
-WHERE s.account_id = $2::bigint AND s.first_exposed_at IS NULL
+WHERE s.account_id = $2::uuid AND s.first_exposed_at IS NULL
   AND s.store_id IN (SELECT e.store_id FROM seller.pub_exposable_stores($1::timestamptz) e)
 `
 
 type StampFirstExposedIfExposableByAccountParams struct {
 	Now       time.Time
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) StampFirstExposedIfExposableByAccount(ctx context.Context, arg StampFirstExposedIfExposableByAccountParams) (int64, error) {

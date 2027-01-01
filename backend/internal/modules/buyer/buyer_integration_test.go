@@ -134,7 +134,7 @@ func pngBytes(t *testing.T) []byte {
 	return body.Bytes()
 }
 
-func stageAvatar(t *testing.T, fixture *fixture, accountID int64) (string, uuid.UUID) {
+func stageAvatar(t *testing.T, fixture *fixture, accountID uuid.UUID) (string, uuid.UUID) {
 	t.Helper()
 	put, err := fixture.media.PutPublic(context.Background(), media.Uploader{AccountID: accountID}, bytes.NewReader(pngBytes(t)))
 	must(t, err)
@@ -158,7 +158,7 @@ func must(t *testing.T, err error) {
 	}
 }
 
-func profile(t *testing.T, fixture *fixture, id int64) Profile {
+func profile(t *testing.T, fixture *fixture, id uuid.UUID) Profile {
 	t.Helper()
 	must(t, fixture.module.OnAccountCreated(context.Background(), identity.AccountCreated{AccountID: id, Name: "測試買家"}))
 	buyer, err := fixture.module.Profile(context.Background(), id)
@@ -212,30 +212,30 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(101), Name: "不可覆寫"}); err == nil {
 		t.Fatal("second buyer for the same account was accepted")
 	}
-	current, err := fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{idfixture.Account(101), idfixture.Account(102)})
+	current, err := fixture.module.CurrentBuyerIDsByAccounts(ctx, []uuid.UUID{idfixture.Account(101), idfixture.Account(102)})
 	must(t, err)
-	if len(current) != 1 || current[101] != buyer.BuyerID {
+	if len(current) != 1 || current[idfixture.Account(101)] != buyer.BuyerID {
 		t.Fatalf("current buyers = %v", current)
 	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
 	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: idfixture.Account(101), Name: "重新註冊"}); err == nil {
 		t.Fatal("closed account got a new buyer")
 	}
-	if n := count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE account_id=101"); n != 1 {
+	if n := count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE account_id='00000000-0000-7000-800a-000000000065'"); n != 1 {
 		t.Fatalf("buyers for account=%d", n)
 	}
 	if _, err := fixture.module.CurrentBuyerID(ctx, idfixture.Account(101)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("current buyer after close err=%v", err)
 	}
-	current, err = fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{idfixture.Account(101)})
+	current, err = fixture.module.CurrentBuyerIDsByAccounts(ctx, []uuid.UUID{idfixture.Account(101)})
 	must(t, err)
 	if len(current) != 0 {
 		t.Fatalf("closed buyer is still current: %v", current)
 	}
 	owner, err := fixture.module.AccountIDByBuyerID(ctx, buyer.BuyerID)
 	must(t, err)
-	if owner != 101 {
-		t.Fatalf("owner of the closed buyer = %d", owner)
+	if owner != idfixture.Account(101) {
+		t.Fatalf("owner of the closed buyer = %s", owner)
 	}
 	ds, err := fixture.module.BatchDisplay(ctx, []int64{buyer.BuyerID})
 	must(t, err)
@@ -248,7 +248,7 @@ func TestIdempotentEvents(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	added, removed, followed := 0, 0, 0
 	seen := map[uuid.UUID]bool{}
 	check := func(ctx context.Context, id uuid.UUID) error {
@@ -289,7 +289,7 @@ func TestDeletionLifecycle(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 7)
+	buyer := profile(t, fixture, idfixture.Account(7))
 	_, err := fixture.module.AddAddress(ctx, addressInput(buyer.BuyerID))
 	must(t, err)
 	for _, id := range []int64{11, 12} {
@@ -343,7 +343,7 @@ func TestDeletionLifecycle(t *testing.T) {
 			t.Fatalf("沒有頭像的買家只排清除 job：%v", fixture.jobs.args)
 		}
 	}
-	secondBuyer := profile(t, fixture, 8)
+	secondBuyer := profile(t, fixture, idfixture.Account(8))
 	must(t, fixture.module.CloseForDeletion(ctx, secondBuyer.BuyerID))
 	if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND status='CLOSED'", secondBuyer.BuyerID) != 1 {
 		t.Fatal("no-orders did not close")
@@ -354,7 +354,7 @@ func TestAddressCap(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	var last Address
 	for range MaxAddresses {
 		address, err := fixture.module.AddAddress(ctx, addressInput(buyer.BuyerID))
@@ -382,7 +382,7 @@ func TestDefaultAddressFollowsTheDefaultFlag(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	if _, ok, err := fixture.module.DefaultAddress(ctx, buyer.BuyerID); err != nil || ok {
 		t.Fatalf("without addresses: ok=%v err=%v; want no default", ok, err)
 	}
@@ -410,7 +410,7 @@ func TestAddAddressStoresTheNormalizedPostalAddress(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	input := addressInput(buyer.BuyerID)
 	input.Postal.PostalCode = "999"
 	input.Postal.Lines = []string{" 測試路一號 ", "五樓"}
@@ -439,7 +439,7 @@ func TestAddAddressRejectsInvalidPostalAddressesWithoutWriting(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	for name, mutate := range map[string]func(*postaladdr.Address){
 		"no locality":    func(a *postaladdr.Address) { a.Locality = "" },
 		"no lines":       func(a *postaladdr.Address) { a.Lines = nil },
@@ -462,7 +462,7 @@ func TestShippingAddressTableChecksTheTaiwanShape(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	const insert = `INSERT INTO buyer.shipping_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, address_line2, is_default, created_at, updated_at)
 		VALUES (uuidv7(), $1, 'n', '0912345678', $2, $3, $4, $5, $6, $7, false, now(), now())`
 	for name, args := range map[string][]any{
@@ -489,8 +489,8 @@ func TestAddressDefaultsAndOwnership(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
-	other := profile(t, fixture, 2)
+	buyer := profile(t, fixture, idfixture.Account(1))
+	other := profile(t, fixture, idfixture.Account(2))
 	first, err := fixture.module.AddAddress(ctx, addressInput(buyer.BuyerID))
 	must(t, err)
 	if !first.IsDefault || first.ReceiverPhone != "0912345678" {
@@ -546,7 +546,7 @@ func TestPIICleanupStintsAndBacklog(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	old := profile(t, fixture, 1)
+	old := profile(t, fixture, idfixture.Account(1))
 	phone, city, job := "0912345678", "臺北市", "測試職業"
 	gender := Male
 	birth := fixture.now.AddDate(-20, 0, 0)
@@ -563,9 +563,9 @@ func TestPIICleanupStintsAndBacklog(t *testing.T) {
 	must(t, err)
 	must(t, fixture.module.CloseForDeletion(ctx, old.BuyerID))
 	release(t, fixture, old)
-	fresh := profile(t, fixture, 200)
-	for index := int64(2); index <= 102; index++ {
-		closed := profile(t, fixture, index)
+	fresh := profile(t, fixture, idfixture.Account(200))
+	for n := int64(2); n <= 102; n++ {
+		closed := profile(t, fixture, idfixture.Account(n))
 		must(t, fixture.module.CloseForDeletion(ctx, closed.BuyerID))
 		release(t, fixture, closed)
 	}
@@ -595,7 +595,7 @@ func TestEntitlementIsFreePlanWithRollingPeriod(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	first, err := fixture.module.Entitlement(ctx, buyer.BuyerID)
 	must(t, err)
 	if first.PlanCode != "free" || !first.PeriodStart.Equal(buyer.CreatedAt) {
@@ -613,7 +613,7 @@ func TestEventFailuresRollBack(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	events.Subscribe(fixture.bus, func(context.Context, FavoriteAdded) error { return errors.New("reject event") })
 	if err := fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(1)); err == nil {
 		t.Fatal("event rejection lost")
@@ -636,7 +636,7 @@ func TestVisitsRoundTripUUIDProductIDs(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	products := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
 	for _, id := range []uuid.UUID{products[0], products[1], products[0]} {
 		must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, id))
@@ -656,7 +656,7 @@ func TestSchemaConstraints(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	_, err := fixture.module.AddAddress(ctx, addressInput(buyer.BuyerID))
 	must(t, err)
 	for _, sql := range []string{"UPDATE buyer.buyers SET gender='invalid' WHERE buyer_id=$1", "UPDATE buyer.buyers SET status='invalid' WHERE buyer_id=$1", "UPDATE buyer.buyers SET display_name='' WHERE buyer_id=$1", "UPDATE buyer.buyers SET display_name=repeat('名',101) WHERE buyer_id=$1", "UPDATE buyer.buyers SET display_name=NULL WHERE buyer_id=$1", "UPDATE buyer.buyers SET pii_cleared_at=now() WHERE buyer_id=$1"} {
@@ -670,7 +670,7 @@ func TestKeysetPaginationAndVisits(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	buyer := profile(t, fixture, 1)
+	buyer := profile(t, fixture, idfixture.Account(1))
 	for _, id := range []int64{1, 2, 3} {
 		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(id)))
 		must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(id)))

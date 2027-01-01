@@ -40,6 +40,14 @@ func ParseUUID(path, raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
+func ParseAccountID(path, raw string) (uuid.UUID, error) {
+	id, err := ParseUUID(path, raw)
+	if err == nil && id == uuid.Nil() {
+		return uuid.Nil(), DeveloperFieldError(path, path+" must be a valid ID")
+	}
+	return id, err
+}
+
 func ParseRequestID(raw string) (*uuid.UUID, error) {
 	if raw == "" {
 		return nil, nil

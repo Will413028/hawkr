@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
@@ -57,7 +58,7 @@ func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderS
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
 }
 
-func exposableStore(t *testing.T, d *db.DB, accountID int64) {
+func exposableStore(t *testing.T, d *db.DB, accountID uuid.UUID) {
 	t.Helper()
 	if _, err := sellerfixture.ExposableStore(context.Background(), d, accountID, time.Now(), shippingfixture.DefaultProfile(d, func() time.Time { return time.Now() })); err != nil {
 		t.Fatal(err)
@@ -118,7 +119,7 @@ func (m *monolith) newCustomer(t *testing.T, withStore bool) (string, who) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := who{Account: rpc.FormatID(account)}
+	w := who{Account: account.String()}
 	buyerID, err := m.buyers.CurrentBuyerID(ctx, account)
 	if err != nil {
 		t.Fatal(err)

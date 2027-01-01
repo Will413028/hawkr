@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recorder struct {
@@ -31,7 +32,7 @@ func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.Inser
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 5000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 7000, nil })
+	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 5000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 7000), nil })
 }
 
 func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {
@@ -71,7 +72,7 @@ func TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased(t *testing.
 	f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) {
 		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
 	})
-	releaseBuyer := f.holdSubject(preservation.Account(buyer1 + 5000))
+	releaseBuyer := f.holdSubject(preservation.Account(idfixture.Account(buyer1 + 5000)))
 	releaseStore := f.holdSubject(preservation.Store(storeA))
 	purge := func() {
 		if err := f.m.Purge(ctx, buyer1); err != nil {
@@ -88,7 +89,7 @@ func TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased(t *testing.
 		t.Fatalf("只留保留店家的名單：%d %d", p, s)
 	}
 	releaseStore()
-	releaseOwner := f.holdSubject(preservation.Account(int64(storeA) + 7000))
+	releaseOwner := f.holdSubject(preservation.Account(idfixture.Account(int64(storeA) + 7000)))
 	purge()
 	if _, s := f.targetsAt(buyer1); s != 1 {
 		t.Fatal("店主帳號被保留時店家名單要留著")
@@ -114,7 +115,7 @@ func TestPurgeSweepQueuesOnlyErasableBuyersStillOnATargetList(t *testing.T) {
 	})
 	for _, id := range []int64{buyer1, buyer2 + 100} {
 		if err := f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, id+5000); err != nil {
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, idfixture.Account(id+5000)); err != nil {
 			t.Fatal(err)
 		}
 	}

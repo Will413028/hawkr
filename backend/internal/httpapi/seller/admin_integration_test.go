@@ -97,7 +97,7 @@ type adminFixture struct {
 	bus                *events.Bus
 	dev                *identity.DevAuth
 	adminID            uuid.UUID
-	customerID         int64
+	customerID         uuid.UUID
 	users              int
 	server             *httptest.Server
 	adminToken         string
@@ -187,7 +187,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	return f
 }
 
-func (f *adminFixture) newSeller(t *testing.T, name string) (int64, seller.Store) {
+func (f *adminFixture) newSeller(t *testing.T, name string) (uuid.UUID, seller.Store) {
 	t.Helper()
 	f.users++
 	_, token, err := f.id.DevNewSession(context.Background())
@@ -259,7 +259,7 @@ func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 		if name == "visitor" {
 			want = connect.CodeUnauthenticated
 		}
-		_, err := c.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(victimAccount), Reason: "越權"}))
+		_, err := c.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: victimAccount.String(), Reason: "越權"}))
 		if connect.CodeOf(err) != want {
 			t.Fatalf("%s DeleteAccount: err=%v want=%v", name, err, want)
 		}
@@ -500,7 +500,7 @@ type deletionState struct {
 	attempts       int64
 }
 
-func (f *adminFixture) deletionState(t *testing.T, accountID, storeID int64) deletionState {
+func (f *adminFixture) deletionState(t *testing.T, accountID uuid.UUID, storeID int64) deletionState {
 	t.Helper()
 	ctx := context.Background()
 	account, err := f.id.Account(ctx, accountID)
@@ -524,7 +524,7 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 	ctx := context.Background()
 	accountID, s := f.newSeller(t, "要刪的店")
 
-	resp, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "  使用者要求  "}))
+	resp, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: "  使用者要求  "}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,7 +547,7 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 	if err != nil || closed.Closure == nil || !slices.Contains(closed.Closure.Reasons, seller.ClosedByDeletion) {
 		t.Fatalf("closure=%+v err=%v", closed.Closure, err)
 	}
-	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "重送"}))
+	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: "重送"}))
 	if err != nil || again.Msg.GetState() != identitypb.DeleteAccountResponse_DELETION_STATE_DELETED {
 		t.Fatalf("again=%+v err=%v", again, err)
 	}
@@ -563,7 +563,7 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resp, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "使用者要求"}))
+	resp, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: "使用者要求"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -574,7 +574,7 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	if got.accountDeleted || got.storeStatus != seller.Closing || !got.sellerRole || got.buyerStatus == "CLOSED" || got.requests != 1 || got.attempts != 1 {
 		t.Fatalf("state=%+v", got)
 	}
-	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "再試"}))
+	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: "再試"}))
 	if err != nil || again.Msg.GetState() != identitypb.DeleteAccountResponse_DELETION_STATE_PENDING_ORDERS {
 		t.Fatalf("again=%+v err=%v", again, err)
 	}
@@ -609,7 +609,7 @@ func TestDeleteAccountRollsEverythingBackWhenAParticipantFails(t *testing.T) {
 		return nil
 	})
 
-	_, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "使用者要求"}))
+	_, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: "使用者要求"}))
 	if connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("err=%v", err)
 	}
@@ -625,7 +625,7 @@ func TestDeleteAccountRollsEverythingBackWhenAParticipantFails(t *testing.T) {
 	mu.Lock()
 	failing = false
 	mu.Unlock()
-	resp, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "使用者要求"}))
+	resp, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: "使用者要求"}))
 	if err != nil || resp.Msg.GetState() != identitypb.DeleteAccountResponse_DELETION_STATE_DELETED {
 		t.Fatalf("retry: %+v err=%v", resp, err)
 	}
@@ -640,9 +640,9 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 		req   *adminpb.DeleteAccountRequest
 		field string
 	}{
-		"no reason":    {&adminpb.DeleteAccountRequest{AccountId: sid(accountID)}, "reason"},
-		"blank reason": {&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: " \t"}, "reason"},
-		"long reason":  {&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: strings.Repeat("理", 1001)}, "reason"},
+		"no reason":    {&adminpb.DeleteAccountRequest{AccountId: accountID.String()}, "reason"},
+		"blank reason": {&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: " \t"}, "reason"},
+		"long reason":  {&adminpb.DeleteAccountRequest{AccountId: accountID.String(), Reason: strings.Repeat("理", 1001)}, "reason"},
 		"bad account":  {&adminpb.DeleteAccountRequest{AccountId: "abc", Reason: "x"}, "account_id"},
 		"zero account": {&adminpb.DeleteAccountRequest{AccountId: "0", Reason: "x"}, "account_id"},
 	} {
@@ -651,7 +651,7 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 			t.Fatalf("%s: field=%q", name, field)
 		}
 	}
-	_, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: "987654", Reason: "x"}))
+	_, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: idfixture.Account(987654).String(), Reason: "x"}))
 	wantCode(t, err, connect.CodeNotFound, "")
 	if got := f.deletionState(t, accountID, s.StoreID); got.accountDeleted || got.requests != 0 {
 		t.Fatalf("state=%+v", got)
@@ -845,7 +845,7 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 func (f *adminFixture) submitKYC(t *testing.T, storeID int64, taxID string) {
 	t.Helper()
 	ctx := context.Background()
-	var accountID int64
+	var accountID uuid.UUID
 	f.scan(t, &accountID, "SELECT account_id FROM seller.stores WHERE store_id=$1", storeID)
 	draft, err := f.module.SaveKYCDraft(ctx, seller.KYCDraftInput{
 		AccountID: accountID, SellerType: ptr(seller.KYCCompany), CompanyName: ptr("範例小農有限公司"), TaxID: ptr(taxID), ProductType: ptr("蔬果"),
@@ -937,7 +937,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 			}
 		}
 	}
-	list, err := f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{AccountId: sid(accountID)}))
+	list, err := f.admin.ListStores(ctx, connect.NewRequest(&adminsellerpb.ListStoresRequest{AccountId: accountID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -945,7 +945,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, err := f.identityAdmin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: sid(accountID)}))
+	account, err := f.identityAdmin.GetAccount(ctx, connect.NewRequest(&adminpb.GetAccountRequest{AccountId: accountID.String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -976,7 +976,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	if err != nil || contact.Msg.GetContactName() != "王小明" || contact.Msg.GetContactMobile() != "0912345678" {
 		t.Fatalf("reveal contact = %v, %v", contact, err)
 	}
-	email, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_LEGAL_REQUEST}))
+	email, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: accountID.String(), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_LEGAL_REQUEST}))
 	if err != nil || email.Msg.GetEmail() != "owner@login.example.com" {
 		t.Fatalf("reveal email = %v, %v", email, err)
 	}
@@ -998,7 +998,7 @@ func TestAdminContactAndAccountEmailAreMaskedOverConnectUntilRevealed(t *testing
 	if err == nil || refusedContact != nil {
 		t.Errorf("unrecorded contact reveal = %v, %v", refusedContact, err)
 	}
-	refusedEmail, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: sid(accountID), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT}))
+	refusedEmail, err := f.identityAdmin.RevealAccountEmail(ctx, connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: accountID.String(), Reason: admincommonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT}))
 	if err == nil || refusedEmail != nil {
 		t.Errorf("unrecorded email reveal = %v, %v", refusedEmail, err)
 	}

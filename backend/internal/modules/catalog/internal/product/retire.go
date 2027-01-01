@@ -33,7 +33,7 @@ func EnqueueRetiredStore(ctx context.Context, jc jobs.Enqueuer, storeID int64) e
 	return jc.Enqueue(ctx, PurgeRetiredStoreArgs{StoreID: storeID}, &opts)
 }
 
-var retiredStoreHolds = retention.Policy[int64]{Job: "catalog.purge_retired_store", Stores: retention.Self}
+var retiredStoreHolds = retention.Policy[int64]{Job: "catalog.purge_retired_store", Stores: retention.Self[int64]}
 
 func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, error) {
 	total := 0

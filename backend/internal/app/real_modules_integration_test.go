@@ -61,7 +61,7 @@ func queuedJobs(t *testing.T, d *db.DB, kind string) int {
 	return len(args)
 }
 
-func stagedImage(t *testing.T, med *media.Module, accountID int64) string {
+func stagedImage(t *testing.T, med *media.Module, accountID uuid.UUID) string {
 	t.Helper()
 	var b bytes.Buffer
 	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {

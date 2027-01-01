@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 
@@ -14,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) selfEntered(t *testing.T, accountID int64) *string {
+func (f *fixture) selfEntered(t *testing.T, accountID uuid.UUID) *string {
 	t.Helper()
 	var v *string
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT self_entered_email FROM identity.accounts WHERE id = $1`, accountID).Scan(&v); err != nil {
@@ -142,7 +143,7 @@ func TestSelfEnteredEmailIsNotAnAutoLinkAnchor(t *testing.T) {
 	}
 	g := f.loginAs(t, who{provider: ProviderGoogle, subject: "google-s", email: "shared@gmail.com", verified: true}, ClientWeb)
 	if !g.Created || g.Linked || g.AccountID == line.AccountID {
-		t.Fatalf("Google 登入 = %+v，預期建新帳而不是連到自填信箱的帳號 %d", g, line.AccountID)
+		t.Fatalf("Google 登入 = %+v，預期建新帳而不是連到自填信箱的帳號 %s", g, line.AccountID)
 	}
 	f.loginAs(t, who{provider: ProviderLine, subject: "line-s", email: "line@example.com", verified: true}, ClientApp)
 	got, ok, err := f.m.ContactEmail(ctx, line.AccountID)

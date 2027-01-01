@@ -30,9 +30,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
+var callerAccount = idfixture.Account(3001)
+
 const (
-	callerAccount = 3001
-	callerStore   = 9002
+	callerStore = 9002
 )
 
 var fixedNow = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
@@ -48,7 +49,7 @@ type fakeModule struct {
 	currencies   []string
 	collection   catalog.Collection
 	stores       []int64
-	uploader     []int64
+	uploader     []uuid.UUID
 	at           []time.Time
 	filters      []catalog.PublicFilter
 	adminFilters []catalog.AdminFilter
@@ -224,7 +225,7 @@ type fakeActing struct {
 	err   error
 }
 
-func (a *fakeActing) ActingStore(_ context.Context, accountID int64, c seller.Capability) (seller.Store, error) {
+func (a *fakeActing) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
 	a.asked = append(a.asked, c)
 	if a.err != nil {
 		return seller.Store{}, a.err
@@ -278,7 +279,7 @@ func newRig(t *testing.T) *rig {
 	return &rig{m: m, acting: acting, app: app, pub: pub, adm: adm}
 }
 
-func (a *fakeActing) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (a *fakeActing) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, errors.New("賣家方法要以能力取店家")
 }
 
@@ -406,12 +407,12 @@ func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
 	}
 	for _, s := range r.m.stores {
 		if s != callerStore {
-			t.Fatalf("模組收到的店家 = %d，預期推導出的 %d（帳號是 %d）", s, callerStore, callerAccount)
+			t.Fatalf("模組收到的店家 = %d，預期推導出的 %d（帳號是 %s）", s, callerStore, callerAccount)
 		}
 	}
 	for _, u := range r.m.uploader {
 		if u != callerAccount {
-			t.Fatalf("上傳者 = %d，預期帳號 %d", u, callerAccount)
+			t.Fatalf("上傳者 = %s，預期帳號 %s", u, callerAccount)
 		}
 	}
 	if len(r.acting.asked) != len(calls) {

@@ -16,7 +16,7 @@ type DelegationAdminOperationAuditLog struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
-	TargetSellerAccountID int64
+	TargetSellerAccountID uuid.UUID
 	TargetStoreName       string
 	Origin                string
 	Capability            string
@@ -50,7 +50,7 @@ type DelegationDelegatedOperationSession struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
-	TargetSellerAccountID int64
+	TargetSellerAccountID uuid.UUID
 	TargetStoreName       string
 	ReasonCode            string
 	CaseReference         string

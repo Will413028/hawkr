@@ -7,7 +7,7 @@ WITH picked AS (
       AND d.failure_reason = ANY(sqlc.arg(reasons)::text[])
       AND d.updated_at >= sqlc.arg(start_time)::timestamptz AND d.updated_at < sqlc.arg(end_time)::timestamptz
       AND (sqlc.narg(channel)::text IS NULL OR d.channel = sqlc.narg(channel)::text)
-      AND (sqlc.narg(account_id)::bigint IS NULL OR d.account_id = sqlc.narg(account_id)::bigint)
+      AND (sqlc.narg(account_id)::uuid IS NULL OR d.account_id = sqlc.narg(account_id)::uuid)
       AND (sqlc.narg(types)::text[] IS NULL OR i.type = ANY(sqlc.narg(types)::text[]))
     ORDER BY d.updated_at, d.id
     LIMIT sqlc.arg(max_rows)
@@ -28,7 +28,7 @@ SELECT count(*) FROM (
       AND d.failure_reason = ANY(sqlc.arg(reasons)::text[])
       AND d.updated_at >= sqlc.arg(start_time)::timestamptz AND d.updated_at < sqlc.arg(end_time)::timestamptz
       AND (sqlc.narg(channel)::text IS NULL OR d.channel = sqlc.narg(channel)::text)
-      AND (sqlc.narg(account_id)::bigint IS NULL OR d.account_id = sqlc.narg(account_id)::bigint)
+      AND (sqlc.narg(account_id)::uuid IS NULL OR d.account_id = sqlc.narg(account_id)::uuid)
       AND (sqlc.narg(types)::text[] IS NULL OR i.type = ANY(sqlc.narg(types)::text[]))
     LIMIT sqlc.arg(max_rows)
 ) c;

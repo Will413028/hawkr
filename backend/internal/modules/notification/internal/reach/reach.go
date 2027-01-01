@@ -68,7 +68,7 @@ type ResendInput struct {
 	Category  model.PrefCategory
 	Channel   model.Channel
 	Reasons   []string
-	AccountID int64
+	AccountID uuid.UUID
 	MaxCount  int
 	DryRun    bool
 }
@@ -81,7 +81,7 @@ type ResendResult struct {
 type resendFilter struct {
 	reasons   []string
 	channel   *string
-	accountID *int64
+	accountID *uuid.UUID
 	types     []string
 	start     time.Time
 	end       time.Time
@@ -102,8 +102,6 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminEndInFuture()).On("FailTimeEnd")
 	case in.FailEnd.Sub(in.FailStart) > MaxResendWindow:
 		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminWindowTooLong(text.ResendAdminWindowTooLongArgs{Max: int(MaxResendWindow / (24 * time.Hour))})).On("FailTimeStart", "FailTimeEnd")
-	case in.AccountID < 0:
-		return f, 0, apperr.DeveloperOnly(apperr.KindInvalidInput, "recipient account id must not be negative").On("AccountID")
 	case maxCount < 0:
 		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminMaxCountNegative()).On("MaxCount")
 	}
@@ -127,7 +125,7 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 		}
 		f.reasons = in.Reasons
 	}
-	if in.AccountID > 0 {
+	if in.AccountID != uuid.Nil() {
 		f.accountID = &in.AccountID
 	}
 	if in.Category != "" {
@@ -192,7 +190,7 @@ func (s *Service) Resend(ctx context.Context, in ResendInput) (ResendResult, err
 			Actor: in.Actor, TargetType: "delivery_resend", TargetID: s.d.NewID().String(),
 			Detail: map[string]any{
 				"count": out.Count, "has_more": out.HasMore, "fail_start": f.start, "fail_end": f.end,
-				"category": string(in.Category), "channel": string(in.Channel), "reasons": f.reasons, "account_id": in.AccountID,
+				"category": string(in.Category), "channel": string(in.Channel), "reasons": f.reasons, "account_id": f.accountID,
 			},
 		})
 	})
@@ -226,7 +224,7 @@ type Notification struct {
 	Type       string
 	Category   model.PrefCategory
 	Audience   model.Audience
-	AccountID  int64
+	AccountID  uuid.UUID
 	StoreID    int64
 	CreatedAt  time.Time
 	Channels   []Channel

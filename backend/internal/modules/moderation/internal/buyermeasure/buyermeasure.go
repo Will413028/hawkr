@@ -35,7 +35,7 @@ import (
 )
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error)
 	RequireNotClosed(ctx context.Context, buyerID int64) error
 	RestrictBuyer(ctx context.Context, in buyer.RestrictInput) error
 	RescheduleRestriction(ctx context.Context, buyerID int64, measureID uuid.UUID, endsAt *time.Time) error
@@ -43,15 +43,15 @@ type Buyers interface {
 }
 
 type Accounts interface {
-	Account(ctx context.Context, id int64) (identity.Account, error)
-	LockAccount(ctx context.Context, accountID int64) (bool, error)
+	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
+	LockAccount(ctx context.Context, accountID uuid.UUID) (bool, error)
 	SuspendAccount(ctx context.Context, in identity.SuspendInput) error
-	RescheduleSuspension(ctx context.Context, accountID int64, measureID uuid.UUID, endsAt *time.Time) error
-	UnsuspendAccount(ctx context.Context, accountID int64, measureID uuid.UUID, at time.Time) error
+	RescheduleSuspension(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID, endsAt *time.Time) error
+	UnsuspendAccount(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID, at time.Time) error
 }
 
 type Stores interface {
-	CurrentStore(ctx context.Context, accountID int64) (seller.Store, error)
+	CurrentStore(ctx context.Context, accountID uuid.UUID) (seller.Store, error)
 }
 
 type Content interface {
@@ -336,7 +336,7 @@ func (s *Service) create(ctx context.Context, in CreateInput, ownRows func(conte
 	return CreateResult{Measure: measureOf(row, in.Category)}, linked, nil
 }
 
-func (s *Service) applyTakedown(ctx context.Context, in CreateInput, measureID uuid.UUID, accountID int64, now time.Time) error {
+func (s *Service) applyTakedown(ctx context.Context, in CreateInput, measureID uuid.UUID, accountID uuid.UUID, now time.Time) error {
 	ref := in.Content.ContentRef
 	snapshots := map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{}
 	if in.Content.EvidenceRef != nil {
@@ -394,7 +394,7 @@ func (s *Service) linkCase(ctx context.Context, q *store.Queries, in CreateInput
 	return nil
 }
 
-func (s *Service) refuseStoreOwner(ctx context.Context, accountID int64) error {
+func (s *Service) refuseStoreOwner(ctx context.Context, accountID uuid.UUID) error {
 	_, err := s.d.Stores.CurrentStore(ctx, accountID)
 	switch {
 	case err == nil:

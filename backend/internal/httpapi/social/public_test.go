@@ -190,7 +190,7 @@ type fakeBuyers struct {
 	displayIDs   *[][]int64
 }
 
-func (f fakeBuyers) CurrentBuyerID(context.Context, int64) (int64, error) { return f.id, nil }
+func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) { return f.id, nil }
 
 func (f fakeBuyers) BatchDisplay(_ context.Context, ids []int64) ([]buyer.Display, error) {
 	if f.displayCalls != nil {
@@ -215,7 +215,7 @@ type fakeStores struct {
 	storeLookups int
 }
 
-func (f *fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	f.storeLookups++
 	if f.own == nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
@@ -223,7 +223,7 @@ func (f *fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) 
 	return *f.own, nil
 }
 
-func (*fakeStores) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
+func (*fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
@@ -291,7 +291,7 @@ func newPublicWithProducts(t *testing.T, r *fakeReads, v *fakeViews, b fakeBuyer
 var trendNow = time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
 
 func asBuyer(ctx context.Context) context.Context {
-	return rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7})
+	return rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)})
 }
 
 func post(storeID int64) social.Post {

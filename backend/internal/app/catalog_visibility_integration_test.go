@@ -77,7 +77,7 @@ func (f *visibilityFixture) resources(bus *events.Bus) assembly.Resources {
 	return r
 }
 
-func (f *visibilityFixture) confirmedImage(accountID int64) uuid.UUID {
+func (f *visibilityFixture) confirmedImage(accountID uuid.UUID) uuid.UUID {
 	f.t.Helper()
 	token := stagedImage(f.t, f.media, accountID)
 	var asset media.ConfirmedAsset
@@ -113,7 +113,7 @@ func (f *visibilityFixture) deleted(assetID uuid.UUID) bool {
 	return state == media.AssetDeleting || state == media.AssetDeleted
 }
 
-func (f *visibilityFixture) authorityOrder(storeID, accountID int64, products []uuid.UUID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
+func (f *visibilityFixture) authorityOrder(storeID int64, accountID uuid.UUID, products []uuid.UUID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
 	f.t.Helper()
 	ids := make([]string, len(products))
 	for i, id := range products {
@@ -413,7 +413,7 @@ func (f *visibilityFixture) exec(sql string, args ...any) {
 	}
 }
 
-func (f *visibilityFixture) store() (storeID, accountID int64) {
+func (f *visibilityFixture) store() (storeID int64, accountID uuid.UUID) {
 	f.t.Helper()
 	ctx := context.Background()
 	var err error
@@ -426,7 +426,7 @@ func (f *visibilityFixture) store() (storeID, accountID int64) {
 	return storeID, accountID
 }
 
-func (f *visibilityFixture) product(storeID, accountID int64, status catalog.ProductStatus, stock int32) catalog.Product {
+func (f *visibilityFixture) product(storeID int64, accountID uuid.UUID, status catalog.ProductStatus, stock int32) catalog.Product {
 	f.t.Helper()
 	ctx := context.Background()
 	f.seq++
@@ -461,7 +461,7 @@ func (f *visibilityFixture) product(storeID, accountID int64, status catalog.Pro
 	return p
 }
 
-func (f *visibilityFixture) productWithoutImages(storeID, accountID int64) catalog.Product {
+func (f *visibilityFixture) productWithoutImages(storeID int64, accountID uuid.UUID) catalog.Product {
 	f.t.Helper()
 	cats, err := f.catalog.Categories(context.Background())
 	if err != nil {
@@ -753,7 +753,7 @@ func TestMeasureCreatedRegistersEligibleImageFingerprint(t *testing.T) {
 	var contentID uuid.UUID
 	var rootMeasureID uuid.UUID
 	var applicableKinds []string
-	var ownerID int64
+	var ownerID uuid.UUID
 	var linked []int64
 	var storedHash []byte
 	var quality int16
@@ -766,7 +766,7 @@ FROM contentmatch.bank_entries WHERE measure_id = $1`, measure.ID).Scan(&kind, &
 		t.Fatal(err)
 	}
 	if kind != "PRODUCT" || contentID != p.ID || rootMeasureID != measure.ID || !slices.Equal(applicableKinds, []string{"PRODUCT"}) || ownerID != accountID || len(linked) != 0 || !slices.Equal(storedHash, hash[:]) || quality != 80 || title != p.Title || endsAt != nil {
-		t.Fatalf("registered bank row = %s %s root:%s applicable:%v %d %v %x %d %q %v", kind, contentID, rootMeasureID, applicableKinds, ownerID, linked, storedHash, quality, title, endsAt)
+		t.Fatalf("registered bank row = %s %s root:%s applicable:%v %s %v %x %d %q %v", kind, contentID, rootMeasureID, applicableKinds, ownerID, linked, storedHash, quality, title, endsAt)
 	}
 	f.revoke(measure)
 	var count int

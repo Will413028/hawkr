@@ -4,6 +4,7 @@ package moderation
 
 import (
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -16,7 +17,7 @@ func TestSharedProviderBankFingerprintIsListedButNeverTerminates(t *testing.T) {
 	accountO, sO := f.approvedWithFingerprints(t, fpShared)
 	accountN, _ := f.approvedWithFingerprints(t, fpOther)
 	source := f.terminate(t, sS.StoreID, seller.GroundFraud)
-	byAccount := map[int64]LinkedAccount{}
+	byAccount := map[uuid.UUID]LinkedAccount{}
 	for _, l := range f.measureOf(t, source.ID).LinkedAccounts {
 		byAccount[l.AccountID] = l
 	}
@@ -30,9 +31,9 @@ func TestSharedProviderBankFingerprintIsListedButNeverTerminates(t *testing.T) {
 	if _, err := f.createTermination(sO.StoreID, seller.GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &src }); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("只命中 fingerprint 不能建立關聯終止：%v", err)
 	}
-	for _, a := range []int64{accountO, accountN} {
+	for _, a := range []uuid.UUID{accountO, accountN} {
 		if n := f.countRows(t, "SELECT count(*) FROM moderation.measures WHERE account_id = $1", a); n != 0 {
-			t.Fatalf("命中不自動建立任何措施：帳號 %d 有 %d 筆", a, n)
+			t.Fatalf("命中不自動建立任何措施：帳號 %s 有 %d 筆", a, n)
 		}
 	}
 	_ = accountS

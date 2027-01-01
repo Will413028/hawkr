@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
@@ -210,7 +211,7 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 	started := false
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(f.db.Conn(ctx))
-		if err := stint.LockAccounts(ctx, q, []int64{lowAccount}); err != nil {
+		if err := stint.LockAccounts(ctx, q, []uuid.UUID{lowAccount}); err != nil {
 			return err
 		}
 		if !started {
@@ -222,7 +223,7 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 		}
 		<-held
 		f.waitUntilBlocked(t)
-		return stint.LockAccounts(ctx, q, []int64{highAccount})
+		return stint.LockAccounts(ctx, q, []uuid.UUID{highAccount})
 	}))
 	for range 2 {
 		if err := <-checkouts; apperr.KindOf(err) != apperr.KindFailedPrecondition {

@@ -708,7 +708,7 @@
       "message": "帳號 {id} 不存在",
       "params": {
         "id": {
-          "type": "integer"
+          "type": "string"
         }
       },
       "description": "後台讀取的帳號不存在或已刪除。"

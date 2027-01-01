@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	goimage "image"
 	"image/png"
 	"log/slog"
@@ -242,7 +243,7 @@ type hookedBuyers struct {
 	onAccountLookup atomic.Pointer[func()]
 }
 
-func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error) {
+func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID int64) (uuid.UUID, error) {
 	if hook := h.onAccountLookup.Swap(nil); hook != nil {
 		(*hook)()
 	}
@@ -393,8 +394,9 @@ func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
 
 func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 	t.Helper()
-	id := f.next()
-	if err := f.buyers.OnAccountCreated(context.Background(), sellerfixture.AccountCreated(id, fmt.Sprintf("買家%d", id))); err != nil {
+	n := f.next()
+	id := idfixture.Account(n)
+	if err := f.buyers.OnAccountCreated(context.Background(), sellerfixture.AccountCreated(id, fmt.Sprintf("買家%d", n))); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyers.Profile(context.Background(), id)

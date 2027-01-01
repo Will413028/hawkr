@@ -164,7 +164,7 @@ func setupAnnounce(t *testing.T, chunk int) *announceFixture {
 	return &announceFixture{db: d, identity: id, buyers: buyers, svc: svc, inbox: inbox, jobs: q, dir: dir, stores: stores, clock: clock}
 }
 
-func (f *announceFixture) newAccount(t *testing.T) int64 {
+func (f *announceFixture) newAccount(t *testing.T) uuid.UUID {
 	t.Helper()
 	id, err := f.identity.DevNewAccount(context.Background())
 	if err != nil {
@@ -228,7 +228,7 @@ func (f *announceFixture) inboxRows(t *testing.T, announcement uuid.UUID) int {
 	return f.scan(t, `SELECT count(*) FROM notification.inbox_items WHERE announcement_id = $1`, announcement)
 }
 
-func (f *announceFixture) inboxRowFor(t *testing.T, announcement uuid.UUID, account int64) int {
+func (f *announceFixture) inboxRowFor(t *testing.T, announcement uuid.UUID, account uuid.UUID) int {
 	return f.scan(t, `SELECT count(*) FROM notification.inbox_items WHERE announcement_id = $1 AND account_id = $2`, announcement, account)
 }
 
@@ -502,7 +502,7 @@ func TestAnnouncementShowsInTheInboxAndIsRenderedInEnglish(t *testing.T) {
 
 func TestOneRecipientThatCanNeverBeWrittenDoesNotStopTheAnnouncement(t *testing.T) {
 	f := setupAnnounce(t, 2)
-	var accounts []int64
+	var accounts []uuid.UUID
 	for range 4 {
 		accounts = append(accounts, f.newAccount(t))
 	}
@@ -518,7 +518,7 @@ func TestOneRecipientThatCanNeverBeWrittenDoesNotStopTheAnnouncement(t *testing.
 	}
 	for _, acct := range accounts {
 		if f.inboxRowFor(t, a.ID, acct) != 1 {
-			t.Errorf("帳號 %d 沒有收到收件匣列", acct)
+			t.Errorf("帳號 %s 沒有收到收件匣列", acct)
 		}
 	}
 	if got := f.reload(t); !got.Dispatched || got.InboxCount != 4 {

@@ -37,7 +37,7 @@ func TestARestrictionHoldsUntilItIsLiftedOrItsEndPasses(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	b, other := profile(t, f, 1), profile(t, f, 2)
+	b, other := profile(t, f, idfixture.Account(1)), profile(t, f, idfixture.Account(2))
 	wantRestricted(t, f, b, false)
 
 	past, future := f.now.Add(-time.Hour), f.now.Add(time.Hour)
@@ -80,7 +80,7 @@ func TestCurrentRestrictionNamesTheOldestOneInForceForTheAccount(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	b, other := profile(t, f, 1), profile(t, f, 2)
+	b, other := profile(t, f, idfixture.Account(1)), profile(t, f, idfixture.Account(2))
 	past := f.now.Add(-time.Hour)
 	expired := restrictInput(f, b.BuyerID, &past)
 	expired.At = f.now.Add(-4 * time.Hour)
@@ -109,7 +109,7 @@ func TestRestrictionInputsAndBuyerStates(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	b := profile(t, f, 1)
+	b := profile(t, f, idfixture.Account(1))
 	if err := f.module.RestrictBuyer(ctx, restrictInput(f, b.BuyerID+idfixture.Buyer(1000), nil)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的買家：%v", err)
 	}
@@ -140,7 +140,7 @@ func TestRestrictionWaitsForClosingAndIsRejected(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	f := setup(t)
-	b := profile(t, f, 1)
+	b := profile(t, f, idfixture.Account(1))
 	done := make(chan error, 1)
 	must(t, f.database.InTx(ctx, func(tx context.Context) error {
 		if err := f.module.CloseForDeletion(tx, b.BuyerID); err != nil {
@@ -188,7 +188,7 @@ func TestARestrictedBuyerCanRepeatAFollowButNotStartOne(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	b := profile(t, f, 1)
+	b := profile(t, f, idfixture.Account(1))
 	if err := f.module.Follow(ctx, b.BuyerID, 11); err != nil {
 		t.Fatal(err)
 	}

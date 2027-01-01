@@ -15,7 +15,7 @@ import (
 const imageClearancesOfAccount = `-- name: ImageClearancesOfAccount :many
 SELECT pdq_hash, created_at
 FROM contentmatch.image_clearances
-WHERE withdrawn_at IS NULL AND account_ids @> ARRAY[$1::bigint]
+WHERE withdrawn_at IS NULL AND account_ids @> ARRAY[$1::uuid]
 ORDER BY created_at DESC, id
 `
 
@@ -24,7 +24,7 @@ type ImageClearancesOfAccountRow struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) ImageClearancesOfAccount(ctx context.Context, accountID int64) ([]ImageClearancesOfAccountRow, error) {
+func (q *Queries) ImageClearancesOfAccount(ctx context.Context, accountID uuid.UUID) ([]ImageClearancesOfAccountRow, error) {
 	rows, err := q.db.Query(ctx, imageClearancesOfAccount, accountID)
 	if err != nil {
 		return nil, err
@@ -52,7 +52,7 @@ VALUES ($1, $2, $3, $4, $5)
 type InsertImageClearanceParams struct {
 	ID         uuid.UUID
 	PdqHash    []byte
-	AccountIds []int64
+	AccountIds []uuid.UUID
 	AdminID    uuid.UUID
 	CreatedAt  time.Time
 }

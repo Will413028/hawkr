@@ -56,7 +56,9 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 	matcher := &catalogContentMatcher{}
 	service := &Service{
 		db: database, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return []int64{703}, nil }, newID: uuid.NewV7,
+		linkedIDs: func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error) {
+			return []uuid.UUID{idfixture.Account(703)}, nil
+		}, newID: uuid.NewV7,
 	}
 	digest := sha256.Sum256(content)
 	var registered int
@@ -95,7 +97,7 @@ func TestSnapshotImagesAreHandedOverWithTheirSnapshot(t *testing.T) {
 		{AssetID: skipped, Fingerprint: pdq.Hash{2}, Quality: sharp, Detectable: true},
 		{AssetID: blurry},
 	}
-	if call.SnapshotID != snapshotID || call.Title != "商品" || call.MeasureID != derivedMeasureID || call.RootMeasureID() != rootMeasureID || !slices.Equal(call.LinkedAccountIDs, []int64{703}) || !slices.Equal(call.Images, want) {
+	if call.SnapshotID != snapshotID || call.Title != "商品" || call.MeasureID != derivedMeasureID || call.RootMeasureID() != rootMeasureID || !slices.Equal(call.LinkedAccountIDs, []uuid.UUID{idfixture.Account(703)}) || !slices.Equal(call.Images, want) {
 		t.Fatalf("call = %+v", call)
 	}
 }

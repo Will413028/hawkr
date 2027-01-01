@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -96,7 +97,7 @@ func TestEveryRegisteredTypePassesTheSelfCheck(t *testing.T) {
 }
 
 func TestSelfCheckRejectsBrokenDefinitions(t *testing.T) {
-	type params struct{ ID int64 }
+	type params struct{ ID uuid.UUID }
 	textIn := func(l uitext.Locale, _ params) (Content, error) {
 		return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	}
@@ -109,7 +110,7 @@ func TestSelfCheckRejectsBrokenDefinitions(t *testing.T) {
 			OccurredAt:        func(params) time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
 			Recipient:         func(p params) Recipient { return Recipient{AccountID: p.ID} },
 			Text:              textIn,
-			Example:           params{ID: 1},
+			Example:           params{ID: idfixture.Account(1)},
 		}
 	}
 	if errs := Validate(Define(good())); len(errs) != 0 {

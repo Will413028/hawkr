@@ -55,13 +55,13 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module, checker: checker}
 }
 
-func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID, accountID int64) {
+func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID int64, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
-	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: fmt.Sprintf("買家%d", accountID)}); err != nil {
+	if err := f.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: fmt.Sprintf("買家%s", accountID)}); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyers.Profile(ctx, accountID)
@@ -379,7 +379,7 @@ func TestBanAndStoreOpeningKeepTheLockOrder(t *testing.T) {
 		runTogether(
 			func() { banErr = f.ban(ctx, c) },
 			func() {
-				_, openErr = f.sellers.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: fmt.Sprintf("測試小店%d", accountID)})
+				_, openErr = f.sellers.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: fmt.Sprintf("測試小店%s", accountID)})
 			})
 		if (banErr == nil) == (openErr == nil) {
 			t.Fatalf("停權與開店只能成功一個：ban=%v open=%v", banErr, openErr)

@@ -40,7 +40,7 @@ func serveOwnDocument(m *ownDocModule, log *slog.Logger, ctx context.Context, pa
 }
 
 func TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking(t *testing.T) {
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	for name, c := range map[string]struct {
 		ctx  context.Context
 		want int
@@ -108,7 +108,7 @@ func (f *failingBody) Read(p []byte) (int, error) {
 func (f *failingBody) Close() error { return nil }
 
 func TestOwnDocumentFirstSegmentFailureReturns500BeforeAnyHeader(t *testing.T) {
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	var logs strings.Builder
 	m := &ownDocModule{content: model.FileContent{Body: &failingBody{err: errors.New("secret chunk failure")}, ContentType: "image/png"}}
 	record := &rpc.RequestRecord{}
@@ -122,7 +122,7 @@ func TestOwnDocumentFirstSegmentFailureReturns500BeforeAnyHeader(t *testing.T) {
 }
 
 func TestOwnDocumentMidStreamReadFailureAbortsAndLogsError(t *testing.T) {
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	var logs strings.Builder
 	m := &ownDocModule{content: model.FileContent{Body: &failingBody{head: "IMG", err: errors.New("segment 2 corrupt")}, ContentType: "image/png"}}
 	defer func() {

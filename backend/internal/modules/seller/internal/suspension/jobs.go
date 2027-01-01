@@ -34,7 +34,7 @@ func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.
 
 var reconcileIdentityHolds = retention.Policy[identitySnapshots]{
 	Job:      "seller.reconcile_suspensions",
-	Accounts: func(o identitySnapshots) []int64 { return retention.Self(o.accountID) },
+	Accounts: func(o identitySnapshots) []uuid.UUID { return retention.Self(o.accountID) },
 	Stores:   func(o identitySnapshots) []int64 { return o.storeIDs },
 }
 
@@ -48,7 +48,7 @@ func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.T
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		if err := stint.LockAccounts(ctx, q, []int64{accountID}); err != nil {
+		if err := stint.LockAccounts(ctx, q, []uuid.UUID{accountID}); err != nil {
 			return err
 		}
 		at := s.d.Now().UTC()
@@ -79,7 +79,7 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 		return 0, errors.Join(append(errs, err)...)
 	}
 	scanned := 0
-	var after int64
+	var after uuid.UUID
 	for {
 		ids, err := s.accountsToReconcile(ctx, effective, after)
 		if err != nil {
@@ -91,7 +91,7 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 			})
 			after = id
 			if err != nil {
-				errs = append(errs, fmt.Errorf("account %d: %w", id, err))
+				errs = append(errs, fmt.Errorf("account %s: %w", id, err))
 				continue
 			}
 			scanned++
@@ -102,18 +102,18 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 	}
 }
 
-func (s *Service) accountsToReconcile(ctx context.Context, effective []int64, after int64) ([]int64, error) {
+func (s *Service) accountsToReconcile(ctx context.Context, effective []uuid.UUID, after uuid.UUID) ([]uuid.UUID, error) {
 	q := store.New(s.d.DB.Conn(ctx))
 	marked, err := q.AccountsWithSuspension(ctx, store.AccountsWithSuspensionParams{AfterAccountID: after, BatchSize: reconcileBatch})
 	if err != nil {
 		return nil, err
 	}
-	start, found := slices.BinarySearch(effective, after)
+	start, found := slices.BinarySearchFunc(effective, after, uuid.UUID.Compare)
 	if found {
 		start++
 	}
 	merged := slices.Concat(marked, effective[start:min(start+reconcileBatch, len(effective))])
-	slices.Sort(merged)
+	slices.SortFunc(merged, uuid.UUID.Compare)
 	merged = slices.Compact(merged)
 	if len(merged) > reconcileBatch {
 		merged = merged[:reconcileBatch]
@@ -173,7 +173,7 @@ func (s *Service) pruneLapsedIdentities(ctx context.Context) error {
 			return s.pruneIdentities(ctx, q, stores, id, s.d.Now().UTC())
 		})
 		if err != nil {
-			errs = append(errs, fmt.Errorf("account %d: %w", id, err))
+			errs = append(errs, fmt.Errorf("account %s: %w", id, err))
 		}
 	}
 	return errors.Join(errs...)

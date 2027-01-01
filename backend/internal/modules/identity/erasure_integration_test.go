@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
-func (f *fixture) hold(t *testing.T, accountID int64) preservation.Holder {
+func (f *fixture) hold(t *testing.T, accountID uuid.UUID) preservation.Holder {
 	t.Helper()
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
@@ -49,12 +49,12 @@ func (f *fixture) waitForLockWaiter(t *testing.T) {
 	}
 }
 
-func (f *fixture) erasableRows(t *testing.T, accountID int64) int {
+func (f *fixture) erasableRows(t *testing.T, accountID uuid.UUID) int {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.accounts WHERE id = $1 AND erasable_at IS NOT NULL`, accountID)
 }
 
-func (f *fixture) deletedWithEmails(t *testing.T, subject, email string) int64 {
+func (f *fixture) deletedWithEmails(t *testing.T, subject, email string) uuid.UUID {
 	t.Helper()
 	f.emails[subject] = email
 	id := f.account(t, subject)
@@ -138,7 +138,7 @@ func TestSweepContinuesPastAFailingAccount(t *testing.T) {
 	if _, err := f.db.Pool().Exec(ctx, `CREATE FUNCTION identity.fail_first() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.id = TG_ARGV[0]::bigint THEN RAISE EXCEPTION 'forced'; END IF; RETURN NEW; END $$`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Pool().Exec(ctx, fmt.Sprintf(`CREATE TRIGGER fail_first BEFORE UPDATE ON identity.accounts FOR EACH ROW EXECUTE FUNCTION identity.fail_first('%d')`, first)); err != nil {
+	if _, err := f.db.Pool().Exec(ctx, fmt.Sprintf(`CREATE TRIGGER fail_first BEFORE UPDATE ON identity.accounts FOR EACH ROW EXECUTE FUNCTION identity.fail_first('%s')`, first)); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.m.ReleaseErasureSweep(ctx); err == nil {

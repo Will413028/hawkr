@@ -43,7 +43,7 @@ func PublishSellerOrdersChanged(ctx context.Context, bus *events.Bus, storeID in
 
 type Owner struct {
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 type CheckoutItemInput struct {

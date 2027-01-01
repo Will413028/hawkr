@@ -8,11 +8,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/jackc/pgx/v5"
 
+	"cmp"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
@@ -51,7 +53,7 @@ const (
 const _ = uint64(IdempotencyRetention - UnresolvedDeadline - 1)
 
 type Identity interface {
-	ContactEmail(ctx context.Context, accountID int64) (identity.ContactEmail, bool, error)
+	ContactEmail(ctx context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error)
 }
 
 type Deps struct {
@@ -92,11 +94,11 @@ func New(d Deps) *Service {
 
 func (s *Service) Configured() bool { return s.d.Provider != nil }
 
-func (s *Service) RequestAccount(ctx context.Context, storeID, ownerAccountID int64, now time.Time) error {
+func (s *Service) RequestAccount(ctx context.Context, storeID int64, ownerAccountID uuid.UUID, now time.Time) error {
 	if s.d.Provider == nil {
 		return nil
 	}
-	if err := model.Positive(storeID, ownerAccountID); err != nil {
+	if err := cmp.Or(model.Positive(storeID), model.NonNil(ownerAccountID)); err != nil {
 		return err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
@@ -117,9 +119,9 @@ func (s *Service) RequestAccount(ctx context.Context, storeID, ownerAccountID in
 	return enqueueEnsure(ctx, s.d.Jobs, storeID)
 }
 
-func requestOutcome(row store.PaymentAccount, ownerAccountID int64) (enqueue bool, err error) {
+func requestOutcome(row store.PaymentAccount, ownerAccountID uuid.UUID) (enqueue bool, err error) {
 	if row.OwnerAccountID != ownerAccountID {
-		return false, apperr.DeveloperOnly(apperr.KindInternal, fmt.Sprintf("payment account of store %d belongs to account %d, not %d", row.StoreID, row.OwnerAccountID, ownerAccountID))
+		return false, apperr.DeveloperOnly(apperr.KindInternal, fmt.Sprintf("payment account of store %d belongs to account %s, not %s", row.StoreID, row.OwnerAccountID, ownerAccountID))
 	}
 	if row.PurgePendingAt != nil {
 		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentApprovalPurgePending())
@@ -240,7 +242,7 @@ func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 	})
 }
 
-func (s *Service) contactEmail(ctx context.Context, accountID int64) (string, bool, error) {
+func (s *Service) contactEmail(ctx context.Context, accountID uuid.UUID) (string, bool, error) {
 	c, ok, err := s.d.Identity.ContactEmail(ctx, accountID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return "", false, nil
@@ -585,12 +587,12 @@ const (
 	blockUnresolvedCreation  = "unresolved_creation"
 )
 
-var accountPurgeHolds = retention.Policy[int64]{Job: "payment.account_purge", Stores: retention.Self}
+var accountPurgeHolds = retention.Policy[int64]{Job: "payment.account_purge", Stores: retention.Self[int64]}
 
-func StoreAccounts(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
-	return func(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
+func StoreAccounts(database *db.DB) func(context.Context, []int64) (map[int64]uuid.UUID, error) {
+	return func(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error) {
 		q := store.New(database.Conn(ctx))
-		out := make(map[int64]int64, len(storeIDs))
+		out := make(map[int64]uuid.UUID, len(storeIDs))
 		for _, id := range storeIDs {
 			row, err := q.PaymentAccountByStore(ctx, id)
 			if errors.Is(err, pgx.ErrNoRows) {

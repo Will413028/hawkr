@@ -76,11 +76,11 @@ func newSuspensionFixture(t *testing.T) *suspensionFixture {
 	return f
 }
 
-func (f *suspensionFixture) account(t *testing.T) int64 {
+func (f *suspensionFixture) account(t *testing.T) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	var id int64
-	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&id); err != nil {
+	var id uuid.UUID
+	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.buyer.OnAccountCreated(ctx, identity.AccountCreated{AccountID: id, Name: "測試買家"}); err != nil {
@@ -89,7 +89,7 @@ func (f *suspensionFixture) account(t *testing.T) int64 {
 	return id
 }
 
-func (f *suspensionFixture) buyerCase(t *testing.T, accountID int64) moderation.Case {
+func (f *suspensionFixture) buyerCase(t *testing.T, accountID uuid.UUID) moderation.Case {
 	t.Helper()
 	ctx := context.Background()
 	target, err := f.buyer.Profile(ctx, accountID)
@@ -117,7 +117,7 @@ func (f *suspensionFixture) suspend(ctx context.Context, c moderation.Case) erro
 	return err
 }
 
-func (f *suspensionFixture) open(t *testing.T, accountID int64) (seller.Store, error) {
+func (f *suspensionFixture) open(t *testing.T, accountID uuid.UUID) (seller.Store, error) {
 	t.Helper()
 	return f.seller.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
 }
@@ -131,12 +131,12 @@ func (f *suspensionFixture) count(t *testing.T, query string, args ...any) int {
 	return n
 }
 
-func (f *suspensionFixture) suspendedAccount(t *testing.T, id int64) bool {
+func (f *suspensionFixture) suspendedAccount(t *testing.T, id uuid.UUID) bool {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)`, id, time.Now()) > 0
 }
 
-func (f *suspensionFixture) records(t *testing.T, id int64) (all, unreleased int) {
+func (f *suspensionFixture) records(t *testing.T, id uuid.UUID) (all, unreleased int) {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1`, id),
 		f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL`, id)
@@ -148,7 +148,7 @@ func (f *suspensionFixture) events() (int, int) {
 	return len(f.suspended), len(f.ended)
 }
 
-func (f *suspensionFixture) hasStore(t *testing.T, id int64) bool {
+func (f *suspensionFixture) hasStore(t *testing.T, id uuid.UUID) bool {
 	t.Helper()
 	_, err := f.seller.CurrentStore(context.Background(), id)
 	if err != nil && apperr.KindOf(err) != apperr.KindNotFound {
@@ -348,7 +348,7 @@ func TestConcurrentSuspendAndOpenNeverLeaveASuspendedStore(t *testing.T) {
 		close(start)
 		wg.Wait()
 		if f.suspendedAccount(t, id) && f.hasStore(t, id) {
-			t.Fatalf("帳號 %d 有店且被停權", id)
+			t.Fatalf("帳號 %s 有店且被停權", id)
 		}
 	}
 }

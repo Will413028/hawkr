@@ -178,32 +178,32 @@ WHERE h.account_id = sqlc.arg(account_id)
 ON CONFLICT DO NOTHING;
 
 -- name: MeasureIdentityMatches :many
-SELECT DISTINCT s.account_id::bigint AS account_id, s.kind::text AS kind
+SELECT DISTINCT s.account_id::uuid AS account_id, s.kind::text AS kind
 FROM seller.measure_identity_sources(sqlc.arg(at)::timestamptz) s
-WHERE s.hash = ANY(sqlc.arg(hashes)::bytea[]) AND s.account_id <> sqlc.arg(account_id)::bigint
+WHERE s.hash = ANY(sqlc.arg(hashes)::bytea[]) AND s.account_id <> sqlc.arg(account_id)::uuid
 ORDER BY 1, 2;
 
 -- name: LinkedAccountHits :many
-SELECT DISTINCT h.account_id::bigint AS account_id, h.field::text AS field
+SELECT DISTINCT h.account_id::uuid AS account_id, h.field::text AS field
 FROM seller.measure_identity_hits(sqlc.arg(at)::timestamptz) h
 WHERE h.measure_id = sqlc.arg(measure_id)::uuid
-  AND h.account_id <> sqlc.arg(except_account_id)::bigint
-  AND (sqlc.narg(account_id)::bigint IS NULL OR h.account_id = sqlc.narg(account_id)::bigint)
+  AND h.account_id <> sqlc.arg(except_account_id)::uuid
+  AND (sqlc.narg(account_id)::uuid IS NULL OR h.account_id = sqlc.narg(account_id)::uuid)
 ORDER BY 1, 2;
 
 -- name: MeasureLinkedAccountIDs :many
-SELECT DISTINCT h.account_id::bigint AS account_id
+SELECT DISTINCT h.account_id::uuid AS account_id
 FROM seller.identity_hash_hits(ARRAY(
     SELECT ROW(NULL::uuid,
-               sqlc.arg(account_id)::bigint,
+               sqlc.arg(account_id)::uuid,
                CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
                o.key_id,
                o.hash,
                o.created_at)::seller.measure_identity_source
     FROM seller.account_identity_hashes o
-    WHERE o.account_id = sqlc.arg(account_id)::bigint
+    WHERE o.account_id = sqlc.arg(account_id)::uuid
 )) h
-WHERE h.account_id <> sqlc.arg(account_id)::bigint
+WHERE h.account_id <> sqlc.arg(account_id)::uuid
 ORDER BY 1;
 
 -- name: InsertAccountIdentityHash :exec

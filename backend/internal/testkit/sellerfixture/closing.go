@@ -4,12 +4,13 @@ package sellerfixture
 
 import (
 	"context"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func Close(ctx context.Context, d *db.DB, m *seller.Module, accountID int64) (seller.Store, error) {
+func Close(ctx context.Context, d *db.DB, m *seller.Module, accountID uuid.UUID) (seller.Store, error) {
 	entered, err := m.CloseCurrent(ctx, accountID)
 	if err != nil {
 		return seller.Store{}, err

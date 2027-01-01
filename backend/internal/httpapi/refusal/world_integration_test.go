@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
@@ -37,7 +38,7 @@ import (
 
 type actor struct {
 	token   string
-	account int64
+	account uuid.UUID
 	buyer   int64
 	store   int64
 }

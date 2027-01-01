@@ -9,8 +9,8 @@ const (
 	StoreSeller  = "1009"
 	StoreSeller2 = "1004"
 
-	AccountBuyer  = "2001"
-	AccountBuyer2 = "2002"
+	AccountBuyer  = "019a0000-0000-7000-8000-000000002001"
+	AccountBuyer2 = "019a0000-0000-7000-8000-000000002002"
 	BuyerID2      = "52002"
 )
 

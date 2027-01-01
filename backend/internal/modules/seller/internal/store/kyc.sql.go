@@ -19,15 +19,15 @@ JOIN seller.restrictions r ON r.id = mi.restriction_id
 ORDER BY r.account_id
 `
 
-func (q *Queries) AccountsWithMeasureSnapshots(ctx context.Context) ([]int64, error) {
+func (q *Queries) AccountsWithMeasureSnapshots(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, accountsWithMeasureSnapshots)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var account_id int64
+		var account_id uuid.UUID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -69,7 +69,7 @@ type AdminKYCApplicationsParams struct {
 
 type AdminKYCApplicationsRow struct {
 	SellerKycApplication SellerKycApplication
-	AccountID            int64
+	AccountID            uuid.UUID
 	StoreName            *string
 }
 
@@ -155,7 +155,7 @@ type AdminKYCApplicationsOldestFirstParams struct {
 
 type AdminKYCApplicationsOldestFirstRow struct {
 	SellerKycApplication SellerKycApplication
-	AccountID            int64
+	AccountID            uuid.UUID
 	StoreName            *string
 }
 
@@ -289,7 +289,7 @@ WHERE r.id = mi.restriction_id AND r.account_id = $1
 `
 
 type DeleteIneffectiveIdentitiesParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Now       time.Time
 }
 
@@ -763,23 +763,23 @@ func (q *Queries) KYCReviews(ctx context.Context, applicationID uuid.UUID) ([]Se
 }
 
 const linkedAccountHits = `-- name: LinkedAccountHits :many
-SELECT DISTINCT h.account_id::bigint AS account_id, h.field::text AS field
+SELECT DISTINCT h.account_id::uuid AS account_id, h.field::text AS field
 FROM seller.measure_identity_hits($1::timestamptz) h
 WHERE h.measure_id = $2::uuid
-  AND h.account_id <> $3::bigint
-  AND ($4::bigint IS NULL OR h.account_id = $4::bigint)
+  AND h.account_id <> $3::uuid
+  AND ($4::uuid IS NULL OR h.account_id = $4::uuid)
 ORDER BY 1, 2
 `
 
 type LinkedAccountHitsParams struct {
 	At              time.Time
 	MeasureID       uuid.UUID
-	ExceptAccountID int64
-	AccountID       *int64
+	ExceptAccountID uuid.UUID
+	AccountID       *uuid.UUID
 }
 
 type LinkedAccountHitsRow struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Field     string
 }
 
@@ -905,20 +905,20 @@ func (q *Queries) LockKYCApplication(ctx context.Context, applicationID uuid.UUI
 }
 
 const measureIdentityMatches = `-- name: MeasureIdentityMatches :many
-SELECT DISTINCT s.account_id::bigint AS account_id, s.kind::text AS kind
+SELECT DISTINCT s.account_id::uuid AS account_id, s.kind::text AS kind
 FROM seller.measure_identity_sources($1::timestamptz) s
-WHERE s.hash = ANY($2::bytea[]) AND s.account_id <> $3::bigint
+WHERE s.hash = ANY($2::bytea[]) AND s.account_id <> $3::uuid
 ORDER BY 1, 2
 `
 
 type MeasureIdentityMatchesParams struct {
 	At        time.Time
 	Hashes    [][]byte
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 type MeasureIdentityMatchesRow struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Kind      string
 }
 
@@ -943,30 +943,30 @@ func (q *Queries) MeasureIdentityMatches(ctx context.Context, arg MeasureIdentit
 }
 
 const measureLinkedAccountIDs = `-- name: MeasureLinkedAccountIDs :many
-SELECT DISTINCT h.account_id::bigint AS account_id
+SELECT DISTINCT h.account_id::uuid AS account_id
 FROM seller.identity_hash_hits(ARRAY(
     SELECT ROW(NULL::uuid,
-               $1::bigint,
+               $1::uuid,
                CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
                o.key_id,
                o.hash,
                o.created_at)::seller.measure_identity_source
     FROM seller.account_identity_hashes o
-    WHERE o.account_id = $1::bigint
+    WHERE o.account_id = $1::uuid
 )) h
-WHERE h.account_id <> $1::bigint
+WHERE h.account_id <> $1::uuid
 ORDER BY 1
 `
 
-func (q *Queries) MeasureLinkedAccountIDs(ctx context.Context, accountID int64) ([]int64, error) {
+func (q *Queries) MeasureLinkedAccountIDs(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, measureLinkedAccountIDs, accountID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var account_id int64
+		var account_id uuid.UUID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -1095,7 +1095,7 @@ ON CONFLICT DO NOTHING
 
 type SnapshotMeasureIdentitiesParams struct {
 	MeasureID uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) SnapshotMeasureIdentities(ctx context.Context, arg SnapshotMeasureIdentitiesParams) error {

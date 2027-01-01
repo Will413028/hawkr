@@ -178,7 +178,7 @@ func (f fakeStores) LockOpen(_ context.Context, storeIDs []int64) error {
 	return f.lockErr
 }
 
-func (f fakeStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) {
+func (f fakeStores) StoreIDsByAccount(context.Context, uuid.UUID) ([]int64, error) {
 	return f.ownIDs, nil
 }
 

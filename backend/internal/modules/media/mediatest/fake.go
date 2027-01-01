@@ -54,7 +54,7 @@ func AssetFor(token string) uuid.UUID {
 }
 
 func identified(u media.Uploader) bool {
-	return u.AccountID > 0 || u.AdminID != uuid.Nil()
+	return u.AccountID != uuid.Nil() || u.AdminID != uuid.Nil()
 }
 
 func requireTx(ctx context.Context) error {

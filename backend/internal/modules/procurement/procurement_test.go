@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 
@@ -390,6 +391,6 @@ func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
 }
 
 func unitParties() platformretention.PartyAccounts {
-	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	none := func(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }
 	return platformretention.PartyAccounts{Buyers: none, Stores: none}
 }

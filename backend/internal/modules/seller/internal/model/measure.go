@@ -143,7 +143,7 @@ const (
 func (i LinkedIdentity) CountsAsGround() bool { return i != LinkedBankAccount }
 
 type LinkedHit struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Identity  LinkedIdentity
 }
 

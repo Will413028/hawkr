@@ -4,12 +4,14 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type deliveryParams struct{ ID int64 }
+type deliveryParams struct{ ID uuid.UUID }
 
 func deliveryType(name string, a model.Audience, c model.PrefCategory, channels ...model.Channel) Entry {
 	return Define(Definition[deliveryParams]{
@@ -21,7 +23,7 @@ func deliveryType(name string, a model.Audience, c model.PrefCategory, channels 
 		Text: func(l uitext.Locale, _ deliveryParams) (Content, error) {
 			return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 		},
-		Example: deliveryParams{ID: 1},
+		Example: deliveryParams{ID: idfixture.Account(1)},
 	})
 }
 

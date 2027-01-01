@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -41,7 +42,7 @@ type fakeModule struct {
 }
 
 type linkCall struct {
-	accountID int64
+	accountID uuid.UUID
 	identity  identity.ProviderIdentity
 }
 
@@ -167,7 +168,7 @@ func cookieOf(rec *httptest.ResponseRecorder, name string) *http.Cookie {
 	return nil
 }
 
-func (m *fakeModule) LinkIdentity(_ context.Context, accountID int64, id identity.ProviderIdentity) error {
+func (m *fakeModule) LinkIdentity(_ context.Context, accountID uuid.UUID, id identity.ProviderIdentity) error {
 	m.links = append(m.links, linkCall{accountID, id})
 	return m.linkErr
 }
@@ -580,7 +581,7 @@ func TestEachProviderSignsInThroughItsOwnRoutes(t *testing.T) {
 	}
 }
 
-func asAccount(id int64) func(*http.Request) {
+func asAccount(id uuid.UUID) func(*http.Request) {
 	return func(r *http.Request) {
 		*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id}))
 	}
@@ -595,7 +596,7 @@ func TestStartWithLinkRecordsTheSignedInAccount(t *testing.T) {
 		t.Fatalf("連結的 start 沒有轉去 provider：%s", u)
 	}
 	got := e.m.flows[u.Query().Get("state")].flow.LinkAccountID
-	if got == nil || *got != 42 {
+	if got == nil || *got != idfixture.Account(42) {
 		t.Fatalf("暫存列的連結帳號 = %v，預期 42", got)
 	}
 }
@@ -624,7 +625,7 @@ func TestStartWithLinkNeedsASignedInAccount(t *testing.T) {
 	}
 }
 
-func startLink(t *testing.T, e *env, account int64) (state string, binding *http.Cookie) {
+func startLink(t *testing.T, e *env, account uuid.UUID) (state string, binding *http.Cookie) {
 	t.Helper()
 	rec := e.do(t, "GET /api/auth/google/start?link=1&return_to="+url.QueryEscape("/account/settings?tab=login"), asAccount(account))
 	return location(t, rec).Query().Get("state"), cookieOf(rec, LoginCookie)

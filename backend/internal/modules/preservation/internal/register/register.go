@@ -38,20 +38,42 @@ const (
 )
 
 type Subject struct {
-	Kind SubjectKind
-	ID   int64
+	Kind      SubjectKind
+	ID        int64
+	AccountID uuid.UUID
 }
 
 func Store(storeID int64) Subject { return Subject{Kind: SubjectStore, ID: storeID} }
 
-func Account(accountID int64) Subject { return Subject{Kind: SubjectAccount, ID: accountID} }
+func Account(accountID uuid.UUID) Subject { return Subject{Kind: SubjectAccount, AccountID: accountID} }
+
+func (s Subject) key() string {
+	if s.Kind == SubjectAccount {
+		return s.AccountID.String()
+	}
+	return strconv.FormatInt(s.ID, 10)
+}
 
 func (s Subject) owner() (Owner, bool) {
+	owner, ok := s.Kind.owner()
 	switch s.Kind {
 	case SubjectStore:
-		return OwnerSeller, s.ID > 0
+		return owner, ok && s.ID > 0
 	case SubjectAccount:
-		return OwnerIdentity, s.ID > 0
+		return owner, ok && s.AccountID != uuid.Nil()
+	case SubjectEvidenceSnapshot:
+		return owner, ok
+	default:
+		return owner, ok
+	}
+}
+
+func (k SubjectKind) owner() (Owner, bool) {
+	switch k {
+	case SubjectStore:
+		return OwnerSeller, true
+	case SubjectAccount:
+		return OwnerIdentity, true
 	case SubjectEvidenceSnapshot:
 		return "", false
 	default:
@@ -124,7 +146,7 @@ func (r *Registry) PlaceSubject(ctx context.Context, subject Subject, holder Hol
 		return err
 	}
 	return store.New(r.db.Conn(ctx)).PlaceHold(ctx, store.PlaceHoldParams{
-		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: strconv.FormatInt(subject.ID, 10),
+		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: subject.key(),
 		HolderKind: string(holder.Kind), HolderID: holder.ID,
 		Until: pgtype.Timestamptz{Time: deadline.until.UTC(), Valid: !deadline.indefinite}, PlacedAt: r.now().UTC(),
 	})
@@ -142,26 +164,35 @@ func (r *Registry) ReleaseSubjectExcept(ctx context.Context, subject Subject, ki
 		keep = []uuid.UUID{}
 	}
 	return store.New(r.db.Conn(ctx)).ReleaseSubjectExcept(ctx, store.ReleaseSubjectExceptParams{
-		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: strconv.FormatInt(subject.ID, 10),
+		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: subject.key(),
 		HolderKind: string(kind), KeepHolderIds: keep,
 	})
 }
 
-func (r *Registry) PeekHeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
+func (r *Registry) PeekHeldSubjects(ctx context.Context, subjects []Subject, now time.Time, holders ...HolderKind) (map[Subject]bool, error) {
 	if err := r.requireTx(ctx); err != nil {
 		return nil, err
 	}
-	owner, ok := Subject{Kind: kind, ID: 1}.owner()
-	if !ok || now.IsZero() {
+	if now.IsZero() {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation query is invalid")
 	}
-	held := map[int64]bool{}
-	if len(ids) == 0 {
+	held := map[Subject]bool{}
+	if len(subjects) == 0 {
 		return held, nil
 	}
-	params := store.HeldSetParams{SubjectKind: string(kind), OwnerModule: string(owner), SubjectIds: make([]string, len(ids)), NowAt: now.UTC()}
-	for i, id := range ids {
-		params.SubjectIds[i] = strconv.FormatInt(id, 10)
+	kind := subjects[0].Kind
+	owner, ok := kind.owner()
+	if !ok {
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation query is invalid")
+	}
+	byKey := make(map[string]Subject, len(subjects))
+	params := store.HeldSetParams{SubjectKind: string(kind), OwnerModule: string(owner), SubjectIds: make([]string, len(subjects)), NowAt: now.UTC()}
+	for i, subject := range subjects {
+		if subject.Kind != kind {
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation query is invalid")
+		}
+		params.SubjectIds[i] = subject.key()
+		byKey[params.SubjectIds[i]] = subject
 	}
 	for _, h := range holders {
 		params.HolderKinds = append(params.HolderKinds, string(h))
@@ -171,27 +202,43 @@ func (r *Registry) PeekHeldSubjects(ctx context.Context, kind SubjectKind, ids [
 		return nil, err
 	}
 	for _, row := range rows {
-		id, err := strconv.ParseInt(row, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("preservation: subject id %q: %w", row, err)
+		subject, ok := byKey[row]
+		if !ok {
+			return nil, fmt.Errorf("preservation: unexpected subject id %q", row)
 		}
-		held[id] = true
+		held[subject] = true
 	}
 	return held, nil
 }
 
-func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores, accounts []int64) (map[int64]bool, map[int64]bool, error) {
+func (r *Registry) HeldPartiesForClearing(ctx context.Context, stores []int64, accounts []uuid.UUID) (map[int64]bool, map[uuid.UUID]bool, error) {
 	if err := r.lockForClearing(ctx); err != nil {
 		return nil, nil, err
 	}
 	now := r.now().UTC()
-	heldStores, err := r.PeekHeldSubjects(ctx, SubjectStore, stores, now)
+	storeSubjects := make([]Subject, len(stores))
+	for i, id := range stores {
+		storeSubjects[i] = Store(id)
+	}
+	accountSubjects := make([]Subject, len(accounts))
+	for i, id := range accounts {
+		accountSubjects[i] = Account(id)
+	}
+	heldStoreSubjects, err := r.PeekHeldSubjects(ctx, storeSubjects, now)
 	if err != nil {
 		return nil, nil, err
 	}
-	heldAccounts, err := r.PeekHeldSubjects(ctx, SubjectAccount, accounts, now)
+	heldAccountSubjects, err := r.PeekHeldSubjects(ctx, accountSubjects, now)
 	if err != nil {
 		return nil, nil, err
+	}
+	heldStores := make(map[int64]bool, len(heldStoreSubjects))
+	for subject := range heldStoreSubjects {
+		heldStores[subject.ID] = true
+	}
+	heldAccounts := make(map[uuid.UUID]bool, len(heldAccountSubjects))
+	for subject := range heldAccountSubjects {
+		heldAccounts[subject.AccountID] = true
 	}
 	return heldStores, heldAccounts, nil
 }

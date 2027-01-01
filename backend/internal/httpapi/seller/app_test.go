@@ -41,10 +41,10 @@ type fakeModule struct {
 	completed  bool
 	opening    model.StoreOpening
 	openingErr error
-	openingFor int64
+	openingFor uuid.UUID
 }
 
-func (f *fakeModule) StoreOpening(_ context.Context, accountID int64) (model.StoreOpening, error) {
+func (f *fakeModule) StoreOpening(_ context.Context, accountID uuid.UUID) (model.StoreOpening, error) {
 	f.openingFor = accountID
 	return f.opening, f.openingErr
 }
@@ -167,7 +167,7 @@ func TestUpdateMyStoreSendsTheStagedTokensListedInTheMask(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if in := m.update; in.LogoToken != "logo-token" || in.CoverToken != "" || in.UploaderID != 7 {
+	if in := m.update; in.LogoToken != "logo-token" || in.CoverToken != "" || in.UploaderID != idfixture.Account(7) {
 		t.Fatalf("input=%+v", in)
 	}
 	if _, err := h.UpdateMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
@@ -453,8 +453,8 @@ func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 		pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_ACCOUNT_DELETING, pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_BUYER_RESTRICTED,
 		pb.StoreOpeningUnavailableReason_STORE_OPENING_UNAVAILABLE_REASON_STORE_EXISTS,
 	}
-	if m.openingFor != 7 || got.Msg.GetCanApplyStore() || len(got.Msg.GetUnavailabilities()) != len(want) {
-		t.Fatalf("for=%d got=%v", m.openingFor, got.Msg)
+	if m.openingFor != idfixture.Account(7) || got.Msg.GetCanApplyStore() || len(got.Msg.GetUnavailabilities()) != len(want) {
+		t.Fatalf("for=%s got=%v", m.openingFor, got.Msg)
 	}
 	for i, u := range got.Msg.GetUnavailabilities() {
 		if u.GetReason() != want[i] || u.GetMessage().GetLocale() != "zh-TW" || u.GetMessage().GetMessage() != unavailable[i].Blocker.Text(uitext.ZhTW).String() || u.GetMessage().GetMessage() == "" {

@@ -46,7 +46,7 @@ func toActionUnavailabilities(m moderation.Measure, action moderation.MeasureAct
 
 func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 	out := &modpb.Measure{
-		Id: m.ID.String(), AccountId: rpc.FormatID(m.AccountID),
+		Id: m.ID.String(), AccountId: m.AccountID.String(),
 		Kind: rpc.EnumToProto[modpb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[modsharedpb.MeasureBasis](m.Basis),
 		Statement: m.Statement, State: rpc.EnumToProto[modsharedpb.MeasureState](m.State),
 		Creator:    ToMeasureActor(m.Creator),
@@ -138,7 +138,7 @@ func ToTerminationOption(e moderation.TerminationEffect) *modpb.TerminationOptio
 
 func toLinkedAccount(l moderation.LinkedAccount) *modpb.LinkedAccount {
 	out := &modpb.LinkedAccount{
-		AccountId: rpc.FormatID(l.AccountID), StoreId: rpc.FormatID(l.StoreID), StoreCode: rpc.FormatID(l.StoreCode),
+		AccountId: l.AccountID.String(), StoreId: rpc.FormatID(l.StoreID), StoreCode: rpc.FormatID(l.StoreCode),
 		MatchedIdentity: rpc.EnumToProto[modpb.LinkedIdentity](l.Matched), CanCreateLinkedTermination: l.CanCreateLinkedTermination,
 	}
 	if l.LinkedMeasureID != nil {
@@ -200,7 +200,7 @@ func ToEvidence(n int, uri func(int) string) []*modpb.Evidence {
 
 func ToAdminViolation(v moderation.Violation) *modpb.Violation {
 	out := &modpb.Violation{
-		Id: v.ID.String(), AccountId: rpc.FormatID(v.AccountID),
+		Id: v.ID.String(), AccountId: v.AccountID.String(),
 		Category: rpc.EnumToProto[commonpb.PolicyCategory](v.Category), Severity: rpc.EnumToProto[modsharedpb.ViolationSeverity](v.Severity),
 		Status: rpc.EnumToProto[modpb.ViolationStatus](v.Status), OriginMeasureId: v.OriginMeasureID.String(), CreateTime: timestamppb.New(v.CreatedAt),
 	}

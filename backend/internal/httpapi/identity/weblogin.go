@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -47,7 +48,7 @@ type webLoginModule interface {
 	BeginLoginFlow(ctx context.Context, in identity.LoginFlowInput) (identity.LoginFlowStart, error)
 	ConsumeLoginFlow(ctx context.Context, state, binding string, want identity.Provider) (identity.LoginFlow, error)
 	Login(ctx context.Context, in identity.LoginInput) (identity.LoginResult, error)
-	LinkIdentity(ctx context.Context, accountID int64, id identity.ProviderIdentity) error
+	LinkIdentity(ctx context.Context, accountID uuid.UUID, id identity.ProviderIdentity) error
 }
 
 type WebProvider interface {
@@ -260,7 +261,7 @@ func returnPathLocale(returnPath string) uitext.Locale {
 	return uitext.ZhTW
 }
 
-func (w *WebLogin) link(ctx context.Context, rw http.ResponseWriter, r *http.Request, log *slog.Logger, accountID int64, id identity.ProviderIdentity, returnPath string) {
+func (w *WebLogin) link(ctx context.Context, rw http.ResponseWriter, r *http.Request, log *slog.Logger, accountID uuid.UUID, id identity.ProviderIdentity, returnPath string) {
 	err := w.d.Module.LinkIdentity(ctx, accountID, id)
 	switch {
 	case err == nil:

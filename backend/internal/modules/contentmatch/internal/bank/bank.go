@@ -44,7 +44,7 @@ func (s *Service) Register(ctx context.Context, in model.Registration) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("contentmatch: registration requires the caller's transaction")
 	}
-	if in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.SnapshotID == uuid.Nil() || in.AssetID == uuid.Nil() || in.OwnerAccountID <= 0 || !model.ValidContentKind(in.ContentKind) || in.Quality < pdq.MinUsableQuality || in.Quality > 100 || in.CreatedAt.IsZero() {
+	if in.ID == uuid.Nil() || in.MeasureID == uuid.Nil() || in.RootMeasureID == uuid.Nil() || in.ContentID == uuid.Nil() || in.SnapshotID == uuid.Nil() || in.AssetID == uuid.Nil() || in.OwnerAccountID == uuid.Nil() || !model.ValidContentKind(in.ContentKind) || in.Quality < pdq.MinUsableQuality || in.Quality > 100 || in.CreatedAt.IsZero() {
 		return errors.New("contentmatch: invalid bank registration")
 	}
 	applicableKinds := slices.Clone(in.ApplicableKinds)
@@ -58,15 +58,15 @@ func (s *Service) Register(ctx context.Context, in model.Registration) error {
 	applicableKinds = slices.Compact(applicableKinds)
 	linkedIDs := slices.Clone(in.LinkedAccountIDs)
 	if linkedIDs == nil {
-		linkedIDs = []int64{}
+		linkedIDs = []uuid.UUID{}
 	}
 	for _, id := range linkedIDs {
-		if id <= 0 {
+		if id == uuid.Nil() {
 			return errors.New("contentmatch: linked account ID must be positive")
 		}
 	}
-	linkedIDs = slices.DeleteFunc(linkedIDs, func(id int64) bool { return id == in.OwnerAccountID })
-	slices.Sort(linkedIDs)
+	linkedIDs = slices.DeleteFunc(linkedIDs, func(id uuid.UUID) bool { return id == in.OwnerAccountID })
+	slices.SortFunc(linkedIDs, uuid.UUID.Compare)
 	linkedIDs = slices.Compact(linkedIDs)
 	applicableValues := make([]string, len(applicableKinds))
 	for i, kind := range applicableKinds {
@@ -118,8 +118,8 @@ func (s *Service) RevokeMeasure(ctx context.Context, measureID uuid.UUID) (int64
 	return s.queries(ctx).RevokeMeasureEntries(ctx, measureID)
 }
 
-func (s *Service) Candidates(ctx context.Context, at time.Time, accountID int64, kind contentkind.Kind, onlyMeasureID uuid.UUID) ([]model.Candidate, error) {
-	if at.IsZero() || accountID <= 0 || !model.ValidContentKind(kind) {
+func (s *Service) Candidates(ctx context.Context, at time.Time, accountID uuid.UUID, kind contentkind.Kind, onlyMeasureID uuid.UUID) ([]model.Candidate, error) {
+	if at.IsZero() || accountID == uuid.Nil() || !model.ValidContentKind(kind) {
 		return nil, errors.New("contentmatch: invalid candidate query")
 	}
 	var only *uuid.UUID
@@ -161,7 +161,7 @@ func (s *Service) RecordMatchEvent(ctx context.Context, in model.MatchEventInput
 	if err := requireWrite(ctx); err != nil {
 		return model.MatchEvent{}, err
 	}
-	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.Identity == "" || in.OwnerAccountID <= 0 || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.ContentAssetID == uuid.Nil() || in.CreatedAt.IsZero() {
+	if !model.ValidContentKind(in.ContentKind) || in.ContentID == uuid.Nil() || in.Identity == "" || in.OwnerAccountID == uuid.Nil() || in.Entry.ID == uuid.Nil() || in.Entry.MeasureID == uuid.Nil() || in.Entry.RootMeasureID == uuid.Nil() || in.Entry.ContentID == uuid.Nil() || !model.ValidContentKind(in.Entry.ContentKind) || in.PDQDistance < 0 || in.PDQDistance > 256 || math.IsNaN(in.TitleJaccard) || in.TitleJaccard < 0 || in.TitleJaccard > 1 || in.ContentAssetID == uuid.Nil() || in.CreatedAt.IsZero() {
 		return model.MatchEvent{}, errors.New("contentmatch: invalid match event")
 	}
 	event := model.MatchEvent{
@@ -330,7 +330,7 @@ func (s *Service) SampleScope(ctx context.Context, measureID uuid.UUID) (model.S
 			scope.Kinds = append(scope.Kinds, contentkind.Kind(kind))
 		}
 	}
-	slices.Sort(scope.AccountIDs)
+	slices.SortFunc(scope.AccountIDs, uuid.UUID.Compare)
 	scope.AccountIDs = slices.Compact(scope.AccountIDs)
 	slices.Sort(scope.Kinds)
 	scope.Kinds = slices.Compact(scope.Kinds)

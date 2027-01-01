@@ -69,7 +69,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type acting struct{ w *httpapitest.CatalogWorld }
 
-func (a acting) ActingStore(ctx context.Context, accountID int64, _ seller.Capability) (seller.Store, error) {
+func (a acting) ActingStore(ctx context.Context, accountID uuid.UUID, _ seller.Capability) (seller.Store, error) {
 	var id int64
 	if err := a.w.DB.Pool().QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, accountID).Scan(&id); err != nil {
 		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
@@ -77,7 +77,7 @@ func (a acting) ActingStore(ctx context.Context, accountID int64, _ seller.Capab
 	return seller.Store{StoreID: id, AccountID: accountID}, nil
 }
 
-func (a acting) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (a acting) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, errors.New("賣家方法要以能力取店家")
 }
 
@@ -138,7 +138,7 @@ func setup(t *testing.T) *env {
 	mux.Handle(path, h)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get(accountHeader); v != "" {
-			id, _ := strconv.ParseInt(v, 10, 64)
+			id := uuid.MustParse(v)
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id}))
 		}
 		mux.ServeHTTP(rw, r)
@@ -147,10 +147,10 @@ func setup(t *testing.T) *env {
 	return &env{w: w, url: srv.URL, public: catalogv1alpha1connect.NewCatalogPublicServiceClient(srv.Client(), srv.URL)}
 }
 
-func (e *env) seller(account int64) catalogv1alpha1connect.SellerCatalogAppServiceClient {
+func (e *env) seller(account uuid.UUID) catalogv1alpha1connect.SellerCatalogAppServiceClient {
 	as := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set(accountHeader, strconv.FormatInt(account, 10))
+			req.Header().Set(accountHeader, account.String())
 			return next(ctx, req)
 		}
 	})
@@ -188,8 +188,8 @@ func TestSellerCannotReadOrWriteAnotherStoresProduct(t *testing.T) {
 	ctx := context.Background()
 	storeA, acctA := e.w.Store()
 	storeB, acctB := e.w.Store()
-	if storeA == storeB || acctA == acctB || storeA == acctA || storeA == acctB || storeB == acctA || storeB == acctB {
-		t.Fatalf("測試的店家 ID（%d、%d）與帳號 ID（%d、%d）要互不相同", storeA, storeB, acctA, acctB)
+	if storeA == storeB || acctA == acctB {
+		t.Fatalf("測試的店家 ID（%d、%d）與帳號 ID（%s、%s）要互不相同", storeA, storeB, acctA, acctB)
 	}
 	a := e.w.Active(storeA, acctA, e.w.Input(acctA, "A 店的山藥", 5))
 	sku := a.Skus[0].ID.String()

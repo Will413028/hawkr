@@ -16,7 +16,7 @@ const accountCaseInquiries = `-- name: AccountCaseInquiries :many
 SELECT i.id, i.case_id, i.store_id, i.kind, i.message, i.created_at, i.created_by_admin_id, i.due_at, i.request_id, i.request_hash, i.reply_body, i.reply_channel, i.reply_received_at, i.reply_recorded_at, i.reply_recorded_by_admin_id, i.replied_by_account_id, i.withdrawn_at, i.withdrawn_by_admin_id, i.withdraw_cause
 FROM moderation.case_inquiries i
 JOIN seller.pub_store_standings() s ON s.store_id = i.store_id
-WHERE s.account_id = $1::bigint
+WHERE s.account_id = $1::uuid
   AND (
     $2::text IS NULL OR
     ($2::text = 'OPEN' AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL) OR
@@ -32,7 +32,7 @@ LIMIT $5
 `
 
 type AccountCaseInquiriesParams struct {
-	AccountID      int64
+	AccountID      uuid.UUID
 	State          *string
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
@@ -256,10 +256,10 @@ const countAccountOpenCaseInquiries = `-- name: CountAccountOpenCaseInquiries :o
 SELECT count(*)::int
 FROM moderation.case_inquiries i
 JOIN seller.pub_store_standings() s ON s.store_id = i.store_id
-WHERE s.account_id = $1::bigint AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL
+WHERE s.account_id = $1::uuid AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL
 `
 
-func (q *Queries) CountAccountOpenCaseInquiries(ctx context.Context, accountID int64) (int32, error) {
+func (q *Queries) CountAccountOpenCaseInquiries(ctx context.Context, accountID uuid.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countAccountOpenCaseInquiries, accountID)
 	var column_1 int32
 	err := row.Scan(&column_1)
@@ -495,7 +495,7 @@ SET reply_body = $1::text,
     reply_channel = 'SELLER_CENTER',
     reply_received_at = $2::timestamptz,
     reply_recorded_at = $2::timestamptz,
-    replied_by_account_id = $3::bigint
+    replied_by_account_id = $3::uuid
 WHERE id = $4 AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at, request_id, request_hash, reply_body, reply_channel, reply_received_at, reply_recorded_at, reply_recorded_by_admin_id, replied_by_account_id, withdrawn_at, withdrawn_by_admin_id, withdraw_cause
 `
@@ -503,7 +503,7 @@ RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id,
 type ReplyCaseInquiryBySellerParams struct {
 	Body      string
 	Now       time.Time
-	AccountID int64
+	AccountID uuid.UUID
 	ID        uuid.UUID
 }
 

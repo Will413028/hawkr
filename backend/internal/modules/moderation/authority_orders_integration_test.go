@@ -41,7 +41,7 @@ func (f *fixture) createOrder(t *testing.T, in CreateAuthorityOrderInput) AdminA
 	return r.Order
 }
 
-func (f *fixture) holdOrder(t *testing.T, accountID int64) AdminAuthorityOrder {
+func (f *fixture) holdOrder(t *testing.T, accountID uuid.UUID) AdminAuthorityOrder {
 	t.Helper()
 	return f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID}))
 }
@@ -68,7 +68,7 @@ func (f *fixture) completeOrder(o AdminAuthorityOrder, provide *time.Time, notic
 	})
 }
 
-func (f *fixture) closedStore(t *testing.T) (int64, seller.Store) {
+func (f *fixture) closedStore(t *testing.T) (uuid.UUID, seller.Store) {
 	t.Helper()
 	accountID, s := f.open(t)
 	_, err := sellerfixture.Close(context.Background(), f.db, f.seller, accountID)
@@ -146,7 +146,7 @@ func TestCreateAuthorityOrderRejectsBadInput(t *testing.T) {
 	wantInvalid(t, in(func(i *CreateAuthorityOrderInput) { i.Targets = nil }), "Targets", "指名的對象要有 1 到 20 個")
 	many := make([]AuthorityTargetInput, 21)
 	for i := range many {
-		many[i] = AuthorityTargetInput{AccountID: int64(i + 1)}
+		many[i] = AuthorityTargetInput{AccountID: idfixture.Account(int64(i + 1))}
 	}
 	wantInvalid(t, in(func(i *CreateAuthorityOrderInput) { i.Targets = many }), "Targets", "指名的對象要有 1 到 20 個")
 	products := make([]string, 51)
@@ -567,7 +567,7 @@ func TestListAuthorityOrdersOrderingAndFilters(t *testing.T) {
 			open = append(open, o)
 		}
 	}
-	ids := func(state *AuthorityOrderState, account int64) []uuid.UUID {
+	ids := func(state *AuthorityOrderState, account uuid.UUID) []uuid.UUID {
 		var out []uuid.UUID
 		var after *AuthorityCursor
 		for {
@@ -738,7 +738,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 		receivedOffset time.Duration
 		byStore        bool
 		noOrder        bool
-		account        int64
+		account        uuid.UUID
 		store          seller.Store
 	}
 	scenarios := []*scenario{
@@ -775,7 +775,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 	}
 }
 
-func (f *fixture) holdOrderAt(t *testing.T, accountID int64, storeID *int64, receivedOffset time.Duration) AdminAuthorityOrder {
+func (f *fixture) holdOrderAt(t *testing.T, accountID uuid.UUID, storeID *int64, receivedOffset time.Duration) AdminAuthorityOrder {
 	t.Helper()
 	in := f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: accountID, StoreID: storeID})
 	in.ReceivedAt = f.now.Add(receivedOffset)
@@ -836,21 +836,20 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
-	target := func(position int, account int64, store string, extraColumns, extraValues string) string {
-		return fmt.Sprintf("INSERT INTO moderation.authority_order_targets (order_id, position, account_id, store_id%s) VALUES ('%s', %d, %d, %s%s)", extraColumns, o.ID, position, account, store, extraValues)
+	target := func(position int, account uuid.UUID, store string, extraColumns, extraValues string) string {
+		return fmt.Sprintf("INSERT INTO moderation.authority_order_targets (order_id, position, account_id, store_id%s) VALUES ('%s', %d, '%s', %s%s)", extraColumns, o.ID, position, account, store, extraValues)
 	}
 	noticeColumns := ", notice, notified_at, notice_note, recheck_on, notice_recorded_at, notice_recorded_by_admin_id"
 	for _, v := range []struct{ name, constraint, sql string }{
-		{"位置超過 19", "authority_order_targets_position_check", fmt.Sprintf("INSERT INTO moderation.authority_order_targets (order_id, position, account_id) SELECT '%s', p, %d + p FROM generate_series(1, 20) p", o.ID, accountID+idfixture.Account(100))},
-		{"商品超過 50 個", "authority_order_targets_products_check", target(1, accountID+idfixture.Account(1), "NULL", ", product_ids", ", array_fill('00000000-0000-4000-8000-000000000001'::uuid, ARRAY[51])")},
-		{"帳號是 0", "authority_order_targets_account_check", target(1, idfixture.Account(0), "NULL", "", "")},
+		{"位置超過 19", "authority_order_targets_position_check", fmt.Sprintf("INSERT INTO moderation.authority_order_targets (order_id, position, account_id) SELECT '%s', p, uuidv7() FROM generate_series(1, 20) p", o.ID)},
+		{"商品超過 50 個", "authority_order_targets_products_check", target(1, uuid.NewV7(), "NULL", ", product_ids", ", array_fill('00000000-0000-4000-8000-000000000001'::uuid, ARRAY[51])")},
 		{"同一個帳號整個列兩次", "authority_order_targets_unique", target(1, accountID, "NULL", "", "")},
-		{"告知只有說明", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", ", notice_note", ", 'x'")},
-		{"已告知沒有時間", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'NOTIFIED', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"暫不告知沒有確認日期", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'WITHHELD', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"由措施告知帶了確認日期", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'MEASURE_IS_NOTICE', NULL, NULL, current_date, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"告知方式不認得", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'OTHER', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
-		{"告知說明超過 2000 字", "authority_order_targets_note_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'NOTIFIED', now(), repeat('字', 2001), NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知只有說明", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", ", notice_note", ", 'x'")},
+		{"已告知沒有時間", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'NOTIFIED', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"暫不告知沒有確認日期", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'WITHHELD', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"由措施告知帶了確認日期", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'MEASURE_IS_NOTICE', NULL, NULL, current_date, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知方式不認得", "authority_order_targets_notice_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'OTHER', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知說明超過 2000 字", "authority_order_targets_note_check", target(1, uuid.NewV7(), "NULL", noticeColumns, ", 'NOTIFIED', now(), repeat('字', 2001), NULL, now(), '00000000-0000-7000-8000-000000000001'")},
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
@@ -1058,18 +1057,18 @@ func TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration(t *testing.T
 	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = $2, erasable_at = $2, self_entered_email = NULL WHERE id = $1", erased, f.now)
 	must(t, err)
 	o := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: erased}, AuthorityTargetInput{AccountID: live}))
-	var recorded []int64
+	var recorded []uuid.UUID
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT account_id FROM moderation.authority_order_prepurged_accounts WHERE order_id = $1", o.ID)
 	must(t, err)
 	defer rows.Close()
 	for rows.Next() {
-		var id int64
+		var id uuid.UUID
 		must(t, rows.Scan(&id))
 		recorded = append(recorded, id)
 	}
 	must(t, rows.Err())
 	if len(recorded) != 1 || recorded[0] != erased {
-		t.Fatalf("登記時已清除 = %v，預期只有 %d", recorded, erased)
+		t.Fatalf("登記時已清除 = %v，預期只有 %s", recorded, erased)
 	}
 	if !o.Targets[0].ClearingStarted || o.Targets[1].ClearingStarted {
 		t.Fatalf("來函要標出登記時已開始清除的帳號：%+v", o.Targets)

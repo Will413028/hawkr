@@ -230,7 +230,7 @@ type InsertFailedAuditLogParams struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
-	TargetSellerAccountID int64
+	TargetSellerAccountID uuid.UUID
 	TargetStoreName       string
 	Capability            string
 	Action                string
@@ -297,7 +297,7 @@ type InsertOperationAuditLogParams struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
-	TargetSellerAccountID int64
+	TargetSellerAccountID uuid.UUID
 	TargetStoreName       string
 	Capability            string
 	Action                string
@@ -366,7 +366,7 @@ type InsertScheduledPublishAuditLogParams struct {
 	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
-	TargetSellerAccountID int64
+	TargetSellerAccountID uuid.UUID
 	TargetStoreName       string
 	ResourceID            string
 	ResourceName          *string
@@ -547,7 +547,7 @@ type ListExpiredAuditLogsRow struct {
 	ID                    uuid.UUID
 	CreatedAt             time.Time
 	TargetStoreID         int64
-	TargetSellerAccountID int64
+	TargetSellerAccountID uuid.UUID
 }
 
 func (q *Queries) ListExpiredAuditLogs(ctx context.Context, arg ListExpiredAuditLogsParams) ([]ListExpiredAuditLogsRow, error) {

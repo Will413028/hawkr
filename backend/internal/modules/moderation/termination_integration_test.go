@@ -387,18 +387,18 @@ func TestNoticeEndsOnEveryPathThatClosesTheStore(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		after   time.Duration
-		close   func(f *fixture, accountID int64, s seller.Store) error
+		close   func(f *fixture, accountID uuid.UUID, s seller.Store) error
 		reapply bool
 	}{
-		{"賣家在預告期間關店", 24 * time.Hour, func(f *fixture, accountID int64, _ seller.Store) error {
+		{"賣家在預告期間關店", 24 * time.Hour, func(f *fixture, accountID uuid.UUID, _ seller.Store) error {
 			_, err := sellerfixture.Close(context.Background(), f.db, f.seller, accountID)
 			return err
 		}, true},
-		{"賣家在生效之後關店", 721 * time.Hour, func(f *fixture, accountID int64, _ seller.Store) error {
+		{"賣家在生效之後關店", 721 * time.Hour, func(f *fixture, accountID uuid.UUID, _ seller.Store) error {
 			_, err := sellerfixture.Close(context.Background(), f.db, f.seller, accountID)
 			return err
 		}, true},
-		{"刪帳關店", 24 * time.Hour, func(f *fixture, _ int64, s seller.Store) error {
+		{"刪帳關店", 24 * time.Hour, func(f *fixture, _ uuid.UUID, s seller.Store) error {
 			return f.db.InTx(context.Background(), func(ctx context.Context) error { return f.seller.CloseForDeletion(ctx, s.StoreID) })
 		}, false},
 	} {

@@ -50,7 +50,7 @@ func validState(state *sanction.MeasureState) (*string, error) {
 	return (*string)(state), nil
 }
 
-func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID int64, state *string, force bool, now time.Time) (active, scheduled []uuid.UUID, err error) {
+func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID uuid.UUID, state *string, force bool, now time.Time) (active, scheduled []uuid.UUID, err error) {
 	if !force && (state == nil || (*state != string(sanction.StateActive) && *state != string(sanction.StateScheduled) && *state != string(sanction.StateEnded))) {
 		return []uuid.UUID{}, []uuid.UUID{}, nil
 	}
@@ -62,7 +62,7 @@ func (s *Service) stateIDs(ctx context.Context, q *store.Queries, accountID int6
 }
 
 func (s *Service) AccountMeasures(ctx context.Context, in sanction.AccountMeasureListInput) (sanction.MeasurePage, error) {
-	if err := sanction.Positive(in.AccountID); err != nil {
+	if err := sanction.NonNil(in.AccountID); err != nil {
 		return sanction.MeasurePage{}, err
 	}
 	size, err := pageSize(in.PageSize)
@@ -104,7 +104,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 	if err != nil {
 		return sanction.MeasurePage{}, err
 	}
-	if in.StoreID < 0 || in.AccountID < 0 || in.BuyerID < 0 {
+	if in.StoreID < 0 || in.BuyerID < 0 {
 		return sanction.MeasurePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 	}
 	state, err := validState(in.State)
@@ -136,14 +136,15 @@ func (s *Service) AdminMeasures(ctx context.Context, in sanction.AdminMeasureLis
 		}
 		requestKind = (*string)(in.RequestKind)
 	}
-	var storeID, accountID, buyerID *int64
+	var storeID, buyerID *int64
+	var accountID *uuid.UUID
 	if in.BuyerID > 0 {
 		buyerID = &in.BuyerID
 	}
 	if in.StoreID > 0 {
 		storeID = &in.StoreID
 	}
-	if in.AccountID > 0 {
+	if in.AccountID != uuid.Nil() {
 		accountID = &in.AccountID
 	}
 	inbox := requestState != nil && *requestState == string(sanction.RequestPending)

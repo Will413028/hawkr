@@ -18,7 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) freezeReport(storeID, reporter int64, caseID uuid.UUID) (EvidenceSnapshot, error) {
+func (f *fixture) freezeReport(storeID int64, reporter uuid.UUID, caseID uuid.UUID) (EvidenceSnapshot, error) {
 	var snapshot EvidenceSnapshot
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		target, err := f.module.LockReportEvidenceTarget(ctx, EvidenceFreezeInput{StoreID: storeID, AccountID: reporter, CapturedAt: f.now})
@@ -31,7 +31,7 @@ func (f *fixture) freezeReport(storeID, reporter int64, caseID uuid.UUID) (Evide
 	return snapshot, err
 }
 
-func (f *fixture) describedStore(t *testing.T) (int64, Store) {
+func (f *fixture) describedStore(t *testing.T) (uuid.UUID, Store) {
 	t.Helper()
 	accountID, s := f.exposable(t)
 	coverToken, _ := f.stagePublic(t, media.Uploader{AccountID: accountID})

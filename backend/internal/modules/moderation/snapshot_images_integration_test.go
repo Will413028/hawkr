@@ -44,7 +44,7 @@ func (f *fixture) countImageReads() *countedMedia {
 	return counted
 }
 
-func (f *fixture) confirmedPublicImage(t *testing.T, accountID int64) uuid.UUID {
+func (f *fixture) confirmedPublicImage(t *testing.T, accountID uuid.UUID) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	token := f.stageAs(t, accountID)

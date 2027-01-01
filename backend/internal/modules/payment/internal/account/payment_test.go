@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -136,7 +137,7 @@ func (noopJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 type activeOwners struct{}
 
-func (activeOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
+func (activeOwners) ContactEmail(context.Context, uuid.UUID) (identity.ContactEmail, bool, error) {
 	return identity.ContactEmail{Address: "owner@example.com"}, true, nil
 }
 
@@ -323,13 +324,13 @@ func TestRequestOutcomeRefusesAnotherOwnerAccount(t *testing.T) {
 }
 
 type contactIdentity struct {
-	asked *int64
+	asked *uuid.UUID
 	email identity.ContactEmail
 	ok    bool
 	err   error
 }
 
-func (f contactIdentity) ContactEmail(_ context.Context, accountID int64) (identity.ContactEmail, bool, error) {
+func (f contactIdentity) ContactEmail(_ context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error) {
 	*f.asked = accountID
 	return f.email, f.ok, f.err
 }
@@ -347,12 +348,12 @@ func TestContactEmailAsksIdentityAndTreatsAMissingAccountAsNoEmail(t *testing.T)
 		"找不到帳號": {contactIdentity{err: apperr.DeveloperOnly(apperr.KindNotFound, "no account")}, "", false, nil},
 		"查詢失敗":  {contactIdentity{err: boom}, "", false, boom},
 	} {
-		var asked int64
+		var asked uuid.UUID
 		tc.identity.asked = &asked
 		s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: tc.identity}}
 		email, ok, err := s.contactEmail(context.Background(), idfixture.Account(42))
-		if asked != 42 || email != tc.email || ok != tc.ok || !errors.Is(err, tc.err) {
-			t.Errorf("%s: asked=%d email=%q ok=%v err=%v", name, asked, email, ok, err)
+		if asked != idfixture.Account(42) || email != tc.email || ok != tc.ok || !errors.Is(err, tc.err) {
+			t.Errorf("%s: asked=%s email=%q ok=%v err=%v", name, asked, email, ok, err)
 		}
 	}
 }

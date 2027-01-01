@@ -14,7 +14,7 @@ import (
 
 var collectionActor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/CreateCollection"}
 
-func (f *productFixture) priced(storeID, acct int64, title string, skus ...SkuInput) Product {
+func (f *productFixture) priced(storeID int64, acct uuid.UUID, title string, skus ...SkuInput) Product {
 	f.t.Helper()
 	in := f.input(title)
 	in.Skus = skus

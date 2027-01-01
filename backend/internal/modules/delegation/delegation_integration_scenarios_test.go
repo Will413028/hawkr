@@ -65,7 +65,7 @@ func (f *fixture) delegationAdmin(t *testing.T, email string, owner bool) uuid.U
 
 func storeOf(id int64, status seller.Status, suspended bool) seller.Store {
 	var st seller.Store
-	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, id+7, "梨山盛花園", status, sanctionsOf(suspended)
+	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, idfixture.Account(id+7), "梨山盛花園", status, sanctionsOf(suspended)
 	st.Conditions = seller.Conditions{
 		Derived: true, Active: status != seller.Closed, NotClosing: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
@@ -176,7 +176,7 @@ func TestDelegationLifecycle(t *testing.T) {
 	started := f.create(t, startInput(admin, testStore, "ik-1"))
 	s := started.Session
 	if s.Status != model.DelegationActive || s.Revision != 0 || !regexp.MustCompile(`^OPS-[0-9A-Z]{13}$`).MatchString(s.DisplayCode) ||
-		s.Target.SellerAccountID != testStore+idfixture.Store(7) || s.ExpiresAt.Sub(s.IssuedAt) != 30*time.Minute {
+		s.Target.SellerAccountID != idfixture.Account(testStore+7) || s.ExpiresAt.Sub(s.IssuedAt) != 30*time.Minute {
 		t.Fatalf("建立 = %+v", started)
 	}
 
@@ -773,7 +773,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, failure_reason)
-			VALUES ($1, $2, $3, 'x', $4, 0, 'x', 'INTERACTIVE', 'ORDERS_READ', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
+			VALUES ($1, $2, $3, 'x', $4, '00000000-0000-0000-0000-000000000000', 'x', 'INTERACTIVE', 'ORDERS_READ', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
 			        $7, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
 			uuid.NewV7(), s.Session.ID, admin, testStore, action, result, f.now)
 		return err

@@ -29,7 +29,7 @@ WHERE account_id = $1
 `
 
 type DeleteAccountPreferenceOverridesParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  *string
 }
 
@@ -81,7 +81,7 @@ WHERE id = $3
 `
 
 type KeepIntentForRecipientParams struct {
-	AccountID *int64
+	AccountID *uuid.UUID
 	StoreID   *int64
 	ID        uuid.UUID
 }
@@ -96,7 +96,7 @@ SELECT h.account_id
 FROM (
     (SELECT account_id
     FROM notification.inbox_items
-    WHERE account_id > $1::bigint
+    WHERE account_id > $1::uuid
     GROUP BY account_id
     ORDER BY account_id
     LIMIT $2)
@@ -104,7 +104,7 @@ FROM (
     (SELECT d.account_id
     FROM notification.deliveries d
     JOIN notification.intents i ON i.id = d.intent_id
-    WHERE d.account_id > $1::bigint
+    WHERE d.account_id > $1::uuid
       AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
         OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
     GROUP BY d.account_id
@@ -113,14 +113,14 @@ FROM (
     UNION ALL
     (SELECT kept_account_id AS account_id
     FROM notification.intents
-    WHERE kept_account_id > $1::bigint AND params <> '{}'::jsonb
+    WHERE kept_account_id > $1::uuid AND params <> '{}'::jsonb
     GROUP BY kept_account_id
     ORDER BY kept_account_id
     LIMIT $2)
     UNION ALL
     (SELECT account_id
     FROM notification.preference_overrides
-    WHERE account_id > $1::bigint
+    WHERE account_id > $1::uuid
     GROUP BY account_id
     ORDER BY account_id
     LIMIT $2)
@@ -131,19 +131,19 @@ LIMIT $2
 `
 
 type ListAccountsHoldingDataParams struct {
-	AfterAccountID int64
+	AfterAccountID uuid.UUID
 	MaxRows        int32
 }
 
-func (q *Queries) ListAccountsHoldingData(ctx context.Context, arg ListAccountsHoldingDataParams) ([]int64, error) {
+func (q *Queries) ListAccountsHoldingData(ctx context.Context, arg ListAccountsHoldingDataParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listAccountsHoldingData, arg.AfterAccountID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var account_id int64
+		var account_id uuid.UUID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -200,14 +200,14 @@ WHERE d.audience = 'STORE' AND d.store_id = ANY($1::bigint[])
   AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
     OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
 UNION
-SELECT k.kept_account_id::bigint AS account_id, k.kept_store_id::bigint AS store_id
+SELECT k.kept_account_id::uuid AS account_id, k.kept_store_id::bigint AS store_id
 FROM notification.intents k
 WHERE k.kept_store_id = ANY($1::bigint[]) AND k.params <> '{}'::jsonb
 ORDER BY store_id, account_id
 `
 
 type ListStoreRecipientsHoldingDataRow struct {
-	AccountID int64
+	AccountID uuid.UUID
 	StoreID   int64
 }
 
@@ -240,7 +240,7 @@ FOR UPDATE
 `
 
 type LockAccountPreferenceOverridesParams struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  *string
 }
 
@@ -282,7 +282,7 @@ type LockExpiredDeliveriesParams struct {
 
 type LockExpiredDeliveriesRow struct {
 	ID        uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	StoreID   *int64
 	CreatedAt time.Time
 }
@@ -335,7 +335,7 @@ type LockExpiredInboxItemsParams struct {
 
 type LockExpiredInboxItemsRow struct {
 	ID        uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	StoreID   *int64
 	UpdatedAt time.Time
 }
@@ -392,9 +392,9 @@ type LockExpiredIntentsParams struct {
 
 type LockExpiredIntentsRow struct {
 	ID            uuid.UUID
-	AccountID     *int64
+	AccountID     *uuid.UUID
 	StoreID       *int64
-	KeptAccountID *int64
+	KeptAccountID *uuid.UUID
 	KeptStoreID   *int64
 	CreatedAt     time.Time
 }
@@ -446,7 +446,7 @@ FOR UPDATE
 
 type LockRecipientDeliveryTextParams struct {
 	AfterID   uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  *string
 	StoreID   *int64
 	MaxRows   int32
@@ -503,7 +503,7 @@ FOR UPDATE
 
 type LockRecipientInboxItemsParams struct {
 	AfterID   uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  *string
 	StoreID   *int64
 	MaxRows   int32
@@ -553,7 +553,7 @@ SELECT s.id, ARRAY(
     WHERE d.intent_id = s.id
     UNION
     SELECT s.kept_account_id WHERE s.kept_account_id IS NOT NULL
-)::bigint[] AS account_ids, ARRAY(
+)::uuid[] AS account_ids, ARRAY(
     SELECT x.store_id
     FROM notification.inbox_item_intents l
     JOIN notification.inbox_items x ON x.id = l.inbox_item_id
@@ -596,7 +596,7 @@ FOR UPDATE OF s
 
 type LockRecipientIntentsParams struct {
 	AfterID   uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  *string
 	StoreID   *int64
 	MaxRows   int32
@@ -604,7 +604,7 @@ type LockRecipientIntentsParams struct {
 
 type LockRecipientIntentsRow struct {
 	ID         uuid.UUID
-	AccountIds []int64
+	AccountIds []uuid.UUID
 	StoreIds   []int64
 }
 

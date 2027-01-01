@@ -47,14 +47,14 @@ type fakeReports struct {
 
 type fakeStores struct{ current *sellermod.Store }
 
-func (f *fakeStores) CurrentStore(context.Context, int64) (sellermod.Store, error) {
+func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (sellermod.Store, error) {
 	if f.current == nil {
 		return sellermod.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.current, nil
 }
 
-func (*fakeStores) ActingStore(context.Context, int64, sellermod.Capability) (sellermod.Store, error) {
+func (*fakeStores) ActingStore(context.Context, uuid.UUID, sellermod.Capability) (sellermod.Store, error) {
 	return sellermod.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
@@ -94,7 +94,7 @@ func (f *fakeReports) MyReports(_ context.Context, b int64, after *moderation.Re
 
 type fakeBuyers struct{ missing bool }
 
-func (f fakeBuyers) CurrentBuyerID(context.Context, int64) (int64, error) {
+func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (int64, error) {
 	if f.missing {
 		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 	}
@@ -157,7 +157,7 @@ func newEnvIdentities(t *testing.T, reports Reports, stores rpc.CallerStores, id
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {
 		case req.Header.Get("X-Test-Account") != "":
-			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}))
+			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}))
 		case req.Header.Get("X-Test-Admin") != "":
 			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}))
 		}
@@ -403,7 +403,7 @@ func TestSubmitReportCountsTheAccountQuotasOfSubmitReport(t *testing.T) {
 	}
 	want := []rpc.Limit{{Quota: 5, Window: 10 * time.Minute}, {Quota: 10, Window: time.Hour}}
 	for i, l := range e.limiter.got {
-		if l.Quota != want[i].Quota || l.Window != want[i].Window || !strings.HasSuffix(l.Key, "|7") {
+		if l.Quota != want[i].Quota || l.Window != want[i].Window || !strings.HasSuffix(l.Key, "|"+idfixture.Account(7).String()) {
 			t.Fatalf("第 %d 個額度：%+v", i, l)
 		}
 	}
@@ -501,7 +501,7 @@ func TestAddReportSupplementSendsTheReportsTargetAndCountsTheQuota(t *testing.T)
 	if len(got) != 2 || got[1].GetEvidenceCount() != 2 || got[1].GetOrderNo() != "A1" || !resp.Msg.GetCanSupplement() || resp.Msg.GetSupplementMax() != moderation.MaxSupplements {
 		t.Fatalf("回應：%v", resp.Msg)
 	}
-	if len(e.limiter.got) != len(reportQuotas) || !strings.HasSuffix(e.limiter.got[0].Key, "|7") {
+	if len(e.limiter.got) != len(reportQuotas) || !strings.HasSuffix(e.limiter.got[0].Key, "|"+idfixture.Account(7).String()) {
 		t.Fatalf("額度：%+v", e.limiter.got)
 	}
 	e.limiter.deny = true

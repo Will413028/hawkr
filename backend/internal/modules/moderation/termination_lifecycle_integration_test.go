@@ -26,7 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) terminated(t *testing.T, ground seller.TerminationGround) (int64, seller.Store, Measure) {
+func (f *fixture) terminated(t *testing.T, ground seller.TerminationGround) (uuid.UUID, seller.Store, Measure) {
 	t.Helper()
 	accountID, s := f.open(t)
 	m := f.terminate(t, s.StoreID, ground)
@@ -655,7 +655,7 @@ func TestLinkedAccountsAreFoundAcrossHMACKeyRotation(t *testing.T) {
 			f := setupSanctions(t)
 			rotate := func() { f.buildModules(t, rotatedMAC(t)) }
 			var sA, sB seller.Store
-			var accountB int64
+			var accountB uuid.UUID
 			if sourceFirst {
 				_, sA, _ = f.submittedCompany(t, taxIDOne)
 				rotate()

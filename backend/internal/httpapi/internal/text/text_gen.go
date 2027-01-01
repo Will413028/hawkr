@@ -943,11 +943,11 @@ func DiscoveryTitleRequired() uitext.Message {
 }
 
 type IdentityAccountNotFoundArgs struct {
-	Id int
+	Id string
 }
 
 func IdentityAccountNotFound(a IdentityAccountNotFoundArgs) uitext.Message {
-	return uitext.CatalogMessage("httpapi.identity_account_not_found", uitext.ZhTW, "帳號 "+strconv.Itoa(a.Id)+" 不存在")
+	return uitext.CatalogMessage("httpapi.identity_account_not_found", uitext.ZhTW, "帳號 "+a.Id+" 不存在")
 }
 
 func IdentityCredentialInvalid(l uitext.Locale) uitext.Message {

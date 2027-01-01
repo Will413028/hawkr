@@ -60,13 +60,13 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const insertRow = `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at, %s) VALUES ($1, $1, 'fake', 'PROVIDER', $2, $2, $3)`
+	const insertRow = `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at, %s) VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int), 12, '0'))::uuid, 'fake', 'PROVIDER', $2, $2, $3)`
 	failedRow := func(store int64) {
 		exec(strings.Replace(insertRow, "%s", "create_failed_at", 1), store, now, now)
 	}
 	blockedRow := func(store int64) {
 		exec(`INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at, purge_pending_at, purge_blocked_at, purge_blocked_reason)
-VALUES ($1, $1, 'fake', 'PROVIDER', $2, $2, $2, $2, 'provider_refused：no')`, store, now)
+VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int), 12, '0'))::uuid, 'fake', 'PROVIDER', $2, $2, $2, $2, 'provider_refused：no')`, store, now)
 	}
 	account := func(store int64, err error) (string, string, error) {
 		return "payment_account", rpc.FormatID(store), err

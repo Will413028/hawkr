@@ -10,5 +10,5 @@ WHERE id = sqlc.arg(id) AND withdrawn_at IS NULL;
 -- name: ImageClearancesOfAccount :many
 SELECT pdq_hash, created_at
 FROM contentmatch.image_clearances
-WHERE withdrawn_at IS NULL AND account_ids @> ARRAY[sqlc.arg(account_id)::bigint]
+WHERE withdrawn_at IS NULL AND account_ids @> ARRAY[sqlc.arg(account_id)::uuid]
 ORDER BY created_at DESC, id;

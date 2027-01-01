@@ -59,7 +59,7 @@ type ExpiredIdentityHashStoresParams struct {
 
 type ExpiredIdentityHashStoresRow struct {
 	StoreID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ExpiredIdentityHashStores(ctx context.Context, arg ExpiredIdentityHashStoresParams) ([]ExpiredIdentityHashStoresRow, error) {
@@ -237,7 +237,7 @@ type RetireDueStoresParams struct {
 type RetireDueStoresRow struct {
 	StoreID      int64
 	StoreCode    int64
-	AccountID    int64
+	AccountID    uuid.UUID
 	LogoAssetID  *uuid.UUID
 	CoverAssetID *uuid.UUID
 }

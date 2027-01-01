@@ -67,7 +67,7 @@ func setupResolution(t *testing.T) *fixture {
 	return &fixture{db: d, identity: id, buyer: buyers, sellerMod: sl, bus: bus, jobs: rec, module: m, logs: logs, resolver: resolver}
 }
 
-func (f *fixture) openStore(t *testing.T, account int64) int64 {
+func (f *fixture) openStore(t *testing.T, account uuid.UUID) int64 {
 	t.Helper()
 	s, err := f.sellerMod.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: account, StoreName: "測試小店"})
 	if err != nil {
@@ -180,7 +180,7 @@ func resolutionTestEntries() []registry.Entry {
 	return []registry.Entry{testStoreComment, testBuyerReply, testFollowPost, testFollowPostItem}
 }
 
-func (f *fixture) buyerID(t *testing.T, account int64) int64 {
+func (f *fixture) buyerID(t *testing.T, account uuid.UUID) int64 {
 	t.Helper()
 	p, err := f.buyer.Profile(context.Background(), account)
 	if err != nil {
@@ -189,7 +189,7 @@ func (f *fixture) buyerID(t *testing.T, account int64) int64 {
 	return p.BuyerID
 }
 
-func (f *fixture) newBuyer(t *testing.T) (account, buyerID int64) {
+func (f *fixture) newBuyer(t *testing.T) (account uuid.UUID, buyerID int64) {
 	t.Helper()
 	account = f.newAccount(t)
 	return account, f.buyerID(t, account)
@@ -298,7 +298,7 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 
 	got, err := f.resolver.StoreAccounts(ctx, []int64{open, closed, closed + 1000, open})
 	if err != nil || len(got) != 1 || got[open] != openOwner {
-		t.Fatalf("StoreAccounts = %v（%v），預期只有店 %d → 帳號 %d", got, err, open, openOwner)
+		t.Fatalf("StoreAccounts = %v（%v），預期只有店 %d → 帳號 %s", got, err, open, openOwner)
 	}
 	if _, err := f.resolver.StoreAccounts(ctx, []int64{idfixture.Store(0)}); err == nil {
 		t.Error("店號 0 要回錯誤")
@@ -336,10 +336,10 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 		f.accept(t, "test_store_comment", storeCommentParams{EventID: id, StoreID: store, ActorBuyerID: actorBuyer})
 		f.run(t)
 	}
-	want := func(name string, account int64, n int) {
+	want := func(name string, account uuid.UUID, n int) {
 		t.Helper()
 		if got := f.inboxCount(t, account); got != n {
-			t.Fatalf("%s：帳號 %d 有 %d 列，預期 %d", name, account, got, n)
+			t.Fatalf("%s：帳號 %s 有 %d 列，預期 %d", name, account, got, n)
 		}
 	}
 
@@ -421,8 +421,8 @@ func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 
 type noBuyersResolver struct{ registry.Resolver }
 
-func (noBuyersResolver) BuyerAccounts(context.Context, []int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
+func (noBuyersResolver) BuyerAccounts(context.Context, []int64) (map[int64]uuid.UUID, error) {
+	return map[int64]uuid.UUID{}, nil
 }
 
 func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
@@ -431,7 +431,8 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 	ctx := context.Background()
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
-	var accounts, buyerIDs []int64
+	var accounts []uuid.UUID
+	var buyerIDs []int64
 	for range 5 {
 		a, b := f.newBuyer(t)
 		accounts, buyerIDs = append(accounts, a), append(buyerIDs, b)
@@ -494,7 +495,8 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 	ctx := context.Background()
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
-	var accounts, buyerIDs []int64
+	var accounts []uuid.UUID
+	var buyerIDs []int64
 	for range 5 {
 		a, b := f.newBuyer(t)
 		accounts, buyerIDs = append(accounts, a), append(buyerIDs, b)
@@ -578,7 +580,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
 		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
 	}
-	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, int64) (int64, error) { return owner, nil }).Stores})
+	sweeper := purge.New(purge.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), DB: f.db, Accounts: f.identity, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, int64) (uuid.UUID, error) { return owner, nil }).Stores})
 	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
 		t.Fatal(err)
 	}

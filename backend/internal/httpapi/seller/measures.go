@@ -30,7 +30,7 @@ func (h *App) ListMyMeasures(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, msg.GetState().String())
-	scope = rpc.PageScope(scope, p.AccountID)
+	scope = rpc.FilterScope(scope, p.AccountID.String())
 	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

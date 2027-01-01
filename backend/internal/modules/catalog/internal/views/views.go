@@ -21,7 +21,7 @@ const (
 )
 
 type Visitor struct {
-	AccountID  int64
+	AccountID  uuid.UUID
 	IP         string
 	UserAgent  string
 	OwnStoreID int64
@@ -43,7 +43,7 @@ func (s *Service) Record(ctx context.Context, productID uuid.UUID, v Visitor) er
 	if productID == (uuid.UUID{}) {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "product ID is required")
 	}
-	if (v.AccountID <= 0 && v.IP == "") || viewerkey.DeclaredBot(v.UserAgent) {
+	if (v.AccountID == uuid.Nil() && v.IP == "") || viewerkey.DeclaredBot(v.UserAgent) {
 		return nil
 	}
 	key, err := s.d.Viewers.Key(ctx, viewerkey.PurposeProductView, productID.String(), viewerkey.Visitor{AccountID: v.AccountID, IP: v.IP, UserAgent: v.UserAgent})

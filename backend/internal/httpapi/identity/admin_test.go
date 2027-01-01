@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -50,11 +51,11 @@ func (f *fakeAccounts) ListAccounts(_ context.Context, in identity.ListAccountsI
 	return identity.AccountPage{Accounts: []identity.Account{f.account}, Total: 1}, nil
 }
 
-func (f *fakeAccounts) Account(context.Context, int64) (identity.Account, error) {
+func (f *fakeAccounts) Account(context.Context, uuid.UUID) (identity.Account, error) {
 	return f.account, nil
 }
 
-func (f *fakeAccounts) AdminRevealEmail(_ context.Context, actor adminaudit.Actor, _ int64, grounds reveal.ContactGrounds) (string, error) {
+func (f *fakeAccounts) AdminRevealEmail(_ context.Context, actor adminaudit.Actor, _ uuid.UUID, grounds reveal.ContactGrounds) (string, error) {
 	f.actors, f.revealed = append(f.actors, actor), append(f.revealed, grounds)
 	if f.err != nil {
 		return f.account.Email, f.err
@@ -108,22 +109,22 @@ type fakeAccountBuyers struct {
 	err        error
 }
 
-func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []int64) (map[int64]int64, error) {
-	out := map[int64]int64{}
+func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := map[uuid.UUID]int64{}
 	if f.id != 0 {
 		out[accountIDs[0]] = f.id
 	}
 	return out, f.err
 }
 
-func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64, error) {
+func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (uuid.UUID, error) {
 	if buyerID != f.id {
-		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "none")
+		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	}
-	return 4, nil
+	return idfixture.Account(4), nil
 }
 
-func (f fakeAccountBuyers) AccountRestricted(context.Context, int64) (bool, error) {
+func (f fakeAccountBuyers) AccountRestricted(context.Context, uuid.UUID) (bool, error) {
 	return f.restricted, nil
 }
 
@@ -141,12 +142,12 @@ func adminContext() context.Context {
 }
 
 func TestAccountReadsMaskTheEmail(t *testing.T) {
-	h := NewAdmin(&fakeAccounts{account: identity.Account{ID: 4, Email: "will@example.com"}}, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{})
+	h := NewAdmin(&fakeAccounts{account: identity.Account{ID: idfixture.Account(4), Email: "will@example.com"}}, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{})
 	list, err := h.ListAccounts(adminContext(), connect.NewRequest(&adminpb.ListAccountsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	one, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "4"}))
+	one, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: idfixture.Account(4).String()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ func TestAccountReadsMaskTheEmail(t *testing.T) {
 }
 
 func TestListAccountsFillsTheCurrentBuyerAndFiltersByBuyerID(t *testing.T) {
-	f := &fakeAccounts{account: identity.Account{ID: 4}}
+	f := &fakeAccounts{account: identity.Account{ID: idfixture.Account(4)}}
 	h := NewAdmin(f, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{})
 	list := func(req *adminpb.ListAccountsRequest) (*adminpb.ListAccountsResponse, error) {
 		res, err := h.ListAccounts(adminContext(), connect.NewRequest(req))
@@ -175,7 +176,7 @@ func TestListAccountsFillsTheCurrentBuyerAndFiltersByBuyerID(t *testing.T) {
 	if err != nil || len(got.GetAccounts()) != 1 || got.GetAccounts()[0].GetBuyerId() != "7" {
 		t.Fatalf("list = %v, %v", got, err)
 	}
-	if len(f.listed) != 1 || f.listed[0].Filter.Owner != 4 {
+	if len(f.listed) != 1 || f.listed[0].Filter.Owner != idfixture.Account(4) {
 		t.Fatalf("filter = %+v", f.listed)
 	}
 	got, err = list(&adminpb.ListAccountsRequest{BuyerId: "8"})
@@ -189,11 +190,11 @@ func TestListAccountsFillsTheCurrentBuyerAndFiltersByBuyerID(t *testing.T) {
 }
 
 func revealEmailRequest(reason commonpb.ContactRevealReason) *connect.Request[adminpb.RevealAccountEmailRequest] {
-	return connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: "4", Reason: reason})
+	return connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: idfixture.Account(4).String(), Reason: reason})
 }
 
 func TestRevealAccountEmailNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
-	f := &fakeAccounts{account: identity.Account{ID: 4, Email: "will@example.com"}}
+	f := &fakeAccounts{account: identity.Account{ID: idfixture.Account(4), Email: "will@example.com"}}
 	h := NewAdmin(f, nil, nil, nil, nil)
 	req := revealEmailRequest(commonpb.ContactRevealReason_CONTACT_REVEAL_REASON_USER_SUPPORT)
 	if _, err := h.RevealAccountEmail(context.Background(), req); err == nil || len(f.revealed) != 0 {
@@ -221,7 +222,7 @@ func TestRevealAccountEmailNeedsAReason(t *testing.T) {
 }
 
 func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.T) {
-	account := &fakeAccounts{account: identity.Account{ID: 4}}
+	account := &fakeAccounts{account: identity.Account{ID: idfixture.Account(4)}}
 	warning := fakeBuyerKinds{kinds: []moderation.MeasureKind{moderation.MeasureWarning, moderation.MeasureBuyerRestriction}}
 	for name, tc := range map[string]struct {
 		buyers     fakeAccountBuyers
@@ -233,7 +234,7 @@ func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.
 		"沒有買家身分": {fakeAccountBuyers{}, "", false, nil},
 	} {
 		h := NewAdmin(account, nil, nil, tc.buyers, warning)
-		got, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "4"}))
+		got, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: idfixture.Account(4).String()}))
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
@@ -242,7 +243,7 @@ func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.
 		}
 	}
 	h := NewAdmin(account, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{err: apperr.DeveloperOnly(apperr.KindInternal, "boom")})
-	if _, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "4"})); err == nil {
+	if _, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: idfixture.Account(4).String()})); err == nil {
 		t.Fatal("查可用種類失敗不能當成沒有可用種類")
 	}
 }

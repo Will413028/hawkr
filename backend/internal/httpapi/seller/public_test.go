@@ -64,11 +64,11 @@ func (f *fakePublic) StoreCards(_ context.Context, ids []int64) ([]model.StoreCa
 	return f.cards, nil
 }
 
-func (f *fakePublic) ActingStore(context.Context, int64, model.Capability) (model.Store, error) {
+func (f *fakePublic) ActingStore(context.Context, uuid.UUID, model.Capability) (model.Store, error) {
 	return model.Store{}, errors.New("瀏覽紀錄不能以能力取店家")
 }
 
-func (f *fakePublic) CurrentStore(context.Context, int64) (model.Store, error) {
+func (f *fakePublic) CurrentStore(context.Context, uuid.UUID) (model.Store, error) {
 	if f.ownerErr != nil {
 		return model.Store{}, f.ownerErr
 	}
@@ -282,7 +282,7 @@ func viewCtx(signedIn bool) context.Context {
 	if !signedIn {
 		return context.Background()
 	}
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 }
 
 func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing.T) {

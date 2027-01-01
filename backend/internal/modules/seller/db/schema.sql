@@ -6,7 +6,7 @@ CREATE SCHEMA seller;
 CREATE TABLE seller.stores (
     store_id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     store_code           BIGINT NOT NULL,
-    account_id           BIGINT NOT NULL,
+    account_id           UUID NOT NULL,
     status               TEXT NOT NULL DEFAULT 'ACTIVE',
     version              BIGINT NOT NULL DEFAULT 1,
     store_name           TEXT,
@@ -136,7 +136,7 @@ ALTER TABLE seller.stores
 
 CREATE TABLE seller.restrictions (
     id                        UUID PRIMARY KEY,
-    account_id                BIGINT NOT NULL,
+    account_id                UUID NOT NULL,
     kind                      TEXT NOT NULL,
     source_kind               TEXT NOT NULL,
     source_id                 TEXT NOT NULL,
@@ -150,8 +150,7 @@ CREATE TABLE seller.restrictions (
     CONSTRAINT restrictions_source_key UNIQUE (source_kind, source_id, kind),
     CONSTRAINT restrictions_kind_check CHECK (kind IN ('SUSPENDED', 'TERMINATED')),
     CONSTRAINT restrictions_source_kind_check CHECK (source_kind IN ('MEASURE')),
-    CONSTRAINT restrictions_source_id_check CHECK (source_id <> ''),
-    CONSTRAINT restrictions_account_check CHECK (account_id > 0)
+    CONSTRAINT restrictions_source_id_check CHECK (source_id <> '')
 );
 CREATE INDEX restrictions_account ON seller.restrictions (account_id, starts_at, ends_at);
 CREATE INDEX restrictions_active_timed ON seller.restrictions (ends_at, starts_at) WHERE lifted_at IS NULL AND ends_at IS NOT NULL;
@@ -250,7 +249,7 @@ CREATE TABLE seller.account_identity_hashes (
     field           TEXT NOT NULL,
     key_id          TEXT NOT NULL,
     hash            BYTEA NOT NULL,
-    account_id      BIGINT NOT NULL,
+    account_id      UUID NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (source_store_id, field, key_id, hash),
     CONSTRAINT account_identity_hashes_field_check CHECK (field IN ('TAX_ID', 'BANK_FINGERPRINT')),
@@ -404,7 +403,7 @@ CREATE TABLE seller.agreement_acceptances (
     store_id             BIGINT      NOT NULL REFERENCES seller.stores (store_id),
     kind                 TEXT        NOT NULL,
     version              TEXT        NOT NULL,
-    account_id           BIGINT      NOT NULL,
+    account_id           UUID      NOT NULL,
     accepted_at          TIMESTAMPTZ NOT NULL,
     submission_review_id UUID        REFERENCES seller.kyc_reviews (review_id),
     client_ip            INET,
@@ -412,7 +411,6 @@ CREATE TABLE seller.agreement_acceptances (
     pii_purged_at        TIMESTAMPTZ,
     CONSTRAINT agreement_acceptances_kind_check CHECK (kind IN ('SELLER_TERMS', 'KYC_PRIVACY_NOTICE')),
     CONSTRAINT agreement_acceptances_version_check CHECK (char_length(version) >= 1),
-    CONSTRAINT agreement_acceptances_account_check CHECK (account_id > 0),
     CONSTRAINT agreement_acceptances_user_agent_check CHECK (user_agent IS NULL OR char_length(user_agent) BETWEEN 1 AND 512),
     CONSTRAINT agreement_acceptances_source_check CHECK (
         (kind = 'SELLER_TERMS' AND submission_review_id IS NULL) OR

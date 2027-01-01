@@ -38,7 +38,7 @@ type SellerAccountIdentityHash struct {
 	Field         string
 	KeyID         string
 	Hash          []byte
-	AccountID     int64
+	AccountID     uuid.UUID
 	CreatedAt     time.Time
 }
 
@@ -47,7 +47,7 @@ type SellerAgreementAcceptance struct {
 	StoreID            int64
 	Kind               string
 	Version            string
-	AccountID          int64
+	AccountID          uuid.UUID
 	AcceptedAt         time.Time
 	SubmissionReviewID *uuid.UUID
 	ClientIp           *netip.Addr
@@ -177,7 +177,7 @@ type SellerPayoutCapability struct {
 
 type SellerRestriction struct {
 	ID                uuid.UUID
-	AccountID         int64
+	AccountID         uuid.UUID
 	Kind              string
 	SourceKind        string
 	SourceID          string
@@ -193,7 +193,7 @@ type SellerRestriction struct {
 type SellerStore struct {
 	StoreID             int64
 	StoreCode           int64
-	AccountID           int64
+	AccountID           uuid.UUID
 	Status              string
 	Version             int64
 	StoreName           *string
@@ -259,7 +259,7 @@ type SellerStoreClosureReason struct {
 
 type SellerStoreRequirementFlag struct {
 	StoreID            int64
-	AccountID          int64
+	AccountID          uuid.UUID
 	Active             bool
 	NotClosing         bool
 	OnboardingComplete *bool

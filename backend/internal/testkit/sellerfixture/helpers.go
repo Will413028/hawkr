@@ -27,12 +27,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
-func NewSellerAccount(t testing.TB, d *db.DB) int64 {
+func NewSellerAccount(t testing.TB, d *db.DB) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	var id int64
+	var id uuid.UUID
 	for range 3 {
-		if err := d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&id); err != nil {
+		if err := d.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id, self_entered_email) VALUES ($1, 'seller@example.com') RETURNING id", uuid.NewV7()).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -42,7 +42,7 @@ func NewSellerAccount(t testing.TB, d *db.DB) int64 {
 	return id
 }
 
-func CreateBuyer(ctx context.Context, d *db.DB, accountID int64) error {
+func CreateBuyer(ctx context.Context, d *db.DB, accountID uuid.UUID) error {
 	return enrollment(d, time.Now).OnAccountCreated(ctx, AccountCreated(accountID, "賣家"))
 }
 
@@ -50,7 +50,7 @@ func enrollment(d *db.DB, now func() time.Time) *buyer.Enrollment {
 	return buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: now, Logger: discardLogger()})
 }
 
-func ValidApply(accountID int64) seller.ApplyInput {
+func ValidApply(accountID uuid.UUID) seller.ApplyInput {
 	return seller.ApplyInput{
 		AccountID: accountID, StoreName: " 範例小農 ", ContactPhone: "+886 912-345-678",
 		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, AcceptedAgreements: seller.CurrentApplyAcceptances(),

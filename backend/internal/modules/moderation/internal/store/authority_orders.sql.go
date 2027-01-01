@@ -19,8 +19,8 @@ WHERE ($1::text IS NULL
         OR ($1::text = 'OPEN' AND o.completed_at IS NULL AND o.revoked_at IS NULL)
         OR ($1::text = 'COMPLETED' AND o.completed_at IS NOT NULL)
         OR ($1::text = 'REVOKED' AND o.revoked_at IS NOT NULL))
-  AND ($2::bigint IS NULL OR EXISTS (
-    SELECT 1 FROM moderation.authority_order_targets t WHERE t.order_id = o.id AND t.account_id = $2::bigint))
+  AND ($2::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM moderation.authority_order_targets t WHERE t.order_id = o.id AND t.account_id = $2::uuid))
   AND (
     $3::timestamptz IS NULL
     OR ($1::text = 'OPEN' AND (o.due_at, o.id) > ($3::timestamptz, $4::uuid))
@@ -34,7 +34,7 @@ LIMIT $5
 
 type AdminAuthorityOrdersParams struct {
 	State     *string
-	AccountID *int64
+	AccountID *uuid.UUID
 	AfterAt   *time.Time
 	AfterID   *uuid.UUID
 	PageSize  int32
@@ -203,7 +203,7 @@ WHERE m.store_id IS NOT NULL AND (m.source_authority_order_id = $1 OR EXISTS (
 `
 
 type AuthorityOrderMeasureTargetsRow struct {
-	AccountID int64
+	AccountID uuid.UUID
 	StoreID   *int64
 }
 
@@ -267,7 +267,7 @@ ORDER BY t.order_id, t.position
 type AuthorityOrderTargetsRow struct {
 	OrderID                 uuid.UUID
 	Position                int16
-	AccountID               int64
+	AccountID               uuid.UUID
 	StoreID                 *int64
 	ProductIds              []uuid.UUID
 	Notice                  *string
@@ -649,12 +649,12 @@ func (q *Queries) InsertAuthorityOrderMissingEvidence(ctx context.Context, arg I
 const insertAuthorityOrderPrepurgedAccounts = `-- name: InsertAuthorityOrderPrepurgedAccounts :exec
 INSERT INTO moderation.authority_order_prepurged_accounts (order_id, account_id)
 SELECT $1::uuid, a.account_id
-FROM unnest($2::bigint[]) AS a(account_id)
+FROM unnest($2::uuid[]) AS a(account_id)
 `
 
 type InsertAuthorityOrderPrepurgedAccountsParams struct {
 	OrderID    uuid.UUID
-	AccountIds []int64
+	AccountIds []uuid.UUID
 }
 
 func (q *Queries) InsertAuthorityOrderPrepurgedAccounts(ctx context.Context, arg InsertAuthorityOrderPrepurgedAccountsParams) error {
@@ -683,7 +683,7 @@ VALUES ($1, $2, $3, $4, $5::uuid[])
 type InsertAuthorityOrderTargetParams struct {
 	OrderID    uuid.UUID
 	Position   int16
-	AccountID  int64
+	AccountID  uuid.UUID
 	StoreID    *int64
 	ProductIds []uuid.UUID
 }
@@ -787,7 +787,7 @@ ORDER BY o.id
 
 type OrdersNamingMeasureTargetParams struct {
 	OrderIds  []uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	StoreID   *int64
 }
 

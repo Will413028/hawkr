@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -253,7 +252,7 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			return nil, missing("authority_order_id、target_position 或 account_id")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_AuthorityTarget{AuthorityTarget: &adminpb.AuthorityTargetRef{
-			OrderId: item.AuthorityOrderID.String(), Position: int32(*item.TargetPosition), AccountId: strconv.FormatInt(*item.AccountID, 10),
+			OrderId: item.AuthorityOrderID.String(), Position: int32(*item.TargetPosition), AccountId: (*item.AccountID).String(),
 		}}
 	case rq.MeasureAppeal, rq.MeasureLiftRequest:
 		if item.MeasureID == nil || item.RequestID == nil {
@@ -300,7 +299,7 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			return nil, missing("measure_id 或 account_id")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_SharedBankAccount{SharedBankAccount: &adminpb.SharedBankAccountRef{
-			MeasureId: item.MeasureID.String(), AccountId: strconv.FormatInt(*item.AccountID, 10),
+			MeasureId: item.MeasureID.String(), AccountId: (*item.AccountID).String(),
 		}}
 	case rq.ModerationCase:
 		if item.CaseID == nil {

@@ -25,14 +25,14 @@ import (
 )
 
 type Identity interface {
-	LockAccount(context.Context, int64) (bool, error)
+	LockAccount(context.Context, uuid.UUID) (bool, error)
 	GrantRole(context.Context, identity.GrantRoleInput) error
-	Account(context.Context, int64) (identity.Account, error)
+	Account(context.Context, uuid.UUID) (identity.Account, error)
 }
 
 type Buyers interface {
-	BuyerIDsByAccount(context.Context, int64) ([]int64, error)
-	AccountRestricted(context.Context, int64) (bool, error)
+	BuyerIDsByAccount(context.Context, uuid.UUID) ([]int64, error)
+	AccountRestricted(context.Context, uuid.UUID) (bool, error)
 }
 
 type Deps struct {
@@ -68,7 +68,7 @@ func RandomStoreCode(now time.Time) (int64, error) {
 }
 
 func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, error) {
-	if err := model.Positive(in.AccountID); err != nil {
+	if err := model.NonNil(in.AccountID); err != nil {
 		return model.Store{}, err
 	}
 	profile := model.Profile{
@@ -130,18 +130,18 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 	return stint.Load(ctx, store.New(s.d.DB.Conn(ctx)), created, s.d.Now().UTC())
 }
 
-func (s *Service) requireBuyer(ctx context.Context, accountID int64) error {
+func (s *Service) requireBuyer(ctx context.Context, accountID uuid.UUID) error {
 	ids, err := s.d.Buyers.BuyerIDsByAccount(ctx, accountID)
 	if err != nil {
 		return err
 	}
 	if len(ids) == 0 {
-		return fmt.Errorf("seller：帳號 %d 沒有買家列", accountID)
+		return fmt.Errorf("seller：帳號 %s 沒有買家列", accountID)
 	}
 	return nil
 }
 
-func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (model.OpeningState, error) {
+func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID uuid.UUID, now time.Time) (model.OpeningState, error) {
 	hasStore := true
 	if _, err := q.CurrentStore(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
 		hasStore = false
@@ -163,8 +163,8 @@ func (s *Service) openingState(ctx context.Context, q *store.Queries, accountID 
 	return model.OpeningState{HasStore: hasStore, AccountActive: account.Lifecycle == identity.LifecycleActive, AccountSuspended: account.Suspended, BuyerRestricted: restricted, Sanctions: sanctions}, nil
 }
 
-func (s *Service) Opening(ctx context.Context, accountID int64) (model.StoreOpening, error) {
-	if err := model.Positive(accountID); err != nil {
+func (s *Service) Opening(ctx context.Context, accountID uuid.UUID) (model.StoreOpening, error) {
+	if err := model.NonNil(accountID); err != nil {
 		return model.StoreOpening{}, err
 	}
 	state, err := s.openingState(ctx, store.New(s.d.DB.Conn(ctx)), accountID, s.d.Now().UTC())
@@ -175,7 +175,7 @@ func (s *Service) Opening(ctx context.Context, accountID int64) (model.StoreOpen
 	return model.StoreOpening{CanApply: len(blockers) == 0, Unavailable: model.OpeningUnavailabilities(uitext.LocaleFrom(ctx), blockers)}, nil
 }
 
-func (s *Service) insert(ctx context.Context, q *store.Queries, accountID int64, p model.Profile, now time.Time) (store.SellerStore, error) {
+func (s *Service) insert(ctx context.Context, q *store.Queries, accountID uuid.UUID, p model.Profile, now time.Time) (store.SellerStore, error) {
 	currency, ok := money.CurrencyForRegion(postaladdr.SellerRegion)
 	if !ok {
 		return store.SellerStore{}, fmt.Errorf("seller：賣家國別 %s 沒有對應的幣別", postaladdr.SellerRegion)

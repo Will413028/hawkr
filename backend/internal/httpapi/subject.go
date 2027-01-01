@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -50,7 +49,7 @@ func withSubject(keys OriginAuth, clientIP ClientIP, now func() time.Time, next 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		connectionIP, visitorIP, subject := resolveVisitor(keys, clientIP, r, now())
 		if p, ok := rpc.PrincipalFrom(r.Context()); ok {
-			subject = "a:" + strconv.FormatInt(p.AccountID, 10)
+			subject = "a:" + p.AccountID.String()
 			if p.Kind == identity.PrincipalAdmin {
 				subject = "m:" + p.AdminID.String()
 			}

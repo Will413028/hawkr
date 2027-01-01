@@ -414,7 +414,7 @@ func TestPaymentItemsAreMergedIntoTheQueue(t *testing.T) {
 	d, m := newReviewQueueFixture(t)
 	ctx := context.Background()
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, create_failed_at, created_at, updated_at)
-		VALUES (42, 42, 'fake', 'PROVIDER', $1, $1, $1)`, reviewQueueBase)
+		VALUES (42, '00000000-0000-7000-800a-00000000002a', 'fake', 'PROVIDER', $1, $1, $1)`, reviewQueueBase)
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
@@ -429,7 +429,7 @@ func TestPaymentPurgeStuckItemsAreMergedIntoTheQueue(t *testing.T) {
 	d, m := newReviewQueueFixture(t)
 	ctx := context.Background()
 	_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, create_called_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, created_at, updated_at)
-		VALUES (43, 43, 'fake', 'PROVIDER', $1, $1, $1, 'provider_refused：test', $1, $1)`, reviewQueueBase)
+		VALUES (43, '00000000-0000-7000-800a-00000000002b', 'fake', 'PROVIDER', $1, $1, $1, 'provider_refused：test', $1, $1)`, reviewQueueBase)
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
@@ -645,7 +645,7 @@ func TestCrossSourceKeysetPagingWithModeration(t *testing.T) {
 	reviewQueueSeedDeadlineCase(t, d, store, 4*time.Hour, reviewQueueBase.Add(69*time.Hour))
 	for i, at := range []time.Time{reviewQueueBase.Add(49 * time.Hour), reviewQueueBase.Add(50 * time.Hour)} {
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, create_failed_at, created_at, updated_at)
-			VALUES ($1, $1, 'fake', 'PROVIDER', $2, $2, $2)`, int64(900+i), at)
+			VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int), 12, '0'))::uuid, 'fake', 'PROVIDER', $2, $2, $2)`, int64(900+i), at)
 		reviewQueueMust(t, err)
 	}
 	now := reviewQueueBase.Add(200 * time.Hour)

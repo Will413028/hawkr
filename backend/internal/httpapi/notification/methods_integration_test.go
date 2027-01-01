@@ -21,7 +21,7 @@ const (
 	store = pb.NotificationAudience_NOTIFICATION_AUDIENCE_STORE
 )
 
-func listAll(t *testing.T, s *stack, account int64, audience pb.NotificationAudience, category *pb.NotificationCategory, size int32, lang ...string) (ids []string, totals []int32) {
+func listAll(t *testing.T, s *stack, account uuid.UUID, audience pb.NotificationAudience, category *pb.NotificationCategory, size int32, lang ...string) (ids []string, totals []int32) {
 	t.Helper()
 	token := ""
 	for range 20 {
@@ -112,7 +112,7 @@ func TestListInboxItemsRejectsBadRequests(t *testing.T) {
 	account := pb.NotificationCategory_NOTIFICATION_CATEGORY_ACCOUNT
 	token := first.Msg.GetNextPageToken()
 	for name, c := range map[string]struct {
-		account int64
+		account uuid.UUID
 		req     *pb.ListInboxItemsRequest
 	}{
 		"換受眾": {idfixture.Account(9), &pb.ListInboxItemsRequest{Audience: store, PageSize: 1, PageToken: token}},
@@ -192,7 +192,7 @@ func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 	s := setup(t)
 	mine := s.item(t, idfixture.Account(7), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
 	theirs := s.item(t, idfixture.Account(8), "BUYER", idfixture.Store(0), "buyer_measure_issued", paramsSusp, 1, nil)
-	read := func(account int64, id string) error {
+	read := func(account uuid.UUID, id string) error {
 		_, err := s.client.MarkInboxItemRead(t.Context(), as(connect.NewRequest(&pb.MarkInboxItemReadRequest{Id: id}), account))
 		return err
 	}
@@ -326,7 +326,7 @@ func TestStoreAudienceNeedsACurrentStoreAndIsIsolated(t *testing.T) {
 		wantCode(t, call(), connect.CodeNotFound)
 		_ = name
 	}
-	if s.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = 7 AND read_at IS NOT NULL`) != 0 {
+	if s.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = '00000000-0000-7000-800a-000000000007' AND read_at IS NOT NULL`) != 0 {
 		t.Fatal("沒有店時 MarkAll 不能動到任何列")
 	}
 
@@ -373,7 +373,7 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 		}
 		return out
 	}
-	get := func(account int64, aud pb.NotificationAudience) map[pair]*pb.PreferenceEntry {
+	get := func(account uuid.UUID, aud pb.NotificationAudience) map[pair]*pb.PreferenceEntry {
 		resp, err := s.client.GetNotificationPreferences(t.Context(), as(connect.NewRequest(&pb.GetNotificationPreferencesRequest{Audience: aud}), account))
 		if err != nil {
 			t.Fatal(err)
@@ -425,7 +425,7 @@ func TestPreferencesListOnlyTheDeliveredPairs(t *testing.T) {
 	if e := get(idfixture.Account(9), buyer)[pair{ann, push}]; e.GetEnabled() {
 		t.Fatal("公告推播應該是關")
 	}
-	if s.count(t, `SELECT count(*) FROM notification.preference_overrides WHERE account_id = 9 AND audience = 'BUYER'`) != 1 {
+	if s.count(t, `SELECT count(*) FROM notification.preference_overrides WHERE account_id = '00000000-0000-7000-800a-000000000009' AND audience = 'BUYER'`) != 1 {
 		t.Fatal("關掉之後應有一列覆寫")
 	}
 	if get(idfixture.Account(9), store)[pair{ann, push}].GetEnabled() != true {
@@ -469,16 +469,16 @@ func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 	t.Parallel()
 	s := setup(t)
 	ctx := t.Context()
-	register := func(account int64, token string, app pb.NotificationApp) error {
+	register := func(account uuid.UUID, token string, app pb.NotificationApp) error {
 		_, err := s.client.RegisterDeviceToken(ctx, as(connect.NewRequest(&pb.RegisterDeviceTokenRequest{Token: token, App: app}), account))
 		return err
 	}
-	del := func(account int64, token string) error {
+	del := func(account uuid.UUID, token string) error {
 		_, err := s.client.DeleteDeviceToken(ctx, as(connect.NewRequest(&pb.DeleteDeviceTokenRequest{Token: token}), account))
 		return err
 	}
 	const buyerApp, sellerApp = pb.NotificationApp_NOTIFICATION_APP_BUYER_APP, pb.NotificationApp_NOTIFICATION_APP_SELLER_APP
-	owner := func(token string) (account int64, app string, at time.Time) {
+	owner := func(token string) (account uuid.UUID, app string, at time.Time) {
 		if err := s.db.Pool().QueryRow(ctx, `SELECT account_id, app, last_registered_at FROM notification.device_tokens WHERE token = $1`, token).Scan(&account, &app, &at); err != nil {
 			t.Fatal(err)
 		}
@@ -488,8 +488,8 @@ func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 	if err := register(idfixture.Account(7), "tok", buyerApp); err != nil {
 		t.Fatal(err)
 	}
-	if a, app, at := owner("tok"); a != 7 || app != "BUYER" || !at.Equal(epoch) {
-		t.Fatalf("註冊後：%d %s %v", a, app, at)
+	if a, app, at := owner("tok"); a != idfixture.Account(7) || app != "BUYER" || !at.Equal(epoch) {
+		t.Fatalf("註冊後：%s %s %v", a, app, at)
 	}
 	s.now = epoch.Add(time.Hour)
 	if err := register(idfixture.Account(7), "tok", buyerApp); err != nil {
@@ -501,8 +501,8 @@ func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 	if err := register(idfixture.Account(8), "tok", sellerApp); err != nil {
 		t.Fatal(err)
 	}
-	if a, app, _ := owner("tok"); a != 8 || app != "SELLER" || s.count(t, `SELECT count(*) FROM notification.device_tokens`) != 1 {
-		t.Fatalf("換帳號登入時改綁給呼叫者：%d %s", a, app)
+	if a, app, _ := owner("tok"); a != idfixture.Account(8) || app != "SELLER" || s.count(t, `SELECT count(*) FROM notification.device_tokens`) != 1 {
+		t.Fatalf("換帳號登入時改綁給呼叫者：%s %s", a, app)
 	}
 	if err := del(idfixture.Account(7), "tok"); err != nil {
 		t.Fatalf("刪別人的 token 也回成功：%v", err)
@@ -510,7 +510,7 @@ func TestDeviceTokensRebindToTheCallerAndDeleteOnlyOwn(t *testing.T) {
 	if err := del(idfixture.Account(7), "never-registered"); err != nil {
 		t.Fatalf("刪不存在的 token 也回成功：%v", err)
 	}
-	if a, _, _ := owner("tok"); a != 8 {
+	if a, _, _ := owner("tok"); a != idfixture.Account(8) {
 		t.Fatal("別人的 token 不能被刪")
 	}
 	if err := del(idfixture.Account(8), "tok"); err != nil || s.count(t, `SELECT count(*) FROM notification.device_tokens`) != 0 {

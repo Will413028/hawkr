@@ -54,7 +54,7 @@ func serveImage(m *imageModule, ctx context.Context, path string) *httptest.Resp
 func TestEvidenceImageEndpointAuthorizesAdminsAndMapsErrors(t *testing.T) {
 	snapshot, asset := uuid.NewV7(), uuid.NewV7()
 	path := "/api/files/admin/moderation/evidence_snapshots/" + snapshot.String() + "/images/" + asset.String()
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(5)})
 	for name, c := range map[string]struct {
 		ctx  context.Context
 		want int

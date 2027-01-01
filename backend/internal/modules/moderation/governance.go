@@ -364,7 +364,7 @@ func (m *Module) AccountInquiries(ctx context.Context, in AccountInquiryListInpu
 	return m.governance.AccountInquiries(ctx, in)
 }
 
-func (m *Module) AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (SellerInquiry, error) {
+func (m *Module) AccountInquiry(ctx context.Context, accountID uuid.UUID, inquiryID uuid.UUID) (SellerInquiry, error) {
 	return m.governance.AccountInquiry(ctx, accountID, inquiryID)
 }
 
@@ -497,7 +497,7 @@ func (m *Module) Measure(ctx context.Context, measureID uuid.UUID) (Measure, err
 	return m.measure.Measure(ctx, measureID)
 }
 
-func (m *Module) AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (Measure, error) {
+func (m *Module) AccountMeasure(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID) (Measure, error) {
 	return m.measure.AccountMeasure(ctx, accountID, measureID)
 }
 

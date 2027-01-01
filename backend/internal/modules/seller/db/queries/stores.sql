@@ -167,7 +167,7 @@ FROM taken t;
 UPDATE seller.store_closure_reasons r
 SET released_at = sqlc.arg(now)::timestamptz
 FROM seller.stores s
-WHERE s.store_id = r.store_id AND s.account_id = sqlc.arg(account_id)::bigint
+WHERE s.store_id = r.store_id AND s.account_id = sqlc.arg(account_id)::uuid
   AND r.kind = 'TERMINATION' AND r.source_id = sqlc.arg(source_id)::uuid AND r.released_at IS NULL;
 
 -- name: ClosingReasons :many
@@ -244,7 +244,7 @@ FOR UPDATE;
 SELECT st.*
 FROM seller.stores st
 WHERE st.status = ANY(sqlc.arg(statuses)::text[])
-  AND (sqlc.narg(account_id)::bigint IS NULL OR st.account_id = sqlc.narg(account_id)::bigint)
+  AND (sqlc.narg(account_id)::uuid IS NULL OR st.account_id = sqlc.narg(account_id)::uuid)
   AND (
     sqlc.narg(query_pattern)::text IS NULL OR
     st.store_name ILIKE sqlc.narg(query_pattern)::text ESCAPE '\' OR
@@ -263,7 +263,7 @@ WHERE st.status = ANY(sqlc.arg(statuses)::text[])
   )
   AND (
     sqlc.narg(suspended)::bool IS NULL OR
-    (st.account_id = ANY(sqlc.arg(suspended_accounts)::bigint[])) = sqlc.narg(suspended)::bool
+    (st.account_id = ANY(sqlc.arg(suspended_accounts)::uuid[])) = sqlc.narg(suspended)::bool
   )
   AND (
     sqlc.narg(after_created_at)::timestamptz IS NULL OR

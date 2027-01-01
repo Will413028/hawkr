@@ -677,7 +677,7 @@ func TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted(t *testing.T) 
 
 func (f *fixture) leave() {
 	f.t.Helper()
-	if _, err := f.d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) OVERRIDING SYSTEM VALUE VALUES ($1, $1::bigint + 1000, 'CLOSED', '買家', now(), now(), now())`, buyer); err != nil {
+	if _, err := f.d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) OVERRIDING SYSTEM VALUE VALUES ($1, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int + 1000), 12, '0'))::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer); err != nil {
 		f.t.Error(err)
 	}
 }

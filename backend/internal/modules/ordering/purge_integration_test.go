@@ -574,7 +574,7 @@ func (f *purgeFixture) hold(t *testing.T, subject preservation.Subject) (release
 	}
 }
 
-func (f *purgeFixture) storeAccount(t *testing.T, storeID int64) int64 {
+func (f *purgeFixture) storeAccount(t *testing.T, storeID int64) uuid.UUID {
 	t.Helper()
 	st, err := f.sellers.Store(context.Background(), storeID)
 	if err != nil {
@@ -589,7 +589,7 @@ func TestPurgeKeepsAnOrderWhileEitherPartyIsHeld(t *testing.T) {
 	held, at := f.completedOrder(t, "purge-held")
 	free, _ := f.completedOrder(t, "purge-held-free")
 	expired := at.Add(retention)
-	release := f.hold(t, preservation.Subject{Kind: preservation.SubjectAccount, ID: held.Owner.AccountID})
+	release := f.hold(t, preservation.Account(held.Owner.AccountID))
 	f.purgeAt(t, expired)
 	f.wantCleared(t, "buyer account held", held.ID, false)
 	f.wantCleared(t, "order behind the held one", free.ID, true)
@@ -602,7 +602,7 @@ func TestPurgeKeepsAnOrderWhileEitherPartyIsHeld(t *testing.T) {
 			return preservation.Subject{Kind: preservation.SubjectStore, ID: o.StoreID}
 		},
 		"store owner account": func(o fulfillmentOrder) preservation.Subject {
-			return preservation.Subject{Kind: preservation.SubjectAccount, ID: f.storeAccount(t, o.StoreID)}
+			return preservation.Account(f.storeAccount(t, o.StoreID))
 		},
 	} {
 		o, completedAt := f.completedOrder(t, "purge-held-"+strings.ReplaceAll(name, " ", "-"))
@@ -657,7 +657,7 @@ func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *te
 	f := setupPurge(t)
 	ctx := context.Background()
 	o, at := f.completedOrder(t, "purge-hidden")
-	release := f.hold(t, preservation.Subject{Kind: preservation.SubjectAccount, ID: o.Owner.AccountID})
+	release := f.hold(t, preservation.Account(o.Owner.AccountID))
 	name := f.scalar(t, "SELECT receiver_name FROM ordering.orders WHERE id = $1", o.ID)
 	search := func() int {
 		t.Helper()

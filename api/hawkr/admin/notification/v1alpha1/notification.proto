@@ -121,8 +121,8 @@ message ResendDeliveriesRequest {
   hawkr.notification.v1alpha1.NotificationChannel channel = 4;
   // 失敗原因；空表示全部可重送的原因，含不可重送的原因回 invalid_argument。
   repeated DeliveryFailureReason reasons = 5;
-  // 收件人帳號；0 表示不限。
-  int64 account_id = 6;
+  // 收件人帳號；空字串表示不限。
+  string account_id = 6;
   // 一次最多重排的筆數，預設 100，上限 500。
   int32 max_count = 7;
   // 為 true 只計算不改資料。
@@ -159,9 +159,9 @@ message UnreachedNotification {
   string type = 3;
   hawkr.notification.v1alpha1.NotificationCategory category = 4;
   hawkr.notification.v1alpha1.NotificationAudience audience = 5;
-  int64 account_id = 6;
-  // STORE 受眾的店家 ID；BUYER 受眾為 0。
-  int64 store_id = 7;
+  string account_id = 6;
+  // STORE 受眾的店家 ID；BUYER 受眾為空字串。
+  string store_id = 7;
   // 通知意圖建立的時間。
   google.protobuf.Timestamp create_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated UnreachedChannel channels = 9;

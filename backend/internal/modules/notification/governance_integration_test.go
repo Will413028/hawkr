@@ -99,7 +99,7 @@ func setupGovernance(t *testing.T, reporters caseReporters) *fixture {
 	sl := seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Buyer: buyers, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: clock, Logger: log, Payment: payment.New(payment.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: clock, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	resolver := newResolver(buyers, sl, reporters)
 	rec := &recorder{}
-	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
+	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[uuid.UUID]identity.ContactEmail{}}
 	m := newModule(ports{
 		Preservation:  preservation.New(preservation.Deps{DB: d, Now: clock}),
 		StoreAccounts: partyfixture.DB(d).Stores,
@@ -132,7 +132,7 @@ func (f *fixture) governanceRun(t *testing.T) {
 	f.runAll(t, f.governanceIntake(2))
 }
 
-func (f *fixture) inboxTypes(t *testing.T, account int64) []string {
+func (f *fixture) inboxTypes(t *testing.T, account uuid.UUID) []string {
 	t.Helper()
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT type FROM notification.inbox_items WHERE account_id = $1 ORDER BY type`, account)
 	if err != nil {
@@ -150,7 +150,7 @@ func (f *fixture) inboxTypes(t *testing.T, account int64) []string {
 	return out
 }
 
-func (f *fixture) channels(t *testing.T, account int64) []string {
+func (f *fixture) channels(t *testing.T, account uuid.UUID) []string {
 	t.Helper()
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT channel FROM notification.deliveries WHERE account_id = $1 ORDER BY channel`, account)
 	if err != nil {
@@ -168,7 +168,7 @@ func (f *fixture) channels(t *testing.T, account int64) []string {
 	return out
 }
 
-func (f *fixture) storeOwner(t *testing.T) (account, storeID int64) {
+func (f *fixture) storeOwner(t *testing.T) (account uuid.UUID, storeID int64) {
 	t.Helper()
 	account, _ = f.newBuyer(t)
 	return account, f.openStore(t, account)
@@ -333,12 +333,12 @@ func TestConfirmationEmailsNeverPutTheAddressInAnyJobParams(t *testing.T) {
 	emit(t, f, offboarding.StoreDeletionPending{StoreID: storeID, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 	emit(t, f, buyer.BuyerDeletionRequested{BuyerID: buyerID, AccountID: buyerAccount, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 
-	for _, account := range []int64{owner, buyerAccount} {
+	for _, account := range []uuid.UUID{owner, buyerAccount} {
 		if got := f.inboxTypes(t, account); len(got) != 0 {
-			t.Errorf("確認信不寫收件匣：%d → %v", account, got)
+			t.Errorf("確認信不寫收件匣：%s → %v", account, got)
 		}
 		if got := f.channels(t, account); !slices.Equal(got, []string{"EMAIL"}) {
-			t.Fatalf("帳號 %d 的投遞紀錄 %v，預期只有 EMAIL", account, got)
+			t.Fatalf("帳號 %s 的投遞紀錄 %v，預期只有 EMAIL", account, got)
 		}
 		if err := f.deliver(f.deliveryID(t, account, "EMAIL"), false); err != nil {
 			t.Fatal(err)
@@ -393,9 +393,9 @@ func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) 
 	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterBuyerID: buyerID, Category: policy.Spam})
 	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterStoreID: storeID, Category: policy.Spam})
 
-	for _, account := range []int64{storeAccount, buyerAccount} {
+	for _, account := range []uuid.UUID{storeAccount, buyerAccount} {
 		if got := f.channels(t, account); !slices.Contains(got, "EMAIL") {
-			t.Fatalf("帳號 %d 的投遞紀錄 %v，預期含 EMAIL", account, got)
+			t.Fatalf("帳號 %s 的投遞紀錄 %v，預期含 EMAIL", account, got)
 		}
 		if err := f.deliver(f.deliveryID(t, account, "EMAIL"), false); err != nil {
 			t.Fatal(err)
@@ -503,7 +503,10 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	var items []moderation.Reporter
 	reporters := &fakeReporters{}
 	f := setupGovernance(t, reporters)
-	type account struct{ account, id int64 }
+	type account struct {
+		account uuid.UUID
+		id      int64
+	}
 	var buyers, stores []account
 	for range 3 {
 		a, b := f.newBuyer(t)
@@ -540,19 +543,19 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	}
 	for _, b := range buyers {
 		if got := f.inboxTypes(t, b.account); !slices.Equal(got, []string{"report_resolved"}) {
-			t.Errorf("買家檢舉人 %d：%v", b.account, got)
+			t.Errorf("買家檢舉人 %s：%v", b.account, got)
 		}
 	}
 	for _, s := range stores {
 		if got := f.inboxTypes(t, s.account); !slices.Equal(got, []string{"store_report_resolved"}) {
-			t.Errorf("店家檢舉人 %d：%v", s.account, got)
+			t.Errorf("店家檢舉人 %s：%v", s.account, got)
 		}
 	}
 	total := f.count(t, `SELECT count(*) FROM notification.inbox_items`)
 	if total != 5 {
 		t.Fatalf("共 %d 列，預期 5", total)
 	}
-	for account, want := range map[int64][2]string{
+	for account, want := range map[uuid.UUID][2]string{
 		buyers[0].account: {"ACTION_TAKEN", ""}, buyers[1].account: {"DUPLICATE", "ACTION_TAKEN"}, buyers[2].account: {"INSUFFICIENT", ""},
 		stores[0].account: {"ABUSIVE", "ACTION_TAKEN"}, stores[1].account: {"ACTION_TAKEN", ""},
 	} {
@@ -561,7 +564,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got := [2]string{outcome, caseOutcome}; got != want {
-			t.Errorf("帳號 %d 的結果 %v，預期 %v", account, got, want)
+			t.Errorf("帳號 %s 的結果 %v，預期 %v", account, got, want)
 		}
 	}
 	fromStart := 0
@@ -623,7 +626,7 @@ func TestPayoutNoticesFireOncePerActivationAndPerDeadlineTier(t *testing.T) {
 func TestRfqPublishedInvitesEachStoreOnce(t *testing.T) {
 	f := setupGovernance(t, nil)
 	var invites []procurement.RfqInvite
-	var accounts []int64
+	var accounts []uuid.UUID
 	for range 3 {
 		a, s := f.storeOwner(t)
 		accounts = append(accounts, a)
@@ -634,7 +637,7 @@ func TestRfqPublishedInvitesEachStoreOnce(t *testing.T) {
 	emit(t, f, e)
 	for _, a := range accounts {
 		if got := f.inboxTypes(t, a); !slices.Equal(got, []string{"rfq_invited"}) {
-			t.Errorf("店主 %d：%v", a, got)
+			t.Errorf("店主 %s：%v", a, got)
 		}
 	}
 }

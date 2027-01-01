@@ -20,7 +20,7 @@ ON CONFLICT DO NOTHING
 
 type MarkLinkedAccountReviewedParams struct {
 	MeasureID uuid.UUID
-	AccountID int64
+	AccountID uuid.UUID
 	Now       time.Time
 	AdminID   uuid.UUID
 }
@@ -46,7 +46,7 @@ ORDER BY account_id
 `
 
 type MeasureLinkedReviewsRow struct {
-	AccountID  int64
+	AccountID  uuid.UUID
 	ReviewedAt time.Time
 }
 
@@ -71,7 +71,7 @@ func (q *Queries) MeasureLinkedReviews(ctx context.Context, measureID uuid.UUID)
 }
 
 const sharedBankAccountPendingAccounts = `-- name: SharedBankAccountPendingAccounts :many
-SELECT h.account_id::bigint AS account_id
+SELECT h.account_id::uuid AS account_id
 FROM seller.pub_bank_account_hits($1::timestamptz) h
 CROSS JOIN LATERAL moderation.pub_pending_linked_accounts(h.source_id, h.account_id, h.restricted, h.first_hit_at) p
 WHERE p.measure_id = $2::uuid
@@ -83,15 +83,15 @@ type SharedBankAccountPendingAccountsParams struct {
 	MeasureID uuid.UUID
 }
 
-func (q *Queries) SharedBankAccountPendingAccounts(ctx context.Context, arg SharedBankAccountPendingAccountsParams) ([]int64, error) {
+func (q *Queries) SharedBankAccountPendingAccounts(ctx context.Context, arg SharedBankAccountPendingAccountsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, sharedBankAccountPendingAccounts, arg.At, arg.MeasureID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var account_id int64
+		var account_id uuid.UUID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}

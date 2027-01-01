@@ -36,7 +36,8 @@ const inquiryAction = "/test/Inquiry"
 
 type storeSubjectCase struct {
 	Case
-	storeID, account int64
+	storeID int64
+	account uuid.UUID
 }
 
 func (f *fixture) caseNow(t *testing.T, id uuid.UUID) Case {
@@ -46,7 +47,7 @@ func (f *fixture) caseNow(t *testing.T, id uuid.UUID) Case {
 	return d.Case
 }
 
-func (f *fixture) storeSubject(t *testing.T) (storeID, accountID int64) {
+func (f *fixture) storeSubject(t *testing.T) (storeID int64, accountID uuid.UUID) {
 	t.Helper()
 	storeID, accountID = f.exposableStore(t)
 	f.everExposed(t, storeID)

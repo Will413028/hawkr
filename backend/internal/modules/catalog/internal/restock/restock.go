@@ -61,8 +61,8 @@ var queueConfig = workqueue.Config{
 }
 
 var (
-	deletedSKUHolds = retention.Policy[int64]{Job: "catalog.restock_orphan_sweep", Buyers: retention.Self}
-	buyerPurgeHolds = retention.Policy[int64]{Job: "catalog.restock_purge_buyer", Buyers: retention.Self}
+	deletedSKUHolds = retention.Policy[int64]{Job: "catalog.restock_orphan_sweep", Buyers: retention.Self[int64]}
+	buyerPurgeHolds = retention.Policy[int64]{Job: "catalog.restock_purge_buyer", Buyers: retention.Self[int64]}
 )
 
 var errNoRestockProgress = errors.New("補貨通知這一批沒有進展")
@@ -76,7 +76,7 @@ type Deps struct {
 	Logger         *slog.Logger
 	Jobs           jobs.Enqueuer
 	Events         *events.Bus
-	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
+	BuyerAccounts  func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	BuyerNotClosed func(context.Context, int64) error
 	Preservation   *preservation.Module
 }

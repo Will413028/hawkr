@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -33,14 +32,14 @@ var (
 
 type stores struct{}
 
-func (stores) ActingStore(_ context.Context, a int64, _ seller.Capability) (seller.Store, error) {
+func (stores) ActingStore(_ context.Context, a uuid.UUID, _ seller.Capability) (seller.Store, error) {
 	if a == account {
 		return seller.Store{StoreID: storeIDOfAcc}, nil
 	}
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
-func (stores) CurrentStore(context.Context, int64) (seller.Store, error) {
+func (stores) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 	return seller.Store{}, errors.New("this package resolves the acting store, not the current one")
 }
 
@@ -102,7 +101,7 @@ func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notifica
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
-			a, _ := strconv.ParseInt(v, 10, 64)
+			a := uuid.MustParse(v)
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: a}))
 		}
 		h.ServeHTTP(w, r)
@@ -112,10 +111,10 @@ func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notifica
 	return notificationv1alpha1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
 }
 
-func watch(t *testing.T, c notificationv1alpha1connect.NotificationAppServiceClient, a int64, aud pb.NotificationAudience) (*connect.ServerStreamForClient[pb.WatchNotificationsResponse], error) {
+func watch(t *testing.T, c notificationv1alpha1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) (*connect.ServerStreamForClient[pb.WatchNotificationsResponse], error) {
 	t.Helper()
 	req := connect.NewRequest(&pb.WatchNotificationsRequest{Audience: aud})
-	req.Header().Set("X-Test-Account", strconv.FormatInt(a, 10))
+	req.Header().Set("X-Test-Account", a.String())
 	return c.WatchNotifications(t.Context(), req)
 }
 
@@ -206,7 +205,7 @@ func TestWatchBuyerAudienceSubscribesWithoutAStore(t *testing.T) {
 	}
 }
 
-func failure(t *testing.T, c notificationv1alpha1connect.NotificationAppServiceClient, a int64, aud pb.NotificationAudience) connect.Code {
+func failure(t *testing.T, c notificationv1alpha1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) connect.Code {
 	t.Helper()
 	st, err := watch(t, c, a, aud)
 	if err != nil {

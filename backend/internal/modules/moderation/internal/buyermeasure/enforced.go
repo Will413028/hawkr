@@ -28,7 +28,7 @@ type EnforcedMeasure struct {
 
 type EnforcedBuyer struct {
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 	Measures  []EnforcedMeasure
 }
 
@@ -129,20 +129,20 @@ func (s *Service) CreatableKinds(ctx context.Context, buyerID int64) ([]Kind, er
 	return kinds, nil
 }
 
-func (s *Service) LiveAccountID(ctx context.Context, buyerID int64) (int64, error) {
+func (s *Service) LiveAccountID(ctx context.Context, buyerID int64) (uuid.UUID, error) {
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return 0, nil
+		return uuid.Nil(), nil
 	}
 	if err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	account, err := s.d.Accounts.Account(ctx, accountID)
 	if apperr.KindOf(err) == apperr.KindNotFound || err == nil && account.Deleted {
-		return 0, nil
+		return uuid.Nil(), nil
 	}
 	if err != nil {
-		return 0, err
+		return uuid.Nil(), err
 	}
 	return accountID, nil
 }

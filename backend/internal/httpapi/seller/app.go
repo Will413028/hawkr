@@ -40,15 +40,15 @@ type ProfileProductCounts interface {
 type Module interface {
 	LookupBusinessRegistration(ctx context.Context, taxID string) (model.Registration, bool, error)
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
-	StoreOpening(ctx context.Context, accountID int64) (model.StoreOpening, error)
+	StoreOpening(ctx context.Context, accountID uuid.UUID) (model.StoreOpening, error)
 	Store(ctx context.Context, storeID int64) (model.Store, error)
-	AccountStores(ctx context.Context, accountID int64) ([]model.Store, error)
+	AccountStores(ctx context.Context, accountID uuid.UUID) ([]model.Store, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput, *delegatedactor.Actor) (model.Store, error)
 	CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (model.Store, error)
-	CloseCurrent(context.Context, int64) (model.Store, error)
-	CancelClosing(context.Context, int64) (model.Store, error)
+	CloseCurrent(context.Context, uuid.UUID) (model.Store, error)
+	CancelClosing(context.Context, uuid.UUID) (model.Store, error)
 	SaveKYCDraft(context.Context, model.KYCDraftInput) (model.KYCApplication, error)
-	MyKYC(ctx context.Context, accountID int64) (model.KYCApplication, error)
+	MyKYC(ctx context.Context, accountID uuid.UUID) (model.KYCApplication, error)
 	SubmitKYC(context.Context, model.SubmitKYCInput) (model.KYCApplication, error)
 	CancelKYC(context.Context, model.CancelKYCInput) (model.KYCApplication, error)
 	blockModule
@@ -56,11 +56,11 @@ type Module interface {
 
 type Sanctions interface {
 	AccountMeasures(context.Context, moderation.AccountMeasureListInput) (moderation.MeasurePage, error)
-	AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (moderation.Measure, error)
+	AccountMeasure(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID) (moderation.Measure, error)
 	SubmitAppeal(context.Context, moderation.SubmitAppealInput) (moderation.Measure, error)
 	RequestRemediation(context.Context, moderation.RequestRemediationInput) (moderation.Measure, error)
 	AccountInquiries(context.Context, moderation.AccountInquiryListInput) (moderation.SellerInquiryPage, error)
-	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (moderation.SellerInquiry, error)
+	AccountInquiry(ctx context.Context, accountID uuid.UUID, inquiryID uuid.UUID) (moderation.SellerInquiry, error)
 	ReplyToInquiry(context.Context, moderation.ReplyToInquiryInput) (moderation.SellerInquiry, error)
 }
 

@@ -51,7 +51,7 @@ func (f *fakeSecure) ReadStagedSecure(_ context.Context, u media.Uploader, _ str
 	if f.previewErr != nil {
 		return nil, f.previewErr
 	}
-	if u.AccountID != 7 {
+	if u.AccountID != idfixture.Account(7) {
 		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	}
 	if f.previewReader != nil {
@@ -76,9 +76,9 @@ func secureServer(t *testing.T, f *fakeSecure, timeout time.Duration) *httptest.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Header.Get("X-Test-Who") {
 		case "account":
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}))
 		case "other":
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 8}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(8)}))
 		case "admin":
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}))
 		}
@@ -125,7 +125,7 @@ func TestChunkPassesRawBodyToModule(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("狀態 %d，預期 204", resp.StatusCode)
 	}
-	if f.chunkToken != "tok" || f.chunkIndex != 2 || f.chunkLen != 5 || f.chunkRead != 5 || f.chunkWho.AccountID != 7 {
+	if f.chunkToken != "tok" || f.chunkIndex != 2 || f.chunkLen != 5 || f.chunkRead != 5 || f.chunkWho.AccountID != idfixture.Account(7) {
 		t.Fatalf("模組收到 %+v", f)
 	}
 }
@@ -152,7 +152,7 @@ func TestChunkOverSegmentSizeIsRejected(t *testing.T) {
 	req.ContentLength = 1
 	req.SetPathValue("token", "tok")
 	req.SetPathValue("index", "0")
-	req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}))
+	req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusRequestEntityTooLarge {
@@ -212,7 +212,7 @@ func chunkRequest(body io.Reader) *http.Request {
 	req.ContentLength = 4
 	req.SetPathValue("token", "tok")
 	req.SetPathValue("index", "0")
-	return req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}))
+	return req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}))
 }
 
 func TestChunkClientAbortIs400WithoutErrorLog(t *testing.T) {
@@ -253,7 +253,7 @@ func TestPreviewStorageResetIs500WithErrorLog(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil)
 	req.SetPathValue("token", "tok")
 	record := &rpc.RequestRecord{}
-	req = req.WithContext(rpc.WithRequestRecord(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}), record))
+	req = req.WithContext(rpc.WithRequestRecord(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}), record))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError || sink.n != 0 || record.Outcome().Err == nil {
@@ -337,7 +337,7 @@ func TestPreviewOnlyForTheUploader(t *testing.T) {
 	if own.Header.Get("Cache-Control") != "private, no-store" || own.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("機敏 header 缺：%v", own.Header)
 	}
-	if f.previewWho.AccountID != 7 {
+	if f.previewWho.AccountID != idfixture.Account(7) {
 		t.Fatalf("模組收到的上傳者 %v，預期 7（來自 principal，不是請求）", f.previewWho)
 	}
 	for who, want := range map[string]int{"other": http.StatusNotFound, "": http.StatusUnauthorized, "admin": http.StatusForbidden} {

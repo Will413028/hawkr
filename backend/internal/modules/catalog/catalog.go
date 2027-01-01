@@ -302,18 +302,18 @@ type ports struct {
 	Media                   model.Media
 	Fingerprints            evidence.FingerprintReader
 	ContentMatch            contentMatcher
-	MeasureLinkedAccountIDs func(context.Context, db.DBTX, int64) ([]int64, error)
+	MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID) ([]uuid.UUID, error)
 	Events                  *events.Bus
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
 	ShippingProfileInStore  func(context.Context, int64, uuid.UUID) (bool, error)
-	StoreAccount            func(context.Context, int64) (int64, error)
-	StoreAccounts           func(context.Context, []int64) (map[int64]int64, error)
+	StoreAccount            func(context.Context, int64) (uuid.UUID, error)
+	StoreAccounts           func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	RequireStoreNotRetired  func(context.Context, int64) error
 	StoreCurrency           func(context.Context, int64) (string, error)
 	Jobs                    jobs.Enqueuer
-	StoreIDsByAccount       func(context.Context, int64) ([]int64, error)
+	StoreIDsByAccount       func(context.Context, uuid.UUID) ([]int64, error)
 
-	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
+	BuyerAccounts  func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	BuyerNotClosed func(context.Context, int64) error
 	Logger         *slog.Logger
 	Preservation   *preservation.Module
@@ -508,7 +508,7 @@ func (m *Module) ReleaseHold(ctx context.Context, productID uuid.UUID, identity 
 	return m.product.ReleaseHold(ctx, productID, identity)
 }
 
-func (m *Module) ListScreenable(ctx context.Context, accountIDs []int64, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+func (m *Module) ListScreenable(ctx context.Context, accountIDs []uuid.UUID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	return m.product.ListScreenable(ctx, accountIDs, after, limit)
 }
 

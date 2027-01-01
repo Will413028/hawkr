@@ -79,7 +79,7 @@ type InsertMatchEventParams struct {
 	ContentKind      string
 	ContentID        uuid.UUID
 	ContentIdentity  string
-	OwnerAccountID   int64
+	OwnerAccountID   uuid.UUID
 	BankEntryID      uuid.UUID
 	EntryMeasureID   uuid.UUID
 	RootMeasureID    uuid.UUID

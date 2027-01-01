@@ -68,7 +68,7 @@ type RevokeInput struct {
 type Measure struct {
 	ID        uuid.UUID
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 	Kind      Kind
 	Category  policy.Category
 	Statement string
@@ -97,7 +97,7 @@ type BuyerMeasureCreated struct {
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
 	BuyerID        int64
-	AccountID      int64
+	AccountID      uuid.UUID
 	Kind           Kind
 	Category       policy.Category
 	EndsAt         *time.Time
@@ -111,7 +111,7 @@ type BuyerMeasureRevised struct {
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
 	BuyerID        int64
-	AccountID      int64
+	AccountID      uuid.UUID
 	Kind           Kind
 	Revision       int32
 	EndsAt         *time.Time
@@ -124,7 +124,7 @@ type BuyerMeasureEnded struct {
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
 	BuyerID        int64
-	AccountID      int64
+	AccountID      uuid.UUID
 	Kind           Kind
 	Cause          EndCause
 	Reason         sanction.RevokeReason
@@ -139,7 +139,7 @@ type EnforcementAppealDecided struct {
 	RequestID     uuid.UUID
 	EnforcementID uuid.UUID
 	BuyerID       int64
-	AccountID     int64
+	AccountID     uuid.UUID
 	Kind          EnforcementKind
 	Outcome       sanction.RequestState
 	OtherActive   bool

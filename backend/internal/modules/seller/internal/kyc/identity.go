@@ -11,7 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func (s *Service) match(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID int64, now time.Time) (blocked bool, err error) {
+func (s *Service) match(ctx context.Context, q *store.Queries, row store.SellerKycApplication, accountID uuid.UUID, now time.Time) (blocked bool, err error) {
 	if row.TaxID == nil {
 		return false, nil
 	}
@@ -27,7 +27,7 @@ func (s *Service) match(ctx context.Context, q *store.Queries, row store.SellerK
 	return false, nil
 }
 
-func (s *Service) LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error) {
+func (s *Service) LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID uuid.UUID, accountID *uuid.UUID) ([]model.LinkedHit, error) {
 	rows, err := store.New(s.d.DB.Conn(ctx)).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: at, MeasureID: measureID, ExceptAccountID: exceptAccountID, AccountID: accountID})
 	if err != nil {
 		return nil, err
@@ -43,6 +43,6 @@ func (s *Service) LinkedAccountHits(ctx context.Context, at time.Time, measureID
 	return hits, nil
 }
 
-func (s *Service) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID int64) ([]int64, error) {
+func (s *Service) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID uuid.UUID) ([]uuid.UUID, error) {
 	return store.New(q).MeasureLinkedAccountIDs(ctx, accountID)
 }

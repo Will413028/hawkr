@@ -49,7 +49,7 @@ type Item struct {
 	InquiryID        *uuid.UUID
 	AuthorityOrderID *uuid.UUID
 	TargetPosition   *int16
-	AccountID        *int64
+	AccountID        *uuid.UUID
 	MeasureID        *uuid.UUID
 	RequestID        *uuid.UUID
 	KYCApplicationID *uuid.UUID

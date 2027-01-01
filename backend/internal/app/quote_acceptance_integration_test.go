@@ -44,7 +44,7 @@ type quoteWorld struct {
 	unit         string
 	media        *media.Module
 	modules      quoteModules
-	buyerAccount int64
+	buyerAccount uuid.UUID
 	assets       map[string]stagedAsset
 }
 

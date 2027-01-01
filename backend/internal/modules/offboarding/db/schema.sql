@@ -5,11 +5,10 @@ CREATE SCHEMA offboarding;
 
 CREATE TABLE offboarding.deletion_requests (
     id UUID PRIMARY KEY,
-    account_id BIGINT NOT NULL,
+    account_id UUID NOT NULL,
     status TEXT NOT NULL,
     requested_at TIMESTAMPTZ NOT NULL,
     completed_at TIMESTAMPTZ,
-    CONSTRAINT deletion_requests_account_check CHECK (account_id > 0),
     CONSTRAINT deletion_requests_status_check CHECK (status IN ('PENDING_ORDERS', 'COMPLETED')),
     CONSTRAINT deletion_requests_completed_check CHECK ((status = 'COMPLETED') = (completed_at IS NOT NULL))
 );

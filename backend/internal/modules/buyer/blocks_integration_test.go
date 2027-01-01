@@ -32,7 +32,7 @@ func TestBlockAndUnblockAreIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a, b := profile(t, f, 101), profile(t, f, 102)
+	a, b := profile(t, f, idfixture.Account(101)), profile(t, f, idfixture.Account(102))
 	var storeID = idfixture.Store(7)
 
 	if changed, err := f.module.UnblockStore(ctx, a.BuyerID, storeID); err != nil || changed {
@@ -81,7 +81,7 @@ func TestBlockRejectsSelfAndInvalidTargets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a := profile(t, f, 111)
+	a := profile(t, f, idfixture.Account(111))
 	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, a.BuyerID); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("封鎖自己要 InvalidInput：%v", err)
 	}
@@ -113,8 +113,8 @@ func TestBuyerAndStoreBlocksWithTheSameIDAreIndependent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a := profile(t, f, 121)
-	other := profile(t, f, 122)
+	a := profile(t, f, idfixture.Account(121))
+	other := profile(t, f, idfixture.Account(122))
 	id := other.BuyerID
 
 	if changed, err := f.module.BlockStore(ctx, a.BuyerID, id); err != nil || !changed {
@@ -147,7 +147,7 @@ func TestIsBlockedBetweenCoversBothDirections(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a, b, c := profile(t, f, 131), profile(t, f, 132), profile(t, f, 133)
+	a, b, c := profile(t, f, idfixture.Account(131)), profile(t, f, idfixture.Account(132)), profile(t, f, idfixture.Account(133))
 	if isBlockedBetween(t, f, a.BuyerID, b.BuyerID) {
 		t.Fatal("沒有封鎖")
 	}
@@ -184,9 +184,9 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a := profile(t, f, 141)
-	other := profile(t, f, 142)
-	peers := []int64{profile(t, f, 143).BuyerID, profile(t, f, 144).BuyerID, profile(t, f, 145).BuyerID, profile(t, f, 146).BuyerID, profile(t, f, 147).BuyerID}
+	a := profile(t, f, idfixture.Account(141))
+	other := profile(t, f, idfixture.Account(142))
+	peers := []int64{profile(t, f, idfixture.Account(143)).BuyerID, profile(t, f, idfixture.Account(144)).BuyerID, profile(t, f, idfixture.Account(145)).BuyerID, profile(t, f, idfixture.Account(146)).BuyerID, profile(t, f, idfixture.Account(147)).BuyerID}
 	base := f.now
 	offsets := []time.Duration{0, 0, time.Minute, 2 * time.Minute, 3 * time.Minute}
 	for i, peer := range peers {
@@ -271,7 +271,7 @@ func TestClosingABuyerDeletesBlocksInBothDirections(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	leaving, other, bystander := profile(t, f, 151), profile(t, f, 152), profile(t, f, 153)
+	leaving, other, bystander := profile(t, f, idfixture.Account(151)), profile(t, f, idfixture.Account(152)), profile(t, f, idfixture.Account(153))
 	for _, err := range []error{
 		func() error { _, err := f.module.BlockStore(ctx, leaving.BuyerID, idfixture.Store(7)); return err }(),
 		func() error { _, err := f.module.BlockBuyer(ctx, leaving.BuyerID, other.BuyerID); return err }(),
@@ -322,7 +322,7 @@ func TestPubBlocksIsInlinedAndUsesTheIndexes(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a, b := profile(t, f, 161), profile(t, f, 162)
+	a, b := profile(t, f, idfixture.Account(161)), profile(t, f, idfixture.Account(162))
 	if _, err := f.module.BlockStore(ctx, a.BuyerID, idfixture.Store(7)); err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +403,7 @@ func TestMutualBlocksDoNotDeadlock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a, b := profile(t, f, 161), profile(t, f, 162)
+	a, b := profile(t, f, idfixture.Account(161)), profile(t, f, idfixture.Account(162))
 	for round := 0; round < 100; round++ {
 		start := make(chan struct{})
 		errs := make([]error, 2)
@@ -438,7 +438,7 @@ func TestBlockingAClosedBuyerFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	a, gone := profile(t, f, 171), profile(t, f, 172)
+	a, gone := profile(t, f, idfixture.Account(171)), profile(t, f, idfixture.Account(172))
 	must(t, f.module.CloseForDeletion(ctx, gone.BuyerID))
 	_, err := f.module.BlockBuyer(ctx, a.BuyerID, gone.BuyerID)
 	if apperr.KindOf(err) != apperr.KindNotFound {
@@ -454,10 +454,10 @@ func TestBlockingWhileTargetClosesLeavesNoRowForClosedBuyer(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	for round := 0; round < 100; round++ {
-		target := profile(t, f, int64(91000+round))
-		initiatorID := int64(181000 + round)
+		target := profile(t, f, idfixture.Account(int64(91000+round)))
+		initiatorID := idfixture.Account(int64(181000 + round))
 		if round%2 == 1 {
-			initiatorID = int64(1000 + round)
+			initiatorID = idfixture.Account(int64(1000 + round))
 		}
 		a := profile(t, f, initiatorID)
 		start := make(chan struct{})

@@ -385,7 +385,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 }
 
-func lifecycleAccount(t *testing.T, ctx context.Context, accounts *identity.Module, subject string) int64 {
+func lifecycleAccount(t *testing.T, ctx context.Context, accounts *identity.Module, subject string) uuid.UUID {
 	t.Helper()
 	login, err := accounts.Login(ctx, identity.LoginInput{
 		Identity: identity.ProviderIdentity{Provider: identity.ProviderGoogle, Subject: subject, Name: subject},

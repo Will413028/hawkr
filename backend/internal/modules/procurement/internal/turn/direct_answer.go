@@ -32,7 +32,7 @@ type AnswerSlotInput struct {
 	ClientRequestID    uuid.UUID
 	Locale             uitext.Locale
 	ReferenceImages    *[]ReferenceImageInput
-	UploaderID         int64
+	UploaderID         uuid.UUID
 }
 
 type ReferenceImageInput struct {

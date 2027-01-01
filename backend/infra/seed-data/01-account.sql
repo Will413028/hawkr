@@ -1,23 +1,23 @@
 BEGIN;
 
-CREATE TEMP TABLE seed_accounts (id BIGINT PRIMARY KEY, email TEXT NOT NULL, seller_store_id BIGINT) ON COMMIT DROP;
+CREATE TEMP TABLE seed_accounts (id UUID PRIMARY KEY, email TEXT NOT NULL, seller_store_id BIGINT) ON COMMIT DROP;
 INSERT INTO seed_accounts (id, email, seller_store_id) VALUES
-  (9,    'seller1@hawkr.test', 1009),
-  (4,    'seller2@hawkr.test', 1004),
-  (2001, 'buyer1@hawkr.test',  NULL),
-  (2002, 'buyer2@hawkr.test',  NULL),
-  (3001, 'both1@hawkr.test',   NULL);
+  ('019a0000-0000-7000-8000-000000000009', 'seller1@hawkr.test', 1009),
+  ('019a0000-0000-7000-8000-000000000004', 'seller2@hawkr.test', 1004),
+  ('019a0000-0000-7000-8000-000000002001', 'buyer1@hawkr.test',  NULL),
+  ('019a0000-0000-7000-8000-000000002002', 'buyer2@hawkr.test',  NULL),
+  ('019a0000-0000-7000-8000-000000003001', 'both1@hawkr.test',   NULL);
 
 CREATE TEMP TABLE seed_buyers (
-  buyer_id BIGINT PRIMARY KEY, account_id BIGINT NOT NULL UNIQUE, display_name TEXT NOT NULL,
+  buyer_id BIGINT PRIMARY KEY, account_id UUID NOT NULL UNIQUE, display_name TEXT NOT NULL,
   phone TEXT, gender TEXT, city TEXT
 ) ON COMMIT DROP;
 INSERT INTO seed_buyers (buyer_id, account_id, display_name, phone, gender, city) VALUES
-  (50009, 9,    '翠綠有機農場', NULL,         NULL,     NULL),
-  (50004, 4,    '澎湖鮮味水產', NULL,         NULL,     NULL),
-  (52001, 2001, '王小明',       '0933111222', 'MALE',   '臺北市'),
-  (52002, 2002, '林美玲',       '0933333444', 'FEMALE', '新北市'),
-  (53001, 3001, '陳大偉',       '0933555666', 'MALE',   '臺中市');
+  (50009, '019a0000-0000-7000-8000-000000000009', '翠綠有機農場', NULL,         NULL,     NULL),
+  (50004, '019a0000-0000-7000-8000-000000000004', '澎湖鮮味水產', NULL,         NULL,     NULL),
+  (52001, '019a0000-0000-7000-8000-000000002001', '王小明',       '0933111222', 'MALE',   '臺北市'),
+  (52002, '019a0000-0000-7000-8000-000000002002', '林美玲',       '0933333444', 'FEMALE', '新北市'),
+  (53001, '019a0000-0000-7000-8000-000000003001', '陳大偉',       '0933555666', 'MALE',   '臺中市');
 
 CREATE TEMP TABLE seed_addresses (
   address_id UUID PRIMARY KEY, buyer_id BIGINT NOT NULL, receiver_name TEXT NOT NULL, receiver_phone TEXT NOT NULL,
@@ -59,7 +59,7 @@ BEGIN
   WHERE (b.account_id IN (SELECT id FROM seed_accounts) OR b.buyer_id IN (SELECT buyer_id FROM seed_buyers))
     AND NOT EXISTS (SELECT 1 FROM seed_buyers s WHERE s.buyer_id = b.buyer_id AND s.account_id = b.account_id);
   IF bad IS NOT NULL THEN
-    RAISE EXCEPTION '01-account.sql 中止，沒有寫入任何資料：買家 % 與 fixture 的 buyer_id = account_id + 50000 對不上（例如 dev token 建出的帳號）。請重建本機資料庫', bad;
+    RAISE EXCEPTION '01-account.sql 中止，沒有寫入任何資料：買家 % 的買家與帳號對應和 fixture 不同（例如 dev token 建出的帳號）。請重建本機資料庫', bad;
   END IF;
 
   SELECT string_agg(r.account_id::text, ', ' ORDER BY r.account_id) INTO bad FROM identity.account_roles r JOIN seed_accounts s ON s.id = r.account_id
@@ -94,7 +94,7 @@ BEGIN
   END IF;
 END $$;
 
-INSERT INTO identity.accounts (id, email) OVERRIDING SYSTEM VALUE
+INSERT INTO identity.accounts (id, email)
 SELECT id, email FROM seed_accounts
 ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, updated_at = now()
 WHERE identity.accounts.email IS DISTINCT FROM EXCLUDED.email;
@@ -141,9 +141,6 @@ WHERE (buyer.shipping_addresses.receiver_name, buyer.shipping_addresses.receiver
       IS DISTINCT FROM (EXCLUDED.receiver_name, EXCLUDED.receiver_phone, EXCLUDED.region_code, EXCLUDED.postal_code,
                         EXCLUDED.administrative_area, EXCLUDED.locality, EXCLUDED.address_line1, NULL::text, EXCLUDED.is_default);
 
-SELECT setval(seq, GREATEST(COALESCE(pg_sequence_last_value(seq::regclass), 0),
-  COALESCE((SELECT max(id) FROM identity.accounts), 0), 9999))
-FROM (SELECT pg_get_serial_sequence('identity.accounts', 'id') AS seq) q;
 SELECT setval(seq, GREATEST(COALESCE(pg_sequence_last_value(seq::regclass), 0),
   COALESCE((SELECT max(buyer_id) FROM buyer.buyers), 0), 9999))
 FROM (SELECT pg_get_serial_sequence('buyer.buyers', 'buyer_id') AS seq) q;

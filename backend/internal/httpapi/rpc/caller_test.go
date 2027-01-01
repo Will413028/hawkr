@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -18,11 +19,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-type callerBuyers struct{ accounts []int64 }
+type callerBuyers struct{ accounts []uuid.UUID }
 
-func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
+func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (int64, error) {
 	b.accounts = append(b.accounts, accountID)
-	return accountID + idfixture.Account(100), nil
+	return idfixture.Number(accountID) + 100, nil
 }
 
 type callerStores struct {
@@ -31,18 +32,18 @@ type callerStores struct {
 	looked int
 }
 
-func (s *callerStores) CurrentStore(_ context.Context, accountID int64) (seller.Store, error) {
+func (s *callerStores) CurrentStore(_ context.Context, accountID uuid.UUID) (seller.Store, error) {
 	s.looked++
-	return seller.Store{StoreID: accountID + idfixture.Account(200)}, s.err
+	return seller.Store{StoreID: idfixture.Number(accountID) + 200}, s.err
 }
 
-func (s *callerStores) ActingStore(_ context.Context, accountID int64, c seller.Capability) (seller.Store, error) {
+func (s *callerStores) ActingStore(_ context.Context, accountID uuid.UUID, c seller.Capability) (seller.Store, error) {
 	s.acted = append(s.acted, c)
-	return seller.Store{StoreID: accountID + idfixture.Account(300)}, s.err
+	return seller.Store{StoreID: idfixture.Number(accountID) + 300}, s.err
 }
 
 func declaredCtx(access Access) context.Context {
-	ctx := WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9})
+	ctx := WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(9)})
 	ctx = WithSession(ctx, Session{})
 	return WithAccess(ctx, "/x.XAppService/Do", access)
 }
@@ -77,7 +78,7 @@ func TestCallerRefusesAnIdentityThatWasNotDeclared(t *testing.T) {
 
 func TestCallerRefusesAContextWithoutADeclaration(t *testing.T) {
 	c := NewCaller(&callerBuyers{}, &callerStores{})
-	ctx := WithSession(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9}), Session{})
+	ctx := WithSession(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(9)}), Session{})
 	asks := callerAsks(c)
 	asks[0] = func(ctx context.Context) error { _, _, err := c.Viewer(ctx); return err }
 	for wanted, ask := range asks {
@@ -90,7 +91,7 @@ func TestCallerRefusesAContextWithoutADeclaration(t *testing.T) {
 func TestCallerRefusesAStoreLookupWithoutASellerDeclaration(t *testing.T) {
 	stores := &callerStores{}
 	c := NewCaller(&callerBuyers{}, stores)
-	ctx := WithPrincipal(declaredCtx(Access{Identities: CallerStore | CallerStoreOptional}), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9})
+	ctx := WithPrincipal(declaredCtx(Access{Identities: CallerStore | CallerStoreOptional}), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(9)})
 	asks := callerAsks(c)
 	for _, wanted := range []CallerIdentity{CallerStore, CallerStoreOptional} {
 		if err := asks[wanted](ctx); err == nil || apperr.KindOf(err) != apperr.KindInternal || !strings.Contains(err.Error(), "沒有賣家能力宣告或豁免") {

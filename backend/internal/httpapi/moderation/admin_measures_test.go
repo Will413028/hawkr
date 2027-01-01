@@ -214,7 +214,7 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 		t.Fatalf("UNSPECIFIED 不是篩選值：%+v", in)
 	}
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{
-		StoreId: "12", AccountId: "3", State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE, Basis: modsharedpb.MeasureBasis_MEASURE_BASIS_RISK,
+		StoreId: "12", AccountId: idfixture.Account(3).String(), State: modsharedpb.MeasureState_MEASURE_STATE_ACTIVE, Basis: modsharedpb.MeasureBasis_MEASURE_BASIS_RISK,
 		RequestState: modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_PENDING, RequestKind: modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_REMEDIATION, ReviewDue: true,
 	})); err != nil {
 		t.Fatal(err)
@@ -545,7 +545,7 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 	measure := uuid.NewV7()
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
-	if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); err != nil {
+	if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: idfixture.Account(77).String()})); err != nil {
 		t.Fatal(err)
 	}
 	if got := m.linkedReviewed; got.MeasureID != measure || got.AccountID != idfixture.Account(77) || got.AdminID != idfixture.Admin(42) {
@@ -553,7 +553,7 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 	}
 	m.calls = 0
 	for name, req := range map[string]*adminpb.MarkLinkedAccountReviewedRequest{
-		"措施 id 不是 UUID": {MeasureId: "x", AccountId: "77"},
+		"措施 id 不是 UUID": {MeasureId: "x", AccountId: idfixture.Account(77).String()},
 		"帳號 id 不是正整數":   {MeasureId: measure.String(), AccountId: "0"},
 		"帳號 id 空的":      {MeasureId: measure.String()},
 	} {
@@ -565,7 +565,7 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 		t.Errorf("格式錯誤仍呼叫模組 %d 次", m.calls)
 	}
 	m.linkedReviewedErr = apperr.DeveloperOnly(apperr.KindNotFound, "none")
-	if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := h.MarkLinkedAccountReviewed(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: idfixture.Account(77).String()})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("NotFound 沒有原樣回傳：%v", err)
 	}
 }
@@ -733,7 +733,7 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 func TestListViolationsForwardsItsFilters(t *testing.T) {
 	m := &governanceModule{}
 	h := newTestAdmin(t, m)
-	if _, err := h.ListViolations(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: "12", AccountId: "3"})); err != nil ||
+	if _, err := h.ListViolations(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListViolationsRequest{StoreId: "12", AccountId: idfixture.Account(3).String()})); err != nil ||
 		m.violList.StoreID != idfixture.Store(12) || m.violList.AccountID != idfixture.Account(3) || m.violList.Status != nil {
 		t.Fatalf("violations in=%+v err=%v", m.violList, err)
 	}

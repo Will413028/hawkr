@@ -29,7 +29,7 @@ func TestCheckRefusesMixedAuthorityOrdersAndListsTheirIDs(t *testing.T) {
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	stores := []devseed.Store{{StoreID: idfixture.Store(1009), StoreCode: 1, AccountID: idfixture.Account(100), Name: "店", Address: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}, LogoKey: "k", LogoAssetID: uuid.NewV7()}}
 	mixed := []string{"  主管機關來函 00000000-0000-7000-8000-000000000002：有不碰種子的對象", "  主管機關來函 00000000-0000-7000-8000-000000000003：非種子店家的措施依它而生"}
-	err := devseed.CheckForTest(ctx, d.Pool(), stores, []int64{idfixture.Account(100)}, now, devseed.Sanctions{MixedAuthorityOrders: mixed})
+	err := devseed.CheckForTest(ctx, d.Pool(), stores, []uuid.UUID{idfixture.Account(100)}, now, devseed.Sanctions{MixedAuthorityOrders: mixed})
 	if err == nil {
 		t.Fatal("混合的來函必須讓前提檢查拒絕")
 	}

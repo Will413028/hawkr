@@ -5,6 +5,7 @@ package refusal_test
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	"google.golang.org/protobuf/proto"
 
@@ -30,7 +31,7 @@ func (w *world) loginNonce(t *testing.T) string {
 	return ok(t, res, err).GetNonce()
 }
 
-func (w *world) identitiesOf(accounts ...int64) func(t *testing.T) string {
+func (w *world) identitiesOf(accounts ...uuid.UUID) func(t *testing.T) string {
 	selections := []selection{}
 	for _, account := range accounts {
 		selections = append(selections,

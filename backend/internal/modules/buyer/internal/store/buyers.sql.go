@@ -19,7 +19,7 @@ SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY ($1::bigint[]
 
 type AccountIDsByBuyerIDsRow struct {
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) AccountIDsByBuyerIDs(ctx context.Context, buyerIds []int64) ([]AccountIDsByBuyerIDsRow, error) {
@@ -135,7 +135,7 @@ WHERE account_id = $1
 ORDER BY buyer_id
 `
 
-func (q *Queries) BuyerIDs(ctx context.Context, accountID int64) ([]int64, error) {
+func (q *Queries) BuyerIDs(ctx context.Context, accountID uuid.UUID) ([]int64, error) {
 	rows, err := q.db.Query(ctx, buyerIDs, accountID)
 	if err != nil {
 		return nil, err
@@ -166,7 +166,7 @@ type BuyerStateByAccountRow struct {
 	PiiClearedAt *time.Time
 }
 
-func (q *Queries) BuyerStateByAccount(ctx context.Context, accountID int64) (BuyerStateByAccountRow, error) {
+func (q *Queries) BuyerStateByAccount(ctx context.Context, accountID uuid.UUID) (BuyerStateByAccountRow, error) {
 	row := q.db.QueryRow(ctx, buyerStateByAccount, accountID)
 	var i BuyerStateByAccountRow
 	err := row.Scan(&i.Status, &i.PiiClearedAt)
@@ -256,7 +256,7 @@ RETURNING buyer_id, account_id, status, version, display_name, phone, gender, av
 `
 
 type CreateBuyerParams struct {
-	AccountID   int64
+	AccountID   uuid.UUID
 	DisplayName *string
 	CreatedAt   time.Time
 }
@@ -292,7 +292,7 @@ FROM buyer.buyers
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
 
-func (q *Queries) Current(ctx context.Context, accountID int64) (BuyerBuyer, error) {
+func (q *Queries) Current(ctx context.Context, accountID uuid.UUID) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, current, accountID)
 	var i BuyerBuyer
 	err := row.Scan(
@@ -323,7 +323,7 @@ FROM buyer.buyers
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
 
-func (q *Queries) CurrentBuyerID(ctx context.Context, accountID int64) (int64, error) {
+func (q *Queries) CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, currentBuyerID, accountID)
 	var buyer_id int64
 	err := row.Scan(&buyer_id)
@@ -333,15 +333,15 @@ func (q *Queries) CurrentBuyerID(ctx context.Context, accountID int64) (int64, e
 const currentBuyerIDs = `-- name: CurrentBuyerIDs :many
 SELECT account_id, buyer_id
 FROM buyer.buyers
-WHERE account_id = ANY($1::bigint[]) AND status <> 'CLOSED'
+WHERE account_id = ANY($1::uuid[]) AND status <> 'CLOSED'
 `
 
 type CurrentBuyerIDsRow struct {
-	AccountID int64
+	AccountID uuid.UUID
 	BuyerID   int64
 }
 
-func (q *Queries) CurrentBuyerIDs(ctx context.Context, accountIds []int64) ([]CurrentBuyerIDsRow, error) {
+func (q *Queries) CurrentBuyerIDs(ctx context.Context, accountIds []uuid.UUID) ([]CurrentBuyerIDsRow, error) {
 	rows, err := q.db.Query(ctx, currentBuyerIDs, accountIds)
 	if err != nil {
 		return nil, err
@@ -425,7 +425,7 @@ type ListLiveAccountsParams struct {
 
 type ListLiveAccountsRow struct {
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) ListLiveAccounts(ctx context.Context, arg ListLiveAccountsParams) ([]ListLiveAccountsRow, error) {
@@ -487,7 +487,7 @@ WHERE account_id = $1
 FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockBuyerByAccount(ctx context.Context, accountID int64) (BuyerBuyer, error) {
+func (q *Queries) LockBuyerByAccount(ctx context.Context, accountID uuid.UUID) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, lockBuyerByAccount, accountID)
 	var i BuyerBuyer
 	err := row.Scan(
@@ -647,7 +647,7 @@ ORDER BY buyer_id
 
 type PrincipalsRow struct {
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 func (q *Queries) Principals(ctx context.Context, dollar_1 []int64) ([]PrincipalsRow, error) {

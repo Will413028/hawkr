@@ -74,7 +74,7 @@ func newEnv(t *testing.T, app *App) *env {
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {
 		case req.Header.Get("X-Test-Account") != "":
-			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}))
+			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}))
 		case req.Header.Get("X-Test-Admin") != "":
 			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}))
 		}
@@ -160,7 +160,7 @@ func TestBeginUploadPassesTheDeclarationAndReturnsTheSignedUpload(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.begun) != 1 || f.begun[0] != (media.BeginInput{Size: 1234, ContentType: "image/png", MD5: "m"}) || f.who[0] != (media.Uploader{AccountID: 7}) {
+	if len(f.begun) != 1 || f.begun[0] != (media.BeginInput{Size: 1234, ContentType: "image/png", MD5: "m"}) || f.who[0] != (media.Uploader{AccountID: idfixture.Account(7)}) {
 		t.Fatalf("送給模組的輸入：%+v %+v", f.begun, f.who)
 	}
 	m := resp.Msg
@@ -296,7 +296,7 @@ func TestBeginSecureUploadReturnsChunkPlan(t *testing.T) {
 	if m.GetStagedToken() != "tok" || m.GetChunkSize() != media.SecureChunkSize || m.GetChunkCount() != 3 || !m.GetExpireTime().AsTime().Equal(exp) {
 		t.Fatalf("回應 = %v", m)
 	}
-	if len(f.secureSizes) != 1 || f.secureSizes[0] != 9_000_000 || f.who[0].AccountID != 7 {
+	if len(f.secureSizes) != 1 || f.secureSizes[0] != 9_000_000 || f.who[0].AccountID != idfixture.Account(7) {
 		t.Fatalf("模組收到 size %v、上傳者 %v", f.secureSizes, f.who)
 	}
 }

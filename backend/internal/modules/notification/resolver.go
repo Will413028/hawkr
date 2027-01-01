@@ -33,8 +33,8 @@ func (r resolver) Retained() registry.Resolver { return retainedResolver{r} }
 
 type retainedResolver struct{ resolver }
 
-func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]int64, error) {
-	out := make(map[int64]int64, len(buyerIDs))
+func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error) {
+	out := make(map[int64]uuid.UUID, len(buyerIDs))
 	for _, id := range buyerIDs {
 		account, err := r.buyers.AccountIDByBuyerID(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -48,8 +48,8 @@ func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (
 	return out, nil
 }
 
-func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
-	out := make(map[int64]int64, len(storeIDs))
+func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error) {
+	out := make(map[int64]uuid.UUID, len(storeIDs))
 	for _, id := range storeIDs {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -63,12 +63,12 @@ func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []int64) (
 	return out, nil
 }
 
-func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]int64, error) {
+func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]uuid.UUID, error) {
 	return r.buyers.ResolvePrincipals(ctx, buyerIDs)
 }
 
-func (r resolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
-	out := make(map[int64]int64, len(storeIDs))
+func (r resolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]uuid.UUID, error) {
+	out := make(map[int64]uuid.UUID, len(storeIDs))
 	for _, id := range slices.Compact(slices.Sorted(slices.Values(storeIDs))) {
 		st, err := r.stores.Store(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {

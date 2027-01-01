@@ -206,7 +206,7 @@ FROM media.staged_uploads AS u WHERE u.id = $1
 type GetUploadViewRow struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderAccountID   *int64
+	UploaderAccountID   *uuid.UUID
 	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *int64
 	Visibility          string
@@ -289,7 +289,7 @@ VALUES (
 type InsertCopyUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderAccountID   *int64
+	UploaderAccountID   *uuid.UUID
 	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *int64
 	DeclaredSize        int64
@@ -368,7 +368,7 @@ VALUES (
 type InsertSecureUploadParams struct {
 	ID                uuid.UUID
 	TokenHash         []byte
-	UploaderAccountID *int64
+	UploaderAccountID *uuid.UUID
 	UploaderAdminID   *uuid.UUID
 	DelegatedStoreID  *int64
 	DeclaredSize      int64
@@ -411,7 +411,7 @@ VALUES (
 type InsertUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderAccountID   *int64
+	UploaderAccountID   *uuid.UUID
 	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *int64
 	Visibility          string

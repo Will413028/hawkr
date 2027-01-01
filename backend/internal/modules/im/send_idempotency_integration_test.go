@@ -5,6 +5,7 @@ package im_test
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -112,7 +113,7 @@ func TestResendWithDifferentContentIsRejected(t *testing.T) {
 			t.Fatalf("%s：err = %v", name, err)
 		}
 	}
-	tokenA, _ := f.stage(t, 1000+b1)
+	tokenA, _ := f.stage(t, idfixture.Account(1000+b1))
 	img := im.SendInput{RequestID: uuid.NewV4(), Sender: buyer, CounterpartID: f.s1, Type: im.TypeImage, StagedToken: tokenA}
 	first, err := f.sendWith(t, img)
 	if err != nil {
@@ -247,7 +248,7 @@ func TestResendOfAHiddenOrErasedMessageReturnsATombstone(t *testing.T) {
 func TestConcurrentSameRequestIDImageSendsConfirmOneAsset(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	token, asset := f.stage(t, 1000+b1)
+	token, asset := f.stage(t, idfixture.Account(1000+b1))
 	rid := uuid.NewV4()
 	const dup = 4
 	type result struct {
@@ -296,7 +297,7 @@ func TestConcurrentSameRequestIDImageSendsConfirmOneAsset(t *testing.T) {
 func TestSecondSendOfTheSameRequestWaitsOnTheEntryLock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	token, asset := f.stage(t, 1000+b1)
+	token, asset := f.stage(t, idfixture.Account(1000+b1))
 	in := im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeImage, StagedToken: token}
 	held, rel := make(chan struct{}), make(chan struct{})
 	var releaseOnce sync.Once

@@ -2,7 +2,7 @@
 SELECT * FROM identity.accounts WHERE id = $1;
 
 -- name: GetAccounts :many
-SELECT * FROM identity.accounts WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id;
+SELECT * FROM identity.accounts WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
 
 -- name: LockAccountRow :one
 SELECT * FROM identity.accounts WHERE id = $1 FOR UPDATE;
@@ -37,29 +37,29 @@ WHERE id = sqlc.arg(id) AND deleted_at IS NULL AND deletion_pending_at IS NULL;
 
 -- name: ListAccounts :many
 SELECT a.* FROM identity.accounts a
-WHERE (a.deleted_at IS NULL OR a.id = sqlc.arg(owner_id)::bigint)
-  AND (sqlc.arg(owner_id)::bigint = 0 OR a.id = sqlc.arg(owner_id)::bigint)
+WHERE (a.deleted_at IS NULL OR a.id = sqlc.narg(owner_id)::uuid)
+  AND (sqlc.narg(owner_id)::uuid IS NULL OR a.id = sqlc.narg(owner_id)::uuid)
   AND (sqlc.arg(role)::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = sqlc.arg(role)::text))
-  AND (sqlc.arg(account_id)::bigint = 0 OR a.id = sqlc.arg(account_id)::bigint)
+  AND (sqlc.narg(account_id)::uuid IS NULL OR a.id = sqlc.narg(account_id)::uuid)
   AND (sqlc.arg(email)::text = '' OR lower(a.email) = sqlc.arg(email)::text)
   AND (NOT sqlc.arg(has_cursor)::bool
-       OR (a.created_at, a.id) < (sqlc.arg(after_created)::timestamptz, sqlc.arg(after_id)::bigint))
+       OR (a.created_at, a.id) < (sqlc.arg(after_created)::timestamptz, sqlc.arg(after_id)::uuid))
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT sqlc.arg(max_rows);
 
 -- name: CountAccounts :one
 SELECT count(*) FROM identity.accounts a
-WHERE (a.deleted_at IS NULL OR a.id = sqlc.arg(owner_id)::bigint)
-  AND (sqlc.arg(owner_id)::bigint = 0 OR a.id = sqlc.arg(owner_id)::bigint)
+WHERE (a.deleted_at IS NULL OR a.id = sqlc.narg(owner_id)::uuid)
+  AND (sqlc.narg(owner_id)::uuid IS NULL OR a.id = sqlc.narg(owner_id)::uuid)
   AND (sqlc.arg(role)::text = ''
        OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = sqlc.arg(role)::text))
-  AND (sqlc.arg(account_id)::bigint = 0 OR a.id = sqlc.arg(account_id)::bigint)
+  AND (sqlc.narg(account_id)::uuid IS NULL OR a.id = sqlc.narg(account_id)::uuid)
   AND (sqlc.arg(email)::text = '' OR lower(a.email) = sqlc.arg(email)::text);
 
 -- name: InsertFederatedAccount :one
-INSERT INTO identity.accounts (email, created_at, updated_at)
-VALUES (sqlc.narg(email), sqlc.arg(now), sqlc.arg(now))
+INSERT INTO identity.accounts (id, email, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.narg(email), sqlc.arg(now), sqlc.arg(now))
 RETURNING id;
 
 -- name: UpdateAccountEmail :execrows

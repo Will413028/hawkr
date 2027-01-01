@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
 	"time"
@@ -17,15 +18,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (f *fixture) suspendAccount(ctx context.Context, account int64) error {
+func (f *fixture) suspendAccount(ctx context.Context, account uuid.UUID) error {
 	return f.identity.SuspendAccount(ctx, identity.SuspendInput{MeasureID: suspensionOf(account), AccountID: account, At: time.Now()})
 }
 
-func suspensionOf(account int64) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%012d", account))
+func suspensionOf(account uuid.UUID) uuid.UUID {
+	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%s", account))
 }
 
-func (f *fixture) suspensionPurge(t *testing.T, account int64) purge.SuspendedTokensArgs {
+func (f *fixture) suspensionPurge(t *testing.T, account uuid.UUID) purge.SuspendedTokensArgs {
 	t.Helper()
 	if err := f.suspendAccount(context.Background(), account); err != nil {
 		t.Fatal(err)
@@ -37,7 +38,7 @@ func (f *fixture) suspensionPurge(t *testing.T, account int64) purge.SuspendedTo
 	return got[0]
 }
 
-func (f *fixture) tokenRegisteredAt(t *testing.T, account int64, token string, at time.Time) {
+func (f *fixture) tokenRegisteredAt(t *testing.T, account uuid.UUID, token string, at time.Time) {
 	t.Helper()
 	f.mustExec(t, `INSERT INTO notification.device_tokens (token, account_id, app, last_registered_at) VALUES ($1, $2, 'BUYER', $3)`, token, account, at)
 }
@@ -99,10 +100,10 @@ func TestSuspensionPurgeIsDoneWhenTheAccountIsGone(t *testing.T) {
 	if err := f.identity.DeleteAccount(ctx, acct); err != nil {
 		t.Fatal(err)
 	}
-	for _, account := range []int64{acct, acct + 1000} {
+	for _, account := range []uuid.UUID{acct, idfixture.Offset(acct, 1000)} {
 		a.AccountID = account
 		if err := f.module.purge.SuspendedTokens(ctx, a); err != nil {
-			t.Fatalf("帳號 %d：%v", account, err)
+			t.Fatalf("帳號 %s：%v", account, err)
 		}
 	}
 }

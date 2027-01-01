@@ -11,6 +11,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
@@ -49,7 +50,7 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 	ids := make([]uuid.UUID, len(shapes))
 	for i, sh := range shapes {
 		ids[i] = uuid.NewV7()
-		account := int64(200000 + i)
+		account := idfixture.Account(int64(200000 + i))
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.stores (store_code, account_id, store_name, currency, created_at, updated_at) VALUES ($1, $2, 'x', 'TWD', $3, $3)`,
 			3100000000+int64(i), account, now)
 		must(t, err)
@@ -77,9 +78,9 @@ func TestTerminationRestrictionsAgreeAcrossTheRestrictionQueries(t *testing.T) {
 		must(t, f.module.ImposeRestriction(ctx, r))
 	}
 	q := store.New(f.db.Conn(ctx))
-	var accounts []int64
+	var accounts []uuid.UUID
 	for i := range shapes {
-		accounts = append(accounts, int64(200000+i))
+		accounts = append(accounts, idfixture.Account(int64(200000+i)))
 	}
 	perAccount := map[uuid.UUID]bool{}
 	byAccount, err := stint.EffectiveMany(ctx, q, accounts, now)

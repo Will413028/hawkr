@@ -35,10 +35,11 @@ var holdKinds = []contentkind.Kind{contentkind.Product, contentkind.Post}
 
 type holdWorld struct {
 	*dispositionFixture
-	kind               contentkind.Kind
-	job                *moderation.Repost
-	accountID, storeID int64
-	hash               pdq.Hash
+	kind      contentkind.Kind
+	job       *moderation.Repost
+	accountID uuid.UUID
+	storeID   int64
+	hash      pdq.Hash
 }
 
 func newHoldWorld(t *testing.T, kind contentkind.Kind) *holdWorld {
@@ -440,7 +441,7 @@ func (w *holdWorld) releaseHold(id uuid.UUID, identity string) {
 	w.must(release(context.Background(), id, identity))
 }
 
-func (w *holdWorld) linkSamples(measure moderation.Measure, accountID int64) {
+func (w *holdWorld) linkSamples(measure moderation.Measure, accountID uuid.UUID) {
 	w.t.Helper()
 	w.exec(`UPDATE contentmatch.bank_entries SET linked_account_ids = array_append(linked_account_ids, $2) WHERE measure_id = $1`, measure.ID, accountID)
 }

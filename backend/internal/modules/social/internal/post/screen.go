@@ -131,7 +131,7 @@ func (s *Service) ClearStoreHolds(ctx context.Context, storeID int64) error {
 	return nil
 }
 
-func (s *Service) ListScreenable(ctx context.Context, accountIDs []int64, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
+func (s *Service) ListScreenable(ctx context.Context, accountIDs []uuid.UUID, after uuid.UUID, limit int32) ([]uuid.UUID, error) {
 	var storeIDs []int64
 	for _, accountID := range accountIDs {
 		ids, err := s.d.StoreIDsByAccount(ctx, accountID)

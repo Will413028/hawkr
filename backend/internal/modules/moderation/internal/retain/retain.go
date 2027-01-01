@@ -22,7 +22,7 @@ func New(database *db.DB, now func() time.Time, pres *preservation.Module) *Reta
 }
 
 type OrderTarget struct {
-	AccountID int64
+	AccountID uuid.UUID
 	StoreID   *int64
 }
 

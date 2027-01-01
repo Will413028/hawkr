@@ -93,7 +93,7 @@ type CaseInquiryCreated struct {
 	InquiryID  uuid.UUID
 	CaseID     uuid.UUID
 	StoreID    int64
-	AccountID  int64
+	AccountID  uuid.UUID
 	Kind       InquiryKind
 	DueAt      time.Time
 }
@@ -104,7 +104,7 @@ type InquiryReply struct {
 	ReceivedAt         time.Time
 	RecordedAt         time.Time
 	RecordedByAdminID  uuid.UUID
-	RepliedByAccountID int64
+	RepliedByAccountID uuid.UUID
 
 	Evidence []Evidence
 }
@@ -174,7 +174,7 @@ type SellerInquiry struct {
 }
 
 type AccountInquiryListInput struct {
-	AccountID int64
+	AccountID uuid.UUID
 	PageSize  int32
 	State     *InquiryState
 	After     *InquiryCursor
@@ -187,7 +187,7 @@ type SellerInquiryPage struct {
 }
 
 type ReplyToInquiryInput struct {
-	AccountID      int64
+	AccountID      uuid.UUID
 	InquiryID      uuid.UUID
 	Body           string
 	EvidenceTokens []string

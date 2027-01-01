@@ -40,7 +40,7 @@ func storeP(id int64) registry.Principal {
 func actors(ps ...registry.Principal) []registry.Actor {
 	out := make([]registry.Actor, len(ps))
 	for i, p := range ps {
-		out[i] = registry.Actor{Principal: p, AccountID: 1000 + p.ID}
+		out[i] = registry.Actor{Principal: p, AccountID: idfixture.Account(1000 + p.ID)}
 	}
 	return out
 }

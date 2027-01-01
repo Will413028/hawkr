@@ -51,7 +51,7 @@ type hookedAccounts struct {
 	hook *checkHook
 }
 
-func (a hookedAccounts) Account(ctx context.Context, id int64) (identity.Account, error) {
+func (a hookedAccounts) Account(ctx context.Context, id uuid.UUID) (identity.Account, error) {
 	account, err := a.Module.Account(ctx, id)
 	a.hook.fire(ctx, "account")
 	return account, err
@@ -62,7 +62,7 @@ type hookedBuyers struct {
 	hook *checkHook
 }
 
-func (b hookedBuyers) ClosedByAccount(ctx context.Context, accountID int64) (bool, error) {
+func (b hookedBuyers) ClosedByAccount(ctx context.Context, accountID uuid.UUID) (bool, error) {
 	closed, err := b.Buyers.ClosedByAccount(ctx, accountID)
 	b.hook.fire(ctx, "buyer")
 	return closed, err
@@ -80,12 +80,12 @@ func (s *hookedStores) RequireNotRetired(ctx context.Context, storeID int64) err
 }
 
 type departingBuyers interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
+	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (int64, error)
 	BeginDeletion(ctx context.Context, buyerID int64) error
 	CloseForDeletion(ctx context.Context, buyerID int64) error
 }
 
-func departAccount(t *testing.T, accounts *identity.Module, buyers departingBuyers, accountID int64) func() {
+func departAccount(t *testing.T, accounts *identity.Module, buyers departingBuyers, accountID uuid.UUID) func() {
 	t.Helper()
 	return func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -106,7 +106,7 @@ func departAccount(t *testing.T, accounts *identity.Module, buyers departingBuye
 	}
 }
 
-func (f *fixture) eraseBySweep(t *testing.T, accountID int64) {
+func (f *fixture) eraseBySweep(t *testing.T, accountID uuid.UUID) {
 	t.Helper()
 	f.mustExec(t, `UPDATE identity.accounts SET erasable_at = deleted_at WHERE id = $1`, accountID)
 	for _, args := range departedSweep(t, f) {
@@ -116,7 +116,7 @@ func (f *fixture) eraseBySweep(t *testing.T, accountID int64) {
 	}
 }
 
-func (f *fixture) wantNoRecipientData(t *testing.T, accountID int64) {
+func (f *fixture) wantNoRecipientData(t *testing.T, accountID uuid.UUID) {
 	t.Helper()
 	if n := f.inboxCount(t, accountID); n != 0 {
 		t.Fatalf("補掃後還有 %d 列收件匣", n)

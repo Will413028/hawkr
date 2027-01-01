@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
@@ -17,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type authModule struct{}
@@ -29,7 +31,7 @@ func (authModule) ConsumeLoginFlow(context.Context, string, string, identity.Pro
 	return identity.LoginFlow{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 
-func (authModule) LinkIdentity(context.Context, int64, identity.ProviderIdentity) error {
+func (authModule) LinkIdentity(context.Context, uuid.UUID, identity.ProviderIdentity) error {
 	return apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 
@@ -86,7 +88,7 @@ type suspendedAccountAuth struct{}
 
 func (suspendedAccountAuth) Authenticate(context.Context, string) (identity.Authenticated, error) {
 	at := entryNow.Add(-time.Hour)
-	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}, SuspendedAt: &at}, nil
+	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}, SuspendedAt: &at}, nil
 }
 
 func TestAuthRoutesAreGetOnlyAndOutsideTheProcedureTable(t *testing.T) {

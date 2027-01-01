@@ -19,8 +19,8 @@ func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	active := profile(t, f, 71)
-	leaving := profile(t, f, 72)
+	active := profile(t, f, idfixture.Account(71))
+	leaving := profile(t, f, idfixture.Account(72))
 	inactive := func(id int64) int64 {
 		return count(t, f, "SELECT count(*) FROM buyer.pub_inactive_buyers() b WHERE b.buyer_id = $1", id)
 	}
@@ -57,9 +57,9 @@ func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	f := setup(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	b := profile(t, f, 81)
-	pending := profile(t, f, 82)
-	closed := profile(t, f, 83)
+	b := profile(t, f, idfixture.Account(81))
+	pending := profile(t, f, idfixture.Account(82))
+	closed := profile(t, f, idfixture.Account(83))
 	must(t, f.module.BeginDeletion(ctx, pending.BuyerID))
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
 
@@ -104,7 +104,7 @@ func TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	b := profile(t, f, 73)
+	b := profile(t, f, idfixture.Account(73))
 	name := "Concurrent"
 	err := f.database.InTx(ctx, func(txCtx context.Context) error {
 		if err := f.module.LockActive(txCtx, b.BuyerID); err != nil {
@@ -122,9 +122,9 @@ func TestClosedBuyersAndRequireNotClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	active := profile(t, f, 91)
-	pending := profile(t, f, 92)
-	closed := profile(t, f, 93)
+	active := profile(t, f, idfixture.Account(91))
+	pending := profile(t, f, idfixture.Account(92))
+	closed := profile(t, f, idfixture.Account(93))
 	must(t, f.module.BeginDeletion(ctx, pending.BuyerID))
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
 	isClosed := func(id int64) int64 {
@@ -154,7 +154,7 @@ func TestLockExistingSkipsClosedBuyersAndBlocksClosingUntilCommit(t *testing.T) 
 	f := setup(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	open, closed := profile(t, f, 95), profile(t, f, 96)
+	open, closed := profile(t, f, idfixture.Account(95)), profile(t, f, idfixture.Account(96))
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
 	if _, err := f.module.LockExisting(ctx, []int64{open.BuyerID}); err == nil {
 		t.Fatal("沒有 transaction 時要拒絕")
@@ -216,7 +216,7 @@ func TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive(t *testing
 	ids := map[string]int64{"missing": 999999}
 	account := idfixture.Account(7100)
 	for name, move := range states {
-		account++
+		account = idfixture.Offset(account, 1)
 		ids[name] = profile(t, f, account).BuyerID
 		move(ids[name])
 	}
@@ -249,13 +249,13 @@ func TestClosedByAccountReportsClosedWithoutTakingALock(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	active := profile(t, f, 7201)
-	closed := profile(t, f, 7202)
+	active := profile(t, f, idfixture.Account(7201))
+	closed := profile(t, f, idfixture.Account(7202))
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
-	for account, want := range map[int64]bool{7201: false, 7202: true} {
-		got, err := f.module.ClosedByAccount(ctx, account)
+	for number, want := range map[int64]bool{7201: false, 7202: true} {
+		got, err := f.module.ClosedByAccount(ctx, idfixture.Account(number))
 		if err != nil || got != want {
-			t.Fatalf("帳號 %d：closed=%v err=%v，預期 %v", account, got, err, want)
+			t.Fatalf("帳號 %d：closed=%v err=%v，預期 %v", number, got, err, want)
 		}
 	}
 	if _, err := f.module.ClosedByAccount(ctx, idfixture.Account(999999)); apperr.KindOf(err) != apperr.KindNotFound {

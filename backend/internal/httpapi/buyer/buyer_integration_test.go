@@ -83,7 +83,7 @@ type source struct {
 	products  map[uuid.UUID]httpbuyer.ProductInfo
 	skus      map[uuid.UUID]httpbuyer.RestockSku
 	stores    map[int64]seller.StoreCard
-	owners    map[int64]int64
+	owners    map[int64]uuid.UUID
 	summaries []httpbuyer.MerchantSummary
 	storesErr error
 }
@@ -151,7 +151,7 @@ type fixture struct {
 	module     *buyer.Module
 	id         *identity.Module
 	dev        *identity.DevAuth
-	accountID  int64
+	accountID  uuid.UUID
 	buyerID    int64
 	source     *source
 	stores     *switchStores
@@ -219,7 +219,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	stores := &switchStores{}
-	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[uuid.UUID]httpbuyer.RestockSku{}, stores: map[int64]seller.StoreCard{}, owners: map[int64]int64{}}
+	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[uuid.UUID]httpbuyer.RestockSku{}, stores: map[int64]seller.StoreCard{}, owners: map[int64]uuid.UUID{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -519,7 +519,7 @@ func TestConnectDeletedStoreCardsAndUnfollow(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
+	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), idfixture.Account(999)
 	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	if _, err := f.app.FollowStore(ctx, connect.NewRequest(&pb.FollowStoreRequest{StoreId: "3"})); err != nil {
 		t.Fatal(err)
@@ -562,7 +562,7 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), 999
+	f.source.stores[3], f.source.owners[3] = openCard(3, "店家"), idfixture.Account(999)
 	f.source.stores[4], f.source.owners[4] = openCard(4, "自己"), f.accountID
 	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Availability: catalogmod.AvailabilityInStock, Visible: true}
 	_, err := f.app.AddFavorite(ctx, connect.NewRequest(&pb.AddFavoriteRequest{ProductId: product9.String()}))

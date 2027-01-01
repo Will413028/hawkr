@@ -21,7 +21,7 @@ type ViolatingImages struct {
 	Title            string
 	SnapshotID       uuid.UUID
 	Images           []ViolatingImage
-	LinkedAccountIDs []int64
+	LinkedAccountIDs []uuid.UUID
 }
 
 func (m *Module) RegisterViolating(ctx context.Context, in ViolatingImages) (int, error) {

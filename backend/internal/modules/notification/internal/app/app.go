@@ -18,11 +18,11 @@ import (
 )
 
 type Accounts interface {
-	ShareLockAccount(ctx context.Context, id int64) (deleted bool, err error)
+	ShareLockAccount(ctx context.Context, id uuid.UUID) (deleted bool, err error)
 
-	Account(ctx context.Context, id int64) (identity.Account, error)
+	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
 
-	SetPreferredLocale(ctx context.Context, id int64, locale uitext.Locale) (bool, error)
+	SetPreferredLocale(ctx context.Context, id uuid.UUID, locale uitext.Locale) (bool, error)
 }
 
 type Registry interface {
@@ -31,7 +31,7 @@ type Registry interface {
 }
 
 type Signals interface {
-	InboxChanged(ctx context.Context, accountID int64, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error
+	InboxChanged(ctx context.Context, accountID uuid.UUID, audience model.Audience, storeID int64, hint model.StateHint, itemID uuid.UUID) error
 }
 
 type Deps struct {
@@ -57,15 +57,15 @@ func New(d Deps) *Service {
 }
 
 type Recipient struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  model.Audience
 	StoreID   int64
 }
 
 func (r Recipient) validate() error {
 	switch {
-	case r.AccountID <= 0:
-		return fmt.Errorf("收件人的帳號 %d 不合法", r.AccountID)
+	case r.AccountID == uuid.Nil():
+		return fmt.Errorf("收件人的帳號 %s 不合法", r.AccountID)
 	case r.Audience == model.AudienceBuyer && r.StoreID == 0:
 		return nil
 	case r.Audience == model.AudienceStore && r.StoreID > 0:
@@ -92,7 +92,7 @@ func (s *Service) ValidateAudience(ctx context.Context, a model.Audience) error 
 	return nil
 }
 
-func (s *Service) inboxChanged(ctx context.Context, accountID int64, audience string, storeID *int64) error {
+func (s *Service) inboxChanged(ctx context.Context, accountID uuid.UUID, audience string, storeID *int64) error {
 	if s.d.Signals == nil {
 		return nil
 	}

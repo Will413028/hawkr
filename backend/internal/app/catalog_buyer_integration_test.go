@@ -40,7 +40,7 @@ type catalogBuyerFixture struct {
 	jobs      *jobs.Client
 	advanced  atomic.Int64
 	storeID   int64
-	accountID int64
+	accountID uuid.UUID
 	accts     *identity.Module
 	seq       int
 	logins    int

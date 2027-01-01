@@ -58,7 +58,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if !active {
 			return nil
 		}
-		if err := s.d.Stores.LockAccountStores(ctx, []int64{m.AccountID}); err != nil {
+		if err := s.d.Stores.LockAccountStores(ctx, []uuid.UUID{m.AccountID}); err != nil {
 			return err
 		}
 		if err := s.d.Stores.RecomputeSuspension(ctx, m.AccountID, at); err != nil {
@@ -143,7 +143,7 @@ func (s *Service) ReconcileTerminations(ctx context.Context) (int, error) {
 		}
 		scanned += terminations
 		if err := s.effectAll(ctx, sanctions); err != nil {
-			errs = append(errs, fmt.Errorf("account %d: %w", accountID, err))
+			errs = append(errs, fmt.Errorf("account %s: %w", accountID, err))
 		}
 	}
 	return scanned, errors.Join(errs...)

@@ -11,7 +11,7 @@ import (
 )
 
 type IdentityAccount struct {
-	ID                int64
+	ID                uuid.UUID
 	Email             *string
 	SelfEnteredEmail  *string
 	DeletedAt         *time.Time
@@ -25,7 +25,7 @@ type IdentityAccount struct {
 type IdentityAccountIdentity struct {
 	Provider         string
 	Subject          string
-	AccountID        int64
+	AccountID        uuid.UUID
 	Email            *string
 	EmailVerified    bool
 	AutoLinkEligible bool
@@ -34,14 +34,14 @@ type IdentityAccountIdentity struct {
 }
 
 type IdentityAccountRole struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Role      string
 	GrantedAt time.Time
 }
 
 type IdentityAccountSuspension struct {
 	MeasureID   uuid.UUID
-	AccountID   int64
+	AccountID   uuid.UUID
 	SuspendedAt time.Time
 	EndsAt      *time.Time
 	ReleasedAt  *time.Time
@@ -86,7 +86,7 @@ type IdentityLoginFlow struct {
 	Nonce         string
 	ReturnPath    string
 	BindingHash   []byte
-	LinkAccountID *int64
+	LinkAccountID *uuid.UUID
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
 }
@@ -94,7 +94,7 @@ type IdentityLoginFlow struct {
 type IdentitySession struct {
 	ID                uuid.UUID
 	TokenHash         []byte
-	AccountID         int64
+	AccountID         uuid.UUID
 	Client            string
 	CreatedAt         time.Time
 	LastUsedAt        time.Time

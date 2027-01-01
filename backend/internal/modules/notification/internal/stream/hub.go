@@ -32,7 +32,7 @@ const (
 func (c SellerChange) valid() bool { return c == SellerOrder }
 
 type Key struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Audience  model.Audience
 }
 
@@ -69,7 +69,7 @@ type Hub struct {
 	down      bool
 	byKey     map[Key]map[*Subscription]struct{}
 	byStore   map[int64]map[*Subscription]struct{}
-	byAccount map[int64]int
+	byAccount map[uuid.UUID]int
 }
 
 func NewHub(read func(ctx context.Context, key Key, storeID int64) (Inbox, error), log *slog.Logger, now func() time.Time) *Hub {
@@ -83,14 +83,14 @@ func newHub(read func(context.Context, Key, int64) (Inbox, error), limit int, lo
 	return &Hub{
 		log:  log,
 		read: read, limit: limit, listening: make(chan struct{}),
-		byKey: map[Key]map[*Subscription]struct{}{}, byStore: map[int64]map[*Subscription]struct{}{}, byAccount: map[int64]int{},
+		byKey: map[Key]map[*Subscription]struct{}{}, byStore: map[int64]map[*Subscription]struct{}{}, byAccount: map[uuid.UUID]int{},
 	}
 }
 
 func (h *Hub) Subscribe(ctx context.Context, key Key, storeID int64) (*Subscription, error) {
 	switch {
-	case key.AccountID <= 0:
-		return nil, fmt.Errorf("notification/stream：帳號 %d 不合法", key.AccountID)
+	case key.AccountID == uuid.Nil():
+		return nil, fmt.Errorf("notification/stream：帳號 %s 不合法", key.AccountID)
 	case key.Audience == model.AudienceStore && storeID <= 0:
 		return nil, fmt.Errorf("notification/stream：STORE 受眾需要店家")
 	case key.Audience == model.AudienceBuyer && storeID != 0:

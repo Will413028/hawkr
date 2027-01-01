@@ -8,6 +8,8 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const addStoreBlock = `-- name: AddStoreBlock :execrows
@@ -211,9 +213,9 @@ const storeAccountID = `-- name: StoreAccountID :one
 SELECT account_id FROM seller.stores WHERE store_id = $1
 `
 
-func (q *Queries) StoreAccountID(ctx context.Context, storeID int64) (int64, error) {
+func (q *Queries) StoreAccountID(ctx context.Context, storeID int64) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, storeAccountID, storeID)
-	var account_id int64
+	var account_id uuid.UUID
 	err := row.Scan(&account_id)
 	return account_id, err
 }

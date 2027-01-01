@@ -55,7 +55,7 @@ func (f *fixture) lastUsed(t *testing.T, token string) time.Time {
 	return at
 }
 
-func (f *fixture) accountEmail(t *testing.T, id int64) string {
+func (f *fixture) accountEmail(t *testing.T, id uuid.UUID) string {
 	t.Helper()
 	acc, err := f.m.Account(context.Background(), id)
 	if err != nil {
@@ -181,7 +181,7 @@ func TestAutoLinking(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			f := setup(t)
-			var existing []int64
+			var existing []uuid.UUID
 			for i, w := range c.existing {
 				first := w
 				first.email = "setup-" + w.subject + "@gmail.com"
@@ -204,22 +204,22 @@ func TestAutoLinking(t *testing.T) {
 				t.Fatalf("結果 = %+v，預期 linked=%v", res, c.linked)
 			}
 			if c.linked && res.AccountID != existing[0] {
-				t.Fatalf("連結到帳號 %d，預期 %d", res.AccountID, existing[0])
+				t.Fatalf("連結到帳號 %s，預期 %s", res.AccountID, existing[0])
 			}
 			if !c.linked {
 				for _, id := range existing {
 					if res.AccountID == id {
-						t.Fatalf("不該連結卻登入了既有帳號 %d", id)
+						t.Fatalf("不該連結卻登入了既有帳號 %s", id)
 					}
 				}
 				for _, id := range existing {
 					if n := f.count(t, `SELECT count(*) FROM identity.account_identities WHERE account_id = $1 AND subject = $2`, id, c.login.subject); n != 0 {
-						t.Fatalf("帳號 %d 多出了登入的身分", id)
+						t.Fatalf("帳號 %s 多出了登入的身分", id)
 					}
 				}
 			}
 			if next := f.loginAs(t, c.login, ClientWeb); next.AccountID != res.AccountID || next.Created || next.Linked {
-				t.Fatalf("再登入 = %+v，預期仍是帳號 %d", next, res.AccountID)
+				t.Fatalf("再登入 = %+v，預期仍是帳號 %s", next, res.AccountID)
 			}
 			if n := f.count(t, `SELECT count(*) FROM identity.account_identities WHERE provider = $1 AND subject = $2`, string(c.login.provider), c.login.subject); n != 1 {
 				t.Fatalf("身分列 %d 筆", n)
@@ -234,7 +234,7 @@ func TestLineVerifiedEmailIsNotAnAutoLinkAnchor(t *testing.T) {
 	line := f.loginAs(t, who{provider: ProviderLine, subject: "line-x", email: "x@gmail.com", verified: true}, ClientApp)
 	g := f.loginAs(t, who{provider: ProviderGoogle, subject: "google-x", email: "x@gmail.com", verified: true}, ClientWeb)
 	if !g.Created || g.Linked || g.AccountID == line.AccountID {
-		t.Fatalf("Google 登入 = %+v，預期建新帳而不是連到 LINE 帳號 %d", g, line.AccountID)
+		t.Fatalf("Google 登入 = %+v，預期建新帳而不是連到 LINE 帳號 %s", g, line.AccountID)
 	}
 	if n := f.count(t, `SELECT count(*) FROM identity.account_identities WHERE account_id = $1 AND provider = 'GOOGLE'`, line.AccountID); n != 0 {
 		t.Fatalf("LINE 帳號多出 %d 個 Google 身分", n)
@@ -288,9 +288,9 @@ func TestLinkIdentityConflict(t *testing.T) {
 	err := f.m.LinkIdentity(ctx, a.AccountID, lineBob.identity())
 	wantKind(t, err, apperr.KindAlreadyExists)
 	wantReason(t, err, apperr.ReasonIdentityAlreadyLinked)
-	var owner int64
+	var owner uuid.UUID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT account_id FROM identity.account_identities WHERE provider = 'LINE' AND subject = 'line-bob'`).Scan(&owner); err != nil || owner != b.AccountID {
-		t.Fatalf("身分的擁有者 = %d, %v，預期仍是 %d", owner, err, b.AccountID)
+		t.Fatalf("身分的擁有者 = %s, %v，預期仍是 %s", owner, err, b.AccountID)
 	}
 	second := who{provider: ProviderLine, subject: "line-alice"}
 	if err := f.m.LinkIdentity(ctx, a.AccountID, second.identity()); err != nil {

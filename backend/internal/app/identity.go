@@ -212,14 +212,14 @@ func runDevToken(ctx context.Context, args []string, out, errOut io.Writer) erro
 type devTokenOptions struct {
 	admin   bool
 	user    string
-	account int64
+	account uuid.UUID
 }
 
 func parseDevTokenArgs(args []string) (devTokenOptions, error) {
 	fs := flag.NewFlagSet("dev-token", flag.ContinueOnError)
 	admin := fs.Bool("admin", false, "簽後台的 token（否則是顧客的）")
 	user := fs.String("user", "dev_buyer", "後台使用者的 ID，以 dev_ 開頭；只用於 -admin")
-	account := fs.Int64("account", 0, "顧客：為這個帳號 ID 建 dev session；不帶時建立新帳號")
+	account := fs.String("account", "", "顧客：為這個帳號 ID 建 dev session；不帶時建立新帳號")
 	if err := fs.Parse(args); err != nil {
 		return devTokenOptions{}, err
 	}
@@ -230,31 +230,37 @@ func parseDevTokenArgs(args []string) (devTokenOptions, error) {
 		return devTokenOptions{}, errors.New("-account 只用於顧客，不能與 -admin 一起用")
 	case !*admin && set["user"]:
 		return devTokenOptions{}, errors.New("顧客以帳號 ID 識別：用 -account <帳號 ID>；-user 只用於 -admin")
-	case set["account"] && *account <= 0:
-		return devTokenOptions{}, fmt.Errorf("-account 要是正的帳號 ID，收到 %d", *account)
 	}
-	return devTokenOptions{admin: *admin, user: *user, account: *account}, nil
+	var accountID uuid.UUID
+	if set["account"] {
+		id, err := uuid.Parse(*account)
+		if err != nil || len(*account) != 36 || id == uuid.Nil() {
+			return devTokenOptions{}, fmt.Errorf("-account 要是帳號 ID（36 字元的 uuid），收到 %q", *account)
+		}
+		accountID = id
+	}
+	return devTokenOptions{admin: *admin, user: *user, account: accountID}, nil
 }
 
 type devSessions interface {
-	DevSession(ctx context.Context, accountID int64) (string, error)
-	DevNewAccount(ctx context.Context) (int64, error)
+	DevSession(ctx context.Context, accountID uuid.UUID) (string, error)
+	DevNewAccount(ctx context.Context) (uuid.UUID, error)
 }
 
-func issueCustomerToken(ctx context.Context, m devSessions, accountID int64, out, errOut io.Writer) error {
-	if accountID == 0 {
+func issueCustomerToken(ctx context.Context, m devSessions, accountID uuid.UUID, out, errOut io.Writer) error {
+	if accountID == uuid.Nil() {
 		id, err := m.DevNewAccount(ctx)
 		if err != nil {
 			return err
 		}
 		accountID = id
-		if _, err := fmt.Fprintf(errOut, "帳號 ID：%d\n", accountID); err != nil {
+		if _, err := fmt.Fprintf(errOut, "帳號 ID：%s\n", accountID); err != nil {
 			return err
 		}
 	}
 	tok, err := m.DevSession(ctx, accountID)
 	if err != nil {
-		return fmt.Errorf("帳號 %d：%w", accountID, err)
+		return fmt.Errorf("帳號 %s：%w", accountID, err)
 	}
 	_, err = fmt.Fprintln(out, tok)
 	return err

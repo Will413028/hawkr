@@ -40,7 +40,7 @@ func (f *fixture) holdBuyer(buyerID int64) (release func()) {
 func (f *fixture) erasableBuyer(buyerID int64) {
 	f.t.Helper()
 	if _, err := f.db.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, buyerID+idfixture.Buyer(5000)); err != nil {
+		OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, idfixture.Account(buyerID+5000)); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -127,7 +127,7 @@ func TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem(t *testing.T
 	old := f.now().Add(-cart.ExpireAfter - time.Hour)
 	const held, batch = int64(1000), int64(500)
 	for i := range batch {
-		f.buyers.accounts[held+i] = held + 5000
+		f.buyers.accounts[held+i] = idfixture.Account(held + 5000)
 		if _, err := f.db.Pool().Exec(ctx, "INSERT INTO cart.carts (buyer_id, created_at, updated_at) VALUES ($1, $2, $2)", held+i, old); err != nil {
 			t.Fatal(err)
 		}

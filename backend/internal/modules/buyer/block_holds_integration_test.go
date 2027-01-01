@@ -10,13 +10,14 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestErasureKeepsBlocksOfAHeldBlockerUntilReleased(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	leaving, held, free := profile(t, f, 7001), profile(t, f, 7002), profile(t, f, 7003)
+	leaving, held, free := profile(t, f, idfixture.Account(7001)), profile(t, f, idfixture.Account(7002)), profile(t, f, idfixture.Account(7003))
 	for _, blocker := range []Profile{held, free} {
 		_, err := f.module.BlockBuyer(ctx, blocker.BuyerID, leaving.BuyerID)
 		must(t, err)

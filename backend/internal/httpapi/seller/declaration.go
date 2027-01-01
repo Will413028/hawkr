@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -164,7 +164,7 @@ func serviceDescriptor() protoreflect.ServiceDescriptor {
 }
 
 type Acting interface {
-	ActingStore(ctx context.Context, accountID int64, c model.Capability) (model.Store, error)
+	ActingStore(ctx context.Context, accountID uuid.UUID, c model.Capability) (model.Store, error)
 }
 
 type storeKey struct{}
@@ -228,11 +228,11 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 	return context.WithValue(ctx, storeKey{}, s), nil
 }
 
-func (i *interceptor) count(ctx context.Context, accountID int64, procedure string, d declaration) error {
+func (i *interceptor) count(ctx context.Context, accountID uuid.UUID, procedure string, d declaration) error {
 	if d.limit == nil {
 		return nil
 	}
-	key := "seller|" + procedure + "|" + strconv.FormatInt(accountID, 10)
+	key := "seller|" + procedure + "|" + accountID.String()
 	if ok, wait := i.limiter.Allow(rpc.Limit{Key: key, Quota: d.limit.quota, Window: d.limit.window}); !ok {
 		return apperr.ForUser(apperr.KindResourceExhausted, text.CommonTooFrequent(uitext.LocaleFrom(ctx))).WithRetryAfter(wait)
 	}

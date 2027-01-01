@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var pg *testdb.Server
@@ -60,7 +61,7 @@ func secureServiceWith(t *testing.T, wrap func(*storage.Fake) storage.Store) (*S
 
 func TestAbortDirect_CommittedDespiteErrorReturnsSuccessAndKeepsObject(t *testing.T) {
 	svc, d, st := secureService(t)
-	res, err := svc.PutPublic(t.Context(), model.Uploader{AccountID: 1001}, bytes.NewReader(tinyPNG(t)))
+	res, err := svc.PutPublic(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, bytes.NewReader(tinyPNG(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestAbortDirect_CommittedDespiteErrorReturnsSuccessAndKeepsObject(t *testin
 
 func TestAbortDirect_RowAlreadyDeletingReturnsExpiredAndKeepsObject(t *testing.T) {
 	svc, d, st := secureService(t)
-	if _, err := svc.PutPublic(t.Context(), model.Uploader{AccountID: 1001}, bytes.NewReader(tinyPNG(t))); err != nil {
+	if _, err := svc.PutPublic(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, bytes.NewReader(tinyPNG(t))); err != nil {
 		t.Fatal(err)
 	}
 	var id uuid.UUID
@@ -144,13 +145,13 @@ func TestPutSecureChunk_PutFailureCleanupRunsWithADeadlineEvenWhenTheRequestIsCa
 		return hs
 	})
 	data := []byte("%PDF-1.7\nhello")
-	b, err := svc.BeginSecureUpload(t.Context(), model.Uploader{AccountID: 1001}, int64(len(data)))
+	b, err := svc.BeginSecureUpload(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, int64(len(data)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	hs.onPut = cancel
-	if _, err := svc.PutSecureChunk(ctx, model.Uploader{AccountID: 1001}, b.Token, 0, bytes.NewReader(data), int64(len(data))); err == nil {
+	if _, err := svc.PutSecureChunk(ctx, model.Uploader{AccountID: idfixture.Account(1001)}, b.Token, 0, bytes.NewReader(data), int64(len(data))); err == nil {
 		t.Fatal("預期 Put 失敗的錯誤")
 	}
 	if hs.deleteCalls != 1 || !hs.deleteHasDL {
@@ -180,11 +181,11 @@ func TestPutSecureChunk_LosingToGCReturnsExpiredAndDeletesItsOwnObject(t *testin
 	})
 	d = d2
 	data := []byte("%PDF-1.7\nhello")
-	b, err := svc.BeginSecureUpload(t.Context(), model.Uploader{AccountID: 1001}, int64(len(data)))
+	b, err := svc.BeginSecureUpload(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, int64(len(data)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.PutSecureChunk(t.Context(), model.Uploader{AccountID: 1001}, b.Token, 0, bytes.NewReader(data), int64(len(data)))
+	_, err = svc.PutSecureChunk(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, b.Token, 0, bytes.NewReader(data), int64(len(data)))
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || errors.Is(err, errLost) {
 		t.Fatalf("err = %v，預期 FailedPrecondition 且不外漏 errLost", err)
 	}
@@ -223,7 +224,7 @@ func TestPutSecure_BuffersOneChunkAtATimeNotTheWholeBody(t *testing.T) {
 			atFirstPut = body.n.Load()
 		}
 	}
-	if _, err := svc.PutSecure(t.Context(), model.Uploader{AccountID: 1001}, body, int64(len(data))); err != nil {
+	if _, err := svc.PutSecure(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, body, int64(len(data))); err != nil {
 		t.Fatal(err)
 	}
 	if atFirstPut != model.SecureChunkSize {
@@ -234,7 +235,7 @@ func TestPutSecure_BuffersOneChunkAtATimeNotTheWholeBody(t *testing.T) {
 func TestSettleLostChunk_OnlyARollbackDeletesTheObject(t *testing.T) {
 	svc, d, st := secureService(t)
 	data := []byte("%PDF-1.7\nhello")
-	b, err := svc.BeginSecureUpload(t.Context(), model.Uploader{AccountID: 1001}, int64(len(data)))
+	b, err := svc.BeginSecureUpload(t.Context(), model.Uploader{AccountID: idfixture.Account(1001)}, int64(len(data)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,12 +281,12 @@ func TestRewrapDEKs_AssetCompletedBetweenThePhasesIsStillRewrapped(t *testing.T)
 	rotated := New(deps)
 	data := []byte("%PDF-1.7\nhello")
 	rotated.afterRewrapUploads = func(ctx context.Context) {
-		b, err := svc.BeginSecureUpload(ctx, model.Uploader{AccountID: 1002}, int64(len(data)))
+		b, err := svc.BeginSecureUpload(ctx, model.Uploader{AccountID: idfixture.Account(1002)}, int64(len(data)))
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		if _, err := svc.PutSecureChunk(ctx, model.Uploader{AccountID: 1002}, b.Token, 0, bytes.NewReader(data), int64(len(data))); err != nil {
+		if _, err := svc.PutSecureChunk(ctx, model.Uploader{AccountID: idfixture.Account(1002)}, b.Token, 0, bytes.NewReader(data), int64(len(data))); err != nil {
 			t.Error(err)
 		}
 	}

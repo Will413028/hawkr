@@ -17,7 +17,7 @@ const ExpireAfter = 90 * 24 * time.Hour
 
 type Owner struct {
 	BuyerID   int64
-	AccountID int64
+	AccountID uuid.UUID
 }
 
 type Line struct {

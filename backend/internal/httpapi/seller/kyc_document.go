@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -54,21 +55,21 @@ func (h *OwnDocuments) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	adminfile.Write(w, r, h.log, adminfile.Content(content))
 }
 
-func (h *OwnDocuments) accountFile(w http.ResponseWriter, r *http.Request) (int64, bool) {
+func (h *OwnDocuments) accountFile(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	p, err := h.caller.Account(r.Context())
 	switch {
 	case errors.Is(err, rpc.ErrNoPrincipal):
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
-		return 0, false
+		return uuid.Nil(), false
 	case err != nil && rpc.ConnectError(r.Context(), err).Code() == connect.CodePermissionDenied:
 		http.Error(w, "forbidden", http.StatusForbidden)
-		return 0, false
+		return uuid.Nil(), false
 	case err != nil:
 		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
-		return 0, false
+		return uuid.Nil(), false
 	}
 	return p.AccountID, true
 }

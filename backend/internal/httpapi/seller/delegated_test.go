@@ -219,7 +219,7 @@ func TestDelegatedUpdatePassesTheActorAndOmitsTheOwnerContacts(t *testing.T) {
 	if a := r.module.actor; a == nil || a.AdminID != idfixture.Admin(31) || a.StoreID != delegatedStore {
 		t.Fatalf("the module got actor %+v", a)
 	}
-	if in := r.module.update; in.StoreID != delegatedStore || in.ExpectedVersion != 3 || in.UploaderID != 0 {
+	if in := r.module.update; in.StoreID != delegatedStore || in.ExpectedVersion != 3 || in.UploaderID != uuid.Nil() {
 		t.Fatalf("input = %+v", in)
 	}
 	if w := r.runner.writes[0]; w.Version == nil || *w.Version != 3 || w.ResourceID != "5" {

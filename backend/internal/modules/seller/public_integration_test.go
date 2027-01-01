@@ -488,7 +488,7 @@ func TestListPublicStoresPagesOverOnlyExposableStores(t *testing.T) {
 	f := setup(t)
 	_, a := f.exposable(t)
 	must(t, func() error {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO identity.accounts (email) SELECT 'filler-' || g || '@example.test' FROM generate_series(1, 250) g`)
+		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO identity.accounts (id, email) SELECT gen_random_uuid(), 'filler-' || g || '@example.test' FROM generate_series(1, 250) g`)
 		return err
 	}())
 	_, err := f.db.Conn(ctx).Exec(ctx, `

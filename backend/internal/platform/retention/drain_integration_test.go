@@ -6,6 +6,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -27,30 +28,30 @@ func drainWorld(t *testing.T, holds retention.Holds) (*db.DB, retention.Gate) {
 func drainRows(t *testing.T, d *db.DB, ids ...int64) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := d.Conn(ctx).Exec(ctx, "CREATE TABLE drain_rows (id bigint PRIMARY KEY)"); err != nil {
+	if _, err := d.Conn(ctx).Exec(ctx, "CREATE TABLE drain_rows (id uuid PRIMARY KEY)"); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range ids {
-		if _, err := d.Conn(ctx).Exec(ctx, "INSERT INTO drain_rows VALUES ($1)", id); err != nil {
+		if _, err := d.Conn(ctx).Exec(ctx, "INSERT INTO drain_rows VALUES ($1)", idfixture.Account(id)); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-var drainPolicy = retention.Policy[int64]{Job: "test.drain", Accounts: retention.Self}
+var drainPolicy = retention.Policy[uuid.UUID]{Job: "test.drain", Accounts: retention.Self[uuid.UUID]}
 
 func drain(d *db.DB, gate retention.Gate, locks *int) (retention.Drained, error) {
 	return retention.Drain(context.Background(), d, gate, drainPolicy, 1,
-		func(ctx context.Context, after int64) ([]int64, error) {
+		func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
 			*locks++
 			rows, err := d.Conn(ctx).Query(ctx, "SELECT id FROM drain_rows WHERE id > $1 ORDER BY id LIMIT 1 FOR UPDATE", after)
 			if err != nil {
 				return nil, err
 			}
-			return pgx.CollectRows(rows, pgx.RowTo[int64])
+			return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 		},
-		func(id int64) int64 { return id },
-		func(ctx context.Context, free, _ []int64) (int64, error) {
+		func(id uuid.UUID) uuid.UUID { return id },
+		func(ctx context.Context, free, _ []uuid.UUID) (int64, error) {
 			tag, err := d.Conn(ctx).Exec(ctx, "DELETE FROM drain_rows WHERE id = ANY($1)", free)
 			return tag.RowsAffected(), err
 		})
@@ -58,7 +59,7 @@ func drain(d *db.DB, gate retention.Gate, locks *int) (retention.Drained, error)
 
 func TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem(t *testing.T) {
 	t.Parallel()
-	d, gate := drainWorld(t, fakeHolds{accounts: []int64{idfixture.Account(1)}})
+	d, gate := drainWorld(t, fakeHolds{accounts: []uuid.UUID{idfixture.Account(1)}})
 	drainRows(t, d, 1, 2, 3)
 	locks := 0
 
@@ -71,8 +72,8 @@ func TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil || !slices.Equal(left, []int64{1}) {
+	left, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil || !slices.Equal(left, []uuid.UUID{idfixture.Account(1)}) {
 		t.Fatalf("剩下 %v（%v），預期只剩保留中的 1", left, err)
 	}
 }

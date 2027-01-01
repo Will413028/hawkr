@@ -80,7 +80,7 @@ VALUES (sqlc.arg(access_id), sqlc.arg(inquiry_id), sqlc.arg(position), sqlc.arg(
 SELECT i.*
 FROM moderation.case_inquiries i
 JOIN seller.pub_store_standings() s ON s.store_id = i.store_id
-WHERE s.account_id = sqlc.arg(account_id)::bigint
+WHERE s.account_id = sqlc.arg(account_id)::uuid
   AND (
     sqlc.narg(state)::text IS NULL OR
     (sqlc.narg(state)::text = 'OPEN' AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL) OR
@@ -98,7 +98,7 @@ LIMIT sqlc.arg(page_size);
 SELECT count(*)::int
 FROM moderation.case_inquiries i
 JOIN seller.pub_store_standings() s ON s.store_id = i.store_id
-WHERE s.account_id = sqlc.arg(account_id)::bigint AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL;
+WHERE s.account_id = sqlc.arg(account_id)::uuid AND i.reply_received_at IS NULL AND i.withdrawn_at IS NULL;
 
 -- name: ReplyCaseInquiryBySeller :one
 UPDATE moderation.case_inquiries
@@ -106,6 +106,6 @@ SET reply_body = sqlc.arg(body)::text,
     reply_channel = 'SELLER_CENTER',
     reply_received_at = sqlc.arg(now)::timestamptz,
     reply_recorded_at = sqlc.arg(now)::timestamptz,
-    replied_by_account_id = sqlc.arg(account_id)::bigint
+    replied_by_account_id = sqlc.arg(account_id)::uuid
 WHERE id = sqlc.arg(id) AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING *;

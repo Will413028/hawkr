@@ -47,8 +47,8 @@ func (c closedBuyers) RequireNotClosed(_ context.Context, id int64) error {
 
 type buyerAccounts struct{}
 
-func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
-	return id + 5000, nil
+func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id int64) (uuid.UUID, error) {
+	return idfixture.Account(id + 5000), nil
 }
 
 type recorder struct{ args []river.JobArgs }
@@ -85,7 +85,7 @@ func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {
 	registry := preservation.New(preservation.Deps{DB: d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := d.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(buyerID+idfixture.Buyer(5000)), holder, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(buyerID+idfixture.Buyer(5000))), holder, preservation.Indefinite())
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestEraseSweepQueuesOnlyErasableBuyersWithChatsOrState(t *testing.T) {
 	}
 	for _, id := range []int64{7, 9, 10} {
 		if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, id+5000); err != nil {
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, id, idfixture.Account(id+5000)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -309,7 +309,7 @@ func TestAChatCommittedAfterTheBuyerClosedIsErasedByTheSweep(t *testing.T) {
 	d, m, r, closed, jobs := retentionWorldWith(t)
 	ctx := context.Background()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
-		OVERRIDING SYSTEM VALUE VALUES (7, 5007, 'x', now(), now())`); err != nil {
+		OVERRIDING SYSTEM VALUE VALUES (7, '00000000-0000-7000-800a-00000000138f', 'x', now(), now())`); err != nil {
 		t.Fatal(err)
 	}
 	var closeErr error

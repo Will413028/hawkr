@@ -56,7 +56,7 @@ var expiredReportHolds = platformretention.Policy[purgeRow]{
 	},
 }
 
-var eraseReporterHolds = platformretention.Policy[int64]{Job: "moderation.erase_reporter", Accounts: platformretention.Self}
+var eraseReporterHolds = platformretention.Policy[uuid.UUID]{Job: "moderation.erase_reporter", Accounts: platformretention.Self[uuid.UUID]}
 
 type purgeRow struct {
 	id, caseID                   uuid.UUID
@@ -144,8 +144,8 @@ func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (in
 }
 
 type EraseReporterArgs struct {
-	BuyerID   int64 `json:"buyer_id" river:"unique"`
-	AccountID int64 `json:"account_id" river:"unique"`
+	BuyerID   int64     `json:"buyer_id" river:"unique"`
+	AccountID uuid.UUID `json:"account_id" river:"unique"`
 }
 
 func (EraseReporterArgs) Kind() string { return "moderation.erase_reporter" }
@@ -160,7 +160,7 @@ func (s *Service) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) er
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) EraseReporter(ctx context.Context, buyerID, accountID int64) error {
+func (s *Service) EraseReporter(ctx context.Context, buyerID int64, accountID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		return s.clearReporter(ctx, buyerID, accountID)
 	})
@@ -186,7 +186,7 @@ func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID int64) err
 	return nil
 }
 
-func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) error {
+func (s *Service) clearReporter(ctx context.Context, buyerID int64, accountID uuid.UUID) error {
 	releasable, err := eraseReporterHolds.Releasable(ctx, s.gate, accountID)
 	if err != nil || !releasable {
 		return err

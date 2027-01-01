@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
@@ -492,9 +493,9 @@ func TestLinkIdentityConflictsOverApp(t *testing.T) {
 			if got := reasonOf(err); got != "IDENTITY_ALREADY_LINKED" {
 				t.Fatalf("reason = %q", got)
 			}
-			var owner int64
+			var owner uuid.UUID
 			if err := f.db.Pool().QueryRow(t.Context(), `SELECT account_id FROM identity.account_identities WHERE provider = 'LINE'`).Scan(&owner); err != nil || owner != bobAccount.Principal.AccountID {
-				t.Fatalf("LINE 身分的擁有者 = %d, %v，預期仍是 %d", owner, err, bobAccount.Principal.AccountID)
+				t.Fatalf("LINE 身分的擁有者 = %s, %v，預期仍是 %s", owner, err, bobAccount.Principal.AccountID)
 			}
 		})
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -116,6 +117,15 @@ type PayoutDeadlineApproaching struct {
 	StoreID    int64
 	Deadline   time.Time
 	Tier       DeadlineTier
+}
+
+func NonNil(ids ...uuid.UUID) error {
+	for _, id := range ids {
+		if id == uuid.Nil() {
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids are required")
+		}
+	}
+	return nil
 }
 
 func Positive(ids ...int64) error {

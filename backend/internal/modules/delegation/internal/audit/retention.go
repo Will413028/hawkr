@@ -43,6 +43,6 @@ func (m *Module) PurgeExpired(ctx context.Context) (int64, error) {
 
 var auditHolds = retention.Policy[store.ListExpiredAuditLogsRow]{
 	Job:      "delegation.purge_audit_logs",
-	Accounts: func(r store.ListExpiredAuditLogsRow) []int64 { return retention.Self(r.TargetSellerAccountID) },
+	Accounts: func(r store.ListExpiredAuditLogsRow) []uuid.UUID { return retention.Self(r.TargetSellerAccountID) },
 	Stores:   func(r store.ListExpiredAuditLogsRow) []int64 { return retention.Self(r.TargetStoreID) },
 }

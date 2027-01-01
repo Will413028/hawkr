@@ -10,9 +10,8 @@ CREATE TABLE notification.intents (
     params          JSONB       NOT NULL,
     occurred_at     TIMESTAMPTZ NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
-    kept_account_id BIGINT,
+    kept_account_id UUID,
     kept_store_id   BIGINT,
-    CONSTRAINT intents_kept_account_check CHECK (kept_account_id > 0),
     CONSTRAINT intents_kept_store_check CHECK (kept_store_id > 0),
     CONSTRAINT intents_idempotency_key_key UNIQUE (idempotency_key),
     CONSTRAINT intents_type_check CHECK (type ~ '^[a-z][a-z0-9_]{0,62}$'),
@@ -42,19 +41,18 @@ CREATE INDEX announcements_listing ON notification.announcements (created_at DES
 
 CREATE TABLE notification.inbox_items (
     id                UUID        PRIMARY KEY,
-    account_id        BIGINT      NOT NULL,
+    account_id        UUID      NOT NULL,
     audience          TEXT        NOT NULL,
     store_id          BIGINT,
     type              TEXT        NOT NULL,
     params            JSONB       NOT NULL,
     aggregation_key   TEXT,
-    actor_account_ids BIGINT[]    NOT NULL DEFAULT '{}',
+    actor_account_ids UUID[]    NOT NULL DEFAULT '{}',
     occurred_at       TIMESTAMPTZ NOT NULL,
     read_at           TIMESTAMPTZ,
     created_at        TIMESTAMPTZ NOT NULL,
     updated_at        TIMESTAMPTZ NOT NULL,
     announcement_id   UUID REFERENCES notification.announcements (id),
-    CONSTRAINT inbox_items_account_check CHECK (account_id > 0),
     CONSTRAINT inbox_items_audience_check CHECK (audience IN ('BUYER', 'STORE')),
     CONSTRAINT inbox_items_store_check CHECK ((audience = 'STORE') = (store_id IS NOT NULL) AND (store_id IS NULL OR store_id > 0)),
     CONSTRAINT inbox_items_type_check CHECK (type ~ '^[a-z][a-z0-9_]{0,62}$'),
@@ -77,7 +75,7 @@ CREATE INDEX inbox_item_intents_item ON notification.inbox_item_intents (inbox_i
 CREATE TABLE notification.deliveries (
     id             UUID        PRIMARY KEY,
     intent_id      UUID        NOT NULL REFERENCES notification.intents (id) ON DELETE RESTRICT,
-    account_id     BIGINT      NOT NULL,
+    account_id     UUID      NOT NULL,
     audience       TEXT        NOT NULL,
     store_id       BIGINT,
     channel        TEXT        NOT NULL,
@@ -90,7 +88,6 @@ CREATE TABLE notification.deliveries (
     updated_at     TIMESTAMPTZ NOT NULL,
     sent_at        TIMESTAMPTZ,
     CONSTRAINT deliveries_recipient_channel_key UNIQUE NULLS NOT DISTINCT (intent_id, account_id, audience, store_id, channel),
-    CONSTRAINT deliveries_account_check CHECK (account_id > 0),
     CONSTRAINT deliveries_audience_check CHECK (audience IN ('BUYER', 'STORE')),
     CONSTRAINT deliveries_store_check CHECK ((audience = 'STORE') = (store_id IS NOT NULL) AND (store_id IS NULL OR store_id > 0)),
     CONSTRAINT deliveries_channel_check CHECK (channel IN ('PUSH', 'EMAIL')),
@@ -106,25 +103,23 @@ CREATE INDEX deliveries_created ON notification.deliveries (created_at);
 
 CREATE TABLE notification.device_tokens (
     token              TEXT        PRIMARY KEY,
-    account_id         BIGINT      NOT NULL,
+    account_id         UUID      NOT NULL,
     app                TEXT        NOT NULL,
     last_registered_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT device_tokens_token_check CHECK (char_length(token) BETWEEN 1 AND 4096),
-    CONSTRAINT device_tokens_account_check CHECK (account_id > 0),
     CONSTRAINT device_tokens_app_check CHECK (app IN ('BUYER', 'SELLER'))
 );
 CREATE INDEX device_tokens_account ON notification.device_tokens (account_id, app);
 CREATE INDEX device_tokens_last_registered ON notification.device_tokens (last_registered_at);
 
 CREATE TABLE notification.preference_overrides (
-    account_id BIGINT      NOT NULL,
+    account_id UUID      NOT NULL,
     audience   TEXT        NOT NULL,
     category   TEXT        NOT NULL,
     channel    TEXT        NOT NULL,
     enabled    BOOLEAN     NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (account_id, audience, category, channel),
-    CONSTRAINT preference_overrides_account_check CHECK (account_id > 0),
     CONSTRAINT preference_overrides_audience_check CHECK (audience IN ('BUYER', 'STORE')),
     CONSTRAINT preference_overrides_category_check CHECK (category ~ '^[A-Z][A-Z0-9_]{0,62}$'),
     CONSTRAINT preference_overrides_channel_check CHECK (channel IN ('INBOX', 'PUSH', 'EMAIL'))

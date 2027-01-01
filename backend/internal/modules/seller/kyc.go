@@ -152,7 +152,7 @@ func (m *Module) CancelKYC(ctx context.Context, in CancelKYCInput) (KYCApplicati
 	return m.kyc.Cancel(ctx, in)
 }
 
-func (m *Module) MyKYC(ctx context.Context, accountID int64) (KYCApplication, error) {
+func (m *Module) MyKYC(ctx context.Context, accountID uuid.UUID) (KYCApplication, error) {
 	return m.kyc.Mine(ctx, accountID)
 }
 

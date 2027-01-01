@@ -55,11 +55,11 @@ const (
 )
 
 type Contacts interface {
-	ContactEmail(ctx context.Context, accountID int64) (identity.ContactEmail, bool, error)
+	ContactEmail(ctx context.Context, accountID uuid.UUID) (identity.ContactEmail, bool, error)
 }
 
 type Locales interface {
-	PreferredLocale(ctx context.Context, accountID int64) (uitext.Locale, error)
+	PreferredLocale(ctx context.Context, accountID uuid.UUID) (uitext.Locale, error)
 }
 
 type Suppression interface {
@@ -287,7 +287,7 @@ func appFor(a model.Audience) string {
 	return appBuyer
 }
 
-func (s *Service) emailTarget(ctx context.Context, q *store.Queries, accountID int64) (address, reason string, err error) {
+func (s *Service) emailTarget(ctx context.Context, q *store.Queries, accountID uuid.UUID) (address, reason string, err error) {
 	c, ok, err := s.d.Contacts.ContactEmail(ctx, accountID)
 	switch {
 	case apperr.KindOf(err) == apperr.KindNotFound:

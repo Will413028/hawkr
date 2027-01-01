@@ -62,18 +62,18 @@ func newErasureFixture(t *testing.T) *erasureFixture {
 	return f
 }
 
-func (f *erasureFixture) hold(kind preservation.SubjectKind, subjectID int64) (release func()) {
+func (f *erasureFixture) hold(subject preservation.Subject) (release func()) {
 	f.t.Helper()
 	ctx := context.Background()
 	registry := preservation.New(preservation.Deps{DB: f.d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Subject{Kind: kind, ID: subjectID}, holder, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())
 	}); err != nil {
 		f.t.Fatal(err)
 	}
 	owner := preservation.OwnerIdentity
-	if kind == preservation.SubjectStore {
+	if subject.Kind == preservation.SubjectStore {
 		owner = preservation.OwnerSeller
 	}
 	return func() {
@@ -120,7 +120,7 @@ func TestErasingAHeldBuyerKeepsEverythingUntilReleased(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
 	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
-	release := f.hold(preservation.SubjectAccount, 1041)
+	release := f.hold(preservation.Account(idfixture.Account(1041)))
 	f.erase(idfixture.Buyer(41))
 	f.want("保留中", "agent_runs", "buyer_id = 41", 1)
 	f.want("保留中", "rfq_publications", "id = $1 AND buyer_id = 41", 1, c.publication)
@@ -168,7 +168,7 @@ func TestErasingABuyerKeepsRequestsSharedWithAHeldStore(t *testing.T) {
 		FROM procurement.candidate_sets cs WHERE cs.id = $3`, oldSet, old, shared.candidateSet)
 	exec(ctx, t, f.d, `INSERT INTO procurement.rfq_publication_approvals SELECT (jsonb_populate_record(a, jsonb_build_object('id', $1::uuid, 'client_request_id', $2::uuid))).*
 		FROM procurement.rfq_publication_approvals a WHERE a.id = $3`, unsent, uuid.New(), shared.approval)
-	release := f.hold(preservation.SubjectStore, storeID)
+	release := f.hold(preservation.Store(storeID))
 	f.erase(idfixture.Buyer(41))
 	f.want("店家保留中", "request_revisions", "id = $1 AND item = '舊品項' AND spec = '舊規格'", 1, old)
 	f.want("店家保留中", "candidate_sets", "id = $1 AND buyer_id = 41", 1, oldSet)
@@ -194,7 +194,7 @@ func TestEraseSweepEnqueuesOnlyErasableBuyersThatStillHaveData(t *testing.T) {
 		erasable bool
 	}{{41, true}, {42, false}, {43, true}} {
 		exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'b', $3, $3, $3, CASE WHEN $4 THEN $3::timestamptz END)`, b.id, b.id+1000, epoch, b.erasable)
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'b', $3, $3, $3, CASE WHEN $4 THEN $3::timestamptz END)`, b.id, idfixture.Account(b.id+1000), epoch, b.erasable)
 	}
 	seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(42), true)
@@ -211,7 +211,7 @@ func TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy(t *tes
 	f := newErasureFixture(t)
 	c := seed(ctx, t, store.New(f.d.Pool()), idfixture.Buyer(41), true)
 	exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
-		OVERRIDING SYSTEM VALUE VALUES (41, 1041, 'CLOSED', 'b', $1, $1, $1)`, epoch)
+		OVERRIDING SYSTEM VALUE VALUES (41, '00000000-0000-7000-800a-000000000411', 'CLOSED', 'b', $1, $1, $1)`, epoch)
 	public := uuid.New()
 	exec(ctx, t, f.d, `INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at)
 		VALUES ($1, $2, $3, 'public/a.jpg', $4, $5)`, uuid.NewV7(), c.request, public, make([]byte, 32), epoch)
@@ -260,7 +260,7 @@ func TestExpiryKeepsAHeldBuyersConversationAndStillClearsTheNextOne(t *testing.T
 	old := epoch.AddDate(0, 0, -chatDays-1)
 	held := newConversation(ctx, t, f.d, idfixture.Buyer(41), old)
 	free := newConversation(ctx, t, f.d, idfixture.Buyer(42), old.Add(time.Second))
-	release := f.hold(preservation.SubjectAccount, 1041)
+	release := f.hold(preservation.Account(idfixture.Account(1041)))
 	expire(ctx, t, f.m)
 	f.want("保留中", "conversations", "id = $1", 1, held)
 	f.want("沒保留", "conversations", "id = $1", 0, free)
@@ -279,11 +279,8 @@ func TestClearingAcceptanceDataWaitsForEveryHeldParty(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, subject := range map[string]struct {
-		kind preservation.SubjectKind
-		id   int64
-	}{"買家帳號": {preservation.SubjectAccount, 1041}, "店家": {preservation.SubjectStore, storeID}, "店主帳號": {preservation.SubjectAccount, storeID + idfixture.Store(2000)}} {
-		release := f.hold(subject.kind, subject.id)
+	for name, subject := range map[string]preservation.Subject{"買家帳號": preservation.Account(idfixture.Account(1041)), "店家": preservation.Store(storeID), "店主帳號": preservation.Account(idfixture.Account(storeID + 2000))} {
+		release := f.hold(subject)
 		clear()
 		f.want(name+"保留中", "buyer_quote_acceptances", "id = $1 AND order_data_cleared_at IS NULL AND request_hash IS NOT NULL", 1, c.acceptance)
 		release()
@@ -299,7 +296,7 @@ func TestRunEventPurgeSkipsHeldBuyersAndReachesTheRest(t *testing.T) {
 	free := seedFinished(ctx, t, f.d, idfixture.Buyer(42), false)
 	exec(ctx, t, f.d, `UPDATE procurement.agent_runs SET last_event_seq = 1, min_available_seq = 1`)
 	f.now = epoch.AddDate(0, 0, 30)
-	release := f.hold(preservation.SubjectAccount, 1041)
+	release := f.hold(preservation.Account(idfixture.Account(1041)))
 	if _, err := f.m.purger.Purge(ctx); err != nil {
 		t.Fatal(err)
 	}

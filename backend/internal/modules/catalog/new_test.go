@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
@@ -68,6 +69,6 @@ func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	}
 }
 
-func noBuyerAccounts(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+func noBuyerAccounts(context.Context, []int64) (map[int64]uuid.UUID, error) { return nil, nil }
 
 func anyBuyerNotClosed(context.Context, int64) error { return nil }

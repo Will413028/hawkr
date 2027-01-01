@@ -56,10 +56,10 @@ func NewFakeMedia() *mediatest.Fake {
 	return mediatest.NewFake()
 }
 
-func AccountCreated(accountID int64, name string) identity.AccountCreated {
+func AccountCreated(accountID uuid.UUID, name string) identity.AccountCreated {
 	return identity.AccountCreated{AccountID: accountID, Name: name}
 }
 
-func AccountErasable(accountID int64) identity.AccountErasable {
+func AccountErasable(accountID uuid.UUID) identity.AccountErasable {
 	return identity.AccountErasable{AccountID: accountID}
 }

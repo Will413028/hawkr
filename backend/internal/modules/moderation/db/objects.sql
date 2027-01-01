@@ -7,7 +7,7 @@ CREATE TYPE moderation.pub_review_item AS (
     inquiry_id UUID,
     authority_order_id UUID,
     target_position SMALLINT,
-    account_id BIGINT,
+    account_id UUID,
     measure_id UUID,
     request_id UUID,
     match_review_id UUID,
@@ -26,7 +26,7 @@ BEGIN ATOMIC
     WHERE c.closed_at IS NULL AND c.paused_at IS NULL;
 END;
 
-CREATE TYPE moderation.active_measure AS (id UUID, account_id BIGINT);
+CREATE TYPE moderation.active_measure AS (id UUID, account_id UUID);
 
 CREATE FUNCTION moderation.active_measures(at TIMESTAMPTZ) RETURNS SETOF moderation.active_measure
 LANGUAGE sql STABLE
@@ -88,9 +88,9 @@ BEGIN ATOMIC
       AND EXISTS (SELECT 1 FROM moderation.active_measures(at) e WHERE e.id = m.id);
 END;
 
-CREATE TYPE moderation.pub_pending_linked_account AS (measure_id UUID, account_id BIGINT, start_at TIMESTAMPTZ, due_at TIMESTAMPTZ);
+CREATE TYPE moderation.pub_pending_linked_account AS (measure_id UUID, account_id UUID, start_at TIMESTAMPTZ, due_at TIMESTAMPTZ);
 
-CREATE FUNCTION moderation.pub_pending_linked_accounts(source_measure_id UUID, hit_account_id BIGINT, hit_restricted BOOLEAN, hit_first_at TIMESTAMPTZ)
+CREATE FUNCTION moderation.pub_pending_linked_accounts(source_measure_id UUID, hit_account_id UUID, hit_restricted BOOLEAN, hit_first_at TIMESTAMPTZ)
 RETURNS SETOF moderation.pub_pending_linked_account
 LANGUAGE sql STABLE
 BEGIN ATOMIC

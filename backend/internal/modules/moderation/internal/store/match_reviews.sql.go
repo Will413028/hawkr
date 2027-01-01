@@ -98,7 +98,7 @@ type ConfirmContentMatchMeasureParams struct {
 
 type ConfirmContentMatchMeasureRow struct {
 	ID                          uuid.UUID
-	AccountID                   int64
+	AccountID                   uuid.UUID
 	StoreID                     *int64
 	BuyerID                     *int64
 	Kind                        string
@@ -202,12 +202,12 @@ type ConfirmedMatchReviewsToReopenByEventsParams struct {
 
 type ConfirmedMatchReviewsToReopenByEventsRow struct {
 	ID               uuid.UUID
-	AccountID        int64
+	AccountID        uuid.UUID
 	StoreID          int64
 	MeasureID        *uuid.UUID
 	SourceMeasureID  uuid.UUID
-	MeasureAccountID int64
-	SourceAccountID  int64
+	MeasureAccountID uuid.UUID
+	SourceAccountID  uuid.UUID
 }
 
 func (q *Queries) ConfirmedMatchReviewsToReopenByEvents(ctx context.Context, arg ConfirmedMatchReviewsToReopenByEventsParams) ([]ConfirmedMatchReviewsToReopenByEventsRow, error) {
@@ -255,7 +255,7 @@ type InsertMatchReviewParams struct {
 	ID                 uuid.UUID
 	MatchEventID       uuid.UUID
 	StoreID            int64
-	AccountID          int64
+	AccountID          uuid.UUID
 	SourceMeasureID    uuid.UUID
 	ContentKind        string
 	ContentID          uuid.UUID

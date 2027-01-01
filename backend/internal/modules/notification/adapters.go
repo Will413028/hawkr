@@ -82,7 +82,7 @@ type ports struct {
 
 	StoreCodes app.StoreCodes
 
-	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	StoreAccounts func(context.Context, []int64) (map[int64]uuid.UUID, error)
 	Preservation  *preservation.Module
 }
 

@@ -17,7 +17,7 @@ CREATE TABLE seller.pub_review_item (
     inquiry_id UUID,
     authority_order_id UUID,
     target_position SMALLINT,
-    account_id BIGINT,
+    account_id UUID,
     measure_id UUID,
     request_id UUID,
     kyc_application_id UUID,
@@ -42,7 +42,7 @@ AS $$ SELECT * FROM seller.pub_retired_store $$;
 
 CREATE TABLE seller.pub_store_standing (
     store_id BIGINT NOT NULL,
-    account_id BIGINT NOT NULL,
+    account_id UUID NOT NULL,
     store_name TEXT,
     closed BOOLEAN NOT NULL,
     pii_purged_at TIMESTAMPTZ,
@@ -55,7 +55,7 @@ AS $$ SELECT * FROM seller.pub_store_standing $$;
 
 CREATE TABLE seller.pub_bank_account_hit (
     source_id UUID NOT NULL,
-    account_id BIGINT NOT NULL,
+    account_id UUID NOT NULL,
     first_hit_at TIMESTAMPTZ NOT NULL,
     store_id BIGINT NOT NULL,
     restricted BOOLEAN NOT NULL

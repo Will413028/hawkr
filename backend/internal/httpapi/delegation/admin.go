@@ -165,7 +165,7 @@ func idPB(id *uuid.UUID) *string {
 }
 
 func targetPB(t moddelegation.DelegationTarget) *adminpb.Target {
-	return &adminpb.Target{StoreId: rpc.FormatID(t.StoreID), SellerAccountId: rpc.FormatID(t.SellerAccountID), StoreName: t.StoreName}
+	return &adminpb.Target{StoreId: rpc.FormatID(t.StoreID), SellerAccountId: t.SellerAccountID.String(), StoreName: t.StoreName}
 }
 
 func actorPB(a moddelegation.DelegationActor) *adminpb.Actor {

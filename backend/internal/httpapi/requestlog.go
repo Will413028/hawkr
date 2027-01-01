@@ -209,7 +209,7 @@ func principalLabel(p identity.Principal) string {
 	if p.Kind == identity.PrincipalAdmin {
 		return "admin:" + p.AdminID.String()
 	}
-	return "account:" + rpc.FormatID(p.AccountID)
+	return "account:" + p.AccountID.String()
 }
 
 func truncateRunes(s string, limit int) string {

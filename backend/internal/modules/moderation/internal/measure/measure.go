@@ -31,11 +31,11 @@ import (
 )
 
 type Identity interface {
-	LockAccount(context.Context, int64) (bool, error)
+	LockAccount(context.Context, uuid.UUID) (bool, error)
 }
 
 type LinkedIdentities interface {
-	LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]seller.LinkedHit, error)
+	LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID uuid.UUID, accountID *uuid.UUID) ([]seller.LinkedHit, error)
 }
 
 type Content interface {
@@ -63,7 +63,7 @@ type ContentMatch interface {
 	RecordRelease(context.Context, uuid.UUID) error
 	SampleScope(context.Context, uuid.UUID) (contentmatch.SampleScope, error)
 	SampleActive(context.Context, uuid.UUID) (bool, error)
-	SameImageSamples(context.Context, contentmatch.MatchEvent, []int64) (contentmatch.SameImageSamples, error)
+	SameImageSamples(context.Context, contentmatch.MatchEvent, []uuid.UUID) (contentmatch.SameImageSamples, error)
 	SamplesDisabledBy(context.Context, uuid.UUID) ([]contentmatch.Sample, error)
 	SampleIDsOfMeasures(context.Context, []uuid.UUID) ([]uuid.UUID, error)
 	DisabledSamplesOfContent(context.Context, uuid.UUID, contentkind.ContentRef) ([]contentmatch.Sample, error)
@@ -71,7 +71,7 @@ type ContentMatch interface {
 	EnableSamples(context.Context, uuid.UUID) ([]uuid.UUID, error)
 	RecordClearance(context.Context, contentmatch.Clearance) error
 	WithdrawClearance(context.Context, uuid.UUID, uuid.UUID) error
-	PriorClearances(context.Context, int64) ([]contentmatch.PriorClearance, error)
+	PriorClearances(context.Context, uuid.UUID) ([]contentmatch.PriorClearance, error)
 }
 
 type Deps struct {
@@ -407,8 +407,8 @@ func (s *Service) Current(ctx context.Context, measureID uuid.UUID) (sanction.Me
 	return result, err
 }
 
-func (s *Service) AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (sanction.Measure, error) {
-	if err := sanction.Positive(accountID); err != nil {
+func (s *Service) AccountMeasure(ctx context.Context, accountID uuid.UUID, measureID uuid.UUID) (sanction.Measure, error) {
+	if err := sanction.NonNil(accountID); err != nil {
 		return sanction.Measure{}, err
 	}
 	var result sanction.Measure

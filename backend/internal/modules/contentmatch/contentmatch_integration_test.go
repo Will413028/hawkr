@@ -87,11 +87,11 @@ func setup(t *testing.T) *fixture {
 	}
 }
 
-func (f *fixture) register(t *testing.T, measureID uuid.UUID, owner int64, linked []int64, endsAt *time.Time, seed byte) uuid.UUID {
+func (f *fixture) register(t *testing.T, measureID uuid.UUID, owner uuid.UUID, linked []uuid.UUID, endsAt *time.Time, seed byte) uuid.UUID {
 	return f.registerWith(t, measureID, measureID, []contentkind.Kind{contentkind.Product}, contentkind.Product, owner, linked, endsAt, seed)
 }
 
-func (f *fixture) registerWith(t *testing.T, measureID, rootMeasureID uuid.UUID, applicableKinds []contentkind.Kind, entryKind contentkind.Kind, owner int64, linked []int64, endsAt *time.Time, seed byte) uuid.UUID {
+func (f *fixture) registerWith(t *testing.T, measureID, rootMeasureID uuid.UUID, applicableKinds []contentkind.Kind, entryKind contentkind.Kind, owner uuid.UUID, linked []uuid.UUID, endsAt *time.Time, seed byte) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	contentID := uuid.NewV7()
@@ -121,10 +121,10 @@ func TestCandidatesApplyMeasureAndRetentionTimeWithoutCleanup(t *testing.T) {
 	future := at.Add(24 * time.Hour)
 	ended := at.Add(-24 * time.Hour)
 	expired := at.Add(-181 * 24 * time.Hour)
-	f.register(t, uuid.NewV7(), 101, []int64{202}, nil, 1)
-	f.register(t, uuid.NewV7(), 101, []int64{202}, &future, 2)
-	f.register(t, uuid.NewV7(), 101, []int64{202}, &ended, 3)
-	f.register(t, uuid.NewV7(), 101, []int64{202}, &expired, 4)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, nil, 1)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, &future, 2)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, &ended, 3)
+	f.register(t, uuid.NewV7(), idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, &expired, 4)
 
 	linked, err := f.module.Candidates(t.Context(), at, idfixture.Account(202), contentkind.Product)
 	if err != nil {
@@ -158,7 +158,7 @@ func TestCandidatesFilterLinkedAccountByApplicableContentKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	measureID := uuid.NewV7()
-	f.registerWith(t, measureID, measureID, nil, contentkind.Product, 101, []int64{202}, nil, 5)
+	f.registerWith(t, measureID, measureID, nil, contentkind.Product, idfixture.Account(101), []uuid.UUID{idfixture.Account(202)}, nil, 5)
 
 	product, err := f.module.Candidates(t.Context(), f.now, idfixture.Account(202), contentkind.Product)
 	if err != nil {
@@ -186,8 +186,8 @@ INSERT INTO contentmatch.bank_entries (
     pdq_hash, pdq_quality, title, ends_at, created_at
 )
 SELECT md5('bank-' || g)::uuid, md5('measure-' || g)::uuid, md5('measure-' || g)::uuid, ARRAY['PRODUCT']::text[], 'PRODUCT', md5('content-' || g)::uuid, md5('snapshot-' || g)::uuid, md5('asset-' || g)::uuid,
-       1000000 + g,
-       CASE WHEN g % 2000 = 0 THEN ARRAY[424242]::bigint[] ELSE ARRAY[2000000 + g]::bigint[] END,
+       ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid,
+       CASE WHEN g % 2000 = 0 THEN ARRAY['00000000-0000-7000-800a-000000067932']::uuid[] ELSE ARRAY[('00000000-0000-7000-800a-' || lpad(to_hex(2000000 + g), 12, '0'))::uuid]::uuid[] END,
        decode(repeat('ab', 32), 'hex'), 80, 'title', NULL, now()
 FROM generate_series(1, 40000) g`); err != nil {
 		t.Fatal(err)
@@ -235,8 +235,8 @@ INSERT INTO contentmatch.bank_entries (
     pdq_hash, pdq_quality, title, ends_at, created_at
 )
 SELECT md5('cleanup-bank-' || g)::uuid, md5('cleanup-measure-' || g)::uuid, md5('cleanup-measure-' || g)::uuid, ARRAY['PRODUCT']::text[], 'PRODUCT', md5('cleanup-content-' || g)::uuid, md5('snapshot-' || g)::uuid, md5('asset-' || g)::uuid,
-       1000000 + g,
-       CASE WHEN g % 2 = 0 THEN ARRAY[424242]::bigint[] ELSE ARRAY[2000000 + g]::bigint[] END,
+       ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid,
+       CASE WHEN g % 2 = 0 THEN ARRAY['00000000-0000-7000-800a-000000067932']::uuid[] ELSE ARRAY[('00000000-0000-7000-800a-' || lpad(to_hex(2000000 + g), 12, '0'))::uuid]::uuid[] END,
        decode(repeat('cd', 32), 'hex'), 80, 'cleanup title',
        CASE WHEN g <= 1000 THEN $1::timestamptz - INTERVAL '1 day'
             WHEN g <= 2000 THEN $1::timestamptz - INTERVAL '181 days'
@@ -284,8 +284,8 @@ func TestCleanupClearsExpiredLinkedAccountsAndDeletesExpiredEntries(t *testing.T
 	f := setup(t)
 	ended := f.now.Add(-24 * time.Hour)
 	expired := f.now.Add(-181 * 24 * time.Hour)
-	retainedID := f.register(t, uuid.NewV7(), 301, []int64{302, 303}, &ended, 5)
-	expiredID := f.register(t, uuid.NewV7(), 301, []int64{302}, &expired, 6)
+	retainedID := f.register(t, uuid.NewV7(), idfixture.Account(301), []uuid.UUID{idfixture.Account(302), idfixture.Account(303)}, &ended, 5)
+	expiredID := f.register(t, uuid.NewV7(), idfixture.Account(301), []uuid.UUID{idfixture.Account(302)}, &expired, 6)
 
 	if changed, err := f.module.CleanupExpired(t.Context()); err != nil || changed != 2 {
 		t.Fatalf("cleanup changed=%d err=%v", changed, err)
@@ -314,7 +314,7 @@ func TestMeasureEventsUpdateAndRevokeBankEntries(t *testing.T) {
 	f := setup(t)
 	measureID := uuid.NewV7()
 	future := f.now.Add(30 * 24 * time.Hour)
-	entryID := f.register(t, measureID, 351, []int64{352}, &future, 11)
+	entryID := f.register(t, measureID, idfixture.Account(351), []uuid.UUID{idfixture.Account(352)}, &future, 11)
 	revised := f.now.Add(20 * 24 * time.Hour)
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
 		_, err := f.module.UpdateMeasureEndsAt(ctx, measureID, 2, &revised)
@@ -367,7 +367,7 @@ func TestRevokedMeasureDoesNotReturnCandidate(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	measureID := uuid.NewV7()
-	f.register(t, measureID, 355, nil, nil, 13)
+	f.register(t, measureID, idfixture.Account(355), nil, nil, 13)
 	if err := f.database.InTx(t.Context(), func(ctx context.Context) error {
 		_, err := f.module.RevokeMeasure(ctx, measureID)
 		return err
@@ -387,7 +387,7 @@ func TestCandidatesFilterByApplicableContentKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	measureID := uuid.NewV7()
-	f.registerWith(t, measureID, measureID, nil, contentkind.Product, 501, nil, nil, 31)
+	f.registerWith(t, measureID, measureID, nil, contentkind.Product, idfixture.Account(501), nil, nil, 31)
 
 	products, err := f.module.Candidates(t.Context(), f.now, idfixture.Account(501), contentkind.Product)
 	if err != nil {
@@ -406,7 +406,7 @@ func TestRegisterUnionsEntryKindIntoApplicableKinds(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	measureID := uuid.NewV7()
-	entryID := f.registerWith(t, measureID, measureID, []contentkind.Kind{contentkind.Post}, contentkind.Product, 505, nil, nil, 34)
+	entryID := f.registerWith(t, measureID, measureID, []contentkind.Kind{contentkind.Post}, contentkind.Product, idfixture.Account(505), nil, nil, 34)
 
 	var applicableKinds []string
 	if err := f.database.Conn(t.Context()).QueryRow(t.Context(), `SELECT applicable_kinds FROM contentmatch.bank_entries WHERE id = $1`, entryID).Scan(&applicableKinds); err != nil {
@@ -436,7 +436,7 @@ func TestCandidateForDerivedEntryReportsRootMeasure(t *testing.T) {
 	f := setup(t)
 	rootMeasureID := uuid.NewV7()
 	derivedMeasureID := uuid.NewV7()
-	f.registerWith(t, derivedMeasureID, rootMeasureID, []contentkind.Kind{contentkind.Product}, contentkind.Product, 502, nil, nil, 32)
+	f.registerWith(t, derivedMeasureID, rootMeasureID, []contentkind.Kind{contentkind.Product}, contentkind.Product, idfixture.Account(502), nil, nil, 32)
 
 	candidates, err := f.module.Candidates(t.Context(), f.now, idfixture.Account(502), contentkind.Product)
 	if err != nil {
@@ -452,7 +452,7 @@ func TestMatchEventRetainedAfterEntryMeasureRevocation(t *testing.T) {
 	f := setup(t)
 	rootMeasureID := uuid.NewV7()
 	entryMeasureID := uuid.NewV7()
-	entryID := f.registerWith(t, entryMeasureID, rootMeasureID, []contentkind.Kind{contentkind.Post}, contentkind.Product, 503, nil, nil, 33)
+	entryID := f.registerWith(t, entryMeasureID, rootMeasureID, []contentkind.Kind{contentkind.Post}, contentkind.Product, idfixture.Account(503), nil, nil, 33)
 	candidates, err := f.module.Candidates(t.Context(), f.now, idfixture.Account(503), contentkind.Post)
 	if err != nil || len(candidates) != 1 || candidates[0].ID != entryID {
 		t.Fatalf("entry candidate = %+v, err=%v", candidates, err)
@@ -498,7 +498,7 @@ func TestReleaseExcludesOnlyThatContentIdentityAndTheSamplesPresentAtRelease(t *
 	f := setup(t)
 	ctx := t.Context()
 	released, other := uuid.NewV7(), uuid.NewV7()
-	f.register(t, released, 701, nil, nil, 51)
+	f.register(t, released, idfixture.Account(701), nil, nil, 51)
 	contentID := uuid.NewV7()
 	var hash pdq.Hash
 	for i := range hash {
@@ -536,11 +536,11 @@ func TestReleaseExcludesOnlyThatContentIdentityAndTheSamplesPresentAtRelease(t *
 		t.Fatalf("Match of a changed identity = %t, %v; want a hit", ok, err)
 	}
 	derived := uuid.NewV7()
-	f.registerWith(t, derived, released, []contentkind.Kind{contentkind.Product}, contentkind.Product, 701, nil, nil, 51)
+	f.registerWith(t, derived, released, []contentkind.Kind{contentkind.Product}, contentkind.Product, idfixture.Account(701), nil, nil, 51)
 	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.MeasureID != derived {
 		t.Fatalf("Match with a sample registered after the release = %+v, %t, %v; want the derived sample", hit, ok, err)
 	}
-	f.register(t, other, 701, nil, nil, 51)
+	f.register(t, other, idfixture.Account(701), nil, nil, 51)
 	if hit, ok, err := f.module.Match(ctx, content, uuid.Nil()); err != nil || !ok || hit.Candidate.MeasureID == released {
 		t.Fatalf("Match with a second source = %+v, %t, %v; want a sample added after the release", hit, ok, err)
 	}
@@ -697,7 +697,7 @@ func TestWritesRequireTheCallersTransaction(t *testing.T) {
 	f := setup(t)
 	ctx := t.Context()
 	measureID := uuid.NewV7()
-	f.register(t, measureID, 601, nil, nil, 41)
+	f.register(t, measureID, idfixture.Account(601), nil, nil, 41)
 	candidates, err := f.module.Candidates(ctx, f.now, idfixture.Account(601), contentkind.Product)
 	if err != nil || len(candidates) != 1 {
 		t.Fatalf("candidates = %+v, err=%v", candidates, err)
@@ -746,8 +746,8 @@ func TestAReleaseRecordLeavesOutDisabledSamples(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := t.Context()
-	disabled := f.register(t, uuid.NewV7(), 101, nil, nil, 1)
-	enabled := f.register(t, uuid.NewV7(), 101, nil, nil, 2)
+	disabled := f.register(t, uuid.NewV7(), idfixture.Account(101), nil, nil, 1)
+	enabled := f.register(t, uuid.NewV7(), idfixture.Account(101), nil, nil, 2)
 	candidates, err := f.module.Candidates(ctx, f.now, idfixture.Account(101), contentkind.Product)
 	if err != nil || len(candidates) != 2 {
 		t.Fatalf("candidates = %+v, err = %v", candidates, err)

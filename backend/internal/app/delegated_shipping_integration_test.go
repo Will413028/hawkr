@@ -39,7 +39,7 @@ type delegatedShipping struct {
 	*quoteWorld
 	delegation *delegation.Module
 	admin      uuid.UUID
-	owner      int64
+	owner      uuid.UUID
 	client     orderingv1alpha1connect.OrderingAppServiceClient
 }
 

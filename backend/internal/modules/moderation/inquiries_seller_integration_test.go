@@ -17,14 +17,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) sellerReply(t *testing.T, accountID int64, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
+func (f *fixture) sellerReply(t *testing.T, accountID uuid.UUID, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
 	t.Helper()
 	return f.module.ReplyToInquiry(context.Background(), ReplyToInquiryInput{
 		AccountID: accountID, InquiryID: inquiryID, Body: body, EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{AccountID: accountID}, names...),
 	})
 }
 
-func (f *fixture) sellerList(t *testing.T, accountID int64, state *InquiryState) SellerInquiryPage {
+func (f *fixture) sellerList(t *testing.T, accountID uuid.UUID, state *InquiryState) SellerInquiryPage {
 	t.Helper()
 	var out SellerInquiryPage
 	var after *InquiryCursor
@@ -70,9 +70,9 @@ func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 	if got.ID != i.ID || !got.CanReply || got.Message != i.Message {
 		t.Fatalf("get=%+v", got)
 	}
-	for _, id := range []int64{0, -1} {
+	for _, id := range []uuid.UUID{uuid.Nil()} {
 		if _, err := f.module.AccountInquiry(ctx, id, i.ID); err == nil {
-			t.Fatalf("帳號 %d 不該讀得到", id)
+			t.Fatalf("帳號 %s 不該讀得到", id)
 		}
 	}
 }

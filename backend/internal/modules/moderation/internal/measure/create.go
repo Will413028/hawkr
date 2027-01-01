@@ -472,8 +472,8 @@ func (s *Service) prepareContentMatch(ctx context.Context, input sanction.Create
 		return none, measureReadError(ctx, err)
 	}
 	if !sellerLocksHeld {
-		accounts := []int64{target.AccountID, root.AccountID}
-		slices.Sort(accounts)
+		accounts := []uuid.UUID{target.AccountID, root.AccountID}
+		slices.SortFunc(accounts, uuid.UUID.Compare)
 		accounts = slices.Compact(accounts)
 		if err := s.d.Stores.LockAccountStores(ctx, accounts); err != nil {
 			return none, err
@@ -866,7 +866,7 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in sanction.
 	if err != nil {
 		return seller.StoreStanding{}, err
 	}
-	accounts := []int64{owner.AccountID}
+	accounts := []uuid.UUID{owner.AccountID}
 	if t := in.Termination; t != nil && t.SourceMeasureID != nil {
 		source, err := q.MeasureByID(ctx, *t.SourceMeasureID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -1038,7 +1038,7 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 	return err
 }
 
-func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, accountID, storeID int64, field func(int) string) error {
+func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, accountID uuid.UUID, storeID int64, field func(int) string) error {
 	named, err := q.OrdersNamingMeasureTarget(ctx, store.OrdersNamingMeasureTargetParams{OrderIds: ids, AccountID: accountID, StoreID: &storeID})
 	if err != nil {
 		return err
@@ -1055,7 +1055,7 @@ func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, a
 	return nil
 }
 
-func escalate(ctx context.Context, q *store.Queries, accountID int64, severity sanction.Severity, now time.Time) (sanction.Severity, *sanction.Severity, error) {
+func escalate(ctx context.Context, q *store.Queries, accountID uuid.UUID, severity sanction.Severity, now time.Time) (sanction.Severity, *sanction.Severity, error) {
 	if severity != sanction.SeverityMedium {
 		return severity, nil, nil
 	}

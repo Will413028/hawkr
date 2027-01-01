@@ -167,7 +167,7 @@ func (s *Sanctions) OnAccountDeleted(ctx context.Context, e identity.AccountDele
 	return s.buyers.EnqueueCloseDeletedAccount(ctx, e.AccountID)
 }
 
-func (s *Sanctions) CloseDeletedAccount(ctx context.Context, accountID int64) error {
+func (s *Sanctions) CloseDeletedAccount(ctx context.Context, accountID uuid.UUID) error {
 	return s.buyers.CloseDeletedAccount(ctx, accountID)
 }
 

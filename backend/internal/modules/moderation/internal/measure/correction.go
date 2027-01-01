@@ -51,7 +51,7 @@ type rematchHit struct {
 	ref     contentkind.ContentRef
 	hit     contentmatch.ContentHit
 	sources []store.ModerationMeasure
-	account int64
+	account uuid.UUID
 }
 
 type liftPlan struct {
@@ -62,7 +62,7 @@ type liftPlan struct {
 	measureID    *uuid.UUID
 	reviewID     *uuid.UUID
 	seen         []uuid.UUID
-	fallback     []int64
+	fallback     []uuid.UUID
 	same         contentmatch.SameImageSamples
 	replacement  *replacement
 	reviewOnly   bool
@@ -211,12 +211,12 @@ func (s *Service) completeLift(ctx context.Context, q *store.Queries, plan *lift
 	return err
 }
 
-func hitFallbackAccounts(ctx context.Context, q *store.Queries, event contentmatch.MatchEvent) ([]int64, error) {
+func hitFallbackAccounts(ctx context.Context, q *store.Queries, event contentmatch.MatchEvent) ([]uuid.UUID, error) {
 	source, err := q.MeasureByID(ctx, event.EntryMeasureID)
 	if err != nil {
 		return nil, measureReadError(ctx, err)
 	}
-	return []int64{source.AccountID, event.OwnerAccountID}, nil
+	return []uuid.UUID{source.AccountID, event.OwnerAccountID}, nil
 }
 
 func sampleIDs(samples []contentmatch.Sample) []uuid.UUID {
@@ -257,7 +257,7 @@ func (s *Service) rematch(ctx context.Context, q *store.Queries, ref contentkind
 	return &rematchHit{ref: ref, hit: hit, sources: []store.ModerationMeasure{root, entry}, account: standing.AccountID}, nil
 }
 
-func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematchHit, lockedAccounts []int64) error {
+func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematchHit, lockedAccounts []uuid.UUID) error {
 	if r == nil {
 		return nil
 	}
@@ -269,7 +269,7 @@ func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematc
 	if err != nil {
 		return err
 	}
-	if standing.Retired() || !found || !repostSourceEnforced(root, entry) || !containsAccounts(lockedAccounts, []int64{r.account, root.AccountID, entry.AccountID}) {
+	if standing.Retired() || !found || !repostSourceEnforced(root, entry) || !containsAccounts(lockedAccounts, []uuid.UUID{r.account, root.AccountID, entry.AccountID}) {
 		return errScopeChanged
 	}
 	active, err := s.d.ContentMatch.SampleActive(ctx, r.hit.Candidate.ID)
@@ -315,7 +315,7 @@ func (s *Service) placeReplacement(ctx context.Context, r *replacement) error {
 	return nil
 }
 
-func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, lockedAccounts []int64) error {
+func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, lockedAccounts []uuid.UUID) error {
 	if p == nil {
 		return nil
 	}
@@ -379,8 +379,8 @@ type disabledSamples struct {
 
 func (d disabledSamples) ids() []uuid.UUID { return sampleIDs(d.samples) }
 
-func (d disabledSamples) accounts() []int64 {
-	accounts := make([]int64, len(d.samples))
+func (d disabledSamples) accounts() []uuid.UUID {
+	accounts := make([]uuid.UUID, len(d.samples))
 	for i, sample := range d.samples {
 		accounts[i] = sample.OwnerAccountID
 	}

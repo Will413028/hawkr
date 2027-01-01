@@ -21,19 +21,19 @@ LIMIT $2
 `
 
 type AccountsWithSuspensionParams struct {
-	AfterAccountID int64
+	AfterAccountID uuid.UUID
 	BatchSize      int32
 }
 
-func (q *Queries) AccountsWithSuspension(ctx context.Context, arg AccountsWithSuspensionParams) ([]int64, error) {
+func (q *Queries) AccountsWithSuspension(ctx context.Context, arg AccountsWithSuspensionParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, accountsWithSuspension, arg.AfterAccountID, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var account_id int64
+		var account_id uuid.UUID
 		if err := rows.Scan(&account_id); err != nil {
 			return nil, err
 		}
@@ -48,20 +48,20 @@ func (q *Queries) AccountsWithSuspension(ctx context.Context, arg AccountsWithSu
 const effectiveRestrictions = `-- name: EffectiveRestrictions :many
 SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.termination_ground, r.basis, r.risk_ground
 FROM seller.restrictions r
-WHERE r.account_id = ANY($1::bigint[])
+WHERE r.account_id = ANY($1::uuid[])
   AND r.id IN (
-    SELECT e.id FROM seller.effective_restrictions($2::timestamptz) e WHERE e.account_id = ANY($1::bigint[])
+    SELECT e.id FROM seller.effective_restrictions($2::timestamptz) e WHERE e.account_id = ANY($1::uuid[])
   )
 ORDER BY r.account_id, r.id DESC
 `
 
 type EffectiveRestrictionsParams struct {
-	AccountIds []int64
+	AccountIds []uuid.UUID
 	Now        time.Time
 }
 
 type EffectiveRestrictionsRow struct {
-	AccountID         int64
+	AccountID         uuid.UUID
 	MeasureID         uuid.UUID
 	Kind              string
 	TerminationGround *string
@@ -104,7 +104,7 @@ ORDER BY r.account_id, r.id DESC
 `
 
 type EffectiveRestrictionsAllRow struct {
-	AccountID         int64
+	AccountID         uuid.UUID
 	MeasureID         uuid.UUID
 	Kind              string
 	TerminationGround *string
@@ -169,9 +169,9 @@ type RestrictionAccountParams struct {
 	SourceID   string
 }
 
-func (q *Queries) RestrictionAccount(ctx context.Context, arg RestrictionAccountParams) (int64, error) {
+func (q *Queries) RestrictionAccount(ctx context.Context, arg RestrictionAccountParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, restrictionAccount, arg.SourceKind, arg.SourceID)
-	var account_id int64
+	var account_id uuid.UUID
 	err := row.Scan(&account_id)
 	return account_id, err
 }
@@ -207,7 +207,7 @@ SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, lifted_at = EXCL
 
 type WriteRestrictionParams struct {
 	ID                uuid.UUID
-	AccountID         int64
+	AccountID         uuid.UUID
 	Kind              string
 	SourceKind        string
 	SourceID          string

@@ -7,8 +7,8 @@ CREATE TABLE contentmatch.bank_entries (
     applicable_kinds    TEXT[] NOT NULL,
     content_kind        TEXT NOT NULL,
     content_id          UUID NOT NULL,
-    owner_account_id    BIGINT NOT NULL,
-    linked_account_ids  BIGINT[] NOT NULL DEFAULT '{}',
+    owner_account_id    UUID NOT NULL,
+    linked_account_ids  UUID[] NOT NULL DEFAULT '{}',
     pdq_hash            BYTEA NOT NULL,
     pdq_quality         SMALLINT NOT NULL,
     title               TEXT NOT NULL,
@@ -26,7 +26,6 @@ CREATE TABLE contentmatch.bank_entries (
         array_position(applicable_kinds, NULL) IS NULL AND
         applicable_kinds <@ ARRAY['PRODUCT', 'POST']::text[]
     ),
-    CONSTRAINT bank_entries_owner_check CHECK (owner_account_id > 0),
     CONSTRAINT bank_entries_linked_check CHECK (array_position(linked_account_ids, NULL) IS NULL AND NOT (owner_account_id = ANY(linked_account_ids))),
     CONSTRAINT bank_entries_pdq_hash_check CHECK (octet_length(pdq_hash) = 32),
     CONSTRAINT bank_entries_pdq_quality_check CHECK (pdq_quality BETWEEN 50 AND 100),
@@ -45,7 +44,7 @@ CREATE TABLE contentmatch.match_events (
     content_kind        TEXT NOT NULL,
     content_id          UUID NOT NULL,
     content_identity    TEXT NOT NULL,
-    owner_account_id    BIGINT NOT NULL,
+    owner_account_id    UUID NOT NULL,
     bank_entry_id       UUID NOT NULL,
     entry_measure_id    UUID NOT NULL,
     root_measure_id     UUID NOT NULL,
@@ -57,7 +56,6 @@ CREATE TABLE contentmatch.match_events (
     entry_pdq_hash      BYTEA NOT NULL,
     CONSTRAINT match_events_entry_hash_check CHECK (octet_length(entry_pdq_hash) = 32),
     CONSTRAINT match_events_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
-    CONSTRAINT match_events_owner_check CHECK (owner_account_id > 0),
     CONSTRAINT match_events_entry_kind_check CHECK (entry_content_kind IN ('PRODUCT', 'POST')),
     CONSTRAINT match_events_pdq_distance_check CHECK (pdq_distance BETWEEN 0 AND 256),
     CONSTRAINT match_events_title_jaccard_check CHECK (title_jaccard BETWEEN 0 AND 1)
@@ -69,17 +67,16 @@ CREATE TABLE contentmatch.match_releases (
     content_kind      TEXT NOT NULL,
     content_id        UUID NOT NULL,
     content_identity  TEXT NOT NULL,
-    owner_account_id  BIGINT NOT NULL,
+    owner_account_id  UUID NOT NULL,
     sample_ids        UUID[] NOT NULL,
     PRIMARY KEY (content_kind, content_id, content_identity),
-    CONSTRAINT match_releases_owner_check CHECK (owner_account_id > 0),
     CONSTRAINT match_releases_kind_check CHECK (content_kind IN ('PRODUCT', 'POST'))
 );
 
 CREATE TABLE contentmatch.image_clearances (
     id                     UUID PRIMARY KEY,
     pdq_hash               BYTEA NOT NULL,
-    account_ids            BIGINT[] NOT NULL,
+    account_ids            UUID[] NOT NULL,
     admin_id               UUID   NOT NULL,
     created_at             TIMESTAMPTZ NOT NULL,
     withdrawn_at           TIMESTAMPTZ,

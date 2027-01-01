@@ -23,7 +23,8 @@ import (
 )
 
 type Store struct {
-	StoreID, StoreCode, AccountID            int64
+	StoreID, StoreCode                       int64
+	AccountID                                uuid.UUID
 	Name, Description, ContactPhone          string
 	Address                                  postaladdr.Address
 	ContactName, ContactMobile, SupportEmail string
@@ -144,7 +145,7 @@ ORDER BY 1, 2`
 
 const seedAccountsSQL = `SELECT DISTINCT account_id FROM seller.stores WHERE store_id = ANY($1) ORDER BY 1`
 
-func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs, seedAccounts []int64, now time.Time) ([]string, error) {
+func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []int64, seedAccounts []uuid.UUID, now time.Time) ([]string, error) {
 	owned, err := lines(ctx, conn, seedAccountsSQL, func(rows scanner) (string, error) {
 		var id int64
 		err := rows.Scan(&id)
@@ -155,13 +156,13 @@ func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs, seedAccounts []
 	}
 	accounts := slices.Clone(seedAccounts)
 	for _, raw := range owned {
-		id, err := strconv.ParseInt(raw, 10, 64)
+		id, err := uuid.Parse(raw)
 		if err != nil {
 			return nil, err
 		}
 		accounts = append(accounts, id)
 	}
-	slices.Sort(accounts)
+	slices.SortFunc(accounts, uuid.UUID.Compare)
 	accounts = slices.Compact(accounts)
 	byAccount, err := stint.EffectiveMany(ctx, store.New(conn), accounts, now)
 	if err != nil {
@@ -174,24 +175,24 @@ func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs, seedAccounts []
 			if m.Kind == model.RestrictionTerminated {
 				what = "生效中的終止合作措施"
 			}
-			out = append(out, fmt.Sprintf("  種子帳號 %d：%s %s", id, what, m.SourceID))
+			out = append(out, fmt.Sprintf("  種子帳號 %s：%s %s", id, what, m.SourceID))
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) Check(ctx context.Context, stores []Store, seedAccountIDs []int64, sanctions Sanctions) error {
+func (s *Service) Check(ctx context.Context, stores []Store, seedAccountIDs []uuid.UUID, sanctions Sanctions) error {
 	return check(ctx, s.d.DB.Conn(ctx), stores, seedAccountIDs, s.d.Now().UTC(), sanctions)
 }
 
-func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []int64, now time.Time, sanctions Sanctions) error {
+func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []uuid.UUID, now time.Time, sanctions Sanctions) error {
 	if err := validate(stores); err != nil {
 		return err
 	}
-	ids, codes, owners := make([]int64, len(stores)), make([]int64, len(stores)), make([]int64, len(stores))
+	ids, codes, owners := make([]int64, len(stores)), make([]int64, len(stores)), make([]uuid.UUID, len(stores))
 	for _, st := range stores {
 		if !slices.Contains(seedAccountIDs, st.AccountID) {
-			return fmt.Errorf("seller：種子店家 %d 的擁有者帳號 %d 不在種子帳號清單內", st.StoreID, st.AccountID)
+			return fmt.Errorf("seller：種子店家 %d 的擁有者帳號 %s 不在種子帳號清單內", st.StoreID, st.AccountID)
 		}
 	}
 	accountIDs := seedAccountIDs
@@ -199,11 +200,12 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 		ids[i], codes[i], owners[i] = st.StoreID, st.StoreCode, st.AccountID
 	}
 	conflicts, err := lines(ctx, conn, conflictingStoresSQL, func(rows scanner) (string, error) {
-		var id, account, code int64
+		var id, code int64
+		var account uuid.UUID
 		if err := rows.Scan(&id, &account, &code); err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("  店家 %d（帳號 %d、store_code %d）", id, account, code), nil
+		return fmt.Sprintf("  店家 %d（帳號 %s、store_code %d）", id, account, code), nil
 	}, ids, codes, accountIDs)
 	if err != nil {
 		return err
@@ -295,7 +297,7 @@ func storeIDs(stores []Store) []int64 {
 	return ids
 }
 
-func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int64, sanctions Sanctions) error {
+func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []uuid.UUID, sanctions Sanctions) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("seller：種子必須在 transaction 內，讓處分的清除跟著一起提交")
 	}
@@ -428,10 +430,11 @@ func lineAt(lines []string, i int) *string {
 }
 
 func validate(stores []Store) error {
-	var ids, codes, accounts []int64
+	var ids, codes []int64
+	var accounts []uuid.UUID
 	for i := range stores {
 		st := &stores[i]
-		if st.StoreID <= 0 || st.StoreCode <= 0 || st.AccountID <= 0 {
+		if st.StoreID <= 0 || st.StoreCode <= 0 || st.AccountID == uuid.Nil() {
 			return fmt.Errorf("seller：種子店家的 store_id、store_code、account_id 必須是正整數：%+v", st.StoreID)
 		}
 		if slices.Contains(ids, st.StoreID) || slices.Contains(codes, st.StoreCode) || slices.Contains(accounts, st.AccountID) {

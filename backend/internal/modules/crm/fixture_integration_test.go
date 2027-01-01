@@ -98,7 +98,7 @@ func (g *suspendable) Store(ctx context.Context, storeID int64) (seller.Store, e
 func seedBuyers(t *testing.T, d *db.DB, lo, hi int64) {
 	t.Helper()
 	if _, err := d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
-		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'b', now(), now() FROM generate_series($1::bigint, $2::bigint) AS g`, lo, hi); err != nil {
+		OVERRIDING SYSTEM VALUE SELECT g, ('00000000-0000-7000-800a-' || lpad(to_hex(1000000 + g), 12, '0'))::uuid, 'b', now(), now() FROM generate_series($1::bigint, $2::bigint) AS g`, lo, hi); err != nil {
 		t.Fatal(err)
 	}
 }

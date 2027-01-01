@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -13,7 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) approvedStore(t *testing.T) (int64, Store) {
+func (f *fixture) approvedStore(t *testing.T) (uuid.UUID, Store) {
 	t.Helper()
 	accountID, s, sub := f.submitted(t)
 	must(t, approve(f, sub))
@@ -103,10 +104,7 @@ func TestApproveRequestsThePaymentAccountForTheStoreOwner(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	accountID, s := f.approvedStore(t)
-	if accountID == s.StoreID {
-		t.Fatalf("帳號與店家編號相同，分不出傳錯：%d", accountID)
-	}
 	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id=$1 AND owner_account_id=$2", s.StoreID, accountID); n != 1 {
-		t.Fatalf("payment account of store %d does not belong to account %d", s.StoreID, accountID)
+		t.Fatalf("payment account of store %d does not belong to account %s", s.StoreID, accountID)
 	}
 }

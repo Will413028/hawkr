@@ -45,7 +45,7 @@ type Buyers interface {
 
 type Stores interface {
 	LockOpen(ctx context.Context, storeIDs []int64) error
-	StoreIDsByAccount(ctx context.Context, accountID int64) ([]int64, error)
+	StoreIDsByAccount(ctx context.Context, accountID uuid.UUID) ([]int64, error)
 }
 
 type Shipping interface {
@@ -206,7 +206,7 @@ type preparedCheckout struct {
 
 func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (model.PreviewCheckoutResult, error) {
 	l := uitext.LocaleFrom(ctx)
-	if in.Owner.BuyerID <= 0 || in.Owner.AccountID <= 0 {
+	if in.Owner.BuyerID <= 0 || in.Owner.AccountID == uuid.Nil() {
 		return model.PreviewCheckoutResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
 	skuIDs, err := validateItems(l, in.Items, model.MaxPreviewCheckoutRequestItems)
@@ -745,7 +745,7 @@ func (s *Service) handleExistingCheckout(ctx context.Context, existing store.Ord
 	}, nil
 }
 
-func (s *Service) prepareCheckout(ctx context.Context, l uitext.Locale, accountID int64, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedCheckout, error) {
+func (s *Service) prepareCheckout(ctx context.Context, l uitext.Locale, accountID uuid.UUID, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedCheckout, error) {
 	pc, err := s.buildPreparedCheckout(ctx, l, items, skuIDs, true)
 	if err != nil {
 		return preparedCheckout{}, err
@@ -987,7 +987,7 @@ func NormalizeRecipient(l uitext.Locale, r model.ShippingRecipient) (model.Shipp
 }
 
 func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []uuid.UUID, map[int64]model.ConfirmStoreSelection, error) {
-	if in.Owner.BuyerID <= 0 || in.Owner.AccountID <= 0 {
+	if in.Owner.BuyerID <= 0 || in.Owner.AccountID == uuid.Nil() {
 		return model.ConfirmCheckoutInput{}, nil, nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
 	if n := utf8.RuneCountInString(in.IdempotencyKey); n < 1 || n > model.MaxIdempotencyKeyRunes || trimtext.Trim(in.IdempotencyKey) != in.IdempotencyKey {

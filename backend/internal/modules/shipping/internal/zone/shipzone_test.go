@@ -41,7 +41,7 @@ func TestResolvePicksTheZoneOfTheAddress(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got.ID != oid(c.want) {
-				t.Fatalf("zone = %d，預期 %d", got.ID, c.want)
+				t.Fatalf("zone = %s，預期 %d", got.ID, c.want)
 			}
 		})
 	}

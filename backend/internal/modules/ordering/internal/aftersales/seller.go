@@ -26,7 +26,7 @@ type ReturnLabelInput struct {
 
 type ApproveReturnInput struct {
 	StoreID   int64
-	AccountID int64
+	AccountID uuid.UUID
 	ReturnID  uuid.UUID
 	Address   model.ShippingRecipient
 	Payer     model.ReturnShippingPayer
@@ -35,7 +35,7 @@ type ApproveReturnInput struct {
 
 type ConfirmReturnInput struct {
 	StoreID        int64
-	AccountID      int64
+	AccountID      uuid.UUID
 	ReturnID       uuid.UUID
 	Currency       string
 	Amount         int64

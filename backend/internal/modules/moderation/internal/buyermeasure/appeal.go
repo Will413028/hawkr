@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"cmp"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -20,7 +21,7 @@ import (
 )
 
 type SubmitAppealInput struct {
-	AccountID     int64
+	AccountID     uuid.UUID
 	BuyerID       int64
 	EnforcementID uuid.UUID
 	Reason        string
@@ -76,7 +77,7 @@ func (s *Service) lockAppealCases(ctx context.Context, measureIDs []uuid.UUID) (
 }
 
 func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enforcement, error) {
-	if err := sanction.Positive(in.AccountID, in.BuyerID); err != nil {
+	if err := cmp.Or(sanction.Positive(in.BuyerID), sanction.NonNil(in.AccountID)); err != nil {
 		return Enforcement{}, err
 	}
 	l := uitext.LocaleFrom(ctx)

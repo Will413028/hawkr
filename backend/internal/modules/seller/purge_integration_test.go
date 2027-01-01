@@ -29,7 +29,7 @@ var (
 	}
 )
 
-func (f *fixture) loadedStore(t *testing.T, company bool) (int64, Store) {
+func (f *fixture) loadedStore(t *testing.T, company bool) (uuid.UUID, Store) {
 	t.Helper()
 	ctx := context.Background()
 	accountID, s := f.open(t)
@@ -95,7 +95,7 @@ func TestPurgeClearsEveryPersonalColumn(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	type stint struct {
-		account int64
+		account uuid.UUID
 		store   Store
 		app     string
 		company bool
@@ -283,9 +283,9 @@ func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 	_, err := f.db.Conn(ctx).Exec(ctx, `
 		WITH s AS (
 			INSERT INTO seller.stores (store_code, account_id, status, store_name, currency, created_at, updated_at, current_closed_at)
-			SELECT 1000 + g, 100000 + g, 'CLOSED', '店' || g, 'TWD', $1::timestamptz, $1::timestamptz, $1::timestamptz FROM generate_series(1, 250) g
+			SELECT 1000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(100000 + g), 12, '0'))::uuid, 'CLOSED', '店' || g, 'TWD', $1::timestamptz, $1::timestamptz, $1::timestamptz FROM generate_series(1, 250) g
 			UNION ALL
-			SELECT 5000 + g, 200000 + g, 'CLOSED', '新' || g, 'TWD', $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
+			SELECT 5000 + g, ('00000000-0000-7000-800a-' || lpad(to_hex(200000 + g), 12, '0'))::uuid, 'CLOSED', '新' || g, 'TWD', $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
 			RETURNING store_id, created_at),
 		c AS (INSERT INTO seller.store_closures (store_id, closed_at) SELECT store_id, created_at FROM s RETURNING store_id, closed_at)
 		INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)

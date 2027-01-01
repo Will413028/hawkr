@@ -42,14 +42,14 @@ func insertRow(ctx context.Context, tx pgx.Tx, table string, row columns) error 
 
 func buyerMeasureRow(at time.Time) columns {
 	return columns{
-		"id": uuid.NewV7(), "account_id": int64(1), "buyer_id": int64(1), "kind": "WARNING", "basis": "VIOLATION", "lead_finding_id": uuid.NewV7(),
+		"id": uuid.NewV7(), "account_id": idfixture.Account(1), "buyer_id": int64(1), "kind": "WARNING", "basis": "VIOLATION", "lead_finding_id": uuid.NewV7(),
 		"statement": "x", "current_revision": 1, "created_by_admin_id": int64(1), "created_at": at, "updated_at": at, "starts_at": at,
 	}
 }
 
 func buyerViolationRow(at time.Time) columns {
 	return columns{
-		"id": uuid.NewV7(), "account_id": int64(1), "buyer_id": int64(1), "category": "FRAUD", "severity": "MEDIUM",
+		"id": uuid.NewV7(), "account_id": idfixture.Account(1), "buyer_id": int64(1), "category": "FRAUD", "severity": "MEDIUM",
 		"origin_measure_id": uuid.NewV7(), "created_by_admin_id": int64(1), "created_at": at, "updated_at": at,
 	}
 }
@@ -131,7 +131,7 @@ func TestViolationSubjectChecks(t *testing.T) {
 
 }
 
-func (f *fixture) insertBuyerWarning(t *testing.T, accountID int64, findings int) (uuid.UUID, []uuid.UUID) {
+func (f *fixture) insertBuyerWarning(t *testing.T, accountID uuid.UUID, findings int) (uuid.UUID, []uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	tx, err := f.db.Pool().Begin(ctx)

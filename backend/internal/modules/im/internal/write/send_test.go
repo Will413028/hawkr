@@ -30,10 +30,10 @@ type fakeBuyers struct {
 	blockingErr error
 	profileErr  error
 	accountErr  error
-	account     int64
+	account     uuid.UUID
 }
 
-func (f *fakeBuyers) AccountIDByBuyerID(context.Context, int64) (int64, error) {
+func (f *fakeBuyers) AccountIDByBuyerID(context.Context, int64) (uuid.UUID, error) {
 	return f.account, f.accountErr
 }
 

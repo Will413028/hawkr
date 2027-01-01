@@ -6,7 +6,6 @@ import (
 	"context"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +68,7 @@ func (f *fixture) sharedBankRows(t *testing.T, at time.Time) []reviewRow {
 		accounts, err := store.New(f.db.Conn(ctx)).SharedBankAccountPendingAccounts(ctx, store.SharedBankAccountPendingAccountsParams{At: at, MeasureID: id})
 		must(t, err)
 		for _, accountID := range accounts {
-			pending = append(pending, id.String()+"/"+strconv.FormatInt(accountID, 10))
+			pending = append(pending, id.String()+"/"+accountID.String())
 		}
 	}
 	slices.Sort(queued)
@@ -81,7 +80,7 @@ func (f *fixture) sharedBankRows(t *testing.T, at time.Time) []reviewRow {
 	return out
 }
 
-func (f *fixture) sanctionedThenShared(t *testing.T) (m Measure, accountO int64, sO seller.Store) {
+func (f *fixture) sanctionedThenShared(t *testing.T) (m Measure, accountO uuid.UUID, sO seller.Store) {
 	t.Helper()
 	_, sS := f.approvedWithFingerprints(t, fpShared)
 	f.tick(time.Hour)
@@ -105,7 +104,7 @@ func TestSharedBankAccountIsQueuedForAFingerprintSyncedAfterTheSanction(t *testi
 		t.Fatalf("只有共用 fingerprint 的 O 產生一筆，N 的 fingerprint 不同：%+v", items)
 	}
 	got, start := items[0], f.firstFingerprintAt(t, sO.StoreID)
-	if got.ItemID != m.ID.String()+"/"+strconv.FormatInt(accountO, 10) || got.MeasureID == nil || *got.MeasureID != m.ID || got.AccountID == nil || *got.AccountID != accountO ||
+	if got.ItemID != m.ID.String()+"/"+accountO.String() || got.MeasureID == nil || *got.MeasureID != m.ID || got.AccountID == nil || *got.AccountID != accountO ||
 		got.StoreID == nil || *got.StoreID != sO.StoreID || got.StoreName != nil || got.Start == nil || !got.Start.Equal(start) || got.Due == nil || !got.Due.Equal(start.Add(168*time.Hour)) {
 		t.Fatalf("列：%+v 預期店家 %d 開始 %s", got, sO.StoreID, start)
 	}
@@ -172,7 +171,7 @@ func TestSharedBankAccountLeavesTheQueueOnlyWhenMarkedReviewedOrNoLongerApplicab
 	var admin uuid.UUID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT reviewed_at, reviewed_by_admin_id FROM moderation.measure_linked_reviews WHERE measure_id = $1 AND account_id = $2", m.ID, accountO).Scan(&at, &admin))
 	if !at.Equal(first) || admin != idfixture.Admin(9) {
-		t.Fatalf("重複標記不改原來的時間與管理員：%s %d，預期 %s %s", at, admin, first, idfixture.Admin(9))
+		t.Fatalf("重複標記不改原來的時間與管理員：%s %s，預期 %s %s", at, admin, first, idfixture.Admin(9))
 	}
 	l := f.measureOf(t, m.ID).LinkedAccounts
 	if len(l) != 1 || l[0].SharedBankAccountPending || l[0].ReviewedAt == nil || !l[0].ReviewedAt.Equal(first) {

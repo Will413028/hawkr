@@ -156,7 +156,7 @@ func (f *catalogSocialReviewFixture) newBuyer(ctx context.Context, subject strin
 	return p.BuyerID
 }
 
-func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID, accountID int64, status catalog.ProductStatus) catalog.Product {
+func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID int64, accountID uuid.UUID, status catalog.ProductStatus) catalog.Product {
 	f.t.Helper()
 	f.seq++
 	cats, err := f.catalog.Categories(ctx)

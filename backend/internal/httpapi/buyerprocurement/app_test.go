@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 	"time"
 
@@ -67,11 +66,11 @@ var testAccess = map[string]rpc.Access{
 
 type buyerLookup struct{}
 
-func (buyerLookup) CurrentBuyerID(_ context.Context, account int64) (int64, error) {
+func (buyerLookup) CurrentBuyerID(_ context.Context, account uuid.UUID) (int64, error) {
 	switch account {
 	case accountID:
 		return buyerID, nil
-	case accountID + idfixture.Account(1):
+	case idfixture.Offset(accountID, 1):
 		return buyerID + idfixture.Buyer(1), nil
 	}
 	return 0, errors.New("沒有買家")
@@ -208,7 +207,7 @@ func setup(t *testing.T, m Module) procurementv1alpha1connect.BuyerProcurementAp
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
-			acct, _ := strconv.ParseInt(v, 10, 64)
+			acct := uuid.MustParse(v)
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: acct}))
 		}
 		h.ServeHTTP(w, r)
@@ -218,8 +217,8 @@ func setup(t *testing.T, m Module) procurementv1alpha1connect.BuyerProcurementAp
 	return procurementv1alpha1connect.NewBuyerProcurementAppServiceClient(srv.Client(), srv.URL)
 }
 
-func as[T any](req *connect.Request[T], account int64) *connect.Request[T] {
-	req.Header().Set("X-Test-Account", strconv.FormatInt(account, 10))
+func as[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {
+	req.Header().Set("X-Test-Account", account.String())
 	return req
 }
 
@@ -308,7 +307,7 @@ func TestSubmitTurnPassesTheBuyerAndMapsModuleErrors(t *testing.T) {
 		t.Fatalf("回應 = %v, %v", res, err)
 	}
 	if len(m.submitted) != 1 || m.submitted[0].BuyerID != buyerID || m.submitted[0].RequestID != nil || m.submitted[0].Message != "要蘋果" {
-		t.Fatalf("模組收到 %+v，要買家 %d 而不是帳號 %d", m.submitted, buyerID, accountID)
+		t.Fatalf("模組收到 %+v，要買家 %d 而不是帳號 %s", m.submitted, buyerID, accountID)
 	}
 
 	m.submitErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "message is too long").On("Message")
@@ -370,7 +369,7 @@ func TestResumeRunMapsNestedAnswerFieldPaths(t *testing.T) {
 
 func TestOtherBuyersGetNotFound(t *testing.T) {
 	c := setup(t, &fakeModule{})
-	other := accountID + idfixture.Account(1)
+	other := idfixture.Offset(accountID, 1)
 	_, err := c.CancelRun(t.Context(), as(connect.NewRequest(&pb.CancelRunRequest{RunId: ownedRun.String()}), other))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("CancelRun = %v", err)

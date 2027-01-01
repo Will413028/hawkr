@@ -26,7 +26,7 @@ func (f *productFixture) views(storeID int64) int {
 	return f.count(`SELECT count(*) FROM catalog.product_views WHERE store_id = $1`, storeID)
 }
 
-func (f *productFixture) activeProduct(storeID, accountID int64, title string) Product {
+func (f *productFixture) activeProduct(storeID int64, accountID uuid.UUID, title string) Product {
 	f.t.Helper()
 	p := f.create(storeID, accountID, f.input(title))
 	if err := setStatusP(f.m, f.ct, storeID, p.ID, StatusActive); err != nil {

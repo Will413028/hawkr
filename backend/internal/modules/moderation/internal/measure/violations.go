@@ -34,14 +34,14 @@ func (s *Service) Violations(ctx context.Context, in sanction.ViolationListInput
 	if err != nil {
 		return sanction.ViolationPage{}, err
 	}
-	if in.StoreID < 0 || in.AccountID < 0 {
+	if in.StoreID < 0 {
 		return sanction.ViolationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 	}
 	params := store.AdminViolationsParams{PageSize: size + 1}
 	if in.StoreID > 0 {
 		params.StoreID = &in.StoreID
 	}
-	if in.AccountID > 0 {
+	if in.AccountID != uuid.Nil() {
 		params.AccountID = &in.AccountID
 	}
 	if in.Status != nil {

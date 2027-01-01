@@ -3,7 +3,7 @@ CREATE SCHEMA buyer;
 
 CREATE TABLE buyer.buyers (
     buyer_id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    account_id     BIGINT NOT NULL,
+    account_id     UUID NOT NULL,
     status         TEXT NOT NULL DEFAULT 'ACTIVE',
     version        BIGINT NOT NULL DEFAULT 1,
     display_name   TEXT,

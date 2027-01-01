@@ -30,8 +30,8 @@ import (
 )
 
 type Accounts interface {
-	Account(context.Context, int64) (identity.Account, error)
-	LockAccount(context.Context, int64) (bool, error)
+	Account(context.Context, uuid.UUID) (identity.Account, error)
+	LockAccount(context.Context, uuid.UUID) (bool, error)
 }
 
 const ConflictTargetAuthorityOrder = "authority_order"
@@ -196,7 +196,7 @@ func authorityRequestHash(in sanction.CreateAuthorityOrderInput, agency, documen
 		if t.StoreID != nil {
 			storeID = strconv.FormatInt(*t.StoreID, 10)
 		}
-		put(strconv.FormatInt(t.AccountID, 10), storeID, strconv.Itoa(len(t.ProductIDs)))
+		put(t.AccountID.String(), storeID, strconv.Itoa(len(t.ProductIDs)))
 		put(t.ProductIDs...)
 	}
 	return h.Sum(nil)
@@ -208,14 +208,14 @@ func validateTargets(in []sanction.AuthorityTargetInput) ([]sanction.AuthorityTa
 	}
 	out := make([]sanction.AuthorityTargetInput, len(in))
 	type key struct {
-		account int64
+		account uuid.UUID
 		store   int64
 	}
 	seen := make(map[key]bool, len(in))
-	whole := make(map[int64]bool, len(in))
-	withStore := make(map[int64]bool, len(in))
+	whole := make(map[uuid.UUID]bool, len(in))
+	withStore := make(map[uuid.UUID]bool, len(in))
 	for i, t := range in {
-		if t.AccountID <= 0 {
+		if t.AccountID == uuid.Nil() {
 			return nil, invalidOn(targetField(i, "AccountID"), text.AuthorityOrderAccountNotFound())
 		}
 		k := key{account: t.AccountID}
@@ -259,12 +259,12 @@ func validateTargets(in []sanction.AuthorityTargetInput) ([]sanction.AuthorityTa
 	return out, nil
 }
 
-func distinctAccounts(targets []sanction.AuthorityTargetInput) []int64 {
-	ids := make([]int64, 0, len(targets))
+func distinctAccounts(targets []sanction.AuthorityTargetInput) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(targets))
 	for _, t := range targets {
 		ids = append(ids, t.AccountID)
 	}
-	slices.Sort(ids)
+	slices.SortFunc(ids, uuid.UUID.Compare)
 	return slices.Compact(ids)
 }
 
@@ -389,7 +389,7 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in sanction.CreateAu
 		if err := q.InsertAuthorityOrderPrepurgedStores(ctx, row.ID); err != nil {
 			return err
 		}
-		var erased []int64
+		var erased []uuid.UUID
 		for _, accountID := range distinctAccounts(targets) {
 			account, err := s.d.Identity.Account(ctx, accountID)
 			if err != nil {
@@ -454,7 +454,7 @@ func (s *Service) lockOrderParties(ctx context.Context, q *store.Queries, id uui
 	if err != nil {
 		return err
 	}
-	accounts := make([]int64, len(targets))
+	accounts := make([]uuid.UUID, len(targets))
 	for i, t := range targets {
 		accounts[i] = t.AccountID
 	}
@@ -492,9 +492,9 @@ func authorityOrderAtVersion(ctx context.Context, q *store.Queries, row store.Mo
 	return order, nil
 }
 
-func (s *Service) lockAccountsAndStores(ctx context.Context, q *store.Queries, accountIDs []int64) error {
+func (s *Service) lockAccountsAndStores(ctx context.Context, q *store.Queries, accountIDs []uuid.UUID) error {
 	ids := slices.Clone(accountIDs)
-	slices.Sort(ids)
+	slices.SortFunc(ids, uuid.UUID.Compare)
 	for _, id := range slices.Compact(ids) {
 		if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
 			return err
@@ -866,8 +866,8 @@ func (s *Service) AuthorityOrders(ctx context.Context, in sanction.AuthorityOrde
 		state := string(*in.State)
 		params.State = &state
 	}
-	if in.AccountID != 0 {
-		if err := sanction.Positive(in.AccountID); err != nil {
+	if in.AccountID != uuid.Nil() {
+		if err := sanction.NonNil(in.AccountID); err != nil {
 			return sanction.AdminAuthorityOrderPage{}, err
 		}
 		params.AccountID = &in.AccountID

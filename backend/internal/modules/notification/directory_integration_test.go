@@ -51,7 +51,7 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	dir := newDirectory(b, sl)
 	ctx := context.Background()
 
-	var accounts []int64
+	var accounts []uuid.UUID
 	for range 3 {
 		a, err := id.DevNewAccount(ctx)
 		if err != nil {

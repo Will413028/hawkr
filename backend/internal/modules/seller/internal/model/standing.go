@@ -6,16 +6,18 @@ import (
 )
 
 type StoreStanding struct {
-	StoreID, AccountID, StoreCode int64
-	Name                          string
-	Closed                        bool
-	RetiredAt, PurgedAt           *time.Time
+	StoreID             int64
+	AccountID           uuid.UUID
+	StoreCode           int64
+	Name                string
+	Closed              bool
+	RetiredAt, PurgedAt *time.Time
 }
 
 func (s StoreStanding) Retired() bool { return s.RetiredAt != nil }
 
 type Restriction struct {
-	AccountID         int64
+	AccountID         uuid.UUID
 	Kind              RestrictionKind
 	SourceKind        RestrictionSource
 	SourceID          string

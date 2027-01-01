@@ -150,11 +150,12 @@ type KYCRejection struct {
 }
 
 type KYCApplication struct {
-	ID                 uuid.UUID
-	StoreID, AccountID int64
-	Status             KYCStatus
-	Version            int64
-	SellerType         KYCSellerType
+	ID         uuid.UUID
+	StoreID    int64
+	AccountID  uuid.UUID
+	Status     KYCStatus
+	Version    int64
+	SellerType KYCSellerType
 
 	StoreName           *string
 	ProductType         *string
@@ -250,7 +251,7 @@ type ReadKYCDocumentInput struct {
 }
 
 type ReadOwnKYCDocumentInput struct {
-	AccountID int64
+	AccountID uuid.UUID
 	Position  int
 }
 
@@ -262,7 +263,8 @@ type FileContent struct {
 var ErrFileMissing = errors.New("seller：機敏檔在 media 找不到")
 
 type KYCDraftInput struct {
-	AccountID, ExpectedVersion              int64
+	AccountID                               uuid.UUID
+	ExpectedVersion                         int64
 	SellerType                              *KYCSellerType
 	ProductType                             *string
 	WebsiteURL                              *string
@@ -274,15 +276,17 @@ type KYCDraftInput struct {
 }
 
 type SubmitKYCInput struct {
-	AccountID, ExpectedVersion int64
+	AccountID       uuid.UUID
+	ExpectedVersion int64
 
 	AcceptedAgreements  []AgreementAcceptance
 	ClientIP, UserAgent string
 }
 
 type CancelKYCInput struct {
-	AccountID, ExpectedVersion int64
-	Reason                     string
+	AccountID       uuid.UUID
+	ExpectedVersion int64
+	Reason          string
 }
 
 type ApproveKYCInput struct {
@@ -325,32 +329,36 @@ type KYCPage struct {
 }
 
 type KYCSubmitted struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	ApplicationID      uuid.UUID
-	StoreID, AccountID int64
+	OccurredAt    time.Time
+	EventID       uuid.UUID
+	ApplicationID uuid.UUID
+	StoreID       int64
+	AccountID     uuid.UUID
 }
 
 type KYCApproved struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	ApplicationID      uuid.UUID
-	StoreID, AccountID int64
+	OccurredAt    time.Time
+	EventID       uuid.UUID
+	ApplicationID uuid.UUID
+	StoreID       int64
+	AccountID     uuid.UUID
 }
 
 type KYCRejected struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	ApplicationID      uuid.UUID
-	StoreID, AccountID int64
-	Reason             string
+	OccurredAt    time.Time
+	EventID       uuid.UUID
+	ApplicationID uuid.UUID
+	StoreID       int64
+	AccountID     uuid.UUID
+	Reason        string
 }
 
 type KYCCancelled struct {
-	OccurredAt         time.Time
-	EventID            uuid.UUID
-	ApplicationID      uuid.UUID
-	StoreID, AccountID int64
+	OccurredAt    time.Time
+	EventID       uuid.UUID
+	ApplicationID uuid.UUID
+	StoreID       int64
+	AccountID     uuid.UUID
 }
 
 var (

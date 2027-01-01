@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 
 	"uuid"
@@ -32,14 +31,14 @@ var (
 
 type stores struct{ suspended bool }
 
-func (stores) CurrentStore(_ context.Context, account int64) (seller.Store, error) {
+func (stores) CurrentStore(_ context.Context, account uuid.UUID) (seller.Store, error) {
 	if account == sellerAccount {
 		return seller.Store{StoreID: storeID}, nil
 	}
 	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
-func (s stores) ActingStore(ctx context.Context, account int64, c seller.Capability) (seller.Store, error) {
+func (s stores) ActingStore(ctx context.Context, account uuid.UUID, c seller.Capability) (seller.Store, error) {
 	if c != seller.CapProductManage {
 		return seller.Store{}, errors.New("修圖要的能力是 CAP_PRODUCT_MANAGE")
 	}
@@ -108,7 +107,7 @@ func setupWith(t *testing.T, m Module, st stores) imageaiv1alpha1connect.ImageAi
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
-			acct, _ := strconv.ParseInt(v, 10, 64)
+			acct := uuid.MustParse(v)
 			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: acct}))
 		}
 		h.ServeHTTP(w, r)
@@ -118,8 +117,8 @@ func setupWith(t *testing.T, m Module, st stores) imageaiv1alpha1connect.ImageAi
 	return imageaiv1alpha1connect.NewImageAiAppServiceClient(srv.Client(), srv.URL)
 }
 
-func as[T any](req *connect.Request[T], account int64) *connect.Request[T] {
-	req.Header().Set("X-Test-Account", strconv.FormatInt(account, 10))
+func as[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {
+	req.Header().Set("X-Test-Account", account.String())
 	return req
 }
 
@@ -155,11 +154,11 @@ func TestRequestsWithoutAnAccountAreUnauthenticated(t *testing.T) {
 func TestAccountWithoutAStoreIsPermissionDeniedAndNothingRuns(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
-	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{ImageData: []byte("x"), MimeType: "image/png", Prompt: "p"}), sellerAccount+idfixture.Account(1)))
+	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{ImageData: []byte("x"), MimeType: "image/png", Prompt: "p"}), idfixture.Offset(sellerAccount, 1)))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || len(m.transformIn) != 0 {
 		t.Fatalf("TransformImage = %v，模組呼叫 %d 次", err, len(m.transformIn))
 	}
-	_, err = c.ListAiStyles(t.Context(), as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+idfixture.Account(1)))
+	_, err = c.ListAiStyles(t.Context(), as(connect.NewRequest(&pb.ListAiStylesRequest{}), idfixture.Offset(sellerAccount, 1)))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || len(m.categories) != 0 {
 		t.Fatalf("ListAiStyles = %v", err)
 	}
@@ -304,7 +303,7 @@ func TestListAiStylesPropagatesUsageReadErrors(t *testing.T) {
 func TestNonSellerPermissionDeniedUsesTheCatalogTextAndItsLocale(t *testing.T) {
 	c := setup(t, &fakeModule{})
 	for lang, want := range map[string]string{"zh-TW": "無權操作", "en": "You don't have permission to do this"} {
-		req := as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+idfixture.Account(1))
+		req := as(connect.NewRequest(&pb.ListAiStylesRequest{}), idfixture.Offset(sellerAccount, 1))
 		req.Header().Set("Accept-Language", lang)
 		_, err := c.ListAiStyles(t.Context(), req)
 		if connect.CodeOf(err) != connect.CodePermissionDenied {

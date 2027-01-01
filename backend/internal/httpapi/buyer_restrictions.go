@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -24,7 +25,7 @@ func (r buyerRestrictionRule) valid() bool {
 }
 
 type buyerRestrictions interface {
-	RequireAccountUnrestricted(ctx context.Context, accountID int64) error
+	RequireAccountUnrestricted(ctx context.Context, accountID uuid.UUID) error
 }
 
 type buyerRestrictionInterceptor struct {

@@ -57,8 +57,8 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 		app    = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
 		admin  = "/hawkr.admin.content.v1alpha1.ContentAdminService/GetBanner"
 	)
-	buyer := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}
-	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}
+	buyer := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}
+	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Account(7)}
 	cases := []struct {
 		name      string
 		procedure string
@@ -97,8 +97,8 @@ func TestADelegationHeaderIsAcceptedOnlyFromAnAdminOnADelegableMethod(t *testing
 		delegable = "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerOrder"
 		other     = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
 	)
-	owner := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}
-	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}
+	owner := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}
+	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Account(7)}
 	i := &interceptor{log: slog.New(slog.DiscardHandler), delegable: NewDelegable(delegable)}
 	header := http.Header{}
 	header.Set(DelegationSessionHeader, "1")
@@ -591,8 +591,8 @@ func TestRequireAccount(t *testing.T) {
 	if connect.CodeOf(toConnect(admin, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "a customer account is required") {
 		t.Errorf("管理員：err = %v，預期 PermissionDenied「需要顧客帳號」", err)
 	}
-	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7})
-	if p, err := RequireAccount(acct); err != nil || p.AccountID != 7 {
+	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)})
+	if p, err := RequireAccount(acct); err != nil || p.AccountID != idfixture.Account(7) {
 		t.Errorf("顧客帳號：%+v, %v", p, err)
 	}
 }
@@ -602,7 +602,7 @@ func TestRequireAdmin(t *testing.T) {
 	if _, err := RequireAdmin(ctx); !errors.Is(err, ErrNoPrincipal) || !toConnect(ctx, err).internal {
 		t.Errorf("沒有呼叫者：err = %v，預期沒有分類的 ErrNoPrincipal（internal）", err)
 	}
-	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7})
+	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)})
 	_, err := RequireAdmin(acct)
 	if connect.CodeOf(toConnect(acct, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "an administrator is required") {
 		t.Errorf("顧客帳號：err = %v，預期 PermissionDenied「需要管理員」", err)

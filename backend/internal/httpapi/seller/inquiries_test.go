@@ -104,7 +104,7 @@ func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 		t.Fatal("換了篩選仍接受上一組的 page token")
 	}
 	if _, err := h.GetMyInquiry(declared(ctx, "GetMyInquiry"), connect.NewRequest(&pb.GetMyInquiryRequest{InquiryId: v.ID.String()})); err != nil || m.getAccount != idfixture.Account(7) || m.getID != v.ID {
-		t.Fatalf("err=%v account=%d id=%v", err, m.getAccount, m.getID)
+		t.Fatalf("err=%v account=%s id=%v", err, m.getAccount, m.getID)
 	}
 	resp, err := h.ReplyToInquiry(declared(ctx, "ReplyToInquiry"), connect.NewRequest(&pb.ReplyToInquiryRequest{InquiryId: v.ID.String(), Body: "回覆", EvidenceStagedTokens: []string{"t1"}}))
 	if err != nil || resp.Msg.GetInquiry().GetId() != v.ID.String() {

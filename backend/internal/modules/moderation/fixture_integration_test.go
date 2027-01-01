@@ -38,6 +38,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -147,13 +148,13 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (f *fixture) newBuyer(t *testing.T) (buyerID, accountID int64) {
+func (f *fixture) newBuyer(t *testing.T) (buyerID int64, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
-	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.buyer.OnAccountCreated(ctx, sellerfixture.AccountCreated(accountID, fmt.Sprintf("買家%d", accountID))); err != nil {
+	if err := f.buyer.OnAccountCreated(ctx, sellerfixture.AccountCreated(accountID, fmt.Sprintf("買家%s", accountID))); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyer.Profile(ctx, accountID)
@@ -163,17 +164,17 @@ func (f *fixture) newBuyer(t *testing.T) (buyerID, accountID int64) {
 	return p.BuyerID, accountID
 }
 
-func (f *fixture) exposableStore(t *testing.T) (storeID, accountID int64) {
+func (f *fixture) exposableStore(t *testing.T) (storeID int64, accountID uuid.UUID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID, accountID int64) {
+func (f *fixture) exposableStoreOnIdentityAccount(t *testing.T) (storeID int64, accountID uuid.UUID) {
 	t.Helper()
 	return f.exposableStoreWithNewAccount(t)
 }
 
-func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID, accountID int64) {
+func (f *fixture) exposableStoreWithNewAccount(t *testing.T) (storeID int64, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	var err error
@@ -240,7 +241,7 @@ func mustV[T any](t *testing.T) func(T, error) T {
 
 func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
-var stagedUploader = sellerfixture.Uploader{AccountID: 1}
+var stagedUploader = sellerfixture.Uploader{AccountID: idfixture.Account(1)}
 
 func tinyPNG(t *testing.T) []byte {
 	t.Helper()
@@ -256,7 +257,7 @@ func (f *fixture) stage(t *testing.T) string {
 	return f.stageAs(t, stagedUploader.AccountID)
 }
 
-func (f *fixture) stageAs(t *testing.T, accountID int64) string {
+func (f *fixture) stageAs(t *testing.T, accountID uuid.UUID) string {
 	t.Helper()
 	res, err := f.media.PutPublic(context.Background(), sellerfixture.Uploader{AccountID: accountID}, bytes.NewReader(tinyPNG(t)))
 	if err != nil {

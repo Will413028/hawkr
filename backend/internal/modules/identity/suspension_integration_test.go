@@ -15,18 +15,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) suspendedAt(t *testing.T, id int64) bool {
+func (f *fixture) suspendedAt(t *testing.T, id uuid.UUID) bool {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)`, id, f.now) > 0
 }
 
-func (f *fixture) suspensionRows(t *testing.T, id int64) (all, unreleased int) {
+func (f *fixture) suspensionRows(t *testing.T, id uuid.UUID) (all, unreleased int) {
 	t.Helper()
 	return f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1`, id),
 		f.count(t, `SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL`, id)
 }
 
-func (f *fixture) suspend(t *testing.T, id int64, endsAt *time.Time) uuid.UUID {
+func (f *fixture) suspend(t *testing.T, id uuid.UUID, endsAt *time.Time) uuid.UUID {
 	t.Helper()
 	measureID := uuid.New()
 	if err := f.m.SuspendAccount(context.Background(), SuspendInput{MeasureID: measureID, AccountID: id, At: f.now, EndsAt: endsAt}); err != nil {
@@ -35,14 +35,14 @@ func (f *fixture) suspend(t *testing.T, id int64, endsAt *time.Time) uuid.UUID {
 	return measureID
 }
 
-func (f *fixture) lift(t *testing.T, id int64, measureID uuid.UUID) {
+func (f *fixture) lift(t *testing.T, id uuid.UUID, measureID uuid.UUID) {
 	t.Helper()
 	if err := f.m.UnsuspendAccount(context.Background(), id, measureID, f.now); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (f *fixture) wantSuspended(t *testing.T, token string, id int64, want bool) {
+func (f *fixture) wantSuspended(t *testing.T, token string, id uuid.UUID, want bool) {
 	t.Helper()
 	if a := f.authenticated(t, token); (a.SuspendedAt != nil) != want {
 		t.Fatalf("session 的停權時間 = %v，預期停權 %v", a.SuspendedAt, want)

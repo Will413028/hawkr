@@ -7,13 +7,14 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) exposable(t *testing.T) (int64, Store) {
+func (f *fixture) exposable(t *testing.T) (uuid.UUID, Store) {
 	t.Helper()
 	accountID, s := f.approvedStore(t)
 	f.setPayment(t, s.StoreID, enabledSnapshot)
@@ -40,7 +41,7 @@ func TestExposableStoresReturnsAStoreMeetingEveryCondition(t *testing.T) {
 	}
 }
 
-func (f *fixture) logoed(t *testing.T, accountID int64, s Store) {
+func (f *fixture) logoed(t *testing.T, accountID uuid.UUID, s Store) {
 	t.Helper()
 	cur, err := f.module.Store(context.Background(), s.StoreID)
 	must(t, err)

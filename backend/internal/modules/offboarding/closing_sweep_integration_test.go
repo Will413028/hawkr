@@ -114,7 +114,7 @@ func (f *fixture) completePending(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	accounts, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	accounts, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 	if err != nil {
 		return err
 	}
@@ -348,7 +348,7 @@ func TestOneFailingAccountLeavesTheOtherDeletionsAlone(t *testing.T) {
 	broken, _ := f.account(t)
 	healthy, _ := f.account(t)
 	f.orders.open = true
-	for _, id := range []int64{broken, healthy} {
+	for _, id := range []uuid.UUID{broken, healthy} {
 		if _, err := f.module.Request(ctx, RequestInput{AccountID: id, Requester: AccountOwner}); err != nil {
 			t.Fatal(err)
 		}

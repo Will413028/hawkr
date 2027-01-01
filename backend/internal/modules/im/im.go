@@ -94,7 +94,7 @@ type LiveConfig = live.Config
 
 type ReportEvidenceFreezeInput struct {
 	MessageID  uuid.UUID
-	AccountID  int64
+	AccountID  uuid.UUID
 	CapturedAt time.Time
 	Reporter   Party
 	Window     int

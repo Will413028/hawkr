@@ -93,11 +93,11 @@ type fixture struct {
 	dbCount    func(t *testing.T, query string) int64
 	dbText     func(t *testing.T, query string) string
 	inTx       func(context.Context, func(context.Context) error) error
-	accountID  int64
+	accountID  uuid.UUID
 	db         *db.DB
 	adminTok   string
 	registry   *httpapitest.Registry
-	otherID    int64
+	otherID    uuid.UUID
 	delegation *delegation.Module
 	uploads    *httpapitest.Uploads
 }
@@ -107,7 +107,7 @@ func (f *fixture) stagedPublic(t *testing.T, name string) httpapitest.Upload {
 	return f.uploads.Public(t, media.Uploader{AccountID: f.accountID}, name)
 }
 
-func (f *fixture) document(t *testing.T, accountID int64, name string) httpapitest.Upload {
+func (f *fixture) document(t *testing.T, accountID uuid.UUID, name string) httpapitest.Upload {
 	t.Helper()
 	return f.uploads.Secure(t, media.Uploader{AccountID: accountID}, name, []byte("%PDF-1.4 "+name))
 }
@@ -146,7 +146,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, account := range []int64{sellerAccount, otherAccount} {
+	for _, account := range []uuid.UUID{sellerAccount, otherAccount} {
 		if _, err := id.SetSelfEnteredEmail(ctx, account, "seller@example.com"); err != nil {
 			t.Fatal(err)
 		}

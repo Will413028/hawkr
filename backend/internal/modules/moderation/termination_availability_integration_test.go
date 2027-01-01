@@ -124,23 +124,23 @@ func TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T)
 	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
 	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
 
-	parity := func(label string, source Measure, wantAny map[int64]bool) {
+	parity := func(label string, source Measure, wantAny map[uuid.UUID]bool) {
 		t.Helper()
 		for _, l := range f.measureOf(t, source.ID).LinkedAccounts {
 			want, listed := wantAny[l.AccountID]
 			if !listed {
-				t.Fatalf("%s：多出帳號 %d", label, l.AccountID)
+				t.Fatalf("%s：多出帳號 %s", label, l.AccountID)
 			}
 			if l.CanCreateLinkedTermination != want {
-				t.Errorf("%s：帳號 %d can_create_linked_termination = %v，期望 %v", label, l.AccountID, l.CanCreateLinkedTermination, want)
+				t.Errorf("%s：帳號 %s can_create_linked_termination = %v，期望 %v", label, l.AccountID, l.CanCreateLinkedTermination, want)
 			}
 			if (l.TerminationEffect != nil) != l.CanCreateLinkedTermination || (l.TerminationEffect != nil && l.TerminationEffect.EffectiveAt != nil) {
-				t.Errorf("%s：帳號 %d 可建立時要有立即生效的效果，不可建立時沒有：%+v", label, l.AccountID, l.TerminationEffect)
+				t.Errorf("%s：帳號 %s 可建立時要有立即生效的效果，不可建立時沒有：%+v", label, l.AccountID, l.TerminationEffect)
 			}
 			src := source.ID
 			_, err := f.createTermination(l.StoreID, seller.GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &src })
 			if l.CanCreateLinkedTermination != (err == nil) {
-				t.Errorf("%s：帳號 %d 清單說 %v，CreateMeasure 回 %v", label, l.AccountID, l.CanCreateLinkedTermination, err)
+				t.Errorf("%s：帳號 %s 清單說 %v，CreateMeasure 回 %v", label, l.AccountID, l.CanCreateLinkedTermination, err)
 			}
 			if err == nil {
 				created := f.measureOf(t, source.ID).LinkedAccounts
@@ -157,12 +157,12 @@ func TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T)
 	if got := f.measureOf(t, suspension.ID).LinkedAccounts; len(got) != 1 || got[0].AccountID != accountB {
 		t.Fatalf("停權來源要列出帳號 B：%+v", got)
 	}
-	parity("停權來源", suspension, map[int64]bool{accountB: false})
+	parity("停權來源", suspension, map[uuid.UUID]bool{accountB: false})
 	endRisk := f.endRisk(t, suspension)
 	_ = endRisk
 
 	source := f.terminate(t, sA.StoreID, seller.GroundFraud)
-	parity("21.3 來源", source, map[int64]bool{accountB: true})
+	parity("21.3 來源", source, map[uuid.UUID]bool{accountB: true})
 	src := source.ID
 	lm, err := f.createTermination(sB.StoreID, seller.GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &src })
 	must(t, err)
@@ -174,7 +174,7 @@ func TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T)
 		t.Fatalf("同來源第二筆：%v", err)
 	}
 
-	parity("關聯終止當來源", f.measureOf(t, lm.Measure.ID), map[int64]bool{accountA: false})
+	parity("關聯終止當來源", f.measureOf(t, lm.Measure.ID), map[uuid.UUID]bool{accountA: false})
 
 	f.revoke(t, f.measureOf(t, lm.Measure.ID))
 	got = f.measureOf(t, source.ID).LinkedAccounts
@@ -184,7 +184,7 @@ func TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T)
 
 	_, err = sellerfixture.Close(ctx, f.db, f.seller, accountB)
 	must(t, err)
-	parity("目標店家已關閉", source, map[int64]bool{accountB: true})
+	parity("目標店家已關閉", source, map[uuid.UUID]bool{accountB: true})
 }
 
 func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
@@ -489,27 +489,27 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 	ctx := context.Background()
 	scenes := []struct {
 		name    string
-		account func() int64
+		account func() uuid.UUID
 		want    []seller.OpeningBlocker
 		reason  apperr.Reason
 		kind    apperr.Kind
 	}{
-		{"乾淨的帳號", func() int64 { return f.account(t) }, nil, apperr.Reason{}, 0},
-		{"已有店家", func() int64 { id, _ := f.open(t); return id }, []seller.OpeningBlocker{seller.OpeningStoreExists}, apperr.Reason{}, apperr.KindAlreadyExists},
-		{"帳號正在刪除", func() int64 {
+		{"乾淨的帳號", func() uuid.UUID { return f.account(t) }, nil, apperr.Reason{}, 0},
+		{"已有店家", func() uuid.UUID { id, _ := f.open(t); return id }, []seller.OpeningBlocker{seller.OpeningStoreExists}, apperr.Reason{}, apperr.KindAlreadyExists},
+		{"帳號正在刪除", func() uuid.UUID {
 			id := f.account(t)
 			must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.identity.BeginDeletion(ctx, id) }))
 			return id
 		}, []seller.OpeningBlocker{seller.OpeningAccountDeleting}, apperr.Reason{}, apperr.KindFailedPrecondition},
-		{"停權中、店已關閉", func() int64 {
+		{"停權中、店已關閉", func() uuid.UUID {
 			id, s := f.open(t)
 			f.suspend(t, s.StoreID)
 			_, err := sellerfixture.Close(ctx, f.db, f.seller, id)
 			must(t, err)
 			return id
 		}, []seller.OpeningBlocker{seller.OpeningSuspended}, apperr.ReasonStoreOpeningSuspended, apperr.KindFailedPrecondition},
-		{"終止合作、店已關閉", func() int64 { id, _, _ := f.terminated(t, seller.GroundFraud); return id }, []seller.OpeningBlocker{seller.OpeningTerminated}, apperr.ReasonStoreOpeningTerminated, apperr.KindFailedPrecondition},
-		{"終止合作加停權", func() int64 {
+		{"終止合作、店已關閉", func() uuid.UUID { id, _, _ := f.terminated(t, seller.GroundFraud); return id }, []seller.OpeningBlocker{seller.OpeningTerminated}, apperr.ReasonStoreOpeningTerminated, apperr.KindFailedPrecondition},
+		{"終止合作加停權", func() uuid.UUID {
 			id, s := f.open(t)
 			f.suspend(t, s.StoreID)
 			f.effect(t, f.terminate(t, s.StoreID, seller.GroundFraud))
@@ -518,7 +518,7 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 			}
 			return id
 		}, []seller.OpeningBlocker{seller.OpeningTerminated, seller.OpeningSuspended}, apperr.ReasonStoreOpeningTerminated, apperr.KindFailedPrecondition},
-		{"預告終止、賣家自己關店後預告隨之結束", func() int64 {
+		{"預告終止、賣家自己關店後預告隨之結束", func() uuid.UUID {
 			id, s := f.open(t)
 			f.terminate(t, s.StoreID, seller.GroundNotice)
 			f.now = f.now.Add(time.Hour)

@@ -44,7 +44,7 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })
+	return partyfixture.Each(func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 1000), nil }, func(_ context.Context, id int64) (uuid.UUID, error) { return idfixture.Account(id + 2000), nil })
 }
 
 var now = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
@@ -148,7 +148,7 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		subject preservation.Subject
 		owner   preservation.Owner
 	}{
-		{"author account", preservation.Subject{Kind: preservation.SubjectAccount, ID: 1002}, preservation.OwnerIdentity},
+		{"author account", preservation.Account(idfixture.Account(1002)), preservation.OwnerIdentity},
 	} {
 		w := newWorld(t)
 		ctx := context.Background()
@@ -177,7 +177,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
 	var buyerID int64
-	if err := w.d.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at) VALUES (1001, 'x', $1, $1) RETURNING buyer_id`, now).Scan(&buyerID); err != nil {
+	if err := w.d.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at) VALUES ('00000000-0000-7000-800a-0000000003e9', 'x', $1, $1) RETURNING buyer_id`, now).Scan(&buyerID); err != nil {
 		t.Fatal(err)
 	}
 	var target evidence.Target
