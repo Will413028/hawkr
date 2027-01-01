@@ -90,7 +90,7 @@ curl -sSf https://atlasgo.sh | sh
 
 ```bash
 dropdb -h localhost --if-exists hawkr
-docker compose -f docker-compose-infra.yml down -v
+docker compose -f docker-compose-infra.yml down -v --remove-orphans
 make infra-up
 make db-create
 make migrate

@@ -45,14 +45,14 @@ MONOLITH_ENV = HAWKR_DEV=$(HAWKR_DEV) DATABASE_URL='$(DATABASE_URL)' MEDIA_STORA
 	OTEL_EXPORTER_OTLP_ENDPOINT='$(OTEL_EXPORTER_OTLP_ENDPOINT)'
 
 infra-up:
-	$(INFRA_COMPOSE) up -d --wait
+	$(INFRA_COMPOSE) up -d --wait --remove-orphans
 	MEDIA_S3_BUCKET='$(MEDIA_S3_BUCKET)' MEDIA_GARAGE_ENV_FILE='$(MEDIA_GARAGE_ENV_FILE)' MEDIA_KEKS_FILE='$(MEDIA_KEKS_FILE)' bash scripts/garage-init.sh
 
 infra-down:
-	$(INFRA_COMPOSE) down
+	$(INFRA_COMPOSE) down --remove-orphans
 
 db-create:
-	@psql -h localhost -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hawkr'" | grep -q 1 || \
+	@psql -X -h localhost -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hawkr'" | grep -qx 1 || \
 		createdb -h localhost -T template0 -E UTF8 --locale=C --locale-provider=builtin --builtin-locale=C.UTF-8 hawkr
 
 migrate:

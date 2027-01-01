@@ -17,13 +17,13 @@ echo ""
 
 DATABASE_URL="${MONOLITH_DATABASE_URL:-postgres://localhost:5432/hawkr?sslmode=disable}"
 
-if ! psql "$DATABASE_URL" -tAc 'SELECT 1' >/dev/null; then
+if ! psql -X "$DATABASE_URL" -tAc 'SELECT 1' >/dev/null; then
   echo -e "${RED}錯誤: 連不上資料庫${NC}"
   echo "請確認本機 PostgreSQL 在跑，並在 backend 跑過 make db-create"
   exit 1
 fi
 
-if [ "$(psql "$DATABASE_URL" -tAc "SELECT to_regclass('identity.accounts') IS NOT NULL AND to_regclass('buyer.buyers') IS NOT NULL AND to_regclass('seller.stores') IS NOT NULL")" != "t" ]; then
+if [ "$(psql -X "$DATABASE_URL" -tAc "SELECT to_regclass('identity.accounts') IS NOT NULL AND to_regclass('buyer.buyers') IS NOT NULL AND to_regclass('seller.stores') IS NOT NULL")" != "t" ]; then
   echo -e "${RED}錯誤: 單體的 identity、buyer 或 seller schema 不存在${NC}"
   echo "請先在 backend 跑 make migrate"
   exit 1
@@ -74,7 +74,7 @@ for entry in "${SEEDS[@]}"; do
 
   echo -n -e "${BLUE}[${label}]${NC} 匯入..."
 
-  if output=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$filepath" 2>&1); then
+  if output=$(psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$filepath" 2>&1); then
     echo -e " ${GREEN}成功${NC}"
     ((SUCCESS+=1))
   else
