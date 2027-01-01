@@ -36,7 +36,7 @@
 |---|---|---|
 | 對外 API（Protobuf＋Connect） | `api/`（`buf lint`、`buf breaking`） | website、admin 經 `@hawkr/api`、不放自己的生成碼。各生成端用自己目錄的 `buf.gen.yaml`（backend 是 `buf.gen.connect.yaml`）生成：backend `make connect`、TS `pnpm --filter @hawkr/api gen:api`、ios `make -C ios generate`；不得手改生成檔。慣例：`docs/conventions/api-design-guidelines-connect.md`；決策：ADR `docs/adr/2026-09-26-external-contract-protobuf-connect.md` |
 | 身分驗證（顧客 Google、LINE 聯合登入，後台 Cloudflare Access；不提供 Sign in with Apple） | ADR `docs/adr/2026-12-06-identity-self-hosted-federated-login-consolidated.md`；憑證是 opaque session（web cookie、App Bearer），讀取在 `backend/internal/httpapi/rpc/session.go` | website 經同源反代打 `/api/connect/*`、`/api/auth/*`、`/api/files/*`；App 帶 Bearer。admin 在 Access 後面，BFF 把 `Cf-Access-Jwt-Assertion` 轉成 Bearer（本機用 dev admin token），不讀 team domain 或 AUD tag；金鑰不進版控 |
-| 共享代碼值（列舉、錯誤原因） | 對外看得到的：`api/` 的 proto enum 與 `ErrorReason`；儲存的代碼：擁有資料的模組（Go 型別＋CHECK）；顯示文字：各 client 的呈現層（ADR `docs/adr/2026-09-25-codemeta-retirement.md`） | CodeMeta（`backend/docs/codemeta/`）凍結，只服務還沒搬進單體的舊契約，隨模組搬遷退場；不新增值域、不手改生成檔 |
+| 共享代碼值（列舉、錯誤原因） | 對外看得到的：`api/` 的 proto enum 與 `ErrorReason`；儲存的代碼：擁有資料的模組（Go 型別＋CHECK）；顯示文字：各 client 的呈現層（ADR `docs/adr/2026-09-25-codemeta-retirement.md`） | client 經 `@hawkr/api` 的生成 enum；沒有跨模組、跨語言的手寫代碼表 |
 | 共用文案目錄（只由契約值決定的使用者面文字；分界與守門細則見 ADR `docs/adr/2026-12-06-multi-locale-architecture-consolidated.md` D2） | `backend/internal/platform/uitext/catalog/`，backend `make uitext` 生成；格式見 `docs/conventions/ui-text-catalog.md` | Go `internal/platform/uitext`、TS `@hawkr/ui-text`、Swift `HawkrUIText`；模組的伺服器句子在其 `internal/text`。client 不在目錄或伺服器擁有的 enum 成員確定成立的分支或資料裡產生文字，不寫死錯誤後備句，同一 enum 的對照表不在各 client 重寫（`check-enum-text` 等守門）；可檢舉類別由適用表生成，不手寫 |
 
 

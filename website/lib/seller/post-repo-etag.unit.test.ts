@@ -1,6 +1,6 @@
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { describe, expect, it, vi } from "vitest";
 import type { OwnerPostClient } from "@/lib/posts/owner";
-import { PostPublishStatus } from "../codemeta/enums";
 import { createSellerPostRepo } from "./repo";
 
 function setup() {
@@ -29,16 +29,8 @@ describe("seller post repo carries the etag the UI loaded", () => {
 
 	it("publish and unpublish send the list row's etag", async () => {
 		const { rpc, repo } = setup();
-		await repo.setSellerPostPublishStatus(
-			"p",
-			PostPublishStatus.PUBLISHED as never,
-			"row-1",
-		);
-		await repo.setSellerPostPublishStatus(
-			"p",
-			PostPublishStatus.UNPUBLISHED as never,
-			"row-2",
-		);
+		await repo.setSellerPostPublishStatus("p", PostStatus.PUBLISHED, "row-1");
+		await repo.setSellerPostPublishStatus("p", PostStatus.UNPUBLISHED, "row-2");
 		expect(rpc.getMyPost).not.toHaveBeenCalled();
 		expect(rpc.publishPost).toHaveBeenCalledWith({
 			postId: "p",

@@ -3,6 +3,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AiSparkleIcon from "@/components/shared/AiSparkleIcon";
@@ -14,7 +15,6 @@ import Button from "@/components/ui/Button";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 import { Textarea } from "@/components/ui/Input";
 import AiImageEnhanceDialog from "@/features/seller/components/AiImageEnhanceDialog";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { formatTaipeiMonthDayTime } from "@/lib/date/taipei";
 import { useResettableError } from "@/lib/hooks/useResettableError";
@@ -62,7 +62,7 @@ export interface PostComposeEditTarget {
 
 	etag?: string;
 
-	publishStatus?: string;
+	publishStatus?: PostStatus;
 
 	scheduledPublishAt?: string;
 }
@@ -134,7 +134,7 @@ export default function PostComposeClient({
 	const productsLoading = myProducts.loading;
 
 	const needsImage = edit
-		? edit.publishStatus === PostPublishStatus.PUBLISHED ||
+		? edit.publishStatus === PostStatus.PUBLISHED ||
 			Boolean(edit.scheduledPublishAt)
 		: release !== "draft";
 
@@ -363,11 +363,7 @@ export default function PostComposeClient({
 			: undefined);
 	const previewTime = scheduledTime
 		? formatTaipeiMonthDayTime(scheduledTime)
-		: (
-					edit
-						? edit.publishStatus === PostPublishStatus.DRAFT
-						: release === "draft"
-				)
+		: (edit ? edit.publishStatus === PostStatus.DRAFT : release === "draft")
 			? t("previewDraft")
 			: t("previewNow");
 	const exactSuggestionMatch =

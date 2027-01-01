@@ -424,6 +424,14 @@ private let enumNumbers: [String: Int] = [
   "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_SUPERSEDED": 2,
   "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_UNSPECIFIED": 0,
   "hawkr.procurement.v1alpha1.SellerResponseStatus.SELLER_RESPONSE_STATUS_WITHDRAWN": 3,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_CANCELLED": 7,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_FAILED": 5,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_PENDING": 1,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_RUNNING": 2,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_SKIPPED": 6,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_SUCCEEDED": 4,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_UNSPECIFIED": 0,
+  "hawkr.procurement.v1alpha1.StepStatus.STEP_STATUS_WAITING_FOR_INPUT": 3,
   "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": 3,
   "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_DEADLINE_PASSED": 4,
   "hawkr.procurement.v1alpha1.WriteClosedReason.WRITE_CLOSED_REASON_DECLINED": 1,
@@ -853,6 +861,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Payment_V1alpha1_RequirementCollection(rawValue: try number("hawkr.payment.v1alpha1.RequirementCollection", golden.value ?? ""))!.uiText(locale)
   case "payment.SettlementBlockedReason":
     return Hawkr_Payment_V1alpha1_SettlementBlockedReason(rawValue: try number("hawkr.payment.v1alpha1.SettlementBlockedReason", golden.value ?? ""))!.uiText(locale)
+  case "procurement.Activity.seller_count":
+    return procurementActivitySellerCount(locale, status: Hawkr_Procurement_V1alpha1_StepStatus(rawValue: try number("hawkr.procurement.v1alpha1.StepStatus", try golden.string("status")))!, count: try golden.integer("count"))
   case "procurement.CancelDisposition":
     return Hawkr_Procurement_V1alpha1_CancelDisposition(rawValue: try number("hawkr.procurement.v1alpha1.CancelDisposition", golden.value ?? ""))!.uiText(locale)
   case "procurement.QuoteAcceptability":
@@ -865,6 +875,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Procurement_V1alpha1_SellerResponseStatus(rawValue: try number("hawkr.procurement.v1alpha1.SellerResponseStatus", golden.value ?? ""))!.uiText(locale)
   case "procurement.SellerResponseStatus.seller_banner":
     return Hawkr_Procurement_V1alpha1_SellerResponseStatus(rawValue: try number("hawkr.procurement.v1alpha1.SellerResponseStatus", golden.value ?? ""))!.sellerBanner(locale, time: try golden.string("time"))
+  case "procurement.StepStatus":
+    return Hawkr_Procurement_V1alpha1_StepStatus(rawValue: try number("hawkr.procurement.v1alpha1.StepStatus", golden.value ?? ""))!.uiText(locale)
   case "procurement.WriteClosedReason.seller_banner":
     return Hawkr_Procurement_V1alpha1_WriteClosedReason(rawValue: try number("hawkr.procurement.v1alpha1.WriteClosedReason", golden.value ?? ""))!.sellerBanner(locale)
   case "procurement.WriteClosedReason.seller_banner_open_quote":

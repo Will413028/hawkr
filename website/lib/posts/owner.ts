@@ -9,24 +9,10 @@ import {
 } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
-import { PostPublishStatus } from "../codemeta/enums";
 import { imageUri } from "../media/image";
 import { postToDetail, postToListItem } from "./repo";
 
 export type OwnerPostClient = Client<typeof SocialAppService>;
-
-export function publishStatusOf(status: PostStatus): string | undefined {
-	switch (status) {
-		case PostStatus.DRAFT:
-			return PostPublishStatus.DRAFT;
-		case PostStatus.PUBLISHED:
-			return PostPublishStatus.PUBLISHED;
-		case PostStatus.UNPUBLISHED:
-			return PostPublishStatus.UNPUBLISHED;
-		default:
-			return undefined;
-	}
-}
 
 function scheduleOf(post: Post): { scheduledPublishAt?: string } {
 	const at = post.pendingSchedule?.publishTime;
@@ -36,11 +22,10 @@ function scheduleOf(post: Post): { scheduledPublishAt?: string } {
 export function ownerListItem(post: Post): PostListItem {
 	const item = postToListItem(post);
 	const image = imageUri(post.image, "card");
-	const publishStatus = publishStatusOf(post.status);
 	return {
 		...item,
 		imageKeys: image ? [image] : [],
-		...(publishStatus ? { publishStatus } : {}),
+		...(post.status ? { publishStatus: post.status } : {}),
 		...scheduleOf(post),
 		...(post.updateTime
 			? {
@@ -57,7 +42,6 @@ export function ownerListItem(post: Post): PostListItem {
 
 export function ownerDetail(post: Post): MyPostDetail {
 	const detail = postToDetail(post);
-	const publishStatus = publishStatusOf(post.status);
 	return {
 		...detail,
 		products:
@@ -67,7 +51,7 @@ export function ownerDetail(post: Post): MyPostDetail {
 					? [{ id: post.productId, imageKey: "", name: "", price: "" }]
 					: [],
 		...(post.etag ? { etag: post.etag } : {}),
-		...(publishStatus ? { publishStatus } : {}),
+		...(post.status ? { publishStatus: post.status } : {}),
 		...scheduleOf(post),
 		...(post.takedownMeasureId
 			? { takedownMeasureId: post.takedownMeasureId }

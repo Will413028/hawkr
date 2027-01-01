@@ -2140,6 +2140,43 @@ extension Hawkr_Procurement_V1alpha1_SellerResponseStatus {
   }
 }
 
+extension Hawkr_Procurement_V1alpha1_StepStatus {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "等待中"
+    case (.en, 1):
+      return "Waiting"
+    case (.zhTw, 2):
+      return "進行中"
+    case (.en, 2):
+      return "In progress"
+    case (.zhTw, 3):
+      return "等你回覆"
+    case (.en, 3):
+      return "Waiting for your reply"
+    case (.zhTw, 4):
+      return "已完成"
+    case (.en, 4):
+      return "Completed"
+    case (.zhTw, 5):
+      return "沒過"
+    case (.en, 5):
+      return "Didn't pass"
+    case (.zhTw, 6):
+      return "略過"
+    case (.en, 6):
+      return "Skipped"
+    case (.zhTw, 7):
+      return "已取消"
+    case (.en, 7):
+      return "Cancelled"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Procurement_V1alpha1_WriteClosedReason {
   public func sellerBanner(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -3317,6 +3354,27 @@ public func orderingSellerRefundNote(_ locale: UiLocale) -> String {
     return "買家不需要寄回商品。退款後無法復原。"
   case .en:
     return "The buyer keeps the item. This can't be undone."
+  }
+}
+
+public func procurementActivitySellerCount(_ locale: UiLocale, status: Hawkr_Procurement_V1alpha1_StepStatus, count: Int) -> String {
+  switch locale {
+  case .zhTw:
+    let _part0: String =
+      switch status.rawValue {
+      case 2: "已整理 \(count) 家"
+      default: "\(count) 家"
+      }
+    return _part0
+  case .en:
+    let _part0: String = count == 1 ? "\(count) seller so far" : "\(count) sellers so far"
+    let _part1: String = count == 1 ? "\(count) seller" : "\(count) sellers"
+    let _part2: String =
+      switch status.rawValue {
+      case 2: _part0
+      default: _part1
+      }
+    return _part2
   }
 }
 

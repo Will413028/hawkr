@@ -792,6 +792,9 @@
     }
   },
   "procurement": {
+    "Activity": {
+      "seller_count": "{status, select, STEP_STATUS_RUNNING {{count, plural, one {{count} seller so far} other {{count} sellers so far}}} other {{count, plural, one {{count} seller} other {{count} sellers}}}}"
+    },
     "CancelDisposition": {
       "CANCEL_DISPOSITION_ALREADY_CANCELLED": "This round was already stopped, so nothing was sent again.",
       "CANCEL_DISPOSITION_ALREADY_TERMINAL": "This round had already finished. Its completed result is still valid and was not voided by this stop.",
@@ -839,6 +842,15 @@
         "SELLER_RESPONSE_STATUS_EXPIRED": "This quote has expired.",
         "SELLER_RESPONSE_STATUS_WITHDRAWN": "You withdrew this quote."
       }
+    },
+    "StepStatus": {
+      "STEP_STATUS_CANCELLED": "Cancelled",
+      "STEP_STATUS_FAILED": "Didn't pass",
+      "STEP_STATUS_PENDING": "Waiting",
+      "STEP_STATUS_RUNNING": "In progress",
+      "STEP_STATUS_SKIPPED": "Skipped",
+      "STEP_STATUS_SUCCEEDED": "Completed",
+      "STEP_STATUS_WAITING_FOR_INPUT": "Waiting for your reply"
     },
     "WriteClosedReason": {
       "seller_banner": {

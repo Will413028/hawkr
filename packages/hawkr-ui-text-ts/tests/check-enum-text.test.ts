@@ -707,12 +707,12 @@ describe("manifest 與回報", () => {
 		expect(forbidden(ownedHits, manifest)).toHaveLength(1);
 	});
 
-	it("只算從 @hawkr/api 生成檔引入的 enum：同名但來自別處（CodeMeta）的不報", () => {
+	it("只算從 @hawkr/api 生成檔引入的 enum：同名但來自別處的不報", () => {
 		const body = `export const L = { [E.WARNING]: "警告" };`;
 		expect(
 			scan(
 				body,
-				`import { MeasureKind as E } from "./core/codemeta/code_meta";`,
+				`import { MeasureKind as E } from "./core/local/labels";`,
 			),
 		).toEqual([]);
 		expect(scan(body)).toEqual(["key:WARNING@1"]);

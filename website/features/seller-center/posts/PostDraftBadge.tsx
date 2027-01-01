@@ -1,7 +1,7 @@
 "use client";
 
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { useTranslations } from "next-intl";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { formatTaipeiMonthDayTime } from "@/lib/date/taipei";
 
 const PILL =
@@ -71,19 +71,19 @@ export function PostPublishedBadge() {
 	);
 }
 
-export function isPostDraft(p: { publishStatus?: string }): boolean {
-	return p.publishStatus === PostPublishStatus.DRAFT;
+export function isPostDraft(p: { publishStatus?: PostStatus }): boolean {
+	return p.publishStatus === PostStatus.DRAFT;
 }
 
-export function isPostUnpublished(p: { publishStatus?: string }): boolean {
-	return p.publishStatus === PostPublishStatus.UNPUBLISHED;
+export function isPostUnpublished(p: { publishStatus?: PostStatus }): boolean {
+	return p.publishStatus === PostStatus.UNPUBLISHED;
 }
 
 export function postScheduleOf(p: {
-	publishStatus?: string;
+	publishStatus?: PostStatus;
 	scheduledPublishAt?: string;
 }): string | undefined {
-	return p.publishStatus === PostPublishStatus.PUBLISHED
+	return p.publishStatus === PostStatus.PUBLISHED
 		? undefined
 		: p.scheduledPublishAt;
 }
@@ -94,7 +94,7 @@ export function PostPublishStatusBadge({
 	showPublished = false,
 	className,
 }: {
-	publishStatus?: string;
+	publishStatus?: PostStatus;
 
 	scheduledPublishAt?: string;
 	showPublished?: boolean;
@@ -113,7 +113,7 @@ export function PostPublishStatusBadge({
 		<PostDraftBadge />
 	) : isPostUnpublished({ publishStatus }) ? (
 		<PostUnpublishedBadge />
-	) : showPublished && publishStatus === PostPublishStatus.PUBLISHED ? (
+	) : showPublished && publishStatus === PostStatus.PUBLISHED ? (
 		<PostPublishedBadge />
 	) : null;
 	if (!pill) return null;

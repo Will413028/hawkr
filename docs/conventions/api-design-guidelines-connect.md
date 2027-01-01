@@ -63,7 +63,7 @@
 - 列舉（ADR `2026-09-25-codemeta-retirement.md`）：
   - client 會分支的封閉集合用 proto enum，放在擁有它的模組的 package；零值 `<ENUM>_UNSPECIFIED = 0`，值帶型別名前綴。client 遇到 `UNSPECIFIED` 或不認得的值，走「未知」的呈現，不當成錯誤。`optional` 的 enum 欄位，JSON 解碼時不認得的值與沒有設值無法分辨，呈現同「沒有設值」。
   - 開放集合（第三方的原生碼、分類、常變的選項）不做成 enum：用有文件說明的 `string`，或做成可查詢的資源（AIP-126）。
-  - 資料庫存的值＝模組 Go 常數的值＝proto 值名去掉型別前綴（UPPER_SNAKE），轉換由傳輸層做。新契約不引用 CodeMeta。
+  - 資料庫存的值＝模組 Go 常數的值＝proto 值名去掉型別前綴（UPPER_SNAKE），轉換由傳輸層做。
 - 圖片（ADR `2026-09-25-api-image-uri-template.md`）：回共用的 `hawkr.common.<版本>.Image`，欄位用語意名（`preview_image`），沒有圖時不設；`uri_template` 由伺服器組，client 只把 `{preset}` 換成 preset 名稱，不解析、不改寫其他部分。object key 不在對外契約。上傳後的新圖以 `<語意>_staged_token` 傳入；沿用目前的圖時不把該欄位列進 `update_mask`。換圖與文字欄位在同一個 `Update`：模組先在 transaction 外轉正 staged token，再於同一個版本條件的 transaction 寫入文字與圖片的 key，版本衝突時整筆不寫入，轉正之後沒有被引用的新圖與被換掉的舊圖由收斂 job 釋放。圖片要附帶隨圖一起換的業務資料（例如商家名單的來源網址）時，新圖改以 `INPUT_ONLY` 的子訊息 `<語意>_upload` 傳入（`staged_token` 加那些欄位），回應另以 `OUTPUT_ONLY` 欄位呈現；業務資料存在引用方，不在 media（ADR `2026-10-03-media-references-owner-side.md`）。
 - 欄位的行為用 AIP-203 的 `google.api.field_behavior` 標在 proto 上，不寫在註解（Will 2026-09-26 決定）：
   - `IDENTIFIER`：資源的 `id`。`OUTPUT_ONLY`：只出現在回應（圖片、`create_time`、`update_time`）。`INPUT_ONLY`：只用在請求（`*_staged_token`）。`IMMUTABLE`：建立後不能修改（版本門檻的 `app_type`）。`REQUIRED`：建立時必填（依方法才必填的，例如 `Update` 的 `etag`，寫在模組規格）。

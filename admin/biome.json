@@ -16,7 +16,6 @@
 			"!!**/build",
 			"!.worktrees",
 			"!.claude-verify",
-			"!!src/lib/codemeta/generated.ts",
 			"!!src/utils/image-presets.generated.ts"
 		]
 	},

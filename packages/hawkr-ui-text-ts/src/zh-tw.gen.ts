@@ -565,6 +565,14 @@ return "生效中";
 	"payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED": () => "金流商限流（自動重試中）",
 	"payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR": () => "系統處理失敗",
 	"payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY": () => "來源額度不足",
+	"procurement.Activity.seller_count": (v) => (() => {
+switch (v.status) {
+case "STEP_STATUS_RUNNING":
+return "已整理 " + String(v.count) + " 家";
+default:
+return String(v.count) + " 家";
+}
+})(),
 	"procurement.CancelDisposition.CANCEL_DISPOSITION_REQUESTED": () => "已送出停止，正在收尾這一輪。",
 	"procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": () => "這一輪先前已經停止，這次沒有重複送出。",
 	"procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_TERMINAL": () => "這一輪已經跑完了，已完成的結果仍然有效，沒有被這次停止作廢。",
@@ -601,6 +609,13 @@ return "生效中";
 	"procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_ACTIVE": (v) => "已送出報價，買家可在 " + String(v.time) + " 前接受。",
 	"procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN": () => "你已撤回這份報價。",
 	"procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_EXPIRED": () => "報價已過有效期限。",
+	"procurement.StepStatus.STEP_STATUS_PENDING": () => "等待中",
+	"procurement.StepStatus.STEP_STATUS_RUNNING": () => "進行中",
+	"procurement.StepStatus.STEP_STATUS_WAITING_FOR_INPUT": () => "等你回覆",
+	"procurement.StepStatus.STEP_STATUS_SUCCEEDED": () => "已完成",
+	"procurement.StepStatus.STEP_STATUS_FAILED": () => "沒過",
+	"procurement.StepStatus.STEP_STATUS_SKIPPED": () => "略過",
+	"procurement.StepStatus.STEP_STATUS_CANCELLED": () => "已取消",
 	"procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DECLINED": () => "你已婉拒這筆詢價。",
 	"procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_REQUESTER_DELETED": () => "買家已刪除帳號，這筆詢價不再收報價。",
 	"procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": () => "買家已接受其他報價。若該訂單取消，這裡會重新開放。",

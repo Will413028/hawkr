@@ -1,8 +1,10 @@
 /** @vitest-environment jsdom */
 
+import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { cleanup, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import AgentActivityRail from "./AgentActivityRail";
 import type { AgentActivityEvent } from "./activity";
 
@@ -14,7 +16,7 @@ function activityRow(
 	return {
 		code: "SEARCH_CANDIDATES",
 		label: "搜尋候選供應商",
-		status: "RUNNING",
+		status: StepStatus.RUNNING,
 		text: "",
 		...overrides,
 	};
@@ -27,12 +29,13 @@ function renderRail(activity: AgentActivityEvent[]) {
 			activity,
 			motion: "SEARCHING" as const,
 		}),
+		{ wrapper: IntlTestWrapper },
 	);
 }
 
 describe("AgentActivityRail 的完成狀態來自 status 而不是 text", () => {
 	it("SUCCEEDED 且 text 空的列顯示 label，且不標「進行中」", () => {
-		renderRail([activityRow({ rowId: "9001", status: "SUCCEEDED" })]);
+		renderRail([activityRow({ rowId: "9001", status: StepStatus.SUCCEEDED })]);
 
 		expect(screen.getByText("搜尋候選供應商")).toBeTruthy();
 		expect(screen.queryByText("進行中")).toBeNull();
@@ -42,9 +45,21 @@ describe("AgentActivityRail 的完成狀態來自 status 而不是 text", () => 
 describe("AgentActivityRail 每一列都標出狀態", () => {
 	it("等待中／進行中／已完成三種列各自顯示自己的狀態字", () => {
 		renderRail([
-			activityRow({ rowId: "1", label: "理解採購需求", status: "SUCCEEDED" }),
-			activityRow({ rowId: "2", label: "搜尋候選供應商", status: "RUNNING" }),
-			activityRow({ rowId: "3", label: "整理候選清單", status: "PENDING" }),
+			activityRow({
+				rowId: "1",
+				label: "理解採購需求",
+				status: StepStatus.SUCCEEDED,
+			}),
+			activityRow({
+				rowId: "2",
+				label: "搜尋候選供應商",
+				status: StepStatus.RUNNING,
+			}),
+			activityRow({
+				rowId: "3",
+				label: "整理候選清單",
+				status: StepStatus.PENDING,
+			}),
 		]);
 
 		expect(screen.getByText("已完成")).toBeTruthy();
@@ -60,7 +75,7 @@ describe("AgentActivityRail 的巢狀 lane 子列", () => {
 			activityRow({
 				rowId: "9002",
 				label: "平台賣家",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				parentRowId: "9001",
 				count: "12",
 			}),
@@ -82,14 +97,14 @@ describe("AgentActivityRail 的巢狀 lane 子列", () => {
 			activityRow({
 				rowId: "9002",
 				label: "平台賣家",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				parentRowId: "9001",
 				count: "12",
 			}),
 			activityRow({
 				rowId: "9003",
 				label: "外部業者",
-				status: "RUNNING",
+				status: StepStatus.RUNNING,
 				parentRowId: "9001",
 				count: "7",
 			}),
@@ -105,7 +120,7 @@ describe("AgentActivityRail 的巢狀 lane 子列", () => {
 			activityRow({
 				rowId: "9002",
 				label: "平台賣家",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				parentRowId: "9001",
 			}),
 		]);
@@ -119,7 +134,7 @@ describe("AgentActivityRail 的巢狀 lane 子列", () => {
 			activityRow({
 				rowId: "9002",
 				label: "平台賣家",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				parentRowId: "9001",
 				count: "0",
 			}),

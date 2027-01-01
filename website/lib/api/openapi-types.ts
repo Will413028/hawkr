@@ -1,3 +1,5 @@
+import type { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+
 export const ACCOUNT_TYPE = {
 	BUYER: 1,
 	SELLER: 2,
@@ -65,7 +67,7 @@ export interface PostListItem {
 
 	viewer?: PostViewerState;
 
-	publishStatus?: string;
+	publishStatus?: PostStatus;
 
 	scheduledPublishAt?: string;
 
@@ -95,7 +97,7 @@ export interface PostDetail {
 
 export interface MyPostDetail extends PostDetail {
 	etag?: string;
-	publishStatus?: string;
+	publishStatus?: PostStatus;
 	scheduledPublishAt?: string;
 	hiddenAt?: number;
 	hiddenReason?: string;

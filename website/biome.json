@@ -16,7 +16,6 @@
 			"!!.playwright-mcp",
 			"!!scripts/card-canonical.html",
 			"!!scripts/card-playground.html",
-			"!!lib/codemeta/generated.ts",
 			"!!lib/media/image-presets.generated.ts",
 			"!!features/legal/documents/*.gen.ts",
 			"!!lib/seller/agreements.gen.ts"

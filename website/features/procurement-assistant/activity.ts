@@ -1,6 +1,6 @@
-import type { ProcurementStepStatusValue } from "@/lib/codemeta/enums";
-
-export type AgentActivityStatus = ProcurementStepStatusValue;
+import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { procurementStepStatus } from "@hawkr/ui-text/keys";
+import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 
 export interface AgentActivityEvent {
 	rowId: string;
@@ -9,7 +9,7 @@ export interface AgentActivityEvent {
 
 	label: string;
 
-	status: AgentActivityStatus;
+	status: StepStatus;
 
 	parentRowId?: string;
 
@@ -45,18 +45,11 @@ export function groupActivityRows(
 	return topLevel;
 }
 
-const ACTIVITY_STATUS_LABEL: Record<AgentActivityStatus, string> = {
-	PENDING: "等待中",
-	RUNNING: "進行中",
-	WAITING_FOR_INPUT: "等你回覆",
-	SUCCEEDED: "已完成",
-	FAILED: "沒過",
-	SKIPPED: "略過",
-	CANCELLED: "已取消",
-};
-
-export function activityStatusLabel(status: AgentActivityStatus): string {
-	return ACTIVITY_STATUS_LABEL[status];
+export function activityStatusLabel(
+	ut: UiText,
+	status: StepStatus,
+): string | undefined {
+	return optionalText(ut, procurementStepStatus(status));
 }
 
 const ACTIVITY_TEXT_MAX_DISPLAY_LEN = 80;
@@ -87,7 +80,7 @@ export function lastRunningActivity(
 	events: readonly AgentActivityEvent[],
 ): AgentActivityEvent | null {
 	for (let i = events.length - 1; i >= 0; i -= 1) {
-		if (events[i].status === "RUNNING") return events[i];
+		if (events[i].status === StepStatus.RUNNING) return events[i];
 	}
 	return null;
 }

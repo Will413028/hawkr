@@ -16,14 +16,11 @@ import {
 	type UpdateMyStoreRequest,
 	UpdateMyStoreRequestSchema,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
 import { type PostalParts, postalAddressOf } from "../addresses/postal";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
-import {
-	PostPublishStatus,
-	type PostPublishStatusValue,
-} from "../codemeta/enums";
 import { couponAppClient } from "../connect/coupon";
 import { sellerAppClient } from "../connect/seller";
 import { socialAppClient } from "../connect/social";
@@ -394,10 +391,7 @@ export async function deleteSellerCoupon(id: string): Promise<void> {
 	await couponAppClient().endCampaign({ campaignId: id });
 }
 
-export type PostPublishTarget = Exclude<
-	PostPublishStatusValue,
-	typeof PostPublishStatus.DRAFT
->;
+export type PostPublishTarget = PostStatus.PUBLISHED | PostStatus.UNPUBLISHED;
 
 export interface SellerPostRepo {
 	createSellerPost(
@@ -454,7 +448,7 @@ export function createSellerPostRepo(
 		async setSellerPostPublishStatus(id, target, etag) {
 			await api().setPublished(
 				String(id),
-				target === PostPublishStatus.PUBLISHED,
+				target === PostStatus.PUBLISHED,
 				etag,
 			);
 		},

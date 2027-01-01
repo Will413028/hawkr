@@ -1,6 +1,9 @@
 "use client";
 
+import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { procurementActivitySellerCount } from "@hawkr/ui-text/keys";
 import AppIcon from "@/components/shared/AppIcon";
+import { type UiText, useUiText } from "@/lib/i18n/ui-text";
 import {
 	type AgentActivityEvent,
 	activityLabel,
@@ -22,12 +25,13 @@ interface AgentActivityRailProps {
 function renderActivityRow(
 	event: AgentActivityEvent,
 	motion: AgentMotionState,
+	ut: UiText,
 ) {
-	const running = event.status === "RUNNING";
+	const running = event.status === StepStatus.RUNNING;
 	return (
 		<div
 			className="hawkr-agent-rail__row"
-			data-status={event.status}
+			data-status={StepStatus[event.status]}
 			data-row-id={event.rowId}
 		>
 			{running ? (
@@ -42,12 +46,17 @@ function renderActivityRow(
 			<span className="hawkr-agent-rail__copy">{activityLabel(event)}</span>
 
 			<em className="hawkr-agent-rail__state">
-				{activityStatusLabel(event.status)}
+				{activityStatusLabel(ut, event.status)}
 			</em>
 
 			{event.count !== undefined ? (
 				<span className="hawkr-agent-rail__count">
-					{running ? `已整理 ${event.count} 家` : `${event.count} 家`}
+					{ut(
+						procurementActivitySellerCount({
+							status: event.status,
+							count: Number(event.count),
+						}),
+					)}
 				</span>
 			) : null}
 		</div>
@@ -59,6 +68,7 @@ export default function AgentActivityRail({
 	activity,
 	motion,
 }: AgentActivityRailProps) {
+	const ut = useUiText();
 	const showActivity = activity !== undefined && activity.length > 0;
 
 	return (
@@ -71,13 +81,13 @@ export default function AgentActivityRail({
 				{showActivity
 					? groupActivityRows(activity).map((row) => (
 							<li key={row.rowId} className="hawkr-agent-rail__group">
-								{renderActivityRow(row, motion)}
+								{renderActivityRow(row, motion, ut)}
 
 								{row.children.length > 0 ? (
 									<ol className="hawkr-agent-rail__children">
 										{row.children.map((child) => (
 											<li key={child.rowId} className="hawkr-agent-rail__group">
-												{renderActivityRow(child, motion)}
+												{renderActivityRow(child, motion, ut)}
 											</li>
 										))}
 									</ol>

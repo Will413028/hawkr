@@ -979,3 +979,11 @@ func TestUpdateBannerStoresTheCanonicalPostTarget(t *testing.T) {
 		t.Fatalf("存的目標 = %q，預期 %q", b.Action.Target, post.String())
 	}
 }
+
+func stringsOf[T ~string](vs []T) []string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = string(v)
+	}
+	return out
+}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import * as React from "react";
@@ -137,7 +138,7 @@ describe("SellerPostsClient deep link", () => {
 		const hidden: MyPostDetail = {
 			...listItem("900"),
 			products: [],
-			publishStatus: "4402",
+			publishStatus: PostStatus.PUBLISHED,
 			hiddenAt: 1760000000,
 			hiddenReason: "違規",
 			viewer: { canComment: true, actor: { kind: "store", id: "7" } },
@@ -152,7 +153,7 @@ describe("SellerPostsClient deep link", () => {
 				.find((post) => post?.id === "900");
 			expect(shown).toMatchObject({
 				id: "900",
-				publishStatus: "4402",
+				publishStatus: PostStatus.PUBLISHED,
 				hiddenAt: 1760000000,
 				hiddenReason: "違規",
 				viewer: { canComment: true, actor: { kind: "store", id: "7" } },

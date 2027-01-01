@@ -486,6 +486,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "payment.SettlementBlockedReason":
 		m, ok := t.PaymentSettlementBlockedReason(goldenEnum(c.Value, "SETTLEMENT_BLOCKED_REASON_"))
 		return m.String(), ok
+	case "procurement.Activity.seller_count":
+		return t.ProcurementActivitySellerCount(goldenEnum(goldenString(c, "status"), "STEP_STATUS_"), goldenInt(c, "count")).String(), true
 	case "procurement.CancelDisposition":
 		m, ok := t.ProcurementCancelDisposition(goldenEnum(c.Value, "CANCEL_DISPOSITION_"))
 		return m.String(), ok
@@ -503,6 +505,9 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return m.String(), ok
 	case "procurement.SellerResponseStatus.seller_banner":
 		m, ok := t.ProcurementSellerResponseStatusSellerBanner(goldenEnum(c.Value, "SELLER_RESPONSE_STATUS_"), goldenString(c, "time"))
+		return m.String(), ok
+	case "procurement.StepStatus":
+		m, ok := t.ProcurementStepStatus(goldenEnum(c.Value, "STEP_STATUS_"))
 		return m.String(), ok
 	case "procurement.WriteClosedReason.seller_banner":
 		m, ok := t.ProcurementWriteClosedReasonSellerBanner(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"))

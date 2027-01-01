@@ -2968,6 +2968,41 @@ func (t Text) PaymentSettlementBlockedReason(v string) (Message, bool) {
 	return Message{}, false
 }
 
+func (t Text) ProcurementActivitySellerCount(status string, count int) Message {
+	if t.Locale() == EN {
+		return CatalogMessage("procurement.Activity.seller_count", EN, func() string {
+			switch status {
+			case "RUNNING":
+				return func() string {
+					switch PluralCategory(EN, count) {
+					case "one":
+						return strconv.Itoa(count) + " seller so far"
+					default:
+						return strconv.Itoa(count) + " sellers so far"
+					}
+				}()
+			default:
+				return func() string {
+					switch PluralCategory(EN, count) {
+					case "one":
+						return strconv.Itoa(count) + " seller"
+					default:
+						return strconv.Itoa(count) + " sellers"
+					}
+				}()
+			}
+		}())
+	}
+	return CatalogMessage("procurement.Activity.seller_count", ZhTW, func() string {
+		switch status {
+		case "RUNNING":
+			return "已整理 " + strconv.Itoa(count) + " 家"
+		default:
+			return strconv.Itoa(count) + " 家"
+		}
+	}())
+}
+
 func (t Text) ProcurementCancelDisposition(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
@@ -3168,6 +3203,44 @@ func (t Text) ProcurementSellerResponseStatusSellerBanner(v string, time string)
 		return CatalogMessage("procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN", ZhTW, "你已撤回這份報價。"), true
 	case "EXPIRED":
 		return CatalogMessage("procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_EXPIRED", ZhTW, "報價已過有效期限。"), true
+	}
+	return Message{}, false
+}
+
+func (t Text) ProcurementStepStatus(v string) (Message, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "PENDING":
+			return CatalogMessage("procurement.StepStatus.STEP_STATUS_PENDING", EN, "Waiting"), true
+		case "RUNNING":
+			return CatalogMessage("procurement.StepStatus.STEP_STATUS_RUNNING", EN, "In progress"), true
+		case "WAITING_FOR_INPUT":
+			return CatalogMessage("procurement.StepStatus.STEP_STATUS_WAITING_FOR_INPUT", EN, "Waiting for your reply"), true
+		case "SUCCEEDED":
+			return CatalogMessage("procurement.StepStatus.STEP_STATUS_SUCCEEDED", EN, "Completed"), true
+		case "FAILED":
+			return CatalogMessage("procurement.StepStatus.STEP_STATUS_FAILED", EN, "Didn't pass"), true
+		case "SKIPPED":
+			return CatalogMessage("procurement.StepStatus.STEP_STATUS_SKIPPED", EN, "Skipped"), true
+		case "CANCELLED":
+			return CatalogMessage("procurement.StepStatus.STEP_STATUS_CANCELLED", EN, "Cancelled"), true
+		}
+	}
+	switch v {
+	case "PENDING":
+		return CatalogMessage("procurement.StepStatus.STEP_STATUS_PENDING", ZhTW, "等待中"), true
+	case "RUNNING":
+		return CatalogMessage("procurement.StepStatus.STEP_STATUS_RUNNING", ZhTW, "進行中"), true
+	case "WAITING_FOR_INPUT":
+		return CatalogMessage("procurement.StepStatus.STEP_STATUS_WAITING_FOR_INPUT", ZhTW, "等你回覆"), true
+	case "SUCCEEDED":
+		return CatalogMessage("procurement.StepStatus.STEP_STATUS_SUCCEEDED", ZhTW, "已完成"), true
+	case "FAILED":
+		return CatalogMessage("procurement.StepStatus.STEP_STATUS_FAILED", ZhTW, "沒過"), true
+	case "SKIPPED":
+		return CatalogMessage("procurement.StepStatus.STEP_STATUS_SKIPPED", ZhTW, "略過"), true
+	case "CANCELLED":
+		return CatalogMessage("procurement.StepStatus.STEP_STATUS_CANCELLED", ZhTW, "已取消"), true
 	}
 	return Message{}, false
 }

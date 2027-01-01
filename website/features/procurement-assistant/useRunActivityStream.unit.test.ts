@@ -97,7 +97,9 @@ describe("useRunActivityStream", () => {
 			opened[0].push(activityEvent("c2", { status: StepStatus.RUNNING }));
 			opened[0].push(activityEvent("c3", { status: StepStatus.SUCCEEDED }));
 		});
-		await waitFor(() => expect(result.current[0]?.status).toBe("SUCCEEDED"));
+		await waitFor(() =>
+			expect(result.current[0]?.status).toBe(StepStatus.SUCCEEDED),
+		);
 		expect(result.current).toHaveLength(1);
 	});
 
@@ -111,7 +113,7 @@ describe("useRunActivityStream", () => {
 			opened[0].push(activityEvent("c2", { rowId: "9002" }));
 		});
 		await waitFor(() => expect(result.current).toHaveLength(2));
-		expect(result.current[0].status).toBe("SUCCEEDED");
+		expect(result.current[0].status).toBe(StepStatus.SUCCEEDED);
 	});
 
 	it("換 runId 會清掉上一個 run 的列、中止舊連線並重開訂閱", async () => {

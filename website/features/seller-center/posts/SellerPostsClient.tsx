@@ -2,6 +2,7 @@
 
 import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -22,7 +23,6 @@ import {
 import { SellerMobileDisclosureSkeleton } from "@/features/seller-center/components/SellerPageSkeletons";
 import SellerPostDetailModal from "@/features/seller-center/posts/SellerPostDetailModal";
 import type { MyPostDetail, PostListItem } from "@/lib/api/openapi-types";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useRefreshSellerPosts } from "@/lib/hooks/useSellerPosts";
@@ -275,7 +275,7 @@ export default function SellerPostsClient() {
 		target: PostPublishTarget,
 	) => {
 		const text =
-			target === PostPublishStatus.PUBLISHED
+			target === PostStatus.PUBLISHED
 				? t("confirmPublish")
 				: t("confirmUnpublish");
 		if (!window.confirm(text)) return;
@@ -377,10 +377,10 @@ export default function SellerPostsClient() {
 				/>
 				{postScheduleOf(post) ? null : (
 					<span className="text-xs text-foreground/60">
-						{post.publishStatus === PostPublishStatus.PUBLISHED
+						{post.publishStatus === PostStatus.PUBLISHED
 							? formatTaipeiDate(post.createdAt)
 							: edited
-								? post.publishStatus === PostPublishStatus.DRAFT
+								? post.publishStatus === PostStatus.DRAFT
 									? t("whenEdited", { date: edited })
 									: t("whenUpdated", { date: edited })
 								: null}

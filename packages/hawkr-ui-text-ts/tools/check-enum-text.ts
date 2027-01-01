@@ -56,7 +56,6 @@ const EXCLUDED_DIRS = new Set([
 	"build",
 	"coverage",
 	"gen",
-	"codemeta",
 	"tests",
 	"__tests__",
 	"e2e",

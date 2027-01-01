@@ -2,6 +2,7 @@
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -11,7 +12,6 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
 const createSellerPost = vi.fn();
@@ -316,7 +316,7 @@ describe("post composer", () => {
 			id: "7",
 			content: "舊內容",
 			etag: "e1",
-			publishStatus: PostPublishStatus.DRAFT,
+			publishStatus: PostStatus.DRAFT,
 		});
 		expect(screen.queryByRole("radio")).toBeNull();
 		submit(container);
@@ -331,7 +331,7 @@ describe("post composer", () => {
 			id: "7",
 			content: "排程中",
 			etag: "e1",
-			publishStatus: PostPublishStatus.DRAFT,
+			publishStatus: PostStatus.DRAFT,
 			scheduledPublishAt: "2026-12-30T12:00:00.000Z",
 		});
 		submit(container);

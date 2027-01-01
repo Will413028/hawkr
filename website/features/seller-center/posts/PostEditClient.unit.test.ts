@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { Code, ConnectError } from "@connectrpc/connect";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -67,7 +68,7 @@ function detail(overrides: Partial<MyPostDetail> = {}): MyPostDetail {
 		viewCount: 0,
 		isLiked: false,
 		createdAt: 1,
-		publishStatus: "4402",
+		publishStatus: PostStatus.PUBLISHED,
 		hiddenAt: 1760000000,
 		hiddenReason: "違規",
 		...overrides,
@@ -92,7 +93,7 @@ describe("PostEditClient", () => {
 				id: "77",
 				content: "被平台下架的內容",
 				imageKey: "img-key",
-				publishStatus: "4402",
+				publishStatus: PostStatus.PUBLISHED,
 				scheduledPublishAt: undefined,
 				productId: undefined,
 			},
@@ -100,7 +101,9 @@ describe("PostEditClient", () => {
 	});
 
 	it("is refresh-safe: a fresh mount reads the post by the URL id alone", async () => {
-		fetchSellerPostDetail.mockResolvedValue(detail({ publishStatus: "4401" }));
+		fetchSellerPostDetail.mockResolvedValue(
+			detail({ publishStatus: PostStatus.DRAFT }),
+		);
 		const first = mount("77");
 		await screen.findByTestId("compose");
 		first.unmount();
@@ -125,7 +128,7 @@ describe("PostEditClient", () => {
 	it("hands the schedule to the editor so saving keeps the image rule", async () => {
 		fetchSellerPostDetail.mockResolvedValue(
 			detail({
-				publishStatus: "4401",
+				publishStatus: PostStatus.DRAFT,
 				scheduledPublishAt: "2026-12-30T12:00:00.000Z",
 			}),
 		);
@@ -133,7 +136,7 @@ describe("PostEditClient", () => {
 		await screen.findByTestId("compose");
 		expect(composeProps).toHaveBeenCalledWith({
 			edit: expect.objectContaining({
-				publishStatus: "4401",
+				publishStatus: PostStatus.DRAFT,
 				scheduledPublishAt: "2026-12-30T12:00:00.000Z",
 			}),
 		});

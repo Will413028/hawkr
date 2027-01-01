@@ -98,28 +98,6 @@ func listPackages(t *testing.T, root string) []Package {
 	return listedPackages
 }
 
-var codemetaImporters []string
-
-func TestCodemetaImportsOnlyShrink(t *testing.T) {
-	codemeta := ModulePath + "/internal/platform/codemeta"
-	var got []string
-	for _, p := range listPackages(t, moduleRoot(t)) {
-		if p.ImportPath != codemeta && slices.Contains(p.Imports, codemeta) {
-			got = append(got, p.ImportPath)
-		}
-	}
-	for _, p := range got {
-		if !slices.Contains(codemetaImporters, p) {
-			t.Errorf("%s 新 import 了 internal/platform/codemeta：列舉改用 proto enum 或模組的 Go 型別，錯誤原因用 apperr.Reason", p)
-		}
-	}
-	for _, p := range codemetaImporters {
-		if !slices.Contains(got, p) {
-			t.Errorf("%s 已經不再 import internal/platform/codemeta，把它從 codemetaImporters 刪掉", p)
-		}
-	}
-}
-
 func TestDependencyTableIsValid(t *testing.T) {
 	for _, p := range ValidateTable(Dependencies) {
 		t.Error(p)

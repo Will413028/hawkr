@@ -1,4 +1,6 @@
+import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import { describe, expect, it } from "vitest";
+import { uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	type AgentActivityEvent,
 	activityLabel,
@@ -15,7 +17,7 @@ describe("activityLabel", () => {
 				rowId: "1",
 				code: "EXTRACT_SLOTS",
 				label: "",
-				status: "RUNNING",
+				status: StepStatus.RUNNING,
 				text: "",
 			}),
 		).toBe("處理中…");
@@ -27,7 +29,7 @@ describe("activityLabel", () => {
 				rowId: "1",
 				code: "EXTRACT_SLOTS",
 				label: "",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				text: "抓到你要的帆布袋",
 			}),
 		).toBe("抓到你要的帆布袋");
@@ -40,7 +42,7 @@ describe("activityLabel", () => {
 				rowId: "1",
 				code: "EXTRACT_SLOTS",
 				label: "",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				text: longText,
 			}),
 		).toBe(`${"字".repeat(80)}…`);
@@ -54,7 +56,7 @@ describe("activityLabel", () => {
 				rowId: "1",
 				code: "EXTRACT_SLOTS",
 				label: "",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				text,
 			}),
 		).toBe(`${"字".repeat(79)}${emoji}…`);
@@ -68,7 +70,7 @@ describe("T23 候選搜尋 rail 的列（無 narrator，text 恆空）", () => {
 				rowId: "1",
 				code: "SEARCH_CANDIDATES",
 				label: "搜尋候選供應商",
-				status: "SUCCEEDED",
+				status: StepStatus.SUCCEEDED,
 				text: "",
 			}),
 		).toBe("搜尋候選供應商");
@@ -76,20 +78,22 @@ describe("T23 候選搜尋 rail 的列（無 narrator，text 恆空）", () => {
 });
 
 describe("activityStatusLabel", () => {
+	const ut = uiTextFor("zh-TW");
+
 	it("涵蓋設計稿 01 畫出來的三種狀態", () => {
-		expect(activityStatusLabel("PENDING")).toBe("等待中");
-		expect(activityStatusLabel("RUNNING")).toBe("進行中");
-		expect(activityStatusLabel("SUCCEEDED")).toBe("已完成");
+		expect(activityStatusLabel(ut, StepStatus.PENDING)).toBe("等待中");
+		expect(activityStatusLabel(ut, StepStatus.RUNNING)).toBe("進行中");
+		expect(activityStatusLabel(ut, StepStatus.SUCCEEDED)).toBe("已完成");
 	});
 
 	it("值域裡其餘四個狀態都有文案，沒有一個會顯示空白", () => {
 		for (const status of [
-			"WAITING_FOR_INPUT",
-			"FAILED",
-			"SKIPPED",
-			"CANCELLED",
-		] as const) {
-			expect(activityStatusLabel(status)).not.toBe("");
+			StepStatus.WAITING_FOR_INPUT,
+			StepStatus.FAILED,
+			StepStatus.SKIPPED,
+			StepStatus.CANCELLED,
+		]) {
+			expect(activityStatusLabel(ut, status)).toBeTruthy();
 		}
 	});
 });
@@ -100,7 +104,7 @@ function row(
 	return {
 		code: "SEARCH_CANDIDATES",
 		label: "搜尋候選供應商",
-		status: "RUNNING",
+		status: StepStatus.RUNNING,
 		text: "",
 		...over,
 	};
@@ -112,7 +116,11 @@ describe("groupActivityRows", () => {
 			row({ rowId: "9001", label: "搜尋候選供應商" }),
 			row({ rowId: "9002", label: "翻平台上的賣家", parentRowId: "9001" }),
 			row({ rowId: "9003", label: "找平台外的業者", parentRowId: "9001" }),
-			row({ rowId: "9004", label: "整理成給你的建議", status: "PENDING" }),
+			row({
+				rowId: "9004",
+				label: "整理成給你的建議",
+				status: StepStatus.PENDING,
+			}),
 		]);
 
 		expect(grouped.map((r) => r.rowId)).toEqual(["9001", "9004"]);
@@ -154,14 +162,17 @@ describe("mergeLiveActivity", () => {
 		rowId: "9001",
 		code: "SEARCH_CANDIDATES",
 		label: "搜尋候選供應商",
-		status: "PENDING",
+		status: StepStatus.PENDING,
 		text: "",
 	};
 
 	it("同一個 rowId 就地覆寫，不長成第二列", () => {
-		const merged = mergeLiveActivity([base], { ...base, status: "RUNNING" });
+		const merged = mergeLiveActivity([base], {
+			...base,
+			status: StepStatus.RUNNING,
+		});
 		expect(merged).toHaveLength(1);
-		expect(merged[0].status).toBe("RUNNING");
+		expect(merged[0].status).toBe(StepStatus.RUNNING);
 	});
 
 	it("新的 rowId 依抵達順序附加在後面", () => {
@@ -188,21 +199,21 @@ describe("lastRunningActivity", () => {
 			rowId: "9001",
 			code: "SEARCH_CANDIDATES",
 			label: "搜尋候選供應商",
-			status: "RUNNING",
+			status: StepStatus.RUNNING,
 			text: "",
 		},
 		{
 			rowId: "9002",
 			code: "SEARCH_PLATFORM",
 			label: "翻平台上的賣家",
-			status: "RUNNING",
+			status: StepStatus.RUNNING,
 			text: "",
 		},
 		{
 			rowId: "9004",
 			code: "SUMMARIZE",
 			label: "整理成給你的建議",
-			status: "PENDING",
+			status: StepStatus.PENDING,
 			text: "",
 		},
 	];
@@ -214,7 +225,7 @@ describe("lastRunningActivity", () => {
 	it("沒有任何 RUNNING 時回 null", () => {
 		expect(
 			lastRunningActivity(
-				rows.map((r) => ({ ...r, status: "SUCCEEDED" as const })),
+				rows.map((r) => ({ ...r, status: StepStatus.SUCCEEDED })),
 			),
 		).toBeNull();
 	});
@@ -233,16 +244,16 @@ describe("mergeLiveActivity 對沒有 narrator 的列", () => {
 			text: "",
 		} as const;
 
-		let rows = mergeLiveActivity([], { ...base, status: "PENDING" });
-		rows = mergeLiveActivity(rows, { ...base, status: "RUNNING" });
+		let rows = mergeLiveActivity([], { ...base, status: StepStatus.PENDING });
+		rows = mergeLiveActivity(rows, { ...base, status: StepStatus.RUNNING });
 		rows = mergeLiveActivity(rows, {
 			...base,
-			status: "SUCCEEDED",
+			status: StepStatus.SUCCEEDED,
 			count: "12",
 		});
 
 		expect(rows).toHaveLength(1);
-		expect(rows[0].status).toBe("SUCCEEDED");
+		expect(rows[0].status).toBe(StepStatus.SUCCEEDED);
 		expect(rows[0].count).toBe("12");
 	});
 });

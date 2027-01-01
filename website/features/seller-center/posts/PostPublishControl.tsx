@@ -1,8 +1,8 @@
 "use client";
 
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { showPostImageRequiredToast } from "./postImageRequirement";
 import {
 	isExpandingPublishTarget,
@@ -11,7 +11,7 @@ import {
 } from "./postPublishActions";
 
 export interface PostPublishControlProps {
-	publishStatus?: string;
+	publishStatus?: PostStatus;
 
 	hidden?: boolean;
 
@@ -44,7 +44,7 @@ export default function PostPublishControl({
 		(imageRequired ? t("imageRequiredBeforePublish") : undefined);
 	const label = !expanding
 		? t("unpublish")
-		: publishStatus === PostPublishStatus.UNPUBLISHED
+		: publishStatus === PostStatus.UNPUBLISHED
 			? t("republish")
 			: t("publish");
 	const pendingLabel = expanding ? t("publishing") : t("unpublishing");

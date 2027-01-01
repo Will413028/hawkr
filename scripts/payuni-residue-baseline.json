@@ -27,6 +27,5 @@
   "backend/internal/modules/seller/db/migrations/20261114055147_seller_payment_onboarding_schema.sql": 2,
   "backend/internal/modules/seller/db/migrations/atlas.sum": 3,
   "backend/internal/modules/seller/internal/model/agreement_test.go": 1,
-  "backend/internal/modules/seller/migration_integration_test.go": 3,
-  "backend/internal/platform/codemeta/code_meta.go": 4
+  "backend/internal/modules/seller/migration_integration_test.go": 3
 }

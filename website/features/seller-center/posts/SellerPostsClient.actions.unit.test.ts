@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -12,7 +13,6 @@ import {
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PostListItem } from "@/lib/api/openapi-types";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
 const state = vi.hoisted(() => ({ denied: [] as number[] }));
@@ -107,7 +107,7 @@ const SCHEDULED: PostListItem = {
 	isLiked: false,
 	createdAt: 1,
 	etag: "e1",
-	publishStatus: PostPublishStatus.UNPUBLISHED,
+	publishStatus: PostStatus.UNPUBLISHED,
 	scheduledPublishAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
 };
 

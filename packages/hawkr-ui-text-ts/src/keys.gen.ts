@@ -23,7 +23,7 @@ import type { EnforcementKind, EnforcementState, MeasureBasis, MeasureRequestKin
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus, ReturnReason, ReturnRequestStatus, ReturnShippingPayer } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentDisputeStatus, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
-import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, StepStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureKind as SellerMeasureKind, OnboardingAction, OnboardingTaskId, SellerRequirement, ShippingRateKind, StoreField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import type { CommentState } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import type { UiMessage } from "./message";
@@ -554,6 +554,7 @@ export type UiTextKey =
 	| "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_PROVIDER_THROTTLED"
 	| "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_RECONCILE_ERROR"
 	| "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY"
+	| "procurement.Activity.seller_count"
 	| "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED"
 	| "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_TERMINAL"
 	| "procurement.CancelDisposition.CANCEL_DISPOSITION_REQUESTED"
@@ -590,6 +591,13 @@ export type UiTextKey =
 	| "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_ACTIVE"
 	| "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_EXPIRED"
 	| "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN"
+	| "procurement.StepStatus.STEP_STATUS_CANCELLED"
+	| "procurement.StepStatus.STEP_STATUS_FAILED"
+	| "procurement.StepStatus.STEP_STATUS_PENDING"
+	| "procurement.StepStatus.STEP_STATUS_RUNNING"
+	| "procurement.StepStatus.STEP_STATUS_SKIPPED"
+	| "procurement.StepStatus.STEP_STATUS_SUCCEEDED"
+	| "procurement.StepStatus.STEP_STATUS_WAITING_FOR_INPUT"
 	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE"
 	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DEADLINE_PASSED"
 	| "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_DECLINED"
@@ -695,6 +703,16 @@ export type UiTextKey =
 export const MODERATION_MEASURE_REQUEST_KIND_NAME: Readonly<Record<number, string>> = {
 	1: "MEASURE_REQUEST_KIND_APPEAL",
 	2: "MEASURE_REQUEST_KIND_REMEDIATION",
+};
+
+export const PROCUREMENT_STEP_STATUS_NAME: Readonly<Record<number, string>> = {
+	1: "STEP_STATUS_PENDING",
+	2: "STEP_STATUS_RUNNING",
+	3: "STEP_STATUS_WAITING_FOR_INPUT",
+	4: "STEP_STATUS_SUCCEEDED",
+	5: "STEP_STATUS_FAILED",
+	6: "STEP_STATUS_SKIPPED",
+	7: "STEP_STATUS_CANCELLED",
 };
 
 export const SELLER_MEASURE_KIND_NAME: Readonly<Record<number, string>> = {
@@ -2335,6 +2353,10 @@ export function paymentSettlementBlockedReason(v: SettlementBlockedReason): UiMe
 	return { key };
 }
 
+export function procurementActivitySellerCount(a: { status: StepStatus; count: number }): UiMessage {
+	return { key: "procurement.Activity.seller_count", values: { status: PROCUREMENT_STEP_STATUS_NAME[a.status] ?? "", count: a.count } };
+}
+
 const PROCUREMENT_CANCEL_DISPOSITION: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "procurement.CancelDisposition.CANCEL_DISPOSITION_REQUESTED",
 	2: "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED",
@@ -2423,6 +2445,22 @@ export function procurementSellerResponseStatusSellerBanner(v: SellerResponseSta
 	const key = PROCUREMENT_SELLER_RESPONSE_STATUS_SELLER_BANNER[v];
 	if (key === undefined) return undefined;
 	return { key, values: { time: a.time } };
+}
+
+const PROCUREMENT_STEP_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "procurement.StepStatus.STEP_STATUS_PENDING",
+	2: "procurement.StepStatus.STEP_STATUS_RUNNING",
+	3: "procurement.StepStatus.STEP_STATUS_WAITING_FOR_INPUT",
+	4: "procurement.StepStatus.STEP_STATUS_SUCCEEDED",
+	5: "procurement.StepStatus.STEP_STATUS_FAILED",
+	6: "procurement.StepStatus.STEP_STATUS_SKIPPED",
+	7: "procurement.StepStatus.STEP_STATUS_CANCELLED",
+};
+
+export function procurementStepStatus(v: StepStatus): UiMessage | undefined {
+	const key = PROCUREMENT_STEP_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
 }
 
 const PROCUREMENT_WRITE_CLOSED_REASON_SELLER_BANNER: Readonly<Partial<Record<number, UiTextKey>>> = {

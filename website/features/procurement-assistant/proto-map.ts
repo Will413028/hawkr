@@ -369,8 +369,8 @@ export function activityFromProto(
 		label: activity.label,
 		status:
 			activity.status === StepStatus.UNSPECIFIED
-				? "PENDING"
-				: (StepStatus[activity.status] as AgentActivityEvent["status"]),
+				? StepStatus.PENDING
+				: activity.status,
 		parentRowId: activity.parentRowId,
 		count: activity.count === undefined ? undefined : String(activity.count),
 		text: activity.text,

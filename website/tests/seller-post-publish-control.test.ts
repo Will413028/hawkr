@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import PostPublishControl from "../features/seller-center/posts/PostPublishControl";
 import { postPublishToggleTarget } from "../features/seller-center/posts/postPublishActions";
-import { PostPublishStatus } from "../lib/codemeta/enums";
 import { IntlTestWrapper } from "./mocks/intl-test-wrapper";
 
 const PUBLISH_LABEL = "發布";
@@ -93,12 +93,12 @@ test("兩個動詞不同（否則下面每一條互斥斷言都恆真，等於�
 });
 
 test("① 未發布的貼文有「發布」入口", () => {
-	const html = render({ publishStatus: PostPublishStatus.DRAFT });
+	const html = render({ publishStatus: PostStatus.DRAFT });
 	assert.ok(
 		hasVisibleLabel(html, PUBLISH_LABEL),
-		`4401 應給「${PUBLISH_LABEL}」按鈕，實得：${html}`,
+		`草稿 應給「${PUBLISH_LABEL}」按鈕，實得：${html}`,
 	);
-	assert.ok(!hasVisibleLabel(html, UNPUBLISH_LABEL), "4401 不該出現下架");
+	assert.ok(!hasVisibleLabel(html, UNPUBLISH_LABEL), "草稿 不該出現下架");
 	assert.equal(actionButton(html)?.ariaLabel, PUBLISH_LABEL);
 	assert.equal(
 		actionButton(html)?.disabled,
@@ -108,12 +108,12 @@ test("① 未發布的貼文有「發布」入口", () => {
 });
 
 test("② 已發布的貼文有「下架」入口", () => {
-	const html = render({ publishStatus: PostPublishStatus.PUBLISHED });
+	const html = render({ publishStatus: PostStatus.PUBLISHED });
 	assert.ok(
 		hasVisibleLabel(html, UNPUBLISH_LABEL),
-		`4402 應給「${UNPUBLISH_LABEL}」按鈕，實得：${html}`,
+		`已發布 應給「${UNPUBLISH_LABEL}」按鈕，實得：${html}`,
 	);
-	assert.ok(!hasVisibleLabel(html, PUBLISH_LABEL), "4402 不該出現發布");
+	assert.ok(!hasVisibleLabel(html, PUBLISH_LABEL), "已發布 不該出現發布");
 	assert.equal(actionButton(html)?.ariaLabel, UNPUBLISH_LABEL);
 	assert.equal(
 		actionButton(html)?.disabled,
@@ -123,19 +123,16 @@ test("② 已發布的貼文有「下架」入口", () => {
 });
 
 test("已下架的貼文可以再次發布", () => {
-	const html = render({ publishStatus: PostPublishStatus.UNPUBLISHED });
+	const html = render({ publishStatus: PostStatus.UNPUBLISHED });
 	assert.ok(
 		hasVisibleLabel(html, REPUBLISH_LABEL),
-		`4403 應給「${REPUBLISH_LABEL}」`,
+		`已下架 應給「${REPUBLISH_LABEL}」`,
 	);
 	assert.equal(actionButton(html)?.disabled, false);
 });
 
 test("無圖的未發布／已下架貼文：發布呈現照片閘門，觸發只提示而不送出", () => {
-	for (const publishStatus of [
-		PostPublishStatus.DRAFT,
-		PostPublishStatus.UNPUBLISHED,
-	]) {
+	for (const publishStatus of [PostStatus.DRAFT, PostStatus.UNPUBLISHED]) {
 		let toggled: string | null = null;
 		const props: React.ComponentProps<typeof PostPublishControl> = {
 			publishStatus,
@@ -149,7 +146,7 @@ test("無圖的未發布／已下架貼文：發布呈現照片閘門，觸發�
 		assert.ok(
 			hasVisibleLabel(
 				html,
-				publishStatus === PostPublishStatus.UNPUBLISHED
+				publishStatus === PostStatus.UNPUBLISHED
 					? REPUBLISH_LABEL
 					: PUBLISH_LABEL,
 			),
@@ -179,7 +176,7 @@ test("無圖的未發布／已下架貼文：發布呈現照片閘門，觸發�
 test("有圖時發布照常送出，且不殘留照片閘門", () => {
 	let toggled: string | null = null;
 	const props: React.ComponentProps<typeof PostPublishControl> = {
-		publishStatus: PostPublishStatus.DRAFT,
+		publishStatus: PostStatus.DRAFT,
 		hasImage: true,
 		onToggle: (target) => {
 			toggled = target;
@@ -191,13 +188,13 @@ test("有圖時發布照常送出，且不殘留照片閘門", () => {
 	assert.doesNotMatch(actionButton(html)?.ariaLabel ?? "", /請先補上照片/);
 	assert.equal(actionButton(html)?.disabled, false);
 	activate(props);
-	assert.equal(toggled, PostPublishStatus.PUBLISHED);
+	assert.equal(toggled, PostStatus.PUBLISHED);
 });
 
 test("無圖只擋擴張方向：已發布貼文仍可下架", () => {
 	let toggled: string | null = null;
 	const props: React.ComponentProps<typeof PostPublishControl> = {
-		publishStatus: PostPublishStatus.PUBLISHED,
+		publishStatus: PostStatus.PUBLISHED,
 		hasImage: false,
 		onToggle: (target) => {
 			toggled = target;
@@ -210,14 +207,11 @@ test("無圖只擋擴張方向：已發布貼文仍可下架", () => {
 	assert.doesNotMatch(actionButton(html)?.ariaLabel ?? "", /請先補上照片/);
 	assert.equal(actionButton(html)?.disabled, false);
 	activate(props);
-	assert.equal(toggled, PostPublishStatus.UNPUBLISHED);
+	assert.equal(toggled, PostStatus.UNPUBLISHED);
 });
 
 test("③ 停權賣家看不到發布入口", () => {
-	for (const status of [
-		PostPublishStatus.DRAFT,
-		PostPublishStatus.UNPUBLISHED,
-	]) {
+	for (const status of [PostStatus.DRAFT, PostStatus.UNPUBLISHED]) {
 		const html = render({ publishStatus: status, suspended: true });
 		assert.equal(html, "", `停權賣家在 ${status} 仍看得到發布入口：${html}`);
 	}
@@ -225,7 +219,7 @@ test("③ 停權賣家看不到發布入口", () => {
 
 test("③ 停權賣家仍看得到下架入口（收縮型自清不可被拿走）", () => {
 	const html = render({
-		publishStatus: PostPublishStatus.PUBLISHED,
+		publishStatus: PostStatus.PUBLISHED,
 		suspended: true,
 	});
 	assert.ok(
@@ -238,12 +232,12 @@ test("③ 停權賣家仍看得到下架入口（收縮型自清不可被拿走�
 test("④ 任何狀態組合都不提供「改回未發布」的選項", () => {
 	const draftLabel = "草稿";
 	for (const publishStatus of [
-		PostPublishStatus.DRAFT,
-		PostPublishStatus.PUBLISHED,
-		PostPublishStatus.UNPUBLISHED,
+		PostStatus.DRAFT,
+		PostStatus.PUBLISHED,
+		PostStatus.UNPUBLISHED,
 		undefined,
-		"",
-		"9999",
+		PostStatus.UNSPECIFIED,
+		99 as PostStatus,
 	]) {
 		for (const suspended of [false, true]) {
 			for (const hidden of [false, true]) {
@@ -254,7 +248,7 @@ test("④ 任何狀態組合都不提供「改回未發布」的選項", () => {
 				);
 				assert.notEqual(
 					postPublishToggleTarget(publishStatus),
-					PostPublishStatus.DRAFT,
+					PostStatus.DRAFT,
 				);
 			}
 		}
@@ -263,12 +257,12 @@ test("④ 任何狀態組合都不提供「改回未發布」的選項", () => {
 
 test("缺值不畫任何東西（上游沒給 ≠ 已發布）", () => {
 	assert.equal(render({ publishStatus: undefined }), "");
-	assert.equal(render({ publishStatus: "" }), "");
+	assert.equal(render({ publishStatus: PostStatus.UNSPECIFIED }), "");
 });
 
 test("平台下架的貼文：發布鍵停用並說明，下架鍵照常", () => {
 	const blocked = render({
-		publishStatus: PostPublishStatus.DRAFT,
+		publishStatus: PostStatus.DRAFT,
 		hidden: true,
 	});
 	assert.ok(hasVisibleLabel(blocked, PUBLISH_LABEL), "應仍畫出發布鍵");
@@ -279,7 +273,7 @@ test("平台下架的貼文：發布鍵停用並說明，下架鍵照常", () =>
 	);
 
 	const shrink = render({
-		publishStatus: PostPublishStatus.PUBLISHED,
+		publishStatus: PostStatus.PUBLISHED,
 		hidden: true,
 	});
 	assert.ok(hasVisibleLabel(shrink, UNPUBLISH_LABEL));

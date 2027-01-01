@@ -1117,7 +1117,7 @@
       "name": "hawkr.procurement.v1alpha1.StepStatus",
       "tsName": "StepStatus",
       "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {

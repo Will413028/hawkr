@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { cleanup, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PostListItem } from "@/lib/api/openapi-types";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
 const postComments = vi.fn(
@@ -46,7 +46,7 @@ function post(overrides: Partial<PostListItem> = {}): PostListItem {
 		viewCount: 0,
 		isLiked: false,
 		createdAt: 0,
-		publishStatus: PostPublishStatus.PUBLISHED,
+		publishStatus: PostStatus.PUBLISHED,
 		...overrides,
 	};
 }
@@ -90,7 +90,7 @@ describe("SellerPostDetailModal comments", () => {
 	});
 
 	it("an owner-unpublished post still loads the thread and says it is unpublished", async () => {
-		renderModal(post({ publishStatus: PostPublishStatus.UNPUBLISHED }), true);
+		renderModal(post({ publishStatus: PostStatus.UNPUBLISHED }), true);
 		expect(await screen.findByText(UNPUBLISHED)).toBeTruthy();
 		expect(postComments).toHaveBeenCalledWith(
 			expect.objectContaining({ postId: "42" }),

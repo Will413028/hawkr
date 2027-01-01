@@ -1035,6 +1035,9 @@
     "payment.SettlementBlockedReason.SETTLEMENT_BLOCKED_REASON_SOURCE_CAPACITY": {
       "message": "Source capacity exhausted"
     },
+    "procurement.Activity.seller_count": {
+      "message": "{status, select, STEP_STATUS_RUNNING {{count, plural, one {{count} seller so far} other {{count} sellers so far}}} other {{count, plural, one {{count} seller} other {{count} sellers}}}}"
+    },
     "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": {
       "message": "This round was already stopped, so nothing was sent again."
     },
@@ -1142,6 +1145,27 @@
     },
     "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN": {
       "message": "You withdrew this quote."
+    },
+    "procurement.StepStatus.STEP_STATUS_CANCELLED": {
+      "message": "Cancelled"
+    },
+    "procurement.StepStatus.STEP_STATUS_FAILED": {
+      "message": "Didn't pass"
+    },
+    "procurement.StepStatus.STEP_STATUS_PENDING": {
+      "message": "Waiting"
+    },
+    "procurement.StepStatus.STEP_STATUS_RUNNING": {
+      "message": "In progress"
+    },
+    "procurement.StepStatus.STEP_STATUS_SKIPPED": {
+      "message": "Skipped"
+    },
+    "procurement.StepStatus.STEP_STATUS_SUCCEEDED": {
+      "message": "Completed"
+    },
+    "procurement.StepStatus.STEP_STATUS_WAITING_FOR_INPUT": {
+      "message": "Waiting for your reply"
     },
     "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": {
       "message": "The buyer accepted another quote. This reopens if that order is cancelled."

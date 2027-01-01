@@ -278,7 +278,7 @@ describe("activityFromProto", () => {
 			rowId: "9001",
 			code: "SEARCH_CANDIDATES",
 			label: "搜尋候選供應商",
-			status: "RUNNING",
+			status: StepStatus.RUNNING,
 			parentRowId: undefined,
 			count: undefined,
 			text: "",
@@ -297,7 +297,7 @@ describe("activityFromProto", () => {
 		);
 		expect(row?.count).toBe("0");
 		expect(row?.parentRowId).toBe("9001");
-		expect(row?.status).toBe("PENDING");
+		expect(row?.status).toBe(StepStatus.PENDING);
 		expect(activityFromProto(create(ActivitySchema, { code: "X" }))).toBeNull();
 	});
 });

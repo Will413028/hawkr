@@ -10,8 +10,7 @@ const ROOTS = ["app", "components", "features", "lib"];
 function sourceFiles(dir: string): string[] {
 	return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
 		const path = join(dir, e.name);
-		if (e.isDirectory())
-			return path.includes("codemeta") ? [] : sourceFiles(path);
+		if (e.isDirectory()) return sourceFiles(path);
 		return /\.(ts|tsx)$/.test(path) && !/\.(unit\.)?test\.tsx?$/.test(path)
 			? [path]
 			: [];

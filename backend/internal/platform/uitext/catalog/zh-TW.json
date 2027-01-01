@@ -2472,6 +2472,18 @@
       "description": "同一筆付款可轉出的額度被別張訂單用掉，轉不滿；額度回來時會自動補轉。",
       "descriptionOverride": "同一筆付款可轉出的額度被別張訂單用掉，轉不滿；額度回來時會自動補轉。"
     },
+    "procurement.Activity.seller_count": {
+      "message": "{status, select, STEP_STATUS_RUNNING {{count, plural, other {已整理 {count} 家}}} other {{count, plural, other {{count} 家}}}}",
+      "params": {
+        "count": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": "procurement.StepStatus"
+        }
+      },
+      "description": "代購活動列的賣家家數。status 是同一列的狀態，count 是這一步處理到的賣家數。"
+    },
     "procurement.CancelDisposition.CANCEL_DISPOSITION_ALREADY_CANCELLED": {
       "message": "這一輪先前已經停止，這次沒有重複送出。",
       "description": "CancelDisposition 是取消命令的結果。（值 CANCEL_DISPOSITION_ALREADY_CANCELLED）"
@@ -2620,6 +2632,34 @@
     "procurement.SellerResponseStatus.seller_banner.SELLER_RESPONSE_STATUS_WITHDRAWN": {
       "message": "你已撤回這份報價。",
       "description": "賣家詢價頁依自己最新一版報價的狀態顯示的橫幅。（值 SELLER_RESPONSE_STATUS_WITHDRAWN）"
+    },
+    "procurement.StepStatus.STEP_STATUS_CANCELLED": {
+      "message": "已取消",
+      "description": "StepStatus 是 run 的一個步驟的狀態。（值 STEP_STATUS_CANCELLED）"
+    },
+    "procurement.StepStatus.STEP_STATUS_FAILED": {
+      "message": "沒過",
+      "description": "StepStatus 是 run 的一個步驟的狀態。（值 STEP_STATUS_FAILED）"
+    },
+    "procurement.StepStatus.STEP_STATUS_PENDING": {
+      "message": "等待中",
+      "description": "StepStatus 是 run 的一個步驟的狀態。（值 STEP_STATUS_PENDING）"
+    },
+    "procurement.StepStatus.STEP_STATUS_RUNNING": {
+      "message": "進行中",
+      "description": "StepStatus 是 run 的一個步驟的狀態。（值 STEP_STATUS_RUNNING）"
+    },
+    "procurement.StepStatus.STEP_STATUS_SKIPPED": {
+      "message": "略過",
+      "description": "StepStatus 是 run 的一個步驟的狀態。（值 STEP_STATUS_SKIPPED）"
+    },
+    "procurement.StepStatus.STEP_STATUS_SUCCEEDED": {
+      "message": "已完成",
+      "description": "StepStatus 是 run 的一個步驟的狀態。（值 STEP_STATUS_SUCCEEDED）"
+    },
+    "procurement.StepStatus.STEP_STATUS_WAITING_FOR_INPUT": {
+      "message": "等你回覆",
+      "description": "StepStatus 是 run 的一個步驟的狀態。（值 STEP_STATUS_WAITING_FOR_INPUT）"
     },
     "procurement.WriteClosedReason.seller_banner.WRITE_CLOSED_REASON_ACTIVE_ACCEPTANCE": {
       "message": "買家已接受其他報價。若該訂單取消，這裡會重新開放。",

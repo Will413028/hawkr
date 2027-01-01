@@ -16,9 +16,6 @@ on:
       - 'backend/scripts/test_integration_packages.py'
       - 'backend/scripts/check-test-skips.py'
       - 'backend/scripts/expected-skips.json'
-      - 'backend/docs/codemeta/**'
-      - 'website/lib/codemeta/generated.ts'
-      - 'admin/src/lib/codemeta/generated.ts'
       - 'backend/buf.gen.connect.yaml'
       - 'api/**'
       - '.github/actions/libvips/**'
@@ -261,19 +258,6 @@ jobs:
           if [ -n "$(git status --porcelain -- internal/modules)" ]; then
             git status --short -- internal/modules
             echo "::error::模組的 jet 生成物（internal/jet、internal/pubsql）與 db/ 不一致，請在本機跑 make jet 後 commit"
-            exit 1
-          fi
-
-      - name: CodeMeta 生成物 drift
-        if: always()
-        run: |
-          "./docs/codemeta/scripts/generate.sh" --go --web --admin
-          paths=(internal/platform/codemeta internal/modules/media
-            ../website/lib/codemeta/generated.ts ../admin/src/lib/codemeta/generated.ts)
-          if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
-            git status --short -- "${paths[@]}"
-            git diff --stat -- "${paths[@]}"
-            echo "::error::CodeMeta 生成物與 docs/codemeta不一致，請在本機跑 generate.sh --go --web --admin 後 commit"
             exit 1
           fi
 

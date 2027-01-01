@@ -1,5 +1,5 @@
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import type { PostListItem } from "@/lib/api/openapi-types";
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { isPostHidden } from "./postHidden";
 
 export type PostCommentsNotice =
@@ -11,8 +11,7 @@ export function postCommentsNotice(
 ): PostCommentsNotice | null {
 	if (isPostHidden(post)) return "platform-takedown";
 	if (storePublic === false) return "store-not-public";
-	if (post.publishStatus === PostPublishStatus.UNPUBLISHED)
-		return "unpublished";
+	if (post.publishStatus === PostStatus.UNPUBLISHED) return "unpublished";
 	return null;
 }
 

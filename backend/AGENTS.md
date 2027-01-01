@@ -59,7 +59,7 @@ dev 環境只由 `HAWKR_DEV=1` 決定（`make` 預設帶上），與 `CF_ACCESS_
 - **對外 API**：根目錄 `api/` 的 proto 是唯一來源，慣例依 `docs/conventions/api-design-guidelines-connect.md`；改 API 先改 proto，再 `make connect`。上線前的 package 是 `v1alpha1`，契約可以直接改；上線時改成 `v1`，之後 `buf breaking`（`WIRE_JSON`）生效。
 - **型別、金額與時間**：Connect 依〈API 設計規範（Connect）〉§四（proto3 JSON：`int64` 是字串、`int32` 是數字；ID 是不透明字串）。內部用語意正確的原生型別，只在邊界轉換。金額是新台幣「元」的整數，禁止浮點。時間以 UTC 為準；測試注入 clock，不用 sleep 或本機時區。
 - **身分**：`account_id` 是登入 principal；`buyer_id`、`store_id` 是業務鍵，不可互換，業務表一律用業務鍵。
-- **CodeMeta**：凍結，只服務沒搬進單體的舊契約（ADR `docs/adr/2026-09-25-codemeta-retirement.md`）；新契約的列舉用 proto enum 加模組的 Go 型別與 CHECK，錯誤原因用 `api/` 的 `ErrorReason`。改舊契約的值照 `backend/docs/codemeta/README.md`，不新增值域。
+- **列舉與錯誤原因**：列舉用 proto enum 加模組的 Go 型別與 CHECK，錯誤原因用 `api/` 的 `ErrorReason`（ADR `docs/adr/2026-09-25-codemeta-retirement.md`）。
 - **重複實作**：新增 helper、enum、validator、mapper 前先搜尋既有的擁有者，擴充它，不為單一呼叫方另建一份。
 - **設定與 secret**：secret 不進 repo、log、fixture 或 commit 訊息；timeout、retry、連線池與 shutdown 都要明確，沒有 deadline 的外部呼叫不允許。
 - **測試**：bugfix 先有會失敗的測試；fixture 要 deterministic、不含真實個資；不為過測試而放寬契約、關 assertion 或永久 skip。integration 測試的 schema 由 `pg.NewDB` 給，不在測試裡套 migration（`internal/platform/testdb`，§3）。

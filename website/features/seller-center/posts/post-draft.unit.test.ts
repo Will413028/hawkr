@@ -1,52 +1,35 @@
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
 import { expect, test } from "vitest";
-
-import { PostPublishStatus } from "@/lib/codemeta/enums";
 
 import { isPostDraft, isPostUnpublished } from "./PostDraftBadge";
 
-test("publishStatus 是草稿碼時才回 true", () => {
-	expectEqual(isPostDraft({ publishStatus: PostPublishStatus.DRAFT }), true);
-	expectEqual(
-		isPostDraft({ publishStatus: PostPublishStatus.PUBLISHED }),
-		false,
-	);
-	expectEqual(
-		isPostDraft({ publishStatus: PostPublishStatus.UNPUBLISHED }),
-		false,
-	);
+test("publishStatus 是草稿時才回 true", () => {
+	expectEqual(isPostDraft({ publishStatus: PostStatus.DRAFT }), true);
+	expectEqual(isPostDraft({ publishStatus: PostStatus.PUBLISHED }), false);
+	expectEqual(isPostDraft({ publishStatus: PostStatus.UNPUBLISHED }), false);
 });
 
 test("缺值不得推定成任何狀態", () => {
 	expectEqual(isPostDraft({}), false);
 	expectEqual(isPostDraft({ publishStatus: undefined }), false);
-	expectEqual(isPostDraft({ publishStatus: "" }), false);
-});
-
-test("草稿碼取自 CodeMeta 生成檔", () => {
-	expectEqual(PostPublishStatus.DRAFT, "4401");
-	expectEqual(isPostDraft({ publishStatus: "4401" }), true);
+	expectEqual(isPostDraft({ publishStatus: PostStatus.UNSPECIFIED }), false);
 });
 
 test("已下架是獨立述詞，不與草稿混用", () => {
 	expectEqual(
-		isPostUnpublished({ publishStatus: PostPublishStatus.UNPUBLISHED }),
+		isPostUnpublished({ publishStatus: PostStatus.UNPUBLISHED }),
 		true,
 	);
+	expectEqual(isPostUnpublished({ publishStatus: PostStatus.DRAFT }), false);
 	expectEqual(
-		isPostUnpublished({ publishStatus: PostPublishStatus.DRAFT }),
-		false,
-	);
-	expectEqual(
-		isPostUnpublished({ publishStatus: PostPublishStatus.PUBLISHED }),
+		isPostUnpublished({ publishStatus: PostStatus.PUBLISHED }),
 		false,
 	);
 	expectEqual(isPostUnpublished({}), false);
-	expectEqual(isPostUnpublished({ publishStatus: "" }), false);
-});
-
-test("已下架碼取自 CodeMeta 生成檔", () => {
-	expectEqual(PostPublishStatus.UNPUBLISHED, "4403");
-	expectEqual(isPostUnpublished({ publishStatus: "4403" }), true);
+	expectEqual(
+		isPostUnpublished({ publishStatus: PostStatus.UNSPECIFIED }),
+		false,
+	);
 });
 
 function expectEqual(actual: unknown, want: unknown) {
