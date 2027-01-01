@@ -48,7 +48,7 @@
 
 - 擁有者在自己的 transaction 內以 `MarkDeleted(ctx, assetIDs)` 請求刪除不再被指著的資產（換圖、終態）：只 INSERT `media.asset_deletion_requests`（B1-D25），不更新既有列、不在 transaction 內排 job；冪等，未確認、不存在的 ID 忽略。同 transaction 內 `Confirm` 後 `MarkDeleted`，推導狀態立刻是 `DELETING`（再 Confirm 回 `MediaAssetUnavailable`）。
 - 流程是「請求 → 套用 job → 物理刪除」：`media.apply_deletions`（River 週期 job，`ApplyInterval` = 30 秒）在 media 自己的 transaction 內把請求所指的資產標為 `DELETING`（冪等，`FOR UPDATE SKIP LOCKED`），同一個 job 隨後做三段式實體刪除（commit → 刪物件 → 標 `DELETED`），並 settle 已確認的暫存列。擁有者 commit 到物件被刪最多 `ApplyInterval` 加一輪刪除；期間推導狀態已是 `DELETING`，`ReadSecure`、`CopyPublic` 已拒絕。
-- 認領列與刪除請求列與它們的暫存／資產同生命週期：物理刪除完成的同一個 transaction 一併刪掉（沒有獨立保留期），暫存與資產列保留作墓碑。
+- 物理刪除完成的同一個 transaction 刪掉刪除請求列，並把認領改成 `RECLAIMED`。認領、暫存與資產列都保留作墓碑（只有 ID 與狀態，沒有檔案內容），同一個 token 不能再確認。
 - 治理佐證只 `Confirm`，從不 `MarkDeleted`；moderation 的證據快照以 `CopyPublic` 複製成自己確認的新資產，來源被刪也不影響快照。
 - `PublicProcess` 與 `PutPublic` 在 libvips 解碼時以 sRGB 像素計算 PDQ；透明像素先合成白底，動圖使用第一格。品質即使低於比對門檻仍保存；PDQ 不接受小於 5×5 的影像，因此此類資產的 `pdq_hash`、`pdq_quality` 為 NULL。`CopyPublic` 複製這兩欄。既有與 SECURE 資產欄位為 NULL。
 

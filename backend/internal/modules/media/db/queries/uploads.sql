@@ -80,7 +80,6 @@ INSERT INTO media.upload_claims (upload_id, kind, asset_id, created_at)
 SELECT u.id, 'CONFIRMED', u.asset_id, sqlc.arg(now)
 FROM media.staged_uploads AS u
 WHERE u.id = sqlc.arg(id) AND u.state = 'READY' AND u.expires_at > sqlc.arg(now)
-FOR SHARE OF u
 ON CONFLICT DO NOTHING
 RETURNING asset_id;
 
@@ -109,7 +108,6 @@ FROM media.staged_uploads AS u
 WHERE u.id = sqlc.arg(id)
   AND ((u.state IN ('PENDING', 'UPLOADING', 'READY', 'REJECTED') AND u.expires_at <= sqlc.arg(now))
     OR (u.state = 'UPLOADED' AND u.expires_at <= sqlc.arg(uploaded_before)))
-FOR NO KEY UPDATE OF u SKIP LOCKED
 ON CONFLICT DO NOTHING
 RETURNING upload_id;
 
@@ -128,9 +126,6 @@ LIMIT sqlc.arg(max_rows);
 -- name: MarkUploadDeleted :execrows
 UPDATE media.staged_uploads SET state = 'DELETED', updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND state = 'DELETING';
-
--- name: DeleteClaimOfUpload :execrows
-DELETE FROM media.upload_claims WHERE upload_id = sqlc.arg(upload_id) AND kind = 'RECLAIMED';
 
 -- name: SettleConfirmedUploads :execrows
 UPDATE media.staged_uploads AS u SET state = 'CONFIRMED', updated_at = sqlc.arg(now)

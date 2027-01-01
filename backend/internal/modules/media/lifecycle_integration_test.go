@@ -839,28 +839,53 @@ func TestConfirmAndGC_ConcurrentOnlyOneSucceeds(t *testing.T) {
 	assertNoDanglingAssets(t, f)
 }
 
-func TestConfirmWaitsForReclaimAndSeesItsResult(t *testing.T) {
+func TestLateConfirmCannotClaimAReclaimedUpload(t *testing.T) {
 	f := setup(t)
-	res := ready(t, f, owner)
-	var confirmErr error
-	waited := testdb.WaitsBehind(t, f.d, func(ctx context.Context) error {
-		_, err := f.d.Conn(ctx).Exec(ctx, `UPDATE media.staged_uploads SET state = 'DELETED' WHERE id = $1`, res.ID)
-		return err
-	}, func(context.Context) error {
-		_, confirmErr = confirmInTx(f, owner, res.Token)
-		return nil
-	})
-	if !waited {
-		t.Fatal("Confirm must wait for the transaction that is reclaiming the upload")
+	for _, q := range []string{
+		`CREATE FUNCTION public.hold_confirm() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(4711); RETURN NEW; END $$`,
+		`CREATE TRIGGER hold_confirm BEFORE INSERT ON media.upload_claims FOR EACH ROW WHEN (NEW.kind = 'CONFIRMED') EXECUTE FUNCTION public.hold_confirm()`,
+	} {
+		if _, err := f.d.Pool().Exec(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
 	}
-	wantKind(t, confirmErr, apperr.KindFailedPrecondition)
-	var claims int
-	if err := f.d.Pool().QueryRow(t.Context(), `SELECT count(*) FROM media.upload_claims WHERE upload_id = $1`, res.ID).Scan(&claims); err != nil {
+	before := newClock()
+	before.Advance(10 * time.Minute)
+	after := newClock()
+	after.Advance(media.UploadTTL + time.Minute)
+	confirmer, collector := f.module(before), f.module(after)
+	res := ready(t, f, owner)
+	confirmed := make(chan error, 1)
+	err := f.d.InTx(t.Context(), func(ctx context.Context) error {
+		var pid int32
+		if err := f.d.Conn(ctx).QueryRow(ctx, `SELECT pg_backend_pid() FROM pg_advisory_xact_lock(4711)`).Scan(&pid); err != nil {
+			return err
+		}
+		go func() {
+			confirmed <- f.d.InTx(t.Context(), func(ctx context.Context) error {
+				_, err := confirmer.Confirm(ctx, owner, res.Token, media.VisibilityPublic)
+				return err
+			})
+		}()
+		for waiting := false; !waiting; {
+			if err := f.d.Pool().QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND $1::int = ANY(pg_blocking_pids(pid)))`, pid).Scan(&waiting); err != nil {
+				return err
+			}
+		}
+		got, err := collector.CollectGarbage(t.Context())
+		if err == nil && got.Claimed != 1 {
+			t.Errorf("GC claimed %d uploads, want 1", got.Claimed)
+		}
+		return err
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if claims != 0 {
-		t.Fatalf("a reclaimed upload was claimed again: %d claims", claims)
+	wantKind(t, <-confirmed, apperr.KindFailedPrecondition)
+	if got := claimKind(t, f, res.ID); got != "RECLAIMED" {
+		t.Fatalf("claim = %q, want RECLAIMED", got)
 	}
+	assertNoDanglingAssets(t, f)
 }
 
 func TestConfirmAndGC_DeterministicInterleavings(t *testing.T) {
@@ -1254,8 +1279,8 @@ func TestDeleteJob_ThreeStepsDeleteTheObjectAndMarkDeleted(t *testing.T) {
 		t.Fatal("物件應該已刪、資產應該是 DELETED")
 	}
 	assertDeletionRequests(t, f, 0)
-	if n := count(t, f, `SELECT count(*) FROM media.upload_claims`); n != 0 {
-		t.Fatalf("物理刪除完成後還有 %d 筆認領", n)
+	if n := count(t, f, `SELECT count(*) FROM media.upload_claims WHERE asset_id = $1 AND kind = 'RECLAIMED'`, a.ID); n != 1 {
+		t.Fatalf("a deleted asset must keep one RECLAIMED claim, got %d", n)
 	}
 	if n, err := f.m.DeleteAssets(t.Context()); err != nil || n != 0 {
 		t.Fatalf("第二次 DeleteAssets = %d, %v", n, err)

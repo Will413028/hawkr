@@ -43,7 +43,6 @@ INSERT INTO media.upload_claims (upload_id, kind, asset_id, created_at)
 SELECT u.id, 'CONFIRMED', u.asset_id, $1
 FROM media.staged_uploads AS u
 WHERE u.id = $2 AND u.state = 'READY' AND u.expires_at > $1
-FOR SHARE OF u
 ON CONFLICT DO NOTHING
 RETURNING asset_id
 `
@@ -58,18 +57,6 @@ func (q *Queries) ClaimUpload(ctx context.Context, arg ClaimUploadParams) (*uuid
 	var asset_id *uuid.UUID
 	err := row.Scan(&asset_id)
 	return asset_id, err
-}
-
-const deleteClaimOfUpload = `-- name: DeleteClaimOfUpload :execrows
-DELETE FROM media.upload_claims WHERE upload_id = $1 AND kind = 'RECLAIMED'
-`
-
-func (q *Queries) DeleteClaimOfUpload(ctx context.Context, uploadID uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteClaimOfUpload, uploadID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const deleteOrphanObject = `-- name: DeleteOrphanObject :exec
@@ -783,7 +770,6 @@ FROM media.staged_uploads AS u
 WHERE u.id = $2
   AND ((u.state IN ('PENDING', 'UPLOADING', 'READY', 'REJECTED') AND u.expires_at <= $1)
     OR (u.state = 'UPLOADED' AND u.expires_at <= $3))
-FOR NO KEY UPDATE OF u SKIP LOCKED
 ON CONFLICT DO NOTHING
 RETURNING upload_id
 `
