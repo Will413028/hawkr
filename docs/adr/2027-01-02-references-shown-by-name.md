@@ -3,7 +3,7 @@
 | 項目 | 值 |
 |---|---|
 | 狀態 | accepted（Will，2027-01-02） |
-| 領域 | platform |
+| 領域 | contract |
 | 日期 | 2027-01-02 |
 | 影響範圍 | admin 所有顯示店家、買家、帳號、管理員的畫面；website 賣家中心的優惠券買家名單；`IdentityAdminService` 的 `BatchGetAdmins`、`BatchGetAccountReferences` |
 

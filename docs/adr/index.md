@@ -2,13 +2,12 @@
 
 # ADR 索引
 
-共 190 份 ADR：現行有效 157 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 191 份 ADR：現行有效 158 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2027-01-02 | [畫面以名稱顯示參照的對象，API 維持回 ID](2027-01-02-references-shown-by-name.md) |  |
 | 2027-01-01 | [後端 log：每個請求一行只記中繼資料的總結，寫 stderr 由收集器收](2027-01-01-structured-logging.md) |  |
 | 2026-12-30 | [模組邊界、同交易規則、狀態檢查鎖與金流指令（整合版）](2026-12-30-module-boundaries-and-transaction-rules-consolidated.md) | accepted（整合並取代… |
 | 2026-12-30 | [清除資料與登記依法保留共用一把鎖](2026-12-30-hold-registry-lock.md) |  |
@@ -38,6 +37,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2027-01-02 | [畫面以名稱顯示參照的對象，API 維持回 ID](2027-01-02-references-shown-by-name.md) |  |
 | 2026-12-25 | [使用者錯誤的開發者訊息用文字目錄的代號，不用句子本身](2026-12-25-error-developer-message-is-catalog-key.md) |  |
 | 2026-12-24 | [使用者錯誤句只收文字目錄句，開發者錯誤走另一個入口](2026-12-24-user-errors-from-text-catalogs.md) |  |
 | 2026-12-20 | [運費改用賣家自訂的運送設定檔與區域，金額帶幣別（整合版）](2026-12-20-shipping-profiles-seller-zones-money-consolidated.md) |  |
