@@ -98,7 +98,7 @@
   - 不能動：格式不合法的 ID 與不存在的 ID 對外的錯誤碼，照 `docs/conventions/api-design-guidelines-connect.md` 現行規定；稽核列的內容。
   - 驗收：拒絕測試全過；integration 覆蓋新增、讀取、分頁各一；mutation：拿掉查詢的擁有者條件要失敗。website e2e 的地址新增與編輯通過。
   - 停止條件：試點花的改動檔數推估步驟 10 超過一次審查看得完的量時，先回來重切步驟 10。
-- [ ] **7. 換 uuid：運送設定**（被擋於：步驟 6）
+- [x] **7. 換 uuid：運送設定**（被擋於：步驟 6）
   - 範圍：`id-columns.csv` 步驟 7 的 11 個欄位（`shipping`、`catalog`、`ordering`、`cart`）。
   - 消費端：`rg -n 'profile_?id|zone_?id|option_?id' -i backend/internal api website admin ios -g '!**/gen/**'`
   - 不能動：運費計算與運送選項的顯示順序。順序若靠 ID，補明確的位置欄。
@@ -109,7 +109,7 @@
   - 不能動：Email 的遮蔽與揭露規則（`RevealAccountEmail`）；各畫面送出的請求內容。
   - 驗收：`admin-id-inputs.csv` 每列有一個測試：搜尋、選定、送出的 ID 正確；Email 對到兩個帳號時必須由人選；`ListAdmins` 有授權的拒絕測試；admin、api contract、backend monolith 的 CI 全綠。
   - 停止條件：某個畫面沒有可用的查詢 API，而且補上它會揭露新的個資。
-- [ ] **9a. 換型別前先拿掉「ID 當數字、當時間」的用法**（被擋於：步驟 7、8；步驟 6 的停止條件觸發後於 2027-01-01 從步驟 9、10 切出）
+- [x] **9a. 換型別前先拿掉「ID 當數字、當時間」的用法**（被擋於：步驟 7、8；步驟 6 的停止條件觸發後於 2027-01-01 從步驟 9、10 切出）
   - 範圍：不換任何欄位型別，只涵蓋帳號、管理員、店家、買家四種 ID。(1) 以 ID 代表時間的排序、分頁游標、`id + 1` 接續，改成時間欄加 ID tiebreaker，索引與游標一起改；(2) `min`、`max` 取 ID 的查詢改寫；(3) TypeScript 與 Swift 把 ID 轉數字或以數字格式檢查的地方改成不透明字串；(4) 測試裡寫死的這四種 ID 收斂到 `internal/testkit` 的共用函式，換型別時只改一處。規則見 `backend/docs/dev-guidelines/monolith-development-guidelines.md` §5。
   - 消費端：`rg -n 'ORDER BY[^\n]*(account|admin|store|buyer)_id' backend/internal -g '*.sql'`、`rg -n -i '(min|max)\((\w+\.)?(account|admin|store|buyer)_id' backend/internal`，以及不變量表的 TypeScript 搜尋；逐筆判定並記在 PR。
   - 不能動：多筆上鎖的 ID 排序；金額與撥款計算；對外契約的形狀。
@@ -165,9 +165,9 @@
 | 4 CodeMeta | 完成 | 本機 lint、vet、單元測試、build；消費端搜尋只剩歷史紀錄與現行 ADR 檔名；CI 的 integration、e2e（PR #689） | 無 | `d483148b0` |
 | 5 baseline | 完成 | 本機 lint、vet、單元測試、sqlc 無差異、`rebaseline.sh` 重跑無差異；CI 的新舊資料庫比對無差異（231 表、2147 欄、2885 約束、670 索引、45 函式、13 觸發器、89 筆種子；GitHub Actions run 53120155888）；CI 的 integration、mutation、e2e（PR #690） | 無 | `942a0b6bf` |
 | 6 uuid 試點 | 完成 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build；CI 的 integration、mutation、website e2e（PR #692） | 無 | `78c952e7d` |
-| 7 uuid 運送設定 | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build | integration、mutation：CI | |
+| 7 uuid 運送設定 | 完成 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build；CI 的 integration、mutation、website e2e（PR #693） | 無 | `1c312ffac` |
 | 8 後台改用搜尋 | 完成 | 本機 lint、單元測試、admin 1,118 個測試與 build；CI 的 integration、mutation（PR #691） | 畫面未以瀏覽器看過 | `a41920540` |
-| 9a 拿掉 ID 當數字、當時間的用法 | 程式完成待驗收 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build | integration、mutation、website e2e：CI | |
+| 9a 拿掉 ID 當數字、當時間的用法 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #694） | 無 | `70228b202` |
 | 9 uuid 帳號、管理員 | 未開始 | | | |
 | 10 uuid 店家、買家 | 未開始 | | | |
 | 11 守門 | 未開始 | | | |
