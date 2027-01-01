@@ -15,7 +15,8 @@ CREATE TABLE catalog.categories (
         AND (NOT name ? 'en' OR (COALESCE(jsonb_typeof(name -> 'en'), '') = 'string' AND char_length(name ->> 'en') >= 1))),
     CONSTRAINT categories_position_check CHECK (position >= 0),
     CONSTRAINT categories_taxonomy_shape_check CHECK (parent_id IS NOT NULL OR shopify_taxonomy_id IS NULL),
-    CONSTRAINT categories_not_self_parent_check CHECK (parent_id IS DISTINCT FROM id)
+    CONSTRAINT categories_not_self_parent_check CHECK (parent_id IS DISTINCT FROM id),
+    CONSTRAINT categories_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 
 CREATE UNIQUE INDEX categories_shopify_taxonomy_key ON catalog.categories (shopify_taxonomy_id) WHERE shopify_taxonomy_id IS NOT NULL;
@@ -54,7 +55,8 @@ CREATE TABLE catalog.products (
     CONSTRAINT products_currency_check CHECK (currency IN ('TWD')),
     UNIQUE (id, currency),
     CONSTRAINT products_counts_check CHECK (sales_count >= 0 AND favorite_count >= 0 AND review_count >= 0),
-    CONSTRAINT products_rating_check CHECK (rating_average >= 0 AND rating_average <= 5 AND (review_count > 0 OR rating_average = 0))
+    CONSTRAINT products_rating_check CHECK (rating_average >= 0 AND rating_average <= 5 AND (review_count > 0 OR rating_average = 0)),
+    CONSTRAINT products_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, store_id, category_id]))
 );
 
 CREATE INDEX products_shipping_profile_idx ON catalog.products (store_id, shipping_profile_id) WHERE shipping_profile_id IS NOT NULL;
@@ -75,7 +77,8 @@ CREATE TABLE catalog.product_option_axes (
     PRIMARY KEY (product_id, position),
     CONSTRAINT option_axes_position_check CHECK (position IN (1, 2)),
     CONSTRAINT option_axes_name_check CHECK (char_length(name) >= 1 AND char_length(name) <= 20 AND name !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    UNIQUE (product_id, name)
+    UNIQUE (product_id, name),
+    CONSTRAINT product_option_axes_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[product_id]))
 );
 
 CREATE TABLE catalog.product_option_values (
@@ -87,7 +90,8 @@ CREATE TABLE catalog.product_option_values (
     FOREIGN KEY (product_id, axis_position) REFERENCES catalog.product_option_axes (product_id, position),
     CONSTRAINT option_values_position_check CHECK (position >= 0),
     CONSTRAINT option_values_value_check CHECK (char_length(value) >= 1 AND char_length(value) <= 40 AND value !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    UNIQUE (product_id, axis_position, position) DEFERRABLE INITIALLY DEFERRED
+    UNIQUE (product_id, axis_position, position) DEFERRABLE INITIALLY DEFERRED,
+    CONSTRAINT product_option_values_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[product_id]))
 );
 
 CREATE TABLE catalog.product_skus (
@@ -107,7 +111,8 @@ CREATE TABLE catalog.product_skus (
     CONSTRAINT skus_product_currency_fkey FOREIGN KEY (product_id, currency) REFERENCES catalog.products (id, currency),
     CONSTRAINT skus_compare_at_check CHECK (compare_at_price IS NULL OR compare_at_price > price),
     CONSTRAINT skus_stock_check CHECK (stock_qty >= 0),
-    CONSTRAINT skus_option_order_check CHECK (option2_value IS NULL OR option1_value IS NOT NULL)
+    CONSTRAINT skus_option_order_check CHECK (option2_value IS NULL OR option1_value IS NOT NULL),
+    CONSTRAINT product_skus_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, product_id]))
 );
 
 CREATE UNIQUE INDEX skus_combination_key ON catalog.product_skus (product_id, COALESCE(option1_value, ''), COALESCE(option2_value, '')) WHERE deleted_at IS NULL;
@@ -123,7 +128,8 @@ CREATE TABLE catalog.stock_operations (
     CONSTRAINT stock_operations_key_check CHECK ((kind IN ('DEDUCT', 'RESTORE')) = (idempotency_key IS NOT NULL) AND (idempotency_key IS NULL OR (char_length(idempotency_key) >= 1 AND char_length(idempotency_key) <= 200))),
     CONSTRAINT stock_operations_kind_check CHECK (kind IN ('DEDUCT', 'RESTORE', 'ADJUST', 'SET')),
     CONSTRAINT stock_operations_restore_ref_check CHECK ((kind = 'RESTORE') = (deduct_operation_id IS NOT NULL)),
-    CONSTRAINT stock_operations_store_check CHECK ((kind IN ('ADJUST', 'SET')) = (store_id IS NOT NULL))
+    CONSTRAINT stock_operations_store_check CHECK ((kind IN ('ADJUST', 'SET')) = (store_id IS NOT NULL)),
+    CONSTRAINT stock_operations_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 
 CREATE UNIQUE INDEX stock_operations_global_key ON catalog.stock_operations (idempotency_key) WHERE store_id IS NULL;
@@ -134,7 +140,8 @@ CREATE TABLE catalog.stock_movements (
     sku_id       UUID    NOT NULL REFERENCES catalog.product_skus (id),
     delta        INTEGER NOT NULL,
     PRIMARY KEY (operation_id, sku_id),
-    CONSTRAINT stock_movements_delta_check CHECK (delta <> 0)
+    CONSTRAINT stock_movements_delta_check CHECK (delta <> 0),
+    CONSTRAINT stock_movements_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[operation_id, sku_id]))
 );
 
 CREATE INDEX stock_movements_sku_idx ON catalog.stock_movements (sku_id);
@@ -150,7 +157,8 @@ CREATE TABLE catalog.product_images (
     CONSTRAINT product_images_kind_check CHECK (kind IN ('GALLERY', 'DESCRIPTION')),
     CONSTRAINT product_images_position_check CHECK (position >= 0),
     CONSTRAINT product_images_alt_check CHECK (char_length(alt) <= 200),
-    UNIQUE (product_id, asset_id)
+    UNIQUE (product_id, asset_id),
+    CONSTRAINT product_images_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[product_id, asset_id]))
 );
 
 CREATE TABLE catalog.product_hashtags (
@@ -160,7 +168,8 @@ CREATE TABLE catalog.product_hashtags (
     position     INTEGER NOT NULL,
     PRIMARY KEY (product_id, name),
     CONSTRAINT product_hashtags_name_check CHECK (char_length(name) >= 1 AND char_length(name) <= 40),
-    CONSTRAINT product_hashtags_position_check CHECK (position >= 0)
+    CONSTRAINT product_hashtags_position_check CHECK (position >= 0),
+    CONSTRAINT product_hashtags_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[product_id]))
 );
 
 
@@ -175,7 +184,8 @@ CREATE TABLE catalog.restock_subscriptions (
     sku_id     UUID NOT NULL REFERENCES catalog.product_skus (id),
     product_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (buyer_id, sku_id)
+    PRIMARY KEY (buyer_id, sku_id),
+    CONSTRAINT restock_subscriptions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[buyer_id, sku_id, product_id]))
 );
 CREATE INDEX restock_subscriptions_sku ON catalog.restock_subscriptions (sku_id, buyer_id);
 
@@ -187,7 +197,8 @@ CREATE TABLE catalog.restock_queue (
     attempts      INTEGER     NOT NULL DEFAULT 0,
     last_error    TEXT,
     failed_at     TIMESTAMPTZ,
-    CONSTRAINT restock_queue_attempts_check CHECK (attempts >= 0)
+    CONSTRAINT restock_queue_attempts_check CHECK (attempts >= 0),
+    CONSTRAINT restock_queue_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[sku_id]))
 );
 
 CREATE INDEX restock_queue_due_idx ON catalog.restock_queue (due_at) WHERE failed_at IS NULL;
@@ -209,7 +220,8 @@ CREATE TABLE catalog.evidence_snapshots (
     CONSTRAINT evidence_snapshots_content_version_check CHECK (content_version >= 1),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
-    UNIQUE (capture_id, content_kind, content_id, content_sha256)
+    UNIQUE (capture_id, content_kind, content_id, content_sha256),
+    CONSTRAINT evidence_snapshots_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, capture_id, content_id, product_id, store_id]))
 );
 
 CREATE TABLE catalog.product_collections (
@@ -237,7 +249,8 @@ CREATE TABLE catalog.product_collections (
         (kind = 'RULE' AND sort IN ('LATEST', 'PRICE_ASC', 'PRICE_DESC', 'SALES', 'RATING'))
         OR (kind = 'MANUAL' AND sort IS NULL AND cardinality(category_ids) = 0 AND price_min IS NULL AND price_max IS NULL
             AND cardinality(hashtags) = 0 AND NOT hashtag_all AND cardinality(store_ids) = 0 AND NOT on_sale)),
-    CONSTRAINT product_collections_version_check CHECK (version >= 1)
+    CONSTRAINT product_collections_version_check CHECK (version >= 1),
+    CONSTRAINT product_collections_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 
 CREATE TABLE catalog.product_collection_items (
@@ -246,7 +259,8 @@ CREATE TABLE catalog.product_collection_items (
     position      INTEGER NOT NULL,
     PRIMARY KEY (collection_id, product_id),
     CONSTRAINT product_collection_items_position_key UNIQUE (collection_id, position),
-    CONSTRAINT product_collection_items_position_check CHECK (position >= 0)
+    CONSTRAINT product_collection_items_position_check CHECK (position >= 0),
+    CONSTRAINT product_collection_items_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[collection_id, product_id]))
 );
 
 CREATE INDEX product_collection_items_product_idx ON catalog.product_collection_items (product_id);
@@ -257,18 +271,21 @@ CREATE TABLE catalog.product_views (
     product_id UUID   NOT NULL,
     viewer_key BYTEA  NOT NULL,
     PRIMARY KEY (store_id, view_day, product_id, viewer_key),
-    CONSTRAINT product_views_viewer_key_check CHECK (octet_length(viewer_key) = 32)
+    CONSTRAINT product_views_viewer_key_check CHECK (octet_length(viewer_key) = 32),
+    CONSTRAINT product_views_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id, product_id]))
 );
 CREATE INDEX product_views_day ON catalog.product_views (view_day);
 
 CREATE TABLE catalog.content_takedowns (
     measure_id UUID NOT NULL,
-    product_id UUID NOT NULL REFERENCES catalog.products (id)
+    product_id UUID NOT NULL REFERENCES catalog.products (id),
+    CONSTRAINT content_takedowns_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[measure_id, product_id]))
 );
 CREATE UNIQUE INDEX content_takedowns_measure_product ON catalog.content_takedowns (measure_id, product_id);
 CREATE UNIQUE INDEX content_takedowns_product ON catalog.content_takedowns (product_id);
 
 CREATE TABLE catalog.match_holds (
     product_id UUID NOT NULL PRIMARY KEY REFERENCES catalog.products (id),
-    created_at TIMESTAMPTZ NOT NULL
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT match_holds_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[product_id]))
 );

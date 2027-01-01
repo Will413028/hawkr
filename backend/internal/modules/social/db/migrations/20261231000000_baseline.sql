@@ -22,7 +22,8 @@ CREATE TABLE social.posts (
     CONSTRAINT posts_product_check CHECK (product_id <> '00000000-0000-0000-0000-000000000000'),
     CONSTRAINT posts_status_check CHECK (status IN ('DRAFT', 'PUBLISHED', 'UNPUBLISHED')),
     CONSTRAINT posts_published_at_check CHECK ((status = 'DRAFT') = (published_at IS NULL)),
-    CONSTRAINT posts_version_check CHECK (version >= 1)
+    CONSTRAINT posts_version_check CHECK (version >= 1),
+    CONSTRAINT posts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, store_id]))
 );
 CREATE INDEX posts_feed ON social.posts (published_at DESC, id DESC) WHERE status = 'PUBLISHED' AND deleted_at IS NULL;
 CREATE INDEX posts_store_feed ON social.posts (store_id, published_at DESC, id DESC) WHERE status = 'PUBLISHED' AND deleted_at IS NULL;
@@ -50,7 +51,8 @@ CREATE TABLE social.post_schedules (
     CONSTRAINT post_schedules_state_check CHECK (state IN ('PENDING', 'PUBLISHED', 'CANCELED')),
     CONSTRAINT post_schedules_reason_check CHECK (cancel_reason IN ('AUTHORITY_LOST', 'DELETED', 'TAKEN_DOWN', 'REPLACED', 'OWNER_CANCELED', 'DELEGATION_CANCELED', 'NOT_PUBLISHABLE', 'RETRY_EXHAUSTED', 'EXPIRED')),
     CONSTRAINT post_schedules_reason_state_check CHECK ((state = 'CANCELED') = (cancel_reason IS NOT NULL)),
-    CONSTRAINT post_schedules_resolved_check CHECK ((state = 'PENDING') = (resolved_at IS NULL))
+    CONSTRAINT post_schedules_resolved_check CHECK ((state = 'PENDING') = (resolved_at IS NULL)),
+    CONSTRAINT post_schedules_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, post_id, store_id]))
 );
 CREATE UNIQUE INDEX post_schedules_post_pending ON social.post_schedules (post_id) WHERE state = 'PENDING';
 CREATE INDEX post_schedules_by_pending ON social.post_schedules (scheduled_by_kind, scheduled_by_ref) WHERE state = 'PENDING';
@@ -86,7 +88,8 @@ CREATE TABLE social.comments (
     CONSTRAINT comments_body_check CHECK (char_length(body) >= 1 AND char_length(body) <= 2200 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT comments_scrubbed_check CHECK (body IS NOT NULL OR deleted_at IS NOT NULL),
     CONSTRAINT comments_parent_check CHECK (parent_id IS NULL OR parent_id <> id),
-    CONSTRAINT comments_reply_to_check CHECK (reply_to_id IS NULL OR (parent_id IS NOT NULL AND reply_to_id <> id))
+    CONSTRAINT comments_reply_to_check CHECK (reply_to_id IS NULL OR (parent_id IS NOT NULL AND reply_to_id <> id)),
+    CONSTRAINT comments_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, post_id, actor_id, thread_id]))
 );
 CREATE INDEX comments_top_level ON social.comments (post_id, created_at, id) WHERE parent_id IS NULL;
 CREATE INDEX comments_store_replies ON social.comments (parent_id) WHERE counted AND actor_kind = 'STORE';
@@ -106,7 +109,8 @@ CREATE TABLE social.comment_likes (
     actor_id   UUID      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (comment_id, actor_kind, actor_id),
-    CONSTRAINT comment_likes_actor_kind_check CHECK (actor_kind IN ('BUYER', 'STORE'))
+    CONSTRAINT comment_likes_actor_kind_check CHECK (actor_kind IN ('BUYER', 'STORE')),
+    CONSTRAINT comment_likes_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[comment_id, actor_id]))
 );
 CREATE INDEX comment_likes_actor ON social.comment_likes (actor_kind, actor_id, comment_id);
 
@@ -114,7 +118,8 @@ CREATE TABLE social.post_likes (
     post_id    UUID        NOT NULL REFERENCES social.posts (id),
     buyer_id   UUID      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (post_id, buyer_id)
+    PRIMARY KEY (post_id, buyer_id),
+    CONSTRAINT post_likes_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[post_id, buyer_id]))
 );
 CREATE INDEX post_likes_buyer ON social.post_likes (buyer_id, post_id);
 
@@ -145,7 +150,8 @@ CREATE TABLE social.forum_entries (
     CONSTRAINT forum_entries_body_check CHECK (char_length(body) >= 1 AND char_length(body) <= 2200 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT forum_entries_scrubbed_check CHECK (body IS NOT NULL OR deleted_at IS NOT NULL),
     CONSTRAINT forum_entries_parent_check CHECK (parent_id IS NULL OR parent_id <> id),
-    CONSTRAINT forum_entries_reply_to_check CHECK (reply_to_id IS NULL OR (parent_id IS NOT NULL AND reply_to_id <> id))
+    CONSTRAINT forum_entries_reply_to_check CHECK (reply_to_id IS NULL OR (parent_id IS NOT NULL AND reply_to_id <> id)),
+    CONSTRAINT forum_entries_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, store_id, actor_id, thread_id]))
 );
 COMMENT ON COLUMN social.forum_entries.counted IS '此刻是否計入父討論區留言的回覆數（沒有刪除、沒有未還原的隱藏、沒有內容下架、作者不在 inactive_authors，在 social.reevaluate_forum_entries 求值）；只由 social.reevaluate_forum_entries 維護，讀取直接用它，父項的 reply_count 是這個旗標的加總';
 COMMENT ON COLUMN social.forum_entries.body IS '內文；作者自己刪除時保留，買家刪帳的清除 job 之後設為 NULL（保留列讓討論串結構與佔位項目還在），所以 NULL 一定是已刪除的列（forum_entries_scrubbed_check）';
@@ -166,7 +172,8 @@ CREATE TABLE social.post_hashtags (
     CONSTRAINT post_hashtags_name_key UNIQUE (post_id, name),
     CONSTRAINT post_hashtags_position_check CHECK (position BETWEEN 0 AND 9),
     CONSTRAINT post_hashtags_name_check CHECK (char_length(name) BETWEEN 1 AND 40),
-    CONSTRAINT post_hashtags_display_check CHECK (char_length(display_name) BETWEEN 1 AND 40)
+    CONSTRAINT post_hashtags_display_check CHECK (char_length(display_name) BETWEEN 1 AND 40),
+    CONSTRAINT post_hashtags_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[post_id]))
 );
 CREATE INDEX post_hashtags_name ON social.post_hashtags (name, post_id);
 CREATE INDEX post_hashtags_feed ON social.post_hashtags (name, published_at DESC, post_id DESC) WHERE published_at IS NOT NULL;
@@ -177,7 +184,8 @@ CREATE TABLE social.content_takedowns (
     post_id        UUID        REFERENCES social.posts (id),
     comment_id     UUID        REFERENCES social.comments (id),
     forum_entry_id UUID        REFERENCES social.forum_entries (id),
-    CONSTRAINT content_takedowns_target_check CHECK (num_nonnulls(post_id, comment_id, forum_entry_id) = 1)
+    CONSTRAINT content_takedowns_target_check CHECK (num_nonnulls(post_id, comment_id, forum_entry_id) = 1),
+    CONSTRAINT content_takedowns_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[measure_id]))
 );
 CREATE UNIQUE INDEX content_takedowns_measure_post ON social.content_takedowns (measure_id, post_id) WHERE post_id IS NOT NULL;
 CREATE UNIQUE INDEX content_takedowns_measure_comment ON social.content_takedowns (measure_id, comment_id) WHERE comment_id IS NOT NULL;
@@ -188,7 +196,8 @@ CREATE UNIQUE INDEX content_takedowns_forum_entry ON social.content_takedowns (f
 
 CREATE TABLE social.inactive_authors (
     buyer_id UUID      PRIMARY KEY,
-    since    TIMESTAMPTZ NOT NULL
+    since    TIMESTAMPTZ NOT NULL,
+    CONSTRAINT inactive_authors_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[buyer_id]))
 );
 
 CREATE TABLE social.post_stats (
@@ -197,20 +206,23 @@ CREATE TABLE social.post_stats (
     comment_count BIGINT NOT NULL DEFAULT 0,
     view_count    BIGINT NOT NULL DEFAULT 0,
     share_count   BIGINT NOT NULL DEFAULT 0,
-    CONSTRAINT post_stats_counts_check CHECK (like_count >= 0 AND comment_count >= 0 AND view_count >= 0 AND share_count >= 0)
+    CONSTRAINT post_stats_counts_check CHECK (like_count >= 0 AND comment_count >= 0 AND view_count >= 0 AND share_count >= 0),
+    CONSTRAINT post_stats_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[post_id]))
 );
 
 CREATE TABLE social.comment_stats (
     comment_id  UUID   PRIMARY KEY REFERENCES social.comments (id),
     like_count  BIGINT NOT NULL DEFAULT 0,
     reply_count BIGINT NOT NULL DEFAULT 0,
-    CONSTRAINT comment_stats_counts_check CHECK (like_count >= 0 AND reply_count >= 0)
+    CONSTRAINT comment_stats_counts_check CHECK (like_count >= 0 AND reply_count >= 0),
+    CONSTRAINT comment_stats_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[comment_id]))
 );
 
 CREATE TABLE social.forum_entry_stats (
     forum_entry_id UUID   PRIMARY KEY REFERENCES social.forum_entries (id),
     reply_count    BIGINT NOT NULL DEFAULT 0,
-    CONSTRAINT forum_entry_stats_counts_check CHECK (reply_count >= 0)
+    CONSTRAINT forum_entry_stats_counts_check CHECK (reply_count >= 0),
+    CONSTRAINT forum_entry_stats_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[forum_entry_id]))
 );
 
 COMMENT ON COLUMN social.post_stats.comment_count IS '留言數含回覆：旗標 comments.counted 為真的列數；計入的定義在 social.reevaluate_comments（只讀 social 自己的表）';
@@ -221,7 +233,8 @@ CREATE TABLE social.post_views (
     view_day   DATE  NOT NULL,
     viewer_key BYTEA NOT NULL,
     PRIMARY KEY (post_id, view_day, viewer_key),
-    CONSTRAINT post_views_viewer_key_check CHECK (octet_length(viewer_key) = 32)
+    CONSTRAINT post_views_viewer_key_check CHECK (octet_length(viewer_key) = 32),
+    CONSTRAINT post_views_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[post_id]))
 );
 CREATE INDEX post_views_day ON social.post_views (view_day);
 
@@ -229,7 +242,8 @@ CREATE TABLE social.post_shares (
     post_id    UUID        NOT NULL REFERENCES social.posts (id),
     buyer_id   UUID      NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (post_id, buyer_id)
+    PRIMARY KEY (post_id, buyer_id),
+    CONSTRAINT post_shares_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[post_id, buyer_id]))
 );
 CREATE INDEX post_shares_buyer ON social.post_shares (buyer_id, post_id);
 
@@ -249,14 +263,16 @@ CREATE TABLE social.evidence_snapshots (
     CONSTRAINT evidence_snapshots_author_check CHECK (author_kind IN ('BUYER', 'STORE')),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
-    UNIQUE (capture_id, content_kind, content_id, content_sha256)
+    UNIQUE (capture_id, content_kind, content_id, content_sha256),
+    CONSTRAINT evidence_snapshots_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, capture_id, content_id, store_id, author_id]))
 );
 
 CREATE INDEX evidence_snapshots_author ON social.evidence_snapshots (author_kind, author_id);
 
 CREATE TABLE social.match_holds (
     post_id UUID NOT NULL PRIMARY KEY REFERENCES social.posts (id),
-    created_at TIMESTAMPTZ NOT NULL
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT match_holds_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[post_id]))
 );
 
 

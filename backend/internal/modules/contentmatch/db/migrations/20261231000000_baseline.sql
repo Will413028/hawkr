@@ -30,7 +30,8 @@ CREATE TABLE contentmatch.bank_entries (
     CONSTRAINT bank_entries_pdq_hash_check CHECK (octet_length(pdq_hash) = 32),
     CONSTRAINT bank_entries_pdq_quality_check CHECK (pdq_quality BETWEEN 50 AND 100),
     CONSTRAINT bank_entries_revision_check CHECK (measure_revision > 0),
-    CONSTRAINT bank_entries_content_measure_fingerprint_key UNIQUE (measure_id, content_kind, content_id, pdq_hash)
+    CONSTRAINT bank_entries_content_measure_fingerprint_key UNIQUE (measure_id, content_kind, content_id, pdq_hash),
+    CONSTRAINT bank_entries_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, measure_id, root_measure_id, content_id, owner_account_id, snapshot_id, asset_id]))
 );
 CREATE INDEX bank_entries_root ON contentmatch.bank_entries (root_measure_id);
 CREATE INDEX bank_entries_owner ON contentmatch.bank_entries (owner_account_id, id);
@@ -58,7 +59,8 @@ CREATE TABLE contentmatch.match_events (
     CONSTRAINT match_events_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
     CONSTRAINT match_events_entry_kind_check CHECK (entry_content_kind IN ('PRODUCT', 'POST')),
     CONSTRAINT match_events_pdq_distance_check CHECK (pdq_distance BETWEEN 0 AND 256),
-    CONSTRAINT match_events_title_jaccard_check CHECK (title_jaccard BETWEEN 0 AND 1)
+    CONSTRAINT match_events_title_jaccard_check CHECK (title_jaccard BETWEEN 0 AND 1),
+    CONSTRAINT match_events_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, content_id, owner_account_id, bank_entry_id, entry_measure_id, root_measure_id, entry_content_id, content_asset_id]))
 );
 CREATE INDEX match_events_entry_measure ON contentmatch.match_events (entry_measure_id, created_at, id);
 CREATE INDEX match_events_bank_entry ON contentmatch.match_events (bank_entry_id, content_kind, content_id);
@@ -70,7 +72,8 @@ CREATE TABLE contentmatch.match_releases (
     owner_account_id  UUID NOT NULL,
     sample_ids        UUID[] NOT NULL,
     PRIMARY KEY (content_kind, content_id, content_identity),
-    CONSTRAINT match_releases_kind_check CHECK (content_kind IN ('PRODUCT', 'POST'))
+    CONSTRAINT match_releases_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
+    CONSTRAINT match_releases_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[content_id, owner_account_id]))
 );
 
 CREATE TABLE contentmatch.image_clearances (
@@ -83,6 +86,7 @@ CREATE TABLE contentmatch.image_clearances (
     withdrawn_by_admin_id  UUID,
     CONSTRAINT image_clearances_pdq_hash_check CHECK (octet_length(pdq_hash) = 32),
     CONSTRAINT image_clearances_accounts_check CHECK (cardinality(account_ids) > 0 AND array_position(account_ids, NULL) IS NULL),
-    CONSTRAINT image_clearances_withdrawal_check CHECK ((withdrawn_at IS NULL) = (withdrawn_by_admin_id IS NULL))
+    CONSTRAINT image_clearances_withdrawal_check CHECK ((withdrawn_at IS NULL) = (withdrawn_by_admin_id IS NULL)),
+    CONSTRAINT image_clearances_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, admin_id]))
 );
 CREATE INDEX image_clearances_accounts ON contentmatch.image_clearances USING GIN (account_ids) WHERE withdrawn_at IS NULL;

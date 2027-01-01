@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "drop-review-product-from-ids-present",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/db/migrations/20261231000000_baseline.sql",
+      "old": "CONSTRAINT reviews_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_item_id, buyer_id, store_id, product_id]))",
+      "new": "CONSTRAINT reviews_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_item_id, buyer_id, store_id]))",
+      "test": "internal/app ^TestRequiredIDsRejectTheZeroUUID$",
+      "why": "review.reviews.product_id 不再擋全零，守門測試要指出這一欄"
+    },
+    {
+      "id": "any-check-mentioning-zero-counts",
+      "stack": "go",
+      "file": "backend/internal/app/zero_ids_test.go",
+      "old": "rejected := slices.ContainsFunc(c.Checks, zeroRejectingCheck.MatchString)",
+      "new": "rejected := len(c.Checks) > 0 && zeroRejectingCheck != nil",
+      "test": "internal/app ^TestZeroUUIDProblems$",
+      "why": "任何提到全零的 CHECK 都算數的話，有條件的約束會讓沒擋全零的欄位通過"
+    }
+  ]
+}

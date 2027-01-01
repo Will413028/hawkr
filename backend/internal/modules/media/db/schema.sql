@@ -31,7 +31,8 @@ CREATE TABLE media.assets (
     CONSTRAINT assets_chunk_count_check CHECK ((visibility = 'SECURE') = (chunk_count IS NOT NULL) AND (chunk_count IS NULL OR chunk_count > 0)),
     CONSTRAINT assets_object_key_prefix_check CHECK (
         (visibility = 'PUBLIC' AND object_key LIKE 'public/%') OR (visibility = 'SECURE' AND object_key LIKE 'secure/%')
-    )
+    ),
+    CONSTRAINT assets_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 CREATE INDEX assets_deleting ON media.assets (id) WHERE state = 'DELETING';
 
@@ -106,7 +107,8 @@ CREATE TABLE media.staged_uploads (
     CONSTRAINT staged_uploads_asset_state_check CHECK (
         (state NOT IN ('READY', 'CONFIRMED') OR asset_id IS NOT NULL)
         AND (asset_id IS NULL OR state IN ('READY', 'CONFIRMED', 'DELETING', 'DELETED'))
-    )
+    ),
+    CONSTRAINT staged_uploads_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 CREATE INDEX staged_uploads_gc ON media.staged_uploads (expires_at) WHERE state IN ('PENDING', 'UPLOADING', 'READY', 'REJECTED');
 CREATE INDEX staged_uploads_deleting ON media.staged_uploads (id) WHERE state = 'DELETING';
@@ -119,7 +121,8 @@ CREATE TABLE media.secure_chunks (
     PRIMARY KEY (asset_id, idx),
     CONSTRAINT secure_chunks_object_key_key UNIQUE (object_key),
     CONSTRAINT secure_chunks_idx_check CHECK (idx >= 0),
-    CONSTRAINT secure_chunks_object_key_check CHECK (object_key LIKE 'secure/%')
+    CONSTRAINT secure_chunks_object_key_check CHECK (object_key LIKE 'secure/%'),
+    CONSTRAINT secure_chunks_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[asset_id]))
 );
 
 CREATE TABLE media.upload_claims (
@@ -132,14 +135,16 @@ CREATE TABLE media.upload_claims (
     CONSTRAINT upload_claims_asset_fkey FOREIGN KEY (asset_id) REFERENCES media.assets (id),
     CONSTRAINT upload_claims_asset_key UNIQUE (asset_id),
     CONSTRAINT upload_claims_kind_check CHECK (kind IN ('CONFIRMED', 'RECLAIMED')),
-    CONSTRAINT upload_claims_asset_check CHECK (kind <> 'CONFIRMED' OR asset_id IS NOT NULL)
+    CONSTRAINT upload_claims_asset_check CHECK (kind <> 'CONFIRMED' OR asset_id IS NOT NULL),
+    CONSTRAINT upload_claims_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[upload_id]))
 );
 
 CREATE TABLE media.asset_deletion_requests (
     asset_id     UUID        PRIMARY KEY,
     requested_at TIMESTAMPTZ NOT NULL,
     applied_at   TIMESTAMPTZ,
-    CONSTRAINT asset_deletion_requests_asset_fkey FOREIGN KEY (asset_id) REFERENCES media.assets (id)
+    CONSTRAINT asset_deletion_requests_asset_fkey FOREIGN KEY (asset_id) REFERENCES media.assets (id),
+    CONSTRAINT asset_deletion_requests_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[asset_id]))
 );
 CREATE INDEX asset_deletion_requests_pending ON media.asset_deletion_requests (requested_at) WHERE applied_at IS NULL;
 
@@ -152,7 +157,8 @@ CREATE TABLE media.asset_copy_requests (
     CONSTRAINT asset_copy_requests_asset_fkey FOREIGN KEY (asset_id) REFERENCES media.assets (id),
     CONSTRAINT asset_copy_requests_source_fkey FOREIGN KEY (source_asset_id) REFERENCES media.assets (id),
     CONSTRAINT asset_copy_requests_outcome_check CHECK (completed_at IS NULL OR failed_at IS NULL),
-    CONSTRAINT asset_copy_requests_self_check CHECK (asset_id <> source_asset_id)
+    CONSTRAINT asset_copy_requests_self_check CHECK (asset_id <> source_asset_id),
+    CONSTRAINT asset_copy_requests_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[asset_id, source_asset_id]))
 );
 CREATE INDEX asset_copy_requests_pending ON media.asset_copy_requests (requested_at) WHERE completed_at IS NULL AND failed_at IS NULL;
 

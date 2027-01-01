@@ -45,6 +45,7 @@ integration 測試的 schema 由 `pg.NewDB(t, testdb.Jobs(), testdb.Migrations(�
 ### 欄位與產生
 
 - `schema.sql`：實體是 `uuid PRIMARY KEY`，不設 DEFAULT；大量、只追加的紀錄（如 `adminaudit.records`）是 `uuid PRIMARY KEY DEFAULT uuidv7()`。引用欄、`objects.sql` 與 `pub.sql` 的複合型別與函式參數一起改。拿掉 identity 與 `_id > 0` 的 CHECK；兩個 ID 成對的 `low < high` CHECK 保留。改完跑 `scripts/rebaseline.sh`。
+- 全零值：每張表一個 `CONSTRAINT <table>_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[…]))`，列出所有 `NOT NULL` 的 uuid 欄（含主鍵與生成欄）；刻意寫全零的欄位不列，登記在 `internal/app` 的 `zeroIDExceptions`（`TestRequiredIDsRejectTheZeroUUID`）。
 - 產生：模組的 `Deps` 收 `NewID func() uuid.UUID`，列進 `required.Deps`（與它的 `TestNewNamesEveryMissingDependency`），組裝點給 `uuid.NewV7`。
 - SQL 裡直接寫列（測試、backfill）用 `uuidv7()`；seed 要固定值時寫版本欄是 7 的常數。拿掉 `OVERRIDING SYSTEM VALUE` 與序號的 `setval`。
 

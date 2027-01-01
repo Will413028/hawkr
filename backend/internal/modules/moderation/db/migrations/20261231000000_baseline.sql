@@ -40,7 +40,8 @@ CREATE TABLE moderation.cases (
         (decision IS NULL AND decided_by_admin_id IS NULL AND closed_at IS NULL)
         OR (decision IS NOT NULL AND decided_by_admin_id IS NOT NULL AND closed_at IS NOT NULL AND closed_at >= opened_at)
     ),
-    CONSTRAINT cases_decision_note_check CHECK (decision_note IS NULL OR (decision IS NOT NULL AND char_length(decision_note) >= 1 AND char_length(decision_note) <= 2000 AND decision_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
+    CONSTRAINT cases_decision_note_check CHECK (decision_note IS NULL OR (decision IS NOT NULL AND char_length(decision_note) >= 1 AND char_length(decision_note) <= 2000 AND decision_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')),
+    CONSTRAINT cases_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 CREATE UNIQUE INDEX cases_one_open_content ON moderation.cases (target_kind, content_id) WHERE closed_at IS NULL AND content_id IS NOT NULL;
 CREATE UNIQUE INDEX cases_one_open_buyer ON moderation.cases (subject_buyer_id) WHERE closed_at IS NULL AND target_kind = 'BUYER';
@@ -66,7 +67,8 @@ CREATE TABLE moderation.reports (
     CONSTRAINT reports_marked_together_check CHECK (num_nonnulls(mark, marked_at, marked_by_admin_id) IN (0, 3)),
     CONSTRAINT reports_case_reporter_key UNIQUE (case_id, reporter_buyer_id),
     CONSTRAINT reports_case_store_reporter_key UNIQUE (case_id, reporter_store_id),
-    CONSTRAINT reports_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL))
+    CONSTRAINT reports_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL)),
+    CONSTRAINT reports_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, case_id]))
 );
 CREATE INDEX reports_case_time ON moderation.reports (case_id, created_at, id);
 CREATE INDEX reports_by_time ON moderation.reports (created_at DESC, id DESC);
@@ -94,7 +96,8 @@ CREATE TABLE moderation.report_submissions (
     CONSTRAINT report_submissions_evidence_owner_kind_check CHECK (evidence_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER', 'CATALOG', 'SELLER')),
     CONSTRAINT report_submissions_evidence_check CHECK ((evidence_owner_kind IS NULL) = (evidence_snapshot_id IS NULL)),
     CONSTRAINT report_submissions_first_evidence_check CHECK (seq > 0 OR evidence_snapshot_id IS NOT NULL),
-    CONSTRAINT report_submissions_cleared_check CHECK (cleared_at IS NULL OR (description IS NULL AND order_no IS NULL))
+    CONSTRAINT report_submissions_cleared_check CHECK (cleared_at IS NULL OR (description IS NULL AND order_no IS NULL)),
+    CONSTRAINT report_submissions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[report_id]))
 );
 CREATE INDEX report_submissions_evidence ON moderation.report_submissions (evidence_snapshot_id, evidence_owner_kind);
 CREATE INDEX report_submissions_uncleared ON moderation.report_submissions (report_id) WHERE cleared_at IS NULL;
@@ -112,7 +115,8 @@ CREATE TABLE moderation.submission_evidence (
     CONSTRAINT submission_evidence_file_check CHECK (
         (cleared_at IS NULL AND asset_id IS NOT NULL AND object_key IS NOT NULL AND object_key <> '')
         OR (cleared_at IS NOT NULL AND asset_id IS NULL AND object_key IS NULL)
-    )
+    ),
+    CONSTRAINT submission_evidence_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[report_id]))
 );
 
 CREATE TABLE moderation.report_requests (
@@ -126,7 +130,8 @@ CREATE TABLE moderation.report_requests (
     CONSTRAINT report_requests_store_key UNIQUE (reporter_store_id, request_id),
     CONSTRAINT report_requests_reporter_kind_check CHECK ((reporter_buyer_id IS NOT NULL) <> (reporter_store_id IS NOT NULL)),
     CONSTRAINT report_requests_hash_check CHECK (octet_length(request_hash) = 32),
-    CONSTRAINT report_requests_submission_fkey FOREIGN KEY (report_id, submission_seq) REFERENCES moderation.report_submissions (report_id, seq)
+    CONSTRAINT report_requests_submission_fkey FOREIGN KEY (report_id, submission_seq) REFERENCES moderation.report_submissions (report_id, seq),
+    CONSTRAINT report_requests_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[request_id, report_id]))
 );
 CREATE INDEX report_requests_report ON moderation.report_requests (report_id);
 
@@ -180,7 +185,8 @@ CREATE TABLE moderation.case_inquiries (
         (withdrawn_at IS NULL AND withdrawn_by_admin_id IS NULL AND withdraw_cause IS NULL) OR
         (withdrawn_at >= created_at AND withdrawn_by_admin_id IS NOT NULL AND withdraw_cause IN ('ADMIN', 'CASE_CLOSED'))
     ) IS TRUE),
-    CONSTRAINT case_inquiries_terminal_check CHECK (reply_received_at IS NULL OR withdrawn_at IS NULL)
+    CONSTRAINT case_inquiries_terminal_check CHECK (reply_received_at IS NULL OR withdrawn_at IS NULL),
+    CONSTRAINT case_inquiries_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, case_id, store_id, created_by_admin_id]))
 );
 CREATE UNIQUE INDEX case_inquiries_one_open ON moderation.case_inquiries (case_id) WHERE reply_received_at IS NULL AND withdrawn_at IS NULL;
 CREATE INDEX case_inquiries_case ON moderation.case_inquiries (case_id, created_at, id);
@@ -193,7 +199,8 @@ CREATE TABLE moderation.case_inquiry_reply_evidence (
     object_key TEXT NOT NULL,
     PRIMARY KEY (inquiry_id, position),
     CONSTRAINT case_inquiry_reply_evidence_position_check CHECK (position BETWEEN 0 AND 4),
-    CONSTRAINT case_inquiry_reply_evidence_asset_check CHECK (object_key <> '')
+    CONSTRAINT case_inquiry_reply_evidence_asset_check CHECK (object_key <> ''),
+    CONSTRAINT case_inquiry_reply_evidence_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[inquiry_id, asset_id]))
 );
 
 CREATE TABLE moderation.violations (
@@ -236,7 +243,8 @@ CREATE TABLE moderation.violations (
     ),
     CONSTRAINT violations_admin_check CHECK (
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
-    )
+    ),
+    CONSTRAINT violations_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, account_id, origin_measure_id, created_by_admin_id]))
 );
 CREATE INDEX violations_case ON moderation.violations (case_id) WHERE case_id IS NOT NULL;
 CREATE INDEX violations_created ON moderation.violations (created_at DESC, id DESC);
@@ -279,7 +287,8 @@ CREATE TABLE moderation.authority_orders (
         (revoked_at IS NULL AND revoked_by_admin_id IS NULL AND revoke_reason IS NULL) OR
         (revoked_at >= registered_at AND revoked_by_admin_id IS NOT NULL AND char_length(revoke_reason) BETWEEN 1 AND 2000)) IS TRUE),
     CONSTRAINT authority_orders_revoke_reason_text_check CHECK (revoke_reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT authority_orders_terminal_check CHECK (completed_at IS NULL OR revoked_at IS NULL)
+    CONSTRAINT authority_orders_terminal_check CHECK (completed_at IS NULL OR revoked_at IS NULL),
+    CONSTRAINT authority_orders_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, registered_by_admin_id]))
 );
 CREATE INDEX authority_orders_open_due ON moderation.authority_orders (due_at, id) WHERE completed_at IS NULL AND revoked_at IS NULL;
 CREATE INDEX authority_orders_received ON moderation.authority_orders (received_at DESC, id DESC);
@@ -306,7 +315,8 @@ CREATE TABLE moderation.authority_order_targets (
         (notice = 'NOTIFIED' AND notified_at IS NOT NULL AND recheck_on IS NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id IS NOT NULL) OR
         (notice = 'WITHHELD' AND notified_at IS NULL AND recheck_on IS NOT NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id IS NOT NULL) OR
         (notice = 'MEASURE_IS_NOTICE' AND notified_at IS NULL AND recheck_on IS NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id IS NOT NULL)) IS TRUE),
-    CONSTRAINT authority_order_targets_note_check CHECK (notice_note IS NULL OR char_length(notice_note) BETWEEN 1 AND 2000)
+    CONSTRAINT authority_order_targets_note_check CHECK (notice_note IS NULL OR char_length(notice_note) BETWEEN 1 AND 2000),
+    CONSTRAINT authority_order_targets_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[order_id, account_id]))
 );
 CREATE UNIQUE INDEX authority_order_targets_unique ON moderation.authority_order_targets (order_id, account_id, store_id) NULLS NOT DISTINCT;
 CREATE INDEX authority_order_targets_account ON moderation.authority_order_targets (account_id, order_id);
@@ -315,19 +325,22 @@ CREATE INDEX authority_order_targets_withheld ON moderation.authority_order_targ
 CREATE TABLE moderation.authority_order_prepurged_stores (
     order_id UUID NOT NULL REFERENCES moderation.authority_orders (id),
     store_id UUID NOT NULL,
-    PRIMARY KEY (order_id, store_id)
+    PRIMARY KEY (order_id, store_id),
+    CONSTRAINT authority_order_prepurged_stores_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[order_id, store_id]))
 );
 
 CREATE TABLE moderation.authority_order_prepurged_accounts (
     order_id   UUID NOT NULL REFERENCES moderation.authority_orders (id),
     account_id UUID NOT NULL,
-    PRIMARY KEY (order_id, account_id)
+    PRIMARY KEY (order_id, account_id),
+    CONSTRAINT authority_order_prepurged_accounts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[order_id, account_id]))
 );
 
 CREATE TABLE moderation.authority_order_missing_evidence (
     order_id UUID NOT NULL REFERENCES moderation.authority_orders (id),
     product_id UUID NOT NULL,
-    PRIMARY KEY (order_id, product_id)
+    PRIMARY KEY (order_id, product_id),
+    CONSTRAINT authority_order_missing_evidence_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[order_id, product_id]))
 );
 
 CREATE TABLE moderation.authority_target_notice_history (
@@ -343,7 +356,8 @@ CREATE TABLE moderation.authority_target_notice_history (
     replaced_by_admin_id UUID   NOT NULL,
     PRIMARY KEY (order_id, position, seq),
     CONSTRAINT authority_target_notice_history_target_fkey FOREIGN KEY (order_id, position) REFERENCES moderation.authority_order_targets (order_id, position),
-    CONSTRAINT authority_target_notice_history_notice_check CHECK (notice = 'WITHHELD' AND seq >= 1 AND replaced_at >= recorded_at)
+    CONSTRAINT authority_target_notice_history_notice_check CHECK (notice = 'WITHHELD' AND seq >= 1 AND replaced_at >= recorded_at),
+    CONSTRAINT authority_target_notice_history_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[order_id, recorded_by_admin_id, replaced_by_admin_id]))
 );
 
 CREATE TABLE moderation.authority_order_hold_extensions (
@@ -358,13 +372,15 @@ CREATE TABLE moderation.authority_order_hold_extensions (
     PRIMARY KEY (order_id, seq),
     CONSTRAINT authority_order_hold_extensions_order_check CHECK (to_until > from_until AND seq >= 1),
     CONSTRAINT authority_order_hold_extensions_cause_check CHECK ((
-        (cause = 'ADMIN' AND char_length(reason) BETWEEN 1 AND 2000) OR (cause = 'DATA_PROVIDED' AND reason IS NULL)) IS TRUE)
+        (cause = 'ADMIN' AND char_length(reason) BETWEEN 1 AND 2000) OR (cause = 'DATA_PROVIDED' AND reason IS NULL)) IS TRUE),
+    CONSTRAINT authority_order_hold_extensions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[order_id, admin_id]))
 );
 
 CREATE TABLE moderation.finding_authority_orders (
     violation_id UUID NOT NULL REFERENCES moderation.violations (id),
     order_id     UUID NOT NULL REFERENCES moderation.authority_orders (id),
-    PRIMARY KEY (violation_id, order_id)
+    PRIMARY KEY (violation_id, order_id),
+    CONSTRAINT finding_authority_orders_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[violation_id, order_id]))
 );
 CREATE INDEX finding_authority_orders_order ON moderation.finding_authority_orders (order_id);
 
@@ -482,7 +498,8 @@ CREATE TABLE moderation.measures (
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     ),
     CONSTRAINT measures_id_basis_key UNIQUE (id, basis),
-    CONSTRAINT measures_cancel_unshipped_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
+    CONSTRAINT measures_cancel_unshipped_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders),
+    CONSTRAINT measures_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, account_id]))
 );
 CREATE UNIQUE INDEX measures_request_admin ON moderation.measures (created_by_admin_id, request_id) WHERE system_cause IS NULL;
 CREATE UNIQUE INDEX measures_request_system ON moderation.measures (system_cause, request_id) WHERE system_cause IS NOT NULL;
@@ -494,7 +511,8 @@ CREATE TABLE moderation.case_measures (
     linked_by_admin_id UUID        NOT NULL,
     linked_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (case_id, measure_id),
-    CONSTRAINT case_measures_relation_check CHECK (relation IN ('CREATED', 'REUSED', 'LINKED'))
+    CONSTRAINT case_measures_relation_check CHECK (relation IN ('CREATED', 'REUSED', 'LINKED')),
+    CONSTRAINT case_measures_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[case_id, measure_id, linked_by_admin_id]))
 );
 CREATE UNIQUE INDEX case_measures_one_creator ON moderation.case_measures (measure_id) WHERE relation = 'CREATED';
 CREATE INDEX case_measures_measure ON moderation.case_measures (measure_id);
@@ -515,7 +533,8 @@ CREATE INDEX measures_active_buyer ON moderation.measures (buyer_id) WHERE statu
 CREATE TABLE moderation.measure_findings (
     measure_id   UUID NOT NULL REFERENCES moderation.measures (id),
     violation_id UUID NOT NULL REFERENCES moderation.violations (id),
-    PRIMARY KEY (measure_id, violation_id)
+    PRIMARY KEY (measure_id, violation_id),
+    CONSTRAINT measure_findings_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[measure_id, violation_id]))
 );
 CREATE INDEX measure_findings_violation ON moderation.measure_findings (violation_id);
 
@@ -542,7 +561,8 @@ CREATE TABLE moderation.measure_contents (
             OR (content_kind IN ('REVIEW', 'REVIEW_REPLY') AND evidence_owner_kind = 'REVIEW')
             OR (content_kind = 'PRODUCT' AND evidence_owner_kind = 'CATALOG')
         )
-    )
+    ),
+    CONSTRAINT measure_contents_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[measure_id, content_id]))
 );
 CREATE UNIQUE INDEX measure_contents_one_enforced ON moderation.measure_contents (content_kind, content_id) WHERE measure_status = 'ENFORCED';
 CREATE INDEX measure_contents_evidence ON moderation.measure_contents (evidence_snapshot_id) WHERE evidence_snapshot_id IS NOT NULL;
@@ -559,7 +579,8 @@ CREATE TABLE moderation.measure_revisions (
     CONSTRAINT measure_revisions_revision_check CHECK (revision >= 1),
     CONSTRAINT measure_revisions_statement_check CHECK (char_length(statement) >= 1 AND char_length(statement) <= 2000 AND statement !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT measure_revisions_system_cause_check CHECK (system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'ACCOUNT_DELETED')),
-    CONSTRAINT measure_revisions_author_check CHECK ((system_cause IS NULL) = (admin_id IS NOT NULL))
+    CONSTRAINT measure_revisions_author_check CHECK ((system_cause IS NULL) = (admin_id IS NOT NULL)),
+    CONSTRAINT measure_revisions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[measure_id]))
 );
 ALTER TABLE moderation.measures
     ADD CONSTRAINT measures_current_revision_fkey FOREIGN KEY (id, current_revision)
@@ -590,7 +611,8 @@ CREATE TABLE moderation.governance_notes (
             case_id IS NOT NULL AND severity_from <> severity_to AND
             severity_from IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL') AND severity_to IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
         ))
-    )
+    ),
+    CONSTRAINT governance_notes_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[note_id, admin_id]))
 );
 CREATE INDEX governance_notes_measure ON moderation.governance_notes (measure_id, created_at, note_id);
 CREATE INDEX governance_notes_case ON moderation.governance_notes (case_id, created_at, note_id) WHERE case_id IS NOT NULL;
@@ -626,7 +648,8 @@ CREATE TABLE moderation.measure_requests (
          decided_by_admin_id IS NOT NULL AND decided_at IS NOT NULL AND decided_at >= submitted_at AND
          close_cause IS NULL) OR
         (state = 'CLOSED' AND decision_reason IS NULL AND close_cause IS NOT NULL AND decided_at IS NOT NULL AND decided_at >= submitted_at)
-    )
+    ),
+    CONSTRAINT measure_requests_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, measure_id]))
 );
 CREATE UNIQUE INDEX measure_requests_one_appeal ON moderation.measure_requests (measure_id) WHERE kind = 'APPEAL';
 CREATE UNIQUE INDEX measure_requests_one_pending ON moderation.measure_requests (measure_id) WHERE state = 'PENDING';
@@ -674,7 +697,8 @@ CREATE TABLE moderation.match_reviews (
     CONSTRAINT match_reviews_admin_check CHECK (
         closed_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     ),
-    CONSTRAINT match_reviews_confirmed_measure_check CHECK (status <> 'CONFIRMED' OR measure_id IS NOT NULL)
+    CONSTRAINT match_reviews_confirmed_measure_check CHECK (status <> 'CONFIRMED' OR measure_id IS NOT NULL),
+    CONSTRAINT match_reviews_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, match_event_id, store_id, account_id, source_measure_id, content_id]))
 );
 CREATE UNIQUE INDEX match_reviews_measure ON moderation.match_reviews (measure_id) WHERE measure_id IS NOT NULL;
 CREATE INDEX match_reviews_open_due ON moderation.match_reviews (due_at, opened_at, id) WHERE status = 'OPEN';
@@ -689,7 +713,8 @@ CREATE TABLE moderation.measure_request_evidence (
     object_key TEXT NOT NULL,
     PRIMARY KEY (request_id, position),
     CONSTRAINT measure_request_evidence_position_check CHECK (position >= 0 AND position < 5),
-    CONSTRAINT measure_request_evidence_asset_check CHECK (object_key <> '')
+    CONSTRAINT measure_request_evidence_asset_check CHECK (object_key <> ''),
+    CONSTRAINT measure_request_evidence_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[request_id, asset_id]))
 );
 
 CREATE TABLE moderation.evidence_accesses (
@@ -705,7 +730,8 @@ CREATE TABLE moderation.evidence_accesses (
     CONSTRAINT evidence_accesses_seq_check CHECK ((report_id IS NULL) = (submission_seq IS NULL)),
     CONSTRAINT evidence_accesses_request_fkey FOREIGN KEY (request_id, position) REFERENCES moderation.measure_request_evidence (request_id, position),
     CONSTRAINT evidence_accesses_inquiry_fkey FOREIGN KEY (inquiry_id, position) REFERENCES moderation.case_inquiry_reply_evidence (inquiry_id, position),
-    CONSTRAINT evidence_accesses_owner_check CHECK (num_nonnulls(report_id, request_id, inquiry_id) = 1)
+    CONSTRAINT evidence_accesses_owner_check CHECK (num_nonnulls(report_id, request_id, inquiry_id) = 1),
+    CONSTRAINT evidence_accesses_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[access_id, admin_id]))
 );
 CREATE INDEX evidence_accesses_report ON moderation.evidence_accesses (report_id, accessed_at DESC) WHERE report_id IS NOT NULL;
 CREATE INDEX evidence_accesses_request ON moderation.evidence_accesses (request_id, accessed_at DESC) WHERE request_id IS NOT NULL;
@@ -718,7 +744,8 @@ CREATE TABLE moderation.snapshot_image_accesses (
     asset_id            UUID NOT NULL,
     admin_id            UUID   NOT NULL,
     accessed_at         TIMESTAMPTZ NOT NULL,
-    CONSTRAINT snapshot_image_accesses_owner_kind_check CHECK (snapshot_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER', 'CATALOG', 'SELLER'))
+    CONSTRAINT snapshot_image_accesses_owner_kind_check CHECK (snapshot_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER', 'CATALOG', 'SELLER')),
+    CONSTRAINT snapshot_image_accesses_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[access_id, snapshot_id, asset_id, admin_id]))
 );
 
 CREATE TABLE moderation.measure_linked_reviews (
@@ -726,7 +753,8 @@ CREATE TABLE moderation.measure_linked_reviews (
     account_id           UUID NOT NULL,
     reviewed_at          TIMESTAMPTZ NOT NULL,
     reviewed_by_admin_id UUID   NOT NULL,
-    PRIMARY KEY (measure_id, account_id)
+    PRIMARY KEY (measure_id, account_id),
+    CONSTRAINT measure_linked_reviews_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[measure_id, account_id, reviewed_by_admin_id]))
 );
 
 CREATE TABLE moderation.match_corrections (
@@ -744,7 +772,8 @@ CREATE TABLE moderation.match_corrections (
     CONSTRAINT match_corrections_reason_check CHECK (reason IN ('NO_VIOLATION', 'WRONG_SAMPLE')),
     CONSTRAINT match_corrections_subject_check CHECK (num_nonnulls(measure_id, match_review_id) > 0),
     CONSTRAINT match_corrections_clearance_check CHECK ((reason = 'WRONG_SAMPLE') = (clearance_id IS NOT NULL)),
-    CONSTRAINT match_corrections_disabled_check CHECK (reason = 'WRONG_SAMPLE' OR cardinality(disabled_sample_ids) = 0)
+    CONSTRAINT match_corrections_disabled_check CHECK (reason = 'WRONG_SAMPLE' OR cardinality(disabled_sample_ids) = 0),
+    CONSTRAINT match_corrections_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, match_event_id, admin_id]))
 );
 CREATE INDEX match_corrections_measure ON moderation.match_corrections (measure_id) WHERE measure_id IS NOT NULL;
 CREATE INDEX match_corrections_review ON moderation.match_corrections (match_review_id) WHERE match_review_id IS NOT NULL;
@@ -753,7 +782,8 @@ CREATE INDEX match_corrections_created ON moderation.match_corrections (created_
 CREATE TABLE moderation.match_correction_reactivations (
     correction_id UUID PRIMARY KEY REFERENCES moderation.match_corrections (id),
     admin_id      UUID   NOT NULL,
-    created_at    TIMESTAMPTZ NOT NULL
+    created_at    TIMESTAMPTZ NOT NULL,
+    CONSTRAINT match_correction_reactivations_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[correction_id, admin_id]))
 );
 
 CREATE TYPE moderation.pub_review_item AS (

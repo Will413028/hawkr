@@ -78,7 +78,8 @@ CREATE TABLE seller.stores (
     CONSTRAINT stores_address_line1_check CHECK (char_length(address_line1) BETWEEN 1 AND 255),
     CONSTRAINT stores_address_line2_check CHECK (address_line2 IS NULL OR (char_length(address_line2) >= 1 AND char_length(address_line2) <= 255 AND address_line1 IS NOT NULL)),
     CONSTRAINT stores_prize_check CHECK (char_length(prize) BETWEEN 1 AND 255),
-    CONSTRAINT stores_website_url_check CHECK (website_url ~ '^https?://[^/?#]+' AND char_length(website_url) <= 500)
+    CONSTRAINT stores_website_url_check CHECK (website_url ~ '^https?://[^/?#]+' AND char_length(website_url) <= 500),
+    CONSTRAINT stores_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id, account_id]))
 );
 CREATE INDEX stores_suspended ON seller.stores (account_id) WHERE suspension_id IS NOT NULL;
 ALTER TABLE seller.stores ADD CONSTRAINT stores_store_account_key UNIQUE (store_id, account_id);
@@ -97,7 +98,8 @@ CREATE TABLE seller.store_closures (
     open_closed_at       TIMESTAMPTZ GENERATED ALWAYS AS (CASE WHEN reopened_at IS NULL THEN closed_at END) STORED,
     PRIMARY KEY (store_id, closed_at),
     CONSTRAINT store_closures_open_key UNIQUE (store_id, open_closed_at),
-    CONSTRAINT store_closures_reopened_check CHECK (reopened_at IS NULL OR reopened_at >= closed_at)
+    CONSTRAINT store_closures_reopened_check CHECK (reopened_at IS NULL OR reopened_at >= closed_at),
+    CONSTRAINT store_closures_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );
 CREATE UNIQUE INDEX store_closures_current ON seller.store_closures (store_id) WHERE reopened_at IS NULL;
 
@@ -112,7 +114,8 @@ CREATE TABLE seller.store_closure_reasons (
     PRIMARY KEY (store_id, closed_at, kind, source_id),
     CONSTRAINT store_closure_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
     CONSTRAINT store_closure_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
-    CONSTRAINT store_closure_reasons_cancel_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
+    CONSTRAINT store_closure_reasons_cancel_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders),
+    CONSTRAINT store_closure_reasons_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );
 
 CREATE TABLE seller.store_closing_reasons (
@@ -124,7 +127,8 @@ CREATE TABLE seller.store_closing_reasons (
     PRIMARY KEY (store_id, kind, source_id),
     CONSTRAINT store_closing_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
     CONSTRAINT store_closing_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
-    CONSTRAINT store_closing_reasons_cancel_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
+    CONSTRAINT store_closing_reasons_cancel_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders),
+    CONSTRAINT store_closing_reasons_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );
 
 ALTER TABLE seller.store_closures
@@ -150,7 +154,8 @@ CREATE TABLE seller.restrictions (
     CONSTRAINT restrictions_source_key UNIQUE (source_kind, source_id, kind),
     CONSTRAINT restrictions_kind_check CHECK (kind IN ('SUSPENDED', 'TERMINATED')),
     CONSTRAINT restrictions_source_kind_check CHECK (source_kind IN ('MEASURE')),
-    CONSTRAINT restrictions_source_id_check CHECK (source_id <> '')
+    CONSTRAINT restrictions_source_id_check CHECK (source_id <> ''),
+    CONSTRAINT restrictions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, account_id]))
 );
 CREATE INDEX restrictions_account ON seller.restrictions (account_id, starts_at, ends_at);
 CREATE INDEX restrictions_active_timed ON seller.restrictions (ends_at, starts_at) WHERE lifted_at IS NULL AND ends_at IS NOT NULL;
@@ -164,7 +169,8 @@ CREATE TABLE seller.measure_identities (
     PRIMARY KEY (restriction_id, kind, hash),
     CONSTRAINT measure_identities_kind_check CHECK (kind IN ('TAX_ID', 'BANK_ACCOUNT')),
     CONSTRAINT measure_identities_key_check CHECK (key_id <> ''),
-    CONSTRAINT measure_identities_hash_check CHECK (octet_length(hash) = 32)
+    CONSTRAINT measure_identities_hash_check CHECK (octet_length(hash) = 32),
+    CONSTRAINT measure_identities_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[restriction_id]))
 );
 CREATE INDEX measure_identities_hash ON seller.measure_identities (hash);
 
@@ -235,7 +241,8 @@ CREATE TABLE seller.kyc_applications (
             company_address_line2 IS NULL AND company_phone IS NULL
         )
     ),
-    CONSTRAINT kyc_applications_decided_check CHECK ((status IN ('APPROVED', 'REJECTED')) = (decided_at IS NOT NULL))
+    CONSTRAINT kyc_applications_decided_check CHECK ((status IN ('APPROVED', 'REJECTED')) = (decided_at IS NOT NULL)),
+    CONSTRAINT kyc_applications_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[application_id, store_id]))
 );
 CREATE UNIQUE INDEX kyc_applications_open ON seller.kyc_applications (store_id) WHERE status <> 'CANCELLED';
 CREATE INDEX kyc_applications_store ON seller.kyc_applications (store_id, created_at DESC, application_id DESC);
@@ -254,7 +261,8 @@ CREATE TABLE seller.account_identity_hashes (
     PRIMARY KEY (source_store_id, field, key_id, hash),
     CONSTRAINT account_identity_hashes_field_check CHECK (field IN ('TAX_ID', 'BANK_FINGERPRINT')),
     CONSTRAINT account_identity_hashes_key_check CHECK (key_id <> ''),
-    CONSTRAINT account_identity_hashes_hash_check CHECK (octet_length(hash) = 32)
+    CONSTRAINT account_identity_hashes_hash_check CHECK (octet_length(hash) = 32),
+    CONSTRAINT account_identity_hashes_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[source_store_id, account_id]))
 );
 CREATE INDEX account_identity_hashes_account ON seller.account_identity_hashes (account_id);
 CREATE INDEX account_identity_hashes_hash ON seller.account_identity_hashes (hash, key_id);
@@ -266,7 +274,8 @@ CREATE TABLE seller.kyc_documents (
     object_key     TEXT NOT NULL,
     PRIMARY KEY (application_id, position),
     CONSTRAINT kyc_documents_position_check CHECK (position >= 0 AND position < 10),
-    CONSTRAINT kyc_documents_asset_check CHECK (object_key <> '')
+    CONSTRAINT kyc_documents_asset_check CHECK (object_key <> ''),
+    CONSTRAINT kyc_documents_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[application_id, asset_id]))
 );
 
 CREATE TABLE seller.kyc_registration_checks (
@@ -332,7 +341,8 @@ CREATE TABLE seller.kyc_registration_checks (
         mismatched_fields <@ ARRAY['business.company_name', 'business.company_address', 'business.company_register_date']::text[] AND
         unverifiable_fields <@ ARRAY['business.company_name', 'business.company_address', 'business.company_register_date']::text[] AND
         NOT (mismatched_fields && unverifiable_fields)
-    )
+    ),
+    CONSTRAINT kyc_registration_checks_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[check_id, application_id]))
 );
 CREATE INDEX kyc_registration_checks_pending ON seller.kyc_registration_checks (deadline_at) WHERE outcome = 'PENDING';
 
@@ -353,7 +363,8 @@ CREATE TABLE seller.kyc_reviews (
     CONSTRAINT kyc_reviews_reason_check CHECK (char_length(reason) BETWEEN 1 AND 1000),
     CONSTRAINT kyc_reviews_reject_reason_check CHECK (action <> 'REJECT' OR reason IS NOT NULL),
     CONSTRAINT kyc_reviews_internal_note_check CHECK (internal_note IS NULL OR (action = 'REJECT' AND char_length(internal_note) BETWEEN 1 AND 1000)),
-    CONSTRAINT kyc_reviews_registration_check_check CHECK (registration_check_id IS NULL OR action IN ('APPROVE', 'REJECT'))
+    CONSTRAINT kyc_reviews_registration_check_check CHECK (registration_check_id IS NULL OR action IN ('APPROVE', 'REJECT')),
+    CONSTRAINT kyc_reviews_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[review_id, application_id]))
 );
 CREATE INDEX kyc_reviews_application ON seller.kyc_reviews (application_id, decided_at, review_id);
 CREATE INDEX kyc_reviews_registration_check ON seller.kyc_reviews (registration_check_id) WHERE registration_check_id IS NOT NULL;
@@ -384,7 +395,8 @@ CREATE TABLE seller.kyc_review_issues (
     CONSTRAINT kyc_review_issues_asset_check CHECK (
         document_asset_id IS NULL OR
         field = 'business.company_documents'
-    )
+    ),
+    CONSTRAINT kyc_review_issues_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[issue_id, review_id]))
 );
 
 CREATE TABLE seller.kyc_document_accesses (
@@ -394,7 +406,8 @@ CREATE TABLE seller.kyc_document_accesses (
     asset_id       UUID NOT NULL,
     admin_id       UUID   NOT NULL,
     accessed_at    TIMESTAMPTZ NOT NULL,
-        CONSTRAINT kyc_document_accesses_position_check CHECK (position >= 0 AND position < 10)
+        CONSTRAINT kyc_document_accesses_position_check CHECK (position >= 0 AND position < 10),
+    CONSTRAINT kyc_document_accesses_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[access_id, application_id, asset_id, admin_id]))
 );
 CREATE INDEX kyc_document_accesses_application ON seller.kyc_document_accesses (application_id, accessed_at DESC, access_id DESC);
 
@@ -416,7 +429,8 @@ CREATE TABLE seller.agreement_acceptances (
         (kind = 'SELLER_TERMS' AND submission_review_id IS NULL) OR
         (kind = 'KYC_PRIVACY_NOTICE' AND submission_review_id IS NOT NULL)
     ),
-    CONSTRAINT agreement_acceptances_purged_check CHECK (pii_purged_at IS NULL OR (client_ip IS NULL AND user_agent IS NULL))
+    CONSTRAINT agreement_acceptances_purged_check CHECK (pii_purged_at IS NULL OR (client_ip IS NULL AND user_agent IS NULL)),
+    CONSTRAINT agreement_acceptances_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[acceptance_id, store_id, account_id]))
 );
 CREATE UNIQUE INDEX agreement_acceptances_seller_terms ON seller.agreement_acceptances (store_id) WHERE kind = 'SELLER_TERMS';
 CREATE INDEX agreement_acceptances_submission ON seller.agreement_acceptances (submission_review_id) WHERE submission_review_id IS NOT NULL;
@@ -426,7 +440,8 @@ CREATE TABLE seller.store_blocks (
     store_id   UUID NOT NULL REFERENCES seller.stores (store_id),
     buyer_id   UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (store_id, buyer_id)
+    PRIMARY KEY (store_id, buyer_id),
+    CONSTRAINT store_blocks_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id, buyer_id]))
 );
 CREATE INDEX store_blocks_buyer ON seller.store_blocks (buyer_id, store_id);
 
@@ -435,7 +450,8 @@ CREATE TABLE seller.payout_capabilities (
     provider         TEXT        NOT NULL,
     transfers_active BOOLEAN     NOT NULL,
     updated_at       TIMESTAMPTZ NOT NULL,
-    CONSTRAINT payout_capabilities_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$')
+    CONSTRAINT payout_capabilities_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
+    CONSTRAINT payout_capabilities_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );
 
 CREATE TABLE seller.evidence_snapshots (
@@ -452,7 +468,8 @@ CREATE TABLE seller.evidence_snapshots (
     CONSTRAINT evidence_snapshots_store_check CHECK (content_id = store_id),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
-    UNIQUE (capture_id, content_kind, content_id, content_sha256)
+    UNIQUE (capture_id, content_kind, content_id, content_sha256),
+    CONSTRAINT evidence_snapshots_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, capture_id, content_id, store_id]))
 );
 CREATE VIEW seller.store_requirement_flags AS
 SELECT s.store_id,

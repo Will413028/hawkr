@@ -15,7 +15,8 @@ CREATE TABLE preservation.holds (
         OR (subject_kind = 'ACCOUNT' AND owner_module = 'identity')
     ),
     CONSTRAINT holds_subject_id_check CHECK (subject_id <> ''),
-    CONSTRAINT holds_holder_kind_check CHECK (holder_kind IN ('MEASURE', 'REPORT_CASE', 'AUTHORITY_ORDER', 'MATCH_REVIEW', 'APPEAL'))
+    CONSTRAINT holds_holder_kind_check CHECK (holder_kind IN ('MEASURE', 'REPORT_CASE', 'AUTHORITY_ORDER', 'MATCH_REVIEW', 'APPEAL')),
+    CONSTRAINT holds_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[holder_id]))
 );
 
 CREATE INDEX holds_by_holder ON preservation.holds (owner_module, holder_kind, holder_id);

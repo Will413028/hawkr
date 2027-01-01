@@ -10,7 +10,8 @@ CREATE TABLE ordering.checkouts (
     created_at      TIMESTAMPTZ NOT NULL,
     CONSTRAINT checkouts_buyer_idempotency_key UNIQUE (buyer_id, idempotency_key),
     CONSTRAINT checkouts_idempotency_key_check CHECK (char_length(idempotency_key) BETWEEN 1 AND 128),
-    CONSTRAINT checkouts_request_hash_check CHECK (octet_length(request_hash) = 32)
+    CONSTRAINT checkouts_request_hash_check CHECK (octet_length(request_hash) = 32),
+    CONSTRAINT checkouts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, buyer_id]))
 );
 
 CREATE TABLE ordering.orders (
@@ -79,7 +80,8 @@ CREATE TABLE ordering.orders (
     CONSTRAINT orders_source_check CHECK (
         (source_kind = 'CATALOG' AND checkout_id IS NOT NULL AND quote_acceptance_id IS NULL AND shipping_option_handle IS NOT NULL AND shipping_option_name IS NOT NULL AND shipping_option_combined IS NOT NULL) OR
         (source_kind = 'QUOTE' AND checkout_id IS NULL AND quote_acceptance_id IS NOT NULL AND shipping_option_handle IS NULL AND shipping_option_name IS NULL AND shipping_option_combined IS NULL)
-    )
+    ),
+    CONSTRAINT orders_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, buyer_id, store_id]))
 );
 CREATE INDEX orders_checkout ON ordering.orders (checkout_id) WHERE checkout_id IS NOT NULL;
 CREATE INDEX orders_buyer_placed ON ordering.orders (buyer_id, placed_at DESC, id DESC);
@@ -112,7 +114,8 @@ CREATE TABLE ordering.order_shipping_profiles (
     CONSTRAINT order_shipping_profiles_names_check CHECK (char_length(zone_name) >= 1 AND char_length(zone_name) <= 50 AND (char_length(option_name) >= 1 AND char_length(option_name) <= 50)),
     CONSTRAINT order_shipping_profiles_rate_kind_check CHECK (rate_kind IN ('FLAT', 'PER_ITEM')),
     CONSTRAINT order_shipping_profiles_fee_check CHECK (fee >= 0),
-    CONSTRAINT order_shipping_profiles_days_check CHECK (handling_days >= 0 AND transit_days_min >= 1 AND transit_days_max >= transit_days_min AND transit_days_max <= 90)
+    CONSTRAINT order_shipping_profiles_days_check CHECK (handling_days >= 0 AND transit_days_min >= 1 AND transit_days_max >= transit_days_min AND transit_days_max <= 90),
+    CONSTRAINT order_shipping_profiles_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_id, profile_id, option_id]))
 );
 CREATE INDEX order_shipping_profiles_order ON ordering.order_shipping_profiles (order_id);
 
@@ -131,7 +134,8 @@ CREATE TABLE ordering.order_items (
     CONSTRAINT order_items_quantity_check CHECK (quantity > 0),
     CONSTRAINT order_items_price_check CHECK (unit_price >= 0 AND line_total >= 0),
     CONSTRAINT order_items_sku_price_check CHECK ((sku_id IS NULL) = (unit_price IS NULL)),
-    CONSTRAINT order_items_unit_check CHECK (unit IN ('PIECE', 'SET', 'BOX', 'PACK', 'PAIR', 'KILOGRAM', 'METER'))
+    CONSTRAINT order_items_unit_check CHECK (unit IN ('PIECE', 'SET', 'BOX', 'PACK', 'PAIR', 'KILOGRAM', 'METER')),
+    CONSTRAINT order_items_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_id]))
 );
 CREATE INDEX order_items_order ON ordering.order_items (order_id);
 
@@ -144,7 +148,8 @@ CREATE TABLE ordering.shipments (
     shipped_at   TIMESTAMPTZ NOT NULL,
     CONSTRAINT shipments_carrier_check CHECK (carrier_code IN ('BLACK_CAT', 'HSINCHU_LOGISTICS', 'CHUNGHWA_POST', 'KERRY_TJ_LOGISTICS', 'ECAN', 'SEVEN_ELEVEN', 'FAMILY_MART', 'HILIFE', 'OK_MART', 'OTHER')),
     CONSTRAINT shipments_carrier_name_check CHECK ((carrier_code = 'OTHER' AND carrier_name IS NOT NULL AND char_length(carrier_name) >= 1 AND char_length(carrier_name) <= 50) OR (carrier_code <> 'OTHER' AND carrier_name IS NULL)),
-    CONSTRAINT shipments_tracking_check CHECK (char_length(tracking_no) BETWEEN 1 AND 128)
+    CONSTRAINT shipments_tracking_check CHECK (char_length(tracking_no) BETWEEN 1 AND 128),
+    CONSTRAINT shipments_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_id]))
 );
 CREATE INDEX shipments_order ON ordering.shipments (order_id, shipped_at, id);
 
@@ -160,7 +165,8 @@ CREATE TABLE ordering.cancellations (
     CONSTRAINT cancellations_role_check CHECK (role IN ('BUYER', 'SELLER', 'SYSTEM')),
     CONSTRAINT cancellations_seller_reason_check CHECK (role <> 'SELLER' OR reason_code IS NOT NULL),
     CONSTRAINT cancellations_reason_code_check CHECK (reason_code IS NULL OR char_length(reason_code) BETWEEN 1 AND 64),
-    CONSTRAINT cancellations_remark_check CHECK (remark IS NULL OR char_length(remark) <= 500)
+    CONSTRAINT cancellations_remark_check CHECK (remark IS NULL OR char_length(remark) <= 500),
+    CONSTRAINT cancellations_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_id]))
 );
 CREATE INDEX cancellations_refund_unaccepted ON ordering.cancellations (order_id) WHERE refund_accepted_at IS NULL;
 
@@ -212,7 +218,8 @@ CREATE TABLE ordering.return_requests (
     CONSTRAINT return_requests_short_refund_reason_check CHECK (short_refund_reason IS NULL OR char_length(short_refund_reason) BETWEEN 1 AND 500),
     CONSTRAINT return_requests_carrier_check CHECK (return_carrier_code IS NULL OR return_carrier_code IN ('BLACK_CAT', 'HSINCHU_LOGISTICS', 'CHUNGHWA_POST', 'KERRY_TJ_LOGISTICS', 'ECAN', 'SEVEN_ELEVEN', 'FAMILY_MART', 'HILIFE', 'OK_MART', 'OTHER')),
     CONSTRAINT return_requests_tracking_check CHECK (return_tracking_no IS NULL OR char_length(return_tracking_no) BETWEEN 1 AND 128),
-    CONSTRAINT return_requests_rejected_reason_check CHECK (status <> 'REJECTED' OR reject_reason IS NOT NULL)
+    CONSTRAINT return_requests_rejected_reason_check CHECK (status <> 'REJECTED' OR reject_reason IS NOT NULL),
+    CONSTRAINT return_requests_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_id, request_id]))
 );
 CREATE UNIQUE INDEX return_requests_open_order ON ordering.return_requests (order_id) WHERE status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK');
 CREATE INDEX return_requests_order ON ordering.return_requests (order_id, requested_at DESC, id DESC);
@@ -243,7 +250,8 @@ CREATE TABLE ordering.not_received_reports (
     CONSTRAINT not_received_reports_reason_code_check CHECK (reason_code IS NULL OR char_length(reason_code) BETWEEN 1 AND 64),
     CONSTRAINT not_received_reports_description_check CHECK (description IS NULL OR char_length(description) <= 2000),
     CONSTRAINT not_received_reports_reject_reason_check CHECK (reject_reason IS NULL OR char_length(reject_reason) BETWEEN 1 AND 500),
-    CONSTRAINT not_received_reports_rejected_reason_check CHECK (status <> 'REJECTED' OR reject_reason IS NOT NULL)
+    CONSTRAINT not_received_reports_rejected_reason_check CHECK (status <> 'REJECTED' OR reject_reason IS NOT NULL),
+    CONSTRAINT not_received_reports_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_id, request_id]))
 );
 CREATE UNIQUE INDEX not_received_reports_open_order ON ordering.not_received_reports (order_id) WHERE status IN ('REPORTED');
 CREATE INDEX not_received_reports_order ON ordering.not_received_reports (order_id, reported_at DESC, id DESC);
@@ -259,7 +267,8 @@ CREATE TABLE ordering.seller_refunds (
     refund_revoked_at TIMESTAMPTZ,
     refund_accepted_at  TIMESTAMPTZ,
     CONSTRAINT seller_refunds_amount_check CHECK (amount > 0),
-    CONSTRAINT seller_refunds_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500)
+    CONSTRAINT seller_refunds_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500),
+    CONSTRAINT seller_refunds_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, order_id]))
 );
 CREATE INDEX seller_refunds_order ON ordering.seller_refunds (order_id, created_at, id);
 CREATE INDEX seller_refunds_refund_unaccepted ON ordering.seller_refunds (order_id) WHERE refund_revoked_at IS NULL AND refund_accepted_at IS NULL;
@@ -272,7 +281,8 @@ CREATE TABLE ordering.after_sale_evidence (
     role                   TEXT NOT NULL,
     CONSTRAINT after_sale_evidence_role_check CHECK (role IN ('BUYER_CLAIM', 'SELLER_INSPECTION', 'RETURN_LABEL')),
     CONSTRAINT after_sale_evidence_return_label_check CHECK (role <> 'RETURN_LABEL' OR return_request_id IS NOT NULL),
-    CONSTRAINT after_sale_evidence_target_check CHECK (((return_request_id IS NOT NULL)::int + (not_received_report_id IS NOT NULL)::int) = 1)
+    CONSTRAINT after_sale_evidence_target_check CHECK (((return_request_id IS NOT NULL)::int + (not_received_report_id IS NOT NULL)::int) = 1),
+    CONSTRAINT after_sale_evidence_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, asset_id]))
 );
 CREATE INDEX after_sale_evidence_return ON ordering.after_sale_evidence (return_request_id) WHERE return_request_id IS NOT NULL;
 CREATE UNIQUE INDEX after_sale_evidence_return_label ON ordering.after_sale_evidence (return_request_id) WHERE role = 'RETURN_LABEL';
