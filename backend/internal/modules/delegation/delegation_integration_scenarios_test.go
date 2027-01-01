@@ -773,7 +773,7 @@ func TestAuditLogsAndSummary(t *testing.T) {
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level,
 			 created_at, failure_reason)
-			VALUES ($1, $2, $3, 'x', $4, '00000000-0000-0000-0000-000000000000', 'x', 'INTERACTIVE', 'ORDERS_READ', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
+			VALUES ($1, $2, $3, 'x', $4, '00000000-0000-7000-800a-000000001092', 'x', 'INTERACTIVE', 'ORDERS_READ', $5, 'ORDER', $6, 'r', 'c', 'HIGH',
 			        $7, CASE WHEN $6 = 'FAILED' THEN 'INTERNAL' END)`,
 			uuid.NewV7(), s.Session.ID, admin, testStore, action, result, f.now)
 		return err
