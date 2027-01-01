@@ -49,7 +49,6 @@ var CallerLookups = RestrictedCalls{
 	AllowedDirs: []string{"internal/httpapi/rpc", "internal/httpapi/adminauth", "internal/httpapi/internal/adminfile"},
 	AllowedFiles: []string{
 		"internal/httpapi/buyer_restrictions.go",
-		"internal/httpapi/identity/admin.go",
 		"internal/httpapi/identity/weblogin.go",
 		"internal/httpapi/ordering/evidence_file.go",
 		"internal/httpapi/reviewqueue/review_queue.go",

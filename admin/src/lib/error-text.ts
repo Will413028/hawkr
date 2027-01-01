@@ -10,6 +10,7 @@ const ADMIN_ERROR_TEXT = {
 	"image.browserUnsupported": "此瀏覽器無法處理圖片，請換一個瀏覽器再試。",
 	"image.processFailed": "圖片處理失敗，請重新選擇。",
 	"account.idNotLoaded": "帳號 ID 還沒載入，請重新整理頁面後再試。",
+	"account.noBuyer": "這個帳號沒有買家資料，請改選其他帳號。",
 	"account.tooManyPages": "信箱 {email} 對到超過 {pages} 頁的帳號",
 	"measure.nothingChanged": "沒有改任何欄位",
 } as const;

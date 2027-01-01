@@ -641,7 +641,7 @@
       "name": "hawkr.identity.v1alpha1.Role",
       "tsName": "Role",
       "tsModule": "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb",
-      "inCatalog": false,
+      "inCatalog": true,
       "serverOwned": false
     },
     {

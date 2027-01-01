@@ -1096,6 +1096,14 @@ func (t Text) DiscoveryHomeBlockKind(v string) (Message, bool) {
 	return Message{}, false
 }
 
+func (t Text) IdentityRole(v string) (Message, bool) {
+	switch v {
+	case "SELLER":
+		return CatalogMessage("identity.Role.ROLE_SELLER", ZhTW, "賣家"), true
+	}
+	return Message{}, false
+}
+
 func (t Text) MediaRejectReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {

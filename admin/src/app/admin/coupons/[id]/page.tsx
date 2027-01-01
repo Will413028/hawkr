@@ -25,6 +25,10 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { DetailCardShell } from "@/app/admin/merchants/[id]/DetailCardShell";
+import { buyerSource } from "@/components/search-select/account-source";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import type { Choice } from "@/components/search-select/types";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import { Button, Dialog, useToast } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
@@ -76,7 +80,7 @@ export default function CouponCampaignDetailPage() {
 	const [showEnd, setShowEnd] = useState(false);
 	const [showGrant, setShowGrant] = useState(false);
 	const [reason, setReason] = useState("");
-	const [buyerIdsInput, setBuyerIdsInput] = useState("");
+	const [buyers, setBuyers] = useState<Choice[]>([]);
 	const [actionError, setActionError] = useState("");
 	const [ending, setEnding] = useState(false);
 	const [granting, setGranting] = useState(false);
@@ -147,13 +151,13 @@ export default function CouponCampaignDetailPage() {
 		}
 	};
 
+	const search = useSearchTexts();
+
 	const submitGrant = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		const buyerIds = buyerIdsInput
-			.split(/[\s,]+/)
-			.map((value) => value.trim())
-			.filter(Boolean);
+		const buyerIds = buyers.map((buyer) => buyer.id);
 		if (buyerIds.length === 0 || granting) return;
+		if (search.block("coupon-grant-buyers")) return;
 		setGranting(true);
 		setActionError("");
 		try {
@@ -163,7 +167,7 @@ export default function CouponCampaignDetailPage() {
 			await invalidate();
 			showToast(text, "success");
 			setShowGrant(false);
-			setBuyerIdsInput("");
+			setBuyers([]);
 		} catch (error) {
 			setActionError(errorMessage(error));
 		} finally {
@@ -345,6 +349,7 @@ export default function CouponCampaignDetailPage() {
 									onClick={() => {
 										setActionError("");
 										setGrantResult("");
+										search.reset();
 										setShowGrant(true);
 									}}
 								>
@@ -438,24 +443,22 @@ export default function CouponCampaignDetailPage() {
 								type="submit"
 								variant="primary"
 								loading={granting}
-								disabled={granting || !buyerIdsInput.trim()}
+								disabled={granting || buyers.length === 0}
 							>
 								確認發放
 							</Button>
 						</>
 					}
 				>
-					<div className="form-row">
-						<label htmlFor="coupon-grant-buyer-ids">買家 ID（每行一個）</label>
-						<textarea
-							id="coupon-grant-buyer-ids"
-							className="form-input"
-							rows={6}
-							value={buyerIdsInput}
-							disabled={granting}
-							onChange={(event) => setBuyerIdsInput(event.target.value)}
-						/>
-					</div>
+					<SearchSelect
+						{...search.bind("coupon-grant-buyers")}
+						label="發放對象（買家）"
+						source={buyerSource}
+						value={buyers}
+						multiple
+						disabled={granting}
+						onChange={setBuyers}
+					/>
 					{actionError ? <p role="alert">{actionError}</p> : null}
 				</Dialog>
 			) : null}

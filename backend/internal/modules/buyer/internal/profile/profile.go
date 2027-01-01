@@ -95,6 +95,18 @@ func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (in
 	return id, nil
 }
 
+func (service *Service) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []int64) (map[int64]int64, error) {
+	rows, err := store.New(service.deps.DB.Conn(ctx)).CurrentBuyerIDs(ctx, accountIDs)
+	if err != nil {
+		return nil, model.Error(ctx, err)
+	}
+	out := make(map[int64]int64, len(rows))
+	for _, row := range rows {
+		out[row.AccountID] = row.BuyerID
+	}
+	return out, nil
+}
+
 func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.Profile, error) {
 	if err := model.Positive(id); err != nil {
 		return model.Profile{}, err

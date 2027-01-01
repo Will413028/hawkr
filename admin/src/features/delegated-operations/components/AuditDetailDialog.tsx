@@ -8,6 +8,7 @@ import {
 	RiskLevel,
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { Dialog } from "@/components/UI";
+import CopyIconButton from "@/components/UI/CopyIconButton";
 import { formatClockTime } from "@/features/delegated-operations/format";
 import {
 	auditActionText,
@@ -21,7 +22,6 @@ import {
 	riskLevelText,
 } from "@/features/delegated-operations/labels";
 import { enumClass } from "../governance";
-import CopyIconButton from "./CopyIconButton";
 
 interface AuditDetailDialogProps {
 	entry: AuditLog;

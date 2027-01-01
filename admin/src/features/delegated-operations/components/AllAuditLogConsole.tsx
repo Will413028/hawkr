@@ -9,6 +9,11 @@ import {
 	RiskLevel,
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { type FormEvent, useState } from "react";
+import { adminSource } from "@/components/search-select/admin-source";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import { anyStoreSource } from "@/components/search-select/store-source";
+import type { Choice } from "@/components/search-select/types";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import { Button } from "@/components/UI";
 import { formatClockTime } from "@/features/delegated-operations/format";
 import {
@@ -32,7 +37,6 @@ import {
 	DELEGATED_AUDIT_RESOURCE_TYPES,
 	DELEGATED_AUDIT_RESULTS,
 	enumClass,
-	isDelegatedNumericId,
 } from "../governance";
 import {
 	AUDIT_PAGE_SIZE,
@@ -44,8 +48,8 @@ import AuditDetailDialog from "./AuditDetailDialog";
 const PAGE_SIZE = AUDIT_PAGE_SIZE;
 
 interface FilterDraft {
-	actorAdminId: string;
-	storeId: string;
+	actors: Choice[];
+	stores: Choice[];
 	resourceType: AuditResourceType | 0;
 	result: AuditResult | 0;
 	dateFrom: string;
@@ -53,8 +57,8 @@ interface FilterDraft {
 }
 
 const EMPTY_FILTERS: FilterDraft = {
-	actorAdminId: "",
-	storeId: "",
+	actors: [],
+	stores: [],
 	resourceType: 0,
 	result: 0,
 	dateFrom: "",
@@ -73,8 +77,8 @@ export default function AllAuditLogConsole() {
 		buildAuditLogsRequest(
 			{
 				...EMPTY_AUDIT_FILTERS,
-				adminId: applied.actorAdminId,
-				storeId: applied.storeId,
+				adminId: applied.actors[0]?.id ?? "",
+				storeId: applied.stores[0]?.id ?? "",
 				resourceType: applied.resourceType,
 				result: applied.result,
 				dateFrom: applied.dateFrom,
@@ -85,16 +89,11 @@ export default function AllAuditLogConsole() {
 		),
 	);
 
+	const search = useSearchTexts();
+
 	function apply(event: FormEvent) {
 		event.preventDefault();
-		if (draft.actorAdminId && !isDelegatedNumericId(draft.actorAdminId)) {
-			setFormError("管理員 ID 必須是數字。");
-			return;
-		}
-		if (draft.storeId && !isDelegatedNumericId(draft.storeId)) {
-			setFormError("店家 ID 必須是數字。");
-			return;
-		}
+		if (search.block("adm-all-audit-actor", "adm-all-audit-store")) return;
 		if (draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo) {
 			setFormError("起始時間不能晚於結束時間。");
 			return;
@@ -105,13 +104,16 @@ export default function AllAuditLogConsole() {
 	}
 
 	function reset() {
+		search.reset();
 		setDraft(EMPTY_FILTERS);
 		setApplied(EMPTY_FILTERS);
 		setFormError("");
 		setPageTokens(firstPage());
 	}
 
-	const hasFilters = Object.values(applied).some((v) => v !== "" && v !== 0);
+	const hasFilters = Object.values(applied).some((v) =>
+		Array.isArray(v) ? v.length > 0 : v !== "" && v !== 0,
+	);
 	const records = auditQuery.data?.auditLogs ?? [];
 	const total = auditQuery.data?.totalSize ?? 0;
 	const page = currentPage(pageTokens);
@@ -132,30 +134,20 @@ export default function AllAuditLogConsole() {
 
 			<div className="adm-audit-main">
 				<form className="adm-audit-filters" onSubmit={apply}>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-all-audit-actor">操作者管理員 ID</label>
-						<input
-							id="adm-all-audit-actor"
-							value={draft.actorAdminId}
-							onChange={(e) =>
-								setDraft({ ...draft, actorAdminId: e.target.value })
-							}
-							placeholder="留空＝不限"
-							inputMode="numeric"
-							autoComplete="off"
-						/>
-					</div>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-all-audit-store">店家 ID</label>
-						<input
-							id="adm-all-audit-store"
-							value={draft.storeId}
-							onChange={(e) => setDraft({ ...draft, storeId: e.target.value })}
-							placeholder="留空＝不限"
-							inputMode="numeric"
-							autoComplete="off"
-						/>
-					</div>
+					<SearchSelect
+						{...search.bind("adm-all-audit-actor")}
+						label="操作者管理員"
+						source={adminSource}
+						value={draft.actors}
+						onChange={(actors) => setDraft({ ...draft, actors })}
+					/>
+					<SearchSelect
+						{...search.bind("adm-all-audit-store")}
+						label="店家"
+						source={anyStoreSource}
+						value={draft.stores}
+						onChange={(stores) => setDraft({ ...draft, stores })}
+					/>
 					<div className="adm-operation-field">
 						<label htmlFor="adm-all-audit-resource">資源</label>
 						<select

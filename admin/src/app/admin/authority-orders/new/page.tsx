@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { toLocalInput } from "@/app/admin/merchants/[id]/measure";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import {
@@ -56,6 +57,8 @@ export default function NewAuthorityOrderPage() {
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
 
+	const search = useSearchTexts();
+
 	const edit = (patch: Partial<typeof form>) => {
 		setForm((f) => ({ ...f, ...patch }));
 		setError(null);
@@ -69,6 +72,13 @@ export default function NewAuthorityOrderPage() {
 
 	const submit = async () => {
 		if (submitting) return;
+		const searchFields = form.targets.flatMap((target, index) =>
+			["store-search", "account"].map((name) => ({
+				key: `${target.key}-${name}`,
+				id: `authority-target-${index}-${name}`,
+			})),
+		);
+		if (search.block(...searchFields)) return;
 		setError(null);
 		setSubmitting(true);
 		const slot = requestIdFor(
@@ -230,6 +240,7 @@ export default function NewAuthorityOrderPage() {
 					{form.targets.map((row, index) => (
 						<TargetRow
 							key={row.key}
+							search={search}
 							index={index}
 							row={row}
 							disabled={submitting}

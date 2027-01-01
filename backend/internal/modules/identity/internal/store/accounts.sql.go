@@ -12,21 +12,28 @@ import (
 
 const countAccounts = `-- name: CountAccounts :one
 SELECT count(*) FROM identity.accounts a
-WHERE a.deleted_at IS NULL
-  AND ($1::text = ''
-       OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $1::text))
-  AND ($2::bigint = 0 OR a.id = $2::bigint)
-  AND ($3::text = '' OR lower(a.email) = $3::text)
+WHERE (a.deleted_at IS NULL OR a.id = $1::bigint)
+  AND ($1::bigint = 0 OR a.id = $1::bigint)
+  AND ($2::text = ''
+       OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $2::text))
+  AND ($3::bigint = 0 OR a.id = $3::bigint)
+  AND ($4::text = '' OR lower(a.email) = $4::text)
 `
 
 type CountAccountsParams struct {
+	OwnerID   int64
 	Role      string
 	AccountID int64
 	Email     string
 }
 
 func (q *Queries) CountAccounts(ctx context.Context, arg CountAccountsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countAccounts, arg.Role, arg.AccountID, arg.Email)
+	row := q.db.QueryRow(ctx, countAccounts,
+		arg.OwnerID,
+		arg.Role,
+		arg.AccountID,
+		arg.Email,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -127,18 +134,20 @@ func (q *Queries) InsertFederatedAccount(ctx context.Context, arg InsertFederate
 
 const listAccounts = `-- name: ListAccounts :many
 SELECT a.id, a.email, a.self_entered_email, a.deleted_at, a.deletion_pending_at, a.erasable_at, a.preferred_locale, a.created_at, a.updated_at FROM identity.accounts a
-WHERE a.deleted_at IS NULL
-  AND ($1::text = ''
-       OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $1::text))
-  AND ($2::bigint = 0 OR a.id = $2::bigint)
-  AND ($3::text = '' OR lower(a.email) = $3::text)
-  AND (NOT $4::bool
-       OR (a.created_at, a.id) < ($5::timestamptz, $6::bigint))
+WHERE (a.deleted_at IS NULL OR a.id = $1::bigint)
+  AND ($1::bigint = 0 OR a.id = $1::bigint)
+  AND ($2::text = ''
+       OR EXISTS (SELECT 1 FROM identity.account_roles r WHERE r.account_id = a.id AND r.role = $2::text))
+  AND ($3::bigint = 0 OR a.id = $3::bigint)
+  AND ($4::text = '' OR lower(a.email) = $4::text)
+  AND (NOT $5::bool
+       OR (a.created_at, a.id) < ($6::timestamptz, $7::bigint))
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT $7
+LIMIT $8
 `
 
 type ListAccountsParams struct {
+	OwnerID      int64
 	Role         string
 	AccountID    int64
 	Email        string
@@ -150,6 +159,7 @@ type ListAccountsParams struct {
 
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]IdentityAccount, error) {
 	rows, err := q.db.Query(ctx, listAccounts,
+		arg.OwnerID,
 		arg.Role,
 		arg.AccountID,
 		arg.Email,

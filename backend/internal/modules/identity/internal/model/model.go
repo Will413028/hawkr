@@ -179,6 +179,24 @@ type AccountFilter struct {
 	Query string
 
 	Email string
+
+	Owner int64
+}
+
+type AdminCursor struct {
+	CreatedAt time.Time
+	ID        int64
+}
+
+type AdminPage struct {
+	Admins []Admin
+
+	Next *AdminCursor
+}
+
+type ListAdminsInput struct {
+	After *AdminCursor
+	Size  int32
 }
 
 type AccountCursor struct {

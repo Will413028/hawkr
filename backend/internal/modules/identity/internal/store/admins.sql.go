@@ -76,6 +76,52 @@ func (q *Queries) InsertAdmin(ctx context.Context, arg InsertAdminParams) (int64
 	return id, err
 }
 
+const listAdmins = `-- name: ListAdmins :many
+SELECT id, email, created_at FROM identity.admins
+WHERE NOT $1::bool
+   OR (created_at, id) < ($2::timestamptz, $3::bigint)
+ORDER BY created_at DESC, id DESC
+LIMIT $4
+`
+
+type ListAdminsParams struct {
+	HasCursor    bool
+	AfterCreated time.Time
+	AfterID      int64
+	MaxRows      int32
+}
+
+type ListAdminsRow struct {
+	ID        int64
+	Email     string
+	CreatedAt time.Time
+}
+
+func (q *Queries) ListAdmins(ctx context.Context, arg ListAdminsParams) ([]ListAdminsRow, error) {
+	rows, err := q.db.Query(ctx, listAdmins,
+		arg.HasCursor,
+		arg.AfterCreated,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminsRow{}
+	for rows.Next() {
+		var i ListAdminsRow
+		if err := rows.Scan(&i.ID, &i.Email, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const resolveAdmin = `-- name: ResolveAdmin :one
 SELECT a.id,
        ARRAY(SELECT r.role FROM identity.admin_roles r WHERE r.admin_id = a.id ORDER BY r.role)::text[] AS roles

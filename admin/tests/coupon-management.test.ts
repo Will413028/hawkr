@@ -25,7 +25,7 @@ const baseForm: Omit<CouponCampaignForm, "issueLimit"> = {
 	threshold: "1000",
 	currency: "TWD",
 	targetType: TargetType.DESIGNATED,
-	designatedBuyerIds: "buyer-1\nbuyer-2",
+	designatedBuyers: [{ id: "buyer-1" }, { id: "buyer-2" }],
 	startTime: "2026-12-10T09:00",
 	endTime: "2026-12-31T23:59",
 };

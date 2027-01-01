@@ -1,0 +1,7 @@
+.adm-audit-copy-button {
+	border: 0;
+	background: none;
+	color: var(--admin-primary-strong);
+	cursor: pointer;
+	line-height: 1;
+}

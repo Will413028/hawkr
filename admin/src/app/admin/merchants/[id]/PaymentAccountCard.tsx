@@ -20,7 +20,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { type BadgeVariant, Button } from "@/components/UI";
-import CopyIconButton from "@/features/delegated-operations/components/CopyIconButton";
+import CopyIconButton from "@/components/UI/CopyIconButton";
 import { connectErrorText, errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { staffTextOrUnknown } from "@/lib/ui-text";

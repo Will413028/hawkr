@@ -8,6 +8,11 @@ import {
 import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { skipToken } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { authorityAccountSource } from "@/components/search-select/account-source";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import { anyStoreSource } from "@/components/search-select/store-source";
+import type { Choice } from "@/components/search-select/types";
+import type { SearchTexts } from "@/components/search-select/use-search-texts";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { REMOVE_TARGET_TEXT, type TargetRowForm } from "../authority-actions";
@@ -71,6 +76,7 @@ function useAccountStores(accountId: string) {
 interface TargetRowProps {
 	index: number;
 	row: TargetRowForm;
+	search: SearchTexts;
 	disabled: boolean;
 
 	removable: boolean;
@@ -81,13 +87,15 @@ interface TargetRowProps {
 export default function TargetRow({
 	index,
 	row,
+	search,
 	disabled,
 	removable,
 	onChange,
 	onRemove,
 }: TargetRowProps) {
-	const [committed, setCommitted] = useState("");
-	const stores = useAccountStores(committed);
+	const [store, setStore] = useState<Choice[]>([]);
+	const [account, setAccount] = useState<Choice[]>([]);
+	const stores = useAccountStores(row.accountId);
 	const id = `authority-target-${index}`;
 	return (
 		<div
@@ -98,17 +106,40 @@ export default function TargetRow({
 				marginBottom: 12,
 			}}
 		>
-			<label className="form-label" htmlFor={`${id}-account`}>
-				賣家帳號 ID <span className="required">*</span>
-			</label>
-			<input
-				id={`${id}-account`}
-				type="text"
-				className="form-control"
-				value={row.accountId}
+			<SearchSelect
+				{...search.bind(`${row.key}-store-search`, `${id}-store-search`)}
+				label="以店家指定（含已關閉的店，會帶出帳號）"
+				source={anyStoreSource}
+				value={store}
 				disabled={disabled}
-				onChange={(e) => onChange({ accountId: e.target.value, storeId: "" })}
-				onBlur={() => setCommitted(row.accountId.trim())}
+				onChange={([picked]) => {
+					setStore(picked ? [picked] : []);
+					setAccount([]);
+					onChange({
+						accountId: picked?.accountId ?? "",
+						storeId: picked?.id ?? "",
+					});
+				}}
+			/>
+			<SearchSelect
+				{...search.bind(`${row.key}-account`, `${id}-account`)}
+				label="賣家帳號（必填，沒有店的對象也可以直接搜尋）"
+				source={authorityAccountSource}
+				value={
+					row.accountId
+						? [
+								account.find((item) => item.id === row.accountId) ?? {
+									id: row.accountId,
+								},
+							]
+						: []
+				}
+				disabled={disabled}
+				onChange={(next) => {
+					setAccount(next);
+					setStore([]);
+					onChange({ accountId: next[0]?.id ?? "", storeId: "" });
+				}}
 			/>
 			<label
 				className="form-label"
@@ -121,10 +152,11 @@ export default function TargetRow({
 				id={`${id}-store`}
 				className="form-select"
 				value={row.storeId}
-				disabled={
-					disabled || committed === "" || committed !== row.accountId.trim()
-				}
-				onChange={(e) => onChange({ storeId: e.target.value })}
+				disabled={disabled || row.accountId === ""}
+				onChange={(e) => {
+					setStore([]);
+					onChange({ storeId: e.target.value });
+				}}
 			>
 				<option value="">請選擇</option>
 				{stores.stores.map((item) => (

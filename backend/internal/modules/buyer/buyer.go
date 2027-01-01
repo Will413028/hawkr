@@ -244,6 +244,10 @@ func (module *Module) ListLiveFollowerAccounts(ctx context.Context, storeID, aft
 	return module.follow.ListLiveFollowerAccounts(ctx, storeID, afterBuyerID, limit, followedBy)
 }
 
+func (module *Module) CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []int64) (map[int64]int64, error) {
+	return module.profile.CurrentBuyerIDsByAccounts(ctx, accountIDs)
+}
+
 func (module *Module) AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error) {
 	return module.profile.AccountIDByBuyerID(ctx, buyerID)
 }

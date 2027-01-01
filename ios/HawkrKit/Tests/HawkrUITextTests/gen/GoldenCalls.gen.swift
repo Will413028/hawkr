@@ -171,6 +171,8 @@ private let enumNumbers: [String: Int] = [
   "hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_POSTS": 3,
   "hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS": 2,
   "hawkr.discovery.v1alpha1.HomeBlockKind.HOME_BLOCK_KIND_UNSPECIFIED": 0,
+  "hawkr.identity.v1alpha1.Role.ROLE_SELLER": 1,
+  "hawkr.identity.v1alpha1.Role.ROLE_UNSPECIFIED": 0,
   "hawkr.media.v1alpha1.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH": 3,
   "hawkr.media.v1alpha1.RejectReason.REJECT_REASON_EXPIRED": 5,
   "hawkr.media.v1alpha1.RejectReason.REJECT_REASON_PROCESSING_FAILED": 4,
@@ -625,6 +627,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Delegation_V1alpha1_SellerDelegationState(rawValue: try number("hawkr.delegation.v1alpha1.SellerDelegationState", golden.value ?? ""))!.uiText(locale)
   case "discovery.HomeBlockKind":
     return Hawkr_Discovery_V1alpha1_HomeBlockKind(rawValue: try number("hawkr.discovery.v1alpha1.HomeBlockKind", golden.value ?? ""))!.uiText(locale)
+  case "identity.Role":
+    return Hawkr_Identity_V1alpha1_Role(rawValue: try number("hawkr.identity.v1alpha1.Role", golden.value ?? ""))!.uiText(locale)
   case "media.RejectReason":
     return Hawkr_Media_V1alpha1_RejectReason(rawValue: try number("hawkr.media.v1alpha1.RejectReason", golden.value ?? ""))!.uiText(locale)
   case "moderation.Enforcement.appeal_blocked_appealed":

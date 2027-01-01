@@ -211,6 +211,11 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 101, Name: "不可覆寫"}); err == nil {
 		t.Fatal("second buyer for the same account was accepted")
 	}
+	current, err := fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{101, 102})
+	must(t, err)
+	if len(current) != 1 || current[101] != buyer.BuyerID {
+		t.Fatalf("current buyers = %v", current)
+	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
 	if err := fixture.module.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 101, Name: "重新註冊"}); err == nil {
 		t.Fatal("closed account got a new buyer")
@@ -220,6 +225,16 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	}
 	if _, err := fixture.module.CurrentBuyerID(ctx, 101); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("current buyer after close err=%v", err)
+	}
+	current, err = fixture.module.CurrentBuyerIDsByAccounts(ctx, []int64{101})
+	must(t, err)
+	if len(current) != 0 {
+		t.Fatalf("closed buyer is still current: %v", current)
+	}
+	owner, err := fixture.module.AccountIDByBuyerID(ctx, buyer.BuyerID)
+	must(t, err)
+	if owner != 101 {
+		t.Fatalf("owner of the closed buyer = %d", owner)
 	}
 	ds, err := fixture.module.BatchDisplay(ctx, []int64{buyer.BuyerID})
 	must(t, err)

@@ -1,6 +1,7 @@
 export { default as Badge } from "./Badge";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button";
 export { default as Button } from "./Button";
+export { default as CopyIconButton } from "./CopyIconButton";
 export type { DeadlineLineProps } from "./DeadlineLine";
 export { default as DeadlineLine } from "./DeadlineLine";
 export type { DeadlineTextProps } from "./DeadlineText";

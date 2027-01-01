@@ -1043,6 +1043,10 @@
       "description": "首頁區塊顯示推薦店家。",
       "descriptionOverride": "首頁區塊顯示推薦店家。"
     },
+    "identity.Role.ROLE_SELLER": {
+      "message": "賣家",
+      "description": "Role 是帳號另外申請的角色。買家不是角色：每個帳號都是買家。（值 ROLE_SELLER）"
+    },
     "media.RejectReason.REJECT_REASON_CHECKSUM_MISMATCH": {
       "message": "檔案在上傳過程中損毀，請重新上傳。",
       "description": "實際內容與宣告的 MD5 不符。"
