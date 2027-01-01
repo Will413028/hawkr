@@ -6,14 +6,18 @@ import {
 
 export function MeasureSubject({
 	measure,
+	href,
 }: {
 	measure: Pick<Measure, "storeName" | "storeId" | "buyerId">;
+	href?: string;
 }) {
 	if (measure.buyerId)
 		return (
 			<>
-				買家 <BuyerReference id={measure.buyerId} />
+				買家 <BuyerReference id={measure.buyerId} href={href} />
 			</>
 		);
-	return <StoreReference id={measure.storeId} name={measure.storeName} />;
+	return (
+		<StoreReference id={measure.storeId} name={measure.storeName} href={href} />
+	);
 }

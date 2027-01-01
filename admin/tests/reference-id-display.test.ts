@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import test from "node:test";
+import { scanNestedReferences } from "./fixtures/nested-reference-scan";
 import { scanReferenceIds } from "./fixtures/reference-id-scan";
 
 const SOURCE_ROOT = join(__dirname, "..", "src");
@@ -63,3 +64,30 @@ for (const [name, source] of allowed)
 	test(`放行：${name}`, () => {
 		assert.deepEqual(scanReferenceIds("case.tsx", source), []);
 	});
+
+test("參照元件自帶連結與複製按鈕，不放進連結或按鈕裡", () => {
+	const files = readdirSync(SOURCE_ROOT, { recursive: true, encoding: "utf8" })
+		.filter((name) => name.endsWith(".tsx"))
+		.map((name) => join(SOURCE_ROOT, name));
+	assert.ok(files.length > 50);
+	assert.deepEqual(
+		files.flatMap((file) =>
+			scanNestedReferences(
+				relative(SOURCE_ROOT, file),
+				readFileSync(file, "utf8"),
+			),
+		),
+		[],
+	);
+	assert.equal(
+		scanNestedReferences(
+			"case.tsx",
+			"<Link href={to}><b><StoreReference id={id} /></b></Link>",
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanNestedReferences("case.tsx", "<td><StoreReference id={id} /></td>"),
+		[],
+	);
+});
