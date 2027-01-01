@@ -6,6 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import postcss, { type ChildNode, type Root } from "postcss";
 import ts from "typescript-compiler-api";
+import { canonicalNode } from "./helpers/canonical-css";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const CARD_STYLES = "styles/components/cards-shop.css";
@@ -101,40 +102,6 @@ const RETIRED_LITERAL_PATTERNS = [
 	},
 	{ name: "bounceUp", pattern: exactTokenPattern("bounceUp") },
 ];
-
-function canonicalNode(node: Root | ChildNode): unknown {
-	if (node.type === "root") {
-		return [
-			"root",
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "rule") {
-		return [
-			"rule",
-			node.selector,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "atrule") {
-		return [
-			"atrule",
-			node.name,
-			node.params,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "decl") {
-		return ["decl", node.prop, node.value, Boolean(node.important)];
-	}
-	assert.fail(`Unsupported CSS AST node: ${node.type}`);
-}
 
 function semanticDigest(css: string): string {
 	return createHash("sha256")
@@ -246,6 +213,6 @@ test("live glass and cart rules preserve their complete semantic contract", () =
 	);
 	assert.equal(
 		semanticDigest(css),
-		"69e7d42ef8589cadd0afbc104e8cc8602597323522888cc4f9bb04a9d79c45a9",
+		"ecc116af0e613a8df2cacac75ea8d8c89d493e99e2b8f81fa80ab9cdaccc024e",
 	);
 });

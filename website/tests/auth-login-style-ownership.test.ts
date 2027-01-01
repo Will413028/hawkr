@@ -6,6 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import postcss, { type ChildNode, type Root } from "postcss";
 import ts from "typescript-compiler-api";
+import { canonicalNode } from "./helpers/canonical-css";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const UI_KIT = "styles/components/ui-kit.css";
@@ -18,40 +19,6 @@ const ALLOWED_ROOT_LOGIN_SELECTORS = [
 
 function source(path: string): string {
 	return readFileSync(join(ROOT, path), "utf8");
-}
-
-function canonicalNode(node: Root | ChildNode): unknown {
-	if (node.type === "root") {
-		return [
-			"root",
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "rule") {
-		return [
-			"rule",
-			node.selector,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "atrule") {
-		return [
-			"atrule",
-			node.name,
-			node.params,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "decl") {
-		return ["decl", node.prop, node.value, Boolean(node.important)];
-	}
-	assert.fail(`Unsupported CSS AST node: ${node.type}`);
 }
 
 function semanticDigest(css: string): string {
@@ -164,7 +131,7 @@ test("auth login owner preserves the exact unlayered semantic CSS", () => {
 
 	assert.equal(
 		semanticDigest(authLogin),
-		"5dc86390d29446348d460dc684dedf84d27e361a59f92a370b8c90dabf4a91da",
+		"813bba8f6267c9b510ad1aebabe5e4716b47a1f97a7957b7630756344e9cabb5",
 	);
 	assert.deepEqual(inventory(authLogin), {
 		styleRules: 33,
@@ -175,7 +142,7 @@ test("auth login owner preserves the exact unlayered semantic CSS", () => {
 	});
 	assert.equal(
 		semanticDigest(uiKit),
-		"7ce71167df91087774294b2dfb1339d9b047169b094f30c409e04acd503abdc3",
+		"93cb9b0c16f7c046b572c6212f536a5e61c56807ca7b04db7274b5287e78e33a",
 	);
 	assert.deepEqual(inventory(uiKit), {
 		styleRules: 242,

@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import postcss, { type ChildNode, type Root } from "postcss";
+import { canonicalNode } from "./helpers/canonical-css";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const UI_KIT = "styles/components/ui-kit.css";
@@ -15,40 +16,6 @@ const AUTH_NODES_BEFORE_SHARED_HINTS = 35;
 
 function source(path: string): string {
 	return readFileSync(join(ROOT, path), "utf8");
-}
-
-function canonicalNode(node: Root | ChildNode): unknown {
-	if (node.type === "root") {
-		return [
-			"root",
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "rule") {
-		return [
-			"rule",
-			node.selector,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "atrule") {
-		return [
-			"atrule",
-			node.name,
-			node.params,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "decl") {
-		return ["decl", node.prop, node.value, Boolean(node.important)];
-	}
-	assert.fail(`Unsupported CSS AST node: ${node.type}`);
 }
 
 function meaningfulNodes(root: Root): ChildNode[] {
@@ -127,15 +94,15 @@ test("seller and auth owner CSS preserve the exact reviewed semantic AST", () =>
 
 	assert.equal(
 		semanticDigest(authLogin),
-		"5dc86390d29446348d460dc684dedf84d27e361a59f92a370b8c90dabf4a91da",
+		"813bba8f6267c9b510ad1aebabe5e4716b47a1f97a7957b7630756344e9cabb5",
 	);
 	assert.equal(
 		semanticDigest(profile),
-		"52911b95450e30ec9f9d54d1dc49423005bb02dc9a7fd983928c35c621e4636b",
+		"848fd89195ef0eea28f942f92dbfb7dfdc1782b1dcad25e61fefe5a6b3d6d8a8",
 	);
 	assert.equal(
 		semanticDigest(share),
-		"42faf1c871d1b2f7bdae97031e0200a455c90d808a7b94f6b56c60a6e4739579",
+		"2057e698e0d6030e8c398c45f0bb218d274b63ccc789072051c3f93609db27c4",
 	);
 	assert.deepEqual(inventory(uiKit), {
 		styleRules: 242,
@@ -216,7 +183,7 @@ test("seller and auth owner CSS preserve the exact reviewed semantic AST", () =>
 	];
 	assert.equal(
 		digest(reconstructed),
-		"35eb7ac9841450cda5756feb9ec7c896991c6bea1be656beb0934d6dd50486a4",
+		"ffe7e92a6d57de4b55aec77f28dfb3a2dd93f2727e4a36f50a529868acb9321f",
 		"recombining every owner file at its original position must reproduce the reviewed ui-kit AST",
 	);
 	assert.deepEqual(

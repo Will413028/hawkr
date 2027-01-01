@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import postcss, { type ChildNode, type Root } from "postcss";
+import { canonicalNode } from "./helpers/canonical-css";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const GLOBAL_TRANSITION_STYLESHEET = "styles/components/page-transition.css";
@@ -25,40 +26,6 @@ function cssSources(directory: string): string[] {
 		}
 	}
 	return paths;
-}
-
-function canonicalNode(node: Root | ChildNode): unknown {
-	if (node.type === "root") {
-		return [
-			"root",
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "rule") {
-		return [
-			"rule",
-			node.selector,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "atrule") {
-		return [
-			"atrule",
-			node.name,
-			node.params,
-			...(node.nodes ?? [])
-				.filter((child) => child.type !== "comment")
-				.map(canonicalNode),
-		];
-	}
-	if (node.type === "decl") {
-		return ["decl", node.prop, node.value, Boolean(node.important)];
-	}
-	assert.fail(`Unsupported CSS AST node: ${node.type}`);
 }
 
 function semanticDigest(css: string): string {
@@ -122,7 +89,7 @@ test("route loading styles preserve the reviewed semantic CSS inventory", () => 
 	});
 	assert.equal(
 		semanticDigest(recombinedCss),
-		"0b6cbd17cf0f96836bd13b0bd8d426064b6e7c92cafb7086a24778ce7837c8d7",
+		"aaf4803e6e95b3d817ebb91765ec9123db3bc5ae452737a06bfa7292ac7245d4",
 		"the split must not drop, duplicate, reorder, or rewrite the reviewed CSS AST",
 	);
 });
