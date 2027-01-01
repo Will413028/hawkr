@@ -90,6 +90,37 @@ export default function SearchSelect({
 			<label className="search-select__label" htmlFor={id}>
 				{label}
 			</label>
+			<div className="search-select__bar">
+				<input
+					id={id}
+					ref={inputRef}
+					type="search"
+					className="search-select__input"
+					value={text}
+					placeholder={source.placeholder}
+					autoComplete="off"
+					disabled={disabled}
+					aria-invalid={error ? true : undefined}
+					aria-describedby={error ? `${id}-error` : undefined}
+					onChange={(event) => {
+						onTextChange(event.target.value);
+						close();
+					}}
+				/>
+				<Button
+					variant="outline"
+					size="sm"
+					disabled={disabled || (!source.searchOnEmpty && !text.trim())}
+					onClick={search}
+				>
+					搜尋
+				</Button>
+			</div>
+			{error && (
+				<p className="search-select__error" id={`${id}-error`} role="alert">
+					{error}
+				</p>
+			)}
 			{value.length > 0 && (
 				<ul className="search-select__selected" id={`${id}-selected`}>
 					{value.map((item) => {
@@ -123,37 +154,6 @@ export default function SearchSelect({
 						);
 					})}
 				</ul>
-			)}
-			<div className="search-select__bar">
-				<input
-					id={id}
-					ref={inputRef}
-					type="search"
-					className="search-select__input"
-					value={text}
-					placeholder={source.placeholder}
-					autoComplete="off"
-					disabled={disabled}
-					aria-invalid={error ? true : undefined}
-					aria-describedby={error ? `${id}-error` : undefined}
-					onChange={(event) => {
-						onTextChange(event.target.value);
-						close();
-					}}
-				/>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={disabled || (!source.searchOnEmpty && !text.trim())}
-					onClick={search}
-				>
-					搜尋
-				</Button>
-			</div>
-			{error && (
-				<p className="search-select__error" id={`${id}-error`} role="alert">
-					{error}
-				</p>
 			)}
 			{open && (
 				<div className="search-select__results" id={`${id}-results`}>

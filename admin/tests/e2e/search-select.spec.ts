@@ -150,6 +150,15 @@ async function openPicker(page: Page, picker: Picker) {
 	};
 }
 
+async function inputOffset(view: Awaited<ReturnType<typeof openPicker>>) {
+	const [input, root] = await Promise.all([
+		view.input.boundingBox(),
+		view.root.boundingBox(),
+	]);
+	if (!input || !root) throw new Error("the picker is not visible");
+	return input.y - root.y;
+}
+
 async function capture(page: Page, testInfo: TestInfo, name: string) {
 	await page.screenshot({
 		path: `screenshots/${testInfo.project.name}/${name}.png`,
@@ -164,6 +173,7 @@ for (const picker of pickers) {
 			bff,
 		}, testInfo) => {
 			const view = await openPicker(page, picker);
+			const offset = await inputOffset(view);
 			await view.input.fill(picker.keyword);
 			await view.input.press("Enter");
 			await expect(view.options).toHaveCount(picker.options.length);
@@ -180,6 +190,7 @@ for (const picker of pickers) {
 				view.selected.getByRole("button", { name: /^複製/ }),
 			).toBeVisible();
 			await expect(view.input).toHaveValue("");
+			expect(await inputOffset(view)).toBeCloseTo(offset, 0);
 			await picker.expectSent(page, bff);
 			await capture(page, testInfo, `${picker.kind}-selected`);
 		});

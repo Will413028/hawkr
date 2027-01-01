@@ -209,12 +209,10 @@ export default function AllAuditLogConsole() {
 							onChange={(e) => setDraft({ ...draft, dateTo: e.target.value })}
 						/>
 					</div>
-					<div className="adm-audit-filter-actions">
-						<Button type="submit">套用</Button>
-						<Button type="button" variant="outline" onClick={reset}>
-							清除
-						</Button>
-					</div>
+					<Button type="submit">套用</Button>
+					<Button type="button" variant="outline" onClick={reset}>
+						清除
+					</Button>
 					{formError && (
 						<p className="adm-operation-error" role="alert">
 							{formError}
