@@ -5,6 +5,7 @@ package run_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"testing"
 
@@ -134,7 +135,7 @@ func TestDispatcherSkipsAnAnswerRunWhoseAskingRunIsGone(t *testing.T) {
 	jobs := &recordingJobs{}
 	s := submitter(d, jobs, wide())
 	boom := funcExecutor(func(context.Context, store.ProcurementAgentRun) error { return errors.New("不該執行") })
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeResume: boom}}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: map[string]run.Executor{run.RunTypeResume: boom}}
 
 	parent, irq, _ := waitingParent(ctx, t, d, s, 1)
 	answer, err := s.Resume(ctx, resumeInput(irq, "L"))

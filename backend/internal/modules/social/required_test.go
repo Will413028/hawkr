@@ -1,6 +1,7 @@
 package social
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Events:       events.NewBus(),
@@ -65,6 +67,7 @@ func TestNewRecounterNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() RecounterDeps {
 		return RecounterDeps{
+			Logger: slog.New(slog.DiscardHandler),
 			DB:     &db.DB{},
 			Events: events.NewBus(),
 			Jobs:   &jobs.Client{},
@@ -97,6 +100,7 @@ func TestNewScheduleCancelerNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() ScheduleCancelerDeps {
 		return ScheduleCancelerDeps{
+			Logger: slog.New(slog.DiscardHandler),
 			DB:     &db.DB{},
 			Events: events.NewBus(),
 			Now:    time.Now,

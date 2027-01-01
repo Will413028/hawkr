@@ -1,6 +1,7 @@
 package delegation
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Events:       events.NewBus(),
@@ -59,6 +61,7 @@ func TestNewRoleRevocationNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() RoleRevocationDeps {
 		return RoleRevocationDeps{
+			Logger:   slog.New(slog.DiscardHandler),
 			DB:       &db.DB{},
 			Events:   events.NewBus(),
 			Identity: &identity.Module{},

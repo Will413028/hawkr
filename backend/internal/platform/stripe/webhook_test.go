@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"testing"
@@ -16,7 +17,7 @@ var clock = time.Now()
 
 func webhookClient(t *testing.T) *Client {
 	t.Helper()
-	c, err := New(Config{SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace})
+	c, err := New(Config{Logger: slog.New(slog.DiscardHandler), SecretKey: "sk_test_x", WebhookSecret: testSecret, AccountNamespace: testNamespace})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,6 @@ import (
 	"errors"
 	goimage "image"
 	"image/png"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -45,7 +44,7 @@ type realFixture struct {
 func setupReal(t *testing.T) *realFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "media", Dir: media.Migrations()}, migrate.Module{Name: "content", Dir: content.Migrations()}))
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,11 +56,11 @@ func setupReal(t *testing.T) *realFixture {
 	f := &realFixture{db: d}
 	f.media = &failingDelete{Module: media.New(media.Deps{
 		DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7,
-		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	})}
 	f.m = content.NewForTest(content.Ports{
 		DB: d, Social: &fakeSocial{readable: map[uuid.UUID]bool{}}, Products: &fakeProducts{public: map[uuid.UUID]bool{publicProduct: true}}, Media: f.media, NewID: uuid.NewV7,
-		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 	})
 	return f
 }

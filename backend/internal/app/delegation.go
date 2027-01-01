@@ -51,9 +51,9 @@ func subscribeDelegation(bus *events.Bus, m *delegation.Module) {
 }
 
 func subscribeRoleRevocation(d *db.DB, bus *events.Bus, id *identity.Module, jc *jobs.Client, log *slog.Logger) {
-	canceler := social.NewScheduleCanceler(social.ScheduleCancelerDeps{DB: d, Events: bus, Now: time.Now})
+	canceler := social.NewScheduleCanceler(social.ScheduleCancelerDeps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	revocation := delegation.NewRoleRevocation(delegation.RoleRevocationDeps{DB: d, Events: bus, Identity: id, Social: canceler, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	events.Subscribe(bus, revocation.OnAdminRoleRevoked)
-	notices := notification.NewDelegationNotices(notification.DelegationNoticesDeps{Preservation: assembly.NewPreservation(d, time.Now), DB: d, Jobs: jc, Now: time.Now, NewID: uuid.NewV7})
+	notices := notification.NewDelegationNotices(notification.DelegationNoticesDeps{Logger: log, Preservation: assembly.NewPreservation(d, time.Now), DB: d, Jobs: jc, Now: time.Now, NewID: uuid.NewV7})
 	events.Subscribe(bus, notices.OnDelegationSessionEnded)
 }

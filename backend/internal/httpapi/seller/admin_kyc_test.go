@@ -363,7 +363,7 @@ func (d *docModule) ReadKYCDocument(_ context.Context, in model.ReadKYCDocumentI
 func serveDocument(t *testing.T, m *docModule, ctx context.Context, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(DocumentRoute, NewAdminDocuments(m, nil))
+	mux.Handle(DocumentRoute, NewAdminDocuments(m, slog.New(slog.DiscardHandler)))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
 	return rec

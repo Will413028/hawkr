@@ -65,6 +65,8 @@ type SanctionsDeps struct {
 }
 
 type AppealHoldDeps struct {
+	Logger *slog.Logger
+
 	DB           *db.DB
 	Seller       *seller.Module
 	Now          func() time.Time
@@ -74,8 +76,8 @@ type AppealHoldDeps struct {
 type AppealHolds struct{ measure *measure.Service }
 
 func NewAppealHolds(d AppealHoldDeps) *AppealHolds {
-	required.Deps("moderation.NewAppealHolds", map[string]bool{"DB": d.DB == nil, "Seller": d.Seller == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
-	return &AppealHolds{measure: measure.New(measure.Deps{Preservation: d.Preservation, DB: d.DB, Stores: d.Seller, Now: d.Now})}
+	required.Deps("moderation.NewAppealHolds", map[string]bool{"DB": d.DB == nil, "Seller": d.Seller == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil, "Logger": d.Logger == nil})
+	return &AppealHolds{measure: measure.New(measure.Deps{Preservation: d.Preservation, DB: d.DB, Stores: d.Seller, Now: d.Now, Logger: d.Logger})}
 }
 
 func (h *AppealHolds) OnStoreOpened(ctx context.Context, e seller.StoreOpened) error {
@@ -122,9 +124,7 @@ func newSanctions(d sanctionsPorts, content measure.Content) *Sanctions {
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("moderation.newSanctions", map[string]bool{"Logger": d.Logger == nil})
 	buyers := buyermeasure.New(buyermeasure.Deps{
 		DB: d.DB, Content: content, Events: d.Events, Jobs: d.Jobs, Buyers: d.Buyer, Accounts: d.Identity, Stores: d.Seller, Retain: retain.New(d.DB, d.Now, d.Preservation),
 		Audit: d.Audit, Now: d.Now,

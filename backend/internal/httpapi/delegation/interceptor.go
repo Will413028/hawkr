@@ -144,7 +144,7 @@ func Authorize(ctx context.Context, sessions Sessions, method moddelegation.Dele
 
 func Touch(ctx context.Context, sessions Sessions, logger *slog.Logger, sessionID uuid.UUID) {
 	if err := sessions.TouchDelegation(ctx, sessionID); err != nil {
-		logger.ErrorContext(ctx, "代行 session 順延閒置逾時失敗", "session_id", sessionID, "err", err)
+		logger.WarnContext(ctx, "delegation.touch_failed", "delegation_session_id", sessionID, "error", err)
 	}
 }
 

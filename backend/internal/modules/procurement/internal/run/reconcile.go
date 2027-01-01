@@ -111,7 +111,7 @@ func (r Reconciler) Reconcile(ctx context.Context, states JobStates) (ReconcileR
 		}
 	}
 	if total.Failed+total.Cancelled+total.Errors > 0 {
-		r.Logger.WarnContext(ctx, "procurement：run 對帳", "failed", total.Failed, "cancelled", total.Cancelled, "errors", total.Errors)
+		r.Logger.WarnContext(ctx, "procurement.runs_reconciled", "failed", total.Failed, "cancelled", total.Cancelled, "errors", total.Errors)
 	}
 	return total, nil
 }
@@ -137,7 +137,7 @@ func reconcileEach(ctx context.Context, tx txRunner, ids []uuid.UUID, process fu
 				return res, ctx.Err()
 			}
 			res.Errors++
-			log.ErrorContext(ctx, "procurement：run 對帳失敗，略過這一列", "run_id", id.String(), "error", err)
+			log.WarnContext(ctx, "procurement.run_reconcile_failed", "run_id", id.String(), "error", err)
 			continue
 		}
 		switch act {

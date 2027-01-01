@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"log/slog"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -125,3 +126,7 @@ func Positive(ids ...int64) error {
 	}
 	return nil
 }
+
+func (HostedSession) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (StripeEmbeddedSession) LogValue() slog.Value { return slog.StringValue("***") }

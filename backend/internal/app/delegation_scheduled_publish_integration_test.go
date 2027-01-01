@@ -42,7 +42,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 	}
 
 	bus := events.NewBus()
-	log := newLogger()
+	log := newLogger("test")
 	subscribeTriggeredDelegation(t, d, bus, log)
 
 	scheduleID, postID := uuid.NewV7(), uuid.NewV7()

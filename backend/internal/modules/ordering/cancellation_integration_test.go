@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -467,12 +468,13 @@ func (f *lifecycleFixture) orderOwner(t *testing.T, orderNo string) int64 {
 
 func (f *lifecycleFixture) lifecycleServiceWith(t *testing.T, payments lifecycle.Payments) *lifecycle.Service {
 	t.Helper()
-	queue, err := jobs.NewInsertOnly(f.d)
+	queue, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return lifecycle.New(lifecycle.Deps{
-		DB: f.d, Events: f.bus, Jobs: queue, Calendar: f.calendar, Catalog: f.catalog, Coupon: f.coupon,
+		Logger: slog.New(slog.DiscardHandler),
+		DB:     f.d, Events: f.bus, Jobs: queue, Calendar: f.calendar, Catalog: f.catalog, Coupon: f.coupon,
 		Payments: payments, NewID: uuid.NewV7, Now: func() time.Time { return f.now },
 	})
 }

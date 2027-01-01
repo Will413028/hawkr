@@ -45,19 +45,19 @@ func TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking(t *tes
 		want int
 	}{"visitor": {context.Background(), 401}, "admin": {adminCtx(42), 403}} {
 		m := &ownDocModule{}
-		rec := serveOwnDocument(m, nil, c.ctx, "/api/files/seller/kyc/0")
+		rec := serveOwnDocument(m, slog.New(slog.DiscardHandler), c.ctx, "/api/files/seller/kyc/0")
 		if rec.Code != c.want || m.calls != 0 || rec.Header().Get("Cache-Control") != "private, no-store" {
 			t.Fatalf("%s：code=%d calls=%d", name, rec.Code, m.calls)
 		}
 	}
 	for _, bad := range []string{"x", "-1", "1.5", ""} {
 		m := &ownDocModule{}
-		if rec := serveOwnDocument(m, nil, customer, "/api/files/seller/kyc/"+bad); rec.Code != 404 || m.calls != 0 {
+		if rec := serveOwnDocument(m, slog.New(slog.DiscardHandler), customer, "/api/files/seller/kyc/"+bad); rec.Code != 404 || m.calls != 0 {
 			t.Fatalf("%q：code=%d calls=%d", bad, rec.Code, m.calls)
 		}
 	}
 	m := &ownDocModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("IMG")), ContentType: "image/png"}}
-	rec := serveOwnDocument(m, nil, customer, "/api/files/seller/kyc/3")
+	rec := serveOwnDocument(m, slog.New(slog.DiscardHandler), customer, "/api/files/seller/kyc/3")
 	if rec.Code != 200 || rec.Body.String() != "IMG" || m.in.AccountID != 5 || m.in.Position != 3 {
 		t.Fatalf("code=%d in=%+v", rec.Code, m.in)
 	}
@@ -76,11 +76,12 @@ func TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking(t *tes
 		"media down":       {errors.New("secret internal detail"), 500, "ERROR"},
 	} {
 		var logs strings.Builder
-		rec := serveOwnDocument(&ownDocModule{err: c.err}, slog.New(slog.NewTextHandler(&logs, nil)), customer, "/api/files/seller/kyc/0")
+		record := &rpc.RequestRecord{}
+		rec := serveOwnDocument(&ownDocModule{err: c.err}, slog.New(slog.NewTextHandler(&logs, nil)), rpc.WithRequestRecord(customer, record), "/api/files/seller/kyc/0")
 		if rec.Code != c.code || strings.Contains(rec.Body.String(), "secret") {
 			t.Fatalf("%s：code=%d body=%q", name, rec.Code, rec.Body.String())
 		}
-		if c.level == "" && logs.Len() != 0 || c.level != "" && !strings.Contains(logs.String(), "level="+c.level) {
+		if c.level == "" && logs.Len() != 0 || c.level != "" && !strings.Contains(logs.String(), "level="+c.level) && (rec.Code < 500 || record.Outcome().Err == nil) {
 			t.Fatalf("%s：log=%q，要 %q", name, logs.String(), c.level)
 		}
 	}
@@ -109,11 +110,12 @@ func TestOwnDocumentFirstSegmentFailureReturns500BeforeAnyHeader(t *testing.T) {
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
 	var logs strings.Builder
 	m := &ownDocModule{content: model.FileContent{Body: &failingBody{err: errors.New("secret chunk failure")}, ContentType: "image/png"}}
-	rec := serveOwnDocument(m, slog.New(slog.NewTextHandler(&logs, nil)), customer, "/api/files/seller/kyc/0")
+	record := &rpc.RequestRecord{}
+	rec := serveOwnDocument(m, slog.New(slog.NewTextHandler(&logs, nil)), rpc.WithRequestRecord(customer, record), "/api/files/seller/kyc/0")
 	if rec.Code != 500 || strings.Contains(rec.Body.String(), "secret") || rec.Header().Get("Content-Type") == "image/png" {
 		t.Fatalf("code=%d body=%q headers=%v", rec.Code, rec.Body.String(), rec.Header())
 	}
-	if !strings.Contains(logs.String(), "level=ERROR") {
+	if !strings.Contains(logs.String(), "level=ERROR") && record.Outcome().Err == nil {
 		t.Fatalf("log=%q", logs.String())
 	}
 }

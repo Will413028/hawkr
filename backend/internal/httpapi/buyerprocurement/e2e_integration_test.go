@@ -5,7 +5,6 @@ package buyerprocurement
 import (
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -57,7 +56,7 @@ func seedCategories(t *testing.T, d *db.DB) {
 func newClient(t *testing.T, l *llm.Fake) procurementv1alpha1connect.BuyerProcurementAppServiceClient {
 	t.Helper()
 	d := pg.NewDB(t, httpapitest.Migrations()...)
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	seedCategories(t, d)
 	world := httpapitest.NewCatalogWorldWith(t, d, httpapitest.Options{Now: time.Now, Logger: log})
 	stack := world.Stack

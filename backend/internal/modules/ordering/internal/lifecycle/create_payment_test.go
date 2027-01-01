@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,6 +41,7 @@ func createPaymentService(t *testing.T, rows ...store.ListOrdersForPaymentRow) (
 	r.paymentRows = rows
 	payments := &fakePayments{}
 	return newWithRepo(Deps{
+		Logger:   slog.New(slog.DiscardHandler),
 		Jobs:     &recordingJobs{},
 		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
 		Catalog:  &fakeCatalog{},

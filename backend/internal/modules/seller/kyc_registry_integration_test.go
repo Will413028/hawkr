@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -331,7 +332,7 @@ func TestRegistryCheckInvalidTaxIDWritesUnavailableAndLogsAnError(t *testing.T) 
 	if view.RegistrationCheck == nil || view.RegistrationCheck.Outcome != RegistrationUnavailable || view.PendingRegistrationCheck != nil {
 		t.Fatalf("check=%+v pending=%v", view.RegistrationCheck, (view.PendingRegistrationCheck != nil))
 	}
-	if !strings.Contains(f.logs.String(), "拒絕申請上的統編格式") {
+	if !strings.Contains(f.logs.String(), "seller.registry_tax_id_refused") {
 		t.Fatalf("沒有記 error：%s", f.logs.String())
 	}
 }
@@ -676,7 +677,7 @@ func TestRegistryCheckJobsAreUniqueByCheckIDAndDuplicateDeliveryIsHarmless(t *te
 	f := setup(t)
 	ctx := context.Background()
 	must(t, jobs.Migrate(ctx, f.db))
-	jc, err := jobs.NewInsertOnly(f.db)
+	jc, err := jobs.NewInsertOnly(f.db, slog.New(slog.DiscardHandler))
 	must(t, err)
 	f.module = f.newModule(t, jc)
 	_, _, sub := f.companySubmission(t, nil)

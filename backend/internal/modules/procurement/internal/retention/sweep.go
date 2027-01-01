@@ -41,7 +41,7 @@ type clearAcceptanceSweepWorker struct {
 }
 
 func (w *clearAcceptanceSweepWorker) Work(ctx context.Context, job *river.Job[ClearAcceptanceSweepArgs]) error {
-	return jobs.WorkPages(ctx, w.s.logger, job.JobRow, w.s.SweepPage)
+	return jobs.WorkPages(ctx, w.s.logger, w.s.SweepPage)
 }
 
 func PeriodicJobs() []*river.PeriodicJob {

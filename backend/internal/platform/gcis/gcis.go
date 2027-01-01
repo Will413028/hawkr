@@ -181,6 +181,10 @@ func (c *Client) fetchOne(ctx context.Context, oid, field, taxID string) (json.R
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			return nil, fmt.Errorf("資料來源連線失敗：%w", ue.Err)
+		}
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()

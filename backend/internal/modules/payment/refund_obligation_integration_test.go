@@ -337,7 +337,7 @@ func TestARetriedCrossCurrencyRefundWaitsAFullDayForItsSettlement(t *testing.T) 
 	must(t, f.runRefund(r, false))
 	wait, err := f.module.RefundSettlementWait(ctx, r)
 	must(t, err)
-	if wait != time.Minute || strings.Contains(f.logs.String(), "退款超過 24 小時仍讀不到入帳金額") {
+	if wait != time.Minute || strings.Contains(f.logs.String(), "payment.refund_amount_overdue") {
 		t.Fatalf("重退後的重讀間隔=%v", wait)
 	}
 }

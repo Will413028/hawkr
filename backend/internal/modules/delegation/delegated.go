@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -573,10 +572,6 @@ func (m *Module) recordFailure(ctx context.Context, c DelegatedCaller, w Delegat
 		RequestID: requestID, CorrelationID: c.CorrelationID, UserAgent: c.UserAgent, Cause: cause,
 	})
 	if err != nil {
-		logger := m.logger
-		if logger == nil {
-			logger = slog.Default()
-		}
-		logger.ErrorContext(ctx, "delegation：失敗的代行請求沒有寫進稽核", "session_id", c.Session.ID, "action", c.Method.Action, "err", err)
+		m.logger.ErrorContext(ctx, "delegation.failure_audit_failed", "delegation_session_id", c.Session.ID, "action", c.Method.Action, "error", err)
 	}
 }

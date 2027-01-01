@@ -4,7 +4,6 @@ package buyer_test
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"strconv"
 	"testing"
@@ -88,7 +87,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 	}
 	w.Exec(`INSERT INTO buyer.seller_subscriptions (buyer_id, store_id, created_at) VALUES ($1, $2, $4), ($1, $3, $4)`, buyerID, followed, suspended, w.Now())
 
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	presenter, err := httpcatalog.NewPresenter(feedCards{}, characterize.Stats(t), characterize.Images(t))
 	if err != nil {
 		t.Fatal(err)

@@ -177,7 +177,7 @@ func disabled(status Status) Model { return Model{llm: disabledLLM{}, status: st
 
 func build(role Role, cfg Config, log *slog.Logger, baseURLOverride string) Model {
 	if role == ImageAI {
-		log.Error("ImageAI 角色沒有 ADK model，請用 NewImage，已停用", "role", role)
+		log.Error("llm.role_without_model", "role", role)
 		return disabled(StatusMisconfigured)
 	}
 	name, spec, key, status := resolve(role, cfg, log)
@@ -186,10 +186,10 @@ func build(role Role, cfg Config, log *slog.Logger, baseURLOverride string) Mode
 	}
 	llm, err := newClient(name, spec, key, baseURLOverride)
 	if err != nil {
-		log.Error("LLM client 建立失敗，已停用", "role", role, "model", name, "error", err)
+		log.Error("llm.client_create_failed", "role", role, "model", name, "error", err)
 		return disabled(StatusMisconfigured)
 	}
-	log.Info("LLM 已開通", "role", role, "model", name, "provider", spec.provider)
+	log.Info("llm.enabled", "role", role, "model", name, "provider", spec.provider)
 	return Model{llm: llm, name: name, provider: spec.provider, status: StatusEnabled}
 }
 
@@ -200,17 +200,17 @@ func resolve(role Role, cfg Config, log *slog.Logger) (name string, spec modelSp
 	}
 	spec, known := registry[name]
 	if !known || !roleAccepts(role, spec) {
-		log.Error("LLM 模型不在這個用途可用的登記表內，已停用",
+		log.Error("llm.model_not_allowed",
 			"role", role, "model", name, "known_models", KnownModels())
 		return "", modelSpec{}, "", StatusMisconfigured
 	}
 	key = cfg.apiKey(spec.provider)
 	if key == "" {
 		if name == defaultModel(role) && cfg.Models[role] == "" {
-			log.Warn("LLM 尚未開通：沒有 API key", "role", role, "missing_key", keyName(spec.provider))
+			log.Warn("llm.api_key_missing", "role", role, "missing_key", keyName(spec.provider))
 			return "", modelSpec{}, "", StatusNotConfigured
 		}
-		log.Error("LLM 指定的 provider 缺 API key，已停用",
+		log.Error("llm.api_key_missing",
 			"role", role, "model", name, "missing_key", keyName(spec.provider))
 		return "", modelSpec{}, "", StatusMisconfigured
 	}
@@ -241,3 +241,5 @@ func (disabledLLM) Capabilities() model.Capabilities { return model.Capabilities
 func (disabledLLM) GenerateContent(context.Context, *model.LLMRequest, bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) { yield(nil, ErrDisabled) }
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }

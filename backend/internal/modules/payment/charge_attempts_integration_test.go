@@ -159,7 +159,7 @@ func TestTwoSucceededIntentsAreFlaggedForTheBackOfficeAndNeverRefundedAutomatica
 	if len(excess) != 1 || excess[0].PaymentID != p.ID || excess[0].ExternalPaymentID != oldExt || excess[0].AttemptID.String() != f.attemptOf(t, oldExt) {
 		t.Fatalf("重複入帳=%+v", excess)
 	}
-	if f.count(t, "SELECT count(*) FROM payment.refunds") != 0 || len(f.attemptIDs(t, kindChargeCancel)) != 0 || !strings.Contains(f.logs.String(), "重複入帳") {
+	if f.count(t, "SELECT count(*) FROM payment.refunds") != 0 || len(f.attemptIDs(t, kindChargeCancel)) != 0 || !strings.Contains(f.logs.String(), "payment.duplicate_capture") {
 		t.Fatal("不該自動退款或取消，而且要記 error log")
 	}
 	f.sync(t, p.ID)
@@ -255,7 +255,7 @@ func TestACreatingRowOfAnotherProviderThatWasCalledGoesToAnomalyInsteadOfBeingRe
 	if f.text(t, "SELECT provider FROM payment.payments WHERE id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = 'O-R4')") != "retired_provider" || f.keyOf(t, "O-R4") != oldKey || f.fake.Intents() != 0 || f.fake.LookupCalls() != 0 {
 		t.Fatal("不該改綁、換鍵、呼叫或查回目前的 provider")
 	}
-	if !strings.Contains(f.logs.String(), "付款進 ANOMALY") || !strings.Contains(f.logs.String(), p.ID.String()) {
+	if !strings.Contains(f.logs.String(), "payment.anomaly") || !strings.Contains(f.logs.String(), p.ID.String()) {
 		t.Fatalf("沒有 error log：%s", f.logs.String())
 	}
 	if f.count(t, "SELECT count(*) FROM payment.payment_attempts WHERE payment_id = $1", p.ID) != 1 {

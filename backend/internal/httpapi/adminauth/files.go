@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const filesPrefix = "/api/files/admin/"
@@ -32,9 +33,7 @@ func GuardFile(pattern string, perm adminperm.Permission, next http.Handler, log
 	if perm == "" || !adminperm.InCatalog(perm) {
 		return nil, fmt.Errorf("httpapi/adminauth：%s 沒有宣告目錄裡的權限（%q）", pattern, perm)
 	}
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("adminauth.GuardFile", map[string]bool{"Logger": log == nil})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := rpc.PrincipalFrom(r.Context())
 		switch {
@@ -43,7 +42,7 @@ func GuardFile(pattern string, perm adminperm.Permission, next http.Handler, log
 		case p.Kind != identity.PrincipalAdmin:
 			deny(w, http.StatusForbidden, "forbidden")
 		case !p.AdminAllows(perm):
-			log.WarnContext(r.Context(), "adminauth：拒絕", "admin_id", strconv.FormatInt(p.ID, 10), "route", pattern, "need", string(perm))
+			log.InfoContext(r.Context(), "adminauth.denied", "admin_id", strconv.FormatInt(p.ID, 10), "route", pattern, "need", string(perm))
 			deny(w, http.StatusForbidden, "forbidden")
 		default:
 			next.ServeHTTP(w, r)

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"testing"
@@ -205,7 +204,7 @@ func TestReconcileEachIsolatesARowThatFails(t *testing.T) {
 			return actionCancel, nil
 		}
 		return actionFail, nil
-	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

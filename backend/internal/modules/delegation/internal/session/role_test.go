@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -54,7 +55,7 @@ var heldForShipping = []model.Capability{model.CapabilityOrdersRead, model.Capab
 
 func effectiveFor(t *testing.T, roles *roleSource, granted ...string) ([]model.Capability, error) {
 	t.Helper()
-	m := New(Deps{RoleAllows: roles.allow})
+	m := New(Deps{Logger: slog.New(slog.DiscardHandler), RoleAllows: roles.allow})
 	return m.effectiveCapabilities(t.Context(), store.New(grantDB{granted}), 42, 5, heldForShipping, time.Now())
 }
 
@@ -100,7 +101,7 @@ func TestAFailingRoleSourceIsAnErrorNotAGrant(t *testing.T) {
 func TestCancellationNeedsBothTheStoreGrantAndTheAdminRole(t *testing.T) {
 	held := []model.Capability{model.CapabilityOrdersRead, model.CapabilityOrdersRefund}
 	effective := func(roles *roleSource, granted ...string) []model.Capability {
-		m := New(Deps{RoleAllows: roles.allow})
+		m := New(Deps{Logger: slog.New(slog.DiscardHandler), RoleAllows: roles.allow})
 		got, err := m.effectiveCapabilities(t.Context(), store.New(grantDB{granted}), 42, 5, held, time.Now())
 		if err != nil {
 			t.Fatal(err)

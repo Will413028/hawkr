@@ -408,7 +408,7 @@ func TestRepeatedRefundLookupFailuresPutTheRefundInAnomalyWhichHoldsTheQuotaAndS
 	}
 	f.fake.FailLookup(errors.New("查回逾時"))
 	must(t, f.runRefund(r.ID, false))
-	if f.refundText(t, "status", r.ID) != "ANOMALY" || f.refundText(t, "failure_reason", r.ID) != "lookup_failed" || !strings.Contains(f.logs.String(), "ANOMALY") {
+	if f.refundText(t, "status", r.ID) != "ANOMALY" || f.refundText(t, "failure_reason", r.ID) != "lookup_failed" || !strings.Contains(f.logs.String(), "payment.refund_anomaly") {
 		t.Fatalf("上限之後：%s", f.refundText(t, "status", r.ID))
 	}
 	_, err := f.module.CreatePaymentRefund(context.Background(), RefundRequest{OrderNo: "RL-1", Amount: 1, RequestKey: "more"})
@@ -819,7 +819,7 @@ func TestARepeatedlyThrottledFirstRefundKeepsItsCallTimeAndKeyAndIsNeverLookedUp
 		if f.refundText(t, "status", r.ID) != "PENDING" || f.refundKey(t, r.ID) != key || f.fake.LookupCalls() != 0 || f.refundAttemptText(t, "called_at", r.ID) != called {
 			t.Fatalf("持續限流之後：%s，查回 %d 次", f.refundText(t, "status", r.ID), f.fake.LookupCalls())
 		}
-		if !strings.Contains(f.logs.String(), "provider 對建立退款限流，沒有執行，同一把鍵稍後重送") {
+		if !strings.Contains(f.logs.String(), "payment.refund_throttled") {
 			t.Fatalf("限流沒有寫出限流 WARN log：%s", f.logs.String())
 		}
 	}

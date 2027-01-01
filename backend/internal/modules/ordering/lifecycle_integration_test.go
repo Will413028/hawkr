@@ -116,7 +116,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		t.Fatal(err)
 	}
 	shippings := shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: clock})
-	queue, err := jobs.NewInsertOnly(d)
+	queue, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	})
 	events.SubscribeNamed(f.bus, catalog.ContentSubscriber, func(context.Context, catalog.ProductContentChanged) error { return nil })
 	crt := cart.New(cart.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Catalog: cat, Stores: sellers, Shipping: shippings, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
+	coup := coupon.New(coupon.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	chargeFake := paymenttest.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
 	payments := payment.New(payment.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Events: f.bus, Jobs: queue, Inbox: box, Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Charge: paymenttest.ChargeProvider(chargeFake), Now: clock, Logger: logger})

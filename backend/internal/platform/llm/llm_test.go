@@ -19,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 )
 
-func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+func quiet() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 func TestRegistryIsClosed(t *testing.T) {
 	if want := []string{DefaultModel, GeminiImage, DeepSeekFlash, DeepSeekV4Pro}; !slices.Equal(KnownModels(), slices.Sorted(slices.Values(want))) {

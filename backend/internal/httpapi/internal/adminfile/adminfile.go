@@ -49,9 +49,9 @@ func Write(w http.ResponseWriter, r *http.Request, log *slog.Logger, content Con
 	cw := &clientWriter{w: w}
 	if _, err := io.Copy(cw, br); err != nil {
 		if cw.err != nil {
-			log.WarnContext(r.Context(), "adminfile：送出機敏檔中斷（client 端）", "error", err)
+			log.InfoContext(r.Context(), "adminfile.client_aborted", "error", err)
 		} else {
-			log.ErrorContext(r.Context(), "adminfile：送出機敏檔中斷（讀取端失敗）", "error", err)
+			log.ErrorContext(r.Context(), "adminfile.source_read_failed", "error", err)
 		}
 		panic(http.ErrAbortHandler)
 	}
@@ -73,7 +73,7 @@ func (c *clientWriter) Write(p []byte) (int, error) {
 func Failure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error, what string) {
 	switch {
 	case errors.Is(err, media.ErrNotSecure), errors.Is(err, seller.ErrFileMissing), errors.Is(err, moderation.ErrFileMissing):
-		log.ErrorContext(r.Context(), "adminfile："+what+"在 media 讀不到，資料不一致", "error", err)
+		log.ErrorContext(r.Context(), "adminfile.media_missing", "what", what, "error", err)
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
@@ -83,10 +83,10 @@ func Failure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error
 	case apperr.KindNotFound, apperr.KindInvalidInput:
 		http.Error(w, "not found", http.StatusNotFound)
 	case apperr.KindUnavailable, apperr.KindResourceExhausted:
-		log.WarnContext(r.Context(), "adminfile：讀取"+what+"暫時失敗", "error", err)
+		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindFailedPrecondition:
-		log.ErrorContext(r.Context(), "adminfile：讀取"+what+"失敗", "error", err)
+		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }

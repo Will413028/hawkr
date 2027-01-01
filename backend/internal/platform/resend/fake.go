@@ -54,7 +54,7 @@ func (f *Fake) Send(ctx context.Context, e Email) error {
 	}
 	f.sent = append(f.sent, Sent{Email: e})
 	if f.log != nil {
-		f.log.Info("resend fake：email 已記錄，沒有寄出")
+		f.log.InfoContext(ctx, "resend.fake_email_recorded")
 	}
 	return nil
 }

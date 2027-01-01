@@ -264,10 +264,10 @@ func (s *Service) settleLostChunk(ctx context.Context, row store.MediaStagedUplo
 	case (err == nil || errors.Is(err, pgx.ErrNoRows)) && errors.Is(cause, errLost):
 		s.deleteChunkObject(ctx, row.ID, key)
 	case err == nil || errors.Is(err, pgx.ErrNoRows):
-		s.d.Logger.WarnContext(ctx, "media：推進結果不明，密文不刪，等資產刪除或暫存過期回收時移除", "upload_id", row.ID, "index", index, "error", cause)
+		s.d.Logger.WarnContext(ctx, "media.secure_advance_unknown", "upload_id", row.ID, "index", index, "error", cause)
 		return cause
 	default:
-		s.d.Logger.WarnContext(ctx, "media：推進失敗後查不出自己的段是否已記錄，密文不刪，等資產刪除或暫存過期回收時移除", "upload_id", row.ID, "index", index, "error", err)
+		s.d.Logger.WarnContext(ctx, "media.secure_segment_unverified", "upload_id", row.ID, "index", index, "error", err)
 		return cause
 	}
 	if !errors.Is(cause, errLost) {
@@ -305,7 +305,7 @@ func (s *Service) deleteChunkObject(ctx context.Context, uploadID uuid.UUID, key
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), model.DirectAbortTimeout)
 	defer cancel()
 	if err := s.d.Store.Delete(ctx, key); err != nil {
-		s.d.Logger.WarnContext(ctx, "media：刪除沒推進成功的機敏段失敗，密文等資產刪除或暫存過期回收時移除", "upload_id", uploadID, "key", key, "error", err)
+		s.d.Logger.WarnContext(ctx, "media.secure_segment_delete_failed", "upload_id", uploadID, "object_key", key, "error", err)
 	}
 }
 
@@ -314,7 +314,7 @@ func (s *Service) rejectFirstChunk(ctx context.Context, uploadID uuid.UUID, caus
 	defer cancel()
 	reason := string(model.RejectUnrecognizedFormat)
 	if _, err := s.q(ctx).RejectSecureUploadAtFirstChunk(ctx, store.RejectSecureUploadAtFirstChunkParams{ID: uploadID, Reason: &reason, Now: s.d.Now()}); err != nil {
-		s.d.Logger.ErrorContext(ctx, "media：標記機敏上傳被拒失敗，留給 GC", "upload_id", uploadID, "error", err)
+		s.d.Logger.WarnContext(ctx, "media.secure_upload_reject_failed", "upload_id", uploadID, "error", err)
 	}
 	return cause
 }

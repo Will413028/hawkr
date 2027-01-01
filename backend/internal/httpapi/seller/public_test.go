@@ -3,7 +3,6 @@ package seller
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -26,7 +25,7 @@ import (
 )
 
 func testStats(followers FollowerCounts, ratings Ratings) *StatsSource {
-	s, err := NewStatsSource(followers, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s, err := NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		panic(err)
 	}

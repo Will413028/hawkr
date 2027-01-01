@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -117,6 +118,7 @@ func (w *WebLogin) Exchange(ctx context.Context, code, verifier, wantNonce strin
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, w.hc)
 	tok, err := w.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
+		err = safeExchangeError(err)
 		var re *oauth2.RetrieveError
 		if errors.As(err, &re) && re.Response != nil && re.Response.StatusCode >= 400 && re.Response.StatusCode < 500 {
 			return model.ProviderIdentity{}, errors.Join(err, model.ErrRejected)
@@ -142,3 +144,26 @@ func (w *WebLogin) Exchange(ctx context.Context, code, verifier, wantNonce strin
 		HostedDomain: c.HostedDomain, Name: c.Name,
 	}, nil
 }
+
+type exchangeError struct {
+	text  string
+	cause error
+}
+
+func (e exchangeError) Error() string { return e.text }
+
+func (e exchangeError) Unwrap() error { return e.cause }
+
+func safeExchangeError(err error) error {
+	var re *oauth2.RetrieveError
+	if !errors.As(err, &re) {
+		return err
+	}
+	status := 0
+	if re.Response != nil {
+		status = re.Response.StatusCode
+	}
+	return exchangeError{text: fmt.Sprintf("oauth2: token endpoint HTTP %d %q", status, re.ErrorCode), cause: err}
+}
+
+func (WebLoginConfig) LogValue() slog.Value { return slog.StringValue("***") }

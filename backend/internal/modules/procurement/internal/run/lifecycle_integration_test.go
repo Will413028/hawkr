@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -425,7 +426,7 @@ func TestExecutorStoppedByCancellationEndsCancelledWithoutRefund(t *testing.T) {
 	jobs := &recordingJobs{}
 	id := submitOne(ctx, t, d, jobs, 1)
 	l := ledger(d, now)
-	disp := run.Dispatcher{DB: d, Ledger: l, Executors: turnOnly(cancellingExecutor{c: run.Canceller{DB: d, Ledger: l, Jobs: jobs}, id: id})}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: l, Executors: turnOnly(cancellingExecutor{c: run.Canceller{DB: d, Ledger: l, Jobs: jobs}, id: id})}
 	if err := disp.Run(ctx, run.RunArgs{RunID: id}); err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +450,7 @@ func TestExecutorThatReturnsWithoutSettlingIsFailedByTheReconcilerWithRefund(t *
 	d := newDB(t)
 	jobs := &recordingJobs{}
 	id := submitOne(ctx, t, d, jobs, 1)
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { return nil }))}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { return nil }))}
 	if err := disp.Run(ctx, run.RunArgs{RunID: id}); err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +473,7 @@ func TestExecutorStoppingOnATerminalRunChangesNothing(t *testing.T) {
 	d := newDB(t)
 	id := submitOne(ctx, t, d, &recordingJobs{}, 1)
 	l := ledger(d, now)
-	disp := run.Dispatcher{DB: d, Ledger: l, Executors: turnOnly(funcExecutor(func(ctx context.Context, r store.ProcurementAgentRun) error {
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: l, Executors: turnOnly(funcExecutor(func(ctx context.Context, r store.ProcurementAgentRun) error {
 		if _, err := l.Transition(ctx, r.ID, run.StatusFailed, run.FailureWorkerLost); err != nil {
 			return err
 		}
@@ -499,7 +500,7 @@ func TestDispatcherDoesNotRunACancelRequestedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := false
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { ran = true; return nil }))}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { ran = true; return nil }))}
 	if err := disp.Run(ctx, run.RunArgs{RunID: id}); err != nil || ran {
 		t.Fatalf("已要求取消的 run 不得被領走：%v ran=%v", err, ran)
 	}
@@ -612,7 +613,7 @@ func TestShutdownOrTimeoutOfTheJobContextFailsTheRunAsWorkerLostWithRefund(t *te
 	d := newDB(t)
 	id := submitOne(ctx, t, d, &recordingJobs{}, 1)
 	jobCtx, stop := context.WithCancel(ctx)
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(c context.Context, _ store.ProcurementAgentRun) error {
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(c context.Context, _ store.ProcurementAgentRun) error {
 		stop()
 		return c.Err()
 	}))}
@@ -628,7 +629,7 @@ func TestShutdownOrTimeoutOfTheJobContextFailsTheRunAsWorkerLostWithRefund(t *te
 func TestDispatcherSkipsARunDeletedBeforeOrDuringExecution(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { return errors.New("不該執行") }))}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: turnOnly(funcExecutor(func(context.Context, store.ProcurementAgentRun) error { return errors.New("不該執行") }))}
 	if err := disp.Run(ctx, run.RunArgs{RunID: uuid.NewV7()}); err != nil {
 		t.Fatalf("run 已被刪除（BuyerDeleted）job 不該報錯：%v", err)
 	}

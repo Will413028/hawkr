@@ -244,7 +244,7 @@ func setupWeb(t *testing.T) *webFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	clock := &testClock{t: time.Now()}
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{Providers: identity.Providers{Admin: dev.Admins()}, IdentityNow: clock.Now, Logger: log})

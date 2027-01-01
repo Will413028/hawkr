@@ -613,7 +613,7 @@ func TestAMismatchedProviderTransferIsAnAnomalyNotASuccess(t *testing.T) {
 	if f.movementText(t, "status", rows[0].ID) != "ANOMALY" || f.movementText(t, "failure_reason", rows[0].ID) != "REPLY_MISMATCH" || f.moved(t, "S-20") != 0 {
 		t.Fatalf("狀態 %s/%s", f.movementText(t, "status", rows[0].ID), f.movementText(t, "failure_reason", rows[0].ID))
 	}
-	if !strings.Contains(f.logs.String(), "移動進 ANOMALY") {
+	if !strings.Contains(f.logs.String(), "payment.movement_anomaly") {
 		t.Fatal("沒有 error log")
 	}
 }

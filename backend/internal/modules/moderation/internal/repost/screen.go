@@ -166,12 +166,12 @@ type worker struct {
 	service *Service
 }
 
-func (s *Service) outcome(ctx context.Context, err error, exhausted bool, message string, attrs ...any) error {
+func (s *Service) outcome(ctx context.Context, err error, exhausted bool, report func(error)) error {
 	if err != nil && isTerminal(err) {
 		return river.JobCancel(err)
 	}
 	if err != nil && exhausted {
-		s.d.Logger.ErrorContext(ctx, message, append(attrs, "err", err)...)
+		report(err)
 		return river.JobSnooze(exhaustedRetryInterval)
 	}
 	return err
@@ -179,7 +179,9 @@ func (s *Service) outcome(ctx context.Context, err error, exhausted bool, messag
 
 func (w *worker) Work(ctx context.Context, job *river.Job[Args]) error {
 	err := w.service.Screen(ctx, job.Args)
-	return w.service.outcome(ctx, err, job.Attempt >= job.MaxAttempts, "repost: screening keeps failing, retrying hourly", "content_kind", job.Args.ContentKind, "content_id", job.Args.ContentID)
+	return w.service.outcome(ctx, err, job.Attempt >= job.MaxAttempts, func(err error) {
+		w.service.d.Logger.ErrorContext(ctx, "moderation.repost_screen_failing", "content_kind", job.Args.ContentKind, "content_id", job.Args.ContentID, "error", err)
+	})
 }
 
 func (w *worker) Timeout(*river.Job[Args]) time.Duration { return 2 * time.Minute }

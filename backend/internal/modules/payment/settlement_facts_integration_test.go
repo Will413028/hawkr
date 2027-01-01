@@ -219,7 +219,7 @@ func TestSettlementExample7TheTransferIsCappedBySourceCapacityAndALaterRefundRec
 	if got := f.blockedReason(t, "X-7"); got != "SOURCE_CAPACITY" {
 		t.Fatalf("原因=%q", got)
 	}
-	if n := strings.Count(f.logs.String(), "來源額度不夠"); n != 1 {
+	if n := strings.Count(f.logs.String(), "payment.settlement_source_short"); n != 1 {
 		t.Fatalf("來源額度的錯誤紀錄 %d 次，預期 1", n)
 	}
 	f.refundAt(t, "X-7", "a2", 111, rateGross)
@@ -350,7 +350,7 @@ func TestAPaymentWithoutSettlementFactsIsReadAgainAfter24HoursAndTheAlertIsWritt
 		}
 		f.now = f.now.Add(2 * time.Hour)
 	}
-	if n := strings.Count(f.logs.String(), "超過 24 小時仍讀不到入帳事實"); n != 1 {
+	if n := strings.Count(f.logs.String(), "payment.settlement_facts_overdue"); n != 1 {
 		t.Fatalf("告警 %d 次，預期 1", n)
 	}
 	if f.text(t, "SELECT settlement_overdue_at::text FROM payment.payments WHERE id = $1", p.ID) == "" {
@@ -471,7 +471,7 @@ func TestAnUnparseableSettlementFactStillLetsThePaymentSucceedAndIsLogged(t *tes
 	if f.text(t, "SELECT COALESCE(settlement_currency, '') FROM payment.payments WHERE id = $1", p.ID) != "" {
 		t.Fatal("解析不了的入帳事實不該寫入")
 	}
-	if !strings.Contains(f.logs.String(), "入帳事實無法解析") {
+	if !strings.Contains(f.logs.String(), "payment.settlement_facts_unparseable") {
 		t.Fatalf("沒有錯誤紀錄：%s", f.logs.String())
 	}
 }
@@ -583,7 +583,7 @@ func TestARefundWithoutASettlementAmountIsReadAgainAfter24HoursAndTheAlertIsWrit
 	if wait != time.Minute {
 		t.Fatalf("未滿 24 小時的重讀間隔=%v", wait)
 	}
-	if strings.Contains(f.logs.String(), "退款超過 24 小時仍讀不到入帳金額") {
+	if strings.Contains(f.logs.String(), "payment.refund_amount_overdue") {
 		t.Fatal("未滿 24 小時就告警了")
 	}
 	f.now = f.now.Add(25 * time.Hour)
@@ -595,7 +595,7 @@ func TestARefundWithoutASettlementAmountIsReadAgainAfter24HoursAndTheAlertIsWrit
 		}
 		f.now = f.now.Add(2 * time.Hour)
 	}
-	if n := strings.Count(f.logs.String(), "退款超過 24 小時仍讀不到入帳金額"); n != 1 {
+	if n := strings.Count(f.logs.String(), "payment.refund_amount_overdue"); n != 1 {
 		t.Fatalf("告警 %d 次，預期 1", n)
 	}
 	if f.refundText(t, "settlement_overdue_at::text", r) == "" {
@@ -627,7 +627,7 @@ func TestASameCurrencyRefundCarriesItsSettlementAmountFromCreationAndIsNeverRead
 	if wait != 0 {
 		t.Fatalf("同幣別退款不該重讀：%v", wait)
 	}
-	if strings.Contains(f.logs.String(), "退款超過 24 小時仍讀不到入帳金額") || f.refundText(t, "COALESCE(settlement_overdue_at::text, '')", r) != "" {
+	if strings.Contains(f.logs.String(), "payment.refund_amount_overdue") || f.refundText(t, "COALESCE(settlement_overdue_at::text, '')", r) != "" {
 		t.Fatal("同幣別退款不該告警")
 	}
 	if n := f.count(t, "SELECT count(*) FROM payment.refund_attempts WHERE settlement_amount IS NULL"); n != 0 {
@@ -659,7 +659,7 @@ func TestAnUnparseableSettlementFactIsWarnedOnEverySyncAndErroredOnceAfter24Hour
 	if n := strings.Count(f.logs.String(), "level=ERROR"); n != 0 {
 		t.Fatalf("未滿 24 小時有 %d 條 ERROR：%s", n, f.logs.String())
 	}
-	if n := strings.Count(f.logs.String(), "入帳事實無法解析"); n != 3 {
+	if n := strings.Count(f.logs.String(), "payment.settlement_facts_unparseable"); n != 3 {
 		t.Fatalf("WARN 次數 %d，預期每次同步一條共 3 條", n)
 	}
 	f.now = f.now.Add(25 * time.Hour)
@@ -669,7 +669,7 @@ func TestAnUnparseableSettlementFactIsWarnedOnEverySyncAndErroredOnceAfter24Hour
 		must(t, err)
 		f.now = f.now.Add(2 * time.Hour)
 	}
-	if n := strings.Count(f.logs.String(), "level=ERROR"); n != 1 || !strings.Contains(f.logs.String(), "超過 24 小時仍讀不到入帳事實") {
+	if n := strings.Count(f.logs.String(), "level=ERROR"); n != 1 || !strings.Contains(f.logs.String(), "payment.settlement_facts_overdue") {
 		t.Fatalf("滿 24 小時後 ERROR %d 條，預期恰好 1 條逾期告警：%s", n, f.logs.String())
 	}
 }
@@ -705,7 +705,7 @@ func TestARefundSettlementInTheWrongCurrencyIsWarnedOnEverySyncAndErroredOnceAft
 		must(t, err)
 		f.now = f.now.Add(2 * time.Hour)
 	}
-	if n := strings.Count(f.logs.String(), "level=ERROR"); n != 1 || !strings.Contains(f.logs.String(), "退款超過 24 小時仍讀不到入帳金額") {
+	if n := strings.Count(f.logs.String(), "level=ERROR"); n != 1 || !strings.Contains(f.logs.String(), "payment.refund_amount_overdue") {
 		t.Fatalf("滿 24 小時後 ERROR %d 條，預期恰好 1 條逾期告警：%s", n, f.logs.String())
 	}
 }

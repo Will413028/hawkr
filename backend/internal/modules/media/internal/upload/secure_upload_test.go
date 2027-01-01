@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
@@ -151,7 +152,7 @@ func TestReadStagedSecure_RejectsMalformedUploaderBeforeAnyLookup(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Service{d: Deps{Keyring: ring}}
+	s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Keyring: ring}}
 	for name, u := range map[string]model.Uploader{
 		"store without admin": {ID: 7, Store: 5},
 		"non-positive id":     {ID: 0},

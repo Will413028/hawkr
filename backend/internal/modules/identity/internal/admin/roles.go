@@ -42,7 +42,7 @@ func (m *Service) GrantRole(ctx context.Context, in model.AdminRoleChangeInput) 
 			return err
 		}
 		out = model.AdminRoleChange{AdminID: id, Role: in.Role, Action: model.AdminRoleActionGrant}
-		m.d.Logger.InfoContext(ctx, "identity：授予管理員角色", "admin_id", id, "role", in.Role, "source", in.Source)
+		m.d.Logger.InfoContext(ctx, "identity.admin_role_granted", "admin_id", id, "role", in.Role, "source", in.Source)
 		return nil
 	})
 	return out, err
@@ -79,7 +79,7 @@ func (m *Service) RevokeRole(ctx context.Context, in model.AdminRoleChangeInput)
 			return fmt.Errorf("identity：查詢角色的持有者：%w", err)
 		}
 		out = model.AdminRoleChange{AdminID: id, Role: in.Role, Action: model.AdminRoleActionRevoke, HolderRemains: held}
-		m.d.Logger.InfoContext(ctx, "identity：撤銷管理員角色", "admin_id", id, "role", in.Role, "source", in.Source)
+		m.d.Logger.InfoContext(ctx, "identity.admin_role_revoked", "admin_id", id, "role", in.Role, "source", in.Source)
 		return nil
 	})
 	return out, err

@@ -125,7 +125,7 @@ func (s *Service) Resolve(ctx context.Context, token string) (model.Authenticate
 	}
 	if row.DeletedAt != nil || Expired(model.ClientKind(row.Client), row.LastUsedAt, row.AbsoluteExpiresAt, now) {
 		if _, err := q.DeleteSessionByTokenHash(ctx, hash); err != nil {
-			s.d.Logger.WarnContext(ctx, "identity：刪除逾時的 session 失敗", "error", err)
+			s.d.Logger.WarnContext(ctx, "identity.expired_session_delete_failed", "error", err)
 		}
 		return model.Authenticated{}, Invalid(ctx)
 	}
@@ -180,3 +180,5 @@ func (s *Service) Revoke(ctx context.Context, accountID int64, id uuid.UUID) err
 	}
 	return nil
 }
+
+func (Issued) LogValue() slog.Value { return slog.StringValue("***") }

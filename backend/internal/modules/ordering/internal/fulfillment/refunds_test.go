@@ -3,6 +3,7 @@ package fulfillment
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"uuid"
@@ -120,7 +121,7 @@ func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testin
 				}},
 				refunds: tc.refund,
 			}
-			got, err := (&Service{d: Deps{Payments: fake}}).OrderRefunds(context.Background(), []model.Order{cancelled})
+			got, err := (&Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Payments: fake}}).OrderRefunds(context.Background(), []model.Order{cancelled})
 			if err != nil {
 				t.Fatal(err)
 			}

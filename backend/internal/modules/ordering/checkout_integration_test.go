@@ -8,7 +8,6 @@ import (
 	"errors"
 	stdimage "image"
 	"image/png"
-	"io"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -104,7 +103,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: "ordering", Dir: Migrations()},
 	))
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	now := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
 	f := &checkoutFixture{
@@ -136,7 +135,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		t.Fatal(err)
 	}
 	shippings := shipping.New(shipping.Deps{DB: d, Events: bus, Stores: sellers, Now: clock})
-	queue, err := jobs.NewInsertOnly(d)
+	queue, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +150,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	})
 	events.SubscribeNamed(bus, catalog.ContentSubscriber, func(context.Context, catalog.ProductContentChanged) error { return nil })
 	crt := cart.New(cart.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), DB: d, Catalog: cat, Stores: sellers, Shipping: shippings, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
+	coup := coupon.New(coupon.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(bus)

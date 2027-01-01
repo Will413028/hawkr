@@ -264,7 +264,7 @@ func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	mustV[bool](t)(f.module.RecordView(ctx, social.Caller{}, p.ID, social.Viewer{AccountID: 1}))
 	rep, err := f.module.Reconcile(ctx)
 	must(t, err)
-	if rep.Drifted != 0 || strings.Contains(f.logs.String(), "漂移") {
+	if rep.Drifted != 0 || strings.Contains(f.logs.String(), "social.count_drift_repaired") {
 		t.Fatalf("沒有漂移不警告：%+v", rep)
 	}
 	f.exec(t, "UPDATE social.post_stats SET comment_count = 7, like_count = 3, view_count = 99 WHERE post_id = $1", p.ID)
@@ -273,7 +273,7 @@ func TestReconcileOverwritesDriftAndLogsIt(t *testing.T) {
 	if rep.Drifted != 1 || rep.Drifts[0].Kind != "POST" || rep.Drifts[0].ID != p.ID {
 		t.Fatalf("漂移的數量與對象：%+v", rep)
 	}
-	if !strings.Contains(f.logs.String(), "計數對帳發現漂移並已覆寫") {
+	if !strings.Contains(f.logs.String(), "social.count_drift_repaired") {
 		t.Fatalf("漂移要記 warn：%s", f.logs.String())
 	}
 	got := mustV[social.Post](t)(f.module.PublicPost(ctx, social.Caller{}, p.ID))

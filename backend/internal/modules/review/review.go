@@ -173,9 +173,7 @@ func newModule(d ports) *Module {
 	if d.Orders == nil || d.Buyers == nil || d.Stores == nil || d.Catalog == nil {
 		panic("review: Orders、Buyers、Stores 與 Catalog 是必要的")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("review.newModule", map[string]bool{"Logger": d.Logger == nil})
 	return &Module{
 		evidence: evidence.New(d.DB, d.Preservation, d.Media, d.Parties, d.Now, d.NewID),
 		write: write.New(write.Deps{

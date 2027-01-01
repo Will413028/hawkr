@@ -3,6 +3,7 @@ package moderation
 import (
 	"context"
 	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -88,16 +89,16 @@ func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 	inquiry := uuid.NewV7()
 	m := &evidenceModule{content: moderation.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	path := "/api/files/admin/moderation/case_inquiries/" + inquiry.String() + "/evidence/1"
-	rec := serveEvidence(m, nil, adminCtx(42), path)
+	rec := serveEvidence(m, slog.New(slog.DiscardHandler), adminCtx(42), path)
 	if rec.Code != 200 || rec.Body.String() != "PDF" || m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceInquiry, RefID: inquiry, Position: 1}) {
 		t.Fatalf("code=%d in=%+v", rec.Code, m.in)
 	}
-	if rec := serveEvidence(&evidenceModule{}, nil, context.Background(), path); rec.Code != 401 {
+	if rec := serveEvidence(&evidenceModule{}, slog.New(slog.DiscardHandler), context.Background(), path); rec.Code != 401 {
 		t.Fatalf("visitor code=%d", rec.Code)
 	}
 	for _, bad := range []string{"/api/files/admin/moderation/case_inquiries/x/evidence/0", "/api/files/admin/moderation/case_inquiries/" + inquiry.String() + "/evidence/-1"} {
 		n := &evidenceModule{}
-		if rec := serveEvidence(n, nil, adminCtx(42), bad); rec.Code != 404 || n.calls != 0 {
+		if rec := serveEvidence(n, slog.New(slog.DiscardHandler), adminCtx(42), bad); rec.Code != 404 || n.calls != 0 {
 			t.Fatalf("%s：code=%d", bad, rec.Code)
 		}
 	}

@@ -126,7 +126,7 @@ func unaryRequests(t *testing.T, reader *sdkmetric.ManualReader) map[string]int6
 
 func TestUnaryRequestsStartAtZeroAndLeaveStreamsOut(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
-	h := probeHandler(t, Deps{Meter: sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))})
+	h := probeHandler(t, Deps{Logger: slog.New(slog.DiscardHandler), Meter: sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))})
 	if got, want := unaryRequests(t, reader), map[string]int64{"ok": 0, "error": 0}; !maps.Equal(got, want) {
 		t.Errorf("還沒有請求時 = %v，預期 %v", got, want)
 	}
@@ -153,6 +153,7 @@ func TestRPCsProduceSpansAndOneDurationHistogram(t *testing.T) {
 	spans := tracetest.NewSpanRecorder()
 	reader := sdkmetric.NewManualReader()
 	h := probeHandler(t, Deps{
+		Logger: slog.New(slog.DiscardHandler),
 		Tracer: sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)),
 		Meter:  sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)),
 	})
@@ -251,7 +252,7 @@ func TestRequestsSucceedWhileTheCollectorIsDown(t *testing.T) {
 		defer cancel()
 		tel.Shutdown(ctx)
 	}()
-	h := probeHandler(t, Deps{Tracer: tel.Tracer, Meter: tel.Meter})
+	h := probeHandler(t, Deps{Logger: slog.New(slog.DiscardHandler), Tracer: tel.Tracer, Meter: tel.Meter})
 	if rec := call(t, h, probePublic+"Get"); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d：%s", rec.Code, rec.Body)
 	}

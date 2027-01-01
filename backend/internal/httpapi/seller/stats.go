@@ -69,12 +69,12 @@ func (s *StatsSource) Store(ctx context.Context, storeID int64) *pb.StoreStats {
 func (s *StatsSource) followerCount(ctx context.Context, storeID int64) *int32 {
 	counts, err := s.followers.SubscriberCounts(ctx, []int64{storeID})
 	if err != nil {
-		s.log.WarnContext(ctx, "seller：讀取粉絲數失敗，stats.follower_count 不設", "store_id", storeID, "error", err)
+		s.log.WarnContext(ctx, "seller.follower_count_unavailable", "store_id", storeID, "error", err)
 		return nil
 	}
 	n, ok := counts[storeID]
 	if !ok {
-		s.log.ErrorContext(ctx, "seller：粉絲數的回應沒有這家店，stats.follower_count 不設", "store_id", storeID)
+		s.log.ErrorContext(ctx, "seller.follower_count_missing", "store_id", storeID)
 		return nil
 	}
 	return count32(n)
@@ -83,7 +83,7 @@ func (s *StatsSource) followerCount(ctx context.Context, storeID int64) *int32 {
 func (s *StatsSource) reviewStats(ctx context.Context, storeID int64) (count *int32, average *float32) {
 	ratings, err := s.ratings.StoreRatingStats(ctx, []int64{storeID})
 	if err != nil {
-		s.log.WarnContext(ctx, "seller：讀取評價統計失敗，stats.review_count 與 rating_average 不設", "store_id", storeID, "error", err)
+		s.log.WarnContext(ctx, "seller.review_stats_unavailable", "store_id", storeID, "error", err)
 		return nil, nil
 	}
 	return ratingFields(ratings, storeID)
@@ -111,7 +111,7 @@ func (s *StatsSource) RateCards(ctx context.Context, storeIDs []int64, cards []*
 		end := min(start+maxRatingBatch, len(storeIDs))
 		ratings, err := s.ratings.StoreRatingStats(ctx, storeIDs[start:end])
 		if err != nil {
-			s.log.WarnContext(ctx, "seller：讀取店家卡片的評價統計失敗，這一批卡片的 review_count 與 rating_average 不設", "stores", end-start, "error", err)
+			s.log.WarnContext(ctx, "seller.card_review_stats_unavailable", "store_count", end-start, "error", err)
 			continue
 		}
 		for i := start; i < end; i++ {

@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -68,9 +69,7 @@ func NewPublic(ranking Ranking, home Home, products CollectionFirstPager, cards 
 	if home == nil || products == nil {
 		return nil, fmt.Errorf("httpapi/discovery：需要首頁與 catalog 集合商品讀取")
 	}
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("discovery.NewPublic", map[string]bool{"Logger": log == nil})
 	return &Public{ranking: ranking, home: home, products: products, cards: cards, followers: followers, stats: stats, images: images, log: log}, nil
 }
 
@@ -91,7 +90,7 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 	out := &pb.SuggestRecommendedSellersResponse{Sellers: make([]*pb.RecommendedSeller, 0, len(rec.Sellers))}
 	if len(rec.Sellers) == 0 {
 		if rec.ComputedAt == nil {
-			h.log.WarnContext(ctx, "discovery：推薦排行還沒有成功重算過，回傳空清單")
+			h.log.WarnContext(ctx, "discovery.ranking_never_computed")
 		}
 		return connect.NewResponse(out), nil
 	}
@@ -109,7 +108,7 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 	}
 	followers, err := h.followers.SubscriberCounts(ctx, ids)
 	if err != nil {
-		h.log.WarnContext(ctx, "discovery：讀取粉絲數失敗，follower_count 不設", "error", err)
+		h.log.WarnContext(ctx, "discovery.follower_count_unavailable", "error", err)
 		followers = nil
 	}
 	var (
@@ -120,7 +119,7 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 	for _, s := range rec.Sellers {
 		c, ok := cardOf[s.StoreID]
 		if !ok || c.Status != seller.CardOpen {
-			h.log.WarnContext(ctx, "discovery：排行上的店家沒有營業中的卡片，略過", "store_id", s.StoreID, "has_card", ok)
+			h.log.WarnContext(ctx, "discovery.ranked_store_without_card", "store_id", s.StoreID, "has_card", ok)
 			continue
 		}
 		store, err := httpseller.ToStoreCard(h.images, c)
@@ -161,7 +160,7 @@ func (h *Public) ListHomeBlocks(ctx context.Context, _ *connect.Request[pb.ListH
 			products, nextPageToken, err := h.products.CollectionFirstPage(ctx, id, homeBlockProductPageSize)
 			results[index] = homeCollectionResult{products: products, nextPageToken: nextPageToken, err: err}
 			if err != nil && !errors.Is(err, modcatalog.ErrCollectionNotFound) {
-				h.log.WarnContext(ctx, "discovery：讀取首頁集合商品失敗，略過區塊", "collection_id", id.String(), "error", err)
+				h.log.WarnContext(ctx, "discovery.collection_unavailable", "collection_id", id.String(), "error", err)
 			}
 			return nil
 		})

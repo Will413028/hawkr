@@ -4,6 +4,7 @@ package notification
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -21,7 +22,7 @@ import (
 
 func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 	f := setupGovernance(t, nil)
-	coupons := coupon.New(coupon.Deps{Preservation: preservation.New(preservation.Deps{DB: pg.NewDB(t, testdb.Migrations(
+	coupons := coupon.New(coupon.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},

@@ -2,6 +2,7 @@ package write
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"testing"
 	"uuid"
@@ -32,7 +33,7 @@ var product700 = uuid.UUID{15: 0xbc, 14: 2}
 func bustTags(t *testing.T, s stores) []string {
 	t.Helper()
 	q := &tagJobs{}
-	svc := New(Deps{Jobs: q, Stores: s})
+	svc := New(Deps{Logger: slog.New(slog.DiscardHandler), Jobs: q, Stores: s})
 	if err := svc.bust(context.Background(), 91, product700); err != nil {
 		t.Fatal(err)
 	}

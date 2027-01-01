@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const (
@@ -30,9 +31,7 @@ type AdminEvidence struct {
 }
 
 func NewAdminEvidence(m EvidenceModule, kind moderation.EvidenceKind, log *slog.Logger) *AdminEvidence {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("moderation.NewAdminEvidence", map[string]bool{"Logger": log == nil})
 	idParam := "report_id"
 	switch kind {
 	case moderation.EvidenceReport:
@@ -80,9 +79,7 @@ type AdminEvidenceImage struct {
 }
 
 func NewAdminEvidenceImage(m EvidenceImageModule, log *slog.Logger) *AdminEvidenceImage {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("moderation.NewAdminEvidenceImage", map[string]bool{"Logger": log == nil})
 	return &AdminEvidenceImage{m: m, log: log}
 }
 

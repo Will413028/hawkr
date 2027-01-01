@@ -5,7 +5,6 @@ package crm_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -143,8 +142,8 @@ func setup(t *testing.T) *fixture {
 	sellerfixture.FillStoreSubscribers(bus)
 	now := func() time.Time { return epoch.Add(time.Duration(tick.Add(1)) * time.Second) }
 	owners := sellerfixture.NewProviders(t, d, now, slog.New(slog.DiscardHandler))
-	owner := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	owner := buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Now: now, Logger: slog.New(slog.DiscardHandler), Media: owners.Media, Jobs: owners.Jobs})
+	log := slog.New(slog.DiscardHandler)
 	id := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), now, log)
 	sl := seller.New(seller.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), Buyer: owner, KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	gate := &suspendable{Module: sl}

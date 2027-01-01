@@ -4,7 +4,6 @@ package assistant
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"strconv"
 	"testing"
@@ -74,9 +73,9 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 	now := func() time.Time { return retentionNow }
 	closed := closedBuyers{closed: map[int64]bool{99: true}, after: map[int64]func(){}}
 	jobs := &recorder{}
-	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
+	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
-	return d, m, newRetention(retentionPorts{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
+	return d, m, newRetention(retentionPorts{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.DiscardHandler)}), closed, jobs
 }
 
 func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {

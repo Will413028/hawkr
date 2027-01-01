@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
@@ -61,7 +60,6 @@ func (i *interceptor) authorizeDelegated(ctx context.Context, procedure string) 
 
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		start := time.Now()
 		procedure := req.Spec().Procedure
 		ctx, varies := withRequestLocale(ctx, procedure, req.Header())
 		ctx, cancel := bounded(ctx)
@@ -71,7 +69,7 @@ func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		if err == nil {
 			resp, err = next(ctx, req)
 		}
-		err = i.finish(ctx, procedure, start, withRequest(err, req.Any()))
+		err = i.finish(ctx, procedure, withRequest(err, req.Any()))
 		if varies {
 			if err != nil {
 				markErrVary(err)
@@ -89,7 +87,6 @@ func (i *interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 
 func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-		start := time.Now()
 		procedure := conn.Spec().Procedure
 		ctx, varies := withRequestLocale(ctx, procedure, conn.RequestHeader())
 		if varies {
@@ -99,40 +96,28 @@ func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 		if err == nil {
 			err = next(ctx, conn)
 		}
-		return i.finish(ctx, procedure, start, err)
+		return i.finish(ctx, procedure, err)
 	}
 }
 
-func (i *interceptor) finish(ctx context.Context, procedure string, start time.Time, err error) error {
-	markLogged(ctx)
+func (i *interceptor) finish(ctx context.Context, procedure string, err error) error {
 	c := toConnect(ctx, err)
-	ce := c.err
-	attrs := []any{
-		"procedure", procedure,
-		"duration_ms", time.Since(start).Milliseconds(),
-		"trace_id", TraceID(ctx),
-	}
+	rec := RecordFrom(ctx)
+	rec.SetProcedure(procedure)
 	if p, ok := PrincipalFrom(ctx); ok {
-		attrs = append(attrs, "principal", principalLabel(p))
+		rec.SetPrincipal(p)
 	}
+	rec.finish(c, err)
 	if len(c.unmapped) > 0 {
-		i.log.ErrorContext(ctx, "rpc：欄位沒有附給 client：欄位沒有對應到請求的路徑（handler 要以 rpc.WithFieldPaths 補上）", append(attrs, "fields", c.unmapped)...)
+		i.log.ErrorContext(ctx, "rpc.field_unmapped", "procedure", procedure, "fields", c.unmapped)
 	}
 	if c.unrendered != (apperr.Reason{}) {
-		i.log.ErrorContext(ctx, "rpc：reason 產不出句子（缺句子或缺佔位符需要的 metadata），回通用句", append(attrs, "reason", c.unrendered.String())...)
+		i.log.ErrorContext(ctx, "rpc.reason_unrendered", "procedure", procedure, "reason", c.unrendered.String())
 	}
-	switch {
-	case ce == nil:
-		i.log.InfoContext(ctx, "rpc", append(attrs, "code", "ok")...)
+	if c.err == nil {
 		return nil
-	case c.internal:
-		i.log.ErrorContext(ctx, "rpc", append(attrs, "code", ce.Code().String(), "error", err)...)
-	case c.dbTimeLimit:
-		i.log.WarnContext(ctx, "rpc：資料庫時限中止", append(attrs, "code", ce.Code().String(), "error", err)...)
-	default:
-		i.log.InfoContext(ctx, "rpc", append(attrs, "code", ce.Code().String(), "error", err)...)
 	}
-	return ce
+	return c.err
 }
 
 func bounded(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -144,11 +129,4 @@ func bounded(ctx context.Context) (context.Context, context.CancelFunc) {
 		limit = maxTimeout
 	}
 	return context.WithTimeout(ctx, limit)
-}
-
-func principalLabel(p identity.Principal) string {
-	if p.Kind == identity.PrincipalAdmin {
-		return "admin:" + strconv.FormatInt(p.ID, 10)
-	}
-	return "account:" + strconv.FormatInt(p.ID, 10)
 }

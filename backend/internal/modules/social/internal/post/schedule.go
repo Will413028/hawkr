@@ -397,7 +397,7 @@ func (s *Service) ExhaustSchedule(ctx context.Context, scheduleID uuid.UUID, cau
 		}
 		return s.resolveCanceled(ctx, q, scheduleID, model.CancelRetryExhausted, now, bump)
 	})
-	s.d.Logger.ErrorContext(ctx, "social：排程發布重試用盡，排程已取消", "schedule_id", scheduleID, "cause", cause, "resolve_error", err)
+	s.d.Logger.ErrorContext(ctx, "social.scheduled_publish_abandoned", "schedule_id", scheduleID, "error", cause, "resolve_error", err)
 	return err
 }
 

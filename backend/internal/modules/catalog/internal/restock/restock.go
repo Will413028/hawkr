@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
@@ -87,9 +88,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("restock.New", map[string]bool{"Logger": d.Logger == nil})
 	if d.NewID == nil {
 		d.NewID = uuid.NewV7
 	}
@@ -115,7 +114,7 @@ func (s *Service) Run(ctx context.Context) error {
 
 func (s *Service) warnSlowScan(ctx context.Context, start time.Time) {
 	if took := s.d.Now().Sub(start); took > slowScan {
-		s.d.Logger.WarnContext(ctx, "catalog：掃描到貨訂閱太慢", "duration", took)
+		s.d.Logger.WarnContext(ctx, "catalog.restock_scan_slow", "duration_ms", took.Milliseconds())
 	}
 }
 

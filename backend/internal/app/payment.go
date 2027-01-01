@@ -21,7 +21,7 @@ import (
 func readPayment(e *config.Env, log *slog.Logger) *payment.Provider {
 	switch name := e.StringOr("PAYMENT_PROVIDER", ""); name {
 	case "":
-		log.Warn("收款開通沒有設定：核准後不會建立收款帳戶，店家不會通過開通閘門")
+		log.Warn("payment.account_provider_disabled")
 		return nil
 	case "fake":
 		if err := requireDevEnvironment(e); err != nil {
@@ -50,7 +50,7 @@ func readStripe(e *config.Env, log *slog.Logger) *payment.Provider {
 	}
 	key := e.StringOr("STRIPE_SECRET_KEY", "")
 	if key == "" {
-		log.Warn("PAYMENT_PROVIDER=stripe 但沒有 STRIPE_SECRET_KEY：核准後不會建立收款帳戶，店家不會通過開通閘門")
+		log.Warn("payment.account_provider_disabled")
 		return nil
 	}
 	whsecret := e.StringOr("STRIPE_WEBHOOK_SECRET", "")
@@ -88,7 +88,7 @@ func readStripe(e *config.Env, log *slog.Logger) *payment.Provider {
 func readCharge(e *config.Env, log *slog.Logger) *payment.ChargeProvider {
 	switch name := e.StringOr("PAYMENT_CHARGE_PROVIDER", ""); name {
 	case "":
-		log.Warn("付款沒有設定：付款的呼叫會回 failed_precondition，付款 webhook 回 503")
+		log.Warn("payment.charge_provider_disabled")
 		return nil
 	case "stripe":
 		cfg, ok := readChargeStripeConfig(e, log)
@@ -121,7 +121,7 @@ type chargeStripeConfig struct {
 func readChargeStripeConfig(e *config.Env, log *slog.Logger) (cfg chargeStripeConfig, ok bool) {
 	cfg.SecretKey = e.StringOr("STRIPE_SECRET_KEY", "")
 	if cfg.SecretKey == "" {
-		log.Warn("PAYMENT_CHARGE_PROVIDER=stripe 但沒有 STRIPE_SECRET_KEY：付款沒有設定")
+		log.Warn("payment.charge_provider_disabled")
 		return cfg, false
 	}
 	cfg.WebhookSecret = e.StringOr("STRIPE_PAYMENT_WEBHOOK_SECRET", "")
@@ -185,3 +185,5 @@ func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Pr
 	}
 	return nil
 }
+
+func (chargeStripeConfig) LogValue() slog.Value { return slog.StringValue("***") }

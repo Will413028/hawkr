@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -128,7 +129,7 @@ func (c *client) Send(ctx context.Context, tokens []string, m Message) ([]Result
 	out := make([]Result, 0, len(tokens))
 	access, err := c.tokens.Token()
 	if err != nil {
-		return nil, fmt.Errorf("fcm：取得 access token：%w", err)
+		return nil, fmt.Errorf("fcm：取得 access token：%w", tokenError{err})
 	}
 	for _, batch := range Chunks(tokens) {
 		res := make([]Result, len(batch))
@@ -233,3 +234,21 @@ func Payload(token string, m Message) map[string]any {
 	}
 	return map[string]any{"message": msg}
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }
+
+type tokenError struct{ cause error }
+
+func (e tokenError) Error() string {
+	var re *oauth2.RetrieveError
+	if !errors.As(e.cause, &re) {
+		return e.cause.Error()
+	}
+	status := 0
+	if re.Response != nil {
+		status = re.Response.StatusCode
+	}
+	return fmt.Sprintf("oauth2: token endpoint HTTP %d %q", status, re.ErrorCode)
+}
+
+func (e tokenError) Unwrap() error { return e.cause }

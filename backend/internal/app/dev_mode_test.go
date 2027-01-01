@@ -67,7 +67,7 @@ func mergeEnv(parts ...map[string]string) map[string]string {
 }
 
 func stubbedOptions(env map[string]string) appOptions {
-	options := productionAppOptions(config.FromMap(env))
+	options := productionAppOptions(config.FromMap(env), "serve")
 	options.logger = slog.New(slog.DiscardHandler)
 	options.openDB = func(context.Context, db.Config) (*db.DB, error) { return nil, errConfigAccepted }
 	return options

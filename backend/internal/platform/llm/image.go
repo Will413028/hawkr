@@ -95,10 +95,10 @@ func buildImage(cfg Config, log *slog.Logger, baseURLOverride string) ImageModel
 	}
 	client, err := genai.NewClient(context.Background(), cc)
 	if err != nil {
-		log.Error("LLM client 建立失敗，已停用", "role", ImageAI, "model", name, "error", err)
+		log.Error("llm.client_create_failed", "role", ImageAI, "model", name, "error", err)
 		return disabledImage(StatusMisconfigured)
 	}
-	log.Info("LLM 已開通", "role", ImageAI, "model", name, "provider", Gemini)
+	log.Info("llm.enabled", "role", ImageAI, "model", name, "provider", Gemini)
 	return ImageModel{gen: genaiImage{client: client, name: name}, name: name, status: StatusEnabled}
 }
 

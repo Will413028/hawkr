@@ -2,6 +2,7 @@ package restock
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestInvalidRestockInputsAreRejectedBeforeDatabaseAccess(t *testing.T) {
-	service := New(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now})
+	service := New(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now})
 	ctx := context.Background()
 	valid, nilID := uuid.NewV7(), uuid.Nil()
 	tooMany := make([]uuid.UUID, model.MaxRestockBatch+1)

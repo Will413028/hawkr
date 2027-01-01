@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -211,7 +212,7 @@ func (failingSessions) Create(context.Context, *session.CreateRequest) (*session
 
 func newExecutor(t *testing.T, llm adkmodel.LLM, orders buyeragent.Orders, mutate func(*Config)) *Executor {
 	t.Helper()
-	cfg := Config{Sessions: session.InMemoryService(), Model: llm, Orders: orders, Now: time.Now}
+	cfg := Config{Sessions: session.InMemoryService(), Model: llm, Orders: orders, Now: time.Now, Logger: slog.Default()}
 	if mutate != nil {
 		mutate(&cfg)
 	}

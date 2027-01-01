@@ -3,6 +3,7 @@ package seller
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"reflect"
 	"slices"
 	"strings"
@@ -112,7 +113,7 @@ func mask(paths ...string) *fieldmaskpb.FieldMask { return &fieldmaskpb.FieldMas
 
 func saveKYC(t *testing.T, m *kycModule, app *pb.KYCApplication, paths ...string) (*pb.KYCApplication, error) {
 	t.Helper()
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	resp, err := h.SaveKYCDraft(ctxWithStore(currentStore()), connect.NewRequest(&pb.SaveKYCDraftRequest{Application: app, UpdateMask: mask(paths...)}))
 	if err != nil {
 		return nil, err
@@ -291,7 +292,7 @@ func TestSaveKYCDraftWildcardMaskCoversTheSetBranch(t *testing.T) {
 
 func TestSaveKYCDraftRejectsBadRequests(t *testing.T) {
 	m := &kycModule{}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	if _, err := h.SaveKYCDraft(ctxWithStore(currentStore()), connect.NewRequest(&pb.SaveKYCDraftRequest{})); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("沒有 application：err=%v", err)
 	}
@@ -436,7 +437,7 @@ func TestKYCResponseCarriesNoInputOnlyFieldsAndNoObjectKeys(t *testing.T) {
 func TestSubmitKYCPassesTheGenericIdentityErrorThroughUnchanged(t *testing.T) {
 	generic := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "identity verification failed")
 	m := &kycModule{submitErr: generic}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	req := connect.NewRequest(&pb.SubmitKYCRequest{Etag: "2", AcceptedAgreements: []*pb.AgreementAcceptance{
 		{Kind: pb.AgreementKind_AGREEMENT_KIND_KYC_PRIVACY_NOTICE, Version: "2026-10-07"},
 	}})
@@ -461,7 +462,7 @@ func TestSubmitKYCPassesTheGenericIdentityErrorThroughUnchanged(t *testing.T) {
 
 func TestCancelKYCSendsTheVersionAndReason(t *testing.T) {
 	m := &kycModule{}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	if _, err := h.CancelKYC(ctxWithStore(currentStore()), connect.NewRequest(&pb.CancelKYCRequest{Etag: "5", Reason: "改天再填"})); err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +511,7 @@ func (m *lookupModule) LookupBusinessRegistration(_ context.Context, taxID strin
 
 func lookup(t *testing.T, m *lookupModule, taxID string) (*pb.LookupBusinessRegistrationResponse, error) {
 	t.Helper()
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	resp, err := h.LookupBusinessRegistration(ctxWithStore(currentStore()), connect.NewRequest(&pb.LookupBusinessRegistrationRequest{TaxId: taxID}))
 	if err != nil {
 		return nil, err

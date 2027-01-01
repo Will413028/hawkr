@@ -408,6 +408,7 @@ func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t 
 		return nil
 	}
 	svc := newWithRepo(Deps{
+		Logger:   slog.New(slog.DiscardHandler),
 		Jobs:     &recordingJobs{},
 		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
 		Catalog:  &fakeCatalog{},
@@ -435,6 +436,7 @@ func TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup(t *test
 		{ID: second, OrderNo: "O2", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 12, PaymentDueAt: now.Add(-time.Hour)},
 	}
 	svc := newWithRepo(Deps{
+		Logger:   slog.New(slog.DiscardHandler),
 		Jobs:     &recordingJobs{},
 		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
 		Catalog:  &fakeCatalog{},

@@ -29,7 +29,7 @@ func (s *Service) SyncVisibilityPage(ctx context.Context, buyerID int64, after u
 			continue
 		}
 		if err := s.setRecipientHidden(ctx, o.ID); err != nil {
-			s.d.Logger.ErrorContext(ctx, "ordering.recipient_visibility_failed", "order_no", o.OrderNo, "error", err)
+			s.d.Logger.WarnContext(ctx, "ordering.recipient_visibility_failed", "order_no", o.OrderNo, "error", err)
 			errs = append(errs, fmt.Errorf("purge: recipient visibility of order %s: %w", o.OrderNo, err))
 		}
 	}

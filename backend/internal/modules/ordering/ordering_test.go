@@ -2,6 +2,7 @@ package ordering
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -123,6 +124,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	t.Parallel()
 	full := func() ports {
 		return ports{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Jobs:         stubJobs{},

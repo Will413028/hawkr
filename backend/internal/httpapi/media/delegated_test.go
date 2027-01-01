@@ -136,7 +136,7 @@ func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedE
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newApp(b, rpc.Caller{}, r, nil)
+	h := newApp(b, rpc.Caller{}, r, slog.New(slog.DiscardHandler))
 	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), rpc.NewAccessInterceptor(testAccess), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)

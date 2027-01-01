@@ -21,9 +21,7 @@ type Enrollment struct{ profile *profile.Service }
 
 func NewEnrollment(d EnrollmentDeps) *Enrollment {
 	required.Deps("buyer.NewEnrollment", map[string]bool{"DB": d.DB == nil, "Now": d.Now == nil})
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("buyer.NewEnrollment", map[string]bool{"Logger": d.Logger == nil})
 	return &Enrollment{profile: profile.New(profile.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})}
 }
 

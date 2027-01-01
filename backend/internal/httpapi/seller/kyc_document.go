@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/adminfile"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const OwnDocumentRoute = "GET /api/files/seller/kyc/{document}"
@@ -31,9 +32,7 @@ type OwnDocuments struct {
 }
 
 func NewOwnDocuments(m OwnDocumentModule, caller rpc.Caller, log *slog.Logger) *OwnDocuments {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("seller.NewOwnDocuments", map[string]bool{"Logger": log == nil})
 	return &OwnDocuments{m: m, caller: caller, log: log}
 }
 
@@ -67,7 +66,7 @@ func (h *OwnDocuments) accountFile(w http.ResponseWriter, r *http.Request) (int6
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return 0, false
 	case err != nil:
-		h.log.ErrorContext(r.Context(), "賣家自己的 KYC 證件：解析呼叫者失敗", "error", err)
+		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return 0, false
 	}

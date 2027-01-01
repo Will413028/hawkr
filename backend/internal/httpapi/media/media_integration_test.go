@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -70,12 +69,12 @@ func start(t *testing.T) *stack {
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "media", Dir: media.Migrations()}))
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	clk := &clock{t: time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	m := media.New(media.Deps{DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: clk.Now, Logger: log})
 	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(m, rpc.Caller{}, nil, log), connect.WithInterceptors(rpc.NewInterceptor(log), rpc.NewAccessInterceptor(integrationAccess)))
 	mux := http.NewServeMux()

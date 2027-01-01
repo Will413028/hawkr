@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"sync"
 	"testing"
@@ -46,7 +47,7 @@ func TestOpenSessionNeverCreatesAnAccountSessionForACallerThatDoesNotDeclareEmbe
 		"宣告 Connect.js": {[]model.EmbeddedRuntime{model.RuntimeStripeConnectJS}, 1, 0, true},
 	} {
 		var calls callCounter
-		svc := &Service{d: Deps{Provider: stripeProvider(t, model.CollectionPlatform, calls.handler(t))}}
+		svc := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Provider: stripeProvider(t, model.CollectionPlatform, calls.handler(t))}}
 		got, err := svc.openSession(context.Background(), row, "https://a.test/r", "https://a.test/f", tc.runtimes)
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
@@ -63,13 +64,13 @@ func TestOpenSessionReadsTheStoredCollectionNotTheCurrentConfiguration(t *testin
 	done := time.Now()
 	row := store.PaymentAccount{StoreID: 1, Provider: StripeName, ExternalAccountID: &ext, CreateCompletedAt: &done, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentActionRequired)}
 	var calls callCounter
-	svc := &Service{d: Deps{Provider: stripeProvider(t, model.CollectionProvider, calls.handler(t))}}
+	svc := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Provider: stripeProvider(t, model.CollectionProvider, calls.handler(t))}}
 	got, err := svc.openSession(context.Background(), row, "https://a.test/r", "https://a.test/f", []model.EmbeddedRuntime{model.RuntimeStripeConnectJS})
 	if _, ok := got.(model.StripeEmbeddedSession); err != nil || !ok || calls.sessions != 1 {
 		t.Fatalf("平台收件的列：%T %v session=%d", got, err, calls.sessions)
 	}
 	row.RequirementCollection = string(model.CollectionProvider)
-	svc = &Service{d: Deps{Provider: stripeProvider(t, model.CollectionPlatform, calls.handler(t))}}
+	svc = &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Provider: stripeProvider(t, model.CollectionPlatform, calls.handler(t))}}
 	got, err = svc.openSession(context.Background(), row, "https://a.test/r", "https://a.test/f", []model.EmbeddedRuntime{model.RuntimeStripeConnectJS})
 	if _, ok := got.(model.HostedSession); err != nil || !ok || calls.accountLink != 1 {
 		t.Fatalf("金流商收件的列：%T %v link=%d", got, err, calls.accountLink)
@@ -102,7 +103,7 @@ func TestOpenSessionRejectsAShapeThatDiffersFromTheRequestedKind(t *testing.T) {
 		"要託管、回內嵌": {embedded, nil},
 		"要內嵌、回託管": {model.HostedSession{URL: "https://x.test"}, []model.EmbeddedRuntime{model.RuntimeStripeConnectJS}},
 	} {
-		svc := &Service{d: Deps{Provider: shapeProvider{Fake: fake, shape: tc.shape}}}
+		svc := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Provider: shapeProvider{Fake: fake, shape: tc.shape}}}
 		got, err := svc.openSession(context.Background(), row, "https://a.test/r", "https://a.test/f", tc.declared)
 		if err == nil || got != nil || apperr.KindOf(err) != apperr.KindInternal {
 			t.Errorf("%s：got=%v err=%v", name, got, err)

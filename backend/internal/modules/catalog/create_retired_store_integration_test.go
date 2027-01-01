@@ -4,6 +4,7 @@ package catalog
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -45,7 +46,7 @@ func TestAProductCreatedAsItsStoreRetiresIsSweptAway(t *testing.T) {
 	storeID, accountID := f.store()
 	f.closeStore(accountID)
 
-	jc, err := jobs.NewInsertOnly(f.d)
+	jc, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

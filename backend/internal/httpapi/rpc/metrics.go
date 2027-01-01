@@ -3,7 +3,6 @@ package rpc
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -86,7 +85,7 @@ func (i *metricsInterceptor) record(ctx context.Context, procedure string, start
 		code, failed = connect.CodeInternal.String(), true
 	case err != nil:
 		c := connect.CodeOf(err)
-		code, failed = c.String(), slices.Contains(serverErrorCodes, c)
+		code, failed = c.String(), IsServerError(c)
 	}
 	attrs := append([]attribute.KeyValue{
 		semconv.RPCMethod(strings.TrimPrefix(procedure, "/")),

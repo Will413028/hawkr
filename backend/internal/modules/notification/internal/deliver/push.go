@@ -33,7 +33,7 @@ func (s *Service) sendPush(ctx context.Context, p plan, final bool) error {
 		}
 	}
 	if auth > 0 {
-		s.log().ErrorContext(ctx, "FCM 憑證或 APNs 認證被拒（THIRD_PARTY_AUTH_ERROR 等），推播送不出去，需要修設定", "delivery_id", p.delivery.ID, "tokens", auth)
+		s.d.Logger.ErrorContext(ctx, "notification.push_auth_rejected", "delivery_id", p.delivery.ID, "token_count", auth)
 	}
 	if sent > 0 {
 		err := s.settle(context.WithoutCancel(ctx), p, true, "")
@@ -56,7 +56,7 @@ func (s *Service) dropTokens(ctx context.Context, tokens []string) {
 		return
 	}
 	if err := s.deleteTokens(context.WithoutCancel(ctx), tokens); err != nil {
-		s.log().ErrorContext(ctx, "刪除失效的裝置 token 失敗，下次推送時 FCM 會再回失效", "error", err)
+		s.d.Logger.WarnContext(ctx, "notification.device_token_delete_failed", "error", err)
 	}
 }
 

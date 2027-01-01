@@ -10,7 +10,6 @@ import (
 	"fmt"
 	goimage "image"
 	"image/png"
-	"io"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -68,7 +67,7 @@ func setup(t *testing.T) *fixture {
 	f.sellers = sellers
 	f.media = media.New(media.Deps{
 		DB: d, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7,
-		Now: clock, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: clock, Logger: slog.New(slog.DiscardHandler),
 	})
 	f.module = New(Deps{DB: d, Stores: f.sellers, Media: f.media, Now: clock})
 	return f

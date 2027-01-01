@@ -344,7 +344,7 @@ func TestDefaultWatchWindowIs100Seconds(t *testing.T) {
 	if WatchWindow != 100*time.Second {
 		t.Fatalf("WatchWindow = %v", WatchWindow)
 	}
-	if NewApp(&fakeModule{}, rpc.NewCaller(buyerLookup{}, nil), nil).window != WatchWindow {
+	if NewApp(&fakeModule{}, rpc.NewCaller(buyerLookup{}, nil), slog.New(slog.DiscardHandler)).window != WatchWindow {
 		t.Fatal("預設窗口不是 WatchWindow")
 	}
 }

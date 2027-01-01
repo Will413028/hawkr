@@ -2,6 +2,7 @@ package notification
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
@@ -11,7 +12,7 @@ import (
 
 func TestPushImageURLAppendsTheKeyToThePrefix(t *testing.T) {
 	t.Parallel()
-	p := portsOf(Deps{Preservation: &preservation.Module{}, PushImagePrefix: "https://media.example/i/card/"})
+	p := portsOf(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, PushImagePrefix: "https://media.example/i/card/"})
 	if got, want := p.ImageURL("public/a.jpg"), "https://media.example/i/card/public/a.jpg"; got != want {
 		t.Fatalf("ImageURL = %q，預期 %q", got, want)
 	}
@@ -20,7 +21,7 @@ func TestPushImageURLAppendsTheKeyToThePrefix(t *testing.T) {
 func TestAssembledFakeSendersAreWired(t *testing.T) {
 	t.Parallel()
 	push, mail := fcm.NewFake(nil), resend.NewFake(nil)
-	p := portsOf(Deps{Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(push), Mail: resend.NewFakeSender(mail)})
+	p := portsOf(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(push), Mail: resend.NewFakeSender(mail)})
 	if _, err := p.Push.Send(context.Background(), []string{"t"}, fcm.Message{}); err != nil {
 		t.Fatal(err)
 	}

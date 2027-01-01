@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
@@ -10,7 +11,7 @@ import (
 
 func TestEnqueuePurgeRejectsNonPositiveBuyer(t *testing.T) {
 	t.Parallel()
-	s := New(Deps{Preservation: &preservation.Module{}, Parties: unitParties()})
+	s := New(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Parties: unitParties()})
 	for _, id := range []int64{0, -1} {
 		if err := s.EnqueuePurge(context.Background(), id); err == nil {
 			t.Errorf("buyer %d 應該被拒絕", id)
