@@ -5,12 +5,7 @@ import { cn } from "@/lib/utils/cn";
 
 type ChipVariant = "solid" | "flat" | "bordered" | "dot";
 type ChipColor =
-	| "default"
-	| "primary"
-	| "secondary"
-	| "success"
-	| "warning"
-	| "danger";
+	"default" | "primary" | "secondary" | "success" | "warning" | "danger";
 type ChipSize = "sm" | "md" | "lg";
 
 interface ChipProps {

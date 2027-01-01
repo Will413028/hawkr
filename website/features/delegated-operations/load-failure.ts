@@ -5,10 +5,7 @@ export const DELEGATION_RESOURCE_NOT_OWNED = 9275;
 export const DELEGATION_CAPABILITY_DENIED = 9262;
 
 export type DelegatedLoadFailureKind =
-	| "not-owned"
-	| "denied"
-	| "signed-out"
-	| "temporary";
+	"not-owned" | "denied" | "signed-out" | "temporary";
 
 export function delegatedFailureCode(error: unknown): number | string | null {
 	if (typeof error !== "object" || error === null) return null;

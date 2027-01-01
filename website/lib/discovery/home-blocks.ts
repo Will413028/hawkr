@@ -52,9 +52,7 @@ export type HomePostsBlock = {
 };
 
 export type HomeRenderableBlock =
-	| HomeCollectionBlock
-	| HomeRecommendedSellersBlock
-	| HomePostsBlock;
+	HomeCollectionBlock | HomeRecommendedSellersBlock | HomePostsBlock;
 
 export interface HomeBlocksResponse {
 	blocks: HomeBlockInput[];

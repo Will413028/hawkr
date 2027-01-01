@@ -47,8 +47,7 @@ export function saveSkuPrices(
 }
 
 export type ActionFailure =
-	| { kind: "conflict" }
-	| { kind: "message"; message: string };
+	{ kind: "conflict" } | { kind: "message"; message: string };
 
 export function actionFailure(
 	err: unknown,

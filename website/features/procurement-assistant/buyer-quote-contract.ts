@@ -22,8 +22,7 @@ export function formatTwdAmount(value: string): string {
 }
 
 export type SellerQuoteResponseType =
-	| "MANUAL_QUOTE"
-	| "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE";
+	"MANUAL_QUOTE" | "ACCEPT_NON_PRICE_TERMS_WITH_QUOTE";
 
 export const SELLER_QUOTE_RESPONSE_TYPE_LABEL: Record<
 	SellerQuoteResponseType,
@@ -188,8 +187,7 @@ export interface BuyerQuoteAcceptanceResponse {
 export type BuyerQuoteFailure = ProcurementFailure;
 
 export type BuyerQuoteResult<T> =
-	| { ok: true; data: T }
-	| { ok: false; error: BuyerQuoteFailure };
+	{ ok: true; data: T } | { ok: false; error: BuyerQuoteFailure };
 
 export function roundedUnitPrice(
 	goodsAmount: string,

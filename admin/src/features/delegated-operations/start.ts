@@ -7,8 +7,7 @@ import type {
 import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 
 export type StartFailureCode =
-	| "INVALID_DELEGATED_OPERATION_CONTRACT"
-	| "WORKSPACE_ORIGIN_MISSING";
+	"INVALID_DELEGATED_OPERATION_CONTRACT" | "WORKSPACE_ORIGIN_MISSING";
 
 export class DelegationStartError extends Error {
 	constructor(readonly code: StartFailureCode) {

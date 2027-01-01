@@ -5,11 +5,7 @@ export const GSI_RETRY_BACKOFF_MS = [750] as const;
 const GSI_SCRIPT_MARKER = "data-hawkr-gsi-loader";
 
 export type GsiFailureStage =
-	| "script_load"
-	| "script_timeout"
-	| "api_missing"
-	| "initialize"
-	| "render";
+	"script_load" | "script_timeout" | "api_missing" | "initialize" | "render";
 
 interface GsiUnavailableErrorOptions extends ErrorOptions {
 	attempts?: number;

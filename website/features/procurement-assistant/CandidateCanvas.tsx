@@ -28,10 +28,7 @@ import type {
 import { useRfqRuntimeSnapshot } from "./useRfqRuntimeSnapshot";
 
 type WorkspaceView =
-	| "candidates"
-	| "rfq-draft"
-	| "quote-invites"
-	| "quote-compare";
+	"candidates" | "rfq-draft" | "quote-invites" | "quote-compare";
 
 const CANVAS_LABEL: Record<Exclude<WorkspaceView, "quote-compare">, string> = {
 	candidates: "候選資料工作台",

@@ -1,9 +1,5 @@
 export type DynamicRouteAccess =
-	| "public"
-	| "buyer"
-	| "seller"
-	| "account"
-	| "delegated";
+	"public" | "buyer" | "seller" | "account" | "delegated";
 
 export type DynamicRouteFixture =
 	| "protected-placeholder"

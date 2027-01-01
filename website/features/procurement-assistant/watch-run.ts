@@ -46,9 +46,7 @@ export interface WatchRunOptions {
 }
 
 type StreamEnd =
-	| { kind: "ended" }
-	| { kind: "finished" }
-	| { kind: "error"; error: unknown };
+	{ kind: "ended" } | { kind: "finished" } | { kind: "error"; error: unknown };
 
 function isTransient(code: ProcurementFailureCode, err: ConnectError): boolean {
 	return (

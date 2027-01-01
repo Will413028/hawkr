@@ -7,9 +7,7 @@ export const HAWKR_AGENT_HANDOFF_MAX_LENGTH = 500;
 export const HAWKR_AGENT_HANDOFF_TTL_MS = 60 * 60 * 1000;
 
 export type HawkrAgentHandoffSource =
-	| "home-search"
-	| "search-page"
-	| "search-empty";
+	"home-search" | "search-page" | "search-empty";
 
 export interface HawkrAgentHandoff {
 	version: 1;

@@ -15,11 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 export const PLACEHOLDER_DIR = "public/placeholders";
 
 type BrandToken =
-	| "primary"
-	| "secondary"
-	| "ink"
-	| "primarySoft"
-	| "secondarySoft";
+	"primary" | "secondary" | "ink" | "primarySoft" | "secondarySoft";
 
 interface Cell {
 	icon: MaterialSymbolName;

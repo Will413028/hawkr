@@ -35,11 +35,7 @@ export interface NavItem {
 }
 
 export type NavLabelKey =
-	| "feed"
-	| "market"
-	| "search"
-	| "categories"
-	| "trendingHashtags";
+	"feed" | "market" | "search" | "categories" | "trendingHashtags";
 
 export function buildNavItems(t: (key: NavLabelKey) => string): NavItem[] {
 	return [

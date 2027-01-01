@@ -16,9 +16,7 @@ export function __resetForumThreadMemoForTest(): void {
 }
 
 export type ForumThreadLookup =
-	| { kind: "present" }
-	| { kind: "absent" }
-	| { kind: "unknown" };
+	{ kind: "present" } | { kind: "absent" } | { kind: "unknown" };
 
 export function parseThreadPath(
 	pathname: string,

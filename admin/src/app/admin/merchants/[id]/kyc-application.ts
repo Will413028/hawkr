@@ -456,12 +456,7 @@ export interface GcisRow {
 }
 
 export type GcisHeaderKind =
-	| "pending"
-	| "overdue"
-	| "none"
-	| "found"
-	| "notFound"
-	| "unavailable";
+	"pending" | "overdue" | "none" | "found" | "notFound" | "unavailable";
 
 export interface GcisView {
 	header: {

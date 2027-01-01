@@ -10,16 +10,10 @@ export interface InAppBrowserInfo {
 }
 
 export type InAppBrowserGuideCorner =
-	| "top-left"
-	| "top-right"
-	| "bottom-left"
-	| "bottom-right";
+	"top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 export type InAppBrowserGuideArrow =
-	| "left-up"
-	| "right-up"
-	| "left-down"
-	| "right-down";
+	"left-up" | "right-up" | "left-down" | "right-down";
 
 export interface InAppBrowserNativeMenuGuide {
 	corner: InAppBrowserGuideCorner;

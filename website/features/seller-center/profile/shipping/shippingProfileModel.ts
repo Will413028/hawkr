@@ -233,10 +233,7 @@ const POSITIVE = /^[1-9]\d*$/;
 export type ZoneField = "name" | "members" | "rates";
 
 export type RateField =
-	| "amount"
-	| "additionalItemAmount"
-	| "threshold"
-	| "transitDays";
+	"amount" | "additionalItemAmount" | "threshold" | "transitDays";
 
 export function chargesAdditionalItems(rate: {
 	kind: ShippingRateKind;

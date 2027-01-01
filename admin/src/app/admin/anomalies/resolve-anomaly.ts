@@ -55,11 +55,7 @@ export const EMPTY_RESOLVE_DRAFT: ResolveDraft = {
 export const NOTE_MAX_RUNES = 255;
 
 export type ResolveInvalid =
-	| "outcome"
-	| "evidence"
-	| "reason"
-	| "note"
-	| "noteTooLong";
+	"outcome" | "evidence" | "reason" | "note" | "noteTooLong";
 
 export function reasonOptions(
 	outcome: ResolveOutcomeKey,

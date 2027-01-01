@@ -44,8 +44,7 @@ export type StoreLookup =
 	| { kind: "unknown" };
 
 export type StorefrontOutcome =
-	| { kind: "pass"; storeId?: string }
-	| { kind: "not-found" };
+	{ kind: "pass"; storeId?: string } | { kind: "not-found" };
 
 export function parseStorefrontPath(
 	pathname: string,

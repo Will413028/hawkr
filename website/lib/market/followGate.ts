@@ -2,11 +2,7 @@ import type { RoleSlot } from "@/lib/auth/active-role";
 import type { AuthStatus } from "@/lib/auth/session-state";
 
 export type FollowGate =
-	| "checking"
-	| "guest"
-	| "unavailable"
-	| "switchRole"
-	| "ready";
+	"checking" | "guest" | "unavailable" | "switchRole" | "ready";
 
 export function followGate(
 	status: AuthStatus,

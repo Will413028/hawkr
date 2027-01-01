@@ -17,6 +17,7 @@ import {
 import { getVisitorIp } from "@/lib/http/visitor-ip";
 import { type AppLocale, defaultLocale } from "@/lib/intl/locales";
 import {
+	canonicalPathname,
 	isLocaleRoutableFor,
 	isMetadataImagePath,
 	isNonLocalizedPath,
@@ -105,6 +106,13 @@ function notFoundResponse(request: NextRequest): NextResponse {
 async function route(request: NextRequest): Promise<NextResponse> {
 	const routed = routingPathname(request.nextUrl.pathname);
 	if (routed === null) return NextResponse.next();
+
+	const canonical = canonicalPathname(request.nextUrl.pathname);
+	if (canonical !== request.nextUrl.pathname) {
+		const canonicalUrl = request.nextUrl.clone();
+		canonicalUrl.pathname = canonical.replace(/^\/{2,}/, "/");
+		return NextResponse.redirect(canonicalUrl, 308);
+	}
 
 	if (isNonLocalizedPath(routed)) return NextResponse.next();
 

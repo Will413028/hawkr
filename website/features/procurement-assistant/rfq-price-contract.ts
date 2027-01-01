@@ -60,8 +60,7 @@ export const BUYER_NOTE_MAX_LENGTH = 200;
 export type RfqCommandFailure = ProcurementFailure;
 
 export type RfqCommandResult<T> =
-	| { ok: true; data: T }
-	| { ok: false; error: RfqCommandFailure };
+	{ ok: true; data: T } | { ok: false; error: RfqCommandFailure };
 
 export function validateBuyerDesiredRange(
 	lower: string,

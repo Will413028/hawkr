@@ -10,8 +10,7 @@ import type { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_rea
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 
 export type ConflictText =
-	| string
-	| ((metadata: Readonly<Record<string, string>>) => string);
+	string | ((metadata: Readonly<Record<string, string>>) => string);
 
 export type ActionResult<T = unknown> =
 	| { ok: true; value: T }

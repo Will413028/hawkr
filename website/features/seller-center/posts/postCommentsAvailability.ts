@@ -3,9 +3,7 @@ import { PostPublishStatus } from "@/lib/codemeta/enums";
 import { isPostHidden } from "./postHidden";
 
 export type PostCommentsNotice =
-	| "store-not-public"
-	| "unpublished"
-	| "platform-takedown";
+	"store-not-public" | "unpublished" | "platform-takedown";
 
 export function postCommentsNotice(
 	post: Pick<PostListItem, "hiddenAt" | "publishStatus" | "takedownMeasureId">,

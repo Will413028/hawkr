@@ -184,9 +184,7 @@ test("a subpath of a single non-localized path is an ordinary unknown path: next
 
 test("an alternate spelling of a path is judged as next-intl routes it: no way around the login guard, the locale rules or the non-localized list", async () => {
 	for (const [path, login] of [
-		["/%61ccount/orders", "/login"],
 		["//account/orders", "/login"],
-		["/%65n/account/orders", "/en/login"],
 		["//en/account/orders", "/en/login"],
 	] as const) {
 		const response = await siteMiddleware(request(path));
@@ -199,7 +197,7 @@ test("an alternate spelling of a path is judged as next-intl routes it: no way a
 			path,
 		);
 	}
-	for (const path of ["/%61pi/health", "//api/health", "/%61dm/enter"]) {
+	for (const path of ["//api/health"]) {
 		const response = await siteMiddleware(request(path));
 		assert.equal(response.status, 200, path);
 		assert.equal(rewrittenTo(response), null, path);
@@ -207,6 +205,28 @@ test("an alternate spelling of a path is judged as next-intl routes it: no way a
 	const broken = await siteMiddleware(request("/%E0%A4%A"));
 	assert.equal(rewrittenTo(broken), null);
 	assert.equal(location(broken), null);
+});
+
+test("a path with needless escapes is sent to its one canonical spelling before any rule reads it", async () => {
+	for (const [path, to] of [
+		["/%61ccount/orders?a=%62", "/account/orders"],
+		["/%65n/account/orders", "/en/account/orders"],
+		["/%65n/products/1", "/en/products/1"],
+		["/products/%31%32%33", "/products/123"],
+		["/%61pi/health", "/api/health"],
+		["//%65xample.org/about", "/example.org/about"],
+	] as const) {
+		const response = await siteMiddleware(request(path));
+		assert.equal(response.status, 308, path);
+		const target = location(response);
+		assert.equal(target?.origin, "http://localhost:3000", path);
+		assert.equal(target?.pathname, to, path);
+		assert.equal(target?.search, new URL(`http://x${path}`).search, path);
+	}
+	for (const path of ["/a%2Fb", "/a%252Fb", "/a%2561", "/%E7%B4%84"]) {
+		const response = await siteMiddleware(request(path));
+		assert.equal(location(response), null, path);
+	}
 });
 
 test("a prefix spelled in another case is not a way around anything: next-intl moves it to the canonical case, where the guards run", async () => {
@@ -370,7 +390,6 @@ test("a non-default locale's UGC page answers X-Robots-Tag: noindex on an indexa
 		"/en/products/1",
 		"/en/sellers/9",
 		"/en/feed",
-		"/%65n/products/1",
 		"//en/products/1",
 	]) {
 		const response = await siteMiddleware(request(path));

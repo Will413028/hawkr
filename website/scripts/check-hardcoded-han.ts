@@ -323,9 +323,7 @@ const WEBSITE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BASELINE = join(WEBSITE_ROOT, "scripts/hardcoded-han-baseline.json");
 
 export type Parsed =
-	| { mode: Mode }
-	| { mode: "against"; path: string }
-	| { error: string };
+	{ mode: Mode } | { mode: "against"; path: string } | { error: string };
 
 export function parseArgs(argv: readonly string[]): Parsed {
 	const [first, second, ...rest] = argv;

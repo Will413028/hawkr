@@ -8,8 +8,7 @@ import BrandLogo from "@/components/shared/BrandLogo";
 import Link from "@/components/shared/Link";
 
 type SceneText =
-	| string
-	| { key: "scrollStoryLabel" | "scrollStoryTitle" | "scrollEndBody" };
+	string | { key: "scrollStoryLabel" | "scrollStoryTitle" | "scrollEndBody" };
 
 type SellerWorldScene = {
 	id: string;

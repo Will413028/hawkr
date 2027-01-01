@@ -67,8 +67,7 @@ export async function listMessagesAfter(
 }
 
 export type OutgoingContent =
-	| { kind: "text"; text: string }
-	| { kind: "image"; stagedToken: string };
+	{ kind: "text"; text: string } | { kind: "image"; stagedToken: string };
 
 function contentOf(c: OutgoingContent) {
 	return c.kind === "text"
