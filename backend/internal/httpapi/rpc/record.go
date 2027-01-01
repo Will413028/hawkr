@@ -20,12 +20,19 @@ type Outcome struct {
 	Principal   *identity.Principal
 	Fault       bool
 	DBTimeLimit bool
+	Planned     bool
 }
 
 type RequestRecord struct {
 	mu sync.Mutex
 	o  Outcome
 }
+
+type plannedEnd struct{ error }
+
+func (e *plannedEnd) Unwrap() error { return e.error }
+
+func PlannedEnd(err error) error { return &plannedEnd{err} }
 
 type recordKey struct{}
 
@@ -96,6 +103,8 @@ func (r *RequestRecord) finish(c converted, err error) {
 		o.Reason = errorReason(err)
 		o.Fault = c.internal
 		o.DBTimeLimit = c.dbTimeLimit
+		var planned *plannedEnd
+		o.Planned = errors.As(err, &planned)
 	})
 }
 

@@ -77,7 +77,7 @@ func streamEnd(l uitext.Locale, err error) (error, bool) {
 		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store is closed and can no longer receive chat events").WithReason(apperr.ReasonStoreClosed), true
 	case im.EndShutdown:
 	}
-	return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, httptext.CommonServerRestarting(l)), err), true
+	return rpc.PlannedEnd(apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, httptext.CommonServerRestarting(l)), err)), true
 }
 
 func parseCursors(raw map[string]int64) (map[uuid.UUID]int64, error) {

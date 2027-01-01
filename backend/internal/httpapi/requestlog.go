@@ -161,6 +161,7 @@ func (l requestLogger) write(r *http.Request, o rpc.Outcome, route, clientIP str
 	switch {
 	case panicked != nil:
 		level = slog.LevelError
+	case o.Planned:
 	case o.DBTimeLimit:
 		level = slog.LevelWarn
 	case o.Fault, status >= http.StatusInternalServerError, rpc.IsServerErrorName(code):

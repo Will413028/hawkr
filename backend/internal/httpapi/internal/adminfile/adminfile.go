@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -46,28 +47,7 @@ func Write(w http.ResponseWriter, r *http.Request, log *slog.Logger, content Con
 	w.Header().Set("Content-Type", safeContentType(content.ContentType))
 	w.Header().Set("Content-Disposition", "inline")
 	w.WriteHeader(http.StatusOK)
-	cw := &clientWriter{w: w}
-	if _, err := io.Copy(cw, br); err != nil {
-		if cw.err != nil {
-			log.InfoContext(r.Context(), "adminfile.client_aborted", "error", err)
-		} else {
-			log.ErrorContext(r.Context(), "adminfile.source_read_failed", "error", err)
-		}
-		panic(http.ErrAbortHandler)
-	}
-}
-
-type clientWriter struct {
-	w   io.Writer
-	err error
-}
-
-func (c *clientWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	if err != nil {
-		c.err = err
-	}
-	return n, err
+	filebody.Send(w, r, log, br)
 }
 
 func Failure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error, what string) {

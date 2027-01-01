@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -131,10 +132,7 @@ func (h *SecureUploads) preview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", safeContentType(http.DetectContentType(head)))
 	w.Header().Set("Content-Disposition", "inline")
 	w.WriteHeader(http.StatusOK)
-	if _, err := io.Copy(w, br); err != nil {
-		h.log.InfoContext(r.Context(), "media.preview_aborted", "error", err)
-		panic(http.ErrAbortHandler)
-	}
+	filebody.Send(w, r, h.log, br)
 }
 
 func (h *SecureUploads) failure(w http.ResponseWriter, r *http.Request, err error) {
