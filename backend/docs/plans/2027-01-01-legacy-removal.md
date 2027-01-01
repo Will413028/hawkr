@@ -109,13 +109,18 @@
   - 不能動：Email 的遮蔽與揭露規則（`RevealAccountEmail`）；各畫面送出的請求內容。
   - 驗收：`admin-id-inputs.csv` 每列有一個測試：搜尋、選定、送出的 ID 正確；Email 對到兩個帳號時必須由人選；`ListAdmins` 有授權的拒絕測試；admin、api contract、backend monolith 的 CI 全綠。
   - 停止條件：某個畫面沒有可用的查詢 API，而且補上它會揭露新的個資。
-- [ ] **9. 換 uuid：帳號與管理員**（被擋於：步驟 7、8）
-  - 範圍：`id-columns.csv` 步驟 9 的 85 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。先做管理員再做帳號，各自一個 commit，中間狀態要編譯得過、測試要綠。`notification.proto` 的三個 `int64` 改成字串。dev token 與 dev seed 的固定 ID 換成固定的 uuid。
+- [ ] **9a. 換型別前先拿掉「ID 當數字、當時間」的用法**（被擋於：步驟 7、8；步驟 6 的停止條件觸發後於 2027-01-01 從步驟 9、10 切出）
+  - 範圍：不換任何欄位型別，只涵蓋帳號、管理員、店家、買家四種 ID。(1) 以 ID 代表時間的排序、分頁游標、`id + 1` 接續，改成時間欄加 ID tiebreaker，索引與游標一起改；(2) `min`、`max` 取 ID 的查詢改寫；(3) TypeScript 與 Swift 把 ID 轉數字或以數字格式檢查的地方改成不透明字串；(4) 測試裡寫死的這四種 ID 收斂到 `internal/testkit` 的共用函式，換型別時只改一處。規則見 `backend/docs/dev-guidelines/monolith-development-guidelines.md` §5。
+  - 消費端：`rg -n 'ORDER BY[^\n]*(account|admin|store|buyer)_id' backend/internal -g '*.sql'`、`rg -n -i '(min|max)\((\w+\.)?(account|admin|store|buyer)_id' backend/internal`，以及不變量表的 TypeScript 搜尋；逐筆判定並記在 PR。
+  - 不能動：多筆上鎖的 ID 排序；金額與撥款計算；對外契約的形狀。
+  - 驗收：每個改過排序的查詢有一案讓建立時間與 ID 順序相反；integration、mutation、website e2e 全過；上面的搜尋剩下的每筆都有理由。
+- [ ] **9. 換 uuid：帳號與管理員**（被擋於：步驟 9a）
+  - 範圍：`id-columns.csv` 步驟 9 的 85 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。先做管理員（51 欄）再做帳號（34 欄），各自一個 PR，各自全綠才合併。`notification.proto` 的三個 `int64` 改成字串。dev token 與 dev seed 的固定 ID 換成固定的 uuid。
   - 消費端：`rg -n 'account_?id|admin_?id' -i backend/internal api website admin ios -g '!**/gen/**' -g '!**/store/**'`；TypeScript 把 ID 當數字的地方：不變量表的搜尋，逐筆判定，`admin/src/features/delegated-operations/governance.ts` 是其中一處
   - 不能動：session 與登入流程；`Uploader.Admin` 的意義；稽核的 `admin_id` 可以對回管理員。
   - 驗收：拒絕測試、登入、停權、帳號刪除的 integration 全過；鎖順序檢查（`platform/lockorder`）通過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；mutation：帳號與管理員的 ID 對調時授權測試要失敗。
 - [ ] **10. 換 uuid：店家與買家**（被擋於：步驟 9）
-  - 範圍：`id-columns.csv` 步驟 10 的 123 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。`website/features/sellers/card/SellerCardPage.tsx` 以數字格式檢查 `storeId`，改成不透明字串。店家與買家一起換：`social`、`im`、`review` 的 `actor_id`、`party_id`、`author_id` 同一欄存兩種 ID，分開換會有一段期間欄位型別對不上。同一個分支依依賴方向逐模組 commit，整支合併；中間 commit 不要求編譯得過，合併點要求全綠。
+  - 範圍：`id-columns.csv` 步驟 10 的 123 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。`website/features/sellers/card/SellerCardPage.tsx` 以數字格式檢查 `storeId`，改成不透明字串。店家與買家一起換：`social`、`im`、`review` 的 `actor_id`、`party_id`、`author_id` 同一欄存兩種 ID，分開換會有一段期間欄位型別對不上。同一個分支依依賴方向逐模組 commit，整支合併；中間 commit 不要求編譯得過，合併點要求全綠。步驟 6 推估手寫檔的上界約 1,700，所以審查按類別分開派：SQL 的排序與鎖、HTTP 解析與授權、鎖名與冪等鍵、job 與通知的 JSON、client；純型別替換靠編譯器與 vet。
   - 消費端：`rg -n 'store_?id|buyer_?id' -i backend/internal api website admin ios -g '!**/gen/**' -g '!**/store/**'`
   - 不能動：`store_code`（公開店面網址）；冪等鍵與 advisory lock 的作用範圍；金額與撥款計算。
   - 驗收：integration、拒絕測試、鎖順序全過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；冪等鍵三處格式相同由測試守住；同一個多店結帳並發下單的既有測試通過；mutation：只改其中一處扣庫存鍵的格式要失敗、把 `im` 的鎖少帶一個 ID 要失敗。website e2e 全過。
@@ -159,9 +164,10 @@
 | 3 監控與文件 | 完成 | 文件路徑、註解檢查；PR #686 觸發到的 workflow 全過 | 無 | `ccc6070f2` |
 | 4 CodeMeta | 完成 | 本機 lint、vet、單元測試、build；消費端搜尋只剩歷史紀錄與現行 ADR 檔名；CI 的 integration、e2e（PR #689） | 無 | `d483148b0` |
 | 5 baseline | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 無差異、`rebaseline.sh` 重跑無差異；CI 的新舊資料庫比對無差異（231 表、2147 欄、2885 約束、670 索引、45 函式、13 觸發器、89 筆種子；GitHub Actions run 53120155888） | integration、mutation：CI | |
-| 6 uuid 試點 | 未開始 | | | |
+| 6 uuid 試點 | 程式完成待驗收 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build | integration、mutation、website e2e：CI | |
 | 7 uuid 運送設定 | 未開始 | | | |
 | 8 後台改用搜尋 | 未開始 | | | |
+| 9a 拿掉 ID 當數字、當時間的用法 | 未開始 | | | |
 | 9 uuid 帳號、管理員 | 未開始 | | | |
 | 10 uuid 店家、買家 | 未開始 | | | |
 | 11 守門 | 未開始 | | | |
