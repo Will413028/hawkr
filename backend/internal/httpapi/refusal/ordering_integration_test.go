@@ -444,7 +444,7 @@ func listSellerOrdersCase(t *testing.T, w *world) probe {
 	}
 	id := w.text(t, "SELECT buyer_id::text FROM ordering.orders WHERE id = $1", o.id)
 	return probe{
-		target: id, absent: missingNumber,
+		target: id, absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return reply(list(b, sent)) },
 		owner: func(t *testing.T) {
 			res, err := list(a, id)

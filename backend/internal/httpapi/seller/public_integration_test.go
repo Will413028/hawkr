@@ -5,6 +5,7 @@ package seller_test
 import (
 	"context"
 	"testing"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -33,7 +34,7 @@ func TestPublicReadsHideAStoreThatIsNotExposable(t *testing.T) {
 	_, err := f.public.GetStore(ctx, connect.NewRequest(&pb.GetStoreRequest{StoreCode: opened.GetStoreCode()}))
 	known := wantCode(t, err, connect.CodeNotFound, "")
 	_, err = f.public.GetStore(ctx, connect.NewRequest(&pb.GetStoreRequest{StoreCode: opened.GetId()}))
-	wantCode(t, err, connect.CodeNotFound, "")
+	wantCode(t, err, connect.CodeInvalidArgument, "")
 	_, err = f.public.GetStore(ctx, connect.NewRequest(&pb.GetStoreRequest{StoreCode: "999999999"}))
 	if unknown := wantCode(t, err, connect.CodeNotFound, ""); unknown != known {
 		t.Fatalf("不公開（%q）與不存在（%q）的錯誤不同", known, unknown)
@@ -42,7 +43,7 @@ func TestPublicReadsHideAStoreThatIsNotExposable(t *testing.T) {
 	if field := wantCode(t, err, connect.CodeInvalidArgument, ""); field != "store_code" {
 		t.Fatalf("field=%q", field)
 	}
-	cards, err := f.public.BatchGetStores(ctx, connect.NewRequest(&pb.BatchGetStoresRequest{Ids: []string{opened.GetId(), "999999"}}))
+	cards, err := f.public.BatchGetStores(ctx, connect.NewRequest(&pb.BatchGetStoresRequest{Ids: []string{opened.GetId(), uuid.NewV7().String()}}))
 	if err != nil || len(cards.Msg.GetStores()) != 0 {
 		t.Fatalf("從沒通過認證的店家不該有卡片：%v err=%v", cards, err)
 	}

@@ -167,10 +167,7 @@ func TestSchemaConstraintsRejectInvalidAndMissingValues(t *testing.T) {
 
 	t.Run("checkouts", func(t *testing.T) {
 		badHash := []byte{1, 2, 3}
-		_, err := pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000000', 'k', $2, $3)`, mustUUID(t), make([]byte, 32), now)
-		assertPgCode(t, err, "23514", "checkouts_buyer_check")
-
-		_, err = pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000065', 'k2', $2, $3)`, mustUUID(t), badHash, now)
+		_, err := pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000065', 'k2', $2, $3)`, mustUUID(t), badHash, now)
 		assertPgCode(t, err, "23514", "checkouts_request_hash_check")
 
 		_, err = pool.Exec(ctx, `INSERT INTO ordering.checkouts (id, buyer_id, idempotency_key, request_hash, created_at) VALUES ($1, '00000000-0000-7000-800b-000000000065', 'idem-constraints', $2, $3)`, mustUUID(t), make([]byte, 32), now)

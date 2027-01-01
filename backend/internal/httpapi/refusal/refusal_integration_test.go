@@ -202,8 +202,6 @@ func key(service, method, field string) string {
 
 func nonce() string { return strings.ReplaceAll(uuid.NewV4().String(), "-", "")[:12] }
 
-const missingNumber = "900000000000017"
-
 func missingOrderNo() string { return fmt.Sprintf("T%s", nonce()) }
 
 func unknownToken(like string) string {

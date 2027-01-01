@@ -97,7 +97,7 @@ func listSpendingRecordsCase(t *testing.T, w *world) probe {
 	}
 	store := seller.store.String()
 	return probe{
-		target: store, absent: missingNumber,
+		target: store, absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return list(b, sent) },
 		owner: func(t *testing.T) {
 			res, err := w.buyer.ListSpendingRecords(context.Background(), as(a, &pb.ListSpendingRecordsRequest{StoreId: store}))
@@ -120,7 +120,7 @@ func unblockBuyerCase(t *testing.T, w *world) probe {
 	}
 	target := blocked.buyer.String()
 	return probe{
-		target: target, absent: missingNumber,
+		target: target, absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return unblock(b, sent) },
 		owner: func(t *testing.T) {
 			res, err := w.buyer.UnblockBuyer(context.Background(), as(a, &pb.UnblockBuyerRequest{BuyerId: target}))

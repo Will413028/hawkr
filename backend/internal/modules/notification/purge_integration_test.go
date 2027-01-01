@@ -90,7 +90,7 @@ func seedRecipients(t *testing.T, f *fixture) (a uuid.UUID, b uuid.UUID, rs map[
 	f.accept(t, "test_like", likeParams{AccountID: b, EventID: "b-like", PostID: "p", ActorID: actor})
 	f.accept(t, "test_push", pushParams{AccountID: b, EventID: "b-push"})
 	for _, r := range []recipient{rs["A/STORE11"], rs["A/STORE12"], rs["B/STORE21"]} {
-		suffix := fmt.Sprintf("s%s", r.storeID)
+		suffix := fmt.Sprintf("s%d", idfixture.Number(r.storeID))
 		prefix := "a-"
 		if r.account == b {
 			prefix = "b-"

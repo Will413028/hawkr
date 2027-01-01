@@ -734,10 +734,10 @@ func TestBuyerSubmitLockUsesTheNamespacedKeyOfThatBuyer(t *testing.T) {
 		}
 		return got
 	}
-	if canLock("procurement.run_submit:7") {
-		t.Error("買家 7 的送出鎖要佔住 procurement.run_submit:7 這個鍵")
+	if canLock("procurement.run_submit:" + idfixture.Buyer(7).String()) {
+		t.Error("買家 7 的送出鎖要佔住 procurement.run_submit:<買家 ID> 這個鍵")
 	}
-	if !canLock("procurement.run_submit:8") {
+	if !canLock("procurement.run_submit:" + idfixture.Buyer(8).String()) {
 		t.Error("別的買家的鍵不受影響")
 	}
 	close(release)

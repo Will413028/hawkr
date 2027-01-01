@@ -482,9 +482,9 @@ func TestListStoresPagesOverConnectAndGetStoreCarriesTheKYCSummary(t *testing.T)
 	if err != nil || len(listed.Msg.GetStores()) != 1 || listed.Msg.GetStores()[0].GetStore().GetId() != sid(s.StoreID) {
 		t.Fatalf("listed=%+v err=%v", listed, err)
 	}
-	_, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: "987654"}))
+	_, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: uuid.NewV7().String()}))
 	wantCode(t, err, connect.CodeNotFound, "")
-	_, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: "not-a-number"}))
+	_, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: "not-an-id"}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 }
 

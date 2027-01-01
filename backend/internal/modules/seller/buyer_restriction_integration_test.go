@@ -5,7 +5,6 @@ package seller_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -40,7 +39,9 @@ func (f *fixture) restrict(ctx context.Context, buyerID uuid.UUID) error {
 }
 
 func restrictionOf(buyerID uuid.UUID) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%s", buyerID))
+	measureID := buyerID
+	measureID[15] ^= 0xff
+	return measureID
 }
 
 func (f *fixture) apply(ctx context.Context, accountID uuid.UUID) error {

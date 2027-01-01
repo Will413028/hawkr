@@ -87,7 +87,7 @@ func TestAnUnreadableDebitIsAReviewItemUntilItIsReadOrAbsorbed(t *testing.T) {
 			f.wantDisputeReviews(t)
 			must(t, f.fake.SetDisputeDebitError(ext, errors.New("幣別混雜")))
 			f.syncDispute(t, ext)
-			f.wantDisputeReviews(t, "PAYMENT_DISPUTE_DEBIT_UNREADABLE "+f.disputeUUID(t, ext).String()+" 7 U-2")
+			f.wantDisputeReviews(t, "PAYMENT_DISPUTE_DEBIT_UNREADABLE "+f.disputeUUID(t, ext).String()+" "+idfixture.Store(7).String()+" U-2")
 			resolve(t, f, ext)
 			f.wantDisputeReviews(t)
 		})
@@ -185,7 +185,7 @@ func TestAClosedDisputeWithAnUnreadableDebitStaysOpenUntilThePlatformAbsorbsIt(t
 			if got := f.sellerDisputes(t, idfixture.Store(7), "U-5"); len(got) != 1 || got[0].Outcome != DisputeOutcomeOpen || got[0].Amount != nil {
 				t.Fatalf("賣家看到 %+v", got)
 			}
-			f.wantDisputeReviews(t, "PAYMENT_DISPUTE_DEBIT_UNREADABLE "+f.disputeUUID(t, ext).String()+" 7 U-5")
+			f.wantDisputeReviews(t, "PAYMENT_DISPUTE_DEBIT_UNREADABLE "+f.disputeUUID(t, ext).String()+" "+idfixture.Store(7).String()+" U-5")
 
 			must(t, f.module.SetDisputeAbsorbed(ctx, f.admin(), f.disputeUUID(t, ext), true, "到 Stripe 核對後由平台承擔"))
 			f.settle(t)

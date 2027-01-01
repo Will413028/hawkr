@@ -72,7 +72,7 @@ func TestAdminWritesRecordOneAuditRowEach(t *testing.T) {
 	}
 	for action, target := range map[string]string{
 		"create": c.ID.String(), "publish": c.ID.String(), "grant": c.ID.String(), "end": c.ID.String(),
-		"void": vs.Vouchers[0].Voucher.ID.String(), "quota": "501",
+		"void": vs.Vouchers[0].Voucher.ID.String(), "quota": storeA.String(),
 	} {
 		if n := f.auditRows(action); n != 1 {
 			t.Errorf("動作 %s 的後台紀錄 = %d 筆，預期 1", action, n)

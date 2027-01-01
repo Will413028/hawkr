@@ -108,7 +108,7 @@ func TestStoreConflictMessageDoesNotRevealWhichStore(t *testing.T) {
 			t.Fatal(err)
 		}
 		msg := err.Error() + errsentence.Of(err)
-		for _, leak := range []string{"10", "20"} {
+		for _, leak := range []string{idfixture.Store(10).String(), idfixture.Store(20).String()} {
 			if strings.Contains(msg, leak) {
 				t.Fatalf("訊息不得透露 %q：%s", leak, msg)
 			}

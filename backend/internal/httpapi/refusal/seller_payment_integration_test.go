@@ -52,7 +52,7 @@ func storeCase(setup func(w *world, t *testing.T) actor, call func(w *world, who
 	return func(t *testing.T, w *world) probe {
 		a, b := setup(w, t), w.merchant(t)
 		return probe{
-			target: storeKey(a), absent: missingNumber,
+			target: storeKey(a), absent: newUUID(),
 			as: func(_ *testing.T, sent string) (proto.Message, error) { return call(w, b, sent) },
 			owner: func(t *testing.T) {
 				_, err := call(w, a, storeKey(a))
@@ -84,7 +84,7 @@ func payoutViewCase(t *testing.T, _ *world) probe {
 		})))
 	}
 	return probe{
-		target: storeKey(a), absent: missingNumber,
+		target: storeKey(a), absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return view(b, sent) },
 		owner: func(t *testing.T) {
 			_, err := view(a, storeKey(a))
@@ -117,7 +117,7 @@ func orderEarningsCase(byStore bool) caseSetup {
 		}
 		target, absent := a.orderNo, missingOrderNo()
 		if byStore {
-			target, absent = storeKey(a.seller), missingNumber
+			target, absent = storeKey(a.seller), newUUID()
 		}
 		return probe{
 			target: target, absent: absent,

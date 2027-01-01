@@ -331,7 +331,7 @@ func TestPubBlocksIsInlinedAndUsesTheIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := `SELECT count(*) FROM buyer.pub_blocked_stores() b WHERE b.blocker_buyer_id = $1 AND b.store_id = $2`
-	if count(t, f, store, a.BuyerID, 7) != 1 || count(t, f, store, b.BuyerID, 7) != 0 || count(t, f, store, a.BuyerID, b.BuyerID) != 0 {
+	if count(t, f, store, a.BuyerID, idfixture.Store(7)) != 1 || count(t, f, store, b.BuyerID, idfixture.Store(7)) != 0 || count(t, f, store, a.BuyerID, b.BuyerID) != 0 {
 		t.Fatal("pub_blocked_stores 要依 (發起者, 店) 回列")
 	}
 	buyers := `SELECT count(*) FROM buyer.pub_blocked_buyers() b WHERE b.blocker_buyer_id = $1 AND b.blocked_buyer_id = $2`

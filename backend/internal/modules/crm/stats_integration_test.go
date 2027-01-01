@@ -138,7 +138,7 @@ func TestStoreConditionIsPushedIntoThePublishedFunction(t *testing.T) {
 	if _, err := tx.Exec(ctx, "DROP INDEX ordering.orders_buyer_placed, ordering.orders_status_completed_at; SET LOCAL enable_seqscan = off"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := tx.Query(ctx, "EXPLAIN (COSTS OFF) SELECT * FROM ordering.pub_store_customers(10)")
+	rows, err := tx.Query(ctx, "EXPLAIN (COSTS OFF) SELECT * FROM ordering.pub_store_customers('"+f.storeA.String()+"')")
 	if err != nil {
 		t.Fatal(err)
 	}

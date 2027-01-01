@@ -126,7 +126,7 @@ func TestQuotaWritesLeaveOneAuditRowEach(t *testing.T) {
 	if err := f.m.DeleteQuota(ctx, admin, idfixture.Store(11), 0); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.auditRows(t, "ai_quota", "11"); n != 3 {
+	if n := f.auditRows(t, "ai_quota", idfixture.Store(11).String()); n != 3 {
 		t.Fatalf("額度三個寫入的稽核列 = %d", n)
 	}
 }

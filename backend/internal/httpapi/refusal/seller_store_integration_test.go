@@ -84,7 +84,7 @@ func unblockCase(t *testing.T, w *world) probe {
 		return reply(w.sellerApp().UnblockBuyer(ctx, as(who, &pb.UnblockBuyerRequest{BuyerId: id})))
 	}
 	return probe{
-		target: buyerKey(buyer), absent: missingNumber,
+		target: buyerKey(buyer), absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return unblock(b, sent) },
 		owner: func(t *testing.T) {
 			_, err := unblock(a, buyerKey(buyer))

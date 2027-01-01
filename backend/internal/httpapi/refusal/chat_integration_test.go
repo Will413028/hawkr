@@ -182,7 +182,7 @@ func sendMessageToBuyerCase(t *testing.T, w *world) probe {
 	}
 	id := buyer.buyer.String()
 	return probe{
-		target: id, absent: missingNumber,
+		target: id, absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return send(b, sent) },
 		owner: func(t *testing.T) {
 			_, err := send(a, id)
@@ -201,7 +201,7 @@ func storeConversationByBuyerCase(t *testing.T, w *world) probe {
 	}
 	id := buyer.buyer.String()
 	return probe{
-		target: id, absent: missingNumber,
+		target: id, absent: newUUID(),
 		as: func(_ *testing.T, sent string) (proto.Message, error) { return get(b, sent) },
 		owner: func(t *testing.T) {
 			_, err := get(a, id)

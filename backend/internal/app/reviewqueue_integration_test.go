@@ -418,7 +418,7 @@ func TestPaymentItemsAreMergedIntoTheQueue(t *testing.T) {
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
-	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountCreateFailed || items[0].ItemID != "42" || items[0].StoreID == nil || *items[0].StoreID != idfixture.Store(42) ||
+	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountCreateFailed || items[0].ItemID != idfixture.Store(42).String() || items[0].StoreID == nil || *items[0].StoreID != idfixture.Store(42) ||
 		items[0].StoreName != "" || !items[0].Due.Equal(reviewQueueBase.Add(24*time.Hour)) {
 		t.Fatalf("items=%+v", items)
 	}
@@ -433,7 +433,7 @@ func TestPaymentPurgeStuckItemsAreMergedIntoTheQueue(t *testing.T) {
 	reviewQueueMust(t, err)
 	items, err := m.List(ctx, reviewQueueBase.Add(time.Hour), reviewqueue.Kinds(), nil, 10)
 	reviewQueueMust(t, err)
-	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountPurgeStuck || items[0].ItemID != "43" || items[0].StoreID == nil || *items[0].StoreID != idfixture.Store(43) ||
+	if len(items) != 1 || items[0].Kind != reviewqueue.PaymentAccountPurgeStuck || items[0].ItemID != idfixture.Store(43).String() || items[0].StoreID == nil || *items[0].StoreID != idfixture.Store(43) ||
 		!items[0].Start.Equal(reviewQueueBase) || !items[0].Due.Equal(reviewQueueBase.Add(24*time.Hour)) {
 		t.Fatalf("items=%+v", items)
 	}

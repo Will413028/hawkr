@@ -81,7 +81,7 @@ func crmCases() map[string]caseSetup {
 	store := func(in *crmArgs) *string { return &in.store }
 	buyer := func(in *crmArgs) *string { return &in.buyer }
 	tag := func(in *crmArgs) *string { return &in.tag }
-	number := func() string { return missingNumber }
+	number := newUUID
 
 	add := func(w *world, who actor, in crmArgs) (proto.Message, error) {
 		return reply(w.crmApp().AddCustomerTags(ctx, as(who, &crmpb.AddCustomerTagsRequest{StoreId: in.store, BuyerId: in.buyer, TagNames: []string{"新增" + nonce()}})))
@@ -190,7 +190,7 @@ func couponCases() map[string]caseSetup {
 				})))
 			}
 			return probe{
-				target: buyerKey(a.customer), absent: missingNumber,
+				target: buyerKey(a.customer), absent: newUUID(),
 				as: func(_ *testing.T, sent string) (proto.Message, error) { return create(b.merchant, sent) },
 				owner: func(t *testing.T) {
 					_, err := create(a.merchant, buyerKey(a.customer))
