@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
-	"os/exec"
-	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -157,37 +155,16 @@ func TestPgxValues(t *testing.T) {
 	}
 }
 
-func TestMixingEntitiesDoesNotCompile(t *testing.T) {
-	const header = "package main\n\nimport (\n\t\"uuid\"\n\n\t\"github.com/Will413028/hawkr/backend/internal/platform/ids\"\n)\n\nfunc takes(ids.SkuID) {}\n\nfunc main() {\n\tvar u uuid.UUID\n\tvar p ids.ProductID\n\ts := ids.From[ids.SkuID](u)\n\t_, _ = p, s\n"
-	for name, c := range map[string]struct {
-		body string
-		want string
-	}{
-		"正確用法":     {"takes(s)", ""},
-		"傳別的實體":    {"takes(p)", "cannot use p"},
-		"型別互轉":     {"takes(ids.SkuID(p))", "cannot convert p"},
-		"直接傳 uuid": {"takes(u)", "cannot use u"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir, err := os.MkdirTemp(".", "compile-")
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.RemoveAll(dir) })
-			file := filepath.Join(dir, "main.go")
-			if err := os.WriteFile(file, []byte(header+"\t"+c.body+"\n}\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			out, err := exec.CommandContext(t.Context(), "go", "vet", file).CombinedOutput()
-			if c.want == "" {
-				if err != nil {
-					t.Fatalf("要能編譯：%s", out)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(string(out), c.want) {
-				t.Fatalf("要編譯失敗並提到 %q：%s", c.want, out)
-			}
-		})
+type unguarded[T any] struct{ _ uuid.UUID }
+
+func TestEntitiesCannotBeMixed(t *testing.T) {
+	target := reflect.TypeFor[ids.SkuID]()
+	for _, source := range []reflect.Type{reflect.TypeFor[ids.ProductID](), reflect.TypeFor[uuid.UUID]()} {
+		if source.AssignableTo(target) || source.ConvertibleTo(target) {
+			t.Errorf("%s 可以當成 %s", source, target)
+		}
+	}
+	if !reflect.TypeFor[unguarded[int]]().ConvertibleTo(reflect.TypeFor[unguarded[string]]()) {
+		t.Error("沒有幽靈欄位的泛型要能互轉，這個檢查才有鑑別力")
 	}
 }
