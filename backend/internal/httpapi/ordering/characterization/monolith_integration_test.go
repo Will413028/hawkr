@@ -180,7 +180,7 @@ func TestMonolith(t *testing.T) {
 		for _, c := range []ch.Caller{ch.Buyer, ch.Buyer2, ch.Seller, ch.Seller2} {
 			tokens[c], ids[c] = m.newCustomer(t, c == ch.Seller || c == ch.Seller2)
 		}
-		ch.Run[Driver](t, newConnectDriver(m.srv.Client(), m, tokens, ids), []ch.Scenario[Driver]{sc})
+		ch.Run[*connectDriver](t, newConnectDriver(m.srv.Client(), m, tokens, ids), []ch.Scenario[*connectDriver]{sc})
 	}
 }
 

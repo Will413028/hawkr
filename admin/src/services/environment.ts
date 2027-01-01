@@ -10,18 +10,14 @@ function buildMediaUrl(path: string | undefined): string {
 	return path.startsWith("/") ? path : `/${path}`;
 }
 
-const GATEWAY_URL = "/api/bff";
-
 export const environmentService = {
 	getEnvironment: (): Environment => APP_ENV,
-	getGatewayUrl: (): string => GATEWAY_URL,
 	buildMediaUrl,
 };
 
 export function useEnvironment() {
 	return {
 		environment: APP_ENV,
-		getGatewayUrl: () => GATEWAY_URL,
 		buildMediaUrl: (path: string | undefined) => buildMediaUrl(path),
 	};
 }

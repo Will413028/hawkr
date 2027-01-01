@@ -56,13 +56,6 @@ const RISK_SUSPENSION: MockMeasure = {
 };
 
 async function prepareSeller(page: Page, baseURL: string | undefined) {
-	await page.route("**/api/v1/**", (route) => {
-		void route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: {} }),
-		});
-	});
 	await page.route("**/api/connect/**", (route) => {
 		void fulfillConnect(route, {});
 	});
@@ -151,13 +144,6 @@ test.describe("伺服器給的不能做的原因句", { tag: ["@ui"] }, () => {
 		page,
 		baseURL,
 	}) => {
-		await page.route("**/api/v1/**", (route) => {
-			void route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ code: 0, data: {} }),
-			});
-		});
 		await setupGatewayMocks(page, {
 			identity: { accountId: SELLER_ID, roles: ["buyer"] },
 			session: "identity",

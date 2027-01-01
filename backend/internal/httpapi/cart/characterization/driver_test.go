@@ -3,10 +3,7 @@
 package characterization
 
 import (
-	"context"
 	"errors"
-
-	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
 var (
@@ -77,17 +74,4 @@ type Sku struct {
 	StoreID   string
 	Title     string
 	Price     int64
-}
-
-type Driver interface {
-	Listed(ctx context.Context, seller ch.Caller, price int64, stock int32) (Sku, error)
-	SetStock(ctx context.Context, seller ch.Caller, sku Sku, quantity int32) error
-	Unlist(ctx context.Context, seller ch.Caller, sku Sku) error
-
-	SetDefaultAddress(ctx context.Context, c ch.Caller) error
-
-	Get(ctx context.Context, c ch.Caller, selected ...string) (Cart, error)
-	Add(ctx context.Context, c ch.Caller, sku string, quantity int32) (Cart, error)
-	Update(ctx context.Context, c ch.Caller, sku string, quantity int32) (Cart, error)
-	Remove(ctx context.Context, c ch.Caller, skus ...string) (Cart, error)
 }

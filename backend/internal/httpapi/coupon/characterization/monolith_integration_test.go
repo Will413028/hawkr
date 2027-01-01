@@ -146,6 +146,6 @@ func TestMonolith(t *testing.T) {
 		}
 		tokens[ch.Admin] = m.adminToken
 		d := newConnectDriver(m.srv.Client(), m.srv.URL, tokens, ids, m.db)
-		ch.Run[Driver](t, d, []ch.Scenario[Driver]{sc})
+		ch.Run[*connectDriver](t, d, []ch.Scenario[*connectDriver]{sc})
 	}
 }

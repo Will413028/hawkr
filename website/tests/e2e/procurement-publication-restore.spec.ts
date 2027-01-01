@@ -22,13 +22,6 @@ test.describe("procurement assistant — 已發布成果的重整還原", {
 	) {
 		const calls = { candidateSearches: 0, publications: 0 };
 
-		await page.route("**/api/v1/**", (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ code: 0, data: {} }),
-			}),
-		);
 		await seedStoredActiveRole(page, "buyer");
 		await setupGatewayMocks(page, {
 			identity: {

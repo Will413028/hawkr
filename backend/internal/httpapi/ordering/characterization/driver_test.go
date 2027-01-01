@@ -8,7 +8,6 @@ import (
 	"uuid"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
 )
 
 type Product struct {
@@ -16,16 +15,6 @@ type Product struct {
 	SkuID   uuid.UUID
 	Price   int64
 	Stock   int32
-}
-
-type Driver interface {
-	Client(c ch.Caller) orderingv1alpha1connect.OrderingAppServiceClient
-	BuyerID(c ch.Caller) string
-	NewProduct(ctx context.Context, t ch.T, seller ch.Caller, price int64, stock int32) Product
-	Pay(ctx context.Context, t ch.T, buyer ch.Caller, orderNo string)
-	Advance(d time.Duration)
-	CancelExpiredPayments(ctx context.Context, t ch.T)
-	CompleteDueOrders(ctx context.Context, t ch.T)
 }
 
 func eventually(t ch.T, what string, ok func() bool) {

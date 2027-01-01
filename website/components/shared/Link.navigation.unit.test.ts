@@ -349,7 +349,7 @@ describe("shared Link in an English page", () => {
 		for (const [href, rendered] of [
 			["/en/faq", "/en/faq"],
 			["https://example.com/x", "https://example.com/x"],
-			["/api/v1/orders/export.csv", "/api/v1/orders/export.csv"],
+			["/api/files/orders/export.csv", "/api/files/orders/export.csv"],
 			["mailto:hello@example.com", "mailto:hello@example.com"],
 		] as const) {
 			const view = renderEnglishLink({ href });

@@ -13,7 +13,7 @@ import { __setFlavorForTest } from "../lib/config/flavor";
 import { finalizeSellerOnboarding } from "../lib/seller/onboarding";
 import type { ApplyStoreInput } from "../lib/seller/repo";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
+process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
 
 const ONBOARDING_INPUT: ApplyStoreInput = {
 	storeName: "測試商店",

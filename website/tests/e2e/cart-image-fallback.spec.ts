@@ -27,9 +27,6 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 			void socket.close();
 		}
 	});
-	await page.route("**/api/v1/**", (route) =>
-		route.fulfill({ json: { code: 0, data: {} } }),
-	);
 	await seedStoredActiveRole(page, "buyer");
 	await setupGatewayMocks(page, {
 		session: "identity",

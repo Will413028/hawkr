@@ -59,14 +59,6 @@ test("stale unread backlog never resurfaces as a toast alongside a genuinely new
 		.context()
 		.addCookies([{ name: "hk_session", value: "opaque", url: baseURL }]);
 
-	await page.route("**/api/v1/**", (route) => {
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: {} }),
-		});
-	});
-
 	await setupGatewayMocks(page, {
 		session: "identity",
 		identity: { accountId: "1", roles: ["buyer"] },

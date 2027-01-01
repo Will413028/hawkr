@@ -13,10 +13,13 @@ function run(
 }
 
 test("跨來源的 /api 寫入回 403", () => {
-	const blocked = run("/api/bff/api/v1/admin/banners", {
-		method: "POST",
-		headers: { "sec-fetch-site": "same-site" },
-	});
+	const blocked = run(
+		"/api/bff/hawkr.content.v1alpha1.ContentAdminService/CreateBanner",
+		{
+			method: "POST",
+			headers: { "sec-fetch-site": "same-site" },
+		},
+	);
 	assert.equal(blocked.status, 403);
 });
 

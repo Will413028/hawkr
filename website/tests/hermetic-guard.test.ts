@@ -102,25 +102,25 @@ test("a subprocess started with hermeticEnv() carries the guard, a loopback API 
 	delete base.API_BASE_URL;
 	delete base.NEXT_PUBLIC_API_BASE_URL;
 	const pinned = run(hermeticEnv({}, base) as NodeJS.ProcessEnv);
-	assert.equal(pinned.api, "http://127.0.0.1:9/api/v1");
-	assert.equal(pinned.pub, "http://127.0.0.1:9/api/v1");
+	assert.equal(pinned.api, "http://127.0.0.1:9");
+	assert.equal(pinned.pub, "http://127.0.0.1:9");
 	assert.match(pinned.http, /hermetic test: refusing http\.request/);
 	assert.match(pinned.fetch, /hermetic test: refusing a fetch/);
 
 	const stub = run(
 		hermeticEnv(
-			{ API_BASE_URL: "http://127.0.0.1:41999/api/v1" },
+			{ API_BASE_URL: "http://127.0.0.1:41999" },
 			base,
 		) as NodeJS.ProcessEnv,
 	);
-	assert.equal(stub.api, "http://127.0.0.1:41999/api/v1");
+	assert.equal(stub.api, "http://127.0.0.1:41999");
 	const real = run(
 		hermeticEnv(
-			{ API_BASE_URL: "https://api.hawkr.example/api/v1" },
+			{ API_BASE_URL: "https://api.hawkr.example" },
 			base,
 		) as NodeJS.ProcessEnv,
 	);
-	assert.equal(real.api, "http://127.0.0.1:9/api/v1");
+	assert.equal(real.api, "http://127.0.0.1:9");
 });
 
 const SPAWN_CALL =

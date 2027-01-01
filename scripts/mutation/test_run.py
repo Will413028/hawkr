@@ -164,7 +164,7 @@ class ManifestTest(Base):
                 self.load(payload)
 
     def test_new_stacks_valid(self):
-        for st in ("admin", "go:backend/gateway", "go-integration:backend/gateway"):
+        for st in ("admin", "go:backend/other", "go-integration:backend/other"):
             with self.subTest(stack=st):
                 self.assertEqual(self.load({"mutants": [dict(self.good, stack=st)]})[0].stack, st)
         for st in ("go:", "go:/abs", "go:../x", "go:a//b", "go:a/./b", "go:a/", "admin:x", "gox:a"):
@@ -262,12 +262,12 @@ class CommandTest(unittest.TestCase):
 
     def test_package_stack_commands(self):
         repo = Path("/r")
-        g = run.build_command("go:backend/gateway", "internal/router ^TestA$", repo)
-        self.assertEqual((g.cwd, g.env["GOWORK"]), (repo / "backend" / "gateway", "off"))
+        g = run.build_command("go:backend/other", "internal/router ^TestA$", repo)
+        self.assertEqual((g.cwd, g.env["GOWORK"]), (repo / "backend" / "other", "off"))
         self.assertEqual(g.argv[-3:], ["./internal/router/", "-run", "^TestA$"])
-        self.assertEqual(run.test_file("go:backend/gateway", "internal/router ^T$", repo), repo / "backend/gateway/internal/router")
-        gc = run.build_check_command("go:backend/gateway", "internal/router ^T$", "backend/gateway/internal/router/a.go", repo)
-        self.assertEqual(gc.cwd, repo / "backend" / "gateway")
+        self.assertEqual(run.test_file("go:backend/other", "internal/router ^T$", repo), repo / "backend/other/internal/router")
+        gc = run.build_check_command("go:backend/other", "internal/router ^T$", "backend/other/internal/router/a.go", repo)
+        self.assertEqual(gc.cwd, repo / "backend" / "other")
         t = run.build_command("ts-package:hawkr-api-ts", "tests/u.test.ts one two", repo)
         self.assertEqual(t.cwd, repo / "packages" / "hawkr-api-ts")
         self.assertEqual(t.argv[-3:], ["tests/u.test.ts", "--reporter=json", "-t=one two"])
@@ -285,7 +285,7 @@ class CommandTest(unittest.TestCase):
 
     def test_module_go_commands(self):
         repo = Path("/r")
-        mod = "backend/gateway"
+        mod = "backend/other"
         c = run.build_command(f"go:{mod}", "internal/usecase ^TestA$", repo)
         self.assertEqual(c.cwd, repo / mod)
         self.assertEqual(c.env["GOWORK"], "off")

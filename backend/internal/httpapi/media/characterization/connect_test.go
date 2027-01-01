@@ -1,5 +1,3 @@
-//go:build integration
-
 package characterization
 
 import (
@@ -27,25 +25,7 @@ type connectDriver struct {
 	clients map[ch.Caller]mediav1alpha1connect.MediaAppServiceClient
 }
 
-var _ MonolithDriver = (*connectDriver)(nil)
-
 var anyMD5 = base64.StdEncoding.EncodeToString(make([]byte, 16))
-
-func newConnectDriver(httpClient *http.Client, base string, auth func(ch.Caller, http.Header)) *connectDriver {
-	d := &connectDriver{http: httpClient, base: base, auth: auth, clients: map[ch.Caller]mediav1alpha1connect.MediaAppServiceClient{}}
-	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Admin} {
-		interceptor := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-				auth(c, req.Header())
-				return next(ctx, req)
-			}
-		}))
-		d.clients[c] = mediav1alpha1connect.NewMediaAppServiceClient(httpClient, base, interceptor)
-	}
-	return d
-}
-
-func (d *connectDriver) Variant() Variant { return Monolith }
 
 func (d *connectDriver) CreateUploadSession(ctx context.Context, c ch.Caller, in UploadInput) (UploadSession, error) {
 	size, err := strconv.ParseInt(in.FileSize, 10, 64)

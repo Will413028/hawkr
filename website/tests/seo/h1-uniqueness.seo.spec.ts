@@ -1,34 +1,20 @@
 import { expect, test } from "@playwright/test";
 
-import { SEO_API_BASE as API } from "./_helpers";
-
-async function pickIds(): Promise<{
-	productId: string;
-	sellerId: string;
-} | null> {
-	const res = await fetch(
-		`${API}/public/marketplace?recommended_sellers=5`,
-	).catch(() => null);
-	if (!res?.ok) return null;
-	const json = await res.json().catch(() => null);
-	if (json == null) return null;
-	const text = JSON.stringify(json);
-	const productId = text.match(/"id":"?(\d{6,})/)?.[1];
-	const sellerId = text.match(/"storeId":"?(\d{6,})/)?.[1];
-	return productId && sellerId ? { productId, sellerId } : null;
-}
+import { discoverLiveEntity, resolveSellerCanonicalId } from "./_helpers";
 
 test.describe("h1 uniqueness (on-demand SEO entity pages)", () => {
 	test("each entity page renders exactly one <h1> in the final DOM", async ({
 		page,
+		request,
 	}) => {
-		const ids = await pickIds();
-		if (!ids) {
-			console.log(`[skip] ${API} 不可達或沒有 product/seller id，略過 h1 檢查`);
-			test.skip(true, `${API} unreachable or empty`);
+		const productId = await discoverLiveEntity(request, "product");
+		const storeId = await discoverLiveEntity(request, "seller");
+		if (!productId || !storeId) {
+			console.log("[skip] 目錄不可達或沒有 product/seller id，略過 h1 檢查");
+			test.skip(true, "the catalogue is unreachable or empty");
 			return;
 		}
-		const { productId, sellerId } = ids;
+		const sellerId = await resolveSellerCanonicalId(request, storeId);
 
 		const urls = [
 			`/products/${productId}`,

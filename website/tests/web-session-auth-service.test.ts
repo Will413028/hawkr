@@ -26,10 +26,7 @@ function serve(
 	handler: (target: string) => Response | Promise<Response>,
 ): void {
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-		const url = String(input);
-		const target = url.includes("/api/v1/")
-			? new URL(url).pathname.replace(/^\/api\/v1/, "")
-			: procedureOf(input);
+		const target = procedureOf(input);
 		seen.push({
 			target,
 			method: (init?.method ?? "GET").toUpperCase(),

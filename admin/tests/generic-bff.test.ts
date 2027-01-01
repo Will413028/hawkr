@@ -44,7 +44,10 @@ test("catch-all BFF rejects path traversal and control characters in any encodin
 });
 
 test("catch-all BFF re-encodes path segments before constructing the target URL", () => {
-	assert.equal(encodeGenericBffPath(["api", "v1", "a?"]), "api/v1/a%3F");
+	assert.equal(
+		encodeGenericBffPath(["api", "connect", "a?"]),
+		"api/connect/a%3F",
+	);
 });
 
 test("catch-all BFF forwards representation metadata but not browser identity", () => {

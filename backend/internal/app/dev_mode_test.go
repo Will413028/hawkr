@@ -23,7 +23,6 @@ func baseRoleEnv() map[string]string {
 		"KYC_HASH_KEYS":              "test1:" + key,
 		"MEDIA_ORIGIN":               "https://media.example.test",
 		"PUBLIC_WEB_ORIGIN":          "https://web.example.test",
-		"GATEWAY_URL":                "http://127.0.0.1:9900",
 		"LEGACY_GRPC_ADDR":           "127.0.0.1:0",
 		"MEDIA_STORAGE":              "s3compat",
 		"MEDIA_S3_ENDPOINT":          "http://127.0.0.1:9000",

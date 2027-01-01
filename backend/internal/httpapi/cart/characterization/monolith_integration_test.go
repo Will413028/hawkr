@@ -140,6 +140,6 @@ func TestMonolith(t *testing.T) {
 			}
 			return m.uploads.Public(t, media.Uploader{ID: a.Principal.ID}, "characterize-"+ch.Nonce()+ch.Nonce()).Token
 		}
-		ch.Run[Driver](t, d, []ch.Scenario[Driver]{sc})
+		ch.Run[*connectDriver](t, d, []ch.Scenario[*connectDriver]{sc})
 	}
 }

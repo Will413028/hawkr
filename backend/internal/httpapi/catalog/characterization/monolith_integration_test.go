@@ -152,6 +152,6 @@ func TestMonolith(t *testing.T) {
 			}
 			return m.image(t, tokens[c])
 		}
-		ch.Run[Driver](t, d, []ch.Scenario[Driver]{sc})
+		ch.Run[*connectDriver](t, d, []ch.Scenario[*connectDriver]{sc})
 	}
 }

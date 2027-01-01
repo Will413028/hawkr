@@ -1,4 +1,6 @@
-const DEV_GATEWAY_BASE = "http://localhost:8080/api/v1";
+import { parseOrigin } from "../config/origin";
+
+const DEV_API_ORIGIN = "http://localhost:8080";
 
 interface ApiProxyEnvironment {
 	NODE_ENV?: string;
@@ -30,30 +32,10 @@ export function isLocalApiProxyEnabled(
 	}
 }
 
-interface UpstreamParts {
-	origin: string;
-	apiPath: string;
-	rootPath: string;
-}
-
-function upstreamParts(apiBaseUrl: string): UpstreamParts {
-	const base = new URL(apiBaseUrl);
-	const apiPath = base.pathname.replace(/\/+$/, "");
-	return {
-		origin: base.origin,
-		apiPath,
-		rootPath: apiPath.replace(/\/api\/v1$/, ""),
-	};
-}
-
 const PROXY_ROUTES = {
-	connect: {
-		source: "/api/connect",
-		upstream: (p: UpstreamParts) => p.rootPath,
-	},
-	auth: { source: "/api/auth", upstream: () => "/api/auth" },
-	files: { source: "/api/files", upstream: () => "/api/files" },
-	api: { source: "/api/v1", upstream: (p: UpstreamParts) => p.apiPath },
+	connect: { source: "/api/connect", upstream: "" },
+	auth: { source: "/api/auth", upstream: "/api/auth" },
+	files: { source: "/api/files", upstream: "/api/files" },
 } as const;
 
 function proxyTarget(
@@ -62,37 +44,30 @@ function proxyTarget(
 	apiBaseUrl: string,
 ): string {
 	const incoming = new URL(requestUrl);
-	const parts = upstreamParts(apiBaseUrl);
+	const origin = parseOrigin("API_BASE_URL", apiBaseUrl);
 	const suffix = incoming.pathname.slice(route.source.length);
-	const upstream = new URL(`${route.upstream(parts)}${suffix}`, parts.origin);
+	const upstream = new URL(`${origin}${route.upstream}${suffix}`);
 	upstream.search = incoming.search;
 	return upstream.toString();
 }
 
-export function apiProxyTarget(
-	requestUrl: string,
-	apiBaseUrl = process.env.API_BASE_URL || DEV_GATEWAY_BASE,
-): string {
-	return proxyTarget(PROXY_ROUTES.api, requestUrl, apiBaseUrl);
-}
-
 export function connectProxyTarget(
 	requestUrl: string,
-	apiBaseUrl = process.env.API_BASE_URL || DEV_GATEWAY_BASE,
+	apiBaseUrl = process.env.API_BASE_URL || DEV_API_ORIGIN,
 ): string {
 	return proxyTarget(PROXY_ROUTES.connect, requestUrl, apiBaseUrl);
 }
 
 export function authProxyTarget(
 	requestUrl: string,
-	apiBaseUrl = process.env.API_BASE_URL || DEV_GATEWAY_BASE,
+	apiBaseUrl = process.env.API_BASE_URL || DEV_API_ORIGIN,
 ): string {
 	return proxyTarget(PROXY_ROUTES.auth, requestUrl, apiBaseUrl);
 }
 
 export function filesProxyTarget(
 	requestUrl: string,
-	apiBaseUrl = process.env.API_BASE_URL || DEV_GATEWAY_BASE,
+	apiBaseUrl = process.env.API_BASE_URL || DEV_API_ORIGIN,
 ): string {
 	return proxyTarget(PROXY_ROUTES.files, requestUrl, apiBaseUrl);
 }
@@ -111,22 +86,15 @@ export function apiProxyRewrites(
 ): { source: string; destination: string }[] {
 	if (isLocalApiProxyBuild(env)) return [];
 	const raw = env.API_BASE_URL?.trim();
-	let parts: UpstreamParts;
-	try {
-		if (!raw) throw new Error("unset");
-		const base = new URL(raw);
-		if (base.protocol !== "https:" && base.protocol !== "http:") {
-			throw new Error("not http(s)");
-		}
-		parts = upstreamParts(raw);
-	} catch {
+	if (!raw) {
 		throw new Error(
-			`API_BASE_URL must be an absolute http(s) URL (e.g. https://api.<your-domain>/api/v1) for the /api rewrites (got "${raw ?? ""}")`,
+			"API_BASE_URL must be an absolute http(s) origin (e.g. https://api.<your-domain>) for the /api rewrites",
 		);
 	}
+	const origin = parseOrigin("API_BASE_URL", raw);
 	return Object.values(PROXY_ROUTES).map((route) => ({
 		source: `${route.source}/:path*`,
-		destination: `${parts.origin}${route.upstream(parts)}/:path*`,
+		destination: `${origin}${route.upstream}/:path*`,
 	}));
 }
 

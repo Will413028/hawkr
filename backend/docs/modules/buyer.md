@@ -107,6 +107,6 @@ ADR `docs/adr/2026-12-27-buyer-enforcement-as-measures.md`。限制帳號的買�
 ## 11. 已知限制
 
 - buyer_id 與 address_id 是數字 ID，不是 UUID。
-- social-service 的 `GetSubscribersList` 由 legacy adapter 以有界 offset 轉接（`SubscribersOffset`）。gateway buyer REST 不由 legacy server 承接，不提供 offset 或 `GetSavedItems` 形狀。
+- social-service 的 `GetSubscribersList` 由 legacy adapter 以有界 offset 轉接（`SubscribersOffset`）。legacy server 不提供 offset 或 `GetSavedItems` 形狀。
 - 換圖與關閉都在呼叫者的 transaction 內呼叫 media 的 `Confirm`、`MarkDeleted`（同一個 Postgres）。
 - 預設額度是 placeholder 常數。

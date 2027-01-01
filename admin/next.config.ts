@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import "./src/services/backend";
 
 function originOf(value: string | undefined): string {
 	try {

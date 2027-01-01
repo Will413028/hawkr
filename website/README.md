@@ -109,7 +109,7 @@ cp .env.example .env.local
 | Flavor | 站台 origin（`NEXT_PUBLIC_WEB_ORIGIN`） | 後端 API |
 |--------|----------|----------|
 | `dev`（預設） | 未設就用 `http://localhost:3000`（`pnpm dev`） | http://localhost:8080（本機單體） |
-| `prod` | 必填，缺值時啟動／build 失敗並指名變數 | `API_BASE_URL`（絕對網址，含 `/api/v1`）與 `NEXT_PUBLIC_API_BASE_URL`，無預設，缺值同樣失敗 |
+| `prod` | 必填，缺值時啟動／build 失敗並指名變數 | `API_BASE_URL` 與 `NEXT_PUBLIC_API_BASE_URL`（只放 origin），無預設，缺值同樣失敗 |
 
 預設 `dev`，避免缺設定時誤選 production。
 
@@ -118,8 +118,8 @@ cp .env.example .env.local
 | 變數 | 用途 | 本機是否必填 |
 |------|------|--------------|
 | `NEXT_PUBLIC_FLAVOR` | 環境選擇器 `dev` / `prod`；推導其餘設定 | 否（預設 `dev`） |
-| `API_BASE_URL` | Server 端呼叫後端的 API base URL（絕對網址，含 `/api/v1`）。dev 留空則用本機單體；**prod 必填** | 否 |
-| `NEXT_PUBLIC_API_BASE_URL` | Browser 端 API base URL；`next build` 時寫入 bundle。dev 留空則走同源 proxy；**prod 必填，且須與 `NEXT_PUBLIC_WEB_ORIGIN` 同源**（跨來源值讓 build／啟動失敗）。部署環境的 `next build` 以 `API_BASE_URL` 的 origin 為單體位址，把 `/api/{connect,auth,v1}/*` 轉過去（`next.config.ts` 的 `rewrites().beforeFiles`）；`next dev` 與 `PLAYWRIGHT_E2E_API_PROXY=1` 的 build 不啟用，走 `app/api` 的 route handler | 否 |
+| `API_BASE_URL` | Server 端呼叫後端的 origin（例如 `https://api.example.com`；帶路徑時啟動失敗）。dev 留空則用本機單體；**prod 必填** | 否 |
+| `NEXT_PUBLIC_API_BASE_URL` | Browser 端 API origin（帶路徑時啟動失敗）；`next build` 時寫入 bundle。dev 留空則走同源 proxy；**prod 必填，且須與 `NEXT_PUBLIC_WEB_ORIGIN` 同源**（跨來源值讓 build／啟動失敗）。部署環境的 `next build` 以 `API_BASE_URL` 的 origin 為單體位址，把 `/api/{connect,auth,files}/*` 轉過去（`next.config.ts` 的 `rewrites().beforeFiles`）；`next dev` 與 `PLAYWRIGHT_E2E_API_PROXY=1` 的 build 不啟用，走 `app/api` 的 route handler | 否 |
 | `NEXT_PUBLIC_WEB_ORIGIN` | 這份部署的站台 origin（canonical、sitemap、CSRF 同源檢查與「這是不是正式網域」的判斷都取自它）。只能是 origin（無路徑、query、帳密）。dev 留空用 `http://localhost:3000`；**prod 必填** | 否 |
 | `NEXT_PUBLIC_ADM_ORIGIN` | ADM 的 origin（代行工作區「返回 ADM」）。dev 留空用 `http://localhost:3001`；**prod 必填** | 否 |
 | `WORKSPACE_ORIGIN` | 代行工作區網域的 origin。只有 Host 等於它時才提供 `/adm`，該網域只另外開放 `/_next`、`/api/csp-report` 與 `/api/connect` 的 Public 服務。`next build` 與執行時都要設，`NEXT_PUBLIC_FLAVOR=prod` 未設定時建置失敗；`NODE_ENV=production` 未設定時 `/adm` 一律 404，只有開發模式可留空 | 否 |

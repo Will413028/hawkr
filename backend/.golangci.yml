@@ -5,7 +5,6 @@ linters:
   enable:
     - prealloc
     - errorlint
-    - gocritic
     - thelper
     - tparallel
     - gomoddirectives
@@ -13,22 +12,11 @@ linters:
     gomoddirectives:
       replace-allow-list: []
       replace-local: true
-    gocritic:
-      enabled-checks:
-        - ruleguard
-      settings:
-        ruleguard:
-          failOn: all
-          rules: '${base-path}/gateway/ruleguard/*.go'
   exclusions:
     rules:
       - path: _test\.go
         linters:
           - errcheck
-      - path: _test\.go
-        linters:
-          - gocritic
-        source: '\.(JSON|IndentedJSON|PureJSON|SecureJSON|AbortWithStatusJSON)\('
       - path: _test\.go
         linters:
           - staticcheck

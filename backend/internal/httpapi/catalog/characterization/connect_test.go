@@ -29,8 +29,6 @@ type connectDriver struct {
 	stores  map[ch.Caller]string
 }
 
-var _ Driver = (*connectDriver)(nil)
-
 func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string, stores map[ch.Caller]string) *connectDriver {
 	d := &connectDriver{
 		public:  map[ch.Caller]catalogv1alpha1connect.CatalogPublicServiceClient{},

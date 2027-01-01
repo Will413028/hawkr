@@ -6,14 +6,10 @@ import { join, relative } from "node:path";
 const root = process.cwd();
 const failures: string[] = [];
 
-const ALLOWLIST = new Set([
-	"lib/api/client.ts",
-	"lib/sse/client.ts",
-	"app/(delegated)/adm/api/_upstream.ts",
-]);
+const ALLOWLIST = new Set(["app/(delegated)/adm/api/_upstream.ts"]);
 const ALLOW_PREFIXES = ["lib/media/"];
 
-const BASE_TOKEN = "(?:serverApiBase|apiBaseUrl|gatewayHost|API_BASE)";
+const BASE_TOKEN = "(?:serverApiBase|apiBaseUrl|apiOrigin|API_BASE)";
 const BARE_GATEWAY_FETCH = new RegExp(`fetch\\([\\s\\S]{0,120}?${BASE_TOKEN}`);
 const API_BASE_IMPORT = /import\b[^;]*\bAPI_BASE\b/;
 const CONNECT_TRANSPORT = /\bcreate(?:Connect|GrpcWeb)Transport\s*\(/;
@@ -53,7 +49,7 @@ for (const path of files) {
 	const text = readFileSync(join(root, path), "utf8");
 	if (BARE_GATEWAY_FETCH.test(text)) {
 		failures.push(
-			`${path}: hand-built gateway fetch — route it through apiClient.public/authed (lib/api/client.ts).`,
+			`${path}: hand-built gateway fetch — route it through the transports in lib/connect/transport.ts.`,
 		);
 	}
 	if (path !== CONNECT_TRANSPORT_OWNER && CONNECT_TRANSPORT.test(text)) {
@@ -63,7 +59,7 @@ for (const path of files) {
 	}
 	if (API_BASE_IMPORT.test(text)) {
 		failures.push(
-			`${path}: imports the removed API_BASE constant — use apiClient instead.`,
+			`${path}: imports the removed API_BASE constant — use the transports in ${CONNECT_TRANSPORT_OWNER}.`,
 		);
 	}
 }

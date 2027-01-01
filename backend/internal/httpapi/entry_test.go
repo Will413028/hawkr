@@ -95,14 +95,18 @@ var caller = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
 const testOrigin = "https://web.example"
 
-func entry(t *testing.T, legacy http.Handler, services ...service) http.Handler {
+const probePath = "/hawkr.test.v1alpha1.TestPublicService/"
+
+func entry(t *testing.T, probe http.Handler, services ...service) http.Handler {
 	t.Helper()
+	if probe != nil {
+		services = append(services, service{path: probePath, handler: probe})
+	}
 	h, err := assemble(Deps{
 		Identity: nil, Now: func() time.Time { return entryNow },
 		Origins:    []string{testOrigin},
 		OriginAuth: OriginAuth{Main: []byte("main-secret"), CI: []byte("ci-secret")},
-		Legacy:     legacy, LegacyPrefixes: []string{"/api/v1/", "/payment/"},
-		Logger: slog.New(slog.DiscardHandler),
+		Logger:     slog.New(slog.DiscardHandler),
 	}, services)
 	if err != nil {
 		t.Fatal(err)
@@ -110,12 +114,12 @@ func entry(t *testing.T, legacy http.Handler, services ...service) http.Handler 
 	return h
 }
 
-func entryWithAuth(t *testing.T, legacy http.Handler) http.Handler {
+func entryWithAuth(t *testing.T, probe http.Handler) http.Handler {
 	t.Helper()
 	inner := http.NewServeMux()
-	inner.Handle("/api/v1/", legacy)
-	inner.Handle("/hawkr.identity.v1alpha1.IdentityAppService/", legacy)
-	inner.Handle("/hawkr.buyer.v1alpha1.BuyerAppService/", legacy)
+	inner.Handle("/api/files/", probe)
+	inner.Handle("/hawkr.identity.v1alpha1.IdentityAppService/", probe)
+	inner.Handle("/hawkr.buyer.v1alpha1.BuyerAppService/", probe)
 	return withSession(fakeAuth{}, slog.New(slog.DiscardHandler), inner)
 }
 
@@ -128,12 +132,12 @@ func do(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 func TestSessionMiddleware(t *testing.T) {
 	h := entryWithAuth(t, caller)
 	withCookie := func(token string) *http.Request {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/app/buyers/me", nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/buyers/me", nil)
 		r.AddCookie(&http.Cookie{Name: rpc.SessionCookie, Value: token})
 		return r
 	}
 	withBearer := func(token string) *http.Request {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/app/buyers/me", nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/buyers/me", nil)
 		r.Header.Set("Authorization", "Bearer "+token)
 		return r
 	}
@@ -162,9 +166,9 @@ func TestSessionMiddleware(t *testing.T) {
 	}
 
 	for _, r := range []*http.Request{
-		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/app/buyers/me?token=good", nil),
+		httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/buyers/me?token=good", nil),
 		func() *http.Request {
-			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/app/buyers/me", nil)
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/buyers/me", nil)
 			r.Header.Set("token", "good")
 			r.Header.Set("Authorization", "good")
 			r.AddCookie(&http.Cookie{Name: "__session", Value: "good"})
@@ -229,7 +233,7 @@ func TestSessionMiddleware(t *testing.T) {
 
 func TestCrossOriginPreflightGetsNoCORSHeaders(t *testing.T) {
 	h := entry(t, caller)
-	for _, path := range []string{"/hawkr.identity.v1alpha1.IdentityAppService/GetSession", "/api/v1/public/products"} {
+	for _, path := range []string{"/hawkr.identity.v1alpha1.IdentityAppService/GetSession", probePath + "Get"} {
 		for _, origin := range []string{testOrigin, "https://evil.example"} {
 			pre := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, path, nil)
 			pre.Header.Set("Origin", origin)
@@ -271,11 +275,13 @@ func TestCSRF(t *testing.T) {
 		site, origin string
 		want         int
 	}{
-		{"別的網站以瀏覽器 POST", "/api/v1/app/orders", "cross-site", "https://evil.example", http.StatusForbidden},
-		{"只有 Origin、不是自己的", "/api/v1/app/orders", "", "https://evil.example", http.StatusForbidden},
-		{"自己的 web", "/api/v1/app/orders", "cross-site", testOrigin, http.StatusOK},
-		{"App 與伺服器（沒有 Sec-Fetch-Site 與 Origin）", "/api/v1/app/orders", "", "", http.StatusOK},
-		{"金流的瀏覽器回跳", "/payment/return", "cross-site", "https://pay.example", http.StatusOK},
+		{"別的網站以瀏覽器 POST", probePath + "Do", "cross-site", "https://evil.example", http.StatusForbidden},
+		{"只有 Origin、不是自己的", probePath + "Do", "", "https://evil.example", http.StatusForbidden},
+		{"自己的 web", probePath + "Do", "cross-site", testOrigin, http.StatusOK},
+		{"App 與伺服器（沒有 Sec-Fetch-Site 與 Origin）", probePath + "Do", "", "", http.StatusOK},
+		{"舊的金流回跳路徑不再豁免", "/payment/return", "cross-site", "https://pay.example", http.StatusForbidden},
+		{"舊的超商回跳路徑不再豁免", "/store_map/return", "cross-site", "https://pay.example", http.StatusForbidden},
+		{"舊的 ATM 退款回跳路徑不再豁免", "/atm-refund/return", "cross-site", "https://pay.example", http.StatusForbidden},
 	}
 	for _, c := range cases {
 		if got := post(c.path, c.site, c.origin); got != c.want {
@@ -294,7 +300,7 @@ func originAuth(key, p, ip, method, path string, ts time.Time) string {
 
 func TestRateLimitSubject(t *testing.T) {
 	h := entry(t, caller)
-	const path = "/api/v1/public/products"
+	const path = probePath + "Get"
 	cases := []struct {
 		name   string
 		header string
@@ -305,7 +311,7 @@ func TestRateLimitSubject(t *testing.T) {
 		{"SSR 代訪客呼叫", originAuth("main-secret", "visitor", "203.0.113.9", "GET", path, entryNow), "subject=v:203.0.113.9"},
 		{"CI", originAuth("ci-secret", "ci", "", "GET", path, entryNow), "subject=s:ci"},
 		{"CI 的金鑰不能簽訪客", originAuth("ci-secret", "visitor", "203.0.113.9", "GET", path, entryNow), "subject=v:192.0.2.1"},
-		{"簽章綁在別的路徑", originAuth("main-secret", "ssr", "", "GET", "/api/v1/other", entryNow), "subject=v:192.0.2.1"},
+		{"簽章綁在別的路徑", originAuth("main-secret", "ssr", "", "GET", probePath+"Other", entryNow), "subject=v:192.0.2.1"},
 		{"過期", originAuth("main-secret", "ssr", "", "GET", path, entryNow.Add(-2*time.Minute)), "subject=v:192.0.2.1"},
 		{"金鑰不對", originAuth("wrong", "ssr", "", "GET", path, entryNow), "subject=v:192.0.2.1"},
 	}
@@ -349,13 +355,12 @@ func TestConnectIsRateLimitedByTier(t *testing.T) {
 	}
 }
 
-func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testing.T) {
+func TestFileRoutesAreRateLimitedAndUnknownOnesAreNotFound(t *testing.T) {
 	const pattern = "GET /api/files/app/test/{id}"
 	var served int
-	legacy := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	h, err := assemble(Deps{
 		Now: func() time.Time { return entryNow }, Origins: []string{testOrigin}, OriginAuth: OriginAuth{Main: []byte("main-secret"), CI: []byte("ci-secret")},
-		Legacy: legacy, LegacyPrefixes: []string{"/api/v1/"}, Logger: slog.New(slog.DiscardHandler),
+		Logger: slog.New(slog.DiscardHandler),
 	}, nil, fileRoute{pattern: pattern, customer: testFileDeclaration("id"), handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { served++; w.WriteHeader(http.StatusOK) })})
 	if err != nil {
 		t.Fatal(err)
@@ -372,8 +377,8 @@ func TestFileRoutesAreRateLimitedAndNeverFallThroughToTheLegacyGateway(t *testin
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" || rec.Header().Get("Cache-Control") != "private, no-store" || served != tierDefault.visitor {
 		t.Fatalf("超過額度 = %d retry-after=%q cache=%q served=%d", rec.Code, rec.Header().Get("Retry-After"), rec.Header().Get("Cache-Control"), served)
 	}
-	if rec := do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/unknown", nil)); rec.Code == http.StatusTeapot {
-		t.Fatal("/api/files/ 不能轉給 gateway")
+	if rec := do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/unknown", nil)); rec.Code != http.StatusNotFound {
+		t.Fatalf("沒有的檔案路由 = %d", rec.Code)
 	}
 }
 
@@ -412,10 +417,11 @@ func TestEvidenceImagesUseTheirOwnQuotaAndLeaveTheAdminRPCQuota(t *testing.T) {
 	}
 }
 
-func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
-	legacy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func TestStreamsSurviveTheMiddlewareChain(t *testing.T) {
+	const streamPath = "/hawkr.test.v1alpha1.TestAppService/"
+	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/app/chat/ws":
+		case streamPath + "Upgrade":
 			conn, buf, err := http.NewResponseController(w).Hijack()
 			if err != nil {
 				http.Error(w, "hijack："+err.Error(), http.StatusInternalServerError)
@@ -427,7 +433,7 @@ func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 				return
 			}
 			_ = buf.Flush()
-		case "/api/v1/app/notifications/stream":
+		case streamPath + "Stream":
 			_, _ = fmt.Fprint(w, "data: first\n\n")
 			if err := http.NewResponseController(w).Flush(); err != nil {
 				_, _ = fmt.Fprint(w, "flush："+err.Error())
@@ -435,7 +441,7 @@ func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 			<-r.Context().Done()
 		}
 	})
-	srv := httptest.NewServer(entry(t, legacy))
+	srv := httptest.NewServer(entry(t, nil, service{path: streamPath, handler: probe}))
 	defer srv.Close()
 
 	conn, err := new(net.Dialer).DialContext(t.Context(), "tcp", strings.TrimPrefix(srv.URL, "http://"))
@@ -444,7 +450,7 @@ func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 	}
 	defer func() { _ = conn.Close() }()
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-	if _, err := fmt.Fprint(conn, "GET /api/v1/app/chat/ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"); err != nil {
+	if _, err := fmt.Fprint(conn, "GET "+streamPath+"Upgrade HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"); err != nil {
 		t.Fatal(err)
 	}
 	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
@@ -458,7 +464,7 @@ func TestLegacyStreamsSurviveTheMiddlewareChain(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/v1/app/notifications/stream", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+streamPath+"Stream", nil)
 	sse, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -475,7 +481,7 @@ func TestEntryStartsItsOwnTrace(t *testing.T) {
 	const clientTrace = "4bf92f3577b34da6a3ce929d0e0e4736"
 	ids := map[string]bool{}
 	for range 2 {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/public/products", nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, probePath+"Get", nil)
 		r.Header.Set("traceparent", "00-"+clientTrace+"-00f067aa0ba902b7-01")
 		id := do(h, r).Header().Get("X-Trace-Id")
 		if id == "" || id == clientTrace {
@@ -492,7 +498,7 @@ func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	keys := OriginAuth{Main: []byte("main-secret")}
 	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
 	for _, tc := range []struct{ token, want string }{{"good", "a:7"}, {"admin", "m:3"}, {"dead", "v:192.0.2.1"}} {
-		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/files/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		r.Header.Set("Authorization", "Bearer "+tc.token)
 		if tc.token != "dead" {
@@ -529,7 +535,7 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 	} {
 		got = ""
 		h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(OriginAuth{}, c.clientIP, func() time.Time { return entryNow }, probe))
-		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/files/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		if c.header != "" {
 			r.Header.Set("CF-Connecting-IP", c.header)
@@ -644,7 +650,7 @@ func TestEvidenceFileRouteAsksForTheStoreWithOrderFulfillment(t *testing.T) {
 func TestSessionFailureResponsesNegotiateTheLocale(t *testing.T) {
 	h := entryWithAuth(t, caller)
 	for name, path := range map[string]string{
-		"REST":    "/api/v1/app/buyers/me",
+		"REST":    "/api/files/app/buyers/me",
 		"Connect": "/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
 	} {
 		for status, token := range map[int]string{http.StatusServiceUnavailable: "boom", http.StatusForbidden: "denied-bare"} {
@@ -678,7 +684,7 @@ func TestVisitorClientIPComesFromAValidOriginSignature(t *testing.T) {
 		"SSR 簽章":    {"ssr", "203.0.113.50", "main-secret", "", "192.0.2.1"},
 	} {
 		clientIP, connectionIP = "", ""
-		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/app/buyers/me", nil)
+		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/files/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		payload, _ := json.Marshal(originAuthPayload{V: 1, P: c.persona, IP: c.ip, TS: entryNow.Unix(), M: r.Method, U: r.URL.Path})
 		body := base64.RawURLEncoding.EncodeToString(payload)

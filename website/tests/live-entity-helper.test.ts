@@ -2,14 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { extractLiveEntityId } from "./seo/_helpers";
 
-test("live seller discovery reads the canonical storeId field", () => {
+test("live seller discovery reads the store of the first product", () => {
 	assert.equal(
 		extractLiveEntityId(
-			{
-				data: {
-					records: [{ storeId: "7487768729113814280" }],
-				},
-			},
+			{ products: [{ store: { id: "7487768729113814280" } }] },
 			"seller",
 		),
 		"7487768729113814280",
@@ -17,9 +13,7 @@ test("live seller discovery reads the canonical storeId field", () => {
 });
 
 test("live entity discovery keeps product ids and empty results distinct", () => {
-	assert.equal(
-		extractLiveEntityId({ data: { records: [{ id: 42 }] } }, "product"),
-		"42",
-	);
-	assert.equal(extractLiveEntityId({ data: { records: [] } }, "seller"), null);
+	const id = "0190a000-0000-7000-8000-000000000042";
+	assert.equal(extractLiveEntityId({ products: [{ id }] }, "product"), id);
+	assert.equal(extractLiveEntityId({ products: [] }, "seller"), null);
 });

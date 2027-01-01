@@ -59,8 +59,8 @@ describe("useRouter (the locale layer's)", () => {
 		expect(nextRouter.push).toHaveBeenLastCalledWith("/en/account");
 		result.current.push("https://example.com/pay");
 		expect(nextRouter.push).toHaveBeenLastCalledWith("https://example.com/pay");
-		result.current.push("/api/v1/export.csv");
-		expect(nextRouter.push).toHaveBeenLastCalledWith("/api/v1/export.csv");
+		result.current.push("/api/files/export.csv");
+		expect(nextRouter.push).toHaveBeenLastCalledWith("/api/files/export.csv");
 	});
 
 	it("passes through the methods that are not navigations", () => {

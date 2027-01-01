@@ -34,8 +34,6 @@ type connectDriver struct {
 	category string
 }
 
-var _ Driver = (*connectDriver)(nil)
-
 func newConnectDriver(httpClient *http.Client, base string, tokens, stores map[ch.Caller]string) *connectDriver {
 	d := &connectDriver{
 		carts:   map[ch.Caller]cartv1alpha1connect.CartAppServiceClient{},

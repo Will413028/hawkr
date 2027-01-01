@@ -7,17 +7,17 @@ import { withApiBase, withoutApiBasePins } from "./helpers/default-api-base";
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://api.example.com";
 
 for (const flavor of ["dev", "prod"] as const) {
-	test(`${flavor} resolves the gateway directly`, () => {
+	test(`${flavor} resolves the API origin directly`, () => {
 		const restore =
 			flavor === "dev"
 				? withoutApiBasePins()
-				: withApiBase("https://api.example.com/api/v1");
+				: withApiBase("https://api.example.com");
 		try {
 			__setEnvForTest(null);
 			__setFlavorForTest(flavor);
 			const env = getEnv();
-			assert.equal(env.apiBaseUrl, `${env.gatewayHost}/api/v1`);
-			assert.equal(env.serverApiBase, `${env.gatewayHost}/api/v1`);
+			assert.equal(env.apiBaseUrl, env.apiOrigin);
+			assert.equal(env.serverApiBase, env.apiOrigin);
 		} finally {
 			restore();
 			__setEnvForTest(null);
@@ -42,14 +42,17 @@ test("prod without an API base fails with a message naming the variables", () =>
 	}
 });
 
-test("prod needs an absolute server-side API base even when the public one is relative", () => {
+test("prod refuses a relative public API base", () => {
 	const restore = withoutApiBasePins();
 	const previous = process.env.NEXT_PUBLIC_API_BASE_URL;
 	try {
-		process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
+		process.env.NEXT_PUBLIC_API_BASE_URL = "/api/connect";
 		__setEnvForTest(null);
 		__setFlavorForTest("prod");
-		assert.throws(() => getEnv(), /API_BASE_URL/);
+		assert.throws(
+			() => getEnv(),
+			/NEXT_PUBLIC_API_BASE_URL must be an absolute/,
+		);
 	} finally {
 		if (previous === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL;
 		else process.env.NEXT_PUBLIC_API_BASE_URL = previous;
@@ -64,11 +67,11 @@ test("the browser bundle of a prod build may use a same-origin API base", () => 
 	const previous = process.env.NEXT_PUBLIC_API_BASE_URL;
 	const globals = globalThis as { window?: unknown };
 	try {
-		process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
+		process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.example.com";
 		globals.window = {};
 		__setEnvForTest(null);
 		__setFlavorForTest("prod");
-		assert.equal(getEnv().apiBaseUrl, "/api/v1");
+		assert.equal(getEnv().apiBaseUrl, "https://api.example.com");
 	} finally {
 		delete globals.window;
 		if (previous === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -82,7 +85,7 @@ test("the browser bundle of a prod build may use a same-origin API base", () => 
 test("prod with only API_BASE_URL set fails: the browser-inlined NEXT_PUBLIC_API_BASE_URL is required too", () => {
 	const restore = withoutApiBasePins();
 	try {
-		process.env.API_BASE_URL = "https://api.example.com/api/v1";
+		process.env.API_BASE_URL = "https://api.example.com";
 		__setEnvForTest(null);
 		__setFlavorForTest("prod");
 		assert.throws(() => getEnv(), /NEXT_PUBLIC_API_BASE_URL/);

@@ -11,7 +11,7 @@ import (
 
 const unknownSku = "00000000-0000-7000-8000-000000000001"
 
-func listed(ctx context.Context, t ch.T, d Driver, seller ch.Caller, price int64, stock int32) Sku {
+func listed(ctx context.Context, t ch.T, d *connectDriver, seller ch.Caller, price int64, stock int32) Sku {
 	t.Helper()
 	return ch.Must(t, ch.Ret(d.Listed(ctx, seller, price, stock)))
 }
@@ -36,20 +36,20 @@ func wantStock(t ch.T, err error, available int64) {
 	}
 }
 
-var scenarios = []ch.Scenario[Driver]{
-	{Name: "only signed-in customers have a cart (D1)", Run: func(ctx context.Context, t ch.T, d Driver) {
+var scenarios = []ch.Scenario[*connectDriver]{
+	{Name: "only signed-in customers have a cart (D1)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.Get(ctx, ch.Anonymous)
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 		_, err = d.Add(ctx, ch.Anonymous, unknownSku, 1)
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 	}},
-	{Name: "new buyer starts with an empty cart", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "new buyer starts with an empty cart", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		c := ch.Must(t, ch.Ret(d.Get(ctx, ch.Buyer)))
 		if len(c.Groups) != 0 || c.TotalQuantity != 0 {
 			t.Errorf("新買家的購物車 %+v，預期空的", c)
 		}
 	}},
-	{Name: "added line reads back with live catalog data", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "added line reads back with live catalog data", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 120, 10)
 		added := ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 2)))
 		got := ch.Must(t, ch.Ret(d.Get(ctx, ch.Buyer)))
@@ -63,7 +63,7 @@ var scenarios = []ch.Scenario[Driver]{
 			}
 		}
 	}},
-	{Name: "adding the same sku again sums the quantity (D5)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "adding the same sku again sums the quantity (D5)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 10)
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 2)))
 		c := ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 3)))
@@ -71,7 +71,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("加兩次後 %d 件，預期 5", l.Quantity)
 		}
 	}},
-	{Name: "update sets an absolute quantity and repeating it is idempotent (D5)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "update sets an absolute quantity and repeating it is idempotent (D5)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 10)
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 2)))
 		for range 2 {
@@ -81,7 +81,7 @@ var scenarios = []ch.Scenario[Driver]{
 			}
 		}
 	}},
-	{Name: "update rejects zero and a sku that is not in the cart", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "update rejects zero and a sku that is not in the cart", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 10)
 		_, err := d.Update(ctx, ch.Buyer, s.SkuID, 3)
 		ch.WantKind(t, err, ch.ErrNotFound)
@@ -89,7 +89,7 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err = d.Update(ctx, ch.Buyer, s.SkuID, 0)
 		ch.WantKind(t, err, ch.ErrInvalid)
 	}},
-	{Name: "remove drops lines and ignores skus that are not in the cart", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "remove drops lines and ignores skus that are not in the cart", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		a := listed(ctx, t, d, ch.Seller, 100, 10)
 		b := listed(ctx, t, d, ch.Seller, 200, 10)
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, a.SkuID, 1)))
@@ -106,7 +106,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("重複移除後共 %d 件，預期 2", again.TotalQuantity)
 		}
 	}},
-	{Name: "carts are per buyer", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "carts are per buyer", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 10)
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 1)))
 		c := ch.Must(t, ch.Ret(d.Get(ctx, ch.Buyer2)))
@@ -114,7 +114,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("另一位買家看得到別人的列：%+v", c)
 		}
 	}},
-	{Name: "lines group by store and only selected purchasable lines count toward the subtotal (D10)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "lines group by store and only selected purchasable lines count toward the subtotal (D10)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		a := listed(ctx, t, d, ch.Seller, 100, 10)
 		b := listed(ctx, t, d, ch.Seller, 30, 10)
 		other := listed(ctx, t, d, ch.Seller2, 500, 10)
@@ -139,7 +139,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("沒勾選的組 %+v，預期小計 0、沒有運費預覽", second)
 		}
 	}},
-	{Name: "a buyer without a default address gets address_required instead of a fee preview", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "a buyer without a default address gets address_required instead of a fee preview", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 10)
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 2)))
 		c := ch.Must(t, ch.Ret(d.Get(ctx, ch.Buyer, s.SkuID)))
@@ -148,7 +148,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("運費預覽 %+v、目的地 %q，預期 address_required、沒有金額、沒有目的地", g, c.Destination)
 		}
 	}},
-	{Name: "adding more than the stock is rejected with the available quantity, not truncated (D4)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "adding more than the stock is rejected with the available quantity, not truncated (D4)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 3)
 		_, err := d.Add(ctx, ch.Buyer, s.SkuID, 4)
 		wantStock(t, err, 3)
@@ -161,7 +161,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("被拒後 %d 件，預期仍是 2", l.Quantity)
 		}
 	}},
-	{Name: "a line holds at most 99 units", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "a line holds at most 99 units", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 10, 200)
 		ch.Must(t, ch.Ret(d.Add(ctx, ch.Buyer, s.SkuID, 50)))
 		_, err := d.Add(ctx, ch.Buyer, s.SkuID, 50)
@@ -172,13 +172,13 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("被拒後 %d 件，預期仍是 50", l.Quantity)
 		}
 	}},
-	{Name: "out of stock sku is rejected with zero available (D4)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "out of stock sku is rejected with zero available (D4)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 1)
 		ch.Must(t, ch.Ret(struct{}{}, d.SetStock(ctx, ch.Seller, s, 0)))
 		_, err := d.Add(ctx, ch.Buyer, s.SkuID, 1)
 		wantStock(t, err, 0)
 	}},
-	{Name: "unknown and unlisted skus cannot be added (D4)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "unknown and unlisted skus cannot be added (D4)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.Add(ctx, ch.Buyer, unknownSku, 1)
 		ch.WantKind(t, err, ch.ErrNotFound)
 		s := listed(ctx, t, d, ch.Seller, 100, 5)
@@ -186,7 +186,7 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err = d.Add(ctx, ch.Buyer, s.SkuID, 1)
 		ch.WantKind(t, err, ErrNotPurchasable)
 	}},
-	{Name: "sellers cannot add their own store's products (D4)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "sellers cannot add their own store's products (D4)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		s := listed(ctx, t, d, ch.Seller, 100, 5)
 		_, err := d.Add(ctx, ch.Seller, s.SkuID, 1)
 		ch.WantKind(t, err, ErrRejected)
@@ -194,7 +194,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("被拒後購物車 %+v，預期空的", c)
 		}
 	}},
-	{Name: "lines show why they cannot be checked out after the catalog changes (D3)", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "lines show why they cannot be checked out after the catalog changes (D3)", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		short := listed(ctx, t, d, ch.Seller, 100, 5)
 		empty := listed(ctx, t, d, ch.Seller, 100, 5)
 		gone := listed(ctx, t, d, ch.Seller, 100, 5)
@@ -219,7 +219,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("都不能買的組 %+v，預期小計 0、沒有運費預覽", c.Groups[0])
 		}
 	}},
-	{Name: "malformed sku id is invalid", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "malformed sku id is invalid", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.Add(ctx, ch.Buyer, "not-a-uuid", 1)
 		ch.WantKind(t, err, ch.ErrInvalid)
 		_, err = d.Remove(ctx, ch.Buyer, "not-a-uuid")

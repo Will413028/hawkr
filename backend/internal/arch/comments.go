@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var allowedCommentPrefixes = []string{"//go:", "//nolint", "//lint:", "//export ", "//line ", "// +build", "// @"}
+var allowedCommentPrefixes = []string{"//go:", "//nolint", "//lint:", "//export ", "//line ", "// +build"}
 
 var skippedCommentDirs = []string{".git", ".worktrees", "node_modules", "vendor", "testdata", "templates"}
 

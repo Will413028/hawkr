@@ -65,7 +65,7 @@
 
 - 開店先鎖 identity 帳號列，再鎖帳號全部的 stint，之後才讀開店條件；新增限制用同一順序。
 
-- 入口、gateway 與舊服務都讀本模組，店家只有一份資料。有 SELLER 卻沒有現任店家是不變量被破壞：`gatewayproxy` 回 500、`offboarding` 回 internal，不當成「沒有店家」。
+- 店家只有一份資料。有 SELLER 卻沒有現任店家是不變量被破壞：`offboarding` 回 internal，不當成「沒有店家」。
 
 - 入駐同意（ADR `2026-11-13-seller-platform-review-and-identity-matching`「入駐同意紀錄」）：現行版本與網址（站內路徑，對外由 `internal/httpapi` 以 `PUBLIC_WEB_ORIGIN` 組成絕對網址）只在 `internal/model/agreement_gen.go` 的 `CurrentAgreements`，它由 `website/scripts/generate-legal.ts` 從 `website/docs/legal/` 的正本與 manifest 產生，不得手改；改版是改正本（版本行）或 manifest 後在 `website` 跑 `pnpm gen:legal`。同意的紀錄與開店、送出 KYC 的寫入在同一個 transaction，每次同意事件一列（KYC 的列綁定那次送出的審核紀錄，由資料表的 CHECK 把關）；關店 184 天的第二段清理（`StoreRetention`，連線紀錄）把來源 IP 與 User-Agent 清成 NULL，其餘保留。
 
@@ -78,7 +78,7 @@
 - 索引：`stores_current_account`（`UNIQUE(account_id) WHERE status <> 'CLOSED'`，每個帳號至多一個目前的 stint，「找某人現在的店」走它）、`stores_account`（以帳號找全部的 stint）、`stores_store_code`（MerID 唯一性的防線）。
 - 只有賣家走 insert-new-stint：帳號再次開店另開新列、舊列保留，新列必須鑄新 `store_code`。買家與帳號同生命週期，不重新授予。
 - 店家的下游清理在 stint 退場（關店後的第一段清理）發 `StoreRetired` 時進行；關店本身（`StoreClosed`）不觸發，因為關店在退場前可逆。帳號刪除的事件只由 offboarding 發，關店時帳號仍在，不發。
-- legacy 讀取 `GetCurrentStoreID(account_id)`：回帳號目前的 `store_id`，沒有目前的店回 `NotFound`（呼叫方只認 gRPC `NotFound`，不解析業務碼字串）；`ResolvePrincipals` 回 `{code, message, principals, unresolved_ids}`，只解析存活（未關閉）stint 的 `store_id` 到 `account_id`，已關閉或不存在的 id（含非正數）只出現在 `unresolved_ids`，不把 id 原樣回填；`principals` 的 value 保持 int64（純內部呼叫，不經 gateway）；批次上限 `MaxBatchSize`，呼叫方一次送整批。
+- legacy 讀取 `GetCurrentStoreID(account_id)`：回帳號目前的 `store_id`，沒有目前的店回 `NotFound`（呼叫方只認 gRPC `NotFound`，不解析業務碼字串）；`ResolvePrincipals` 回 `{code, message, principals, unresolved_ids}`，只解析存活（未關閉）stint 的 `store_id` 到 `account_id`，已關閉或不存在的 id（含非正數）只出現在 `unresolved_ids`，不把 id 原樣回填；`principals` 的 value 保持 int64（純內部呼叫）；批次上限 `MaxBatchSize`，呼叫方一次送整批。
 
 ## 3. 店家 profile、logo 與封面
 

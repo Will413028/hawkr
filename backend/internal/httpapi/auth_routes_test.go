@@ -13,7 +13,6 @@ import (
 	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -171,11 +170,8 @@ func TestAuthRateLimitIgnoresOriginAuthSubjects(t *testing.T) {
 	}
 }
 
-func TestGatewayProxyStripsTheSameCookieTheMonolithSets(t *testing.T) {
+func TestSessionAndLoginCookiesHaveTheHostPrefix(t *testing.T) {
 	t.Parallel()
-	if gatewayproxy.SessionCookie != rpc.SessionCookie {
-		t.Fatalf("gatewayproxy.SessionCookie = %q，rpc.SessionCookie = %q", gatewayproxy.SessionCookie, rpc.SessionCookie)
-	}
 	for _, name := range []string{rpc.SessionCookie, httpidentity.LoginCookie} {
 		if !strings.HasPrefix(name, "__Host-") {
 			t.Errorf("cookie %q 沒有 __Host- 前綴", name)

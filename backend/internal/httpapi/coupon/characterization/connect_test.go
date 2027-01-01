@@ -36,8 +36,6 @@ type connectDriver struct {
 	db      *db.DB
 }
 
-var _ Driver = (*connectDriver)(nil)
-
 func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string, ids map[ch.Caller]who, d *db.DB) *connectDriver {
 	drv := &connectDriver{
 		clients: map[ch.Caller]couponv1alpha1connect.CouponAppServiceClient{}, admins: map[ch.Caller]admincouponconnect.CouponAdminServiceClient{},

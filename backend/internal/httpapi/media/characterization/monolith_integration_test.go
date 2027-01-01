@@ -8,10 +8,14 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 	"uuid"
+
+	"connectrpc.com/connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
@@ -98,11 +102,11 @@ func monolith(t *testing.T) *connectDriver {
 }
 
 func TestMonolith(t *testing.T) {
-	ch.Run[Driver](t, monolith(t), scenarios)
+	ch.Run[*connectDriver](t, monolith(t), scenarios)
 }
 
 func TestMonolithSecure(t *testing.T) {
-	ch.Run[MonolithDriver](t, monolith(t), monolithScenarios)
+	ch.Run[*connectDriver](t, monolith(t), monolithScenarios)
 }
 
 type noDashboardOrders struct{}
@@ -113,4 +117,18 @@ func (noDashboardOrders) SalesStats(context.Context, int64, []httpseller.SalesWi
 
 func (noDashboardOrders) StatusCounts(context.Context, int64) (httpseller.OrderStatusCounts, error) {
 	return httpseller.OrderStatusCounts{}, errors.New("not used")
+}
+
+func newConnectDriver(httpClient *http.Client, base string, auth func(ch.Caller, http.Header)) *connectDriver {
+	d := &connectDriver{http: httpClient, base: base, auth: auth, clients: map[ch.Caller]mediav1alpha1connect.MediaAppServiceClient{}}
+	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Admin} {
+		interceptor := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+				auth(c, req.Header())
+				return next(ctx, req)
+			}
+		}))
+		d.clients[c] = mediav1alpha1connect.NewMediaAppServiceClient(httpClient, base, interceptor)
+	}
+	return d
 }

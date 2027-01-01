@@ -19,7 +19,6 @@ import {
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
 import { type PostalParts, postalAddressOf } from "../addresses/postal";
-import { type ApiEnvelope, authedFetch } from "../api/client";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
 import {
 	PostPublishStatus,

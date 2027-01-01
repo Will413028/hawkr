@@ -9,7 +9,6 @@ on:
       - 'packages/hawkr-twaddr-ts/**'
       - 'packages/hawkr-ui-text-ts/**'
       - 'ios/HawkrKit/Sources/HawkrDesign/**'
-      - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
       - 'admin/src/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
@@ -27,7 +26,6 @@ on:
       - 'packages/hawkr-twaddr-ts/**'
       - 'packages/hawkr-ui-text-ts/**'
       - 'ios/HawkrKit/Sources/HawkrDesign/**'
-      - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
       - 'admin/src/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
@@ -50,8 +48,8 @@ defaults:
     working-directory: website
 
 env:
-  API_BASE_URL: http://127.0.0.1:9/api/v1
-  NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:9/api/v1
+  API_BASE_URL: http://127.0.0.1:9
+  NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:9
 
 jobs:
   lint:

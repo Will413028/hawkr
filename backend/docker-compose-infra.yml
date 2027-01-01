@@ -32,23 +32,6 @@ services:
     networks:
       - hawkr-network
 
-  redis:
-    image: redis:8-alpine
-    container_name: hawkr-redis
-    restart: unless-stopped
-    command: redis-server --requirepass HawkrRedis2026 --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "HawkrRedis2026", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - hawkr-network
-
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: hawkr-rabbitmq
@@ -107,6 +90,5 @@ networks:
 
 volumes:
   postgres18_data:
-  redis_data:
   rabbitmq_data:
   garage_data:

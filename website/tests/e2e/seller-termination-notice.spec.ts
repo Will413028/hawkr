@@ -49,13 +49,6 @@ const ACTIVE_DECOY: MockMeasure = {
 };
 
 async function prepareSeller(page: Page, baseURL: string | undefined) {
-	await page.route("**/api/v1/**", (route) => {
-		void route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: {} }),
-		});
-	});
 	await page.route("**/api/connect/**", (route) => {
 		void fulfillConnect(route, {});
 	});

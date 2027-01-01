@@ -40,13 +40,6 @@ test.describe("procurement composer — 執行中的停用態", { tag: ["@ui"] }
 		test.setTimeout(45_000);
 		const appBaseURL = baseURL ?? "http://localhost:3000";
 
-		await page.route("**/api/v1/**", (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ code: 0, data: {} }),
-			}),
-		);
 		await seedStoredActiveRole(page, "buyer");
 		await setupGatewayMocks(page, {
 			identity: {
@@ -109,13 +102,6 @@ test.describe("procurement composer — 執行中的停用態", { tag: ["@ui"] }
 		test.setTimeout(45_000);
 		const appBaseURL = baseURL ?? "http://localhost:3000";
 
-		await page.route("**/api/v1/**", (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ code: 0, data: {} }),
-			}),
-		);
 		await seedStoredActiveRole(page, "buyer");
 		await setupGatewayMocks(page, {
 			identity: {

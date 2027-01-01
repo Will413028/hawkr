@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { apiProxyRewrites, filesProxyTarget } from "@/lib/api/local-proxy";
 
-const API_BASE_URL = "https://api.example.org/edge/api/v1";
+const API_BASE_URL = "https://api.example.org";
 
 describe("files proxy", () => {
-	it("targets the monolith root /api/files, not /api/v1/files", () => {
+	it("targets the monolith /api/files", () => {
 		expect(
 			filesProxyTarget(
 				"http://localhost:3000/api/files/secure_uploads/x/chunks/0",

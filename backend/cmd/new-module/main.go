@@ -37,11 +37,10 @@ func main() {
 
 func run(args []string) error {
 	if len(args) < 2 {
-		return errors.New("用法：new-module module <模組> [-from <舊服務>]｜new-module characterization <模組> [-legacy <舊服務>]")
+		return errors.New("用法：new-module module <模組> [-from <舊服務>]｜new-module characterization <模組>")
 	}
 	kind, name := args[0], args[1]
 	fl := flag.NewFlagSet(kind, flag.ContinueOnError)
-	legacy := fl.String("legacy", "", "舊服務的名稱")
 	from := fl.String("from", "", "舊服務的名稱")
 	if err := fl.Parse(args[2:]); err != nil {
 		return err
@@ -61,14 +60,13 @@ func run(args []string) error {
   4. 對外 API 先改根目錄 api/ 的 proto，再 make connect；特性測試用 make new-characterization 產生骨架。
 `, name, name)
 	case "characterization":
-		if err := newCharacterization(".", data{Name: name, Legacy: *legacy, Module: arch.ModulePath}); err != nil {
+		if err := newCharacterization(".", data{Name: name, Module: arch.ModulePath}); err != nil {
 			return err
 		}
 		fmt.Printf(`已產生 internal/httpapi/%s/characterization。接下來（ADR 2026-09-26-external-contract-protobuf-connect D4）：
-  1. 在 driver_test.go 定義 Driver，情境寫在 scenarios_test.go：ch.Run 在沒有情境時失敗。
-  2. Connect driver 用生成的 client 打單體；monolith_integration_test.go 在 httpapi.Deps 接上模組。
-  3. 有舊服務時實作 REST driver，並在 legacy.sh 起舊服務；scripts/characterize.sh %s 經 gateway 跑兩邊。
-`, name, name)
+  1. connect_test.go 的 connectDriver 用生成的 client 打單體，情境寫在 scenarios_test.go：ch.Run 在沒有情境時失敗。
+  2. monolith_integration_test.go 在 httpapi.Deps 接上模組。
+`, name)
 	default:
 		return fmt.Errorf("不認得的種類 %q：module 或 characterization", kind)
 	}
@@ -92,7 +90,7 @@ func newModuleWith(root string, d data, allowed map[string][]string) error {
 	files, err := renderFiles("templates/module", dir, d, map[string]string{
 		"module.go.tmpl":           d.Name + ".go",
 		"integration_test.go.tmpl": d.Name + "_integration_test.go",
-	}, nil)
+	})
 	if err != nil {
 		return err
 	}
@@ -131,26 +129,14 @@ func newCharacterization(root string, d data) error {
 		return fmt.Errorf("先建立模組（make new-module name=%s）：%w", d.Name, err)
 	}
 	dir := filepath.Join(root, "internal", "httpapi", d.Name, "characterization")
-	skip := map[string]bool{}
-	if d.Legacy == "" {
-		skip["rest_test.go.tmpl"], skip["legacy.sh.tmpl"] = true, true
-	}
-	if err := render("templates/characterization", dir, d, nil, skip); err != nil {
-		return err
-	}
-	if d.Legacy != "" {
-		if err := os.Chmod(filepath.Join(dir, "legacy.sh"), 0o755); err != nil { //nolint:gosec // generated local script must be executable
-			return err
-		}
-	}
-	return nil
+	return render("templates/characterization", dir, d)
 }
 
-func render(src, dst string, d data, rename map[string]string, skip map[string]bool) error {
+func render(src, dst string, d data) error {
 	if _, err := os.Stat(dst); err == nil {
 		return fmt.Errorf("%s 已經存在，不覆寫", dst)
 	}
-	files, err := renderFiles(src, dst, d, rename, skip)
+	files, err := renderFiles(src, dst, d, nil)
 	if err != nil {
 		return err
 	}
@@ -162,16 +148,13 @@ type generatedFile struct {
 	body []byte
 }
 
-func renderFiles(src, dst string, d data, rename map[string]string, skip map[string]bool) ([]generatedFile, error) {
+func renderFiles(src, dst string, d data, rename map[string]string) ([]generatedFile, error) {
 	var files []generatedFile
 	err := fs.WalkDir(templates, src, func(path string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return err
 		}
 		rel, _ := filepath.Rel(src, path)
-		if skip[rel] {
-			return nil
-		}
 		out := strings.TrimSuffix(rel, ".tmpl")
 		if name, ok := rename[rel]; ok {
 			out = filepath.Join(filepath.Dir(rel), name)

@@ -27,7 +27,6 @@ for (const failFirst of [false, true]) {
 	test(`global chat drawer ${failFirst ? "recovers from chunk failure with keyboard focus" : "shows a cold shell, restores focus, and reopens in place"}`, {
 		tag: ["@ui"],
 	}, async ({ page, isMobile }) => {
-		await page.route("**/api/v1/**", (route) => route.fulfill(json({})));
 		await seedStoredActiveRole(page, "seller");
 		await setupGatewayMocks(page, {
 			identity: { accountId: SELLER_ID, roles: ["seller"] },
@@ -44,9 +43,6 @@ for (const failFirst of [false, true]) {
 		);
 		await page.route(crmMethod("ListTags"), (route) =>
 			fulfillConnect(route, { tags: [] }),
-		);
-		await page.route("**/api/v1/app/orders?**", (route) =>
-			route.fulfill(json({ records: [], total: 0 })),
 		);
 		await mockChatConversations(page, "store", [
 			{

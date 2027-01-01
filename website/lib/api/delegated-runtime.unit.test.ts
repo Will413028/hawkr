@@ -1,5 +1,8 @@
+import { createClient } from "@connectrpc/connect";
+import { ContentPublicService } from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
+import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiClient, authedFetch } from "./client";
+import { authedTransport, publicTransport } from "../connect/transport";
 import {
 	DelegatedRuntimeTransportError,
 	enterDelegatedRuntime,
@@ -22,47 +25,50 @@ function enter() {
 	release.push(enterDelegatedRuntime());
 }
 
+function stubJsonFetch() {
+	const fetchSpy = vi.fn(
+		async () =>
+			new Response("{}", {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			}),
+	);
+	vi.stubGlobal("fetch", fetchSpy);
+	return fetchSpy;
+}
+
+const session = () =>
+	createClient(
+		IdentityAppService,
+		authedTransport({ locale: "zh-TW" }),
+	).getSession({});
+
 describe("delegated runtime transport guard", () => {
-	it("throws for apiClient.authed and never reaches the network", async () => {
-		const fetchSpy = vi.fn();
-		vi.stubGlobal("fetch", fetchSpy);
+	it("throws for the authed transport and never reaches the network", async () => {
+		const fetchSpy = stubJsonFetch();
 		enter();
 		expect(isDelegatedRuntime()).toBe(true);
-		await expect(apiClient.authed.get("/sellers/me")).rejects.toBeInstanceOf(
-			DelegatedRuntimeTransportError,
-		);
-		await expect(authedFetch("/products")).rejects.toBeInstanceOf(
+		await expect(session()).rejects.toBeInstanceOf(
 			DelegatedRuntimeTransportError,
 		);
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
 	it("leaves public reads alone — the workspace still renders public content", async () => {
-		const fetchSpy = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ code: 0, data: null }), {
-					status: 200,
-					headers: { "content-type": "application/json" },
-				}),
-		);
-		vi.stubGlobal("fetch", fetchSpy);
+		const fetchSpy = stubJsonFetch();
 		enter();
-		await apiClient.public.get("/ping");
+		await createClient(
+			ContentPublicService,
+			publicTransport({ locale: "zh-TW" }),
+		).listLiveBanners({});
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not guard when the workspace never mounted", async () => {
-		const fetchSpy = vi.fn(
-			async () =>
-				new Response(JSON.stringify({ code: 0, data: null }), {
-					status: 200,
-					headers: { "content-type": "application/json" },
-				}),
-		);
-		vi.stubGlobal("fetch", fetchSpy);
+		const fetchSpy = stubJsonFetch();
 		enterDelegatedRuntime()();
 		expect(isDelegatedRuntime()).toBe(false);
-		await apiClient.authed.get("/sellers/me");
+		await session();
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
 	});
 });

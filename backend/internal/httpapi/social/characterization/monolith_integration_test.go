@@ -7,9 +7,16 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
@@ -138,7 +145,7 @@ func TestMonolith(t *testing.T) {
 			}
 			return m.image(t, tokens[c], name)
 		}
-		ch.Run[Driver](t, driver, []ch.Scenario[Driver]{sc})
+		ch.Run[*connectDriver](t, driver, []ch.Scenario[*connectDriver]{sc})
 	}
 }
 
@@ -149,4 +156,31 @@ func (m *monolith) image(t *testing.T, token, name string) string {
 		t.Fatal(err)
 	}
 	return m.uploads.Public(t, media.Uploader{ID: a.Principal.ID}, name).Token
+}
+
+func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string) *connectDriver {
+	d := &connectDriver{
+		clients: map[ch.Caller]*connectClients{},
+		etag:    map[string]string{}, postOf: map[string]string{}, parent: map[string]string{}, storeOf: map[string]string{},
+		measureOf: map[string]string{}, measureEtag: map[string]string{},
+	}
+	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Seller, ch.Seller2, ch.Admin} {
+		token := tokens[c]
+		auth := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+				if token != "" {
+					req.Header().Set("Authorization", "Bearer "+token)
+				}
+				return next(ctx, req)
+			}
+		}))
+		d.clients[c] = &connectClients{
+			public:     socialv1alpha1connect.NewSocialPublicServiceClient(httpClient, base, auth),
+			app:        socialv1alpha1connect.NewSocialAppServiceClient(httpClient, base, auth),
+			buyer:      buyerconnect.NewBuyerAppServiceClient(httpClient, base, auth),
+			seller:     sellerconnect.NewSellerAppServiceClient(httpClient, base, auth),
+			governance: adminmoderationconnect.NewModerationAdminServiceClient(httpClient, base, auth),
+		}
+	}
+	return d
 }

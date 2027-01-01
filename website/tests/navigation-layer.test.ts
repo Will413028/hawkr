@@ -204,7 +204,7 @@ test("the literal-path scan catches every spelling it is meant to catch, and onl
 		'const x = <a href="mailto:a@b.c">x</a>;',
 		'const x = <a href="#top">x</a>;',
 		'const x = <a href="//cdn.example/a">x</a>;',
-		'const x = <a href="/api/v1/orders/export.csv" download>x</a>;',
+		'const x = <a href="/api/files/orders/export.csv" download>x</a>;',
 		'const x = <a href="/placeholders/a.svg">x</a>;',
 		"const x = <a href={href}>x</a>;",
 		"const x = <a href={`@{origin}/account`}>x</a>;",

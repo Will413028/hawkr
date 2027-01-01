@@ -6,7 +6,7 @@ import (
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
-func blockAuthorByCommentReferenceIsIdempotent(ctx context.Context, t ch.T, d Driver) {
+func blockAuthorByCommentReferenceIsIdempotent(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer2, p.ID, "留言 "+ch.Nonce())))
 	if changed := ch.Must(t, ch.Ret(d.BlockAuthor(ctx, ch.Buyer, c.ID))); !changed {
@@ -27,7 +27,7 @@ func blockAuthorByCommentReferenceIsIdempotent(ctx context.Context, t ch.T, d Dr
 	}
 }
 
-func blockByUnreadableCommentIsNotFound(ctx context.Context, t ch.T, d Driver) {
+func blockByUnreadableCommentIsNotFound(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer2, p.ID, "留言 "+ch.Nonce())))
 	wantNoError(t, d.DeleteComment(ctx, ch.Buyer2, c.ID), "刪除留言")
@@ -39,7 +39,7 @@ func blockByUnreadableCommentIsNotFound(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrUnauthenticated)
 }
 
-func d2BuyerBlockingAStoreHidesItsPostsOnlyForTheBlocker(ctx context.Context, t ch.T, d Driver) {
+func d2BuyerBlockingAStoreHidesItsPostsOnlyForTheBlocker(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	if changed := ch.Must(t, ch.Ret(d.BlockStore(ctx, ch.Buyer, p.SellerID))); !changed {
 		t.Errorf("封鎖店家 changed = false")
@@ -61,7 +61,7 @@ func d2BuyerBlockingAStoreHidesItsPostsOnlyForTheBlocker(ctx context.Context, t 
 	}
 }
 
-func sd3StoreBlockingABuyerStopsWritesButNotReads(ctx context.Context, t ch.T, d Driver) {
+func sd3StoreBlockingABuyerStopsWritesButNotReads(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer2, p.ID, "留言 "+ch.Nonce())))
 	ch.Must(t, ch.Ret(d.SellerBlockAuthor(ctx, ch.Seller, c.ID)))
@@ -76,7 +76,7 @@ func sd3StoreBlockingABuyerStopsWritesButNotReads(ctx context.Context, t ch.T, d
 	ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer2, other.ID, "別家店 "+ch.Nonce())))
 }
 
-func storeBlockListAndUnblock(ctx context.Context, t ch.T, d Driver) {
+func storeBlockListAndUnblock(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer2, p.ID, "留言 "+ch.Nonce())))
 	if changed := ch.Must(t, ch.Ret(d.SellerBlockAuthor(ctx, ch.Seller, c.ID))); !changed {

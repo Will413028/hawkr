@@ -46,7 +46,7 @@ if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
 		replaysOnErrorSampleRate: 1.0,
 		propagateTraceparent: true,
 		tracePropagationTargets: [
-			/^\/api\/v1/,
+			/^\/api\/connect/,
 			...(process.env.NEXT_PUBLIC_API_BASE_URL?.startsWith("http")
 				? [process.env.NEXT_PUBLIC_API_BASE_URL.trim()]
 				: []),

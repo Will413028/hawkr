@@ -3,14 +3,7 @@ import { test } from "node:test";
 import {
 	canUsePerspective,
 	effectiveActiveRole,
-	roleToHeader,
 } from "../lib/auth/active-role";
-
-test("roleToHeader maps slot to the X-Active-Role value (BUYER / SELLER)", () => {
-	assert.equal(roleToHeader("buyer"), "BUYER");
-	assert.equal(roleToHeader("seller"), "SELLER");
-	assert.equal(roleToHeader(null), undefined);
-});
 
 test("every account can use the buyer perspective; seller needs ROLE_SELLER", () => {
 	assert.equal(canUsePerspective({ isSeller: true }, "buyer"), true);

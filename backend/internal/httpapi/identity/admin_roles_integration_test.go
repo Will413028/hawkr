@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -62,11 +61,7 @@ const kycDocument = "/api/files/admin/seller/kyc_applications/not-a-uuid/documen
 
 func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 	t.Parallel()
-	var forwarded atomic.Int64
-	f := setup(t, options{legacy: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		forwarded.Add(1)
-		w.WriteHeader(http.StatusNoContent)
-	})})
+	f := setup(t, options{})
 	tok := f.adminToken(t, "dev_zero")
 
 	exempt := map[string]bool{
@@ -95,31 +90,11 @@ func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 	if got := f.get(t, kycDocument, tok); got != http.StatusForbidden {
 		t.Errorf("零角色讀 /api/files/admin = %d", got)
 	}
-	if got := f.get(t, "/api/v1/admin/stores", tok); got != http.StatusForbidden {
-		t.Errorf("零角色打 /api/v1/admin = %d", got)
-	}
-	if n := forwarded.Load(); n != 0 {
-		t.Fatalf("零角色的管理員被轉發了 %d 次", n)
-	}
-
-	if got := f.get(t, "/api/v1/public/stores", ""); got != http.StatusNoContent {
-		t.Errorf("沒有 token = %d", got)
-	}
-	if got := f.get(t, "/api/v1/app/buyers/me", f.customerToken(t, "dev_customer")); got != http.StatusNoContent {
-		t.Errorf("顧客 = %d", got)
-	}
-	if n := forwarded.Load(); n != 2 {
-		t.Fatalf("轉發 %d 次，預期 2", n)
-	}
 }
 
 func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testing.T) {
 	t.Parallel()
-	var forwarded atomic.Int64
-	f := setup(t, options{legacy: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		forwarded.Add(1)
-		w.WriteHeader(http.StatusNoContent)
-	})})
+	f := setup(t, options{})
 	ctx := context.Background()
 	tok := f.adminToken(t, "dev_owner")
 	a, err := f.m.Authenticate(ctx, tok)
@@ -137,9 +112,6 @@ func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testin
 	if got := f.get(t, kycDocument, tok); got != http.StatusNotFound {
 		t.Errorf("OWNER 讀 /api/files/admin = %d，預期通過檢查後由 handler 回 404", got)
 	}
-	if got := f.get(t, "/api/v1/admin/stores", tok); got != http.StatusNoContent || forwarded.Load() != 1 {
-		t.Errorf("OWNER 打 /api/v1/admin = %d，轉發 %d 次", got, forwarded.Load())
-	}
 
 	if _, err := f.m.RevokeAdminRole(ctx, change); err != nil {
 		t.Fatal(err)
@@ -148,9 +120,6 @@ func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testin
 	wantCode(t, err, connect.CodePermissionDenied)
 	if got := f.get(t, kycDocument, tok); got != http.StatusForbidden {
 		t.Errorf("撤銷之後讀 /api/files/admin = %d", got)
-	}
-	if got := f.get(t, "/api/v1/admin/stores", tok); got != http.StatusForbidden || forwarded.Load() != 1 {
-		t.Errorf("撤銷之後打 /api/v1/admin = %d，轉發 %d 次", got, forwarded.Load())
 	}
 	if _, err := admin.GetSession(ctx, connect.NewRequest(&adminpb.GetSessionRequest{})); err != nil {
 		t.Errorf("撤銷之後的 GetSession = %v", err)

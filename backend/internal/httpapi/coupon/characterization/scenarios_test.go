@@ -1,4 +1,4 @@
-//go:build gateway || integration
+//go:build integration
 
 package characterization
 
@@ -11,8 +11,8 @@ import (
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
-var scenarios = []ch.Scenario[Driver]{
-	{Name: "anonymous callers are rejected", Run: func(ctx context.Context, t ch.T, d Driver) {
+var scenarios = []ch.Scenario[*connectDriver]{
+	{Name: "anonymous callers are rejected", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.ListMyCoupons(ctx, ch.Anonymous, ListQuery{})
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 		_, err = d.Claim(ctx, ch.Anonymous, d.Unknown())
@@ -22,7 +22,7 @@ var scenarios = []ch.Scenario[Driver]{
 		err = d.AdminPublish(ctx, ch.Anonymous, d.Unknown())
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 	}},
-	{Name: "guests see only campaigns open to every buyer and cannot claim them", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "guests see only campaigns open to every buyer and cannot claim them", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		open := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
 		member := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetMember))))
@@ -43,7 +43,7 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err := d.Claim(ctx, ch.Anonymous, open.ID)
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 	}},
-	{Name: "claimable page tokens do not cross the signed-in boundary", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "claimable page tokens do not cross the signed-in boundary", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		for range 2 {
 			ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
@@ -57,7 +57,7 @@ var scenarios = []ch.Scenario[Driver]{
 			ch.WantKind(t, err, ch.ErrInvalid)
 		}
 	}},
-	{Name: "my coupons list decodes used records", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "my coupons list decodes used records", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		for _, status := range []string{"", "USED"} {
 			got := ch.Must(t, ch.Ret(d.ListMyCoupons(ctx, ch.Buyer, ListQuery{Status: status})))
 			if got.Used == nil {
@@ -70,20 +70,20 @@ var scenarios = []ch.Scenario[Driver]{
 			}
 		}
 	}},
-	{Name: "buyers cannot use seller routes", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "buyers cannot use seller routes", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		want := ch.ErrNotFound
 		_, err := d.SellerCreate(ctx, ch.Buyer, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		ch.WantKind(t, err, want)
 		_, err = d.SellerList(ctx, ch.Buyer, "", Page{})
 		ch.WantKind(t, err, want)
 	}},
-	{Name: "non admins cannot use admin routes", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "non admins cannot use admin routes", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.AdminCreate(ctx, ch.Buyer, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		ch.WantKind(t, err, ch.ErrPermission)
 		err = d.AdminSetQuota(ctx, ch.Seller, d.StoreOf(ch.Seller), 10)
 		ch.WantKind(t, err, ch.ErrPermission)
 	}},
-	{Name: "seller creates an active cash template visible in list and detail", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller creates an active cash template visible in list and detail", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		in := cashInput("coupon-"+ch.Nonce(), TargetAll)
 		created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, in)))
@@ -114,7 +114,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("別家賣家的列表看得到這張模板")
 		}
 	}},
-	{Name: "seller creates a percent template", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller creates a percent template", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		start, end := window()
 		created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, TemplateInput{
@@ -126,7 +126,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("percent/max/threshold = %d/%d/%d，type %s，預期 10/30/0、PERCENT", got.DiscountPercent, got.MaxDiscount, got.Threshold, got.Type)
 		}
 	}},
-	{Name: "template validation rejects bad input", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "template validation rejects bad input", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		start, end := window()
 		base := func() TemplateInput {
@@ -156,14 +156,14 @@ var scenarios = []ch.Scenario[Driver]{
 			ch.WantKind(t, err, ch.ErrInvalid)
 		}
 	}},
-	{Name: "seller member template is accepted", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller member template is accepted", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetMember))))
 		if got := mustFind(ctx, t, d, created.ID); got.Target != TargetMember || got.Status != StatusActive {
 			t.Errorf("target/status = %s/%s，預期 MEMBER/ACTIVE", got.Target, got.Status)
 		}
 	}},
-	{Name: "seller quota limits active templates and revoking frees a slot", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller quota limits active templates and revoking frees a slot", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		if err := d.AdminSetQuota(ctx, ch.Admin, d.StoreOf(ch.Seller2), 2); err != nil {
 			t.Fatalf("設定配額：%v", err)
 		}
@@ -176,7 +176,7 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 		ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller2, cashInput("coupon-"+ch.Nonce(), TargetAll))))
 	}},
-	{Name: "seller revoke ends a template", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller revoke ends a template", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
 		if _, ok := find(myCoupons(ctx, t, d, ch.Buyer), created.ID); !ok {
@@ -204,7 +204,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("D5：結束已經結束的活動是冪等成功：%v", err)
 		}
 	}},
-	{Name: "seller revoke of someone else's or unknown template reports wrong status or not found", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller revoke of someone else's or unknown template reports wrong status or not found", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
 		want := ch.ErrNotFound
@@ -214,7 +214,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("別家賣家收回後 status = %s，預期仍是 ACTIVE", got.Status)
 		}
 	}},
-	{Name: "seller detail only shows own templates", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller detail only shows own templates", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		own := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
 		_, err := d.SellerDetail(ctx, ch.Seller2, own.ID)
@@ -227,7 +227,7 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err = d.SellerDetail(ctx, ch.Seller, d.Malformed())
 		ch.WantKind(t, err, ch.ErrInvalid)
 	}},
-	{Name: "seller designated template reaches only the named buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller designated template reaches only the named buyers", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		in := cashInput("coupon-"+ch.Nonce(), TargetDesignated)
 		in.BuyerAccounts = []string{d.BuyerAccount(ch.Buyer2)}
@@ -243,12 +243,12 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("沒被指定的買家看得到模板")
 		}
 	}},
-	{Name: "buyer list rejects an unknown status", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "buyer list rejects an unknown status", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.ListMyCoupons(ctx, ch.Buyer, ListQuery{Status: "bogus"})
 		ch.WantKind(t, err, ch.ErrInvalid)
 		ch.Must(t, ch.Ret(d.ListMyCoupons(ctx, ch.Buyer, ListQuery{Status: "UNUSED"})))
 	}},
-	{Name: "ending a campaign blocks new claims", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "ending a campaign blocks new claims", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		draft := ch.Must(t, ch.Ret(d.AdminCreate(ctx, ch.Admin, cashInput("coupon-"+ch.Nonce(), TargetAll))))
 		if draft.Status != StatusDraft || draft.Issuer != IssuerAdmin || draft.StoreID != "" {
 			t.Errorf("admin 建立的 status/issuer/需領取/店家 = %s/%s/%v/%q，預期 DRAFT/ADMIN/true/空", draft.Status, draft.Issuer, draft.ClaimRequired, draft.StoreID)
@@ -281,7 +281,7 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.WantKind(t, d.AdminPublish(ctx, ch.Admin, d.Unknown()), ch.ErrNotFound)
 		ch.WantKind(t, d.AdminPublish(ctx, ch.Admin, d.Malformed()), ch.ErrInvalid)
 	}},
-	{Name: "claim is idempotent and counts once", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "claim is idempotent and counts once", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		first := ch.Must(t, ch.Ret(d.Claim(ctx, ch.Buyer, tpl.ID)))
 		if first.ClaimedAt == "" {
@@ -299,7 +299,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("別的買家的列表顯示已領取")
 		}
 	}},
-	{Name: "claim creates a voucher", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "claim creates a voucher", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		first := ch.Must(t, ch.Ret(d.Claim(ctx, ch.Buyer, tpl.ID)))
 		if first.VoucherID == "" {
@@ -310,7 +310,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("重複領券的 voucher = %q，預期同一張 %q", second.VoucherID, first.VoucherID)
 		}
 	}},
-	{Name: "claim fails for unknown, malformed and not claimable templates", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "claim fails for unknown, malformed and not claimable templates", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		_, err := d.Claim(ctx, ch.Buyer, d.Unknown())
 		ch.WantKind(t, err, ch.ErrNotFound)
@@ -322,7 +322,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("D2：沒有 claim_required，買家領得到賣家的 ALL 活動：%v", err)
 		}
 	}},
-	{Name: "claim outside the validity window fails", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "claim outside the validity window fails", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		now := time.Now()
 		for name, w := range map[string][2]time.Time{
 			"還沒開始": {now.Add(time.Hour), now.Add(2 * time.Hour)},
@@ -342,7 +342,7 @@ var scenarios = []ch.Scenario[Driver]{
 			ch.WantKind(t, err, ErrOutOfWindow)
 		}
 	}},
-	{Name: "claim of a designated template is limited to the named buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "claim of a designated template is limited to the named buyers", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		in := cashInput("coupon-"+ch.Nonce(), TargetDesignated)
 		in.BuyerAccounts = []string{d.BuyerAccount(ch.Buyer2)}
 		tpl := adminActive(ctx, t, d, in)
@@ -353,7 +353,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("沒被指定的買家看得到模板")
 		}
 	}},
-	{Name: "claim stops at the total issue limit", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "claim stops at the total issue limit", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		in := cashInput("coupon-"+ch.Nonce(), TargetAll)
 		in.TotalIssueLimit = 1
 		tpl := adminActive(ctx, t, d, in)
@@ -364,7 +364,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("issuedCount/limit = %d/%d，預期 1/1", got.IssuedCount, got.TotalIssueLimit)
 		}
 	}},
-	{Name: "concurrent claims never exceed the total issue limit", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "concurrent claims never exceed the total issue limit", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		in := cashInput("coupon-"+ch.Nonce(), TargetAll)
 		in.TotalIssueLimit = 1
 		tpl := adminActive(ctx, t, d, in)
@@ -391,7 +391,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("成功領券 %d 位，預期剛好 1 位", ok)
 		}
 	}},
-	{Name: "admin issue to designated buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "admin issue to designated buyers", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
 		res := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)})))
 		if res.Issued != 1 {
@@ -405,7 +405,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("沒被指定的買家看得到模板")
 		}
 	}},
-	{Name: "admin issue counts only newly designated buyers", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "admin issue counts only newly designated buyers", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetDesignated))
 		first := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)})))
 		again := ch.Must(t, ch.Ret(d.AdminIssue(ctx, ch.Admin, tpl.ID, []string{d.BuyerAccount(ch.Buyer2)})))
@@ -413,16 +413,16 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("第一次 %d、重複 %d，預期 1、0", first.Issued, again.Issued)
 		}
 	}},
-	{Name: "admin issue needs an active template", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "admin issue needs an active template", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		draft := ch.Must(t, ch.Ret(d.AdminCreate(ctx, ch.Admin, cashInput("coupon-"+ch.Nonce(), TargetDesignated))))
 		_, err := d.AdminIssue(ctx, ch.Admin, draft.ID, []string{d.BuyerAccount(ch.Buyer2)})
 		ch.WantKind(t, err, ErrNotActive)
 	}},
-	{Name: "admin void rejects unknown vouchers and a missing reason", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "admin void rejects unknown vouchers and a missing reason", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		ch.WantKind(t, d.AdminVoid(ctx, ch.Admin, d.Unknown(), "test"), ch.ErrNotFound)
 		ch.WantKind(t, d.AdminVoid(ctx, ch.Admin, d.Unknown(), ""), ch.ErrInvalid)
 	}},
-	{Name: "available coupons apply the threshold and estimate the discount", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "available coupons apply the threshold and estimate the discount", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		start, end := window()
 		cash := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
@@ -456,13 +456,13 @@ var scenarios = []ch.Scenario[Driver]{
 			}
 		}
 	}},
-	{Name: "available coupons need a store and an order amount", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "available coupons need a store and an order amount", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.ListAvailable(ctx, ch.Buyer, AvailableQuery{})
 		ch.WantKind(t, err, ch.ErrInvalid)
 		_, err = d.ListAvailable(ctx, ch.Buyer, AvailableQuery{StoreID: d.StoreOf(ch.Seller)})
 		ch.WantKind(t, err, ch.ErrInvalid)
 	}},
-	{Name: "available coupons hide unclaimed claim-required templates until claimed", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "available coupons hide unclaimed claim-required templates until claimed", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		tpl := adminActive(ctx, t, d, cashInput("coupon-"+ch.Nonce(), TargetAll))
 		q := AvailableQuery{StoreID: d.StoreOf(ch.Seller), OrderAmount: 1000, Page: Page{Size: 100}}
 		before := ch.Must(t, ch.Ret(d.ListAvailable(ctx, ch.Buyer, q)))
@@ -479,7 +479,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("預估折抵 %d，預期 50", got.EstimatedDiscount)
 		}
 	}},
-	{Name: "available coupons report the total across pages", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "available coupons report the total across pages", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		sellerReady(ctx, t, d)
 		for range 3 {
 			created := ch.Must(t, ch.Ret(d.SellerCreate(ctx, ch.Seller, cashInput("coupon-"+ch.Nonce(), TargetAll))))
@@ -502,14 +502,14 @@ func cashInput(title string, target Target) TemplateInput {
 	return TemplateInput{Title: title, Type: TypeCash, Target: target, Threshold: 200, DiscountAmount: 50, StartAt: start, EndAt: end}
 }
 
-func sellerReady(ctx context.Context, t ch.T, d Driver) {
+func sellerReady(ctx context.Context, t ch.T, d *connectDriver) {
 	t.Helper()
 	if err := d.AdminSetQuota(ctx, ch.Admin, d.StoreOf(ch.Seller), 100); err != nil {
 		t.Fatalf("設定賣家配額：%v", err)
 	}
 }
 
-func adminActive(ctx context.Context, t ch.T, d Driver, in TemplateInput) Template {
+func adminActive(ctx context.Context, t ch.T, d *connectDriver, in TemplateInput) Template {
 	t.Helper()
 	tpl := ch.Must(t, ch.Ret(d.AdminCreate(ctx, ch.Admin, in)))
 	if err := d.AdminPublish(ctx, ch.Admin, tpl.ID); err != nil {
@@ -545,7 +545,7 @@ func mustFindIn(t ch.T, list []Template, id string) Template {
 	return tpl
 }
 
-func myCoupons(ctx context.Context, t ch.T, d Driver, c ch.Caller) []Template {
+func myCoupons(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller) []Template {
 	t.Helper()
 	var all []Template
 	for n := 1; ; n++ {
@@ -557,7 +557,7 @@ func myCoupons(ctx context.Context, t ch.T, d Driver, c ch.Caller) []Template {
 	}
 }
 
-func sellerTemplates(ctx context.Context, t ch.T, d Driver, c ch.Caller, status Status) []Template {
+func sellerTemplates(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, status Status) []Template {
 	t.Helper()
 	var all []Template
 	for n := 1; ; n++ {
@@ -569,17 +569,17 @@ func sellerTemplates(ctx context.Context, t ch.T, d Driver, c ch.Caller, status 
 	}
 }
 
-func mustFind(ctx context.Context, t ch.T, d Driver, id string) Template {
+func mustFind(ctx context.Context, t ch.T, d *connectDriver, id string) Template {
 	t.Helper()
 	return mustFindIn(t, sellerTemplates(ctx, t, d, ch.Seller, ""), id)
 }
 
-func mustDetail(ctx context.Context, t ch.T, d Driver, c ch.Caller, id string) SellerDetail {
+func mustDetail(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, id string) SellerDetail {
 	t.Helper()
 	return ch.Must(t, ch.Ret(d.SellerDetail(ctx, c, id)))
 }
 
-func claimIfWallet(ctx context.Context, t ch.T, d Driver, c ch.Caller, ids ...string) {
+func claimIfWallet(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, ids ...string) {
 	t.Helper()
 	for _, id := range ids {
 		ch.Must(t, ch.Ret(d.Claim(ctx, c, id)))

@@ -10,7 +10,7 @@ import (
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
-var scenarios = []ch.Scenario[Driver]{
+var scenarios = []ch.Scenario[*connectDriver]{
 	{Name: "post_create_is_public", Run: postCreateIsPublic},
 	{Name: "post_create_authz_and_validation", Run: postCreateAuthzAndValidation},
 	{Name: "post_update_replaces_content_and_tags", Run: postUpdateReplacesContentAndTags},
@@ -64,7 +64,7 @@ func wantForeignPublishedDenied(t ch.T, err error) {
 	ch.WantKind(t, err, ch.ErrPermission)
 }
 
-func newPost(ctx context.Context, t ch.T, d Driver, c ch.Caller, tags ...string) Post {
+func newPost(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, tags ...string) Post {
 	t.Helper()
 	return ch.Must(t, ch.Ret(d.CreatePost(ctx, c, PostInput{Content: "貼文 " + ch.Nonce(), Tags: tags, Image: image()})))
 }
@@ -135,7 +135,7 @@ func wantError(t ch.T, err error, what string) {
 	}
 }
 
-func postCreateIsPublic(ctx context.Context, t ch.T, d Driver) {
+func postCreateIsPublic(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	tagA, tagB := "烘焙"+n, "bake"+n
 	p := ch.Must(t, ch.Ret(d.CreatePost(ctx, ch.Seller, PostInput{Content: "新貼文 " + n, Tags: []string{tagA, tagB}, Image: image()})))
@@ -157,7 +157,7 @@ func postCreateIsPublic(ctx context.Context, t ch.T, d Driver) {
 	wantListed(t, page.Items, p.ID, true, "店家的貼文列表")
 }
 
-func postCreateAuthzAndValidation(ctx context.Context, t ch.T, d Driver) {
+func postCreateAuthzAndValidation(ctx context.Context, t ch.T, d *connectDriver) {
 	in := PostInput{Content: "內容 " + ch.Nonce(), Image: image()}
 	_, err := d.CreatePost(ctx, ch.Buyer, in)
 	wantOwnerDenied(t, err)
@@ -173,7 +173,7 @@ func postCreateAuthzAndValidation(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrInvalid)
 }
 
-func postUpdateReplacesContentAndTags(ctx context.Context, t ch.T, d Driver) {
+func postUpdateReplacesContentAndTags(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	keep, drop, add := "keep"+n, "drop"+n, "add"+n
 	p := newPost(ctx, t, d, ch.Seller, keep, drop)
@@ -190,7 +190,7 @@ func postUpdateReplacesContentAndTags(ctx context.Context, t ch.T, d Driver) {
 	wantListed(t, ch.Must(t, ch.Ret(d.ListPosts(ctx, ch.Anonymous, drop))), p.ID, false, "移除標籤的動態牆")
 }
 
-func postOtherSellerCannotModify(ctx context.Context, t ch.T, d Driver) {
+func postOtherSellerCannotModify(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	_, err := d.UpdatePost(ctx, ch.Seller2, p.ID, PostInput{Content: "別人改的"})
 	wantForeignPublishedDenied(t, err)
@@ -204,7 +204,7 @@ func postOtherSellerCannotModify(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func postUnpublishAndRepublish(ctx context.Context, t ch.T, d Driver) {
+func postUnpublishAndRepublish(ctx context.Context, t ch.T, d *connectDriver) {
 	tag := "unpub" + ch.Nonce()
 	p := newPost(ctx, t, d, ch.Seller, tag)
 	wantNoError(t, d.UnpublishPost(ctx, ch.Seller, p.ID), "下架")
@@ -223,7 +223,7 @@ func postUnpublishAndRepublish(ctx context.Context, t ch.T, d Driver) {
 	wantListed(t, ch.Must(t, ch.Ret(d.ListPosts(ctx, ch.Anonymous, tag))), p.ID, true, "重新發布後的動態牆")
 }
 
-func postDelete(ctx context.Context, t ch.T, d Driver) {
+func postDelete(ctx context.Context, t ch.T, d *connectDriver) {
 	tag := "del" + ch.Nonce()
 	p := newPost(ctx, t, d, ch.Seller, tag)
 	wantNoError(t, d.DeletePost(ctx, ch.Seller, p.ID), "刪除")
@@ -235,7 +235,7 @@ func postDelete(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, d.DeletePost(ctx, ch.Seller, p.ID), ch.ErrNotFound)
 }
 
-func postListsAndPaging(ctx context.Context, t ch.T, d Driver) {
+func postListsAndPaging(ctx context.Context, t ch.T, d *connectDriver) {
 	tag := "page" + ch.Nonce()
 	first := newPost(ctx, t, d, ch.Seller, tag)
 	second := newPost(ctx, t, d, ch.Seller, tag)
@@ -259,7 +259,7 @@ func postListsAndPaging(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func postAdminHideAndRestore(ctx context.Context, t ch.T, d Driver) {
+func postAdminHideAndRestore(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	tag := "hide" + n
 	p := newPost(ctx, t, d, ch.Seller, tag)
@@ -284,7 +284,7 @@ func postAdminHideAndRestore(ctx context.Context, t ch.T, d Driver) {
 	wantListed(t, ch.Must(t, ch.Ret(d.ListPosts(ctx, ch.Anonymous, tag))), p.ID, true, "還原後的動態牆")
 }
 
-func postLikeToggle(ctx context.Context, t ch.T, d Driver) {
+func postLikeToggle(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	if liked := ch.Must(t, ch.Ret(d.ToggleLike(ctx, ch.Buyer, p.ID))); !liked {
 		t.Errorf("第一次按讚 liked = false")
@@ -307,7 +307,7 @@ func postLikeToggle(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrNotFound)
 }
 
-func postShare(ctx context.Context, t ch.T, d Driver) {
+func postShare(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	if n := ch.Must(t, ch.Ret(d.Share(ctx, ch.Buyer, p.ID))); n != 1 {
 		t.Errorf("第一位買家分享後的分享數 = %d", n)
@@ -322,7 +322,7 @@ func postShare(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrUnauthenticated)
 }
 
-func sd1PublicDetailRequiresPublicPost(ctx context.Context, t ch.T, d Driver) {
+func sd1PublicDetailRequiresPublicPost(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	wantNoError(t, d.UnpublishPost(ctx, ch.Seller, p.ID), "下架")
 	_, err := d.GetPost(ctx, ch.Anonymous, p.ID)
@@ -336,7 +336,7 @@ func sd1PublicDetailRequiresPublicPost(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func sd1SD18ViewCountsOncePerViewerPerDay(ctx context.Context, t ch.T, d Driver) {
+func sd1SD18ViewCountsOncePerViewerPerDay(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	wantNoError(t, d.ViewPost(ctx, ch.Buyer, p.ID), "第一次瀏覽")
 	wantNoError(t, d.ViewPost(ctx, ch.Buyer, p.ID), "同一天第二次瀏覽")
@@ -354,7 +354,7 @@ func sd1SD18ViewCountsOncePerViewerPerDay(ctx context.Context, t ch.T, d Driver)
 	}
 }
 
-func sd18ShareCountsOncePerBuyer(ctx context.Context, t ch.T, d Driver) {
+func sd18ShareCountsOncePerBuyer(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	if n := ch.Must(t, ch.Ret(d.Share(ctx, ch.Buyer, p.ID))); n != 1 {
 		t.Errorf("第一次分享後的分享數 = %d", n)
@@ -364,7 +364,7 @@ func sd18ShareCountsOncePerBuyer(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func sd6EditRejectsBannedWords(ctx context.Context, t ch.T, d Driver) {
+func sd6EditRejectsBannedWords(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	_, err := d.UpdatePost(ctx, ch.Seller, p.ID, PostInput{Content: "你這個白痴 " + ch.Nonce()})
 	ch.WantKind(t, err, ch.ErrInvalid)
@@ -373,7 +373,7 @@ func sd6EditRejectsBannedWords(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrInvalid)
 }
 
-func sd7HiddenPostCannotBeEdited(ctx context.Context, t ch.T, d Driver) {
+func sd7HiddenPostCannotBeEdited(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	wantNoError(t, d.ModeratePost(ctx, ch.Admin, p.ID, true, "SD7"), "隱藏")
 	_, err := d.UpdatePost(ctx, ch.Seller, p.ID, PostInput{Content: "隱藏後的編輯"})
@@ -384,7 +384,7 @@ func sd7HiddenPostCannotBeEdited(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func commentCreateListAndValidation(ctx context.Context, t ch.T, d Driver) {
+func commentCreateListAndValidation(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "留言 "+n)))
@@ -419,7 +419,7 @@ func commentCreateListAndValidation(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrNotFound)
 }
 
-func commentSellerReplyThread(ctx context.Context, t ch.T, d Driver) {
+func commentSellerReplyThread(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	p := newPost(ctx, t, d, ch.Seller)
 	top := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "問題 "+n)))
@@ -452,7 +452,7 @@ func commentSellerReplyThread(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrPermission)
 }
 
-func commentEditByAuthorOnly(ctx context.Context, t ch.T, d Driver) {
+func commentEditByAuthorOnly(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "原本 "+n)))
@@ -474,7 +474,7 @@ func commentEditByAuthorOnly(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrNotFound)
 }
 
-func commentDeleteRules(ctx context.Context, t ch.T, d Driver) {
+func commentDeleteRules(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	mine := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "我的留言 "+ch.Nonce())))
 	other := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer2, p.ID, "別人的留言 "+ch.Nonce())))
@@ -489,7 +489,7 @@ func commentDeleteRules(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func commentLikeToggle(ctx context.Context, t ch.T, d Driver) {
+func commentLikeToggle(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "值得讚的留言 "+ch.Nonce())))
 	if liked := ch.Must(t, ch.Ret(d.ToggleCommentLike(ctx, ch.Buyer2, c.ID))); !liked {
@@ -508,7 +508,7 @@ func commentLikeToggle(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrUnauthenticated)
 }
 
-func sd2CommentsFollowPostVisibility(ctx context.Context, t ch.T, d Driver) {
+func sd2CommentsFollowPostVisibility(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	c := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "留言 "+ch.Nonce())))
 	wantNoError(t, d.UnpublishPost(ctx, ch.Seller, p.ID), "下架")
@@ -532,7 +532,7 @@ func sd2CommentsFollowPostVisibility(ctx context.Context, t ch.T, d Driver) {
 	unreadable("貼文被隱藏")
 }
 
-func sd4ReplyToMustBeVisibleCommentOfSamePost(ctx context.Context, t ch.T, d Driver) {
+func sd4ReplyToMustBeVisibleCommentOfSamePost(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	other := newPost(ctx, t, d, ch.Seller)
 	top := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "頂層 "+ch.Nonce())))
@@ -545,7 +545,7 @@ func sd4ReplyToMustBeVisibleCommentOfSamePost(ctx context.Context, t ch.T, d Dri
 	}
 }
 
-func sd5DeletingCommentTwiceCountsOnce(ctx context.Context, t ch.T, d Driver) {
+func sd5DeletingCommentTwiceCountsOnce(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	keep := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "留著 "+ch.Nonce())))
 	gone := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer2, p.ID, "刪掉 "+ch.Nonce())))
@@ -564,7 +564,7 @@ func sd5DeletingCommentTwiceCountsOnce(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func placeholderForUnavailableTopLevelComment(ctx context.Context, t ch.T, d Driver) {
+func placeholderForUnavailableTopLevelComment(ctx context.Context, t ch.T, d *connectDriver) {
 	p := newPost(ctx, t, d, ch.Seller)
 	top := ch.Must(t, ch.Ret(d.CreateComment(ctx, ch.Buyer, p.ID, "頂層 "+ch.Nonce())))
 	reply := ch.Must(t, ch.Ret(d.ReplyComment(ctx, ch.Seller, p.ID, top.ID, "", "店家回覆 "+ch.Nonce())))
@@ -580,7 +580,7 @@ func placeholderForUnavailableTopLevelComment(ctx context.Context, t ch.T, d Dri
 	}
 }
 
-func forumThread(ctx context.Context, t ch.T, d Driver) {
+func forumThread(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	store := newPost(ctx, t, d, ch.Seller).SellerID
 	e := ch.Must(t, ch.Ret(d.CreateForumEntry(ctx, ch.Buyer, store, "請問 "+n)))
@@ -621,7 +621,7 @@ func forumThread(ctx context.Context, t ch.T, d Driver) {
 	ch.WantKind(t, err, ch.ErrUnauthenticated)
 }
 
-func forumEditAndDeleteByAuthorOnly(ctx context.Context, t ch.T, d Driver) {
+func forumEditAndDeleteByAuthorOnly(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	store := newPost(ctx, t, d, ch.Seller).SellerID
 	e := ch.Must(t, ch.Ret(d.CreateForumEntry(ctx, ch.Buyer, store, "原本 "+n)))
@@ -638,7 +638,7 @@ func forumEditAndDeleteByAuthorOnly(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func hashtagSuggestAndTrending(ctx context.Context, t ch.T, d Driver) {
+func hashtagSuggestAndTrending(ctx context.Context, t ch.T, d *connectDriver) {
 	n := ch.Nonce()
 	cjk, latin := "烘焙"+n, "bake"+n
 	p := newPost(ctx, t, d, ch.Seller, cjk, latin)
@@ -664,7 +664,7 @@ func hashtagSuggestAndTrending(ctx context.Context, t ch.T, d Driver) {
 	}
 }
 
-func sd19TagSearchTreatsWildcardsLiterally(ctx context.Context, t ch.T, d Driver) {
+func sd19TagSearchTreatsWildcardsLiterally(ctx context.Context, t ch.T, d *connectDriver) {
 	newPost(ctx, t, d, ch.Seller, "wild"+ch.Nonce())
 	for _, q := range []string{"%", "_"} {
 		tags, err := d.SuggestTags(ctx, ch.Anonymous, q)

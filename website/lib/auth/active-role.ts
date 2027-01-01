@@ -10,12 +10,6 @@ export function parseRole(v: unknown): RoleSlot | null {
 	return v === "buyer" || v === "seller" ? v : null;
 }
 
-export function roleToHeader(role: RoleSlot | null): string | undefined {
-	if (role === "buyer") return "BUYER";
-	if (role === "seller") return "SELLER";
-	return undefined;
-}
-
 export function canUsePerspective(
 	account: { isSeller: boolean },
 	slot: RoleSlot,

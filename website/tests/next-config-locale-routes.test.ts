@@ -5,7 +5,7 @@ import { __setFlavorForTest } from "../lib/config/flavor";
 
 process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
+process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
 
 type Redirect = {
 	source: string;

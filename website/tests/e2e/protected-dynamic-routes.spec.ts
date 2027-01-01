@@ -1,10 +1,4 @@
-import {
-	expect,
-	type Page,
-	type Request,
-	type Route,
-	test,
-} from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import {
 	DYNAMIC_ROUTE_CATALOG,
 	type DynamicRouteAccess,
@@ -46,35 +40,12 @@ const COUPON_ID = "0192a000-0000-7000-8000-000000000900";
 const SHIPPING_PROFILE_ID = "700";
 
 type UserRole = Exclude<DynamicRouteAccess, "public">;
-type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-interface ApiMock {
-	method?: ApiMethod;
-	path: string;
-	data: unknown;
-}
-
-interface RequiredRequest {
-	method: ApiMethod;
-	path: string;
-	query?: Record<string, string>;
-}
-
-interface SeenRequest {
-	method: string;
-	path: string;
-	url: string;
-}
-
 interface DynamicRouteCase {
 	id: string;
 	pattern: string;
 	role: UserRole;
 	url: string;
 	pathname: string;
-	mocks: readonly ApiMock[];
-	requiredRequests: readonly RequiredRequest[];
-
 	setup?(page: Page): Promise<void>;
 	assertVisible(page: Page): Promise<void>;
 }
@@ -246,7 +217,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: "/account/addresses/101/edit",
 		pathname: "/account/addresses/101/edit",
-		mocks: [],
 		async setup(page) {
 			await mockBuyerAddresses(page, [
 				{
@@ -259,7 +229,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				},
 			]);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "編輯地址");
 			await expect(page.getByLabel("收件人姓名")).toHaveValue("路由測試收件人");
@@ -271,9 +240,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/after-sales/${AFTER_SALE_ID}`,
 		pathname: `/account/after-sales/${AFTER_SALE_ID}`,
-		mocks: [],
 		setup: buyerAfterSaleSetup,
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "退貨申請");
 			await assertText(page, new RegExp(ORDER_NO));
@@ -287,9 +254,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/messages/${SELLER_ID}`,
 		pathname: `/account/messages/${SELLER_ID}`,
-		mocks: [],
 		setup: chatSetup("buyer", SELLER_ID, "路由測試賣家"),
-		requiredRequests: [],
 		async assertVisible(page) {
 			const thread = page.getByRole("region", { name: "對話內容" });
 			await expect(thread).toBeVisible();
@@ -309,8 +274,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: "/account/messages/assistant/demo",
 		pathname: "/account/messages/assistant/demo",
-		mocks: [],
-		requiredRequests: [],
 		async assertVisible(page) {
 			const workspace = page.locator('[data-assistant-mode="live"]');
 			await expect(workspace).toBeVisible();
@@ -339,12 +302,10 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/orders/${ORDER_NO}`,
 		pathname: `/account/orders/${ORDER_NO}`,
-		mocks: [],
 		setup: buyerOrderSetup(
 			"ORDER_STATUS_SHIPPED",
 			"ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE",
 		),
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "訂單詳情");
 			await assertText(page, new RegExp(ORDER_NO));
@@ -361,12 +322,10 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/orders/${ORDER_NO}/return`,
 		pathname: `/account/orders/${ORDER_NO}/return`,
-		mocks: [],
 		setup: buyerOrderSetup(
 			"ORDER_STATUS_SHIPPED",
 			"ORDER_LINE_REVIEW_STATE_NOT_REVIEWABLE",
 		),
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "申請售後");
 			await assertText(page, "我還沒收到包裹");
@@ -379,12 +338,10 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/orders/${ORDER_NO}/review`,
 		pathname: `/account/orders/${ORDER_NO}/review`,
-		mocks: [],
 		setup: buyerOrderSetup(
 			"ORDER_STATUS_COMPLETED",
 			"ORDER_LINE_REVIEW_STATE_REVIEWABLE",
 		),
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "評價商品");
 			await assertText(page, "路由測試青菜");
@@ -399,8 +356,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: "/account/enforcements/route-enforcement-1",
 		pathname: "/account/enforcements/route-enforcement-1",
-		mocks: [],
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "措施詳情");
 			await assertText(page, "路由測試平台說明");
@@ -413,8 +368,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: "/account/reports/route-report-1",
 		pathname: "/account/reports/route-report-1",
-		mocks: [],
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "檢舉詳情");
 			await assertText(page, "路由測試檢舉內容");
@@ -427,7 +380,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "buyer",
 		url: `/account/wallet/${SELLER_ID}?name=${encodeURIComponent("路由測試商店")}`,
 		pathname: `/account/wallet/${SELLER_ID}`,
-		mocks: [],
 		async setup(page) {
 			await page.route(
 				/\/api\/connect\/hawkr\.buyer\.v1alpha1\.BuyerAppService\/ListSpendingRecords(?:\?|$)/,
@@ -448,7 +400,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 					}),
 			);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "路由測試商店 · 會員卡");
 			await assertText(page, `訂單 ${ORDER_NO}`);
@@ -461,7 +412,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/coupons/${COUPON_ID}/edit`,
 		pathname: `/seller-center/coupons/${COUPON_ID}/edit`,
-		mocks: [],
 		async setup(page) {
 			await page.route(couponMethod("GetCampaign"), (route) =>
 				fulfillConnect(route, {
@@ -489,7 +439,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				}),
 			);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "檢視優惠券");
 			const nameInput = page.getByLabel("優惠券名稱");
@@ -503,7 +452,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/customers/${BUYER_ID}`,
 		pathname: `/seller-center/customers/${BUYER_ID}`,
-		mocks: [],
 		async setup(page) {
 			await page.route(crmMethod("GetCustomer"), (route) =>
 				fulfillConnect(route, {
@@ -521,7 +469,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				fulfillConnect(route, { tags: [] }),
 			);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "客戶詳情");
 			await assertText(page, "路由測試買家");
@@ -535,7 +482,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/me/shipping/${SHIPPING_PROFILE_ID}`,
 		pathname: `/seller-center/me/shipping/${SHIPPING_PROFILE_ID}`,
-		mocks: [],
 		async setup(page) {
 			const profile = {
 				profileId: SHIPPING_PROFILE_ID,
@@ -583,7 +529,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				}),
 			);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "路由測試運送設定檔");
 			await assertText(page, "台灣");
@@ -596,9 +541,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/messages/${BUYER_ID}`,
 		pathname: `/seller-center/messages/${BUYER_ID}`,
-		mocks: [],
 		setup: chatSetup("store", BUYER_ID, "路由測試買家"),
-		requiredRequests: [],
 		async assertVisible(page) {
 			const thread = page.getByRole("region", { name: "對話內容" });
 			await expect(thread).toBeVisible();
@@ -618,9 +561,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/orders/${ORDER_NO}`,
 		pathname: `/seller-center/orders/${ORDER_NO}`,
-		mocks: [],
 		setup: sellerOrderSetup,
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, `訂單 #${ORDER_NO}`);
 			await assertHeading(page, "商品（1）");
@@ -634,7 +575,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/posts/${POST_ID}/edit`,
 		pathname: `/seller-center/posts/${POST_ID}/edit`,
-		mocks: [],
 		async setup(page) {
 			await page.route(
 				/\/api\/connect\/hawkr\.catalog\.v1alpha1\.SellerCatalogAppService\/ListMyProducts(?:\?|$)/,
@@ -651,7 +591,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				}),
 			);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "編輯貼文");
 			await expect(page.getByLabel("貼文內容")).toHaveValue("路由測試貼文內容");
@@ -663,7 +602,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/products/${PRODUCT_ID}/edit`,
 		pathname: `/seller-center/products/${PRODUCT_ID}/edit`,
-		mocks: [],
 		async setup(page) {
 			await page.route(
 				/\/api\/connect\/hawkr\.catalog\.v1alpha1\.SellerCatalogAppService\/GetMyProduct(?:\?|$)/,
@@ -687,7 +625,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 					}),
 			);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "編輯商品");
 			await expect(page.locator("form.product-editor-form")).toBeVisible();
@@ -700,7 +637,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		role: "seller",
 		url: `/seller-center/rfqs/${PUBLICATION_ID}`,
 		pathname: `/seller-center/rfqs/${PUBLICATION_ID}`,
-		mocks: [],
 		async setup(page) {
 			await page.route(
 				/\/api\/connect\/hawkr\.procurement\.v1alpha1\.SellerProcurementAppService\/GetSellerPublication(?:\?|$)/,
@@ -719,7 +655,6 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 					}),
 			);
 		},
-		requiredRequests: [],
 		async assertVisible(page) {
 			await assertHeading(page, "路由測試帆布袋");
 			await expect(page.getByLabel("貨款")).toBeVisible();
@@ -730,77 +665,11 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 const ERROR_SHELL =
 	/Application error|Internal Server Error|NEXT_NOT_FOUND|This page could not be found|糟糕，火箭偏離了航道|暫時迷航|這頁不在貨架上|找不到訂單|找不到售後案件|載入動態失敗/i;
 
-function apiPath(url: string): string | null {
-	try {
-		const pathname = new URL(url).pathname;
-		const marker = "/api/v1";
-		const index = pathname.indexOf(marker);
-		return index >= 0 ? pathname.slice(index + marker.length) || "/" : null;
-	} catch {
-		return null;
-	}
-}
-
-function queryMatches(url: string, expected?: Record<string, string>): boolean {
-	if (!expected) return true;
-	const params = new URL(url).searchParams;
-	return Object.entries(expected).every(
-		([key, value]) => params.get(key) === value,
-	);
-}
-
-function requestMatches(seen: SeenRequest, expected: RequiredRequest): boolean {
-	return (
-		seen.method === expected.method &&
-		seen.path === expected.path &&
-		queryMatches(seen.url, expected.query)
-	);
-}
-
-function recordApiRequests(page: Page): SeenRequest[] {
-	const seen: SeenRequest[] = [];
-	page.on("request", (request: Request) => {
-		const path = apiPath(request.url());
-		if (!path) return;
-		seen.push({ method: request.method(), path, url: request.url() });
-	});
-	return seen;
-}
-
-async function installApiMocks(page: Page, mocks: readonly ApiMock[]) {
-	await page.route("**/api/v1/**", async (route: Route) => {
-		const request = route.request();
-		const path = apiPath(request.url());
-		const match = mocks.find(
-			(candidate) =>
-				candidate.path === path &&
-				(candidate.method ?? "GET") === request.method(),
-		);
-		if (!match) {
-			await route.fallback();
-			return;
-		}
-		await route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: match.data }),
-		});
-	});
-}
-
 async function prepareAuthenticatedPage(
 	page: Page,
 	baseURL: string,
 	role: UserRole,
-	mocks: readonly ApiMock[],
 ) {
-	await page.route("**/api/v1/**", (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: {} }),
-		}),
-	);
 	await setupGatewayMocks(page, {
 		identity: {
 			accountId: role === "buyer" ? String(BUYER_ACCOUNT_ID) : SELLER_ID,
@@ -810,7 +679,6 @@ async function prepareAuthenticatedPage(
 	});
 	await mockMyStore(page, SELLER_STORE);
 	await mockMyKyc(page, { status: "APPROVED" });
-	await installApiMocks(page, mocks);
 
 	await page
 		.context()
@@ -830,7 +698,7 @@ function attachRuntimeMonitors(page: Page, baseURL: string): string[] {
 	const isOwnedRequest = (url: string) => {
 		try {
 			const parsed = new URL(url);
-			return parsed.origin === appOrigin || apiPath(url) !== null;
+			return parsed.origin === appOrigin;
 		} catch {
 			return false;
 		}
@@ -890,38 +758,13 @@ async function assertNoInvalidInternalLinks(page: Page, route: string) {
 	expect(invalid, `${route} rendered invalid internal links`).toEqual([]);
 }
 
-async function assertRequiredRequests(
-	seen: SeenRequest[],
-	routeCase: DynamicRouteCase,
-) {
-	await expect
-		.poll(
-			() =>
-				routeCase.requiredRequests.filter(
-					(required) =>
-						!seen.some((request) => requestMatches(request, required)),
-				),
-			{
-				message: `${routeCase.url} did not consume every route-specific API fixture`,
-				timeout: 10_000,
-			},
-		)
-		.toEqual([]);
-}
-
 async function runDynamicRouteSmoke(
 	page: Page,
 	baseURL: string,
 	routeCase: DynamicRouteCase,
 ) {
-	const seen = recordApiRequests(page);
 	const runtimeIssues = attachRuntimeMonitors(page, baseURL);
-	await prepareAuthenticatedPage(
-		page,
-		baseURL,
-		routeCase.role,
-		routeCase.mocks,
-	);
+	await prepareAuthenticatedPage(page, baseURL, routeCase.role);
 	await routeCase.setup?.(page);
 
 	const response = await gotoStreamed(page, routeCase.url, {
@@ -947,7 +790,6 @@ async function runDynamicRouteSmoke(
 		.toBe(routeCase.pathname);
 
 	await routeCase.assertVisible(page);
-	await assertRequiredRequests(seen, routeCase);
 	await assertNoResidualLoading(page, routeCase.url);
 	await assertNoInvalidInternalLinks(page, routeCase.url);
 

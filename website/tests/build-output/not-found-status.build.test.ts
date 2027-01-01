@@ -45,7 +45,7 @@ before(async () => {
 	await new Promise((resolve) => probe.close(resolve));
 	base = `http://127.0.0.1:${port}`;
 	workspaceBase = `http://localhost:${port}`;
-	const apiBase = `http://127.0.0.1:${upstreamPort}/api/v1`;
+	const apiBase = `http://127.0.0.1:${upstreamPort}`;
 	site = spawn(
 		process.execPath,
 		[`${ROOT}node_modules/next/dist/bin/next`, "start", "-p", String(port)],

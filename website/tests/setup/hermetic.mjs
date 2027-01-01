@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
 import { isLoopbackBase, isLoopbackHost } from "./loopback.mjs";
 
-const LOOPBACK_API_BASE = "http://127.0.0.1:9/api/v1";
+const LOOPBACK_API_BASE = "http://127.0.0.1:9";
 
 for (const name of ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL"]) {
 	const current = process.env[name];

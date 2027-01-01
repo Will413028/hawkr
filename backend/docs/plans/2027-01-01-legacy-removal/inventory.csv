@@ -32,7 +32,8 @@ backend/docker-compose-infra.yml 的 rabbitmq,舊服務的訊息佇列,無,刪�
 backend/scripts/check-test-skips.py、expected-skips.json,未登記 skip 的檢查,backend-go-checks.yml,改由 backend-monolith.yml 呼叫；單體已有同等檢查時刪除,3
 .github/workflows/backend-db-proto-checks.yml,Atlas 雜湊與內部 proto 數字檢查,無,刪 proto 半邊並改名 backend-db-checks.yml,2
 .github/dependabot.yml 的 gateway、monitoring,依賴更新,無,隨目錄刪除,1;3
-.gitleaks.toml、scripts/govulncheck-allowlist.json 的 gateway、pkg 路徑,掃描例外,supply-chain.yml,隨目錄刪除,1;2
+scripts/govulncheck-allowlist.json 的 gateway、pkg,掃描例外,supply-chain.yml,隨目錄刪除,1;2
+.gitleaks.toml 的 gateway、pkg 路徑,歷史 commit 的掃描例外,supply-chain.yml 掃完整歷史,保留：刪掉後歷史掃描會命中已判定的假值,保留
 backend/monitoring/（garage、otel-collector 以外）,公司時期的監控與 Discord 轉送,docker-compose-infra.yml（只用 garage 與 otel-collector 設定）,刪除,3
 backend/monitoring/garage、otel-collector/otel-config-local.yaml,本機環境的設定,docker-compose-infra.yml,搬到 backend/deploy/local,3
 backend/scripts/check-alert-cadence.py,公司時期告警規則檢查,無,刪除,3
@@ -54,3 +55,6 @@ backend-monolith.yml 的 --go-media 與 pkg/media,CodeMeta 生成比對會寫回
 backend/internal/modules/content/codemeta_test.go,直接讀 docs/codemeta/business-type-codes.md,無,改成對照模組自己的型別；沒有別的斷言就刪,4
 admin/tests/codemeta-no-second-copy.test.ts、website/biome.json、admin/biome.json、packages/hawkr-ui-text-ts/tools/check-enum-text.ts,CodeMeta 的守門與排除設定,website、admin CI,刪除 CodeMeta 的部分,4
 delegation、identity、notification 的六支 *_migration_integration_test.go,以檔名讀舊 migration,無,刪除（被測的 migration 不再存在）,5
+backend/internal/modules/seller/migration_integration_test.go、prospect/migration_integration_test.go,以檔名讀舊 migration,無,逐個測試判定：只測搬資料的刪除，測現行 schema 規則的改成不靠 migration 檔,5
+backend/internal/modules/seller/admin_integration_test.go 讀舊 migration 的那一個測試,同上,無,只刪那一個測試,5
+backend/docs/dev-guidelines/web-frontend-contract-synchronization-guidelines.md、seller-capability-authorization-guidelines.md,把 gateway 寫成現況的段落,AGENTS.md,改成現況；已由其他規範涵蓋就刪除,3

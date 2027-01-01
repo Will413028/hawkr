@@ -119,4 +119,4 @@ if [ ${FAILED} -gt 0 ]; then
 fi
 
 echo -e "\n${GREEN}所有資料庫初始化完成! 🎉${NC}"
-echo -e "${YELLOW}下一步: 執行 ./dev.sh seed（Atlas migrate apply + 測試資料）${NC}"
+echo -e "${YELLOW}下一步: 執行 make migrate 與 make dev-seed${NC}"

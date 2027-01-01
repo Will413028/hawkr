@@ -1,11 +1,8 @@
-//go:build integration
-
 package characterization
 
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -49,35 +46,6 @@ type connectClients struct {
 	buyer      buyerconnect.BuyerAppServiceClient
 	seller     sellerconnect.SellerAppServiceClient
 	governance adminmoderationconnect.ModerationAdminServiceClient
-}
-
-var _ Driver = (*connectDriver)(nil)
-
-func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string) *connectDriver {
-	d := &connectDriver{
-		clients: map[ch.Caller]*connectClients{},
-		etag:    map[string]string{}, postOf: map[string]string{}, parent: map[string]string{}, storeOf: map[string]string{},
-		measureOf: map[string]string{}, measureEtag: map[string]string{},
-	}
-	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Seller, ch.Seller2, ch.Admin} {
-		token := tokens[c]
-		auth := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-				if token != "" {
-					req.Header().Set("Authorization", "Bearer "+token)
-				}
-				return next(ctx, req)
-			}
-		}))
-		d.clients[c] = &connectClients{
-			public:     socialv1alpha1connect.NewSocialPublicServiceClient(httpClient, base, auth),
-			app:        socialv1alpha1connect.NewSocialAppServiceClient(httpClient, base, auth),
-			buyer:      buyerconnect.NewBuyerAppServiceClient(httpClient, base, auth),
-			seller:     sellerconnect.NewSellerAppServiceClient(httpClient, base, auth),
-			governance: adminmoderationconnect.NewModerationAdminServiceClient(httpClient, base, auth),
-		}
-	}
-	return d
 }
 
 func (d *connectDriver) of(c ch.Caller) *connectClients { return d.clients[c] }

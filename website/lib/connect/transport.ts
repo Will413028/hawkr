@@ -38,33 +38,18 @@ export function connectBaseUrl(
 		: undefined,
 ): string {
 	const e = getEnv();
-	if (!isBrowser) return apiHostRoot(e.serverApiBase);
+	if (!isBrowser) return e.serverApiBase;
 	if (typeof location !== "undefined" && isWorkspacePath(location.pathname)) {
 		return FIRST_PARTY_CONNECT_PATH;
 	}
 	const base = e.apiBaseUrl;
-	if (base.startsWith("/")) return FIRST_PARTY_CONNECT_PATH;
-	const origin = originOf(base);
-	if (origin !== undefined && origin === pageOrigin) {
-		return `${origin}${FIRST_PARTY_CONNECT_PATH}`;
-	}
-	return apiHostRoot(base);
+	if (!base) return FIRST_PARTY_CONNECT_PATH;
+	if (base === pageOrigin) return `${base}${FIRST_PARTY_CONNECT_PATH}`;
+	return base;
 }
 
 function isWorkspacePath(pathname: string | undefined): boolean {
 	return pathname === "/adm" || Boolean(pathname?.startsWith("/adm/"));
-}
-
-function apiHostRoot(restBase: string): string {
-	return restBase.replace(/\/api\/v1\/?$/, "");
-}
-
-function originOf(url: string): string | undefined {
-	try {
-		return new URL(url).origin;
-	} catch {
-		return undefined;
-	}
 }
 
 export interface TransportOptions {

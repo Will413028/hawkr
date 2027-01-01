@@ -75,7 +75,7 @@ test("the navigation layer's file lists are the matcher's: what the middleware s
 		"/placeholders/products/1.png",
 		"/brand/wordmark.svg",
 		"/_next/static/x.js",
-		"/api/v1/x",
+		"/api/connect/x",
 	]) {
 		assert.equal(regex.test(path), false, `${path} should skip the middleware`);
 		assert.equal(

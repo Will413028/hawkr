@@ -8,7 +8,7 @@ import { __setPublishedLocalesForTest } from "../lib/intl/locales";
 import { __resetStorefrontGuardMemoForTest } from "../lib/seller/storefront-guard";
 import { siteMiddleware } from "../middleware";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
+process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
 
 const SIGNED_IN = { cookie: "__Host-hk_session=opaque" };
 
@@ -38,7 +38,7 @@ const noNetwork = (async (input: RequestInfo | URL) => {
 beforeEach(() => {
 	globalThis.fetch = noNetwork;
 	__setEnvForTest(null);
-	__setEnvForTest({ ...getEnv(), serverApiBase: "http://127.0.0.1:9/api/v1" });
+	__setEnvForTest({ ...getEnv(), serverApiBase: "http://127.0.0.1:9" });
 });
 
 afterEach(() => {

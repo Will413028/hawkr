@@ -386,32 +386,36 @@ async function watchHardNavigationFallbacks(page: Page) {
 
 let pageFixturesPromise: Promise<PageFixtures> | undefined;
 
+const CONTENT_LISTS = {
+	posts: {
+		method: "hawkr.social.v1alpha1.SocialPublicService/ListPosts",
+		field: "posts",
+	},
+	reviews: {
+		method: "hawkr.review.v1alpha1.ReviewPublicService/ListStoreReviews",
+		field: "reviews",
+	},
+	forum: {
+		method: "hawkr.social.v1alpha1.SocialPublicService/ListForumEntries",
+		field: "entries",
+	},
+} as const;
+
 async function collectionCount(
 	request: APIRequestContext,
-	sellerId: string,
+	storeId: string,
 	kind: CommonSubjectKind,
 ): Promise<number> {
-	const response = await request.get(
-		`/api/v1/public/sellers/${sellerId}/${kind}?page=1&page_size=10`,
-		{ failOnStatusCode: false, timeout: 15_000 },
-	);
+	const { method, field } = CONTENT_LISTS[kind];
+	const response = await request.post(`/api/connect/${method}`, {
+		data: { storeId, pageSize: 10 },
+		headers: { "Connect-Protocol-Version": "1" },
+		failOnStatusCode: false,
+		timeout: 15_000,
+	});
 	if (response.status() !== 200) return 0;
-	const envelope = (await response.json()) as {
-		data?:
-			| unknown[]
-			| {
-					records?: unknown[];
-					comments?: unknown[];
-					items?: unknown[];
-			  };
-	};
-	if (Array.isArray(envelope.data)) return envelope.data.length;
-	const data = envelope.data ?? {};
-	return Math.max(
-		data.records?.length ?? 0,
-		data.comments?.length ?? 0,
-		data.items?.length ?? 0,
-	);
+	const body = (await response.json()) as Record<string, unknown[] | undefined>;
+	return body[field]?.length ?? 0;
 }
 
 async function discoverPageFixtures(
@@ -426,21 +430,22 @@ async function discoverPageFixtures(
 	const storeIds = Array.from(
 		new Set(records.map((record) => record.storeId).filter((id) => id !== "")),
 	);
-	const sellerIds = Array.from(
-		new Set(
-			(
-				await Promise.all(
-					storeIds.map((storeId) => canonicalSellerSegment(request, storeId)),
-				)
-			).filter((storeCode): storeCode is string => Boolean(storeCode)),
-		),
+	const stores = (
+		await Promise.all(
+			storeIds.map(async (storeId) => ({
+				storeId,
+				sellerId: await canonicalSellerSegment(request, storeId),
+			})),
+		)
+	).flatMap(({ storeId, sellerId }) =>
+		sellerId ? [{ storeId, sellerId }] : [],
 	);
 	const content: Partial<Record<CommonSubjectKind, string>> = {};
 	const contentCounts: Partial<Record<CommonSubjectKind, number>> = {};
-	for (const sellerId of sellerIds) {
+	for (const { storeId, sellerId } of stores) {
 		const kinds = ["posts", "reviews", "forum"] as const;
 		const counts = await Promise.all(
-			kinds.map((kind) => collectionCount(request, sellerId, kind)),
+			kinds.map((kind) => collectionCount(request, storeId, kind)),
 		);
 		for (const [index, kind] of kinds.entries()) {
 			const count = counts[index] ?? 0;
@@ -453,7 +458,7 @@ async function discoverPageFixtures(
 
 	return {
 		productId: productId || undefined,
-		defaultSellerId: sellerIds[0],
+		defaultSellerId: stores[0]?.sellerId,
 		content,
 	};
 }
@@ -769,10 +774,7 @@ test.describe("long-page stability after ready", {
 			const undeclaredImageRequests: string[] = [];
 			const onRequest = (request: Request) => {
 				const url = new URL(request.url());
-				if (
-					request.method() === "GET" &&
-					/\/api\/v1\/(?:public|app)\//.test(url.pathname)
-				) {
+				if (url.pathname.startsWith("/api/connect/")) {
 					midScrollPageRequests.push(`${url.pathname}${url.search}`);
 				}
 				if (isImageRequest(request)) {

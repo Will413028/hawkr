@@ -12,8 +12,6 @@ type connectDriver struct {
 	auth func(ch.Caller, http.Header)
 }
 
-var _ Driver = (*connectDriver)(nil)
-
 func newConnectDriver(httpClient *http.Client, base string, auth func(ch.Caller, http.Header)) *connectDriver {
 	return &connectDriver{http: httpClient, base: base, auth: auth}
 }

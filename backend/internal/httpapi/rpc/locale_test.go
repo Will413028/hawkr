@@ -168,7 +168,7 @@ func TestNegotiatedFollowsTheInterceptorRules(t *testing.T) {
 	}{
 		"Connect 公開 en":     {publicPath, "en", uitext.EN, true},
 		"Connect 沒有 header": {publicPath, "", uitext.ZhTW, true},
-		"REST en":           {"/api/v1/public/products", "en", uitext.EN, true},
+		"REST en":           {"/api/files/app/products", "en", uitext.EN, true},
 		"admin 固定 zh-TW":    {adminPath, "en", uitext.ZhTW, false},
 	} {
 		t.Run(name, func(t *testing.T) {

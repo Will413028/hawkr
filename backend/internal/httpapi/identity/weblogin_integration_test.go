@@ -17,7 +17,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -36,7 +35,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	catalogmod "github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -58,7 +56,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -233,12 +230,11 @@ func (c *testClock) Advance(d time.Duration) {
 }
 
 type webFixture struct {
-	clock  *testClock
-	url    string
-	db     *db.DB
-	m      *identity.Module
-	idp    map[identity.Provider]*fakeIdP
-	gwSeen chan http.Header
+	clock *testClock
+	url   string
+	db    *db.DB
+	m     *identity.Module
+	idp   map[identity.Provider]*fakeIdP
 }
 
 func setupWeb(t *testing.T) *webFixture {
@@ -256,7 +252,7 @@ func setupWeb(t *testing.T) *webFixture {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	del := stack.Delegation
 
-	f := &webFixture{clock: clock, db: d, m: m, idp: map[identity.Provider]*fakeIdP{}, gwSeen: make(chan http.Header, 8)}
+	f := &webFixture{clock: clock, db: d, m: m, idp: map[identity.Provider]*fakeIdP{}}
 	var providers []httpidentity.WebProvider
 	var appVerifiers []httpidentity.AppVerifier
 	for _, p := range []identity.Provider{identity.ProviderGoogle, identity.ProviderLine} {
@@ -292,20 +288,8 @@ func setupWeb(t *testing.T) *webFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.gwSeen <- r.Header.Clone()
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	t.Cleanup(gw.Close)
-	proxy, err := gatewayproxy.New(gw.URL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
-		p, ok := rpc.PrincipalFrom(ctx)
-		return gatewayproxy.Caller{Principal: p}, ok
-	}, noBusiness{}, noBusiness{}, nil, log)
-	if err != nil {
-		t.Fatal(err)
-	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
-		Buyer: buyers, Social: &social.Module{}, Legacy: proxy, LegacyPrefixes: gatewayproxy.Prefixes, Ready: d.Ping, Identity: m, WebLogin: webLogin, AppLogin: appLogin, Now: clock.Now,
+		Buyer: buyers, Social: &social.Module{}, Ready: d.Ping, Identity: m, WebLogin: webLogin, AppLogin: appLogin, Now: clock.Now,
 		Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t),
 		ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 		Delegation: del, Origins: []string{webOrigin}, ClientIP: httpapi.ClientIP{Header: "X-Test-Client-IP"}, Logger: log,
@@ -317,13 +301,6 @@ func setupWeb(t *testing.T) *webFixture {
 	t.Cleanup(srv.Close)
 	f.url = srv.URL
 	return f
-}
-
-type noBusiness struct{}
-
-func (noBusiness) CurrentBuyerID(context.Context, int64) (int64, error) { return 0, nil }
-func (noBusiness) CurrentStore(context.Context, int64) (seller.Store, error) {
-	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no current store")
 }
 
 type browser struct {
@@ -684,39 +661,6 @@ func TestOnlyBearerAndTheSessionCookieAreCredentials(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	if !strings.Contains(string(body), "unauthenticated") {
 		t.Fatalf("token 放在 query 被收了：%d %s", resp.StatusCode, body)
-	}
-}
-
-func TestGatewayReceivesNoSessionCredential(t *testing.T) {
-	t.Parallel()
-	f := setupWeb(t)
-	b := f.browser(t, "192.0.2.60")
-	_, cb := b.login(identity.ProviderGoogle, loginOpts{})
-	tok := setCookie(cb, rpc.SessionCookie).Value
-	for name, header := range map[string][]string{
-		"Bearer": {"Authorization", "Bearer " + tok, "Cookie", "theme=dark"},
-		"cookie": {"Cookie", rpc.SessionCookie + "=" + tok + "; theme=dark"},
-	} {
-		f.browser(t, "192.0.2.61").get("/api/v1/app/buyers/me", header...)
-		select {
-		case seen := <-f.gwSeen:
-			if seen.Get("Authorization") != "" {
-				t.Errorf("%s：gateway 收到 Authorization", name)
-			}
-			for _, c := range seen.Values("Cookie") {
-				if strings.Contains(c, rpc.SessionCookie) || strings.Contains(c, tok) {
-					t.Errorf("%s：gateway 收到 session cookie：%q", name, c)
-				}
-			}
-			if !slices.Equal(seen.Values("Cookie"), []string{"theme=dark"}) {
-				t.Errorf("%s：其他 cookie 沒有原樣轉出：%q", name, seen.Values("Cookie"))
-			}
-			if seen.Get(gatewayproxy.HeaderAccountID) == "" {
-				t.Errorf("%s：gateway 沒有收到單體解析的身分", name)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%s：gateway 沒有收到請求", name)
-		}
 	}
 }
 

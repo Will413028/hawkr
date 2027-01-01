@@ -1,16 +1,13 @@
 import { currentFlavor, type Flavor } from "./flavor";
+import { parseOrigin } from "./origin";
 
 export interface EnvConfig {
 	flavor: Flavor;
 	displayName: string;
 
-	gatewayHost: string;
+	apiOrigin: string;
 
 	apiBaseUrl: string;
-
-	publicApi: string;
-
-	appApi: string;
 
 	serverApiBase: string;
 
@@ -19,8 +16,6 @@ export interface EnvConfig {
 	admOrigin: string;
 
 	apiTimeoutMs: number;
-
-	enableApiLogging: boolean;
 
 	enableDetailedErrors: boolean;
 
@@ -37,22 +32,7 @@ export interface EnvConfig {
 	lineUrl: string;
 }
 
-const DEV_GATEWAY_HOST = "http://localhost:8080";
-
-function readGatewayHost(flavor: Flavor): string {
-	if (flavor === "dev") return DEV_GATEWAY_HOST;
-	for (const raw of [
-		process.env.API_BASE_URL,
-		process.env.NEXT_PUBLIC_API_BASE_URL,
-	]) {
-		const value = raw?.trim();
-		if (!value) continue;
-		try {
-			return new URL(value).origin;
-		} catch {}
-	}
-	return "";
-}
+const DEV_API_ORIGIN = "http://localhost:8080";
 
 const DEV_WEB_ORIGIN = "http://localhost:3000";
 
@@ -83,48 +63,9 @@ export function resolveHawkrAgentEnabled(
 	return flavor === "dev";
 }
 
-function readApiBase(flavor: Flavor): string {
-	const gatewayHost = readGatewayHost(flavor);
-	const fallback =
-		process.env.NODE_ENV === "development"
-			? "/api/v1"
-			: gatewayHost
-				? `${gatewayHost}/api/v1`
-				: "";
-	const base = pick(process.env.NEXT_PUBLIC_API_BASE_URL, fallback);
-	return base.replace(/\/$/, "");
-}
-
-function parseOrigin(name: string, raw: string): string {
-	let parsed: URL;
-	try {
-		parsed = new URL(raw);
-	} catch {
-		throw new Error(
-			`${name} must be an absolute http(s) origin (got "${raw}")`,
-		);
-	}
-	const authorityStart = raw.indexOf("://");
-	const pathStart =
-		authorityStart >= 0 ? raw.indexOf("/", authorityStart + 3) : -1;
-	const hasOnlyOptionalRootPath =
-		pathStart === -1 || pathStart === raw.length - 1;
-	if (
-		(parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
-		parsed.username ||
-		parsed.password ||
-		parsed.pathname !== "/" ||
-		parsed.search ||
-		parsed.hash ||
-		raw.includes("?") ||
-		raw.includes("#") ||
-		!hasOnlyOptionalRootPath
-	) {
-		throw new Error(
-			`${name} must be a credential-free http(s) origin without path, query or fragment (got "${raw}")`,
-		);
-	}
-	return parsed.origin;
+function readOptionalOrigin(name: string, raw: string | undefined): string {
+	const value = raw?.trim();
+	return value ? parseOrigin(name, value) : "";
 }
 
 function readOriginEnv(
@@ -142,8 +83,10 @@ function readOriginEnv(
 }
 
 function readMediaBaseUrl(): string {
-	const raw = (process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? "").trim();
-	return raw ? parseOrigin("NEXT_PUBLIC_MEDIA_BASE_URL", raw) : "";
+	return readOptionalOrigin(
+		"NEXT_PUBLIC_MEDIA_BASE_URL",
+		process.env.NEXT_PUBLIC_MEDIA_BASE_URL,
+	);
 }
 
 function readLineUrl(): string {
@@ -165,16 +108,11 @@ function readLineUrl(): string {
 	return url.toString();
 }
 
-function assertApiConfigured(
-	flavor: Flavor,
-	apiBaseUrl: string,
-	serverApiBase: string,
-	publicApiBase: string | undefined = process.env.NEXT_PUBLIC_API_BASE_URL,
-): void {
+function assertApiConfigured(flavor: Flavor, publicOrigin: string): void {
 	if (flavor !== "prod" || typeof window !== "undefined") return;
-	if (!apiBaseUrl || !serverApiBase || !publicApiBase?.trim()) {
+	if (!publicOrigin) {
 		throw new Error(
-			"API base is not configured for the production flavor: set API_BASE_URL (absolute, e.g. https://api.<your-domain>/api/v1) and NEXT_PUBLIC_API_BASE_URL",
+			"API base is not configured for the production flavor: set API_BASE_URL (e.g. https://api.<your-domain>) and NEXT_PUBLIC_API_BASE_URL",
 		);
 	}
 }
@@ -185,29 +123,28 @@ function assertApiSameOrigin(
 	webOrigin: string,
 ): void {
 	if (flavor !== "prod" || typeof window !== "undefined") return;
-	let apiOrigin: string;
-	try {
-		apiOrigin = new URL(apiBaseUrl, webOrigin).origin;
-	} catch {
+	if (apiBaseUrl !== webOrigin) {
 		throw new Error(
-			`NEXT_PUBLIC_API_BASE_URL must be a valid URL (got "${apiBaseUrl}")`,
-		);
-	}
-	if (apiOrigin !== new URL(webOrigin).origin) {
-		throw new Error(
-			`NEXT_PUBLIC_API_BASE_URL (${apiOrigin}) must be same-origin with NEXT_PUBLIC_WEB_ORIGIN (${webOrigin}) for the production flavor: the browser reaches the API through the web origin`,
+			`NEXT_PUBLIC_API_BASE_URL (${apiBaseUrl}) must be same-origin with NEXT_PUBLIC_WEB_ORIGIN (${webOrigin}) for the production flavor: the browser reaches the API through the web origin`,
 		);
 	}
 }
 
 function buildEnvConfig(flavor: Flavor): EnvConfig {
-	const apiBaseUrl = readApiBase(flavor);
-	const gatewayHost = readGatewayHost(flavor);
-	const serverApiBase = pick(
+	const serverOrigin = readOptionalOrigin(
+		"API_BASE_URL",
 		process.env.API_BASE_URL,
-		gatewayHost ? `${gatewayHost}/api/v1` : "",
-	).replace(/\/$/, "");
-	assertApiConfigured(flavor, apiBaseUrl, serverApiBase);
+	);
+	const publicOrigin = readOptionalOrigin(
+		"NEXT_PUBLIC_API_BASE_URL",
+		process.env.NEXT_PUBLIC_API_BASE_URL,
+	);
+	const apiOrigin =
+		flavor === "dev" ? DEV_API_ORIGIN : serverOrigin || publicOrigin;
+	const apiBaseUrl =
+		publicOrigin || (process.env.NODE_ENV === "development" ? "" : apiOrigin);
+	const serverApiBase = serverOrigin || apiOrigin;
+	assertApiConfigured(flavor, publicOrigin);
 	const webOrigin = readOriginEnv(
 		"NEXT_PUBLIC_WEB_ORIGIN",
 		process.env.NEXT_PUBLIC_WEB_ORIGIN,
@@ -218,10 +155,8 @@ function buildEnvConfig(flavor: Flavor): EnvConfig {
 	return {
 		flavor,
 		displayName: DISPLAY_NAME[flavor],
-		gatewayHost,
+		apiOrigin,
 		apiBaseUrl,
-		publicApi: `${apiBaseUrl}/public`,
-		appApi: `${apiBaseUrl}/app`,
 		webOrigin,
 		admOrigin: readOriginEnv(
 			"NEXT_PUBLIC_ADM_ORIGIN",
@@ -230,7 +165,6 @@ function buildEnvConfig(flavor: Flavor): EnvConfig {
 			DEV_ADM_ORIGIN,
 		),
 		apiTimeoutMs: TIMEOUT_MS[flavor],
-		enableApiLogging: flavor !== "prod",
 		enableDetailedErrors: flavor === "dev",
 		hawkrAgentEnabled: resolveHawkrAgentEnabled(flavor),
 		seoIndexable:

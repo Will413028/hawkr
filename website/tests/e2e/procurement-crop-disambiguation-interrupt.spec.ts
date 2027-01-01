@@ -64,13 +64,6 @@ test.describe("procurement assistant — interrupt／resume（Connect）", {
 	);
 
 	async function setupWorkspaceShell(page: Page, appBaseURL: string) {
-		await page.route("**/api/v1/**", (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ code: 0, data: {} }),
-			}),
-		);
 		await seedStoredActiveRole(page, "buyer");
 		await setupGatewayMocks(page, {
 			identity: { accountId: "300", roles: ["buyer"] },

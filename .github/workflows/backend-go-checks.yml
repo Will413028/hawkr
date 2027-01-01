@@ -8,7 +8,6 @@ on:
       - 'backend/**/go.sum'
       - 'backend/go.work'
       - 'backend/.go-version'
-      - 'backend/gateway/internal/proxy/testdata/agui-frames/*'
       - 'backend/scripts/check-test-skips.py'
       - 'backend/scripts/expected-skips.json'
       - '.github/actions/libvips/**'
@@ -57,9 +56,6 @@ jobs:
           if [ -n "$unformatted" ]; then
             echo "::error::以下檔案未通過 gofmt，請在本機跑 gofmt -w 後重推："
             echo "$unformatted"
-            echo ""
-            echo "若其中含 swaggo 註解，改用每行 // @Description 的標準寫法，"
-            echo "不要用懸掛縮排——gofmt 會重排懸掛縮排並改變產出的 API 描述。"
             exit 1
           fi
           echo "全部 $(git ls-files '*.go' | wc -l | tr -d ' ') 個 .go 檔皆符合 gofmt。"
@@ -74,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           all_mods() {
-            for d in gateway pkg services/*/; do
+            for d in pkg services/*/; do
               d=${d%/}
               if [ -f "$d/go.mod" ]; then echo "$d"; fi
             done
@@ -95,8 +91,7 @@ jobs:
             mods=$(all_mods | tr '\n' ' ')
           else
             changed=$(git diff --relative --name-only "$base"...HEAD -- \
-              '*.go' 'go.mod' 'go.sum' '**/go.mod' '**/go.sum' go.work .go-version \
-              'gateway/internal/proxy/testdata/agui-frames/*' || true)
+              '*.go' 'go.mod' 'go.sum' '**/go.mod' '**/go.sum' go.work .go-version || true)
             mods=""
             for f in $changed; do
               d=$(dirname "$f")
@@ -161,7 +156,7 @@ jobs:
         if: always()
         run: |
           set -e
-          for module in gateway pkg; do
+          for module in pkg; do
             echo "=== $module ==="
             (cd "$module" && go mod tidy)
           done

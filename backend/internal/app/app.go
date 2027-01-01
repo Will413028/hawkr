@@ -23,7 +23,6 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/legacy/accountservice"
 	"github.com/Will413028/hawkr/backend/internal/legacy/buyerserver"
-	"github.com/Will413028/hawkr/backend/internal/legacy/gatewayproxy"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
@@ -218,7 +217,6 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	dbc := serveDBConfig(e)
 	mediaOrigin := e.String("MEDIA_ORIGIN")
 	webOrigin := e.String("PUBLIC_WEB_ORIGIN")
-	gatewayURL := e.String("GATEWAY_URL")
 	legacyAddr := e.String("LEGACY_GRPC_ADDR")
 	origins := e.List("CORS_ALLOWED_ORIGINS")
 	originAuth := httpapi.OriginAuth{
@@ -325,13 +323,6 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	serveModules := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: options.newLLMModel(llm.Assistant, llmConfig, log)})
 	assistantModule = serveModules.Assistant
 	ratingPorts := newAppRatingPorts(shared.Review)
-	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
-		p, ok := rpc.PrincipalFrom(ctx)
-		return gatewayproxy.Caller{Principal: p}, ok
-	}, shared.Buyer, shared.Seller, nil, log)
-	if err != nil {
-		return nil, err
-	}
 	stats, err := httpseller.NewStatsSource(shared.Buyer, ratingPorts.seller, log)
 	if err != nil {
 		return nil, err
@@ -380,8 +371,6 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Origins:               origins,
 		OriginAuth:            originAuth,
 		ClientIP:              clientIP,
-		Legacy:                gateway,
-		LegacyPrefixes:        gatewayproxy.Prefixes,
 		Now:                   time.Now,
 		Logger:                log,
 		Tracer:                tel.Tracer,

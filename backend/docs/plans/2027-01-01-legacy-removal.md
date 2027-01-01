@@ -34,11 +34,11 @@
 | 同一把鎖在所有呼叫端用同一個字串 | `hashtextextended('<名稱>:' \|\| id)`：`shipping`、`procurement`、`crm`、`im` 的 `db/queries`，以及 `internal/platform/idempotency/store.go` 的 Go 字串；搜尋 `hashtextextended`，範圍是 `backend/internal` 的 `*.sql` 與 `*.go` |
 | ID 的大小順序等於建立順序 | `ORDER BY ... id` 與 keyset 分頁的 tiebreaker。UUIDv7 只大約成立，排序要有明確的時間欄（ADR `docs/adr/2026-09-25-row-identity-by-data-kind.md` D2） |
 | 以 `max(store_id)` 代表「最新的店」、以 `min`、`max` 取群組內唯一值 | `moderation` 的 `authority_orders.sql`、`measures.sql`，`payment/db/objects.sql`，`seller/internal/devseed`。「最新」改用建立時間，唯一值改用 `(array_agg(...))[1]` |
-| ID 在 TypeScript 是不透明字串 | client 的 ID 型別不會因為換 uuid 而編譯失敗，要靠搜尋：`BigInt(`、`Number(`、`/^\d+$/`、`/^[1-9]\d*$/` 用在 ID 上的每一處 |
+| ID 在 TypeScript 是不透明字串 | client 的 ID 型別不會因為換 uuid 而編譯失敗，步驟 6、7、9、10 各跑一次 `rg -n 'BigInt\(\|Number\(\|\\d[+*]?\$/\|\\d\{' website admin/src -g '*.ts' -g '*.tsx'`，逐筆判定用在 ID 上的每一處 |
 | 多筆鎖依 ID 排序取得 | `ORDER BY <id> FOR UPDATE` 與 Go 端排序後逐筆上鎖；資料庫與 Go 對 uuid 的排序要一致（位元組序） |
 | 冪等鍵與扣庫存鍵由 ID 組成 | `ordering` 的 `checkout:%s:store:%d`（三處要一起改） |
 | job 參數與通知參數的 JSON 帶 ID | `river:"unique"` 的參數、`notification/internal/registry` 的參數。沒有正式資料，不留舊格式 |
-| 授權不依賴 ID 猜不到 | 步驟 13 的拒絕測試（`backend/internal/httpapi/refusal/`）照跑 |
+| 授權不依賴 ID 猜不到 | `backend/docs/plans/2026-12-23-architecture-review-fixes.md` 步驟 13 的拒絕測試（`backend/internal/httpapi/refusal/`）照跑 |
 
 ## 規模
 
@@ -66,9 +66,9 @@
 
 - [ ] **1. 刪除舊 gateway 與通往它的路**（被擋於：無）
   - 範圍：`inventory.csv` 步驟 1 的每一列。（刪）`GATEWAY_URL`、`httpapi.Deps` 的 `Legacy`、`LegacyPrefixes`、`adminperm.LegacyGatewayForward`。（改）`API_BASE_URL`、`NEXT_PUBLIC_API_BASE_URL` 只放 origin，不帶 `/api/v1`。（改）`backend/docs/modules/observability.md` 刪掉舊 gateway 同名環境變數那一句。（改）`go.work` 移除 `./gateway`，Makefile 的舊服務目標、`backend-go-checks.yml` 的 gateway 部分、`go vet -tags gateway` 一起拿掉。（改）`backend/cmd/new-module` 的特性測試模板只留單體半邊。
-  - 消費端：`rg --hidden -g '!.git' -n 'gatewayproxy|GATEWAY_URL|LegacyPrefixes|LegacyGatewayForward|/api/v1|agui-frames|characterize|docker-compose-local' . -g '!**/node_modules/**' -g '!docs/adr/**' -g '!**/plans/**'`
+  - 消費端：`rg --hidden -g '!.git' -n 'backend/gateway|gatewayproxy|GATEWAY_URL|LegacyPrefixes|LegacyGatewayForward|/api/v1|agui-frames|characterize|docker-compose-local' . -g '!**/node_modules/**' -g '!docs/adr/**' -g '!**/plans/**'`
   - 不能動：`/api/connect`、`/api/auth`、`/api/files` 的反代；webhook 路徑；特性測試的單體情境；`backend/workers/image-gateway`。
-  - 驗收：單元測試斷言 `/api/v1/x`、`/store_map/return`、`/.well-known/x` 回 404，而且沒有 `GATEWAY_URL` 也能組出 serve；上面的搜尋只剩 `image-gateway` 與歷史文件；website、admin、backend monolith、website e2e 的 CI 全綠。
+  - 驗收：單元測試斷言 `/api/v1/x`、`/store_map/return`、`/.well-known/x` 回 404，而且沒有 `GATEWAY_URL` 也能組出 serve；上面的搜尋只剩 `image-gateway`、歷史紀錄與這條 404 測試；website、admin、backend monolith、website e2e 的 CI 全綠。
   - 停止條件：發現任何 client 仍靠 `/api/v1` 取資料。
 - [ ] **2. 刪除內部 gRPC、`pkg/` 與 RabbitMQ**（被擋於：步驟 1；步驟 3 的 discord-webhook-gateway 也用 `pkg/`，所以步驟 2、3 必須連著做、同一批合併）
   - 範圍：`inventory.csv` 步驟 2 的每一列。（改）`internal/app/app.go` 拿掉 `mountLegacy` 與三個 Connect 服務；`internal/app/seller.go` 拿掉 `legacySellerRatings`；`internal/arch` 拿掉 legacy 的例外。（改）`Makefile`、CI、文件拿掉 `GOWORK=off`。（改）`backend-monolith.yml` 的 CodeMeta 檢查拿掉 `--go-media` 與 `pkg/media`，否則會把 `pkg/` 寫回來。（改）單體的資料庫由 compose 直接建立。
@@ -87,10 +87,10 @@
   - 不能動：畫面上的文字與狀態判斷。
   - 驗收：上面的搜尋只剩沿用盤點（`CARRYOVER.md`、`carryover/`）這類歷史紀錄；PayUni 殘留基準已 `--update`，repo hygiene 通過；website、admin 的測試與 `check-enum-text` 通過；既有的貼文狀態測試改用 proto enum 後斷言不變。
 - [ ] **5. 每個模組壓成一份 baseline migration**（被擋於：步驟 2；開工時沒有其他分支帶著新 migration）
-  - 範圍：（新）`backend/scripts/rebaseline.sh <模組或平台套件>`：由 `schema.sql` 加 `objects.sql` 產生第一個檔；種子資料放第二個檔，來源逐檔判定是種子還是一次性搬資料，後者不留（`rg -l '^\s*INSERT' backend/internal/*/*/db/migrations`）。（改）31 個 `db/migrations` 目錄。（刪）六支讀舊 migration 的 `*_migration_integration_test.go`。（改）`backend/AGENTS.md` 的 migration 規則：第一次部署之前，改 schema 就重產 baseline；第一次部署之後只追加。
+  - 範圍：（新）`backend/scripts/rebaseline.sh <模組或平台套件>`：由 `schema.sql` 加 `objects.sql` 產生第一個檔；種子資料放第二個檔，來源逐檔判定是種子還是一次性搬資料，後者不留（`rg -l '^\s*INSERT' backend/internal/*/*/db/migrations`）。（改）31 個 `db/migrations` 目錄。（刪、改）`inventory.csv` 步驟 5 列的舊 migration 測試。（改）`backend/AGENTS.md` 的 migration 規則：第一次部署之前，改 schema 就重產 baseline；第一次部署之後只追加。
   - 消費端：`rg --hidden -g '!.git' -ln 'db/migrations|schema_migrations|atlas' backend scripts .github -g '!**/plans/**'`
   - 不能動：`schema.sql`、`objects.sql` 的內容；`platform.schema_migrations` 的格式；種子資料的內容。
-  - 驗收：一次性比對：在這一步的分支加一個暫時的 workflow `rebaseline-compare.yml`，以 `git archive <基底 commit>` 取出舊 migration，新舊各建一個資料庫，`pg_dump --schema-only` 正規化後無差異、種子表的列逐列相同，輸出存成 artifact；合併前刪掉這個 workflow，結果的連結寫進 PR。只在 CI 跑，不在本機起資料庫。常設的守門沿用 `TestSchemaFileMatchesMigrations`；mutation：拿掉 baseline 裡一個函式、一條 CHECK，它要失敗。PayUni 殘留基準已 `--update`。
+  - 驗收：一次性比對：在這一步的分支加一個暫時的 workflow `rebaseline-compare.yml`，以 `git archive <基底 commit>` 取出舊 migration，新舊各建一個資料庫，以 `migrate.DescribeSchema` 比對無差異（欄位順序不算差異：舊鏈以 `ADD COLUMN` 加在表尾），view、函式、型別、觸發器的定義另以 `pg_get_viewdef`、`pg_get_functiondef` 等逐項相同、種子表的列逐列相同，輸出存成 artifact；合併前刪掉這個 workflow，結果的連結寫進 PR。只在 CI 跑，不在本機起資料庫。常設的守門沿用 `TestSchemaFileMatchesMigrations`；mutation：拿掉 baseline 裡一個函式、一條 CHECK，它要失敗。PayUni 殘留基準已 `--update`。
   - 停止條件：比對有差異而且說不出原因。
 - [ ] **6. 換 uuid 的試點：prospect、地址、入駐同意、後台稽核**（被擋於：步驟 5）
   - 範圍：`id-columns.csv` 步驟 6 的 9 個欄位（含 `prospect.prospects.merged_into`）與它們的 Go 型別、查詢、HTTP 解析、seed。website 的地址編輯頁目前以 `Number(id)` 解析，改成不透明字串。`admin/src/lib/seller-prospects.ts` 以 `BigInt` 排序業者 ID，改用明確的排序鍵。同時修掉 ID 早已是 uuid、client 仍只認數字的兩處：優惠券編輯頁（`website/app/[locale]/(seller)/seller-center/coupons/[id]/edit/page.tsx`，現在一律落到新增）與 `storefrontProductPreview.ts`；各加一個 uuid 的測試。把做法寫成 `backend/docs/dev-guidelines/monolith-development-guidelines.md` 的一節（零值、`omitzero`、排序、解析錯誤），步驟 7–10 照用。
@@ -104,14 +104,14 @@
   - 不能動：運費計算與運送選項的顯示順序。順序若靠 ID，補明確的位置欄。
   - 驗收：運費計算的既有 integration 全過；新增一案：同一毫秒建立的兩個選項，順序仍依位置欄；mutation：拿掉排序的位置欄要失敗。
 - [ ] **8. 後台改用搜尋指定店家、買家、帳號**（被擋於：無；可以和步驟 1–7 平行）
-  - 範圍：`admin-id-inputs.csv` 的每一個畫面。店家以名稱或 `store_code` 搜尋，買家與帳號以 Email 搜尋；選定後顯示名稱，完整 ID 可複製。同一個 Email 可能對到多個帳號：列出全部，附建立時間與角色讓人選，不自動選第一個。先重用後台既有的搜尋元件，沒有才新建一個共用元件。
-  - 消費端：`rg -n '(店家|買家|帳號|管理員|賣家)[^"<]{0,4} ?ID' admin/src`
+  - 範圍：`admin-id-inputs.csv` 的每一個畫面。店家以名稱或 `store_code` 搜尋，買家與帳號以 Email 搜尋；選定後顯示名稱，完整 ID 可複製。同一個 Email 可能對到多個帳號：列出全部，附建立時間與角色讓人選，不自動選第一個。買家與帳號的搜尋框也接受完整 ID，因為以 LINE 登入的帳號可能沒有 Email。（新）`IdentityAdminService.ListAdmins`：管理員沒有可列出的 API；權限與稽核紀錄的讀取相同，只回 ID 與 Email。先重用後台既有的搜尋元件，沒有才新建一個共用元件。
+  - 消費端：`rg -n '(店家|買家|帳號|管理員|賣家)[^"<]{0,4} ?ID|Store ID' admin/src`
   - 不能動：Email 的遮蔽與揭露規則（`RevealAccountEmail`）；各畫面送出的請求內容。
-  - 驗收：`admin-id-inputs.csv` 每列有一個測試：搜尋、選定、送出的 ID 正確；Email 對到兩個帳號時必須由人選；admin CI 全綠。
+  - 驗收：`admin-id-inputs.csv` 每列有一個測試：搜尋、選定、送出的 ID 正確；Email 對到兩個帳號時必須由人選；`ListAdmins` 有授權的拒絕測試；admin、api contract、backend monolith 的 CI 全綠。
   - 停止條件：某個畫面沒有可用的查詢 API，而且補上它會揭露新的個資。
 - [ ] **9. 換 uuid：帳號與管理員**（被擋於：步驟 7、8）
   - 範圍：`id-columns.csv` 步驟 9 的 85 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。先做管理員再做帳號，各自一個 commit，中間狀態要編譯得過、測試要綠。`notification.proto` 的三個 `int64` 改成字串。dev token 與 dev seed 的固定 ID 換成固定的 uuid。
-  - 消費端：`rg -n 'account_?id|admin_?id' -i backend/internal api website admin ios -g '!**/gen/**' -g '!**/store/**'`；TypeScript 把 ID 當數字的地方：`rg -n 'BigInt\(|Number\(|\\d\+?\$/|\\d\{' website admin/src -g '*.ts' -g '*.tsx'`，逐筆判定，`admin/src/features/delegated-operations/governance.ts` 是其中一處
+  - 消費端：`rg -n 'account_?id|admin_?id' -i backend/internal api website admin ios -g '!**/gen/**' -g '!**/store/**'`；TypeScript 把 ID 當數字的地方：不變量表的搜尋，逐筆判定，`admin/src/features/delegated-operations/governance.ts` 是其中一處
   - 不能動：session 與登入流程；`Uploader.Admin` 的意義；稽核的 `admin_id` 可以對回管理員。
   - 驗收：拒絕測試、登入、停權、帳號刪除的 integration 全過；鎖順序檢查（`platform/lockorder`）通過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；mutation：帳號與管理員的 ID 對調時授權測試要失敗。
 - [ ] **10. 換 uuid：店家與買家**（被擋於：步驟 9）
@@ -121,15 +121,15 @@
   - 驗收：integration、拒絕測試、鎖順序全過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；冪等鍵三處格式相同由測試守住；同一個多店結帳並發下單的既有測試通過；mutation：只改其中一處扣庫存鍵的格式要失敗、把 `im` 的鎖少帶一個 ID 要失敗。website e2e 全過。
   - 完成後的狀態：本機資料庫要重建。
 - [ ] **11. 守住結果**（被擋於：步驟 10）
-  - 範圍：（新）`internal/arch` 檢查：`schema.sql` 與 `objects.sql` 的 `BIGINT`、`BIGINT[]` 欄預設不准，金額、版本、序號、計數以名稱規則放行（規則搬自 `list-id-columns.py`）；ID 的例外只有 `assistant.events.seq`（排序欄）與 `procurement.agent_runs.job_id`（River 的 job 編號）。（刪）ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡列：寫一份修訂，照 `docs/adr` 的規定。
+  - 範圍：（新）`internal/arch` 檢查：`schema.sql` 與 `objects.sql` 的 `BIGINT`、`BIGINT[]` 欄預設不准，金額、版本、序號、計數以完整欄名的名單放行（搬自 `list-id-columns.py`，`objects.sql` 另補名單），陣列一律不放行；ID 的例外只有 `assistant.events.seq`（排序欄）與 `procurement.agent_runs.job_id`（River 的 job 編號）。（刪）ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡列：寫一份修訂，照 `docs/adr` 的規定。
   - 消費端：無。
-  - 驗收：在複本加一個 `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY` 、`foo_id BIGINT`、`merged_into BIGINT`、`foo_ids BIGINT[]`，各要失敗；`list-id-columns.py` 只剩「不換」的列。
+  - 驗收：在複本加一個 `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY` 、`foo_id BIGINT`、`merged_into BIGINT`、`foo_ids BIGINT[]`、`blocked_buyers BIGINT[]`，各要失敗；`list-id-columns.py` 只剩「不換」的列。
 - [ ] **12. 對外 API 改名為 `v1`**（被擋於：步驟 10；開工時沒有其他分支在改 `api/`）
   - 範圍：`api/hawkr/**/v1alpha1` 目錄與 package、四端生成物與引用、`connectServices`、iOS 測試的固定回應、uitext 生成器、文件。由一支腳本改名後重新生成，不手改。`buf breaking` 拿掉 `ignore_unstable_packages`。
   - 消費端：`rg --hidden -g '!.git' -l 'v1alpha1' . -g '!**/node_modules/**' -g '!docs/adr/**' -g '!**/plans/**'`
   - 不能動：message、欄位編號、RPC 名稱與行為。
   - 驗收：改名前後的 descriptor 把 `v1alpha1` 換成 `v1` 後完全相同；上面的搜尋沒有結果；在複本刪掉一個欄位，`buf breaking` 要失敗；backend、website、admin、api contract CI 全綠，`ios.yml` 手動跑過。
-- [ ] **13. 收尾**（被擋於：步驟 1–12）：`inventory.csv` 每一列核對完；獨立設計審查；決定寫進 ADR；延後項搬到上層計畫並標觸發條件；上層計畫階段 C 標完成；刪除本計畫與附件。驗收：
+- [ ] **13. 收尾**（被擋於：步驟 1–12）：`inventory.csv` 每一列核對完；獨立設計審查；核對每個通知型別都有固定輸出的測試，缺的補上；決定寫進 ADR；延後項搬到上層計畫並標觸發條件；上層計畫階段 C 標完成；刪除本計畫與附件。驗收：
   - `git ls-files '*.proto' | rg -v '^api/'`、`git ls-files backend/gateway backend/pkg backend/internal/legacy backend/docs/codemeta`、`rg -l 'v1alpha1' api backend/internal backend/cmd website admin ios packages` 都沒有輸出。
   - 31 個 `db/migrations` 目錄各只有 baseline 與（需要時）種子檔。
   - 乾淨的機器照 `backend/README.md` 起得來整套環境。
@@ -154,7 +154,7 @@
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 舊 gateway | 未開始 | | | |
+| 1 舊 gateway | 程式完成待驗收 | 本機 lint、vet、單元測試、build | integration、mutation、e2e：CI | 本列所在的 commit |
 | 2 內部 gRPC、`pkg/`、RabbitMQ | 未開始 | | | |
 | 3 監控與文件 | 未開始 | | | |
 | 4 CodeMeta | 未開始 | | | |

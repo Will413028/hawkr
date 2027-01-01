@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 
 describe("the test guard in a Vitest worker", () => {
 	it("pins the API base to a loopback address", () => {
-		expect(process.env.API_BASE_URL).toBe("http://127.0.0.1:9/api/v1");
-		expect(process.env.NEXT_PUBLIC_API_BASE_URL).toBe(
-			"http://127.0.0.1:9/api/v1",
-		);
+		expect(process.env.API_BASE_URL).toBe("http://127.0.0.1:9");
+		expect(process.env.NEXT_PUBLIC_API_BASE_URL).toBe("http://127.0.0.1:9");
 	});
 
 	it("refuses node:http to a host that is not loopback", () => {

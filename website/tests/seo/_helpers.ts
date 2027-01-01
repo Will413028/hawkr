@@ -1,4 +1,9 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import { canonicalSellerSegment } from "../e2e/helpers/canonical-seller";
+import {
+	catalogProducts,
+	postSearchProducts,
+} from "../e2e/helpers/catalog-fixtures";
 
 export async function parseJsonLd(
 	page: Page,
@@ -102,50 +107,27 @@ export async function getMetaDescription(page: Page): Promise<string | null> {
 	return (await m.count()) === 0 ? null : m.first().getAttribute("content");
 }
 
-type LiveEntityPayload = {
-	data?: {
-		records?: Array<{
-			id?: unknown;
-
-			storeId?: unknown;
-		}>;
-	};
-};
-
 export function extractLiveEntityId(
-	json: LiveEntityPayload | null,
+	body: unknown,
 	kind: "product" | "seller",
 ): string | null {
-	const rec = json?.data?.records?.[0];
-	const id = kind === "product" ? rec?.id : rec?.storeId;
-	return id == null ? null : String(id);
+	const [record] = catalogProducts(body);
+	const id = kind === "product" ? record?.productId : record?.storeId;
+	return id || null;
 }
-
-export const SEO_API_BASE =
-	process.env.API_BASE_URL ?? "http://127.0.0.1:9/api/v1";
 
 export async function discoverLiveEntity(
 	request: APIRequestContext,
 	kind: "product" | "seller",
 ): Promise<string | null> {
-	const base = `${SEO_API_BASE}/public`;
-	const url = `${base}/products?keyword=&page=1&page_size=1`;
-	const res = await request.get(url).catch(() => null);
+	const res = await postSearchProducts(request, 1).catch(() => null);
 	if (!res?.ok()) return null;
-	const json = (await res.json().catch(() => null)) as LiveEntityPayload | null;
-	return extractLiveEntityId(json, kind);
+	return extractLiveEntityId(await res.json().catch(() => ({})), kind);
 }
 
 export async function resolveSellerCanonicalId(
 	request: APIRequestContext,
 	id: string,
 ): Promise<string> {
-	const base = `${SEO_API_BASE}/public`;
-	const res = await request.get(`${base}/sellers/${id}`).catch(() => null);
-	if (!res?.ok()) return id;
-	const json = (await res.json().catch(() => null)) as {
-		data?: { storeCode?: unknown };
-	} | null;
-	const storeCode = json?.data?.storeCode;
-	return typeof storeCode === "string" && storeCode ? storeCode : id;
+	return (await canonicalSellerSegment(request, id).catch(() => null)) ?? id;
 }

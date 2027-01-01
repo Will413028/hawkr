@@ -155,8 +155,8 @@ func TestNonSuspendedAccountIsNotRestricted(t *testing.T) {
 			t.Fatalf("%s：%d %+v", proc, rec.Code, s)
 		}
 	}
-	if rec, s := callAs(t, h, "good", http.MethodPost, "/api/v1/app/orders"); rec.Code != http.StatusOK || !s.Principal || s.Suspended {
-		t.Fatalf("未停權的 POST /api/v1：%d %+v", rec.Code, s)
+	if rec, s := callAs(t, h, "good", http.MethodPost, "/api/files/app/orders"); rec.Code != http.StatusOK || !s.Principal || s.Suspended {
+		t.Fatalf("未停權的 POST /api/files：%d %+v", rec.Code, s)
 	}
 }
 
@@ -213,34 +213,34 @@ func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
 	}
 }
 
-func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
+func TestSuspendedAccountOnNonRPCRoutesIsDecidedByMethod(t *testing.T) {
 	h := suspendedEntry()
-	rec, got := callAs(t, h, "suspended", http.MethodGet, "/api/v1/app/orders")
+	rec, got := callAs(t, h, "suspended", http.MethodGet, "/api/files/app/orders")
 	if rec.Code != http.StatusOK || !got.Principal || !got.Suspended {
-		t.Fatalf("GET /api/v1：%d %+v", rec.Code, got)
+		t.Fatalf("GET /api/files：%d %+v", rec.Code, got)
 	}
-	if rec, _ := callAs(t, h, "suspended", http.MethodHead, "/api/v1/app/orders"); rec.Code != http.StatusOK {
-		t.Fatalf("HEAD /api/v1：%d", rec.Code)
+	if rec, _ := callAs(t, h, "suspended", http.MethodHead, "/api/files/app/orders"); rec.Code != http.StatusOK {
+		t.Fatalf("HEAD /api/files：%d", rec.Code)
 	}
 	for _, m := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
-		rec, s := callAs(t, h, "suspended", m, "/api/v1/app/orders")
+		rec, s := callAs(t, h, "suspended", m, "/api/files/app/orders")
 		var body struct {
 			Code    int    `json:"code"`
 			Message string `json:"message"`
 			Reason  string `json:"reason"`
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" || body.Reason != "ACCOUNT_SUSPENDED" || s.Called {
-			t.Fatalf("%s /api/v1：%d %q called=%v，預期 gateway 形狀的 403", m, rec.Code, rec.Body, s.Called)
+			t.Fatalf("%s /api/files：%d %q called=%v，預期 JSON envelope 的 403", m, rec.Code, rec.Body, s.Called)
 		}
 		if body.Reason != "ACCOUNT_SUSPENDED" {
-			t.Fatalf("%s /api/v1：reason=%q，預期 ACCOUNT_SUSPENDED", m, body.Reason)
+			t.Fatalf("%s /api/files：reason=%q，預期 ACCOUNT_SUSPENDED", m, body.Reason)
 		}
 	}
 }
 
-func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
+func TestNonRPCPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
 	rec := httptest.NewRecorder()
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", http.NoBody)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/files/app/orders", http.NoBody)
 	writePermissionDenied(rec, r, apperr.DeveloperOnly(apperr.KindPermissionDenied, "permission denied"))
 	var raw map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil || rec.Code != http.StatusForbidden {
@@ -251,7 +251,7 @@ func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
 	}
 }
 
-func TestRESTPermissionDeniedNeverShowsTheDeveloperMessage(t *testing.T) {
+func TestNonRPCPermissionDeniedNeverShowsTheDeveloperMessage(t *testing.T) {
 	generic := uitext.TestMessage(uitext.ZhTW, "沒有權限")
 	ce := connect.NewError(connect.CodePermissionDenied, errors.New("developer detail"))
 	if got := userMessage(ce, generic); got != generic.String() {
@@ -321,14 +321,14 @@ func TestEffectDeclarationsAgreeWithTheIdempotencyLevels(t *testing.T) {
 	}
 }
 
-func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
+func TestSuspendedAccountCannotUpgradeANonRPCConnection(t *testing.T) {
 	h := suspendedEntry()
 	for name, headers := range map[string]map[string]string{
 		"Upgrade":              {"Upgrade": "websocket"},
 		"Connection":           {"Connection": "keep-alive, Upgrade"},
 		"Connection lowercase": {"Connection": "upgrade"},
 	} {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/app/chat/ws", http.NoBody)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/files/app/stream", http.NoBody)
 		r.Header.Set("Authorization", "Bearer suspended")
 		for k, v := range headers {
 			r.Header.Set(k, v)
@@ -341,10 +341,10 @@ func TestSuspendedAccountCannotUpgradeALegacyRESTConnection(t *testing.T) {
 			Reason  string `json:"reason"`
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusForbidden || body.Code != http.StatusForbidden || body.Message != "帳號停權中，無法執行這個操作。" {
-			t.Fatalf("%s：%d %q，預期 gateway 形狀的 403", name, rec.Code, rec.Body)
+			t.Fatalf("%s：%d %q，預期 JSON envelope 的 403", name, rec.Code, rec.Body)
 		}
 	}
-	if rec, s := callAs(t, h, "suspended", http.MethodGet, "/api/v1/app/chat/ws"); rec.Code != http.StatusOK || !s.Principal || !s.Suspended {
+	if rec, s := callAs(t, h, "suspended", http.MethodGet, "/api/files/app/stream"); rec.Code != http.StatusOK || !s.Principal || !s.Suspended {
 		t.Fatalf("沒有升級的 GET：%d %+v", rec.Code, s)
 	}
 }
@@ -416,9 +416,9 @@ func TestADelegationHeaderDoesNotLiftACustomerSuspension(t *testing.T) {
 	}
 }
 
-func TestSuspendedAccountOnLegacyRESTGetsTheSentenceInTheRequestLocale(t *testing.T) {
+func TestSuspendedAccountOnNonRPCRoutesGetsTheSentenceInTheRequestLocale(t *testing.T) {
 	h := suspendedEntry()
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", strings.NewReader("{}"))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/files/app/orders", strings.NewReader("{}"))
 	r.Header.Set("Authorization", "Bearer suspended")
 	r.Header.Set("Accept-Language", "en")
 	rec := httptest.NewRecorder()

@@ -13,7 +13,9 @@ function resolveMediaBase(
 	} else {
 		process.env.NEXT_PUBLIC_MEDIA_BASE_URL = value;
 	}
-	vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "/api/v1");
+	vi.stubEnv("NEXT_PUBLIC_WEB_ORIGIN", "https://www.example.test");
+	vi.stubEnv("NEXT_PUBLIC_ADM_ORIGIN", "https://admin.example.test");
+	vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://www.example.test");
 	__setFlavorForTest(flavor);
 	__setEnvForTest(null);
 	return getEnv().mediaBaseUrl;

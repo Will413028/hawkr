@@ -1,11 +1,8 @@
 package characterization
 
 import (
-	"context"
 	"errors"
 	"time"
-
-	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
 const (
@@ -154,29 +151,4 @@ type SellerDetail struct {
 
 type IssueResult struct {
 	Issued int
-}
-
-type Driver interface {
-	StoreOf(c ch.Caller) string
-	BuyerAccount(c ch.Caller) string
-	BuyerID(c ch.Caller) string
-	Unknown() string
-	Malformed() string
-
-	ListMyCoupons(ctx context.Context, c ch.Caller, q ListQuery) (MyCoupons, error)
-	ListAvailable(ctx context.Context, c ch.Caller, q AvailableQuery) (AvailableList, error)
-	Claim(ctx context.Context, c ch.Caller, templateID string) (ClaimResult, error)
-	Claimable(ctx context.Context, c ch.Caller, size int32, token string) ([]string, string, error)
-
-	SellerCreate(ctx context.Context, c ch.Caller, in TemplateInput) (Template, error)
-	SellerList(ctx context.Context, c ch.Caller, status Status, p Page) (TemplateList, error)
-	SellerDetail(ctx context.Context, c ch.Caller, templateID string) (SellerDetail, error)
-	SellerRevoke(ctx context.Context, c ch.Caller, templateID, reason string) error
-
-	AdminCreate(ctx context.Context, c ch.Caller, in TemplateInput) (Template, error)
-	AdminPublish(ctx context.Context, c ch.Caller, templateID string) error
-	AdminDisable(ctx context.Context, c ch.Caller, templateID string) error
-	AdminIssue(ctx context.Context, c ch.Caller, templateID string, buyerAccounts []string) (IssueResult, error)
-	AdminVoid(ctx context.Context, c ch.Caller, voucherID, reason string) error
-	AdminSetQuota(ctx context.Context, c ch.Caller, storeID string, max int) error
 }

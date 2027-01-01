@@ -8,21 +8,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 )
 
-var csrfBypass = []string{
-	"POST /payment/return",
-	"POST /store_map/return",
-	"POST /atm-refund/return",
-}
-
 func newCSRF(trusted []string) (*http.CrossOriginProtection, error) {
 	p := http.NewCrossOriginProtection()
 	for _, o := range trusted {
 		if err := p.AddTrustedOrigin(o); err != nil {
 			return nil, fmt.Errorf("httpapi：CORS／CSRF 的 origin %q：%w", o, err)
 		}
-	}
-	for _, pattern := range csrfBypass {
-		p.AddInsecureBypassPattern(pattern)
 	}
 	return p, nil
 }

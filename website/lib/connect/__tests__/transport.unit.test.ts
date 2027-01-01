@@ -127,40 +127,35 @@ describe("connectBaseUrl", () => {
 	}
 	afterEach(() => __setEnvForTest(null));
 
-	it("瀏覽器、相對的 REST base：第一方路徑", () => {
-		withBases("/api/v1", "https://api.example.test/api/v1");
+	it("瀏覽器、沒有設定 base（本機開發）：第一方路徑", () => {
+		withBases("", "https://api.example.test");
 		expect(connectBaseUrl(true, PAGE)).toBe(FIRST_PARTY_CONNECT_PATH);
 		expect(FIRST_PARTY_CONNECT_PATH).toBe("/api/connect");
 	});
 
 	it("瀏覽器、與頁面同源的絕對 base：同一個 origin 的第一方路徑，不是網站的根目錄", () => {
-		withBases(`${PAGE}/api/v1`, "https://api.example.test/api/v1");
-		expect(connectBaseUrl(true, PAGE)).toBe(`${PAGE}/api/connect`);
-		withBases(`${PAGE}/api/v1/`, "https://api.example.test/api/v1");
+		withBases(PAGE, "https://api.example.test");
 		expect(connectBaseUrl(true, PAGE)).toBe(`${PAGE}/api/connect`);
 	});
 
 	it("瀏覽器、明確設定跨來源的 base：那個 API host 的根目錄", () => {
-		withBases(
-			"https://api.example.test/api/v1",
-			"https://ssr.example.test/api/v1",
-		);
+		withBases("https://api.example.test", "https://ssr.example.test");
 		expect(connectBaseUrl(true, PAGE)).toBe("https://api.example.test");
-		withBases("http://localhost:8080/api/v1", "http://localhost:8080/api/v1");
+		withBases("http://localhost:8080", "http://localhost:8080");
 		expect(connectBaseUrl(true, "http://localhost:3000")).toBe(
 			"http://localhost:8080",
 		);
 	});
 
 	it("瀏覽器、不知道頁面的 origin：當成跨來源", () => {
-		withBases(`${PAGE}/api/v1`, "https://api.example.test/api/v1");
+		withBases(PAGE, "https://api.example.test");
 		expect(connectBaseUrl(true, undefined)).toBe(PAGE);
 	});
 
 	it("server 端（SSR）：serverApiBase 那個 API host 的根目錄，與瀏覽器的 base 無關", () => {
-		withBases("/api/v1", "https://api.example.test/api/v1");
+		withBases("", "https://api.example.test");
 		expect(connectBaseUrl(false)).toBe("https://api.example.test");
-		withBases(`${PAGE}/api/v1`, "http://127.0.0.1:9/api/v1");
+		withBases(PAGE, "http://127.0.0.1:9");
 		expect(connectBaseUrl(false, PAGE)).toBe("http://127.0.0.1:9");
 	});
 });
@@ -193,7 +188,7 @@ describe("publicTransport", () => {
 				`^${connectBaseUrl(false)}/hawkr\\.content\\.v1alpha1\\.ContentPublicService/ListLiveBanners\\?`,
 			),
 		);
-		expect(connectBaseUrl(false)).not.toMatch(/\/api\/v1$/);
+		expect(new URL(connectBaseUrl(false)).pathname).toBe("/");
 		expect(init?.method).toBe("GET");
 		expect(init?.credentials).toBe("omit");
 	});

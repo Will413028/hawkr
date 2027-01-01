@@ -1,4 +1,4 @@
-//go:build gateway || integration
+//go:build integration
 
 package characterization
 
@@ -11,8 +11,8 @@ import (
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
-var scenarios = []ch.Scenario[Driver]{
-	{Name: "seller API rejects anonymous callers and non-sellers", Run: func(ctx context.Context, t ch.T, d Driver) {
+var scenarios = []ch.Scenario[*connectDriver]{
+	{Name: "seller API rejects anonymous callers and non-sellers", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.SellerList(ctx, ch.Anonymous, "")
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 		want := ch.ErrNotFound
@@ -21,13 +21,13 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err = d.SellerCreate(ctx, ch.Buyer, ProductInput{Name: "x", Price: 100, Stock: 1})
 		ch.WantKind(t, err, want)
 	}},
-	{Name: "admin API rejects non-admins", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "admin API rejects non-admins", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.AdminList(ctx, ch.Anonymous, "")
 		ch.WantKind(t, err, ch.ErrUnauthenticated)
 		_, err = d.AdminList(ctx, ch.Seller, "")
 		ch.WantKind(t, err, ch.ErrPermission)
 	}},
-	{Name: "category tree has leaves to attach products to", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "category tree has leaves to attach products to", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		cats := ch.Must(t, ch.Ret(d.Categories(ctx, ch.Anonymous)))
 		ids := map[string]bool{}
 		for _, c := range cats {
@@ -45,7 +45,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Fatalf("分類樹沒有上層以下的葉節點（商品掛最深的葉節點，D8）：%+v", cats)
 		}
 	}},
-	{Name: "seller reads back what was created", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller reads back what was created", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		leaf := leafOf(t, ch.Must(t, ch.Ret(d.Categories(ctx, ch.Seller))))
 		in := ProductInput{Name: n + " 茶葉", CategoryID: leaf, Price: 300, ListPrice: 450, Stock: 7, Hashtags: []string{"t" + n}, MainImage: true}
@@ -68,7 +68,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("賣家列表 %v，預期只有 %s", ids(list), created.ID)
 		}
 	}},
-	{Name: "new product starts as a draft", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "new product starts as a draft", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		p := createIn(ctx, t, d, ch.Seller, ch.Nonce())
 		if p.Status != StatusDraft {
 			t.Errorf("新建商品的狀態 %s，預期 %s", p.Status, StatusDraft)
@@ -76,7 +76,7 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err := d.PublicGet(ctx, ch.Anonymous, p.ID)
 		ch.WantKind(t, err, ch.ErrNotFound)
 	}},
-	{Name: "listed product is public and unlisting hides it from lists", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "listed product is public and unlisting hides it from lists", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		if got := ch.Must(t, ch.Ret(d.SellerGet(ctx, ch.Seller, p.ID))); got.Status != StatusActive {
@@ -110,7 +110,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("重新上架後公開列表 %v，預期 %s", got, p.ID)
 		}
 	}},
-	{Name: "seller edits an unlisted product", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "seller edits an unlisted product", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerSetListed(ctx, ch.Seller, p.ID, false)))
@@ -125,7 +125,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("編輯後 hashtag %v，預期 [u%s]", got.Hashtags, n)
 		}
 	}},
-	{Name: "deleted product disappears everywhere", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "deleted product disappears everywhere", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerSetListed(ctx, ch.Seller, p.ID, false)))
@@ -138,13 +138,13 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err = d.PublicGet(ctx, ch.Anonymous, p.ID)
 		ch.WantKind(t, err, ch.ErrNotFound)
 	}},
-	{Name: "unknown product is not found", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "unknown product is not found", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		_, err := d.SellerGet(ctx, ch.Seller, d.Unknown())
 		ch.WantKind(t, err, ch.ErrNotFound)
 		_, err = d.PublicGet(ctx, ch.Anonymous, d.Unknown())
 		ch.WantKind(t, err, ch.ErrNotFound)
 	}},
-	{Name: "another store cannot read or change the product", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "another store cannot read or change the product", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerSetListed(ctx, ch.Seller, p.ID, false)))
@@ -162,7 +162,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("別家店操作後商品變成 %+v", got)
 		}
 	}},
-	{Name: "public list filters by store and price", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "public list filters by store and price", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		cheap := listedWith(ctx, t, d, ch.Seller, ProductInput{Name: n + " 便宜", Price: 100, Stock: 5})
 		dear := listedWith(ctx, t, d, ch.Seller2, ProductInput{Name: n + " 昂貴", Price: 900, Stock: 5})
@@ -185,7 +185,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("最高價 500 篩選 %v，預期只有 %s", got, cheap.ID)
 		}
 	}},
-	{Name: "public list filters by category", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "public list filters by category", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		if got := ids(ch.Must(t, ch.Ret(d.PublicList(ctx, ch.Anonymous, PublicQuery{Keyword: n, CategoryID: p.CategoryID})))); got != p.ID {
@@ -205,7 +205,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("以別的分類篩選 %v，預期沒有", got)
 		}
 	}},
-	{Name: "search and suggestions find listed products by name", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "search and suggestions find listed products by name", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		if got := ids(ch.Must(t, ch.Ret(d.Search(ctx, ch.Anonymous, n)))); got != p.ID {
@@ -219,7 +219,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("下架後搜尋 %q 得到 %v，預期沒有", n, got)
 		}
 	}},
-	{Name: "hashtag autocomplete counts listed products", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "hashtag autocomplete counts listed products", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		tag := "h" + n
 		listedWith(ctx, t, d, ch.Seller, ProductInput{Name: n + " 一", Price: 100, Stock: 1, Hashtags: []string{tag}})
@@ -235,7 +235,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("自動完成 %q 得到 %+v，預期 %s 有 2 件", tag[:5], got, tag)
 		}
 	}},
-	{Name: "hashtags are normalized to lower case", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "hashtags are normalized to lower case", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := createWith(ctx, t, d, ch.Seller, ProductInput{Name: n + " 大寫", Price: 100, Stock: 1, Hashtags: []string{"Mix" + n}})
 		got := ch.Must(t, ch.Ret(d.SellerGet(ctx, ch.Seller, p.ID)))
@@ -243,7 +243,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("hashtag %v，預期 [mix%s]", got.Hashtags, n)
 		}
 	}},
-	{Name: "invalid product input is rejected", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "invalid product input is rejected", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		leaf := leafOf(t, ch.Must(t, ch.Ret(d.Categories(ctx, ch.Seller))))
 		for name, in := range map[string]ProductInput{
@@ -262,7 +262,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("被拒絕的輸入建出了商品：%v", got)
 		}
 	}},
-	{Name: "activating a product needs a main image", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "activating a product needs a main image", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := createWith(ctx, t, d, ch.Seller, ProductInput{Name: n + " 無圖", Price: 100, Stock: 1})
 		ch.WantKind(t, d.SellerSetListed(ctx, ch.Seller, p.ID, true), ErrWrongStatus)
@@ -274,7 +274,7 @@ var scenarios = []ch.Scenario[Driver]{
 		ch.Must(t, ch.Ret(d.SellerUpdate(ctx, ch.Seller, p.ID, ProductInput{Name: n + " 有圖", CategoryID: p.CategoryID, Price: 100, Stock: 1, MainImage: true})))
 		ch.Must(t, ch.Ret(struct{}{}, d.SellerSetListed(ctx, ch.Seller, p.ID, true)))
 	}},
-	{Name: "stock is set against the expected quantity", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "stock is set against the expected quantity", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		p := listed(ctx, t, d, ch.Seller, n)
 		ch.WantKind(t, d.SellerSetStock(ctx, ch.Seller, p.ID, 4, 99), ErrStockMismatch)
@@ -292,7 +292,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Errorf("庫存 0 的商品頁仍可購買：%+v", pub)
 		}
 	}},
-	{Name: "admin sees products of every store", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "admin sees products of every store", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		n := ch.Nonce()
 		a := createIn(ctx, t, d, ch.Seller, n)
 		b := listed(ctx, t, d, ch.Seller2, n)
@@ -308,7 +308,7 @@ var scenarios = []ch.Scenario[Driver]{
 	}},
 }
 
-func wantDenied(t ch.T, d Driver, err error) {
+func wantDenied(t ch.T, d *connectDriver, err error) {
 	t.Helper()
 	if err == nil {
 		t.Fatalf("別家店的寫入成功了")
@@ -339,7 +339,7 @@ func depth(cats []Category, id string) int {
 	return n
 }
 
-func createWith(ctx context.Context, t ch.T, d Driver, c ch.Caller, in ProductInput) Product {
+func createWith(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, in ProductInput) Product {
 	t.Helper()
 	if in.CategoryID == "" {
 		in.CategoryID = leafOf(t, ch.Must(t, ch.Ret(d.Categories(ctx, c))))
@@ -347,12 +347,12 @@ func createWith(ctx context.Context, t ch.T, d Driver, c ch.Caller, in ProductIn
 	return ch.Must(t, ch.Ret(d.SellerCreate(ctx, c, in)))
 }
 
-func createIn(ctx context.Context, t ch.T, d Driver, c ch.Caller, nonce string) Product {
+func createIn(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, nonce string) Product {
 	t.Helper()
 	return createWith(ctx, t, d, c, ProductInput{Name: nonce + " 商品", Price: 200, Stock: 10, MainImage: true})
 }
 
-func listedWith(ctx context.Context, t ch.T, d Driver, c ch.Caller, in ProductInput) Product {
+func listedWith(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, in ProductInput) Product {
 	t.Helper()
 	in.MainImage = true
 	p := createWith(ctx, t, d, c, in)
@@ -363,7 +363,7 @@ func listedWith(ctx context.Context, t ch.T, d Driver, c ch.Caller, in ProductIn
 	return p
 }
 
-func listed(ctx context.Context, t ch.T, d Driver, c ch.Caller, nonce string) Product {
+func listed(ctx context.Context, t ch.T, d *connectDriver, c ch.Caller, nonce string) Product {
 	t.Helper()
 	return listedWith(ctx, t, d, c, ProductInput{Name: nonce + " 商品", Price: 200, Stock: 10})
 }

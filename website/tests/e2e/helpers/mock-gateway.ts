@@ -2,8 +2,6 @@ import type { Page, Route } from "@playwright/test";
 import { ACTIVE_ROLE_STORAGE_KEY } from "../../../lib/auth/active-role";
 import { signInWithSessionCookie } from "./session-cookie";
 
-const API = "**/api/v1";
-
 export async function seedStoredActiveRole(
 	page: Page,
 	role: "buyer" | "seller",
@@ -1173,12 +1171,6 @@ export interface GatewayMockOptions {
 	storeOpeningUnavailabilities?: readonly MockUnavailability<MockStoreOpeningReason>[];
 
 	measures?: readonly MockMeasure[];
-
-	appStatus?: number;
-}
-
-export interface GatewayMockState {
-	appActiveRole: string | null;
 }
 
 async function mockReviewDefaults(page: Page): Promise<void> {
@@ -1468,27 +1460,11 @@ async function mockEarningsDefaults(
 export async function setupGatewayMocks(
 	page: Page,
 	opts: GatewayMockOptions = {},
-): Promise<GatewayMockState> {
+): Promise<void> {
 	const identity: MockIdentity = opts.identity ?? {
 		accountId: "1",
 		roles: ["buyer"],
 	};
-	const appStatus = opts.appStatus ?? 200;
-	const state: GatewayMockState = { appActiveRole: null };
-
-	await page.route(`${API}/app/**`, (route) => {
-		state.appActiveRole = route.request().headers()["x-active-role"] ?? null;
-		route.fulfill({
-			status: appStatus,
-			contentType: "application/json",
-			body: JSON.stringify(
-				appStatus === 401
-					? { code: 401, message: "missing or invalid credentials" }
-					: { code: 0, data: {} },
-			),
-		});
-	});
-
 	if (opts.needsOnboarding !== undefined) {
 		const needsOnboarding = opts.needsOnboarding;
 		await page.route(GET_MY_STORE_URL, (route) => {
@@ -1582,6 +1558,4 @@ export async function setupGatewayMocks(
 	if (opts.session === "identity") {
 		await signInWithSessionCookie(page, identity);
 	}
-
-	return state;
 }

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { authedFetch } from "@/lib/api/client";
 import {
 	DelegatedRuntimeTransportError,
 	enterDelegatedRuntime,
@@ -40,7 +39,6 @@ const sellerEntryPoints: ReadonlyArray<[string, () => Promise<unknown>]> = [
 		"fetchSellerPosts",
 		() => createSellerPostRepo().fetchSellerPosts(undefined, { pageSize: 50 }),
 	],
-	["authedFetch", () => authedFetch("/app/orders/A1")],
 	[
 		"uploadImageFile",
 		() =>
@@ -66,12 +64,12 @@ describe("① 代行執行期：未切換的賣家資料層必須壞掉", () => 
 });
 
 describe("② 賣家路徑：同一批函式一個都不能 throw", () => {
-	it("讀取類全部送得出請求，且打的是 /app/*", async () => {
-		const { fetchSpy, urls } = stubBrowserFetch({ code: 0, data: {} });
-		await expect(authedFetch("/app/orders/A1")).resolves.toBeDefined();
+	it("讀取類送得出請求，打的是賣家的 Connect 服務", async () => {
+		const { fetchSpy, urls } = stubBrowserFetch({});
+		await expect(fetchMyStore()).resolves.toBeDefined();
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
-		expect(urls.every((url) => url.includes("/app/"))).toBe(true);
-		expect(urls.some((url) => url.includes("/adm/"))).toBe(false);
+		expect(urls[0]).toContain("SellerAppService/GetMyStore");
+		expect(urls[0]).not.toContain("/adm/");
 	});
 
 	it("媒體上傳送出 BeginUpload（回應缺欄才失敗，不是被護欄擋下）", async () => {

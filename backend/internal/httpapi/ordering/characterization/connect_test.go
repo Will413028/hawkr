@@ -31,8 +31,6 @@ type connectDriver struct {
 	ids     map[ch.Caller]who
 }
 
-var _ Driver = (*connectDriver)(nil)
-
 func newConnectDriver(httpClient *http.Client, m *monolith, tokens map[ch.Caller]string, ids map[ch.Caller]who) *connectDriver {
 	d := &connectDriver{m: m, ids: ids, clients: map[ch.Caller]orderingv1alpha1connect.OrderingAppServiceClient{}}
 	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Seller, ch.Seller2} {

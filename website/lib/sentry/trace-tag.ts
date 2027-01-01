@@ -1,4 +1,4 @@
-import { ApiClientError, type ApiEnvelope } from "../api/client";
+import { ApiClientError } from "../api/client";
 
 export type TaggableEvent = { tags?: Record<string, unknown> };
 export type SentryHint = { originalException?: unknown };
@@ -9,7 +9,7 @@ export function tagBackendTrace<T extends TaggableEvent>(
 ): T {
 	const ex = hint?.originalException;
 	if (ex instanceof ApiClientError) {
-		const traceId = (ex.payload as ApiEnvelope<unknown> | undefined)?.traceId;
+		const traceId = (ex.payload as { traceId?: unknown } | undefined)?.traceId;
 		if (
 			(typeof traceId === "string" && traceId) ||
 			ex.apiEndpoint ||

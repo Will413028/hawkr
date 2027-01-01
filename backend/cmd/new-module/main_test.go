@@ -80,16 +80,6 @@ func TestGeneratedFilesAreValid(t *testing.T) {
 				t.Errorf("%s 留著沒有渲染的模板語法", f)
 			}
 		}
-		chDir := filepath.Join(root, "internal", "httpapi", sampleModule, "characterization")
-		_, restErr := os.Stat(filepath.Join(chDir, "rest_test.go"))
-		if (restErr == nil) != (legacy != "") {
-			t.Errorf("legacy = %q：rest_test.go 存在 = %v", legacy, restErr == nil)
-		}
-		if legacy != "" {
-			if out, err := exec.CommandContext(t.Context(), "bash", "-n", filepath.Join(chDir, "legacy.sh")).CombinedOutput(); err != nil {
-				t.Errorf("legacy.sh 語法錯誤：%v\n%s", err, out)
-			}
-		}
 	}
 }
 

@@ -71,7 +71,6 @@ const (
 	ImageaiAiQuotasGet                     Permission = "imageai.ai_quotas.get"
 	ImageaiAiQuotasUpdate                  Permission = "imageai.ai_quotas.update"
 	ImageaiAiQuotasDelete                  Permission = "imageai.ai_quotas.delete"
-	LegacyGatewayForward                   Permission = "legacy.gateway.forward"
 	ModerationCasesList                    Permission = "moderation.cases.list"
 	ModerationCasesGet                     Permission = "moderation.cases.get"
 	ModerationCaseReportsList              Permission = "moderation.case_reports.list"
@@ -186,7 +185,6 @@ func Catalog() []Permission {
 		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete, IdentityAccountEmailsReveal,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
-		LegacyGatewayForward,
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide,
 		ModerationCasesChangeSeverity, ModerationCaseReportsList, ModerationReportsMark, ModerationReportsList, ModerationEnforcedBuyersList, ModerationReportEvidenceGet, ModerationEvidenceSnapshotImagesGet, ModerationCaseNotesCreate, ModerationCaseNotesList,
 		ModerationCaseInquiriesCreate, ModerationCaseInquiriesList, ModerationCaseInquiriesRecordReply, ModerationCaseInquiriesWithdraw, ModerationCaseInquiryEvidenceGet,

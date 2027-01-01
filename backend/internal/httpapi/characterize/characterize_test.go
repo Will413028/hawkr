@@ -29,26 +29,19 @@ func TestProbeRecordsFailuresAndStopsAtFatal(t *testing.T) {
 
 func TestErrorsMapToTheSameKinds(t *testing.T) {
 	cases := []struct {
-		connect connect.Code
-		status  int
-		kind    error
+		code connect.Code
+		kind error
 	}{
-		{connect.CodeUnauthenticated, http.StatusUnauthorized, ErrUnauthenticated},
-		{connect.CodePermissionDenied, http.StatusForbidden, ErrPermission},
-		{connect.CodeNotFound, http.StatusNotFound, ErrNotFound},
-		{connect.CodeInvalidArgument, http.StatusBadRequest, ErrInvalid},
-		{connect.CodeAborted, http.StatusConflict, ErrConflict},
+		{connect.CodeUnauthenticated, ErrUnauthenticated},
+		{connect.CodePermissionDenied, ErrPermission},
+		{connect.CodeNotFound, ErrNotFound},
+		{connect.CodeInvalidArgument, ErrInvalid},
+		{connect.CodeAborted, ErrConflict},
 	}
 	for _, c := range cases {
-		if err := ConnectKind(connect.NewError(c.connect, errors.New("x"))); !errors.Is(err, c.kind) {
-			t.Errorf("Connect %v → %v，預期 %v", c.connect, err, c.kind)
+		if err := ConnectKind(connect.NewError(c.code, errors.New("x"))); !errors.Is(err, c.kind) {
+			t.Errorf("Connect %v → %v，預期 %v", c.code, err, c.kind)
 		}
-		if err := RESTKind(c.status, 0); !errors.Is(err, c.kind) {
-			t.Errorf("HTTP %d → %v，預期 %v", c.status, err, c.kind)
-		}
-	}
-	if err := RESTKind(http.StatusOK, http.StatusNotFound); !errors.Is(err, ErrNotFound) {
-		t.Errorf("code 404 → %v", err)
 	}
 	if err := ConnectKind(connect.NewError(connect.CodeInternal, errors.New("x"))); errors.Is(err, ErrInvalid) {
 		t.Errorf("internal 不該被分類成輸入錯誤")

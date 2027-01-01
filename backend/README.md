@@ -1,6 +1,6 @@
 # Hawkr backend
 
-The Hawkr API server: a Go modular monolith (`cmd/hawkr`, composed in `internal/app`) serving the Connect API defined in [`api/`](../api/) to the website, admin console, and mobile apps. The REST gateway in `gateway/` has not been removed yet; the monolith forwards the routes it still serves.
+The Hawkr API server: a Go modular monolith (`cmd/hawkr`, composed in `internal/app`) serving the Connect API defined in [`api/`](../api/) to the website, admin console, and mobile apps.
 
 ## Architecture
 
@@ -12,7 +12,6 @@ The Hawkr API server: a Go modular monolith (`cmd/hawkr`, composed in `internal/
 | `internal/httpapi` | Connect handlers: transport, authorization declarations, and read composition for screens |
 | `internal/platform` | Shared infrastructure (database, events, jobs, errors, UI text) that depends on no module |
 | `internal/arch` | Tests that enforce the module dependency graph |
-| `gateway/` | The legacy REST gateway, not yet removed |
 
 Module specs live in [`docs/modules/`](docs/modules/); the allowed dependencies between modules are defined in `internal/arch/modules.go`. The rules every change must follow are in [`AGENTS.md`](AGENTS.md).
 

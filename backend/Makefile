@@ -1,37 +1,6 @@
-.PHONY: build-all test-all vet-all lint-all lint-monolith lint-staged vet-tags-staged lint-fix-all deadcode proto-gen proto-lint proto-lint-numeric \
+.PHONY: lint-monolith proto-gen proto-lint proto-lint-numeric \
 	db-init db-init-local atlas-validate-all \
 	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext money new-module new-characterization
-
-GO_SERVICES := \
-	gateway
-
-build-all:
-	@for svc in $(GO_SERVICES); do \
-		echo "=== Building $$svc ==="; \
-		(cd $$svc && go build ./...) || exit 1; \
-	done
-	@echo "=== All services built successfully ==="
-
-test-all:
-	@for svc in $(GO_SERVICES); do \
-		echo "=== Testing $$svc ==="; \
-		(cd $$svc && go test ./...) || exit 1; \
-	done
-	@echo "=== All tests passed ==="
-
-vet-all:
-	@for svc in $(GO_SERVICES); do \
-		echo "=== Vetting $$svc ==="; \
-		(cd $$svc && go vet ./...) || exit 1; \
-	done
-	@echo "=== All services vetted ==="
-
-lint-all:
-	@for svc in $(GO_SERVICES); do \
-		echo "=== Linting $$svc ==="; \
-		(cd $$svc && golangci-lint run --allow-parallel-runners ./...) || exit 1; \
-	done
-	@echo "=== All services linted ==="
 
 GOLANGCI_LINT_VERSION := $(shell cat .golangci-version)
 GOLANGCI_LINT_MONOLITH := GOWORK=off GOTOOLCHAIN=go$(shell cat .go-version) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
@@ -40,87 +9,6 @@ lint-monolith:
 	$(GOLANGCI_LINT_MONOLITH) run -c .golangci.monolith.yml ./cmd/... ./internal/...
 	$(GOLANGCI_LINT_MONOLITH) run -c .golangci.monolith.yml --build-tags=integration ./cmd/... ./internal/...
 
-vet-tags-staged:
-	@STAGED_MODS=$$(git diff --name-only --cached --diff-filter=ACMR "*.go" | grep -v "^pkg/proto/" | while read -r file; do \
-		dir="$$(dirname "$$file")"; \
-		while [ "$$dir" != "." ] && [ "$$dir" != "/" ]; do \
-			if [ -f "$$dir/go.mod" ]; then echo "$$dir"; break; fi; \
-			dir="$$(dirname "$$dir")"; \
-		done; \
-	done | sort -u); \
-	if [ -z "$$STAGED_MODS" ]; then \
-		echo "=== No staged Go modules to vet ==="; \
-	else \
-		FAILED=0; \
-		for mod in $$STAGED_MODS; do \
-			echo "=== $$mod (vet -tags integration) ==="; \
-			VET_OUT=$$(cd $$mod && GOWORK=off go vet -tags integration ./... 2>&1); \
-			VET_CODE=$$?; \
-			echo "$$VET_OUT"; \
-			if [ $$VET_CODE -ne 0 ]; then \
-				IS_GO_SERVICE=false; \
-				for svc in $(GO_SERVICES); do \
-					if [ "$$svc" = "$$mod" ]; then IS_GO_SERVICE=true; fi; \
-				done; \
-				if [ "$$IS_GO_SERVICE" = false ] && echo "$$VET_OUT" | grep -q "no packages to vet"; then \
-					echo "(module $$mod is not a GO_SERVICES member — e.g. scripts/ one-off tools tagged //go:build ignore — skipping)"; \
-				else \
-					FAILED=1; \
-				fi; \
-			fi; \
-		done; \
-		if [ $$FAILED -ne 0 ]; then \
-			echo ""; \
-			echo "🔴 帶 build tag 的測試檔編譯不過。go build／go test 看不見它們，"; \
-			echo "   所以本地其他檢查會全綠而 CI 紅。多半是改了介面簽章卻漏了 integration 測試的呼叫點。"; \
-			exit 1; \
-		fi; \
-		echo "=== All staged Go modules pass vet -tags integration ==="; \
-	fi
-
-lint-staged:
-	@STAGED_MODS=$$(git diff --name-only --cached --diff-filter=ACMR "*.go" | grep -v "^pkg/proto/" | while read -r file; do \
-		dir="$$(dirname "$$file")"; \
-		while [ "$$dir" != "." ] && [ "$$dir" != "/" ]; do \
-			if [ -f "$$dir/go.mod" ]; then \
-				echo "$$dir"; \
-				break; \
-			fi; \
-			dir="$$(dirname "$$dir")"; \
-		done; \
-	done | sort -u); \
-	if [ -z "$$STAGED_MODS" ]; then \
-		echo "=== No staged Go modules to lint ==="; \
-	else \
-		for mod in $$STAGED_MODS; do \
-			echo "=== Linting staged module $$mod ==="; \
-			GOCRITIC_FLAG=""; \
-			if [ "$$mod" != "gateway" ]; then GOCRITIC_FLAG="--disable gocritic"; fi; \
-			LINT_OUT=$$(cd $$mod && GOWORK=off golangci-lint run --allow-parallel-runners $$GOCRITIC_FLAG ./... 2>&1); \
-			LINT_CODE=$$?; \
-			echo "$$LINT_OUT"; \
-			if [ $$LINT_CODE -ne 0 ]; then \
-				IS_GO_SERVICE=false; \
-				for svc in $(GO_SERVICES); do \
-					if [ "$$svc" = "$$mod" ]; then IS_GO_SERVICE=true; fi; \
-				done; \
-				if [ "$$IS_GO_SERVICE" = false ] && echo "$$LINT_OUT" | grep -q "no go files to analyze"; then \
-					echo "(module $$mod is not a GO_SERVICES member — e.g. scripts/ one-off tools tagged //go:build ignore — skipping)"; \
-				else \
-					exit 1; \
-				fi; \
-			fi; \
-		done; \
-		echo "=== All staged Go modules linted successfully ==="; \
-	fi
-
-lint-fix-all:
-	@for svc in $(GO_SERVICES); do \
-		echo "=== Fixing $$svc ==="; \
-		(cd $$svc && golangci-lint run --allow-parallel-runners --fix ./...) || true; \
-	done
-	@echo "=== All services fixed ==="
-
 atlas-validate-all:
 	@for hcl in internal/modules/*/db/atlas.hcl internal/platform/*/db/atlas.hcl; do \
 		dir=$$(dirname $$hcl); \
@@ -128,15 +16,6 @@ atlas-validate-all:
 		(cd $$dir && atlas migrate validate --dir "file://migrations") || exit 1; \
 	done
 	@echo "=== All Atlas migration directories valid ==="
-
-deadcode:
-	@go install golang.org/x/tools/cmd/deadcode@latest
-	@DC="$$(go env GOPATH)/bin/deadcode"; \
-	for svc in $(GO_SERVICES); do \
-		echo "=== deadcode $$svc ==="; \
-		(cd $$svc && $$DC -test ./... 2>/dev/null | grep -vE '\.pb\.go|docs/docs\.go') || true; \
-	done; \
-	echo "=== deadcode scan done (report-only) ==="
 
 proto-gen:
 	./scripts/gen-go-proto.sh
@@ -166,7 +45,6 @@ MEDIA_S3_SECRET_ACCESS_KEY ?= $(shell sed -n 's/^MEDIA_S3_SECRET_ACCESS_KEY=//p'
 MEDIA_KEKS ?= $(shell cat '$(MEDIA_KEKS_FILE)' 2>/dev/null)
 MEDIA_ORIGIN = http://localhost:8787
 PUBLIC_WEB_ORIGIN = http://localhost:3000
-GATEWAY_URL = http://localhost:9900
 LEGACY_GRPC_ADDR = :9941
 CORS_ALLOWED_ORIGINS = http://localhost:3000
 KYC_HASH_KEYS ?= dev1:ZGV2LW9ubHkta3ljLWhhc2gtaG1hYy1rZXktMDAwMDE=
@@ -176,7 +54,6 @@ DEV_AUTH_KEY_FILE ?= $(CURDIR)/.dev/dev-auth.pem
 MONOLITH_ENV = GOWORK=off HAWKR_DEV=$(HAWKR_DEV) DATABASE_URL='$(DATABASE_URL)' MEDIA_STORAGE='$(MEDIA_STORAGE)' MEDIA_S3_ENDPOINT='$(MEDIA_S3_ENDPOINT)' MEDIA_S3_REGION='$(MEDIA_S3_REGION)' \
 	MEDIA_S3_BUCKET='$(MEDIA_S3_BUCKET)' MEDIA_S3_ACCESS_KEY_ID='$(MEDIA_S3_ACCESS_KEY_ID)' MEDIA_S3_SECRET_ACCESS_KEY='$(MEDIA_S3_SECRET_ACCESS_KEY)' \
 	MEDIA_KEKS='$(MEDIA_KEKS)' MEDIA_ORIGIN='$(MEDIA_ORIGIN)' PUBLIC_WEB_ORIGIN='$(PUBLIC_WEB_ORIGIN)' \
-	GATEWAY_URL='$(GATEWAY_URL)' \
 	CORS_ALLOWED_ORIGINS='$(CORS_ALLOWED_ORIGINS)' \
 	DEV_AUTH_KEY_FILE='$(DEV_AUTH_KEY_FILE)' LEGACY_GRPC_ADDR='$(LEGACY_GRPC_ADDR)' \
 	KYC_HASH_KEYS='$(KYC_HASH_KEYS)' \
@@ -233,8 +110,8 @@ new-module:
 	bash scripts/atlas-diff.sh $(name) $(name)_schema
 
 new-characterization:
-	@test -n "$(name)" || { echo "用法：make new-characterization name=<模組> [legacy=<舊服務>]" >&2; exit 2; }
-	GOWORK=off go run ./cmd/new-module characterization $(name) $(if $(legacy),-legacy $(legacy))
+	@test -n "$(name)" || { echo "用法：make new-characterization name=<模組>" >&2; exit 2; }
+	GOWORK=off go run ./cmd/new-module characterization $(name)
 
 connect:
 	GOWORK=off ../api/generate.sh buf.gen.connect.yaml

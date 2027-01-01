@@ -8,7 +8,6 @@ const SCAN_ROOTS = ["app/", "components/", "features/", "lib/"];
 const MESSAGE_PROPERTIES = new Set(["message", "rawMessage"]);
 const MESSAGE_ALLOWED: ReadonlySet<string> = new Set([
 	"lib/api/auth.ts",
-	"lib/api/client.ts",
 	"lib/connect/transport.ts",
 ]);
 

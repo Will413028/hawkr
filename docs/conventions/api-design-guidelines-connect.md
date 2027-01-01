@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | 現行（ADR `docs/adr/2026-09-26-external-contract-protobuf-connect.md`；Connect 試點 2026-09-26 通過）。新的對外 API 一律依本規範；〈API 設計規範〉只剩舊 gateway 的 REST 與文末列出仍然有效的條文 |
+| 狀態 | 現行（ADR `docs/adr/2026-09-26-external-contract-protobuf-connect.md`；Connect 試點 2026-09-26 通過）。新的對外 API 一律依本規範；〈API 設計規範〉只剩文末列出仍然有效的條文 |
 | 適用範圍 | 根目錄 `api/` 的 Protobuf 契約、單體 `backend/internal/httpapi` 的 Connect handler、四個 client |
 | 依據 | Google AIP（121–193）、Connect 協定、buf lint STANDARD |
 | 範例 | `api/hawkr/content/v1alpha1/content.proto`、`api/hawkr/admin/content/v1alpha1/content.proto` |
@@ -30,12 +30,12 @@
   | `<模組>AdminService` | `hawkr.admin.<模組>.*` | 管理員 | 沒有登入回 `UNAUTHENTICATED`，帳號回 `PERMISSION_DENIED`；管理員的角色不允許該方法宣告的權限（`backend/internal/httpapi/adminauth`，只有 `GetSession`、`SignOut` 豁免）也回 `PERMISSION_DENIED` |
 
 - 單體是對外的入口（遷移計畫 A2）：登入由 identity 處理（Google、LINE 聯合登入，憑證是 opaque session），入口的中介層以 identity 解析 session token（App 以 `Authorization: Bearer` 帶；web 是同源的 httpOnly cookie `__Host-hk_session`，瀏覽器直接導覽的下載也靠它；兩者都有時以 Bearer 為準，query、`token` header 與其他 scheme 一律不讀；cookie 請求的 CSRF 規則見 ADR D6），把呼叫者放進 ctx（`rpc.PrincipalFrom`）。決策見 ADR `2026-10-30-identity-self-hosted-federated-login.md`。token 無效、逾時或帳號已刪除時以訪客繼續，停權的帳號照樣認證、授權依動作性質（A7-D18），後台的使用者不是允許的帳號時回 `PERMISSION_DENIED`，問不到公鑰或資料庫時回 `UNAVAILABLE`，不當成訪客。帳號與管理員的 ID 各自發號，呼叫者一定連同類型判斷。
-- 角色與視角：每個帳號都是買家（帳號活著就是買家，ADR `2026-09-30-account-created-provisions-buyer`），買家不是角色；角色只有要另外申請的賣家（`Role.ROLE_SELLER`），每個請求從資料庫讀，變更下一個請求就生效。Connect 沒有視角（ADR `2026-10-07-connect-without-perspective`）：Connect 的服務名稱（`BuyerAppService`、`SellerAppService`）本身就表示以哪個身分呼叫（資源被兩種身分共用的模組，例如 social，用 `<模組>AppService`，身分由伺服器依資源歸屬推導，見 ADR `2026-10-07-connect-without-perspective` 文末修訂），client 不送 `X-Active-Role`，伺服器不讀它，`GetSession` 不回視角；「正在看哪個工作區」是 client 的 UI 狀態。只有賣家能做的事，由模組檢查帳號有沒有賣家角色（`Principal.HasRole`），不是授權的另有「視角」。`X-Active-Role`（`BUYER` 或 `SELLER`）只留在舊 REST、SSE、AI chat 與 chat ws-ticket 的送出端：舊 gateway 在同一條路由內以 `X-Login-Role` 選擇以買家或賣家身分動作，`backend/internal/legacy/gatewayproxy` 從轉發的請求讀它、以 `backend/internal/legacy/accounttype.OfLoginRole` 推導（`SELLER` 而且帳號有賣家角色時是賣家，其他情況是買家，管理員沒有）。最後一個讀 loginRole 的 gateway handler 或 IM 消費端退場時，header 與推導一起刪除。
+- 角色與視角：每個帳號都是買家（帳號活著就是買家，ADR `2026-09-30-account-created-provisions-buyer`），買家不是角色；角色只有要另外申請的賣家（`Role.ROLE_SELLER`），每個請求從資料庫讀，變更下一個請求就生效。Connect 沒有視角（ADR `2026-10-07-connect-without-perspective`）：Connect 的服務名稱（`BuyerAppService`、`SellerAppService`）本身就表示以哪個身分呼叫（資源被兩種身分共用的模組，例如 social，用 `<模組>AppService`，身分由伺服器依資源歸屬推導，見 ADR `2026-10-07-connect-without-perspective` 文末修訂），client 不送 `X-Active-Role`，伺服器不讀它，`GetSession` 不回視角；「正在看哪個工作區」是 client 的 UI 狀態。只有賣家能做的事，由模組檢查帳號有沒有賣家角色（`Principal.HasRole`），不是授權的另有「視角」。
 - service 以外更細的條件（例如只有賣家、只能改自己的資料）在模組裡判斷。
 - 賣家區的能力宣告（ADR `2026-09-29-seller-suspension-and-business-identity-in-monolith.md`；文末修訂：資源被買家與店家共用的模組，其 `AppService` 也可以宣告以店家身分動作時需要的賣家能力，由擁有資料的模組推導身分後再向 seller 檢查，宣告表各 service 一張，下面描述 `SellerAppService` 的做法；沿用 `2026-12-08-seller-capability-authorization-consolidated.md` 的 D1「宣告＝掛載」）：`SellerAppService` 的每個方法在 `backend/internal/httpapi/seller` 的宣告表（key 是生成的 procedure 常數）宣告需要的賣家能力（`seller.Cap*`），或明列豁免與理由。只掛在這個 service、位在 `rpc.NewInterceptor` 之內的 interceptor 依宣告呼叫 `seller.ActingStore`，把店家放進 ctx；handler 只從 ctx 取店家，不自己呼叫 `ActingStore`。豁免的方法不查店家，也不要求賣家角色（例如申請開店）。啟動時以 service descriptor 雙向對照宣告表，方法缺宣告或宣告指向不存在的方法，`NewHandler` 回錯誤。能力由 `seller.CapabilitiesOf` 推導：生命週期、停權與前置條件（物流建店要平台審核核准與收款帳戶啟用），`GetMyStore.capabilities` 回報每個能力的 `{active, missing}`（`missing` 是 `SellerRequirement`），狀態 `PUBLIC_LISTING`（買家看得到店面）只出現在那裡，方法不能宣告它。停權的拒絕是 `permission_denied`，`ErrorInfo.reason` 是 `SELLER_SUSPENDED`；其他前置條件沒有滿足（等待刪除、KYC 未核准）是 `failed_precondition`，`ErrorInfo.reason` 是 `SELLER_REQUIREMENT_MISSING`，metadata 的 `missingRequirements` 是缺的條件（`SellerRequirement` 的值名，不加前綴，依列舉的數字由小到大以逗號連接，例如 `ONBOARDING_COMPLETE,NOT_PENDING_DELETION`）。
 - 越權存取（已登入、資源存在但不屬於呼叫者）預設回 `not_found`，code、`LocalizedMessage` 與 details 都和「不存在」完全相同，寫入的方法也一樣，不能讓人以回應的差異探測資源是否存在（防枚舉）。只有資源的存在與 ID 本身就公開（例如公開的貼文）時才回 `permission_denied`。未登入、使用者類別不符不適用本條，照常回 `unauthenticated`、`permission_denied`；以伺服器簽發的憑證（例如 staged token）識別的資源，憑證無效回 `invalid_argument`。請求內容引用到的別的資源（不是這支方法要操作的對象，例如商品引用的運送設定）不屬於呼叫者時，回 `invalid_argument` 加指到該欄位的 `BadRequest`，同樣要和引用不存在的 ID 完全相同。唯一例外是結帳的優惠券：不存在、別人的、已用掉的都回 `failed_precondition` 與 `CHECKOUT_VOUCHER_UNAVAILABLE`；本人的券因活動條件不能用時，照實回原因。
 - 瀏覽器跨來源：CORS 只在入口處理，允許設定的 web 與後台的 origin 帶 cookie；CSRF 以 Go 標準庫的 `http.CrossOriginProtection`（`Sec-Fetch-Site` 或 Origin）擋下其他 origin 的非安全請求，金流與物流的瀏覽器回跳列為例外。client 不必送 `X-Requested-With`。
-- **單體→gateway 的身分與 vendor portal 的 session**：過渡期 `gatewayproxy` 轉發標頭契約與 `VendorPortalInviteeService` 的 cookie session 規格見 [api-design-guidelines-connect-gateway-and-vendor-portal.md](./api-design-guidelines-connect-gateway-and-vendor-portal.md)。
+- **vendor portal 的 session**：`VendorPortalInviteeService` 的 cookie session 規格見 [api-design-guidelines-connect-gateway-and-vendor-portal.md](./api-design-guidelines-connect-gateway-and-vendor-portal.md)。
 
 ## 三、方法
 
@@ -162,7 +162,7 @@
 
 ## 十、大小與逾時
 
-- 請求大小上限由單體的 `connect.WithReadMaxBytes` 決定，2 MiB，與 gateway 的 `BodyGuard` 一般路由相同；模組的文字欄位不設長度上限，只檢查產品規格訂的上限。
+- 請求大小上限由單體的 `connect.WithReadMaxBytes` 決定，2 MiB；模組的文字欄位不設長度上限，只檢查產品規格訂的上限。
 - 例外：`ImageAiAppService` 的 `TransformImage` 單一請求上限 3 MiB，因為它 inline 帶最大 2 MiB 的暫態圖片（§十一的暫態圖片條款），JSON／base64 編碼後才放得下；其他服務要調高上限，必須先修訂本節。
 - 逾時：client 以 `Connect-Timeout-Ms` 帶；沒帶時單體套用預設的上限（interceptor）。等資料庫鎖或交易超過資料庫時限時回 unavailable：交易已整個回滾，帶 `request_id` 或唯讀的方法由 client 自動重試。
 
@@ -179,7 +179,7 @@
 
 ## 十三、檔案回應
 
-- 回應是檔案本身、不能把 bytes 包成 Connect 訊息的欄位（base64 膨脹，也進不了瀏覽器的圖片快取）時，不經 Connect：路由放在 `/api/files/<使用者類別>/…` 底下（`/api/files/` 不是舊 gateway 的 `/api/v1/`，不轉給 gateway），例如 `GET /api/files/admin/seller/kyc_applications/{application_id}/documents/{slot}/{position}`。使用者類別同第二節（`public`、`app`、`admin`）。
+- 回應是檔案本身、不能把 bytes 包成 Connect 訊息的欄位（base64 膨脹，也進不了瀏覽器的圖片快取）時，不經 Connect：路由放在 `/api/files/<使用者類別>/…` 底下，例如 `GET /api/files/admin/seller/kyc_applications/{application_id}/documents/{slot}/{position}`。使用者類別同第二節（`public`、`app`、`admin`）。
 - 與 Connect 同一條入口中介鏈：tracing、CORS、CSRF、session（`Authorization: Bearer`）、限流（級別同該使用者類別的 Connect 方法，超過回 429 加 `Retry-After`）。授權由擁有這份檔案的 handler 做（先確認使用者類別，再做業務授權），不依賴路徑。錯誤只回 HTTP 狀態，不帶細節（沒有授權與不存在不可區分）。
 - 每條 `/api/files/admin/…` 端點宣告一個權限（`platform/adminperm` 目錄裡的 `<模組>.<資源>.<動詞>`，例如 `seller.kyc_documents.get`），宣告在 `backend/internal/httpapi` 的 `fileRoute.permission`：入口在 handler 之前檢查呼叫者是管理員而且角色允許它（`adminauth.GuardFile`），模組自己的授權在那之後。啟動時檢查每條 `/api/files/admin/` 路由都宣告了目錄裡的權限、其他路由沒有宣告，不合法就不能啟動；新增端點沒寫宣告等於不能啟動。與 admin Connect 方法的宣告同一套目錄與規則（ADR `2026-10-04-admin-roles`）。
 - 機敏檔案回應 `Cache-Control: private, no-store`，加 `X-Content-Type-Options: nosniff`；`Content-Type` 只放行確定安全的型別，其餘一律 `application/octet-stream`。
@@ -189,8 +189,7 @@
 
 ## 與〈API 設計規範〉的關係
 
-- 本規範取代〈API 設計規範〉的：§3 namespace（改成第二節的 service）、§7–§11 路徑與方法（第三、四、六節）、§12 envelope（第八節）、§14 錯誤轉換（第八節）、§15 版本（第一節）、§16 Swagger（改由模組規格描述對外行為，proto 不寫說明）、§17 AI 條款、§18 快取（第九節）。這些條文只適用舊 gateway 的 REST，模組搬進單體時隨它的路由退場。
+- 本規範取代〈API 設計規範〉的：§3 namespace（改成第二節的 service）、§7–§11 路徑與方法（第三、四、六節）、§12 envelope（第八節）、§14 錯誤轉換（第八節）、§15 版本（第一節）、§16 Swagger（改由模組規格描述對外行為，proto 不寫說明）、§17 AI 條款、§18 快取（第九節）。這些條文只適用已刪除的舊 REST。
 - §3.1 的 deny-by-default 與 §14.1 的防枚舉，原則已寫進本規範（第五節、第二節），不再引用該規範。
-- §2.4 gateway 的職責邊界、§4 的角色模型（gateway 的 JWT）由第二節取代（identity 搬進單體，遷移計畫 A2）；只在還沒搬的 REST 經 gateway 時適用。
 - 〈多媒體與圖片 URL 規範〉：已依 ADR `2026-09-25-api-image-uri-template.md` 改寫 §2、§4（組裝點是單體的傳輸層，對外回 `Image.uri_template`）。
-- `backend/AGENTS.md`「型別、金額與時間」：Connect 的數字依第四節（`int64` 是字串、`int32` 是數字），舊 gateway 的 REST 維持字串。
+- `backend/AGENTS.md`「型別、金額與時間」：Connect 的數字依第四節（`int64` 是字串、`int32` 是數字）。

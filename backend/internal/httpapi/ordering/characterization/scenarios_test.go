@@ -67,14 +67,14 @@ func call[Req, Res any](ctx context.Context, t ch.T, rpc func(context.Context, *
 	return res.Msg
 }
 
-func preview(ctx context.Context, d Driver, p Product, quantity int32) (*connect.Response[pb.PreviewCheckoutResponse], error) {
+func preview(ctx context.Context, d *connectDriver, p Product, quantity int32) (*connect.Response[pb.PreviewCheckoutResponse], error) {
 	return d.Client(ch.Buyer).PreviewCheckout(ctx, connect.NewRequest(&pb.PreviewCheckoutRequest{
 		Items:       []*pb.CheckoutItemInput{{SkuId: p.SkuID.String(), Quantity: quantity, ExpectedUnitPrice: twd(p.Price)}},
 		Destination: destination(),
 	}))
 }
 
-func checkout(ctx context.Context, t ch.T, d Driver, p Product) string {
+func checkout(ctx context.Context, t ch.T, d *connectDriver, p Product) string {
 	t.Helper()
 	res, err := preview(ctx, d, p, 1)
 	if err != nil || len(res.Msg.GetStores()) != 1 || len(res.Msg.GetStores()[0].GetShippingOptions()) == 0 {
@@ -97,17 +97,17 @@ func checkout(ctx context.Context, t ch.T, d Driver, p Product) string {
 	return confirmed.GetOrders()[0].GetOrderNo()
 }
 
-func buyerOrder(ctx context.Context, t ch.T, d Driver, orderNo string) *pb.BuyerOrder {
+func buyerOrder(ctx context.Context, t ch.T, d *connectDriver, orderNo string) *pb.BuyerOrder {
 	t.Helper()
 	return call(ctx, t, d.Client(ch.Buyer).GetOrder, &pb.GetOrderRequest{OrderNo: orderNo}).GetOrder()
 }
 
-func sellerOrder(ctx context.Context, t ch.T, d Driver, orderNo string) *pb.SellerOrder {
+func sellerOrder(ctx context.Context, t ch.T, d *connectDriver, orderNo string) *pb.SellerOrder {
 	t.Helper()
 	return call(ctx, t, d.Client(ch.Seller).GetSellerOrder, &pb.GetSellerOrderRequest{OrderNo: orderNo}).GetOrder()
 }
 
-func wantStatus(ctx context.Context, t ch.T, d Driver, orderNo string, want pb.OrderStatus) {
+func wantStatus(ctx context.Context, t ch.T, d *connectDriver, orderNo string, want pb.OrderStatus) {
 	t.Helper()
 	buyer, seller := buyerOrder(ctx, t, d, orderNo), sellerOrder(ctx, t, d, orderNo)
 	if buyer.GetStatus() != want || seller.GetStatus() != want {
@@ -115,7 +115,7 @@ func wantStatus(ctx context.Context, t ch.T, d Driver, orderNo string, want pb.O
 	}
 }
 
-func paid(ctx context.Context, t ch.T, d Driver) (string, Product) {
+func paid(ctx context.Context, t ch.T, d *connectDriver) (string, Product) {
 	t.Helper()
 	p := d.NewProduct(ctx, t, ch.Seller, price, stock)
 	orderNo := checkout(ctx, t, d, p)
@@ -124,7 +124,7 @@ func paid(ctx context.Context, t ch.T, d Driver) (string, Product) {
 	return orderNo, p
 }
 
-func ship(ctx context.Context, t ch.T, d Driver, orderNo string) {
+func ship(ctx context.Context, t ch.T, d *connectDriver, orderNo string) {
 	t.Helper()
 	res := call(ctx, t, d.Client(ch.Seller).ShipOrder, &pb.ShipOrderRequest{OrderNo: orderNo, Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "TRK-1", RequestId: uuid.New().String()})
 	if res.GetStatus() != pb.OrderStatus_ORDER_STATUS_SHIPPED || res.GetCompletionDueAt() == nil {
@@ -132,14 +132,14 @@ func ship(ctx context.Context, t ch.T, d Driver, orderNo string) {
 	}
 }
 
-func shipped(ctx context.Context, t ch.T, d Driver) (string, Product) {
+func shipped(ctx context.Context, t ch.T, d *connectDriver) (string, Product) {
 	t.Helper()
 	orderNo, p := paid(ctx, t, d)
 	ship(ctx, t, d, orderNo)
 	return orderNo, p
 }
 
-func awaitRefunded(ctx context.Context, t ch.T, d Driver, orderNo string, amount int64) {
+func awaitRefunded(ctx context.Context, t ch.T, d *connectDriver, orderNo string, amount int64) {
 	t.Helper()
 	var last []*pb.OrderRefund
 	eventually(t, "退款完成", func() bool {
@@ -159,7 +159,7 @@ func orderNos[T interface{ GetOrderNo() string }](list []T) []string {
 	return out
 }
 
-func requestReturn(ctx context.Context, t ch.T, d Driver, orderNo string, reason pb.ReturnReason) string {
+func requestReturn(ctx context.Context, t ch.T, d *connectDriver, orderNo string, reason pb.ReturnReason) string {
 	t.Helper()
 	res := call(ctx, t, d.Client(ch.Buyer).CreateReturnRequest, &pb.CreateReturnRequestRequest{OrderNo: orderNo, Reason: reason, Description: "尺寸不合", RequestId: uuid.New().String()})
 	got := res.GetAfterSale()
@@ -169,8 +169,8 @@ func requestReturn(ctx context.Context, t ch.T, d Driver, orderNo string, reason
 	return got.GetId()
 }
 
-var scenarios = []ch.Scenario[Driver]{
-	{Name: "anonymous callers are rejected", Run: func(ctx context.Context, t ch.T, d Driver) {
+var scenarios = []ch.Scenario[*connectDriver]{
+	{Name: "anonymous callers are rejected", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		c := d.Client(ch.Anonymous)
 		_, err := c.ListOrders(ctx, connect.NewRequest(&pb.ListOrdersRequest{}))
 		wantCode(t, err, connect.CodeUnauthenticated)
@@ -179,7 +179,7 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err = c.ListSellerOrders(ctx, connect.NewRequest(&pb.ListSellerOrdersRequest{}))
 		wantCode(t, err, connect.CodeUnauthenticated)
 	}},
-	{Name: "checkout, payment, shipment, receipt confirmation and completion", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "checkout, payment, shipment, receipt confirmation and completion", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		p := d.NewProduct(ctx, t, ch.Seller, price, stock)
 		orderNo := checkout(ctx, t, d, p)
 		wantStatus(ctx, t, d, orderNo, pb.OrderStatus_ORDER_STATUS_PENDING_PAYMENT)
@@ -214,7 +214,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Fatalf("買家狀態數：%v", counts)
 		}
 	}},
-	{Name: "unpaid orders are cancelled on timeout and the stock comes back", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "unpaid orders are cancelled on timeout and the stock comes back", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		p := d.NewProduct(ctx, t, ch.Seller, price, 1)
 		orderNo := checkout(ctx, t, d, p)
 		_, err := preview(ctx, d, p, 1)
@@ -234,7 +234,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Fatalf("庫存應已歸還：%v", err)
 		}
 	}},
-	{Name: "the buyer cancels a paid order and is refunded", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "the buyer cancels a paid order and is refunded", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		orderNo, p := paid(ctx, t, d)
 		res := call(ctx, t, d.Client(ch.Buyer).CancelOrder, &pb.CancelOrderRequest{OrderNo: orderNo})
 		if res.GetStatus() != pb.OrderStatus_ORDER_STATUS_CANCELLED || !slices.Equal(res.GetCancelledOrderNos(), []string{orderNo}) {
@@ -249,7 +249,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Fatalf("庫存應已歸還：%v", err)
 		}
 	}},
-	{Name: "the seller cancels a paid order with a reason", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "the seller cancels a paid order with a reason", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		orderNo, _ := paid(ctx, t, d)
 		_, err := d.Client(ch.Seller).CancelSellerOrder(ctx, connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: orderNo, Remark: " ", RequestId: uuid.New().String()}))
 		wantReason(t, err, connect.CodeInvalidArgument, "CANCEL_REASON_REQUIRED")
@@ -262,7 +262,7 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 		awaitRefunded(ctx, t, d, orderNo, buyerOrder(ctx, t, d, orderNo).GetAmounts().GetPayableAmount().GetUnits())
 	}},
-	{Name: "a shipped order cannot be cancelled", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "a shipped order cannot be cancelled", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		orderNo, _ := shipped(ctx, t, d)
 		_, err := d.Client(ch.Seller).CancelSellerOrder(ctx, connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: orderNo, Remark: "缺貨", RequestId: uuid.New().String()}))
 		wantReason(t, err, connect.CodeFailedPrecondition, "ORDER_STATUS_INVALID")
@@ -270,7 +270,7 @@ var scenarios = []ch.Scenario[Driver]{
 		wantReason(t, err, connect.CodeFailedPrecondition, "ORDER_STATUS_INVALID")
 		wantStatus(ctx, t, d, orderNo, pb.OrderStatus_ORDER_STATUS_SHIPPED)
 	}},
-	{Name: "a return is approved, shipped back, received and refunded", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "a return is approved, shipped back, received and refunded", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		orderNo, _ := shipped(ctx, t, d)
 		id := requestReturn(ctx, t, d, orderNo, pb.ReturnReason_RETURN_REASON_CHANGE_OF_MIND)
 		approved := call(ctx, t, d.Client(ch.Seller).ApproveReturnRequest, &pb.ApproveReturnRequestRequest{
@@ -296,7 +296,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Fatalf("賣家售後列表：%v", list)
 		}
 	}},
-	{Name: "the seller rejects a return", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "the seller rejects a return", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		orderNo, _ := shipped(ctx, t, d)
 		id := requestReturn(ctx, t, d, orderNo, pb.ReturnReason_RETURN_REASON_CHANGE_OF_MIND)
 		_, err := d.Client(ch.Buyer).CreateReturnRequest(ctx, connect.NewRequest(&pb.CreateReturnRequestRequest{OrderNo: orderNo, Reason: pb.ReturnReason_RETURN_REASON_CHANGE_OF_MIND, RequestId: uuid.New().String()}))
@@ -314,7 +314,7 @@ var scenarios = []ch.Scenario[Driver]{
 		_, err = d.Client(ch.Seller).RejectReturnRequest(ctx, connect.NewRequest(&pb.RejectReturnRequestRequest{ReturnRequestId: defective, Reason: "不接受"}))
 		wantReason(t, err, connect.CodeFailedPrecondition, "RETURN_REJECTION_NOT_ALLOWED")
 	}},
-	{Name: "a parcel reported as not received is refunded once the seller approves", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "a parcel reported as not received is refunded once the seller approves", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		orderNo, _ := shipped(ctx, t, d)
 		_, err := d.Client(ch.Buyer).ReportNotReceived(ctx, connect.NewRequest(&pb.ReportNotReceivedRequest{OrderNo: orderNo, RequestId: uuid.New().String()}))
 		wantReason(t, err, connect.CodeFailedPrecondition, "NOT_RECEIVED_TOO_EARLY")
@@ -329,7 +329,7 @@ var scenarios = []ch.Scenario[Driver]{
 		}
 		awaitRefunded(ctx, t, d, orderNo, buyerOrder(ctx, t, d, orderNo).GetAmounts().GetPayableAmount().GetUnits())
 	}},
-	{Name: "lists and details for the buyer and the seller", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "lists and details for the buyer and the seller", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		first, p := paid(ctx, t, d)
 		second := checkout(ctx, t, d, p)
 
@@ -351,7 +351,7 @@ var scenarios = []ch.Scenario[Driver]{
 			t.Fatalf("賣家詳情：%v", got)
 		}
 	}},
-	{Name: "other buyers and sellers cannot read or change an order", Run: func(ctx context.Context, t ch.T, d Driver) {
+	{Name: "other buyers and sellers cannot read or change an order", Run: func(ctx context.Context, t ch.T, d *connectDriver) {
 		orderNo, _ := paid(ctx, t, d)
 		_, err := d.Client(ch.Buyer2).GetOrder(ctx, connect.NewRequest(&pb.GetOrderRequest{OrderNo: orderNo}))
 		wantCode(t, err, connect.CodeNotFound)

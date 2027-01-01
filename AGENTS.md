@@ -9,7 +9,7 @@
 
 | 目錄 | 內容 | 與 CI 相同的檢查 |
 |---|---|---|
-| `backend/` | Go 後端，正在從微服務與 gateway 遷移成 modular monolith（舊服務只剩 gateway） | `.github/workflows/backend-*.yml` |
+| `backend/` | Go 後端，modular monolith | `.github/workflows/backend-*.yml` |
 | `website/` | Next.js 買家與賣家網頁（Vercel，function 區域 `hnd1`） | `.github/workflows/website-ci.yml` |
 | `admin/` | Next.js 營運後台 | `.github/workflows/admin-ci.yml` |
 | `api/` | 對外 API 的 Protobuf 契約（Connect） | `.github/workflows/api-contract.yml` |
@@ -35,8 +35,7 @@
 | 契約 | 唯一來源 | 消費端 |
 |---|---|---|
 | 對外 API（Protobuf＋Connect） | `api/`（`buf lint`、`buf breaking`） | website、admin 經 `@hawkr/api`、不放自己的生成碼。各生成端用自己目錄的 `buf.gen.yaml`（backend 是 `buf.gen.connect.yaml`）生成：backend `make connect`、TS `pnpm --filter @hawkr/api gen:api`、ios `make -C ios generate`；不得手改生成檔。慣例：`docs/conventions/api-design-guidelines-connect.md`；決策：ADR `docs/adr/2026-09-26-external-contract-protobuf-connect.md` |
-| 舊 gateway 的 REST（`/api/v1`，還沒搬進單體的模組） | 現有 API 清單 `backend/api/openapi/openapi.yaml`；gateway 由 CI 對齊它 | website、admin 的手寫 client。模組搬進單體時改用上一列生成的 client，刪除手寫的呼叫 |
-| 身分驗證（顧客 Google、LINE 聯合登入，後台 Cloudflare Access；不提供 Sign in with Apple） | ADR `docs/adr/2026-12-06-identity-self-hosted-federated-login-consolidated.md`；憑證是 opaque session（web cookie、App Bearer），讀取在 `backend/internal/httpapi/rpc/session.go` | website 經同源反代打 `/api/connect/*`、`/api/v1/*`、`/api/auth/*`、`/api/files/*`；App 帶 Bearer。admin 在 Access 後面，BFF 把 `Cf-Access-Jwt-Assertion` 轉成 Bearer（本機用 dev admin token），不讀 team domain 或 AUD tag；金鑰不進版控 |
+| 身分驗證（顧客 Google、LINE 聯合登入，後台 Cloudflare Access；不提供 Sign in with Apple） | ADR `docs/adr/2026-12-06-identity-self-hosted-federated-login-consolidated.md`；憑證是 opaque session（web cookie、App Bearer），讀取在 `backend/internal/httpapi/rpc/session.go` | website 經同源反代打 `/api/connect/*`、`/api/auth/*`、`/api/files/*`；App 帶 Bearer。admin 在 Access 後面，BFF 把 `Cf-Access-Jwt-Assertion` 轉成 Bearer（本機用 dev admin token），不讀 team domain 或 AUD tag；金鑰不進版控 |
 | 共享代碼值（列舉、錯誤原因） | 對外看得到的：`api/` 的 proto enum 與 `ErrorReason`；儲存的代碼：擁有資料的模組（Go 型別＋CHECK）；顯示文字：各 client 的呈現層（ADR `docs/adr/2026-09-25-codemeta-retirement.md`） | CodeMeta（`backend/docs/codemeta/`）凍結，只服務還沒搬進單體的舊契約，隨模組搬遷退場；不新增值域、不手改生成檔 |
 | 共用文案目錄（只由契約值決定的使用者面文字；分界與守門細則見 ADR `docs/adr/2026-12-06-multi-locale-architecture-consolidated.md` D2） | `backend/internal/platform/uitext/catalog/`，backend `make uitext` 生成；格式見 `docs/conventions/ui-text-catalog.md` | Go `internal/platform/uitext`、TS `@hawkr/ui-text`、Swift `HawkrUIText`；模組的伺服器句子在其 `internal/text`。client 不在目錄或伺服器擁有的 enum 成員確定成立的分支或資料裡產生文字，不寫死錯誤後備句，同一 enum 的對照表不在各 client 重寫（`check-enum-text` 等守門）；可檢舉類別由適用表生成，不手寫 |
 
@@ -58,5 +57,5 @@
 
 - **推之前**：累積多個 commit 才推時，依各 workflow 的 `paths` 把觸發到的檢查全跑，不只跑單體。根目錄 pre-commit 會 stash 未暫存的改動、commit 後還原：背景測試還在讀工作區時不要 commit。
 - **註解**：不寫任何註解；理由放 commit、PR 或設計文件。`api/` 的 proto 也不寫說明：對外行為（語意、單位、空值、預設與上限、伺服器負責的規則）寫在 `backend/docs/modules/` 的模組規格，理由寫在 ADR（`docs/adr/2026-12-09-api-semantics-in-module-specs.md`）。例外只有工具讀的指令、vendored 檔（msw worker、`mvnw`）與生成檔（檔頭標明生成，生成器也不產生說明註解；`scripts/atlas-diff.sh` 會刪掉 atlas 寫進 migration 的註解）。
-  - 指令：Go 的 `//go:`、`//nolint`、gateway 的 swag `// @`；SQL 的 sqlc `-- name:`；TS 的 `@ts-expect-error`、`biome-ignore`、`eslint-`、`@vitest-environment`、JSX pragma、shebang；`#` 語言的 `# vX` 版本註記、`REMOVE-WHEN`、`EXCEEDS-UPSTREAM`、`shellcheck`、`gitleaks`、`zizmor`、Dockerfile 的 `syntax=`、Python 的 `noqa`、`type:`；Swift 的 `swift-tools-version`。
+  - 指令：Go 的 `//go:`、`//nolint`；SQL 的 sqlc `-- name:`；TS 的 `@ts-expect-error`、`biome-ignore`、`eslint-`、`@vitest-environment`、JSX pragma、shebang；`#` 語言的 `# vX` 版本註記、`REMOVE-WHEN`、`EXCEEDS-UPSTREAM`、`shellcheck`、`gitleaks`、`zizmor`、Dockerfile 的 `syntax=`、Python 的 `noqa`、`type:`；Swift 的 `swift-tools-version`。
   - 守門：Go 與 SQL 由 `backend/internal/arch` 的 `TestHandWrittenCodeHasNoComments`，TS／JS 由根目錄 `pnpm run check:comments`（`no-comments` workflow），其餘由 `scripts/check-no-comments.py`（`repo-hygiene` workflow）。

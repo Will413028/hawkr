@@ -120,7 +120,9 @@ test("代行專屬檔案不得直接呼叫公開（匿名）transport", () => {
 	const offenders = delegatedScopeFiles()
 		.filter(isDelegatedOnly)
 		.filter((file) =>
-			/apiClient\.public/.test(readFileSync(join(ROOT, file), "utf8")),
+			/\bpublicTransport\b|PublicClient\(/.test(
+				readFileSync(join(ROOT, file), "utf8"),
+			),
 		);
 	assert.deepEqual(
 		offenders,

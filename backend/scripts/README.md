@@ -5,29 +5,23 @@
 
 ## 快速開始
 
-新機器 `git clone` 後，本地開發環境一律用專案根目錄的 `./dev.sh`：
+在 `backend/` 目錄下：
 
 ```bash
-cd backend-payuni
-cp .env.template .env    # 填入實際值
-./dev.sh up              # 啟動基礎設施與服務，並建立／補建所有資料庫
-./dev.sh seed            # 套用 Go 服務的 Atlas migration + 匯入測試資料
+make infra-up            # 啟動 Postgres 等基礎設施
+make migrate             # 套用單體的 migration
+make dev-seed            # 重置測試資料
 ```
-
-`./dev.sh up` 會在 postgres 容器內執行本目錄的 `init-databases.sh`（冪等：只建缺少的資料庫，不動既有資料）。
-Java 服務的 schema 由各服務啟動時的 Flyway 自動套用。
-
-⚠️ `./dev.sh seed` 會 **DROP 並重建**所有 Go 服務的資料庫。
 
 ## 前置需求
 
 ### 1. Docker（OrbStack）
 
-本地容器只跑在 OrbStack，由 `./dev.sh` 以 `docker-compose-local.yml` 啟動。
+本地容器只跑在 OrbStack，由 `make infra-up` 以 `docker-compose-infra.yml` 啟動。
 
 ### 2. Atlas CLI
 
-`./dev.sh seed` 與 Go 服務的 migration 需要 [Atlas](https://atlasgo.io/)：
+產生 migration（`make atlas-diff`）需要 [Atlas](https://atlasgo.io/)：
 
 ```bash
 # macOS
@@ -72,7 +66,7 @@ docker exec -it hawkr-postgres psql -U dbadmin -d postgres
 DB_PASSWORD=<本機 postgres 密碼> ./scripts/init-databases.sh local
 ```
 
-平常不需要手動跑：`./dev.sh up` 每次啟動都會在容器內重跑一次同一份腳本。
+postgres 容器在資料目錄第一次建立時會自動執行它。
 
 ## Makefile 命令（資料庫相關）
 
@@ -87,9 +81,9 @@ DB_PASSWORD=<本機 postgres 密碼> ./scripts/init-databases.sh local
 
 ### Local 環境
 
-- **資料庫位置:** localhost:5432（`docker-compose-local.yml` 的 `hawkr-postgres` 容器）
-- **啟動方式:** `./dev.sh up`
-- **帳號密碼:** 見 `docker-compose-local.yml`
+- **資料庫位置:** localhost:5432（`docker-compose-infra.yml` 的 `hawkr-postgres` 容器）
+- **啟動方式:** `make infra-up`
+- **帳號密碼:** 見 `docker-compose-infra.yml`
 
 ### Dev / Prod
 
@@ -110,106 +104,24 @@ DB_PASSWORD=<本機 postgres 密碼> ./scripts/init-databases.sh local
 ### Q: 服務起不來，說 database does not exist？
 
 **A:** 多半是這台機器的 postgres volume 建立得比該服務早，init script 不會再跑一次。
-執行 `./dev.sh up`（會在容器內重跑 `init-databases.sh` 補建），再 `./dev.sh seed` 套用 schema。
+執行 `make db-init-local` 補建，再 `make migrate` 套用 schema。
 
-### Q: `./dev.sh seed` 失敗？
+### Q: `make migrate` 或 `make dev-seed` 失敗？
 
 **A:** 依序檢查：
 
-1. **Atlas CLI 是否安裝？** `atlas version`
-2. **postgres 容器是否在跑？** `docker ps | grep hawkr-postgres`
-3. **migration 目錄是否完整？** 在專案根目錄跑 `make atlas-validate-all`
-
-### Q: 某個 Go 服務的 migration 想單獨套到本地？
-
-**A:**
-
-```bash
-cd services/notification-service/db
-atlas migrate apply --dir "file://migrations" \
-  --url "postgres://dbadmin:<密碼>@localhost:5432/hawkr_notification?sslmode=disable"
-```
-
-不要用各服務 Makefile 的 `make migrate-apply`：它的 `--env dev` 連的是**共用的遠端 dev 資料庫**。
+1. **postgres 容器是否在跑？** `docker ps | grep hawkr-postgres`
+2. **migration 目錄是否完整？** 在 `backend/` 跑 `make atlas-validate-all`
 
 ## 新增 Migration
 
-**重要:** Go 服務的 migration 一律用 Atlas 產生，**禁止手寫、禁止手改**。`db/schema/schema.sql` 是唯一真實來源。
+表、約束與索引改 `internal/modules/<模組>/db/schema.sql` 後跑 `make atlas-diff module=<模組> name=<名稱>`，規則見 `backend/AGENTS.md`。
 
-### 步驟：
+## 本地資料整組清掉
 
-1. **修改 schema 檔案**
-   ```bash
-   vim services/notification-service/db/schema/schema.sql
-   ```
-
-2. **自動產生 migration**（互動輸入 migration 名稱）
-   ```bash
-   cd services/notification-service && make migrate-diff
-   ```
-
-3. **重算 checksum**（漏了 CI 直接紅）
-   ```bash
-   cd db && atlas migrate hash
-   ```
-
-4. **套用到本地並測試**（回專案根目錄執行）
-   ```bash
-   cd ../../..
-   ./dev.sh seed
-   (cd services/notification-service && go test ./...)
-   ```
-
-5. **提交**（新的 migration 檔與 `atlas.sum` 一起，逐檔精確 add）
-   ```bash
-   git add services/notification-service/db/migrations/<timestamp>_<name>.sql \
-           services/notification-service/db/migrations/atlas.sum
-   ```
-
-遠端由 CI/CD 在部署前的 migrate job 套用，不需要手動 apply。
-
-## 團隊協作建議
-
-### 新成員加入流程
-
-1. Clone 專案
-   ```bash
-   git clone <repository-url>
-   cd backend-payuni
-   ```
-
-2. 準備環境變數
-   ```bash
-   cp .env.template .env    # 填入實際值
-   ```
-
-3. 一鍵啟動（含建立資料庫）
-   ```bash
-   ./dev.sh up
-   ```
-
-4. 匯入 schema 與測試資料
-   ```bash
-   ./dev.sh seed
-   ./dev.sh status          # 確認全部 healthy
-   ```
-
-### 日常開發
-
-- **Pull 最新程式碼後:**
-  ```bash
-  git pull
-  ./dev.sh seed      # Go 服務：套用新的 Atlas migration
-  ./dev.sh rebuild   # Java 服務：重建有變更的服務（啟動時 Flyway 自動 migrate）
-  ```
-
-- **本地資料要整組清掉:**
-  ```bash
-  docker compose -f docker-compose-local.yml down -v   # ./dev.sh down 不轉傳 -v
-  ./dev.sh up
-  ./dev.sh seed
-  ```
-
-## 支援
-
-如有問題請聯繫後端團隊或在專案 issue 中提出。
+```bash
+docker compose -f docker-compose-infra.yml down -v
+make infra-up
+make migrate
+make dev-seed
+```

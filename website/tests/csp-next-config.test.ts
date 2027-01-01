@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 (process.env as Record<string, string>).NODE_ENV = "production";
 process.env.NEXT_PUBLIC_MEDIA_BASE_URL = "https://media.example.org";
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.example.org/api/v1";
+process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.example.org";
 
 async function cspHeader(uploadOrigins: string | undefined): Promise<string> {
 	if (uploadOrigins === undefined) delete process.env.MEDIA_UPLOAD_ORIGINS;

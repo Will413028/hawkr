@@ -83,7 +83,7 @@ func monolith(t *testing.T) *connectDriver {
 }
 
 func TestMonolith(t *testing.T) {
-	ch.Run[Driver](t, monolith(t), scenarios)
+	ch.Run[*connectDriver](t, monolith(t), scenarios)
 }
 
 type noDashboardOrders struct{}

@@ -1,5 +1,5 @@
 module,table,column,type,identity,refers_to,step
-assistant,assistant.events,seq,bigint,yes,排序欄,不換
+assistant,assistant.events,seq,bigint,yes,order,不換
 buyer,buyer.buyers,buyer_id,bigint,yes,buyer,10
 buyer,buyer.buyers,account_id,bigint,,account,9
 buyer,buyer.evidence_snapshots,content_id,bigint,,buyer,10

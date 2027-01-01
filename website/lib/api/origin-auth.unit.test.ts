@@ -35,7 +35,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 		expect(
 			await signOriginAuth({
 				method: "GET",
-				url: "https://api/api/v1/public/x",
+				url: "https://api/api/connect/x",
 			}),
 		).toBeNull();
 	});
@@ -44,7 +44,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 		process.env.ORIGIN_AUTH_SECRET = SECRET;
 		const header = await signOriginAuth({
 			method: "get",
-			url: "https://test-api.example.com/api/v1/public/caches/flush?page=1",
+			url: "https://test-api.example.com/api/connect/caches/flush?page=1",
 		});
 		expect(header).not.toBeNull();
 		const { macMatches, payload, body, mac } = decode(header as string);
@@ -54,7 +54,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 			v: 1,
 			p: "ssr",
 			m: "GET",
-			u: "/api/v1/public/caches/flush",
+			u: "/api/connect/caches/flush",
 		});
 		expect(payload.ip).toBeUndefined();
 		expect(Math.abs(payload.ts - Math.floor(Date.now() / 1000))).toBeLessThan(
@@ -68,7 +68,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 		process.env.ORIGIN_AUTH_SECRET = SECRET;
 		const header = await signOriginAuth({
 			method: "GET",
-			url: "https://test-api.example.com/api/v1/public/sellers/2685914682",
+			url: "https://test-api.example.com/api/connect/sellers/2685914682",
 			visitorIp: " 203.0.113.7 ",
 		});
 		const { macMatches, payload } = decode(header as string);
@@ -82,7 +82,7 @@ describe("signOriginAuth (backend#2264 wire contract)", () => {
 		process.env.ORIGIN_AUTH_SECRET = "the-wrong-key";
 		const header = await signOriginAuth({
 			method: "GET",
-			url: "https://test-api.example.com/api/v1/public/caches/flush",
+			url: "https://test-api.example.com/api/connect/caches/flush",
 			visitorIp: "203.0.113.7",
 		});
 		const { macMatches, payload } = decode(header as string);

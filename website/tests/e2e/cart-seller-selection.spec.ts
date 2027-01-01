@@ -102,9 +102,6 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 			void socket.close();
 		}
 	});
-	await page.route("**/api/v1/**", (route) =>
-		route.fulfill({ json: { code: 0, data: {} } }),
-	);
 	await seedStoredActiveRole(page, "buyer");
 	await setupGatewayMocks(page, {
 		session: "identity",

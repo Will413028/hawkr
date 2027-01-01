@@ -1,0 +1,17 @@
+{"mutants": [
+  {"id": "legacy-prefix-route-returns", "stack": "go", "file": "backend/internal/httpapi/server.go",
+   "old": "\tmux.HandleFunc(\"GET /healthz\", func(w http.ResponseWriter, _ *http.Request) {",
+   "new": "\tmux.HandleFunc(\"/api/v1/\", func(w http.ResponseWriter, _ *http.Request) {\n\t\tw.WriteHeader(http.StatusNoContent)\n\t})\n\tmux.HandleFunc(\"GET /healthz\", func(w http.ResponseWriter, _ *http.Request) {",
+   "test": "internal/httpapi ^TestAssembledHandlerHasNoLegacyRoutes$",
+   "why": "組好的 handler 又接上舊的 /api/v1 前綴"},
+  {"id": "csrf-exempts-legacy-return", "stack": "go", "file": "backend/internal/httpapi/origin.go",
+   "old": "\treturn p, nil\n}",
+   "new": "\tp.AddInsecureBypassPattern(\"POST /payment/return\")\n\treturn p, nil\n}",
+   "test": "internal/httpapi ^TestCSRF$",
+   "why": "舊金流回跳路徑又豁免跨站檢查"},
+  {"id": "serve-requires-gateway-url", "stack": "go", "file": "backend/internal/app/app.go",
+   "old": "\torigins := e.List(\"CORS_ALLOWED_ORIGINS\")",
+   "new": "\t_ = e.String(\"GATEWAY_URL\")\n\torigins := e.List(\"CORS_ALLOWED_ORIGINS\")",
+   "test": "internal/app ^TestServeStartupByDevMode$",
+   "why": "serve 又要求 GATEWAY_URL 才能啟動"}
+]}

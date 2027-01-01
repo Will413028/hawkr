@@ -90,14 +90,6 @@ async function prepareSellerPage(
 	baseURL: string,
 	fixture: SellerFixture,
 ): Promise<{ productCountRequests: ProductCountRequest[] }> {
-	await page.route("**/api/v1/**", (route) => {
-		void route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: {} }),
-		});
-	});
-
 	await page.route("**/api/connect/**", (route) => {
 		void fulfillConnect(route, {});
 	});

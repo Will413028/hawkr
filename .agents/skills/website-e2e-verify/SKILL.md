@@ -30,7 +30,7 @@ CI 由 `.github/workflows/website-e2e.yml` 跑 `test:e2e:hermetic`（分 8 片�
 
 ## Mock 慣例（`tests/e2e/helpers/mock-gateway.ts`）
 
-- Playwright 對同一個 URL 用**最後註冊**的 handler。萬用攔截（`**/api/v1/app/**` 回中性 `{code:0,data:{}}`）先註冊，精確路徑在它之後、`page.goto` 之前註冊。
+- Playwright 對同一個 URL 用**最後註冊**的 handler。萬用攔截（例如 `**/api/connect/**` 回中性 `{}`）先註冊，精確路徑在它之後、`page.goto` 之前註冊。
 - 登入帳號來自單體的 identity Connect API（`GetSession`）：`setupGatewayMocks(page, { identity, session })` 組出標準回應；`seedStoredActiveRole(page, "buyer" | "seller")` 以 `addInitScript` 寫入 active role。Connect 回應用 `fulfillConnect`／`fulfillConnectError`。
 - 受保護頁面的登入狀態是單體的 session cookie：`setupGatewayMocks(page, { identity, session: "identity" })` 會經 `signInWithSessionCookie`（`tests/e2e/helpers/session-cookie.ts`）種 cookie，server 端的 `GetSession` 由 fake upstream 回同一個身分。
 - 漏 mock 的症狀通常不是報錯，而是停在 loading 或按鈕永遠 disabled：先確認萬用規則有接住，再往下查。

@@ -61,19 +61,6 @@ updates:
           - "patch"
   - package-ecosystem: "gomod"
     target-branch: "dev"
-    directory: "/backend/gateway"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 14
-      semver-major-days: 30
-    groups:
-      gomod-gateway-minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
-  - package-ecosystem: "gomod"
-    target-branch: "dev"
     directory: "/backend/pkg"
     schedule:
       interval: "weekly"

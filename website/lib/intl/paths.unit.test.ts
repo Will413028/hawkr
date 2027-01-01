@@ -329,7 +329,7 @@ describe("isLocalizablePagePath", () => {
 
 	it("is false for the non-localized subtrees and single paths too", () => {
 		for (const path of [
-			"/api/v1/x",
+			"/api/connect/x",
 			"/adm/0196a2b0-0000-7000-8000-000000000001/products",
 			"/.well-known/x",
 			"/sentinel",

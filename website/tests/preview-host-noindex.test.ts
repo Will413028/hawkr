@@ -6,7 +6,7 @@ import { __setFlavorForTest } from "../lib/config/flavor";
 import { isCanonicalHost } from "../lib/seo/canonical-host";
 import { compiledMatcher } from "./helpers/middleware-matcher";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
+process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
 
 const PROD_ORIGIN = "https://example.com";
 const PREVIEW_HOST = "hawkr-git-main-example.vercel.app";
@@ -127,7 +127,7 @@ test("middleware covers every page route, including the ones it never saw before
 test("middleware stays off the asset layer and the API proxy", () => {
 	const regex = matcherRegex();
 	for (const pathname of [
-		"/api/v1/public/caches/flush",
+		"/api/connect/flush",
 		"/api/csp-report",
 		"/adm/api/orders/1",
 		"/_next/static/chunks/main.js",

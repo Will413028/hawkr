@@ -88,7 +88,7 @@ regexes = [
 rules = ["generic-api-key"]
 
 [[allowlists]]
-description = "gateway logger integration 測試中的 20 字元 auth 遮蔽 canary；只在斷言未洩漏的測試行放行"
+description = "含已刪除檔案的歷史 commit：gateway logger integration 測試中的 20 字元 auth 遮蔽 canary；只在斷言未洩漏的測試行放行"
 condition = "AND"
 paths = ['''^backend/gateway/internal/middleware/logger_integration_test\.go$''']
 regexTarget = "line"
@@ -96,7 +96,7 @@ regexes = ['''strings\.Contains\(auth,\s*"[A-Za-z0-9_-]{20}"\)''']
 rules = ["generic-api-key"]
 
 [[allowlists]]
-description = "rate limit subject 測試的 CI secret 明確標成 for-tests 並用數字尾碼，不是 CI 憑證"
+description = "含已刪除檔案的歷史 commit：rate limit subject 測試的 CI secret 明確標成 for-tests 並用數字尾碼，不是 CI 憑證"
 condition = "AND"
 paths = ['''^backend/gateway/internal/middleware/ratelimit_subject_test\.go$''']
 regexTarget = "line"

@@ -54,8 +54,8 @@ export default defineConfig({
 			reuseExistingServer: !process.env.CI,
 			env: {
 				PORT,
-				NEXT_PUBLIC_API_BASE_URL: `http://localhost:${PORT}/api/v1`,
-				API_BASE_URL: `http://127.0.0.1:${SESSION_UPSTREAM_PORT}/api/v1`,
+				NEXT_PUBLIC_API_BASE_URL: `http://localhost:${PORT}`,
+				API_BASE_URL: `http://127.0.0.1:${SESSION_UPSTREAM_PORT}`,
 				PLAYWRIGHT_E2E_API_PROXY: "1",
 				WORKSPACE_ORIGIN: `http://127.0.0.1:${PORT}`,
 				NEXT_PUBLIC_DEV_OVERLAYS: "off",

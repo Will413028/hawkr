@@ -51,12 +51,12 @@ describe("commitDocumentNavigation", () => {
 		commitDocumentNavigation("https://pay.example.com/checkout?id=1");
 		commitDocumentNavigation("/en/account");
 		commitDocumentNavigation("/zh-TW/account");
-		commitDocumentNavigation("/api/v1/file.pdf");
+		commitDocumentNavigation("/api/files/file.pdf");
 		expect(assign.mock.calls.map((call) => call[0])).toEqual([
 			"https://pay.example.com/checkout?id=1",
 			"/en/account",
 			"/account",
-			"/api/v1/file.pdf",
+			"/api/files/file.pdf",
 		]);
 	});
 });

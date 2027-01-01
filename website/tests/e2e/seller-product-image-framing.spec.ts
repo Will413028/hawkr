@@ -77,13 +77,6 @@ test.describe("seller product image framing", { tag: ["@ui"] }, () => {
 	test.beforeEach(async ({ page, baseURL }) => {
 		if (!baseURL) throw new Error("Playwright baseURL is required");
 
-		await page.route("**/api/v1/**", (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ code: 0, data: {} }),
-			}),
-		);
 		await setupGatewayMocks(page, {
 			identity: {
 				accountId: "1",

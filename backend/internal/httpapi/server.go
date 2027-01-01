@@ -192,9 +192,6 @@ type Deps struct {
 	OriginAuth OriginAuth
 	ClientIP   ClientIP
 
-	Legacy         http.Handler
-	LegacyPrefixes []string
-
 	Now    func() time.Time
 	Logger *slog.Logger
 
@@ -459,12 +456,6 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	if deps.WebLogin != nil {
 		for _, route := range deps.WebLogin.Routes() {
 			mux.Handle(route.Pattern, withAuthRateLimit(limiter, route.Handler))
-		}
-	}
-	if deps.Legacy != nil {
-		legacy := adminauth.GuardLegacy(deps.Legacy, deps.Logger)
-		for _, prefix := range deps.LegacyPrefixes {
-			mux.Handle(prefix, legacy)
 		}
 	}
 	var h http.Handler = mux

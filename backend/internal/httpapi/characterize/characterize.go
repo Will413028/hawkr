@@ -32,8 +32,6 @@ var (
 	ErrNotFound        = errors.New("不存在")
 	ErrInvalid         = errors.New("輸入不合法")
 	ErrConflict        = errors.New("版本衝突")
-
-	ErrRejected = errors.New("業務層拒絕")
 )
 
 type T interface {

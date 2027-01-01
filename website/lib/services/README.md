@@ -6,13 +6,12 @@ should import from here, not from individual `lib/<domain>/repo.ts` files.
 ## Goal
 
 ```txt
-component → hook → service → apiClient
+component → hook → service → Connect client
 ```
 
 Services own:
 
-- Endpoint paths (e.g. `/app/products?view=manage`)
-- Request body shape (camelCase ↔ snake_case adapters)
+- Which Connect method is called and how its request is built
 - Response normalisation (`raw → typed`)
 - Idempotency keys / retry policy / cache invalidation hooks
 

@@ -1,9 +1,0 @@
-{
-  "//": "Gateway 對外 JSON 契約 baseline。檢查器：scripts/gateway-json-contract-check.py",
-  "//check_a": "帶角色前綴的 account_id 家族 JSON key 殘留。每一條都是「刻意還沒改」的宣告——沒登記的一律紅。比對鍵＝file+key+direction（行號漂移不算），count 只准下降。",
-  "//direction": "inbound＝請求體欄位（本波正名明文排除）／outbound＝回應欄位（前端照舊名接的風險點）／swagger＝只出現在 @Param/@Success 註解（不再維護）／spec＝OpenAPI 規格的欄位名或參數名（唯一來源）。",
-  "//check_b": "規格（backend/api/openapi/openapi.yaml）與 handler 實際輸出的落差。missing_in_spec＝handler 有吐但規格沒寫；missing_in_handler＝規格寫了但 handler 不吐（前端照規格接會拿到 undefined）。",
-  "//maintenance": "修好一條就跑 `python3 scripts/gateway-json-contract-check.py --update` 鎖住新低點並 commit；留著不動會讓清單腐化成沒人敢刪的墳場。",
-  "check_a": [],
-  "check_b": []
-}

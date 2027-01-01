@@ -42,9 +42,8 @@
 - Connect：`SellerAppService` 每個方法在 `internal/httpapi/seller/declaration.go` 的宣告表宣告需要的能力，或附理由字串的豁免；interceptor 讀取並執行，呼叫 `seller.ActingStore` 把店家放進 ctx，handler 不自己檢查能力。`checkDeclarations` 在建構 interceptor 時雙向對照宣告表與 service descriptor，缺宣告、多餘宣告、宣告不合法（既無能力也無豁免理由）任一項都使 service 不能啟動。模組對 KYC 等寫入再以 `Authorize` 檢查一次同一個能力（深度防禦）。`GetMyStore` 回傳呼叫者目前的能力（`SellerCapability`），client 事前即知哪些操作可用，伺服器仍逐方法檢查。
 - 收款與收入以帳號擁有的店家為主體（ADR `2026-12-25-seller-earnings-single-posting-function` E11）：`GetMyPayoutStores` 與帶 `store_id` 的收款、收入方法不看店家狀態，只驗擁有權（`kyc.md` §13.2），沒有對應的賣家能力。停權帳號可以呼叫其中的讀取與 `CreatePayoutViewSession`（只開檢視用的 session，不改平台資料）；`CreatePaymentOnboardingSession` 與 `RefreshMyPaymentAccount` 是寫入，停權帳號被擋。守門：`TestTheOwnerReadsEveryStoreWhateverItsStatus`、`TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound`、`TestSuspendedAccountViewsItsPayoutsButCannotOpenOrRefreshAPaymentAccount`。
 - 停權狀態沒有快取也沒有標記：能力在每個賣家請求由讀店家時帶上的條件（`seller.store_requirement_flags`）與生效中的限制（`seller.effective_restrictions`）一次推導，措施 commit 後的下一個請求即生效。每個賣家請求多一次索引讀取。
-- 轉發到 gateway 的請求（`internal/legacy/gatewayproxy`）：對每個轉發的登入請求解析 `X-Buyer-Id`、`X-Store-Id`，帶 `X-Seller-Capabilities`（只放啟用的動作類能力，不含 `CAP_PUBLIC_LISTING`，與 `X-Store-Id` 同時出現）與 `X-Seller-Suspended`（缺省表示未停權；依據風險類型的停權是 `sellerreason.Of` 的原因碼，只依據認定的停權是 `SUSPENDED_GOVERNANCE`）；同一個請求先清掉呼叫者自帶的這些 header 再設值。推導或查詢失敗、現任店家沒有任何能力（已關閉）卻出現、能力 token 不認得、停權原因不認得，一律回錯誤，請求不轉發。能力 token 與 gateway 的 `authz.Capability` 是同一組字串，由 `TestCapabilityTokensMatchGateway` 守；token 不進 CodeMeta。
 - 停權的寫入點只有措施：寫入措施的 transaction 發出 `StoreSuspended`／`StoreUnsuspended` 模組事件；能力檢查與結帳收斂點不消費這兩個事件，一律以權威資料推導，與事件消費順序無關。
-- `can_accept_orders`（舊契約 SellerService 回應的旗標，`internal/legacy/sellerserver` 以店家的可曝光狀態 `Exposable` 產出）是 gateway 之外的收斂點讀取的兜底旗標。
+- `can_accept_orders`（舊契約 SellerService 回應的旗標，`internal/legacy/sellerserver` 以店家的可曝光狀態 `Exposable` 產出）是收斂點讀取的兜底旗標。
 
 ## 11. 關店、恢復營業與兩段清理
 

@@ -8,6 +8,7 @@ const NAMES = [
 	"NEXT_PUBLIC_WEB_ORIGIN",
 	"NEXT_PUBLIC_ADM_ORIGIN",
 	"NEXT_PUBLIC_API_BASE_URL",
+	"API_BASE_URL",
 ] as const;
 const saved = new Map(NAMES.map((name) => [name, process.env[name]]));
 
@@ -37,7 +38,7 @@ afterEach(() => {
 const PROD_ORIGINS = {
 	NEXT_PUBLIC_WEB_ORIGIN: "https://www.example.org",
 	NEXT_PUBLIC_ADM_ORIGIN: "https://admin.example.org",
-	NEXT_PUBLIC_API_BASE_URL: "https://www.example.org/api/v1",
+	NEXT_PUBLIC_API_BASE_URL: "https://www.example.org",
 };
 
 test("prod takes its web and admin origins from env", () => {
@@ -46,26 +47,26 @@ test("prod takes its web and admin origins from env", () => {
 	assert.equal(env.admOrigin, "https://admin.example.org");
 });
 
-test("prod accepts a same-origin or relative NEXT_PUBLIC_API_BASE_URL", () => {
+test("prod accepts a same-origin NEXT_PUBLIC_API_BASE_URL", () => {
 	assert.equal(
 		resolve("prod", PROD_ORIGINS).apiBaseUrl,
-		"https://www.example.org/api/v1",
+		"https://www.example.org",
 	);
 	assert.equal(
-		resolve("prod", { ...PROD_ORIGINS, NEXT_PUBLIC_API_BASE_URL: "/api/v1" })
-			.apiBaseUrl,
-		"/api/v1",
+		resolve("prod", {
+			...PROD_ORIGINS,
+			NEXT_PUBLIC_API_BASE_URL: "https://www.example.org/",
+		}).apiBaseUrl,
+		"https://www.example.org",
 	);
 });
 
 test("prod rejects a NEXT_PUBLIC_API_BASE_URL on another origin", () => {
 	for (const bad of [
-		"http://127.0.0.1:9/api/v1",
-		"https://api.example.org/api/v1",
-		"http://www.example.org/api/v1",
-		"https://www.example.org:8443/api/v1",
-		"//evil.example/api/v1",
-		"/\\evil.example/api/v1",
+		"http://127.0.0.1:9",
+		"https://api.example.org",
+		"http://www.example.org",
+		"https://www.example.org:8443",
 	]) {
 		assert.throws(
 			() => resolve("prod", { ...PROD_ORIGINS, NEXT_PUBLIC_API_BASE_URL: bad }),
@@ -75,13 +76,33 @@ test("prod rejects a NEXT_PUBLIC_API_BASE_URL on another origin", () => {
 	}
 });
 
+test("an API base that is not a bare origin stops the start and says why", () => {
+	for (const name of ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL"] as const) {
+		for (const bad of [
+			"https://www.example.org/api/v1",
+			"https://www.example.org/edge",
+			"https://www.example.org?x=1",
+			"/api/v1",
+			"//evil.example",
+		]) {
+			for (const flavor of ["dev", "prod"] as const) {
+				assert.throws(
+					() => resolve(flavor, { ...PROD_ORIGINS, [name]: bad }),
+					new RegExp(`^Error: ${name} must be .*origin`),
+					`${flavor} ${name}=${bad}`,
+				);
+			}
+		}
+	}
+});
+
 test("dev keeps allowing a cross-origin NEXT_PUBLIC_API_BASE_URL", () => {
 	assert.equal(
 		resolve("dev", {
 			NEXT_PUBLIC_WEB_ORIGIN: "http://localhost:3000",
-			NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:9/api/v1",
+			NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:9",
 		}).apiBaseUrl,
-		"http://127.0.0.1:9/api/v1",
+		"http://127.0.0.1:9",
 	);
 });
 
@@ -90,7 +111,7 @@ test("prod has no default web origin", () => {
 		() =>
 			resolve("prod", {
 				NEXT_PUBLIC_ADM_ORIGIN: "https://a.example.org",
-				NEXT_PUBLIC_API_BASE_URL: "/api/v1",
+				NEXT_PUBLIC_API_BASE_URL: "https://w.example.org",
 			}),
 		/NEXT_PUBLIC_WEB_ORIGIN is required for the production flavor/,
 	);
@@ -101,7 +122,7 @@ test("prod has no default admin origin", () => {
 		() =>
 			resolve("prod", {
 				NEXT_PUBLIC_WEB_ORIGIN: "https://w.example.org",
-				NEXT_PUBLIC_API_BASE_URL: "/api/v1",
+				NEXT_PUBLIC_API_BASE_URL: "https://w.example.org",
 			}),
 		/NEXT_PUBLIC_ADM_ORIGIN is required for the production flavor/,
 	);

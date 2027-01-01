@@ -7,7 +7,7 @@ from it, but `lib/` must not import from `app/`, `features/`, or `components/`.
 
 ```txt
 lib/
-  api/          # backend base URL, typed public API loaders, BFF client helpers
+  api/          # backend base URL, typed public API loaders, API proxy helpers
   auth/         # Better Auth server setup, client context, redirect/storage helpers
   cart/         # cart orchestrator, repo, guest/saved helpers, cart types
   config/       # environment and deployment flavor
@@ -25,8 +25,8 @@ lib/
 
 - Route files and feature code may import public facades like `@/lib/api`,
   `@/lib/cart`, `@/lib/services/orders`, or specific domain helpers.
-- New backend calls should prefer `lib/api/client.ts` or a domain repo instead
-  of ad-hoc `fetch`.
+- New backend calls go through a domain repo on the transports in
+  `lib/connect/transport.ts`, not ad-hoc `fetch`.
 - Root-level facade files should live in their domain folder as `index.ts`.
   For example, `@/lib/api` resolves to `lib/api/index.ts`.
 - `lib/` root is navigation only. New files must be created inside an owned

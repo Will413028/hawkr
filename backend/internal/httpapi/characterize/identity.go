@@ -2,7 +2,6 @@ package characterize
 
 import (
 	"net/http"
-	"os"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -51,37 +50,6 @@ func Bearer(tokens map[Caller]string) func(Caller, http.Header) {
 			h.Set("Authorization", "Bearer "+v)
 		}
 	}
-}
-
-const (
-	EnvEntryURL = "ENTRY_URL"
-
-	EnvBuyerToken = "CHARACTERIZE_BUYER_TOKEN"
-	EnvAdminToken = "CHARACTERIZE_ADMIN_TOKEN"
-
-	EnvSellerToken  = "CHARACTERIZE_SELLER_TOKEN"
-	EnvSeller2Token = "CHARACTERIZE_SELLER2_TOKEN"
-	EnvBuyer2Token  = "CHARACTERIZE_BUYER2_TOKEN"
-)
-
-func RequireEnv(t *testing.T, key string) string {
-	t.Helper()
-	v := os.Getenv(key)
-	if v == "" {
-		t.Fatalf("缺少 %s：用 scripts/characterize.sh 執行", key)
-	}
-	return v
-}
-
-func EnvTokens(t *testing.T) map[Caller]string {
-	t.Helper()
-	tokens := map[Caller]string{Buyer: RequireEnv(t, EnvBuyerToken), Admin: RequireEnv(t, EnvAdminToken)}
-	for c, key := range map[Caller]string{Seller: EnvSellerToken, Seller2: EnvSeller2Token, Buyer2: EnvBuyer2Token} {
-		if v := os.Getenv(key); v != "" {
-			tokens[c] = v
-		}
-	}
-	return tokens
 }
 
 func BuyerSession(t *testing.T, m *identity.Module) string {

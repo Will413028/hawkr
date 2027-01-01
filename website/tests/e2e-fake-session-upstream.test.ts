@@ -68,7 +68,7 @@ test("GetSession is unauthenticated without a usable session cookie", async () =
 });
 
 test("every other path closes the connection like an unreachable upstream", async () => {
-	await assert.rejects(fetch(`${origin}/api/v1/anything`));
+	await assert.rejects(fetch(`${origin}/api/connect/anything`));
 });
 
 test("ListHomeBlocks returns the public wire shape used by the RSC home page", async () => {

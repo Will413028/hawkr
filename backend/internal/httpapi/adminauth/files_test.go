@@ -61,7 +61,7 @@ func TestIsAdminFileRoute(t *testing.T) {
 		"/api/files/admin/a":          true,
 		"GET /api/files/app/a":        false,
 		"GET /api/files/administer/a": false,
-		"GET /api/v1/admin/a":         false,
+		"GET /api/other/admin/a":      false,
 	} {
 		if got := IsAdminFileRoute(pattern); got != want {
 			t.Errorf("%s = %v，預期 %v", pattern, got, want)
@@ -94,49 +94,5 @@ func TestGuardFileChecksTheRoleBeforeTheHandler(t *testing.T) {
 		if rec.Code != tc.status || n != tc.served || rec.Header().Get("Cache-Control") != "private, no-store" && tc.served == 0 {
 			t.Errorf("%s：status=%d handler=%d cache=%q", name, rec.Code, n, rec.Header().Get("Cache-Control"))
 		}
-	}
-}
-
-func TestGuardLegacyOnlyBlocksAdminsWithoutTheForwardPermission(t *testing.T) {
-	var n int
-	h := GuardLegacy(counter(&n), nil)
-	ctx := t.Context()
-	owner := principal(identity.PrincipalAdmin, 3, adminperm.RoleOwner)
-	zero := principal(identity.PrincipalAdmin, 4)
-	account := principal(identity.PrincipalAccount, 7)
-
-	for name, tc := range map[string]struct {
-		p      *identity.Principal
-		status int
-		served int
-	}{
-		"零角色的管理員": {&zero, http.StatusForbidden, 0},
-		"OWNER":   {&owner, http.StatusOK, 1},
-		"帳號":      {&account, http.StatusOK, 1},
-		"沒有呼叫者":   {nil, http.StatusOK, 1},
-	} {
-		n = 0
-		rec := serve(ctx, h, "/api/v1/admin/stores", tc.p)
-		if rec.Code != tc.status || n != tc.served {
-			t.Errorf("%s：status=%d forwarded=%d", name, rec.Code, n)
-		}
-		if tc.status == http.StatusForbidden {
-			if body := rec.Body.String(); body != `{"code":403,"message":"無權操作"}` || rec.Header().Get("Content-Type") != "application/json; charset=utf-8" {
-				t.Errorf("%s：403 的格式 = %q %q", name, rec.Header().Get("Content-Type"), body)
-			}
-		}
-	}
-}
-
-func TestGuardLegacyDenialIsAlwaysZhTW(t *testing.T) {
-	zero := principal(identity.PrincipalAdmin, 4)
-	h := GuardLegacy(counter(new(int)), nil)
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/admin/stores", nil)
-	r.Header.Set("Accept-Language", "en")
-	r = r.WithContext(rpc.WithPrincipal(r.Context(), zero))
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, r)
-	if rec.Code != http.StatusForbidden || len(rec.Header().Values("Vary")) != 0 {
-		t.Fatalf("403 = %d，管理員的回應不依 header 變化，不該有 Vary：%v", rec.Code, rec.Header().Values("Vary"))
 	}
 }

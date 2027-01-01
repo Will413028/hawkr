@@ -1,10 +1,10 @@
 screen,asks_for,change_to,api
 admin/src/app/admin/coupons/page.tsx（活動篩選）,店家,店家搜尋,ListStores
-admin/src/app/admin/coupons/page.tsx（持有的優惠券、發給指定買家）,買家,帳號 Email 搜尋,ListAccounts、GetAccount 取 buyer_id
-admin/src/app/admin/coupons/[id]/page.tsx（每行一個買家）,多個買家,逐一搜尋加入清單,ListAccounts、GetAccount
-admin/src/features/delegated-operations/components/SessionListConsole.tsx,店家、管理員,店家搜尋；管理員選單,ListStores；管理員清單的 API 開工時確認
-admin/src/features/delegated-operations/components/AllAuditLogConsole.tsx,店家、管理員,同上，拿掉「必須是數字」,同上
-admin/src/app/admin/moderation/cases/[id]/DecideModerationCaseDialog.tsx,店家,店家搜尋,ListStores
+admin/src/app/admin/coupons/page.tsx（持有的優惠券、發給指定買家）,買家,帳號 Email 搜尋；搜尋框也接受完整 ID,ListAccounts、GetAccount 取 buyer_id
+admin/src/app/admin/coupons/[id]/page.tsx（每行一個買家）,多個買家,逐一搜尋加入清單；搜尋框也接受完整 ID,ListAccounts、GetAccount
+admin/src/features/delegated-operations/components/SessionListConsole.tsx,店家、管理員,店家搜尋；管理員選單,ListStores、ListAdmins（新）
+admin/src/features/delegated-operations/components/AllAuditLogConsole.tsx,店家、管理員,同上，拿掉「必須是數字」,ListStores、ListAdmins（新）
 admin/src/app/admin/collections/CollectionEditor.tsx,多個店家,逐一搜尋加入清單,ListStores
-admin/src/app/admin/authority-orders/new/TargetRow.tsx,賣家帳號、店家,先搜尋店家，帶出帳號,ListStores
+admin/src/app/admin/authority-orders/new/TargetRow.tsx,賣家帳號、店家,店家搜尋（含已關閉的店）帶出帳號；也可直接以帳號搜尋，給沒有店的對象,ListStores（含 CLOSED）、ListAccounts
 admin/src/app/admin/members/page.tsx,帳號,維持一個搜尋框：Email 或完整 ID,ListAccounts
+admin/src/app/admin/ai-styles/page.tsx（修圖額度）,店家,店家搜尋,ListStores

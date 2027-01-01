@@ -8,7 +8,6 @@ on:
       - 'packages/hawkr-api-ts/**'
       - 'packages/hawkr-twaddr-ts/**'
       - 'packages/hawkr-ui-text-ts/**'
-      - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -24,7 +23,6 @@ on:
       - 'packages/hawkr-api-ts/**'
       - 'packages/hawkr-twaddr-ts/**'
       - 'packages/hawkr-ui-text-ts/**'
-      - 'backend/gateway/internal/proxy/testdata/agui-frames/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'patches/**'
@@ -46,8 +44,8 @@ defaults:
     working-directory: website
 
 env:
-  API_BASE_URL: http://127.0.0.1:9/api/v1
-  NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api/v1
+  API_BASE_URL: http://127.0.0.1:9
+  NEXT_PUBLIC_API_BASE_URL: http://localhost:3000
   PLAYWRIGHT_E2E_API_PROXY: '1'
   WORKSPACE_ORIGIN: http://127.0.0.1:3000
   NEXT_PUBLIC_DEV_OVERLAYS: 'off'

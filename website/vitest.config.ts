@@ -43,8 +43,8 @@ export default defineConfig({
 					],
 					environment: "node",
 					env: {
-						API_BASE_URL: "http://127.0.0.1:9/api/v1",
-						NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:9/api/v1",
+						API_BASE_URL: "http://127.0.0.1:9",
+						NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:9",
 					},
 					setupFiles: ["./tests/setup/hermetic.mjs", "./tests/setup-msw.ts"],
 					server: { deps: { inline: ["next-intl"] } },
@@ -66,9 +66,8 @@ export default defineConfig({
 				optimizeDeps: { include: ["framer-motion"], exclude: ["next/image"] },
 				define: {
 					"process.env.NODE_ENV": JSON.stringify("test"),
-					"process.env.NEXT_PUBLIC_API_BASE_URL": JSON.stringify(
-						"http://127.0.0.1:9/api/v1",
-					),
+					"process.env.NEXT_PUBLIC_API_BASE_URL":
+						JSON.stringify("http://127.0.0.1:9"),
 				},
 				test: {
 					name: "browser",

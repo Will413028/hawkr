@@ -10,7 +10,7 @@ import {
 import { connectBaseUrl } from "../lib/connect/transport";
 import { siteMiddleware } from "../middleware";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "/api/v1";
+process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
 
 const ORIGIN = "https://workspace.example";
 
@@ -86,7 +86,7 @@ test("工作區網域的 /api 只放行 CSP 回報與 Connect 的 Public 服務"
 	const denied = getPathMatch(rewrite.source);
 	for (const path of [
 		"/api/auth/get-session",
-		"/api/v1/app/users/me",
+		"/api/connect/users/me",
 		"/api/files/x",
 		"/api/connect/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore",
 	]) {

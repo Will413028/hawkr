@@ -1,10 +1,7 @@
 package characterization
 
 import (
-	"context"
 	"errors"
-
-	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 )
 
 const (
@@ -66,33 +63,4 @@ type PublicQuery struct {
 type Hashtag struct {
 	Name  string
 	Count int64
-}
-
-type Driver interface {
-	StoreOf(c ch.Caller) string
-
-	Unknown() string
-
-	Categories(ctx context.Context, c ch.Caller) ([]Category, error)
-
-	SellerCreate(ctx context.Context, c ch.Caller, in ProductInput) (Product, error)
-	SellerGet(ctx context.Context, c ch.Caller, id string) (Product, error)
-
-	SellerList(ctx context.Context, c ch.Caller, keyword string) ([]Product, error)
-
-	SellerUpdate(ctx context.Context, c ch.Caller, id string, in ProductInput) (Product, error)
-
-	SellerSetStock(ctx context.Context, c ch.Caller, id string, quantity, expected int64) error
-
-	SellerSetListed(ctx context.Context, c ch.Caller, id string, listed bool) error
-	SellerDelete(ctx context.Context, c ch.Caller, id string) error
-
-	PublicGet(ctx context.Context, c ch.Caller, id string) (Product, error)
-	PublicList(ctx context.Context, c ch.Caller, q PublicQuery) ([]Product, error)
-	Search(ctx context.Context, c ch.Caller, keyword string) ([]Product, error)
-	Suggest(ctx context.Context, c ch.Caller, prefix string) ([]string, error)
-	HashtagAutocomplete(ctx context.Context, c ch.Caller, prefix string) ([]Hashtag, error)
-
-	AdminList(ctx context.Context, c ch.Caller, keyword string) ([]Product, error)
-	AdminGet(ctx context.Context, c ch.Caller, id string) (Product, error)
 }

@@ -47,13 +47,6 @@ const COMPLETED_ORDERS = Array.from({ length: COMPLETED_COUNT }, (_, i) => {
 });
 
 async function prepareSellerOrdersPage(page: Page, baseURL: string) {
-	await page.route("**/api/v1/**", (route) =>
-		route.fulfill({
-			status: 200,
-			contentType: "application/json",
-			body: JSON.stringify({ code: 0, data: {} }),
-		}),
-	);
 	await setupGatewayMocks(page, {
 		identity: {
 			accountId: SELLER_ID,

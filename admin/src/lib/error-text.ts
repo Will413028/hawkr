@@ -5,9 +5,6 @@ import { CodedError, type ErrorValues } from "@hawkr/api/errors/coded";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 
 const ADMIN_ERROR_TEXT = {
-	"session.denied": "需要重新登入或權限不足",
-	"api.endpointMissing": "API 端點不存在",
-	"api.timeout": "請求超時，請檢查網路連線",
 	"image.previewUnreadable": "無法讀取圖片預覽。",
 	"image.sizeInvalid": "圖片尺寸無效或超過 4,000 萬像素，請先縮小圖片。",
 	"image.browserUnsupported": "此瀏覽器無法處理圖片，請換一個瀏覽器再試。",
