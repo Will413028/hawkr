@@ -92,13 +92,14 @@
   - 消費端：`rg -n "RunJob\(|job_discarded" backend mutation docs`
   - 不能動：各模組 job 的重試上限與唯一鍵；上述 9 處。
   - 驗收：unit 測試直接以 `rivertype.JobRow` 呼叫 handler：`Attempt < MaxAttempts` 不寫事件，`Attempt == MaxAttempts` 寫一筆且帶 kind；`HandlePanic` 同樣兩案。mutation：拿掉 `ErrorHandler` 的設定、拿掉次數判斷，各要失敗。`python3 scripts/mutation/run.py --validate mutation/*.json` 通過。
-- [ ] **3. 觀測資料以 OTLP 送出**（進行中；套件與 Grafana 位置 Will 2027-01-01 同意）
+- [x] **3. 觀測資料以 OTLP 送出**（完成 2027-01-01，PR #675，CI 全過；套件與 Grafana 位置 Will 2027-01-01 同意）
   - 前提改變（2027-01-01，Will）：不用 Grafana Cloud，用 `oci-a1` 上自架的 Grafana、Prometheus、Tempo、Loki。log 由同機的 Alloy 從容器輸出收，程式維持 JSON 寫到 stderr，不以 OTLP 送，因此不加 log 的 exporter。整台機器停掉時監控一起停，由既有的 healthchecks.io 從外部發現。
   - 新增依賴（都在 `go.opentelemetry.io/otel/` 之下、v1.48.0、2026-12-03 發佈）：`exporters/otlp/otlptrace/otlptracehttp`、`exporters/otlp/otlpmetric/otlpmetrichttp`、`sdk/metric`、`metric`。不加 `otelconnect`。
   - 範圍：（新）`internal/platform/telemetry`：由環境變數 `OTEL_EXPORTER_OTLP_ENDPOINT` 建 trace 與指標的 provider，只送到同機的收集器（Alloy），不直接連 Tempo 或 Prometheus，換後端時不改程式（OpenTelemetry 的 agent 部署模式）；結束時送完；端點只有 `HAWKR_DEV=1` 時可省略，其餘情況缺了就啟動失敗。（改）`internal/app`：`serve` 與 `worker` 接上。（改）`internal/httpapi`：trace 用傳入的 provider；RPC 以一個延遲 histogram `rpc.server.call.duration` 記方法與結果碼，次數與錯誤由它推導。（改）`internal/platform/jobs`：worker 回報丟棄數、重試中數量、每個佇列最老一筆可執行 job 的等待時間，都在收集時查 `river.river_job`；丟棄數不從 `jobs.job_discarded` 事件推算，因為程序當掉後由 River 的 rescuer 丟棄的 job 沒有這筆事件。（新）`backend/deploy/grafana/hawkr-rules.yml`：告警規則，部署時放進 Grafana。以症狀為主：可用性與延遲 SLO 的燒率（multiwindow multi-burn-rate，Google SRE workbook）、佇列等待時間、沒有指標進來；SLO：可用性 30 天 99.5%、95% 的 RPC 在 500ms 內（Will 2027-01-01 同意）。
   - 不在這一步：`backend/monitoring/` 與它的引用（步驟 14）；`oci-a1` 的 Alloy 已開 OTLP 接收（`http://alloy:4318`，docker network `observability_obs`）並轉給 Tempo 與 Prometheus，2027-01-01 以測試資料驗證；放告警規則、從外部探測公開 API，隨步驟 15 第一次部署一起做。
   - 不能動：本機 compose 的 otel-collector；每個請求各自一條 trace、不接受 client 的 `traceparent`；機敏上傳 token 的遮蔽。
-  - 驗收：unit 測試以記憶體 reader 斷言一個請求產生 span 與指標、錯誤帶結果碼、機敏 token 不進 span；沒設端點且沒開 `HAWKR_DEV` 時啟動失敗；端點收得到資料且關閉時送完；告警規則引用的指標名都存在於程式註冊的清單。integration 測試斷言佇列三個指標各有值，含 rescuer 丟棄的 job（待 CI）。
+  - 驗收：unit 測試以記憶體 reader 斷言一個請求產生 span 與指標、錯誤帶結果碼、機敏 token 不進 span；沒設端點且沒開 `HAWKR_DEV` 時啟動失敗；端點收得到資料且關閉時送完；告警規則引用的指標名都存在於程式註冊的清單。integration 測試斷言佇列三個指標各有值，含 rescuer 丟棄的 job。
+  - 已知限制：程序啟動後第一次送出指標前（最多 60 秒）的錯誤不計入可用性；streaming 故障沒有專屬告警。
 - [x] **4. dev 模式要明確開關**（被擋於：無）
   - 範圍：（改）`internal/app/identity.go`：新增明確的 dev 開關（環境變數），取代 `requireDevEnvironment` 現在的判斷（有 dev 金鑰且沒設 Cloudflare Access）與它的 5 個呼叫點（`identity.go:131`、`payment.go:31`、`notification.go:39,59,104`）。沒開 dev 卻給了 dev 金鑰，啟動失敗；沒開 dev 時 `ORIGIN_AUTH_SECRET` 必填。`CLIENT_IP_HEADER` 必填的值取決於反向代理，留到步驟 15。（改）`backend/Makefile`、`backend/scripts/characterize.sh`、`backend/.env.template`、`backend/AGENTS.md`、`backend/docs/modules/identity.md`、`admin/README.md`、用到 `DEV_AUTH_KEY_FILE` 的測試檔。
   - 消費端：`rg -n "DEV_AUTH_KEY_FILE|requireDevEnvironment|ORIGIN_AUTH_SECRET" --hidden -g '!node_modules' .`
@@ -457,7 +458,7 @@
   - 替代方案：照原 ADR 逐處補鎖（新的清除程式會再漏）；不鎖、接受極短空窗；先軟刪再硬刪（每張個資表多一個狀態，刪帳承諾期限變長）。
 - **D5 守門要砍哪些**（已決 2027-01-01，Will；事實在 `gates.csv`）：刪 `backend-characterization`、`backend-sqlc-generated-diff` 兩個已沒有檢查對象的 workflow；刪已結案步驟的 mutation 清單 338 份（只在清單改動時跑，不是回歸防線，卻要跟著每次重構更新），留還沒結案的 `mutation/ios-6.json`，以後步驟結案時就刪；架構測試不刪（整包 31 秒）。
 
-執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 11c → 11d → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 進行中。
+執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 11c → 11d → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 已完成。
 
 ## 進度
 
