@@ -1,0 +1,890 @@
+{
+  "after_sale_withdrawn_seller": {
+    "en": {
+      "Title": "Request withdrawn",
+      "Body": "The buyer withdrew the return request for order O7K3M9Q2X4ZB.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "售後申請已撤回",
+      "Body": "訂單 O7K3M9Q2X4ZB 的買家撤回了退貨申請。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "announcement": {
+    "en": {
+      "Title": "Scheduled maintenance",
+      "Body": "The service will be unavailable on Sunday from 02:00 to 03:00.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "Scheduled maintenance",
+      "Body": "The service will be unavailable on Sunday from 02:00 to 03:00.",
+      "DeepLink": ""
+    }
+  },
+  "buyer_deletion_requested": {
+    "en": {
+      "Title": "We received your account deletion request",
+      "Body": "We received your account deletion request on 2026/11/23 12:30. Your account will be deleted once any open orders are settled, and this request cannot be withdrawn. If this was not you, please contact support as soon as possible.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "已收到帳號刪除申請",
+      "Body": "我們於 2026/11/23 12:30 收到你的帳號刪除申請，待未完成的訂單處理完畢後會刪除帳號，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。",
+      "DeepLink": ""
+    }
+  },
+  "buyer_measure_ended": {
+    "en": {
+      "Title": "A restriction on your buying features has ended",
+      "Body": "On 2026/11/23 12:30 the platform lifted a restriction on your buying features.",
+      "DeepLink": "/en/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    },
+    "zh-TW": {
+      "Title": "買家功能限制已結束",
+      "Body": "平台已於 2026/11/23 12:30 解除一項買家功能限制。",
+      "DeepLink": "/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    }
+  },
+  "buyer_measure_issued": {
+    "en": {
+      "Title": "You received a warning",
+      "Body": "You received a warning from the platform on 2026/11/23 12:30 for the following reason: Spam. Please review the community guidelines.",
+      "DeepLink": "/en/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    },
+    "zh-TW": {
+      "Title": "你收到一則警告",
+      "Body": "你於 2026/11/23 12:30 因「垃圾訊息」收到平台的警告。請留意社群規範。",
+      "DeepLink": "/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    }
+  },
+  "buyer_measure_revised": {
+    "en": {
+      "Title": "The restriction period has changed",
+      "Body": "On 2026/11/23 12:30 the platform changed the restriction on your buying features. It now has no end date and stays in place until it is lifted.",
+      "DeepLink": "/en/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    },
+    "zh-TW": {
+      "Title": "買家功能限制的期限已變更",
+      "Body": "平台已於 2026/11/23 12:30 變更你的買家功能限制：現在沒有到期時間，直到解除為止。",
+      "DeepLink": "/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    }
+  },
+  "chat_message_buyer": {
+    "en": {
+      "Title": "New message",
+      "Body": "A store sent you a message.",
+      "DeepLink": "/en/account/messages/0190a000-0000-7000-8000-0000000000d7"
+    },
+    "zh-TW": {
+      "Title": "新訊息",
+      "Body": "店家傳了一則訊息給你。",
+      "DeepLink": "/account/messages/0190a000-0000-7000-8000-0000000000d7"
+    }
+  },
+  "chat_message_store": {
+    "en": {
+      "Title": "New message",
+      "Body": "A buyer sent you a message.",
+      "DeepLink": "/en/seller-center/messages/0190a000-0000-7000-8000-0000000000d9"
+    },
+    "zh-TW": {
+      "Title": "新訊息",
+      "Body": "買家傳了一則訊息給你。",
+      "DeepLink": "/seller-center/messages/0190a000-0000-7000-8000-0000000000d9"
+    }
+  },
+  "comment_created": {
+    "en": {
+      "Title": "New comment",
+      "Body": "Someone commented on your post.",
+      "DeepLink": "/en/sellers/20260001/posts"
+    },
+    "zh-TW": {
+      "Title": "收到新留言",
+      "Body": "有人在你的貼文下留言。",
+      "DeepLink": "/sellers/20260001/posts"
+    }
+  },
+  "comment_liked_buyer": {
+    "en": {
+      "Title": "Your comment got a like",
+      "Body": "Someone liked your comment.",
+      "DeepLink": "/en/sellers/20260001/posts"
+    },
+    "zh-TW": {
+      "Title": "留言收到讚",
+      "Body": "有人對你的留言按讚。",
+      "DeepLink": "/sellers/20260001/posts"
+    }
+  },
+  "comment_liked_store": {
+    "en": {
+      "Title": "Your comment got a like",
+      "Body": "Someone liked your store's comment.",
+      "DeepLink": "/en/sellers/20260001/posts"
+    },
+    "zh-TW": {
+      "Title": "留言收到讚",
+      "Body": "有人對貴店的留言按讚。",
+      "DeepLink": "/sellers/20260001/posts"
+    }
+  },
+  "comment_replied_buyer": {
+    "en": {
+      "Title": "New reply",
+      "Body": "Someone replied to your comment.",
+      "DeepLink": "/en/sellers/20260001/posts"
+    },
+    "zh-TW": {
+      "Title": "收到新回覆",
+      "Body": "有人回覆了你的留言。",
+      "DeepLink": "/sellers/20260001/posts"
+    }
+  },
+  "comment_replied_store": {
+    "en": {
+      "Title": "New reply",
+      "Body": "Someone replied to your store's comment.",
+      "DeepLink": "/en/sellers/20260001/posts"
+    },
+    "zh-TW": {
+      "Title": "收到新回覆",
+      "Body": "有人回覆了貴店的留言。",
+      "DeepLink": "/sellers/20260001/posts"
+    }
+  },
+  "content_hidden": {
+    "en": {
+      "Title": "Your content has been hidden",
+      "Body": "Your comment was hidden on 2026/11/23 12:30 for the following reason: Spam. You can appeal once before 2027/11/23 12:30.",
+      "DeepLink": "/en/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    },
+    "zh-TW": {
+      "Title": "你的內容已被隱藏",
+      "Body": "你的留言於 2026/11/23 12:30 因「垃圾訊息」被隱藏。如有異議，可在 2027/11/23 12:30 前提出一次申覆。",
+      "DeepLink": "/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    }
+  },
+  "content_hide_lifted": {
+    "en": {
+      "Title": "The hide on your content has been lifted",
+      "Body": "The platform lifted the hide on your review on 2026/11/23 12:30.",
+      "DeepLink": "/en/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    },
+    "zh-TW": {
+      "Title": "內容隱藏已解除",
+      "Body": "平台已於 2026/11/23 12:30 解除對你評價的隱藏。",
+      "DeepLink": "/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    }
+  },
+  "delegation_session_ended": {
+    "en": {
+      "Title": "Platform staff finished operating your store",
+      "Body": "Platform staff finished operating your store at 2026/11/23 12:30 (reason: seller request). During the session they read 3 item(s), changed 2, and viewed full personal details 1 time(s). See every action in Delegation activity.",
+      "DeepLink": "/en/seller-center/delegation-activity"
+    },
+    "zh-TW": {
+      "Title": "平台人員的代行已結束",
+      "Body": "平台人員於 2026/11/23 12:30 結束了對你店家的代行（理由：賣家要求）。期間讀取 3 次、修改 2 次、查看完整個資 1 次。你可以在「代行紀錄」看到每一筆動作。",
+      "DeepLink": "/seller-center/delegation-activity"
+    }
+  },
+  "enforcement_appeal_decided": {
+    "en": {
+      "Title": "Your appeal has been decided",
+      "Body": "On 2026/11/23 12:30 the platform accepted your appeal and revoked the enforcement action.",
+      "DeepLink": "/en/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    },
+    "zh-TW": {
+      "Title": "申覆結果已出",
+      "Body": "平台已於 2026/11/23 12:30 裁定你的申覆成立，該處分已撤銷。",
+      "DeepLink": "/account/enforcements/0190a000-0000-7000-8000-000000000001"
+    }
+  },
+  "kyc_approved": {
+    "en": {
+      "Title": "Your store verification was approved",
+      "Body": "Your store verification was approved on 2026/11/23 12:30. Continue the setup in the seller center.",
+      "DeepLink": "/en/seller/onboarding"
+    },
+    "zh-TW": {
+      "Title": "店家審核已通過",
+      "Body": "你的店家審核已於 2026/11/23 12:30 通過。請到賣家中心繼續設定。",
+      "DeepLink": "/seller/onboarding"
+    }
+  },
+  "kyc_rejected": {
+    "en": {
+      "Title": "Your store verification was returned",
+      "Body": "Your store verification was returned on 2026/11/23 12:30. See the seller center for the reason and resubmit.",
+      "DeepLink": "/en/seller/onboarding"
+    },
+    "zh-TW": {
+      "Title": "店家審核被退回",
+      "Body": "你的店家審核已於 2026/11/23 12:30 被退回。請到賣家中心查看退回原因並重新送出。",
+      "DeepLink": "/seller/onboarding"
+    }
+  },
+  "not_received_approved_buyer": {
+    "en": {
+      "Title": "Missing parcel report approved",
+      "Body": "The seller approved your missing parcel report for order O7K3M9Q2X4ZB. Refund amount: NT$1,200.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "未收到回報已同意",
+      "Body": "賣家同意了訂單 O7K3M9Q2X4ZB 的未收到回報，退款金額 NT$1,200。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "not_received_auto_approved_seller": {
+    "en": {
+      "Title": "Missing parcel report approved automatically",
+      "Body": "The response deadline passed, so the missing parcel report for order O7K3M9Q2X4ZB was approved and NT$1,200 was refunded in full automatically.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "未收到回報已自動同意",
+      "Body": "訂單 O7K3M9Q2X4ZB 的未收到回報超過回覆期限，系統已同意並全額退款 NT$1,200。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "not_received_rejected_buyer": {
+    "en": {
+      "Title": "Missing parcel report declined",
+      "Body": "The seller declined your missing parcel report for order O7K3M9Q2X4ZB. Reason: Signed for at the door",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "未收到回報被拒絕",
+      "Body": "賣家拒絕了訂單 O7K3M9Q2X4ZB 的未收到回報。拒絕原因：Signed for at the door",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "not_received_reported_seller": {
+    "en": {
+      "Title": "Buyer reported a missing parcel",
+      "Body": "The buyer reported that order O7K3M9Q2X4ZB has not arrived. Please respond by 2026/11/26 12:30, or the report will be approved and fully refunded automatically.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "買家回報未收到包裹",
+      "Body": "訂單 O7K3M9Q2X4ZB 的買家回報未收到包裹，請在 2026/11/26 12:30 前回覆，逾期系統會同意並全額退款。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_cancelled_by_buyer_seller": {
+    "en": {
+      "Title": "The buyer cancelled an order",
+      "Body": "The buyer cancelled order O7K3M9Q2X4ZB. Any payment received will be refunded to the buyer.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "買家取消了訂單",
+      "Body": "買家取消了訂單 O7K3M9Q2X4ZB，已收的款項會退回買家。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_cancelled_by_delegate_seller": {
+    "en": {
+      "Title": "Platform staff cancelled an order for you",
+      "Body": "Platform staff cancelled order O7K3M9Q2X4ZB in your store's name. NT$1,660 will be refunded to the buyer in full. Reason: Out of stock",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "平台人員已替你取消訂單",
+      "Body": "平台人員以你的店家名義取消訂單 O7K3M9Q2X4ZB，將全額退款 NT$1,660 給買家。原因：Out of stock",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_cancelled_by_seller_buyer": {
+    "en": {
+      "Title": "The seller cancelled your order",
+      "Body": "The seller cancelled order O7K3M9Q2X4ZB. You will get a full refund. Reason: Out of stock",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "賣家取消了你的訂單",
+      "Body": "訂單 O7K3M9Q2X4ZB 已被賣家取消，款項會全額退款。取消原因：Out of stock",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_handling_due_soon_seller": {
+    "en": {
+      "Title": "Order is about to miss its shipping deadline",
+      "Body": "Order O7K3M9Q2X4ZB must ship before 2026/11/24 12:30. After that the system cancels it and refunds any payment received to the buyer.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "訂單即將逾期未出貨",
+      "Body": "訂單 O7K3M9Q2X4ZB 須在 2026/11/24 12:30 前出貨，逾期系統會自動取消，已收的款項會退回買家。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_handling_overdue_buyer": {
+    "en": {
+      "Title": "Order cancelled: seller did not ship in time",
+      "Body": "Order O7K3M9Q2X4ZB was cancelled because the seller did not ship before the deadline. If you paid, the full amount will be refunded to your original payment method.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "訂單因賣家逾期未出貨已取消",
+      "Body": "訂單 O7K3M9Q2X4ZB 因賣家未在期限內出貨已取消。若你已付款，款項會全額退回原付款方式。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_handling_overdue_seller": {
+    "en": {
+      "Title": "Order cancelled for late shipping",
+      "Body": "Order O7K3M9Q2X4ZB was cancelled by the system because it was not shipped before the deadline. Any payment received will be refunded to the buyer.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "訂單因逾期未出貨被取消",
+      "Body": "訂單 O7K3M9Q2X4ZB 因超過出貨期限被系統取消，已收的款項會退回買家。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_new_seller": {
+    "en": {
+      "Title": "New order",
+      "Body": "Order O7K3M9Q2X4ZB is paid. Please ship it soon.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "有新訂單",
+      "Body": "訂單 O7K3M9Q2X4ZB 已付款成立，請盡快安排出貨。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_paid_buyer": {
+    "en": {
+      "Title": "Order confirmed",
+      "Body": "Your 2 orders are confirmed. Each seller will ship their own.",
+      "DeepLink": "/en/account/orders"
+    },
+    "zh-TW": {
+      "Title": "訂單已成立",
+      "Body": "你的 2 張訂單已付款成立，各賣家會分別安排出貨。",
+      "DeepLink": "/account/orders"
+    }
+  },
+  "order_payment_timeout_buyer": {
+    "en": {
+      "Title": "Order cancelled",
+      "Body": "Your 2 orders were cancelled because payment was not made in time.",
+      "DeepLink": "/en/account/orders"
+    },
+    "zh-TW": {
+      "Title": "訂單已取消",
+      "Body": "你的 2 張訂單因超過付款期限已取消。",
+      "DeepLink": "/account/orders"
+    }
+  },
+  "order_refunded_by_delegate_seller": {
+    "en": {
+      "Title": "Platform staff issued a refund for you",
+      "Body": "Platform staff refunded NT$1,200 to the buyer of order O7K3M9Q2X4ZB in your store's name. Reason: Damaged box",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "平台人員已替你退款給買家",
+      "Body": "平台人員以你的店家名義為訂單 O7K3M9Q2X4ZB 退款 NT$1,200 給買家。原因：Damaged box",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_shipped_buyer": {
+    "en": {
+      "Title": "Your order has shipped",
+      "Body": "Order O7K3M9Q2X4ZB was handed to Black Cat. Tracking number: TRK0123456789.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "訂單已出貨",
+      "Body": "訂單 O7K3M9Q2X4ZB 已交由黑貓宅急便寄出，追蹤號碼 TRK0123456789。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_store_closed_buyer": {
+    "en": {
+      "Title": "Order cancelled",
+      "Body": "Order O7K3M9Q2X4ZB was cancelled because the seller stopped operating. You will receive a full refund.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "訂單已取消",
+      "Body": "訂單 O7K3M9Q2X4ZB 因賣家停止營業而取消，款項會全額退款。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "order_store_suspended_buyer": {
+    "en": {
+      "Title": "Order cancelled",
+      "Body": "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details.",
+      "DeepLink": "/en/account/orders"
+    },
+    "zh-TW": {
+      "Title": "訂單已取消",
+      "Body": "你尚未付款的訂單，因其中一間賣家的店家被平台停權而取消。請到訂單頁查看。",
+      "DeepLink": "/account/orders"
+    }
+  },
+  "payout_account_activated": {
+    "en": {
+      "Title": "Your payout account is active",
+      "Body": "Your payout account became active on 2026/11/23 12:30. Order proceeds can now be transferred to it.",
+      "DeepLink": "/en/seller-center/earnings"
+    },
+    "zh-TW": {
+      "Title": "收款帳戶已啟用",
+      "Body": "你的收款帳戶已於 2026/11/23 12:30 啟用，之後的訂單款項可以轉入。",
+      "DeepLink": "/seller-center/earnings"
+    }
+  },
+  "payout_account_deadline": {
+    "en": {
+      "Title": "Your payout account documents are due soon",
+      "Body": "Your payout account still needs information. Please provide it by 2026/11/26 12:30; after that, payouts may be restricted.",
+      "DeepLink": "/en/seller-center/earnings"
+    },
+    "zh-TW": {
+      "Title": "收款帳戶補件期限將至",
+      "Body": "你的收款帳戶還有資料待補，請在 2026/11/26 12:30 前補齊，逾期收款功能可能受到限制。",
+      "DeepLink": "/seller-center/earnings"
+    }
+  },
+  "post_liked": {
+    "en": {
+      "Title": "Your post got a like",
+      "Body": "Someone liked your post.",
+      "DeepLink": "/en/sellers/20260001/posts"
+    },
+    "zh-TW": {
+      "Title": "貼文收到讚",
+      "Body": "有人對你的貼文按讚。",
+      "DeepLink": "/sellers/20260001/posts"
+    }
+  },
+  "post_published_item": {
+    "en": {
+      "Title": "A store you follow posted",
+      "Body": "A store you follow just published a new post.",
+      "DeepLink": "/en/sellers/20260001/posts"
+    },
+    "zh-TW": {
+      "Title": "追蹤的店家發佈了新貼文",
+      "Body": "你追蹤的店家剛發佈了一則貼文。",
+      "DeepLink": "/sellers/20260001/posts"
+    }
+  },
+  "product_restocked": {
+    "en": {
+      "Title": "Back in stock",
+      "Body": "\"Apple\", which you were watching, is back in stock.",
+      "DeepLink": "/en/products/0190a000-0000-7000-8000-0000000000c2"
+    },
+    "zh-TW": {
+      "Title": "商品補貨通知",
+      "Body": "你關注的「Apple」已補貨。",
+      "DeepLink": "/products/0190a000-0000-7000-8000-0000000000c2"
+    }
+  },
+  "report_insufficient": {
+    "en": {
+      "Title": "Your report needs more information",
+      "Body": "There is not enough information to review your report yet. Add more details or attachments under My reports.",
+      "DeepLink": "/en/account/reports/0190a000-0000-7000-8000-000000000004"
+    },
+    "zh-TW": {
+      "Title": "你的檢舉需要補充內容",
+      "Body": "目前的資料不足以判斷，請到「我的檢舉」補充說明或附件。",
+      "DeepLink": "/account/reports/0190a000-0000-7000-8000-000000000004"
+    }
+  },
+  "report_received": {
+    "en": {
+      "Title": "We received your report",
+      "Body": "We received the report you submitted and will handle it according to our policies. We will notify you of the outcome.",
+      "DeepLink": "/en/account/reports/0190a000-0000-7000-8000-000000000004"
+    },
+    "zh-TW": {
+      "Title": "已收到你的檢舉",
+      "Body": "我們已收到你提交的檢舉資料，會依規定處理，處理結果會再通知你。",
+      "DeepLink": "/account/reports/0190a000-0000-7000-8000-000000000004"
+    }
+  },
+  "report_resolved": {
+    "en": {
+      "Title": "Your report has an outcome",
+      "Body": "Your report has been handled: the platform has taken action.",
+      "DeepLink": "/en/account/reports/0190a000-0000-7000-8000-000000000004"
+    },
+    "zh-TW": {
+      "Title": "你的檢舉有結果了",
+      "Body": "你的檢舉已處理完畢：平台已依規定處理。",
+      "DeepLink": "/account/reports/0190a000-0000-7000-8000-000000000004"
+    }
+  },
+  "return_approved_buyer": {
+    "en": {
+      "Title": "Return approved",
+      "Body": "The seller approved the return for order O7K3M9Q2X4ZB. Please send the items back by 2026/11/26 12:30.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "退貨申請已同意",
+      "Body": "賣家同意了訂單 O7K3M9Q2X4ZB 的退貨申請，請在 2026/11/26 12:30 前寄回商品。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_auto_approved_seller": {
+    "en": {
+      "Title": "Return approved automatically",
+      "Body": "The return request for order O7K3M9Q2X4ZB passed the response deadline and was approved automatically. The buyer pays the return shipping and will send the item to your store address by 2026/11/26 12:30.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "退貨申請已自動同意",
+      "Body": "訂單 O7K3M9Q2X4ZB 的退貨申請超過回覆期限，系統已同意，寄回運費由買家負擔，買家會寄到你的店家地址，寄回期限是 2026/11/26 12:30。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_auto_refunded_seller": {
+    "en": {
+      "Title": "Return refunded automatically",
+      "Body": "The confirmation deadline passed, so the return for order O7K3M9Q2X4ZB was treated as received and refunded NT$1,200 in full automatically.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "退貨已自動退款",
+      "Body": "訂單 O7K3M9Q2X4ZB 的退貨超過確認收貨期限，系統已視為收到並全額退款 NT$1,200。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_confirmation_delayed_buyer": {
+    "en": {
+      "Title": "The seller needs more time",
+      "Body": "The seller has not received the return for order O7K3M9Q2X4ZB yet. The confirmation deadline is now 2026/11/26 12:30.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "賣家延長確認收貨",
+      "Body": "賣家表示尚未收到訂單 O7K3M9Q2X4ZB 的退貨，確認期限延長至 2026/11/26 12:30。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_lapsed_buyer": {
+    "en": {
+      "Title": "Return closed",
+      "Body": "The items were not sent back in time, so the return for order O7K3M9Q2X4ZB was closed automatically.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "退貨申請已結案",
+      "Body": "訂單 O7K3M9Q2X4ZB 超過寄回期限仍未寄回，系統已將退貨申請結案。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_lapsed_seller": {
+    "en": {
+      "Title": "Return closed",
+      "Body": "The buyer did not send the items back in time, so the return for order O7K3M9Q2X4ZB was closed automatically.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "退貨申請已結案",
+      "Body": "訂單 O7K3M9Q2X4ZB 超過寄回期限仍未寄回，系統已將退貨申請結案。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_refunded_buyer": {
+    "en": {
+      "Title": "Return refund",
+      "Body": "The seller confirmed receiving the return for order O7K3M9Q2X4ZB. Refund amount: NT$1,200.",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "退貨退款",
+      "Body": "賣家已確認收到訂單 O7K3M9Q2X4ZB 的退貨，退款金額 NT$1,200。",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_rejected_buyer": {
+    "en": {
+      "Title": "Return declined",
+      "Body": "The seller declined the return for order O7K3M9Q2X4ZB. Reason: Item was used",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "退貨申請被拒絕",
+      "Body": "賣家拒絕了訂單 O7K3M9Q2X4ZB 的退貨申請。拒絕原因：Item was used",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_requested_seller": {
+    "en": {
+      "Title": "Return requested",
+      "Body": "The buyer requested a return for order O7K3M9Q2X4ZB. Please respond by 2026/11/26 12:30, or it will be handled automatically.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "買家申請退貨",
+      "Body": "訂單 O7K3M9Q2X4ZB 的買家申請退貨，請在 2026/11/26 12:30 前回覆，逾期系統會自動處理。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "return_shipped_seller": {
+    "en": {
+      "Title": "The buyer sent the items back",
+      "Body": "The return for order O7K3M9Q2X4ZB is on its way. Please confirm receipt by 2026/11/26 12:30, or it will be treated as received and fully refunded automatically.",
+      "DeepLink": "/en/seller-center/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "買家已寄回商品",
+      "Body": "訂單 O7K3M9Q2X4ZB 的退貨已寄出，請在 2026/11/26 12:30 前確認收貨，逾期系統會視為收到並全額退款。",
+      "DeepLink": "/seller-center/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "review_created": {
+    "en": {
+      "Title": "New review",
+      "Body": "A buyer reviewed your product.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "收到新評價",
+      "Body": "有買家評價了你的商品。",
+      "DeepLink": ""
+    }
+  },
+  "rfq_invited": {
+    "en": {
+      "Title": "A buyer invited your store to quote",
+      "Body": "A buyer published a new request for quotation and invited your store to respond.",
+      "DeepLink": "/en/seller-center/rfqs/0190a000-0000-7000-8000-000000000004"
+    },
+    "zh-TW": {
+      "Title": "有買家邀請你的店家報價",
+      "Body": "有買家發出新的詢價並邀請你的店家回覆。",
+      "DeepLink": "/seller-center/rfqs/0190a000-0000-7000-8000-000000000004"
+    }
+  },
+  "seller_refund_buyer": {
+    "en": {
+      "Title": "The seller issued a refund",
+      "Body": "The seller refunded NT$1,200 for order O7K3M9Q2X4ZB. Reason: Damaged box",
+      "DeepLink": "/en/account/orders/O7K3M9Q2X4ZB"
+    },
+    "zh-TW": {
+      "Title": "賣家主動退款",
+      "Body": "賣家就訂單 O7K3M9Q2X4ZB 退款 NT$1,200。退款原因：Damaged box",
+      "DeepLink": "/account/orders/O7K3M9Q2X4ZB"
+    }
+  },
+  "store_case_inquiry": {
+    "en": {
+      "Title": "The platform has sent your store an inquiry",
+      "Body": "The platform asked your store to provide records. Please reply by 2026/11/26 12:30. See the seller center for details.",
+      "DeepLink": "/en/seller/inquiries/0190a000-0000-7000-8000-000000000003"
+    },
+    "zh-TW": {
+      "Title": "平台對你的店家發出詢問",
+      "Body": "平台請你的店家提供相關紀錄，請於 2026/11/26 12:30 前回覆。詳情請到賣家中心查看。",
+      "DeepLink": "/seller/inquiries/0190a000-0000-7000-8000-000000000003"
+    }
+  },
+  "store_closed": {
+    "en": {
+      "Title": "Your store is closed",
+      "Body": "Your store closed on 2026/11/23 12:30. Payments that haven't been transferred yet will still be processed. See your account page for details.",
+      "DeepLink": "/en/seller-center/earnings"
+    },
+    "zh-TW": {
+      "Title": "商店已關閉",
+      "Body": "你的商店已於 2026/11/23 12:30 關閉。還沒轉入的款項會繼續處理，請到帳號頁面查看。",
+      "DeepLink": "/seller-center/earnings"
+    }
+  },
+  "store_content_taken_down": {
+    "en": {
+      "Title": "Content from your store was taken down",
+      "Body": "The platform took down 2 item(s) of your store's content on 2026/11/23 12:30. See the seller center for the measure and how to appeal.",
+      "DeepLink": "/en/seller/measures/0190a000-0000-7000-8000-000000000002"
+    },
+    "zh-TW": {
+      "Title": "店家內容已被下架",
+      "Body": "平台已於 2026/11/23 12:30 下架你店家的 2 項內容。請到賣家中心查看措施詳情與申覆方式。",
+      "DeepLink": "/seller/measures/0190a000-0000-7000-8000-000000000002"
+    }
+  },
+  "store_deletion_requested": {
+    "en": {
+      "Title": "We received your account deletion request; your store is closing",
+      "Body": "We received your account deletion request on 2026/11/23 12:30. Your store has stopped taking orders and will close once all orders and after-sales cases are finished. This request cannot be withdrawn. If this was not you, please contact support as soon as possible.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "已收到帳號刪除申請，商店關閉中",
+      "Body": "我們於 2026/11/23 12:30 收到你的帳號刪除申請，你的商店已停止接單，訂單與售後全部結束後會關閉。此申請無法撤回。若這不是你的操作，請盡快聯絡客服。",
+      "DeepLink": ""
+    }
+  },
+  "store_followed": {
+    "en": {
+      "Title": "New follower",
+      "Body": "A buyer started following your store.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "新的追蹤者",
+      "Body": "有買家開始追蹤你的店家。",
+      "DeepLink": ""
+    }
+  },
+  "store_measure_ended": {
+    "en": {
+      "Title": "A measure on your store has ended",
+      "Body": "A measure on your store ended on 2026/11/23 12:30. See the seller center.",
+      "DeepLink": "/en/seller/measures/0190a000-0000-7000-8000-000000000002"
+    },
+    "zh-TW": {
+      "Title": "店家措施已結束",
+      "Body": "對你的店家的一項措施已於 2026/11/23 12:30 結束。請到賣家中心查看。",
+      "DeepLink": "/seller/measures/0190a000-0000-7000-8000-000000000002"
+    }
+  },
+  "store_measure_issued": {
+    "en": {
+      "Title": "Your store received a warning",
+      "Body": "The platform issued a warning to your store on 2026/11/23 12:30. See the seller center for the grounds and next steps.",
+      "DeepLink": "/en/seller/measures/0190a000-0000-7000-8000-000000000002"
+    },
+    "zh-TW": {
+      "Title": "店家收到警告",
+      "Body": "平台已於 2026/11/23 12:30 對你的店家發出警告。請到賣家中心查看事由與後續處理。",
+      "DeepLink": "/seller/measures/0190a000-0000-7000-8000-000000000002"
+    }
+  },
+  "store_measure_request_decided": {
+    "en": {
+      "Title": "Your appeal was not accepted",
+      "Body": "Your appeal against a measure on your store was reviewed on 2026/11/23 12:30 and was not accepted. See the seller center.",
+      "DeepLink": "/en/seller/measures/0190a000-0000-7000-8000-000000000002"
+    },
+    "zh-TW": {
+      "Title": "申覆未獲通過",
+      "Body": "你對店家措施提出的申覆已於 2026/11/23 12:30 審理完畢，未獲通過。請到賣家中心查看。",
+      "DeepLink": "/seller/measures/0190a000-0000-7000-8000-000000000002"
+    }
+  },
+  "store_measure_revised": {
+    "en": {
+      "Title": "A measure on your store was updated",
+      "Body": "The platform updated a measure on your store on 2026/11/23 12:30 (revision 2). See the seller center.",
+      "DeepLink": "/en/seller/measures/0190a000-0000-7000-8000-000000000002"
+    },
+    "zh-TW": {
+      "Title": "店家措施內容已更新",
+      "Body": "平台已於 2026/11/23 12:30 更新對你的店家的措施內容（第 2 版）。請到賣家中心查看。",
+      "DeepLink": "/seller/measures/0190a000-0000-7000-8000-000000000002"
+    }
+  },
+  "store_measure_revoked": {
+    "en": {
+      "Title": "A measure on your store has been revoked",
+      "Body": "A measure on your store was revoked on 2026/11/23 12:30. See the seller center.",
+      "DeepLink": "/en/seller/measures/0190a000-0000-7000-8000-000000000002"
+    },
+    "zh-TW": {
+      "Title": "店家措施已撤銷",
+      "Body": "對你的店家的一項措施已於 2026/11/23 12:30 撤銷。請到賣家中心查看。",
+      "DeepLink": "/seller/measures/0190a000-0000-7000-8000-000000000002"
+    }
+  },
+  "store_report_insufficient": {
+    "en": {
+      "Title": "Your report needs more information",
+      "Body": "There is not enough information to review your report yet. To add details, report the same message again.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "你的檢舉需要補充內容",
+      "Body": "目前的資料不足以判斷。如要補充，請對同一則訊息再送一次檢舉。",
+      "DeepLink": ""
+    }
+  },
+  "store_report_received": {
+    "en": {
+      "Title": "We received your report",
+      "Body": "We received the report you submitted and will handle it according to our policies. We will notify you of the outcome.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "已收到你的檢舉",
+      "Body": "我們已收到你提交的檢舉資料，會依規定處理，處理結果會再通知你。",
+      "DeepLink": ""
+    }
+  },
+  "store_report_resolved": {
+    "en": {
+      "Title": "Your report has an outcome",
+      "Body": "Your report has been handled: after review, no violation was found.",
+      "DeepLink": ""
+    },
+    "zh-TW": {
+      "Title": "你的檢舉有結果了",
+      "Body": "你的檢舉已處理完畢：經審查，未發現違規。",
+      "DeepLink": ""
+    }
+  },
+  "store_resumed": {
+    "en": {
+      "Title": "Your store is open again",
+      "Body": "Your store reopened on 2026/11/23 12:30 and can take orders again.",
+      "DeepLink": "/en/seller-center/suspended"
+    },
+    "zh-TW": {
+      "Title": "商店已恢復營業",
+      "Body": "你的商店已於 2026/11/23 12:30 恢復營業，可以繼續接單。",
+      "DeepLink": "/seller-center/suspended"
+    }
+  },
+  "store_suspended": {
+    "en": {
+      "Title": "Your store has been suspended",
+      "Body": "Your store was suspended on 2026/11/23 12:30 because of a platform measure, and some features are restricted. See the seller center for details.",
+      "DeepLink": "/en/seller/measures/0190a000-0000-7000-8000-000000000002"
+    },
+    "zh-TW": {
+      "Title": "店家已被停權",
+      "Body": "你的店家已於 2026/11/23 12:30 因平台措施被停權，部分功能受到限制。請到賣家中心查看詳情。",
+      "DeepLink": "/seller/measures/0190a000-0000-7000-8000-000000000002"
+    }
+  },
+  "transfer_succeeded_seller": {
+    "en": {
+      "Title": "Payment transferred to your payout account",
+      "Body": "Order proceeds were transferred to your payout account at 2026/11/23 12:30. See Earnings for details.",
+      "DeepLink": "/en/seller-center/earnings"
+    },
+    "zh-TW": {
+      "Title": "款項已轉入收款帳戶",
+      "Body": "訂單款項已於 2026/11/23 12:30 轉入你的收款帳戶，明細請到「收入」查看。",
+      "DeepLink": "/seller-center/earnings"
+    }
+  },
+  "voucher_expiring": {
+    "en": {
+      "Title": "Coupon expiring soon",
+      "Body": "You have a coupon that expires on 2026/11/24 12:30. Use it before then.",
+      "DeepLink": "/en/account/coupons"
+    },
+    "zh-TW": {
+      "Title": "優惠券即將到期",
+      "Body": "你有一張優惠券將於 2026/11/24 12:30 到期，把握時間使用。",
+      "DeepLink": "/account/coupons"
+    }
+  }
+}
