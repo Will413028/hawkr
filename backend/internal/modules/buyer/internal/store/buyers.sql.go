@@ -676,6 +676,43 @@ func (q *Queries) Principals(ctx context.Context, dollar_1 []uuid.UUID) ([]Princ
 	return items, nil
 }
 
+const references = `-- name: References :many
+SELECT buyer_id, account_id, display_name
+FROM buyer.buyers
+WHERE buyer_id = ANY($1::uuid[]) OR account_id = ANY($2::uuid[])
+`
+
+type ReferencesParams struct {
+	BuyerIds   []uuid.UUID
+	AccountIds []uuid.UUID
+}
+
+type ReferencesRow struct {
+	BuyerID     uuid.UUID
+	AccountID   uuid.UUID
+	DisplayName *string
+}
+
+func (q *Queries) References(ctx context.Context, arg ReferencesParams) ([]ReferencesRow, error) {
+	rows, err := q.db.Query(ctx, references, arg.BuyerIds, arg.AccountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReferencesRow{}
+	for rows.Next() {
+		var i ReferencesRow
+		if err := rows.Scan(&i.BuyerID, &i.AccountID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const stats = `-- name: Stats :one
 SELECT count(*)
 FROM buyer.buyers

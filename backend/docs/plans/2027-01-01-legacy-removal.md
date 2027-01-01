@@ -171,6 +171,6 @@
 | 9b uuid 管理員 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #695） | 無 | `2d7624099` |
 | 9c uuid 帳號 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #696） | 無 | `43751bf82` |
 | 10 uuid 店家、買家 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #697） | 無 | `ad06992dc` |
-| 11 守門 | 待 CI | 檢查的查詢對本機套完 migration 的資料庫跑過：11 種壞案例都抓到、現有欄位沒有誤報、名單沒有多餘；本機 lint、單元測試；`list-id-columns.py` 只剩兩個「不換」的欄位 | integration | |
+| 11 守門 | 完成（`493dad111`） | 檢查的查詢對本機套完 migration 的資料庫跑過：11 種壞案例都抓到、現有欄位沒有誤報、名單沒有多餘；本機 lint、單元測試；`list-id-columns.py` 只剩兩個「不換」的欄位 | integration（CI） | |
 | 12 `v1` | 未開始 | | | |
 | 13 收尾 | 未開始 | | | |

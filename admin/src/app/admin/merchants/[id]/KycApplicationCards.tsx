@@ -9,6 +9,7 @@ import type {
 import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { AdminReference } from "@/components/reference/Reference";
 import { Button, StatusBadge } from "@/components/UI";
 import { adminClientHeaders } from "@/lib/app-version";
 import { documentSrc } from "@/lib/document-src";
@@ -436,7 +437,13 @@ export function KycReviewHistoryCard({
 						<li key={review.id} className="kyc-review-item">
 							<div className="kyc-review-head">
 								<strong>{reviewActionLabel(review.action)}</strong>
-								<span>{reviewerLabel(review)}</span>
+								<span>
+									{review.reviewerAdminId ? (
+										<AdminReference id={review.reviewerAdminId} />
+									) : (
+										reviewerLabel(review)
+									)}
+								</span>
 								<span>
 									{review.decideTime
 										? formatDateTimeShort(timestampDate(review.decideTime))

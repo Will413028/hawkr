@@ -9,7 +9,7 @@ export function Field({
 	children,
 	fullWidth,
 }: {
-	label: string;
+	label: ReactNode;
 	children: ReactNode;
 	fullWidth?: boolean;
 }) {

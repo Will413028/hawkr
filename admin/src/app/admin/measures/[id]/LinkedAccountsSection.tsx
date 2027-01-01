@@ -6,6 +6,10 @@ import type {
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
+import {
+	AccountReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { Button } from "@/components/UI";
 import { linkedIdentityLabel } from "../../merchants/[id]/measure";
 
@@ -43,11 +47,11 @@ export default function LinkedAccountsSection({
 					<tbody>
 						{measure.linkedAccounts.map((row) => (
 							<tr key={row.accountId} id={`linked-account-${row.accountId}`}>
-								<td>{row.accountId}</td>
 								<td>
-									<Link href={`/admin/merchants/${row.storeId}`}>
-										{row.storeCode || row.storeId}
-									</Link>
+									<AccountReference id={row.accountId} />
+								</td>
+								<td>
+									<StoreReference id={row.storeId} code={row.storeCode} />
 								</td>
 								<td>{linkedIdentityLabel(row.matchedIdentity)}</td>
 								<td>

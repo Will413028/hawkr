@@ -56,7 +56,7 @@ export default function SearchSelect({
 	};
 	const options = () => [
 		...(listRef.current?.querySelectorAll<HTMLButtonElement>(
-			"button:not(:disabled)",
+			".search-select__option:not(:disabled)",
 		) ?? []),
 	];
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -99,11 +99,16 @@ export default function SearchSelect({
 								<div className="search-select__text">
 									{shown.name && <strong>{shown.name}</strong>}
 									{shown.detail && <span>{shown.detail}</span>}
-									<span>
-										ID <code>{item.id}</code>
-										<CopyIconButton value={item.id} label="ID" />
-									</span>
+									<CopyIconButton
+										value={item.id}
+										label={shown.name ? `「${shown.name}」的 ID` : " ID"}
+									/>
 								</div>
+								{shown.retry && (
+									<Button variant="outline" size="sm" onClick={shown.retry}>
+										重試
+									</Button>
+								)}
 								<Button
 									variant="ghost"
 									size="sm"
@@ -173,14 +178,19 @@ export default function SearchSelect({
 										<button
 											type="button"
 											className="search-select__option"
+											data-choice-id={choice.id}
 											disabled={disabled || Boolean(choice.unavailable)}
 											onClick={() => choose(choice)}
 										>
 											<strong>{choice.name}</strong>
 											<span>{choice.detail}</span>
 											{choice.match && <span>{choice.match}</span>}
-											<span>{choice.unavailable ?? `ID ${choice.id}`}</span>
+											{choice.unavailable && <span>{choice.unavailable}</span>}
 										</button>
+										<CopyIconButton
+											value={choice.id}
+											label={`「${choice.name}」的 ID`}
+										/>
 									</li>
 								))}
 							</ul>

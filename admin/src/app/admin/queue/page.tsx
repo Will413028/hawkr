@@ -21,12 +21,12 @@ import {
 	previousPage,
 } from "@/lib/keyset-pages";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
+import { QueueStore } from "./QueueStore";
 import {
 	itemHref,
 	QUEUE_KIND_OPTIONS,
 	queueItemDescription,
 	queueKindText,
-	queueStoreText,
 } from "./queue-item";
 import SampleCorrectionStats from "./SampleCorrectionStats";
 import "@/styles/pages/MerchantManagement.css";
@@ -112,7 +112,9 @@ export default function ReviewQueuePage() {
 						<div className="merchant-shop-code">{description}</div>
 					)}
 				</td>
-				<td>{queueStoreText(item)}</td>
+				<td>
+					<QueueStore item={item} />
+				</td>
 				<td>
 					<span className="merchant-date">
 						{item.deadline?.startTime

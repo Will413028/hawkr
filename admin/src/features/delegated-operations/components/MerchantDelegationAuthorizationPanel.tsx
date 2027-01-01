@@ -9,6 +9,7 @@ import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delega
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { AdminReference } from "@/components/reference/Reference";
 import { Button } from "@/components/UI";
 import { READ_CAPABILITIES } from "@/features/delegated-operations/authorization";
 import {
@@ -278,9 +279,11 @@ export default function MerchantDelegationAuthorizationPanel({
 							<div>
 								<dt>核准者</dt>
 								<dd>
-									{authorization.approvedByDisplayName}（
-									{authorization.approvedByAdminId}）·{" "}
-									{formatClockTime(authorization.approveTime)}
+									<AdminReference
+										id={authorization.approvedByAdminId}
+										name={authorization.approvedByDisplayName}
+									/>{" "}
+									· {formatClockTime(authorization.approveTime)}
 								</dd>
 							</div>
 							<div>
@@ -292,7 +295,16 @@ export default function MerchantDelegationAuthorizationPanel({
 									<dt>撤回紀錄</dt>
 									<dd>
 										{formatClockTime(authorization.revokeTime)} 由{" "}
-										{authorization.revokedByDisplayName ?? "—"} 撤回：
+										{authorization.revokedByDisplayName ||
+										authorization.revokedByAdminId ? (
+											<AdminReference
+												id={authorization.revokedByAdminId}
+												name={authorization.revokedByDisplayName}
+											/>
+										) : (
+											"—"
+										)}{" "}
+										撤回：
 										{authorization.revokeReason ?? "—"}
 									</dd>
 								</div>
@@ -425,8 +437,12 @@ export default function MerchantDelegationAuthorizationPanel({
 														</strong>
 													</td>
 													<td>
-														<strong>{entry.actorDisplayName}</strong>
-														<span>{entry.actorAdminId}</span>
+														<strong>
+															<AdminReference
+																id={entry.actorAdminId}
+																name={entry.actorDisplayName}
+															/>
+														</strong>
 													</td>
 													<td className="adm-audit-col-summary">
 														<ScopeChangeCell

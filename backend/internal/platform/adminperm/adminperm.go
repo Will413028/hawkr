@@ -62,6 +62,8 @@ const (
 	IdentityAccountsList                   Permission = "identity.accounts.list"
 	IdentityAccountsGet                    Permission = "identity.accounts.get"
 	IdentityAccountsDelete                 Permission = "identity.accounts.delete"
+	IdentityAccountReferencesBatchGet      Permission = "identity.account_references.batch_get"
+	IdentityAdminsBatchGet                 Permission = "identity.admins.batch_get"
 	IdentityAccountEmailsReveal            Permission = "identity.account_emails.reveal"
 	ImageaiAiStylesList                    Permission = "imageai.ai_styles.list"
 	ImageaiAiStylesCreate                  Permission = "imageai.ai_styles.create"
@@ -182,7 +184,7 @@ func Catalog() []Permission {
 		CouponCampaignsList, CouponCampaignsGet, CouponCampaignsCreate, CouponCampaignsPublish, CouponCampaignsEnd,
 		CouponVouchersList, CouponVouchersGrant, CouponVouchersVoid, CouponSellerQuotasGet, CouponSellerQuotasUpdate,
 		DelegationSessionsCreate, DelegationSessionsPreflight, DelegationSessionsList, DelegationSessionsGet, DelegationSessionsRevoke, DelegationAuditLogsList, DelegationCapabilitiesList, DelegationAuthorizationsList, DelegationAuthorizationsGet, DelegationAuthorizationsCreate, DelegationAuthorizationsUpdate, DelegationAuthorizationsRevoke, DelegationAuthorizationHistoryList, DelegationOrdersFulfill, DelegationOrdersRefund,
-		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete, IdentityAccountEmailsReveal,
+		IdentityAccountsList, IdentityAccountsGet, IdentityAccountsDelete, IdentityAccountEmailsReveal, IdentityAdminsBatchGet, IdentityAccountReferencesBatchGet,
 		ImageaiAiStylesList, ImageaiAiStylesCreate, ImageaiAiStylesUpdate, ImageaiAiStylesDelete, ImageaiAiStylesSetDefault,
 		ImageaiAiQuotasGet, ImageaiAiQuotasUpdate, ImageaiAiQuotasDelete,
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide,

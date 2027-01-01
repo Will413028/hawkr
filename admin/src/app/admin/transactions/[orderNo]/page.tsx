@@ -19,6 +19,10 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
 import { addressText } from "@/app/admin/merchants/[id]/store-detail";
+import {
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { Button, StatusBadge } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
 import { isPersonalDataCleared } from "@/lib/personal-data";
@@ -154,15 +158,15 @@ function Parties({ order }: { order: AdminOrder }) {
 		<Section id="order-parties" icon="storefront" title="買家／商店">
 			<div className="info-grid">
 				<Field label="買家">
-					<Link href={orderListHref({ buyerId: buyer?.buyerId })}>
-						{buyer?.displayName || buyer?.buyerId}
-					</Link>
+					<BuyerReference
+						id={buyer?.buyerId}
+						name={buyer?.displayName}
+						href={orderListHref({ buyerId: buyer?.buyerId })}
+					/>
 					{buyer?.deleted && <StatusBadge variant="gray">已刪除</StatusBadge>}
 				</Field>
 				<Field label="商店">
-					<Link href={`/admin/merchants/${store?.id}`}>
-						{store?.name || store?.storeCode || store?.id}
-					</Link>
+					<StoreReference id={store?.id} name={store?.name} />
 					<div>{store?.storeCode}</div>
 					<Link href={orderListHref({ storeId: store?.id })}>此商店的訂單</Link>
 				</Field>

@@ -1,7 +1,6 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { Code } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
 import {
@@ -13,6 +12,7 @@ import {
 	CaseState,
 	ModerationAdminService,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -23,14 +23,11 @@ import {
 	CONTENT_CHANGED_TEXT,
 	isContentChanged,
 } from "@/app/admin/governance/violating-images";
-import DecideMeasureRequestDialog from "@/app/admin/measures/[id]/DecideMeasureRequestDialog";
 import {
 	BUYER_MEASURE_CREATED_TEXT,
 	buyerKindOptions,
 } from "@/app/admin/measures/buyer-measure";
 import CreateBuyerMeasureDialog from "@/app/admin/measures/CreateBuyerMeasureDialog";
-import type { DecideForm } from "@/app/admin/measures/measure-actions";
-import { requestStateText } from "@/app/admin/measures/measure-inbox";
 import { buyerHref } from "@/app/admin/members/account-list";
 import CreateMeasureDialog from "@/app/admin/merchants/[id]/CreateMeasureDialog";
 import CreateRiskMeasureDialog from "@/app/admin/merchants/[id]/CreateRiskMeasureDialog";
@@ -52,12 +49,11 @@ import {
 } from "@/app/admin/merchants/[id]/store-detail";
 import { useStoreDetail } from "@/app/admin/merchants/[id]/use-store-detail";
 import {
-	Button,
-	DeadlineText,
-	Dialog,
-	StatusBadge,
-	useToast,
-} from "@/components/UI";
+	AdminReference,
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
+import { Button, DeadlineText, StatusBadge, useToast } from "@/components/UI";
 import { type ConflictText, runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
 import {
@@ -458,22 +454,27 @@ export default function ModerationCaseDetailPage() {
 					<Field label="對象種類">
 						{targetKindText(kase.target?.kind ?? 0)}
 					</Field>
-					<Field label="對象">{kase.target?.id ?? "-"}</Field>
+					<Field label="對象">
+						{kase.target?.kind === SubjectKind.STORE ? (
+							<StoreReference id={kase.target.id} />
+						) : kase.target?.kind === SubjectKind.BUYER ? (
+							<BuyerReference id={kase.target.id} />
+						) : (
+							(kase.target?.id ?? "-")
+						)}
+					</Field>
 					<Field label="檢舉數">{kase.reportCount.toString()}</Field>
 					{kase.storeId && (
 						<Field label="店家">
-							<Link href={`/admin/merchants/${kase.storeId}`}>
-								{kase.storeId}
-							</Link>
+							<StoreReference id={kase.storeId} />
 						</Field>
 					)}
 					{kase.buyerId && (
 						<Field label="買家">
-							{kase.accountId ? (
-								<Link href={buyerHref(kase.accountId)}>{kase.buyerId}</Link>
-							) : (
-								kase.buyerId
-							)}
+							<BuyerReference
+								id={kase.buyerId}
+								href={kase.accountId ? buyerHref(kase.accountId) : null}
+							/>
 						</Field>
 					)}
 					<Field label="嚴重度">{violationSeverityText(kase.severity)}</Field>
@@ -485,7 +486,9 @@ export default function ModerationCaseDetailPage() {
 					{kase.state === CaseState.CLOSED && (
 						<>
 							<Field label="決定">{caseDecisionText(kase.decision)}</Field>
-							<Field label="結案的管理員">{kase.decidedBy || "-"}</Field>
+							<Field label="結案的管理員">
+								<AdminReference id={kase.decidedBy} />
+							</Field>
 							<Field label="結案時間">{timeText(kase.resolveTime)}</Field>
 							{kase.decisionNote && (
 								<Field label="給檢舉人的說明">{kase.decisionNote}</Field>

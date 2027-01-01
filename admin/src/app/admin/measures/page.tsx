@@ -3,7 +3,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import Link from "next/link";
 import { useState } from "react";
 import { DeadlineLine, StatusBadge } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
@@ -22,11 +21,11 @@ import {
 	measureKindLabel,
 	measureStateBadge,
 } from "../merchants/[id]/measure";
+import { MeasureSubject } from "./MeasureSubject";
 import {
 	MEASURE_LIST_TABS,
 	type MeasureListTab,
 	measureListRequest,
-	measureSubjectText,
 	pendingRequestOf,
 	requestKindLabel,
 	rowWaitingText,
@@ -143,13 +142,10 @@ export default function MeasureInbox() {
 								return (
 									<tr key={m.id}>
 										<td>
-											<Link
-												className="merchant-name"
+											<MeasureSubject
+												measure={m}
 												href={`/admin/measures/${m.id}`}
-												title={m.storeName}
-											>
-												{measureSubjectText(m)}
-											</Link>
+											/>
 											{tab.key === "review-due" && (
 												<div className="merchant-date">
 													<DeadlineLine

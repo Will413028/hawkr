@@ -120,9 +120,6 @@ func (s *Service) StoresByIDs(ctx context.Context, storeIDs []uuid.UUID) ([]mode
 		return nil, err
 	}
 	ordered := inInputOrder(storeIDs, rows)
-	if want := len(slices.Compact(slices.SortedFunc(slices.Values(storeIDs), uuid.UUID.Compare))); len(ordered) != want {
-		return nil, apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
-	}
 	now := s.d.Now().UTC()
 	out := make([]model.Store, len(ordered))
 	for i, row := range ordered {

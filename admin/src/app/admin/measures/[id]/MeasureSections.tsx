@@ -5,13 +5,17 @@ import {
 	type Measure,
 	ViolationStatus,
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
 import { ContentSnapshotState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import { commonSubjectKind } from "@hawkr/ui-text/keys";
 import Link from "next/link";
+import { MeasureActorName } from "@/components/reference/MeasureActor";
+import {
+	BuyerReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { DeadlineLine, StatusBadge } from "@/components/UI";
 import { formatDateTimeShort } from "@/lib/format";
-import { measureActorText } from "@/lib/measure-actor";
 import { policyCategoryText } from "@/lib/policy-category";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { Field, Section } from "../../governance/DetailBits";
@@ -69,6 +73,23 @@ function EvidenceList({
 				</li>
 			))}
 		</ul>
+	);
+}
+
+function ContentImagesLabel({ kind, id }: { kind: SubjectKind; id: string }) {
+	const text = staffTextOrUnknown(commonSubjectKind(kind));
+	return (
+		<>
+			{text}{" "}
+			{kind === SubjectKind.STORE ? (
+				<StoreReference id={id} />
+			) : kind === SubjectKind.BUYER ? (
+				<BuyerReference id={id} />
+			) : (
+				id
+			)}{" "}
+			的圖片
+		</>
 	);
 }
 
@@ -168,7 +189,12 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				<Field label="狀態">
 					<StatusBadge variant={state.variant}>{state.label}</StatusBadge>
 					{revoked && `（撤銷：${revoked}）`}
-					{revoked && `・${measureActorText(measure.revokedBy)}`}
+					{revoked && (
+						<>
+							・
+							<MeasureActorName actor={measure.revokedBy} />
+						</>
+					)}
 				</Field>
 				<Field label={statementLabel(measure)} fullWidth>
 					<span style={{ whiteSpace: "pre-wrap" }}>
@@ -178,7 +204,7 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				<Field label="建立時間">
 					{timeText(measure.createTime)}
 					{" · "}
-					{measureActorText(measure.creator)}
+					<MeasureActorName actor={measure.creator} />
 				</Field>
 				{measure.period?.startTime && (
 					<Field label="生效時間">{timeText(measure.period.startTime)}</Field>
@@ -202,7 +228,7 @@ export function MeasureContentSection({ measure }: { measure: Measure }) {
 				{measure.contents.map((ref) => (
 					<Field
 						key={`${ref.kind}-${ref.id}`}
-						label={`${staffTextOrUnknown(commonSubjectKind(ref.kind))} ${ref.id} 的圖片`}
+						label={<ContentImagesLabel kind={ref.kind} id={ref.id} />}
 						fullWidth
 					>
 						{ref.snapshotState === ContentSnapshotState.CAPTURED ? (
@@ -271,7 +297,11 @@ export function CitedFindingsSection({ measure }: { measure: Measure }) {
 								<td>
 									{finding.status === ViolationStatus.REVOKED ? (
 										<StatusBadge variant="gray">
-											{`已撤銷：${timeText(finding.revokeTime)}・${revokeReasonLabel(finding.revokeReason)}・${measureActorText(finding.revokedBy, "table")}`}
+											{`已撤銷：${timeText(finding.revokeTime)}・${revokeReasonLabel(finding.revokeReason)}・`}
+											<MeasureActorName
+												actor={finding.revokedBy}
+												context="table"
+											/>
 										</StatusBadge>
 									) : (
 										"-"
@@ -323,7 +353,12 @@ export function RevisionsSection({ measure }: { measure: Measure }) {
 										? timeText(revision.endTime)
 										: openEndText(measure)}
 								</td>
-								<td>{measureActorText(revision.author, "revision")}</td>
+								<td>
+									<MeasureActorName
+										actor={revision.author}
+										context="revision"
+									/>
+								</td>
 								<td>{timeText(revision.createTime)}</td>
 							</tr>
 						))}

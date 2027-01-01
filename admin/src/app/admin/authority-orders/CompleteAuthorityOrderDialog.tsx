@@ -19,11 +19,8 @@ import {
 	type NoticeForm,
 	validateComplete,
 } from "./authority-actions";
-import {
-	DATA_PROVIDE_NOTE_TEXT,
-	NOTICE_KIND_OPTIONS,
-	targetLabel,
-} from "./authority-text";
+import { DATA_PROVIDE_NOTE_TEXT, NOTICE_KIND_OPTIONS } from "./authority-text";
+import { TargetName } from "./TargetNames";
 import TargetNoticeFields from "./TargetNoticeFields";
 
 interface CompleteAuthorityOrderDialogProps {
@@ -135,7 +132,9 @@ export default function CompleteAuthorityOrderDialog({
 						minWidth: 0,
 					}}
 				>
-					<legend>{targetLabel(target)}</legend>
+					<legend>
+						<TargetName target={target} />
+					</legend>
 					<TargetNoticeFields
 						idPrefix={`complete-authority-notice-${index}`}
 						kinds={NOTICE_KIND_OPTIONS}

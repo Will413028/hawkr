@@ -113,10 +113,3 @@ export function rowWaitingText(
 		? waitingText(waitingDays(timestampDate(submit), now))
 		: undefined;
 }
-
-export function measureSubjectText(
-	measure: Pick<Measure, "storeName" | "storeId" | "buyerId">,
-): string {
-	if (measure.buyerId) return `買家 ${measure.buyerId}`;
-	return measure.storeName || `店家 ${measure.storeId}`;
-}

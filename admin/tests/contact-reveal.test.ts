@@ -21,6 +21,7 @@ import {
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
+import { accountReferencesById } from "./fixtures/reference-handlers";
 import { withMessage } from "./fixtures/report-fixtures";
 
 const h = React.createElement;
@@ -243,6 +244,7 @@ test("買家列表：逐列揭露信箱，只顯示那一列，換頁後遮回",
 					totalSize: 12,
 					nextPageToken: req.pageToken ? "" : "next",
 				}),
+				batchGetAccountReferences: accountReferencesById,
 				revealAccountEmail: (req: Reveal & { accountId: string }) => {
 					requests.push([req.accountId, req.reason]);
 					return { email: "will@example.com" };
@@ -252,7 +254,7 @@ test("買家列表：逐列揭露信箱，只顯示那一列，換頁後遮回",
 	);
 	await m.render({ settle: false });
 	const rowButton = () =>
-		doc().querySelector('[aria-label="查看帳號 42 的完整信箱"]');
+		doc().querySelector('[aria-label="查看帳號「名稱42」的完整信箱"]');
 	await until(() => !!rowButton(), "買家列表");
 	assert.ok(!hasSecret(bodyText()));
 	await clickElement(rowButton() as Element);

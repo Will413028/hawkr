@@ -14,6 +14,7 @@ import {
 	GovernanceNoticeBanner,
 } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { ConvertConfirmDialog } from "@/app/admin/seller-prospects/[id]/ConvertConfirmDialog";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, StateRow, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { connectErrorText, ShownError } from "@/lib/error-text";
@@ -202,11 +203,12 @@ export default function SellerProspectReconciliationPage() {
 									</td>
 									<td>
 										<div className="cell-main">
-											<Link href={`/admin/merchants/${match.storeId}`}>
-												{match.storeName || "（未命名店鋪）"}
-											</Link>
+											<StoreReference
+												id={match.storeId}
+												name={match.storeName}
+											/>
 										</div>
-										<div className="cell-sub">Store ID · {match.storeId}</div>
+
 										<div className="cell-sub">
 											認證公司名稱 · {match.companyName || "未填寫"}
 										</div>

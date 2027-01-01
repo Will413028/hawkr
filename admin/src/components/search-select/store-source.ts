@@ -11,10 +11,10 @@ import { useQuery } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/error-text";
 import { mergeStoreLists } from "@/lib/store-search";
 import { useStoreSearch } from "@/lib/use-store-search";
+import { referenceDetails } from "./reference-details";
 import type { Choice, SearchResults, SearchSource } from "./types";
 
 const STORE_RESULT_LIMIT = 20;
-const STORE_BATCH_SIZE = 100;
 
 export function storeChoice(store: Store): Choice {
 	return {
@@ -36,7 +36,7 @@ function useStoreById(keyword: string | null) {
 				return (await client.batchGetStores({ ids: [keyword ?? ""] })).stores;
 			} catch (error) {
 				const code = ConnectError.from(error).code;
-				if (code === Code.NotFound || code === Code.InvalidArgument) return [];
+				if (code === Code.InvalidArgument) return [];
 				throw error;
 			}
 		},
@@ -88,32 +88,10 @@ function useStoreResults(
 	};
 }
 
-function useStoreDetails(ids: readonly string[]) {
-	const transport = useTransport();
-	const query = useQuery({
-		queryKey: ["search-select", "stores", ids],
-		enabled: ids.length > 0,
-		queryFn: async () => {
-			const client = createClient(SellerAdminService, transport);
-			const found: Store[] = [];
-			for (let at = 0; at < ids.length; at += STORE_BATCH_SIZE) {
-				const res = await client.batchGetStores({
-					ids: ids.slice(at, at + STORE_BATCH_SIZE),
-				});
-				found.push(...res.stores);
-			}
-			return found;
-		},
-	});
-	return new Map(
-		(query.data ?? []).map((store) => [store.id, storeChoice(store)]),
-	);
-}
-
 const store = {
 	placeholder: "店家名稱、店家代碼或店家 ID",
 	searchOnEmpty: false,
-	useDetails: useStoreDetails,
+	useDetails: referenceDetails("store"),
 };
 
 export const currentStoreSource: SearchSource = {

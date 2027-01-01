@@ -34,6 +34,14 @@ service IdentityAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  rpc BatchGetAdmins(BatchGetAdminsRequest) returns (BatchGetAdminsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc BatchGetAccountReferences(BatchGetAccountReferencesRequest) returns (BatchGetAccountReferencesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   rpc RevealAccountEmail(RevealAccountEmailRequest) returns (RevealAccountEmailResponse);
 
   // DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
@@ -69,6 +77,31 @@ message ListAdminsRequest {
 message ListAdminsResponse {
   repeated Admin admins = 1;
   string next_page_token = 2;
+}
+
+message BatchGetAdminsRequest {
+  repeated string ids = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message BatchGetAdminsResponse {
+  repeated Admin admins = 1;
+}
+
+message AccountReference {
+  string account_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string masked_email = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool deleted = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message BatchGetAccountReferencesRequest {
+  repeated string account_ids = 1;
+  repeated string buyer_ids = 2;
+}
+
+message BatchGetAccountReferencesResponse {
+  repeated AccountReference references = 1;
 }
 
 message ListAccountsRequest {

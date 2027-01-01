@@ -8,8 +8,8 @@ import { formatMoney, type MoneyValue } from "@hawkr/api/proto/money";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { catalogProductAvailability } from "@hawkr/ui-text/keys";
 import Image from "next/image";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
 import { formatDateTime } from "@/lib/format";
@@ -18,8 +18,8 @@ import { getStatusMeta, productStatusText } from "@/lib/product-status";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { imageUri } from "@/utils/image";
 import "@/styles/pages/ProductDetail.css";
-import { categoryLabel, storeLabel } from "../product-list";
-import { useCategoryNames, useStoreNames } from "../use-product-lookups";
+import { categoryLabel } from "../product-list";
+import { useCategoryNames } from "../use-product-lookups";
 import DescriptionBlockView from "./DescriptionBlockView";
 
 function amount(value: MoneyValue): string {
@@ -37,7 +37,6 @@ export default function ProductDetailPage() {
 	);
 	const product = query.data?.product;
 	const categories = useCategoryNames();
-	const stores = useStoreNames(product ? [product.storeId] : []);
 
 	if (query.isLoading) {
 		return <div style={{ padding: 40, textAlign: "center" }}>載入中...</div>;
@@ -99,9 +98,7 @@ export default function ProductDetailPage() {
 							<div className="info-field">
 								<div className="field-label">店家</div>
 								<div className="field-value">
-									<Link href={`/admin/merchants/${product.storeId}`}>
-										{storeLabel(stores.names, product.storeId)}
-									</Link>
+									<StoreReference id={product.storeId} />
 								</div>
 							</div>
 							<div className="info-field">

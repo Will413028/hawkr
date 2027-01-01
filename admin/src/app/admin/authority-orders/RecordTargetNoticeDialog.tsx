@@ -18,7 +18,7 @@ import {
 	type NoticeForm,
 	TARGET_NOTICE_REQUIRED_TEXT,
 } from "./authority-actions";
-import { targetLabel } from "./authority-text";
+import { TargetName } from "./TargetNames";
 import TargetNoticeFields from "./TargetNoticeFields";
 
 const FOLLOW_UP_KINDS = [
@@ -80,7 +80,11 @@ export default function RecordTargetNoticeDialog({
 				</>
 			}
 		>
-			{target && <p>{targetLabel(target)}</p>}
+			{target && (
+				<p>
+					<TargetName target={target} />
+				</p>
+			)}
 			<TargetNoticeFields
 				idPrefix="record-authority-notice"
 				kinds={FOLLOW_UP_KINDS}

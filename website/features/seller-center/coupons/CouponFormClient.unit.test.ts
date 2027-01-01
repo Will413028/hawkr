@@ -104,6 +104,7 @@ vi.mock("@/lib/seller/repo", () => ({
 vi.mock("./CouponBuyerPicker", () => ({ default: () => null }));
 vi.mock("./CouponRulesButton", () => ({ default: () => null }));
 
+import { fetchSellerCoupon } from "@/lib/seller/repo";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import CouponFormClient from "./CouponFormClient";
 
@@ -148,5 +149,44 @@ describe("CouponFormClient", () => {
 
 		expect(await screen.findByRole("alert")).toBeTruthy();
 		expect(mocks.createSellerCoupon).not.toHaveBeenCalled();
+	});
+
+	it("shows buyer names, and says why when there is none, without any ID", async () => {
+		vi.mocked(fetchSellerCoupon).mockResolvedValue({
+			id: "c-1",
+			name: "指定券",
+			type: "amount",
+			value: 50,
+			targetType: "specific",
+			buyerAccountIds: ["buyer-named", "buyer-unnamed"],
+			targetAccounts: [
+				{ buyerId: "buyer-named", nickname: "王小明" },
+				{ buyerId: "buyer-unnamed" },
+			],
+		});
+		const { container } = render(
+			React.createElement(CouponFormClient, {
+				mode: "edit",
+				couponId: "c-1",
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+
+		expect(await screen.findByText("王小明")).toBeTruthy();
+		expect(screen.getByText("未設定顯示名稱的買家")).toBeTruthy();
+		expect(container.textContent).not.toContain("buyer-");
+	});
+
+	it("does not print the ID of a preset buyer whose name is unknown", () => {
+		const { container } = render(
+			React.createElement(CouponFormClient, {
+				mode: "create",
+				presetBuyer: { id: "buyer-preset" },
+			}),
+			{ wrapper: IntlTestWrapper },
+		);
+
+		expect(screen.getByText("讀不到買家名稱")).toBeTruthy();
+		expect(container.textContent).not.toContain("buyer-preset");
 	});
 });

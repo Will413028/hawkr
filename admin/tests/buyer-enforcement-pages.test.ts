@@ -46,6 +46,10 @@ import {
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
+import {
+	accountReferencesById,
+	adminsById,
+} from "./fixtures/reference-handlers";
 
 const page = (path: string) => requireFromTest(path).default as unknown;
 const Members = page("../src/app/admin/members/page");
@@ -78,7 +82,11 @@ function transportOf(moderation: Handlers, identity: Handlers = {}): Transport {
 			listCases: () => ({ cases: [] }),
 			...moderation,
 		} as never);
-		service(IdentityAdminService, identity as never);
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
+			...identity,
+		} as never);
 	});
 }
 
@@ -139,6 +147,7 @@ test("買家管理：受限中與停權中分頁籤讀 ListEnforcedBuyers，換�
 					accounts.push(req);
 					return { accounts: [{ id: "a-9" }], totalSize: 1 };
 				},
+				batchGetAccountReferences: accountReferencesById,
 			} as never);
 		}),
 	);
@@ -503,7 +512,7 @@ test("措施列表：買家措施的對象是買家", async () => {
 		MeasureList,
 		transportOf({ listMeasures: () => ({ measures: [buyerMeasure()] }) }),
 	);
-	await until(() => bodyText().includes("買家 b-1"), "列");
+	await until(() => bodyText().includes("買家 名稱b-1"), "列");
 });
 
 test("措施列表：買家內容下架寫隱藏內容", async () => {
@@ -520,7 +529,7 @@ test("措施列表：買家內容下架寫隱藏內容", async () => {
 			}),
 		}),
 	);
-	await until(() => bodyText().includes("買家 b-1"), "列");
+	await until(() => bodyText().includes("買家 名稱b-1"), "列");
 	const rows = dom.window.document.querySelector("tbody")?.textContent ?? "";
 	assert.ok(rows.includes("隱藏內容"), rows);
 	assert.ok(!rows.includes("下架內容"), rows);

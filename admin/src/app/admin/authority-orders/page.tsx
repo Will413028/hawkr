@@ -22,11 +22,8 @@ import {
 	previousPage,
 } from "@/lib/keyset-pages";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
-import {
-	AUTHORITY_REVOKE_TEXT,
-	authorityKindText,
-	namedStoresText,
-} from "./authority-text";
+import { AUTHORITY_REVOKE_TEXT, authorityKindText } from "./authority-text";
+import { NamedStores } from "./TargetNames";
 import "@/styles/pages/MerchantManagement.css";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 
@@ -148,7 +145,9 @@ export default function AuthorityOrdersPage() {
 					</Link>
 				</td>
 				<td>{authorityKindText(order.kind)}</td>
-				<td>{namedStoresText(order)}</td>
+				<td>
+					<NamedStores order={order} />
+				</td>
 				{tab.key === "open" ? (
 					<>
 						<td>

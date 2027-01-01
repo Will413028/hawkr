@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, StatusBadge } from "@/components/UI";
 import { useToast } from "@/components/UI/Toast";
 import { connectErrorText } from "@/lib/error-text";
@@ -168,9 +169,7 @@ export default function PostManagementPage() {
 									<tr key={post.id}>
 										<td className="post-id-cell">#{post.id}</td>
 										<td>
-											<Link href={`/admin/merchants/${post.storeId}`}>
-												{post.storeId}
-											</Link>
+											<StoreReference id={post.storeId} />
 										</td>
 										<td>
 											<div className="post-content-cell">

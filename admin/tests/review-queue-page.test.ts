@@ -8,6 +8,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import {
 	ReviewQueueAdminService,
@@ -15,6 +16,7 @@ import {
 	ReviewQueueItemKind,
 	ReviewQueueItemSchema,
 } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb";
 import {
 	bodyText,
@@ -26,6 +28,11 @@ import {
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
+import {
+	accountReferencesById,
+	adminsById,
+	storesById,
+} from "./fixtures/reference-handlers";
 import { ts, withMessage } from "./fixtures/report-fixtures";
 
 const NOW = new Date("2026-10-20T04:00:00Z");
@@ -34,15 +41,10 @@ const DAY = 24 * HOUR;
 const h = React.createElement;
 
 const Page = requireFromTest("../src/app/admin/queue/page").default as unknown;
-const {
-	itemHref,
-	QUEUE_KIND_TEXT,
-	queueItemDescription,
-	queueKindText,
-	queueStoreText,
-} = requireFromTest(
-	"../src/app/admin/queue/queue-item",
-) as typeof import("../src/app/admin/queue/queue-item");
+const { itemHref, QUEUE_KIND_TEXT, queueItemDescription, queueKindText } =
+	requireFromTest(
+		"../src/app/admin/queue/queue-item",
+	) as typeof import("../src/app/admin/queue/queue-item");
 
 type Init = Parameters<typeof create<typeof ReviewQueueItemSchema>>[1];
 const upcoming = () =>
@@ -72,6 +74,11 @@ function transportWith(
 	stats: Record<string, number> = {},
 ): Transport {
 	return createRouterTransport(({ service }) => {
+		service(IdentityAdminService, {
+			batchGetAccountReferences: accountReferencesById,
+			batchGetAdmins: adminsById,
+		} as never);
+		service(SellerAdminService, { batchGetStores: storesById } as never);
 		service(ModerationAdminService, {
 			getSampleCorrectionStats: () => stats,
 		} as never);
@@ -307,36 +314,6 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 	}
 });
 
-test("店家欄（#113）：店名｜店家 {id}｜-｜帳號 {id}", () => {
-	assert.equal(queueStoreText(item()), "阿里山農場");
-	assert.equal(queueStoreText(item({ storeName: "" })), "店家 55");
-	assert.equal(
-		queueStoreText(
-			item({
-				storeId: "",
-				storeName: "",
-				kind: ReviewQueueItemKind.AUTHORITY_ORDER,
-				subject: { case: "authorityOrderId", value: "o1" },
-			}),
-		),
-		"-",
-	);
-	assert.equal(
-		queueStoreText(
-			item({
-				storeId: "",
-				storeName: "",
-				kind: ReviewQueueItemKind.AUTHORITY_TARGET_NOTICE,
-				subject: {
-					case: "authorityTarget",
-					value: { orderId: "o1", position: 0, accountId: "101" },
-				},
-			}),
-		),
-		"帳號 101",
-	);
-});
-
 test("頁面：標題、說明、欄位、列內容、連結；期限未逾期無色階、逾期 danger；title 是絕對時間", async () => {
 	await withNow(async () => {
 		await open(
@@ -370,7 +347,7 @@ test("頁面：標題、說明、欄位、列內容、連結；期限未逾期�
 		]);
 		assert.deepEqual(rows[1], [
 			"複審停權",
-			"店家 55",
+			"名稱55C-55",
 			"2026/10/15 12:00",
 			"已逾期 3 小時",
 		]);

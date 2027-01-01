@@ -32,7 +32,9 @@ export async function searchFor(id: string, keyword: string) {
 }
 
 export async function pickOption(id: string, text: string) {
-	const option = optionsOf(id).find((o) => o.textContent?.includes(text));
+	const option = optionsOf(id).find(
+		(o) => o.textContent?.includes(text) || o.dataset.choiceId === text,
+	);
 	assert.ok(option, `${id} 沒有含「${text}」的選項`);
 	await React.act(async () => {
 		option.click();

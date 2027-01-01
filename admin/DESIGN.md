@@ -304,6 +304,10 @@ Hawkr Admin 是高頻操作的營運工具，不是行銷落地頁。整體以�
 - Mobile sidebar 是真正的 dialog：開啟時 trap focus、背景 inert、鎖 body scroll、Escape 關閉並 restore trigger focus。
 - Topbar 只保留真實的操作與上下文；不要放無功能搜尋、通知或設定圖示。
 
+### References
+
+- 店家、管理員、帳號與買家一律用 `src/components/reference/Reference.tsx` 的元件顯示：名稱加複製 ID 按鈕，不直接印 ID；查詢由元件合併成批次。只能放純文字的位置（`<option>`、篩選標籤）用 `useReferences` 與 `referenceText` 組字。
+
 ### Dialogs and ADM Safety Context
 
 - Dialog 必須有可讀標題、清楚 primary／cancel、focus trap、Escape policy、背景隔離及關閉後還焦。

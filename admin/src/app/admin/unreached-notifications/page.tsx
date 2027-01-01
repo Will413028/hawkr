@@ -8,6 +8,10 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
 import { notificationNotificationCategory } from "@hawkr/ui-text/keys";
 import { useState } from "react";
+import {
+	AccountReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { Button, StateRow } from "@/components/UI";
 import { audienceText } from "@/lib/announcement";
 import { connectErrorText, ShownError } from "@/lib/error-text";
@@ -39,8 +43,14 @@ function UnreachedRow({ item }: { item: UnreachedNotification }) {
 			<td>
 				<div className="cell-main">{audienceText(item.audience)}</div>
 				<div className="cell-sub">
-					帳號 {String(item.accountId)}
-					{item.storeId ? `／店家 ${String(item.storeId)}` : ""}
+					帳號 <AccountReference id={item.accountId} />
+					{item.storeId ? (
+						<>
+							／店家 <StoreReference id={item.storeId} />
+						</>
+					) : (
+						""
+					)}
 				</div>
 			</td>
 			<td>

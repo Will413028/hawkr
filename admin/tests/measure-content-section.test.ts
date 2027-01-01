@@ -19,14 +19,12 @@ import {
 	RiskGround,
 	ViolationSeverity,
 } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { staticMarkupWithQueries } from "./fixtures/static-markup";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};
 const { createElement } = requireFromTest("react") as {
 	createElement: (type: unknown, props?: unknown) => unknown;
-};
-const { renderToStaticMarkup } = requireFromTest("react-dom/server") as {
-	renderToStaticMarkup: (element: unknown) => string;
 };
 const { CitedFindingsSection, MeasureContentSection } = requireFromTest(
 	"../src/app/admin/measures/[id]/MeasureSections",
@@ -35,7 +33,7 @@ const { CitedFindingsSection, MeasureContentSection } = requireFromTest(
 const at = (iso: string) => timestampFromDate(new Date(iso));
 
 function render(patch: Parameters<typeof create<typeof MeasureSchema>>[1]) {
-	return renderToStaticMarkup(
+	return staticMarkupWithQueries(
 		createElement(MeasureContentSection, {
 			measure: create(MeasureSchema, {
 				id: "m1",
@@ -122,7 +120,7 @@ test("措施與認定撤銷後顯示型別化撤銷者", () => {
 		revokeReason: RevokeReason.CASCADED,
 		revokedBy,
 	});
-	assert.match(measure, /・操作者 ID：9/u);
+	assert.match(measure, /・操作者：<span class="adm-reference">/u);
 
 	const finding = create(ViolationSchema, {
 		id: "v1",
@@ -135,16 +133,16 @@ test("措施與認定撤銷後顯示型別化撤銷者", () => {
 		createTime: at("2026-10-01T00:00:00Z"),
 		revokedBy,
 	});
-	const findings = renderToStaticMarkup(
+	const findings = staticMarkupWithQueries(
 		createElement(CitedFindingsSection, {
 			measure: create(MeasureSchema, { id: "m1", findings: [finding] }),
 		}),
 	);
-	assert.match(findings, /已撤銷：.*・9/u);
+	assert.match(findings, /已撤銷：.*・.*aria-label="複製管理員 ID"/u);
 });
 
 test("依據的認定：有 case_id 就連到統一案件頁，沒有就顯示「-」", () => {
-	const html = renderToStaticMarkup(
+	const html = staticMarkupWithQueries(
 		createElement(CitedFindingsSection, {
 			measure: create(MeasureSchema, {
 				id: "m1",

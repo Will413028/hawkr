@@ -39,7 +39,8 @@ import {
 	actionsFor,
 	categoriesFor,
 	type DecideAction,
-	reporterText,
+	reporterKindText,
+	reporterParty,
 	submissionName,
 } from "./moderation-text";
 
@@ -94,6 +95,8 @@ export interface SubmissionChoice {
 	key: string;
 	reportId: string;
 	seq: number;
+	reporter: ReturnType<typeof reporterParty>;
+	reporterKind: string;
 	label: string;
 	snapshotId: string;
 	images: readonly ViolatingImage[];
@@ -124,7 +127,9 @@ export function takedownSubmissions(
 				key: `${reportId}:${seq}`,
 				reportId,
 				seq,
-				label: `${reporterText(latest)}・${submissionName(seq)}・${timeText(latest.createTime)}・快照 ${index + 1}`,
+				reporter: reporterParty(latest),
+				reporterKind: reporterKindText(latest),
+				label: `${submissionName(seq)}・${timeText(latest.createTime)}・快照 ${index + 1}`,
 				snapshotId: snapshot.id,
 				images: snapshotImages(snapshot),
 			},

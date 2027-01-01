@@ -10,6 +10,7 @@ import {
 	type GovernanceNotice,
 	GovernanceNoticeBanner,
 } from "@/app/admin/merchants/[id]/GovernanceNotice";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import { kycStatusText } from "@/lib/kyc-status";
 import { primaryContactValue } from "@/lib/seller-prospects";
@@ -128,8 +129,13 @@ export function ConvertConfirmDialog({
 					<span className="adm-operation-identity-label">
 						<MaterialSymbol name="storefront" /> 選定的商家
 					</span>
-					<strong>{store.storeName || "（未命名）"}</strong>
-					<span>Store ID · {store.storeId}</span>
+					<strong>
+						<StoreReference
+							id={store.storeId}
+							name={store.storeName}
+							href={null}
+						/>
+					</strong>
 
 					<span>統一編號 · 此處查無資料（此來源未提供統一編號）</span>
 					{hasStoreContact ? (

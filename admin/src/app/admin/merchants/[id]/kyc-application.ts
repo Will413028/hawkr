@@ -392,12 +392,10 @@ export function reviewActionLabel(action: KYCReviewAction): string {
 }
 
 export function reviewerLabel(review: KYCReview): string {
-	return review.reviewerAdminId
-		? `管理員 ${review.reviewerAdminId}`
-		: review.action === KYCReviewAction.KYC_REVIEW_ACTION_SUBMIT ||
-				review.action === KYCReviewAction.KYC_REVIEW_ACTION_CANCEL
-			? "賣家"
-			: "-";
+	return review.action === KYCReviewAction.KYC_REVIEW_ACTION_SUBMIT ||
+		review.action === KYCReviewAction.KYC_REVIEW_ACTION_CANCEL
+		? "賣家"
+		: "-";
 }
 
 export function lastRejection(

@@ -39,6 +39,10 @@ import {
 	caseStateText,
 	caseStateVariant,
 } from "@/app/admin/moderation/moderation-text";
+import {
+	AccountReference,
+	BuyerReference,
+} from "@/components/reference/Reference";
 import { RevealAccountEmailDialog } from "@/components/reveal/RevealContactDialogs";
 import { Button, StatusBadge } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
@@ -268,7 +272,9 @@ export default function BuyerDetailPage() {
 								<StatusBadge variant="warning">受限中</StatusBadge>
 							)}
 						</div>
-						<div className="header-meta">帳號 {account.id}</div>
+						<div className="header-meta">
+							帳號 <AccountReference id={account.id} />
+						</div>
 					</div>
 				</div>
 			</div>
@@ -290,7 +296,9 @@ export default function BuyerDetailPage() {
 							.filter(Boolean)
 							.join("、") || "正常"}
 					</Field>
-					<Field label="買家 ID">{buyerId || "-"}</Field>
+					<Field label="買家">
+						<BuyerReference id={buyerId} />
+					</Field>
 					<Field label="Email">
 						{revealed ?? (account.email || "-")}
 						{account.email && revealed === null && (

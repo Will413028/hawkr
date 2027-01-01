@@ -21,13 +21,14 @@ import {
 	listCustomers,
 	type SellerCustomer,
 } from "@/lib/seller/crm";
+import { buyerLabel } from "./buyer-label";
 
 interface Props {
 	open: boolean;
 
 	initialSelected: string[];
 
-	onConfirm: (selected: SellerCustomer[]) => void;
+	onConfirm: (ids: string[], loaded: SellerCustomer[]) => void;
 
 	onClose: () => void;
 }
@@ -38,18 +39,6 @@ const CUSTOMER_TYPE_OPTIONS: CustomerType[] = [
 	CustomerType.VIP,
 	CustomerType.NORMAL,
 ];
-
-function fallbackCustomer(id: string): SellerCustomer {
-	return {
-		id,
-		name: `買家 #${id}`,
-		deleted: false,
-		customerType: CustomerType.UNSPECIFIED,
-		totalSpent: 0,
-		orderCount: 0,
-		tags: [],
-	};
-}
 
 function mergeRowsIntoMap(
 	prev: Map<string, SellerCustomer>,
@@ -64,9 +53,10 @@ function rowsFromSelection(
 	selected: Set<string>,
 	cache: Map<string, SellerCustomer>,
 ) {
-	return Array.from(selected).map(
-		(id) => cache.get(id) ?? fallbackCustomer(id),
-	);
+	return Array.from(selected).flatMap((id) => {
+		const row = cache.get(id);
+		return row ? [row] : [];
+	});
 }
 
 export default function CouponBuyerPicker({
@@ -79,6 +69,7 @@ export default function CouponBuyerPicker({
 	const defaults = useDefaultErrorText();
 	const ut = useUiText();
 	const t = useTranslations("sellerCenter.customers");
+	const couponText = useTranslations("sellerCenter.coupons");
 	const [customerType, setCustomerType] = React.useState<CustomerType>(
 		CustomerType.UNSPECIFIED,
 	);
@@ -95,7 +86,7 @@ export default function CouponBuyerPicker({
 	);
 	const [selectedRows, setSelectedRows] = React.useState<
 		Map<string, SellerCustomer>
-	>(() => new Map(initialSelected.map((id) => [id, fallbackCustomer(id)])));
+	>(() => new Map());
 
 	const activeTag = tagPool.find((tag) => tag.id === tagId) ?? null;
 	const activeFilterLabel = [
@@ -123,9 +114,7 @@ export default function CouponBuyerPicker({
 	React.useEffect(() => {
 		if (!open) return;
 		setSelected(new Set(initialSelected));
-		setSelectedRows(
-			new Map(initialSelected.map((id) => [id, fallbackCustomer(id)])),
-		);
+		setSelectedRows(new Map());
 		setCustomerType(CustomerType.UNSPECIFIED);
 		setTagId(null);
 		setError(null);
@@ -226,7 +215,7 @@ export default function CouponBuyerPicker({
 	};
 
 	const confirm = () => {
-		onConfirm(rowsFromSelection(selected, selectedRows));
+		onConfirm(Array.from(selected), rowsFromSelection(selected, selectedRows));
 	};
 
 	return (
@@ -413,13 +402,13 @@ export default function CouponBuyerPicker({
 										type="checkbox"
 										checked={isOn}
 										onChange={() => toggle(id, c)}
-										aria-label={`選擇 ${c.name}`}
+										aria-label={`選擇 ${buyerLabel(couponText, c)}`}
 										className="w-4.5 h-4.5 accent-hk-primary cursor-pointer shrink-0"
 									/>
 									<span className="w-9 h-9 rounded-full overflow-hidden shrink-0 bg-hk-surface-muted">
 										<Avatar
 											src={c.avatar}
-											name={c.name}
+											name={buyerLabel(couponText, c)}
 											alt=""
 											entity="buyer"
 											fallback="initial"
@@ -428,7 +417,7 @@ export default function CouponBuyerPicker({
 									<span className="flex flex-col gap-1 min-w-0 flex-1">
 										<span className="flex items-center gap-2 min-w-0">
 											<strong className="text-sm font-semibold text-hk-heading truncate">
-												{c.name}
+												{buyerLabel(couponText, c)}
 											</strong>
 											{c.customerType === CustomerType.VIP && (
 												<span className="shrink-0 rounded-full bg-hk-primary/10 text-hk-accent-on-tint px-2 py-0.5 text-[0.6875rem] font-bold dark:bg-hk-ink-200/18 dark:text-hk-ink-200">

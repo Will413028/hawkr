@@ -8,6 +8,7 @@ import {
 import { skipToken } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { errorMessage } from "@/lib/error-text";
+import { referenceDetails } from "./reference-details";
 import type { Choice, SearchResults, SearchSource } from "./types";
 
 const ADMIN_PAGE_SIZE = 100;
@@ -54,14 +55,9 @@ function useAdminResults(keyword: string | null): SearchResults {
 	};
 }
 
-function useAdminDetails(ids: readonly string[]) {
-	const all = useAllAdmins(ids.length > 0);
-	return new Map(all.admins.map((admin) => [admin.id, adminChoice(admin)]));
-}
-
 export const adminSource: SearchSource = {
 	placeholder: "管理員 Email 或 ID，留空列出全部",
 	searchOnEmpty: true,
 	useResults: useAdminResults,
-	useDetails: useAdminDetails,
+	useDetails: referenceDetails("admin"),
 };

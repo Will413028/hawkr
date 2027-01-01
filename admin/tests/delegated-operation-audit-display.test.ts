@@ -61,7 +61,7 @@ test("列表與稽核內容對話框共用同一支顯示函式，不各自寫 f
 		"src/features/delegated-operations/components/AuditDetailDialog.tsx",
 	]) {
 		const source = await readFile(file, "utf8");
-		assert.match(source, /delegatedAuditResourceDisplay\(entry\)/u, file);
+		assert.match(source, /<AuditResourceName entry=\{entry\}/u, file);
 		assert.doesNotMatch(source, /entry\.resourceName\s*\|\|/u, file);
 	}
 });

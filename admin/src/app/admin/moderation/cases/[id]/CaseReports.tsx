@@ -7,6 +7,7 @@ import type {
 } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Section } from "@/app/admin/governance/DetailBits";
+import { ActorTime } from "@/components/reference/ActorTime";
 import { Button, StatusBadge } from "@/components/UI";
 import { documentSrc } from "@/lib/document-src";
 import { connectErrorText } from "@/lib/error-text";
@@ -14,12 +15,9 @@ import { EMPTY_PAGE_TEXT } from "@/lib/keyset-pages";
 import { policyCategoryText } from "@/lib/policy-category";
 import { reportMarkText } from "../../case-actions";
 import { reportAnchorId } from "../../case-list";
-import { actorTimeText, timeText } from "../../case-snapshot";
-import {
-	reporterText,
-	reportOutcomeText,
-	submissionName,
-} from "../../moderation-text";
+import { timeText } from "../../case-snapshot";
+import { reportOutcomeText, submissionName } from "../../moderation-text";
+import { ReporterName } from "../../ReporterName";
 
 function Submission({
 	submission,
@@ -122,7 +120,8 @@ export function CaseReportsSection({
 						>
 							<div>
 								<div>
-									{timeText(report.createTime)}・{reporterText(report)}・
+									{timeText(report.createTime)}・
+									<ReporterName report={report} />・
 									{reportOutcomeText(report.outcome)}
 								</div>
 								{report.mark !== undefined && (
@@ -130,7 +129,11 @@ export function CaseReportsSection({
 										<StatusBadge variant="gray">
 											{reportMarkText(report.mark)}
 										</StatusBadge>
-										{` 標記 ${actorTimeText(report.markedByAdminId, report.markTime)}`}
+										{" 標記 "}
+										<ActorTime
+											adminId={report.markedByAdminId}
+											time={timeText(report.markTime)}
+										/>
 									</div>
 								)}
 								{report.submissions.map((submission) => (

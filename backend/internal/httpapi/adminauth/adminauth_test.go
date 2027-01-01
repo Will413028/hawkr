@@ -78,8 +78,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 159 {
-		t.Fatalf("declarations=%d methods=%d，預期 159", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 161 {
+		t.Fatalf("declarations=%d methods=%d，預期 161", got, want)
 	}
 
 	for procedure := range declarations {
@@ -669,6 +669,30 @@ func TestListAdminsRequiresTheAuditLogReadPermission(t *testing.T) {
 	}
 	if err := i.enter(rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4, adminperm.RoleOwner)), procedure); err != nil {
 		t.Errorf("owner calling %s = %v", procedure, err)
+	}
+}
+
+func TestReferenceLookupsRequireTheirOwnPermission(t *testing.T) {
+	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
+	for procedure, permission := range map[string]adminperm.Permission{
+		identityv1alpha1connect.IdentityAdminServiceBatchGetAdminsProcedure:            adminperm.IdentityAdminsBatchGet,
+		identityv1alpha1connect.IdentityAdminServiceBatchGetAccountReferencesProcedure: adminperm.IdentityAccountReferencesBatchGet,
+	} {
+		d := declarations[procedure]
+		if d.permission != permission || d.audit != auditReadOnly || d.exemptReason != "" {
+			t.Errorf("%s declaration = %+v, want %s read only", procedure, d, permission)
+		}
+		for name, p := range map[string]identity.Principal{
+			"zero-role admin": principal(identity.PrincipalAdmin, 4),
+			"customer":        principal(identity.PrincipalAccount, 4),
+		} {
+			if err := i.enter(rpc.WithPrincipal(context.Background(), p), procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
+				t.Errorf("%s calling %s = %v, want permission denied", name, procedure, err)
+			}
+		}
+		if err := i.enter(rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4, adminperm.RoleOwner)), procedure); err != nil {
+			t.Errorf("owner calling %s = %v", procedure, err)
+		}
 	}
 }
 

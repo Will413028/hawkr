@@ -17,6 +17,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -33,6 +34,8 @@ type AdminAccounts interface {
 	ListAccounts(ctx context.Context, in identity.ListAccountsInput) (identity.AccountPage, error)
 	ListAdmins(ctx context.Context, in identity.ListAdminsInput) (identity.AdminPage, error)
 	Account(ctx context.Context, id uuid.UUID) (identity.Account, error)
+	Accounts(ctx context.Context, ids []uuid.UUID) ([]identity.Account, error)
+	Admins(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Admin, error)
 	AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID uuid.UUID, grounds reveal.ContactGrounds) (string, error)
 }
 
@@ -40,6 +43,7 @@ type AccountBuyers interface {
 	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
 	AccountRestricted(ctx context.Context, accountID uuid.UUID) (bool, error)
+	References(ctx context.Context, accountIDs, buyerIDs []uuid.UUID) ([]buyer.Reference, error)
 }
 
 type BuyerMeasureKinds interface {

@@ -7,6 +7,7 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
+import { StoreReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import { DELEGATION_REASON_MAX_LENGTH } from "@/features/delegated-operations/authorization";
 import { capabilityListText } from "@/features/delegated-operations/labels";
@@ -113,8 +114,9 @@ export default function DelegationAuthorizationRevokeDialog({
 		>
 			<div className="adm-audit-revoke-target">
 				<span>授權對象</span>
-				<strong>{storeName}</strong>
-				<span>Store ID · {storeId}</span>
+				<strong>
+					<StoreReference id={storeId} name={storeName} href={null} />
+				</strong>
 				<span>目前範圍 · {capabilityListText(authorization.capabilities)}</span>
 			</div>
 

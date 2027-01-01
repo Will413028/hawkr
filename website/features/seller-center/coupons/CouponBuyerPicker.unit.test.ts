@@ -92,9 +92,20 @@ describe("CouponBuyerPicker (customer list, no lookup)", () => {
 		);
 		fireEvent.click(screen.getByLabelText("選擇 買家2"));
 		fireEvent.click(screen.getByText("確認（1）"));
-		expect(onConfirm.mock.calls[0][0].map((c: { id: string }) => c.id)).toEqual(
-			["2"],
-		);
+		expect(onConfirm.mock.calls[0][0]).toEqual(["2"]);
+	});
+
+	it("shows the deleted and unnamed text instead of a blank or an ID", async () => {
+		mocks.listCustomers.mockResolvedValue({
+			customers: [
+				{ ...customer("1"), name: "", deleted: true },
+				{ ...customer("2"), name: "" },
+			],
+			nextPageToken: "",
+		});
+		open();
+		expect(await screen.findByLabelText("選擇 已刪除帳號")).toBeTruthy();
+		expect(screen.getByLabelText("選擇 未設定顯示名稱的買家")).toBeTruthy();
 	});
 
 	it("loads the next page with the page token", async () => {

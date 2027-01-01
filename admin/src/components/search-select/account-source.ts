@@ -8,10 +8,11 @@ import {
 	IdentityAdminService,
 } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { identityRole } from "@hawkr/ui-text/keys";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { AdminError, errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { staffTextOrUnknown } from "@/lib/ui-text";
+import { referenceDetails } from "./reference-details";
 import type { Choice, SearchResults, SearchSource } from "./types";
 
 const ACCOUNT_PAGE_SIZE = 100;
@@ -144,32 +145,15 @@ function accountHit({ account, match }: Hit): Choice {
 
 function buyerHit({ account, match }: Hit): Choice {
 	const choice = accountChoice(account);
-	const detail = `帳號 ID ${account.id}・${choice.detail}`;
 	return account.buyerId
-		? { id: account.buyerId, name: choice.name, detail, match }
+		? { id: account.buyerId, name: choice.name, detail: choice.detail, match }
 		: {
 				id: account.id,
 				name: choice.name,
-				detail,
+				detail: choice.detail,
 				match,
 				unavailable: errorMessage(new AdminError("account.noBuyer")),
 			};
-}
-
-function useAccountDetails(ids: readonly string[]) {
-	const client = useIdentityClient();
-	const queries = useQueries({
-		queries: ids.map((id) => ({
-			queryKey: ["search-select", "account", id],
-			queryFn: () => accountById(client, id),
-		})),
-	});
-	return new Map(
-		queries.flatMap((query) => {
-			const account = query.data?.account;
-			return account ? [[account.id, accountChoice(account)] as const] : [];
-		}),
-	);
 }
 
 export const accountSource: SearchSource = {
@@ -179,7 +163,7 @@ export const accountSource: SearchSource = {
 		const found = useAccountSearch(keyword);
 		return { ...found, choices: found.hits.map(accountHit) };
 	},
-	useDetails: useAccountDetails,
+	useDetails: referenceDetails("account"),
 };
 
 export const authorityAccountSource: SearchSource = {
@@ -194,13 +178,11 @@ export const authorityAccountSource: SearchSource = {
 		)
 			choices.push({
 				id: keyword,
-				name: `使用帳號 ID ${keyword}（查不到現存帳號，可能已刪除）`,
+				name: "使用輸入的帳號 ID（查不到現存帳號，可能已刪除）",
 			});
 		return { ...found, choices };
 	},
 };
-
-const noDetails: ReadonlyMap<string, Choice> = new Map();
 
 export const buyerSource: SearchSource = {
 	...accountSource,
@@ -208,5 +190,5 @@ export const buyerSource: SearchSource = {
 		const found = useAccountSearch(keyword);
 		return { ...found, choices: found.hits.map(buyerHit) };
 	},
-	useDetails: () => noDetails,
+	useDetails: referenceDetails("buyer"),
 };

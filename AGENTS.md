@@ -11,7 +11,7 @@
 |---|---|---|
 | `backend/` | Go 後端，modular monolith | `.github/workflows/backend-*.yml` |
 | `website/` | Next.js 買家與賣家網頁（Vercel，function 區域 `hnd1`） | `.github/workflows/website-ci.yml` |
-| `admin/` | Next.js 營運後台 | `.github/workflows/admin-ci.yml` |
+| `admin/` | Next.js 營運後台 | `.github/workflows/admin-ci.yml`、`.github/workflows/admin-e2e.yml` |
 | `api/` | 對外 API 的 Protobuf 契約（Connect） | `.github/workflows/api-contract.yml` |
 | `packages/hawkr-api-ts/` | `api/` 的 TS 生成物（`src/gen`）與 Connect 執行期（錯誤 `connect/errors`、重試 `connect/retry`、表單送出 `connect/submit`、媒體上傳 `connect/upload`：預簽 PUT、分段續傳）與手寫的 `proto/date`、`proto/field-mask`、`proto/resource-id`、`text/server-text`（伺服器文字規則），套件名 `@hawkr/api`，website、admin 共用 | `.github/workflows/api-contract.yml` |
 | `packages/hawkr-icons-ts/` | Material Symbols（Apache-2.0）的 SVG 圖形與繪製元件 `MaterialSymbol`，套件名 `@hawkr/icons`；`src/material-symbols.gen.ts` 由 `tools/gen.ts` 依手寫的 `src/names.ts` 從 `@material-symbols/svg-400` 生成，不得手改，drift 由套件自己的測試守。website 與 admin 共用 | `.github/workflows/ts-packages.yml` |

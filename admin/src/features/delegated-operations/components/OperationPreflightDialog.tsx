@@ -7,6 +7,11 @@ import {
 import type { DelegationReason } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
+import {
+	AccountReference,
+	AdminReference,
+	StoreReference,
+} from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";
 import { READ_CAPABILITIES } from "@/features/delegated-operations/authorization";
 import {
@@ -220,17 +225,29 @@ export default function OperationPreflightDialog({
 								<MaterialSymbol name="storefront" />
 								代行目標
 							</span>
-							<strong>{preflight.target?.storeName}</strong>
-							<span>Store ID · {preflight.target?.storeId}</span>
-							<span>Account ID · {preflight.target?.sellerAccountId}</span>
+							<strong>
+								<StoreReference
+									id={preflight.target?.storeId}
+									name={preflight.target?.storeName}
+									href={null}
+								/>
+							</strong>
+							<span>
+								帳號 ·{" "}
+								<AccountReference id={preflight.target?.sellerAccountId} />
+							</span>
 						</div>
 						<div className="adm-operation-identity-card">
 							<span className="adm-operation-identity-label">
 								<MaterialSymbol name="admin_panel_settings" />
 								實際操作者
 							</span>
-							<strong>{preflight.actor?.displayName}</strong>
-							<span>ADM Admin ID · {preflight.actor?.adminId}</span>
+							<strong>
+								<AdminReference
+									id={preflight.actor?.adminId}
+									name={preflight.actor?.displayName}
+								/>
+							</strong>
 							<em>不會切換成賣家登入身分</em>
 						</div>
 					</div>

@@ -7,6 +7,7 @@ import {
 	adminModerationLiftReason,
 } from "@hawkr/ui-text/keys";
 import { useState } from "react";
+import { AdminReference } from "@/components/reference/Reference";
 import { Button, useToast } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
@@ -70,12 +71,14 @@ export default function SampleCorrectionsSection({
 									adminModerationLiftReason(correction.reason),
 								),
 								`停用樣本 ${correction.disabledSampleCount} 筆`,
-								`管理員 ${correction.createdByAdminId}`,
 							].join("・")}
+							・管理員 <AdminReference id={correction.createdByAdminId} />
 						</p>
 						{correction.reactivateTime && (
 							<p>
-								{`${formatDateTimeShort(timestampDate(correction.reactivateTime))} 由管理員 ${correction.reactivatedByAdminId} 重新啟用`}
+								{`${formatDateTimeShort(timestampDate(correction.reactivateTime))} 由管理員 `}
+								<AdminReference id={correction.reactivatedByAdminId} />
+								{" 重新啟用"}
 							</p>
 						)}
 						{correction.canReactivate && (
