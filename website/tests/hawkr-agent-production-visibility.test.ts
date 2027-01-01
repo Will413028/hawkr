@@ -9,8 +9,6 @@ import { __setFlavorForTest } from "../lib/config/flavor";
 
 process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
-
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function read(relativePath: string): string {

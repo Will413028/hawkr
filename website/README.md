@@ -109,7 +109,7 @@ cp .env.example .env.local
 | Flavor | 站台 origin（`NEXT_PUBLIC_WEB_ORIGIN`） | 後端 API |
 |--------|----------|----------|
 | `dev`（預設） | 未設就用 `http://localhost:3000`（`pnpm dev`） | http://localhost:8080（本機單體） |
-| `prod` | 必填，缺值時啟動／build 失敗並指名變數 | `API_BASE_URL` 與 `NEXT_PUBLIC_API_BASE_URL`（只放 origin），無預設，缺值同樣失敗 |
+| `prod` | 必填，缺值時啟動／build 失敗並指名變數 | `API_BASE_URL`（只放 origin），無預設，缺值同樣失敗 |
 
 預設 `dev`，避免缺設定時誤選 production。
 
@@ -118,8 +118,7 @@ cp .env.example .env.local
 | 變數 | 用途 | 本機是否必填 |
 |------|------|--------------|
 | `NEXT_PUBLIC_FLAVOR` | 環境選擇器 `dev` / `prod`；推導其餘設定 | 否（預設 `dev`） |
-| `API_BASE_URL` | Server 端呼叫後端的 origin（例如 `https://api.example.com`；帶路徑時啟動失敗）。dev 留空則用本機單體；**prod 必填** | 否 |
-| `NEXT_PUBLIC_API_BASE_URL` | Browser 端 API origin（帶路徑時啟動失敗）；`next build` 時寫入 bundle。dev 留空則走同源 proxy；**prod 必填，且須與 `NEXT_PUBLIC_WEB_ORIGIN` 同源**（跨來源值讓 build／啟動失敗）。部署環境的 `next build` 以 `API_BASE_URL` 的 origin 為單體位址，把 `/api/{connect,auth,files}/*` 轉過去（`next.config.ts` 的 `rewrites().beforeFiles`）；`next dev` 與 `PLAYWRIGHT_E2E_API_PROXY=1` 的 build 不啟用，走 `app/api` 的 route handler | 否 |
+| `API_BASE_URL` | 後端的 origin（例如 `https://api.example.com`；帶路徑時啟動失敗），只有 server 端讀；dev 未設就用本機單體 `http://localhost:8080`；**prod 必填**，缺值時啟動／build 失敗。瀏覽器一律走同源的 `/api/{connect,auth,files}/*`，不需要設定。部署環境的 `next build` 以它為單體位址把這三組路徑轉過去（`next.config.ts` 的 `rewrites().beforeFiles`），所以 build 與執行時都要有：Vercel 在專案環境變數設定，CI 的 build 由 workflow 頂層 `env` 提供；`next dev` 與 `PLAYWRIGHT_E2E_API_PROXY=1` 的 build 不啟用 rewrites，走 `app/api` 的 route handler | 否 |
 | `NEXT_PUBLIC_WEB_ORIGIN` | 這份部署的站台 origin（canonical、sitemap、CSRF 同源檢查與「這是不是正式網域」的判斷都取自它）。只能是 origin（無路徑、query、帳密）。dev 留空用 `http://localhost:3000`；**prod 必填** | 否 |
 | `NEXT_PUBLIC_ADM_ORIGIN` | ADM 的 origin（代行工作區「返回 ADM」）。dev 留空用 `http://localhost:3001`；**prod 必填** | 否 |
 | `WORKSPACE_ORIGIN` | 代行工作區網域的 origin。只有 Host 等於它時才提供 `/adm`，該網域只另外開放 `/_next`、`/api/csp-report` 與 `/api/connect` 的 Public 服務。`next build` 與執行時都要設，`NEXT_PUBLIC_FLAVOR=prod` 未設定時建置失敗；`NODE_ENV=production` 未設定時 `/adm` 一律 404，只有開發模式可留空 | 否 |
@@ -142,7 +141,6 @@ NEXT_PUBLIC_FLAVOR=dev
 
 # 通常不需覆寫（flavor 會推導），需指向自架後端時才設
 API_BASE_URL=
-NEXT_PUBLIC_API_BASE_URL=
 
 # 廠商入口的 Google 二次驗證
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=
@@ -242,7 +240,7 @@ PW_CHANNEL=chrome pnpm exec playwright test tests/e2e/site-stability.spec.ts --p
 
 | CI 有寫、本機不用寫 | 為什麼 |
 |---|---|
-| `NEXT_PUBLIC_API_BASE_URL`、`API_BASE_URL`、`PLAYWRIGHT_E2E_API_PROXY` | `playwright.config.ts` 的 `webServer.env` 已經在本機注入這三個（同源 base + `test-api` 後端 + proxy 開關）。在 `.env.local` 再寫一份只會製造兩個真實來源 |
+| `API_BASE_URL`、`PLAYWRIGHT_E2E_API_PROXY` | `playwright.config.ts` 的 `webServer.env` 已經在本機注入這兩個（`test-api` 後端 + proxy 開關）。在 `.env.local` 再寫一份只會製造兩個真實來源 |
 | `NEXT_PUBLIC_FIREBASE_*`（6 個） | **沒有任何應用程式碼讀它們**，`firebase` 也不在 `package.json` 依賴裡；CI 設定帶著它們是既有慣性。本機 E2E 不受影響 |
 
 > 這張表本身有過一次教訓（2026-08-03）：它列了 media/瀏覽器/port/後端四項，卻漏了

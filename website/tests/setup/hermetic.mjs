@@ -7,11 +7,9 @@ import { isLoopbackBase, isLoopbackHost } from "./loopback.mjs";
 
 const LOOPBACK_API_BASE = "http://127.0.0.1:9";
 
-for (const name of ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL"]) {
-	const current = process.env[name];
-	if (!current || !isLoopbackBase(current)) {
-		process.env[name] = LOOPBACK_API_BASE;
-	}
+const currentApiBase = process.env.API_BASE_URL;
+if (!currentApiBase || !isLoopbackBase(currentApiBase)) {
+	process.env.API_BASE_URL = LOOPBACK_API_BASE;
 }
 
 const TEST_ORIGINS = {

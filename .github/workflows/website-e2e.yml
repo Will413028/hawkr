@@ -45,7 +45,6 @@ defaults:
 
 env:
   API_BASE_URL: http://127.0.0.1:9
-  NEXT_PUBLIC_API_BASE_URL: http://localhost:3000
   PLAYWRIGHT_E2E_API_PROXY: '1'
   WORKSPACE_ORIGIN: http://127.0.0.1:3000
   NEXT_PUBLIC_DEV_OVERLAYS: 'off'

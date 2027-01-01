@@ -5,10 +5,6 @@ export interface EnvConfig {
 	flavor: Flavor;
 	displayName: string;
 
-	apiOrigin: string;
-
-	apiBaseUrl: string;
-
 	serverApiBase: string;
 
 	webOrigin: string;
@@ -108,55 +104,27 @@ function readLineUrl(): string {
 	return url.toString();
 }
 
-function assertApiConfigured(flavor: Flavor, publicOrigin: string): void {
-	if (flavor !== "prod" || typeof window !== "undefined") return;
-	if (!publicOrigin) {
-		throw new Error(
-			"API base is not configured for the production flavor: set API_BASE_URL (e.g. https://api.<your-domain>) and NEXT_PUBLIC_API_BASE_URL",
-		);
-	}
-}
-
-function assertApiSameOrigin(
-	flavor: Flavor,
-	apiBaseUrl: string,
-	webOrigin: string,
-): void {
-	if (flavor !== "prod" || typeof window !== "undefined") return;
-	if (apiBaseUrl !== webOrigin) {
-		throw new Error(
-			`NEXT_PUBLIC_API_BASE_URL (${apiBaseUrl}) must be same-origin with NEXT_PUBLIC_WEB_ORIGIN (${webOrigin}) for the production flavor: the browser reaches the API through the web origin`,
-		);
-	}
+function readServerApiBase(flavor: Flavor): string {
+	const value = readOptionalOrigin("API_BASE_URL", process.env.API_BASE_URL);
+	if (value) return value;
+	if (flavor === "dev") return DEV_API_ORIGIN;
+	if (typeof window !== "undefined") return "";
+	throw new Error(
+		"API_BASE_URL is required for the production flavor: set it to the API origin (e.g. https://api.<your-domain>)",
+	);
 }
 
 function buildEnvConfig(flavor: Flavor): EnvConfig {
-	const serverOrigin = readOptionalOrigin(
-		"API_BASE_URL",
-		process.env.API_BASE_URL,
-	);
-	const publicOrigin = readOptionalOrigin(
-		"NEXT_PUBLIC_API_BASE_URL",
-		process.env.NEXT_PUBLIC_API_BASE_URL,
-	);
-	const apiOrigin =
-		flavor === "dev" ? DEV_API_ORIGIN : serverOrigin || publicOrigin;
-	const apiBaseUrl =
-		publicOrigin || (process.env.NODE_ENV === "development" ? "" : apiOrigin);
-	const serverApiBase = serverOrigin || apiOrigin;
-	assertApiConfigured(flavor, publicOrigin);
+	const serverApiBase = readServerApiBase(flavor);
 	const webOrigin = readOriginEnv(
 		"NEXT_PUBLIC_WEB_ORIGIN",
 		process.env.NEXT_PUBLIC_WEB_ORIGIN,
 		flavor,
 		DEV_WEB_ORIGIN,
 	);
-	assertApiSameOrigin(flavor, apiBaseUrl, webOrigin);
 	return {
 		flavor,
 		displayName: DISPLAY_NAME[flavor],
-		apiOrigin,
-		apiBaseUrl,
 		webOrigin,
 		admOrigin: readOriginEnv(
 			"NEXT_PUBLIC_ADM_ORIGIN",

@@ -14,8 +14,6 @@ import {
 	siteUrl,
 } from "../lib/seo/urls";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://example.com";
-
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://example.com";
 
 function reset() {

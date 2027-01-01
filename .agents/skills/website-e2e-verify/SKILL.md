@@ -17,7 +17,7 @@ description: Runs and extends website's Playwright e2e suite (website/tests/e2e/
 pnpm exec playwright test tests/e2e/<file>.spec.ts --project=chromium
 ```
 
-- API base 由 `playwright.config.ts` 的 `webServer.env` 固定（瀏覽器端指向同一個 port，server 端指向 `tests/e2e/helpers/fake-session-upstream.main.ts`），指令前不用帶 `API_BASE_URL`。
+- API base 由 `playwright.config.ts` 的 `webServer.env` 固定（server 端指向 `tests/e2e/helpers/fake-session-upstream.main.ts`；瀏覽器一律走同源 `/api/*`），指令前不用帶 `API_BASE_URL`。
 - **用 `pnpm exec`，不用 `npx`**：在 git worktree 裡 `npx` 會沿目錄往上找到主 checkout 的 `@playwright/test`，報 `Requiring @playwright/test second time` 與 `No tests found`。
 - 不用先 `pnpm dev`：`webServer` 會自己起 `next dev`（CI 是 `pnpm start`），`reuseExistingServer` 會沿用已在跑的那個。
 - 與其他 session 平行跑時，自己固定一個 port：`PLAYWRIGHT_PORT=3177`。不要為了清 port 去 kill 別人的 `next dev`。

@@ -31,7 +31,7 @@
 		"test:e2e:contract": "playwright test --grep @contract",
 		"test:e2e:ui": "playwright test --ui",
 		"test:reliability": "playwright test tests/e2e/reliability.spec.ts",
-		"build:seo": "NEXT_PUBLIC_FLAVOR=prod NEXT_PUBLIC_SEO_INDEXABLE=true NEXT_PUBLIC_HAWKR_AGENT_ENABLED=false NEXT_PUBLIC_WEB_ORIGIN=https://example.com NEXT_PUBLIC_ADM_ORIGIN=https://admin.example.com WORKSPACE_ORIGIN=https://workspace.example.com NEXT_PUBLIC_API_BASE_URL=https://example.com API_BASE_URL=http://127.0.0.1:9 next build",
+		"build:seo": "NEXT_PUBLIC_FLAVOR=prod NEXT_PUBLIC_SEO_INDEXABLE=true NEXT_PUBLIC_HAWKR_AGENT_ENABLED=false NEXT_PUBLIC_WEB_ORIGIN=https://example.com NEXT_PUBLIC_ADM_ORIGIN=https://admin.example.com WORKSPACE_ORIGIN=https://workspace.example.com API_BASE_URL=http://127.0.0.1:9 next build",
 		"test:seo": "playwright test --config=playwright.seo.config.ts",
 		"design:check": "node scripts/check-cross-platform-tokens.mjs && node scripts/gen-ios-tokens.mjs --check",
 		"contrast:check": "python3 scripts/contrast.py",

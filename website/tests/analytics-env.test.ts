@@ -3,8 +3,6 @@ import { afterEach, beforeEach, test } from "node:test";
 import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
-
 beforeEach(() => {
 	__setEnvForTest(null);
 	__setFlavorForTest("prod");

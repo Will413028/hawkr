@@ -44,8 +44,6 @@ const IMAGE_REMOTE_PATTERNS: NonNullable<
 	: [];
 
 const APP_CONNECT_ORIGINS = uniqueOrigins([
-	getEnv().apiOrigin,
-	originOf(getEnv().apiBaseUrl),
 	MEDIA_ORIGIN,
 	originOf(process.env.NEXT_PUBLIC_SENTRY_DSN),
 ]);

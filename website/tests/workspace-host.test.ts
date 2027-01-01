@@ -10,8 +10,6 @@ import {
 import { connectBaseUrl } from "../lib/connect/transport";
 import { siteMiddleware } from "../middleware";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
-
 const ORIGIN = "https://workspace.example";
 
 async function statusFor(host: string, path: string): Promise<number> {

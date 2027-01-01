@@ -6,8 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const BFF_ROOT = "app/(delegated)/adm";
 const FORWARDER = `${BFF_ROOT}/api/_upstream.ts`;
-const GATEWAY_BASE_TOKENS =
-	/serverApiBase|apiBaseUrl|connectBaseUrl|apiOrigin|API_BASE/;
+const GATEWAY_BASE_TOKENS = /serverApiBase|connectBaseUrl|API_BASE/;
 
 test("only _upstream.ts may reach the gateway from the delegated workspace", () => {
 	const root = fileURLToPath(new URL("..", import.meta.url));

@@ -121,42 +121,27 @@ describe("reportInterceptor", () => {
 });
 
 describe("connectBaseUrl", () => {
-	const PAGE = "https://www.example.test";
-	function withBases(apiBaseUrl: string, serverApiBase: string) {
-		__setEnvForTest({ ...getEnv(), apiBaseUrl, serverApiBase });
-	}
-	afterEach(() => __setEnvForTest(null));
+	beforeEach(() => {
+		__setEnvForTest({ ...getEnv(), serverApiBase: "https://api.example.test" });
+	});
+	afterEach(() => {
+		__setEnvForTest(null);
+		vi.unstubAllGlobals();
+	});
 
-	it("瀏覽器、沒有設定 base（本機開發）：第一方路徑", () => {
-		withBases("", "https://api.example.test");
-		expect(connectBaseUrl(true, PAGE)).toBe(FIRST_PARTY_CONNECT_PATH);
+	it.each([
+		"https://www.example.test/",
+		"https://hawkr-git-preview.vercel.app/stores/s1",
+		"http://localhost:3000/",
+		"https://workspace.example.test/adm",
+	])("瀏覽器在 %s：同源反代路徑", (href) => {
+		vi.stubGlobal("location", new URL(href));
+		expect(connectBaseUrl(true)).toBe("/api/connect");
 		expect(FIRST_PARTY_CONNECT_PATH).toBe("/api/connect");
 	});
 
-	it("瀏覽器、與頁面同源的絕對 base：同一個 origin 的第一方路徑，不是網站的根目錄", () => {
-		withBases(PAGE, "https://api.example.test");
-		expect(connectBaseUrl(true, PAGE)).toBe(`${PAGE}/api/connect`);
-	});
-
-	it("瀏覽器、明確設定跨來源的 base：那個 API host 的根目錄", () => {
-		withBases("https://api.example.test", "https://ssr.example.test");
-		expect(connectBaseUrl(true, PAGE)).toBe("https://api.example.test");
-		withBases("http://localhost:8080", "http://localhost:8080");
-		expect(connectBaseUrl(true, "http://localhost:3000")).toBe(
-			"http://localhost:8080",
-		);
-	});
-
-	it("瀏覽器、不知道頁面的 origin：當成跨來源", () => {
-		withBases(PAGE, "https://api.example.test");
-		expect(connectBaseUrl(true, undefined)).toBe(PAGE);
-	});
-
-	it("server 端（SSR）：serverApiBase 那個 API host 的根目錄，與瀏覽器的 base 無關", () => {
-		withBases("", "https://api.example.test");
+	it("server 端（SSR）：API_BASE_URL 那個 API host 的根目錄", () => {
 		expect(connectBaseUrl(false)).toBe("https://api.example.test");
-		withBases(PAGE, "http://127.0.0.1:9");
-		expect(connectBaseUrl(false, PAGE)).toBe("http://127.0.0.1:9");
 	});
 });
 

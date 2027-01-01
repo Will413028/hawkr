@@ -23,25 +23,23 @@ function topLevelEnv(): Record<string, string> {
 	return env;
 }
 
-test("website CI pins both API bases to a loopback address for every step", () => {
+test("website CI pins the API base to a loopback address for every step", () => {
 	const env = topLevelEnv();
-	for (const name of ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL"]) {
-		assert.ok(
-			env[name],
-			`${name} is not set in website-ci.yml's top-level env`,
-		);
-		assert.ok(
-			isLoopbackBase(env[name]),
-			`${name}=${env[name]} is not a loopback address`,
-		);
-	}
+	assert.ok(
+		env.API_BASE_URL,
+		"API_BASE_URL is not set in website-ci.yml's top-level env",
+	);
+	assert.ok(
+		isLoopbackBase(env.API_BASE_URL),
+		`API_BASE_URL=${env.API_BASE_URL} is not a loopback address`,
+	);
 });
 
-test("no step of website CI sets either API base to something else", () => {
-	const assignments = [
-		...workflow.matchAll(/\b(API_BASE_URL|NEXT_PUBLIC_API_BASE_URL):\s*(\S+)/g),
-	].map((match) => match[2].replace(/['"]/g, ""));
-	assert.ok(assignments.length >= 2);
+test("no step of website CI sets the API base to something else", () => {
+	const assignments = [...workflow.matchAll(/\b(API_BASE_URL):\s*(\S+)/g)].map(
+		(match) => match[2].replace(/['"]/g, ""),
+	);
+	assert.ok(assignments.length >= 1);
 	for (const value of assignments) {
 		assert.ok(isLoopbackBase(value), `${value} is not a loopback address`);
 	}

@@ -12,14 +12,10 @@ import { hermeticEnv } from "./helpers/hermetic-env";
 const root = fileURLToPath(new URL("../", import.meta.url));
 
 test("the API base is pinned to a loopback address", () => {
-	for (const name of ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL"]) {
-		const value = process.env[name] ?? "";
-		assert.ok(
-			value.startsWith("/") ||
-				/^https?:\/\/(?:127\.|localhost|\[::1\])/.test(value),
-			`${name}=${value}`,
-		);
-	}
+	assert.match(
+		process.env.API_BASE_URL ?? "",
+		/^https?:\/\/(?:127\.|localhost|\[::1\])/,
+	);
 });
 
 test("fetch, node:http, node:https and a bare TCP connection refuse a host that is not loopback", async () => {
@@ -84,7 +80,7 @@ test("loopback still works, over fetch and over node:http", async () => {
 
 test("a subprocess started with hermeticEnv() carries the guard, a loopback API base and the stub the test chose", () => {
 	const script =
-		"const out = {api: process.env.API_BASE_URL, pub: process.env.NEXT_PUBLIC_API_BASE_URL}; " +
+		"const out = {api: process.env.API_BASE_URL}; " +
 		'try { require("node:http").request("http://api.hawkr.example/x"); out.http = "allowed"; } catch (e) { out.http = String(e.message); } ' +
 		"fetch('https://api.hawkr.example/x').then(() => { out.fetch = 'allowed'; }, (e) => { out.fetch = String(e.message); }).then(() => process.stdout.write(JSON.stringify(out)));";
 	const run = (env: NodeJS.ProcessEnv) => {
@@ -100,10 +96,8 @@ test("a subprocess started with hermeticEnv() carries the guard, a loopback API 
 
 	const base = { ...process.env };
 	delete base.API_BASE_URL;
-	delete base.NEXT_PUBLIC_API_BASE_URL;
 	const pinned = run(hermeticEnv({}, base) as NodeJS.ProcessEnv);
 	assert.equal(pinned.api, "http://127.0.0.1:9");
-	assert.equal(pinned.pub, "http://127.0.0.1:9");
 	assert.match(pinned.http, /hermetic test: refusing http\.request/);
 	assert.match(pinned.fetch, /hermetic test: refusing a fetch/);
 

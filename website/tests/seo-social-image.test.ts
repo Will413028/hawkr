@@ -15,8 +15,6 @@ import {
 	socialImages,
 } from "../lib/seo/metadata";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://example.com";
-
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://example.com";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));

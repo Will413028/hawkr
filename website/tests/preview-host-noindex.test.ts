@@ -6,8 +6,6 @@ import { __setFlavorForTest } from "../lib/config/flavor";
 import { isCanonicalHost } from "../lib/seo/canonical-host";
 import { compiledMatcher } from "./helpers/middleware-matcher";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
-
 const PROD_ORIGIN = "https://example.com";
 const PREVIEW_HOST = "hawkr-git-main-example.vercel.app";
 

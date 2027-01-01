@@ -95,7 +95,7 @@ test("GetCart uses Connect GET and carries selected SKU IDs", async () => {
 	);
 	assert.equal(String(calls[0].init.method).toUpperCase(), "GET");
 	assert.equal(calls[0].init.body, null);
-	const query = new URL(calls[0].url).searchParams;
+	const query = new URL(calls[0].url, "http://page.invalid").searchParams;
 	assert.deepEqual(JSON.parse(query.get("message") ?? "{}"), {
 		selectedSkuIds: ["sku-9"],
 	});

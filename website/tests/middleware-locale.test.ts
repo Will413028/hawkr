@@ -8,8 +8,6 @@ import { __setPublishedLocalesForTest } from "../lib/intl/locales";
 import { __resetStorefrontGuardMemoForTest } from "../lib/seller/storefront-guard";
 import { siteMiddleware } from "../middleware";
 
-process.env.NEXT_PUBLIC_API_BASE_URL = "https://web-dev.example.com";
-
 const SIGNED_IN = { cookie: "__Host-hk_session=opaque" };
 
 function request(path: string, headers: Record<string, string> = {}) {

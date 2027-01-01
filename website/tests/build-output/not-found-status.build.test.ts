@@ -53,7 +53,6 @@ before(async () => {
 			cwd: ROOT,
 			env: hermeticEnv({
 				API_BASE_URL: apiBase,
-				NEXT_PUBLIC_API_BASE_URL: apiBase,
 				WORKSPACE_ORIGIN: workspaceBase,
 			}) as NodeJS.ProcessEnv,
 			stdio: "ignore",

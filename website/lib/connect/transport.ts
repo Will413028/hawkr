@@ -33,19 +33,8 @@ export const FIRST_PARTY_CONNECT_PATH = "/api/connect";
 
 export function connectBaseUrl(
 	isBrowser = typeof window !== "undefined",
-	pageOrigin: string | undefined = isBrowser && typeof location !== "undefined"
-		? location.origin
-		: undefined,
 ): string {
-	const e = getEnv();
-	if (!isBrowser) return e.serverApiBase;
-	if (typeof location !== "undefined" && isWorkspacePath(location.pathname)) {
-		return FIRST_PARTY_CONNECT_PATH;
-	}
-	const base = e.apiBaseUrl;
-	if (!base) return FIRST_PARTY_CONNECT_PATH;
-	if (base === pageOrigin) return `${base}${FIRST_PARTY_CONNECT_PATH}`;
-	return base;
+	return isBrowser ? FIRST_PARTY_CONNECT_PATH : getEnv().serverApiBase;
 }
 
 function isWorkspacePath(pathname: string | undefined): boolean {

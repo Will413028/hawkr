@@ -35,6 +35,7 @@ export function sessionJson(id: string, account: { seller?: boolean } = {}) {
 export function procedureOf(input: RequestInfo | URL): string {
 	const url = new URL(
 		typeof input === "string" || input instanceof URL ? input : input.url,
+		"http://page.invalid",
 	);
 	const [service = "", method = ""] = url.pathname.split("/").slice(-2);
 	return `${service.split(".").at(-1)}/${method}`;

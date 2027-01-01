@@ -9,7 +9,7 @@ const failures: string[] = [];
 const ALLOWLIST = new Set(["app/(delegated)/adm/api/_upstream.ts"]);
 const ALLOW_PREFIXES = ["lib/media/"];
 
-const BASE_TOKEN = "(?:serverApiBase|apiBaseUrl|apiOrigin|API_BASE)";
+const BASE_TOKEN = "(?:serverApiBase|API_BASE)";
 const BARE_GATEWAY_FETCH = new RegExp(`fetch\\([\\s\\S]{0,120}?${BASE_TOKEN}`);
 const API_BASE_IMPORT = /import\b[^;]*\bAPI_BASE\b/;
 const CONNECT_TRANSPORT = /\bcreate(?:Connect|GrpcWeb)Transport\s*\(/;
@@ -65,7 +65,7 @@ for (const path of files) {
 }
 
 if (
-	!BARE_GATEWAY_FETCH.test("await fetch(env.apiBaseUrl + '/public/x')") ||
+	!BARE_GATEWAY_FETCH.test("await fetch(env.serverApiBase + '/public/x')") ||
 	!BARE_GATEWAY_FETCH.test("fetch(getEnv().serverApiBase + '/public/x')") ||
 	BARE_GATEWAY_FETCH.test("await fetch('/api/public/posts/' + id)") ||
 	!CONNECT_TRANSPORT.test("const t = createConnectTransport({ baseUrl });") ||

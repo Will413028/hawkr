@@ -23,7 +23,9 @@ const fakeLocalStorage = {
 };
 
 function messageOf(call: { url: string }): Record<string, unknown> {
-	const message = new URL(call.url).searchParams.get("message");
+	const message = new URL(call.url, "http://page.invalid").searchParams.get(
+		"message",
+	);
 	return message ? JSON.parse(message) : {};
 }
 
