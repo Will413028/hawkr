@@ -439,39 +439,19 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 - `services/java/` 已刪除，Java 的 CI workflow 也已刪除。
 - 205 個 Java integration 測試全數對應到 Go 測試，或已標記退場理由。
 
-## 階段 C：收尾
+## 階段 C：收尾（完成，2027-01-02）
 
-執行計畫：`backend/docs/plans/2027-01-01-legacy-removal.md`（步驟、決定與進度以它為準；下面的清單是原始範圍）。
+舊 gateway、內部 gRPC、`pkg/`、RabbitMQ、CodeMeta 與公司時期的監控、文件都已刪除；實體 ID 全部是 uuid（ADR `docs/adr/2026-09-25-row-identity-by-data-kind.md`）；每個模組一份 baseline migration；對外 API 的 package 是 `v1`。
 
-- [ ] 過渡期用 `bigint GENERATED ALWAYS AS IDENTITY` 當主鍵的模組（identity、buyer、seller 等），在最後一個 Java 消費者改寫後以一個 migration 換成 uuid（ADR `2026-09-25-row-identity-by-data-kind.md` D1）。必須在後端 CD（第 4 步）之前完成：上線前這個 migration 沒有資料成本，上線後連號 ID 就對外可列舉。
-- [ ] 刪除 `internal/legacy/`、`api/proto/`、`pkg/proto/`、`services/java/shared/java-proto`，以及內部 gRPC 的 buf 設定（`buf.gen.yaml`、`buf.gen.legacy.yaml`）與 gRPC 相關依賴。對外契約的 buf（根目錄 `api/`、`buf.gen.connect.yaml`、各消費端的 `buf.gen.yaml`）保留。
-- [ ] 前端：最後一個模組搬完時，刪除兩支 App 的 Dio 與手寫的 transport、web 的手寫 REST client；前端的 API base URL 與設定通過 D9 gate。
-- [ ] 最後一個模組搬完時刪除 gateway 目錄，連同現有 API 清單（`api/openapi/openapi.yaml`）、gateway JSON contract gate 與路由覆蓋測試。
-- [ ] 刪除 `infra/mq/`（含 Terraform topology）、`pkg/mq`、compose 裡的 RabbitMQ。
-- [ ] 刪除 `pkg/`（剩下的內容此時應已全部歸入 platform 或各模組）。若 `go.work` 只剩單體，也一併刪除。
-- [ ] CI：刪除 proto 生成檔比對、Java、以 module 為單位的 integration matrix；notification 模板契約測試改成每個通知型別的比對測試（ADR `2026-10-05-notification-module.md`）。
-- [ ] 對外 API 的 package 從 `v1alpha1` 一次改名成 `v1`（ADR `2026-09-26-external-contract-protobuf-connect.md` D2）：proto 的 package 與目錄、單體的 `connectServices`、四端的生成物與引用；改名之後 `buf breaking`（`WIRE_JSON`）才開始擋破壞性變更。必須在後端 CD（第 4 步）第一次部署之前完成：上線後改名本身就是破壞性變更，也會換掉 CDN 的快取鍵。
-- [ ] 各模組上線前累積的 migration 壓成一個 baseline（Will 2026-09-25 決定；B4 收尾時確認 catalog 也要在第一次部署之前壓成一個 baseline）：系統還沒上線，已套用的只有本機與測試的 database，壓掉沒有成本；第一次部署之後才開始累積。必須在後端 CD（第 4 步）第一次部署之前完成。
-  - identity 的 `20260927071536_clerk_identity.sql` 為了既有列把 `accounts.clerk_user_id` 與 `admins.clerk_user_id`（之後改名為 `access_subject`）填成 `unlinked:<id>`：壓成 baseline 時這兩句一起消失，兩個欄位直接是 NOT NULL，沒有佔位值（A2 C9 的 design-review）。
-- [ ] CodeMeta 生成器（`backend/docs/codemeta/scripts/generate.sh`）的 Go 輸出改成先寫出、再交給 `gofmt`，不再自己計算對齊（Will 2026-09-25 決定）：自算對齊是為了在沒有 Go 的 runner 上重跑生成比對，monorepo 的 CI 跑生成器時都有 Go。
-- [ ] 刪除 CodeMeta：沒有任何值域的擁有者是 CodeMeta、也沒有舊的消費端時，刪除 `backend/docs/codemeta/`、生成器、`internal/platform/codemeta`、`pkg/codemeta`、`pkg/errors/bizcode`、gateway 的鏡像與各 client 的 CodeMeta 生成物（ADR `2026-09-25-codemeta-retirement.md` 過渡第 4 步）。
-  - 延後項（原執行計畫 `2026-10-27-ecommerce-scope-cut`「延後」，計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂，2026-10-29）：CodeMeta 裡同時被 Java 用到、所以沒在該計畫刪的值域（`AssetReferenceType` 的食譜值、`ProductCertification*`、Uber 的 `ShippingMethod` 3003 等；清單見上面 B1、B3、B4）。觸發：各值域隨最後一個 Java 消費者退場時刪；剩下沒有擁有者的值域，隨本項刪除 CodeMeta 一起消失。
+### 上線前（不擋第一次部署的程式，觸發條件見各項）
+
 - [ ] 賣家入駐文件改版時的重新同意（`pending_agreements`、`AcceptSellerAgreements`）：上線之前，或版本第一次在有真實賣家之後改版時加上，處理已入駐的賣家與換申請主體的情況（ADR `2026-10-19-seller-kyc-payuni-consolidated.md`「入駐同意紀錄」）。
 - [ ] 賣家入駐文件上線前的條文工作（ADR `2026-10-19-seller-kyc-payuni-consolidated.md`「入駐同意紀錄」）：
-  - 律師確認三份條文（賣家契約、KYC 個資蒐集告知、PayUni 條款的取得方式）。
+  - 律師確認兩份條文（賣家契約、KYC 個資蒐集告知）。
   - 填入營運主體、聯絡信箱、平台網址等佔位符（`〔營運者名稱〕`、`〔聯絡信箱〕`、`〔平台網址〕` 等）：這是條文改變，正本的版本行要遞增，再跑 `pnpm gen:legal`。
   - 賣家合作條款補上色情、仇恨、騷擾、垃圾訊息四類的條文，因為給賣家的處分理由必須指得到條款（ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`）。
-  - 依代理商契約更正 PAYUNI_TERMS：取得條款正本存進 `website/docs/legal/`，manifest 改用 `doc`，版本改用正本的日期。
 - [ ] website 首頁與關於頁整體的生鮮行銷調性文案改寫（原執行計畫 `2026-10-27-ecommerce-scope-cut`「延後」，計畫已刪除，見 ADR `2026-10-27-general-ecommerce-scope-cut` 文末修訂，2026-10-29；步驟 7 只刪了溫層、冷鏈、有機、認證等字句，沒有重寫整體語氣）。觸發：品牌文案改寫（作品集的品牌改名素材 `brand/` 定案後）。
-- [ ] 文件：
-  - MQ 事件總覽（36 號）、Proto 管理規範封存。
-  - 設計書與模組的對應寫進各模組的 `AGENTS.md`。
-
-**驗收**
-
-- repo 裡的 `.proto` 只在根目錄 `api/`（對外契約）；沒有 `pom.xml` 和 RabbitMQ 設定。
-- backend 的 D9 baseline 為 0。
-- 單體的實體表沒有 IDENTITY 主鍵。
+- [ ] 各實體的 ID 定義成不同的 Go 型別（例如 `BuyerID`、`StoreID`），讓對調的參數編譯不過：現在全部是 `uuid.UUID`，對調由各 RPC 的拒絕測試擋。只改 Go 程式，不動資料與契約，上線後做的成本相同。觸發：第一次發生 ID 對調的缺陷，或 Will 決定先做。
 
 ## 階段 D：前端改用生成的 client（2026-09-26 取消）
 
@@ -484,5 +464,5 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 | 0 地基 | 進行中 | 已完成：0.1；0.2 的核心機制；0.3 的依賴方向、migration 與 query 隔離檢查；0.4 的 migration 套用器與 Atlas 開發設定；0.6 的 OpenAPI 規格與生成工具（2026-09-26 由 Connect 取代，規格改為現有 API 清單）；0.7 的 D9 gate；0.8 的盤點 gate；0.9 的本機環境；0.10 的指令檔；0.11 的 `backend-monolith` workflow（含 integration 測試）；0.5 的模組模板與 scaffold（2026-09-27，從 content 抽出）。單體統一使用 Postgres 18。前置修正：CodeMeta 的 Go 輸出從 `docs/` 移到 `internal/platform/codemeta`，因為中文目錄名不是合法的 import path，會讓根 module 無法建置 |
 | A Go 併入 | 進行中 | A0、A1、A2 完成；A4 取消（pricebook 刪除）。A3 完成（2026-11-23，決定見 ADR `2026-11-23-buyer-seller-a3-execution-decisions.md`；延後項見 A 段「A3 延後項」）；收款開通換 Stripe 已完成，決定在 `adr/2026-11-13-payment-onboarding-provider-port-stripe.md`。A7 完成（2026-11-19：social、moderation 進單體、social-service 與 40 條社群 REST、6 條代行貼文路由刪除，四端改 Connect；決定見 ADR `2026-11-19-social-moderation-a7-execution-decisions.md`）。A6 完成（2026-11-23：review、im、crm 進單體、三個舊服務與 33 條 REST 刪除，四端改 Connect；兩支 App 真機登入驗證延後，延後項見 A6 段，決定見 ADR `2026-11-23-review-im-crm-a6-execution-decisions.md`）。A8 完成（2026-11-26：notification 進單體、舊服務與通知路由刪除，四端改 Connect；兩支 App 真機推播驗收延後，延後項見 A8 段）。A5 取消（2026-12-16，發票退場）；A10 完成（2026-12-24：代行全部由單體提供，舊 gateway 編排與 gRPC 契約刪除；延後項見 A10 段）（A9、A11 見各段）|
 | B Java 改寫 | 進行中 | B1、B2、B3、B4、B6、B7、B8（含 B9 售後主線）完成；B5、B10 取消 |
-| C 收尾 | 未開始 | |
+| C 收尾 | 完成（2027-01-02） | 剩下的是上線前的項目，見階段 C |
 | D 前端 client | 取消（2026-09-26） | 併進模組完成的定義，收尾在階段 C |

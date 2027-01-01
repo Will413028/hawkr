@@ -64,13 +64,13 @@
   - 導入外部授權系統（OpenFGA、Cerbos、OPA）。沒有第二個服務，也沒有資源分享關係。
   - 把對帳號、買家、店家的狀態檢查改成跨 schema FK。FK 只保證存在，表達不了「未退場」。
 - 延後（收尾時搬到上層計畫階段 C 的清單）：
-  - `RecordProductView` 留在 `SellerPublicService`，資料已歸 `catalog`：步驟 9b-2 不改 RPC 形狀。觸發：對外契約由 v1alpha1 升 v1 時，一併決定要不要移到 catalog 的 service。
+  - `RecordProductView` 留在 `SellerPublicService`，資料已歸 `catalog`：步驟 9b-2 不改 RPC 形狀。觸發條件已成立（2027-01-02 升 `v1`）：在步驟 17 移到 catalog 的 service，第一次部署前做，之後改就是破壞性變更。
   - `assistant` 的對話暫存、對話鎖與限流在記憶體（F13）。觸發：決定跑第二個副本之前。
   - migration 一檔一個 transaction，不能 `CREATE INDEX CONCURRENTLY`。觸發：第一次部署後第一個要在大表加索引的 migration。
   - 實測後端收到的訪客 IP（影響未登入限流與瀏覽去重）：經 Vercel 轉送後若不是訪客 IP，讓瀏覽打點改經 website 伺服器以來源簽章轉送，並重看未登入限流。觸發：第一次部署。
   - 證據圖片的小尺寸副本（現在縮圖載入原圖）。觸發：審查人員反映載入慢，或量到單頁超過 50 MB。
   - 「快照引用到快照內容」的讀取分派在後台有四份，合併成一份。觸發：新增第七種擁有者。
-  - 第一次實際部署。觸發：階段 C 的 IDENTITY 換 uuid、`v1alpha1` 改 `v1`、migration baseline 完成。
+  - 第一次實際部署。觸發：步驟 15 完成。部署的同一個改動讓 `backend/scripts/rebaseline.sh` 拒絕改寫已存在的 baseline（只剩新模組能用），之後 schema 改動一律 `make atlas-diff`。
 
 ## 步驟
 
@@ -405,8 +405,8 @@
 - [x] **14. 階段 C 寫成自己的計畫**（被擋於：步驟 9、11、11b、12；B8 步驟 11-3 刪掉 website 5 個、admin 3 個舊 REST 呼叫點）
   - 範圍：上層計畫的階段 C 是一串清單，沒有逐項驗收，而且它的驗收句「repo 裡不再有 `.proto`」和對外契約用 proto 相反（原意是內部 gRPC 的 proto）。這一步不執行階段 C，而是把它寫成一份獨立的階段計畫：刪 `internal/legacy`、gateway、`pkg/`、OpenAPI 清單與兩個 gateway 檢查、特性測試 workflow、搬遷清單檢查、`backend/monitoring/` 的公司時期設定（先處理步驟 3 列的四個引用）；IDENTITY 換 uuid；migration baseline；`v1alpha1` 改 `v1`。順序固定：本計畫步驟 9–12 之後（每張表只在最終位置改一次）→ 刪 legacy → 換 uuid → baseline → 改名。（改）上層計畫階段 C 的驗收句。
   - 驗收：新計畫檔存在、通過一輪獨立審查、每一項有可執行的驗收；上層計畫的驗收句已更正。
-  - 結果（2027-01-01）：`backend/docs/plans/2027-01-01-legacy-removal.md`。順序改成先壓 baseline 再換 uuid（該計畫 D1，Will 同意）。
-- [ ] **15. 部署產物**（被擋於：步驟 3、4、步驟 14 產出的階段 C 計畫執行完；映像基底與反向代理的選擇要 Will 同意）
+  - 結果：計畫 `2027-01-01-legacy-removal`（2027-01-02 執行完並刪除，結果寫在上層計畫的階段 C）。順序改成先壓 baseline 再換 uuid（Will 同意）。
+- [ ] **15. 部署產物**（被擋於：步驟 3、4、步驟 14 產出的階段 C 計畫執行完（2027-01-02 完成）；映像基底與反向代理的選擇要 Will 同意）
   - 範圍：（新）單體的 Dockerfile（arm64，一個映像，`migrate`、`serve`、`worker` 三個進入點）；（新）compose：Postgres 自架在同一台、`migrate` 是一次性服務、`serve` 與 `worker` 等它成功才起、反向代理在前、容器資源上限；`CLIENT_IP_HEADER` 依反向代理設為必填；（新）CI 建映像並推到映像倉庫、手動觸發的部署 workflow；（新）Postgres 每日異地備份與還原程序文件。新 ADR 補上 2026-11-01 留下的「部署方式與資源上限」。
   - 驗收：CI 的映像建置 job 綠；CI 內以 compose 啟動後 `/readyz` 回 200；還原演練在第一次部署前、於 `oci-a1` 上做一次：從異地備份還原到空的資料庫，`hawkr migrate` 回報無待套用、抽查三張表的列數與備份時一致，結果記在還原程序文件（需要人做）。
   - 需要人做的事：映像倉庫與部署金鑰、備份的異地儲存位置、網域。
