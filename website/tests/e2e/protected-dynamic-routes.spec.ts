@@ -42,7 +42,7 @@ const PUBLICATION_ID = "0190a000-0000-7000-8000-000000000004";
 const PRODUCT_ID = "500";
 const ORDER_NO = "HK-ROUTE-SMOKE";
 const AFTER_SALE_ID = "8001";
-const COUPON_ID = "900";
+const COUPON_ID = "0192a000-0000-7000-8000-000000000900";
 const SHIPPING_PROFILE_ID = "700";
 
 type UserRole = Exclude<DynamicRouteAccess, "public">;

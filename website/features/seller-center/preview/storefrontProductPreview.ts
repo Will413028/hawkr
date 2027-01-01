@@ -7,7 +7,7 @@ export function productIdFromStorefrontPreviewHref(
 
 	try {
 		const id = decodeURIComponent(match[1]);
-		return /^\d+$/.test(id) ? id : null;
+		return id.includes("/") ? null : id;
 	} catch {
 		return null;
 	}
