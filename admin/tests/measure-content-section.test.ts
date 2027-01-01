@@ -9,8 +9,8 @@ import {
 	MeasureSchema,
 	ViolationSchema,
 	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
 import {
 	MeasureBasis,
 	MeasurePeriodSchema,
@@ -18,7 +18,7 @@ import {
 	RevokeReason,
 	RiskGround,
 	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { staticMarkupWithQueries } from "./fixtures/static-markup";
 
 const requireFromTest = createRequire(__filename);

@@ -1,7 +1,7 @@
 import {
 	type Payment,
 	PaymentStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 
 export type PaymentView =
 	| { kind: "pay"; clientSecret: string; publishableKey: string }

@@ -2,7 +2,7 @@
 
 import { ConnectError } from "@connectrpc/connect";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import { orderingOrderCancellationStatusChangedNotice } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";

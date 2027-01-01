@@ -4,7 +4,7 @@ import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	type Sku,
 	SkuSchema,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { describe, expect, it, vi } from "vitest";
 import {
 	adjustStock,

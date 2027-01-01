@@ -2,7 +2,7 @@ import {
 	NotificationCategory,
 	NotificationChannel,
 	type PreferenceEntry,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import { buildNotificationFilters } from "./filters";

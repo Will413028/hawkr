@@ -5,7 +5,7 @@ import {
 	RunStatus,
 	type WatchRunResponse,
 	WatchRunResponseSchema,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	MAX_ATTEMPTS,

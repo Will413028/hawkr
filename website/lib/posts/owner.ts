@@ -6,7 +6,7 @@ import {
 	PostSchema,
 	PostStatus,
 	type SocialAppService,
-} from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
 import { imageUri } from "../media/image";

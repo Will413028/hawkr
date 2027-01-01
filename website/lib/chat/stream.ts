@@ -1,6 +1,6 @@
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { ChatEvent } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+import type { ChatEvent } from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
 import { chatStreamClient } from "@/lib/connect/chat";
 import { messageFromProto } from "./map";
 import type { ChatMessage, ChatSide, ConnectionState } from "./types";

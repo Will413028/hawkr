@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { buyerAppClient } from "../connect/buyer";
 import { imageUri } from "../media/image";
 import { minorNumber } from "../money/minor-units";

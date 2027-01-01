@@ -20,12 +20,12 @@ vi.mock("@/lib/connect/transport", () => ({
 }));
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
 import {
 	DeleteAccountResponse_DeletionState,
 	LoginProvider,
 	Role,
-} from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+} from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	deleteAccount,
 	fetchLinkedProviders,

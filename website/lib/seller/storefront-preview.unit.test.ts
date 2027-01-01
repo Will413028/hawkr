@@ -4,15 +4,15 @@ import {
 	ProductStatus,
 	SellerProductSchema,
 	SellerProductSummarySchema,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import {
 	GetMyStoreResponseSchema,
 	SellerCapability,
 	SellerRequirement,
 	StoreSchema,
 	StoreStatsSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it } from "vitest";
 import { twd } from "@/tests/helpers/money";
 import { activeStatuses, publicListingStatus } from "./capability-fixtures";

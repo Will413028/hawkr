@@ -1,6 +1,6 @@
 "use client";
 
-import type { EvidenceImage } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { EvidenceImage } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import { useState } from "react";
 import { Button } from "@/components/UI";
 import { documentSrc } from "@/lib/document-src";

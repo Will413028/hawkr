@@ -7,7 +7,7 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import {
 	AuthorityHoldExtensionCause,
 	AuthorityOrderKind,
@@ -15,17 +15,17 @@ import {
 	AuthorityOrderState,
 	AuthorityStoreCoverage,
 	AuthorityTargetNoticeKind,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1/deadline_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
 import {
 	RiskGround,
 	TerminationGround,
 	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	bodyText,
 	buttonByText,

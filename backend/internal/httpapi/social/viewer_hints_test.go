@@ -8,7 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"

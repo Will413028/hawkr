@@ -12,8 +12,8 @@ import (
 	"connectrpc.com/connect"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	modshipping "github.com/Will413028/hawkr/backend/internal/modules/shipping"
@@ -124,16 +124,16 @@ func validProfileMsg() *pb.ShippingProfile {
 
 func TestShippingProfileMethodsDeclareTheirCapabilities(t *testing.T) {
 	for proc, want := range map[string]model.Capability{
-		sellerv1alpha1connect.SellerAppServiceCreateMyShippingProfileProcedure:   model.CapStorefrontWrite,
-		sellerv1alpha1connect.SellerAppServiceUpdateMyShippingProfileProcedure:   model.CapStorefrontWrite,
-		sellerv1alpha1connect.SellerAppServiceDeleteMyShippingProfileProcedure:   model.CapStorefrontWrite,
-		sellerv1alpha1connect.SellerAppServiceListMyShippingProfilesProcedure:    model.CapAccountSelfRead,
-		sellerv1alpha1connect.SellerAppServiceGetMyShippingProfileProcedure:      model.CapAccountSelfRead,
-		sellerv1alpha1connect.SellerAppServiceListShippingZoneTemplatesProcedure: model.CapAccountSelfRead,
-		sellerv1alpha1connect.SellerAppServiceListMyShippingOptionsProcedure:     model.CapAccountSelfRead,
-		sellerv1alpha1connect.SellerAppServiceCreateMyShippingOptionProcedure:    model.CapStorefrontWrite,
-		sellerv1alpha1connect.SellerAppServiceUpdateMyShippingOptionProcedure:    model.CapStorefrontWrite,
-		sellerv1alpha1connect.SellerAppServiceDeleteMyShippingOptionProcedure:    model.CapStorefrontWrite,
+		sellerv1connect.SellerAppServiceCreateMyShippingProfileProcedure:   model.CapStorefrontWrite,
+		sellerv1connect.SellerAppServiceUpdateMyShippingProfileProcedure:   model.CapStorefrontWrite,
+		sellerv1connect.SellerAppServiceDeleteMyShippingProfileProcedure:   model.CapStorefrontWrite,
+		sellerv1connect.SellerAppServiceListMyShippingProfilesProcedure:    model.CapAccountSelfRead,
+		sellerv1connect.SellerAppServiceGetMyShippingProfileProcedure:      model.CapAccountSelfRead,
+		sellerv1connect.SellerAppServiceListShippingZoneTemplatesProcedure: model.CapAccountSelfRead,
+		sellerv1connect.SellerAppServiceListMyShippingOptionsProcedure:     model.CapAccountSelfRead,
+		sellerv1connect.SellerAppServiceCreateMyShippingOptionProcedure:    model.CapStorefrontWrite,
+		sellerv1connect.SellerAppServiceUpdateMyShippingOptionProcedure:    model.CapStorefrontWrite,
+		sellerv1connect.SellerAppServiceDeleteMyShippingOptionProcedure:    model.CapStorefrontWrite,
 	} {
 		if got := declarations[proc]; got.Capability != want || got.Exemption != "" {
 			t.Errorf("%s 的宣告 = %+v", proc, got)

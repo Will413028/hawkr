@@ -6,8 +6,8 @@ import {
 	PaymentAdminService,
 	PaymentDisputeAction,
 	PaymentDisputeSchema,
-} from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
-import { PaymentDisputeStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
+import { PaymentDisputeStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	bodyText,
 	byId,

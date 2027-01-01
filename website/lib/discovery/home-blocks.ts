@@ -1,7 +1,7 @@
 import {
 	type HomeBlock,
 	HomeBlockKind,
-} from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+} from "@hawkr/api/gen/hawkr/discovery/v1/discovery_pb";
 import {
 	listCollectionProducts,
 	ProductAvailability,

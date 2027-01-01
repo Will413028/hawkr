@@ -2,7 +2,7 @@
 
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { useState } from "react";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";

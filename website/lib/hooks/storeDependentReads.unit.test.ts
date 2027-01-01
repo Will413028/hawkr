@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import * as React from "react";

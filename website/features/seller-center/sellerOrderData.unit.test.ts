@@ -150,7 +150,7 @@ function serve(handler: (body: Body) => Response) {
 	const calls: Body[] = [];
 	server.use(
 		http.all(
-			/\/hawkr\.ordering\.v1alpha1\.OrderingAppService\/ListSellerOrders/,
+			/\/hawkr\.ordering\.v1\.OrderingAppService\/ListSellerOrders/,
 			async ({ request }) => {
 				const body = JSON.parse(
 					request.method === "GET"

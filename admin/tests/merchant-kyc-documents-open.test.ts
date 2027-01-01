@@ -3,8 +3,8 @@ import { createRequire } from "node:module";
 import test, { afterEach } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { KYCApplicationSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { KYCApplicationSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { JSDOM } from "jsdom";
 import { errorMessage } from "../src/lib/error-text";
 

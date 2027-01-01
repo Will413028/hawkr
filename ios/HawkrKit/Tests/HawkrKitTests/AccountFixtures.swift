@@ -82,26 +82,26 @@ func client(_ server: TestServer, _ session: CurrentSession) -> HawkrClient {
 }
 
 func nonceReply(_ nonce: String = "nonce-1") -> HTTPResponse {
-  var response = Hawkr_Identity_V1alpha1_IssueAppLoginNonceResponse()
+  var response = Hawkr_Identity_V1_IssueAppLoginNonceResponse()
   response.nonce = nonce
   return .message(response)
 }
 
 func exchangeReply(_ token: String) -> HTTPResponse {
-  var response = Hawkr_Identity_V1alpha1_ExchangeIdTokenResponse()
+  var response = Hawkr_Identity_V1_ExchangeIdTokenResponse()
   response.sessionToken = token
   return .message(response)
 }
 
-func sessionReply(_ suspension: Hawkr_Identity_V1alpha1_Suspension? = nil) -> HTTPResponse {
-  var response = Hawkr_Identity_V1alpha1_GetSessionResponse()
+func sessionReply(_ suspension: Hawkr_Identity_V1_Suspension? = nil) -> HTTPResponse {
+  var response = Hawkr_Identity_V1_GetSessionResponse()
   response.account.id = "account-1"
   if let suspension { response.suspension = suspension }
   return .message(response)
 }
 
 func profileReply(_ name: String = "小明") -> HTTPResponse {
-  var response = Hawkr_Buyer_V1alpha1_GetProfileResponse()
+  var response = Hawkr_Buyer_V1_GetProfileResponse()
   response.profile.displayName = name
   return .message(response)
 }

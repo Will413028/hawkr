@@ -12,7 +12,7 @@ import (
 	"time"
 	"uuid"
 
-	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -21,9 +21,9 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -223,7 +223,7 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 		*in.RequestKind != moderation.RequestKindRemediation || !in.ReviewDue {
 		t.Fatalf("in=%+v", in)
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListMeasuresProcedure, "", "", modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
 		modsharedpb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), modsharedpb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
 		modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "", "ACTOR_KIND_UNSPECIFIED")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
@@ -348,7 +348,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 		wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			return h.CreateMeasure(ctx, connect.NewRequest(req))
 		})
-		_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+		_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1connect.ModerationAdminServiceCreateMeasureProcedure})
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("code = %v：%v", connect.CodeOf(err), err)
 		}
@@ -446,7 +446,7 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
 	})
-	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1connect.ModerationAdminServiceCreateMeasureProcedure})
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}
@@ -470,7 +470,7 @@ func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
 	})
-	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1connect.ModerationAdminServiceCreateMeasureProcedure})
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}
@@ -494,7 +494,7 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
 	})
-	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure})
+	_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1connect.ModerationAdminServiceCreateMeasureProcedure})
 	if got := reportErrFields(t, err); connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(got, []string{"content_takedown.contents[1]"}) {
 		t.Fatalf("err=%v fields=%v", err, got)
 	}

@@ -13,7 +13,7 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 )
 
-const limitsOption protoreflect.FullName = "hawkr.common.v1alpha1.limits"
+const limitsOption protoreflect.FullName = "hawkr.common.v1.limits"
 
 var limitsGoTargets = map[string]struct{ Dir, Package string }{
 	"cart": {"backend/internal/modules/cart/internal/model", "model"},
@@ -102,7 +102,7 @@ func (s *Schema) LimitFields() ([]*LimitField, error) {
 		return nil, fmt.Errorf("image 沒有 %s 的定義：生成的常數會是空的", limitsOption)
 	}
 	xd, ok := d.(protoreflect.ExtensionDescriptor)
-	if !ok || xd.IsList() || xd.Message() == nil || xd.Message().FullName() != "hawkr.common.v1alpha1.Limits" {
+	if !ok || xd.IsList() || xd.Message() == nil || xd.Message().FullName() != "hawkr.common.v1.Limits" {
 		return nil, fmt.Errorf("%s 必須是單值 Limits 的 FieldOptions 擴充欄位", limitsOption)
 	}
 	kindFields := map[string]protoreflect.FieldDescriptor{}

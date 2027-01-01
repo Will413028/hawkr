@@ -9,8 +9,8 @@ import {
 	LiftReason,
 	MeasureSchema,
 	SampleCorrectionSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 
 import {
 	bodyText,

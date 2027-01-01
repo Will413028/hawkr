@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	notificationv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
+	notificationv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1"
 )
 
 func TestNotificationCategoryGoldenMatchesProto(t *testing.T) {

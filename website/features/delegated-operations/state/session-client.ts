@@ -4,13 +4,13 @@ import {
 	DelegationAdminService,
 	type Session,
 	type SessionSummary,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	type AuditAction,
 	Capability,
 	DelegationReason,
 	DelegationStatus,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { pageSessionId } from "@/lib/api/delegated-session-id";
 import { delegatedTransport } from "@/lib/connect/transport";
 import type { DelegationCapability } from "@/lib/seller-data/scope";

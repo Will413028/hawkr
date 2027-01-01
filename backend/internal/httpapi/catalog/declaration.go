@@ -6,8 +6,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -52,16 +52,16 @@ func productMethod(c moddelegation.Capability, a moddelegation.AuditAction) modd
 var productRead = productMethod(moddelegation.CapabilityProductsRead, moddelegation.AuditProductRead)
 
 var declarations = map[string]declaration{
-	catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       requires(seller.CapProductManage, productRead),
-	catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         requires(seller.CapProductManage, productRead),
-	catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      requires(seller.CapProductManage, productRead),
-	catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductCreated{})),
-	catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductUpdated{})),
-	catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     requires(seller.CapProductManage, writeMethod(catalog.ProductPublished{})),
-	catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductDeleted{})),
-	catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          requires(seller.CapProductManage, writeMethod(catalog.ProductStockAdjusted{})),
-	catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             requires(seller.CapProductManage, writeMethod(catalog.ProductStockSet{})),
-	catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: requires(seller.CapProductManage, writeMethod(catalog.ProductsUnpublished{})),
+	catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure:       requires(seller.CapProductManage, productRead),
+	catalogv1connect.SellerCatalogAppServiceGetMyProductProcedure:         requires(seller.CapProductManage, productRead),
+	catalogv1connect.SellerCatalogAppServiceCountMyProductsProcedure:      requires(seller.CapProductManage, productRead),
+	catalogv1connect.SellerCatalogAppServiceCreateProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductCreated{})),
+	catalogv1connect.SellerCatalogAppServiceUpdateProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductUpdated{})),
+	catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure:     requires(seller.CapProductManage, writeMethod(catalog.ProductPublished{})),
+	catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure:        requires(seller.CapProductManage, writeMethod(catalog.ProductDeleted{})),
+	catalogv1connect.SellerCatalogAppServiceAdjustStockProcedure:          requires(seller.CapProductManage, writeMethod(catalog.ProductStockAdjusted{})),
+	catalogv1connect.SellerCatalogAppServiceSetStockProcedure:             requires(seller.CapProductManage, writeMethod(catalog.ProductStockSet{})),
+	catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: requires(seller.CapProductManage, writeMethod(catalog.ProductsUnpublished{})),
 }
 
 var statusMethods = map[catalog.ProductStatus]moddelegation.DelegatedMethod{
@@ -85,5 +85,5 @@ func SellerDeclarations() map[string]rpc.SellerAccess {
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
-	return pb.File_hawkr_catalog_v1alpha1_catalog_proto.Services().ByName("SellerCatalogAppService")
+	return pb.File_hawkr_catalog_v1_catalog_proto.Services().ByName("SellerCatalogAppService")
 }

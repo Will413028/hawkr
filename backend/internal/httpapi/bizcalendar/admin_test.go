@@ -15,8 +15,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1/bizcalendarv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -46,21 +46,21 @@ func (f *fakeSource) Import(_ context.Context, actor adminaudit.Actor, year int,
 
 func (f *fakeSource) Load(context.Context) (*bizcalendar.Calendar, error) { return f.cal, nil }
 
-func newEnv(t *testing.T, src Source) bizcalendarv1alpha1connect.BizCalendarAdminServiceClient {
+func newEnv(t *testing.T, src Source) bizcalendarv1connect.BizCalendarAdminServiceClient {
 	t.Helper()
 	return newEnvWith(t, NewAdmin(src, func() time.Time { return time.Date(2026, 11, 22, 4, 0, 0, 0, time.UTC) }))
 }
 
-func newEnvWith(t *testing.T, admin *Admin) bizcalendarv1alpha1connect.BizCalendarAdminServiceClient {
+func newEnvWith(t *testing.T, admin *Admin) bizcalendarv1connect.BizCalendarAdminServiceClient {
 	t.Helper()
-	path, handler := bizcalendarv1alpha1connect.NewBizCalendarAdminServiceHandler(admin, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := bizcalendarv1connect.NewBizCalendarAdminServiceHandler(admin, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return bizcalendarv1alpha1connect.NewBizCalendarAdminServiceClient(srv.Client(), srv.URL)
+	return bizcalendarv1connect.NewBizCalendarAdminServiceClient(srv.Client(), srv.URL)
 }
 
 func fixture(t *testing.T, name string) string {
@@ -79,7 +79,7 @@ func TestImportPassesTheCallerAndProcedureAndMapsTheResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.actor != (adminaudit.Actor{AdminID: idfixture.Admin(42), Action: bizcalendarv1alpha1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure}) || f.year != 2026 {
+	if f.actor != (adminaudit.Actor{AdminID: idfixture.Admin(42), Action: bizcalendarv1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure}) || f.year != 2026 {
 		t.Errorf("actor=%+v year=%d", f.actor, f.year)
 	}
 	m := resp.Msg

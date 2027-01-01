@@ -8,8 +8,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -128,7 +128,7 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListBlockedBuyersProcedure, buyerID)
+	scope := rpc.PageScope(buyerv1connect.BuyerAppServiceListBlockedBuyersProcedure, buyerID)
 	after, err := rpc.ValidCursor[model.BlockedBuyerCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -168,7 +168,7 @@ func (h *App) ListBlockedStores(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListBlockedStoresProcedure, buyerID)
+	scope := rpc.PageScope(buyerv1connect.BuyerAppServiceListBlockedStoresProcedure, buyerID)
 	after, err := rpc.ValidCursor[model.BlockedStoreCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

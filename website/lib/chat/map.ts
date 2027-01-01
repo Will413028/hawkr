@@ -6,7 +6,7 @@ import {
 	type Conversation as ProtoConversation,
 	type Message as ProtoMessage,
 	type Preview as ProtoPreview,
-} from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+} from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
 import {
 	buyerProfileDeletedName,
 	chatMessageUnsupportedKind,

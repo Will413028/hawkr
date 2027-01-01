@@ -13,8 +13,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"

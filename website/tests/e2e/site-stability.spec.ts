@@ -388,15 +388,15 @@ let pageFixturesPromise: Promise<PageFixtures> | undefined;
 
 const CONTENT_LISTS = {
 	posts: {
-		method: "hawkr.social.v1alpha1.SocialPublicService/ListPosts",
+		method: "hawkr.social.v1.SocialPublicService/ListPosts",
 		field: "posts",
 	},
 	reviews: {
-		method: "hawkr.review.v1alpha1.ReviewPublicService/ListStoreReviews",
+		method: "hawkr.review.v1.ReviewPublicService/ListStoreReviews",
 		field: "reviews",
 	},
 	forum: {
-		method: "hawkr.social.v1alpha1.SocialPublicService/ListForumEntries",
+		method: "hawkr.social.v1.SocialPublicService/ListForumEntries",
 		field: "entries",
 	},
 } as const;

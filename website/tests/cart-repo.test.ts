@@ -91,7 +91,7 @@ test("GetCart uses Connect GET and carries selected SKU IDs", async () => {
 	assert.equal(calls.length, 1);
 	assert.match(
 		calls[0].url,
-		/\/hawkr\.cart\.v1alpha1\.CartAppService\/GetCart\?connect=v1&encoding=json&message=/,
+		/\/hawkr\.cart\.v1\.CartAppService\/GetCart\?connect=v1&encoding=json&message=/,
 	);
 	assert.equal(String(calls[0].init.method).toUpperCase(), "GET");
 	assert.equal(calls[0].init.body, null);
@@ -111,10 +111,7 @@ test("AddCartItem uses the generated Connect request and carries the selected SK
 	const result = await addCartItem({ skuId: "sku-9", quantity: 3 });
 
 	assert.equal(calls.length, 1);
-	assert.match(
-		calls[0].url,
-		/\/hawkr\.cart\.v1alpha1\.CartAppService\/AddCartItem$/,
-	);
+	assert.match(calls[0].url, /\/hawkr\.cart\.v1\.CartAppService\/AddCartItem$/);
 	assert.equal(String(calls[0].init.method).toUpperCase(), "POST");
 	assert.deepEqual(requestJson(), {
 		skuId: "sku-9",
@@ -131,7 +128,7 @@ test("UpdateCartItemQuantity sends an absolute Connect quantity", async () => {
 
 	assert.match(
 		calls[0].url,
-		/\/hawkr\.cart\.v1alpha1\.CartAppService\/UpdateCartItemQuantity$/,
+		/\/hawkr\.cart\.v1\.CartAppService\/UpdateCartItemQuantity$/,
 	);
 	assert.deepEqual(requestJson(), {
 		skuId: "sku-9",
@@ -149,7 +146,7 @@ test("RemoveCartItems batches SKU IDs in one Connect request", async () => {
 	assert.equal(calls.length, 1);
 	assert.match(
 		calls[0].url,
-		/\/hawkr\.cart\.v1alpha1\.CartAppService\/RemoveCartItems$/,
+		/\/hawkr\.cart\.v1\.CartAppService\/RemoveCartItems$/,
 	);
 	assert.deepEqual(requestJson(), {
 		skuIds: ["sku-9", "sku-10"],

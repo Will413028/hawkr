@@ -5,7 +5,7 @@ import {
 	type RequestIdSlot,
 	requestIdFor,
 } from "@hawkr/api/connect/request-id";
-import type { CreateCaseInquiryRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import type { CreateCaseInquiryRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";

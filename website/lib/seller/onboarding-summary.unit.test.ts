@@ -1,7 +1,7 @@
 import {
 	OnboardingTaskId,
 	OnboardingTaskState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
 import { requiredFixture } from "./onboarding-fixtures";
 import {

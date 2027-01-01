@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+// buyer 模組給後台的 API：買家統計（設計書 59）。前台的 API 在 hawkr.buyer.v1。
+package hawkr.admin.buyer.v1;
+
+// BuyerAdminService 只有管理員能呼叫。
+service BuyerAdminService {
+  // GetBuyerStats 回傳買家的統計（會員管理頁）。
+  rpc GetBuyerStats(GetBuyerStatsRequest) returns (GetBuyerStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetBuyerStatsRequest {}
+
+message GetBuyerStatsResponse {
+  // 目前的買家數（不含已刪除的）。
+  int32 total_buyers = 1;
+}

@@ -14,9 +14,9 @@ import (
 	"connectrpc.com/connect"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -88,21 +88,21 @@ func TestAfterSaleFieldPathsNameRequestFields(t *testing.T) {
 func TestEveryAfterSaleMethodIsNotDelegable(t *testing.T) {
 	t.Parallel()
 	for _, procedure := range []string{
-		orderingv1alpha1connect.OrderingAppServiceCreateReturnRequestProcedure,
-		orderingv1alpha1connect.OrderingAppServiceReportNotReceivedProcedure,
-		orderingv1alpha1connect.OrderingAppServiceWithdrawAfterSaleProcedure,
-		orderingv1alpha1connect.OrderingAppServiceShipReturnProcedure,
-		orderingv1alpha1connect.OrderingAppServiceListAfterSalesProcedure,
-		orderingv1alpha1connect.OrderingAppServiceGetAfterSaleProcedure,
-		orderingv1alpha1connect.OrderingAppServiceListSellerAfterSalesProcedure,
-		orderingv1alpha1connect.OrderingAppServiceGetSellerAfterSaleProcedure,
-		orderingv1alpha1connect.OrderingAppServiceApproveReturnRequestProcedure,
-		orderingv1alpha1connect.OrderingAppServiceRejectReturnRequestProcedure,
-		orderingv1alpha1connect.OrderingAppServiceRefundReturnWithoutShippingProcedure,
-		orderingv1alpha1connect.OrderingAppServiceConfirmReturnReceiptProcedure,
-		orderingv1alpha1connect.OrderingAppServiceExtendReturnConfirmationProcedure,
-		orderingv1alpha1connect.OrderingAppServiceApproveNotReceivedReportProcedure,
-		orderingv1alpha1connect.OrderingAppServiceRejectNotReceivedReportProcedure,
+		orderingv1connect.OrderingAppServiceCreateReturnRequestProcedure,
+		orderingv1connect.OrderingAppServiceReportNotReceivedProcedure,
+		orderingv1connect.OrderingAppServiceWithdrawAfterSaleProcedure,
+		orderingv1connect.OrderingAppServiceShipReturnProcedure,
+		orderingv1connect.OrderingAppServiceListAfterSalesProcedure,
+		orderingv1connect.OrderingAppServiceGetAfterSaleProcedure,
+		orderingv1connect.OrderingAppServiceListSellerAfterSalesProcedure,
+		orderingv1connect.OrderingAppServiceGetSellerAfterSaleProcedure,
+		orderingv1connect.OrderingAppServiceApproveReturnRequestProcedure,
+		orderingv1connect.OrderingAppServiceRejectReturnRequestProcedure,
+		orderingv1connect.OrderingAppServiceRefundReturnWithoutShippingProcedure,
+		orderingv1connect.OrderingAppServiceConfirmReturnReceiptProcedure,
+		orderingv1connect.OrderingAppServiceExtendReturnConfirmationProcedure,
+		orderingv1connect.OrderingAppServiceApproveNotReceivedReportProcedure,
+		orderingv1connect.OrderingAppServiceRejectNotReceivedReportProcedure,
 	} {
 		if DelegatedDeclaration.NotDelegable[procedure] == "" {
 			t.Errorf("%s must be declared not delegable", procedure)

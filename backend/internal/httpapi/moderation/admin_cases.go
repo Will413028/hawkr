@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -94,7 +94,7 @@ func (h *Admin) ListCaseNotes(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCaseNotesProcedure, msg.GetCaseId())
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListCaseNotesProcedure, msg.GetCaseId())
 	after, err := rpc.ValidCursor[moderation.NoteCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -143,7 +143,7 @@ func (h *Admin) ListCaseInquiries(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCaseInquiriesProcedure, msg.GetCaseId())
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListCaseInquiriesProcedure, msg.GetCaseId())
 	after, err := rpc.ValidCursor[moderation.InquiryCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

@@ -8,8 +8,8 @@ import (
 	"connectrpc.com/connect"
 
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -46,7 +46,7 @@ func (a *App) ListFollowedStoreProducts(ctx context.Context, req *connect.Reques
 	if msg.GetPageSize() < 0 {
 		return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "page_size must not be negative").On("page_size"), rpc.FieldPaths{"page_size": "page_size"})
 	}
-	scope := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListFollowedStoreProductsProcedure, buyerID)
+	scope := rpc.PageScope(buyerv1connect.BuyerAppServiceListFollowedStoreProductsProcedure, buyerID)
 	after, err := httpcatalog.DecodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

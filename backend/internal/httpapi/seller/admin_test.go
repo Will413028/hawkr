@@ -10,9 +10,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -108,7 +108,7 @@ func TestListStoresPageTokenIsBoundToItsFilters(t *testing.T) {
 		}
 		wantInvalidArgument(t, err)
 	}
-	scope := sellerv1alpha1connect.SellerAdminServiceListStoresProcedure + "\x00x\x00\x00" + pb.KYCStatus_KYC_STATUS_UNSPECIFIED.String()
+	scope := sellerv1connect.SellerAdminServiceListStoresProcedure + "\x00x\x00\x00" + pb.KYCStatus_KYC_STATUS_UNSPECIFIED.String()
 	_, err = h.ListStores(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListStoresRequest{Query: "x", PageToken: rpc.TokenFor(scope, &model.StoreCursor{})}))
 	wantInvalidArgument(t, err)
 }

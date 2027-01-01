@@ -4,7 +4,7 @@ import {
 	SellerResponseStatus,
 	type SellerResponseVersion,
 	WriteClosedReason,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	procurementSellerResponseStatus,
 	procurementWriteClosedReasonSellerLabel,

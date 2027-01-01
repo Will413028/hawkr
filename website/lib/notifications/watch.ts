@@ -4,7 +4,7 @@ import {
 	type NotificationAudience,
 	SellerWorkspaceChange,
 	type WatchNotificationsResponse,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { notificationStreamClient } from "@/lib/connect/notification";
 import type { SseConnectionStatus } from "@/lib/sse/client";
 

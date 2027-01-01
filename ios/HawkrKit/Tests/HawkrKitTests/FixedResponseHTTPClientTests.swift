@@ -3,7 +3,7 @@ import Testing
 
 @testable import HawkrKit
 
-private let path = "hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories"
+private let path = "hawkr.catalog.v1.CatalogPublicService/ListCategories"
 
 @Suite struct FixedResponseHTTPClientTests {
   private func client(_ json: String) throws -> HawkrClient {

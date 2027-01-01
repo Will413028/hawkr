@@ -1,7 +1,4 @@
-import {
-	ActorKind,
-	type Post,
-} from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { ActorKind, type Post } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { imageUri } from "@/lib/media/image";
 import { placeholders } from "@/lib/media/public-assets";
 import { minorNumber } from "@/lib/money/minor-units";

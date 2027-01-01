@@ -12,9 +12,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
-	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1"
+	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"

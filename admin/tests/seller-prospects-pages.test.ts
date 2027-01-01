@@ -23,7 +23,7 @@ import {
 	SellerProspectAdminService,
 	UpdateProspectRequestSchema,
 	VendorType,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import {
 	bodyText,
 	buttonByText,

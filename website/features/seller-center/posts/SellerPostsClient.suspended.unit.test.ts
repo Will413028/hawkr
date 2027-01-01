@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";

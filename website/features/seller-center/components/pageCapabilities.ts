@@ -1,7 +1,7 @@
 import {
 	SellerCapability,
 	SellerRequirement,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { capabilityStatus, type MyStore } from "@/lib/seller/store";
 
 const C = SellerCapability;

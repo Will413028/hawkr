@@ -5,7 +5,7 @@ import {
 	GetProspectResponseSchema,
 	type Prospect,
 	SellerProspectAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { useQueryClient } from "@tanstack/react-query";
 
 const listKeys = () => [

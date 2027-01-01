@@ -9,8 +9,8 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	AuditLogSchema,
 	AuditOrigin,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { ProductStatus as CatalogProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { ProductStatus as CatalogProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import {
 	AuditAction,
 	AuditResourceType,
@@ -18,7 +18,7 @@ import {
 	Capability,
 	DelegationReason,
 	RiskLevel,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { getStatusMeta, UNKNOWN_STATUS_META } from "../src/lib/product-status";
 import { staticMarkupWithQueries } from "./fixtures/static-markup";

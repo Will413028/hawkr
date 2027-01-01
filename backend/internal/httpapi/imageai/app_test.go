@@ -13,8 +13,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1/imageaiv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1/imageaiv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
@@ -49,8 +49,8 @@ func (s stores) ActingStore(ctx context.Context, account uuid.UUID, c seller.Cap
 }
 
 var testAccess = map[string]rpc.Access{
-	imageaiv1alpha1connect.ImageAiAppServiceTransformImageProcedure: {Identities: rpc.CallerStore},
-	imageaiv1alpha1connect.ImageAiAppServiceListAiStylesProcedure:   {Identities: rpc.CallerStore},
+	imageaiv1connect.ImageAiAppServiceTransformImageProcedure: {Identities: rpc.CallerStore},
+	imageaiv1connect.ImageAiAppServiceListAiStylesProcedure:   {Identities: rpc.CallerStore},
 }
 
 func init() {
@@ -91,18 +91,18 @@ func (m *fakeModule) CurrentUsage(_ context.Context, id uuid.UUID) (imageai.Usag
 	return m.usage, m.usageErr
 }
 
-func setup(t *testing.T, m Module) imageaiv1alpha1connect.ImageAiAppServiceClient {
+func setup(t *testing.T, m Module) imageaiv1connect.ImageAiAppServiceClient {
 	t.Helper()
 	return setupWith(t, m, stores{})
 }
 
-func setupWith(t *testing.T, m Module, st stores) imageaiv1alpha1connect.ImageAiAppServiceClient {
+func setupWith(t *testing.T, m Module, st stores) imageaiv1connect.ImageAiAppServiceClient {
 	t.Helper()
 	images, err := rpc.NewImages("https://media.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := imageaiv1alpha1connect.NewImageAiAppServiceHandler(NewApp(m, rpc.NewCaller(nil, st), images, slog.New(slog.DiscardHandler)),
+	path, h := imageaiv1connect.NewImageAiAppServiceHandler(NewApp(m, rpc.NewCaller(nil, st), images, slog.New(slog.DiscardHandler)),
 		connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +114,7 @@ func setupWith(t *testing.T, m Module, st stores) imageaiv1alpha1connect.ImageAi
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return imageaiv1alpha1connect.NewImageAiAppServiceClient(srv.Client(), srv.URL)
+	return imageaiv1connect.NewImageAiAppServiceClient(srv.Client(), srv.URL)
 }
 
 func as[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {

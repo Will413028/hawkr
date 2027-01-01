@@ -5,8 +5,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type {
 	KYCApplication,
 	Store,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AdminReference } from "@/components/reference/Reference";

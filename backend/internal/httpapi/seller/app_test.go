@@ -14,9 +14,9 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -388,7 +388,7 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 func TestListMyFollowersRejectsAMalformedCursor(t *testing.T) {
 	f := &fakeFollowers{}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
-	scope := rpc.PageScope(sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure, idfixture.Store(11))
+	scope := rpc.PageScope(sellerv1connect.SellerAppServiceListMyFollowersProcedure, idfixture.Store(11))
 	token := rpc.TokenFor(scope, buyer.Cursor{})
 	_, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: token}))
 	if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") || f.input.StoreID != uuid.Nil() {

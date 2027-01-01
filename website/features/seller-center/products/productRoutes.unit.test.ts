@@ -1,4 +1,4 @@
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { describe, expect, it } from "vitest";
 import type { ScopeCapability } from "@/lib/seller-data/scope";
 import { productRoutes } from "./productRoutes";

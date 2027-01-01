@@ -18,9 +18,9 @@ import {
 	type RevokeAuthorizationRequest,
 	type StartDelegationRequest,
 	type UpdateAuthorizationRequest,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import {
 	AuditAction,
 	AuditResourceType,
@@ -28,8 +28,8 @@ import {
 	Capability,
 	DelegationReason,
 	DelegationStatus,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
-import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	auditLog,
 	authorization,

@@ -15,8 +15,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -241,7 +241,7 @@ func TestProtoIdempotencyLevels(t *testing.T) {
 		"ListSellerAfterSales":        descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
 		"GetSellerAfterSale":          descriptorpb.MethodOptions_IDEMPOTENCY_UNKNOWN,
 	}
-	methods := pb.File_hawkr_ordering_v1alpha1_ordering_proto.Services().ByName("OrderingAppService").Methods()
+	methods := pb.File_hawkr_ordering_v1_ordering_proto.Services().ByName("OrderingAppService").Methods()
 	if methods.Len() != len(want) {
 		t.Fatalf("methods = %d", methods.Len())
 	}

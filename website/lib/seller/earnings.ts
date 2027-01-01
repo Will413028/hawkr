@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { EmbeddedRuntime } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { EmbeddedRuntime } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	type GetMyEarningsBalancesResponse,
 	type GetMyEarningsSummaryResponse,
@@ -7,7 +7,7 @@ import {
 	type ListMyPayoutTransfersResponse,
 	type PayoutStore,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerAppClient } from "../connect/seller";
 
 type SellerClient = ReturnType<typeof sellerAppClient>;

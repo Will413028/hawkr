@@ -3,7 +3,7 @@ import {
 	OnboardingAction,
 	OnboardingTaskId,
 	OnboardingTaskState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";

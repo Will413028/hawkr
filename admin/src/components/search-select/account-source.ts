@@ -6,7 +6,7 @@ import { useTransport } from "@connectrpc/connect-query";
 import {
 	type Account,
 	IdentityAdminService,
-} from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+} from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import { identityRole } from "@hawkr/ui-text/keys";
 import { useQuery } from "@tanstack/react-query";
 import { AdminError, errorMessage } from "@/lib/error-text";

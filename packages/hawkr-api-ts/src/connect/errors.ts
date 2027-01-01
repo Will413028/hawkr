@@ -7,7 +7,7 @@ import {
 	LocalizedMessageSchema,
 	RetryInfoSchema,
 } from "../gen/google/rpc/error_details_pb";
-import { ErrorReason } from "../gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "../gen/hawkr/common/v1/error_reason_pb";
 
 export const ERROR_DOMAIN = "hawkr";
 

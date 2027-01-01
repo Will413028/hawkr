@@ -27,12 +27,12 @@ func TestCredentialAcceptsOnlyBearerAndTheSessionCookie(t *testing.T) {
 		source CredentialSource
 	}{
 		{"bearer", req(t, "POST", "/x", func(r *http.Request) { r.Header.Set("Authorization", "Bearer tok") }), "tok", CredentialBearer},
-		{"make dev-token 的 dev session（32 bytes 的 base64url）以 Bearer 帶", req(t, "POST", "/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile", func(r *http.Request) {
+		{"make dev-token 的 dev session（32 bytes 的 base64url）以 Bearer 帶", req(t, "POST", "/hawkr.buyer.v1.BuyerAppService/GetProfile", func(r *http.Request) {
 			r.Header.Set("Authorization", "Bearer "+strings.Repeat("Ab-_09", 7)+"Z")
 		}), strings.Repeat("Ab-_09", 7) + "Z", CredentialBearer},
 		{"bearer 的 scheme 不分大小寫", req(t, "GET", "/x", func(r *http.Request) { r.Header.Set("Authorization", "bearer tok") }), "tok", CredentialBearer},
-		{"cookie 不限方法與路徑", req(t, "POST", "/hawkr.buyer.v1alpha1.BuyerAppService/CreateAddress", cookie(SessionCookie, "tok")), "tok", CredentialCookie},
-		{"cookie 的 GET Connect", req(t, "GET", "/api/connect/hawkr.identity.v1alpha1.IdentityAppService/GetSession", cookie(SessionCookie, "tok")), "tok", CredentialCookie},
+		{"cookie 不限方法與路徑", req(t, "POST", "/hawkr.buyer.v1.BuyerAppService/CreateAddress", cookie(SessionCookie, "tok")), "tok", CredentialCookie},
+		{"cookie 的 GET Connect", req(t, "GET", "/api/connect/hawkr.identity.v1.IdentityAppService/GetSession", cookie(SessionCookie, "tok")), "tok", CredentialCookie},
 		{"query 不收", req(t, "GET", "/x?token=tok&access_token=tok&"+SessionCookie+"=tok", nil), "", CredentialNone},
 		{"token header 不收", req(t, "GET", "/x", func(r *http.Request) { r.Header.Set("Token", "tok"); r.Header.Set("X-Session-Token", "tok") }), "", CredentialNone},
 		{"Basic 不收", req(t, "GET", "/x", func(r *http.Request) { r.Header.Set("Authorization", "Basic tok") }), "", CredentialNone},

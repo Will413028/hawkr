@@ -1,8 +1,8 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import type { AdminPost } from "@hawkr/api/gen/hawkr/admin/social/v1alpha1/social_pb";
+import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import type { AdminPost } from "@hawkr/api/gen/hawkr/admin/social/v1/social_pb";
 import { StoreReference } from "@/components/reference/Reference";
 import ContentTakedownFormDialog from "./ContentTakedownFormDialog";
 import { postTakedownKind } from "./post-actions";

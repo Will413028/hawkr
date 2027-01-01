@@ -6,7 +6,7 @@ import {
 	KYCIssueCode,
 	KYCStatus,
 	SaveKYCDraftRequestSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { parseDate } from "@hawkr/api/proto/date";
 import { describe, expect, it, vi } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";

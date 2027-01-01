@@ -4,7 +4,7 @@ import {
 	PaymentSessionSchema,
 	PaymentStatus,
 	StripePaymentSessionSchema,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { describe, expect, it } from "vitest";
 import { paymentView } from "./state";
 

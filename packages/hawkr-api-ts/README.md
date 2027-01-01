@@ -22,7 +22,7 @@ app 專屬的東西留在各 app：transport、`authedFetch`、`sellerSuspendedI
 只發佈 TS 原始碼，不 build。消費端在 `next.config.ts` 設 `transpilePackages: ["@hawkr/api"]`。用 subpath import，**沒有 barrel index**（website 不會因為 import 一個模組而帶進 admin 的生成碼）：
 
 ```ts
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import { classifyError } from "@hawkr/api/connect/errors";
 import { retryInterceptor } from "@hawkr/api/connect/retry";
 ```

@@ -17,9 +17,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1/couponv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -116,7 +116,7 @@ type adminRig struct {
 	admin  *Admin
 	module *fakeAdminModule
 	stores *fakeAdminStores
-	client couponv1alpha1connect.CouponAdminServiceClient
+	client couponv1connect.CouponAdminServiceClient
 	events *[]string
 }
 
@@ -157,12 +157,12 @@ func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 	}
 	a := NewAdmin(m, stores, images, slog.New(slog.DiscardHandler))
 	opts := connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))
-	path, h := couponv1alpha1connect.NewCouponAdminServiceHandler(a, opts)
+	path, h := couponv1connect.NewCouponAdminServiceHandler(a, opts)
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
 	srv := httptest.NewServer(adminAs(p)(mux))
 	t.Cleanup(srv.Close)
-	return &adminRig{admin: a, module: m, stores: stores, client: couponv1alpha1connect.NewCouponAdminServiceClient(srv.Client(), srv.URL), events: &events}
+	return &adminRig{admin: a, module: m, stores: stores, client: couponv1connect.NewCouponAdminServiceClient(srv.Client(), srv.URL), events: &events}
 }
 
 func adminPrincipal() identity.Principal {
@@ -258,7 +258,7 @@ func TestAdminGetSellerQuotaReturnsTheRequestedStoreQuota(t *testing.T) {
 }
 
 func couponAdminMethodCount() int {
-	return adminpb.File_hawkr_admin_coupon_v1alpha1_coupon_proto.Services().ByName("CouponAdminService").Methods().Len()
+	return adminpb.File_hawkr_admin_coupon_v1_coupon_proto.Services().ByName("CouponAdminService").Methods().Len()
 }
 
 func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
@@ -267,27 +267,27 @@ func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
 	r.module.created = platformCampaign()
 	id := campaignIDString()
 	for procedure, call := range map[string]func() error{
-		couponv1alpha1connect.CouponAdminServiceCreateCampaignProcedure: func() error {
+		couponv1connect.CouponAdminServiceCreateCampaignProcedure: func() error {
 			_, e := r.client.CreateCampaign(ctx, connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: adminCashInput()}))
 			return e
 		},
-		couponv1alpha1connect.CouponAdminServicePublishCampaignProcedure: func() error {
+		couponv1connect.CouponAdminServicePublishCampaignProcedure: func() error {
 			_, e := r.client.PublishCampaign(ctx, connect.NewRequest(&adminpb.PublishCampaignRequest{CampaignId: id}))
 			return e
 		},
-		couponv1alpha1connect.CouponAdminServiceEndCampaignProcedure: func() error {
+		couponv1connect.CouponAdminServiceEndCampaignProcedure: func() error {
 			_, e := r.client.EndCampaign(ctx, connect.NewRequest(&adminpb.EndCampaignRequest{CampaignId: id, Reason: "  收尾  "}))
 			return e
 		},
-		couponv1alpha1connect.CouponAdminServiceGrantVouchersProcedure: func() error {
+		couponv1connect.CouponAdminServiceGrantVouchersProcedure: func() error {
 			_, e := r.client.GrantVouchers(ctx, connect.NewRequest(&adminpb.GrantVouchersRequest{CampaignId: id, BuyerIds: []string{idfixture.Buyer(9).String(), idfixture.Buyer(10).String()}}))
 			return e
 		},
-		couponv1alpha1connect.CouponAdminServiceVoidVoucherProcedure: func() error {
+		couponv1connect.CouponAdminServiceVoidVoucherProcedure: func() error {
 			_, e := r.client.VoidVoucher(ctx, connect.NewRequest(&adminpb.VoidVoucherRequest{VoucherId: voucherA.String(), Reason: " 卡住 "}))
 			return e
 		},
-		couponv1alpha1connect.CouponAdminServiceSetSellerQuotaProcedure: func() error {
+		couponv1connect.CouponAdminServiceSetSellerQuotaProcedure: func() error {
 			_, e := r.client.SetSellerQuota(ctx, connect.NewRequest(&adminpb.SetSellerQuotaRequest{StoreId: idfixture.Store(11).String(), MaxActiveCampaigns: 8}))
 			return e
 		},

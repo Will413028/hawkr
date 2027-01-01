@@ -10,9 +10,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -21,7 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-const moderationApp = "moderation.v1alpha1.ModerationAppService"
+const moderationApp = "moderation.v1.ModerationAppService"
 
 func moderationCases() map[string]caseSetup {
 	return map[string]caseSetup{
@@ -36,8 +36,8 @@ func moderationCases() map[string]caseSetup {
 	}
 }
 
-func (w *world) moderation() moderationv1alpha1connect.ModerationAppServiceClient {
-	return moderationv1alpha1connect.NewModerationAppServiceClient(w.http, w.base)
+func (w *world) moderation() moderationv1connect.ModerationAppServiceClient {
+	return moderationv1connect.NewModerationAppServiceClient(w.http, w.base)
 }
 
 func category(kind contentkind.Kind) commonpb.PolicyCategory {

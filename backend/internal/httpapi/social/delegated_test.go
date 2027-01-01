@@ -24,8 +24,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -296,7 +296,7 @@ type delegatedEnv struct {
 	runner   *fakeRunner
 	idem     *fakeIdem
 	posts    *fakePosts
-	client   socialv1alpha1connect.SocialAppServiceClient
+	client   socialv1connect.SocialAppServiceClient
 	logs     *bytes.Buffer
 }
 
@@ -324,12 +324,12 @@ func newDelegatedEnv(t *testing.T, sessions map[string]moddelegation.DelegationS
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
+	path, handler := socialv1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(withTestPrincipal(mux))
 	t.Cleanup(srv.Close)
-	return &delegatedEnv{sessions: s, runner: r, idem: idem, posts: p, logs: logs, client: socialv1alpha1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
+	return &delegatedEnv{sessions: s, runner: r, idem: idem, posts: p, logs: logs, client: socialv1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func withTestPrincipal(next http.Handler) http.Handler {
@@ -374,43 +374,43 @@ func delegatedCalls(t *testing.T, e *delegatedEnv, cred string) map[string]func(
 	ctx := t.Context()
 	future := timestamppb.New(time.Now().Add(24 * time.Hour))
 	return map[string]func() error{
-		socialv1alpha1connect.SocialAppServiceGetStoreSocialSummaryProcedure: func() error {
+		socialv1connect.SocialAppServiceGetStoreSocialSummaryProcedure: func() error {
 			_, err := e.client.GetStoreSocialSummary(ctx, withCredential(&pb.GetStoreSocialSummaryRequest{}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceListMyPostsProcedure: func() error {
+		socialv1connect.SocialAppServiceListMyPostsProcedure: func() error {
 			_, err := e.client.ListMyPosts(ctx, withCredential(&pb.ListMyPostsRequest{}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure: func() error {
+		socialv1connect.SocialAppServiceCancelPostScheduleProcedure: func() error {
 			_, err := e.client.CancelPostSchedule(ctx, withCredential(&pb.CancelPostScheduleRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceDeletePostProcedure: func() error {
+		socialv1connect.SocialAppServiceDeletePostProcedure: func() error {
 			_, err := e.client.DeletePost(ctx, withCredential(&pb.DeletePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceGetMyPostProcedure: func() error {
+		socialv1connect.SocialAppServiceGetMyPostProcedure: func() error {
 			_, err := e.client.GetMyPost(ctx, withCredential(&pb.GetMyPostRequest{PostId: id}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceCreatePostProcedure: func() error {
+		socialv1connect.SocialAppServiceCreatePostProcedure: func() error {
 			_, err := e.client.CreatePost(ctx, withCredential(&pb.CreatePostRequest{RequestId: delegatedOp(), Body: "x"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceUpdatePostProcedure: func() error {
+		socialv1connect.SocialAppServiceUpdatePostProcedure: func() error {
 			_, err := e.client.UpdatePost(ctx, withCredential(&pb.UpdatePostRequest{RequestId: delegatedOp(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"body"}}}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServicePublishPostProcedure: func() error {
+		socialv1connect.SocialAppServicePublishPostProcedure: func() error {
 			_, err := e.client.PublishPost(ctx, withCredential(&pb.PublishPostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure: func() error {
+		socialv1connect.SocialAppServiceUnpublishPostProcedure: func() error {
 			_, err := e.client.UnpublishPost(ctx, withCredential(&pb.UnpublishPostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1"}, cred))
 			return err
 		},
-		socialv1alpha1connect.SocialAppServiceSchedulePostProcedure: func() error {
+		socialv1connect.SocialAppServiceSchedulePostProcedure: func() error {
 			_, err := e.client.SchedulePost(ctx, withCredential(&pb.SchedulePostRequest{RequestId: delegatedOp(), PostId: id, Etag: "1", PublishTime: future}, cred))
 			return err
 		},
@@ -549,7 +549,7 @@ func TestCapabilitiesAndActionsAreDeclaredPerMethod(t *testing.T) {
 	methods := DelegatedDeclaration.Service.Methods()
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		got, ok := DelegatedDeclaration.Methods["/hawkr.social.v1alpha1.SocialAppService/"+name]
+		got, ok := DelegatedDeclaration.Methods["/hawkr.social.v1.SocialAppService/"+name]
 		if _, expected := want[name]; ok != expected {
 			t.Errorf("%s：代行宣告 = %v，預期 %v", name, ok, expected)
 			continue
@@ -569,22 +569,22 @@ func TestStartupRejectsMissingOrExtraDeclarations(t *testing.T) {
 		return d
 	}
 	missing := clone()
-	delete(missing.Methods, socialv1alpha1connect.SocialAppServiceSchedulePostProcedure)
+	delete(missing.Methods, socialv1connect.SocialAppServiceSchedulePostProcedure)
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, missing); err == nil {
 		t.Error("少一列宣告應該不能啟動")
 	}
 	extra := clone()
-	extra.Methods["/hawkr.social.v1alpha1.SocialAppService/Gone"] = postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead)
+	extra.Methods["/hawkr.social.v1.SocialAppService/Gone"] = postMethod(moddelegation.CapabilityPostsRead, moddelegation.AuditPostRead)
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, extra); err == nil {
 		t.Error("多一列宣告應該不能啟動")
 	}
 	bad := clone()
-	bad.Methods[socialv1alpha1connect.SocialAppServiceGetMyPostProcedure] = postMethod("posts.fly", moddelegation.AuditPostRead)
+	bad.Methods[socialv1connect.SocialAppServiceGetMyPostProcedure] = postMethod("posts.fly", moddelegation.AuditPostRead)
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, bad); err == nil {
 		t.Error("不存在的能力應該不能啟動")
 	}
 	noAction := clone()
-	noAction.Methods[socialv1alpha1connect.SocialAppServiceGetMyPostProcedure] = moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityPostsRead}
+	noAction.Methods[socialv1connect.SocialAppServiceGetMyPostProcedure] = moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityPostsRead}
 	if _, err := httpdelegation.NewInterceptor(&fakeSessions{}, logger, noAction); err == nil {
 		t.Error("沒有稽核動作的宣告應該不能啟動")
 	}
@@ -800,7 +800,7 @@ func TestWriteDeclarationsAgreeWithTheAuditSubscriberMapping(t *testing.T) {
 		"SchedulePost":  {social.PostScheduled{}},
 	}
 	for name, events := range emits {
-		decl := DelegatedDeclaration.Methods["/hawkr.social.v1alpha1.SocialAppService/"+name]
+		decl := DelegatedDeclaration.Methods["/hawkr.social.v1.SocialAppService/"+name]
 		for _, e := range events {
 			w, ok := moddelegation.PostWriteFor(e)
 			if !ok || decl.Capability != w.Capability || decl.Action != w.Action {

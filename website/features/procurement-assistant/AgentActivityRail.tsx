@@ -1,6 +1,6 @@
 "use client";
 
-import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { procurementActivitySellerCount } from "@hawkr/ui-text/keys";
 import AppIcon from "@/components/shared/AppIcon";
 import { type UiText, useUiText } from "@/lib/i18n/ui-text";

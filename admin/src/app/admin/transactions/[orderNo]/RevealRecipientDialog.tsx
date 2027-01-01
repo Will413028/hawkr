@@ -6,7 +6,7 @@ import {
 	OrderingAdminService,
 	RecipientRevealReason,
 	type RevealRecipientContactResponse,
-} from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb";
 import { adminOrderingRecipientRevealReason } from "@hawkr/ui-text/keys";
 import RevealDialog from "@/components/UI/RevealDialog";
 import { staffTextOrUnknown } from "@/lib/ui-text";

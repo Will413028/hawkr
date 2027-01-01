@@ -4,7 +4,7 @@ import { factsFromError } from "@hawkr/api/connect/errors";
 import type {
 	EvidenceImage,
 	ViolatingImageSelectionSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import { documentSrc } from "@/lib/document-src";
 
 export const IMAGE_CHOICE_REQUIRED_TEXT =

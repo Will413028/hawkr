@@ -2,8 +2,8 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useInfiniteQuery } from "@connectrpc/connect-query";
-import { ViolationStatus } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { ViolationStatus } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { skipToken } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Button } from "@/components/UI";

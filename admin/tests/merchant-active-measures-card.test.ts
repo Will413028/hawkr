@@ -11,13 +11,13 @@ import {
 	MeasureKind,
 	MeasureSchema,
 	ViolationSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	MeasureBasis,
 	MeasurePeriodSchema,
 	MeasureState,
 	RiskGround,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { staticMarkupWithQueries } from "./fixtures/static-markup";
 
 const requireFromTest = createRequire(__filename);

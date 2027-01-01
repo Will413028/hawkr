@@ -4,7 +4,7 @@ import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	InquirySchema,
 	InquiryState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
 import { defaultErrorTextFor } from "@/lib/i18n/ui-text";
 import {

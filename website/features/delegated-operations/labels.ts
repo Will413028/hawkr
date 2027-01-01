@@ -1,4 +1,4 @@
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { delegationCapability } from "@hawkr/ui-text/keys";
 import { optionalText, uiTextFor } from "@/lib/i18n/ui-text";
 import { defaultLocale } from "@/lib/intl/locales";

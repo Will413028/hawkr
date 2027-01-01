@@ -89,7 +89,7 @@ function serve(handlers: Record<string, Handler>) {
 	const calls: Array<{ method: string; body: Record<string, unknown> }> = [];
 	server.use(
 		http.all(
-			"*/hawkr.ordering.v1alpha1.OrderingAppService/:method",
+			"*/hawkr.ordering.v1.OrderingAppService/:method",
 			async ({ request, params }) => {
 				const method = String(params.method);
 				const query = new URL(request.url).searchParams.get("message");

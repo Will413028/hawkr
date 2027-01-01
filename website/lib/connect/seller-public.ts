@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	optionalAuthTransport,
 	type PublicTransportOptions,

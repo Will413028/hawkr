@@ -86,13 +86,13 @@ test("工作區網域的 /api 只放行 CSP 回報與 Connect 的 Public 服務"
 		"/api/auth/get-session",
 		"/api/connect/users/me",
 		"/api/files/x",
-		"/api/connect/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore",
+		"/api/connect/hawkr.seller.v1.SellerAppService/UpdateMyStore",
 	]) {
 		assert.notEqual(denied(path), false, path);
 	}
 	for (const path of [
 		"/api/csp-report",
-		"/api/connect/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories",
+		"/api/connect/hawkr.catalog.v1.CatalogPublicService/ListCategories",
 	]) {
 		assert.equal(denied(path), false, path);
 	}

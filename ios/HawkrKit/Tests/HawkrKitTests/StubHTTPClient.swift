@@ -32,7 +32,7 @@ final class StubHTTPClient: HTTPClientInterface, @unchecked Sendable {
     )
   }
 
-  static func ok(_ message: Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse) throws
+  static func ok(_ message: Hawkr_Discovery_V1_ListHomeBlocksResponse) throws
     -> StubHTTPClient
   {
     StubHTTPClient(
@@ -96,10 +96,10 @@ final class StubHTTPClient: HTTPClientInterface, @unchecked Sendable {
 
 func block(
   _ position: Int32,
-  _ kind: Hawkr_Discovery_V1alpha1_HomeBlockKind,
+  _ kind: Hawkr_Discovery_V1_HomeBlockKind,
   _ title: String
-) -> Hawkr_Discovery_V1alpha1_HomeBlock {
-  var block = Hawkr_Discovery_V1alpha1_HomeBlock()
+) -> Hawkr_Discovery_V1_HomeBlock {
+  var block = Hawkr_Discovery_V1_HomeBlock()
   block.position = position
   block.kind = kind
   block.title = title
@@ -107,10 +107,10 @@ func block(
 }
 
 func response(
-  _ blocks: [Hawkr_Discovery_V1alpha1_HomeBlock],
+  _ blocks: [Hawkr_Discovery_V1_HomeBlock],
   partial: Bool = false
-) -> Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse {
-  var response = Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse()
+) -> Hawkr_Discovery_V1_ListHomeBlocksResponse {
+  var response = Hawkr_Discovery_V1_ListHomeBlocksResponse()
   response.blocks = blocks
   response.partial = partial
   return response

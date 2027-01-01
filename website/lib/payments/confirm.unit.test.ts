@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	PaymentSchema,
 	PaymentStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import type { StripeElements } from "@stripe/stripe-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmAndSettle, paymentReturnUrl } from "./confirm";

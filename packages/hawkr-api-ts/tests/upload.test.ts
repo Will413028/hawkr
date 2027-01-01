@@ -25,7 +25,7 @@ import {
 	GetUploadResponseSchema,
 	MediaAppService,
 	UploadState,
-} from "../src/gen/hawkr/media/v1alpha1/media_pb";
+} from "../src/gen/hawkr/media/v1/media_pb";
 
 const noSleep = async () => {};
 const ok = (

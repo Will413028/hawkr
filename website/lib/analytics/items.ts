@@ -1,4 +1,4 @@
-import type { OrderLine } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { OrderLine } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import type { CartLine, CartStoreGroup } from "@/lib/cart";
 import type { MarketProductItem } from "@/lib/market/types";
 import { minorNumber } from "@/lib/money/minor-units";

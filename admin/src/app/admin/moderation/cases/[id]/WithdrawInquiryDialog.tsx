@@ -1,6 +1,6 @@
 "use client";
 
-import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb";
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, Dialog } from "@/components/UI";

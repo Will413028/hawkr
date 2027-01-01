@@ -5,7 +5,7 @@ import (
 	"time"
 	"uuid"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )

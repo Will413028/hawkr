@@ -1,10 +1,10 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { ListStoresRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { Role } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import type { ListStoresRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { Role } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	KYCStatus,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { AdminError } from "@/lib/error-text";
 
 export const FILTER_TABS = [

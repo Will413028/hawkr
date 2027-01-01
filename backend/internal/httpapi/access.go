@@ -16,7 +16,7 @@ import (
 	httpcoupon "github.com/Will413028/hawkr/backend/internal/httpapi/coupon"
 	httpcrm "github.com/Will413028/hawkr/backend/internal/httpapi/crm"
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	commonv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	commonv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	httpimageai "github.com/Will413028/hawkr/backend/internal/httpapi/imageai"
 	httpmoderation "github.com/Will413028/hawkr/backend/internal/httpapi/moderation"
 	httpnotification "github.com/Will413028/hawkr/backend/internal/httpapi/notification"
@@ -80,7 +80,7 @@ func (f field) invalid() string {
 
 type fields = map[string]field
 
-type subjects = map[commonv1alpha1.SubjectKind]field
+type subjects = map[commonv1.SubjectKind]field
 
 type procedure struct {
 	effect          Effect
@@ -134,9 +134,9 @@ func (p procedure) subjectProblems(name string) []string {
 		if _, ok := p.fields[path]; ok {
 			problems = append(problems, name+" 的欄位 "+path+" 同時有單一歸類與依種類的歸類")
 		}
-		for number, label := range commonv1alpha1.SubjectKind_name {
-			kind := commonv1alpha1.SubjectKind(number)
-			if kind == commonv1alpha1.SubjectKind_SUBJECT_KIND_UNSPECIFIED {
+		for number, label := range commonv1.SubjectKind_name {
+			kind := commonv1.SubjectKind(number)
+			if kind == commonv1.SubjectKind_SUBJECT_KIND_UNSPECIFIED {
 				continue
 			}
 			f, ok := bySubject[kind]

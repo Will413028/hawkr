@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	commonv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	commonv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 )
 
 const (
@@ -50,7 +50,7 @@ func RefusalFields() []RefusalField {
 		}
 		for path, bySubject := range p.subjects {
 			for kind, f := range bySubject {
-				add(name, path+"#"+commonv1alpha1.SubjectKind_name[int32(kind)], f)
+				add(name, path+"#"+commonv1.SubjectKind_name[int32(kind)], f)
 			}
 		}
 	}

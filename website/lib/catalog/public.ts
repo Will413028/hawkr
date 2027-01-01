@@ -7,8 +7,8 @@ import {
 	type ProductFilterSchema,
 	ProductSort,
 	type ProductSummary,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import type { MoneyValue } from "@hawkr/api/proto/money";
 import { catalogPublicClient } from "@/lib/connect/catalog";
 import type { PublicTransportOptions } from "@/lib/connect/transport";

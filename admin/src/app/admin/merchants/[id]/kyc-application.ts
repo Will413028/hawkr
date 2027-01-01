@@ -12,12 +12,12 @@ import {
 	type KYCReview,
 	KYCReviewAction,
 	SellerAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import {
 	KYCField,
 	type KYCIssue,
 	KYCIssueCode,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { formatDate as formatCalendarDate } from "@hawkr/api/proto/date";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { sellerKYCField } from "@hawkr/ui-text/keys";

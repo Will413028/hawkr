@@ -2,8 +2,8 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { errorText } from "@hawkr/api/connect/errors";
-import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { PaymentStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
+import { PaymentStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	Elements,
 	PaymentElement,

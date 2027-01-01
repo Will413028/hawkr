@@ -1,6 +1,6 @@
 # crm 模組行為規格
 
-本文是單體 `crm` 模組與它的對外服務 `CrmAppService`（`api/hawkr/crm/v1alpha1/crm.proto`）行為的唯一來源。實作的不變量與守門測試見 `backend/internal/modules/crm/AGENTS.md`，從舊服務沿用的機制見同目錄的 `CARRYOVER.md`。產品與資料政策見 ADR `docs/adr/2026-11-22-review-chat-crm-policy-in-monolith.md`，消費統計的資料來源見 ADR `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md`。
+本文是單體 `crm` 模組與它的對外服務 `CrmAppService`（`api/hawkr/crm/v1/crm.proto`）行為的唯一來源。實作的不變量與守門測試見 `backend/internal/modules/crm/AGENTS.md`，從舊服務沿用的機制見同目錄的 `CARRYOVER.md`。產品與資料政策見 ADR `docs/adr/2026-11-22-review-chat-crm-policy-in-monolith.md`，消費統計的資料來源見 ADR `docs/adr/2026-12-22-coupon-membership-and-crm-stats-read-ordering.md`。
 
 ## 1. 範圍
 

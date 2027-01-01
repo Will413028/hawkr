@@ -6,7 +6,7 @@ import {
 	CustomerType,
 	type Tag,
 	TagSchema,
-} from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+} from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import {
 	commonUnknown,

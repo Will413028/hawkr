@@ -5,7 +5,7 @@ import { fieldMessage } from "@hawkr/api/connect/submit";
 import {
 	type BuyerOrder,
 	ReturnReason,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { goTrimmedRuneCount } from "@hawkr/api/text/server-text";
 import {
 	orderingAfterSaleAlreadyOpen,

@@ -22,8 +22,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -260,7 +260,7 @@ type delegatedRig struct {
 	runner   *fakeRunner
 	idem     *fakeIdem
 	m        *fakeDelegatedModule
-	client   catalogv1alpha1connect.SellerCatalogAppServiceClient
+	client   catalogv1connect.SellerCatalogAppServiceClient
 }
 
 func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedRig {
@@ -282,12 +282,12 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), rpc.NewAccessInterceptor(testAccess), in))
+	path, handler := catalogv1connect.NewSellerCatalogAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), rpc.NewAccessInterceptor(testAccess), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(asAdmin(mux, idfixture.Admin(31)))
 	t.Cleanup(srv.Close)
-	return &delegatedRig{sessions: sessions, runner: runner, idem: idem, m: m, client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
+	return &delegatedRig{sessions: sessions, runner: runner, idem: idem, m: m, client: catalogv1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func asAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
@@ -315,43 +315,43 @@ func (r *delegatedRig) calls(t *testing.T) map[string]func() error {
 	id := uuid.UUID{1}.String()
 	sku := uuid.UUID{2}.String()
 	return map[string]func() error{
-		catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure: func() error {
 			_, err := r.client.ListMyProducts(ctx, asSession(&pb.ListMyProductsRequest{}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceGetMyProductProcedure: func() error {
 			_, err := r.client.GetMyProduct(ctx, asSession(&pb.GetMyProductRequest{ProductId: id}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceCountMyProductsProcedure: func() error {
 			_, err := r.client.CountMyProducts(ctx, asSession(&pb.CountMyProductsRequest{}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceCreateProductProcedure: func() error {
 			_, err := r.client.CreateProduct(ctx, asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceUpdateProductProcedure: func() error {
 			_, err := r.client.UpdateProduct(ctx, asSession(&pb.UpdateProductRequest{RequestId: operation(), ProductId: id, Etag: "3", Product: sampleInput()}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure: func() error {
 			_, err := r.client.SetProductStatus(ctx, asSession(&pb.SetProductStatusRequest{RequestId: operation(), ProductId: id, Etag: "3", Status: pb.ProductStatus_PRODUCT_STATUS_ACTIVE}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure: func() error {
 			_, err := r.client.DeleteProduct(ctx, asSession(&pb.DeleteProductRequest{RequestId: operation(), ProductId: id, Etag: "3"}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceAdjustStockProcedure: func() error {
 			_, err := r.client.AdjustStock(ctx, asSession(&pb.AdjustStockRequest{RequestId: operation(), SkuId: sku, Delta: 2}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceSetStockProcedure: func() error {
 			_, err := r.client.SetStock(ctx, asSession(&pb.SetStockRequest{RequestId: operation(), SkuId: sku, Quantity: 4, ExpectedQuantity: 2}))
 			return err
 		},
-		catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: func() error {
+		catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: func() error {
 			_, err := r.client.BatchArchiveProducts(ctx, asSession(&pb.BatchArchiveProductsRequest{RequestId: operation(), Items: []*pb.BatchArchiveItem{{ProductId: id, Etag: "3"}}}))
 			return err
 		},
@@ -361,16 +361,16 @@ func (r *delegatedRig) calls(t *testing.T) map[string]func() error {
 func TestEveryDelegatedMethodDeclaresItsCapabilityAndAuditAction(t *testing.T) {
 	t.Parallel()
 	want := map[string]moddelegation.DelegatedMethod{
-		catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_CREATE", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_UPDATE", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Capability: "PRODUCTS_PUBLISH", Action: "PRODUCT_PUBLISH", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Capability: "PRODUCTS_DELETE", Action: "PRODUCT_DELETE", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_STOCK_ADJUST", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_STOCK_SET", Resource: "PRODUCT"},
-		catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Capability: "PRODUCTS_PUBLISH", Action: "PRODUCT_BATCH_UNPUBLISH", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Capability: "PRODUCTS_READ", Action: "PRODUCT_READ", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceCreateProductProcedure:        {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_CREATE", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_UPDATE", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Capability: "PRODUCTS_PUBLISH", Action: "PRODUCT_PUBLISH", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Capability: "PRODUCTS_DELETE", Action: "PRODUCT_DELETE", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_STOCK_ADJUST", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceSetStockProcedure:             {Capability: "PRODUCTS_WRITE", Action: "PRODUCT_STOCK_SET", Resource: "PRODUCT"},
+		catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Capability: "PRODUCTS_PUBLISH", Action: "PRODUCT_BATCH_UNPUBLISH", Resource: "PRODUCT"},
 	}
 	if len(want) != len(DelegatedDeclaration.Methods) {
 		t.Fatalf("宣告 %d 個方法，預期 %d 個", len(DelegatedDeclaration.Methods), len(want))
@@ -401,7 +401,7 @@ func TestMissingCapabilityIsPermissionDeniedForEveryMethod(t *testing.T) {
 
 func TestSessionWithoutPublishCapabilityCannotChangeStatusOrBatchArchive(t *testing.T) {
 	t.Parallel()
-	for _, proc := range []string{catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure, catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure} {
+	for _, proc := range []string{catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure, catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure} {
 		r := newDelegatedRig(t, moddelegation.CapabilityProductsRead, moddelegation.CapabilityProductsWrite, moddelegation.CapabilityProductsDelete)
 		err := r.calls(t)[proc]()
 		if connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -416,7 +416,7 @@ func TestSessionWithoutPublishCapabilityCannotChangeStatusOrBatchArchive(t *test
 func TestSessionWithoutDeleteCapabilityCannotDelete(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, moddelegation.CapabilityProductsRead, moddelegation.CapabilityProductsWrite, moddelegation.CapabilityProductsPublish)
-	err := r.calls(t)[catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure]()
+	err := r.calls(t)[catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure]()
 	if connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("沒有 products.delete 的刪除：%v，預期 permission_denied", err)
 	}
@@ -499,11 +499,11 @@ func TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader(t *testing.T)
 	req := connect.NewRequest(&pb.ListMyProductsRequest{})
 	req.Header().Set(httpdelegation.DelegationSessionHeader, goodSessionRef)
 	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(31)})
-	_, err := rpc.NewInterceptor(logger).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
+	_, err := rpc.NewInterceptor(logger).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure})
 	if connect.CodeOf(err) != connect.CodePermissionDenied || called {
 		t.Fatalf("不在集合的 App 方法帶代行標頭：%v（called=%v），預期 permission_denied", err, called)
 	}
-	_, err = rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
+	_, err = rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure})
 	if err != nil || !called {
 		t.Fatalf("集合內的 App 方法帶代行標頭：%v（called=%v），預期放行給代行 interceptor", err, called)
 	}
@@ -654,7 +654,7 @@ func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingTheModuleAndAuditsTh
 	if !slices.Equal(r.runner.replays, []string{rid}) || len(r.runner.failures) != 0 {
 		t.Fatalf("重送的稽核 = %v、失敗 %v，預期一列重送", r.runner.replays, r.runner.failures)
 	}
-	want := idempotency.Key{StoreID: sessionStore, Method: catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, RequestID: uuid.MustParse(rid)}
+	want := idempotency.Key{StoreID: sessionStore, Method: catalogv1connect.SellerCatalogAppServiceCreateProductProcedure, RequestID: uuid.MustParse(rid)}
 	if len(r.idem.keys) != 1 || r.idem.keys[0] != want {
 		t.Fatalf("冪等鍵 = %v，預期 %v", r.idem.keys, want)
 	}
@@ -840,13 +840,13 @@ func TestSingleVersionConflictIsAbortedWithVersionConflict(t *testing.T) {
 func TestWriteDeclarationsAgreeWithTheAuditSubscriberMapping(t *testing.T) {
 	t.Parallel()
 	events := map[string]any{
-		catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        catalog.ProductCreated{},
-		catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        catalog.ProductUpdated{},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     catalog.ProductPublished{},
-		catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        catalog.ProductDeleted{},
-		catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          catalog.ProductStockAdjusted{},
-		catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             catalog.ProductStockSet{},
-		catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: catalog.ProductsUnpublished{},
+		catalogv1connect.SellerCatalogAppServiceCreateProductProcedure:        catalog.ProductCreated{},
+		catalogv1connect.SellerCatalogAppServiceUpdateProductProcedure:        catalog.ProductUpdated{},
+		catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure:     catalog.ProductPublished{},
+		catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure:        catalog.ProductDeleted{},
+		catalogv1connect.SellerCatalogAppServiceAdjustStockProcedure:          catalog.ProductStockAdjusted{},
+		catalogv1connect.SellerCatalogAppServiceSetStockProcedure:             catalog.ProductStockSet{},
+		catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: catalog.ProductsUnpublished{},
 	}
 	for proc, e := range events {
 		w, ok := moddelegation.ProductWriteFor(e)

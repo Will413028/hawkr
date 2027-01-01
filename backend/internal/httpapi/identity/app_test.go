@@ -15,8 +15,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -415,19 +415,19 @@ func TestLinkIdentityConflictCarriesTheReason(t *testing.T) {
 }
 
 var testAccess = map[string]rpc.Access{
-	"/hawkr.identity.v1alpha1.IdentityAppService/DeleteAccount":        {Identities: rpc.CallerAccount},
-	"/hawkr.identity.v1alpha1.IdentityAppService/GetContactEmail":      {Identities: rpc.CallerAccount | rpc.CallerSession},
-	"/hawkr.identity.v1alpha1.IdentityAppService/GetSession":           {Identities: rpc.CallerAccount | rpc.CallerBuyer},
-	"/hawkr.identity.v1alpha1.IdentityAppService/LinkIdentity":         {Identities: rpc.CallerAccount | rpc.CallerSession},
-	"/hawkr.identity.v1alpha1.IdentityAppService/ListLinkedIdentities": {Identities: rpc.CallerAccount | rpc.CallerSession},
-	"/hawkr.identity.v1alpha1.IdentityAppService/ListSessions":         {Identities: rpc.CallerAccount | rpc.CallerSession},
-	"/hawkr.identity.v1alpha1.IdentityAppService/RevokeSession":        {Identities: rpc.CallerAccount | rpc.CallerSession},
-	"/hawkr.identity.v1alpha1.IdentityAppService/SetContactEmail":      {Identities: rpc.CallerAccount | rpc.CallerSession},
-	"/hawkr.identity.v1alpha1.IdentityAppService/SignOut":              {Identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1.IdentityAppService/DeleteAccount":        {Identities: rpc.CallerAccount},
+	"/hawkr.identity.v1.IdentityAppService/GetContactEmail":      {Identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1.IdentityAppService/GetSession":           {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.identity.v1.IdentityAppService/LinkIdentity":         {Identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1.IdentityAppService/ListLinkedIdentities": {Identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1.IdentityAppService/ListSessions":         {Identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1.IdentityAppService/RevokeSession":        {Identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1.IdentityAppService/SetContactEmail":      {Identities: rpc.CallerAccount | rpc.CallerSession},
+	"/hawkr.identity.v1.IdentityAppService/SignOut":              {Identities: rpc.CallerAccount | rpc.CallerSession},
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.identity.v1alpha1.IdentityAppService/" + method
+	procedure := "/hawkr.identity.v1.IdentityAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { renderHook } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -84,7 +84,7 @@ describe("delegated scope transport", () => {
 		await repo.list({ pageSize: 20 });
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.url).toBe(
-			"/adm/api/connect/hawkr.catalog.v1alpha1.SellerCatalogAppService/ListMyProducts",
+			"/adm/api/connect/hawkr.catalog.v1.SellerCatalogAppService/ListMyProducts",
 		);
 		expect(calls[0]?.headers.get("x-requested-with")).toBe("XMLHttpRequest");
 		expect(calls[0]?.credentials).toBe("same-origin");
@@ -119,7 +119,7 @@ describe("delegated scope transport", () => {
 		});
 		expect(written.etag).toBe("e2");
 		expect(calls.map((call) => call.url)).toEqual([
-			"/adm/api/connect/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore",
+			"/adm/api/connect/hawkr.seller.v1.SellerAppService/UpdateMyStore",
 		]);
 		expect(JSON.parse(calls[0]?.body ?? "{}").updateMask).toBe("storeName");
 	});
@@ -153,11 +153,11 @@ describe("delegated scope transport", () => {
 		await repos.posts.fetchSellerPosts("4", { filter: "draft" });
 		await repos.posts.deleteSellerPost("p", "e1");
 		expect(calls.map((call) => call.url)).toEqual([
-			"/adm/api/connect/hawkr.social.v1alpha1.SocialAppService/CreatePost",
+			"/adm/api/connect/hawkr.social.v1.SocialAppService/CreatePost",
 			expect.stringMatching(
-				/^\/adm\/api\/connect\/hawkr\.social\.v1alpha1\.SocialAppService\/ListMyPosts/,
+				/^\/adm\/api\/connect\/hawkr\.social\.v1\.SocialAppService\/ListMyPosts/,
 			),
-			"/adm/api/connect/hawkr.social.v1alpha1.SocialAppService/DeletePost",
+			"/adm/api/connect/hawkr.social.v1.SocialAppService/DeletePost",
 		]);
 		expect(calls[0]?.marker).toBe("XMLHttpRequest");
 	});

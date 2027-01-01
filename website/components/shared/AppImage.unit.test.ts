@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import { cleanup, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";

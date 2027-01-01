@@ -1,8 +1,8 @@
 import {
 	type MeasureState,
 	RiskGround,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { createTranslator } from "use-intl/core";
 import { describe, expect, it } from "vitest";
 import manifest from "../src/enum-manifest.gen.json";
@@ -174,42 +174,38 @@ describe("格式化", () => {
 describe("manifest", () => {
 	it("標示目錄與伺服器擁有的 enum", () => {
 		const byName = new Map(manifest.enums.map((e) => [e.name, e]));
-		expect(byName.get("hawkr.seller.v1alpha1.MeasureKind")).toMatchObject({
+		expect(byName.get("hawkr.seller.v1.MeasureKind")).toMatchObject({
 			tsName: "MeasureKind",
-			tsModule: "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+			tsModule: "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
 			inCatalog: true,
 			serverOwned: false,
 		});
-		expect(byName.get("hawkr.common.v1alpha1.ErrorReason")).toMatchObject({
+		expect(byName.get("hawkr.common.v1.ErrorReason")).toMatchObject({
 			inCatalog: false,
 			serverOwned: true,
 		});
-		expect(
-			byName.get("hawkr.admin.catalog.v1alpha1.CollectionKind"),
-		).toMatchObject({
+		expect(byName.get("hawkr.admin.catalog.v1.CollectionKind")).toMatchObject({
 			inCatalog: true,
 			serverOwned: false,
 		});
-		expect(byName.get("hawkr.discovery.v1alpha1.HomeBlockKind")).toMatchObject({
+		expect(byName.get("hawkr.discovery.v1.HomeBlockKind")).toMatchObject({
 			inCatalog: true,
 			serverOwned: false,
 		});
-		expect(byName.get("hawkr.catalog.v1alpha1.ProductSort")).toMatchObject({
+		expect(byName.get("hawkr.catalog.v1.ProductSort")).toMatchObject({
 			inCatalog: true,
 			serverOwned: false,
 		});
-		expect(byName.get("hawkr.catalog.v1alpha1.HashtagMatch")).toMatchObject({
+		expect(byName.get("hawkr.catalog.v1.HashtagMatch")).toMatchObject({
 			inCatalog: true,
 			serverOwned: false,
 		});
 		expect(
-			byName.get(
-				"hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason",
-			),
+			byName.get("hawkr.admin.moderation.v1.MeasureActionUnavailableReason"),
 		).toMatchObject({
 			serverOwned: true,
 		});
-		expect(byName.get("hawkr.ordering.v1alpha1.OrderStatus")).toMatchObject({
+		expect(byName.get("hawkr.ordering.v1.OrderStatus")).toMatchObject({
 			inCatalog: true,
 			serverOwned: false,
 		});

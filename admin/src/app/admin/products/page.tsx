@@ -3,10 +3,10 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
+import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";

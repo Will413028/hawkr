@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import { AuthService } from "../src/services/auth";
 
 const SIGN_OUT_URL =
-	"/api/bff/hawkr.admin.identity.v1alpha1.IdentityAdminService/SignOut";
+	"/api/bff/hawkr.admin.identity.v1.IdentityAdminService/SignOut";
 const LOGOUT_ROUTE = "/api/admin/logout";
 
 type Window = { location: { href: string } };

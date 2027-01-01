@@ -30,7 +30,7 @@ const CUSTOMER = {
 
 const crmMethod = (method: string) =>
 	new RegExp(
-		`/api/connect/hawkr\\.crm\\.v1alpha1\\.CrmAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.crm\\.v1\\.CrmAppService/${method}(?:\\?|$)`,
 	);
 
 const SUMMARY_SURFACES = [

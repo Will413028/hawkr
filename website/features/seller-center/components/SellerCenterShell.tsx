@@ -1,7 +1,7 @@
 "use client";
 
-import { StockStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { StockStatus } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";

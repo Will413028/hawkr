@@ -69,7 +69,7 @@ func classify(_ facts: ErrorFacts) -> ErrorDecision {
 private func knownReason(_ name: String?) -> ErrorReason? {
   guard let name,
     let json = try? JSONEncoder().encode(["reason": name]),
-    let probe = try? Hawkr_Assistant_V1alpha1_AssistantStreamError(jsonUTF8Data: json)
+    let probe = try? Hawkr_Assistant_V1_AssistantStreamError(jsonUTF8Data: json)
   else { return nil }
   switch probe.reason {
   case .unspecified, .UNRECOGNIZED: return nil

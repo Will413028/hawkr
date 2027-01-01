@@ -92,7 +92,7 @@
 
 - 店家卡片（`StoreCards`）帶店名、logo、封面、營運狀態與所在地 `RegionCode`、`AdministrativeArea`、`Locality`（A4；`TW` 是國家、縣市 5 碼與鄉鎮市區 8 碼；沒有填或個資清除之後與店名一樣是 nil，不含郵遞區號與地址行）；評價不在模組內，由 `internal/httpapi/seller` 的 `StatsSource.RateCards` 對一批卡片批次讀取。店面頁的 `PublicStore` 同樣只帶 `region_code`、`administrative_area`、`locality` 三欄（空字串是沒有填），不帶郵遞區號與地址行。
 
-- 店家卡片與店面頁的對外語意（從 `api/hawkr/common/v1alpha1/store_card.proto` 與 `api/hawkr/seller/v1alpha1/seller.proto` 移來，proto 不寫說明）：
+- 店家卡片與店面頁的對外語意（從 `api/hawkr/common/v1/store_card.proto` 與 `api/hawkr/seller/v1/seller.proto` 移來，proto 不寫說明）：
   - `StoreCard` 是訂單、聊天、收藏、追蹤、會員卡、推薦排行、`BatchGetStores` 顯示一家店的同一張卡片（ADR `2026-10-03-public-store-identity-and-visibility`）。
   - 可見性：只有曾經公開過（曾經可以公開曝光）的店家有卡片；從沒公開過與不存在的店家沒有。持有卡片的訊息以 `store` 欄位不設表示這家店不顯示，client 不區分兩者（拿到 `store_id` 也不能讀出沒公開過的店名）。
   - 評分由伺服器批次組裝，每個回應只讀一次評價來源；讀不到時 `review_count` 與 `rating_average` 都不設，不讓整張卡片或呼叫它的 RPC 失敗。`review_count`：0 是確實沒有評價，讀取失敗時不設。`rating_average`：1 到 5，沒有評價或讀取失敗時不設。

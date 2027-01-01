@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { ReviewSchema } from "@hawkr/api/gen/hawkr/review/v1alpha1/review_pb";
+import { ReviewSchema } from "@hawkr/api/gen/hawkr/review/v1/review_pb";
 import { describe, expect, it } from "vitest";
 import { mapLiveReviews } from "@/features/product/deriveDetailLayoutProps";
 import { sellerReviewItem } from "@/features/sellers/reviews/reviewItem";

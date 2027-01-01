@@ -5,7 +5,7 @@ import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
 import {
 	SellerAdminService,
 	type StoreListItem as StoreItem,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";

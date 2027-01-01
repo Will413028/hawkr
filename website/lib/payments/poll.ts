@@ -1,4 +1,4 @@
-import type { Payment } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { Payment } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { isSettled, paymentView, type SettledView } from "./state";
 
 export const POLL_INTERVAL_MS = 2000;

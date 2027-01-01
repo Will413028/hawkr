@@ -172,5 +172,5 @@
 | 9c uuid 帳號 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #696） | 無 | `43751bf82` |
 | 10 uuid 店家、買家 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #697） | 無 | `ad06992dc` |
 | 11 守門 | 完成（`493dad111`） | 檢查的查詢對本機套完 migration 的資料庫跑過：11 種壞案例都抓到、現有欄位沒有誤報、名單沒有多餘；本機 lint、單元測試；`list-id-columns.py` 只剩兩個「不換」的欄位 | integration（CI） | |
-| 12 `v1` | 未開始 | | | |
+| 12 `v1` | 程式完成待驗收 | 改名前後的 descriptor 換掉版本後完全相同（63 個檔）；複本刪掉一個欄位時 `buf breaking` 失敗；四端的 lint、單元測試與 build；iOS 測試與編譯在本機跑過 | integration、e2e（CI）；`ignore_unstable_packages` 要等改名進 `dev` 才能拿掉：改名本身會被它擋（兩個自訂選項換了名字） | |
 | 13 收尾 | 未開始 | | | |

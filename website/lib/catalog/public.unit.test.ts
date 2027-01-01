@@ -4,11 +4,11 @@ import {
 	HashtagMatch,
 	ProductSort,
 	ProductSummarySchema,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import {
 	StoreCardSchema,
 	StoreCardStatus,
-} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { twd } from "@/tests/helpers/money";
 

@@ -10,10 +10,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -168,7 +168,7 @@ func (h *Admin) ListReports(ctx context.Context, req *connect.Request[adminpb.Li
 	for _, m := range msg.GetMarks() {
 		filter.Marks = append(filter.Marks, rpc.EnumFromProto[moderation.ReportMark](m))
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListReportsProcedure,
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListReportsProcedure,
 		string(filter.State), sortedScope(filter.TargetKinds), sortedScope(filter.Categories), sortedScope(filter.Marks))
 	after, err := rpc.ValidCursor[moderation.ReportCursor](scope, msg.GetPageToken())
 	if err != nil {
@@ -214,7 +214,7 @@ func (h *Admin) ListEnforcedBuyers(ctx context.Context, req *connect.Request[adm
 	for _, k := range msg.GetKinds() {
 		filter.Kinds = append(filter.Kinds, rpc.EnumFromProto[moderation.BuyerMeasureKind](k))
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListEnforcedBuyersProcedure, sortedScope(filter.Kinds))
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListEnforcedBuyersProcedure, sortedScope(filter.Kinds))
 	after, err := rpc.ValidCursor[moderation.EnforcedBuyerCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

@@ -69,17 +69,17 @@ test("same-origin API proxy is limited to development and explicit Playwright bu
 test("Connect proxy targets the API origin", () => {
 	assert.equal(
 		connectProxyTarget(
-			"http://localhost:3213/api/connect/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners?connect=v1&encoding=json&message=%7B%7D",
+			"http://localhost:3213/api/connect/hawkr.content.v1.ContentPublicService/ListLiveBanners?connect=v1&encoding=json&message=%7B%7D",
 			"https://gateway.example",
 		),
-		"https://gateway.example/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners?connect=v1&encoding=json&message=%7B%7D",
+		"https://gateway.example/hawkr.content.v1.ContentPublicService/ListLiveBanners?connect=v1&encoding=json&message=%7B%7D",
 	);
 	assert.equal(
 		connectProxyTarget(
-			"http://localhost:3213/api/connect/hawkr.content.v1alpha1.ContentPublicService/CheckAppVersion",
+			"http://localhost:3213/api/connect/hawkr.content.v1.ContentPublicService/CheckAppVersion",
 			"https://gateway.example/",
 		),
-		"https://gateway.example/hawkr.content.v1alpha1.ContentPublicService/CheckAppVersion",
+		"https://gateway.example/hawkr.content.v1.ContentPublicService/CheckAppVersion",
 	);
 });
 
@@ -95,7 +95,7 @@ test("Connect proxy forwards the credentials and every Set-Cookie", async () => 
 		globalThis.fetch = (async (input, init) => {
 			assert.equal(
 				String(input),
-				"https://monolith.example/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+				"https://monolith.example/hawkr.identity.v1.IdentityAppService/GetSession",
 			);
 			const forwarded = new Headers(init?.headers);
 			assert.equal(forwarded.get("cookie"), "__Host-hk_session=session-token");
@@ -107,7 +107,7 @@ test("Connect proxy forwards the credentials and every Set-Cookie", async () => 
 
 		const response = await connectPOST(
 			new NextRequest(
-				"http://localhost:3213/api/connect/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+				"http://localhost:3213/api/connect/hawkr.identity.v1.IdentityAppService/GetSession",
 				{
 					method: "POST",
 					headers: {
@@ -241,7 +241,7 @@ test("Connect proxy does not follow a 3xx either", async () => {
 		}) as typeof fetch;
 		const response = await connectPOST(
 			new NextRequest(
-				"http://localhost:3213/api/connect/hawkr.identity.v1alpha1.IdentityAppService/SignOut",
+				"http://localhost:3213/api/connect/hawkr.identity.v1.IdentityAppService/SignOut",
 				{ method: "POST", body: "{}" },
 			),
 		);

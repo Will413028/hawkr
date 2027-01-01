@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
-import { CustomerSort } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import { CustomerSort } from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
 
 interface Store {
 	store: Record<string, string>;

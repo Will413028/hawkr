@@ -1,6 +1,6 @@
 "use client";
 
-import type { EarningsSummary } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { EarningsSummary } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useLocale, useTranslations } from "next-intl";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Input";

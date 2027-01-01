@@ -8,7 +8,7 @@ import {
 	ListSellerResponsesResponseSchema,
 	PublishedRfqSchema,
 	RequestStatus,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useRfqRuntimeSnapshot } from "./useRfqRuntimeSnapshot";

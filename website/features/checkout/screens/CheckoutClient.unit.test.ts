@@ -10,22 +10,22 @@ import {
 import {
 	CartLineSchema,
 	CartStoreGroupSchema,
-} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+} from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import {
 	BuyerOrderSchema,
 	ConfirmCheckoutResponseSchema,
 	OrderStatus,
 	PreviewCheckoutResponseSchema,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	PaymentSchema,
 	PaymentStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	AcceptSellerQuoteResponseSchema,
 	PreviewQuoteCheckoutResponseSchema,
 	QuoteAcceptability,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,

@@ -30,9 +30,9 @@ private let shoes = ProductCategory(
     FilterModel(list: list, sleep: { _ in })
   }
 
-  private func sent() throws -> [Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest] {
+  private func sent() throws -> [Hawkr_Catalog_V1_GetProductFilterOptionsRequest] {
     try server.requests(
-      options, as: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest.self)
+      options, as: Hawkr_Catalog_V1_GetProductFilterOptionsRequest.self)
   }
 
   @Test func countsTheSubcategoriesWhenOpened() async throws {
@@ -250,7 +250,7 @@ private let shoes = ProductCategory(
     await model.apply()
 
     let request = try #require(
-      try server.requests(search, as: Hawkr_Catalog_V1alpha1_SearchProductsRequest.self).last)
+      try server.requests(search, as: Hawkr_Catalog_V1_SearchProductsRequest.self).last)
     #expect(request.filter.categoryIds == ["boots"])
     #expect(request.filter.priceMax == 300)
     #expect(request.sort == .sales)

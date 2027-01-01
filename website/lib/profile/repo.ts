@@ -3,7 +3,7 @@ import {
 	Gender,
 	GenderSchema,
 	ProfileSchema,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { formatDate, parseDate } from "@hawkr/api/proto/date";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { CodedError } from "@/lib/errors/coded";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { createClient } from "@connectrpc/connect";
-import { ContentAdminService } from "@hawkr/api/gen/hawkr/admin/content/v1alpha1/content_pb";
+import { ContentAdminService } from "@hawkr/api/gen/hawkr/admin/content/v1/content_pb";
 import { NextRequest } from "next/server";
 import { GET } from "../src/app/api/bff/[...path]/route";
 import { adminTransport } from "../src/lib/connect/transport";

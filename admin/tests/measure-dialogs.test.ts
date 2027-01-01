@@ -4,15 +4,15 @@ import test, { afterEach } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import {
 	GovernanceNoteSchema,
 	MeasureSchema,
 	MeasureActionUnavailableReason as Reason,
 	ViolationSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { MeasureBasis } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { MeasureBasis } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { QueryClient } from "@tanstack/react-query";
 import { JSDOM } from "jsdom";
 import { buildUpdateMeasure } from "../src/app/admin/measures/measure-actions";

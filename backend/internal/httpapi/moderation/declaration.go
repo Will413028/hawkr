@@ -3,8 +3,8 @@ package moderation
 import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -15,15 +15,15 @@ const (
 )
 
 var declarations = map[string]rpc.SellerAccess{
-	moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure: rpc.InModule(seller.CapChatRead),
+	moderationv1connect.ModerationAppServiceSubmitReportProcedure: rpc.InModule(seller.CapChatRead),
 
-	moderationv1alpha1connect.ModerationAppServiceGetMyReportProcedure:             rpc.Exempt(buyerOnlyReason),
-	moderationv1alpha1connect.ModerationAppServiceAddReportSupplementProcedure:     rpc.Exempt(buyerOnlyReason),
-	moderationv1alpha1connect.ModerationAppServiceListMyStoreReportsProcedure:      rpc.Exempt(ownStoreReason),
-	moderationv1alpha1connect.ModerationAppServiceListMyReportsProcedure:           rpc.Exempt(buyerOnlyReason),
-	moderationv1alpha1connect.ModerationAppServiceListMyEnforcementsProcedure:      rpc.Exempt(buyerOnlyReason),
-	moderationv1alpha1connect.ModerationAppServiceGetMyEnforcementProcedure:        rpc.Exempt(buyerOnlyReason),
-	moderationv1alpha1connect.ModerationAppServiceSubmitEnforcementAppealProcedure: rpc.Exempt(buyerOnlyReason),
+	moderationv1connect.ModerationAppServiceGetMyReportProcedure:             rpc.Exempt(buyerOnlyReason),
+	moderationv1connect.ModerationAppServiceAddReportSupplementProcedure:     rpc.Exempt(buyerOnlyReason),
+	moderationv1connect.ModerationAppServiceListMyStoreReportsProcedure:      rpc.Exempt(ownStoreReason),
+	moderationv1connect.ModerationAppServiceListMyReportsProcedure:           rpc.Exempt(buyerOnlyReason),
+	moderationv1connect.ModerationAppServiceListMyEnforcementsProcedure:      rpc.Exempt(buyerOnlyReason),
+	moderationv1connect.ModerationAppServiceGetMyEnforcementProcedure:        rpc.Exempt(buyerOnlyReason),
+	moderationv1connect.ModerationAppServiceSubmitEnforcementAppealProcedure: rpc.Exempt(buyerOnlyReason),
 }
 
 func SellerDeclarations() map[string]rpc.SellerAccess {
@@ -31,5 +31,5 @@ func SellerDeclarations() map[string]rpc.SellerAccess {
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
-	return pb.File_hawkr_moderation_v1alpha1_moderation_proto.Services().ByName("ModerationAppService")
+	return pb.File_hawkr_moderation_v1_moderation_proto.Services().ByName("ModerationAppService")
 }

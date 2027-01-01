@@ -95,7 +95,7 @@ private final class CountingHTTPClient: HTTPClientInterface, @unchecked Sendable
 
 private func read(
   _ url: URL, through http: CountingHTTPClient, timeout: TimeInterval
-) async -> ResponseMessage<Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse> {
+) async -> ResponseMessage<Hawkr_Discovery_V1_ListHomeBlocksResponse> {
   let client = RetryingClient(
     base: { remaining in
       ProtocolClient(
@@ -106,7 +106,7 @@ private func read(
     },
     timeout: timeout, language: "zh-TW", appVersion: "1.2.0", token: { nil }, sleep: { _ in },
     jitter: { 0 })
-  return await Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(client: client)
+  return await Hawkr_Discovery_V1_DiscoveryPublicServiceClient(client: client)
     .listHomeBlocks(request: .init(), headers: [:])
 }
 

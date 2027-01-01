@@ -4,7 +4,7 @@ import { useMutation } from "@connectrpc/connect-query";
 import {
 	type Prospect,
 	SellerProspectAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { type FormEvent, useRef, useState } from "react";
 import { Button, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";

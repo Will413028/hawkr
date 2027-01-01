@@ -1,8 +1,8 @@
 import {
 	type ReviewQueueItem,
 	ReviewQueueItemKind,
-} from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
-import { PaymentRefundStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1/review_queue_pb";
+import { PaymentRefundStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { amountText, refundStatusText } from "../anomalies/payment-lists";
 
 export const QUEUE_KIND_TEXT: Record<

@@ -30,8 +30,8 @@ enum FixedResponses {
         }
       return """
         ,
-        "hawkr.identity.v1alpha1.IdentityAppService/GetSession": {\(suspension)},
-        "hawkr.buyer.v1alpha1.BuyerAppService/GetProfile": {
+        "hawkr.identity.v1.IdentityAppService/GetSession": {\(suspension)},
+        "hawkr.buyer.v1.BuyerAppService/GetProfile": {
           "profile": {"displayName": "\(memberName)"}
         }
         """
@@ -45,7 +45,7 @@ enum FixedResponses {
 
   static let json = """
     {
-      "hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks": {
+      "hawkr.discovery.v1.DiscoveryPublicService/ListHomeBlocks": {
         "blocks": [
           {
             "position": 1,
@@ -58,23 +58,23 @@ enum FixedResponses {
           {"position": 2, "kind": "HOME_BLOCK_KIND_RECOMMENDED_SELLERS", "title": "fixed-sellers"}
         ]
       },
-      "hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers": {
+      "hawkr.discovery.v1.DiscoveryPublicService/SuggestRecommendedSellers": {
         "sellers": [
           {"store": {"id": "s1", "storeCode": "s1", "name": "fixed-store"}, "followerCount": 1200},
           {"store": {"id": "s2", "storeCode": "s2", "name": "fixed-second-store"}, "followerCount": 80}
         ]
       },
-      "hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners": {
+      "hawkr.content.v1.ContentPublicService/ListLiveBanners": {
         "banners": [
           {"id": "b1", "title": "fixed-banner"},
           {"id": "b2", "title": "fixed-second-banner"}
         ]
       },
-      "hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts": {
+      "hawkr.catalog.v1.CatalogPublicService/ListCollectionProducts": {
         "products": [\(product("p1", collectionProduct)), \(product("p4", listedProduct))],
         "totalSize": 2
       },
-      "hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts": [
+      "hawkr.catalog.v1.CatalogPublicService/SearchProducts": [
         {
           "products": [\(product("p2", searchProduct))],
           "totalSize": 1000,
@@ -87,25 +87,25 @@ enum FixedResponses {
           "priceFilterCurrencyCode": "TWD"
         }
       ],
-      "hawkr.catalog.v1alpha1.CatalogPublicService/GetProductFilterOptions": {
+      "hawkr.catalog.v1.CatalogPublicService/GetProductFilterOptions": {
         "categories": [{"categoryId": "c1", "productCount": 12}],
         "onSaleProductCount": 3,
         "minPrice": {"currencyCode": "TWD", "units": "190"},
         "maxPrice": {"currencyCode": "TWD", "units": "3980"},
         "totalSize": 1
       },
-      "hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories": {
+      "hawkr.catalog.v1.CatalogPublicService/ListCategories": {
         "categories": [
           {"id": "c1", "name": "fixed-category", "children": [{"id": "c2", "name": "fixed-child"}]}
         ]
       },
-      "hawkr.catalog.v1alpha1.CatalogPublicService/SuggestTrendingHashtags": {
+      "hawkr.catalog.v1.CatalogPublicService/SuggestTrendingHashtags": {
         "hashtags": [
           {"name": "fixed-tag", "display": "fixed-tag"},
           {"name": "fixed-second-tag", "display": "fixed-second-tag"}
         ]
       },
-      "hawkr.catalog.v1alpha1.CatalogPublicService/SuggestProductNames": {
+      "hawkr.catalog.v1.CatalogPublicService/SuggestProductNames": {
         "names": ["fixed-suggestion"]
       }
     }

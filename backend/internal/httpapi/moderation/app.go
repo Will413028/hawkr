@@ -11,9 +11,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -54,7 +54,7 @@ type App struct {
 	log          *slog.Logger
 }
 
-var _ moderationv1alpha1connect.ModerationAppServiceHandler = (*App)(nil)
+var _ moderationv1connect.ModerationAppServiceHandler = (*App)(nil)
 
 func NewApp(reports Reports, caller rpc.Caller, messages Messages, enforcements Enforcements, hidden HiddenOwners, limiter rpc.Limiter, log *slog.Logger) (*App, error) {
 	if limiter == nil {
@@ -291,7 +291,7 @@ func (h *App) ListMyReports(ctx context.Context, req *connect.Request[pb.ListMyR
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(moderationv1alpha1connect.ModerationAppServiceListMyReportsProcedure, buyerID)
+	scope := rpc.PageScope(moderationv1connect.ModerationAppServiceListMyReportsProcedure, buyerID)
 	after, err := rpc.ValidCursor[moderation.ReportCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -356,7 +356,7 @@ func (h *App) ListMyStoreReports(ctx context.Context, req *connect.Request[pb.Li
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(moderationv1alpha1connect.ModerationAppServiceListMyStoreReportsProcedure, store.StoreID)
+	scope := rpc.PageScope(moderationv1connect.ModerationAppServiceListMyStoreReportsProcedure, store.StoreID)
 	after, err := rpc.ValidCursor[moderation.ReportCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

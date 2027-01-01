@@ -3,8 +3,8 @@ import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	CaseDecision,
 	CaseMeasureRelation,
@@ -13,10 +13,10 @@ import {
 	CaseState,
 	ModerationAdminService,
 	ReportedContentSnapshotSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
-import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
+import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	bodyText,
 	buttonByText,

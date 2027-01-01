@@ -10,13 +10,13 @@ import (
 	"time"
 	"uuid"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -130,7 +130,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: list.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("換了篩選仍接受上一組的 page token")
 	}
-	scope := rpc.PageScope(rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String()), idfixture.Store(7))
+	scope := rpc.PageScope(rpc.FilterScope(sellerv1connect.SellerAppServiceListMyMeasuresProcedure, modsharedpb.MeasureState_MEASURE_STATE_UNSPECIFIED.String()), idfixture.Store(7))
 	if _, err := h.ListMyMeasures(declared(ctx, "ListMyMeasures"), connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: rpc.TokenFor(scope, moderation.MeasureCursor{})})); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
 		t.Fatalf("內容不合法的 page token：err=%v", err)
 	}

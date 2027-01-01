@@ -21,8 +21,8 @@ import {
 } from "../tools/check-enum-text";
 
 const manifest = loadManifest();
-const SELLER = "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-const MEASURE_KIND = "hawkr.seller.v1alpha1.MeasureKind";
+const SELLER = "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+const MEASURE_KIND = "hawkr.seller.v1.MeasureKind";
 
 const single = manifest.find(
 	(e) => !e.inCatalog && !e.serverOwned && e.tsModule && e.tsName,

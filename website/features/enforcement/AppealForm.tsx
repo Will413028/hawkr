@@ -3,7 +3,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
 import { fieldMessage, submitError } from "@hawkr/api/connect/submit";
-import type { Enforcement } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { Enforcement } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { useTranslations } from "next-intl";
 import * as React from "react";

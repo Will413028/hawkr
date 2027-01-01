@@ -1,7 +1,7 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { GovernanceNote } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { GovernanceNote } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useState } from "react";
 import { noteError } from "@/app/admin/measures/measure-actions";

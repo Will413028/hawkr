@@ -13,8 +13,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -277,7 +277,7 @@ func (h *App) CreatePost(ctx context.Context, req *connect.Request[pb.CreatePost
 	}
 	by := scheduledBy(ctx)
 	out, err := idempotentPostWrite(ctx, h, writeCall{
-		procedure: socialv1alpha1connect.SocialAppServiceCreatePostProcedure, method: method, request: msg,
+		procedure: socialv1connect.SocialAppServiceCreatePostProcedure, method: method, request: msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceName: postPreview(msg.GetBody()),
 		},
@@ -330,7 +330,7 @@ func (h *App) ListMyPosts(ctx context.Context, req *connect.Request[pb.ListMyPos
 	}
 	out := &pb.ListMyPostsResponse{}
 	err = h.read(ctx, "", func(ctx context.Context, st seller.Store) error {
-		scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListMyPostsProcedure, st.StoreID.String(), string(status), optionalBoolKey(msg.HasPendingSchedule))
+		scope := rpc.FilterScope(socialv1connect.SocialAppServiceListMyPostsProcedure, st.StoreID.String(), string(status), optionalBoolKey(msg.HasPendingSchedule))
 		after, err := rpc.ValidCursor[createdPostCursor](scope, msg.GetPageToken())
 		if err != nil {
 			return err
@@ -379,7 +379,7 @@ func (h *App) UpdatePost(ctx context.Context, req *connect.Request[pb.UpdatePost
 		return nil, err
 	}
 	out, err := idempotentPostWrite(ctx, h, writeCall{
-		procedure: socialv1alpha1connect.SocialAppServiceUpdatePostProcedure, request: req.Msg,
+		procedure: socialv1connect.SocialAppServiceUpdatePostProcedure, request: req.Msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceID: id.String(), Version: &version,
 		},
@@ -432,7 +432,7 @@ func transition[Resp proto.Message](ctx context.Context, h *App, procedure strin
 
 func (h *App) PublishPost(ctx context.Context, req *connect.Request[pb.PublishPostRequest]) (*connect.Response[pb.PublishPostResponse], error) {
 	m := req.Msg
-	out, err := transition(ctx, h, socialv1alpha1connect.SocialAppServicePublishPostProcedure, m, m.GetRequestId(), m.GetPostId(), m.GetEtag(), moddelegation.AuditPostPublish,
+	out, err := transition(ctx, h, socialv1connect.SocialAppServicePublishPostProcedure, m, m.GetRequestId(), m.GetPostId(), m.GetEtag(), moddelegation.AuditPostPublish,
 		func() *pb.PublishPostResponse { return &pb.PublishPostResponse{} }, h.owner.PublishPost,
 		func(post *pb.Post) *pb.PublishPostResponse { return &pb.PublishPostResponse{Post: post} })
 	if err != nil {
@@ -443,7 +443,7 @@ func (h *App) PublishPost(ctx context.Context, req *connect.Request[pb.PublishPo
 
 func (h *App) UnpublishPost(ctx context.Context, req *connect.Request[pb.UnpublishPostRequest]) (*connect.Response[pb.UnpublishPostResponse], error) {
 	m := req.Msg
-	out, err := transition(ctx, h, socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure, m, m.GetRequestId(), m.GetPostId(), m.GetEtag(), moddelegation.AuditPostUnpublish,
+	out, err := transition(ctx, h, socialv1connect.SocialAppServiceUnpublishPostProcedure, m, m.GetRequestId(), m.GetPostId(), m.GetEtag(), moddelegation.AuditPostUnpublish,
 		func() *pb.UnpublishPostResponse { return &pb.UnpublishPostResponse{} }, h.owner.UnpublishPost,
 		func(post *pb.Post) *pb.UnpublishPostResponse { return &pb.UnpublishPostResponse{Post: post} })
 	if err != nil {
@@ -474,7 +474,7 @@ func (h *App) DeletePost(ctx context.Context, req *connect.Request[pb.DeletePost
 	if version != 0 {
 		audit.Version = &version
 	}
-	out, err := idempotentPostWrite(ctx, h, writeCall{procedure: socialv1alpha1connect.SocialAppServiceDeletePostProcedure, request: msg, audit: audit},
+	out, err := idempotentPostWrite(ctx, h, writeCall{procedure: socialv1connect.SocialAppServiceDeletePostProcedure, request: msg, audit: audit},
 		func() *pb.DeletePostResponse { return &pb.DeletePostResponse{} },
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (writtenPost, error) {
 			return writtenPost{store: st}, h.owner.DeleteOwnPost(ctx, st, id, version, actor)
@@ -508,7 +508,7 @@ func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.Schedule
 	publishAt := msg.GetPublishTime().AsTime()
 	by := scheduledBy(ctx)
 	out, err := idempotentPostWrite(ctx, h, writeCall{
-		procedure: socialv1alpha1connect.SocialAppServiceSchedulePostProcedure, request: msg,
+		procedure: socialv1connect.SocialAppServiceSchedulePostProcedure, request: msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceID: id.String(), Version: &version,
 		},
@@ -546,7 +546,7 @@ func (h *App) ListStoreComments(ctx context.Context, req *connect.Request[pb.Lis
 	if postID != nil {
 		scopePost = postID.String()
 	}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialAppServiceListStoreCommentsProcedure, st.StoreID.String(), scopePost, boolKey(msg.GetUnreplied()))
+	scope := rpc.FilterScope(socialv1connect.SocialAppServiceListStoreCommentsProcedure, st.StoreID.String(), scopePost, boolKey(msg.GetUnreplied()))
 	after, err := rpc.ValidCursor[commentCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

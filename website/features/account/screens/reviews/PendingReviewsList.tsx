@@ -3,7 +3,7 @@
 import {
 	OrderLineReviewState,
 	OrderStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { useTranslations } from "next-intl";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";

@@ -3,13 +3,13 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	EmbeddedRuntime,
 	PaymentAccountStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	OnboardingReturnDestination,
 	OnboardingTaskId,
 	OnboardingTaskState,
 	PaymentAccountSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import { onboardingFixture, requiredFixture } from "./onboarding-fixtures";

@@ -1,4 +1,4 @@
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { delegatedTransport } from "@/lib/connect/transport";
 import { queryKeys } from "@/lib/query/keys";
 import {

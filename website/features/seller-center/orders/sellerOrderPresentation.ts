@@ -2,7 +2,7 @@ import {
 	type OrderLine,
 	OrderStatus,
 	type SellerOrderListItem,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { commonUnit, commonUnknown } from "@hawkr/ui-text/keys";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 

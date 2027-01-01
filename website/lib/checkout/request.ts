@@ -1,7 +1,7 @@
 import type {
 	CheckoutStorePreview,
 	PreviewCheckoutResponse,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import type { MoneyValue } from "@hawkr/api/proto/money";
 import { postalAddressOf } from "@/lib/addresses/postal";
 import type { CartLine } from "@/lib/cart";

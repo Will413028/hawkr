@@ -8,11 +8,11 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 )
 
-const procurementApp = "procurement.v1alpha1.BuyerProcurementAppService"
+const procurementApp = "procurement.v1.BuyerProcurementAppService"
 
 func requestID(in *ids) *string      { return &in.request }
 func revisionID(in *ids) *string     { return &in.revision }

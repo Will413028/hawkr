@@ -36,43 +36,43 @@ import (
 	httpcrm "github.com/Will413028/hawkr/backend/internal/httpapi/crm"
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	httpdiscovery "github.com/Will413028/hawkr/backend/internal/httpapi/discovery"
-	adminbizcalendarconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
-	adminbuyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1alpha1/buyerv1alpha1connect"
-	admincatalogconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
-	admincontentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
-	admincouponconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
-	admindelegationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
-	admindiscoveryconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
-	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
-	adminimageaiconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
-	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	adminnotificationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
-	adminorderingconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1/orderingv1alpha1connect"
-	adminpaymentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
-	adminreviewqueueconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1/reviewqueuev1alpha1connect"
-	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	adminsocialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1/socialv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1/assistantv1alpha1connect"
-	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1/cartv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1/chatv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1/crmv1alpha1connect"
-	delegationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
-	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1/imageaiv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
-	paymentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1/paymentv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
-	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	adminbizcalendarconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1/bizcalendarv1connect"
+	adminbuyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1/buyerv1connect"
+	admincatalogconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1/catalogv1connect"
+	admincontentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1/contentv1connect"
+	admincouponconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1/couponv1connect"
+	admindelegationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1/delegationv1connect"
+	admindiscoveryconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1/discoveryv1connect"
+	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1/identityv1connect"
+	adminimageaiconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1/imageaiv1connect"
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	adminnotificationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1/notificationv1connect"
+	adminorderingconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1/orderingv1connect"
+	adminpaymentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1/paymentv1connect"
+	adminreviewqueueconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1/reviewqueuev1connect"
+	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	adminsocialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1/socialv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1/assistantv1connect"
+	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1/cartv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1/chatv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1/contentv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1/crmv1connect"
+	delegationv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1/delegationv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1/discoveryv1connect"
+	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1/imageaiv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1/notificationv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
+	paymentconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1/paymentv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1/reviewv1connect"
+	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	httpimageai "github.com/Will413028/hawkr/backend/internal/httpapi/imageai"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
@@ -529,13 +529,13 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	}
 	opts = append(slices.Clone(opts), connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations()))))
 	opts = append(slices.Clone(opts), connect.WithInterceptors(buyerRestrictionInterceptor{buyers: restrictions}))
-	add(contentv1alpha1connect.NewContentPublicServiceHandler(httpcontent.NewPublic(deps.Content, deps.Images), opts...))
+	add(contentv1connect.NewContentPublicServiceHandler(httpcontent.NewPublic(deps.Content, deps.Images), opts...))
 	add(admincontentconnect.NewContentAdminServiceHandler(httpcontent.NewAdmin(deps.Content, deps.Images), opts...))
 	socialPublic, err := httpsocial.NewPublic(deps.Social, deps.Social, caller, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Now, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(socialv1alpha1connect.NewSocialPublicServiceHandler(socialPublic, opts...))
+	add(socialv1connect.NewSocialPublicServiceHandler(socialPublic, opts...))
 	socialApp, err := httpsocial.NewApp(deps.Social, deps.Social, deps.Delegation, deps.Idempotency, caller, deps.Buyer, deps.Seller, deps.SocialProducts, deps.Images, deps.WebOrigin, deps.Logger)
 	if err != nil {
 		return nil, err
@@ -544,48 +544,48 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(socialv1alpha1connect.NewSocialAppServiceHandler(socialApp, append(slices.Clone(opts), connect.WithInterceptors(socialDelegated))...))
+	add(socialv1connect.NewSocialAppServiceHandler(socialApp, append(slices.Clone(opts), connect.WithInterceptors(socialDelegated))...))
 	mediaDelegated, err := httpdelegation.NewInterceptor(deps.Delegation, deps.Logger, httpmedia.DelegatedDeclaration)
 	if err != nil {
 		return nil, err
 	}
-	add(mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, caller, deps.Delegation, deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
+	add(mediav1connect.NewMediaAppServiceHandler(httpmedia.NewApp(deps.Media, caller, deps.Delegation, deps.Logger), append(slices.Clone(opts), connect.WithInterceptors(mediaDelegated))...))
 	reviewPublic, err := httpreview.NewPublic(deps.Review, caller, deps.Buyer, deps.Catalog, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(reviewv1alpha1connect.NewReviewPublicServiceHandler(reviewPublic, opts...))
+	add(reviewv1connect.NewReviewPublicServiceHandler(reviewPublic, opts...))
 	reviewApp, err := httpreview.NewApp(deps.Review, deps.Review, caller, deps.Buyer, deps.Seller, deps.Catalog, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(reviewv1alpha1connect.NewReviewAppServiceHandler(reviewApp, opts...))
+	add(reviewv1connect.NewReviewAppServiceHandler(reviewApp, opts...))
 	chatApp, err := httpchat.NewApp(deps.IM, deps.IM, httpchat.ModuleStreams(deps.IM), deps.Identity, caller, deps.Buyer, deps.Seller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	chatPath, chatHandler := chatv1alpha1connect.NewChatAppServiceHandler(chatApp, opts...)
+	chatPath, chatHandler := chatv1connect.NewChatAppServiceHandler(chatApp, opts...)
 	add(chatPath, httpchat.WithStreamWriter(chatHandler))
 	crmApp, err := httpcrm.NewApp(deps.CRM, deps.CRM, deps.Buyer, caller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(crmv1alpha1connect.NewCrmAppServiceHandler(crmApp, opts...))
+	add(crmv1connect.NewCrmAppServiceHandler(crmApp, opts...))
 	couponApp, err := httpcoupon.NewApp(deps.Coupon, caller, deps.Buyer, deps.CRM, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(couponv1alpha1connect.NewCouponAppServiceHandler(couponApp, opts...))
+	add(couponv1connect.NewCouponAppServiceHandler(couponApp, opts...))
 	couponPublic, err := httpcoupon.NewPublic(deps.Coupon, caller, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(couponv1alpha1connect.NewCouponPublicServiceHandler(couponPublic, opts...))
+	add(couponv1connect.NewCouponPublicServiceHandler(couponPublic, opts...))
 	cartApp, err := httpcart.NewApp(deps.Cart, caller, deps.Seller, deps.Images)
 	if err != nil {
 		return nil, err
 	}
-	add(cartv1alpha1connect.NewCartAppServiceHandler(cartApp, opts...))
+	add(cartv1connect.NewCartAppServiceHandler(cartApp, opts...))
 	orderingApp, err := httpordering.NewApp(deps.Ordering, caller, deps.Seller, deps.Images, deps.Buyer, deps.Catalog, deps.Delegation, deps.Review, deps.PaymentPublishableKey, time.Now, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
@@ -594,7 +594,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(orderingv1alpha1connect.NewOrderingAppServiceHandler(orderingApp, append(slices.Clone(opts), connect.WithInterceptors(orderingDelegated))...))
+	add(orderingv1connect.NewOrderingAppServiceHandler(orderingApp, append(slices.Clone(opts), connect.WithInterceptors(orderingDelegated))...))
 	orderingAdmin, err := httpordering.NewAdmin(deps.Ordering, deps.Payment, deps.Buyer, deps.Seller, deps.Catalog, deps.Images, time.Now)
 	if err != nil {
 		return nil, err
@@ -607,14 +607,14 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(moderationv1alpha1connect.NewModerationAppServiceHandler(moderationApp, opts...))
+	add(moderationv1connect.NewModerationAppServiceHandler(moderationApp, opts...))
 	notificationApp, err := httpnotification.NewApp(deps.Notification, caller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(notificationv1alpha1connect.NewNotificationAppServiceHandler(notificationApp, opts...))
+	add(notificationv1connect.NewNotificationAppServiceHandler(notificationApp, opts...))
 	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.DB, deps.Idempotency), opts...))
-	add(delegationv1alpha1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, caller), opts...))
+	add(delegationv1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, caller), opts...))
 	add(adminnotificationconnect.NewNotificationAdminServiceHandler(httpnotification.NewAdmin(deps.Notification), opts...))
 	socialAdmin, err := httpsocial.NewAdmin(deps.Social, deps.Moderation, deps.Images)
 	if err != nil {
@@ -632,7 +632,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(catalogv1alpha1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
+	add(catalogv1connect.NewCatalogPublicServiceHandler(catalogPublic, opts...))
 	catalogApp, err := httpcatalog.NewApp(deps.Catalog, caller, deps.Delegation, deps.Idempotency, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
@@ -641,7 +641,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(catalogApp, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
+	add(catalogv1connect.NewSellerCatalogAppServiceHandler(catalogApp, append(slices.Clone(opts), connect.WithInterceptors(catalogDelegated))...))
 	catalogAdmin, err := httpcatalog.NewAdmin(deps.Catalog, deps.Images)
 	if err != nil {
 		return nil, err
@@ -680,7 +680,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(discoveryv1alpha1connect.NewDiscoveryPublicServiceHandler(discoveryPublic, opts...))
+	add(discoveryv1connect.NewDiscoveryPublicServiceHandler(discoveryPublic, opts...))
 	sellerPublic, err := httpseller.NewPublic(deps.Seller, caller, deps.Catalog, stats, deps.Images, deps.WebOrigin)
 	if err != nil {
 		return nil, err
@@ -714,14 +714,14 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, caller, deps.PaymentPublishableKey), opts...))
 	add(adminbizcalendarconnect.NewBizCalendarAdminServiceHandler(httpbizcalendar.NewAdmin(deps.BizCalendar, deps.Now), opts...))
 	add(adminreviewqueueconnect.NewReviewQueueAdminServiceHandler(httpreviewqueue.NewAdmin(deps.ReviewQueue, sellerStoreNames{deps.Seller}, deps.Payment, deps.Now), opts...))
-	add(assistantv1alpha1connect.NewAssistantAppServiceHandler(httpassistant.NewApp(deps.Assistant, caller, deps.Logger), opts...))
-	add(procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(httpbuyerprocurement.NewApp(deps.Procurement, caller, deps.Seller, deps.Images, deps.PaymentPublishableKey, deps.Logger), opts...))
+	add(assistantv1connect.NewAssistantAppServiceHandler(httpassistant.NewApp(deps.Assistant, caller, deps.Logger), opts...))
+	add(procurementv1connect.NewBuyerProcurementAppServiceHandler(httpbuyerprocurement.NewApp(deps.Procurement, caller, deps.Seller, deps.Images, deps.PaymentPublishableKey, deps.Logger), opts...))
 	sellerProcurementApp, err := httpsellerprocurement.NewApp(deps.Procurement, caller, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
-	add(procurementv1alpha1connect.NewSellerProcurementAppServiceHandler(sellerProcurementApp, opts...))
-	add(imageaiv1alpha1connect.NewImageAiAppServiceHandler(httpimageai.NewApp(deps.ImageAI, caller, deps.Images, deps.Logger), append(slices.Clone(opts), connect.WithReadMaxBytes(imageAIMaxRequestBytes))...))
+	add(procurementv1connect.NewSellerProcurementAppServiceHandler(sellerProcurementApp, opts...))
+	add(imageaiv1connect.NewImageAiAppServiceHandler(httpimageai.NewApp(deps.ImageAI, caller, deps.Images, deps.Logger), append(slices.Clone(opts), connect.WithReadMaxBytes(imageAIMaxRequestBytes))...))
 	add(adminimageaiconnect.NewImageAiAdminServiceHandler(httpimageai.NewAdmin(deps.ImageAI, deps.Images), opts...))
 	if err := checkAdminDeclarations(out); err != nil {
 		return nil, err

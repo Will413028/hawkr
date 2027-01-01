@@ -3,11 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
-import { PreflightDelegationResponseSchema } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { PreflightDelegationResponseSchema } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	Capability,
 	DelegationReason,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { dom, mount, React, requireFromTest } from "./fixtures/dom-harness";
 
 const h = React.createElement;

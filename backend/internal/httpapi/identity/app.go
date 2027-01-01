@@ -12,9 +12,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -63,7 +63,7 @@ var ErrProfilesRequired = errors.New("httpapi/identity：GetSession 需要買家
 
 var ErrMeasuresRequired = errors.New("httpapi/identity：GetSession 需要停權措施的資料來源")
 
-var _ identityv1alpha1connect.IdentityAppServiceHandler = (*App)(nil)
+var _ identityv1connect.IdentityAppServiceHandler = (*App)(nil)
 
 func NewApp(m appIdentity, callers rpc.Caller, deletion *offboarding.Module, login *AppLogin, now func() time.Time, profiles buyerProfiles, measures suspensionMeasures, images rpc.Images, log *slog.Logger) (*App, error) {
 	if profiles == nil {
@@ -226,7 +226,7 @@ func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSess
 	if err != nil {
 		return nil, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
-	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAppServiceListSessionsProcedure, p.AccountID.String())
+	scope := rpc.FilterScope(identityv1connect.IdentityAppServiceListSessionsProcedure, p.AccountID.String())
 	after, err := rpc.ValidCursor[sessionCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

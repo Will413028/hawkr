@@ -2,7 +2,7 @@ import { createClient } from "@connectrpc/connect";
 import {
 	BuyerProcurementAppService,
 	SellerProcurementAppService,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { authedTransport, streamTransport } from "./transport";
 
 export function buyerProcurementClient() {

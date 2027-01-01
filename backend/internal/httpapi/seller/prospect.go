@@ -9,10 +9,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -38,7 +38,7 @@ type Prospects struct {
 	images rpc.Images
 }
 
-var _ sellerv1alpha1connect.SellerProspectAdminServiceHandler = (*Prospects)(nil)
+var _ sellerv1connect.SellerProspectAdminServiceHandler = (*Prospects)(nil)
 
 func NewProspects(m ProspectModule, images rpc.Images) *Prospects {
 	return &Prospects{m: m, images: images}
@@ -145,7 +145,7 @@ func (h *Prospects) ListProspects(ctx context.Context, req *connect.Request[admi
 	if v := rpc.EnumFromProto[model.VendorType](msg.GetVendorType()); v != "" {
 		in.VendorType = &v
 	}
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectsProcedure, msg.GetStatus().String(),
+	scope := rpc.FilterScope(sellerv1connect.SellerProspectAdminServiceListProspectsProcedure, msg.GetStatus().String(),
 		msg.GetOutreachStatus().String(), msg.GetVendorType().String(), msg.GetCategory(), msg.GetRegion(), msg.GetKeyword())
 	after, err := rpc.PageCursor[model.ProspectCursor](scope, msg.GetPageToken())
 	if err != nil {
@@ -448,7 +448,7 @@ func (h *Prospects) ConvertProspect(ctx context.Context, req *connect.Request[ad
 }
 
 func (h *Prospects) ListProspectDuplicates(ctx context.Context, req *connect.Request[adminpb.ListProspectDuplicatesRequest]) (*connect.Response[adminpb.ListProspectDuplicatesResponse], error) {
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectDuplicatesProcedure)
+	scope := rpc.FilterScope(sellerv1connect.SellerProspectAdminServiceListProspectDuplicatesProcedure)
 	after, err := rpc.PageCursor[model.DuplicateCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -479,7 +479,7 @@ func (h *Prospects) ListProspectDuplicates(ctx context.Context, req *connect.Req
 }
 
 func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.Request[adminpb.ListProspectTaxIDMatchesRequest]) (*connect.Response[adminpb.ListProspectTaxIDMatchesResponse], error) {
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectTaxIDMatchesProcedure)
+	scope := rpc.FilterScope(sellerv1connect.SellerProspectAdminServiceListProspectTaxIDMatchesProcedure)
 	after, err := rpc.PageCursor[model.TaxIDMatchCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

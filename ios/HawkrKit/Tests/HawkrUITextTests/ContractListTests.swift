@@ -5,8 +5,8 @@ import Testing
 
 @Suite struct ContractListTests {
   @Test func hasNoTextForUnspecifiedAndUnrecognizedValues() {
-    #expect(Hawkr_Seller_V1alpha1_MeasureKind.unspecified.uiText(.zhTw) == nil)
-    #expect(Hawkr_Seller_V1alpha1_MeasureKind.UNRECOGNIZED(9999).uiText(.zhTw) == nil)
+    #expect(Hawkr_Seller_V1_MeasureKind.unspecified.uiText(.zhTw) == nil)
+    #expect(Hawkr_Seller_V1_MeasureKind.UNRECOGNIZED(9999).uiText(.zhTw) == nil)
   }
 
   @Test func hasNoErrorTextForCanceled() {

@@ -1,4 +1,4 @@
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
 import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 import type { IdentityEnforcement } from "./storage";

@@ -1,11 +1,11 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { DefaultErrorText } from "@hawkr/api/connect/errors";
 import { submitError } from "@hawkr/api/connect/submit";
-import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	type Measure,
 	SellerAppService,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerAppClient } from "@/lib/connect/seller";
 import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 

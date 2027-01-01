@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
-import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import type React from "react";
 import StatCard from "@/components/UI/StatCard";

@@ -6,8 +6,8 @@ import (
 	"connectrpc.com/connect"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -28,7 +28,7 @@ func (h *App) CancelPostSchedule(ctx context.Context, req *connect.Request[pb.Ca
 		return nil, err
 	}
 	out, err := idempotentPostWrite(ctx, h, writeCall{
-		procedure: socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure, request: req.Msg,
+		procedure: socialv1connect.SocialAppServiceCancelPostScheduleProcedure, request: req.Msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: requestID, ResourceID: id.String(), Version: &version,
 		},

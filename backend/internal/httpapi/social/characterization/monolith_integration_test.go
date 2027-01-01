@@ -14,10 +14,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
-	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	buyerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
+	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
@@ -176,8 +176,8 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 			}
 		}))
 		d.clients[c] = &connectClients{
-			public:     socialv1alpha1connect.NewSocialPublicServiceClient(httpClient, base, auth),
-			app:        socialv1alpha1connect.NewSocialAppServiceClient(httpClient, base, auth),
+			public:     socialv1connect.NewSocialPublicServiceClient(httpClient, base, auth),
+			app:        socialv1connect.NewSocialAppServiceClient(httpClient, base, auth),
 			buyer:      buyerconnect.NewBuyerAppServiceClient(httpClient, base, auth),
 			seller:     sellerconnect.NewSellerAppServiceClient(httpClient, base, auth),
 			governance: adminmoderationconnect.NewModerationAdminServiceClient(httpClient, base, auth),

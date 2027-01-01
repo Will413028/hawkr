@@ -4,7 +4,7 @@ import {
 	NotificationAudience,
 	NotificationCategory,
 	NotificationChannel,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";

@@ -17,7 +17,7 @@ test.describe("公開評價頁的共用分頁", { tag: ["@ui"] }, () => {
 	test("320–480px 共用分頁維持單行且只在元件內捲動", async ({ page }) => {
 		test.setTimeout(60_000);
 		await page.route(
-			/\/api\/connect\/hawkr\.review\.v1alpha1\.ReviewPublicService\/ListStoreReviews(?:\?|$)/,
+			/\/api\/connect\/hawkr\.review\.v1\.ReviewPublicService\/ListStoreReviews(?:\?|$)/,
 			async (route) => {
 				await route.fulfill({
 					status: 200,

@@ -20,8 +20,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
 	httpmedia "github.com/Will413028/hawkr/backend/internal/httpapi/media"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -36,10 +36,10 @@ import (
 var pg *testdb.Server
 
 var integrationAccess = map[string]rpc.Access{
-	mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       {Identities: rpc.CallerAccount},
-	mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure:    {Identities: rpc.CallerAccount},
-	mediav1alpha1connect.MediaAppServiceGetUploadProcedure:         {Identities: rpc.CallerAccount},
-	mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceBeginUploadProcedure:       {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceCompleteUploadProcedure:    {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceGetUploadProcedure:         {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceBeginSecureUploadProcedure: {Identities: rpc.CallerAccount},
 }
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
@@ -64,7 +64,7 @@ func (c *clock) Advance(d time.Duration) {
 type stack struct {
 	d      *db.DB
 	clock  *clock
-	client mediav1alpha1connect.MediaAppServiceClient
+	client mediav1connect.MediaAppServiceClient
 }
 
 func start(t *testing.T) *stack {
@@ -78,7 +78,7 @@ func start(t *testing.T) *stack {
 	clk := &clock{t: time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)}
 	log := slog.New(slog.DiscardHandler)
 	m := media.New(media.Deps{DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: clk.Now, Logger: log})
-	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(m, rpc.Caller{}, nil, log), connect.WithInterceptors(rpc.NewInterceptor(log), rpc.NewAccessInterceptor(integrationAccess)))
+	path, handler := mediav1connect.NewMediaAppServiceHandler(httpmedia.NewApp(m, rpc.Caller{}, nil, log), connect.WithInterceptors(rpc.NewInterceptor(log), rpc.NewAccessInterceptor(integrationAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch id := req.Header.Get("X-Test-Account"); {
@@ -95,7 +95,7 @@ func start(t *testing.T) *stack {
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &stack{d: d, clock: clk, client: mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
+	return &stack{d: d, clock: clk, client: mediav1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func as[T any](account string, msg *T) *connect.Request[T] {

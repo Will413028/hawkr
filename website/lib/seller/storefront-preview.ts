@@ -4,8 +4,8 @@ import {
 	type SellerProduct,
 	type SellerProductSummary,
 	type Sku,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	categoryTrail,
 	type DetailStore,

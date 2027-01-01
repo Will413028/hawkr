@@ -19,8 +19,8 @@ private let shoes = ProductCategory(
     ProductListModel(source: source, client: server.client)
   }
 
-  private func sent() throws -> [Hawkr_Catalog_V1alpha1_SearchProductsRequest] {
-    try server.requests(search, as: Hawkr_Catalog_V1alpha1_SearchProductsRequest.self)
+  private func sent() throws -> [Hawkr_Catalog_V1_SearchProductsRequest] {
+    try server.requests(search, as: Hawkr_Catalog_V1_SearchProductsRequest.self)
   }
 
   private func content(_ model: ProductListModel) -> ProductListModel.Content? {
@@ -291,7 +291,7 @@ private let shoes = ProductCategory(
   }
 
   @Test func readsACollectionWithoutCriteria() async throws {
-    var page = Hawkr_Catalog_V1alpha1_ListCollectionProductsResponse()
+    var page = Hawkr_Catalog_V1_ListCollectionProductsResponse()
     page.products = [product("a")]
     page.nextPageToken = "c2"
     var last = page
@@ -305,7 +305,7 @@ private let shoes = ProductCategory(
     await model.loadNextPage()
 
     let requests = try server.requests(
-      collection, as: Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest.self)
+      collection, as: Hawkr_Catalog_V1_ListCollectionProductsRequest.self)
     #expect(requests.map(\.collectionID) == ["c1", "c1"])
     #expect(requests.map(\.pageToken) == ["", "c2"])
     #expect(server.count(search) == 0)
@@ -340,7 +340,7 @@ private let shoes = ProductCategory(
     badCompare.compareAtMinPrice = money(1, "XXX")
     var orphanMaximum = product("orphan-maximum")
     orphanMaximum.compareAtMaxPrice = money(200)
-    var response = Hawkr_Catalog_V1alpha1_SearchProductsResponse()
+    var response = Hawkr_Catalog_V1_SearchProductsResponse()
     response.products = [full, unknown, unpriced, badCompare, orphanMaximum, product("")]
     server.on(search, .message(response))
     let model = model()

@@ -1,10 +1,7 @@
 "use client";
 
-import type {
-	Favorite,
-	Follow,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { Favorite, Follow } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { catalogProductAvailability } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";

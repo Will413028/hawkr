@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { StateRefreshHint } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { StateRefreshHint } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { act, cleanup, render } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

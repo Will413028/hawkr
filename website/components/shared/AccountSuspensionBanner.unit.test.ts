@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
 import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";

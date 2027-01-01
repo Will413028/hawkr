@@ -1,9 +1,9 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AiSparkleIcon from "@/components/shared/AiSparkleIcon";

@@ -7,14 +7,14 @@ extension String {
 }
 
 extension ImageTemplate {
-  init?(_ image: Hawkr_Common_V1alpha1_Image) {
+  init?(_ image: Hawkr_Common_V1_Image) {
     guard !image.uriTemplate.isEmpty else { return nil }
     self.init(uriTemplate: image.uriTemplate)
   }
 }
 
 extension ProductSummary {
-  init?(_ summary: Hawkr_Catalog_V1alpha1_ProductSummary, locale: UiLocale) {
+  init?(_ summary: Hawkr_Catalog_V1_ProductSummary, locale: UiLocale) {
     guard !summary.id.isEmpty,
       let minPrice = try? Money(summary.minPrice),
       let maxPrice = try? Money(summary.maxPrice)
@@ -48,7 +48,7 @@ extension ProductTotal {
 }
 
 extension ProductCategory {
-  init?(_ category: Hawkr_Catalog_V1alpha1_Category) {
+  init?(_ category: Hawkr_Catalog_V1_Category) {
     guard !category.id.isEmpty, !category.name.isEmpty else { return nil }
     self.init(
       id: category.id, name: category.name,
@@ -57,7 +57,7 @@ extension ProductCategory {
 }
 
 extension FilterOptions {
-  init(_ response: Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse) {
+  init(_ response: Hawkr_Catalog_V1_GetProductFilterOptionsResponse) {
     self.init(
       categoryCounts: Dictionary(
         response.categories.map { ($0.categoryID, Int($0.productCount)) },
@@ -69,7 +69,7 @@ extension FilterOptions {
   }
 }
 
-extension Hawkr_Catalog_V1alpha1_ProductFilter {
+extension Hawkr_Catalog_V1_ProductFilter {
   init(_ query: ProductQuery) {
     self.init()
     categoryIds = query.categoryIDs
@@ -81,14 +81,14 @@ extension Hawkr_Catalog_V1alpha1_ProductFilter {
 }
 
 extension HashtagSummary {
-  init?(_ hashtag: Hawkr_Catalog_V1alpha1_HashtagCount) {
+  init?(_ hashtag: Hawkr_Catalog_V1_HashtagCount) {
     guard !hashtag.name.isEmpty else { return nil }
     self.init(name: hashtag.name, display: hashtag.display.nonEmpty ?? hashtag.name)
   }
 }
 
 extension StoreCard {
-  init?(_ seller: Hawkr_Discovery_V1alpha1_RecommendedSeller) {
+  init?(_ seller: Hawkr_Discovery_V1_RecommendedSeller) {
     let store = seller.store
     guard !store.id.isEmpty else { return nil }
     self.init(
@@ -101,7 +101,7 @@ extension StoreCard {
 }
 
 extension Banner {
-  init(_ banner: Hawkr_Content_V1alpha1_Banner) {
+  init(_ banner: Hawkr_Content_V1_Banner) {
     self.init(
       id: banner.id, title: banner.title, buttonText: banner.buttonText.nonEmpty,
       previewImage: ImageTemplate(banner.previewImage), action: Action(banner))
@@ -109,7 +109,7 @@ extension Banner {
 }
 
 extension Banner.Action {
-  init(_ banner: Hawkr_Content_V1alpha1_Banner) {
+  init(_ banner: Hawkr_Content_V1_Banner) {
     switch banner.action.kind {
     case .popup:
       self = ImageTemplate(banner.popupImage).map(Self.popup) ?? .none
@@ -134,7 +134,7 @@ private func webURL(_ text: String) -> URL? {
 }
 
 extension LoginProvider {
-  var proto: Hawkr_Identity_V1alpha1_LoginProvider {
+  var proto: Hawkr_Identity_V1_LoginProvider {
     switch self {
     case .google: .google
     case .line: .line
@@ -143,13 +143,13 @@ extension LoginProvider {
 }
 
 extension AccountProfile {
-  init(_ profile: Hawkr_Buyer_V1alpha1_Profile) {
+  init(_ profile: Hawkr_Buyer_V1_Profile) {
     self.init(displayName: profile.displayName, avatar: ImageTemplate(profile.avatar))
   }
 }
 
 extension Suspension {
-  init(_ suspension: Hawkr_Identity_V1alpha1_Suspension, locale: UiLocale) {
+  init(_ suspension: Hawkr_Identity_V1_Suspension, locale: UiLocale) {
     self.init(
       suspendedAt: suspension.suspendedAt.date, category: suspension.category.uiText(locale),
       reason: suspension.reason.nonEmpty)

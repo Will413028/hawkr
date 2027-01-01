@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import {
 	act,
 	cleanup,

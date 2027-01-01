@@ -48,7 +48,7 @@ func fixtureCSV(t *testing.T, name string) string {
 	return string(b)
 }
 
-var admin = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.bizcalendar.v1alpha1.BizCalendarAdminService/ImportHolidayCalendar"}
+var admin = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.bizcalendar.v1.BizCalendarAdminService/ImportHolidayCalendar"}
 
 func (f *fixture) count(t *testing.T) int {
 	t.Helper()

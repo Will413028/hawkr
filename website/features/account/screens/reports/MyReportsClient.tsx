@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import type { MyReportItem } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { MyReportItem } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";

@@ -6,7 +6,7 @@ import {
 	uploadPublicFile,
 	uploadSecureFile,
 } from "@hawkr/api/connect/upload";
-import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1/media_pb";
 import { mediaRejectReason } from "@hawkr/ui-text/keys";
 import { adminClientHeaders } from "@/lib/app-version";
 import { adminTransport } from "@/lib/connect/transport";

@@ -12,7 +12,7 @@ import {
 	SellerCatalogAppService,
 	type SetProductStatusRequest,
 	type UpdateProductRequest,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { describe, expect, it } from "vitest";
 import { twd } from "@/tests/helpers/money";
 import { BATCH_ARCHIVE_MAX, createProductRepo } from "./repo";

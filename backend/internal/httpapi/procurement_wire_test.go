@@ -8,7 +8,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	procurementv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	procurementv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 )
 
 const turnTestdata = "../modules/procurement/internal/turn/testdata"
@@ -25,7 +25,7 @@ func readGolden(t *testing.T, name string) []byte {
 func TestProcurementTurnWireMatchesProto(t *testing.T) {
 	strict := protojson.UnmarshalOptions{DiscardUnknown: false}
 	for _, name := range []string{"turn_result.golden.json", "turn_result_interrupt.golden.json"} {
-		var ev procurementv1alpha1.WatchRunResponse
+		var ev procurementv1.WatchRunResponse
 		if err := strict.Unmarshal(readGolden(t, name), &ev); err != nil {
 			t.Fatalf("%s 不是合法的 WatchRunResponse：%v", name, err)
 		}
@@ -41,36 +41,36 @@ func TestProcurementTurnWireMatchesProto(t *testing.T) {
 			t.Errorf("%s：slots 或 recorded_this_turn 沒有解析出來：%v", name, tr)
 		}
 		for _, b := range tr.GetBlocks() {
-			if b.GetKind() == procurementv1alpha1.BlockKind_BLOCK_KIND_UNSPECIFIED {
+			if b.GetKind() == procurementv1.BlockKind_BLOCK_KIND_UNSPECIFIED {
 				t.Errorf("%s：block kind 未指定", name)
 			}
 		}
 		for _, r := range tr.GetRejected() {
-			if r.GetKey() == procurementv1alpha1.SlotKey_SLOT_KEY_UNSPECIFIED || r.GetReason() == procurementv1alpha1.RejectionReason_REJECTION_REASON_UNSPECIFIED {
+			if r.GetKey() == procurementv1.SlotKey_SLOT_KEY_UNSPECIFIED || r.GetReason() == procurementv1.RejectionReason_REJECTION_REASON_UNSPECIFIED {
 				t.Errorf("%s：rejected 的列舉值未指定：%v", name, r)
 			}
 		}
 	}
 
-	var ok procurementv1alpha1.WatchRunResponse
+	var ok procurementv1.WatchRunResponse
 	if err := strict.Unmarshal(readGolden(t, "turn_result.golden.json"), &ok); err != nil {
 		t.Fatal(err)
 	}
 	s := ok.GetTurnResult().GetSlots()
-	if s.GetItemResolution().GetKind() != procurementv1alpha1.ItemResolutionKind_ITEM_RESOLUTION_KIND_CATEGORY_CONFIRMED ||
+	if s.GetItemResolution().GetKind() != procurementv1.ItemResolutionKind_ITEM_RESOLUTION_KIND_CATEGORY_CONFIRMED ||
 		s.GetBudgetPerUnit().GetUnits() != 30 || s.GetBudgetPerUnit().GetCurrencyCode() != "TWD" || s.GetQuantity() != 50 || s.GetDeliveryDate().GetDay() != 1 || ok.GetTurnResult().GetInterrupt() != nil {
 		t.Errorf("成功輪次的 slots 不對：%v", ok.GetTurnResult())
 	}
 
-	var paused procurementv1alpha1.WatchRunResponse
+	var paused procurementv1.WatchRunResponse
 	if err := strict.Unmarshal(readGolden(t, "turn_result_interrupt.golden.json"), &paused); err != nil {
 		t.Fatal(err)
 	}
 	tr := paused.GetTurnResult()
-	if tr.GetInterrupt().GetKind() != procurementv1alpha1.InterruptKind_INTERRUPT_KIND_CLARIFICATION || tr.GetInterrupt().GetInterruptId() == "" {
+	if tr.GetInterrupt().GetKind() != procurementv1.InterruptKind_INTERRUPT_KIND_CLARIFICATION || tr.GetInterrupt().GetInterruptId() == "" {
 		t.Errorf("中斷輪次要帶 interrupt：%v", tr)
 	}
-	if q := tr.GetQuestion(); q.GetSlotKey() != procurementv1alpha1.SlotKey_SLOT_KEY_ITEM_DISAMBIGUATION || !q.GetAllowFreeText() || q.GetCanSkip() || len(q.GetOptions()) != 3 {
+	if q := tr.GetQuestion(); q.GetSlotKey() != procurementv1.SlotKey_SLOT_KEY_ITEM_DISAMBIGUATION || !q.GetAllowFreeText() || q.GetCanSkip() || len(q.GetOptions()) != 3 {
 		t.Errorf("消歧卡不對：%v", q)
 	}
 }
@@ -100,11 +100,11 @@ func TestProcurementInterruptPayloadQuestionMatchesProto(t *testing.T) {
 			if payload.Stage != tc.stage || payload.Query == "" || len(payload.Candidates) != tc.candidates {
 				t.Errorf("payload = %+v", payload)
 			}
-			var q procurementv1alpha1.ClarifyQuestion
+			var q procurementv1.ClarifyQuestion
 			if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(payload.Question, &q); err != nil {
 				t.Fatalf("payload.question 不是合法的 ClarifyQuestion：%v", err)
 			}
-			if q.GetSlotKey() != procurementv1alpha1.SlotKey_SLOT_KEY_ITEM_DISAMBIGUATION || len(q.GetOptions()) != tc.options || !q.GetAllowFreeText() || q.GetPrompt() == "" {
+			if q.GetSlotKey() != procurementv1.SlotKey_SLOT_KEY_ITEM_DISAMBIGUATION || len(q.GetOptions()) != tc.options || !q.GetAllowFreeText() || q.GetPrompt() == "" {
 				t.Errorf("question = %v", &q)
 			}
 			if tc.describe && len(q.GetOptions()) != 0 {

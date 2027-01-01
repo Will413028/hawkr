@@ -4,14 +4,14 @@ import { create } from "@bufbuild/protobuf";
 import {
 	FavoriteSchema,
 	FollowSchema,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { CartStoreGroupSchema } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
-import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
+import { CartStoreGroupSchema } from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
+import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
 import {
 	StoreCardSchema,
 	StoreCardStatus,
-} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import { PostSchema } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
+import { PostSchema } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { conversationFromProto } from "../lib/chat/map";
 import { mapProduct } from "../lib/market/listFilters";
 import { normalizeMemberCard } from "../lib/member-cards/repo";

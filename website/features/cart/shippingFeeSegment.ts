@@ -1,4 +1,4 @@
-import type { ShippingFeePreview } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import type { ShippingFeePreview } from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import { minorUnits } from "@/lib/money/minor-units";
 
 export type ShippingFeeSegment =

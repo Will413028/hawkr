@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Code, createRouterTransport } from "@connectrpc/connect";
-import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1alpha1/buyer_pb";
-import { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1/buyer_pb";
+import { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1/contact_reveal_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { accountSearch } from "../src/app/admin/members/account-list";
 import {
 	bodyText,

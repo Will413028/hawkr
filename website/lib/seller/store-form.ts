@@ -1,4 +1,4 @@
-import type { Store } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { Store } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { areaNames, formatPostalAddress } from "@hawkr/twaddr/postal-address";
 import { addressLineOf } from "../addresses/postal";
 import { type ErrorRef, errorRef } from "../errors/coded";

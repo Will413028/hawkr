@@ -9,13 +9,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 )
 
-const catalogApp = "catalog.v1alpha1.SellerCatalogAppService"
+const catalogApp = "catalog.v1.SellerCatalogAppService"
 
 type goods struct {
 	owner     actor

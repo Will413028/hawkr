@@ -58,7 +58,7 @@ private func facts(of error: ConnectError) -> ErrorFacts {
     #expect(
       ErrorFacts(
         error, idempotency: .noSideEffects,
-        request: Hawkr_Discovery_V1alpha1_ListHomeBlocksRequest())
+        request: Hawkr_Discovery_V1_ListHomeBlocksRequest())
         == ErrorFacts(
           code: .invalidArgument, noResponse: false, idempotency: .noSideEffects,
           hasRequestID: false, reason: "VERSION_CONFLICT", reasonDomain: "hawkr",
@@ -120,7 +120,7 @@ private func facts(of error: ConnectError) -> ErrorFacts {
 
   @Test(arguments: [("", false), ("0b7c5e1a-4a0e-4d55-9d8e-0c5a3b1f2a11", true)])
   func treatsAnEmptyRequestIDAsUnset(requestID: String, expected: Bool) {
-    let request = Hawkr_Chat_V1alpha1_SendMessageRequest.with { $0.requestID = requestID }
+    let request = Hawkr_Chat_V1_SendMessageRequest.with { $0.requestID = requestID }
     let error = ConnectError(code: .unavailable, message: "x")
 
     #expect(

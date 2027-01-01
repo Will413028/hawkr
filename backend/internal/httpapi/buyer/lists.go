@@ -7,10 +7,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -164,7 +164,7 @@ func (h *App) ListFavorites(ctx context.Context, req *connect.Request[pb.ListFav
 	if err != nil {
 		return nil, err
 	}
-	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListFavoritesProcedure, buyerID)
+	s := rpc.PageScope(buyerv1connect.BuyerAppServiceListFavoritesProcedure, buyerID)
 	after, err := rpc.ValidCursor[model.ProductCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -289,7 +289,7 @@ func (h *App) ListFollows(ctx context.Context, req *connect.Request[pb.ListFollo
 	if err != nil {
 		return nil, err
 	}
-	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListFollowsProcedure, buyerID)
+	s := rpc.PageScope(buyerv1connect.BuyerAppServiceListFollowsProcedure, buyerID)
 	after, err := rpc.ValidCursor[model.Cursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -404,7 +404,7 @@ func (h *App) ListVisits(ctx context.Context, req *connect.Request[pb.ListVisits
 	if err != nil {
 		return nil, err
 	}
-	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListVisitsProcedure, buyerID)
+	s := rpc.PageScope(buyerv1connect.BuyerAppServiceListVisitsProcedure, buyerID)
 	after, err := rpc.ValidCursor[model.ProductCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -455,7 +455,7 @@ func (h *App) ListRestockSubscriptions(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListRestockSubscriptionsProcedure, buyerID)
+	s := rpc.PageScope(buyerv1connect.BuyerAppServiceListRestockSubscriptionsProcedure, buyerID)
 	after, err := rpc.ValidCursor[catalog.RestockCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

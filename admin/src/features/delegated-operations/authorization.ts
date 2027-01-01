@@ -6,8 +6,8 @@ import {
 import {
 	AuthorizationSource,
 	type CapabilityDescriptor,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 
 export const DELEGATION_SOURCE_REFERENCE_MIN_LENGTH = 4;
 export const DELEGATION_SOURCE_REFERENCE_MAX_LENGTH = 200;

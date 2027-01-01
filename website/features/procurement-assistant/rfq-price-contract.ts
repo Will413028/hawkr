@@ -1,5 +1,5 @@
-import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
-import type { PreviewRfqPriceResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
+import type { PreviewRfqPriceResponse } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 import { minorNumber } from "@/lib/money/minor-units";
 import { buyerCurrencyName } from "./buyer-currency";

@@ -13,8 +13,8 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	httpsocial "github.com/Will413028/hawkr/backend/internal/httpapi/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -22,7 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
-const socialApp = "social.v1alpha1.SocialAppService"
+const socialApp = "social.v1.SocialAppService"
 
 type socialProducts struct{ catalog *catalog.Module }
 
@@ -63,8 +63,8 @@ func socialCases() map[string]caseSetup {
 	}
 }
 
-func (w *world) social() socialv1alpha1connect.SocialAppServiceClient {
-	return socialv1alpha1connect.NewSocialAppServiceClient(w.http, w.base)
+func (w *world) social() socialv1connect.SocialAppServiceClient {
+	return socialv1connect.NewSocialAppServiceClient(w.http, w.base)
 }
 
 func wantCode(t *testing.T, err error, code connect.Code) {

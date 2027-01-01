@@ -7,14 +7,14 @@ import {
 	BadRequestSchema,
 	ErrorInfoSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	MeasureBasis,
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
 	RiskGround,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	AppealUnavailableReason,
 	type Measure,
@@ -22,7 +22,7 @@ import {
 	MeasureRequestSchema,
 	MeasureSchema,
 	RemediationUnavailableReason,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	cleanup,
 	fireEvent,

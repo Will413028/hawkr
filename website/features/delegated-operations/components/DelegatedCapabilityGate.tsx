@@ -1,6 +1,6 @@
 "use client";
 
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import type * as React from "react";
 import type { DelegationCapability } from "@/lib/seller-data/scope";
 import { useDelegatedSession } from "../state/DelegatedSessionContext";

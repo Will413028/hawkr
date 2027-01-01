@@ -9,10 +9,10 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 )
 
-const sellerProcurementApp = "procurement.v1alpha1.SellerProcurementAppService"
+const sellerProcurementApp = "procurement.v1.SellerProcurementAppService"
 
 type sellerArgs struct{ publication, response, version, hash string }
 

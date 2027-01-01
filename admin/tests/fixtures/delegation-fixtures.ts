@@ -7,7 +7,7 @@ import {
 	AuthorizationSource,
 	CapabilityDescriptorSchema,
 	SessionSchema,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	AuditAction,
 	AuditResourceType,
@@ -16,7 +16,7 @@ import {
 	DelegationReason,
 	DelegationStatus,
 	RiskLevel,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 
 export const at = (minute: number) =>
 	timestampFromDate(new Date(Date.UTC(2026, 11, 1, 6, minute)));

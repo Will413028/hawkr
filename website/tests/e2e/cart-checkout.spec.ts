@@ -14,7 +14,7 @@ const money = (units: string) => ({ currencyCode: "TWD", units });
 
 function orderingMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.ordering\\.v1alpha1\\.OrderingAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.ordering\\.v1\\.OrderingAppService/${method}(?:\\?|$)`,
 	);
 }
 
@@ -37,36 +37,34 @@ test("cart checkout previews, confirms and lands on the payment page", {
 			defaultAddress: true,
 		},
 	]);
-	await page.route(
-		"**/api/connect/hawkr.cart.v1alpha1.CartAppService/**",
-		(route) =>
-			fulfillConnect(route, {
-				cart: {
-					groups: [
-						{
-							store: {
-								id: "901",
-								storeCode: "901",
-								name: "鮮果測試農場",
-								status: "STORE_CARD_STATUS_OPEN",
-							},
-							lines: [
-								{
-									skuId: "sku-pear",
-									productId: "product-pear",
-									title: "珍珠芭樂",
-									price: money("120"),
-									quantity: 2,
-									availableQuantity: 5,
-									maxQuantity: 5,
-								},
-							],
-							selectedSubtotal: money("240"),
+	await page.route("**/api/connect/hawkr.cart.v1.CartAppService/**", (route) =>
+		fulfillConnect(route, {
+			cart: {
+				groups: [
+					{
+						store: {
+							id: "901",
+							storeCode: "901",
+							name: "鮮果測試農場",
+							status: "STORE_CARD_STATUS_OPEN",
 						},
-					],
-					totalQuantity: 2,
-				},
-			}),
+						lines: [
+							{
+								skuId: "sku-pear",
+								productId: "product-pear",
+								title: "珍珠芭樂",
+								price: money("120"),
+								quantity: 2,
+								availableQuantity: 5,
+								maxQuantity: 5,
+							},
+						],
+						selectedSubtotal: money("240"),
+					},
+				],
+				totalQuantity: 2,
+			},
+		}),
 	);
 	await page.route(orderingMethod("PreviewCheckout"), (route) =>
 		fulfillConnect(route, {

@@ -19,7 +19,7 @@ import (
 
 var reachClock = time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 
-var resendActor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/ResendDeliveries"}
+var resendActor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1.NotificationAdminService/ResendDeliveries"}
 
 func (f *fixture) reachService() *reach.Service {
 	return reach.New(reach.Deps{

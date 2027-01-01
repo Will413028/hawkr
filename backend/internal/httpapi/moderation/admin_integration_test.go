@@ -12,7 +12,7 @@ import (
 	"time"
 	"uuid"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
@@ -21,11 +21,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	appconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	adminidentityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1/identityv1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	appconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
@@ -85,10 +85,10 @@ type adminStack struct {
 	moderation      *moderation.Module
 	customerAccount uuid.UUID
 	app             appconnect.ModerationAppServiceClient
-	admin           moderationv1alpha1connect.ModerationAdminServiceClient
-	noRole          moderationv1alpha1connect.ModerationAdminServiceClient
-	customer        moderationv1alpha1connect.ModerationAdminServiceClient
-	visitor         moderationv1alpha1connect.ModerationAdminServiceClient
+	admin           moderationv1connect.ModerationAdminServiceClient
+	noRole          moderationv1connect.ModerationAdminServiceClient
+	customer        moderationv1connect.ModerationAdminServiceClient
+	visitor         moderationv1connect.ModerationAdminServiceClient
 	accounts        adminidentityconnect.IdentityAdminServiceClient
 }
 
@@ -152,10 +152,10 @@ func startAdminStack(t *testing.T) *adminStack {
 	return &adminStack{
 		db: d, uploads: httpapitest.NewUploads(d, stack.Media), now: &now, identity: id, buyers: buyers, social: socialModule, sellers: reader, sellerMod: sellers, moderation: mod,
 		customerAccount: customerAccount, app: appconnect.NewModerationAppServiceClient(hc, srv.URL, bearer(customerToken)),
-		admin:    moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(ownerToken)),
-		noRole:   moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(noRoleToken)),
-		customer: moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(customerToken)),
-		visitor:  moderationv1alpha1connect.NewModerationAdminServiceClient(hc, srv.URL),
+		admin:    moderationv1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(ownerToken)),
+		noRole:   moderationv1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(noRoleToken)),
+		customer: moderationv1connect.NewModerationAdminServiceClient(hc, srv.URL, bearer(customerToken)),
+		visitor:  moderationv1connect.NewModerationAdminServiceClient(hc, srv.URL),
 		accounts: adminidentityconnect.NewIdentityAdminServiceClient(hc, srv.URL, bearer(ownerToken)),
 	}
 }
@@ -279,7 +279,7 @@ func TestModerationAdminMethodsRequirePermissions(t *testing.T) {
 	s := startAdminStack(t)
 	w := s.world(t)
 	ctx := t.Context()
-	for name, c := range map[string]moderationv1alpha1connect.ModerationAdminServiceClient{"noRole": s.noRole, "customer": s.customer, "visitor": s.visitor} {
+	for name, c := range map[string]moderationv1connect.ModerationAdminServiceClient{"noRole": s.noRole, "customer": s.customer, "visitor": s.visitor} {
 		want := connect.CodePermissionDenied
 		if name == "visitor" {
 			want = connect.CodeUnauthenticated
@@ -405,7 +405,7 @@ func TestDecideCaseClosesAndRejectsStaleEtags(t *testing.T) {
 		t.Fatalf("結案後的檢舉：%+v", decidedReports.Msg)
 	}
 	if n := s.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_type = 'moderation_case' AND target_id = $2",
-		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure, w.postOpen); n != 1 {
+		moderationv1connect.ModerationAdminServiceDecideCaseProcedure, w.postOpen); n != 1 {
 		t.Fatalf("後台動作紀錄 %d 筆，預期 1", n)
 	}
 

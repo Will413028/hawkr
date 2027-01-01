@@ -20,9 +20,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -334,7 +334,7 @@ func TestListKYCApplicationsMapsFiltersAndBindsThePageTokenToThem(t *testing.T) 
 		}
 		wantInvalidArgument(t, err)
 	}
-	scope := sellerv1alpha1connect.SellerAdminServiceListKYCApplicationsProcedure + "\x00" + pb.KYCStatus_KYC_STATUS_UNSPECIFIED.String() + "\x00"
+	scope := sellerv1connect.SellerAdminServiceListKYCApplicationsProcedure + "\x00" + pb.KYCStatus_KYC_STATUS_UNSPECIFIED.String() + "\x00"
 	_, err = h.ListKYCApplications(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCApplicationsRequest{PageToken: rpc.TokenFor(scope, &model.KYCCursor{})}))
 	wantInvalidArgument(t, err)
 }
@@ -454,7 +454,7 @@ func TestDocumentAccessListPagesWithAToken(t *testing.T) {
 	}
 	_, err = h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: other.String(), PageToken: token}))
 	wantInvalidArgument(t, err)
-	scope := auditScope(sellerv1alpha1connect.SellerAdminServiceListKYCDocumentAccessesProcedure, app)
+	scope := auditScope(sellerv1connect.SellerAdminServiceListKYCDocumentAccessesProcedure, app)
 	_, err = h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: app.String(), PageToken: rpc.TokenFor(scope, &model.KYCAuditCursor{})}))
 	wantInvalidArgument(t, err)
 	_, err = h.ListKYCDocumentAccesses(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListKYCDocumentAccessesRequest{Id: "x"}))

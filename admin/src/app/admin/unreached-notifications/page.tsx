@@ -5,7 +5,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	NotificationAdminService,
 	type UnreachedNotification,
-} from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/admin/notification/v1/notification_pb";
 import { notificationNotificationCategory } from "@hawkr/ui-text/keys";
 import { useState } from "react";
 import {

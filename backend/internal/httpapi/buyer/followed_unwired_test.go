@@ -5,7 +5,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
 )
 
 func TestListFollowedStoreProductsIsUnimplementedUntilWired(t *testing.T) {

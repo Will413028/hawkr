@@ -14,7 +14,7 @@ const (
 	apperrDir   = "backend/internal/platform/apperr"
 	httpTextDir = "backend/internal/httpapi/internal/text"
 
-	errorReasonEnum = "hawkr.common.v1alpha1.ErrorReason"
+	errorReasonEnum = "hawkr.common.v1.ErrorReason"
 )
 
 func (m *Model) Outputs() (map[string][]byte, error) {

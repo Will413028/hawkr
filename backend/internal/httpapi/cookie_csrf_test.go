@@ -79,7 +79,7 @@ func TestCookieCSRFRunsBeforeSessionAndHandlers(t *testing.T) {
 	h, err := assemble(Deps{
 		Now: func() time.Time { return entryNow }, Origins: []string{testOrigin}, WebOrigin: webOriginOf(t),
 		OriginAuth: OriginAuth{Main: []byte("main-secret")}, Logger: slog.New(slog.DiscardHandler),
-	}, []service{{"/hawkr.test.v1alpha1.CsrfPublicService/", http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })}})
+	}, []service{{"/hawkr.test.v1.CsrfPublicService/", http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestCookieCSRFRunsBeforeSessionAndHandlers(t *testing.T) {
 		func(*http.Request) {},
 		func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") },
 	} {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.test.v1alpha1.CsrfPublicService/Do", nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.test.v1.CsrfPublicService/Do", nil)
 		r.AddCookie(&http.Cookie{Name: rpc.SessionCookie, Value: "tok"})
 		mut(r)
 		if rec := do(h, r); rec.Code != http.StatusForbidden || reached {

@@ -15,10 +15,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1"
-	admincouponconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1"
+	admincouponconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1/couponv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
@@ -27,8 +27,8 @@ import (
 type who struct{ Account, Buyer, Store string }
 
 type connectDriver struct {
-	clients map[ch.Caller]couponv1alpha1connect.CouponAppServiceClient
-	publics map[ch.Caller]couponv1alpha1connect.CouponPublicServiceClient
+	clients map[ch.Caller]couponv1connect.CouponAppServiceClient
+	publics map[ch.Caller]couponv1connect.CouponPublicServiceClient
 	admins  map[ch.Caller]admincouponconnect.CouponAdminServiceClient
 	ids     map[ch.Caller]who
 	buyerOf map[string]string
@@ -37,9 +37,9 @@ type connectDriver struct {
 
 func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string, ids map[ch.Caller]who, d *db.DB) *connectDriver {
 	drv := &connectDriver{
-		clients: map[ch.Caller]couponv1alpha1connect.CouponAppServiceClient{}, admins: map[ch.Caller]admincouponconnect.CouponAdminServiceClient{},
+		clients: map[ch.Caller]couponv1connect.CouponAppServiceClient{}, admins: map[ch.Caller]admincouponconnect.CouponAdminServiceClient{},
 		ids: ids, buyerOf: map[string]string{}, db: d,
-		publics: map[ch.Caller]couponv1alpha1connect.CouponPublicServiceClient{},
+		publics: map[ch.Caller]couponv1connect.CouponPublicServiceClient{},
 	}
 	for _, w := range ids {
 		drv.buyerOf[w.Account] = w.Buyer
@@ -54,8 +54,8 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 				return next(ctx, req)
 			}
 		}))
-		drv.clients[c] = couponv1alpha1connect.NewCouponAppServiceClient(httpClient, base, auth)
-		drv.publics[c] = couponv1alpha1connect.NewCouponPublicServiceClient(httpClient, base, auth)
+		drv.clients[c] = couponv1connect.NewCouponAppServiceClient(httpClient, base, auth)
+		drv.publics[c] = couponv1connect.NewCouponPublicServiceClient(httpClient, base, auth)
 		drv.admins[c] = admincouponconnect.NewCouponAdminServiceClient(httpClient, base, auth)
 	}
 	return drv

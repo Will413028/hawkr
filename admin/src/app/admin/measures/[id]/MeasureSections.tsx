@@ -4,9 +4,9 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	type Measure,
 	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
-import { ContentSnapshotState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
+import { ContentSnapshotState } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { commonSubjectKind } from "@hawkr/ui-text/keys";
 import Link from "next/link";
 import { MeasureActorName } from "@/components/reference/MeasureActor";

@@ -1,6 +1,6 @@
 "use client";
 
-import { StateRefreshHint } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { StateRefreshHint } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { useAuth } from "@/lib/auth/context";

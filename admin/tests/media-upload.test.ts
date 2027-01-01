@@ -8,7 +8,7 @@ import {
 
 type Call = { url: string; init: RequestInit };
 
-const RPC = "/api/bff/hawkr.media.v1alpha1.MediaAppService/";
+const RPC = "/api/bff/hawkr.media.v1.MediaAppService/";
 
 function json(body: unknown, status = 200): Response {
 	return new Response(JSON.stringify(body), {

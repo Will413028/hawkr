@@ -1,4 +1,4 @@
-import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
 import type { RoleSlot } from "./active-role";
 
 export { getStoredActiveRole as getActiveRole } from "./active-role";

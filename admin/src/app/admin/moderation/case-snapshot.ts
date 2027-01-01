@@ -2,15 +2,15 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type {
 	EvidenceBlock,
 	EvidenceSku,
-} from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import type { EvidenceImage } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
+import type { EvidenceImage } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import type {
 	ChatContextMessage,
 	ChatSnapshot,
 	ProductSnapshot,
 	ReportedContentSnapshot,
 	StoreSnapshot,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { formatMoney } from "@hawkr/api/proto/money";
 import { chatPreviewErased, chatPreviewHidden } from "@hawkr/ui-text/keys";
 import { formatStaff } from "@hawkr/ui-text/zh-TW";

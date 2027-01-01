@@ -2,7 +2,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
 	ProspectSchema,
 	type UpdateProspectRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 
 export type ProspectMediaKind = "logo" | "cover";

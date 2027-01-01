@@ -11,7 +11,7 @@ import {
 	IdentityAppService,
 	LoginProvider as ProtoLoginProvider,
 	Role,
-} from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+} from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	authedTransport,
 	SUPPRESS_AUTH_EXPIRED,

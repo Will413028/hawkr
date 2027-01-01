@@ -5,7 +5,7 @@ import {
 	factsFromError,
 } from "@hawkr/api/connect/errors";
 import { submitError } from "@hawkr/api/connect/submit";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 
 const UNKNOWN_OUTCOME: readonly Code[] = [
 	Code.Canceled,

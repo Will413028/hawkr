@@ -1,15 +1,15 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	type Carrier,
 	OrderStatus,
 	type RevealRecipientContactResponse,
 	type SellerOrder,
 	type SellerOrderListItem,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	useInfiniteQuery,
 	useMutation,

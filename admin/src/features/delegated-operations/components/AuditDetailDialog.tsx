@@ -1,13 +1,13 @@
 "use client";
 
-import type { AuditLog } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import type { AuditLog } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	AuditAction,
 	AuditResourceType,
 	AuditResult,
 	Capability,
 	RiskLevel,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	AccountReference,
 	AdminReference,

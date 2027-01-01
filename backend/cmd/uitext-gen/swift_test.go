@@ -24,14 +24,14 @@ func withAdminContract(in *Inputs) {
 	limited := field("title", 1, descriptorpb.FieldDescriptorProto_TYPE_STRING, "", false)
 	limited.Options = limitOption(limitSpec{runes: 7})
 	for _, pkg := range []struct{ name, file, message string }{
-		{"hawkr.admin.catalog.v1alpha1", "hawkr/admin/catalog/v1alpha1/catalog.proto", "Panel"},
-		{"hawkr.catalog.v1alpha1", "hawkr/catalog/v1alpha1/catalog.proto", "Board"},
+		{"hawkr.admin.catalog.v1", "hawkr/admin/catalog/v1/catalog.proto", "Panel"},
+		{"hawkr.catalog.v1", "hawkr/catalog/v1/catalog.proto", "Board"},
 	} {
 		in.Image.File = append(in.Image.File, &descriptorpb.FileDescriptorProto{
 			Name:       proto.String(pkg.file),
 			Package:    proto.String(pkg.name),
 			Syntax:     proto.String("proto3"),
-			Dependency: []string{"hawkr/common/v1alpha1/limits.proto"},
+			Dependency: []string{"hawkr/common/v1/limits.proto"},
 			MessageType: []*descriptorpb.DescriptorProto{
 				{Name: proto.String(pkg.message), Field: []*fieldProto{proto.Clone(limited).(*fieldProto)}},
 			},
@@ -142,15 +142,15 @@ func TestSwiftText(t *testing.T) {
 	wantContains(t, "UiText", text,
 		`case zhTw = "zh-TW"`,
 		`case en = "en"`,
-		"extension Hawkr_Fx_V1alpha1_Color {",
-		"extension Hawkr_Fx_V1alpha1_Box.Size {",
+		"extension Hawkr_Fx_V1_Color {",
+		"extension Hawkr_Fx_V1_Box.Size {",
 		"public func uiText(_ locale: UiLocale) -> String? {",
 		"switch (locale, self.rawValue) {",
 		"case (.zhTw, 1):\n      return \"紅\"",
 		"case (.en, 1):\n      return \"Red\"",
 		"case (.zhTw, 2), (.en, 2):\n      return \"藍\"",
 		"public func label(_ locale: UiLocale, n: String) -> String? {",
-		"public func fxBoxTitle(_ locale: UiLocale, color: Hawkr_Fx_V1alpha1_Color) -> String? {",
+		"public func fxBoxTitle(_ locale: UiLocale, color: Hawkr_Fx_V1_Color) -> String? {",
 		"guard let colorText = color.uiText(locale) else { return nil }",
 		"public func commonUnknown(_ locale: UiLocale) -> String {",
 		"public func commonError(_ code: Code, _ locale: UiLocale) -> String? {",
@@ -159,8 +159,8 @@ func TestSwiftText(t *testing.T) {
 		"switch color.rawValue {",
 	)
 	wantContains(t, "PolicyApplicability", out[swiftApplicabilityPath],
-		"public let allStoreGovernanceCategories: [Hawkr_Common_V1alpha1_PolicyCategory] = ",
-		"public func assessableFor(_ kind: Hawkr_Common_V1alpha1_SubjectKind) -> [Hawkr_Common_V1alpha1_PolicyCategory] {",
+		"public let allStoreGovernanceCategories: [Hawkr_Common_V1_PolicyCategory] = ",
+		"public func assessableFor(_ kind: Hawkr_Common_V1_SubjectKind) -> [Hawkr_Common_V1_PolicyCategory] {",
 	)
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Image } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import type { Image } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import { useState } from "react";
 import { type ImagePreset, imageUri } from "@/utils/image";
 

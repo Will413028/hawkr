@@ -29,7 +29,7 @@ export interface MockIdentity {
 
 function identityMethod(service: string, method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.identity\\.v1alpha1\\.${service}/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.identity\\.v1\\.${service}/${method}(?:\\?|$)`,
 	);
 }
 export const GET_SESSION_URL = identityMethod(
@@ -53,32 +53,32 @@ export function isGetSessionUrl(url: string): boolean {
 
 function sellerMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.seller\\.v1alpha1\\.SellerAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.seller\\.v1\\.SellerAppService/${method}(?:\\?|$)`,
 	);
 }
 export const GET_MY_STORE_URL = sellerMethod("GetMyStore");
 
 export function couponMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.coupon\\.v1alpha1\\.CouponAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.coupon\\.v1\\.CouponAppService/${method}(?:\\?|$)`,
 	);
 }
 
 export function couponPublicMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.coupon\\.v1alpha1\\.CouponPublicService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.coupon\\.v1\\.CouponPublicService/${method}(?:\\?|$)`,
 	);
 }
 
 export function catalogPublicMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.catalog\\.v1alpha1\\.CatalogPublicService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.catalog\\.v1\\.CatalogPublicService/${method}(?:\\?|$)`,
 	);
 }
 
 export function sellerCatalogMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.catalog\\.v1alpha1\\.SellerCatalogAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.catalog\\.v1\\.SellerCatalogAppService/${method}(?:\\?|$)`,
 	);
 }
 
@@ -87,7 +87,7 @@ export function socialMethod(
 	method: string,
 ): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.social\\.v1alpha1\\.${service}/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.social\\.v1\\.${service}/${method}(?:\\?|$)`,
 	);
 }
 
@@ -102,7 +102,7 @@ export function connectRequestMessage(route: Route): Record<string, unknown> {
 
 export function paymentMethod(method: "CreatePayment" | "GetPayment"): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.payment\\.v1alpha1\\.PaymentAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.payment\\.v1\\.PaymentAppService/${method}(?:\\?|$)`,
 	);
 }
 export const GET_MY_KYC_URL = sellerMethod("GetMyKYC");
@@ -132,10 +132,10 @@ export const GET_MY_DASHBOARD_URL = sellerMethod("GetMyDashboard");
 export const LIST_MY_MEASURES_URL = sellerMethod("ListMyMeasures");
 export const LIST_MY_INQUIRIES_URL = sellerMethod("ListMyInquiries");
 export const LIST_MY_REPORTS_URL =
-	/\/api\/connect\/hawkr\.moderation\.v1alpha1\.ModerationAppService\/ListMyReports(?:\?|$)/;
+	/\/api\/connect\/hawkr\.moderation\.v1\.ModerationAppService\/ListMyReports(?:\?|$)/;
 function moderationMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.moderation\\.v1alpha1\\.ModerationAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.moderation\\.v1\\.ModerationAppService/${method}(?:\\?|$)`,
 	);
 }
 export const GET_MY_REPORT_URL = moderationMethod("GetMyReport");
@@ -938,7 +938,7 @@ export function localizedMessageDetail(message: string) {
 
 function buyerMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.buyer\\.v1alpha1\\.BuyerAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.buyer\\.v1\\.BuyerAppService/${method}(?:\\?|$)`,
 	);
 }
 export const GET_PROFILE_URL = buyerMethod("GetProfile");
@@ -946,7 +946,7 @@ export const LIST_ADDRESSES_URL = buyerMethod("ListAddresses");
 
 function cartMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.cart\\.v1alpha1\\.CartAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.cart\\.v1\\.CartAppService/${method}(?:\\?|$)`,
 	);
 }
 
@@ -1005,7 +1005,7 @@ export async function mockStoreCards(
 	cards: readonly MockStoreCard[] = [],
 ) {
 	await page.route(
-		/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerPublicService\/BatchGetStores(?:\?|$)/,
+		/\/api\/connect\/hawkr\.seller\.v1\.SellerPublicService\/BatchGetStores(?:\?|$)/,
 		(route) => {
 			const raw = new URL(route.request().url()).searchParams.get("message");
 			const ids: string[] = raw ? (JSON.parse(raw).ids ?? []) : [];
@@ -1015,7 +1015,7 @@ export async function mockStoreCards(
 		},
 	);
 	await page.route(
-		/\/api\/connect\/hawkr\.discovery\.v1alpha1\.DiscoveryPublicService\/SuggestRecommendedSellers(?:\?|$)/,
+		/\/api\/connect\/hawkr\.discovery\.v1\.DiscoveryPublicService\/SuggestRecommendedSellers(?:\?|$)/,
 		(route) => {
 			void fulfillConnect(route, { sellers: [] });
 		},
@@ -1049,7 +1049,7 @@ async function mockBuyerDefaults(page: Page, accountId: string) {
 
 function crmMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.crm\\.v1alpha1\\.CrmAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.crm\\.v1\\.CrmAppService/${method}(?:\\?|$)`,
 	);
 }
 
@@ -1174,7 +1174,7 @@ async function mockReviewDefaults(page: Page): Promise<void> {
 	];
 	for (const [method, body] of empty) {
 		await page.route(
-			new RegExp(`/api/connect/hawkr\\.review\\.v1alpha1\\.${method}(?:\\?|$)`),
+			new RegExp(`/api/connect/hawkr\\.review\\.v1\\.${method}(?:\\?|$)`),
 			(route) => {
 				void fulfillConnect(route, body);
 			},
@@ -1184,13 +1184,13 @@ async function mockReviewDefaults(page: Page): Promise<void> {
 
 export function orderingMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.ordering\\.v1alpha1\\.OrderingAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.ordering\\.v1\\.OrderingAppService/${method}(?:\\?|$)`,
 	);
 }
 
 async function mockSellerProcurementDefaults(page: Page): Promise<void> {
 	await page.route(
-		/\/api\/connect\/hawkr\.procurement\.v1alpha1\.SellerProcurementAppService\/ListSellerPublications(?:\?|$)/,
+		/\/api\/connect\/hawkr\.procurement\.v1\.SellerProcurementAppService\/ListSellerPublications(?:\?|$)/,
 		(route) => {
 			void fulfillConnect(route, { publications: [], nextPageToken: "" });
 		},
@@ -1215,7 +1215,7 @@ async function mockOrderingDefaults(page: Page): Promise<void> {
 
 function chatMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.chat\\.v1alpha1\\.ChatAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.chat\\.v1\\.ChatAppService/${method}(?:\\?|$)`,
 	);
 }
 
@@ -1273,7 +1273,7 @@ function fulfillConnectStreamError(
 
 async function mockProcurementDefaults(page: Page): Promise<void> {
 	await page.route(
-		/\/api\/connect\/hawkr\.procurement\.v1alpha1\.BuyerProcurementAppService\/ListConversations(?:\?|$)/,
+		/\/api\/connect\/hawkr\.procurement\.v1\.BuyerProcurementAppService\/ListConversations(?:\?|$)/,
 		(route) => {
 			void fulfillConnect(route, { conversations: [], nextPageToken: "" });
 		},
@@ -1321,7 +1321,7 @@ async function mockNotificationDefaults(page: Page): Promise<void> {
 	for (const [method, body] of unary) {
 		await page.route(
 			new RegExp(
-				`/api/connect/hawkr\\.notification\\.v1alpha1\\.NotificationAppService/${method}(?:\\?|$)`,
+				`/api/connect/hawkr\\.notification\\.v1\\.NotificationAppService/${method}(?:\\?|$)`,
 			),
 			(route) => {
 				void fulfillConnect(route, body);
@@ -1330,7 +1330,7 @@ async function mockNotificationDefaults(page: Page): Promise<void> {
 	}
 	let served = false;
 	await page.route(
-		/\/api\/connect\/hawkr\.notification\.v1alpha1\.NotificationAppService\/WatchNotifications(?:\?|$)/,
+		/\/api\/connect\/hawkr\.notification\.v1\.NotificationAppService\/WatchNotifications(?:\?|$)/,
 		(route) => {
 			if (served) return;
 			served = true;
@@ -1356,7 +1356,7 @@ async function mockNotificationDefaults(page: Page): Promise<void> {
 
 export function delegationMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.delegation\\.v1alpha1\\.DelegationAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.delegation\\.v1\\.DelegationAppService/${method}(?:\\?|$)`,
 	);
 }
 

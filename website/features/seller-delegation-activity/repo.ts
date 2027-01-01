@@ -5,14 +5,14 @@ import {
 	type SellerDelegationAction,
 	type SellerDelegationSession,
 	SellerDelegationState,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_app_pb";
 import {
 	type AuditAction,
 	type AuditResourceType,
 	AuditResult,
 	type Capability,
 	type DelegationReason,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { authedTransport } from "@/lib/connect/transport";
 
 type DelegationClient = ReturnType<typeof delegationAppClient>;

@@ -1,10 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import {
-	CustomerSort,
-	CustomerType,
-} from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";

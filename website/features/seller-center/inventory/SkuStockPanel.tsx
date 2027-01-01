@@ -1,6 +1,6 @@
 "use client";
 
-import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";

@@ -5,14 +5,14 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	AuthorizationSource,
 	GrantOutcome,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	AuditAction,
 	AuditResult,
 	Capability,
 	DelegationStatus,
 	RiskLevel,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	delegationScopeDelta,
 	sessionDurationText,

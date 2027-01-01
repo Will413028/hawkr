@@ -1,6 +1,6 @@
 "use client";
 
-import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import {
 	commonStoreCardClosedStore,
 	commonStoreCardStatus,

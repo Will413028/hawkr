@@ -14,7 +14,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -315,7 +315,7 @@ func TestPublicPostResponsesNeverCarryThePendingSchedule(t *testing.T) {
 }
 
 func TestOnlyRecordPostViewIsAWriteInSocialPublicService(t *testing.T) {
-	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialPublicService").Methods()
+	methods := pb.File_hawkr_social_v1_social_proto.Services().ByName("SocialPublicService").Methods()
 	if methods.Len() == 0 {
 		t.Fatal("沒有方法")
 	}
@@ -341,7 +341,7 @@ func TestOnlyRecordPostViewIsAWriteInSocialPublicService(t *testing.T) {
 }
 
 func TestOnlyOwnerReadsInSocialAppServiceAreNoSideEffects(t *testing.T) {
-	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
+	methods := pb.File_hawkr_social_v1_social_proto.Services().ByName("SocialAppService").Methods()
 	if methods.Len() != 22 {
 		t.Fatalf("SocialAppService 有 %d 支方法，預期 22", methods.Len())
 	}

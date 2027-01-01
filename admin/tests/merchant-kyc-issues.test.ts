@@ -6,13 +6,13 @@ import {
 	type KYCApplication,
 	KYCApplicationSchema,
 	KYCReviewAction,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import {
 	KYCField,
 	KYCIssueCode,
 	KYCIssueSchema,
 	KYCStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	buildRejectRequest,
 	type DocumentChoice,

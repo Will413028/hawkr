@@ -16,8 +16,8 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -65,7 +65,7 @@ type delegatedRig struct {
 	acting   *actingFake
 	module   *fakeModule
 	app      *App
-	client   sellerv1alpha1connect.SellerAppServiceClient
+	client   sellerv1connect.SellerAppServiceClient
 }
 
 func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedRig {
@@ -87,13 +87,13 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := sellerv1alpha1connect.NewSellerAppServiceHandler(app,
+	path, handler := sellerv1connect.NewSellerAppServiceHandler(app,
 		connect.WithInterceptors(rpc.NewInterceptor(logger, DelegatedDeclaration.Procedures()...), delegated, owner))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(asAdmin(mux, idfixture.Admin(31)))
 	t.Cleanup(srv.Close)
-	return &delegatedRig{sessions: sessions, runner: runner, acting: acting, module: module, app: app, client: sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)}
+	return &delegatedRig{sessions: sessions, runner: runner, acting: acting, module: module, app: app, client: sellerv1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func asAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
@@ -154,10 +154,10 @@ func TestEveryOtherSellerMethodIsNotDelegable(t *testing.T) {
 		t.Fatalf("methods=%d delegable=%d not delegable=%d", svc.Methods().Len(), len(DelegatedDeclaration.Methods), len(DelegatedDeclaration.NotDelegable))
 	}
 	want := map[string]moddelegation.DelegatedMethod{
-		sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure: {
+		sellerv1connect.SellerAppServiceGetMyStoreProcedure: {
 			Capability: moddelegation.CapabilityStorefrontRead, Action: moddelegation.AuditStorefrontRead, Resource: moddelegation.ResourceStorefront,
 		},
-		sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure: {
+		sellerv1connect.SellerAppServiceUpdateMyStoreProcedure: {
 			Capability: moddelegation.CapabilityStorefrontWrite, Action: moddelegation.AuditStorefrontUpdate, Resource: moddelegation.ResourceStorefront,
 		},
 	}
@@ -308,7 +308,7 @@ func TestDelegationInterceptorRefusesToStartWhenAMethodIsUndeclared(t *testing.T
 	for p, reason := range DelegatedDeclaration.NotDelegable {
 		decl.NotDelegable[p] = reason
 	}
-	delete(decl.NotDelegable, sellerv1alpha1connect.SellerAppServiceCloseMyStoreProcedure)
+	delete(decl.NotDelegable, sellerv1connect.SellerAppServiceCloseMyStoreProcedure)
 	if _, err := httpdelegation.NewInterceptor(&delegatedSessions{}, slog.New(slog.DiscardHandler), decl); err == nil {
 		t.Fatal("a seller method without a delegation declaration started")
 	}

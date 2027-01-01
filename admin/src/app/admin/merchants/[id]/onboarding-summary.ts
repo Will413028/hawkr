@@ -1,5 +1,5 @@
-import type { OnboardingTask } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { OnboardingTaskState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { OnboardingTask } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+import { OnboardingTaskState } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import type { MaterialSymbolName } from "@hawkr/icons/material-symbol";
 import type { BadgeVariant } from "@/components/UI";
 

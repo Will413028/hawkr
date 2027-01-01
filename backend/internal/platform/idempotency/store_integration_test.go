@@ -67,7 +67,7 @@ func hash(s string) []byte {
 }
 
 func key() idempotency.Key {
-	return idempotency.Key{StoreID: idfixture.Store(9), Method: "/hawkr.catalog.v1alpha1.SellerCatalogAppService/AdjustStock", RequestID: uuid.NewV4()}
+	return idempotency.Key{StoreID: idfixture.Store(9), Method: "/hawkr.catalog.v1.SellerCatalogAppService/AdjustStock", RequestID: uuid.NewV4()}
 }
 
 func (f *fixture) write(id int, out []byte, err error) func(ctx context.Context) ([]byte, error) {
@@ -108,7 +108,7 @@ func TestDifferentContentUnderTheSameKeyIsRejected(t *testing.T) {
 		t.Fatalf("同鍵不同內容 = %v ran=%v，預期 ErrKeyReused 且不執行", err, ran)
 	}
 	other := k
-	other.Method = "/hawkr.catalog.v1alpha1.SellerCatalogAppService/SetStock"
+	other.Method = "/hawkr.catalog.v1.SellerCatalogAppService/SetStock"
 	if res, err := f.store.Run(context.Background(), other, hash("b"), codec{}, f.write(2, []byte("other"), nil)); err != nil || res.Replayed {
 		t.Fatalf("同一個 request_id 用在別的方法 = %+v %v，預期各自獨立", res, err)
 	}

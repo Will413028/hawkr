@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import type { SellerPublicationListItem } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { SellerPublicationListItem } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";
 import { ScrollableTableRegion } from "@/components/shared/ScrollableTableRegion";

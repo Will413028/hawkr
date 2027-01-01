@@ -19,7 +19,7 @@ const money = (units: number) => ({
 
 function method(name: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.procurement\\.v1alpha1\\.SellerProcurementAppService/${name}(?:\\?|$)`,
+		`/api/connect/hawkr\\.procurement\\.v1\\.SellerProcurementAppService/${name}(?:\\?|$)`,
 	);
 }
 

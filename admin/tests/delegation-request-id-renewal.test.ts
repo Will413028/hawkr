@@ -12,11 +12,11 @@ import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	DelegationAdminService,
 	PreflightDelegationResponseSchema,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	Capability,
 	DelegationReason,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	authorization,
 	CATALOG,

@@ -1,5 +1,5 @@
-import type { Favorite } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { Favorite } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 
 export function isDisplayableFavorite(favorite: Favorite): boolean {
 	const product = favorite.product;

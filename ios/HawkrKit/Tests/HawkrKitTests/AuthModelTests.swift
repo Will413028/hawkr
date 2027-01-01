@@ -19,7 +19,7 @@ import Testing
     server.on(exchangeMethod, exchangeReply("new-token"))
     server.on(sessionMethod, sessionReply())
     server.on(profileMethod, profileReply())
-    server.on(signOutMethod, .message(Hawkr_Identity_V1alpha1_SignOutResponse()))
+    server.on(signOutMethod, .message(Hawkr_Identity_V1_SignOutResponse()))
   }
 
   private func model(
@@ -53,7 +53,7 @@ import Testing
     #expect(store.token == "new-token")
     #expect(google.nonces == ["nonce-1"])
     let exchange = try #require(
-      try server.requests(exchangeMethod, as: Hawkr_Identity_V1alpha1_ExchangeIdTokenRequest.self)
+      try server.requests(exchangeMethod, as: Hawkr_Identity_V1_ExchangeIdTokenRequest.self)
         .first)
     #expect(exchange.provider == .google)
     #expect(exchange.idToken == "id-token")
@@ -228,7 +228,7 @@ import Testing
   }
 
   @Test func showsTheSuspensionAndCanSignOut() async {
-    var suspension = Hawkr_Identity_V1alpha1_Suspension()
+    var suspension = Hawkr_Identity_V1_Suspension()
     suspension.suspendedAt = Google_Protobuf_Timestamp(seconds: 1_000_000)
     suspension.category = .fraud
     suspension.reason = "操縱評價"
@@ -242,7 +242,7 @@ import Testing
         == .suspended(
           Suspension(
             suspendedAt: Date(timeIntervalSince1970: 1_000_000),
-            category: Hawkr_Common_V1alpha1_PolicyCategory.fraud.uiText(.zhTw),
+            category: Hawkr_Common_V1_PolicyCategory.fraud.uiText(.zhTw),
             reason: "操縱評價"),
           profile: profile))
     await model.signOut()
@@ -251,7 +251,7 @@ import Testing
   }
 
   @Test func showsASuspensionWithoutARecordOrProfile() async {
-    var suspension = Hawkr_Identity_V1alpha1_Suspension()
+    var suspension = Hawkr_Identity_V1_Suspension()
     suspension.suspendedAt = Google_Protobuf_Timestamp(seconds: 1_000_000)
     server.on(sessionMethod, sessionReply(suspension))
     server.on(profileMethod, .failed())
@@ -267,7 +267,7 @@ import Testing
   }
 
   @Test(arguments: [
-    HTTPResponse.message(Hawkr_Identity_V1alpha1_SignOutResponse()),
+    HTTPResponse.message(Hawkr_Identity_V1_SignOutResponse()),
     HTTPResponse.failed("unavailable", status: 503),
     unauthenticated(),
   ])
@@ -309,7 +309,7 @@ import Testing
     await server.reached(signOutMethod, 1)
     #expect(model.isSigningOut)
     await model.signOut()
-    server.release(signOutMethod, 0, .message(Hawkr_Identity_V1alpha1_SignOutResponse()))
+    server.release(signOutMethod, 0, .message(Hawkr_Identity_V1_SignOutResponse()))
     await first.value
 
     #expect(server.count(signOutMethod) == 1)

@@ -11,8 +11,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -34,7 +34,7 @@ type App struct {
 	log    *slog.Logger
 }
 
-var _ catalogv1alpha1connect.SellerCatalogAppServiceHandler = (*App)(nil)
+var _ catalogv1connect.SellerCatalogAppServiceHandler = (*App)(nil)
 
 const maxDelegatedPageSize = 50
 
@@ -163,7 +163,7 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	out := &pb.ListMyProductsResponse{}
 	err = h.read(ctx, "", func(ctx context.Context, s scope) error {
-		sc := rpc.FilterScope(catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure, s.storeID.String(), string(f.Status), string(f.StockStatus), f.Query)
+		sc := rpc.FilterScope(catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure, s.storeID.String(), string(f.Status), string(f.StockStatus), f.Query)
 		after, err := decodeCursor(sc, msg.GetPageToken())
 		if err != nil {
 			return err
@@ -238,7 +238,7 @@ func (h *App) CreateProduct(ctx context.Context, req *connect.Request[pb.CreateP
 		return nil, err
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, request: msg, uploads: true,
+		procedure: catalogv1connect.SellerCatalogAppServiceCreateProductProcedure, request: msg, uploads: true,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid, ResourceName: moddelegation.AuditName(in.Title),
 		},
@@ -279,7 +279,7 @@ func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateP
 		return nil, err
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure, request: msg, uploads: true,
+		procedure: catalogv1connect.SellerCatalogAppServiceUpdateProductProcedure, request: msg, uploads: true,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid, ResourceID: id.String(), Version: &version,
 		},
@@ -318,7 +318,7 @@ func (h *App) SetProductStatus(ctx context.Context, req *connect.Request[pb.SetP
 		return nil, rpc.DeveloperFieldError("status", "status is required")
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure, method: &method, request: msg,
+		procedure: catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure, method: &method, request: msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid, ResourceID: id.String(), Version: &version,
 		},
@@ -364,7 +364,7 @@ func (h *App) DeleteProduct(ctx context.Context, req *connect.Request[pb.DeleteP
 	if version != 0 {
 		w.Version = &version
 	}
-	out, err := idempotentWrite(ctx, h, writeCall{procedure: catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure, request: msg, audit: w},
+	out, err := idempotentWrite(ctx, h, writeCall{procedure: catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure, request: msg, audit: w},
 		func() *pb.DeleteProductResponse { return &pb.DeleteProductResponse{} },
 		func(ctx context.Context, s scope) (*pb.DeleteProductResponse, error) {
 			if err := h.m.DeleteProduct(ctx, s.storeID, id, version, s.actor); err != nil {
@@ -392,7 +392,7 @@ func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustSto
 		return nil, rpc.UserFieldError("delta", httptext.CatalogDeltaZero(uitext.LocaleFrom(ctx)))
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure, request: msg,
+		procedure: catalogv1connect.SellerCatalogAppServiceAdjustStockProcedure, request: msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid,
 		},
@@ -427,7 +427,7 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 		return nil, rpc.UserFieldError("expected_quantity", httptext.CatalogExpectedStockNegative(uitext.LocaleFrom(ctx)))
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure, request: msg,
+		procedure: catalogv1connect.SellerCatalogAppServiceSetStockProcedure, request: msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid,
 		},
@@ -487,7 +487,7 @@ func (h *App) BatchArchiveProducts(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
-		procedure: catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure, request: req.Msg,
+		procedure: catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure, request: req.Msg,
 		audit: moddelegation.DelegatedWrite{
 			RequestID: rid, ResourceName: moddelegation.BatchResourceName(len(items)),
 		},

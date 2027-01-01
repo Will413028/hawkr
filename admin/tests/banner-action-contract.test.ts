@@ -5,7 +5,7 @@ import {
 	type BannerAction,
 	BannerAction_PopupSchema,
 	BannerActionSchema,
-} from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
+} from "@hawkr/api/gen/hawkr/content/v1/content_pb";
 import {
 	actionFromProto,
 	actionToProto,

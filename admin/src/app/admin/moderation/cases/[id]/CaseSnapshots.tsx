@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReportedContentSnapshot } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import type { ReportedContentSnapshot } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { Field, Section } from "@/app/admin/governance/DetailBits";
 import { EvidenceImages } from "@/app/admin/governance/EvidenceImages";
 import {

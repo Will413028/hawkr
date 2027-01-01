@@ -8,7 +8,7 @@ import {
 	type Interceptor,
 } from "@connectrpc/connect";
 import { retryInterceptor } from "@hawkr/api/connect/retry";
-import { ContentAdminService } from "@hawkr/api/gen/hawkr/admin/content/v1alpha1/content_pb";
+import { ContentAdminService } from "@hawkr/api/gen/hawkr/admin/content/v1/content_pb";
 import {
 	adminTransport,
 	sessionInterceptor,

@@ -9,8 +9,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -32,7 +32,7 @@ type App struct {
 	log    *slog.Logger
 }
 
-var _ procurementv1alpha1connect.SellerProcurementAppServiceHandler = (*App)(nil)
+var _ procurementv1connect.SellerProcurementAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
 	app, err := newApp(declarations, m, caller, log)

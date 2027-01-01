@@ -10,7 +10,7 @@ import (
 	"time"
 	"uuid"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
@@ -18,7 +18,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -227,7 +227,7 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 				return h.CreateAuthorityOrder(ctx, connect.NewRequest(req))
 			})
-			_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, msg: req})
+			_, err := wrapped(adminCtx(idfixture.Admin(42)), fakeRequest{procedure: moderationv1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, msg: req})
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("code=%s, err=%v, want invalid_argument", connect.CodeOf(err), err)
 			}
@@ -249,14 +249,14 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 		req       proto.Message
 		fields    map[string]string
 	}{
-		{moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, func(ctx context.Context) error {
+		{moderationv1connect.ModerationAdminServiceCreateAuthorityOrderProcedure, func(ctx context.Context) error {
 			_, err := h.CreateAuthorityOrder(ctx, connect.NewRequest(&adminpb.CreateAuthorityOrderRequest{}))
 			return err
 		}, &adminpb.CreateAuthorityOrderRequest{}, map[string]string{
 			"Agency": "agency", "DocumentNo": "document_no", "ReceivedAt": "receive_time", "Kind": "kind", "Summary": "summary", "DueAt": "due_time", "RequestID": "request_id",
 			"Targets": "targets", "Targets[0].AccountID": "targets[0].account_id", "Targets[1].StoreID": "targets[1].store_id", "Targets[2].ProductIDs": "targets[2].product_ids",
 		}},
-		{moderationv1alpha1connect.ModerationAdminServiceCompleteAuthorityOrderProcedure, func(ctx context.Context) error {
+		{moderationv1connect.ModerationAdminServiceCompleteAuthorityOrderProcedure, func(ctx context.Context) error {
 			_, err := h.CompleteAuthorityOrder(ctx, connect.NewRequest(&adminpb.CompleteAuthorityOrderRequest{Id: id, Etag: "1"}))
 			return err
 		}, &adminpb.CompleteAuthorityOrderRequest{}, map[string]string{
@@ -264,11 +264,11 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 			"TargetNotices[1].Notice.Kind": "target_notices[1].notice.kind", "TargetNotices[0].Notice.NotifiedAt": "target_notices[0].notice.notify_time",
 			"TargetNotices[0].Notice.RecheckOn": "target_notices[0].notice.recheck_date", "TargetNotices[0].Notice.Note": "target_notices[0].notice.note",
 		}},
-		{moderationv1alpha1connect.ModerationAdminServiceExtendAuthorityOrderHoldProcedure, func(ctx context.Context) error {
+		{moderationv1connect.ModerationAdminServiceExtendAuthorityOrderHoldProcedure, func(ctx context.Context) error {
 			_, err := h.ExtendAuthorityOrderHold(ctx, connect.NewRequest(&adminpb.ExtendAuthorityOrderHoldRequest{Id: id, Etag: "1", HoldUntil: timestamppb.New(governanceNow)}))
 			return err
 		}, &adminpb.ExtendAuthorityOrderHoldRequest{}, map[string]string{"Reason": "reason", "HoldUntil": "hold_until"}},
-		{moderationv1alpha1connect.ModerationAdminServiceRecordAuthorityTargetNoticeProcedure, func(ctx context.Context) error {
+		{moderationv1connect.ModerationAdminServiceRecordAuthorityTargetNoticeProcedure, func(ctx context.Context) error {
 			_, err := h.RecordAuthorityTargetNotice(ctx, connect.NewRequest(&adminpb.RecordAuthorityTargetNoticeRequest{Id: id, Etag: "1"}))
 			return err
 		}, &adminpb.RecordAuthorityTargetNoticeRequest{}, map[string]string{
@@ -437,7 +437,7 @@ func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	m := &measureCapture{}
 	h := newTestAdmin(t, m)
 	order := uuid.NewV7()
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", order.String(), "", "ACTOR_KIND_UNSPECIFIED")
 	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: order.String()})); err != nil || m.list.After == nil {

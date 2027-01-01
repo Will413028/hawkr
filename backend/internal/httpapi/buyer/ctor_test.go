@@ -49,27 +49,27 @@ func unusedSources() blocks.Sources {
 }
 
 var testAccess = map[string]rpc.Access{
-	"/hawkr.buyer.v1alpha1.BuyerAppService/AddFavorite":         {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/BlockAuthor":         {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/BlockStore":          {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/CreateAddress":       {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/FollowStore":         {Identities: rpc.CallerAccount | rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress":          {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile":          {Identities: rpc.CallerAccount},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/ListAddresses":       {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedBuyers":   {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedStores":   {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/ListFollows":         {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/ListMemberCards":     {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/ListSpendingRecords": {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/RecordVisit":         {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockBuyer":        {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockStore":        {Identities: rpc.CallerBuyer},
-	"/hawkr.buyer.v1alpha1.BuyerAppService/UpdateProfile":       {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/AddFavorite":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/BlockAuthor":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/BlockStore":          {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/CreateAddress":       {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/FollowStore":         {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/GetAddress":          {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/GetProfile":          {Identities: rpc.CallerAccount},
+	"/hawkr.buyer.v1.BuyerAppService/ListAddresses":       {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/ListBlockedBuyers":   {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/ListBlockedStores":   {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/ListFollows":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/ListMemberCards":     {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/ListSpendingRecords": {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/RecordVisit":         {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/UnblockBuyer":        {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/UnblockStore":        {Identities: rpc.CallerBuyer},
+	"/hawkr.buyer.v1.BuyerAppService/UpdateProfile":       {Identities: rpc.CallerBuyer},
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.buyer.v1alpha1.BuyerAppService/" + method
+	procedure := "/hawkr.buyer.v1.BuyerAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 

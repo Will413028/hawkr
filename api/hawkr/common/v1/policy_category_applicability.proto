@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+package hawkr.common.v1;
+
+import "google/protobuf/descriptor.proto";
+
+extend google.protobuf.EnumValueOptions {
+  repeated string applicable_subject_kinds = 50002;
+}

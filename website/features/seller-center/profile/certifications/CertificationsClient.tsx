@@ -6,14 +6,14 @@ import {
 	submitError as classifySubmitError,
 	type SubmitError,
 } from "@hawkr/api/connect/submit";
-import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	AgreementKind,
 	KYCField,
 	KYCStatus,
 	SellerAppService,
 	type StoreField,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerKYCStatus } from "@hawkr/ui-text/keys";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";

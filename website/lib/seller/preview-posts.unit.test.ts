@@ -1,4 +1,4 @@
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { describe, expect, it, vi } from "vitest";
 import { createOwnerPostApi, type OwnerPostClient } from "@/lib/posts/owner";
 import { fetchPreviewPosts, PREVIEW_POSTS_PAGE_SIZE } from "./preview-posts";

@@ -9,8 +9,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -383,7 +383,7 @@ func (h *App) ListAfterSales(ctx context.Context, req *connect.Request[pb.ListAf
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListAfterSalesProcedure, buyerID.String(), openKey(msg.GetOpenOnly()))
+	scope := rpc.FilterScope(orderingv1connect.OrderingAppServiceListAfterSalesProcedure, buyerID.String(), openKey(msg.GetOpenOnly()))
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -421,7 +421,7 @@ func (h *App) ListSellerAfterSales(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListSellerAfterSalesProcedure, st.StoreID.String(), openKey(msg.GetOpenOnly()))
+	scope := rpc.FilterScope(orderingv1connect.OrderingAppServiceListSellerAfterSalesProcedure, st.StoreID.String(), openKey(msg.GetOpenOnly()))
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -600,7 +600,7 @@ func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.Ref
 		return nil, err
 	}
 	in.StoreID = st.StoreID
-	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure, RequestID: requestID}
+	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1connect.OrderingAppServiceRefundSellerOrderProcedure, RequestID: requestID}
 	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newRefundSellerOrderResponse, func(ctx context.Context) (*pb.RefundSellerOrderResponse, error) {
 		return h.refundSeller(ctx, in)
 	})
@@ -617,7 +617,7 @@ func (h *App) refundDelegated(ctx context.Context, c moddelegation.DelegatedCall
 	}
 	out, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,
 		httpdelegation.Write[*pb.RefundSellerOrderResponse]{
-			Procedure: orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure, Request: msg, New: newRefundSellerOrderResponse,
+			Procedure: orderingv1connect.OrderingAppServiceRefundSellerOrderProcedure, Request: msg, New: newRefundSellerOrderResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: in.OrderNo, ResourceName: in.OrderNo,
 			},

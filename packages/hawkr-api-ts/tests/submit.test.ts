@@ -7,7 +7,7 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "../src/gen/google/rpc/error_details_pb";
-import { ContentAdminService } from "../src/gen/hawkr/admin/content/v1alpha1/content_pb";
+import { ContentAdminService } from "../src/gen/hawkr/admin/content/v1/content_pb";
 
 const defaults: DefaultErrorText = (code) => `預設:${Code[code]}`;
 

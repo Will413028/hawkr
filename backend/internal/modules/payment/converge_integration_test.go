@@ -18,7 +18,7 @@ import (
 var errLost = errors.New("回應逾時")
 
 func (f *chargeFixture) admin() AdminActor {
-	return AdminActor{AdminID: idfixture.Admin(5), Action: "/hawkr.admin.v1alpha1.PaymentAdminService/ResolveAnomaly"}
+	return AdminActor{AdminID: idfixture.Admin(5), Action: "/hawkr.admin.v1.PaymentAdminService/ResolveAnomaly"}
 }
 
 func (f *chargeFixture) auditCount(t *testing.T) int64 {

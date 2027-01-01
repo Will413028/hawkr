@@ -10,7 +10,7 @@ import {
 	type RecordAuthorityTargetNoticeRequestSchema,
 	type RevokeAuthorityOrderRequestSchema,
 	type TargetNoticeInputSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
 
 import { parseDate } from "@hawkr/api/proto/date";
 import { trimGoSpace } from "@hawkr/api/text/server-text";

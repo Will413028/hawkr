@@ -2,7 +2,7 @@ import { createClient } from "@connectrpc/connect";
 import {
 	CouponAppService,
 	CouponPublicService,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import { authedTransport, optionalAuthTransport } from "./transport";
 
 export function couponPublicClient() {

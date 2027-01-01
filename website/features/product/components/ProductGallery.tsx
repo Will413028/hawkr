@@ -1,6 +1,6 @@
 "use client";
 
-import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import { type MotionValue, motion, useTransform } from "framer-motion";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";

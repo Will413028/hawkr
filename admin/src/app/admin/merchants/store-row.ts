@@ -1,8 +1,8 @@
-import type { StoreListItem } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+import type { StoreListItem } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import {
 	KYCStatus,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	areaNames,
 	formatArea,

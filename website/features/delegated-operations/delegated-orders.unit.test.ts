@@ -6,8 +6,8 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -136,7 +136,7 @@ function serve(handlers: Record<string, Handler> = {}) {
 		...handlers,
 	};
 	server.use(
-		http.all(/\/hawkr\.\w+\.v1alpha1\.\w+Service\//, async ({ request }) => {
+		http.all(/\/hawkr\.\w+\.v1\.\w+Service\//, async ({ request }) => {
 			const url = new URL(request.url);
 			const method = url.pathname.split("/").at(-1) ?? "";
 			const body = JSON.parse(

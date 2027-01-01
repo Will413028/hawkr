@@ -39,8 +39,8 @@ func locComment(path []int32, text string) *descriptorpb.SourceCodeInfo_Location
 
 func fixtureImage(opts ...func(*descriptorpb.FileDescriptorSet)) *descriptorpb.FileDescriptorSet {
 	fx := &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("hawkr/fx/v1alpha1/fx.proto"),
-		Package: proto.String("hawkr.fx.v1alpha1"),
+		Name:    proto.String("hawkr/fx/v1/fx.proto"),
+		Package: proto.String("hawkr.fx.v1"),
 		Syntax:  proto.String("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{
 			enumProto("Color", "COLOR_", "RED", "BLUE", "GREEN"),
@@ -58,7 +58,7 @@ func fixtureImage(opts ...func(*descriptorpb.FileDescriptorSet)) *descriptorpb.F
 			{
 				Name: proto.String("GadgetUnavailability"),
 				Field: []*descriptorpb.FieldDescriptorProto{
-					field("reason", 1, descriptorpb.FieldDescriptorProto_TYPE_ENUM, ".hawkr.fx.v1alpha1.GadgetUnavailableReason", false),
+					field("reason", 1, descriptorpb.FieldDescriptorProto_TYPE_ENUM, ".hawkr.fx.v1.GadgetUnavailableReason", false),
 				},
 			},
 		},
@@ -69,8 +69,8 @@ func fixtureImage(opts ...func(*descriptorpb.FileDescriptorSet)) *descriptorpb.F
 		}},
 	}
 	adminRoot := &descriptorpb.FileDescriptorProto{
-		Name:     proto.String("hawkr/admin/v1alpha1/admin.proto"),
-		Package:  proto.String("hawkr.admin.v1alpha1"),
+		Name:     proto.String("hawkr/admin/v1/admin.proto"),
+		Package:  proto.String("hawkr.admin.v1"),
 		Syntax:   proto.String("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{enumProto("Role", "ROLE_", "ROOT")},
 		SourceCodeInfo: &descriptorpb.SourceCodeInfo{Location: []*descriptorpb.SourceCodeInfo_Location{
@@ -78,8 +78,8 @@ func fixtureImage(opts ...func(*descriptorpb.FileDescriptorSet)) *descriptorpb.F
 		}},
 	}
 	adminFx := &descriptorpb.FileDescriptorProto{
-		Name:     proto.String("hawkr/admin/fx/v1alpha1/fx.proto"),
-		Package:  proto.String("hawkr.admin.fx.v1alpha1"),
+		Name:     proto.String("hawkr/admin/fx/v1/fx.proto"),
+		Package:  proto.String("hawkr.admin.fx.v1"),
 		Syntax:   proto.String("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{enumProto("Level", "LEVEL_", "HIGH")},
 		SourceCodeInfo: &descriptorpb.SourceCodeInfo{Location: []*descriptorpb.SourceCodeInfo_Location{
@@ -87,8 +87,8 @@ func fixtureImage(opts ...func(*descriptorpb.FileDescriptorSet)) *descriptorpb.F
 		}},
 	}
 	common := &descriptorpb.FileDescriptorProto{
-		Name:     proto.String("hawkr/common/v1alpha1/error_reason.proto"),
-		Package:  proto.String("hawkr.common.v1alpha1"),
+		Name:     proto.String("hawkr/common/v1/error_reason.proto"),
+		Package:  proto.String("hawkr.common.v1"),
 		Syntax:   proto.String("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{enumProto("ErrorReason", "", "BOOM")},
 	}
@@ -234,10 +234,10 @@ func policyDefinitionFile() *descriptorpb.FileDescriptorProto {
 	policyEnum.Value[2].Options = applicabilityOptions([]string{"SUBJECT_KIND_POST"})
 	policyEnum.Value[3].Options = applicabilityOptions(nil)
 	return &descriptorpb.FileDescriptorProto{
-		Name:       proto.String("hawkr/common/v1alpha1/policy_category.proto"),
-		Package:    proto.String("hawkr.common.v1alpha1"),
+		Name:       proto.String("hawkr/common/v1/policy_category.proto"),
+		Package:    proto.String("hawkr.common.v1"),
 		Syntax:     proto.String("proto3"),
-		Dependency: []string{"hawkr/common/v1alpha1/policy_category_applicability.proto"},
+		Dependency: []string{"hawkr/common/v1/policy_category_applicability.proto"},
 		EnumType:   []*descriptorpb.EnumDescriptorProto{policyEnum},
 	}
 }
@@ -255,16 +255,16 @@ func applicabilityOptions(kinds []string) *descriptorpb.EnumValueOptions {
 
 func applicabilityDefinitionFiles() (contentKind, ext *descriptorpb.FileDescriptorProto) {
 	contentKind = &descriptorpb.FileDescriptorProto{
-		Name:    proto.String("hawkr/common/v1alpha1/subject_kind.proto"),
-		Package: proto.String("hawkr.common.v1alpha1"),
+		Name:    proto.String("hawkr/common/v1/subject_kind.proto"),
+		Package: proto.String("hawkr.common.v1"),
 		Syntax:  proto.String("proto3"),
 		EnumType: []*descriptorpb.EnumDescriptorProto{
 			enumProto("SubjectKind", "SUBJECT_KIND_", "POST", "PRODUCT"),
 		},
 	}
 	ext = &descriptorpb.FileDescriptorProto{
-		Name:       proto.String("hawkr/common/v1alpha1/policy_category_applicability.proto"),
-		Package:    proto.String("hawkr.common.v1alpha1"),
+		Name:       proto.String("hawkr/common/v1/policy_category_applicability.proto"),
+		Package:    proto.String("hawkr.common.v1"),
 		Syntax:     proto.String("proto3"),
 		Dependency: []string{"google/protobuf/descriptor.proto"},
 		Extension: []*descriptorpb.FieldDescriptorProto{

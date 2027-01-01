@@ -4,7 +4,7 @@ import { useInfiniteQuery } from "@connectrpc/connect-query";
 import {
 	type Admin,
 	IdentityAdminService,
-} from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+} from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import { skipToken } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { errorMessage } from "@/lib/error-text";

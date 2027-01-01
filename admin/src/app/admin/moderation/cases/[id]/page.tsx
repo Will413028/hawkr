@@ -2,17 +2,17 @@
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+import type { CaseInquiry } from "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb";
 import {
 	type CreateMeasureRequestSchema,
 	type Measure,
 	MeasureKind,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	CaseState,
 	ModerationAdminService,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";

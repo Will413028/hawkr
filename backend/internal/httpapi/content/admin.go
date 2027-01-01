@@ -6,9 +6,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
-	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1/contentv1connect"
+	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 )
@@ -18,14 +18,14 @@ type Admin struct {
 	images rpc.Images
 }
 
-var _ contentv1alpha1connect.ContentAdminServiceHandler = (*Admin)(nil)
+var _ contentv1connect.ContentAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m *content.Module, images rpc.Images) *Admin {
 	return &Admin{m: m, images: images}
 }
 
 func (h *Admin) ListBanners(ctx context.Context, req *connect.Request[adminpb.ListBannersRequest]) (*connect.Response[adminpb.ListBannersResponse], error) {
-	scope := contentv1alpha1connect.ContentAdminServiceListBannersProcedure
+	scope := contentv1connect.ContentAdminServiceListBannersProcedure
 	after, err := decodeBannerCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

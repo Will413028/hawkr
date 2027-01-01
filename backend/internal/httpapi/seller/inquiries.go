@@ -6,9 +6,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 )
@@ -44,7 +44,7 @@ func (h *App) ListMyInquiries(ctx context.Context, req *connect.Request[pb.ListM
 		return nil, err
 	}
 	msg := req.Msg
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure, msg.GetState().String())
+	scope := rpc.FilterScope(sellerv1connect.SellerAppServiceListMyInquiriesProcedure, msg.GetState().String())
 	scope = rpc.FilterScope(scope, p.AccountID.String())
 	after, err := rpc.ValidCursor[moderation.InquiryCursor](scope, msg.GetPageToken())
 	if err != nil {

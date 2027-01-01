@@ -1,5 +1,5 @@
 import { ConnectError } from "@connectrpc/connect";
-import type { WatchRunResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { WatchRunResponse } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	failureCode,
 	failureRetryable,

@@ -3,7 +3,7 @@ import {
 	type PaymentRefund,
 	PaymentRefundAction,
 	PaymentRefundDuplicateResolution,
-} from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { NOTE_MAX_RUNES } from "./resolve-anomaly";
 

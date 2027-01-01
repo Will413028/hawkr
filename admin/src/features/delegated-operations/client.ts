@@ -8,7 +8,7 @@ import {
 	factsFromError,
 	isNoResponse,
 } from "@hawkr/api/connect/errors";
-import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import type { QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 

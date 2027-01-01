@@ -1,12 +1,12 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
+import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1/postal_address_pb";
 import {
 	Carrier,
 	type OrderRefund,
 	OrderRefundState,
 	type OrderShipment,
 	OrderStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	formatMoney,
 	MoneyError,

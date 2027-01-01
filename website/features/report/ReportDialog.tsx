@@ -1,7 +1,7 @@
 "use client";
 
 import { fieldMessage } from "@hawkr/api/connect/submit";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";

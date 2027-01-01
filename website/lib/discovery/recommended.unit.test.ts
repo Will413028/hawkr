@@ -2,11 +2,11 @@ import { create } from "@bufbuild/protobuf";
 import {
 	StoreCardSchema,
 	StoreCardStatus,
-} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import {
 	RecommendedSellerSchema,
 	SuggestRecommendedSellersResponseSchema,
-} from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+} from "@hawkr/api/gen/hawkr/discovery/v1/discovery_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const suggest = vi.hoisted(() => vi.fn());

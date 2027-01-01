@@ -13,9 +13,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -468,7 +468,7 @@ func TestListStoresMapsThePublicFieldsAndPassesPagingToTheModule(t *testing.T) {
 }
 
 func TestListStoresRejectsAnUnusablePageTokenWithoutCallingTheModule(t *testing.T) {
-	for name, token := range map[string]string{"not a token": "garbage", "token of another query": rpc.TokenFor("another", model.PublicStoreCursor{CreatedAt: publicUpdateTime, StoreID: idfixture.Store(5)}), "zero cursor": rpc.TokenFor(rpc.FilterScope(sellerv1alpha1connect.SellerPublicServiceListStoresProcedure), model.PublicStoreCursor{})} {
+	for name, token := range map[string]string{"not a token": "garbage", "token of another query": rpc.TokenFor("another", model.PublicStoreCursor{CreatedAt: publicUpdateTime, StoreID: idfixture.Store(5)}), "zero cursor": rpc.TokenFor(rpc.FilterScope(sellerv1connect.SellerPublicServiceListStoresProcedure), model.PublicStoreCursor{})} {
 		t.Run(name, func(t *testing.T) {
 			m := &fakePublic{}
 			h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})

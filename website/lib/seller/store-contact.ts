@@ -1,4 +1,4 @@
-import type { StoreField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { StoreField } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerStoreField } from "@hawkr/ui-text/keys";
 import { type ErrorRef, errorRef } from "../errors/coded";
 import { optionalText, type UiText } from "../i18n/ui-text";

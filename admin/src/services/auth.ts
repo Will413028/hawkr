@@ -1,7 +1,7 @@
 "use client";
 
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import { adminTransport } from "@/lib/connect/transport";
 
 const LOGOUT_FAILED = "登出失敗，請再試一次";

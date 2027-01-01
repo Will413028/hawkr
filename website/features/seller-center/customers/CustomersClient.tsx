@@ -1,11 +1,8 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import {
-	CustomerSort,
-	CustomerType,
-} from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
-import type { SellerOrderListItem } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
+import type { SellerOrderListItem } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";

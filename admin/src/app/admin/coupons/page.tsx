@@ -13,13 +13,13 @@ import {
 	CouponAdminService,
 	IssuerFilterSchema,
 	PlatformIssuerSchema,
-} from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/admin/coupon/v1/coupon_pb";
 import {
 	CampaignStatus,
 	DiscountType,
 	TargetType,
 	VoucherStatus,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import {
 	couponCampaignStatus,

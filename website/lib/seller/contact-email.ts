@@ -1,11 +1,11 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	type ContactEmail,
 	ContactEmailSource,
 	IdentityAppService,
-} from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+} from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import { authedTransport } from "@/lib/connect/transport";
 import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 

@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	StoreCardSchema,
 	StoreCardStatus,
-} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { describe, expect, it } from "vitest";
 import { storeCardView } from "./storeCardView";
 

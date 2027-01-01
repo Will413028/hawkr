@@ -14,8 +14,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -116,7 +116,7 @@ type appEnv struct {
 	w      *fakeWrites
 	stores *fakeStores
 	idem   *fakeIdem
-	client socialv1alpha1connect.SocialAppServiceClient
+	client socialv1connect.SocialAppServiceClient
 	url    string
 }
 
@@ -140,7 +140,7 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := socialv1alpha1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := socialv1connect.NewSocialAppServiceHandler(h, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Account") != "" {
@@ -150,7 +150,7 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &appEnv{w: w, stores: s, idem: idem, url: srv.URL, client: socialv1alpha1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
+	return &appEnv{w: w, stores: s, idem: idem, url: srv.URL, client: socialv1connect.NewSocialAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func mask(paths ...string) *fieldmaskpb.FieldMask { return &fieldmaskpb.FieldMask{Paths: paths} }
@@ -163,10 +163,10 @@ func signedIn[T any](msg *T) *connect.Request[T] {
 
 func TestSocialAppRequiresALogin(t *testing.T) {
 	e := newAppEnv(t, &fakeWrites{}, &fakeStores{})
-	methods := pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
+	methods := pb.File_hawkr_social_v1_social_proto.Services().ByName("SocialAppService").Methods()
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url+"/hawkr.social.v1alpha1.SocialAppService/"+name, strings.NewReader("{}"))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url+"/hawkr.social.v1.SocialAppService/"+name, strings.NewReader("{}"))
 		if err != nil {
 			t.Fatal(err)
 		}

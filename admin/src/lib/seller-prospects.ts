@@ -10,7 +10,7 @@ import {
 	type ProspectSchema,
 	ProspectStatus,
 	VendorType,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { ShownError } from "@/lib/error-text";
 import { unknownText } from "./ui-text";

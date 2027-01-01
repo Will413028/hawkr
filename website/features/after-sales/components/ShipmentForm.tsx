@@ -1,6 +1,6 @@
 "use client";
 
-import { Carrier } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { Carrier } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { orderingReturnRequestShipBackAction } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";

@@ -1,11 +1,11 @@
 import type { DescService } from "@bufbuild/protobuf";
 import { CLIENT_HEADER } from "@hawkr/api/connect/client-identity";
-import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
-import { OrderingAppService } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { SellerCatalogAppService } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1/media_pb";
+import { OrderingAppService } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import {
 	DELEGATED_SESSION_HEADER,
 	isDelegatedSessionId,

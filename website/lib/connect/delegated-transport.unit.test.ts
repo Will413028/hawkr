@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
-import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { CatalogPublicService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { CatalogPublicService } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { delegatedTransport, publicTransport } from "./transport";
 

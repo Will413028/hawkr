@@ -19,9 +19,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1/paymentv1connect"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -193,14 +193,14 @@ func TestAdminPurgeHandlersPassTheStoreAndTheCallingAdmin(t *testing.T) {
 
 func TestWriteHandlersPassTheAdminAndTheProcedureNameAsTheAuditAction(t *testing.T) {
 	m := &paymentAdminModule{account: payment.Account{StoreID: idfixture.Store(11), Provider: "stripe", CreatedAt: time.Now(), UpdatedAt: time.Now()}}
-	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
+	path, handler := paymentv1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	c := paymentv1alpha1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
+	c := paymentv1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
 	ctx := context.Background()
 	if _, err := c.RetryPaymentAccountCreate(ctx, connect.NewRequest(&adminpb.RetryPaymentAccountCreateRequest{StoreId: idfixture.Store(11).String()})); err != nil {
 		t.Fatal(err)
@@ -212,9 +212,9 @@ func TestWriteHandlersPassTheAdminAndTheProcedureNameAsTheAuditAction(t *testing
 		t.Fatal(err)
 	}
 	want := []payment.AdminActor{
-		{AdminID: idfixture.Admin(77), Action: paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure},
-		{AdminID: idfixture.Admin(77), Action: paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure},
-		{AdminID: idfixture.Admin(77), Action: paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure},
+		{AdminID: idfixture.Admin(77), Action: paymentv1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure},
+		{AdminID: idfixture.Admin(77), Action: paymentv1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure},
+		{AdminID: idfixture.Admin(77), Action: paymentv1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure},
 	}
 	if !slices.Equal(m.actors, want) {
 		t.Fatalf("actors=%v，預期 %v", m.actors, want)
@@ -458,13 +458,13 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
 	m := &paymentAdminModule{}
 	mux := http.NewServeMux()
-	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
+	path, handler := paymentv1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	c := paymentv1alpha1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
+	c := paymentv1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
 	req := &adminpb.ResolvePaymentAnomalyRequest{
 		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_MOVEMENT, Id: id.String(),
 		Outcome: paymentpb.PaymentAnomalyOutcome_PAYMENT_ANOMALY_OUTCOME_SUCCEEDED, Evidence: "trr_1",
@@ -478,7 +478,7 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	}
 	got := m.resolved[0]
 	want := resolveCall{
-		actor: payment.AdminActor{AdminID: idfixture.Admin(77), Action: paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure},
+		actor: payment.AdminActor{AdminID: idfixture.Admin(77), Action: paymentv1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure},
 		kind:  payment.AnomalyMovement, id: id, outcome: payment.AnomalySucceeded, reason: payment.ResolutionProviderExecutedNotRecorded,
 		note: "在 Stripe dashboard 核對過", evidence: "trr_1",
 	}
@@ -738,14 +738,14 @@ func TestListRefundDuplicatesMapsEveryField(t *testing.T) {
 
 func TestRefundActionsRefuseAnAdminWithoutARole(t *testing.T) {
 	t.Parallel()
-	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(nil), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), adminauth.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := paymentv1connect.NewPaymentAdminServiceHandler(NewAdmin(nil), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), adminauth.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(78)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := paymentv1alpha1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
+	client := paymentv1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
 	ctx := context.Background()
 	_, retry := client.RetryPaymentRefund(ctx, connect.NewRequest(&adminpb.RetryPaymentRefundRequest{}))
 	_, external := client.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{}))

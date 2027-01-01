@@ -1,6 +1,6 @@
 "use client";
 
-import type { NotificationAudience } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import type { NotificationAudience } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import * as React from "react";
 import { fetchUnreadCount } from "@/lib/notifications/inbox";
 

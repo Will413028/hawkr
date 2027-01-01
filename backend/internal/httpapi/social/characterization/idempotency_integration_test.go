@@ -16,8 +16,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -27,7 +27,7 @@ import (
 type delegatedPostSession struct {
 	by     media.Uploader
 	id     uuid.UUID
-	client socialv1alpha1connect.SocialAppServiceClient
+	client socialv1connect.SocialAppServiceClient
 }
 
 func (m *monolith) delegatedStore(t *testing.T) uuid.UUID {
@@ -77,7 +77,7 @@ func (m *monolith) delegatePostsWith(t *testing.T, key string, store uuid.UUID, 
 			return next(ctx, req)
 		}
 	})
-	return delegatedPostSession{id: id, by: media.Uploader{AdminID: admin, Store: store}, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
+	return delegatedPostSession{id: id, by: media.Uploader{AdminID: admin, Store: store}, client: socialv1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
 }
 
 func (m *monolith) count(t *testing.T, query string, args ...any) int {

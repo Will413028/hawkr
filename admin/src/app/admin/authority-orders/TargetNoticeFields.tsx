@@ -1,6 +1,6 @@
 "use client";
 
-import { AuthorityTargetNoticeKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+import { AuthorityTargetNoticeKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
 import type { NoticeForm } from "./authority-actions";
 import {
 	authorityNoticeKindText,

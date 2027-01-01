@@ -6,7 +6,7 @@
 
 ### 8.1 Connect 服務
 
-- 買家與賣家共用的資源用 `hawkr.ordering.v1alpha1.OrderingAppService`；後台用 `hawkr.admin.ordering.v1alpha1.OrderingAdminService`（`docs/conventions/api-design-guidelines-connect.md`）。身分由帳號解析，不收 client 傳的買家或店家；跨擁有者存取一律回 `not_found`；列表一律 keyset（`page_size`、`page_token`、`next_page_token`）。ID 是不透明字串。
+- 買家與賣家共用的資源用 `hawkr.ordering.v1.OrderingAppService`；後台用 `hawkr.admin.ordering.v1.OrderingAdminService`（`docs/conventions/api-design-guidelines-connect.md`）。身分由帳號解析，不收 client 傳的買家或店家；跨擁有者存取一律回 `not_found`；列表一律 keyset（`page_size`、`page_token`、`next_page_token`）。ID 是不透明字串。
 
 | 服務 | 方法 | 呼叫者 | 說明 |
 |---|---|---|---|
@@ -44,7 +44,7 @@
 | `OrderingAdminService` | `RevealRecipientContact` | 後台 | 後台詳情的收件姓名、電話與詳細地址是遮罩值、不帶買家備註，取得完整值與備註是一個留後台紀錄的動作；否則代行揭露的稽核可由後台詳情繞過（ADR `2026-09-18-adm-delegation-suspension-and-notification` §3） |
 | `OrderingAdminService` | `RevealReturnDetails` | 後台 | 退貨地址、證據照片與退貨單檔案預設不給，揭露是一個留後台紀錄的動作 |
 
-- 結帳契約（`hawkr.ordering.v1alpha1.OrderingAppService`，`api/hawkr/ordering/v1alpha1/ordering.proto`）：handler 在 `internal/httpapi/ordering`，只做帳號與買家解析、UUID／Money／PostalAddress 欄位轉換、`StoreCards` 與 `CoverKey` 圖片組裝（D35）及 `rpc.WithFieldPaths` 欄位錯誤對映。
+- 結帳契約（`hawkr.ordering.v1.OrderingAppService`，`api/hawkr/ordering/v1/ordering.proto`）：handler 在 `internal/httpapi/ordering`，只做帳號與買家解析、UUID／Money／PostalAddress 欄位轉換、`StoreCards` 與 `CoverKey` 圖片組裝（D35）及 `rpc.WithFieldPaths` 欄位錯誤對映。
 
 | 方法 | 冪等性 | 停權帳號 | 請求上限與契約重點 |
 |---|---|---|---|
@@ -78,7 +78,7 @@
 
 - 訂單列表帶 `after_sale` 摘要（未結案那一筆，沒有則最後一筆：類型、狀態、下一步期限）；詳情帶 `after_sales` 全部欄位與 `seller_refunds`。摘要（`AfterSaleSummary`）與單筆（`AfterSale`）的 `refund_revoked`（只輸出）在退款依據已撤銷時為 true；為 true 時 client 不顯示原本的申請狀態，改顯示 `OrderRefundState` 的「已撤銷」文字。
 
-- 查詢契約（`OrderingAppService` 的查詢在 `internal/httpapi/ordering`；後台是 `hawkr.admin.ordering.v1alpha1.OrderingAdminService`）：
+- 查詢契約（`OrderingAppService` 的查詢在 `internal/httpapi/ordering`；後台是 `hawkr.admin.ordering.v1.OrderingAdminService`）：
 
 | 方法 | 冪等性 | 停權帳號 | 代行 | 請求上限與契約重點 |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@
 - 賣家列表的 `paid_at` 是付款時間（應付 0 元的訂單是成立時間），沒付過款的訂單不帶，與詳情 `timeline.paid_at` 相同。賣家網頁只在有付款時間時顯示聯絡買家（`docs/adr/2026-12-31-store-messages-need-a-prior-relationship.md`）。
 - 明細評價狀態 `OrderLine.review_state`：只有買家的 `ListOrders`、`GetOrder` 填，賣家與後台是 `UNSPECIFIED`。`REVIEWED`：這個訂單項目已有評價（被下架的也算）；`REVIEWABLE`：`CreateReview` 此刻會接受（規則見 `backend/docs/modules/review.md` §2）；其餘是 `NOT_REVIEWABLE`。展示層一次向 review 讀整頁，讀不到時整個請求失敗。
 - 遮罩（代行者與後台詳情，欄位遮蔽、訊息不另開）：電話超過 8 個字元時只露最後 3 個（固定形式 `***-678`，不透露長度），8 個字元以下整個是 `***`；地址清空 `address_lines` 與 `postal_code`，保留 `region_code`、`administrative_area`、`locality`。收件人姓名以 rune 計：3 個以上是首字＋`***`＋尾字，2 個是首字＋`***`，1 個是 `***`（不透露長度），空字串照回空字串；詳情的 `buyer_note` 回空值，列表本來就不帶備註。兩支 `RevealRecipientContact` 回完整值與備註。店主本人與買家看到的內容不遮。
-- 金額是 `google.type.Money`；`quantity` 是整數；`unit` 只有詢價訂單有值（`hawkr.common.v1alpha1.Unit`）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
+- 金額是 `google.type.Money`；`quantity` 是整數；`unit` 只有詢價訂單有值（`hawkr.common.v1.Unit`）。商品圖是 catalog 目前的商品封面（D35），下架商品照樣顯示，已刪除的商品沒有圖。
 - 取消原因 `OrderCancellationReason` 是系統的四種、賣家取消（`SELLER_CANCELLED`，另帶 `remark`）與買家取消（`BUYER_REQUESTED`）。
 - 退款結果 `refund`：買家與賣家的列表與詳情都帶，推導見規格 §6.4；後台沿用自己的 `PaymentRefundStatus` 原始值。
 - 沒有獨立的結帳驗證 RPC：`PreviewCheckout` 與 `ConfirmCheckout` 內建重算與價格比對。

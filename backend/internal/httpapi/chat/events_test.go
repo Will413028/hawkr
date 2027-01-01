@@ -15,8 +15,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1/chatv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1/chatv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -100,7 +100,7 @@ type streamEnv struct {
 	streams *fakeStreams
 	auth    *fakeAuth
 	clk     *fakeClock
-	client  chatv1alpha1connect.ChatAppServiceClient
+	client  chatv1connect.ChatAppServiceClient
 }
 
 func newStreamEnv(t *testing.T, store *seller.Store) *streamEnv {
@@ -113,7 +113,7 @@ func newStreamEnv(t *testing.T, store *seller.Store) *streamEnv {
 	}
 	e.app.reasonOf = testReasonOf
 	e.app.stream, e.app.clock, e.app.jitter = testStreamConfig(), se.clk.clock(), func() float64 { return 0.5 }
-	path, h := chatv1alpha1connect.NewChatAppServiceHandler(e.app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := chatv1connect.NewChatAppServiceHandler(e.app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, WithStreamWriter(h))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -122,7 +122,7 @@ func newStreamEnv(t *testing.T, store *seller.Store) *streamEnv {
 	t.Cleanup(srv.Close)
 	hc := *srv.Client()
 	hc.Timeout = 5 * time.Second
-	se.client = chatv1alpha1connect.NewChatAppServiceClient(&hc, srv.URL)
+	se.client = chatv1connect.NewChatAppServiceClient(&hc, srv.URL)
 	return se
 }
 

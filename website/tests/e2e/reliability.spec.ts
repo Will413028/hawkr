@@ -626,7 +626,7 @@ async function firstSellerId(
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		try {
 			const res = await request.post(
-				`${LOCAL_ORIGIN}/api/connect/hawkr.social.v1alpha1.SocialPublicService/ListPosts`,
+				`${LOCAL_ORIGIN}/api/connect/hawkr.social.v1.SocialPublicService/ListPosts`,
 				{
 					data: { pageSize: 10 },
 					headers: { "Content-Type": "application/json" },

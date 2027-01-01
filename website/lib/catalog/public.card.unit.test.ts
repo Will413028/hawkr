@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	ProductAvailability,
 	ProductSummarySchema,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { describe, expect, it } from "vitest";
 import { twd } from "@/tests/helpers/money";
 import { toProductCard } from "./public";

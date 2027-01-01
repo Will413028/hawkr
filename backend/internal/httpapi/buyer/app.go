@@ -13,8 +13,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -43,7 +43,7 @@ type App struct {
 	blocking blocks.Sources
 }
 
-var _ buyerv1alpha1connect.BuyerAppServiceHandler = (*App)(nil)
+var _ buyerv1connect.BuyerAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, callers rpc.Caller, images rpc.Images, ports Ports, stats *httpseller.StatsSource, blocking blocks.Sources) (*App, error) {
 	if stats == nil {
@@ -239,7 +239,7 @@ func (h *App) ListAddresses(ctx context.Context, req *connect.Request[pb.ListAdd
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListAddressesProcedure, buyerID)
+	scope := rpc.PageScope(buyerv1connect.BuyerAppServiceListAddressesProcedure, buyerID)
 	after, err := addressCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

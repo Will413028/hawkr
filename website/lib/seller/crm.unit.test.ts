@@ -16,7 +16,7 @@ import {
 	type RemoveCustomerTagRequest,
 	type UpdateCustomerRequest,
 	type UpdateTagRequest,
-} from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+} from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";

@@ -1,6 +1,6 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import type { EnforcedMeasure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import type { EnforcedMeasure } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { measureKindLabel } from "@/app/admin/merchants/[id]/measure";
 import { formatDateTimeShort, formatIsoDate } from "@/lib/format";
 import { firstPage, type PageTokens } from "@/lib/keyset-pages";

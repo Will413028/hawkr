@@ -1,4 +1,4 @@
-import type { Payment } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { Payment } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import type { AppLocale } from "@/lib/intl/locales";
 import { localizeHref } from "@/lib/intl/navigation";

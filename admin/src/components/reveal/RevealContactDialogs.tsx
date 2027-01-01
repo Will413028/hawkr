@@ -2,12 +2,12 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
-import { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { ContactRevealReason } from "@hawkr/api/gen/hawkr/admin/common/v1/contact_reveal_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import {
 	type RevealStoreContactResponse,
 	SellerAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import { adminCommonContactRevealReason } from "@hawkr/ui-text/keys";
 import RevealDialog from "@/components/UI/RevealDialog";
 import { staffTextOrUnknown } from "@/lib/ui-text";

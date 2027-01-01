@@ -13,9 +13,9 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1/paymentv1connect"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -58,7 +58,7 @@ func actorFrom(ctx context.Context, procedure string) (payment.AdminActor, error
 
 type Admin struct{ m AdminModule }
 
-var _ paymentv1alpha1connect.PaymentAdminServiceHandler = (*Admin)(nil)
+var _ paymentv1connect.PaymentAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminModule) *Admin { return &Admin{m: m} }
 
@@ -279,7 +279,7 @@ func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.L
 			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "status is not valid")
 		}
 	}
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentsProcedure, string(f.Status), f.OrderNo)
+	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentsProcedure, string(f.Status), f.OrderNo)
 	after, err := pageCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -314,7 +314,7 @@ func (h *Admin) ListPaymentMovements(ctx context.Context, req *connect.Request[a
 			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "kind is not valid")
 		}
 	}
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentMovementsProcedure, string(f.Status), string(f.Kind), f.OrderNo)
+	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentMovementsProcedure, string(f.Status), string(f.Kind), f.OrderNo)
 	after, err := pageCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -343,7 +343,7 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "reason is not valid")
 		}
 	}
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListBlockedSettlementsProcedure, string(f.Reason), f.OrderNo)
+	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListBlockedSettlementsProcedure, string(f.Reason), f.OrderNo)
 	after, err := rpc.ValidCursor[payment.BlockedCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -426,7 +426,7 @@ func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adm
 			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "status is not valid")
 		}
 	}
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundsProcedure, string(f.Status), f.OrderNo, strconv.FormatBool(f.AnomalyOnly))
+	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentRefundsProcedure, string(f.Status), f.OrderNo, strconv.FormatBool(f.AnomalyOnly))
 	after, err := pageCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -572,7 +572,7 @@ func (h *Admin) ResolvePaymentRefundDuplicate(ctx context.Context, req *connect.
 }
 
 func (h *Admin) ListPaymentRefundDuplicates(ctx context.Context, req *connect.Request[adminpb.ListPaymentRefundDuplicatesRequest]) (*connect.Response[adminpb.ListPaymentRefundDuplicatesResponse], error) {
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure, req.Msg.GetOrderNo())
+	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure, req.Msg.GetOrderNo())
 	after, err := pageCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

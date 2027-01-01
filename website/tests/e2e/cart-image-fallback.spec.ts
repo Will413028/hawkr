@@ -83,7 +83,7 @@ test("購物車缺圖與載入失敗縮圖不裁切，正常圖片及數量／�
 		}),
 	);
 	await page.route(
-		"**/api/connect/hawkr.cart.v1alpha1.CartAppService/**",
+		"**/api/connect/hawkr.cart.v1.CartAppService/**",
 		(route) => {
 			const request = route.request();
 			const url = new URL(request.url());

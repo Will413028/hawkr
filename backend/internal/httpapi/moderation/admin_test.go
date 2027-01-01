@@ -16,10 +16,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -101,13 +101,13 @@ func (f *fakeCases) DecideCase(_ context.Context, in moderation.DecideInput) (mo
 	return f.detail, f.err
 }
 
-func newAdminEnv(t *testing.T, f *fakeCases, ownerSets ...EvidenceOwners) moderationv1alpha1connect.ModerationAdminServiceClient {
+func newAdminEnv(t *testing.T, f *fakeCases, ownerSets ...EvidenceOwners) moderationv1connect.ModerationAdminServiceClient {
 	t.Helper()
 	owners := EvidenceOwners{}
 	if len(ownerSets) > 0 {
 		owners = ownerSets[0]
 	}
-	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(&Admin{cases: f, owners: owners}, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := moderationv1connect.NewModerationAdminServiceHandler(&Admin{cases: f, owners: owners}, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)}))
@@ -115,7 +115,7 @@ func newAdminEnv(t *testing.T, f *fakeCases, ownerSets ...EvidenceOwners) modera
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return moderationv1alpha1connect.NewModerationAdminServiceClient(srv.Client(), srv.URL)
+	return moderationv1connect.NewModerationAdminServiceClient(srv.Client(), srv.URL)
 }
 
 func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
@@ -257,7 +257,7 @@ func TestDecideCaseSendsTheAdminProcedureAndTheFieldsToTheModule(t *testing.T) {
 	caseID := uuid.New()
 	ends := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	base := moderation.DecideInput{
-		CaseID: caseID, Version: 4, Actor: adminaudit.Actor{AdminID: idfixture.Admin(42), Action: moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure},
+		CaseID: caseID, Version: 4, Actor: adminaudit.Actor{AdminID: idfixture.Admin(42), Action: moderationv1connect.ModerationAdminServiceDecideCaseProcedure},
 		Decision: moderation.DecisionViolation, Note: "說明",
 	}
 	spam, high := commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, pb.ViolationSeverity_VIOLATION_SEVERITY_HIGH
@@ -395,10 +395,10 @@ func TestAdminHandlerWithoutAnAdminPrincipalDoesNotReachTheModule(t *testing.T) 
 
 func moderationCategory() policy.Category { return policy.Spam }
 
-func newGuardedEnv(t *testing.T, f *fakeCases) moderationv1alpha1connect.ModerationAdminServiceClient {
+func newGuardedEnv(t *testing.T, f *fakeCases) moderationv1connect.ModerationAdminServiceClient {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(&Admin{cases: f}, connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)))
+	path, handler := moderationv1connect.NewModerationAdminServiceHandler(&Admin{cases: f}, connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		p := identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)}
@@ -409,7 +409,7 @@ func newGuardedEnv(t *testing.T, f *fakeCases) moderationv1alpha1connect.Moderat
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return moderationv1alpha1connect.NewModerationAdminServiceClient(srv.Client(), srv.URL)
+	return moderationv1connect.NewModerationAdminServiceClient(srv.Client(), srv.URL)
 }
 
 func TestEveryMethodRequiresItsPermission(t *testing.T) {
@@ -434,7 +434,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 			return err
 		},
 	}
-	methods := adminpb.File_hawkr_admin_moderation_v1alpha1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
+	methods := adminpb.File_hawkr_admin_moderation_v1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
 	denied := maps.Clone(calls)
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
@@ -463,7 +463,7 @@ func TestEveryMethodRequiresItsPermission(t *testing.T) {
 	}
 }
 
-func callWithEmptyRequest(ctx context.Context, c moderationv1alpha1connect.ModerationAdminServiceClient, method, role string) error {
+func callWithEmptyRequest(ctx context.Context, c moderationv1connect.ModerationAdminServiceClient, method, role string) error {
 	m := reflect.ValueOf(c).MethodByName(method)
 	req := reflect.New(m.Type().In(1).Elem())
 	msg := req.Elem().FieldByName("Msg")

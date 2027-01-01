@@ -44,7 +44,7 @@ private let baseURL = URL(string: "http://hawkr.test")!
     #expect(request.headers["accept-encoding"] == ["gzip"])
     #expect(request.method == .get)
     #expect(
-      request.url.path == "/hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks")
+      request.url.path == "/hawkr.discovery.v1.DiscoveryPublicService/ListHomeBlocks")
   }
 
   @Test func readsTheServerErrorCodeInsteadOfTheHTTPStatus() async throws {

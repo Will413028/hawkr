@@ -5,7 +5,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	DelegationAdminService,
 	PreflightDenial,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useState } from "react";
 import { errorMessage } from "@/lib/error-text";

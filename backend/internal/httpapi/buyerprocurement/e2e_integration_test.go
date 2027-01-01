@@ -16,8 +16,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -54,7 +54,7 @@ func seedCategories(t *testing.T, d *db.DB) {
 	insert(22, new(catID(3)), "蘋果")
 }
 
-func newClient(t *testing.T, l *llm.Fake) procurementv1alpha1connect.BuyerProcurementAppServiceClient {
+func newClient(t *testing.T, l *llm.Fake) procurementv1connect.BuyerProcurementAppServiceClient {
 	t.Helper()
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	log := slog.New(slog.DiscardHandler)
@@ -91,7 +91,7 @@ func newClient(t *testing.T, l *llm.Fake) procurementv1alpha1connect.BuyerProcur
 	return setup(t, serve)
 }
 
-func watch(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) []*pb.WatchRunResponse {
+func watch(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) []*pb.WatchRunResponse {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
@@ -122,7 +122,7 @@ func finished(t *testing.T, evs []*pb.WatchRunResponse) *pb.RunFinished {
 	return evs[len(evs)-1].GetFinished()
 }
 
-func submit(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, requestID, clientID string) *pb.SubmitTurnResponse {
+func submit(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, requestID, clientID string) *pb.SubmitTurnResponse {
 	t.Helper()
 	res, err := c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{RequestId: requestID, Message: "我要20箱帆布袋送臺北", ClientRequestId: clientID}), accountID))
 	if err != nil {
@@ -139,7 +139,7 @@ const (
 	cid3     = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 )
 
-func snapshot(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, conv string) *pb.GetRuntimeSnapshotResponse {
+func snapshot(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, conv string) *pb.GetRuntimeSnapshotResponse {
 	t.Helper()
 	res, err := c.GetRuntimeSnapshot(t.Context(), as(connect.NewRequest(&pb.GetRuntimeSnapshotRequest{ConversationId: conv}), accountID))
 	if err != nil {
@@ -219,7 +219,7 @@ func TestSubmitTurnThenWatchRunFinishesAndTheSnapshotReflectsIt(t *testing.T) {
 	}
 }
 
-func watchFrom(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, runID, cursor string) []*pb.WatchRunResponse {
+func watchFrom(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID, cursor string) []*pb.WatchRunResponse {
 	t.Helper()
 	st, err := c.WatchRun(t.Context(), as(connect.NewRequest(&pb.WatchRunRequest{RunId: runID, Cursor: cursor}), accountID))
 	if err != nil {
@@ -235,7 +235,7 @@ func watchFrom(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppSer
 	return out
 }
 
-func watchErr(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) ([]*pb.WatchRunResponse, error) {
+func watchErr(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) ([]*pb.WatchRunResponse, error) {
 	t.Helper()
 	st, err := c.WatchRun(t.Context(), as(connect.NewRequest(&pb.WatchRunRequest{RunId: runID}), account))
 	if err != nil {
@@ -248,7 +248,7 @@ func watchErr(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServ
 	return out, st.Err()
 }
 
-func watchUntilTurnResult(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) *pb.TurnResult {
+func watchUntilTurnResult(t *testing.T, c procurementv1connect.BuyerProcurementAppServiceClient, runID string, account uuid.UUID) *pb.TurnResult {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()

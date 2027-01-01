@@ -4,11 +4,11 @@ import {
 	factsFromError,
 	isNoResponse,
 } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	ImageAiAppService,
 	AiStyleCategory as ProtoAiStyleCategory,
-} from "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb";
+} from "@hawkr/api/gen/hawkr/imageai/v1/imageai_pb";
 import { ServerError } from "@/lib/errors/server-error";
 import { messagesFor } from "@/lib/intl/config";
 import type { AppLocale } from "@/lib/intl/locales";

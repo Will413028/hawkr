@@ -1,7 +1,7 @@
 import {
 	type Gender,
 	GenderSchema,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { buyerGender, buyerProfileGenderUnset } from "@hawkr/ui-text/keys";
 import type { DropdownItem } from "@/components/ui/Dropdown";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";

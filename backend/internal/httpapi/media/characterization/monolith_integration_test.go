@@ -15,7 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
@@ -121,7 +121,7 @@ func (noDashboardOrders) StatusCounts(context.Context, uuid.UUID) (httpseller.Or
 }
 
 func newConnectDriver(httpClient *http.Client, base string, auth func(ch.Caller, http.Header)) *connectDriver {
-	d := &connectDriver{http: httpClient, base: base, auth: auth, clients: map[ch.Caller]mediav1alpha1connect.MediaAppServiceClient{}}
+	d := &connectDriver{http: httpClient, base: base, auth: auth, clients: map[ch.Caller]mediav1connect.MediaAppServiceClient{}}
 	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Admin} {
 		interceptor := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 			return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
@@ -129,7 +129,7 @@ func newConnectDriver(httpClient *http.Client, base string, auth func(ch.Caller,
 				return next(ctx, req)
 			}
 		}))
-		d.clients[c] = mediav1alpha1connect.NewMediaAppServiceClient(httpClient, base, interceptor)
+		d.clients[c] = mediav1connect.NewMediaAppServiceClient(httpClient, base, interceptor)
 	}
 	return d
 }

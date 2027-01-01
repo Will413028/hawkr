@@ -100,7 +100,7 @@ test("general BFF answers 401 without calling the backend when Access header is 
 	const upstream = captureUpstream();
 
 	const response = await bffRequest([
-		"hawkr.admin.identity.v1alpha1.IdentityAdminService",
+		"hawkr.admin.identity.v1.IdentityAdminService",
 		"GetSession",
 	]);
 
@@ -112,7 +112,7 @@ test("general BFF never relays the backend's Set-Cookie to the browser", async (
 	captureUpstream(["tracking=1; Path=/", "__session=x; Path=/; HttpOnly"]);
 
 	const response = await bffRequest(
-		["hawkr.admin.identity.v1alpha1.IdentityAdminService", "SignOut"],
+		["hawkr.admin.identity.v1.IdentityAdminService", "SignOut"],
 		{ method: "POST" },
 	);
 

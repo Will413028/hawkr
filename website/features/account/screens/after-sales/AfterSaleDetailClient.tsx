@@ -8,7 +8,7 @@ import {
 	NotReceivedReportStatus,
 	type ReturnRequest,
 	ReturnRequestStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	orderingAfterSalePersonalDataRemovedNotice,
 	orderingAfterSaleRejectedNotice,

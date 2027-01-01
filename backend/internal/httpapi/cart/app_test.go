@@ -12,7 +12,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -90,15 +90,15 @@ func (c *fakeCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.Sto
 }
 
 var testAccess = map[string]rpc.Access{
-	"/hawkr.cart.v1alpha1.CartAppService/AddCartItem":            {Identities: rpc.CallerAccount | rpc.CallerBuyer},
-	"/hawkr.cart.v1alpha1.CartAppService/GetCart":                {Identities: rpc.CallerBuyer},
-	"/hawkr.cart.v1alpha1.CartAppService/RemoveCartItems":        {Identities: rpc.CallerBuyer},
-	"/hawkr.cart.v1alpha1.CartAppService/SetShippingSelection":   {Identities: rpc.CallerBuyer},
-	"/hawkr.cart.v1alpha1.CartAppService/UpdateCartItemQuantity": {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.cart.v1.CartAppService/AddCartItem":            {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.cart.v1.CartAppService/GetCart":                {Identities: rpc.CallerBuyer},
+	"/hawkr.cart.v1.CartAppService/RemoveCartItems":        {Identities: rpc.CallerBuyer},
+	"/hawkr.cart.v1.CartAppService/SetShippingSelection":   {Identities: rpc.CallerBuyer},
+	"/hawkr.cart.v1.CartAppService/UpdateCartItemQuantity": {Identities: rpc.CallerAccount | rpc.CallerBuyer},
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.cart.v1alpha1.CartAppService/" + method
+	procedure := "/hawkr.cart.v1.CartAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
@@ -313,7 +313,7 @@ func TestOnlyAddCartItemIsNotSafeToRetry(t *testing.T) {
 		"RemoveCartItems":        descriptorpb.MethodOptions_IDEMPOTENT,
 		"SetShippingSelection":   descriptorpb.MethodOptions_IDEMPOTENT,
 	}
-	methods := pb.File_hawkr_cart_v1alpha1_cart_proto.Services().ByName("CartAppService").Methods()
+	methods := pb.File_hawkr_cart_v1_cart_proto.Services().ByName("CartAppService").Methods()
 	if methods.Len() != len(want) {
 		t.Fatalf("方法數 %d", methods.Len())
 	}

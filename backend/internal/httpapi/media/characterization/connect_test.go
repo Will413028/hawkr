@@ -11,8 +11,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
@@ -22,7 +22,7 @@ type connectDriver struct {
 	http    *http.Client
 	base    string
 	auth    func(ch.Caller, http.Header)
-	clients map[ch.Caller]mediav1alpha1connect.MediaAppServiceClient
+	clients map[ch.Caller]mediav1connect.MediaAppServiceClient
 }
 
 var anyMD5 = base64.StdEncoding.EncodeToString(make([]byte, 16))

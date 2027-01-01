@@ -4,7 +4,7 @@ import {
 	ActorKind,
 	PostProductSchema,
 	PostSchema,
-} from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

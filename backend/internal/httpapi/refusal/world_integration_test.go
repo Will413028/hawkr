@@ -18,12 +18,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1/assistantv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1/chatv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1/paymentv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1/assistantv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1/chatv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1/paymentv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -52,13 +52,13 @@ type world struct {
 	http    *http.Client
 	base    string
 
-	buyer          buyerv1alpha1connect.BuyerAppServiceClient
-	chat           chatv1alpha1connect.ChatAppServiceClient
-	identity       identityv1alpha1connect.IdentityAppServiceClient
-	identityPublic identityv1alpha1connect.IdentityPublicServiceClient
-	payment        paymentv1alpha1connect.PaymentAppServiceClient
-	assistant      assistantv1alpha1connect.AssistantAppServiceClient
-	procurement    procurementv1alpha1connect.BuyerProcurementAppServiceClient
+	buyer          buyerv1connect.BuyerAppServiceClient
+	chat           chatv1connect.ChatAppServiceClient
+	identity       identityv1connect.IdentityAppServiceClient
+	identityPublic identityv1connect.IdentityPublicServiceClient
+	payment        paymentv1connect.PaymentAppServiceClient
+	assistant      assistantv1connect.AssistantAppServiceClient
+	procurement    procurementv1connect.BuyerProcurementAppServiceClient
 }
 
 type fakeIDProvider struct {
@@ -149,13 +149,13 @@ func newWorld(t *testing.T, adjust ...func(*httpapitest.Options)) *world {
 	c, base := srv.Client(), srv.URL
 	return &world{
 		d: d, stack: stack, idp: idp, uploads: httpapitest.NewUploads(d, stack.Media), dev: dev, http: c, base: base,
-		buyer:          buyerv1alpha1connect.NewBuyerAppServiceClient(c, base),
-		chat:           chatv1alpha1connect.NewChatAppServiceClient(c, base),
-		identity:       identityv1alpha1connect.NewIdentityAppServiceClient(c, base),
-		identityPublic: identityv1alpha1connect.NewIdentityPublicServiceClient(c, base),
-		payment:        paymentv1alpha1connect.NewPaymentAppServiceClient(c, base),
-		assistant:      assistantv1alpha1connect.NewAssistantAppServiceClient(c, base),
-		procurement:    procurementv1alpha1connect.NewBuyerProcurementAppServiceClient(c, base),
+		buyer:          buyerv1connect.NewBuyerAppServiceClient(c, base),
+		chat:           chatv1connect.NewChatAppServiceClient(c, base),
+		identity:       identityv1connect.NewIdentityAppServiceClient(c, base),
+		identityPublic: identityv1connect.NewIdentityPublicServiceClient(c, base),
+		payment:        paymentv1connect.NewPaymentAppServiceClient(c, base),
+		assistant:      assistantv1connect.NewAssistantAppServiceClient(c, base),
+		procurement:    procurementv1connect.NewBuyerProcurementAppServiceClient(c, base),
 	}
 }
 

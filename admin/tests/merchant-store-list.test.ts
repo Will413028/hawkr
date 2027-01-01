@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { Role } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { Role } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	KYCStatus,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	ACCOUNT_LOOKUP_PAGE_SIZE,
 	accountLookupRequest,

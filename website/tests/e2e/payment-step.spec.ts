@@ -25,7 +25,7 @@ const awaitingPayment = {
 
 async function mockOrder(page: Page) {
 	await page.route(
-		/\/api\/connect\/hawkr\.ordering\.v1alpha1\.OrderingAppService\/GetOrder(?:\?|$)/,
+		/\/api\/connect\/hawkr\.ordering\.v1\.OrderingAppService\/GetOrder(?:\?|$)/,
 		(route) =>
 			fulfillConnect(route, {
 				order: {

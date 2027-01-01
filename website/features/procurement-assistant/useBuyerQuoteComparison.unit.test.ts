@@ -2,14 +2,14 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
 import {
 	BuyerFacingSellerResponseSchema,
 	ListSellerResponsesResponseSchema,
 	QuoteAcceptability,
 	SellerResponseType,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBuyerQuoteComparison } from "./useBuyerQuoteComparison";

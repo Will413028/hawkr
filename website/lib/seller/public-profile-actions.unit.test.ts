@@ -28,7 +28,7 @@ vi.mock("@/lib/connect/transport", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidateTag: mocks.revalidateTag }));
 
-import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { revalidateOwnSellerProfile } from "./public-profile-actions";
 
 beforeEach(() => {

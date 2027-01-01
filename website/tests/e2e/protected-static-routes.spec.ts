@@ -157,7 +157,7 @@ function attachRuntimeMonitors(page: Page, baseURL: string): string[] {
 
 function withoutContractSellerNotFound(issues: readonly string[]): string[] {
 	const sellerNotFound =
-		/^HTTP 404 GET \S+\/hawkr\.seller\.v1alpha1\.SellerAppService\/(?:GetMyKYC|GetMyShippingFee)\?/;
+		/^HTTP 404 GET \S+\/hawkr\.seller\.v1\.SellerAppService\/(?:GetMyKYC|GetMyShippingFee)\?/;
 	const consoleNotFound =
 		/^console\.error: Failed to load resource: the server responded with a status of 404/;
 	let consoleBudget = issues.filter((issue) =>

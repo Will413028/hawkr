@@ -9,9 +9,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
-	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1/delegationv1connect"
+	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -42,7 +42,7 @@ type Admin struct {
 	idem rpc.IdempotencyStore
 }
 
-var _ delegationv1alpha1connect.DelegationAdminServiceHandler = (*Admin)(nil)
+var _ delegationv1connect.DelegationAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m Governance, d *db.DB, idem rpc.IdempotencyStore) *Admin {
 	return &Admin{m: m, db: d, idem: idem}
@@ -271,11 +271,11 @@ func (h *Admin) StartDelegation(ctx context.Context, req *connect.Request[adminp
 	if msg.TtlSeconds != nil {
 		ttl = msg.GetTtlSeconds()
 	}
-	resp, err := idempotentWrite(ctx, h, delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure, adminID, storeID, requestID, msg,
+	resp, err := idempotentWrite(ctx, h, delegationv1connect.DelegationAdminServiceStartDelegationProcedure, adminID, storeID, requestID, msg,
 		func() *adminpb.StartDelegationResponse { return &adminpb.StartDelegationResponse{} },
 		func(ctx context.Context) (*adminpb.StartDelegationResponse, error) {
 			var res moddelegation.StartedDelegation
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure, TargetType: "store", TargetID: storeID.String(), Start: &moddelegation.StartAuditDetail{Reason: reason, TTLSeconds: ttl}}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1connect.DelegationAdminServiceStartDelegationProcedure, TargetType: "store", TargetID: storeID.String(), Start: &moddelegation.StartAuditDetail{Reason: reason, TTLSeconds: ttl}}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.StartDelegation(ctx, moddelegation.StartDelegationInput{
 					AdminID:       adminID,
@@ -314,7 +314,7 @@ func (h *Admin) ListSessions(ctx context.Context, req *connect.Request[adminpb.L
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure,
+	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListSessionsProcedure,
 		msg.GetAdminId(), msg.GetStoreId(), msg.GetDisplayCode(), timeScope(msg.GetIssueTimeStart()), timeScope(msg.GetIssueTimeEnd()))
 	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
@@ -353,7 +353,7 @@ func (h *Admin) RevokeSession(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	var s moddelegation.DelegationSession
-	err = h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure, TargetType: "delegation_session", TargetID: sessionID.String()}, func(ctx context.Context) error {
+	err = h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1connect.DelegationAdminServiceRevokeSessionProcedure, TargetType: "delegation_session", TargetID: sessionID.String()}, func(ctx context.Context) error {
 		var err error
 		s, err = h.m.RevokeDelegation(ctx, moddelegation.RevokeDelegationInput{SessionID: sessionID, AdminID: adminID, Reason: req.Msg.GetReason()})
 		return err
@@ -390,7 +390,7 @@ func (h *Admin) EndSession(ctx context.Context, req *connect.Request[adminpb.End
 		return nil, err
 	}
 	var s moddelegation.DelegationSession
-	err = h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure, TargetType: "delegation_session", TargetID: sessionID.String()}, func(ctx context.Context) error {
+	err = h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1connect.DelegationAdminServiceEndSessionProcedure, TargetType: "delegation_session", TargetID: sessionID.String()}, func(ctx context.Context) error {
 		var err error
 		s, err = h.m.EndOwnDelegationSession(ctx, sessionID, adminID)
 		return err
@@ -452,7 +452,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 			return nil, rpc.DeveloperFieldError("action", "action is not a known audit action")
 		}
 	}
-	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure,
+	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListAuditLogsProcedure,
 		msg.GetSessionId(), msg.GetAdminId(), msg.GetStoreId(), string(action),
 		msg.GetResourceType().String(), msg.GetResult().String(), timeScope(msg.GetCreateTimeStart()), timeScope(msg.GetCreateTimeEnd()))
 	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
@@ -541,7 +541,7 @@ func (h *Admin) ListAuthorizations(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListAuthorizationsProcedure, msg.GetStatus().String(), msg.GetStoreId())
+	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListAuthorizationsProcedure, msg.GetStatus().String(), msg.GetStoreId())
 	p, err := paging(scope, msg.GetPageToken(), msg.GetPageSize())
 	if err != nil {
 		return nil, err
@@ -623,11 +623,11 @@ func (h *Admin) GrantAuthorization(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	resp, err := idempotentWrite(ctx, h, delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure, adminID, in.StoreID, requestID, m,
+	resp, err := idempotentWrite(ctx, h, delegationv1connect.DelegationAdminServiceGrantAuthorizationProcedure, adminID, in.StoreID, requestID, m,
 		func() *adminpb.GrantAuthorizationResponse { return &adminpb.GrantAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.GrantAuthorizationResponse, error) {
 			var res moddelegation.GrantedAuthorization
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure, TargetType: "store", TargetID: in.StoreID.String(), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1connect.DelegationAdminServiceGrantAuthorizationProcedure, TargetType: "store", TargetID: in.StoreID.String(), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.GrantDelegationAuthorization(ctx, in)
 				return err
@@ -661,11 +661,11 @@ func (h *Admin) UpdateAuthorization(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	resp, err := idempotentWrite(ctx, h, delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure, adminID, in.StoreID, requestID, m,
+	resp, err := idempotentWrite(ctx, h, delegationv1connect.DelegationAdminServiceUpdateAuthorizationProcedure, adminID, in.StoreID, requestID, m,
 		func() *adminpb.UpdateAuthorizationResponse { return &adminpb.UpdateAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.UpdateAuthorizationResponse, error) {
 			var a moddelegation.DelegationAuthorization
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure, TargetType: "store", TargetID: in.StoreID.String(), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1connect.DelegationAdminServiceUpdateAuthorizationProcedure, TargetType: "store", TargetID: in.StoreID.String(), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
 				var err error
 				a, err = h.m.UpdateDelegationAuthorization(ctx, in)
 				return err
@@ -694,11 +694,11 @@ func (h *Admin) RevokeAuthorization(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	resp, err := idempotentWrite(ctx, h, delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure, adminID, storeID, requestID, req.Msg,
+	resp, err := idempotentWrite(ctx, h, delegationv1connect.DelegationAdminServiceRevokeAuthorizationProcedure, adminID, storeID, requestID, req.Msg,
 		func() *adminpb.RevokeAuthorizationResponse { return &adminpb.RevokeAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.RevokeAuthorizationResponse, error) {
 			var res moddelegation.RevokedAuthorization
-			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure, TargetType: "store", TargetID: storeID.String()}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1connect.DelegationAdminServiceRevokeAuthorizationProcedure, TargetType: "store", TargetID: storeID.String()}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.RevokeDelegationAuthorization(ctx, moddelegation.DelegationAuthorizationRevocation{
 					AdminID: adminID, StoreID: storeID, Reason: req.Msg.GetReason(),
@@ -730,7 +730,7 @@ func (h *Admin) ListAuthorizationHistory(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListAuthorizationHistoryProcedure, req.Msg.GetStoreId())
+	scope := rpc.FilterScope(delegationv1connect.DelegationAdminServiceListAuthorizationHistoryProcedure, req.Msg.GetStoreId())
 	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err

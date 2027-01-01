@@ -2,7 +2,7 @@ import {
 	AuditAction,
 	AuditResourceType,
 	AuditResult,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { hasAsciiControlCharacters } from "./policy";
 
 const UUID_PATTERN =

@@ -55,7 +55,7 @@ Java `StorageService` 的操作與 Go port 的對應：`generatePresignedUploadU
 
 ## 傳輸層的沿用盤點
 
-不適用，沒有沿用的 gateway handler。gateway 對 media 的 REST（`/app/media/*`、`/api/v1/admin/media/secure_preview/*`）在 B1-4 刪除（`gateway/internal/router/admin_secure_media_removed_test.go` 守住舊路由不再註冊；`rg -n 'upload_sessions|secure_preview' -g '*.go' backend/gateway` 只剩該測試）；對外 API 是重新設計的 Connect `MediaAppService`、`MediaAppService（帶代行 session）`（`internal/httpapi/server.go` 註冊，契約 `api/hawkr/media/v1alpha1/media.proto`），機敏分段與讀取是規範第十三節的原始位元組端點，沒有任何 gateway handler 或補資料邏輯被搬進來。
+不適用，沒有沿用的 gateway handler。gateway 對 media 的 REST（`/app/media/*`、`/api/v1/admin/media/secure_preview/*`）在 B1-4 刪除（`gateway/internal/router/admin_secure_media_removed_test.go` 守住舊路由不再註冊；`rg -n 'upload_sessions|secure_preview' -g '*.go' backend/gateway` 只剩該測試）；對外 API 是重新設計的 Connect `MediaAppService`、`MediaAppService（帶代行 session）`（`internal/httpapi/server.go` 註冊，契約 `api/hawkr/media/v1/media.proto`），機敏分段與讀取是規範第十三節的原始位元組端點，沒有任何 gateway handler 或補資料邏輯被搬進來。
 
 ## CodeMeta 與錯誤碼的去向
 
@@ -64,7 +64,7 @@ ADR `2026-09-25-codemeta-retirement.md` 過渡第 3 步：media 的每組舊代�
 | 舊值 | 去向 | 依據 |
 |---|---|---|
 | `AssetReferenceType`（22 個 `ref_type`，7101 起） | 刪除：Go media 不記引用也不認識業務，擁有者以資產 ID 直接擁有資產（B1-D3）；`pkg/media/ref_type.go` 已隨 B1-5 刪除，剩下的值只服務 Java media 與還沒搬的舊 Go 服務（`business-type-codes.md` 的擁有者段） | `internal/modules/media/AGENTS.md`「不變量」 |
-| `MediaUploadSessionStatus`（7001–7004） | proto enum `UploadState`（對外）、`media.staged_uploads.state` 與 `media.assets.state` 的 CHECK（儲存）；Java 的四個值隨 Java media 退場刪除 | `api/hawkr/media/v1alpha1/media.proto`；`db/schema.sql` 的 `staged_uploads_state_check`、`assets_state_check` |
+| `MediaUploadSessionStatus`（7001–7004） | proto enum `UploadState`（對外）、`media.staged_uploads.state` 與 `media.assets.state` 的 CHECK（儲存）；Java 的四個值隨 Java media 退場刪除 | `api/hawkr/media/v1/media.proto`；`db/schema.sql` 的 `staged_uploads_state_check`、`assets_state_check` |
 | `StagedTokenScope`（7201、7202，JWT claim） | 刪除：staged token 是不透明隨機字串、只存 SHA-256，公開與機敏由資產 visibility 區分，沒有 scope 這個維度（B1-D2） | `db/schema.sql` 的 `staged_uploads` |
 | 錯誤碼 9220 `MEDIA_OBJECT_KEY_REQUIRED` | 刪除：沒有任何呼叫端（只剩定義與生成檔），隨 CodeMeta 退場 | `rg -n 'MEDIA_OBJECT_KEY_REQUIRED\|MediaObjectKeyRequired' backend` 只命中 `pkg/errors/bizcode/bizcode.go`、`GrpcResponseCode.java` 與文件 |
 | 拒絕原因（Java 以字串與 200＋body `code` 傳遞） | proto enum `RejectReason`；其他錯誤走 `ErrorReason` 與型別化錯誤（見上表「200＋body `code` 的錯誤傳遞」列） | `media.proto` 的 `RejectReason` |
@@ -90,7 +90,7 @@ legacy-backlog 的 B1 段（B1-7 對照現行程式碼）。
 | #2778：AI 風格縮圖的 raw `thumbnail_key` 可以繞過 ownership 與 Link | 不再成立：Go media 只接受擁有者以 staged token `Confirm`（上傳者綁定），沒有收裸 key 的入口；舊 AI 服務的裸 `thumbnail_key` 欄位隨 A9-6 刪除，單體的 `imageai` 後台風格縮圖改走 staged token 與 `Confirm`（A9-4c） | 計畫 B1-D11、A9-4c |
 | #2780：換圖流程的 broad Release 在併發更新時會刪掉勝出圖片的引用 | 設計改變不再成立（B1-D23）：沒有 Release；擁有者以全部欄位的前後差集決定 `MarkDeleted`，與寫入同一個 transaction，且一個資產只能被一個擁有者確認，不會共用 | `TestConfirm_ConfirmedInAnotherTransactionIsRejected`（`lifecycle_integration_test.go:680`）、`TestConfirmThenMarkDeletedSameTxDeletionWins`（`appendonly_integration_test.go:176`） |
 | #1865：加密金鑰缺少時要 fail-closed，不外洩內部例外訊息 | 修掉（B1-D4）：沒有金鑰環時機敏的開始、寫入、讀取、重新包裹全部回 `ErrNoKeyring` 且不寫任何物件；啟動時金鑰設定錯誤直接失敗；對外回 unavailable 與通用文字，細節只進 error log | `TestSecureUpload_RefusesWhenKeyringMissing`（`secure_integration_test.go:753`）、`TestParseKeyring_StartupFailsOnBadConfig`（`:1262`）、`TestBeginSecureUploadWithoutKeyringIsUnavailable`（`internal/httpapi/media/app_test.go:310`） |
-| #1801：媒體 URL 寫入與上傳契約統一成 camelCase | 設計改變不再成立（B1-D6）：舊 REST 的欄位命名問題隨 gateway 的 media REST 一起刪除；新契約是 proto，欄位 snake_case、JSON 由 protojson 生成 camelCase，由 `buf lint` 守住 | `api/hawkr/media/v1alpha1/media.proto`；`.github/workflows/api-contract.yml` |
+| #1801：媒體 URL 寫入與上傳契約統一成 camelCase | 設計改變不再成立（B1-D6）：舊 REST 的欄位命名問題隨 gateway 的 media REST 一起刪除；新契約是 proto，欄位 snake_case、JSON 由 protojson 生成 camelCase，由 `buf lint` 守住 | `api/hawkr/media/v1/media.proto`；`.github/workflows/api-contract.yml` |
 | #1803：商家沒有 logo 時各處 fallback 不一致 | 不屬於 media（media 不認識 logo 這個用途，沒有圖就沒有資產）：fallback 在 website、admin、兩支 App 的呈現層，移出本模組，列為主清單的 UI 待辦（Will 2026-11-23） | `rg -il 'logo' website/components buyer-app/lib seller-app/lib admin/src` |
 | 舊 checkout 的本機分支 `docs/media-reference-level-triggered-reconcile`、`docs/post-media-reference-lifecycle`、`chore/media-object-integrity-audit` | 刪除：三條分支不在這個 repo（`git rev-parse` 查無），不搬；前兩條的主題是引用層對帳與引用生命週期，對應的 `asset_reference` 反向索引在 B1-D3、D25 後不存在（`replicas.csv` 該列 removed）；物件完整性由處理時核對大小與 MD5、機敏讀取時驗證密文取代 | 計畫 B1-D3、D25；`TestPublicProcess_SizeMismatchIsRejectedAndCannotBeConfirmed`、`TestReadSecure_TamperedTruncatedOrTaglessCiphertextFailsBeforeAnyPlaintext` |
 | A6-7a：7 份 `mediaref` 抽成共用外殼 `media/sync_shell.go`（泛型 `SyncArgs[K]`、`SweepArgs[K]`、`NewSyncQueries`，dev 的 `0b6add744`） | 引用同步演算法在每個擁有者各有一份複本，抽成泛型減少重複 | 不成立：外殼包的是「業務列與 media 引用的先後要由同步 job 序列化」，B1 後引用只在擁有者的表，沒有同步、退場表與保底掃描（B1-D1、D3、D25） | 沒有外殼可抽：擁有者在自己的 transaction 內 `Confirm`／`MarkDeleted`，media 只新增認領與刪除請求列 | 不沿用（B1-9 合併 dev 時捨棄 `sync_shell.go`、7 份 `mediaref` 與 `mutation/a6-7a-mediaref.json`；dev 的 A6-7a 完成紀錄見 A6 計畫，被 B1-5 取代） |

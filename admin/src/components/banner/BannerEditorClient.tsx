@@ -7,7 +7,7 @@ import {
 	type Banner as AdminBanner,
 	BannerSchema,
 	ContentAdminService,
-} from "@hawkr/api/gen/hawkr/admin/content/v1alpha1/content_pb";
+} from "@hawkr/api/gen/hawkr/admin/content/v1/content_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import { useQueryClient } from "@tanstack/react-query";

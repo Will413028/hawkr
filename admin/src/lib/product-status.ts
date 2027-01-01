@@ -1,4 +1,4 @@
-import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import type { MaterialSymbolName } from "@hawkr/icons/material-symbol";
 import { catalogProductStatus } from "@hawkr/ui-text/keys";
 import type { BadgeVariant } from "@/components/UI";

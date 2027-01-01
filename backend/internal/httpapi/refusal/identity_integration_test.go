@@ -9,12 +9,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
 )
 
 const (
-	identityApp    = "identity.v1alpha1.IdentityAppService"
-	identityPublic = "identity.v1alpha1.IdentityPublicService"
+	identityApp    = "identity.v1.IdentityAppService"
+	identityPublic = "identity.v1.IdentityPublicService"
 )
 
 func identityCases() map[string]caseSetup {

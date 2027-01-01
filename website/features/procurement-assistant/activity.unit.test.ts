@@ -1,4 +1,4 @@
-import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import {

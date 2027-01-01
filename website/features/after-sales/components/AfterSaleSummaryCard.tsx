@@ -1,6 +1,6 @@
 "use client";
 
-import type { AfterSale } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { AfterSale } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";
 import {

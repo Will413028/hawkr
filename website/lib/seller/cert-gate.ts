@@ -2,7 +2,7 @@ import type {
 	GetMyOnboardingResponse,
 	KYCApplication,
 	PaymentAccount,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { optionalErrorText } from "@/lib/connect/error-text";
 import {
 	useMyKyc,

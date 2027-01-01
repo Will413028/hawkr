@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { StepStatus } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { cleanup, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";

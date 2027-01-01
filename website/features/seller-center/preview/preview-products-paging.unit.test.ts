@@ -3,7 +3,7 @@ import {
 	type ListMyProductsRequest,
 	ProductStatus,
 	SellerCatalogAppService,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { myProductsInfiniteOptions } from "@/lib/hooks/useSellerProducts";

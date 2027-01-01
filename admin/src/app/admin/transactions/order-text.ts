@@ -1,5 +1,5 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
 import {
 	Carrier,
 	type OrderCancellationReason,
@@ -7,7 +7,7 @@ import {
 	type OrderShipment,
 	type OrderSource,
 	OrderStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	commonUnit,
 	orderingCarrier,

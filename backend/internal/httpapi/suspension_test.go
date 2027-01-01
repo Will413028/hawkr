@@ -24,7 +24,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	socialv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
+	socialv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -113,12 +113,12 @@ func reasonOf(t *testing.T, body []byte) (code, reason string) {
 }
 
 const (
-	procGetSession        = "/hawkr.identity.v1alpha1.IdentityAppService/GetSession"
-	procDeleteAccount     = "/hawkr.identity.v1alpha1.IdentityAppService/DeleteAccount"
-	procGetProfile        = "/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile"
-	procAddFavorite       = "/hawkr.buyer.v1alpha1.BuyerAppService/AddFavorite"
-	procListLiveBanners   = "/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners"
-	procRecordProductView = "/hawkr.seller.v1alpha1.SellerPublicService/RecordProductView"
+	procGetSession        = "/hawkr.identity.v1.IdentityAppService/GetSession"
+	procDeleteAccount     = "/hawkr.identity.v1.IdentityAppService/DeleteAccount"
+	procGetProfile        = "/hawkr.buyer.v1.BuyerAppService/GetProfile"
+	procAddFavorite       = "/hawkr.buyer.v1.BuyerAppService/AddFavorite"
+	procListLiveBanners   = "/hawkr.content.v1.ContentPublicService/ListLiveBanners"
+	procRecordProductView = "/hawkr.seller.v1.SellerPublicService/RecordProductView"
 )
 
 func TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction(t *testing.T) {
@@ -142,7 +142,7 @@ func TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction(t *testing.T) {
 			t.Fatalf("%s：%d %+v，預期以訪客執行（ctx 沒有 principal）", proc, rec.Code, s)
 		}
 	}
-	rec, _ := callAs(t, h, "suspended", http.MethodPost, "/hawkr.buyer.v1alpha1.BuyerAppService/NotDeclared")
+	rec, _ := callAs(t, h, "suspended", http.MethodPost, "/hawkr.buyer.v1.BuyerAppService/NotDeclared")
 	if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" {
 		t.Fatalf("沒有宣告的 procedure：%d %q", rec.Code, rec.Body)
 	}
@@ -186,13 +186,13 @@ func TestEveryDeclaredProcedureBehavesAsDeclaredForASuspendedAccount(t *testing.
 
 func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
 	h := suspendedEntry()
-	methods := socialv1alpha1.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService").Methods()
+	methods := socialv1.File_hawkr_social_v1_social_proto.Services().ByName("SocialAppService").Methods()
 	if methods.Len() != 22 {
 		t.Fatalf("SocialAppService 有 %d 支方法", methods.Len())
 	}
 	reads := 0
 	for i := range methods.Len() {
-		proc := "/hawkr.social.v1alpha1.SocialAppService/" + string(methods.Get(i).Name())
+		proc := "/hawkr.social.v1.SocialAppService/" + string(methods.Get(i).Name())
 		rec, s := callAs(t, h, "suspended", http.MethodPost, proc)
 		if effectOf(proc) == EffectRead {
 			reads++
@@ -208,7 +208,7 @@ func TestSuspendedAccountCannotWriteSocialButViewsAsAGuest(t *testing.T) {
 	if reads != 4 {
 		t.Errorf("SocialAppService 的讀取方法有 %d 支，預期 4（GetMyPost、ListMyPosts、ListStoreComments、GetStoreSocialSummary）", reads)
 	}
-	rec, s := callAs(t, h, "suspended", http.MethodPost, "/hawkr.social.v1alpha1.SocialPublicService/RecordPostView")
+	rec, s := callAs(t, h, "suspended", http.MethodPost, "/hawkr.social.v1.SocialPublicService/RecordPostView")
 	if rec.Code != http.StatusOK || !s.Called || s.Principal {
 		t.Errorf("RecordPostView：%d %+v，預期以訪客執行", rec.Code, s)
 	}
@@ -285,7 +285,7 @@ func TestMountedCustomerServicesMatchTheProcedureTable(t *testing.T) {
 		t.Fatalf("少一個宣告：%v", err)
 	}
 	extra := maps.Clone(customerProcedures)
-	extra["/hawkr.buyer.v1alpha1.BuyerAppService/NotAMethod"] = procedure{effect: EffectRead}
+	extra["/hawkr.buyer.v1.BuyerAppService/NotAMethod"] = procedure{effect: EffectRead}
 	if err := checkProcedureTable("t", extra, sellerDeclarations(), descriptors); err == nil || !strings.Contains(err.Error(), "NotAMethod 有宣告，但 service 沒有這個方法") {
 		t.Fatalf("多一個宣告：%v", err)
 	}
@@ -353,15 +353,15 @@ func TestSuspendedAccountCannotUpgradeANonRPCConnection(t *testing.T) {
 func TestSuspendedAccountCanReadItsOwnSanctionsAndManageItsBlocks(t *testing.T) {
 	h := suspendedEntry()
 	for _, proc := range []string{
-		"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyEnforcements",
-		"/hawkr.moderation.v1alpha1.ModerationAppService/GetMyEnforcement",
-		"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitEnforcementAppeal",
-		"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedBuyers",
-		"/hawkr.buyer.v1alpha1.BuyerAppService/ListBlockedStores",
-		"/hawkr.buyer.v1alpha1.BuyerAppService/BlockAuthor",
-		"/hawkr.buyer.v1alpha1.BuyerAppService/BlockStore",
-		"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockBuyer",
-		"/hawkr.buyer.v1alpha1.BuyerAppService/UnblockStore",
+		"/hawkr.moderation.v1.ModerationAppService/ListMyEnforcements",
+		"/hawkr.moderation.v1.ModerationAppService/GetMyEnforcement",
+		"/hawkr.moderation.v1.ModerationAppService/SubmitEnforcementAppeal",
+		"/hawkr.buyer.v1.BuyerAppService/ListBlockedBuyers",
+		"/hawkr.buyer.v1.BuyerAppService/ListBlockedStores",
+		"/hawkr.buyer.v1.BuyerAppService/BlockAuthor",
+		"/hawkr.buyer.v1.BuyerAppService/BlockStore",
+		"/hawkr.buyer.v1.BuyerAppService/UnblockBuyer",
+		"/hawkr.buyer.v1.BuyerAppService/UnblockStore",
 	} {
 		rec, s := callAs(t, h, "suspended", http.MethodPost, proc)
 		if rec.Code != http.StatusOK || !s.Called || !s.Principal || !s.Suspended || !s.At.Equal(suspendedSince) {
@@ -372,7 +372,7 @@ func TestSuspendedAccountCanReadItsOwnSanctionsAndManageItsBlocks(t *testing.T) 
 
 func TestSuspendedAccountViewsItsPayoutsButCannotOpenOrRefreshAPaymentAccount(t *testing.T) {
 	h := suspendedEntry()
-	const svc = "/hawkr.seller.v1alpha1.SellerAppService/"
+	const svc = "/hawkr.seller.v1.SellerAppService/"
 	rec, s := callAs(t, h, "suspended", http.MethodPost, svc+"CreatePayoutViewSession")
 	if rec.Code != http.StatusOK || !s.Called || !s.Principal || !s.Suspended {
 		t.Fatalf("CreatePayoutViewSession：%d %+v，只開檢視用的 session，停權的帳號要放行", rec.Code, s)
@@ -387,7 +387,7 @@ func TestSuspendedAccountViewsItsPayoutsButCannotOpenOrRefreshAPaymentAccount(t 
 
 func TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken(t *testing.T) {
 	h := suspendedEntry()
-	const svc = "/hawkr.notification.v1alpha1.NotificationAppService/"
+	const svc = "/hawkr.notification.v1.NotificationAppService/"
 	for _, m := range []string{"ListInboxItems", "GetUnreadCount", "GetNotificationPreferences", "WatchNotifications", "MarkInboxItemRead", "MarkAllInboxItemsRead", "DeleteDeviceToken"} {
 		if rec, s := callAs(t, h, "suspended", http.MethodPost, svc+m); rec.Code != http.StatusOK || !s.Principal || !s.Suspended {
 			t.Errorf("%s：%d %+v，預期放行", m, rec.Code, s)
@@ -402,7 +402,7 @@ func TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken(t *te
 }
 
 func TestADelegationHeaderDoesNotLiftACustomerSuspension(t *testing.T) {
-	const delegableProc = "/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct"
+	const delegableProc = "/hawkr.catalog.v1.SellerCatalogAppService/CreateProduct"
 	h := suspendedEntry()
 	for name, proc := range map[string]string{"可代行的方法": delegableProc, "不可代行的方法": procAddFavorite} {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, proc, strings.NewReader("{}"))

@@ -7,9 +7,9 @@ import {
 	type ShippingFeePreview,
 	ShippingFeePreviewSchema,
 	ShippingOptionPreviewSchema,
-} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
-import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
-import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
+import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1/postal_address_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";

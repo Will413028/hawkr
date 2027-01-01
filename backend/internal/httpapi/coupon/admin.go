@@ -11,10 +11,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1/couponv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -44,7 +44,7 @@ type Admin struct {
 	reasonOf func(error) coupon.Reason
 }
 
-var _ couponv1alpha1connect.CouponAdminServiceHandler = (*Admin)(nil)
+var _ couponv1connect.CouponAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminModule, stores storeCardSource, images rpc.Images, log *slog.Logger) *Admin {
 	return &Admin{m: m, stores: stores, images: images, log: log, reasonOf: coupon.ReasonOf}
@@ -281,7 +281,7 @@ func (h *Admin) GetSellerQuota(ctx context.Context, req *connect.Request[adminpb
 
 func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.ListCampaignsRequest]) (*connect.Response[adminpb.ListCampaignsResponse], error) {
 	msg := req.Msg
-	const procedure = couponv1alpha1connect.CouponAdminServiceListCampaignsProcedure
+	const procedure = couponv1connect.CouponAdminServiceListCampaignsProcedure
 	size, err := pageSize(msg.GetPageSize())
 	if err != nil {
 		return nil, err
@@ -356,7 +356,7 @@ func (h *Admin) GetCampaign(ctx context.Context, req *connect.Request[adminpb.Ge
 
 func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[adminpb.ListBuyerVouchersRequest]) (*connect.Response[adminpb.ListBuyerVouchersResponse], error) {
 	msg := req.Msg
-	const procedure = couponv1alpha1connect.CouponAdminServiceListBuyerVouchersProcedure
+	const procedure = couponv1connect.CouponAdminServiceListBuyerVouchersProcedure
 	buyerID, err := rpc.ParseID("buyer_id", msg.GetBuyerId())
 	if err != nil {
 		return nil, err

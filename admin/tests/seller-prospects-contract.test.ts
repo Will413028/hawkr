@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
-import { OutreachStatus } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+import { OutreachStatus } from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { EDITABLE_OUTREACH_STATUSES } from "../src/lib/seller-prospects";
 
 test("EDITABLE_OUTREACH_STATUSES 不含 CONVERTED（不可由 admin 設定）", () => {

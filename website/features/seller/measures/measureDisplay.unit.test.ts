@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { DurationSchema, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
 import {
 	MeasureBasis,
 	MeasurePeriodSchema,
@@ -12,7 +12,7 @@ import {
 	RiskGround,
 	TerminationGround,
 	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	AppealUnavailableReason,
 	MeasureFindingSchema,
@@ -20,7 +20,7 @@ import {
 	MeasureRequestSchema,
 	MeasureSchema,
 	RemediationUnavailableReason,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import {

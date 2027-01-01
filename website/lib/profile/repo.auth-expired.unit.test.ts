@@ -4,7 +4,7 @@ import {
 	createClient,
 	createRouterTransport,
 } from "@connectrpc/connect";
-import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authExpiredInterceptor } from "../connect/transport";
 

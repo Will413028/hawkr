@@ -39,7 +39,7 @@
 
 ### 2.1 合併後的類別、嚴重度與期限（`platform/policy`）
 
-- 適用表的對象是內容種類六種加評價、買家、店家（`contentkind.Subjects()`，proto `common.v1alpha1.SubjectKind`，檢舉對象與內容種類共用這一個 enum）。下架內容的種類仍是六種（`contentkind.Values()`）。評價與買家的適用類別同其他社群內容；店家是全部可認定的類別（`policy.Assessable()`，含色情、仇恨、騷擾、垃圾訊息）。
+- 適用表的對象是內容種類六種加評價、買家、店家（`contentkind.Subjects()`，proto `common.v1.SubjectKind`，檢舉對象與內容種類共用這一個 enum）。下架內容的種類仍是六種（`contentkind.Values()`）。評價與買家的適用類別同其他社群內容；店家是全部可認定的類別（`policy.Assessable()`，含色情、仇恨、騷擾、垃圾訊息）。
 - `ReporterSelectableFor(kind)` 是適用類別去掉平台濫用、加上其他；未知對象回空清單。食安只在商品與店家。
 - `Category.DefaultSeverity`：食安 CRITICAL；禁售、無照販售、偽造認證、詐騙、個資、色情、騷擾、仇恨 HIGH；侵權、仿冒、冒充、誤導 MEDIUM；場外交易、垃圾訊息、其他 LOW。平台濫用不能被檢舉，沒有預設值。
 - `Severity.ResponseLimit`：CRITICAL 24、HIGH 72、MEDIUM 168、LOW 336 小時；`Category.ResponseLimit` 除食安是 4 小時外取預設嚴重度的時限。規則見 ADR `docs/adr/2026-12-27-unified-moderation-case-rules.md`「期限」。

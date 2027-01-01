@@ -1,4 +1,4 @@
-import type { Cart } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import type { Cart } from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import {
 	addCartItem as callAdd,
 	removeCartItems as callRemove,

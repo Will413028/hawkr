@@ -6,12 +6,12 @@ import {
 	CreateCampaignRequestSchema,
 	SetSellerQuotaRequestSchema,
 	VoidVoucherRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/admin/coupon/v1/coupon_pb";
 import {
 	CashDiscountSchema,
 	PercentDiscountSchema,
 	TargetType,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import {
 	MoneyError,
 	type MoneyValue,

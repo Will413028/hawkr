@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import ClaimableCoupons from "@/components/shared/coupon/ClaimableCoupons";

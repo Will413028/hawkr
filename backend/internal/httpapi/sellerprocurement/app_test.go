@@ -17,8 +17,8 @@ import (
 	"google.golang.org/genproto/googleapis/type/date"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -91,11 +91,11 @@ func (f fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) (
 func callerFor(stores fakeStores) rpc.Caller { return rpc.NewCaller(nil, stores) }
 
 var testAccess = map[string]rpc.Access{
-	procurementv1alpha1connect.SellerProcurementAppServiceListSellerPublicationsProcedure: {Identities: rpc.CallerStore},
-	procurementv1alpha1connect.SellerProcurementAppServiceGetSellerPublicationProcedure:   {Identities: rpc.CallerStore},
-	procurementv1alpha1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:   {Identities: rpc.CallerStore},
-	procurementv1alpha1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure: {Identities: rpc.CallerStore},
-	procurementv1alpha1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  {Identities: rpc.CallerStore},
+	procurementv1connect.SellerProcurementAppServiceListSellerPublicationsProcedure: {Identities: rpc.CallerStore},
+	procurementv1connect.SellerProcurementAppServiceGetSellerPublicationProcedure:   {Identities: rpc.CallerStore},
+	procurementv1connect.SellerProcurementAppServiceSubmitSellerResponseProcedure:   {Identities: rpc.CallerStore},
+	procurementv1connect.SellerProcurementAppServiceWithdrawSellerResponseProcedure: {Identities: rpc.CallerStore},
+	procurementv1connect.SellerProcurementAppServiceDeclineRfqPublicationProcedure:  {Identities: rpc.CallerStore},
 }
 
 func init() {
@@ -108,7 +108,7 @@ func init() {
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.procurement.v1alpha1.SellerProcurementAppService/" + method
+	procedure := "/hawkr.procurement.v1.SellerProcurementAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
@@ -144,7 +144,7 @@ func TestDeclarationsMustMatchTheServiceExactly(t *testing.T) {
 			t.Errorf("少了 %s 的宣告仍能啟動", proc)
 		}
 	}
-	extra := map[string]rpc.SellerAccess{"/hawkr.procurement.v1alpha1.SellerProcurementAppService/Nope": rpc.InModule(procurement.RequiredSellerCapability)}
+	extra := map[string]rpc.SellerAccess{"/hawkr.procurement.v1.SellerProcurementAppService/Nope": rpc.InModule(procurement.RequiredSellerCapability)}
 	for k, v := range declarations {
 		extra[k] = v
 	}

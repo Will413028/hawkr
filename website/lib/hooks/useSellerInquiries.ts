@@ -2,7 +2,7 @@
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
-import { InquiryState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { InquiryState } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";

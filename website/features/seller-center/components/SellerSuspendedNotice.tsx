@@ -1,12 +1,12 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { MeasureState } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	MeasureKind,
 	type StoreClosing,
 	StoreClosingKind,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { commonUnknown, moderationMeasureState } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";

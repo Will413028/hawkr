@@ -1,4 +1,4 @@
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import type { DelegatedCapability } from "./state/session";
 
 export const DELEGATED_HIDDEN_HREFS: ReadonlySet<string> = new Set([

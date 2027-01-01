@@ -7,7 +7,7 @@ import {
 	StepStatus,
 	type WatchRunResponse,
 	WatchRunResponseSchema,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useRunActivityStream } from "./useRunActivityStream";

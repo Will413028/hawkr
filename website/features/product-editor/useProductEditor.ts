@@ -5,8 +5,8 @@ import { type SubmitError, submitError } from "@hawkr/api/connect/submit";
 import {
 	ProductStatus,
 	type SellerProduct,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { productRoutes } from "@/features/seller-center/products/productRoutes";

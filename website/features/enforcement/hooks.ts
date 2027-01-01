@@ -4,7 +4,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type {
 	Enforcement,
 	GetMyEnforcementResponse,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	useInfiniteQuery,
 	useQuery,

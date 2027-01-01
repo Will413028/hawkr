@@ -8,11 +8,11 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1/notificationv1connect"
 )
 
-const notificationApp = "notification.v1alpha1.NotificationAppService"
+const notificationApp = "notification.v1.NotificationAppService"
 
 func notificationCases() map[string]caseSetup {
 	return map[string]caseSetup{
@@ -22,8 +22,8 @@ func notificationCases() map[string]caseSetup {
 	}
 }
 
-func (w *world) notifications() notificationv1alpha1connect.NotificationAppServiceClient {
-	return notificationv1alpha1connect.NewNotificationAppServiceClient(w.http, w.base)
+func (w *world) notifications() notificationv1connect.NotificationAppServiceClient {
+	return notificationv1connect.NewNotificationAppServiceClient(w.http, w.base)
 }
 
 func (w *world) inboxCase(t *testing.T, call func(who actor, id string) (proto.Message, error)) probe {

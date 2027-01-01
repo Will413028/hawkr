@@ -4,7 +4,7 @@ import type {
 	GetMyOnboardingResponse,
 	KYCApplication,
 	PaymentAccount,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { accountQueryPending } from "@/lib/auth/account-query";

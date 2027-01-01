@@ -1,7 +1,7 @@
 import {
 	ProductStatus,
 	StockStatus,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import type { ProductFilter } from "@/lib/products/repo";
 import type { InventoryFilter } from "./inventoryUiStore";
 

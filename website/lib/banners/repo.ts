@@ -1,8 +1,8 @@
-import type { Image } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import type { Image } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import type {
 	BannerAction as BannerActionPB,
 	Banner as BannerPB,
-} from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
+} from "@hawkr/api/gen/hawkr/content/v1/content_pb";
 import { contentPublicClient } from "@/lib/connect/content";
 
 export type BannerAction =

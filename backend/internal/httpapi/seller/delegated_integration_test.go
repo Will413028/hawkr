@@ -14,8 +14,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 )
@@ -25,7 +25,7 @@ type delegatedStorefront struct {
 	storeID uuid.UUID
 	adminID uuid.UUID
 	session uuid.UUID
-	client  sellerv1alpha1connect.SellerAppServiceClient
+	client  sellerv1connect.SellerAppServiceClient
 }
 
 func (f *fixture) delegateStorefront(t *testing.T, store *pb.Store, caps ...delegation.Capability) delegatedStorefront {
@@ -60,7 +60,7 @@ func (f *fixture) delegateStorefront(t *testing.T, store *pb.Store, caps ...dele
 	})
 	return delegatedStorefront{
 		f: f, storeID: storeID, adminID: a.Principal.AdminID, session: session,
-		client: sellerv1alpha1connect.NewSellerAppServiceClient(f.http, f.base, connect.WithInterceptors(as)),
+		client: sellerv1connect.NewSellerAppServiceClient(f.http, f.base, connect.WithInterceptors(as)),
 	}
 }
 

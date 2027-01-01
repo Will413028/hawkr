@@ -11,10 +11,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	cartv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
-	catalogv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	commonv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	procurementv1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	cartv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1"
+	catalogv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	commonv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	procurementv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -41,7 +41,7 @@ func customerDescriptorsForTest(t *testing.T) []protoreflect.ServiceDescriptor {
 
 func TestEveryIdentifierFieldMustBeClassified(t *testing.T) {
 	descriptors := customerDescriptorsForTest(t)
-	const name = "/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder"
+	const name = "/hawkr.ordering.v1.OrderingAppService/ShipOrder"
 	for what, c := range map[string]struct {
 		change func(fields)
 		want   string
@@ -64,15 +64,15 @@ func TestEveryIdentifierFieldMustBeClassified(t *testing.T) {
 }
 
 func TestAReportTargetIsClassifiedForEverySubjectKind(t *testing.T) {
-	const name = "/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport"
-	message := customerProcedures[name].subjects["target.id"][commonv1alpha1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE]
+	const name = "/hawkr.moderation.v1.ModerationAppService/SubmitReport"
+	message := customerProcedures[name].subjects["target.id"][commonv1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE]
 	if message.relation != relationParticipant || message.refusal != refusalNotFound {
 		t.Errorf("聊天訊息的歸類 = %+v", message)
 	}
 	table := maps.Clone(customerProcedures)
 	p := table[name]
 	bySubject := maps.Clone(p.subjects["target.id"])
-	delete(bySubject, commonv1alpha1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE)
+	delete(bySubject, commonv1.SubjectKind_SUBJECT_KIND_CHAT_MESSAGE)
 	p.subjects = map[string]subjects{"target.id": bySubject}
 	table[name] = p
 	err := checkProcedureTable("t", table, sellerDeclarations(), customerDescriptorsForTest(t))
@@ -86,10 +86,10 @@ func TestOnlyPaginationAndUUIDIdempotencyKeysAreNotIdentifiers(t *testing.T) {
 		message protoreflect.ProtoMessage
 		want    []string
 	}{
-		"採購的 request_id 是需求的 ID":  {&procurementv1alpha1.SubmitTurnRequest{}, []string{"request_id"}},
-		"UUID4 的 request_id 是冪等鍵": {&catalogv1alpha1.AdjustStockRequest{}, []string{"sku_id"}},
-		"分頁欄位":                    {&catalogv1alpha1.ListMyProductsRequest{}, nil},
-		"巢狀與清單":                   {&cartv1alpha1.SetShippingSelectionRequest{}, []string{"option_handle", "selected_sku_ids", "store_id"}},
+		"採購的 request_id 是需求的 ID":  {&procurementv1.SubmitTurnRequest{}, []string{"request_id"}},
+		"UUID4 的 request_id 是冪等鍵": {&catalogv1.AdjustStockRequest{}, []string{"sku_id"}},
+		"分頁欄位":                    {&catalogv1.ListMyProductsRequest{}, nil},
+		"巢狀與清單":                   {&cartv1.SetShippingSelectionRequest{}, []string{"option_handle", "selected_sku_ids", "store_id"}},
 	} {
 		if got := identifierPaths(c.message.ProtoReflect().Descriptor()); !slices.Equal(got, c.want) {
 			t.Errorf("%s：%v，預期 %v", name, got, c.want)
@@ -100,11 +100,11 @@ func TestOnlyPaginationAndUUIDIdempotencyKeysAreNotIdentifiers(t *testing.T) {
 func TestACapabilityRequiresAStoreIdentity(t *testing.T) {
 	descriptors := customerDescriptorsForTest(t)
 	for _, name := range []string{
-		"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign",
-		"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder",
-		"/hawkr.delegation.v1alpha1.DelegationAppService/ListMyDelegationSessions",
-		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
-		"/hawkr.chat.v1alpha1.ChatAppService/SendMessage",
+		"/hawkr.coupon.v1.CouponAppService/CreateCampaign",
+		"/hawkr.ordering.v1.OrderingAppService/ShipOrder",
+		"/hawkr.delegation.v1.DelegationAppService/ListMyDelegationSessions",
+		"/hawkr.seller.v1.SellerAppService/GetMyStore",
+		"/hawkr.chat.v1.ChatAppService/SendMessage",
 	} {
 		table := maps.Clone(customerProcedures)
 		p := table[name]
@@ -130,30 +130,30 @@ func TestNoSideEffectsMethodsMustBeDeclaredAsReads(t *testing.T) {
 func TestEveryDeclarationSaysWhereTheCapabilityIsChecked(t *testing.T) {
 	access := accessTable(customerProcedures, sellerDeclarations())
 	for name, want := range map[string]rpc.SellerAccess{
-		"/hawkr.coupon.v1alpha1.CouponAppService/CreateCampaign":        rpc.AtResolver(seller.CapMarketing),
-		"/hawkr.catalog.v1alpha1.SellerCatalogAppService/CreateProduct": rpc.AtResolver(seller.CapProductManage),
-		"/hawkr.imageai.v1alpha1.ImageAiAppService/TransformImage":      rpc.AtResolver(seller.CapProductManage),
-		"/hawkr.ordering.v1alpha1.OrderingAppService/ShipOrder":         rpc.AtResolver(seller.CapOrderFulfill),
-		"/hawkr.ordering.v1alpha1.OrderingAppService/CancelSellerOrder": rpc.AtResolver(seller.CapOrderContract),
-		"/hawkr.chat.v1alpha1.ChatAppService/SendMessage":               rpc.InModule(seller.CapChatSend),
-		"/hawkr.crm.v1alpha1.CrmAppService/ListTags":                    rpc.InModule(seller.CapMarketing),
-		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore":            rpc.AtInterceptor(seller.CapAccountSelfRead),
+		"/hawkr.coupon.v1.CouponAppService/CreateCampaign":        rpc.AtResolver(seller.CapMarketing),
+		"/hawkr.catalog.v1.SellerCatalogAppService/CreateProduct": rpc.AtResolver(seller.CapProductManage),
+		"/hawkr.imageai.v1.ImageAiAppService/TransformImage":      rpc.AtResolver(seller.CapProductManage),
+		"/hawkr.ordering.v1.OrderingAppService/ShipOrder":         rpc.AtResolver(seller.CapOrderFulfill),
+		"/hawkr.ordering.v1.OrderingAppService/CancelSellerOrder": rpc.AtResolver(seller.CapOrderContract),
+		"/hawkr.chat.v1.ChatAppService/SendMessage":               rpc.InModule(seller.CapChatSend),
+		"/hawkr.crm.v1.CrmAppService/ListTags":                    rpc.InModule(seller.CapMarketing),
+		"/hawkr.seller.v1.SellerAppService/GetMyStore":            rpc.AtInterceptor(seller.CapAccountSelfRead),
 	} {
 		if got := access[name].Seller; got != want {
 			t.Errorf("%s 的宣告 = %+v，預期 %+v", name, got, want)
 		}
 	}
 	for _, name := range []string{
-		"/hawkr.imageai.v1alpha1.ImageAiAppService/ListAiStyles",
-		"/hawkr.ordering.v1alpha1.OrderingAppService/RevealRecipientContact",
-		"/hawkr.social.v1alpha1.SocialPublicService/GetPost",
-		"/hawkr.seller.v1alpha1.SellerPublicService/RecordProductView",
+		"/hawkr.imageai.v1.ImageAiAppService/ListAiStyles",
+		"/hawkr.ordering.v1.OrderingAppService/RevealRecipientContact",
+		"/hawkr.social.v1.SocialPublicService/GetPost",
+		"/hawkr.seller.v1.SellerPublicService/RecordProductView",
 	} {
 		if got := access[name].Seller; got.Capability != "" || got.Exemption == "" {
 			t.Errorf("%s 的宣告 = %+v，預期豁免", name, got)
 		}
 	}
-	if got := access["/hawkr.buyer.v1alpha1.BuyerAppService/GetAddress"].Identities; got != rpc.CallerBuyer {
+	if got := access["/hawkr.buyer.v1.BuyerAppService/GetAddress"].Identities; got != rpc.CallerBuyer {
 		t.Errorf("GetAddress 的身分 = %d", got)
 	}
 }
@@ -225,7 +225,7 @@ func TestNotIdentifierNamesMustExistInARequest(t *testing.T) {
 
 func TestIdentifierSuffixesAreClassifiedOrListed(t *testing.T) {
 	descriptors := customerDescriptorsForTest(t)
-	const name = "/hawkr.seller.v1alpha1.SellerPublicService/GetStore"
+	const name = "/hawkr.seller.v1.SellerPublicService/GetStore"
 	table := maps.Clone(customerProcedures)
 	p := table[name]
 	p.fields = nil

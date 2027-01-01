@@ -11,10 +11,10 @@ import (
 	"connectrpc.com/connect"
 	"golang.org/x/sync/errgroup"
 
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1/discoveryv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -60,7 +60,7 @@ type Public struct {
 	log       *slog.Logger
 }
 
-var _ discoveryv1alpha1connect.DiscoveryPublicServiceHandler = (*Public)(nil)
+var _ discoveryv1connect.DiscoveryPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(ranking Ranking, home Home, products CollectionFirstPager, cards Cards, followers FollowerCounts, stats *httpseller.StatsSource, images rpc.Images, log *slog.Logger) (*Public, error) {
 	if stats == nil {

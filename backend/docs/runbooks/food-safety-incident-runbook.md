@@ -110,10 +110,10 @@
 
 **與案件的關聯**：違規依據的措施從案件頁建立時帶 `case_id`，認定記在這個案件上，之後可以決定「違規」。風險措施沒有認定依據，不能帶 `case_id`；對店家直接建立的風險措施只會連到這家店進行中的店家案件，不會連到商品案件。終止合作只有引用認定時才帶 `case_id`。
 
-API 是 Connect 的 `hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure`（admin UI 的對話框呼叫的就是它）。`request_id`（UUIDv4，選填，AIP-155）：重送同一個請求用同一個 `request_id`，內容相同回傳原本的措施，內容不同的重送會被拒絕；`case_id` 不同是不同的請求。API 範例：
+API 是 Connect 的 `hawkr.admin.moderation.v1.ModerationAdminService/CreateMeasure`（admin UI 的對話框呼叫的就是它）。`request_id`（UUIDv4，選填，AIP-155）：重送同一個請求用同一個 `request_id`，內容相同回傳原本的措施，內容不同的重送會被拒絕；`case_id` 不同是不同的請求。API 範例：
 
 ```http
-POST /hawkr.admin.moderation.v1alpha1.ModerationAdminService/CreateMeasure
+POST /hawkr.admin.moderation.v1.ModerationAdminService/CreateMeasure
 Authorization: Bearer <admin_token>
 Content-Type: application/json
 
@@ -157,7 +157,7 @@ Content-Type: application/json
 
 admin UI 不可用時：
 1. 先確認是不是頁面問題：重新整理、換瀏覽器；伺服器句子與錯誤文字會直接顯示在頁面上。
-2. 仍不可用：由能呼叫 admin API 的人用 Connect 方法送出（`MarkReport`、`ChangeCaseSeverity`、`CreateCaseNote`、`CreateMeasure`、`DecideCase`），帶 `etag`／`request_id` 的規則同 UI；欄位以 `api/hawkr/admin/moderation/v1alpha1/` 為準。
+2. 仍不可用：由能呼叫 admin API 的人用 Connect 方法送出（`MarkReport`、`ChangeCaseSeverity`、`CreateCaseNote`、`CreateMeasure`、`DecideCase`），帶 `etag`／`request_id` 的規則同 UI；欄位以 `api/hawkr/admin/moderation/v1/` 為準。
 3. 恢復後在案件的內部註記補記這次是怎麼處理的。
 
 ---

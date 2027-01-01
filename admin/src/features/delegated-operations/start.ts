@@ -3,8 +3,8 @@ import type {
 	Session,
 	StartDelegationRequest,
 	StartDelegationResponse,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 
 export type StartFailureCode =
 	"INVALID_DELEGATED_OPERATION_CONTRACT" | "WORKSPACE_ORIGIN_MISSING";

@@ -4,8 +4,8 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	type Authorization,
 	DelegationAdminService,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";

@@ -1,7 +1,7 @@
 import {
 	AddressSchema,
 	type Address as BuyerAddress,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import {
 	formatPostalAddress,

@@ -2,7 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	CancelDisposition,
 	ConversationRole,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { buyerProcurementClient } from "@/lib/connect/procurement";
 import {
 	recordedFromProto,

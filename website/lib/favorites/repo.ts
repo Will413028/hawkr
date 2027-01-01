@@ -1,4 +1,4 @@
-import type { Favorite } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import type { Favorite } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { buyerAppClient } from "../connect/buyer";
 
 export async function fetchFavorites({

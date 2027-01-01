@@ -5,7 +5,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	type Announcement,
 	NotificationAdminService,
-} from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/admin/notification/v1/notification_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useState } from "react";
 import { Button, StateRow, StatusBadge } from "@/components/UI";

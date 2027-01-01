@@ -4,7 +4,7 @@ import {
 	ProductStatus,
 	SellerCatalogAppService,
 	StockStatus,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { describe, expect, it } from "vitest";
 import { fetchProductKpi } from "./kpi";
 import { createProductRepo } from "./repo";

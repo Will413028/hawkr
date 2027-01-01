@@ -1,7 +1,7 @@
 import type {
 	BlockedBuyer,
 	BlockedStore,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { buyerAppClient } from "../connect/buyer";
 
 type BuyerClient = ReturnType<typeof buyerAppClient>;

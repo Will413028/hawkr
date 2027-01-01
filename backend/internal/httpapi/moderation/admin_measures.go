@@ -7,13 +7,13 @@ import (
 	"time"
 	"uuid"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -431,7 +431,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 		}
 		in.SourceAuthorityOrderID = &id
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasuresProcedure, msg.GetStoreId(), msg.GetAccountId(),
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListMeasuresProcedure, msg.GetStoreId(), msg.GetAccountId(),
 		msg.GetState().String(), msg.GetBasis().String(), msg.GetRequestState().String(), msg.GetRequestKind().String(), boolScope(msg.GetReviewDue()),
 		msg.GetSourceAuthorityOrderId(), msg.GetBuyerId(), msg.GetSubjectKind().String())
 	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
@@ -750,7 +750,7 @@ func (h *Admin) ListMeasureNotes(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListMeasureNotesProcedure, msg.GetMeasureId())
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListMeasureNotesProcedure, msg.GetMeasureId())
 	after, err := rpc.ValidCursor[moderation.NoteCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -798,7 +798,7 @@ func (h *Admin) ListViolations(ctx context.Context, req *connect.Request[adminpb
 	if status := rpc.EnumFromProto[moderation.ViolationStatus](msg.GetStatus()); status != "" {
 		in.Status = &status
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListViolationsProcedure, msg.GetStoreId(), msg.GetAccountId(), msg.GetStatus().String())
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListViolationsProcedure, msg.GetStoreId(), msg.GetAccountId(), msg.GetStatus().String())
 	after, err := rpc.ValidCursor[moderation.ViolationCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

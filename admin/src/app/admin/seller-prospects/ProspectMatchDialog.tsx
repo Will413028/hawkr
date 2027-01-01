@@ -11,8 +11,8 @@ import {
 	type ProspectMatchReason,
 	ProspectStatus,
 	SellerProspectAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";

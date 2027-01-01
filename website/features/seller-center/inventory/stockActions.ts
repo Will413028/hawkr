@@ -1,8 +1,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { DefaultErrorText } from "@hawkr/api/connect/errors";
 import { factsFromError, isNoResponse } from "@hawkr/api/connect/errors";
-import type { Sku } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import type { Sku } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import type { StockRepo } from "@/lib/products/stock";
 import { actionFailure } from "../products/productActions";
 

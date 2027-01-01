@@ -10,7 +10,7 @@ import {
 	KYCStatus,
 	type SaveKYCDraftRequest,
 	SaveKYCDraftRequestSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { formatDate, parseDate } from "@hawkr/api/proto/date";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { sellerKYCField } from "@hawkr/ui-text/keys";

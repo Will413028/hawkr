@@ -1,6 +1,6 @@
 "use client";
 
-import type { BuyerOrder } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { BuyerOrder } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { orderingBuyerOrderCancelQuoteNotice } from "@hawkr/ui-text/keys";
 import SellerChatButton from "@/features/seller/components/SellerChatButton";
 import { useUiText } from "@/lib/i18n/ui-text";

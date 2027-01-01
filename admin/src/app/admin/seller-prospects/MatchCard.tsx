@@ -3,7 +3,7 @@
 import {
 	type ProspectMatch,
 	ProspectMatchTier,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { StatusBadge } from "@/components/UI";
 import { matchReasonsText, matchTierText } from "@/lib/seller-prospects";

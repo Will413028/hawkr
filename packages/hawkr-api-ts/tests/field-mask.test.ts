@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ProfileSchema } from "../src/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { KYCApplicationSchema } from "../src/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ProfileSchema } from "../src/gen/hawkr/buyer/v1/buyer_pb";
+import { KYCApplicationSchema } from "../src/gen/hawkr/seller/v1/seller_pb";
 import { fieldMask } from "../src/proto/field-mask";
 
 describe("fieldMask", () => {

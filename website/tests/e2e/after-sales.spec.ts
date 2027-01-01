@@ -74,7 +74,7 @@ const LABEL_URL = "/api/files/app/after_sale_evidence/e9";
 
 async function mockSecureUpload(page: Page) {
 	await page.route(
-		/\/api\/connect\/hawkr\.media\.v1alpha1\.MediaAppService\/BeginSecureUpload(?:\?|$)/,
+		/\/api\/connect\/hawkr\.media\.v1\.MediaAppService\/BeginSecureUpload(?:\?|$)/,
 		(route) =>
 			fulfillConnect(route, {
 				stagedToken: "staged-1",

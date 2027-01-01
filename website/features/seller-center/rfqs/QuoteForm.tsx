@@ -2,7 +2,7 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { fieldMessage, submitError } from "@hawkr/api/connect/submit";
-import type { GetSellerPublicationResponse } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { GetSellerPublicationResponse } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	formatMoney,
 	minorToMoney,

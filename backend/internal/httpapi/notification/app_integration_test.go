@@ -18,7 +18,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1/notificationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -59,7 +59,7 @@ var (
 
 type stack struct {
 	db     *db.DB
-	client notificationv1alpha1connect.NotificationAppServiceClient
+	client notificationv1connect.NotificationAppServiceClient
 	now    time.Time
 }
 
@@ -78,7 +78,7 @@ func setup(t *testing.T) *stack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(log)))
+	path, h := notificationv1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch kind, id, _ := cutPrincipal(r.Header.Get("X-Test-Principal")); kind {
@@ -91,7 +91,7 @@ func setup(t *testing.T) *stack {
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	s.client = notificationv1alpha1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
+	s.client = notificationv1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
 	return s
 }
 

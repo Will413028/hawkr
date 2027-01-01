@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package hawkr.common.v1;
+
+import "google/api/field_behavior.proto";
+
+message PostalAddress {
+  string region_code = 1 [(google.api.field_behavior) = REQUIRED];
+  string postal_code = 2;
+  string administrative_area = 3;
+  string locality = 4;
+  repeated string address_lines = 5;
+}

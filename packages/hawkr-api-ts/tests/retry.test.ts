@@ -11,11 +11,11 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { retryInterceptor } from "../src/connect/retry";
 import { RetryInfoSchema } from "../src/gen/google/rpc/error_details_pb";
-import { ContentAdminService } from "../src/gen/hawkr/admin/content/v1alpha1/content_pb";
+import { ContentAdminService } from "../src/gen/hawkr/admin/content/v1/content_pb";
 import {
 	ContentPublicService,
 	ListLiveBannersResponseSchema,
-} from "../src/gen/hawkr/content/v1alpha1/content_pb";
+} from "../src/gen/hawkr/content/v1/content_pb";
 
 function fakeService(failures: ConnectError[], interceptors: Interceptor[]) {
 	let calls = 0;

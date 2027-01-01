@@ -9,7 +9,7 @@ import (
 	"time"
 	"uuid"
 
-	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -17,8 +17,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -235,7 +235,7 @@ func TestCaseInquiryListRecordAndWithdraw(t *testing.T) {
 	call := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.RecordCaseInquiryReply(ctx, connect.NewRequest(&adminpb.RecordCaseInquiryReplyRequest{Id: id.String()}))
 	})
-	_, err = call(adminCtx(idfixture.Admin(43)), fakeRequest{procedure: moderationv1alpha1connect.ModerationAdminServiceRecordCaseInquiryReplyProcedure, msg: &adminpb.RecordCaseInquiryReplyRequest{}})
+	_, err = call(adminCtx(idfixture.Admin(43)), fakeRequest{procedure: moderationv1connect.ModerationAdminServiceRecordCaseInquiryReplyProcedure, msg: &adminpb.RecordCaseInquiryReplyRequest{}})
 	var ce *connect.Error
 	if !errors.As(err, &ce) {
 		t.Fatalf("err=%v", err)

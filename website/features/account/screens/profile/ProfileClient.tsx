@@ -1,6 +1,6 @@
 "use client";
 
-import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import type { Gender } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import * as React from "react";
 import Avatar from "@/components/shared/Avatar";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";

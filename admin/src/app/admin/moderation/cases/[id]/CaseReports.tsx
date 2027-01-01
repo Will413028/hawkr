@@ -4,7 +4,7 @@ import type {
 	CaseReport,
 	CaseReportSubmission,
 	ReportedContentSnapshot,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Section } from "@/app/admin/governance/DetailBits";
 import { ActorTime } from "@/components/reference/ActorTime";

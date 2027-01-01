@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 
 	"uuid"
 
@@ -18,9 +18,9 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/evidencepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -107,7 +107,7 @@ type Admin struct {
 	accounts  Accounts
 }
 
-var _ moderationv1alpha1connect.ModerationAdminServiceHandler = (*Admin)(nil)
+var _ moderationv1connect.ModerationAdminServiceHandler = (*Admin)(nil)
 
 type AdminDeps struct {
 	Module        *moderation.Module
@@ -221,7 +221,7 @@ func caseFilter(msg *adminpb.ListCasesRequest) (moderation.CaseFilter, string, e
 			return f, "", err
 		}
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure,
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListCasesProcedure,
 		string(f.State), strings.Join(slices.Compact(kinds), ","), msg.GetStoreId(), msg.GetBuyerId(), strconv.FormatBool(f.AwaitingSeller), msg.GetOrder().String(),
 		sortedScope(f.Categories), sortedScope(f.Severities))
 	return f, scope, nil
@@ -284,7 +284,7 @@ func (h *Admin) ListCaseReports(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListCaseReportsProcedure, msg.GetCaseId())
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListCaseReportsProcedure, msg.GetCaseId())
 	after, err := rpc.ValidCursor[moderation.ReportCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

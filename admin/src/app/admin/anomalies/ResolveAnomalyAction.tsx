@@ -4,7 +4,7 @@ import {
 	createConnectQueryKey,
 	useMutation as useConnectMutation,
 } from "@connectrpc/connect-query";
-import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
+import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button, useToast } from "@/components/UI";

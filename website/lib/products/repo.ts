@@ -8,7 +8,7 @@ import {
 	SellerCatalogAppService,
 	type SellerProduct,
 	type SellerProductSummary,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 
 export type ProductFilter = MessageInitShape<typeof MyProductFilterSchema>;
 export type ProductInput = MessageInitShape<typeof ProductInputSchema>;

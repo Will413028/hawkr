@@ -16,11 +16,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 )
 
-const sellerApp = "seller.v1alpha1.SellerAppService"
+const sellerApp = "seller.v1.SellerAppService"
 
 func (w *world) storeSnapshot(a actor) func(*testing.T) string {
 	return w.snapshot(

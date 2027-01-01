@@ -1,5 +1,5 @@
-import { DeliveryFailureReason } from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
-import type { NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { DeliveryFailureReason } from "@hawkr/api/gen/hawkr/admin/notification/v1/notification_pb";
+import type { NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { notificationNotificationChannel } from "@hawkr/ui-text/keys";
 import { staffTextOrUnknown, unknownText } from "./ui-text";
 

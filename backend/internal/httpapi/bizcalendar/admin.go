@@ -10,8 +10,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/type/date"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1/bizcalendarv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -30,7 +30,7 @@ type Admin struct {
 	now func() time.Time
 }
 
-var _ bizcalendarv1alpha1connect.BizCalendarAdminServiceHandler = (*Admin)(nil)
+var _ bizcalendarv1connect.BizCalendarAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(src Source, now func() time.Time) *Admin {
 	return &Admin{src: src, now: now}

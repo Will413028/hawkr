@@ -4,7 +4,7 @@ import {
 	ConversationSchema,
 	MessageKind,
 	MessageSchema,
-} from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+} from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
 import { describe, expect, it } from "vitest";
 import {
 	conversationFromProto,

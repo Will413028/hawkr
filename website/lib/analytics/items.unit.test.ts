@@ -1,4 +1,4 @@
-import type { CartLine } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import type { CartLine } from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import { describe, expect, it } from "vitest";
 import { cartLinesCurrency, moneyParams } from "./items";
 

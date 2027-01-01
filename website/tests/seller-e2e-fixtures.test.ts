@@ -8,11 +8,11 @@ import {
 	factsFromError,
 	userMessage,
 } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	ContactEmailSource,
 	GetContactEmailResponseSchema,
-} from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+} from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	MeasureBasis,
 	MeasureRequestCloseCause,
@@ -22,7 +22,7 @@ import {
 	RevokeReason,
 	RiskGround,
 	TerminationGround,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	AppealUnavailableReason,
 	GetMyKYCResponseSchema,
@@ -34,7 +34,7 @@ import {
 	SellerCapability,
 	SellerRequirement,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	ALL_SELLER_CAPABILITIES,
 	CLOSING_SELLER_CAPABILITIES,

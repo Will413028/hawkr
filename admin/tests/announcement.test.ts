@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { NotificationAudience } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { NotificationAudience } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import {
 	announcementAttempt,
 	announcementFormError,

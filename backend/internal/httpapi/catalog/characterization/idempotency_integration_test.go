@@ -14,12 +14,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 )
 
-func (m *monolith) ownerClient(token string) catalogv1alpha1connect.SellerCatalogAppServiceClient {
-	return catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
+func (m *monolith) ownerClient(token string) catalogv1connect.SellerCatalogAppServiceClient {
+	return catalogv1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
 }
 
 func localizedMessage(t *testing.T, ce *connect.Error) string {
@@ -160,7 +160,7 @@ func (m *monolith) delegateAgain(t *testing.T, key string, store uuid.UUID, caps
 	id := started.Session.ID
 	return delegatedSession{
 		id: id, adminID: a.Principal.AdminID, storeID: store,
-		client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(id))),
+		client: catalogv1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(id))),
 	}
 }
 
@@ -230,7 +230,7 @@ func TestAnInFlightRequestWithTheSameKeyIsAbortedWithARetryableReason(t *testing
 	}
 	defer func() { _ = holder.Rollback(context.WithoutCancel(ctx)) }()
 	if _, err := holder.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('idempotency:' || $1::uuid::text || ':' || $2::text || ':' || $3::uuid::text, 0))`,
-		storeID, catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure, rid); err != nil {
+		storeID, catalogv1connect.SellerCatalogAppServiceCreateProductProcedure, rid); err != nil {
 		t.Fatal(err)
 	}
 

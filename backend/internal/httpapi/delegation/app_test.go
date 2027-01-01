@@ -9,8 +9,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
+	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1/delegationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -46,12 +46,12 @@ func (s fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, erro
 }
 
 var testAccess = map[string]rpc.Access{
-	delegationv1alpha1connect.DelegationAppServiceListMyDelegationSessionsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapAccountSelfRead)},
-	delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure:  {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapAccountSelfRead)},
+	delegationv1connect.DelegationAppServiceListMyDelegationSessionsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapAccountSelfRead)},
+	delegationv1connect.DelegationAppServiceListMyDelegationActionsProcedure:  {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapAccountSelfRead)},
 }
 
 func declaredActivity(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.delegation.v1alpha1.DelegationAppService/" + method
+	procedure := "/hawkr.delegation.v1.DelegationAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 

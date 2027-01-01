@@ -4,9 +4,9 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type {
 	LiftCorrectionSchema,
 	MatchReview,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import type { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
+import type { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { useState } from "react";
 import { LiftCorrectionField } from "@/app/admin/governance/LiftCorrectionField";
 import {

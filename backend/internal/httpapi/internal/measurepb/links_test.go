@@ -2,7 +2,7 @@ package measurepb
 
 import (
 	"context"
-	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
 	"strings"
 	"testing"
 	"time"

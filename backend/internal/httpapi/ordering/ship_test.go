@@ -8,8 +8,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -90,7 +90,7 @@ func TestOwnerShippingReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 		t.Fatalf("shipped %d times, actor %v", f.m.shipCount, f.m.shipIn.Actor)
 	}
 	key := f.app.idem.(*fakeIdem).keys[0]
-	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure || key.RequestID.String() != shipRequestID {
+	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1connect.OrderingAppServiceShipOrderProcedure || key.RequestID.String() != shipRequestID {
 		t.Fatalf("key = %+v", key)
 	}
 	if len(f.delegated.writes)+len(f.delegated.replays)+len(f.delegated.failures) != 0 {

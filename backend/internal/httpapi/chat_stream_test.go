@@ -14,8 +14,8 @@ import (
 	"connectrpc.com/connect"
 
 	httpchat "github.com/Will413028/hawkr/backend/internal/httpapi/chat"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1/chatv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1/chatv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -82,7 +82,7 @@ func TestChatStreamIsNotBufferedThroughTheFullMiddlewareChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := chatv1alpha1connect.NewChatAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations())), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := chatv1connect.NewChatAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations())), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	handler, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, []service{{path, asAccount(httpchat.WithStreamWriter(h))}})
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestChatStreamIsNotBufferedThroughTheFullMiddlewareChain(t *testing.T) {
 
 	transport := srv.Client().Transport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 3 * time.Second
-	client := chatv1alpha1connect.NewChatAppServiceClient(&http.Client{Transport: transport}, srv.URL)
+	client := chatv1connect.NewChatAppServiceClient(&http.Client{Transport: transport}, srv.URL)
 
 	go func() { gate <- im.Event{Kind: im.EventReady, Unread: 1} }()
 	st, err := client.StreamEvents(t.Context(), connect.NewRequest(&pb.StreamEventsRequest{}))
@@ -145,7 +145,7 @@ func TestStreamWriteDeadlineReachesTheConnectionThroughTheMiddlewareChain(t *tes
 		_, res.flush = w.Write(make([]byte, 256<<10))
 		got <- res
 	})
-	const path = "/hawkr.test.v1alpha1.StreamPublicService/"
+	const path = "/hawkr.test.v1.StreamPublicService/"
 	handler, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, []service{{path, httpchat.WithStreamWriter(probe)}})
 	if err != nil {
 		t.Fatal(err)

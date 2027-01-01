@@ -1,4 +1,4 @@
-import { ChatAppService } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+import { ChatAppService } from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const captured: { options?: Record<string, unknown> }[] = [];

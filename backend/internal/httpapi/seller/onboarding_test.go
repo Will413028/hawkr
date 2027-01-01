@@ -13,9 +13,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -188,8 +188,8 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 }
 
 func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
-	read := declarations[sellerv1alpha1connect.SellerAppServiceGetMyOnboardingProcedure]
-	refresh := declarations[sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure]
+	read := declarations[sellerv1connect.SellerAppServiceGetMyOnboardingProcedure]
+	refresh := declarations[sellerv1connect.SellerAppServiceRefreshMyPaymentAccountProcedure]
 	if read.Capability != model.CapAccountSelfRead || refresh.Exemption != ownedStoreReason {
 		t.Fatalf("宣告：GetMyOnboarding=%s、RefreshMyPaymentAccount=%q", read.Capability, refresh.Exemption)
 	}

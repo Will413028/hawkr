@@ -8,14 +8,14 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	MeasureBasis,
 	MeasureState,
 	RevokeReason,
 	RiskGround,
 	TerminationGround,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	buildCreateRiskMeasure,
 	caseField,

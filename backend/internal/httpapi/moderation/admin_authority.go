@@ -11,8 +11,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -209,7 +209,7 @@ func (h *Admin) ListAuthorityOrders(ctx context.Context, req *connect.Request[ad
 		}
 		in.AccountID = id
 	}
-	scope := rpc.FilterScope(moderationv1alpha1connect.ModerationAdminServiceListAuthorityOrdersProcedure, msg.GetState().String(), msg.GetAccountId())
+	scope := rpc.FilterScope(moderationv1connect.ModerationAdminServiceListAuthorityOrdersProcedure, msg.GetState().String(), msg.GetAccountId())
 	after, err := rpc.ValidCursor[moderation.AuthorityCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

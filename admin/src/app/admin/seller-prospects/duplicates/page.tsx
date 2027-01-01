@@ -4,7 +4,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	type ProspectDuplicate,
 	SellerProspectAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -21,7 +21,7 @@ type Public struct {
 	now func() time.Time
 }
 
-var _ catalogv1alpha1connect.CatalogPublicServiceHandler = (*Public)(nil)
+var _ catalogv1connect.CatalogPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(m PublicModule, p *Presenter, now func() time.Time) (*Public, error) {
 	switch {
@@ -53,7 +53,7 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 	case sort == "":
 		sort = catalog.SortRelevance
 	}
-	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceSearchProductsProcedure, append(parts, f.Query, msg.GetSort().String())...)
+	scope := rpc.FilterScope(catalogv1connect.CatalogPublicServiceSearchProductsProcedure, append(parts, f.Query, msg.GetSort().String())...)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -237,7 +237,7 @@ func (h *Public) CollectionFirstPage(ctx context.Context, id uuid.UUID, size int
 }
 
 func collectionScope(id uuid.UUID) string {
-	return rpc.FilterScope(catalogv1alpha1connect.CatalogPublicServiceListCollectionProductsProcedure, id.String())
+	return rpc.FilterScope(catalogv1connect.CatalogPublicServiceListCollectionProductsProcedure, id.String())
 }
 
 func (h *Public) collectionSummaries(ctx context.Context, scope string, page catalog.ProductPage, version int64) ([]*pb.ProductSummary, string, error) {

@@ -9,8 +9,8 @@ import (
 	"google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -82,7 +82,7 @@ func TestOwnerRefundReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 		t.Fatalf("refunded %d times, input %+v", m.count, m.in)
 	}
 	key := f.app.idem.(*fakeIdem).keys[0]
-	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure || key.RequestID.String() != refundRequestID {
+	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1connect.OrderingAppServiceRefundSellerOrderProcedure || key.RequestID.String() != refundRequestID {
 		t.Fatalf("key = %+v", key)
 	}
 	if len(f.delegated.writes)+len(f.delegated.replays)+len(f.delegated.failures) != 0 {
@@ -115,7 +115,7 @@ func TestDelegatedRefundRefusedBeforeTheWriteRecordsAFailure(t *testing.T) {
 
 func TestDelegatedRefundNeedsTheRefundCapabilityAndAuditsAsARefund(t *testing.T) {
 	t.Parallel()
-	got := DelegatedDeclaration.Methods[orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure]
+	got := DelegatedDeclaration.Methods[orderingv1connect.OrderingAppServiceRefundSellerOrderProcedure]
 	want := moddelegation.DelegatedMethod{Capability: moddelegation.CapabilityOrdersRefund, Action: moddelegation.AuditOrderRefund, Resource: moddelegation.ResourceOrder}
 	if got != want {
 		t.Fatalf("RefundSellerOrder = %+v, want %+v", got, want)

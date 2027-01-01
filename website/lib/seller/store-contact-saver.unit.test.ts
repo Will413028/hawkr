@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { StoreSchema } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { StoreSchema } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it } from "vitest";
 import { defaultErrorTextFor } from "@/lib/i18n/ui-text";
 import type { StoreUpdate } from "./repo";

@@ -6,18 +6,18 @@ import {
 	AuthorityOrderKind,
 	AuthorityOrderSchema,
 	AuthorityOrderState,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
 import {
 	CaseInquiryKind,
 	CaseInquirySchema,
 	CaseInquiryState,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import {
 	KYCSummarySchema,
 	SellerAdminService,
 	StoreSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import {
 	click,
 	dom,

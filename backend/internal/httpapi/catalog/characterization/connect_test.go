@@ -12,10 +12,10 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	admincatalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
-	admincatalogconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	admincatalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1"
+	admincatalogconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1/catalogv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -23,16 +23,16 @@ const connectPageSize = 100
 
 type connectDriver struct {
 	image   func(ch.Caller) string
-	public  map[ch.Caller]catalogv1alpha1connect.CatalogPublicServiceClient
-	sellers map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient
+	public  map[ch.Caller]catalogv1connect.CatalogPublicServiceClient
+	sellers map[ch.Caller]catalogv1connect.SellerCatalogAppServiceClient
 	admins  map[ch.Caller]admincatalogconnect.CatalogAdminServiceClient
 	stores  map[ch.Caller]string
 }
 
 func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string, stores map[ch.Caller]string) *connectDriver {
 	d := &connectDriver{
-		public:  map[ch.Caller]catalogv1alpha1connect.CatalogPublicServiceClient{},
-		sellers: map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient{},
+		public:  map[ch.Caller]catalogv1connect.CatalogPublicServiceClient{},
+		sellers: map[ch.Caller]catalogv1connect.SellerCatalogAppServiceClient{},
 		admins:  map[ch.Caller]admincatalogconnect.CatalogAdminServiceClient{},
 		stores:  stores,
 	}
@@ -46,8 +46,8 @@ func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller
 				return next(ctx, req)
 			}
 		}))
-		d.public[c] = catalogv1alpha1connect.NewCatalogPublicServiceClient(httpClient, base, auth)
-		d.sellers[c] = catalogv1alpha1connect.NewSellerCatalogAppServiceClient(httpClient, base, auth)
+		d.public[c] = catalogv1connect.NewCatalogPublicServiceClient(httpClient, base, auth)
+		d.sellers[c] = catalogv1connect.NewSellerCatalogAppServiceClient(httpClient, base, auth)
 		d.admins[c] = admincatalogconnect.NewCatalogAdminServiceClient(httpClient, base, auth)
 	}
 	return d
@@ -57,7 +57,7 @@ func (d *connectDriver) StoreOf(c ch.Caller) string { return d.stores[c] }
 func (d *connectDriver) Unknown() string            { return "00000000-0000-7000-8000-000000000001" }
 func newRequestID() string                          { return uuid.NewV4().String() }
 func newImageName() string                          { return "characterize-" + ch.Nonce() + ch.Nonce() }
-func (d *connectDriver) seller(c ch.Caller) catalogv1alpha1connect.SellerCatalogAppServiceClient {
+func (d *connectDriver) seller(c ch.Caller) catalogv1connect.SellerCatalogAppServiceClient {
 	return d.sellers[c]
 }
 

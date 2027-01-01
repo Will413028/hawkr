@@ -12,12 +12,12 @@ import {
 	CollectionRuleFilterSchema,
 	DeleteCollectionRequestSchema,
 	UpdateCollectionRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
 import {
 	type HomeBlockInput,
 	ReplaceHomeLayoutRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/discovery/v1alpha1/discovery_pb";
-import { HashtagMatch } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/admin/discovery/v1/discovery_pb";
+import { HashtagMatch } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { type MoneyValue, minorToMoney } from "@hawkr/api/proto/money";
 import type { Choice } from "@/components/search-select/types";
 import { requireCurrency } from "@/lib/currency-choice";

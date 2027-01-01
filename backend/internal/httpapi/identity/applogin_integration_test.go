@@ -16,8 +16,8 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -66,12 +66,12 @@ func protoProvider(p identity.Provider) pb.LoginProvider {
 
 func ipHeader(ip string) connect.ClientOption { return headersOf("X-Test-Client-IP", ip) }
 
-func (f *webFixture) public(opts ...connect.ClientOption) identityv1alpha1connect.IdentityPublicServiceClient {
-	return identityv1alpha1connect.NewIdentityPublicServiceClient(http.DefaultClient, f.url, append([]connect.ClientOption{connect.WithProtoJSON()}, opts...)...)
+func (f *webFixture) public(opts ...connect.ClientOption) identityv1connect.IdentityPublicServiceClient {
+	return identityv1connect.NewIdentityPublicServiceClient(http.DefaultClient, f.url, append([]connect.ClientOption{connect.WithProtoJSON()}, opts...)...)
 }
 
-func (f *webFixture) app(opts ...connect.ClientOption) identityv1alpha1connect.IdentityAppServiceClient {
-	return identityv1alpha1connect.NewIdentityAppServiceClient(http.DefaultClient, f.url, append([]connect.ClientOption{connect.WithProtoJSON()}, opts...)...)
+func (f *webFixture) app(opts ...connect.ClientOption) identityv1connect.IdentityAppServiceClient {
+	return identityv1connect.NewIdentityAppServiceClient(http.DefaultClient, f.url, append([]connect.ClientOption{connect.WithProtoJSON()}, opts...)...)
 }
 
 func bearer(token string) connect.ClientOption { return headersOf("Authorization", "Bearer "+token) }
@@ -378,7 +378,7 @@ func TestSignOutByGETIsRefused(t *testing.T) {
 		"cookie": {"Cookie", rpc.SessionCookie + "=" + web},
 		"Bearer": {"Authorization", "Bearer " + app},
 	} {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.url+identityv1alpha1connect.IdentityAppServiceSignOutProcedure+"?connect=v1&encoding=json&message=%7B%7D", nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.url+identityv1connect.IdentityAppServiceSignOutProcedure+"?connect=v1&encoding=json&message=%7B%7D", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -441,7 +441,7 @@ func TestSuspendedAccountsCanStillManageTheirSessions(t *testing.T) {
 	wantCode(t, err, connect.CodeUnauthenticated)
 }
 
-func (f *webFixture) linkOverApp(t *testing.T, client identityv1alpha1connect.IdentityAppServiceClient, ip string, p identity.Provider) error {
+func (f *webFixture) linkOverApp(t *testing.T, client identityv1connect.IdentityAppServiceClient, ip string, p identity.Provider) error {
 	t.Helper()
 	nonce := f.issueNonce(t, ip)
 	_, err := client.LinkIdentity(t.Context(), connect.NewRequest(&pb.LinkIdentityRequest{Provider: protoProvider(p), IdToken: f.idp[p].appToken(nonce, nil), Nonce: nonce}))
@@ -638,7 +638,7 @@ func TestListSessionsMarksTheCurrentSession(t *testing.T) {
 	app := f.mustExchange(t, ip, identity.ProviderGoogle)
 	_ = f.mustExchange(t, ip, identity.ProviderLine)
 
-	check := func(client identityv1alpha1connect.IdentityAppServiceClient, current pb.ClientKind, want int) {
+	check := func(client identityv1connect.IdentityAppServiceClient, current pb.ClientKind, want int) {
 		t.Helper()
 		resp, err := client.ListSessions(t.Context(), connect.NewRequest(&pb.ListSessionsRequest{}))
 		if err != nil {

@@ -11,9 +11,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -62,7 +62,7 @@ type App struct {
 	caller    rpc.Caller
 }
 
-var _ couponv1alpha1connect.CouponAppServiceHandler = (*App)(nil)
+var _ couponv1connect.CouponAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, caller rpc.Caller, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, m, caller, buyers, customers, stores, spending, images, log)
@@ -228,7 +228,7 @@ func parseCheckout(ctx context.Context, co *pb.Checkout) (coupon.Checkout, strin
 
 func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMyVouchersRequest]) (*connect.Response[pb.ListMyVouchersResponse], error) {
 	msg := req.Msg
-	const procedure = couponv1alpha1connect.CouponAppServiceListMyVouchersProcedure
+	const procedure = couponv1connect.CouponAppServiceListMyVouchersProcedure
 	size, err := pageSize(msg.GetPageSize())
 	if err != nil {
 		return nil, err
@@ -378,7 +378,7 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 
 func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCampaignsRequest]) (*connect.Response[pb.ListCampaignsResponse], error) {
 	msg := req.Msg
-	const procedure = couponv1alpha1connect.CouponAppServiceListCampaignsProcedure
+	const procedure = couponv1connect.CouponAppServiceListCampaignsProcedure
 	size, err := pageSize(msg.GetPageSize())
 	if err != nil {
 		return nil, err

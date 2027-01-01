@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
 
-	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
-	mediaconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
-	notificationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
+	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
+	mediaconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
+	notificationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1/notificationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 )
 
@@ -118,7 +118,7 @@ func TestAccountLimiterFailsClosedWhenTheTableIsFull(t *testing.T) {
 
 func TestSubmitReportUsesTheDefaultTierAtTheEntry(t *testing.T) {
 	t.Parallel()
-	if tierOf(moderationv1alpha1connect.ModerationAppServiceSubmitReportProcedure) != tierDefault {
+	if tierOf(moderationv1connect.ModerationAppServiceSubmitReportProcedure) != tierDefault {
 		t.Fatal("登入的通報在入口照一般級別，帳號額度在 handler")
 	}
 }

@@ -4,11 +4,11 @@ import { create } from "@bufbuild/protobuf";
 import {
 	FavoriteSchema,
 	RestockSubscriptionSchema,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { CartLineSchema } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
-import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
+import { CartLineSchema } from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { ConversationSchema } from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import { buildHomeSnapshot } from "../features/home/homeSnapshot";
 import { conversationFromProto } from "../lib/chat/map";
 import { __setEnvForTest, getEnv } from "../lib/config/env";

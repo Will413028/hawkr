@@ -1,4 +1,4 @@
-import type { ProductCard } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import type { ProductCard } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { minorUnitsOrZero } from "../money/minor-units";
 
 export function productCardPriceRange(product: ProductCard | undefined): {

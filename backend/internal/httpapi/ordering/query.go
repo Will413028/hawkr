@@ -12,8 +12,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -146,7 +146,7 @@ func (h *App) ListOrders(ctx context.Context, req *connect.Request[pb.ListOrders
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure, buyerID.String(), statusKey(statuses))
+	scope := rpc.FilterScope(orderingv1connect.OrderingAppServiceListOrdersProcedure, buyerID.String(), statusKey(statuses))
 	after, err := decodeCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -335,7 +335,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 	filter := modordering.SellerOrderFilter{Statuses: statuses, BuyerID: buyerID, PlacedFrom: from, PlacedTo: to, Keyword: keyword}
 	out := &pb.ListSellerOrdersResponse{}
 	err = h.sellerRead(ctx, "", func(ctx context.Context, storeID uuid.UUID, delegated bool) error {
-		scope := rpc.FilterScope(orderingv1alpha1connect.OrderingAppServiceListSellerOrdersProcedure, storeID.String(), statusKey(statuses),
+		scope := rpc.FilterScope(orderingv1connect.OrderingAppServiceListSellerOrdersProcedure, storeID.String(), statusKey(statuses),
 			buyerID.String(), from.Format(time.RFC3339Nano), to.Format(time.RFC3339Nano), keyword)
 		after, err := decodeCursor(scope, msg.GetPageToken())
 		if err != nil {

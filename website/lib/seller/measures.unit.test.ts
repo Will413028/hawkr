@@ -4,12 +4,12 @@ import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import {
 	MeasureRequestKind,
 	MeasureState,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	AppealUnavailableReason,
 	MeasureSchema,
 	RemediationUnavailableReason,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
 import { errorRef } from "@/lib/errors/coded";
 import { defaultErrorTextFor } from "@/lib/i18n/ui-text";

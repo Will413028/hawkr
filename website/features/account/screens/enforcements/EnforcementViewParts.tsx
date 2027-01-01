@@ -4,7 +4,7 @@ import {
 	type Enforcement,
 	EnforcementKind,
 	EnforcementState,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	commonPolicyCategory,
 	moderationEnforcementKind,

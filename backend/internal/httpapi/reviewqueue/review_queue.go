@@ -10,9 +10,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1/reviewqueuev1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1/reviewqueuev1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -68,7 +68,7 @@ type Admin struct {
 	allows     func(identity.Principal, adminperm.Permission) bool
 }
 
-var _ reviewqueuev1alpha1connect.ReviewQueueAdminServiceHandler = (*Admin)(nil)
+var _ reviewqueuev1connect.ReviewQueueAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m Lister, names StoreNames, mismatches EarningsMismatches, now func() time.Time) *Admin {
 	if now == nil {
@@ -109,7 +109,7 @@ func (h *Admin) ListReviewQueue(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(reviewqueuev1alpha1connect.ReviewQueueAdminServiceListReviewQueueProcedure, kindNames(requested)...)
+	scope := rpc.FilterScope(reviewqueuev1connect.ReviewQueueAdminServiceListReviewQueueProcedure, kindNames(requested)...)
 	after, err := rpc.ValidCursor[rq.Cursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
-import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
-import { DeliveryAreaSchema } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1/postal_address_pb";
+import { DeliveryAreaSchema } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { describe, expect, it } from "vitest";
 import { addressText } from "@/features/orders/components/orderPresentation";
 import { deliveryAreaText as buyerAreaText } from "@/features/procurement-assistant/session-logic";

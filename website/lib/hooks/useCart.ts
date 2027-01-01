@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "@bufbuild/protobuf";
-import { CartSchema } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import { CartSchema } from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";

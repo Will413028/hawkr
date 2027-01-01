@@ -139,14 +139,14 @@ async function setupCart(page: Page, baseURL: string | undefined) {
 		skuIds: string[];
 	}[] = [];
 	await page.route(
-		"**/api/connect/hawkr.ordering.v1alpha1.OrderingAppService/**",
+		"**/api/connect/hawkr.ordering.v1.OrderingAppService/**",
 		(route) => {
 			forbiddenTransactions.push(new URL(route.request().url()).pathname);
 			return route.fulfill({ status: 503, json: { code: "unavailable" } });
 		},
 	);
 	await page.route(
-		"**/api/connect/hawkr.cart.v1alpha1.CartAppService/**",
+		"**/api/connect/hawkr.cart.v1.CartAppService/**",
 		async (route) => {
 			const request = route.request();
 			const url = new URL(request.url());

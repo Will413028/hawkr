@@ -26,8 +26,8 @@ import (
 )
 
 const (
-	probePublic = "/hawkr.probe.v1alpha1.ProbePublicService/"
-	probeApp    = "/hawkr.probe.v1alpha1.ProbeAppService/"
+	probePublic = "/hawkr.probe.v1.ProbePublicService/"
+	probeApp    = "/hawkr.probe.v1.ProbeAppService/"
 )
 
 func probeServices(t *testing.T, opts []connect.HandlerOption) []service {

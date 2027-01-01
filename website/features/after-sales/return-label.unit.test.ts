@@ -8,7 +8,7 @@ import {
 	ReturnRequestStatus,
 	ReturnShippingPayer,
 	SellerOrderSchema,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,

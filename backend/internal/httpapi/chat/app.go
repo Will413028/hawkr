@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1/chatv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1/chatv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -32,7 +32,7 @@ type App struct {
 	reasonOf func(error) im.Reason
 }
 
-var _ chatv1alpha1connect.ChatAppServiceHandler = (*App)(nil)
+var _ chatv1connect.ChatAppServiceHandler = (*App)(nil)
 
 func NewApp(reads Reads, writes Writes, streams Streams, auth Reauthenticator, caller rpc.Caller, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, reads, writes, streams, auth, caller, buyers, stores, images, log)
@@ -73,7 +73,7 @@ func (h *App) ListConversations(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(chatv1alpha1connect.ChatAppServiceListConversationsProcedure, p.BuyerID)
+	scope := rpc.PageScope(chatv1connect.ChatAppServiceListConversationsProcedure, p.BuyerID)
 	after, err := decodeCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -98,7 +98,7 @@ func (h *App) ListStoreConversations(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(chatv1alpha1connect.ChatAppServiceListStoreConversationsProcedure, p.ID())
+	scope := rpc.PageScope(chatv1connect.ChatAppServiceListStoreConversationsProcedure, p.ID())
 	after, err := decodeCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

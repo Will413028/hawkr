@@ -1,7 +1,7 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { Prospect } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+import type { Prospect } from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { formatDateTimeShort } from "@/lib/format";
 import {

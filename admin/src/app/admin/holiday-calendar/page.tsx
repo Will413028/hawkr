@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { BizCalendarAdminService } from "@hawkr/api/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendar_pb";
+import { BizCalendarAdminService } from "@hawkr/api/gen/hawkr/admin/bizcalendar/v1/bizcalendar_pb";
 import { formatDate } from "@hawkr/api/proto/date";
 import { useRef, useState } from "react";
 import { Button, Dialog, StatusBadge } from "@/components/UI";

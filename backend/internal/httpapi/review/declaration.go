@@ -3,8 +3,8 @@ package review
 import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1/reviewv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -15,12 +15,12 @@ const (
 )
 
 var declarations = map[string]rpc.SellerAccess{
-	reviewv1alpha1connect.ReviewAppServiceReplyReviewProcedure:         rpc.InModule(seller.CapMarketing),
-	reviewv1alpha1connect.ReviewAppServiceListOwnStoreReviewsProcedure: rpc.Exempt(ownStoreReason),
+	reviewv1connect.ReviewAppServiceReplyReviewProcedure:         rpc.InModule(seller.CapMarketing),
+	reviewv1connect.ReviewAppServiceListOwnStoreReviewsProcedure: rpc.Exempt(ownStoreReason),
 
-	reviewv1alpha1connect.ReviewAppServiceGetReviewProcedure:     rpc.Exempt(buyerOnlyReason),
-	reviewv1alpha1connect.ReviewAppServiceCreateReviewProcedure:  rpc.Exempt(buyerOnlyReason),
-	reviewv1alpha1connect.ReviewAppServiceListMyReviewsProcedure: rpc.Exempt(buyerOnlyReason),
+	reviewv1connect.ReviewAppServiceGetReviewProcedure:     rpc.Exempt(buyerOnlyReason),
+	reviewv1connect.ReviewAppServiceCreateReviewProcedure:  rpc.Exempt(buyerOnlyReason),
+	reviewv1connect.ReviewAppServiceListMyReviewsProcedure: rpc.Exempt(buyerOnlyReason),
 }
 
 func SellerDeclarations() map[string]rpc.SellerAccess {
@@ -28,5 +28,5 @@ func SellerDeclarations() map[string]rpc.SellerAccess {
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
-	return pb.File_hawkr_review_v1alpha1_review_proto.Services().ByName("ReviewAppService")
+	return pb.File_hawkr_review_v1_review_proto.Services().ByName("ReviewAppService")
 }

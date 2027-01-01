@@ -3,7 +3,7 @@ import {
 	type OnboardingTask,
 	OnboardingTaskId,
 	OnboardingTaskState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerAppClient } from "../connect/seller";
 
 type SellerClient = ReturnType<typeof sellerAppClient>;

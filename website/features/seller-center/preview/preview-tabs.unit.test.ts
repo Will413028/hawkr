@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	ProductStatus,
 	SellerProductSummarySchema,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";

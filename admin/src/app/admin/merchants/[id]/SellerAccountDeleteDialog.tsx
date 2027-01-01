@@ -1,6 +1,6 @@
 "use client";
 
-import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import { type FormEvent, useState } from "react";
 import { AccountReference } from "@/components/reference/Reference";
 import { Button, Dialog } from "@/components/UI";

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import Image, { type ImageProps } from "next/image";
 import * as React from "react";
 import ImageFallback from "@/components/shared/ImageFallback";

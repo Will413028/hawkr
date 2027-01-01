@@ -1,5 +1,5 @@
-import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
+import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { imageUri } from "@/lib/media/image";
 import { sellerPath } from "@/lib/seo/urls";
 

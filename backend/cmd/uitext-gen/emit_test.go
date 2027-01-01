@@ -171,16 +171,16 @@ func TestManifest(t *testing.T) {
 		return res
 	}
 	ts := load("packages/hawkr-ui-text-ts/src/enum-manifest.gen.json")
-	if e := ts["hawkr.fx.v1alpha1.Box.Size"]; e.TSName != "Box_Size" || e.TSModule != "@hawkr/api/gen/hawkr/fx/v1alpha1/fx_pb" || !e.InCatalog {
+	if e := ts["hawkr.fx.v1.Box.Size"]; e.TSName != "Box_Size" || e.TSModule != "@hawkr/api/gen/hawkr/fx/v1/fx_pb" || !e.InCatalog {
 		t.Errorf("巢狀 enum 的 TS 名稱：%+v", e)
 	}
-	if !ts["hawkr.common.v1alpha1.ErrorReason"].ServerOwned || !ts["hawkr.fx.v1alpha1.GadgetUnavailableReason"].ServerOwned {
+	if !ts["hawkr.common.v1.ErrorReason"].ServerOwned || !ts["hawkr.fx.v1.GadgetUnavailableReason"].ServerOwned {
 		t.Error("ErrorReason 與 *Unavailability.reason 的 enum 是伺服器擁有的")
 	}
-	if ts["hawkr.fx.v1alpha1.Tone"].InCatalog {
+	if ts["hawkr.fx.v1.Tone"].InCatalog {
 		t.Error("Tone 不在目錄")
 	}
-	if _, ok := ts["hawkr.admin.fx.v1alpha1.Level"]; !ok {
+	if _, ok := ts["hawkr.admin.fx.v1.Level"]; !ok {
 		t.Error("TS manifest 含 admin")
 	}
 }

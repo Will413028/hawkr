@@ -8,7 +8,7 @@ import {
 	OnboardingTaskId,
 	OnboardingTaskState,
 	SellerRequirement,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { publicListingStatus } from "./capability-fixtures";

@@ -1,8 +1,8 @@
 "use client";
 
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
-import type { MyReportItem } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
+import type { MyReportItem } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { commonSubjectKind } from "@hawkr/ui-text/keys";
 import { Chip } from "@/components/ui";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";

@@ -6,7 +6,7 @@ import {
 	ReviewQueueAdminService,
 	type ReviewQueueItem,
 	type ReviewQueueItemKind,
-} from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
+} from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1/review_queue_pb";
 import Link from "next/link";
 import { useState } from "react";
 import { DeadlineText } from "@/components/UI";

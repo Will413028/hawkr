@@ -6,7 +6,7 @@ import {
 	InquiryReplySchema,
 	InquirySchema,
 	InquiryState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	sellerInquiryKind,
 	sellerInquiryReplyChannel,

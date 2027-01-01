@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
+	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 )
 

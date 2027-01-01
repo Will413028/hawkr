@@ -90,7 +90,7 @@ class IntegrationPackagesTest(unittest.TestCase):
 
     def test_test_input_paths_keep_all_integration_packages(self):
         for path in (
-            "api/hawkr/procurement/v1alpha1/procurement.proto",
+            "api/hawkr/procurement/v1/procurement.proto",
             "backend/internal/modules/catalog/db/schema.sql",
             "backend/internal/modules/catalog/db/migrations/001.sql",
             "backend/internal/app/modules.go",

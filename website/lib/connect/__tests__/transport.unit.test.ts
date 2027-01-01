@@ -14,14 +14,14 @@ import {
 	LocalizedMessageSchema,
 	RetryInfoSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import {
 	ContentPublicService,
 	ListLiveBannersResponseSchema,
-} from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
-import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
-import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { SocialPublicService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/content/v1/content_pb";
+import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
+import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+import { SocialPublicService } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SELLER_SUSPENDED_EVENT } from "@/lib/api/client";
 import {
@@ -91,8 +91,7 @@ describe("reportInterceptor", () => {
 		await expect(client.listLiveBanners({})).rejects.toThrow();
 		expect(reported).toEqual([
 			{
-				procedure:
-					"/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners",
+				procedure: "/hawkr.content.v1.ContentPublicService/ListLiveBanners",
 				method: "POST",
 				code: "Internal",
 				traceId: "no-trace",
@@ -170,7 +169,7 @@ describe("publicTransport", () => {
 		const [url, init] = fetchMock.mock.calls[0];
 		expect(String(url)).toMatch(
 			new RegExp(
-				`^${connectBaseUrl(false)}/hawkr\\.content\\.v1alpha1\\.ContentPublicService/ListLiveBanners\\?`,
+				`^${connectBaseUrl(false)}/hawkr\\.content\\.v1\\.ContentPublicService/ListLiveBanners\\?`,
 			),
 		);
 		expect(new URL(connectBaseUrl(false)).pathname).toBe("/");
@@ -246,7 +245,7 @@ describe("authExpiredInterceptor", () => {
 		});
 		expect(emitted).toEqual([
 			{
-				path: "/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+				path: "/hawkr.identity.v1.IdentityAppService/GetSession",
 				message: "session gone",
 			},
 		]);
@@ -328,7 +327,7 @@ describe("suspensionInterceptor: SELLER_SUSPENDED", () => {
 		});
 		expect(emit).toHaveBeenCalledTimes(1);
 		expect(emit).toHaveBeenCalledWith({
-			path: "/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+			path: "/hawkr.identity.v1.IdentityAppService/GetSession",
 			message: "賣家已停權",
 		});
 	});
@@ -405,7 +404,7 @@ describe("suspensionInterceptor: ACCOUNT_SUSPENDED", () => {
 		});
 		expect(emit).toHaveBeenCalledTimes(1);
 		expect(emit).toHaveBeenCalledWith({
-			path: "/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+			path: "/hawkr.identity.v1.IdentityAppService/GetSession",
 			message: "帳號已停權",
 		});
 	});
@@ -509,7 +508,7 @@ describe("authedTransport", () => {
 		const [url, init] = fetchMock.mock.calls[0];
 		expect(String(url)).toMatch(
 			new RegExp(
-				`^${connectBaseUrl(true)}/hawkr\\.identity\\.v1alpha1\\.IdentityAppService/GetSession\\?`,
+				`^${connectBaseUrl(true)}/hawkr\\.identity\\.v1\\.IdentityAppService/GetSession\\?`,
 			),
 		);
 		expect(init?.method).toBe("GET");

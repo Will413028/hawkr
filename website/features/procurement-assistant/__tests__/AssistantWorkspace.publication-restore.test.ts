@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	cleanup,
 	fireEvent,

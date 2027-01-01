@@ -1,8 +1,8 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
-import { ConfirmCheckoutRequestSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
+import { ConfirmCheckoutRequestSchema } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";

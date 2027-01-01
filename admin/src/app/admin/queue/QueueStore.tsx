@@ -1,4 +1,4 @@
-import type { ReviewQueueItem } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
+import type { ReviewQueueItem } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1/review_queue_pb";
 import {
 	AccountReference,
 	StoreReference,

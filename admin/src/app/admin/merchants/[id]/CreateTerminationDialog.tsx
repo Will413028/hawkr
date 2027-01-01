@@ -8,8 +8,8 @@ import {
 import type {
 	CreateMeasureRequestSchema,
 	TerminationOption,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { TerminationGround } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { TerminationGround } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { Button, Dialog } from "@/components/UI";

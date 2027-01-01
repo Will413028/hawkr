@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import {
-	CustomerSort,
-	CustomerType,
-} from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import * as React from "react";

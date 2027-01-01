@@ -7,7 +7,7 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ContentAdminService } from "@hawkr/api/gen/hawkr/admin/content/v1alpha1/content_pb";
+import { ContentAdminService } from "@hawkr/api/gen/hawkr/admin/content/v1/content_pb";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 
 const update = ContentAdminService.method.updateBanner;

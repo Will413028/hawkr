@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	StepSchema,
 	StepStatus,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { describe, expect, it } from "vitest";
 import { stepFromProto } from "./proto-map";
 import {

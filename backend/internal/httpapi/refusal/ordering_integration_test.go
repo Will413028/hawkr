@@ -15,9 +15,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -29,7 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
-const orderingApp = "ordering.v1alpha1.OrderingAppService"
+const orderingApp = "ordering.v1.OrderingAppService"
 
 func orderingCases() map[string]caseSetup {
 	orderNoField := func(method string) string { return key(orderingApp, method, "order_no") }
@@ -65,8 +65,8 @@ func orderingCases() map[string]caseSetup {
 	}
 }
 
-func (w *world) ordering() orderingv1alpha1connect.OrderingAppServiceClient {
-	return orderingv1alpha1connect.NewOrderingAppServiceClient(w.http, w.base)
+func (w *world) ordering() orderingv1connect.OrderingAppServiceClient {
+	return orderingv1connect.NewOrderingAppServiceClient(w.http, w.base)
 }
 
 type placed struct {

@@ -1,4 +1,4 @@
-import type { SellerProductSummary } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { SellerProductSummary } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { imageUri } from "@/lib/media/image";
 import { minorNumber } from "@/lib/money/minor-units";
 import {

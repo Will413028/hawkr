@@ -2,7 +2,7 @@ import { createClient, type Transport } from "@connectrpc/connect";
 import {
 	SellerCatalogAppService,
 	type Sku,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 
 export interface StockRepo {
 	set(params: {

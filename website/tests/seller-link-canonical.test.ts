@@ -5,15 +5,15 @@ import { create } from "@bufbuild/protobuf";
 import {
 	FavoriteSchema,
 	FollowSchema,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import {
 	CartLineSchema,
 	CartStoreGroupSchema,
-} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+} from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import {
 	StoreCardSchema,
 	StoreCardStatus,
-} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import ts from "typescript-compiler-api";
 import { mapProduct } from "../lib/market/listFilters";
 import { sellerCanonicalUrl, sellerPath, sellerUrl } from "../lib/seo/urls";
@@ -191,7 +191,7 @@ test("home recommended-seller cards link the canonical store_code", async () => 
 test("home ListHomeBlocks seller metadata has no client seller payload", async () => {
 	const [{ buildHomeBlocks }, { HomeBlockKind }] = await Promise.all([
 		import("../lib/discovery/home-blocks"),
-		import("@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb"),
+		import("@hawkr/api/gen/hawkr/discovery/v1/discovery_pb"),
 	]);
 	const blocks = buildHomeBlocks([
 		{
@@ -242,7 +242,7 @@ test("the posts pipeline carries store_code from the wire onto the feed rail", a
 	const { postToListItem } = await import("../lib/posts/repo");
 	const { create } = await import("@bufbuild/protobuf");
 	const { PostSchema } = await import(
-		"@hawkr/api/gen/hawkr/social/v1alpha1/social_pb"
+		"@hawkr/api/gen/hawkr/social/v1/social_pb"
 	);
 	const item = postToListItem(
 		create(PostSchema, {
@@ -307,7 +307,7 @@ test("conversation rows carry the seller store_code the wire sends", async () =>
 	const { conversationFromProto } = await import("../lib/chat/map");
 	const { create } = await import("@bufbuild/protobuf");
 	const { ConversationSchema } = await import(
-		"@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb"
+		"@hawkr/api/gen/hawkr/chat/v1/chat_pb"
 	);
 	const row = conversationFromProto(
 		create(ConversationSchema, {

@@ -17,19 +17,19 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
-	catalogv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
-	couponv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
-	delegationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
-	discoveryv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
-	identityv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
-	imageaiv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
-	moderationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
-	notificationv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
-	orderingv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1/orderingv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	socialv1alpha1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1/socialv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1/bizcalendarv1connect"
+	catalogv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1/catalogv1connect"
+	couponv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1/couponv1connect"
+	delegationv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1/delegationv1connect"
+	discoveryv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1/discoveryv1connect"
+	identityv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1/identityv1connect"
+	imageaiv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1/imageaiv1connect"
+	moderationv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
+	notificationv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1/notificationv1connect"
+	orderingv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1/orderingv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1/paymentv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	socialv1connect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
@@ -91,12 +91,12 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	}
 
 	stale := maps.Clone(declarations)
-	stale["/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"] = requires(adminperm.IdentityAccountsList, auditReadOnly)
+	stale["/hawkr.admin.identity.v1.IdentityAdminService/NoSuchMethod"] = requires(adminperm.IdentityAccountsList, auditReadOnly)
 	if err := checkDeclarations(stale, svcs); err == nil || !strings.Contains(err.Error(), "NoSuchMethod 有宣告，但 service 沒有這個方法") {
 		t.Errorf("多出不存在的方法：err=%v", err)
 	}
 
-	const procedure = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/ListAccounts"
+	const procedure = "/hawkr.admin.identity.v1.IdentityAdminService/ListAccounts"
 	for name, d := range map[string]declaration{
 		"空宣告":        {},
 		"權限又豁免":      {permission: adminperm.IdentityAccountsList, exemptReason: "理由", audit: auditReadOnly},
@@ -123,8 +123,8 @@ func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 	}
 	slices.Sort(exempted)
 	want := []string{
-		"/hawkr.admin.identity.v1alpha1.IdentityAdminService/GetSession",
-		"/hawkr.admin.identity.v1alpha1.IdentityAdminService/SignOut",
+		"/hawkr.admin.identity.v1.IdentityAdminService/GetSession",
+		"/hawkr.admin.identity.v1.IdentityAdminService/SignOut",
 	}
 	if !slices.Equal(exempted, want) {
 		t.Fatalf("豁免 = %v，預期 %v", exempted, want)
@@ -133,26 +133,26 @@ func TestOnlyGetSessionAndSignOutAreExempt(t *testing.T) {
 
 func sharesCreatePermission(a, b string) bool {
 	create := []string{
-		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure,
+		delegationv1connect.DelegationAdminServiceStartDelegationProcedure,
+		delegationv1connect.DelegationAdminServiceGetSessionProcedure,
+		delegationv1connect.DelegationAdminServiceEndSessionProcedure,
 	}
 	measures := []string{
-		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceGetTakedownImagesProcedure,
+		moderationv1connect.ModerationAdminServiceCreateMeasureProcedure,
+		moderationv1connect.ModerationAdminServiceGetTakedownImagesProcedure,
 	}
 	lifts := []string{
-		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceListSameImageSamplesProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceReactivateSamplesProcedure,
+		moderationv1connect.ModerationAdminServiceRevokeMeasureProcedure,
+		moderationv1connect.ModerationAdminServiceListSameImageSamplesProcedure,
+		moderationv1connect.ModerationAdminServiceReactivateSamplesProcedure,
 	}
 	measureReads := []string{
-		moderationv1alpha1connect.ModerationAdminServiceGetMeasureProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceGetSampleCorrectionStatsProcedure,
+		moderationv1connect.ModerationAdminServiceGetMeasureProcedure,
+		moderationv1connect.ModerationAdminServiceGetSampleCorrectionStatsProcedure,
 	}
 	auditReads := []string{
-		delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure,
-		identityv1alpha1connect.IdentityAdminServiceListAdminsProcedure,
+		delegationv1connect.DelegationAdminServiceListAuditLogsProcedure,
+		identityv1connect.IdentityAdminServiceListAdminsProcedure,
 	}
 	within := func(group []string) bool { return slices.Contains(group, a) && slices.Contains(group, b) }
 	return within(create) || within(measures) || within(lifts) || within(measureReads) || within(auditReads)
@@ -191,7 +191,7 @@ func TestInterceptorDecisions(t *testing.T) {
 		}
 	}
 
-	const undeclared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"
+	const undeclared = "/hawkr.admin.identity.v1.IdentityAdminService/NoSuchMethod"
 	logs.Reset()
 	if err := i.enter(rpc.WithPrincipal(context.Background(), owner), undeclared); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("沒有宣告的 procedure = %v", err)
@@ -201,8 +201,8 @@ func TestInterceptorDecisions(t *testing.T) {
 	}
 
 	for _, procedure := range []string{
-		"/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners",
-		"/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
+		"/hawkr.content.v1.ContentPublicService/ListLiveBanners",
+		"/hawkr.seller.v1.SellerAppService/GetMyStore",
 	} {
 		if err := i.enter(context.Background(), procedure); err != nil {
 			t.Errorf("非 admin 的 %s = %v", procedure, err)
@@ -213,7 +213,7 @@ func TestInterceptorDecisions(t *testing.T) {
 		"帳號":    rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAccount, 7)),
 		"沒有呼叫者": context.Background(),
 	} {
-		if err := i.enter(ctx, "/hawkr.admin.identity.v1alpha1.IdentityAdminService/GetSession"); apperr.KindOf(err) != apperr.KindPermissionDenied {
+		if err := i.enter(ctx, "/hawkr.admin.identity.v1.IdentityAdminService/GetSession"); apperr.KindOf(err) != apperr.KindPermissionDenied {
 			t.Errorf("%s = %v", name, err)
 		}
 	}
@@ -227,8 +227,8 @@ func TestAccountWithAdminRolesIsStillNotAdmin(t *testing.T) {
 }
 
 func TestInterceptorGuardsAConnectHandler(t *testing.T) {
-	const declared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/ListAccounts"
-	const undeclared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"
+	const declared = "/hawkr.admin.identity.v1.IdentityAdminService/ListAccounts"
+	const undeclared = "/hawkr.admin.identity.v1.IdentityAdminService/NoSuchMethod"
 	guard := NewInterceptor(slog.New(slog.DiscardHandler))
 	var called int
 	var current identity.Principal
@@ -268,20 +268,20 @@ func TestInterceptorGuardsAConnectHandler(t *testing.T) {
 
 func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 	want := map[string]adminperm.Permission{
-		sellerv1alpha1connect.SellerProspectAdminServiceListProspectsProcedure:            adminperm.SellerProspectsList,
-		sellerv1alpha1connect.SellerProspectAdminServiceCreateProspectProcedure:           adminperm.SellerProspectsCreate,
-		sellerv1alpha1connect.SellerProspectAdminServicePreviewProspectProcedure:          adminperm.SellerProspectsPreview,
-		sellerv1alpha1connect.SellerProspectAdminServiceGetProspectProcedure:              adminperm.SellerProspectsGet,
-		sellerv1alpha1connect.SellerProspectAdminServiceUpdateProspectProcedure:           adminperm.SellerProspectsUpdate,
-		sellerv1alpha1connect.SellerProspectAdminServiceArchiveProspectProcedure:          adminperm.SellerProspectsArchive,
-		sellerv1alpha1connect.SellerProspectAdminServiceRestoreProspectProcedure:          adminperm.SellerProspectsRestore,
-		sellerv1alpha1connect.SellerProspectAdminServiceMergeProspectsProcedure:           adminperm.SellerProspectsMerge,
-		sellerv1alpha1connect.SellerProspectAdminServiceConvertProspectProcedure:          adminperm.SellerProspectsConvert,
-		sellerv1alpha1connect.SellerProspectAdminServiceListProspectDuplicatesProcedure:   adminperm.SellerProspectDuplicatesList,
-		sellerv1alpha1connect.SellerProspectAdminServiceListProspectTaxIDMatchesProcedure: adminperm.SellerProspectTaxIDMatchesList,
-		sellerv1alpha1connect.SellerProspectAdminServiceMarkProspectsDistinctProcedure:    adminperm.SellerProspectDistinctPairsCreate,
+		sellerv1connect.SellerProspectAdminServiceListProspectsProcedure:            adminperm.SellerProspectsList,
+		sellerv1connect.SellerProspectAdminServiceCreateProspectProcedure:           adminperm.SellerProspectsCreate,
+		sellerv1connect.SellerProspectAdminServicePreviewProspectProcedure:          adminperm.SellerProspectsPreview,
+		sellerv1connect.SellerProspectAdminServiceGetProspectProcedure:              adminperm.SellerProspectsGet,
+		sellerv1connect.SellerProspectAdminServiceUpdateProspectProcedure:           adminperm.SellerProspectsUpdate,
+		sellerv1connect.SellerProspectAdminServiceArchiveProspectProcedure:          adminperm.SellerProspectsArchive,
+		sellerv1connect.SellerProspectAdminServiceRestoreProspectProcedure:          adminperm.SellerProspectsRestore,
+		sellerv1connect.SellerProspectAdminServiceMergeProspectsProcedure:           adminperm.SellerProspectsMerge,
+		sellerv1connect.SellerProspectAdminServiceConvertProspectProcedure:          adminperm.SellerProspectsConvert,
+		sellerv1connect.SellerProspectAdminServiceListProspectDuplicatesProcedure:   adminperm.SellerProspectDuplicatesList,
+		sellerv1connect.SellerProspectAdminServiceListProspectTaxIDMatchesProcedure: adminperm.SellerProspectTaxIDMatchesList,
+		sellerv1connect.SellerProspectAdminServiceMarkProspectsDistinctProcedure:    adminperm.SellerProspectDistinctPairsCreate,
 	}
-	svc := sellerv1alpha1connect.SellerProspectAdminServiceName
+	svc := sellerv1connect.SellerProspectAdminServiceName
 	d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(svc))
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +306,7 @@ func TestEveryProspectMethodDeclaresItsOwnPermission(t *testing.T) {
 }
 
 func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
-	const procedure = moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure
+	const procedure = moderationv1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure
 	got, ok := declarations[procedure]
 	if !ok || got.permission != "moderation.measures.review_linked_account" || got.exemptReason != "" {
 		t.Fatalf("宣告 = %+v", got)
@@ -323,17 +323,17 @@ func TestMarkLinkedAccountReviewedRequiresItsOwnPermission(t *testing.T) {
 
 func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 	for procedure, want := range map[string]adminperm.Permission{
-		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure:           "payment.accounts.retry_purge",
-		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure:        "payment.accounts.delete_mapping",
-		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentRefundProcedure:                 "payment.refunds.retry",
-		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure:        "payment.refunds.record_external",
-		paymentv1alpha1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure:     "payment.settlements.record_external",
-		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: "payment.refunds.record_recovery",
-		paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure:        "payment.refund_duplicates.list",
-		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure:      "payment.refund_duplicates.resolve",
-		paymentv1alpha1connect.PaymentAdminServiceListPaymentDisputesProcedure:                "payment.disputes.list",
-		paymentv1alpha1connect.PaymentAdminServiceAssignPaymentDisputeProcedure:               "payment.disputes.assign",
-		paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure:          "payment.disputes.set_absorbed",
+		paymentv1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure:           "payment.accounts.retry_purge",
+		paymentv1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure:        "payment.accounts.delete_mapping",
+		paymentv1connect.PaymentAdminServiceRetryPaymentRefundProcedure:                 "payment.refunds.retry",
+		paymentv1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure:        "payment.refunds.record_external",
+		paymentv1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure:     "payment.settlements.record_external",
+		paymentv1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: "payment.refunds.record_recovery",
+		paymentv1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure:        "payment.refund_duplicates.list",
+		paymentv1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure:      "payment.refund_duplicates.resolve",
+		paymentv1connect.PaymentAdminServiceListPaymentDisputesProcedure:                "payment.disputes.list",
+		paymentv1connect.PaymentAdminServiceAssignPaymentDisputeProcedure:               "payment.disputes.assign",
+		paymentv1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure:          "payment.disputes.set_absorbed",
 	} {
 		got, ok := declarations[procedure]
 		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
@@ -347,15 +347,15 @@ func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 			t.Errorf("%s：OWNER = %v", procedure, err)
 		}
 	}
-	if declarations[paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure].permission == declarations[paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure].permission {
+	if declarations[paymentv1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure].permission == declarations[paymentv1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure].permission {
 		t.Error("重試關閉與刪除對應共用同一個權限")
 	}
 }
 
 func TestMatchReviewActionsRequireTheirOwnPermissions(t *testing.T) {
 	for procedure, want := range map[string]adminperm.Permission{
-		moderationv1alpha1connect.ModerationAdminServiceGetMatchReviewProcedure:     adminperm.ModerationMatchReviewsGet,
-		moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure: adminperm.ModerationMatchReviewsResolve,
+		moderationv1connect.ModerationAdminServiceGetMatchReviewProcedure:     adminperm.ModerationMatchReviewsGet,
+		moderationv1connect.ModerationAdminServiceResolveMatchReviewProcedure: adminperm.ModerationMatchReviewsResolve,
 	} {
 		got, ok := declarations[procedure]
 		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
@@ -382,77 +382,77 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		}
 	}
 	wantAudited := []string{
-		bizcalendarv1alpha1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure,
-		catalogv1alpha1connect.CatalogAdminServiceCreateCollectionProcedure,
-		catalogv1alpha1connect.CatalogAdminServiceUpdateCollectionProcedure,
-		catalogv1alpha1connect.CatalogAdminServiceDeleteCollectionProcedure,
-		discoveryv1alpha1connect.DiscoveryAdminServiceReplaceHomeLayoutProcedure,
-		couponv1alpha1connect.CouponAdminServiceCreateCampaignProcedure,
-		couponv1alpha1connect.CouponAdminServicePublishCampaignProcedure,
-		couponv1alpha1connect.CouponAdminServiceEndCampaignProcedure,
-		couponv1alpha1connect.CouponAdminServiceGrantVouchersProcedure,
-		couponv1alpha1connect.CouponAdminServiceVoidVoucherProcedure,
-		couponv1alpha1connect.CouponAdminServiceSetSellerQuotaProcedure,
-		imageaiv1alpha1connect.ImageAiAdminServiceCreateAiStyleProcedure,
-		imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiStyleProcedure,
-		imageaiv1alpha1connect.ImageAiAdminServiceSetDefaultAiStyleProcedure,
-		imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiStyleProcedure,
-		imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure,
-		imageaiv1alpha1connect.ImageAiAdminServiceDeleteAiQuotaProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure,
-		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceMarkReportProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceChangeCaseSeverityProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceCreateCaseNoteProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceCreateCaseInquiryProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceRecordCaseInquiryReplyProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceWithdrawCaseInquiryProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceEndMeasureProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceScheduleMeasureReviewProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceDecideAppealProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceDecideRemediationProcedure,
-		notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure,
-		notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure,
-		orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure,
-		orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceRetryOrderSettlementProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceRetryPaymentRefundProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceAssignPaymentDisputeProcedure,
-		paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure,
-		orderingv1alpha1connect.OrderingAdminServiceWaiveOrderRefundProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceResolveMatchReviewProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceReactivateSamplesProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceCreateAuthorityOrderProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceCompleteAuthorityOrderProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceExtendAuthorityOrderHoldProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceRecordAuthorityTargetNoticeProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceRevokeAuthorityOrderProcedure,
-		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureNoteProcedure,
-		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure,
-		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure,
+		bizcalendarv1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure,
+		catalogv1connect.CatalogAdminServiceCreateCollectionProcedure,
+		catalogv1connect.CatalogAdminServiceUpdateCollectionProcedure,
+		catalogv1connect.CatalogAdminServiceDeleteCollectionProcedure,
+		discoveryv1connect.DiscoveryAdminServiceReplaceHomeLayoutProcedure,
+		couponv1connect.CouponAdminServiceCreateCampaignProcedure,
+		couponv1connect.CouponAdminServicePublishCampaignProcedure,
+		couponv1connect.CouponAdminServiceEndCampaignProcedure,
+		couponv1connect.CouponAdminServiceGrantVouchersProcedure,
+		couponv1connect.CouponAdminServiceVoidVoucherProcedure,
+		couponv1connect.CouponAdminServiceSetSellerQuotaProcedure,
+		imageaiv1connect.ImageAiAdminServiceCreateAiStyleProcedure,
+		imageaiv1connect.ImageAiAdminServiceUpdateAiStyleProcedure,
+		imageaiv1connect.ImageAiAdminServiceSetDefaultAiStyleProcedure,
+		imageaiv1connect.ImageAiAdminServiceDeleteAiStyleProcedure,
+		imageaiv1connect.ImageAiAdminServiceUpdateAiQuotaProcedure,
+		imageaiv1connect.ImageAiAdminServiceDeleteAiQuotaProcedure,
+		delegationv1connect.DelegationAdminServiceStartDelegationProcedure,
+		delegationv1connect.DelegationAdminServiceRevokeSessionProcedure,
+		delegationv1connect.DelegationAdminServiceEndSessionProcedure,
+		delegationv1connect.DelegationAdminServiceGrantAuthorizationProcedure,
+		delegationv1connect.DelegationAdminServiceUpdateAuthorizationProcedure,
+		delegationv1connect.DelegationAdminServiceRevokeAuthorizationProcedure,
+		moderationv1connect.ModerationAdminServiceDecideCaseProcedure,
+		moderationv1connect.ModerationAdminServiceCreateMeasureProcedure,
+		moderationv1connect.ModerationAdminServiceMarkReportProcedure,
+		moderationv1connect.ModerationAdminServiceChangeCaseSeverityProcedure,
+		moderationv1connect.ModerationAdminServiceCreateCaseNoteProcedure,
+		moderationv1connect.ModerationAdminServiceCreateCaseInquiryProcedure,
+		moderationv1connect.ModerationAdminServiceRecordCaseInquiryReplyProcedure,
+		moderationv1connect.ModerationAdminServiceWithdrawCaseInquiryProcedure,
+		moderationv1connect.ModerationAdminServiceUpdateMeasureProcedure,
+		moderationv1connect.ModerationAdminServiceEndMeasureProcedure,
+		moderationv1connect.ModerationAdminServiceRevokeMeasureProcedure,
+		moderationv1connect.ModerationAdminServiceScheduleMeasureReviewProcedure,
+		moderationv1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure,
+		moderationv1connect.ModerationAdminServiceDecideAppealProcedure,
+		moderationv1connect.ModerationAdminServiceDecideRemediationProcedure,
+		notificationv1connect.NotificationAdminServiceCreateAnnouncementProcedure,
+		notificationv1connect.NotificationAdminServiceResendDeliveriesProcedure,
+		orderingv1connect.OrderingAdminServiceRevealRecipientContactProcedure,
+		orderingv1connect.OrderingAdminServiceRevealReturnDetailsProcedure,
+		paymentv1connect.PaymentAdminServiceDeletePaymentAccountMappingProcedure,
+		paymentv1connect.PaymentAdminServiceRetryPaymentAccountCreateProcedure,
+		paymentv1connect.PaymentAdminServiceRetryPaymentAccountPurgeProcedure,
+		paymentv1connect.PaymentAdminServiceRetryOrderSettlementProcedure,
+		paymentv1connect.PaymentAdminServiceRecordExternalSettlementPayoutProcedure,
+		paymentv1connect.PaymentAdminServiceResolvePaymentAnomalyProcedure,
+		paymentv1connect.PaymentAdminServiceRetryPaymentRefundProcedure,
+		paymentv1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure,
+		paymentv1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure,
+		paymentv1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure,
+		paymentv1connect.PaymentAdminServiceAssignPaymentDisputeProcedure,
+		paymentv1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure,
+		orderingv1connect.OrderingAdminServiceWaiveOrderRefundProcedure,
+		moderationv1connect.ModerationAdminServiceResolveMatchReviewProcedure,
+		moderationv1connect.ModerationAdminServiceReactivateSamplesProcedure,
+		moderationv1connect.ModerationAdminServiceCreateAuthorityOrderProcedure,
+		moderationv1connect.ModerationAdminServiceCompleteAuthorityOrderProcedure,
+		moderationv1connect.ModerationAdminServiceExtendAuthorityOrderHoldProcedure,
+		moderationv1connect.ModerationAdminServiceRecordAuthorityTargetNoticeProcedure,
+		moderationv1connect.ModerationAdminServiceRevokeAuthorityOrderProcedure,
+		moderationv1connect.ModerationAdminServiceCreateMeasureNoteProcedure,
+		identityv1connect.IdentityAdminServiceRevealAccountEmailProcedure,
+		sellerv1connect.SellerAdminServiceRevealStoreContactProcedure,
 	}
 	slices.Sort(wantAudited)
 	if got := AuditedProcedures(); !slices.Equal(got, wantAudited) {
 		t.Fatalf("audited = %v，預期 %v", got, wantAudited)
 	}
-	for _, p := range []string{paymentv1alpha1connect.PaymentAdminServiceGetPaymentAccountProcedure, paymentv1alpha1connect.PaymentAdminServiceRefreshPaymentAccountProcedure} {
+	for _, p := range []string{paymentv1connect.PaymentAdminServiceGetPaymentAccountProcedure, paymentv1connect.PaymentAdminServiceRefreshPaymentAccountProcedure} {
 		if declarations[p].audit != auditReadOnly {
 			t.Errorf("%s 應該是 readOnly（只讀取或重讀 provider 刷新快取，不改領域決定）", p)
 		}
@@ -484,22 +484,22 @@ func TestOnlyReadsAndNamedExceptionsAreReadOnly(t *testing.T) {
 }
 
 var frozenAuditPending = []string{
-	"/hawkr.admin.content.v1alpha1.ContentAdminService/CreateAppVersionGate",
-	"/hawkr.admin.content.v1alpha1.ContentAdminService/CreateBanner",
-	"/hawkr.admin.content.v1alpha1.ContentAdminService/DeleteBanner",
-	"/hawkr.admin.content.v1alpha1.ContentAdminService/UpdateAppVersionGate",
-	"/hawkr.admin.content.v1alpha1.ContentAdminService/UpdateBanner",
-	"/hawkr.admin.identity.v1alpha1.IdentityAdminService/DeleteAccount",
-	"/hawkr.admin.seller.v1alpha1.SellerAdminService/ApproveKYC",
-	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RejectKYC",
-	"/hawkr.admin.seller.v1alpha1.SellerAdminService/RequeryKYCRegistration",
-	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ArchiveProspect",
-	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/ConvertProspect",
-	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/CreateProspect",
-	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/MarkProspectsDistinct",
-	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/MergeProspects",
-	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/RestoreProspect",
-	"/hawkr.admin.seller.v1alpha1.SellerProspectAdminService/UpdateProspect",
+	"/hawkr.admin.content.v1.ContentAdminService/CreateAppVersionGate",
+	"/hawkr.admin.content.v1.ContentAdminService/CreateBanner",
+	"/hawkr.admin.content.v1.ContentAdminService/DeleteBanner",
+	"/hawkr.admin.content.v1.ContentAdminService/UpdateAppVersionGate",
+	"/hawkr.admin.content.v1.ContentAdminService/UpdateBanner",
+	"/hawkr.admin.identity.v1.IdentityAdminService/DeleteAccount",
+	"/hawkr.admin.seller.v1.SellerAdminService/ApproveKYC",
+	"/hawkr.admin.seller.v1.SellerAdminService/RejectKYC",
+	"/hawkr.admin.seller.v1.SellerAdminService/RequeryKYCRegistration",
+	"/hawkr.admin.seller.v1.SellerProspectAdminService/ArchiveProspect",
+	"/hawkr.admin.seller.v1.SellerProspectAdminService/ConvertProspect",
+	"/hawkr.admin.seller.v1.SellerProspectAdminService/CreateProspect",
+	"/hawkr.admin.seller.v1.SellerProspectAdminService/MarkProspectsDistinct",
+	"/hawkr.admin.seller.v1.SellerProspectAdminService/MergeProspects",
+	"/hawkr.admin.seller.v1.SellerProspectAdminService/RestoreProspect",
+	"/hawkr.admin.seller.v1.SellerProspectAdminService/UpdateProspect",
 }
 
 func TestAuditPendingIsFrozenAndOnlyShrinks(t *testing.T) {
@@ -532,21 +532,21 @@ func TestModerationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 		perm  adminperm.Permission
 		audit auditMode
 	}{
-		moderationv1alpha1connect.ModerationAdminServiceListCasesProcedure:                 {adminperm.ModerationCasesList, auditReadOnly},
-		moderationv1alpha1connect.ModerationAdminServiceGetCaseProcedure:                   {adminperm.ModerationCasesGet, auditReadOnly},
-		moderationv1alpha1connect.ModerationAdminServiceListCaseReportsProcedure:           {adminperm.ModerationCaseReportsList, auditReadOnly},
-		moderationv1alpha1connect.ModerationAdminServiceListReportsProcedure:               {adminperm.ModerationReportsList, auditReadOnly},
-		moderationv1alpha1connect.ModerationAdminServiceListEnforcedBuyersProcedure:        {adminperm.ModerationEnforcedBuyersList, auditReadOnly},
-		moderationv1alpha1connect.ModerationAdminServiceDecideCaseProcedure:                {adminperm.ModerationCasesDecide, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceCreateMeasureProcedure:             {adminperm.ModerationMeasuresCreate, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceGetTakedownImagesProcedure:         {adminperm.ModerationMeasuresCreate, auditReadOnly},
-		moderationv1alpha1connect.ModerationAdminServiceUpdateMeasureProcedure:             {adminperm.ModerationMeasuresUpdate, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceEndMeasureProcedure:                {adminperm.ModerationMeasuresEnd, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceRevokeMeasureProcedure:             {adminperm.ModerationMeasuresRevoke, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceScheduleMeasureReviewProcedure:     {adminperm.ModerationMeasuresScheduleReview, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure: {adminperm.ModerationMeasuresReviewLinkedAccount, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceDecideAppealProcedure:              {adminperm.ModerationMeasuresDecideAppeal, auditAudited},
-		moderationv1alpha1connect.ModerationAdminServiceDecideRemediationProcedure:         {adminperm.ModerationMeasuresDecideRemediation, auditAudited},
+		moderationv1connect.ModerationAdminServiceListCasesProcedure:                 {adminperm.ModerationCasesList, auditReadOnly},
+		moderationv1connect.ModerationAdminServiceGetCaseProcedure:                   {adminperm.ModerationCasesGet, auditReadOnly},
+		moderationv1connect.ModerationAdminServiceListCaseReportsProcedure:           {adminperm.ModerationCaseReportsList, auditReadOnly},
+		moderationv1connect.ModerationAdminServiceListReportsProcedure:               {adminperm.ModerationReportsList, auditReadOnly},
+		moderationv1connect.ModerationAdminServiceListEnforcedBuyersProcedure:        {adminperm.ModerationEnforcedBuyersList, auditReadOnly},
+		moderationv1connect.ModerationAdminServiceDecideCaseProcedure:                {adminperm.ModerationCasesDecide, auditAudited},
+		moderationv1connect.ModerationAdminServiceCreateMeasureProcedure:             {adminperm.ModerationMeasuresCreate, auditAudited},
+		moderationv1connect.ModerationAdminServiceGetTakedownImagesProcedure:         {adminperm.ModerationMeasuresCreate, auditReadOnly},
+		moderationv1connect.ModerationAdminServiceUpdateMeasureProcedure:             {adminperm.ModerationMeasuresUpdate, auditAudited},
+		moderationv1connect.ModerationAdminServiceEndMeasureProcedure:                {adminperm.ModerationMeasuresEnd, auditAudited},
+		moderationv1connect.ModerationAdminServiceRevokeMeasureProcedure:             {adminperm.ModerationMeasuresRevoke, auditAudited},
+		moderationv1connect.ModerationAdminServiceScheduleMeasureReviewProcedure:     {adminperm.ModerationMeasuresScheduleReview, auditAudited},
+		moderationv1connect.ModerationAdminServiceMarkLinkedAccountReviewedProcedure: {adminperm.ModerationMeasuresReviewLinkedAccount, auditAudited},
+		moderationv1connect.ModerationAdminServiceDecideAppealProcedure:              {adminperm.ModerationMeasuresDecideAppeal, auditAudited},
+		moderationv1connect.ModerationAdminServiceDecideRemediationProcedure:         {adminperm.ModerationMeasuresDecideRemediation, auditAudited},
 	} {
 		d, ok := declarations[procedure]
 		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {
@@ -560,10 +560,10 @@ func TestNotificationAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 		perm  adminperm.Permission
 		audit auditMode
 	}{
-		notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure:         {adminperm.NotificationAnnouncementsCreate, auditAudited},
-		notificationv1alpha1connect.NotificationAdminServiceListAnnouncementsProcedure:          {adminperm.NotificationAnnouncementsList, auditReadOnly},
-		notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure:           {adminperm.NotificationDeliveriesResend, auditAudited},
-		notificationv1alpha1connect.NotificationAdminServiceListUnreachedNotificationsProcedure: {adminperm.NotificationUnreachedNotificationsList, auditReadOnly},
+		notificationv1connect.NotificationAdminServiceCreateAnnouncementProcedure:         {adminperm.NotificationAnnouncementsCreate, auditAudited},
+		notificationv1connect.NotificationAdminServiceListAnnouncementsProcedure:          {adminperm.NotificationAnnouncementsList, auditReadOnly},
+		notificationv1connect.NotificationAdminServiceResendDeliveriesProcedure:           {adminperm.NotificationDeliveriesResend, auditAudited},
+		notificationv1connect.NotificationAdminServiceListUnreachedNotificationsProcedure: {adminperm.NotificationUnreachedNotificationsList, auditReadOnly},
 	} {
 		d, ok := declarations[procedure]
 		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {
@@ -577,16 +577,16 @@ func TestCouponAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 		perm  adminperm.Permission
 		audit auditMode
 	}{
-		couponv1alpha1connect.CouponAdminServiceCreateCampaignProcedure:    {adminperm.CouponCampaignsCreate, auditAudited},
-		couponv1alpha1connect.CouponAdminServicePublishCampaignProcedure:   {adminperm.CouponCampaignsPublish, auditAudited},
-		couponv1alpha1connect.CouponAdminServiceEndCampaignProcedure:       {adminperm.CouponCampaignsEnd, auditAudited},
-		couponv1alpha1connect.CouponAdminServiceGrantVouchersProcedure:     {adminperm.CouponVouchersGrant, auditAudited},
-		couponv1alpha1connect.CouponAdminServiceVoidVoucherProcedure:       {adminperm.CouponVouchersVoid, auditAudited},
-		couponv1alpha1connect.CouponAdminServiceSetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasUpdate, auditAudited},
-		couponv1alpha1connect.CouponAdminServiceGetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasGet, auditReadOnly},
-		couponv1alpha1connect.CouponAdminServiceListCampaignsProcedure:     {adminperm.CouponCampaignsList, auditReadOnly},
-		couponv1alpha1connect.CouponAdminServiceGetCampaignProcedure:       {adminperm.CouponCampaignsGet, auditReadOnly},
-		couponv1alpha1connect.CouponAdminServiceListBuyerVouchersProcedure: {adminperm.CouponVouchersList, auditReadOnly},
+		couponv1connect.CouponAdminServiceCreateCampaignProcedure:    {adminperm.CouponCampaignsCreate, auditAudited},
+		couponv1connect.CouponAdminServicePublishCampaignProcedure:   {adminperm.CouponCampaignsPublish, auditAudited},
+		couponv1connect.CouponAdminServiceEndCampaignProcedure:       {adminperm.CouponCampaignsEnd, auditAudited},
+		couponv1connect.CouponAdminServiceGrantVouchersProcedure:     {adminperm.CouponVouchersGrant, auditAudited},
+		couponv1connect.CouponAdminServiceVoidVoucherProcedure:       {adminperm.CouponVouchersVoid, auditAudited},
+		couponv1connect.CouponAdminServiceSetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasUpdate, auditAudited},
+		couponv1connect.CouponAdminServiceGetSellerQuotaProcedure:    {adminperm.CouponSellerQuotasGet, auditReadOnly},
+		couponv1connect.CouponAdminServiceListCampaignsProcedure:     {adminperm.CouponCampaignsList, auditReadOnly},
+		couponv1connect.CouponAdminServiceGetCampaignProcedure:       {adminperm.CouponCampaignsGet, auditReadOnly},
+		couponv1connect.CouponAdminServiceListBuyerVouchersProcedure: {adminperm.CouponVouchersList, auditReadOnly},
 	} {
 		d, ok := declarations[procedure]
 		if !ok || d.permission != want.perm || d.exemptReason != "" || d.audit != want.audit {
@@ -608,7 +608,7 @@ func TestCouponAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 }
 
 func TestSocialAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
-	d, ok := declarations[socialv1alpha1connect.SocialAdminServiceListPostsProcedure]
+	d, ok := declarations[socialv1connect.SocialAdminServiceListPostsProcedure]
 	if !ok || d.permission != adminperm.SocialPostsList || d.exemptReason != "" || d.audit != auditReadOnly {
 		t.Errorf("ListPosts 的宣告 = %+v，預期權限 %s、紀錄模式 %s", d, adminperm.SocialPostsList, auditReadOnly)
 	}
@@ -616,11 +616,11 @@ func TestSocialAdminMethodsDeclareTheirOwnPermission(t *testing.T) {
 
 func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
 	want := map[string]adminperm.Permission{
-		orderingv1alpha1connect.OrderingAdminServiceSearchOrdersProcedure:           adminperm.OrderingOrdersList,
-		orderingv1alpha1connect.OrderingAdminServiceGetOrderProcedure:               adminperm.OrderingOrdersGet,
-		orderingv1alpha1connect.OrderingAdminServiceRevealRecipientContactProcedure: adminperm.OrderingRecipientContactsReveal,
-		orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure:    adminperm.OrderingReturnDetailsReveal,
-		orderingv1alpha1connect.OrderingAdminServiceWaiveOrderRefundProcedure:       adminperm.OrderingRefundsWaive,
+		orderingv1connect.OrderingAdminServiceSearchOrdersProcedure:           adminperm.OrderingOrdersList,
+		orderingv1connect.OrderingAdminServiceGetOrderProcedure:               adminperm.OrderingOrdersGet,
+		orderingv1connect.OrderingAdminServiceRevealRecipientContactProcedure: adminperm.OrderingRecipientContactsReveal,
+		orderingv1connect.OrderingAdminServiceRevealReturnDetailsProcedure:    adminperm.OrderingReturnDetailsReveal,
+		orderingv1connect.OrderingAdminServiceWaiveOrderRefundProcedure:       adminperm.OrderingRefundsWaive,
 	}
 	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
 	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))
@@ -636,9 +636,9 @@ func TestOrderingAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 
 func TestContactRevealMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
 	want := map[string]adminperm.Permission{
-		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure:  adminperm.IdentityAccountEmailsReveal,
-		orderingv1alpha1connect.OrderingAdminServiceRevealReturnDetailsProcedure: adminperm.OrderingReturnDetailsReveal,
-		sellerv1alpha1connect.SellerAdminServiceRevealStoreContactProcedure:      adminperm.SellerStoreContactsReveal,
+		identityv1connect.IdentityAdminServiceRevealAccountEmailProcedure:  adminperm.IdentityAccountEmailsReveal,
+		orderingv1connect.OrderingAdminServiceRevealReturnDetailsProcedure: adminperm.OrderingReturnDetailsReveal,
+		sellerv1connect.SellerAdminServiceRevealStoreContactProcedure:      adminperm.SellerStoreContactsReveal,
 	}
 	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
 	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))
@@ -653,7 +653,7 @@ func TestContactRevealMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 }
 
 func TestListAdminsRequiresTheAuditLogReadPermission(t *testing.T) {
-	procedure := identityv1alpha1connect.IdentityAdminServiceListAdminsProcedure
+	procedure := identityv1connect.IdentityAdminServiceListAdminsProcedure
 	d := declarations[procedure]
 	if d.permission != adminperm.DelegationAuditLogsList || d.audit != auditReadOnly || d.exemptReason != "" {
 		t.Fatalf("%s declaration = %+v, want %s read only", procedure, d, adminperm.DelegationAuditLogsList)
@@ -675,8 +675,8 @@ func TestListAdminsRequiresTheAuditLogReadPermission(t *testing.T) {
 func TestReferenceLookupsRequireTheirOwnPermission(t *testing.T) {
 	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
 	for procedure, permission := range map[string]adminperm.Permission{
-		identityv1alpha1connect.IdentityAdminServiceBatchGetAdminsProcedure:            adminperm.IdentityAdminsBatchGet,
-		identityv1alpha1connect.IdentityAdminServiceBatchGetAccountReferencesProcedure: adminperm.IdentityAccountReferencesBatchGet,
+		identityv1connect.IdentityAdminServiceBatchGetAdminsProcedure:            adminperm.IdentityAdminsBatchGet,
+		identityv1connect.IdentityAdminServiceBatchGetAccountReferencesProcedure: adminperm.IdentityAccountReferencesBatchGet,
 	} {
 		d := declarations[procedure]
 		if d.permission != permission || d.audit != auditReadOnly || d.exemptReason != "" {
@@ -698,21 +698,21 @@ func TestReferenceLookupsRequireTheirOwnPermission(t *testing.T) {
 
 func TestDelegationAdminMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *testing.T) {
 	want := map[string]adminperm.Permission{
-		delegationv1alpha1connect.DelegationAdminServicePreflightDelegationProcedure:      adminperm.DelegationSessionsPreflight,
-		delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure:          adminperm.DelegationSessionsCreate,
-		delegationv1alpha1connect.DelegationAdminServiceListSessionsProcedure:             adminperm.DelegationSessionsList,
-		delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure:            adminperm.DelegationSessionsRevoke,
-		delegationv1alpha1connect.DelegationAdminServiceGetSessionProcedure:               adminperm.DelegationSessionsCreate,
-		delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure:               adminperm.DelegationSessionsCreate,
-		delegationv1alpha1connect.DelegationAdminServiceGetSessionSummaryProcedure:        adminperm.DelegationSessionsGet,
-		delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure:            adminperm.DelegationAuditLogsList,
-		delegationv1alpha1connect.DelegationAdminServiceListCapabilitiesProcedure:         adminperm.DelegationCapabilitiesList,
-		delegationv1alpha1connect.DelegationAdminServiceListAuthorizationsProcedure:       adminperm.DelegationAuthorizationsList,
-		delegationv1alpha1connect.DelegationAdminServiceGetAuthorizationProcedure:         adminperm.DelegationAuthorizationsGet,
-		delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure:       adminperm.DelegationAuthorizationsCreate,
-		delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure:      adminperm.DelegationAuthorizationsUpdate,
-		delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure:      adminperm.DelegationAuthorizationsRevoke,
-		delegationv1alpha1connect.DelegationAdminServiceListAuthorizationHistoryProcedure: adminperm.DelegationAuthorizationHistoryList,
+		delegationv1connect.DelegationAdminServicePreflightDelegationProcedure:      adminperm.DelegationSessionsPreflight,
+		delegationv1connect.DelegationAdminServiceStartDelegationProcedure:          adminperm.DelegationSessionsCreate,
+		delegationv1connect.DelegationAdminServiceListSessionsProcedure:             adminperm.DelegationSessionsList,
+		delegationv1connect.DelegationAdminServiceRevokeSessionProcedure:            adminperm.DelegationSessionsRevoke,
+		delegationv1connect.DelegationAdminServiceGetSessionProcedure:               adminperm.DelegationSessionsCreate,
+		delegationv1connect.DelegationAdminServiceEndSessionProcedure:               adminperm.DelegationSessionsCreate,
+		delegationv1connect.DelegationAdminServiceGetSessionSummaryProcedure:        adminperm.DelegationSessionsGet,
+		delegationv1connect.DelegationAdminServiceListAuditLogsProcedure:            adminperm.DelegationAuditLogsList,
+		delegationv1connect.DelegationAdminServiceListCapabilitiesProcedure:         adminperm.DelegationCapabilitiesList,
+		delegationv1connect.DelegationAdminServiceListAuthorizationsProcedure:       adminperm.DelegationAuthorizationsList,
+		delegationv1connect.DelegationAdminServiceGetAuthorizationProcedure:         adminperm.DelegationAuthorizationsGet,
+		delegationv1connect.DelegationAdminServiceGrantAuthorizationProcedure:       adminperm.DelegationAuthorizationsCreate,
+		delegationv1connect.DelegationAdminServiceUpdateAuthorizationProcedure:      adminperm.DelegationAuthorizationsUpdate,
+		delegationv1connect.DelegationAdminServiceRevokeAuthorizationProcedure:      adminperm.DelegationAuthorizationsRevoke,
+		delegationv1connect.DelegationAdminServiceListAuthorizationHistoryProcedure: adminperm.DelegationAuthorizationHistoryList,
 	}
 	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
 	zero := rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4))

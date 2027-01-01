@@ -57,11 +57,9 @@ export function allPosts(storeId: string | undefined) {
 	);
 }
 
-export const LIST_POSTS_PATH =
-	"/hawkr.social.v1alpha1.SocialPublicService/ListPosts";
+export const LIST_POSTS_PATH = "/hawkr.social.v1.SocialPublicService/ListPosts";
 
-export const GET_STORE_PATH =
-	"/hawkr.seller.v1alpha1.SellerPublicService/GetStore";
+export const GET_STORE_PATH = "/hawkr.seller.v1.SellerPublicService/GetStore";
 
 export function getStoreAnswer(
 	storeCode: string | undefined,

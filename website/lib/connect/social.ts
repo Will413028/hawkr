@@ -2,7 +2,7 @@ import { createClient } from "@connectrpc/connect";
 import {
 	SocialAppService,
 	SocialPublicService,
-} from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import {
 	authedTransport,
 	optionalAuthTransport,

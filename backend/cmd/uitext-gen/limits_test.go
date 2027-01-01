@@ -15,8 +15,8 @@ import (
 
 func limitsDefinitionFile() *descriptorpb.FileDescriptorProto {
 	return &descriptorpb.FileDescriptorProto{
-		Name:       proto.String("hawkr/common/v1alpha1/limits.proto"),
-		Package:    proto.String("hawkr.common.v1alpha1"),
+		Name:       proto.String("hawkr/common/v1/limits.proto"),
+		Package:    proto.String("hawkr.common.v1"),
 		Syntax:     proto.String("proto3"),
 		Dependency: []string{"google/protobuf/descriptor.proto"},
 		MessageType: []*descriptorpb.DescriptorProto{{
@@ -33,7 +33,7 @@ func limitsDefinitionFile() *descriptorpb.FileDescriptorProto {
 			Number:   proto.Int32(50002),
 			Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
 			Type:     descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(),
-			TypeName: proto.String(".hawkr.common.v1alpha1.Limits"),
+			TypeName: proto.String(".hawkr.common.v1.Limits"),
 			Extendee: proto.String(".google.protobuf.FieldOptions"),
 			JsonName: proto.String("limits"),
 		}},
@@ -68,7 +68,7 @@ func limitsImage(specs ...limitSpec) *descriptorpb.FileDescriptorSet {
 	for i, sp := range specs {
 		typ, typeName := descriptorpb.FieldDescriptorProto_TYPE_STRING, ""
 		if sp.message {
-			typ, typeName = descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".hawkr.catalog.v1alpha1.Block"
+			typ, typeName = descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".hawkr.catalog.v1.Block"
 		}
 		f := field(sp.name, int32(i+1), typ, typeName, sp.repeated)
 		f.Options = limitOption(sp)
@@ -76,10 +76,10 @@ func limitsImage(specs ...limitSpec) *descriptorpb.FileDescriptorSet {
 	}
 	fs = append(fs, field("plain", int32(len(specs)+1), descriptorpb.FieldDescriptorProto_TYPE_STRING, "", false))
 	catalog := &descriptorpb.FileDescriptorProto{
-		Name:       proto.String("hawkr/catalog/v1alpha1/catalog.proto"),
-		Package:    proto.String("hawkr.catalog.v1alpha1"),
+		Name:       proto.String("hawkr/catalog/v1/catalog.proto"),
+		Package:    proto.String("hawkr.catalog.v1"),
 		Syntax:     proto.String("proto3"),
-		Dependency: []string{"hawkr/common/v1alpha1/limits.proto"},
+		Dependency: []string{"hawkr/common/v1/limits.proto"},
 		MessageType: []*descriptorpb.DescriptorProto{
 			{Name: proto.String("ProductInput"), Field: fs},
 			{Name: proto.String("Block")},
@@ -155,7 +155,7 @@ func TestLimitFieldsRejectsBadOptions(t *testing.T) {
 func TestLimitFieldsAbsentExtensionIsError(t *testing.T) {
 	img := fixtureImage(func(fds *descriptorpb.FileDescriptorSet) {
 		for _, f := range fds.File {
-			if f.GetName() == "hawkr/common/v1alpha1/limits.proto" {
+			if f.GetName() == "hawkr/common/v1/limits.proto" {
 				f.Extension = nil
 			}
 		}

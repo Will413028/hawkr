@@ -1,4 +1,4 @@
-import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 
 const STATUS_BADGE_CLASS: Partial<Record<OrderStatus, string>> = {
 	[OrderStatus.PENDING_PAYMENT]:

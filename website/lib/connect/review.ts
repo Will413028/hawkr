@@ -2,7 +2,7 @@ import { createClient } from "@connectrpc/connect";
 import {
 	ReviewAppService,
 	ReviewPublicService,
-} from "@hawkr/api/gen/hawkr/review/v1alpha1/review_pb";
+} from "@hawkr/api/gen/hawkr/review/v1/review_pb";
 import {
 	authedTransport,
 	type PublicTransportOptions,
