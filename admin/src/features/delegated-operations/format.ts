@@ -1,5 +1,5 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
-import type { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import type { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { formatDateTime } from "@/lib/format";
 import {
 	sessionDurationUnknownText,

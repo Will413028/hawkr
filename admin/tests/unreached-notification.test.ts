@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { DeliveryFailureReason } from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
-import { NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { DeliveryFailureReason } from "@hawkr/api/gen/hawkr/admin/notification/v1/notification_pb";
+import { NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import {
 	channelResultText,
 	failureReasonText,

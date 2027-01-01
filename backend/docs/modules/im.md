@@ -1,6 +1,6 @@
 # im 模組行為規格
 
-本文是單體 `im` 模組與它的對外服務 `ChatAppService`（`api/hawkr/chat/v1alpha1/chat.proto`）行為的唯一來源。實作的不變量與守門測試見 `backend/internal/modules/im/AGENTS.md` 與 `backend/internal/modules/im/internal/write/AGENTS.md`，從舊服務沿用的機制見 `backend/internal/modules/im/CARRYOVER.md`。產品政策見 ADR `docs/adr/2026-11-22-review-chat-crm-policy-in-monolith.md`，即時通道見 ADR `docs/adr/2026-11-22-im-realtime-delivery-connect-streaming.md`。
+本文是單體 `im` 模組與它的對外服務 `ChatAppService`（`api/hawkr/chat/v1/chat.proto`）行為的唯一來源。實作的不變量與守門測試見 `backend/internal/modules/im/AGENTS.md` 與 `backend/internal/modules/im/internal/write/AGENTS.md`，從舊服務沿用的機制見 `backend/internal/modules/im/CARRYOVER.md`。產品政策見 ADR `docs/adr/2026-11-22-review-chat-crm-policy-in-monolith.md`，即時通道見 ADR `docs/adr/2026-11-22-im-realtime-delivery-connect-streaming.md`。
 
 ## 1. 範圍與身分
 

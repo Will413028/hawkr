@@ -11,7 +11,7 @@ import (
 	"time"
 	"uuid"
 
-	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	identityconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"

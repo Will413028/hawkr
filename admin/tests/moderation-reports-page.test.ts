@@ -10,10 +10,10 @@ import {
 	type ListCasesRequestSchema,
 	ModerationAdminService,
 	ReportMark,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	bodyText,
 	byId,

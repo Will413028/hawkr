@@ -5,7 +5,7 @@ import {
 	CartLineSchema,
 	CartSchema,
 	CartStoreGroupSchema,
-} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+} from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import * as React from "react";

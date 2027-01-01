@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { Review as WireReview } from "@hawkr/api/gen/hawkr/review/v1alpha1/review_pb";
+import type { Review as WireReview } from "@hawkr/api/gen/hawkr/review/v1/review_pb";
 import { reviewAppClient, reviewPublicClient } from "../connect/review";
 import type { PublicTransportOptions } from "../connect/transport";
 import { imageUri } from "../media/image";

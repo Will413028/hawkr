@@ -1,4 +1,4 @@
-import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { describe, expect, it } from "vitest";
 import type { ProductCard } from "@/lib/catalog/public";
 import { productCardToItem } from "./productItem";

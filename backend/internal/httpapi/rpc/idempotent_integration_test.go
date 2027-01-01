@@ -58,7 +58,7 @@ func viewOf(t *testing.T, ctx context.Context, err error) errorView {
 func TestAReplayedBusinessErrorIsRecomposedInTheCurrentRequestLocale(t *testing.T) {
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()}))
 	store := idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now})
-	key := idempotency.Key{StoreID: idfixture.Store(9), Method: "/hawkr.catalog.v1alpha1.SellerCatalogAppService/AdjustStock", RequestID: uuid.NewV4()}
+	key := idempotency.Key{StoreID: idfixture.Store(9), Method: "/hawkr.catalog.v1.SellerCatalogAppService/AdjustStock", RequestID: uuid.NewV4()}
 	hash := make([]byte, 32)
 	zhCtx := uitext.WithLocale(context.Background(), uitext.ZhTW)
 	enCtx := uitext.WithLocale(context.Background(), uitext.EN)

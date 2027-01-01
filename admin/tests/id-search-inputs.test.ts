@@ -7,23 +7,23 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
-import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1alpha1/buyer_pb";
+import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1/buyer_pb";
 import {
 	CatalogAdminService,
 	CollectionKind,
-} from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
-import { ImageAiAdminService } from "@hawkr/api/gen/hawkr/admin/imageai/v1alpha1/imageai_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { CatalogPublicService } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
+import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1/coupon_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
+import { ImageAiAdminService } from "@hawkr/api/gen/hawkr/admin/imageai/v1/imageai_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { CatalogPublicService } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import {
 	CampaignStatus,
 	TargetType,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
-import { Role } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
-import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
+import { Role } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	bodyText,
 	buttonByText,

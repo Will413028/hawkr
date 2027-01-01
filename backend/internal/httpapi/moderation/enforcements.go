@@ -8,9 +8,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -60,7 +60,7 @@ func (h *App) ListMyEnforcements(ctx context.Context, req *connect.Request[pb.Li
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(moderationv1alpha1connect.ModerationAppServiceListMyEnforcementsProcedure, buyerID)
+	scope := rpc.PageScope(moderationv1connect.ModerationAppServiceListMyEnforcementsProcedure, buyerID)
 	after, err := rpc.ValidCursor[moderation.EnforcementCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

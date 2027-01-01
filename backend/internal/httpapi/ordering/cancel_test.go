@@ -7,8 +7,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -66,7 +66,7 @@ func TestOwnerCancellationReplaysAndLeavesNoDelegatedRecord(t *testing.T) {
 		t.Fatalf("cancelled %d times, actor %v", f.m.cancelCount, f.m.sellerCancel.Actor)
 	}
 	key := f.app.idem.(*fakeIdem).keys[0]
-	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure || key.RequestID.String() != cancelRequestID {
+	if key.StoreID != idfixture.Store(700) || key.Method != orderingv1connect.OrderingAppServiceCancelSellerOrderProcedure || key.RequestID.String() != cancelRequestID {
 		t.Fatalf("key = %+v", key)
 	}
 	if len(f.delegated.writes)+len(f.delegated.replays)+len(f.delegated.failures) != 0 {

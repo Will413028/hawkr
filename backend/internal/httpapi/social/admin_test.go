@@ -13,9 +13,9 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1/socialv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1/socialv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -49,7 +49,7 @@ func (f *fakeCounts) OpenReportCounts(_ context.Context, ids []uuid.UUID) (map[u
 	return f.counts, f.err
 }
 
-func newAdminHandlerEnv(t *testing.T, posts *fakeAdminPosts, counts *fakeCounts, guarded bool) socialv1alpha1connect.SocialAdminServiceClient {
+func newAdminHandlerEnv(t *testing.T, posts *fakeAdminPosts, counts *fakeCounts, guarded bool) socialv1connect.SocialAdminServiceClient {
 	t.Helper()
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
@@ -64,7 +64,7 @@ func newAdminHandlerEnv(t *testing.T, posts *fakeAdminPosts, counts *fakeCounts,
 	if guarded {
 		interceptors = append(interceptors, adminauth.NewInterceptor(log))
 	}
-	path, handler := socialv1alpha1connect.NewSocialAdminServiceHandler(h, connect.WithInterceptors(interceptors...))
+	path, handler := socialv1connect.NewSocialAdminServiceHandler(h, connect.WithInterceptors(interceptors...))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		p := identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)}
@@ -75,7 +75,7 @@ func newAdminHandlerEnv(t *testing.T, posts *fakeAdminPosts, counts *fakeCounts,
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return socialv1alpha1connect.NewSocialAdminServiceClient(srv.Client(), srv.URL)
+	return socialv1connect.NewSocialAdminServiceClient(srv.Client(), srv.URL)
 }
 
 func withRole[T any](msg *T, role string) *connect.Request[T] {

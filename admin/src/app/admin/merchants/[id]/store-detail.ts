@@ -1,13 +1,13 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 
 import {
 	StoreCloser,
 	type StoreClosingReason,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
-import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
-import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1/postal_address_pb";
+import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { formatPostalAddress } from "@hawkr/twaddr/postal-address";
 

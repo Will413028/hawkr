@@ -3,7 +3,7 @@ package rpc
 import (
 	"time"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 
 	"google.golang.org/genproto/googleapis/type/date"

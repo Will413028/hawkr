@@ -5,7 +5,7 @@ import type {
 	CaseReport,
 	MarkReportRequestSchema,
 	ReportMark,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { Button, Dialog } from "@/components/UI";

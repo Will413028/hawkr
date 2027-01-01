@@ -5,7 +5,7 @@ import {
 	CaseInquiryReplyChannel,
 	CaseInquiryState,
 	CaseInquiryWithdrawCause,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb";
 import {
 	fromLocalInput,
 	toLocalInputSeconds,

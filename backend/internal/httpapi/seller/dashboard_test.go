@@ -13,8 +13,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -295,7 +295,7 @@ func TestGetMyDashboardWithoutAStoreInTheContextIsAnInternalError(t *testing.T) 
 }
 
 func TestDashboardNeedsMarketingWhichSuspendedAndPendingDeletionStoresLack(t *testing.T) {
-	d, ok := declarations[sellerv1alpha1connect.SellerAppServiceGetMyDashboardProcedure]
+	d, ok := declarations[sellerv1connect.SellerAppServiceGetMyDashboardProcedure]
 	if !ok || d.Capability != model.CapMarketing {
 		t.Fatalf("GetMyDashboard 的宣告：%+v ok=%v", d, ok)
 	}

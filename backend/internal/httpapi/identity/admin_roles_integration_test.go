@@ -14,7 +14,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 )
@@ -65,8 +65,8 @@ func TestAdminWithoutRolesIsDeniedEverywhereExceptTheExemptions(t *testing.T) {
 	tok := f.adminToken(t, "dev_zero")
 
 	exempt := map[string]bool{
-		"/hawkr.admin.identity.v1alpha1.IdentityAdminService/GetSession": true,
-		"/hawkr.admin.identity.v1alpha1.IdentityAdminService/SignOut":    true,
+		"/hawkr.admin.identity.v1.IdentityAdminService/GetSession": true,
+		"/hawkr.admin.identity.v1.IdentityAdminService/SignOut":    true,
 	}
 	procedures := adminauth.Procedures()
 	for procedure := range exempt {
@@ -130,7 +130,7 @@ func TestCustomerTokenCannotReachAdminRoutes(t *testing.T) {
 	t.Parallel()
 	f := setup(t, options{})
 	tok := f.customerToken(t, "dev_customer")
-	status, code := f.post(t, "/hawkr.admin.identity.v1alpha1.IdentityAdminService/ListAccounts", tok)
+	status, code := f.post(t, "/hawkr.admin.identity.v1.IdentityAdminService/ListAccounts", tok)
 	if status != http.StatusForbidden || code != "permission_denied" {
 		t.Fatalf("顧客呼叫 admin 方法 = %d %q", status, code)
 	}

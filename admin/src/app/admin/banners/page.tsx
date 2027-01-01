@@ -11,9 +11,9 @@ import {
 	type Banner as AdminBanner,
 	BannerSchema,
 	ContentAdminService,
-} from "@hawkr/api/gen/hawkr/admin/content/v1alpha1/content_pb";
-import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
-import { ContentPublicService } from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
+} from "@hawkr/api/gen/hawkr/admin/content/v1/content_pb";
+import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
+import { ContentPublicService } from "@hawkr/api/gen/hawkr/content/v1/content_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";

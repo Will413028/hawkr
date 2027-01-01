@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { TerminationOptionSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { TerminationGround } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { TerminationOptionSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { TerminationGround } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 
 import { minorToMoney } from "@hawkr/api/proto/money";
 import { recordExternalPayoutRequest } from "../src/app/admin/anomalies/record-external-payout";

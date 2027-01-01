@@ -30,8 +30,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -83,16 +83,16 @@ func (a acting) CurrentStore(context.Context, uuid.UUID) (seller.Store, error) {
 }
 
 var integrationAccess = map[string]rpc.Access{
-	catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
 }
 
 type cards struct{}
@@ -111,7 +111,7 @@ const accountHeader = "X-Test-Account"
 type env struct {
 	w      *httpapitest.CatalogWorld
 	url    string
-	public catalogv1alpha1connect.CatalogPublicServiceClient
+	public catalogv1connect.CatalogPublicServiceClient
 }
 
 func setup(t *testing.T) *env {
@@ -133,9 +133,9 @@ func setup(t *testing.T) *env {
 	}
 	opts := connect.WithInterceptors(rpc.NewInterceptor(log))
 	mux := http.NewServeMux()
-	path, h := catalogv1alpha1connect.NewCatalogPublicServiceHandler(pub, opts)
+	path, h := catalogv1connect.NewCatalogPublicServiceHandler(pub, opts)
 	mux.Handle(path, h)
-	path, h = catalogv1alpha1connect.NewSellerCatalogAppServiceHandler(app, opts, connect.WithInterceptors(rpc.NewAccessInterceptor(integrationAccess)))
+	path, h = catalogv1connect.NewSellerCatalogAppServiceHandler(app, opts, connect.WithInterceptors(rpc.NewAccessInterceptor(integrationAccess)))
 	mux.Handle(path, h)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get(accountHeader); v != "" {
@@ -145,17 +145,17 @@ func setup(t *testing.T) *env {
 		mux.ServeHTTP(rw, r)
 	}))
 	t.Cleanup(srv.Close)
-	return &env{w: w, url: srv.URL, public: catalogv1alpha1connect.NewCatalogPublicServiceClient(srv.Client(), srv.URL)}
+	return &env{w: w, url: srv.URL, public: catalogv1connect.NewCatalogPublicServiceClient(srv.Client(), srv.URL)}
 }
 
-func (e *env) seller(account uuid.UUID) catalogv1alpha1connect.SellerCatalogAppServiceClient {
+func (e *env) seller(account uuid.UUID) catalogv1connect.SellerCatalogAppServiceClient {
 	as := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			req.Header().Set(accountHeader, account.String())
 			return next(ctx, req)
 		}
 	})
-	return catalogv1alpha1connect.NewSellerCatalogAppServiceClient(http.DefaultClient, e.url, connect.WithInterceptors(as))
+	return catalogv1connect.NewSellerCatalogAppServiceClient(http.DefaultClient, e.url, connect.WithInterceptors(as))
 }
 
 func wantCode(t *testing.T, err error, code connect.Code) {
@@ -519,7 +519,7 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	if en == "" || en == zh {
 		t.Fatalf("測試要有與 zh-TW 不同的英文分類名：%q %q", zh, en)
 	}
-	const list = catalogv1alpha1connect.CatalogPublicServiceListCategoriesProcedure
+	const list = catalogv1connect.CatalogPublicServiceListCategoriesProcedure
 	for lang, want := range map[string]string{"en": en, "": zh, "zh-TW": zh} {
 		resp, body := get(list, "{}", lang)
 		if resp.StatusCode != http.StatusOK || resp.Header.Get("Cache-Control") != "public, no-cache" {
@@ -538,7 +538,7 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 			t.Fatalf("%q：第一個頂層分類不是 %q：%v %.200s", lang, want, err, body)
 		}
 	}
-	resp, _ := get(catalogv1alpha1connect.CatalogPublicServiceGetProductProcedure, `{"productId":"`+uuid.NewV7().String()+`"}`, "en")
+	resp, _ := get(catalogv1connect.CatalogPublicServiceGetProductProcedure, `{"productId":"`+uuid.NewV7().String()+`"}`, "en")
 	if resp.StatusCode != http.StatusNotFound || varyTokens(resp)["Accept-Language"] != 1 {
 		t.Fatalf("not_found：%d Vary = %q", resp.StatusCode, resp.Header.Values("Vary"))
 	}

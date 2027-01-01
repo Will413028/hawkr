@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { derivePurchaseAvailability } from "../lib/products/publication";
 
 test("an out-of-stock SKU disables buying and offers restock", () => {

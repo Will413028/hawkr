@@ -5,8 +5,8 @@ import { create } from "@bufbuild/protobuf";
 import {
 	type CartLine,
 	CartLineSchema,
-} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
-import { OrderLineSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
+import { OrderLineSchema } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	cartItemToGA4,
 	marketItemToGA4,

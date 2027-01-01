@@ -5,8 +5,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
+	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1/contentv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 )
@@ -16,14 +16,14 @@ type Public struct {
 	images rpc.Images
 }
 
-var _ contentv1alpha1connect.ContentPublicServiceHandler = (*Public)(nil)
+var _ contentv1connect.ContentPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(m *content.Module, images rpc.Images) *Public {
 	return &Public{m: m, images: images}
 }
 
 func (h *Public) ListLiveBanners(ctx context.Context, req *connect.Request[contentpb.ListLiveBannersRequest]) (*connect.Response[contentpb.ListLiveBannersResponse], error) {
-	scope := contentv1alpha1connect.ContentPublicServiceListLiveBannersProcedure
+	scope := contentv1connect.ContentPublicServiceListLiveBannersProcedure
 	after, err := decodeBannerCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

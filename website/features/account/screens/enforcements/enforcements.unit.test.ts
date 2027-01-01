@@ -3,15 +3,15 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
 import {
 	type Enforcement,
 	EnforcementKind,
 	EnforcementSchema,
 	EnforcementState,
 	MeasureRequestState,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	cleanup,
 	fireEvent,
@@ -72,7 +72,7 @@ function enforcement(
 
 function appeal(state: MeasureRequestState, decisionReason = "") {
 	return {
-		$typeName: "hawkr.moderation.v1alpha1.EnforcementAppeal" as const,
+		$typeName: "hawkr.moderation.v1.EnforcementAppeal" as const,
 		state,
 		reason: "我的申覆理由",
 		submitTime: at("2026-01-02T00:00:00Z"),
@@ -197,7 +197,7 @@ describe("EnforcementDetailClient", () => {
 			enforcement({
 				kind: EnforcementKind.HIDDEN_CONTENT,
 				hiddenContent: {
-					$typeName: "hawkr.moderation.v1alpha1.HiddenEnforcementContent",
+					$typeName: "hawkr.moderation.v1.HiddenEnforcementContent",
 					kind: SubjectKind.COMMENT,
 					contentId: "c1",
 					body: "已刪除留言的原文",

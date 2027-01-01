@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	applicableSubjectKindsOption protoreflect.FullName = "hawkr.common.v1alpha1.applicable_subject_kinds"
-	policyCategoryEnum           protoreflect.FullName = "hawkr.common.v1alpha1.PolicyCategory"
-	subjectKindEnum              protoreflect.FullName = "hawkr.common.v1alpha1.SubjectKind"
+	applicableSubjectKindsOption protoreflect.FullName = "hawkr.common.v1.applicable_subject_kinds"
+	policyCategoryEnum           protoreflect.FullName = "hawkr.common.v1.PolicyCategory"
+	subjectKindEnum              protoreflect.FullName = "hawkr.common.v1.SubjectKind"
 )
 
 type policyApplicability struct {

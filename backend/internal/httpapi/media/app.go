@@ -9,8 +9,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -35,14 +35,14 @@ var mediaUploadMethod = moddelegation.DelegatedMethod{
 }
 
 var DelegatedDeclaration = httpdelegation.Declaration{
-	Service: pb.File_hawkr_media_v1alpha1_media_proto.Services().ByName("MediaAppService"),
+	Service: pb.File_hawkr_media_v1_media_proto.Services().ByName("MediaAppService"),
 	Methods: map[string]moddelegation.DelegatedMethod{
-		mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:    mediaUploadMethod,
-		mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure: mediaUploadMethod,
-		mediav1alpha1connect.MediaAppServiceGetUploadProcedure:      mediaUploadMethod,
+		mediav1connect.MediaAppServiceBeginUploadProcedure:    mediaUploadMethod,
+		mediav1connect.MediaAppServiceCompleteUploadProcedure: mediaUploadMethod,
+		mediav1connect.MediaAppServiceGetUploadProcedure:      mediaUploadMethod,
 	},
 	NotDelegable: map[string]string{
-		mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: "secure uploads carry identity and appeal documents, which a delegated operator never handles",
+		mediav1connect.MediaAppServiceBeginSecureUploadProcedure: "secure uploads carry identity and appeal documents, which a delegated operator never handles",
 	},
 }
 
@@ -53,7 +53,7 @@ type App struct {
 	log     *slog.Logger
 }
 
-var _ mediav1alpha1connect.MediaAppServiceHandler = (*App)(nil)
+var _ mediav1connect.MediaAppServiceHandler = (*App)(nil)
 
 func NewApp(m *media.Module, caller rpc.Caller, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
 	if m == nil {

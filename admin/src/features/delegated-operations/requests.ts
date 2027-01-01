@@ -22,14 +22,14 @@ import {
 	StartDelegationRequestSchema,
 	type UpdateAuthorizationRequest,
 	UpdateAuthorizationRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import type {
 	AuditAction,
 	AuditResourceType,
 	AuditResult,
 	Capability,
 	DelegationReason,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 
 export const SESSION_PAGE_SIZE = 20;
 export const AUDIT_PAGE_SIZE = 20;

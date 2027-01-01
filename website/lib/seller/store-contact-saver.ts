@@ -1,7 +1,7 @@
 import type { DefaultErrorText } from "@hawkr/api/connect/errors";
 import { type SubmitError, submitError } from "@hawkr/api/connect/submit";
-import type { Store } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { Store } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { addressLineOf } from "../addresses/postal";
 import type { StorefrontWriteResult, StoreUpdate } from "./repo";
 import type { StoreContact } from "./store-contact";

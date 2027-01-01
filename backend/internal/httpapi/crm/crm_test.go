@@ -19,8 +19,8 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1/crmv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1/crmv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
@@ -150,15 +150,15 @@ func (f *fakeStores) ActingStore(context.Context, uuid.UUID, seller.Capability) 
 }
 
 var testAccess = map[string]rpc.Access{
-	crmv1alpha1connect.CrmAppServiceListCustomersProcedure:     {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceGetCustomerProcedure:       {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceUpdateCustomerProcedure:    {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceCreateTagProcedure:         {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceListTagsProcedure:          {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceUpdateTagProcedure:         {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceDeleteTagProcedure:         {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceAddCustomerTagsProcedure:   {Identities: rpc.CallerStore},
-	crmv1alpha1connect.CrmAppServiceRemoveCustomerTagProcedure: {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceListCustomersProcedure:     {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceGetCustomerProcedure:       {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceUpdateCustomerProcedure:    {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceCreateTagProcedure:         {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceListTagsProcedure:          {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceUpdateTagProcedure:         {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceDeleteTagProcedure:         {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceAddCustomerTagsProcedure:   {Identities: rpc.CallerStore},
+	crmv1connect.CrmAppServiceRemoveCustomerTagProcedure: {Identities: rpc.CallerStore},
 }
 
 func init() {
@@ -171,7 +171,7 @@ func init() {
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.crm.v1alpha1.CrmAppService/" + method
+	procedure := "/hawkr.crm.v1.CrmAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
@@ -264,43 +264,43 @@ func mask(paths ...string) *fieldmaskpb.FieldMask { return &fieldmaskpb.FieldMas
 
 func calls(e *env, storeID string) map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		crmv1alpha1connect.CrmAppServiceListCustomersProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceListCustomersProcedure: func(ctx context.Context) error {
 			_, err := e.app.ListCustomers(declared(ctx, "ListCustomers"), connect.NewRequest(&pb.ListCustomersRequest{StoreId: storeID}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceGetCustomerProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceGetCustomerProcedure: func(ctx context.Context) error {
 			_, err := e.app.GetCustomer(declared(ctx, "GetCustomer"), connect.NewRequest(&pb.GetCustomerRequest{StoreId: storeID, BuyerId: idfixture.Buyer(70).String()}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceUpdateCustomerProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceUpdateCustomerProcedure: func(ctx context.Context) error {
 			_, err := e.app.UpdateCustomer(declared(ctx, "UpdateCustomer"), connect.NewRequest(&pb.UpdateCustomerRequest{
 				StoreId: storeID, Customer: &pb.Customer{BuyerId: idfixture.Buyer(70).String(), Type: pb.CustomerType_CUSTOMER_TYPE_VIP}, UpdateMask: mask("type"),
 			}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceCreateTagProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceCreateTagProcedure: func(ctx context.Context) error {
 			_, err := e.app.CreateTag(declared(ctx, "CreateTag"), connect.NewRequest(&pb.CreateTagRequest{StoreId: storeID, Name: "新標籤"}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceListTagsProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceListTagsProcedure: func(ctx context.Context) error {
 			_, err := e.app.ListTags(declared(ctx, "ListTags"), connect.NewRequest(&pb.ListTagsRequest{StoreId: storeID}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceUpdateTagProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceUpdateTagProcedure: func(ctx context.Context) error {
 			_, err := e.app.UpdateTag(declared(ctx, "UpdateTag"), connect.NewRequest(&pb.UpdateTagRequest{
 				StoreId: storeID, Tag: &pb.Tag{Id: tagA.String(), Name: "改名"}, UpdateMask: mask("name"),
 			}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceDeleteTagProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceDeleteTagProcedure: func(ctx context.Context) error {
 			_, err := e.app.DeleteTag(declared(ctx, "DeleteTag"), connect.NewRequest(&pb.DeleteTagRequest{StoreId: storeID, TagId: tagA.String()}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceAddCustomerTagsProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceAddCustomerTagsProcedure: func(ctx context.Context) error {
 			_, err := e.app.AddCustomerTags(declared(ctx, "AddCustomerTags"), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: storeID, BuyerId: idfixture.Buyer(70).String(), TagNames: []string{"a"}}))
 			return err
 		},
-		crmv1alpha1connect.CrmAppServiceRemoveCustomerTagProcedure: func(ctx context.Context) error {
+		crmv1connect.CrmAppServiceRemoveCustomerTagProcedure: func(ctx context.Context) error {
 			_, err := e.app.RemoveCustomerTag(declared(ctx, "RemoveCustomerTag"), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: storeID, BuyerId: idfixture.Buyer(70).String(), TagId: tagA.String()}))
 			return err
 		},
@@ -475,11 +475,11 @@ func TestStartupFailsWhenTheDeclarationTableDoesNotMatchTheService(t *testing.T)
 	for k, v := range declarations {
 		short[k] = v
 	}
-	delete(short, crmv1alpha1connect.CrmAppServiceDeleteTagProcedure)
+	delete(short, crmv1connect.CrmAppServiceDeleteTagProcedure)
 	if _, err := newApp(short, e.reads, e.writes, e.buyers, rpc.NewCaller(nil, e.stores), images(t), slog.New(slog.DiscardHandler)); err == nil {
 		t.Error("缺一列的宣告表不能啟動")
 	}
-	extra := map[string]rpc.SellerAccess{"/hawkr.crm.v1alpha1.CrmAppService/Nope": rpc.InModule(seller.CapMarketing)}
+	extra := map[string]rpc.SellerAccess{"/hawkr.crm.v1.CrmAppService/Nope": rpc.InModule(seller.CapMarketing)}
 	for k, v := range declarations {
 		extra[k] = v
 	}
@@ -711,8 +711,8 @@ func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 	wantSentence := errsentence.Of(notFound())
 	for procedure := range calls(newEnv(t), idfixture.Store(11).String()) {
 		switch procedure {
-		case crmv1alpha1connect.CrmAppServiceGetCustomerProcedure, crmv1alpha1connect.CrmAppServiceUpdateCustomerProcedure,
-			crmv1alpha1connect.CrmAppServiceAddCustomerTagsProcedure, crmv1alpha1connect.CrmAppServiceRemoveCustomerTagProcedure:
+		case crmv1connect.CrmAppServiceGetCustomerProcedure, crmv1connect.CrmAppServiceUpdateCustomerProcedure,
+			crmv1connect.CrmAppServiceAddCustomerTagsProcedure, crmv1connect.CrmAppServiceRemoveCustomerTagProcedure:
 		default:
 			continue
 		}
@@ -1010,21 +1010,21 @@ func fieldNames(md protoreflect.MessageDescriptor) []string {
 }
 
 var responseFields = map[protoreflect.FullName][]string{
-	"hawkr.crm.v1alpha1.ListCustomersResponse":     {"customers", "next_page_token"},
-	"hawkr.crm.v1alpha1.GetCustomerResponse":       {"customer"},
-	"hawkr.crm.v1alpha1.UpdateCustomerResponse":    {"customer"},
-	"hawkr.crm.v1alpha1.CreateTagResponse":         {"tag"},
-	"hawkr.crm.v1alpha1.ListTagsResponse":          {"tags"},
-	"hawkr.crm.v1alpha1.UpdateTagResponse":         {"tag"},
-	"hawkr.crm.v1alpha1.DeleteTagResponse":         {},
-	"hawkr.crm.v1alpha1.AddCustomerTagsResponse":   {"customer"},
-	"hawkr.crm.v1alpha1.RemoveCustomerTagResponse": {"customer"},
-	"hawkr.crm.v1alpha1.Customer":                  {"buyer_id", "display", "type", "total_spent", "order_count", "first_order_time", "tags"},
-	"hawkr.crm.v1alpha1.CustomerDisplay":           {"nickname", "avatar", "deleted"},
-	"hawkr.crm.v1alpha1.Tag":                       {"id", "name"},
-	"hawkr.common.v1alpha1.Image":                  {"uri_template"},
-	"google.protobuf.Timestamp":                    {"seconds", "nanos"},
-	"google.type.Money":                            {"currency_code", "units", "nanos"},
+	"hawkr.crm.v1.ListCustomersResponse":     {"customers", "next_page_token"},
+	"hawkr.crm.v1.GetCustomerResponse":       {"customer"},
+	"hawkr.crm.v1.UpdateCustomerResponse":    {"customer"},
+	"hawkr.crm.v1.CreateTagResponse":         {"tag"},
+	"hawkr.crm.v1.ListTagsResponse":          {"tags"},
+	"hawkr.crm.v1.UpdateTagResponse":         {"tag"},
+	"hawkr.crm.v1.DeleteTagResponse":         {},
+	"hawkr.crm.v1.AddCustomerTagsResponse":   {"customer"},
+	"hawkr.crm.v1.RemoveCustomerTagResponse": {"customer"},
+	"hawkr.crm.v1.Customer":                  {"buyer_id", "display", "type", "total_spent", "order_count", "first_order_time", "tags"},
+	"hawkr.crm.v1.CustomerDisplay":           {"nickname", "avatar", "deleted"},
+	"hawkr.crm.v1.Tag":                       {"id", "name"},
+	"hawkr.common.v1.Image":                  {"uri_template"},
+	"google.protobuf.Timestamp":              {"seconds", "nanos"},
+	"google.type.Money":                      {"currency_code", "units", "nanos"},
 }
 
 func walk(md protoreflect.MessageDescriptor, path string, allowed map[protoreflect.FullName][]string, seen map[protoreflect.FullName]bool) []string {
@@ -1061,7 +1061,7 @@ func TestCustomerAndEveryCrmResponseCarryNoContactFields(t *testing.T) {
 			t.Error(p)
 		}
 	}
-	for _, name := range []protoreflect.FullName{"hawkr.crm.v1alpha1.Customer", "hawkr.crm.v1alpha1.CustomerDisplay", "hawkr.crm.v1alpha1.Tag", "hawkr.common.v1alpha1.Image"} {
+	for _, name := range []protoreflect.FullName{"hawkr.crm.v1.Customer", "hawkr.crm.v1.CustomerDisplay", "hawkr.crm.v1.Tag", "hawkr.common.v1.Image"} {
 		if !seen[name] {
 			t.Errorf("遞迴沒有走到 %s：%v", name, seen)
 		}
@@ -1119,7 +1119,7 @@ func TestContactLikeNamesAreRecognizedAndOrdinaryNamesAreNot(t *testing.T) {
 }
 
 func TestFieldPathsPointAtRealRequestFields(t *testing.T) {
-	file := pb.File_hawkr_crm_v1alpha1_crm_proto.Messages()
+	file := pb.File_hawkr_crm_v1_crm_proto.Messages()
 	for name, c := range map[string]struct {
 		paths rpc.FieldPaths
 		req   string

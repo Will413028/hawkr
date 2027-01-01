@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
 import { commonPolicyCategory } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";

@@ -4,8 +4,8 @@ import { useMutation } from "@connectrpc/connect-query";
 import {
 	type Prospect,
 	SellerProspectAdminService,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
-import type { Store } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
+import type { Store } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import { useEffect, useState } from "react";
 import {
 	type GovernanceNotice,

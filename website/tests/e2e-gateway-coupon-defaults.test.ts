@@ -32,8 +32,8 @@ function covers(patterns: Array<string | RegExp>, url: string): boolean {
 	);
 }
 
-const COUPON = "/api/connect/hawkr.coupon.v1alpha1.CouponAppService";
-const PUBLIC_COUPON = "/api/connect/hawkr.coupon.v1alpha1.CouponPublicService";
+const COUPON = "/api/connect/hawkr.coupon.v1.CouponAppService";
+const PUBLIC_COUPON = "/api/connect/hawkr.coupon.v1.CouponPublicService";
 
 test("a buyer identity mocks the voucher reads the cart page issues", async () => {
 	const patterns = await registeredUrls(["buyer"]);

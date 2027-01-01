@@ -16,9 +16,9 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/ordering/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -264,13 +264,13 @@ func newQueryFixture(t *testing.T) *queryFixture {
 	return f
 }
 
-func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppServiceClient {
+func (f *queryFixture) client(t *testing.T) orderingv1connect.OrderingAppServiceClient {
 	t.Helper()
 	interceptor, err := httpdelegation.NewInterceptor(fakeSessions{}, slog.New(slog.DiscardHandler), DelegatedDeclaration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := orderingv1alpha1connect.NewOrderingAppServiceHandler(f.app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), interceptor))
+	path, handler := orderingv1connect.NewOrderingAppServiceHandler(f.app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), interceptor))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -281,7 +281,7 @@ func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppS
 		mux.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), p)))
 	}))
 	t.Cleanup(srv.Close)
-	return orderingv1alpha1connect.NewOrderingAppServiceClient(srv.Client(), srv.URL)
+	return orderingv1connect.NewOrderingAppServiceClient(srv.Client(), srv.URL)
 }
 
 func delegatedRequest[T any](msg *T) *connect.Request[T] {

@@ -1,7 +1,7 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
 export const SEARCH_PRODUCTS_PATH =
-	"/api/connect/hawkr.catalog.v1alpha1.CatalogPublicService/SearchProducts";
+	"/api/connect/hawkr.catalog.v1.CatalogPublicService/SearchProducts";
 
 export interface CatalogProductRef {
 	productId: string;

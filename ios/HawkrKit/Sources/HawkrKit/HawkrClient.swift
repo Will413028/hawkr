@@ -8,12 +8,12 @@ public struct HawkrClient: Sendable {
   private static let trendingLimit: Int32 = 10
   private static let nameSuggestionLimit: Int32 = 10
 
-  private let discovery: Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient
-  private let content: Hawkr_Content_V1alpha1_ContentPublicServiceClient
-  private let catalog: Hawkr_Catalog_V1alpha1_CatalogPublicServiceClient
-  private let identity: Hawkr_Identity_V1alpha1_IdentityPublicServiceClient
-  private let account: Hawkr_Identity_V1alpha1_IdentityAppServiceClient
-  private let buyer: Hawkr_Buyer_V1alpha1_BuyerAppServiceClient
+  private let discovery: Hawkr_Discovery_V1_DiscoveryPublicServiceClient
+  private let content: Hawkr_Content_V1_ContentPublicServiceClient
+  private let catalog: Hawkr_Catalog_V1_CatalogPublicServiceClient
+  private let identity: Hawkr_Identity_V1_IdentityPublicServiceClient
+  private let account: Hawkr_Identity_V1_IdentityAppServiceClient
+  private let buyer: Hawkr_Buyer_V1_BuyerAppServiceClient
   private let locale: UiLocale
   private let retrying: RetryingClient
 
@@ -43,12 +43,12 @@ public struct HawkrClient: Sendable {
       timeout: timeout, language: language, appVersion: appVersion, token: token, sleep: sleep,
       jitter: jitter)
     self.retrying = client
-    self.discovery = Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(client: client)
-    self.content = Hawkr_Content_V1alpha1_ContentPublicServiceClient(client: client)
-    self.catalog = Hawkr_Catalog_V1alpha1_CatalogPublicServiceClient(client: client)
-    self.identity = Hawkr_Identity_V1alpha1_IdentityPublicServiceClient(client: client)
-    self.account = Hawkr_Identity_V1alpha1_IdentityAppServiceClient(client: client)
-    self.buyer = Hawkr_Buyer_V1alpha1_BuyerAppServiceClient(client: client)
+    self.discovery = Hawkr_Discovery_V1_DiscoveryPublicServiceClient(client: client)
+    self.content = Hawkr_Content_V1_ContentPublicServiceClient(client: client)
+    self.catalog = Hawkr_Catalog_V1_CatalogPublicServiceClient(client: client)
+    self.identity = Hawkr_Identity_V1_IdentityPublicServiceClient(client: client)
+    self.account = Hawkr_Identity_V1_IdentityAppServiceClient(client: client)
+    self.buyer = Hawkr_Buyer_V1_BuyerAppServiceClient(client: client)
     self.locale = UiLocale(rawValue: language) ?? .zhTw
   }
 
@@ -76,9 +76,9 @@ public struct HawkrClient: Sendable {
 
   public func products(_ query: ProductQuery, pageToken: String? = nil) async throws -> ProductPage
   {
-    var request = Hawkr_Catalog_V1alpha1_SearchProductsRequest()
+    var request = Hawkr_Catalog_V1_SearchProductsRequest()
     request.query = query.text
-    request.filter = Hawkr_Catalog_V1alpha1_ProductFilter(query)
+    request.filter = Hawkr_Catalog_V1_ProductFilter(query)
     request.sort = query.sort.proto
     request.pageSize = Self.pageSize
     request.pageToken = pageToken ?? ""
@@ -91,7 +91,7 @@ public struct HawkrClient: Sendable {
   }
 
   public func collectionProducts(id: String, pageToken: String? = nil) async throws -> ProductPage {
-    var request = Hawkr_Catalog_V1alpha1_ListCollectionProductsRequest()
+    var request = Hawkr_Catalog_V1_ListCollectionProductsRequest()
     request.collectionID = id
     request.pageSize = Self.pageSize
     request.pageToken = pageToken ?? ""
@@ -104,15 +104,15 @@ public struct HawkrClient: Sendable {
   }
 
   public func productFilterOptions(_ query: ProductQuery) async throws -> FilterOptions {
-    var request = Hawkr_Catalog_V1alpha1_GetProductFilterOptionsRequest()
+    var request = Hawkr_Catalog_V1_GetProductFilterOptionsRequest()
     request.query = query.text
-    request.filter = Hawkr_Catalog_V1alpha1_ProductFilter(query)
+    request.filter = Hawkr_Catalog_V1_ProductFilter(query)
     let message = try value(await catalog.getProductFilterOptions(request: request, headers: [:]))
     return FilterOptions(message)
   }
 
   public func productNameSuggestions(query: String) async throws -> [String] {
-    var request = Hawkr_Catalog_V1alpha1_SuggestProductNamesRequest()
+    var request = Hawkr_Catalog_V1_SuggestProductNamesRequest()
     request.query = query
     request.maxResults = Self.nameSuggestionLimit
     let message = try value(await catalog.suggestProductNames(request: request, headers: [:]))
@@ -120,7 +120,7 @@ public struct HawkrClient: Sendable {
   }
 
   public func trendingHashtags() async throws -> [HashtagSummary] {
-    var request = Hawkr_Catalog_V1alpha1_SuggestTrendingHashtagsRequest()
+    var request = Hawkr_Catalog_V1_SuggestTrendingHashtagsRequest()
     request.maxResults = Self.trendingLimit
     let message = try value(await catalog.suggestTrendingHashtags(request: request, headers: [:]))
     return message.hashtags.compactMap(HashtagSummary.init)
@@ -133,7 +133,7 @@ public struct HawkrClient: Sendable {
   func exchangeIDToken(_ idToken: String, provider: LoginProvider, nonce: String) async throws
     -> String
   {
-    var request = Hawkr_Identity_V1alpha1_ExchangeIdTokenRequest()
+    var request = Hawkr_Identity_V1_ExchangeIdTokenRequest()
     request.provider = provider.proto
     request.idToken = idToken
     request.nonce = nonce
@@ -148,7 +148,7 @@ public struct HawkrClient: Sendable {
   func signOut(token: String) async throws {
     var holding = retrying
     holding.token = { token }
-    let revoking = Hawkr_Identity_V1alpha1_IdentityAppServiceClient(client: holding)
+    let revoking = Hawkr_Identity_V1_IdentityAppServiceClient(client: holding)
     _ = try value(await revoking.signOut(request: .init(), headers: [:]))
   }
 
@@ -167,7 +167,7 @@ public struct HawkrClient: Sendable {
 }
 
 extension HomeBlock {
-  init(_ block: Hawkr_Discovery_V1alpha1_HomeBlock, locale: UiLocale) {
+  init(_ block: Hawkr_Discovery_V1_HomeBlock, locale: UiLocale) {
     let kind: Kind =
       switch block.kind {
       case .collection: .collection

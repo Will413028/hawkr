@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@connectrpc/connect-query";
-import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
 import { adminCatalogCollectionKind } from "@hawkr/ui-text/keys";
 import Link from "next/link";
 import { useState } from "react";

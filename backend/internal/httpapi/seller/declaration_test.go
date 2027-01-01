@@ -14,8 +14,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -44,7 +44,7 @@ func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
 	}
 
 	stale := maps.Clone(declarations)
-	stale["/hawkr.seller.v1alpha1.SellerAppService/NoSuchMethod"] = requires(model.CapStorefrontWrite)
+	stale["/hawkr.seller.v1.SellerAppService/NoSuchMethod"] = requires(model.CapStorefrontWrite)
 	if err := rpc.CheckSellerDeclarations("httpapi/seller", stale, svc); err == nil || !strings.Contains(err.Error(), "NoSuchMethod 有宣告，但 service 沒有這個方法") {
 		t.Errorf("多出不存在的方法：err=%v", err)
 	}
@@ -52,7 +52,7 @@ func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
 
 func TestEachDeclarationIsExactlyOneCapabilityOrAnExemption(t *testing.T) {
 	svc := serviceDescriptor()
-	procedure := sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure
+	procedure := sellerv1connect.SellerAppServiceGetMyStoreProcedure
 	for name, d := range map[string]declaration{
 		"空宣告":     {},
 		"能力又豁免":   {SellerAccess: rpc.SellerAccess{Capability: model.CapAccountSelfRead, Exemption: "理由"}},
@@ -99,34 +99,34 @@ func (r fakeRequest) Any() any {
 func (r fakeRequest) Header() http.Header { return http.Header{} }
 
 var testAccess = map[string]rpc.Access{
-	sellerv1alpha1connect.SellerAppServiceApplyStoreProcedure:                     {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyStoreOpeningProcedure:              {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure:                 {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyMeasureProcedure:                   {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceSubmitAppealProcedure:                   {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceRequestRemediationProcedure:             {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure:                {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyInquiryProcedure:                   {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceReplyToInquiryProcedure:                 {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyPayoutStoresProcedure:              {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyEarningsBalancesProcedure:          {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceGetMyEarningsSummaryProcedure:           {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceListMyEarningsEntriesProcedure:          {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceListMyPayoutTransfersProcedure:          {Identities: rpc.CallerAccount},
-	sellerv1alpha1connect.SellerAppServiceCreatePayoutViewSessionProcedure:        {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceApplyStoreProcedure:                     {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyStoreOpeningProcedure:              {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceListMyMeasuresProcedure:                 {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyMeasureProcedure:                   {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceSubmitAppealProcedure:                   {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceRequestRemediationProcedure:             {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceListMyInquiriesProcedure:                {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyInquiryProcedure:                   {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceReplyToInquiryProcedure:                 {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyPaymentAccountProcedure:            {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyOrderEarningsProcedure:             {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyPayoutStoresProcedure:              {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyEarningsBalancesProcedure:          {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceGetMyEarningsSummaryProcedure:           {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceListMyEarningsEntriesProcedure:          {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceListMyPayoutTransfersProcedure:          {Identities: rpc.CallerAccount},
+	sellerv1connect.SellerAppServiceCreatePayoutViewSessionProcedure:        {Identities: rpc.CallerAccount},
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.seller.v1alpha1.SellerAppService/" + method
+	procedure := "/hawkr.seller.v1.SellerAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
 func declaredView(ctx context.Context) context.Context {
-	return rpc.WithAccess(ctx, sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure, rpc.Access{Identities: rpc.CallerAccount | rpc.CallerStoreOptional, ViewerReadable: true, Seller: SellerDeclarations()[sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure]})
+	return rpc.WithAccess(ctx, sellerv1connect.SellerPublicServiceRecordProductViewProcedure, rpc.Access{Identities: rpc.CallerAccount | rpc.CallerStoreOptional, ViewerReadable: true, Seller: SellerDeclarations()[sellerv1connect.SellerPublicServiceRecordProductViewProcedure]})
 }
 
 func accountContext(id uuid.UUID) context.Context {
@@ -188,8 +188,8 @@ func (l *limiterFake) Allow(limits ...rpc.Limit) (bool, time.Duration) {
 
 func TestOnlyIdentityMatchingAndTheExternalLookupHaveAnAccountLimit(t *testing.T) {
 	want := map[string]accountLimit{
-		sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure:                  {5, time.Hour},
-		sellerv1alpha1connect.SellerAppServiceLookupBusinessRegistrationProcedure: {10, time.Minute},
+		sellerv1connect.SellerAppServiceSubmitKYCProcedure:                  {5, time.Hour},
+		sellerv1connect.SellerAppServiceLookupBusinessRegistrationProcedure: {10, time.Minute},
 	}
 	for procedure, d := range declarations {
 		got := d.limit
@@ -210,7 +210,7 @@ func TestLimitedDeclarationsNeedALimiterAndPositiveQuotas(t *testing.T) {
 		"時間窗為零": requires(model.CapStorefrontWrite).limitedTo(1, 0),
 	} {
 		table := maps.Clone(declarations)
-		table[sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure] = d
+		table[sellerv1connect.SellerAppServiceSubmitKYCProcedure] = d
 		if err := rpc.CheckSellerDeclarations("httpapi/seller", table, svc); err == nil {
 			t.Errorf("%s 通過了檢查", name)
 		}
@@ -218,7 +218,7 @@ func TestLimitedDeclarationsNeedALimiterAndPositiveQuotas(t *testing.T) {
 }
 
 func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
-	procedure := sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure
+	procedure := sellerv1connect.SellerAppServiceSubmitKYCProcedure
 	acting, limiter := &actingFake{}, &limiterFake{}
 	i, err := NewInterceptor(acting, limiter)
 	if err != nil {
@@ -263,17 +263,17 @@ func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 		t.Fatalf("err=%v counted=%+v", err, counted.calls)
 	}
 
-	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceGetMyKYCProcedure}); err != nil || len(limiter.calls) != 3 {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: sellerv1connect.SellerAppServiceGetMyKYCProcedure}); err != nil || len(limiter.calls) != 3 {
 		t.Fatalf("err=%v calls=%d", err, len(limiter.calls))
 	}
 }
 
 func TestAppealMethodsAreExemptFromTheSellerRoleAndTheStore(t *testing.T) {
 	for _, procedure := range []string{
-		sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure,
-		sellerv1alpha1connect.SellerAppServiceGetMyMeasureProcedure,
-		sellerv1alpha1connect.SellerAppServiceSubmitAppealProcedure,
-		sellerv1alpha1connect.SellerAppServiceRequestRemediationProcedure,
+		sellerv1connect.SellerAppServiceListMyMeasuresProcedure,
+		sellerv1connect.SellerAppServiceGetMyMeasureProcedure,
+		sellerv1connect.SellerAppServiceSubmitAppealProcedure,
+		sellerv1connect.SellerAppServiceRequestRemediationProcedure,
 	} {
 		d, ok := declarations[procedure]
 		if !ok || d.Exemption == "" || d.Capability != "" {
@@ -307,13 +307,13 @@ func TestInterceptorRejectsWithoutCallingTheHandler(t *testing.T) {
 		called = true
 		return nil, nil
 	}
-	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure}); !errors.Is(err, boom) || called {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: sellerv1connect.SellerAppServiceUpdateMyStoreProcedure}); !errors.Is(err, boom) || called {
 		t.Fatalf("err=%v called=%v", err, called)
 	}
-	if _, err := i.WrapUnary(next)(context.Background(), fakeRequest{procedure: sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure}); apperr.KindOf(err) != apperr.KindInternal || called {
+	if _, err := i.WrapUnary(next)(context.Background(), fakeRequest{procedure: sellerv1connect.SellerAppServiceGetMyStoreProcedure}); apperr.KindOf(err) != apperr.KindInternal || called {
 		t.Fatalf("err=%v called=%v", err, called)
 	}
-	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: "/hawkr.seller.v1alpha1.SellerAppService/Nope"}); err == nil || called {
+	if _, err := i.WrapUnary(next)(accountContext(idfixture.Account(7)), fakeRequest{procedure: "/hawkr.seller.v1.SellerAppService/Nope"}); err == nil || called {
 		t.Fatalf("err=%v called=%v", err, called)
 	}
 }

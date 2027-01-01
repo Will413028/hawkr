@@ -92,7 +92,7 @@ func TestTwentyBlockHomeLayoutAuditFits(t *testing.T) {
 }
 
 func homeActor() adminaudit.Actor {
-	return adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.discovery.v1alpha1.DiscoveryAdminService/ReplaceHomeLayout"}
+	return adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.discovery.v1.DiscoveryAdminService/ReplaceHomeLayout"}
 }
 
 func otherInput(kind HomeBlockKind, title string) HomeBlockInput {

@@ -7,8 +7,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1/reviewv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -18,7 +18,7 @@ type Public struct {
 	reads Reads
 }
 
-var _ reviewv1alpha1connect.ReviewPublicServiceHandler = (*Public)(nil)
+var _ reviewv1connect.ReviewPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(reads Reads, caller rpc.Caller, buyers Buyers, products Products, images rpc.Images, log *slog.Logger) (*Public, error) {
 	p, err := newPresenter(caller, buyers, products, images, log)
@@ -38,7 +38,7 @@ func (h *Public) ListProductReviews(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	scope := filterScope(reviewv1alpha1connect.ReviewPublicServiceListProductReviewsProcedure, productID.String(), f)
+	scope := filterScope(reviewv1connect.ReviewPublicServiceListProductReviewsProcedure, productID.String(), f)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (h *Public) ListStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	scope := filterScope(reviewv1alpha1connect.ReviewPublicServiceListStoreReviewsProcedure, storeID.String(), f)
+	scope := filterScope(reviewv1connect.ReviewPublicServiceListStoreReviewsProcedure, storeID.String(), f)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

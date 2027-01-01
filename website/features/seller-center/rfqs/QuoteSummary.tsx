@@ -1,7 +1,7 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { SellerResponseVersion } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { SellerResponseVersion } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { formatMoney } from "@hawkr/api/proto/money";
 import { useTranslations } from "next-intl";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";

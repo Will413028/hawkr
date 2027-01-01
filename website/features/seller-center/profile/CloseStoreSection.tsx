@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";

@@ -17,8 +17,8 @@ import (
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	httpcatalog "github.com/Will413028/hawkr/backend/internal/httpapi/catalog"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -104,7 +104,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 	}
 	signed := rpc.WithAccess(
 		rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: account}),
-		buyerv1alpha1connect.BuyerAppServiceListFollowedStoreProductsProcedure,
+		buyerv1connect.BuyerAppServiceListFollowedStoreProductsProcedure,
 		rpc.Access{Identities: rpc.CallerBuyer},
 	)
 

@@ -1,4 +1,4 @@
-import { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { Gender } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import {

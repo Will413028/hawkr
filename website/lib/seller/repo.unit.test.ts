@@ -10,7 +10,7 @@ import {
 	SellerAppService,
 	type UpdateMyStoreRequest,
 	UpdateMyStoreRequestSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ client: null as unknown }));

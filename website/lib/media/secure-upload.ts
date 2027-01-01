@@ -1,6 +1,6 @@
 import { createClient } from "@connectrpc/connect";
 import { uploadSecureFile } from "@hawkr/api/connect/upload";
-import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1/media_pb";
 import { webClientHeaders } from "@/lib/config/app-version";
 import { authedTransport } from "@/lib/connect/transport";
 import { CodedError } from "@/lib/errors/coded";

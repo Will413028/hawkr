@@ -16,9 +16,9 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -284,20 +284,20 @@ func (a *fakeActing) CurrentStore(context.Context, uuid.UUID) (seller.Store, err
 }
 
 var testAccess = map[string]rpc.Access{
-	catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
-	catalogv1alpha1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceListMyProductsProcedure:       {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceGetMyProductProcedure:         {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceCountMyProductsProcedure:      {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceCreateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceUpdateProductProcedure:        {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceSetProductStatusProcedure:     {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceDeleteProductProcedure:        {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceAdjustStockProcedure:          {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceSetStockProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
+	catalogv1connect.SellerCatalogAppServiceBatchArchiveProductsProcedure: {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapProductManage)},
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.catalog.v1alpha1.SellerCatalogAppService/" + method
+	procedure := "/hawkr.catalog.v1.SellerCatalogAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
@@ -456,7 +456,7 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 			t.Fatalf("缺 %s 的宣告要不能啟動", procedure)
 		}
 	}
-	extra := map[string]declaration{"/hawkr.catalog.v1alpha1.SellerCatalogAppService/Nope": requires(seller.CapProductManage, productRead)}
+	extra := map[string]declaration{"/hawkr.catalog.v1.SellerCatalogAppService/Nope": requires(seller.CapProductManage, productRead)}
 	for k, v := range declarations {
 		extra[k] = v
 	}
@@ -467,11 +467,11 @@ func TestDeclarationsMatchTheService(t *testing.T) {
 	for k, v := range declarations {
 		bad[k] = v
 	}
-	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{SellerAccess: rpc.AtResolver("CAP_NOPE"), delegated: productRead}
+	bad[catalogv1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{SellerAccess: rpc.AtResolver("CAP_NOPE"), delegated: productRead}
 	if err := rpc.CheckSellerDeclarations("httpapi/catalog", bad, serviceDescriptor()); err == nil {
 		t.Fatal("不存在的能力要不能啟動")
 	}
-	bad[catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{SellerAccess: rpc.AtResolver(seller.CapProductManage), delegated: productMethod("products.nope", moddelegation.AuditProductStockSet)}
+	bad[catalogv1connect.SellerCatalogAppServiceSetStockProcedure] = declaration{SellerAccess: rpc.AtResolver(seller.CapProductManage), delegated: productMethod("products.nope", moddelegation.AuditProductStockSet)}
 	if err := rpc.CheckSellerDeclarations("httpapi/catalog", bad, serviceDescriptor()); err == nil {
 		t.Fatal("不存在的代行能力要不能啟動")
 	}
@@ -816,7 +816,7 @@ func TestAdminGetEvidenceSnapshotRequiresSnapshotID(t *testing.T) {
 		return r.adm.GetEvidenceSnapshot(ctx, connect.NewRequest(req.Any().(*adminpb.GetEvidenceSnapshotRequest)))
 	})
 	req := &adminpb.GetEvidenceSnapshotRequest{}
-	_, err := wrapped(adminCtx(), catalogTestRequest{AnyRequest: connect.NewRequest(req), procedure: "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot", message: req})
+	_, err := wrapped(adminCtx(), catalogTestRequest{AnyRequest: connect.NewRequest(req), procedure: "/hawkr.admin.catalog.v1.CatalogAdminService/GetEvidenceSnapshot", message: req})
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("err=%v", err)
@@ -856,7 +856,7 @@ func TestAdminGetEvidenceSnapshotRejectsMalformedDescriptionBlock(t *testing.T) 
 				return r.adm.GetEvidenceSnapshot(ctx, connect.NewRequest(req.Any().(*adminpb.GetEvidenceSnapshotRequest)))
 			})
 			req := &adminpb.GetEvidenceSnapshotRequest{SnapshotId: uuid.UUID{1}.String()}
-			_, err := wrapped(adminCtx(), catalogTestRequest{AnyRequest: connect.NewRequest(req), procedure: "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/GetEvidenceSnapshot", message: req})
+			_, err := wrapped(adminCtx(), catalogTestRequest{AnyRequest: connect.NewRequest(req), procedure: "/hawkr.admin.catalog.v1.CatalogAdminService/GetEvidenceSnapshot", message: req})
 			if connect.CodeOf(err) != connect.CodeInternal {
 				t.Fatalf("err=%v code=%v", err, connect.CodeOf(err))
 			}

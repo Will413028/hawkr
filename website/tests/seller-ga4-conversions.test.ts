@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { AgreementKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { AgreementKind } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { submitSellerLeadRequest } from "../features/seller/pricing/lead-submission";
 import {
 	trackSellerLead,

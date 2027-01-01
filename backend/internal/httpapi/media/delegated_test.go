@@ -15,8 +15,8 @@ import (
 	"connectrpc.com/connect"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -126,7 +126,7 @@ type delegatedEnv struct {
 	sessions *fakeSessions
 	runner   *fakeRunner
 	begin    *fakeBegin
-	client   mediav1alpha1connect.MediaAppServiceClient
+	client   mediav1connect.MediaAppServiceClient
 }
 
 func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedEnv {
@@ -141,12 +141,12 @@ func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedE
 		t.Fatal(err)
 	}
 	h := newApp(b, rpc.Caller{}, r, slog.New(slog.DiscardHandler))
-	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), rpc.NewAccessInterceptor(testAccess), in))
+	path, handler := mediav1connect.NewMediaAppServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler), DelegatedDeclaration.Procedures()...), rpc.NewAccessInterceptor(testAccess), in))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(withAdmin(mux, delegatedAdminID))
 	t.Cleanup(srv.Close)
-	return &delegatedEnv{sessions: s, runner: r, begin: b, client: mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
+	return &delegatedEnv{sessions: s, runner: r, begin: b, client: mediav1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func withAdmin(next http.Handler, adminID uuid.UUID) http.Handler {

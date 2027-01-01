@@ -21,7 +21,7 @@ import {
 	type Step,
 	StepStatus,
 	type TurnResult,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { formatDate } from "@hawkr/api/proto/date";
 import { imageUri } from "@/lib/media/image";
 import { minorNumber } from "@/lib/money/minor-units";

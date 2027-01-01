@@ -40,7 +40,7 @@ Go 的 package 叫 `uitext`，不叫 `copy`（L-brief Q6）。
 3. 剩下的段數或型別不合就失敗。
 
 next-intl 的 key 不能含 `.`（是巢狀分隔），生成的 messages 是巢狀物件；同一個節點下值名（UPPER_SNAKE，buf lint 保證）、變體與訊息句（lower_snake）、巢狀型別（UpperCamel）不會撞名，生成器仍檢查同一節點沒有重複名稱。
-生成器擋：兩個 package 去掉版本後同名（`v1alpha1` 與 `v1` 並存）、變體名或訊息句名不是 lower_snake、key 指向不存在的型別或值、key 指向值號 0。
+生成器擋：兩個 package 去掉版本後同名（例如 `v1` 與 `v2` 並存）、變體名或訊息句名不是 lower_snake、key 指向不存在的型別或值、key 指向值號 0。
 
 ### 1.3 來源檔格式
 
@@ -135,7 +135,7 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 
 ### 2.3 伺服器擁有文字的 enum（結構規則，不是清單）
 
-- `hawkr.common.v1alpha1.ErrorReason`（`ErrorInfo.reason` 的值域；唯一的具名規則）。
+- `hawkr.common.v1.ErrorReason`（`ErrorInfo.reason` 的值域；唯一的具名規則）。
 - 出現在任何 `*Unavailability` message 的 `reason` 欄位的 enum。L′-2 之後涵蓋 `MeasureActionUnavailableReason`、`AppealUnavailableReason`、`RemediationUnavailableReason`、`StoreOpeningUnavailableReason`。
 
 生成器把這份集合寫進 manifest（§2.4），給 client 守門用（§5.2）。

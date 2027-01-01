@@ -4,7 +4,7 @@ import type {
 	DashboardPeriod,
 	PeriodAmount,
 	PeriodCount,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerAppClient } from "@/lib/connect/seller";
 
 export type SellerDashboard = Dashboard;

@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package hawkr.common.v1;
+
+import "hawkr/common/v1/image.proto";
+import "google/api/field_behavior.proto";
+
+enum StoreCardStatus {
+  STORE_CARD_STATUS_UNSPECIFIED = 0;
+  // 營業中：此刻可以公開曝光（營運中、沒有停權、身分認證核准且收款帳戶可收款、店名與 logo 與所在地齊全），有公開的店面頁，
+  // 也可以被追蹤。
+  STORE_CARD_STATUS_OPEN = 1;
+  // 暫停：沒有關閉，但此刻不可公開曝光（停權、等待刪除、身分認證未核准或收款帳戶還不能收款、缺店名或 logo 或所在地）。
+  STORE_CARD_STATUS_PAUSED = 2;
+  // 已關閉。
+  STORE_CARD_STATUS_CLOSED = 3;
+}
+
+message StoreCard {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string store_code = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string name = 3;
+  Image logo = 4;
+  Image cover_image = 5;
+  StoreCardStatus status = 6;
+  string region_code = 7;
+  string administrative_area = 8;
+  string locality = 9;
+  optional int32 review_count = 10;
+  optional float rating_average = 11;
+}

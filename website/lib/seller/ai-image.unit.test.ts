@@ -1,11 +1,11 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	AiStyleCategory,
 	type TransformImageRequest,
-} from "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb";
+} from "@hawkr/api/gen/hawkr/imageai/v1/imageai_pb";
 import { describe, expect, it, vi } from "vitest";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { defaultErrorTextFor } from "@/lib/i18n/ui-text";
@@ -28,7 +28,7 @@ vi.mock("../connect/imageai", async () => {
 		"@connectrpc/connect"
 	);
 	const { ImageAiAppService } = await import(
-		"@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb"
+		"@hawkr/api/gen/hawkr/imageai/v1/imageai_pb"
 	);
 	return {
 		imageAiAppClient: () =>

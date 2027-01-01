@@ -3,14 +3,14 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	OnboardingAction,
 	OnboardingTaskId,
 	OnboardingTaskState,
 	type PaymentAccount,
 	PaymentAccountSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	act,
 	cleanup,

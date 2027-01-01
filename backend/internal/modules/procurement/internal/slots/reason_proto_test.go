@@ -9,7 +9,7 @@ import (
 
 func protoEnumMembers(t *testing.T) []string {
 	t.Helper()
-	b, err := os.ReadFile("../../../../../../api/hawkr/procurement/v1alpha1/procurement.proto")
+	b, err := os.ReadFile("../../../../../../api/hawkr/procurement/v1/procurement.proto")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,9 +12,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1/assistantv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1/assistantv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/assistant"
@@ -39,7 +39,7 @@ type App struct {
 	window  time.Duration
 }
 
-var _ assistantv1alpha1connect.AssistantAppServiceHandler = (*App)(nil)
+var _ assistantv1connect.AssistantAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, callers rpc.Caller, log *slog.Logger) *App {
 	required.Deps("assistant.NewApp", map[string]bool{"Logger": log == nil})

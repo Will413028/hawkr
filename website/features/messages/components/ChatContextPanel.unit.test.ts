@@ -4,7 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	StoreCardSchema,
 	StoreCardStatus,
-} from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";

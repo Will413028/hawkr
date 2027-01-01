@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+// 案件的詢問（step10e-reports-brief R4、step10e-3cb-design）：平台對案件的賣家的一次要求（提供紀錄或請求說明），有期限、一則回覆、可撤回；
+// 每個案件同時最多一筆還沒結束的詢問。回覆有兩種來源：管理員記下系統外收到的內容，或賣家在賣家中心回覆（賣家端的方法在 SellerAppService）。指令（CreateCaseInquiry、
+// ListCaseInquiries、RecordCaseInquiryReply、WithdrawCaseInquiry）與它們的請求、回應在 ModerationAdminService（moderation.proto；
+// 回應帶 Case，所以請求與回應放在那裡，避免兩個檔案互相 import）。
+package hawkr.admin.moderation.v1;
+
+import "hawkr/admin/moderation/v1/measure.proto";
+import "hawkr/common/v1/deadline.proto";
+import "google/api/field_behavior.proto";
+import "google/protobuf/timestamp.proto";
+
+// CaseInquiryKind 是平台要賣家做的事。
+enum CaseInquiryKind {
+  CASE_INQUIRY_KIND_UNSPECIFIED = 0;
+  // 提供紀錄：賣家合作條款第 11.3 條的來源、批次、效期、進出貨及流向。
+  CASE_INQUIRY_KIND_RECORDS = 1;
+  // 請說明。
+  CASE_INQUIRY_KIND_EXPLANATION = 2;
+}
+
+// CaseInquiryState 由伺服器推導（不儲存）。逾期不是狀態：OPEN 而且現在晚於 reply_deadline.due_time。
+enum CaseInquiryState {
+  CASE_INQUIRY_STATE_UNSPECIFIED = 0;
+  // 等賣家回覆。
+  CASE_INQUIRY_STATE_OPEN = 1;
+  // 已記下回覆（終態）。
+  CASE_INQUIRY_STATE_REPLIED = 2;
+  // 已撤回（終態）。
+  CASE_INQUIRY_STATE_WITHDRAWN = 3;
+}
+
+// CaseInquiryReplyChannel 是回覆怎麼收到的。SELLER_CENTER 是賣家在賣家中心回覆，只由賣家的回覆產生，RecordCaseInquiryReply 不能選。
+enum CaseInquiryReplyChannel {
+  CASE_INQUIRY_REPLY_CHANNEL_UNSPECIFIED = 0;
+  CASE_INQUIRY_REPLY_CHANNEL_PHONE = 1;
+  CASE_INQUIRY_REPLY_CHANNEL_EMAIL = 2;
+  // 通訊軟體。
+  CASE_INQUIRY_REPLY_CHANNEL_MESSAGING = 3;
+  CASE_INQUIRY_REPLY_CHANNEL_OTHER = 4;
+  // 賣家在賣家中心回覆；回覆的帳號看 CaseInquiryReply.replied_by_account_id。
+  CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER = 5;
+}
+
+// CaseInquiryWithdrawCause 是撤回的原因：管理員撤回，或案件結案時系統撤回。
+enum CaseInquiryWithdrawCause {
+  CASE_INQUIRY_WITHDRAW_CAUSE_UNSPECIFIED = 0;
+  CASE_INQUIRY_WITHDRAW_CAUSE_ADMIN = 1;
+  CASE_INQUIRY_WITHDRAW_CAUSE_CASE_CLOSED = 2;
+}
+
+// CaseInquiry 是案件上對賣家的一筆詢問。詢問建立後即出現在賣家中心，回覆期限從建立時間起算（賣家端以待回覆數提示；推播與 email 由通知功能處理）。
+message CaseInquiry {
+
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string case_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_id = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  CaseInquiryKind kind = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 給賣家的說明。只寫管理員的轉述：不放檢舉原文、佐證或檢舉人。
+  string message = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string created_by_admin_id = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  CaseInquiryState state = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 只在 REPLIED 時設。
+  CaseInquiryReply reply = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 只在 WITHDRAWN 時設。
+  CaseInquiryWithdrawCause withdraw_cause = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp withdraw_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 系統撤回（案件結案）時是結案的管理員。
+  string withdrawn_by_admin_id = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_record_reply = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_withdraw = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 記下回覆時最多可以帶的附件數（伺服器的上限，RecordCaseInquiryReply 的 evidence_tokens 超過就回 invalid_argument）；client 以它在上傳之前擋下超過的檔。
+  int32 reply_evidence_max = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // 賣家回覆的期限，只在 OPEN 時設（義務還在時才輸出）：開始時間是 create_time，期限是建立時存下的 due_at。
+  hawkr.common.v1.Deadline reply_deadline = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// CaseInquiryReply 是賣家的回覆：管理員記下系統外收到的（recorded_by_admin_id 有值），或賣家在賣家中心回覆的（channel 是 SELLER_CENTER、replied_by_account_id 有值），二選一。
+message CaseInquiryReply {
+  // 回覆內容（管理員記下的是摘錄或轉錄），1 到 4000 字。
+  string body = 1;
+  // 附件，機敏檔，只經 view_uri 讀（每次讀取都記錄）：GET /api/files/admin/moderation/case_inquiries/{inquiry_id}/evidence/{position}。
+  repeated Evidence evidence = 2;
+  CaseInquiryReplyChannel channel = 3;
+  // 收到的時間；案件的「待決定」從它重新起算。
+  google.protobuf.Timestamp receive_time = 4;
+  // 記進系統的時間。
+  google.protobuf.Timestamp record_time = 5;
+  // 管理員記下的回覆才有；賣家在賣家中心回覆時不設。
+  string recorded_by_admin_id = 6;
+  // 賣家在賣家中心回覆時，回覆的帳號（account_id）；管理員記下的回覆不設。
+  string replied_by_account_id = 7;
+}

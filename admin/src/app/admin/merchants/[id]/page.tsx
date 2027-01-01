@@ -10,26 +10,26 @@ import {
 	useQuery as useConnectQuery,
 	useTransport,
 } from "@connectrpc/connect-query";
-import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
+import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1/coupon_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import type {
 	CreateMeasureRequestSchema,
 	Measure,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { OrderingAdminService } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
-import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { OrderingAdminService } from "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb";
+import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
 import {
 	type RevealStoreContactResponse,
 	SellerAdminService,
 	type Store,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	KYCStatus,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";

@@ -7,11 +7,11 @@ import {
 	type GetOrderResponse,
 	OrderingAdminService,
 	type RevealRecipientContactResponse,
-} from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb";
 import {
 	OrderCancellationReason,
 	OrderSource,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { orderingOrderRecipientRemovedNotice } from "@hawkr/ui-text/keys";
 import Link from "next/link";

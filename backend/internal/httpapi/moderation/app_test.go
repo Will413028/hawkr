@@ -17,9 +17,9 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1/moderationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -119,7 +119,7 @@ func (f fakeMessages) MessageParties(_ context.Context, id uuid.UUID) (im.Conver
 
 type env struct {
 	r       *fakeReports
-	client  moderationv1alpha1connect.ModerationAppServiceClient
+	client  moderationv1connect.ModerationAppServiceClient
 	url     string
 	logs    *bytes.Buffer
 	limiter *fakeLimiter
@@ -152,7 +152,7 @@ func newEnvIdentities(t *testing.T, reports Reports, stores rpc.CallerStores, id
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, handler := moderationv1alpha1connect.NewModerationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(log)))
+	path, handler := moderationv1connect.NewModerationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {
@@ -165,7 +165,7 @@ func newEnvIdentities(t *testing.T, reports Reports, stores rpc.CallerStores, id
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &env{r: r, limiter: limiter, logs: logs, url: srv.URL, client: moderationv1alpha1connect.NewModerationAppServiceClient(srv.Client(), srv.URL)}
+	return &env{r: r, limiter: limiter, logs: logs, url: srv.URL, client: moderationv1connect.NewModerationAppServiceClient(srv.Client(), srv.URL)}
 }
 
 func signedIn[T any](msg *T) *connect.Request[T] {
@@ -176,13 +176,13 @@ func signedIn[T any](msg *T) *connect.Request[T] {
 
 func TestModerationAppRequiresALogin(t *testing.T) {
 	e := newEnv(t, &fakeReports{})
-	methods := pb.File_hawkr_moderation_v1alpha1_moderation_proto.Services().ByName("ModerationAppService").Methods()
+	methods := pb.File_hawkr_moderation_v1_moderation_proto.Services().ByName("ModerationAppService").Methods()
 	if methods.Len() != 8 {
 		t.Fatalf("ModerationAppService 有 %d 支方法，預期 8", methods.Len())
 	}
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url+"/hawkr.moderation.v1alpha1.ModerationAppService/"+name, strings.NewReader("{}"))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url+"/hawkr.moderation.v1.ModerationAppService/"+name, strings.NewReader("{}"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -238,7 +238,7 @@ func TestSubmitReportSendsTheCallersBuyerAndRequestIDAndReturnsNoCaseID(t *testi
 	if strings.Contains(resp.Msg.String(), caseID.String()) {
 		t.Fatalf("回應不能露案件 ID：%v", resp.Msg)
 	}
-	if n := pb.File_hawkr_moderation_v1alpha1_moderation_proto.Messages().ByName("SubmitReportResponse").Fields().Len(); n != 3 {
+	if n := pb.File_hawkr_moderation_v1_moderation_proto.Messages().ByName("SubmitReportResponse").Fields().Len(); n != 3 {
 		t.Fatalf("SubmitReportResponse 有 %d 個欄位，預期只有 report_id、create_time 與 supplemented", n)
 	}
 }

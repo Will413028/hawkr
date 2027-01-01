@@ -3,7 +3,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	CommentSchema,
 	CommentState,
-} from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => ({

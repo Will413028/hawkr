@@ -9,9 +9,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
-	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1/discoveryv1connect"
+	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
@@ -27,7 +27,7 @@ type AdminModule interface {
 
 type Admin struct{ m AdminModule }
 
-var _ discoveryv1alpha1connect.DiscoveryAdminServiceHandler = (*Admin)(nil)
+var _ discoveryv1connect.DiscoveryAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminModule) (*Admin, error) {
 	if m == nil {

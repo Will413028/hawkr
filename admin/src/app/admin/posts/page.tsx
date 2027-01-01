@@ -2,12 +2,12 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import {
 	type AdminPost,
 	SocialAdminService,
-} from "@hawkr/api/gen/hawkr/admin/social/v1alpha1/social_pb";
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/admin/social/v1/social_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";

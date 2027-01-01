@@ -11,10 +11,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
-	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1/identityv1connect"
+	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -58,7 +58,7 @@ type Admin struct {
 	measures BuyerMeasureKinds
 }
 
-var _ identityv1alpha1connect.IdentityAdminServiceHandler = (*Admin)(nil)
+var _ identityv1connect.IdentityAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminAccounts, d *delegation.Module, deletion *offboarding.Module, buyers AccountBuyers, measures BuyerMeasureKinds) *Admin {
 	return &Admin{m: m, d: d, deletion: deletion, buyers: buyers, measures: measures}
@@ -84,7 +84,7 @@ func adminSession(a identity.Admin) *adminpb.GetSessionResponse {
 }
 
 func (h *Admin) ListAdmins(ctx context.Context, req *connect.Request[adminpb.ListAdminsRequest]) (*connect.Response[adminpb.ListAdminsResponse], error) {
-	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAdminServiceListAdminsProcedure)
+	scope := rpc.FilterScope(identityv1connect.IdentityAdminServiceListAdminsProcedure)
 	key, err := rpc.DecodePageToken(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -124,7 +124,7 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 	if buyerFilter != "" && strings.TrimSpace(f.Email) != "" {
 		return nil, rpc.DeveloperFieldError("buyer_id", "buyer_id cannot be combined with email")
 	}
-	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAdminServiceListAccountsProcedure, string(f.Role), f.Query, f.Email, buyerFilter)
+	scope := rpc.FilterScope(identityv1connect.IdentityAdminServiceListAccountsProcedure, string(f.Role), f.Query, f.Email, buyerFilter)
 	key, err := rpc.DecodePageToken(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

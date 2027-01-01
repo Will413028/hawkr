@@ -1,6 +1,6 @@
 "use client";
 
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import { showPostImageRequiredToast } from "./postImageRequirement";

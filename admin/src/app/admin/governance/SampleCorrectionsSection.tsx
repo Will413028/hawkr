@@ -1,7 +1,7 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { SampleCorrection } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { SampleCorrection } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	adminModerationCorrectionEntry,
 	adminModerationLiftReason,

@@ -1,5 +1,5 @@
-import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1/discovery_pb";
 import { describe, expect, it, vi } from "vitest";
 import * as homeBlocks from "@/lib/discovery/home-blocks";
 import {

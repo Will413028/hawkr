@@ -7,7 +7,7 @@ import {
 	type GetSellerPublicationResponse,
 	SellerResponseStatus,
 	WriteClosedReason,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	procurementSellerResponseStatusSellerBanner,
 	procurementWriteClosedReasonSellerBanner,

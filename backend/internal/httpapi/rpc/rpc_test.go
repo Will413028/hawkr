@@ -20,9 +20,9 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -34,14 +34,14 @@ func TestAudienceFollowsTheServiceName(t *testing.T) {
 		want      Audience
 		ok        bool
 	}{
-		{"/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners", AudiencePublic, true},
-		{"/hawkr.content.v1alpha1.ContentPublicService/", AudiencePublic, true},
-		{"/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder", AudienceApp, true},
-		{"/hawkr.admin.content.v1alpha1.ContentAdminService/UpdateBanner", AudienceAdmin, true},
-		{"/hawkr.ordering.v1alpha1.OrderingInviteeService/GetOrder", 0, false},
-		{"/hawkr.content.v1alpha1.ContentAdminService/UpdateBanner", 0, false},
-		{"/hawkr.admin.content.v1alpha1.ContentPublicService/ListLiveBanners", 0, false},
-		{"/hawkr.content.v1alpha1.ContentService/GetBanner", 0, false},
+		{"/hawkr.content.v1.ContentPublicService/ListLiveBanners", AudiencePublic, true},
+		{"/hawkr.content.v1.ContentPublicService/", AudiencePublic, true},
+		{"/hawkr.ordering.v1.OrderingAppService/GetOrder", AudienceApp, true},
+		{"/hawkr.admin.content.v1.ContentAdminService/UpdateBanner", AudienceAdmin, true},
+		{"/hawkr.ordering.v1.OrderingInviteeService/GetOrder", 0, false},
+		{"/hawkr.content.v1.ContentAdminService/UpdateBanner", 0, false},
+		{"/hawkr.admin.content.v1.ContentPublicService/ListLiveBanners", 0, false},
+		{"/hawkr.content.v1.ContentService/GetBanner", 0, false},
 	}
 	for _, c := range cases {
 		got, ok := AudienceOf(c.procedure)
@@ -53,9 +53,9 @@ func TestAudienceFollowsTheServiceName(t *testing.T) {
 
 func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 	const (
-		public = "/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners"
-		app    = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
-		admin  = "/hawkr.admin.content.v1alpha1.ContentAdminService/GetBanner"
+		public = "/hawkr.content.v1.ContentPublicService/ListLiveBanners"
+		app    = "/hawkr.ordering.v1.OrderingAppService/GetOrder"
+		admin  = "/hawkr.admin.content.v1.ContentAdminService/GetBanner"
 	)
 	buyer := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}
 	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Account(7)}
@@ -73,7 +73,7 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 		{"app 沒有身分", app, nil, connect.CodeUnauthenticated},
 		{"app 是帳號", app, buyer, 0},
 		{"app 是同號的管理員", app, staff, connect.CodePermissionDenied},
-		{"不符合命名規則", "/hawkr.content.v1alpha1.ContentService/GetBanner", staff, connect.CodePermissionDenied},
+		{"不符合命名規則", "/hawkr.content.v1.ContentService/GetBanner", staff, connect.CodePermissionDenied},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -94,8 +94,8 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 
 func TestADelegationHeaderIsAcceptedOnlyFromAnAdminOnADelegableMethod(t *testing.T) {
 	const (
-		delegable = "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerOrder"
-		other     = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
+		delegable = "/hawkr.ordering.v1.OrderingAppService/GetSellerOrder"
+		other     = "/hawkr.ordering.v1.OrderingAppService/GetOrder"
 	)
 	owner := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)}
 	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Account(7)}
@@ -382,8 +382,8 @@ func TestEnumsConvertByDroppingThePrefix(t *testing.T) {
 	}
 	got := EnumMismatches[contentpb.AppType]([]appType{"BUYER", "WEB"})
 	want := []string{
-		`模組的 "WEB" 在 hawkr.content.v1alpha1.AppType 沒有對應的值`,
-		"hawkr.content.v1alpha1.AppType 的 APP_TYPE_SELLER 不是模組的值",
+		`模組的 "WEB" 在 hawkr.content.v1.AppType 沒有對應的值`,
+		"hawkr.content.v1.AppType 的 APP_TYPE_SELLER 不是模組的值",
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("EnumMismatches = %q", got)

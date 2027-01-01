@@ -19,8 +19,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -483,7 +483,7 @@ func TestProspectRequiredFieldsAreEnforced(t *testing.T) {
 		}
 		return err
 	}
-	svc := adminsellerpb.File_hawkr_admin_seller_v1alpha1_prospect_proto.Services().ByName("SellerProspectAdminService")
+	svc := adminsellerpb.File_hawkr_admin_seller_v1_prospect_proto.Services().ByName("SellerProspectAdminService")
 	checked := 0
 	for name := range valid {
 		method := svc.Methods().ByName(protoreflect.Name(name))
@@ -532,7 +532,7 @@ func walkRequired(md protoreflect.MessageDescriptor, prefix []string, depth int,
 			visit(path)
 		}
 		if fd.Kind() == protoreflect.MessageKind && depth < 2 && fd.Message().FullName() != "google.protobuf.FieldMask" && fd.Message().FullName() != "google.protobuf.Timestamp" &&
-			fd.Message().FullName() != "hawkr.common.v1alpha1.Image" {
+			fd.Message().FullName() != "hawkr.common.v1.Image" {
 			walkRequired(fd.Message(), path, depth+1, visit)
 		}
 	}

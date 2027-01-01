@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { authedTransport } from "./transport";
 
 export function buyerAppClient() {

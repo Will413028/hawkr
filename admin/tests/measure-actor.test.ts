@@ -4,7 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	MeasureActorSchema,
 	MeasureSystemCause,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 
 import { measureSystemActorText } from "../src/lib/measure-actor";
 

@@ -176,7 +176,7 @@ func (f *announceFixture) newAccount(t *testing.T) uuid.UUID {
 func (f *announceFixture) create(t *testing.T, in announce.CreateInput) announce.Announcement {
 	t.Helper()
 	if in.Actor.AdminID == idfixture.Admin(0) {
-		in.Actor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/CreateAnnouncement"}
+		in.Actor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1.NotificationAdminService/CreateAnnouncement"}
 	}
 	if in.Title == "" {
 		in.Title, in.Body = "Scheduled maintenance", "The platform is down for maintenance tonight."
@@ -361,7 +361,7 @@ func TestCreateWithTheSameRequestIDMakesOneAnnouncement(t *testing.T) {
 	f := setupAnnounce(t, 0)
 	rid := uuid.NewV4()
 	in := announce.CreateInput{
-		Actor:     adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1alpha1.NotificationAdminService/CreateAnnouncement"},
+		Actor:     adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.notification.v1.NotificationAdminService/CreateAnnouncement"},
 		Audiences: []string{"BUYER"}, Title: "Hello", Body: "World", RequestID: &rid,
 	}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { GetMyOnboardingResponse } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { GetMyOnboardingResponse } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import Link from "@/components/shared/Link";
 import WarningNotice from "@/components/shared/WarningNotice";
 import { onboardingTaskNext } from "@/features/seller-center/dashboard/onboardingTasks";

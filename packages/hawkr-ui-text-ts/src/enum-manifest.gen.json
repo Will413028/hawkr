@@ -1,1304 +1,1304 @@
 {
   "enums": [
     {
-      "name": "hawkr.admin.catalog.v1alpha1.CollectionKind",
+      "name": "hawkr.admin.catalog.v1.CollectionKind",
       "tsName": "CollectionKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.common.v1alpha1.ContactRevealReason",
+      "name": "hawkr.admin.common.v1.ContactRevealReason",
       "tsName": "ContactRevealReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/common/v1alpha1/contact_reveal_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/common/v1/contact_reveal_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.delegation.v1alpha1.AuditOrigin",
+      "name": "hawkr.admin.delegation.v1.AuditOrigin",
       "tsName": "AuditOrigin",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.delegation.v1alpha1.AuthorizationAction",
+      "name": "hawkr.admin.delegation.v1.AuthorizationAction",
       "tsName": "AuthorizationAction",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.delegation.v1alpha1.AuthorizationSource",
+      "name": "hawkr.admin.delegation.v1.AuthorizationSource",
       "tsName": "AuthorizationSource",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.delegation.v1alpha1.AuthorizationStatusFilter",
+      "name": "hawkr.admin.delegation.v1.AuthorizationStatusFilter",
       "tsName": "AuthorizationStatusFilter",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.delegation.v1alpha1.GrantOutcome",
+      "name": "hawkr.admin.delegation.v1.GrantOutcome",
       "tsName": "GrantOutcome",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.delegation.v1alpha1.PreflightDenial",
+      "name": "hawkr.admin.delegation.v1.PreflightDenial",
       "tsName": "PreflightDenial",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.AdminRevokeReason",
+      "name": "hawkr.admin.moderation.v1.AdminRevokeReason",
       "tsName": "AdminRevokeReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.AuthorityHoldExtensionCause",
+      "name": "hawkr.admin.moderation.v1.AuthorityHoldExtensionCause",
       "tsName": "AuthorityHoldExtensionCause",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.AuthorityOrderKind",
+      "name": "hawkr.admin.moderation.v1.AuthorityOrderKind",
       "tsName": "AuthorityOrderKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.AuthorityOrderState",
+      "name": "hawkr.admin.moderation.v1.AuthorityOrderState",
       "tsName": "AuthorityOrderState",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.AuthorityOrderUnavailableReason",
+      "name": "hawkr.admin.moderation.v1.AuthorityOrderUnavailableReason",
       "tsName": "AuthorityOrderUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.AuthorityStoreCoverage",
+      "name": "hawkr.admin.moderation.v1.AuthorityStoreCoverage",
       "tsName": "AuthorityStoreCoverage",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.AuthorityTargetNoticeKind",
+      "name": "hawkr.admin.moderation.v1.AuthorityTargetNoticeKind",
       "tsName": "AuthorityTargetNoticeKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseDecision",
+      "name": "hawkr.admin.moderation.v1.CaseDecision",
       "tsName": "CaseDecision",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseInquiryKind",
+      "name": "hawkr.admin.moderation.v1.CaseInquiryKind",
       "tsName": "CaseInquiryKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseInquiryReplyChannel",
+      "name": "hawkr.admin.moderation.v1.CaseInquiryReplyChannel",
       "tsName": "CaseInquiryReplyChannel",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseInquiryState",
+      "name": "hawkr.admin.moderation.v1.CaseInquiryState",
       "tsName": "CaseInquiryState",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseInquiryWithdrawCause",
+      "name": "hawkr.admin.moderation.v1.CaseInquiryWithdrawCause",
       "tsName": "CaseInquiryWithdrawCause",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseMeasureRelation",
+      "name": "hawkr.admin.moderation.v1.CaseMeasureRelation",
       "tsName": "CaseMeasureRelation",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseOrder",
+      "name": "hawkr.admin.moderation.v1.CaseOrder",
       "tsName": "CaseOrder",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CaseState",
+      "name": "hawkr.admin.moderation.v1.CaseState",
       "tsName": "CaseState",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.CorrectionEntry",
+      "name": "hawkr.admin.moderation.v1.CorrectionEntry",
       "tsName": "CorrectionEntry",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.LiftReason",
+      "name": "hawkr.admin.moderation.v1.LiftReason",
       "tsName": "LiftReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.LinkedIdentity",
+      "name": "hawkr.admin.moderation.v1.LinkedIdentity",
       "tsName": "LinkedIdentity",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.MatchReviewDecision",
+      "name": "hawkr.admin.moderation.v1.MatchReviewDecision",
       "tsName": "MatchReviewDecision",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.MatchReviewStatus",
+      "name": "hawkr.admin.moderation.v1.MatchReviewStatus",
       "tsName": "MatchReviewStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.MeasureActionUnavailableReason",
+      "name": "hawkr.admin.moderation.v1.MeasureActionUnavailableReason",
       "tsName": "MeasureActionUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.MeasureKind",
+      "name": "hawkr.admin.moderation.v1.MeasureKind",
       "tsName": "MeasureKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.MeasureSystemCause",
+      "name": "hawkr.admin.moderation.v1.MeasureSystemCause",
       "tsName": "MeasureSystemCause",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.ReportMark",
+      "name": "hawkr.admin.moderation.v1.ReportMark",
       "tsName": "ReportMark",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.TerminationViolationRequirement",
+      "name": "hawkr.admin.moderation.v1.TerminationViolationRequirement",
       "tsName": "TerminationViolationRequirement",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.moderation.v1alpha1.ViolationStatus",
+      "name": "hawkr.admin.moderation.v1.ViolationStatus",
       "tsName": "ViolationStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.notification.v1alpha1.DeliveryFailureReason",
+      "name": "hawkr.admin.notification.v1.DeliveryFailureReason",
       "tsName": "DeliveryFailureReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/notification/v1/notification_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.ordering.v1alpha1.RecipientRevealReason",
+      "name": "hawkr.admin.ordering.v1.RecipientRevealReason",
       "tsName": "RecipientRevealReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.payment.v1alpha1.PaymentDisputeAction",
+      "name": "hawkr.admin.payment.v1.PaymentDisputeAction",
       "tsName": "PaymentDisputeAction",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.payment.v1alpha1.PaymentRefundAction",
+      "name": "hawkr.admin.payment.v1.PaymentRefundAction",
       "tsName": "PaymentRefundAction",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution",
+      "name": "hawkr.admin.payment.v1.PaymentRefundDuplicateResolution",
       "tsName": "PaymentRefundDuplicateResolution",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind",
+      "name": "hawkr.admin.reviewqueue.v1.ReviewQueueItemKind",
       "tsName": "ReviewQueueItemKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/reviewqueue/v1/review_queue_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.ContactKind",
+      "name": "hawkr.admin.seller.v1.ContactKind",
       "tsName": "ContactKind",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.KYCRegistrationOutcome",
+      "name": "hawkr.admin.seller.v1.KYCRegistrationOutcome",
       "tsName": "KYCRegistrationOutcome",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.KYCRegistrationStatus",
+      "name": "hawkr.admin.seller.v1.KYCRegistrationStatus",
       "tsName": "KYCRegistrationStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.KYCReviewAction",
+      "name": "hawkr.admin.seller.v1.KYCReviewAction",
       "tsName": "KYCReviewAction",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.KYCSellerType",
+      "name": "hawkr.admin.seller.v1.KYCSellerType",
       "tsName": "KYCSellerType",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.OutreachStatus",
+      "name": "hawkr.admin.seller.v1.OutreachStatus",
       "tsName": "OutreachStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.ProspectMatchReason",
+      "name": "hawkr.admin.seller.v1.ProspectMatchReason",
       "tsName": "ProspectMatchReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.ProspectMatchTier",
+      "name": "hawkr.admin.seller.v1.ProspectMatchTier",
       "tsName": "ProspectMatchTier",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.ProspectStatus",
+      "name": "hawkr.admin.seller.v1.ProspectStatus",
       "tsName": "ProspectStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.StoreActionUnavailableReason",
+      "name": "hawkr.admin.seller.v1.StoreActionUnavailableReason",
       "tsName": "StoreActionUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.StoreCloser",
+      "name": "hawkr.admin.seller.v1.StoreCloser",
       "tsName": "StoreCloser",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.admin.seller.v1alpha1.VendorType",
+      "name": "hawkr.admin.seller.v1.VendorType",
       "tsName": "VendorType",
-      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.assistant.v1alpha1.AssistantMessageRole",
+      "name": "hawkr.assistant.v1.AssistantMessageRole",
       "tsName": "AssistantMessageRole",
-      "tsModule": "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/assistant/v1/assistant_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.assistant.v1alpha1.AssistantTool",
+      "name": "hawkr.assistant.v1.AssistantTool",
       "tsName": "AssistantTool",
-      "tsModule": "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/assistant/v1/assistant_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.assistant.v1alpha1.AssistantTopic",
+      "name": "hawkr.assistant.v1.AssistantTopic",
       "tsName": "AssistantTopic",
-      "tsModule": "@hawkr/api/gen/hawkr/assistant/v1alpha1/assistant_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/assistant/v1/assistant_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.buyer.v1alpha1.BuyerStatus",
+      "name": "hawkr.buyer.v1.BuyerStatus",
       "tsName": "BuyerStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.buyer.v1alpha1.Gender",
+      "name": "hawkr.buyer.v1.Gender",
       "tsName": "Gender",
-      "tsModule": "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.cart.v1alpha1.CartLineUnavailableReason",
+      "name": "hawkr.cart.v1.CartLineUnavailableReason",
       "tsName": "CartLineUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/cart/v1/cart_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.catalog.v1alpha1.HashtagMatch",
+      "name": "hawkr.catalog.v1.HashtagMatch",
       "tsName": "HashtagMatch",
-      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.catalog.v1alpha1.ProductAvailability",
+      "name": "hawkr.catalog.v1.ProductAvailability",
       "tsName": "ProductAvailability",
-      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.catalog.v1alpha1.ProductSort",
+      "name": "hawkr.catalog.v1.ProductSort",
       "tsName": "ProductSort",
-      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.catalog.v1alpha1.ProductStatus",
+      "name": "hawkr.catalog.v1.ProductStatus",
       "tsName": "ProductStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.catalog.v1alpha1.StockStatus",
+      "name": "hawkr.catalog.v1.StockStatus",
       "tsName": "StockStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.chat.v1alpha1.ChatParty",
+      "name": "hawkr.chat.v1.ChatParty",
       "tsName": "ChatParty",
-      "tsModule": "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/chat/v1/chat_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.chat.v1alpha1.MessageKind",
+      "name": "hawkr.chat.v1.MessageKind",
       "tsName": "MessageKind",
-      "tsModule": "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/chat/v1/chat_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.common.v1alpha1.ErrorReason",
+      "name": "hawkr.common.v1.ErrorReason",
       "tsName": "ErrorReason",
-      "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/common/v1/error_reason_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.common.v1alpha1.PolicyCategory",
+      "name": "hawkr.common.v1.PolicyCategory",
       "tsName": "PolicyCategory",
-      "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/common/v1/policy_category_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.common.v1alpha1.StoreCardStatus",
+      "name": "hawkr.common.v1.StoreCardStatus",
       "tsName": "StoreCardStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/common/v1/store_card_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.common.v1alpha1.SubjectKind",
+      "name": "hawkr.common.v1.SubjectKind",
       "tsName": "SubjectKind",
-      "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.common.v1alpha1.Unit",
+      "name": "hawkr.common.v1.Unit",
       "tsName": "Unit",
-      "tsModule": "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/common/v1/unit_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.content.v1alpha1.AppType",
+      "name": "hawkr.content.v1.AppType",
       "tsName": "AppType",
-      "tsModule": "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/content/v1/content_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.coupon.v1alpha1.CampaignStatus",
+      "name": "hawkr.coupon.v1.CampaignStatus",
       "tsName": "CampaignStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.coupon.v1alpha1.DiscountType",
+      "name": "hawkr.coupon.v1.DiscountType",
       "tsName": "DiscountType",
-      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.coupon.v1alpha1.TargetType",
+      "name": "hawkr.coupon.v1.TargetType",
       "tsName": "TargetType",
-      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.coupon.v1alpha1.VoucherOrigin",
+      "name": "hawkr.coupon.v1.VoucherOrigin",
       "tsName": "VoucherOrigin",
-      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.coupon.v1alpha1.VoucherStatus",
+      "name": "hawkr.coupon.v1.VoucherStatus",
       "tsName": "VoucherStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.crm.v1alpha1.CustomerSort",
+      "name": "hawkr.crm.v1.CustomerSort",
       "tsName": "CustomerSort",
-      "tsModule": "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/crm/v1/crm_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.crm.v1alpha1.CustomerType",
+      "name": "hawkr.crm.v1.CustomerType",
       "tsName": "CustomerType",
-      "tsModule": "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/crm/v1/crm_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.AuditAction",
+      "name": "hawkr.delegation.v1.AuditAction",
       "tsName": "AuditAction",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.AuditResourceType",
+      "name": "hawkr.delegation.v1.AuditResourceType",
       "tsName": "AuditResourceType",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.AuditResult",
+      "name": "hawkr.delegation.v1.AuditResult",
       "tsName": "AuditResult",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.Capability",
+      "name": "hawkr.delegation.v1.Capability",
       "tsName": "Capability",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.DelegationReason",
+      "name": "hawkr.delegation.v1.DelegationReason",
       "tsName": "DelegationReason",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.DelegationStatus",
+      "name": "hawkr.delegation.v1.DelegationStatus",
       "tsName": "DelegationStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.RiskLevel",
+      "name": "hawkr.delegation.v1.RiskLevel",
       "tsName": "RiskLevel",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.delegation.v1alpha1.SellerDelegationState",
+      "name": "hawkr.delegation.v1.SellerDelegationState",
       "tsName": "SellerDelegationState",
-      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/delegation/v1/delegation_app_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.discovery.v1alpha1.HomeBlockKind",
+      "name": "hawkr.discovery.v1.HomeBlockKind",
       "tsName": "HomeBlockKind",
-      "tsModule": "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/discovery/v1/discovery_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.identity.v1alpha1.ClientKind",
+      "name": "hawkr.identity.v1.ClientKind",
       "tsName": "ClientKind",
-      "tsModule": "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/identity/v1/identity_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.identity.v1alpha1.ContactEmailSource",
+      "name": "hawkr.identity.v1.ContactEmailSource",
       "tsName": "ContactEmailSource",
-      "tsModule": "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/identity/v1/identity_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.identity.v1alpha1.DeleteAccountResponse.DeletionState",
+      "name": "hawkr.identity.v1.DeleteAccountResponse.DeletionState",
       "tsName": "DeleteAccountResponse_DeletionState",
-      "tsModule": "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/identity/v1/identity_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.identity.v1alpha1.LoginProvider",
+      "name": "hawkr.identity.v1.LoginProvider",
       "tsName": "LoginProvider",
-      "tsModule": "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/identity/v1/identity_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.identity.v1alpha1.Role",
+      "name": "hawkr.identity.v1.Role",
       "tsName": "Role",
-      "tsModule": "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/identity/v1/identity_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.imageai.v1alpha1.AiStyleCategory",
+      "name": "hawkr.imageai.v1.AiStyleCategory",
       "tsName": "AiStyleCategory",
-      "tsModule": "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/imageai/v1/imageai_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.media.v1alpha1.RejectReason",
+      "name": "hawkr.media.v1.RejectReason",
       "tsName": "RejectReason",
-      "tsModule": "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/media/v1/media_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.media.v1alpha1.UploadState",
+      "name": "hawkr.media.v1.UploadState",
       "tsName": "UploadState",
-      "tsModule": "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/media/v1/media_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.ContentSnapshotState",
+      "name": "hawkr.moderation.v1.ContentSnapshotState",
       "tsName": "ContentSnapshotState",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.EnforcementKind",
+      "name": "hawkr.moderation.v1.EnforcementKind",
       "tsName": "EnforcementKind",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.EnforcementState",
+      "name": "hawkr.moderation.v1.EnforcementState",
       "tsName": "EnforcementState",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.MeasureBasis",
+      "name": "hawkr.moderation.v1.MeasureBasis",
       "tsName": "MeasureBasis",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.MeasureRequestCloseCause",
+      "name": "hawkr.moderation.v1.MeasureRequestCloseCause",
       "tsName": "MeasureRequestCloseCause",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.MeasureRequestKind",
+      "name": "hawkr.moderation.v1.MeasureRequestKind",
       "tsName": "MeasureRequestKind",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.MeasureRequestState",
+      "name": "hawkr.moderation.v1.MeasureRequestState",
       "tsName": "MeasureRequestState",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.MeasureState",
+      "name": "hawkr.moderation.v1.MeasureState",
       "tsName": "MeasureState",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.ReportOutcome",
+      "name": "hawkr.moderation.v1.ReportOutcome",
       "tsName": "ReportOutcome",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.RevokeReason",
+      "name": "hawkr.moderation.v1.RevokeReason",
       "tsName": "RevokeReason",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.RiskGround",
+      "name": "hawkr.moderation.v1.RiskGround",
       "tsName": "RiskGround",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.TerminationGround",
+      "name": "hawkr.moderation.v1.TerminationGround",
       "tsName": "TerminationGround",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.moderation.v1alpha1.ViolationSeverity",
+      "name": "hawkr.moderation.v1.ViolationSeverity",
       "tsName": "ViolationSeverity",
-      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.notification.v1alpha1.InboxPresentation",
+      "name": "hawkr.notification.v1.InboxPresentation",
       "tsName": "InboxPresentation",
-      "tsModule": "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/notification/v1/notification_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.notification.v1alpha1.NotificationApp",
+      "name": "hawkr.notification.v1.NotificationApp",
       "tsName": "NotificationApp",
-      "tsModule": "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/notification/v1/notification_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.notification.v1alpha1.NotificationAudience",
+      "name": "hawkr.notification.v1.NotificationAudience",
       "tsName": "NotificationAudience",
-      "tsModule": "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/notification/v1/notification_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.notification.v1alpha1.NotificationCategory",
+      "name": "hawkr.notification.v1.NotificationCategory",
       "tsName": "NotificationCategory",
-      "tsModule": "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/notification/v1/notification_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.notification.v1alpha1.NotificationChannel",
+      "name": "hawkr.notification.v1.NotificationChannel",
       "tsName": "NotificationChannel",
-      "tsModule": "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/notification/v1/notification_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.notification.v1alpha1.SellerWorkspaceChange",
+      "name": "hawkr.notification.v1.SellerWorkspaceChange",
       "tsName": "SellerWorkspaceChange",
-      "tsModule": "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/notification/v1/notification_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.notification.v1alpha1.StateRefreshHint",
+      "name": "hawkr.notification.v1.StateRefreshHint",
       "tsName": "StateRefreshHint",
-      "tsModule": "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/notification/v1/notification_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.AfterSaleEvidenceRole",
+      "name": "hawkr.ordering.v1.AfterSaleEvidenceRole",
       "tsName": "AfterSaleEvidenceRole",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.AfterSaleType",
+      "name": "hawkr.ordering.v1.AfterSaleType",
       "tsName": "AfterSaleType",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.Carrier",
+      "name": "hawkr.ordering.v1.Carrier",
       "tsName": "Carrier",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.NotReceivedReportStatus",
+      "name": "hawkr.ordering.v1.NotReceivedReportStatus",
       "tsName": "NotReceivedReportStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.OrderCancellationReason",
+      "name": "hawkr.ordering.v1.OrderCancellationReason",
       "tsName": "OrderCancellationReason",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.OrderCancellationRole",
+      "name": "hawkr.ordering.v1.OrderCancellationRole",
       "tsName": "OrderCancellationRole",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.OrderLineReviewState",
+      "name": "hawkr.ordering.v1.OrderLineReviewState",
       "tsName": "OrderLineReviewState",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.OrderRefundState",
+      "name": "hawkr.ordering.v1.OrderRefundState",
       "tsName": "OrderRefundState",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.OrderSource",
+      "name": "hawkr.ordering.v1.OrderSource",
       "tsName": "OrderSource",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.OrderStatus",
+      "name": "hawkr.ordering.v1.OrderStatus",
       "tsName": "OrderStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.ReturnReason",
+      "name": "hawkr.ordering.v1.ReturnReason",
       "tsName": "ReturnReason",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.ReturnRequestStatus",
+      "name": "hawkr.ordering.v1.ReturnRequestStatus",
       "tsName": "ReturnRequestStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.ordering.v1alpha1.ReturnShippingPayer",
+      "name": "hawkr.ordering.v1.ReturnShippingPayer",
       "tsName": "ReturnShippingPayer",
-      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.EarningsEntryKind",
+      "name": "hawkr.payment.v1.EarningsEntryKind",
       "tsName": "EarningsEntryKind",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.EarningsEntrySource",
+      "name": "hawkr.payment.v1.EarningsEntrySource",
       "tsName": "EarningsEntrySource",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.EarningsHoldReason",
+      "name": "hawkr.payment.v1.EarningsHoldReason",
       "tsName": "EarningsHoldReason",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.EmbeddedRuntime",
+      "name": "hawkr.payment.v1.EmbeddedRuntime",
       "tsName": "EmbeddedRuntime",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentAccountStatus",
+      "name": "hawkr.payment.v1.PaymentAccountStatus",
       "tsName": "PaymentAccountStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentAnomalyKind",
+      "name": "hawkr.payment.v1.PaymentAnomalyKind",
       "tsName": "PaymentAnomalyKind",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentAnomalyOutcome",
+      "name": "hawkr.payment.v1.PaymentAnomalyOutcome",
       "tsName": "PaymentAnomalyOutcome",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason",
+      "name": "hawkr.payment.v1.PaymentAnomalyResolutionReason",
       "tsName": "PaymentAnomalyResolutionReason",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentDisputeStatus",
+      "name": "hawkr.payment.v1.PaymentDisputeStatus",
       "tsName": "PaymentDisputeStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentMovementKind",
+      "name": "hawkr.payment.v1.PaymentMovementKind",
       "tsName": "PaymentMovementKind",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentMovementStatus",
+      "name": "hawkr.payment.v1.PaymentMovementStatus",
       "tsName": "PaymentMovementStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentRefundStatus",
+      "name": "hawkr.payment.v1.PaymentRefundStatus",
       "tsName": "PaymentRefundStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PaymentStatus",
+      "name": "hawkr.payment.v1.PaymentStatus",
       "tsName": "PaymentStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.PayoutTransferKind",
+      "name": "hawkr.payment.v1.PayoutTransferKind",
       "tsName": "PayoutTransferKind",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.RequirementCollection",
+      "name": "hawkr.payment.v1.RequirementCollection",
       "tsName": "RequirementCollection",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.SettlementBlockedReason",
+      "name": "hawkr.payment.v1.SettlementBlockedReason",
       "tsName": "SettlementBlockedReason",
-      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1/payment_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.BlockKind",
+      "name": "hawkr.procurement.v1.BlockKind",
       "tsName": "BlockKind",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.CancelDisposition",
+      "name": "hawkr.procurement.v1.CancelDisposition",
       "tsName": "CancelDisposition",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.ConversationRole",
+      "name": "hawkr.procurement.v1.ConversationRole",
       "tsName": "ConversationRole",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.InterruptKind",
+      "name": "hawkr.procurement.v1.InterruptKind",
       "tsName": "InterruptKind",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.ItemResolutionKind",
+      "name": "hawkr.procurement.v1.ItemResolutionKind",
       "tsName": "ItemResolutionKind",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.PublicationState",
+      "name": "hawkr.procurement.v1.PublicationState",
       "tsName": "PublicationState",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.QuoteAcceptability",
+      "name": "hawkr.procurement.v1.QuoteAcceptability",
       "tsName": "QuoteAcceptability",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.RejectionReason",
+      "name": "hawkr.procurement.v1.RejectionReason",
       "tsName": "RejectionReason",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.RequestStatus",
+      "name": "hawkr.procurement.v1.RequestStatus",
       "tsName": "RequestStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.RunFailureReason",
+      "name": "hawkr.procurement.v1.RunFailureReason",
       "tsName": "RunFailureReason",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.RunStatus",
+      "name": "hawkr.procurement.v1.RunStatus",
       "tsName": "RunStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.RunType",
+      "name": "hawkr.procurement.v1.RunType",
       "tsName": "RunType",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.SellerResponseStatus",
+      "name": "hawkr.procurement.v1.SellerResponseStatus",
       "tsName": "SellerResponseStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.SellerResponseType",
+      "name": "hawkr.procurement.v1.SellerResponseType",
       "tsName": "SellerResponseType",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.SlotKey",
+      "name": "hawkr.procurement.v1.SlotKey",
       "tsName": "SlotKey",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.StepStatus",
+      "name": "hawkr.procurement.v1.StepStatus",
       "tsName": "StepStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.procurement.v1alpha1.WriteClosedReason",
+      "name": "hawkr.procurement.v1.WriteClosedReason",
       "tsName": "WriteClosedReason",
-      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.AgreementKind",
+      "name": "hawkr.seller.v1.AgreementKind",
       "tsName": "AgreementKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.AppealUnavailableReason",
+      "name": "hawkr.seller.v1.AppealUnavailableReason",
       "tsName": "AppealUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.seller.v1alpha1.InquiryKind",
+      "name": "hawkr.seller.v1.InquiryKind",
       "tsName": "InquiryKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.InquiryReplyChannel",
+      "name": "hawkr.seller.v1.InquiryReplyChannel",
       "tsName": "InquiryReplyChannel",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.InquiryState",
+      "name": "hawkr.seller.v1.InquiryState",
       "tsName": "InquiryState",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.KYCField",
+      "name": "hawkr.seller.v1.KYCField",
       "tsName": "KYCField",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.KYCIssueCode",
+      "name": "hawkr.seller.v1.KYCIssueCode",
       "tsName": "KYCIssueCode",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.KYCStatus",
+      "name": "hawkr.seller.v1.KYCStatus",
       "tsName": "KYCStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.MeasureKind",
+      "name": "hawkr.seller.v1.MeasureKind",
       "tsName": "MeasureKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.OnboardingAction",
+      "name": "hawkr.seller.v1.OnboardingAction",
       "tsName": "OnboardingAction",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.OnboardingReturnDestination",
+      "name": "hawkr.seller.v1.OnboardingReturnDestination",
       "tsName": "OnboardingReturnDestination",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.OnboardingTaskId",
+      "name": "hawkr.seller.v1.OnboardingTaskId",
       "tsName": "OnboardingTaskId",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.OnboardingTaskState",
+      "name": "hawkr.seller.v1.OnboardingTaskState",
       "tsName": "OnboardingTaskState",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.RemediationUnavailableReason",
+      "name": "hawkr.seller.v1.RemediationUnavailableReason",
       "tsName": "RemediationUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.seller.v1alpha1.SellerCapability",
+      "name": "hawkr.seller.v1.SellerCapability",
       "tsName": "SellerCapability",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.SellerRequirement",
+      "name": "hawkr.seller.v1.SellerRequirement",
       "tsName": "SellerRequirement",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.ShippingRateKind",
+      "name": "hawkr.seller.v1.ShippingRateKind",
       "tsName": "ShippingRateKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.StoreClosingKind",
+      "name": "hawkr.seller.v1.StoreClosingKind",
       "tsName": "StoreClosingKind",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.StoreField",
+      "name": "hawkr.seller.v1.StoreField",
       "tsName": "StoreField",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": true,
       "serverOwned": false
     },
     {
-      "name": "hawkr.seller.v1alpha1.StoreOpeningUnavailableReason",
+      "name": "hawkr.seller.v1.StoreOpeningUnavailableReason",
       "tsName": "StoreOpeningUnavailableReason",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": true
     },
     {
-      "name": "hawkr.seller.v1alpha1.StoreStatus",
+      "name": "hawkr.seller.v1.StoreStatus",
       "tsName": "StoreStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1/seller_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.social.v1alpha1.ActorKind",
+      "name": "hawkr.social.v1.ActorKind",
       "tsName": "ActorKind",
-      "tsModule": "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/social/v1/social_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.social.v1alpha1.CommentState",
+      "name": "hawkr.social.v1.CommentState",
       "tsName": "CommentState",
-      "tsModule": "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/social/v1/social_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.social.v1alpha1.PostStatus",
+      "name": "hawkr.social.v1.PostStatus",
       "tsName": "PostStatus",
-      "tsModule": "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/social/v1/social_pb",
       "inCatalog": false,
       "serverOwned": false
     },
     {
-      "name": "hawkr.social.v1alpha1.ScheduleKind",
+      "name": "hawkr.social.v1.ScheduleKind",
       "tsName": "ScheduleKind",
-      "tsModule": "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb",
+      "tsModule": "@hawkr/api/gen/hawkr/social/v1/social_pb",
       "inCatalog": false,
       "serverOwned": false
     }

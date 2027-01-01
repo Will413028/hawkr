@@ -2,7 +2,7 @@
 
 import { Code } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	act,
@@ -137,7 +137,7 @@ function serve(handlers: Record<string, Handler>) {
 	const calls: Array<{ method: string; body: Record<string, unknown> }> = [];
 	server.use(
 		http.all(
-			"*/hawkr.ordering.v1alpha1.OrderingAppService/:method",
+			"*/hawkr.ordering.v1.OrderingAppService/:method",
 			async ({ request, params }) => {
 				const method = String(params.method);
 				const query = new URL(request.url).searchParams.get("message");

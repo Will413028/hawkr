@@ -15,9 +15,9 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
 
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -188,13 +188,13 @@ func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t
 	m := &paymentModule{}
 	app := ownedApp(t, m)
 	mux := http.NewServeMux()
-	mux.Handle(sellerv1alpha1connect.NewSellerAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess))))
+	mux.Handle(sellerv1connect.NewSellerAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess))))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)})
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(srv.Close)
-	client := sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)
+	client := sellerv1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)
 	origin := mustWebOrigin(t).Origin()
 	for name, c := range map[string]struct{ header, want string }{
 		"en":        {"en", origin + "/en/seller-center/me/certifications?payment=return&store=" + idfixture.Store(11).String()},

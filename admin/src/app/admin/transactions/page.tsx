@@ -4,8 +4,8 @@ import { createQueryOptions, useTransport } from "@connectrpc/connect-query";
 import {
 	type AdminOrderListItem,
 	OrderingAdminService,
-} from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
-import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueries } from "@tanstack/react-query";
 import Link from "next/link";

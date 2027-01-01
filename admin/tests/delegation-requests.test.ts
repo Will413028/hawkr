@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { AuthorizationSource } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { AuthorizationSource } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	AuditAction,
 	AuditResourceType,
 	AuditResult,
 	Capability,
 	DelegationReason,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	AUDIT_PAGE_SIZE,
 	buildAuditLogsRequest,

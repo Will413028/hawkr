@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,

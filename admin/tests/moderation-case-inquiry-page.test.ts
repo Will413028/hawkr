@@ -7,17 +7,17 @@ import {
 	createRouterTransport,
 	type Transport,
 } from "@connectrpc/connect";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import {
 	CaseInquiryKind,
 	CaseInquiryReplyChannel,
 	CaseInquirySchema,
 	CaseInquiryState,
 	CaseInquiryWithdrawCause,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/case_inquiry_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/case_inquiry_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1/deadline_pb";
 import {
 	bodyText,
 	buttonByText,

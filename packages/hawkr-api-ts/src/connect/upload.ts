@@ -4,7 +4,7 @@ import {
 	type MediaAppService,
 	RejectReason,
 	UploadState,
-} from "../gen/hawkr/media/v1alpha1/media_pb";
+} from "../gen/hawkr/media/v1/media_pb";
 
 export { RejectReason };
 

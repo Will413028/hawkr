@@ -10,39 +10,39 @@ private let banners = "ListLiveBanners"
 private let sellers = "SuggestRecommendedSellers"
 
 private func collectionBlock(_ position: Int32, _ title: String)
-  -> Hawkr_Discovery_V1alpha1_HomeBlock
+  -> Hawkr_Discovery_V1_HomeBlock
 {
   var result = block(position, .collection, title)
   result.products = [product("p-\(title)")]
   return result
 }
 
-private func home(_ blocks: [Hawkr_Discovery_V1alpha1_HomeBlock], partial: Bool = false)
+private func home(_ blocks: [Hawkr_Discovery_V1_HomeBlock], partial: Bool = false)
   -> HTTPResponse
 {
   .message(response(blocks, partial: partial))
 }
 
 private func sellerList(_ ids: [String]) -> HTTPResponse {
-  var response = Hawkr_Discovery_V1alpha1_SuggestRecommendedSellersResponse()
+  var response = Hawkr_Discovery_V1_SuggestRecommendedSellersResponse()
   response.sellers = ids.map { id in
-    var seller = Hawkr_Discovery_V1alpha1_RecommendedSeller()
+    var seller = Hawkr_Discovery_V1_RecommendedSeller()
     seller.store.id = id
     return seller
   }
   return .message(response)
 }
 
-private func bannerList(_ banners: [Hawkr_Content_V1alpha1_Banner]) -> HTTPResponse {
-  var response = Hawkr_Content_V1alpha1_ListLiveBannersResponse()
+private func bannerList(_ banners: [Hawkr_Content_V1_Banner]) -> HTTPResponse {
+  var response = Hawkr_Content_V1_ListLiveBannersResponse()
   response.banners = banners
   return .message(response)
 }
 
 private func banner(
-  _ id: String, _ kind: Hawkr_Content_V1alpha1_BannerAction.OneOf_Kind?
-) -> Hawkr_Content_V1alpha1_Banner {
-  var banner = Hawkr_Content_V1alpha1_Banner()
+  _ id: String, _ kind: Hawkr_Content_V1_BannerAction.OneOf_Kind?
+) -> Hawkr_Content_V1_Banner {
+  var banner = Hawkr_Content_V1_Banner()
   banner.id = id
   banner.action.kind = kind
   return banner

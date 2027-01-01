@@ -14,9 +14,9 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1/imageaiv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
@@ -111,13 +111,13 @@ func newFakeAdmin() *fakeAdmin {
 	}
 }
 
-func setupAdmin(t *testing.T, m AdminModule) imageaiv1alpha1connect.ImageAiAdminServiceClient {
+func setupAdmin(t *testing.T, m AdminModule) imageaiv1connect.ImageAiAdminServiceClient {
 	t.Helper()
 	images, err := rpc.NewImages("https://media.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := imageaiv1alpha1connect.NewImageAiAdminServiceHandler(NewAdmin(m, images),
+	path, h := imageaiv1connect.NewImageAiAdminServiceHandler(NewAdmin(m, images),
 		connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -126,7 +126,7 @@ func setupAdmin(t *testing.T, m AdminModule) imageaiv1alpha1connect.ImageAiAdmin
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return imageaiv1alpha1connect.NewImageAiAdminServiceClient(srv.Client(), srv.URL)
+	return imageaiv1connect.NewImageAiAdminServiceClient(srv.Client(), srv.URL)
 }
 
 func wantCode(t *testing.T, err error, want connect.Code) {
@@ -210,7 +210,7 @@ func TestUpdateAiStyleMaskedUpdateKeepsTheOtherFieldsAndPassesTheEtag(t *testing
 	}
 	got := m.updated[0]
 	want := imageai.UpdateStyleInput{
-		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiStyleProcedure}, ID: styleID, Version: 4,
+		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1connect.ImageAiAdminServiceUpdateAiStyleProcedure}, ID: styleID, Version: 4,
 		Label: "新名", Prompt: "白底", DisplayOrder: 3, Enabled: true,
 	}
 	if got != want {
@@ -269,7 +269,7 @@ func TestSetDefaultAiStyleParsesTheIDAndOptionalEtag(t *testing.T) {
 	_, err = c.SetDefaultAiStyle(ctx, connect.NewRequest(&adminpb.SetDefaultAiStyleRequest{Id: "nope"}))
 	wantCode(t, err, connect.CodeInvalidArgument)
 	if len(m.setDef) != 2 || m.setDef[0].version != 0 || m.setDef[1].version != 4 || m.setDef[0].id != styleID ||
-		m.setDef[0].actor != (imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceSetDefaultAiStyleProcedure}) {
+		m.setDef[0].actor != (imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1connect.ImageAiAdminServiceSetDefaultAiStyleProcedure}) {
 		t.Fatalf("setDef = %+v", m.setDef)
 	}
 	if s := resp.Msg.GetAiStyle(); s.GetId() != styleID.String() || !s.GetDefaultStyle() {
@@ -303,7 +303,7 @@ func TestCreateAiStyleMapsEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := imageai.CreateStyleInput{
-		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceCreateAiStyleProcedure},
+		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1connect.ImageAiAdminServiceCreateAiStyleProcedure},
 		Name:  "n", Label: "l", Prompt: "p", Category: imageai.CategoryPost, ThumbnailToken: "tok", DisplayOrder: 9, Enabled: true,
 	}
 	if len(m.created) != 1 || m.created[0] != want {
@@ -384,7 +384,7 @@ func TestUpdateAiQuotaMaskKeepsTheCurrentLimitAndPassesTheEtag(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := imageai.UpdateQuotaInput{
-		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1alpha1connect.ImageAiAdminServiceUpdateAiQuotaProcedure}, StoreID: idfixture.Store(11), WeeklyLimit: 30, Memo: "活動", Version: 2,
+		Actor: imageai.Actor{AdminID: idfixture.Admin(99), Action: imageaiv1connect.ImageAiAdminServiceUpdateAiQuotaProcedure}, StoreID: idfixture.Store(11), WeeklyLimit: 30, Memo: "活動", Version: 2,
 	}
 	if len(m.quotaIn) != 1 || m.quotaIn[0] != want {
 		t.Fatalf("模組輸入 = %+v\n預期 %+v", m.quotaIn, want)

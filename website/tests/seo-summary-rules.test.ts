@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { ProductDescriptionBlockSchema } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { ProductDescriptionBlockSchema } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { productSeoDescription } from "../lib/seo/product-summary";
 import {
 	codePointLength,

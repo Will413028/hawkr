@@ -15,7 +15,7 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -977,7 +977,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 			t.Errorf("缺 %s 的宣告表要不能啟動", procedure)
 		}
 	}
-	extra := map[string]rpc.SellerAccess{"/hawkr.chat.v1alpha1.ChatAppService/Nope": rpc.Exempt("x")}
+	extra := map[string]rpc.SellerAccess{"/hawkr.chat.v1.ChatAppService/Nope": rpc.Exempt("x")}
 	for k, v := range declarations {
 		extra[k] = v
 	}
@@ -993,7 +993,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 		for k, v := range declarations {
 			bad[k] = v
 		}
-		bad["/hawkr.chat.v1alpha1.ChatAppService/SendMessage"] = d
+		bad["/hawkr.chat.v1.ChatAppService/SendMessage"] = d
 		if err := rpc.CheckSellerDeclarations("httpapi/chat", bad, svc); err == nil {
 			t.Errorf("%s 的宣告通過了檢查", name)
 		}

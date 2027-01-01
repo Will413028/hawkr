@@ -4,7 +4,7 @@ import { fieldMessage, submitError } from "@hawkr/api/connect/submit";
 import {
 	SellerAppService,
 	type ShippingOption,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";

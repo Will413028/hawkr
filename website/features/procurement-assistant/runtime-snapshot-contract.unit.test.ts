@@ -7,7 +7,7 @@ import {
 	RunStatus,
 	RunSummarySchema,
 	RunType,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { describe, expect, it } from "vitest";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import type { BuyerQuoteAcceptanceResponse } from "./buyer-quote-contract";

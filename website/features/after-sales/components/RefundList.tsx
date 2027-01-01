@@ -3,7 +3,7 @@
 import type {
 	OrderRefund,
 	SellerRefund,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { useTranslations } from "next-intl";
 import { refundLines } from "@/features/orders/components/orderPresentation";
 import { useUiText } from "@/lib/i18n/ui-text";

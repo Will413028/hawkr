@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1alpha1/buyerv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/buyer/v1/buyerv1connect"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -18,7 +18,7 @@ type adminModule interface {
 
 type Admin struct{ m adminModule }
 
-var _ buyerv1alpha1connect.BuyerAdminServiceHandler = (*Admin)(nil)
+var _ buyerv1connect.BuyerAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m adminModule) *Admin { return &Admin{m: m} }
 

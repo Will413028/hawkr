@@ -1,5 +1,5 @@
 import type { LocalizedMessage } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { StoreActionUnavailableReason } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+import { StoreActionUnavailableReason } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 
 export const GENERIC_UNAVAILABLE_LABEL = "目前不能操作";
 

@@ -1,4 +1,4 @@
-import type { Image } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import type { Image } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import type { ImagePreset } from "./image-presets.generated";
 
 export { IMAGE_PRESETS, type ImagePreset } from "./image-presets.generated";

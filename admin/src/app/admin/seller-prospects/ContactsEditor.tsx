@@ -1,6 +1,6 @@
 "use client";
 
-import type { ContactKind } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+import type { ContactKind } from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { Button } from "@/components/UI";
 import {

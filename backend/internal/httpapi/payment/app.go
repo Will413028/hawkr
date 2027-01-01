@@ -8,8 +8,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1/paymentv1alpha1connect"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1/paymentv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 )
@@ -34,7 +34,7 @@ type App struct {
 	publishableKey string
 }
 
-var _ paymentv1alpha1connect.PaymentAppServiceHandler = (*App)(nil)
+var _ paymentv1connect.PaymentAppServiceHandler = (*App)(nil)
 
 func NewApp(orders Orders, m AppModule, callers rpc.Caller, publishableKey string) *App {
 	return &App{orders: orders, m: m, callers: callers, publishableKey: publishableKey}

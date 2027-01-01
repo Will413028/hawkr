@@ -11,10 +11,10 @@ import (
 	"connectrpc.com/connect"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
-	socialpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
+	socialpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -41,7 +41,7 @@ type delegatedSession struct {
 	id      uuid.UUID
 	adminID uuid.UUID
 	storeID uuid.UUID
-	client  catalogv1alpha1connect.SellerCatalogAppServiceClient
+	client  catalogv1connect.SellerCatalogAppServiceClient
 }
 
 func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...delegation.Capability) delegatedSession {
@@ -72,7 +72,7 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 	id := started.Session.ID
 	return delegatedSession{
 		id: id, adminID: admin, storeID: store,
-		client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(id))),
+		client: catalogv1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(id))),
 	}
 }
 
@@ -198,7 +198,7 @@ func TestDelegatedSessionCannotReachAnotherStoresProduct(t *testing.T) {
 	ctx := t.Context()
 	ownerToken, _ := m.newCustomer(t, true)
 	_, target := m.newCustomer(t, true)
-	owner := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(ownerToken)))
+	owner := catalogv1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(ownerToken)))
 	other, err := owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(m.leafCategory(t), "別家的", m.image(t, ownerToken))}))
 	if err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ func TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader(t *testing.T)
 	ctx := t.Context()
 	_, store := m.newCustomer(t, true)
 	s := m.delegate(t, "outside", store, productCaps...)
-	social := socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(s.id)))
+	social := socialv1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(s.id)))
 	_, err := social.LikePost(ctx, connect.NewRequest(&socialpb.LikePostRequest{PostId: uuid.NewV4().String()}))
 	wantCode(t, err, connect.CodePermissionDenied)
 }
@@ -290,15 +290,15 @@ func TestAStoreOwnerBearerWithADelegationSessionIsRejected(t *testing.T) {
 			return next(ctx, req)
 		}
 	})
-	delegated := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token), header))
+	delegated := catalogv1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token), header))
 	category := m.leafCategory(t)
 	_, err = delegated.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號帶代行標頭", m.image(t, token))}))
 	wantCode(t, err, connect.CodePermissionDenied)
 	ownerToken, _ := m.newCustomer(t, true)
-	owner := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(ownerToken), header))
+	owner := catalogv1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(ownerToken), header))
 	_, err = owner.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "店主帶代行標頭", m.image(t, ownerToken))}))
 	wantCode(t, err, connect.CodePermissionDenied)
-	suspendedOnly := catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
+	suspendedOnly := catalogv1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(bearer(token)))
 	_, err = suspendedOnly.CreateProduct(ctx, connect.NewRequest(&pb.CreateProductRequest{RequestId: newRequestID(), Product: delegatedInput(category, "停權帳號自己寫", m.image(t, token))}))
 	wantCode(t, err, connect.CodePermissionDenied)
 }

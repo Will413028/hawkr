@@ -52,7 +52,7 @@ interface DynamicRouteCase {
 
 function crmMethod(method: string): RegExp {
 	return new RegExp(
-		`/api/connect/hawkr\\.crm\\.v1alpha1\\.CrmAppService/${method}(?:\\?|$)`,
+		`/api/connect/hawkr\\.crm\\.v1\\.CrmAppService/${method}(?:\\?|$)`,
 	);
 }
 
@@ -158,7 +158,7 @@ async function sellerOrderSetup(page: Page): Promise<void> {
 		}),
 	);
 	await page.route(
-		/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerAppService\/GetMyOrderEarnings(?:\?|$)/,
+		/\/api\/connect\/hawkr\.seller\.v1\.SellerAppService\/GetMyOrderEarnings(?:\?|$)/,
 		(route) =>
 			fulfillConnect(route, {
 				netAmount: money("0"),
@@ -382,7 +382,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		pathname: `/account/wallet/${SELLER_ID}`,
 		async setup(page) {
 			await page.route(
-				/\/api\/connect\/hawkr\.buyer\.v1alpha1\.BuyerAppService\/ListSpendingRecords(?:\?|$)/,
+				/\/api\/connect\/hawkr\.buyer\.v1\.BuyerAppService\/ListSpendingRecords(?:\?|$)/,
 				(route) =>
 					fulfillConnect(route, {
 						records: [
@@ -577,7 +577,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		pathname: `/seller-center/posts/${POST_ID}/edit`,
 		async setup(page) {
 			await page.route(
-				/\/api\/connect\/hawkr\.catalog\.v1alpha1\.SellerCatalogAppService\/ListMyProducts(?:\?|$)/,
+				/\/api\/connect\/hawkr\.catalog\.v1\.SellerCatalogAppService\/ListMyProducts(?:\?|$)/,
 				(route) => fulfillConnect(route, { products: [], nextPageToken: "" }),
 			);
 			await page.route(socialMethod("SocialAppService", "GetMyPost"), (route) =>
@@ -604,7 +604,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		pathname: `/seller-center/products/${PRODUCT_ID}/edit`,
 		async setup(page) {
 			await page.route(
-				/\/api\/connect\/hawkr\.catalog\.v1alpha1\.SellerCatalogAppService\/GetMyProduct(?:\?|$)/,
+				/\/api\/connect\/hawkr\.catalog\.v1\.SellerCatalogAppService\/GetMyProduct(?:\?|$)/,
 				(route) =>
 					fulfillConnect(route, {
 						product: {
@@ -639,7 +639,7 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 		pathname: `/seller-center/rfqs/${PUBLICATION_ID}`,
 		async setup(page) {
 			await page.route(
-				/\/api\/connect\/hawkr\.procurement\.v1alpha1\.SellerProcurementAppService\/GetSellerPublication(?:\?|$)/,
+				/\/api\/connect\/hawkr\.procurement\.v1\.SellerProcurementAppService\/GetSellerPublication(?:\?|$)/,
 				(route) =>
 					fulfillConnect(route, {
 						publication: {

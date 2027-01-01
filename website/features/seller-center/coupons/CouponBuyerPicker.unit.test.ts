@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import { CustomerType } from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import { CustomerType } from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
 import {
 	cleanup,
 	fireEvent,

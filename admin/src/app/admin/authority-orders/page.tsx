@@ -5,8 +5,8 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	type AuthorityOrder,
 	AuthorityOrderState,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 
 import Link from "next/link";
 import { useState } from "react";

@@ -5,12 +5,12 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import {
 	AuthorityOrderState,
 	AuthorityTargetNoticeKind,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
 import type {
 	CreateMeasureRequestSchema,
 	Measure,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";

@@ -9,8 +9,8 @@ import {
 	CartLineUnavailableReason,
 	CartSchema,
 	CartStoreGroupSchema,
-} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
-import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import {
 	cleanup,
 	fireEvent,

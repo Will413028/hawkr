@@ -1,7 +1,7 @@
 "use client";
 
 import { fieldMessage, submitError } from "@hawkr/api/connect/submit";
-import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";

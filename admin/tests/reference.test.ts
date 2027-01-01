@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { AuditResourceType } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
-import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { AuditResourceType } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	bodyText,
 	click,

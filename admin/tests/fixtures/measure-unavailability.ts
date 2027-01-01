@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	MeasureActionUnavailabilitySchema,
 	type MeasureActionUnavailableReason as Reason,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 
 export const SERVER_TEXT = {
 	REVOKED: "這筆措施已撤銷",

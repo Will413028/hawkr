@@ -43,14 +43,14 @@ func TestImageAiServiceAcceptsA3MiBRequestAndEveryOtherServiceKeepsTwoMiB(t *tes
 	body := func(imageBytes int) string {
 		return `{"imageData":"` + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("a"), imageBytes)) + `","mimeType":"image/jpeg","prompt":"p"}`
 	}
-	const imageAI = "/hawkr.imageai.v1alpha1.ImageAiAppService/"
+	const imageAI = "/hawkr.imageai.v1.ImageAiAppService/"
 	if got := postJSON(t, services, imageAI, "TransformImage", body(2<<20)); got == http.StatusTooManyRequests {
 		t.Fatalf("2 MiB 原圖的 JSON 請求（約 2.7 MiB）被讀取上限擋下：%d", got)
 	}
 	if got := postJSON(t, services, imageAI, "TransformImage", body(3<<20)); got != http.StatusTooManyRequests {
 		t.Fatalf("超過 3 MiB 的請求要被擋（resource_exhausted）：%d", got)
 	}
-	const buyerApp = "/hawkr.buyer.v1alpha1.BuyerAppService/"
+	const buyerApp = "/hawkr.buyer.v1.BuyerAppService/"
 	padded := func(n int) string { return `{"pad":"` + strings.Repeat("a", n) + `"}` }
 	if got := postJSON(t, services, buyerApp, "ListBlockedStores", padded(1<<10)); got == http.StatusTooManyRequests {
 		t.Fatalf("小請求被讀取上限擋下：%d", got)

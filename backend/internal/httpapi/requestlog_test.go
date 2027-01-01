@@ -18,8 +18,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1/contentv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
 	httppayment "github.com/Will413028/hawkr/backend/internal/httpapi/payment"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -27,8 +27,8 @@ import (
 )
 
 const (
-	loggedProcedure = contentv1alpha1connect.ContentPublicServiceListLiveBannersProcedure
-	loggedService   = "/hawkr.content.v1alpha1.ContentPublicService/"
+	loggedProcedure = contentv1connect.ContentPublicServiceListLiveBannersProcedure
+	loggedService   = "/hawkr.content.v1.ContentPublicService/"
 	loggedUpload    = "PUT /api/files/secure_uploads/{token}/chunks/{index}"
 )
 
@@ -210,8 +210,8 @@ func TestHealthChecksAreSilentWhileTheySucceed(t *testing.T) {
 
 func TestTheRateLimitRejectionIsLogged(t *testing.T) {
 	out := &logLines{}
-	procedure := identityv1alpha1connect.IdentityPublicServiceIssueAppLoginNonceProcedure
-	h := loggedHandler(t, loggedDeps(out, nil), []service{{"/hawkr.identity.v1alpha1.IdentityPublicService/", http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}})
+	procedure := identityv1connect.IdentityPublicServiceIssueAppLoginNonceProcedure
+	h := loggedHandler(t, loggedDeps(out, nil), []service{{"/hawkr.identity.v1.IdentityPublicService/", http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}})
 	for range tierAppLogin.visitor {
 		do(h, connectRequest(t, procedure, ""))
 	}

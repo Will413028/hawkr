@@ -193,8 +193,8 @@ func money(_ units: Int64, _ currency: String = "TWD") -> Google_Type_Money {
   return money
 }
 
-func product(_ id: String, price: Int64 = 100) -> Hawkr_Catalog_V1alpha1_ProductSummary {
-  var product = Hawkr_Catalog_V1alpha1_ProductSummary()
+func product(_ id: String, price: Int64 = 100) -> Hawkr_Catalog_V1_ProductSummary {
+  var product = Hawkr_Catalog_V1_ProductSummary()
   product.id = id
   product.title = id
   product.minPrice = money(price)
@@ -206,7 +206,7 @@ func product(_ id: String, price: Int64 = 100) -> Hawkr_Catalog_V1alpha1_Product
 func productPage(
   _ ids: [String], next: String = "", total: Int32 = 10, lowerBound: Bool = false
 ) -> HTTPResponse {
-  var response = Hawkr_Catalog_V1alpha1_SearchProductsResponse()
+  var response = Hawkr_Catalog_V1_SearchProductsResponse()
   response.products = ids.map { product($0) }
   response.nextPageToken = next
   response.totalSize = total
@@ -215,18 +215,18 @@ func productPage(
   return .message(response)
 }
 
-func category(_ id: String, _ children: [Hawkr_Catalog_V1alpha1_Category] = [])
-  -> Hawkr_Catalog_V1alpha1_Category
+func category(_ id: String, _ children: [Hawkr_Catalog_V1_Category] = [])
+  -> Hawkr_Catalog_V1_Category
 {
-  var category = Hawkr_Catalog_V1alpha1_Category()
+  var category = Hawkr_Catalog_V1_Category()
   category.id = id
   category.name = "name-\(id)"
   category.children = children
   return category
 }
 
-func categoryList(_ categories: [Hawkr_Catalog_V1alpha1_Category]) -> HTTPResponse {
-  var response = Hawkr_Catalog_V1alpha1_ListCategoriesResponse()
+func categoryList(_ categories: [Hawkr_Catalog_V1_Category]) -> HTTPResponse {
+  var response = Hawkr_Catalog_V1_ListCategoriesResponse()
   response.categories = categories
   return .message(response)
 }
@@ -234,9 +234,9 @@ func categoryList(_ categories: [Hawkr_Catalog_V1alpha1_Category]) -> HTTPRespon
 func filterOptions(
   _ counts: [String: Int32] = [:], total: Int32 = 0, onSale: Int32 = 0, lowerBound: Bool = false
 ) -> HTTPResponse {
-  var response = Hawkr_Catalog_V1alpha1_GetProductFilterOptionsResponse()
+  var response = Hawkr_Catalog_V1_GetProductFilterOptionsResponse()
   response.categories = counts.map { id, count in
-    var option = Hawkr_Catalog_V1alpha1_CategoryFilterOption()
+    var option = Hawkr_Catalog_V1_CategoryFilterOption()
     option.categoryID = id
     option.productCount = count
     return option

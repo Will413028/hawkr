@@ -49,7 +49,7 @@
 - 在呼叫方的 transaction 內先鎖購物車主表那一列（沒有購物車就直接返回），再對每個規格扣掉買走的件數：剩下的件數小於等於 0 就刪列，否則留下差額；不在購物車的規格略過。買家在結帳時另外加的件數因此保留。
 - ordering 在扣完 catalog 庫存之後呼叫（`lockorder`：catalog 在 cart 之前）；鎖持有到 ordering commit，transaction 內不呼叫外部服務（單體規則 5），所以時間短。建單失敗回滾時購物車不變。
 
-## 6. 對外契約（`hawkr.cart.v1alpha1.CartAppService`）
+## 6. 對外契約（`hawkr.cart.v1.CartAppService`）
 
 handler 在 `internal/httpapi/cart`，只做身分、ID 解析與畫面組裝；規則都在模組。呼叫者必須是登入的顧客帳號，買家由帳號解析（不收 client 傳的買家）。ID 是不透明字串；SKU ID 不是 UUID 時回 invalid_argument，`BadRequest` 指向該欄（清單帶索引，例如 `sku_ids[1]`）。金額是新台幣元的整數。
 

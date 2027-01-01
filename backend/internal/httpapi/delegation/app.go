@@ -7,8 +7,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
+	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1/delegationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 )
@@ -23,7 +23,7 @@ type App struct {
 	caller rpc.Caller
 }
 
-var _ delegationv1alpha1connect.DelegationAppServiceHandler = (*App)(nil)
+var _ delegationv1connect.DelegationAppServiceHandler = (*App)(nil)
 
 func NewApp(m ActivityModule, caller rpc.Caller) *App { return &App{m: m, caller: caller} }
 
@@ -81,7 +81,7 @@ func (h *App) ListMyDelegationSessions(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(delegationv1alpha1connect.DelegationAppServiceListMyDelegationSessionsProcedure, storeID)
+	scope := rpc.PageScope(delegationv1connect.DelegationAppServiceListMyDelegationSessionsProcedure, storeID)
 	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err
@@ -107,7 +107,7 @@ func (h *App) ListMyDelegationActions(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure, storeID.String(), sessionID.String())
+	scope := rpc.FilterScope(delegationv1connect.DelegationAppServiceListMyDelegationActionsProcedure, storeID.String(), sessionID.String())
 	p, err := paging(scope, req.Msg.GetPageToken(), req.Msg.GetPageSize())
 	if err != nil {
 		return nil, err

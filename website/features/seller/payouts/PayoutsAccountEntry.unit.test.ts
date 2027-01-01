@@ -4,7 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	PayoutStoreSchema,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { cleanup, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";

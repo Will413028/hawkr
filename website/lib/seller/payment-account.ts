@@ -2,13 +2,13 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	EmbeddedRuntime,
 	PaymentAccountStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	type CreatePaymentOnboardingSessionResponse,
 	type GetMyOnboardingResponse,
 	OnboardingReturnDestination,
 	type PaymentAccount,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	paymentPaymentAccountStatus,
 	sellerPaymentAccountPayoutsInactiveNote,

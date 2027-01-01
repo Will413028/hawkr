@@ -8,9 +8,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1/cartv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1/cartv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -38,7 +38,7 @@ type App struct {
 	images  rpc.Images
 }
 
-var _ cartv1alpha1connect.CartAppServiceHandler = (*App)(nil)
+var _ cartv1connect.CartAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, callers rpc.Caller, cards StoreCards, images rpc.Images) (*App, error) {
 	switch {

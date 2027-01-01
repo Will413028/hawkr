@@ -4,7 +4,7 @@ import test from "node:test";
 import {
 	CampaignStatus,
 	TargetType,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import {
 	buildCreateCampaignRequest,

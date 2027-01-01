@@ -1,6 +1,6 @@
 import { createClient } from "@connectrpc/connect";
-import { ContentPublicService } from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
-import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { ContentPublicService } from "@hawkr/api/gen/hawkr/content/v1/content_pb";
+import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authedTransport, publicTransport } from "../connect/transport";
 import {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test, { afterEach } from "node:test";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { RiskGround } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { RiskGround } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><body></body>", {

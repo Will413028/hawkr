@@ -28,28 +28,28 @@ func (r *recordingRestrictions) RequireAccountUnrestricted(_ context.Context, ac
 }
 
 var procedureNamesBlockedForARestrictedBuyer = []string{
-	"/hawkr.cart.v1alpha1.CartAppService/AddCartItem",
-	"/hawkr.cart.v1alpha1.CartAppService/SetShippingSelection",
-	"/hawkr.cart.v1alpha1.CartAppService/UpdateCartItemQuantity",
-	"/hawkr.review.v1alpha1.ReviewAppService/CreateReview",
+	"/hawkr.cart.v1.CartAppService/AddCartItem",
+	"/hawkr.cart.v1.CartAppService/SetShippingSelection",
+	"/hawkr.cart.v1.CartAppService/UpdateCartItemQuantity",
+	"/hawkr.review.v1.ReviewAppService/CreateReview",
 }
 
 var procedureNamesCheckedByTheOwningModule = []string{
-	"/hawkr.buyer.v1alpha1.BuyerAppService/FollowStore",
-	"/hawkr.chat.v1alpha1.ChatAppService/SendMessage",
-	"/hawkr.chat.v1alpha1.ChatAppService/SendMessageToStore",
-	"/hawkr.coupon.v1alpha1.CouponAppService/ClaimCoupon",
-	"/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout",
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/AcceptSellerQuote",
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ExecuteRfqPublication",
-	"/hawkr.seller.v1alpha1.SellerAppService/ApplyStore",
-	"/hawkr.social.v1alpha1.SocialAppService/CreateComment",
-	"/hawkr.social.v1alpha1.SocialAppService/CreateForumEntry",
-	"/hawkr.social.v1alpha1.SocialAppService/LikeComment",
-	"/hawkr.social.v1alpha1.SocialAppService/LikePost",
-	"/hawkr.social.v1alpha1.SocialAppService/SharePost",
-	"/hawkr.social.v1alpha1.SocialAppService/UpdateComment",
-	"/hawkr.social.v1alpha1.SocialAppService/UpdateForumEntry",
+	"/hawkr.buyer.v1.BuyerAppService/FollowStore",
+	"/hawkr.chat.v1.ChatAppService/SendMessage",
+	"/hawkr.chat.v1.ChatAppService/SendMessageToStore",
+	"/hawkr.coupon.v1.CouponAppService/ClaimCoupon",
+	"/hawkr.ordering.v1.OrderingAppService/ConfirmCheckout",
+	"/hawkr.procurement.v1.BuyerProcurementAppService/AcceptSellerQuote",
+	"/hawkr.procurement.v1.BuyerProcurementAppService/ExecuteRfqPublication",
+	"/hawkr.seller.v1.SellerAppService/ApplyStore",
+	"/hawkr.social.v1.SocialAppService/CreateComment",
+	"/hawkr.social.v1.SocialAppService/CreateForumEntry",
+	"/hawkr.social.v1.SocialAppService/LikeComment",
+	"/hawkr.social.v1.SocialAppService/LikePost",
+	"/hawkr.social.v1.SocialAppService/SharePost",
+	"/hawkr.social.v1.SocialAppService/UpdateComment",
+	"/hawkr.social.v1.SocialAppService/UpdateForumEntry",
 }
 
 func restrictionServices(t *testing.T, restrictions buyerRestrictions) []service {
@@ -132,7 +132,7 @@ func TestBuyerRestrictionTableMustCoverEveryAppWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const write = "/hawkr.ordering.v1alpha1.OrderingAppService/ConfirmCheckout"
+	const write = "/hawkr.ordering.v1.OrderingAppService/ConfirmCheckout"
 	for name, c := range map[string]struct {
 		procedure string
 		rule      buyerRestrictionRule

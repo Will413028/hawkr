@@ -40,7 +40,7 @@ const NEW_ITEM = inboxItem(
 
 const method = (name: string) =>
 	new RegExp(
-		`/api/connect/hawkr\\.notification\\.v1alpha1\\.NotificationAppService/${name}(?:\\?|$)`,
+		`/api/connect/hawkr\\.notification\\.v1\\.NotificationAppService/${name}(?:\\?|$)`,
 	);
 
 function envelope(flags: number, json: unknown): Buffer {

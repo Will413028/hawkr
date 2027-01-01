@@ -1,14 +1,14 @@
 "use client";
 
 import { useQuery as useConnectQuery } from "@connectrpc/connect-query";
-import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
+import { PaymentAdminService } from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
 import {
 	PaymentMovementKind,
 	PaymentMovementStatus,
 	PaymentRefundStatus,
 	PaymentStatus,
 	SettlementBlockedReason,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	MaterialSymbol,
 	type MaterialSymbolName,

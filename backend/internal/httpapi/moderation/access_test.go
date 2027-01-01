@@ -5,14 +5,14 @@ import (
 )
 
 var testAccess = map[string]rpc.Access{
-	"/hawkr.moderation.v1alpha1.ModerationAppService/AddReportSupplement":     {Identities: rpc.CallerAccount | rpc.CallerBuyer},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/GetMyEnforcement":        {Identities: rpc.CallerBuyer},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/GetMyReport":             {Identities: rpc.CallerBuyer},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyEnforcements":      {Identities: rpc.CallerBuyer},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyReports":           {Identities: rpc.CallerBuyer},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/ListMyStoreReports":      {Identities: rpc.CallerStore},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitEnforcementAppeal": {Identities: rpc.CallerAccount | rpc.CallerBuyer},
-	"/hawkr.moderation.v1alpha1.ModerationAppService/SubmitReport":            {Identities: rpc.CallerAccount | rpc.CallerBuyer | rpc.CallerStoreOptional},
+	"/hawkr.moderation.v1.ModerationAppService/AddReportSupplement":     {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.moderation.v1.ModerationAppService/GetMyEnforcement":        {Identities: rpc.CallerBuyer},
+	"/hawkr.moderation.v1.ModerationAppService/GetMyReport":             {Identities: rpc.CallerBuyer},
+	"/hawkr.moderation.v1.ModerationAppService/ListMyEnforcements":      {Identities: rpc.CallerBuyer},
+	"/hawkr.moderation.v1.ModerationAppService/ListMyReports":           {Identities: rpc.CallerBuyer},
+	"/hawkr.moderation.v1.ModerationAppService/ListMyStoreReports":      {Identities: rpc.CallerStore},
+	"/hawkr.moderation.v1.ModerationAppService/SubmitEnforcementAppeal": {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.moderation.v1.ModerationAppService/SubmitReport":            {Identities: rpc.CallerAccount | rpc.CallerBuyer | rpc.CallerStoreOptional},
 }
 
 func init() {

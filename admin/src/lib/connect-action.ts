@@ -6,7 +6,7 @@ import {
 	userMessage,
 } from "@hawkr/api/connect/errors";
 import { submitError } from "@hawkr/api/connect/submit";
-import type { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import type { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 
 export type ConflictText =

@@ -1,6 +1,6 @@
 "use client";
 
-import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
+import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1/postal_address_pb";
 import { formatArea, hasRegionDataset } from "@hawkr/twaddr/postal-address";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";

@@ -25,11 +25,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1"
-	adminconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1"
+	adminconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1/contentv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1/contentv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -72,7 +72,7 @@ type fixture struct {
 	swapped    httpapitest.Upload
 	rejected   [2]string
 	url        string
-	public     contentv1alpha1connect.ContentPublicServiceClient
+	public     contentv1connect.ContentPublicServiceClient
 	admin      adminconnect.ContentAdminServiceClient
 	adminToken string
 	buyerToken string
@@ -123,7 +123,7 @@ func setup(t *testing.T) *fixture {
 		swapped:    image("p2"),
 		rejected:   [2]string{image("p").Token, image("q").Token},
 		url:        srv.URL,
-		public:     contentv1alpha1connect.NewContentPublicServiceClient(srv.Client(), srv.URL, connect.WithProtoJSON(), connect.WithHTTPGet()),
+		public:     contentv1connect.NewContentPublicServiceClient(srv.Client(), srv.URL, connect.WithProtoJSON(), connect.WithHTTPGet()),
 		admin:      adminClient(srv.URL, admin),
 		adminToken: admin,
 		buyerToken: buyerSession,
@@ -550,7 +550,7 @@ func TestHTTPCaching(t *testing.T) {
 		}
 		return responseMeta{StatusCode: resp.StatusCode, Header: resp.Header}
 	}
-	const live = contentv1alpha1connect.ContentPublicServiceListLiveBannersProcedure
+	const live = contentv1connect.ContentPublicServiceListLiveBannersProcedure
 
 	first := get(live, "", false)
 	tag := first.Header.Get("ETag")

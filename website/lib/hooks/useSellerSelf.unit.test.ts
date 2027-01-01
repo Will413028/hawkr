@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
-import { KYCApplicationSchema } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { KYCApplicationSchema } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import * as React from "react";

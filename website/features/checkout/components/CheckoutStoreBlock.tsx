@@ -1,6 +1,6 @@
 "use client";
 
-import type { CheckoutStorePreview } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { CheckoutStorePreview } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";
 import Button from "@/components/ui/Button";

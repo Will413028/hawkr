@@ -10,9 +10,9 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -112,7 +112,7 @@ func (h *App) ListMyEarningsEntries(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(sellerv1alpha1connect.SellerAppServiceListMyEarningsEntriesProcedure, s.StoreID)
+	scope := rpc.PageScope(sellerv1connect.SellerAppServiceListMyEarningsEntriesProcedure, s.StoreID)
 	after, err := rpc.ValidCursor[payment.TimeCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -157,7 +157,7 @@ func (h *App) ListMyPayoutTransfers(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(sellerv1alpha1connect.SellerAppServiceListMyPayoutTransfersProcedure, s.StoreID)
+	scope := rpc.PageScope(sellerv1connect.SellerAppServiceListMyPayoutTransfersProcedure, s.StoreID)
 	after, err := rpc.ValidCursor[payment.TimeCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

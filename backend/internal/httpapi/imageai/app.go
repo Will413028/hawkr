@@ -7,8 +7,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1/imageaiv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1/imageaiv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -28,7 +28,7 @@ type App struct {
 	log    *slog.Logger
 }
 
-var _ imageaiv1alpha1connect.ImageAiAppServiceHandler = (*App)(nil)
+var _ imageaiv1connect.ImageAiAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, caller rpc.Caller, images rpc.Images, log *slog.Logger) *App {
 	required.Deps("imageai.NewApp", map[string]bool{"Logger": log == nil})

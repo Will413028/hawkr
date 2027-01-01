@@ -3,7 +3,7 @@ package seller
 import (
 	"testing"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 

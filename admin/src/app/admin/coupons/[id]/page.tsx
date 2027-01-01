@@ -9,11 +9,11 @@ import {
 import {
 	type AdminCampaign,
 	CouponAdminService,
-} from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/admin/coupon/v1/coupon_pb";
 import {
 	CampaignStatus,
 	DiscountType,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import {
 	couponCampaignStatus,

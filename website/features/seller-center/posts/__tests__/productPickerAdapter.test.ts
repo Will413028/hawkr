@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
-import { SellerProductSummarySchema } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { SellerProductSummarySchema } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import { describe, expect, it } from "vitest";
 import { twd } from "@/tests/helpers/money";
 import {

@@ -14,11 +14,11 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 )
 
-const chatApp = "chat.v1alpha1.ChatAppService"
+const chatApp = "chat.v1.ChatAppService"
 
 func chatCases() map[string]caseSetup {
 	return map[string]caseSetup{

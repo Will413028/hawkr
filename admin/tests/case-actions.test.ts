@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { ReportMark } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { ReportMark } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import {
 	MeasureState,
 	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	calendarDateText,
 	derivedMeasureText,

@@ -36,7 +36,7 @@ test("catch-all BFF rejects path traversal and control characters in any encodin
 	);
 	assert.equal(
 		isUnsafeProxyPath([
-			"hawkr.admin.delegation.v1alpha1.DelegationAdminService",
+			"hawkr.admin.delegation.v1.DelegationAdminService",
 			"ListSessions",
 		]),
 		false,

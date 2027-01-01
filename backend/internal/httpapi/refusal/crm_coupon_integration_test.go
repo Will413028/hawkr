@@ -12,13 +12,13 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	couponpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
-	crmpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1"
+	couponpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
+	crmpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1"
 )
 
 const (
-	crmApp    = "crm.v1alpha1.CrmAppService"
-	couponApp = "coupon.v1alpha1.CouponAppService"
+	crmApp    = "crm.v1.CrmAppService"
+	couponApp = "coupon.v1.CouponAppService"
 )
 
 type shop struct {

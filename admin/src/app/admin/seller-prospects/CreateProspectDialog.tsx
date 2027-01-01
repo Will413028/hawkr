@@ -6,7 +6,7 @@ import {
 	ProspectMatchTier,
 	SellerProspectAdminService,
 	type VendorType,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import {

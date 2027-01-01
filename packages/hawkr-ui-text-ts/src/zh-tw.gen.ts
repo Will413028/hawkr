@@ -1,7 +1,7 @@
 // 由 backend/cmd/uitext-gen 生成，不得手改；重新生成：在 backend 目錄執行 make uitext。
 import type { DefaultErrorText, UiMessage, UiTextKey } from "./keys.gen";
 import { MODERATION_MEASURE_REQUEST_KIND_NAME, commonError, commonUnknown } from "./keys.gen";
-import type { MeasureRequestKind, MeasureRequestState } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { MeasureRequestKind, MeasureRequestState } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 
 type Values = Readonly<Record<string, string | number>>;
 type Formatter = (v: Values) => string;

@@ -4,33 +4,33 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport, type Transport } from "@connectrpc/connect";
 import { createConnectQueryKey } from "@connectrpc/connect-query";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import {
 	MeasureKind,
 	MeasureSchema,
 	ViolationStatus,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	CaseDecision,
 	CaseSchema,
 	CaseState,
 	ModerationAdminService,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import {
 	type ReviewQueueItem,
 	ReviewQueueItemKind,
 	ReviewQueueItemSchema,
-} from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1alpha1/subject_kind_pb";
+} from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1/review_queue_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
+import { SubjectKind } from "@hawkr/api/gen/hawkr/common/v1/subject_kind_pb";
 import {
 	MeasureBasis,
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
 	ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { ActorKind } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
+import { ActorKind } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import {
 	bodyText,
 	buttonByText,

@@ -4,8 +4,8 @@ import { useInfiniteQuery } from "@connectrpc/connect-query";
 import {
 	SellerAdminService,
 	type StoreListItem,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { skipToken } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { authorityAccountSource } from "@/components/search-select/account-source";

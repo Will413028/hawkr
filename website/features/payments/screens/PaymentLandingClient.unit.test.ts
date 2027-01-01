@@ -5,11 +5,11 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	BuyerOrderSchema,
 	OrderStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	PaymentSchema,
 	PaymentStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	cleanup,
 	fireEvent,

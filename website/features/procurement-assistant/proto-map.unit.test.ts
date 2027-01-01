@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import {
 	ActivitySchema,
 	BlockKind,
@@ -20,7 +20,7 @@ import {
 	SlotsSchema,
 	StepStatus,
 	TurnResultSchema,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { describe, expect, it } from "vitest";
 import {
 	activityFromProto,

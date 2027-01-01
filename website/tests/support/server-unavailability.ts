@@ -4,7 +4,7 @@ import {
 	type AppealUnavailability,
 	AppealUnavailabilitySchema,
 	type AppealUnavailableReason,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 
 export function unavailable<R extends number>(reason: R, message?: string) {
 	return {

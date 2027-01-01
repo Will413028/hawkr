@@ -11,8 +11,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1/notificationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
@@ -42,7 +42,7 @@ type App struct {
 	lifetime      func() time.Duration
 }
 
-var _ notificationv1alpha1connect.NotificationAppServiceHandler = (*App)(nil)
+var _ notificationv1connect.NotificationAppServiceHandler = (*App)(nil)
 
 func NewApp(notifications Notifications, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
@@ -99,7 +99,7 @@ func (h *App) ListInboxItems(ctx context.Context, req *connect.Request[pb.ListIn
 		c := rpc.EnumFromProto[notification.Category](req.Msg.GetCategory())
 		category, categoryName = &c, string(c)
 	}
-	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAppServiceListInboxItemsProcedure, r.AccountID.String(), string(r.Audience), r.StoreID.String(), categoryName)
+	scope := rpc.FilterScope(notificationv1connect.NotificationAppServiceListInboxItemsProcedure, r.AccountID.String(), string(r.Audience), r.StoreID.String(), categoryName)
 	after, err := rpc.ValidCursor[notification.InboxCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

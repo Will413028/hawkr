@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	BuyerRequestedRangeSchema,
 	PreviewRfqPriceResponseSchema,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { describe, expect, it } from "vitest";
 import type { ErrorRef } from "@/lib/errors/coded";
 import { errorRefTextFor } from "@/lib/i18n/error-ref-text";

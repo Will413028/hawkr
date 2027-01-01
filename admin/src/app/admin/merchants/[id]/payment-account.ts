@@ -3,8 +3,8 @@ import { createQueryOptions } from "@connectrpc/connect-query";
 import {
 	type PaymentAccount,
 	PaymentAdminService,
-} from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
-import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
+import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { skipToken } from "@tanstack/react-query";
 
 export type PaymentAccountState =

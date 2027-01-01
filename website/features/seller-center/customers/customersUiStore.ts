@@ -1,9 +1,6 @@
 "use client";
 
-import {
-	CustomerSort,
-	CustomerType,
-} from "@hawkr/api/gen/hawkr/crm/v1alpha1/crm_pb";
+import { CustomerSort, CustomerType } from "@hawkr/api/gen/hawkr/crm/v1/crm_pb";
 import { createLocalPrivateStore } from "@/lib/state/createLocalPrivateStore";
 
 export type SellerCustomersTypeFilter = CustomerType;

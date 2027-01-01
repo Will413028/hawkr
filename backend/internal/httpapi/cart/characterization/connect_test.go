@@ -15,30 +15,30 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	buyerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
-	cartpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1alpha1/cartv1alpha1connect"
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	buyerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
+	cartpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/cart/v1/cartv1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 )
 
 type connectDriver struct {
 	image    func(ch.Caller) string
-	carts    map[ch.Caller]cartv1alpha1connect.CartAppServiceClient
-	buyers   map[ch.Caller]buyerv1alpha1connect.BuyerAppServiceClient
-	sellers  map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient
-	public   catalogv1alpha1connect.CatalogPublicServiceClient
+	carts    map[ch.Caller]cartv1connect.CartAppServiceClient
+	buyers   map[ch.Caller]buyerv1connect.BuyerAppServiceClient
+	sellers  map[ch.Caller]catalogv1connect.SellerCatalogAppServiceClient
+	public   catalogv1connect.CatalogPublicServiceClient
 	stores   map[ch.Caller]string
 	category string
 }
 
 func newConnectDriver(httpClient *http.Client, base string, tokens, stores map[ch.Caller]string) *connectDriver {
 	d := &connectDriver{
-		carts:   map[ch.Caller]cartv1alpha1connect.CartAppServiceClient{},
-		buyers:  map[ch.Caller]buyerv1alpha1connect.BuyerAppServiceClient{},
-		sellers: map[ch.Caller]catalogv1alpha1connect.SellerCatalogAppServiceClient{},
+		carts:   map[ch.Caller]cartv1connect.CartAppServiceClient{},
+		buyers:  map[ch.Caller]buyerv1connect.BuyerAppServiceClient{},
+		sellers: map[ch.Caller]catalogv1connect.SellerCatalogAppServiceClient{},
 		stores:  stores,
 	}
 	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Seller, ch.Seller2} {
@@ -51,11 +51,11 @@ func newConnectDriver(httpClient *http.Client, base string, tokens, stores map[c
 				return next(ctx, req)
 			}
 		}))
-		d.carts[c] = cartv1alpha1connect.NewCartAppServiceClient(httpClient, base, auth)
-		d.buyers[c] = buyerv1alpha1connect.NewBuyerAppServiceClient(httpClient, base, auth)
-		d.sellers[c] = catalogv1alpha1connect.NewSellerCatalogAppServiceClient(httpClient, base, auth)
+		d.carts[c] = cartv1connect.NewCartAppServiceClient(httpClient, base, auth)
+		d.buyers[c] = buyerv1connect.NewBuyerAppServiceClient(httpClient, base, auth)
+		d.sellers[c] = catalogv1connect.NewSellerCatalogAppServiceClient(httpClient, base, auth)
 	}
-	d.public = catalogv1alpha1connect.NewCatalogPublicServiceClient(httpClient, base)
+	d.public = catalogv1connect.NewCatalogPublicServiceClient(httpClient, base)
 	return d
 }
 

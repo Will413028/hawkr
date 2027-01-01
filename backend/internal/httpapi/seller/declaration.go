@@ -11,8 +11,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -53,65 +53,65 @@ func (d declaration) limitedTo(quota int, window time.Duration) declaration {
 }
 
 var declarations = map[string]declaration{
-	sellerv1alpha1connect.SellerAppServiceApplyStoreProcedure:                exempt("申請開店時帳號還沒有店家，也還不是賣家"),
-	sellerv1alpha1connect.SellerAppServiceGetMyStoreOpeningProcedure:         exempt("開店入口在送出之前讀取，帳號還沒有店家，也還不是賣家；帳號的措施與生命週期由模組以 account ID 判斷"),
-	sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure:                requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceGetMyOnboardingProcedure:           requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure:             requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceCompleteMyStoreOnboardingProcedure: requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure:           requires(model.CapMarketing),
-	sellerv1alpha1connect.SellerAppServiceGetMyDashboardProcedure:            requires(model.CapMarketing),
-	sellerv1alpha1connect.SellerAppServiceCloseMyStoreProcedure:              requires(model.CapAccountClose),
-	sellerv1alpha1connect.SellerAppServiceCancelMyStoreClosingProcedure:      requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceListMyShippingProfilesProcedure:    requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceGetMyShippingProfileProcedure:      requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceListShippingZoneTemplatesProcedure: requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceCreateMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceUpdateMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceDeleteMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceListMyShippingOptionsProcedure:     requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceCreateMyShippingOptionProcedure:    requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceUpdateMyShippingOptionProcedure:    requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceDeleteMyShippingOptionProcedure:    requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceApplyStoreProcedure:                exempt("申請開店時帳號還沒有店家，也還不是賣家"),
+	sellerv1connect.SellerAppServiceGetMyStoreOpeningProcedure:         exempt("開店入口在送出之前讀取，帳號還沒有店家，也還不是賣家；帳號的措施與生命週期由模組以 account ID 判斷"),
+	sellerv1connect.SellerAppServiceGetMyStoreProcedure:                requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceGetMyOnboardingProcedure:           requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceUpdateMyStoreProcedure:             requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceCompleteMyStoreOnboardingProcedure: requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceListMyFollowersProcedure:           requires(model.CapMarketing),
+	sellerv1connect.SellerAppServiceGetMyDashboardProcedure:            requires(model.CapMarketing),
+	sellerv1connect.SellerAppServiceCloseMyStoreProcedure:              requires(model.CapAccountClose),
+	sellerv1connect.SellerAppServiceCancelMyStoreClosingProcedure:      requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceListMyShippingProfilesProcedure:    requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceGetMyShippingProfileProcedure:      requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceListShippingZoneTemplatesProcedure: requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceCreateMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceUpdateMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceDeleteMyShippingProfileProcedure:   requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceListMyShippingOptionsProcedure:     requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceCreateMyShippingOptionProcedure:    requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceUpdateMyShippingOptionProcedure:    requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceDeleteMyShippingOptionProcedure:    requires(model.CapStorefrontWrite),
 
-	sellerv1alpha1connect.SellerAppServiceBlockBuyerProcedure:        requires(model.CapContentContract),
-	sellerv1alpha1connect.SellerAppServiceUnblockBuyerProcedure:      requires(model.CapContentContract),
-	sellerv1alpha1connect.SellerAppServiceListBlockedBuyersProcedure: requires(model.CapContentContract),
+	sellerv1connect.SellerAppServiceBlockBuyerProcedure:        requires(model.CapContentContract),
+	sellerv1connect.SellerAppServiceUnblockBuyerProcedure:      requires(model.CapContentContract),
+	sellerv1connect.SellerAppServiceListBlockedBuyersProcedure: requires(model.CapContentContract),
 
-	sellerv1alpha1connect.SellerAppServiceSaveKYCDraftProcedure:                   requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceGetMyKYCProcedure:                       requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceCancelKYCProcedure:                      requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure:                      requires(model.CapStorefrontWrite).limitedTo(5, time.Hour),
-	sellerv1alpha1connect.SellerAppServiceLookupBusinessRegistrationProcedure:     requires(model.CapStorefrontWrite).limitedTo(10, time.Minute),
+	sellerv1connect.SellerAppServiceSaveKYCDraftProcedure:                   requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceGetMyKYCProcedure:                       requires(model.CapAccountSelfRead),
+	sellerv1connect.SellerAppServiceCancelKYCProcedure:                      requires(model.CapStorefrontWrite),
+	sellerv1connect.SellerAppServiceGetMyPaymentAccountProcedure:            exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceGetMyOrderEarningsProcedure:             exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceSubmitKYCProcedure:                      requires(model.CapStorefrontWrite).limitedTo(5, time.Hour),
+	sellerv1connect.SellerAppServiceLookupBusinessRegistrationProcedure:     requires(model.CapStorefrontWrite).limitedTo(10, time.Minute),
 
-	sellerv1alpha1connect.SellerAppServiceGetMyPayoutStoresProcedure:       exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceGetMyEarningsBalancesProcedure:   exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceGetMyEarningsSummaryProcedure:    exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceListMyEarningsEntriesProcedure:   exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceListMyPayoutTransfersProcedure:   exempt(ownedStoreReason),
-	sellerv1alpha1connect.SellerAppServiceCreatePayoutViewSessionProcedure: exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceGetMyPayoutStoresProcedure:       exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceGetMyEarningsBalancesProcedure:   exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceGetMyEarningsSummaryProcedure:    exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceListMyEarningsEntriesProcedure:   exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceListMyPayoutTransfersProcedure:   exempt(ownedStoreReason),
+	sellerv1connect.SellerAppServiceCreatePayoutViewSessionProcedure: exempt(ownedStoreReason),
 
-	sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure: exempt(appealReason),
-	sellerv1alpha1connect.SellerAppServiceGetMyMeasureProcedure:   exempt(appealReason),
-	sellerv1alpha1connect.SellerAppServiceSubmitAppealProcedure:   exempt(appealReason),
+	sellerv1connect.SellerAppServiceListMyMeasuresProcedure: exempt(appealReason),
+	sellerv1connect.SellerAppServiceGetMyMeasureProcedure:   exempt(appealReason),
+	sellerv1connect.SellerAppServiceSubmitAppealProcedure:   exempt(appealReason),
 
-	sellerv1alpha1connect.SellerAppServiceRequestRemediationProcedure: exempt(appealReason),
+	sellerv1connect.SellerAppServiceRequestRemediationProcedure: exempt(appealReason),
 
-	sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure: exempt(inquiryReason),
-	sellerv1alpha1connect.SellerAppServiceGetMyInquiryProcedure:    exempt(inquiryReason),
-	sellerv1alpha1connect.SellerAppServiceReplyToInquiryProcedure:  exempt(inquiryReason),
+	sellerv1connect.SellerAppServiceListMyInquiriesProcedure: exempt(inquiryReason),
+	sellerv1connect.SellerAppServiceGetMyInquiryProcedure:    exempt(inquiryReason),
+	sellerv1connect.SellerAppServiceReplyToInquiryProcedure:  exempt(inquiryReason),
 }
 
 var publicDeclarations = map[string]declaration{
-	sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure:   exempt("瀏覽計數：呼叫者的店家只用來排除自己店的瀏覽，不以店家身分做動作，沒有賣家能力可宣告"),
-	sellerv1alpha1connect.SellerPublicServiceBatchGetStoresProcedure:      exempt(anonymousReason),
-	sellerv1alpha1connect.SellerPublicServiceGetSellerAgreementsProcedure: exempt(anonymousReason),
-	sellerv1alpha1connect.SellerPublicServiceGetStoreProcedure:            exempt(anonymousReason),
-	sellerv1alpha1connect.SellerPublicServiceListStoresProcedure:          exempt(anonymousReason),
+	sellerv1connect.SellerPublicServiceRecordProductViewProcedure:   exempt("瀏覽計數：呼叫者的店家只用來排除自己店的瀏覽，不以店家身分做動作，沒有賣家能力可宣告"),
+	sellerv1connect.SellerPublicServiceBatchGetStoresProcedure:      exempt(anonymousReason),
+	sellerv1connect.SellerPublicServiceGetSellerAgreementsProcedure: exempt(anonymousReason),
+	sellerv1connect.SellerPublicServiceGetStoreProcedure:            exempt(anonymousReason),
+	sellerv1connect.SellerPublicServiceListStoresProcedure:          exempt(anonymousReason),
 }
 
 const anonymousReason = "匿名的公開讀取，不讀呼叫者的店家"
@@ -125,10 +125,10 @@ const appealReason = "措施、申覆與解除請求以帳號為範圍，所有�
 const notDelegableReason = "代行不可用：這個方法屬於店主本人的帳號、開通、金流或申覆，代行 session 沒有對應的能力"
 
 var delegatedMethods = map[string]moddelegation.DelegatedMethod{
-	sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure: {
+	sellerv1connect.SellerAppServiceGetMyStoreProcedure: {
 		Capability: moddelegation.CapabilityStorefrontRead, Action: moddelegation.AuditStorefrontRead, Resource: moddelegation.ResourceStorefront,
 	},
-	sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure: storeWrite(model.StoreProfileUpdated{}),
+	sellerv1connect.SellerAppServiceUpdateMyStoreProcedure: storeWrite(model.StoreProfileUpdated{}),
 }
 
 func storeWrite(e any) moddelegation.DelegatedMethod {
@@ -156,11 +156,11 @@ func SellerDeclarations() map[string]rpc.SellerAccess {
 }
 
 func publicServiceDescriptor() protoreflect.ServiceDescriptor {
-	return pb.File_hawkr_seller_v1alpha1_seller_proto.Services().ByName("SellerPublicService")
+	return pb.File_hawkr_seller_v1_seller_proto.Services().ByName("SellerPublicService")
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
-	return pb.File_hawkr_seller_v1alpha1_seller_proto.Services().ByName("SellerAppService")
+	return pb.File_hawkr_seller_v1_seller_proto.Services().ByName("SellerAppService")
 }
 
 type Acting interface {

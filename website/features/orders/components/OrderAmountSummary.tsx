@@ -1,7 +1,7 @@
 "use client";
 
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { OrderAmounts } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { OrderAmounts } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { useTranslations } from "next-intl";
 import { minorNumber } from "@/lib/money/minor-units";
 import { formatOrderMoney, formatOrderTime } from "./orderPresentation";

@@ -1,6 +1,6 @@
 "use client";
 
-import { InboxPresentation } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import { InboxPresentation } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import * as React from "react";
 import { useAuth } from "@/lib/auth/context";
 import { previewText } from "@/lib/chat/map";

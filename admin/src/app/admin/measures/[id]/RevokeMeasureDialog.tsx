@@ -5,7 +5,7 @@ import {
 	AdminRevokeReason,
 	type LiftCorrectionSchema,
 	type Measure,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import { type ReactNode, useState } from "react";
 import { LiftCorrectionField } from "@/app/admin/governance/LiftCorrectionField";
 import {

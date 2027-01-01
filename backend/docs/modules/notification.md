@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 資料在 schema `notification`（`db/schema.sql`）：`intents`、`inbox_items`（與連結表 `inbox_item_intents`）、`deliveries`、`device_tokens`、`preference_overrides`、`announcements`、`email_suppressions`。
-- 對外 API 是 Connect：`hawkr.notification.v1alpha1.NotificationAppService`（收件匣列表、未讀數、已讀、全部已讀、批次刪除、偏好讀寫、裝置 token 註冊與刪除、`WatchNotifications` 串流）與後台 `hawkr.admin.notification.v1alpha1.NotificationAdminService`（公告建立與列表、重送投遞、未觸達查詢）。代行者不能呼叫（D9）。
+- 對外 API 是 Connect：`hawkr.notification.v1.NotificationAppService`（收件匣列表、未讀數、已讀、全部已讀、批次刪除、偏好讀寫、裝置 token 註冊與刪除、`WatchNotifications` 串流）與後台 `hawkr.admin.notification.v1.NotificationAdminService`（公告建立與列表、重送投遞、未觸達查詢）。代行者不能呼叫（D9）。
 - 模組本體只回報來源事件，不被來源模組 import：依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。賣家工作區訊號由 `ordering` 在自己的 transaction 內發 `SellerOrdersChanged`（`events.PublishRequired`），notification 以名稱 `ordering.SellerOrdersChangedSubscriber` 訂閱並送 `pg_notify`（D19）；它不對應任何通知型別，不在訂閱表裡，serve 與 worker 都要接，漏接時 `ordering` 的動作回錯誤。
 - 只接單體模組的事件。
 

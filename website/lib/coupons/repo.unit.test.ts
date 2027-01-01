@@ -4,7 +4,7 @@ import {
 	CampaignSchema,
 	VoucherSchema,
 	VoucherStatus,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import { describe, expect, it, vi } from "vitest";
 import { getCartCouponAvailability } from "@/lib/coupons/availability";
 

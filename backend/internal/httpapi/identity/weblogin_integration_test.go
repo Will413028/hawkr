@@ -30,8 +30,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	httpidentity "github.com/Will413028/hawkr/backend/internal/httpapi/identity"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -428,7 +428,7 @@ func wantLoginError(t *testing.T, resp *reply, code string) {
 
 func (f *webFixture) getSession(t *testing.T, opts ...connect.ClientOption) (*connect.Response[pb.GetSessionResponse], error) {
 	t.Helper()
-	c := identityv1alpha1connect.NewIdentityAppServiceClient(http.DefaultClient, f.url, append([]connect.ClientOption{connect.WithProtoJSON()}, opts...)...)
+	c := identityv1connect.NewIdentityAppServiceClient(http.DefaultClient, f.url, append([]connect.ClientOption{connect.WithProtoJSON()}, opts...)...)
 	return c.GetSession(t.Context(), connect.NewRequest(&pb.GetSessionRequest{}))
 }
 
@@ -649,7 +649,7 @@ func TestOnlyBearerAndTheSessionCookieAreCredentials(t *testing.T) {
 			}
 		}
 	})
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.url+identityv1alpha1connect.IdentityAppServiceGetSessionProcedure+"?connect=v1&encoding=json&message=%7B%7D&token="+tok+"&"+rpc.SessionCookie+"="+tok, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, f.url+identityv1connect.IdentityAppServiceGetSessionProcedure+"?connect=v1&encoding=json&message=%7B%7D&token="+tok+"&"+rpc.SessionCookie+"="+tok, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -672,7 +672,7 @@ func TestCookieAuthenticatedWritesRequireSameOrigin(t *testing.T) {
 	tok := setCookie(cb, rpc.SessionCookie).Value
 	post := func(header ...string) (int, string) {
 		t.Helper()
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.url+identityv1alpha1connect.IdentityAppServiceRevokeSessionProcedure, strings.NewReader("{}"))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.url+identityv1connect.IdentityAppServiceRevokeSessionProcedure, strings.NewReader("{}"))
 		if err != nil {
 			t.Fatal(err)
 		}

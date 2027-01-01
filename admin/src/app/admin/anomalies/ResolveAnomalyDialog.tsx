@@ -1,6 +1,6 @@
 "use client";
 
-import { PaymentAnomalyResolutionReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { PaymentAnomalyResolutionReason } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { type FormEvent, useState } from "react";
 import { Button, Dialog } from "@/components/UI";
 import type { ActionResult } from "@/lib/connect-action";

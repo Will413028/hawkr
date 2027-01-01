@@ -1,8 +1,7 @@
 import type { APIRequestContext } from "@playwright/test";
 
 const ATTEMPTS = 3;
-const URL =
-	"/api/connect/hawkr.seller.v1alpha1.SellerPublicService/BatchGetStores";
+const URL = "/api/connect/hawkr.seller.v1.SellerPublicService/BatchGetStores";
 
 const RETRYABLE = (status: number) => status >= 500 || status === 429;
 

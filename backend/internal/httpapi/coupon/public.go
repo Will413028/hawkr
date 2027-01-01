@@ -8,15 +8,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 )
 
 type Public struct{ app *App }
 
-var _ couponv1alpha1connect.CouponPublicServiceHandler = (*Public)(nil)
+var _ couponv1connect.CouponPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(m Module, caller rpc.Caller, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*Public, error) {
 	switch {
@@ -42,7 +42,7 @@ func (h *Public) viewerBuyerID(ctx context.Context) (uuid.UUID, error) {
 
 func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Request[pb.ListClaimableCampaignsRequest]) (*connect.Response[pb.ListClaimableCampaignsResponse], error) {
 	msg := req.Msg
-	const procedure = couponv1alpha1connect.CouponPublicServiceListClaimableCampaignsProcedure
+	const procedure = couponv1connect.CouponPublicServiceListClaimableCampaignsProcedure
 	size, err := pageSize(msg.GetPageSize())
 	if err != nil {
 		return nil, err

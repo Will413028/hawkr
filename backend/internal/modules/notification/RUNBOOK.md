@@ -27,7 +27,7 @@
 
 ## 怎麼重送
 
-後台 Connect RPC `hawkr.admin.notification.v1alpha1.NotificationAdminService/ResendDeliveries`，需要權限 `notification.deliveries.resend`，每次呼叫（`dry_run` 除外）寫一筆後台稽核紀錄。
+後台 Connect RPC `hawkr.admin.notification.v1.NotificationAdminService/ResendDeliveries`，需要權限 `notification.deliveries.resend`，每次呼叫（`dry_run` 除外）寫一筆後台稽核紀錄。
 
 請求欄位：
 

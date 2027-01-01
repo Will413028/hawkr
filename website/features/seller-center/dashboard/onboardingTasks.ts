@@ -4,7 +4,7 @@ import {
 	OnboardingTaskId,
 	OnboardingTaskState,
 	type OnboardingTask as ServerOnboardingTask,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	sellerOnboardingActionButton,
 	sellerOnboardingTaskIdDescription,

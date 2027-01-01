@@ -3,7 +3,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	ReviewReplySchema,
 	ReviewSchema,
-} from "@hawkr/api/gen/hawkr/review/v1alpha1/review_pb";
+} from "@hawkr/api/gen/hawkr/review/v1/review_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it, vi } from "vitest";
 
@@ -79,7 +79,7 @@ describe("reviewFromWire", () => {
 				}),
 				images: [
 					{
-						$typeName: "hawkr.common.v1alpha1.Image",
+						$typeName: "hawkr.common.v1.Image",
 						uriTemplate: "https://x/{preset}/a",
 					},
 				] as never,

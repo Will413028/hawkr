@@ -1,6 +1,6 @@
 import { createClient } from "@connectrpc/connect";
-import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
-import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
+import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	authedTransport,

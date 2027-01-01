@@ -4,7 +4,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type {
 	AuthorityOrder,
 	RevokeAuthorityOrderRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
 
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";

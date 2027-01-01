@@ -1,6 +1,6 @@
 # coupon 模組行為規格
 
-本文收進 coupon 對外契約（`api/hawkr/coupon/v1alpha1`、`api/hawkr/admin/coupon/v1alpha1`）的語意，原本寫在 proto 檔頭（ADR `docs/adr/2026-12-09-api-semantics-in-module-specs.md`）。模組其他行為見 `backend/internal/modules/coupon/CARRYOVER.md`。
+本文收進 coupon 對外契約（`api/hawkr/coupon/v1`、`api/hawkr/admin/coupon/v1`）的語意，原本寫在 proto 檔頭（ADR `docs/adr/2026-12-09-api-semantics-in-module-specs.md`）。模組其他行為見 `backend/internal/modules/coupon/CARRYOVER.md`。
 
 ## 1. 模型與身分
 

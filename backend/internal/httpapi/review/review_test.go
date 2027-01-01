@@ -18,8 +18,8 @@ import (
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1/reviewv1connect"
 	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -683,7 +683,7 @@ func TestReplyReviewOfAHiddenReviewByANonOwnerIsNotFoundAndNeverReachesTheModule
 }
 
 func TestReplyReviewIsCheckedAgainstTheModulesMarketingCapability(t *testing.T) {
-	declared := declarations[reviewv1alpha1connect.ReviewAppServiceReplyReviewProcedure]
+	declared := declarations[reviewv1connect.ReviewAppServiceReplyReviewProcedure]
 	if declared.Capability != seller.CapMarketing {
 		t.Fatalf("宣告的能力 = %q", declared.Capability)
 	}
@@ -874,7 +874,7 @@ func TestListOwnStoreReviewsDerivesTheStoreFromTheCallerAndDoesNotApplyAViewer(t
 	if resp.Msg.GetReviews()[0].GetOrderNo() != "ORD-1" {
 		t.Error("店家自己的視圖帶訂單資訊")
 	}
-	m := pb.File_hawkr_review_v1alpha1_review_proto.Messages().ByName("ListOwnStoreReviewsRequest")
+	m := pb.File_hawkr_review_v1_review_proto.Messages().ByName("ListOwnStoreReviewsRequest")
 	if m.Fields().ByName("store_id") != nil {
 		t.Error("ListOwnStoreReviews 不帶 store_id")
 	}
@@ -909,7 +909,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 			t.Errorf("缺 %s 的宣告表要不能啟動", procedure)
 		}
 	}
-	extra := map[string]rpc.SellerAccess{"/hawkr.review.v1alpha1.ReviewAppService/Nope": rpc.Exempt("x")}
+	extra := map[string]rpc.SellerAccess{"/hawkr.review.v1.ReviewAppService/Nope": rpc.Exempt("x")}
 	for k, v := range declarations {
 		extra[k] = v
 	}
@@ -925,7 +925,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 		for k, v := range declarations {
 			bad[k] = v
 		}
-		bad[reviewv1alpha1connect.ReviewAppServiceReplyReviewProcedure] = d
+		bad[reviewv1connect.ReviewAppServiceReplyReviewProcedure] = d
 		if err := rpc.CheckSellerDeclarations("httpapi/review", bad, svc); err == nil {
 			t.Errorf("%s 的宣告通過了檢查", name)
 		}
@@ -1032,7 +1032,7 @@ func TestPublicReviewListsMarkOnlyTheSignedInAuthorsOwnReviewsAsMine(t *testing.
 
 func TestRatingFilterRefusalAnswersInEnglish(t *testing.T) {
 	e := newEnv(t, nil)
-	path, h := reviewv1alpha1connect.NewReviewPublicServiceHandler(e.public, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := reviewv1connect.NewReviewPublicServiceHandler(e.public, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
 	srv := httptest.NewServer(mux)
@@ -1040,7 +1040,7 @@ func TestRatingFilterRefusalAnswersInEnglish(t *testing.T) {
 	rating := int32(6)
 	req := connect.NewRequest(&pb.ListProductReviewsRequest{ProductId: pid(31), Rating: &rating})
 	req.Header().Set("Accept-Language", "en")
-	_, err := reviewv1alpha1connect.NewReviewPublicServiceClient(srv.Client(), srv.URL).ListProductReviews(context.Background(), req)
+	_, err := reviewv1connect.NewReviewPublicServiceClient(srv.Client(), srv.URL).ListProductReviews(context.Background(), req)
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v", err)

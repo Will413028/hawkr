@@ -2,8 +2,8 @@
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
-import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
+import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import {
 	cleanup,
 	fireEvent,

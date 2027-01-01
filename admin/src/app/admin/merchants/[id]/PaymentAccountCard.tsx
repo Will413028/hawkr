@@ -9,10 +9,10 @@ import {
 import {
 	type PaymentAccount,
 	PaymentAdminService,
-} from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
-import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
+import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1/review_queue_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	paymentPaymentAccountStatus,
 	paymentRequirementCollection,

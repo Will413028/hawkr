@@ -12,8 +12,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -24,13 +24,13 @@ import (
 func TestLookupBusinessRegistrationRejectsABadTaxIDInEnglish(t *testing.T) {
 	app := mustApp(t, &lookupModule{}, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	mux := http.NewServeMux()
-	mux.Handle(sellerv1alpha1connect.NewSellerAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))))
+	mux.Handle(sellerv1connect.NewSellerAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(7)})
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(ctx, storeKey{}, currentStore())))
 	}))
 	t.Cleanup(srv.Close)
-	client := sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)
+	client := sellerv1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)
 	req := connect.NewRequest(&pb.LookupBusinessRegistrationRequest{TaxId: "123"})
 	req.Header().Set("Accept-Language", "en")
 	_, err := client.LookupBusinessRegistration(context.Background(), req)

@@ -3,16 +3,16 @@ package seller
 import (
 	"context"
 
-	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -29,7 +29,7 @@ func (h *App) ListMyMeasures(ctx context.Context, req *connect.Request[pb.ListMy
 		return nil, err
 	}
 	msg := req.Msg
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, msg.GetState().String())
+	scope := rpc.FilterScope(sellerv1connect.SellerAppServiceListMyMeasuresProcedure, msg.GetState().String())
 	scope = rpc.FilterScope(scope, p.AccountID.String())
 	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
 	if err != nil {

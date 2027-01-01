@@ -132,7 +132,7 @@ test("fetchAvailableCoupons preserves int64 checkout amounts across pages", asyn
 	assert.equal(fetchCalls.length, 2);
 	assert.match(
 		fetchCalls[0].url,
-		/hawkr\.coupon\.v1alpha1\.CouponAppService\/ListMyVouchers\?/,
+		/hawkr\.coupon\.v1\.CouponAppService\/ListMyVouchers\?/,
 	);
 	assert.equal(messageOf(fetchCalls[0]).pageSize, 1);
 	assert.deepEqual(messageOf(fetchCalls[0]).checkout, {
@@ -369,7 +369,7 @@ test("claimCoupon sends the campaign id in the Connect request", async () => {
 	assert.equal(fetchCalls.length, 1);
 	assert.match(
 		fetchCalls[0].url,
-		/hawkr\.coupon\.v1alpha1\.CouponAppService\/ClaimCoupon$/,
+		/hawkr\.coupon\.v1\.CouponAppService\/ClaimCoupon$/,
 	);
 	assert.equal(fetchCalls[0].init.method, "POST");
 	assert.deepEqual(JSON.parse(String(fetchCalls[0].init.body)), {

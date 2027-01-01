@@ -8,8 +8,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1alpha1/socialv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
@@ -28,7 +28,7 @@ type Admin struct {
 	images  rpc.Images
 }
 
-var _ socialv1alpha1connect.SocialAdminServiceHandler = (*Admin)(nil)
+var _ socialv1connect.SocialAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(posts AdminPosts, reports OpenReportCounts, images rpc.Images) (*Admin, error) {
 	if posts == nil || reports == nil {
@@ -43,7 +43,7 @@ func NewAdmin(posts AdminPosts, reports OpenReportCounts, images rpc.Images) (*A
 func (h *Admin) ListPosts(ctx context.Context, req *connect.Request[adminpb.ListPostsRequest]) (*connect.Response[adminpb.ListPostsResponse], error) {
 	msg := req.Msg
 	filter := social.AdminPostFilter{TakenDown: msg.GetTakenDownOnly()}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialAdminServiceListPostsProcedure, fmt.Sprint(filter.TakenDown))
+	scope := rpc.FilterScope(socialv1connect.SocialAdminServiceListPostsProcedure, fmt.Sprint(filter.TakenDown))
 	after, err := rpc.ValidCursor[createdPostCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

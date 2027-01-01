@@ -1,4 +1,4 @@
-import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { StoreCard } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { sellerPublicClient } from "@/lib/connect/seller-public";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 

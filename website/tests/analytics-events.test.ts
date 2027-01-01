@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { BuyerOrderSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { BuyerOrderSchema } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { buildPurchaseParams, roleProperty } from "../lib/analytics/events";
 import { twd } from "./helpers/money";
 

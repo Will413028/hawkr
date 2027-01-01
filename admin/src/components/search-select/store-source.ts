@@ -5,8 +5,8 @@ import { useTransport } from "@connectrpc/connect-query";
 import {
 	SellerAdminService,
 	type Store,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useQuery } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/error-text";
 import { mergeStoreLists } from "@/lib/store-search";

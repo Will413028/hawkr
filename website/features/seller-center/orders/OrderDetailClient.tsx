@@ -4,7 +4,7 @@ import { errorText } from "@hawkr/api/connect/errors";
 import {
 	OrderStatus,
 	type SellerOrder,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	orderingSellerOrderCancelAction,
 	orderingSellerOrderOpenShipFormAction,

@@ -5,7 +5,7 @@ import {
 	SellerQuoteSchema,
 	SellerResponseType,
 	type SellerResponseVersion,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	currencyDecimals,
 	minorToMoney,

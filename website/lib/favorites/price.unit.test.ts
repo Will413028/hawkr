@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { ProductCardSchema } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { ProductCardSchema } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
 import { productCardPriceRange } from "./price";

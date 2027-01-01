@@ -4,7 +4,7 @@ import {
 	TargetType,
 	type Voucher,
 	VoucherStatus,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import { type MoneyValue, minorToMoney } from "@hawkr/api/proto/money";
 import { couponAppClient, couponPublicClient } from "../connect/coupon";
 import { imageUri } from "../media/image";

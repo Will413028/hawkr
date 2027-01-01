@@ -78,8 +78,8 @@ private func client(
 
 private func read(
   _ client: RetryingClient
-) async -> ResponseMessage<Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse> {
-  await Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(client: client)
+) async -> ResponseMessage<Hawkr_Discovery_V1_ListHomeBlocksResponse> {
+  await Hawkr_Discovery_V1_DiscoveryPublicServiceClient(client: client)
     .listHomeBlocks(request: .init(), headers: [:])
 }
 
@@ -189,7 +189,7 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
   @Test func doesNotRetryAWriteWithoutARequestID() async {
     let stub = unavailable()
 
-    let result = await Hawkr_Identity_V1alpha1_IdentityAppServiceClient(client: client(stub))
+    let result = await Hawkr_Identity_V1_IdentityAppServiceClient(client: client(stub))
       .signOut(request: .init(), headers: [:])
 
     #expect(failure(result)?.kind == .message)
@@ -200,7 +200,7 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
   func retriesAWriteOnlyWithARequestID(requestID: String, sends: Int) async {
     let stub = unavailable()
 
-    _ = await Hawkr_Chat_V1alpha1_ChatAppServiceClient(client: client(stub))
+    _ = await Hawkr_Chat_V1_ChatAppServiceClient(client: client(stub))
       .sendMessage(request: .with { $0.requestID = requestID }, headers: [:])
 
     #expect(stub.requests.count == sends)
@@ -209,7 +209,7 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
   @Test func retriesAnIdempotentWrite() async {
     let stub = unavailable()
 
-    _ = await Hawkr_Ordering_V1alpha1_OrderingAppServiceClient(client: client(stub))
+    _ = await Hawkr_Ordering_V1_OrderingAppServiceClient(client: client(stub))
       .cancelOrder(request: .init(), headers: [:])
 
     #expect(stub.requests.count == 3)
@@ -235,9 +235,9 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
   @Test func namesTheAppOnAStream() {
     let stub = StreamCountingHTTPClient()
 
-    let _: any ServerOnlyStreamInterface<Hawkr_Discovery_V1alpha1_ListHomeBlocksRequest> =
+    let _: any ServerOnlyStreamInterface<Hawkr_Discovery_V1_ListHomeBlocksRequest> =
       client(stub).serverOnlyStream(path: "/x", headers: [:]) {
-        (_: StreamResult<Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse>) in
+        (_: StreamResult<Hawkr_Discovery_V1_ListHomeBlocksResponse>) in
       }
 
     #expect(stub.opened.values.map { $0["x-hawkr-client"] } == [["ios/1.2.0"]])
@@ -328,9 +328,9 @@ private func failure<Output>(_ response: ResponseMessage<Output>) -> HawkrError?
   @Test func doesNotRetryAStream() {
     let stub = StreamCountingHTTPClient()
 
-    let _: any ServerOnlyStreamInterface<Hawkr_Discovery_V1alpha1_ListHomeBlocksRequest> =
+    let _: any ServerOnlyStreamInterface<Hawkr_Discovery_V1_ListHomeBlocksRequest> =
       client(stub).serverOnlyStream(path: "/x", headers: [:]) {
-        (_: StreamResult<Hawkr_Discovery_V1alpha1_ListHomeBlocksResponse>) in
+        (_: StreamResult<Hawkr_Discovery_V1_ListHomeBlocksResponse>) in
       }
 
     #expect(stub.opened.values.count == 1)

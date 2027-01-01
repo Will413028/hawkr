@@ -1,7 +1,7 @@
 "use client";
 
-import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import type { SellerProduct } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { catalogProductStatus } from "@hawkr/ui-text/keys";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";

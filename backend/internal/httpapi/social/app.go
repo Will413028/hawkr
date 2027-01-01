@@ -11,8 +11,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -41,7 +41,7 @@ type App struct {
 	idem   rpc.IdempotencyStore
 }
 
-var _ socialv1alpha1connect.SocialAppServiceHandler = (*App)(nil)
+var _ socialv1connect.SocialAppServiceHandler = (*App)(nil)
 
 func NewApp(writes Writes, owner Owner, runner DelegationRunner, idem rpc.IdempotencyStore, resolve rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, log *slog.Logger) (*App, error) {
 	return newApp(declarations, writes, owner, runner, idem, resolve, buyers, stores, products, images, webOrigin, log)

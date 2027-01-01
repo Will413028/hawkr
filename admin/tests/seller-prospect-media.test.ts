@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { UpdateProspectRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+import { UpdateProspectRequestSchema } from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import {
 	normalizeSourceUrl,
 	PROSPECT_IMAGE_MAX_BYTES,

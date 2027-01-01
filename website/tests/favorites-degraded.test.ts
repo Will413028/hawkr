@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { FavoriteSchema } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { FavoriteSchema } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import {
 	browsableFavorites,
 	isBrowsableFavorite,

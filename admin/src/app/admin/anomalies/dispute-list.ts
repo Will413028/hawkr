@@ -2,8 +2,8 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	type PaymentDispute,
 	PaymentDisputeAction,
-} from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
-import { PaymentDisputeStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
+import { PaymentDisputeStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { formatMoney } from "@hawkr/api/proto/money";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { paymentPaymentDisputeStatus } from "@hawkr/ui-text/keys";

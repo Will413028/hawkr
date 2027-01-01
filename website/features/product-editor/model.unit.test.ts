@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { SellerProductSchema } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { SellerProductSchema } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { minorToMoney } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
 import { twd } from "@/tests/helpers/money";

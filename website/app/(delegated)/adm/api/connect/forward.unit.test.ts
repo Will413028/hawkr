@@ -3,8 +3,8 @@ import { expect, test, vi } from "vitest";
 const IDENTITY = "header.identity.signature";
 const ORIGIN = "http://localhost:3000";
 const SESSION_ID = "0196a2b0-0000-7000-8000-000000000001";
-const SERVICE = "hawkr.catalog.v1alpha1.SellerCatalogAppService";
-const DELEGATION = "hawkr.admin.delegation.v1alpha1.DelegationAdminService";
+const SERVICE = "hawkr.catalog.v1.SellerCatalogAppService";
+const DELEGATION = "hawkr.admin.delegation.v1.DelegationAdminService";
 
 type Handler = (
 	request: Request,
@@ -234,7 +234,7 @@ test("Connect 轉送：名單外的 service 與不存在的方法回 404 且不�
 	try {
 		for (const [service, method] of [
 			[SERVICE, "NoSuchMethod"],
-			["hawkr.admin.seller.v1alpha1.AdminSellerGovernanceService", "X"],
+			["hawkr.admin.seller.v1.AdminSellerGovernanceService", "X"],
 		]) {
 			const res = await handler(request(), ctx(service, method));
 			expect(res.status).toBe(404);
@@ -246,10 +246,10 @@ test("Connect 轉送：名單外的 service 與不存在的方法回 404 且不�
 });
 
 test.each([
-	["hawkr.social.v1alpha1.SocialAppService", "ListStoreComments"],
-	["hawkr.media.v1alpha1.MediaAppService", "BeginSecureUpload"],
-	["hawkr.ordering.v1alpha1.OrderingAppService", "ConfirmCheckout"],
-	["hawkr.seller.v1alpha1.SellerAppService", "CloseMyStore"],
+	["hawkr.social.v1.SocialAppService", "ListStoreComments"],
+	["hawkr.media.v1.MediaAppService", "BeginSecureUpload"],
+	["hawkr.ordering.v1.OrderingAppService", "ConfirmCheckout"],
+	["hawkr.seller.v1.SellerAppService", "CloseMyStore"],
 ])(
 	"Connect 轉送：資源 service 只比對 service，%s/%s 交給單體判斷",
 	async (service, method) => {

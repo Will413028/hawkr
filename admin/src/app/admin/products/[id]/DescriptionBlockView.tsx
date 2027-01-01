@@ -1,6 +1,6 @@
 "use client";
 
-import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import Image from "next/image";
 import { imageUri } from "@/utils/image";
 

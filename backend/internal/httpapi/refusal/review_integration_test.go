@@ -11,15 +11,15 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1/reviewv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
-const reviewApp = "review.v1alpha1.ReviewAppService"
+const reviewApp = "review.v1.ReviewAppService"
 
 func reviewCases() map[string]caseSetup {
 	return map[string]caseSetup{
@@ -31,8 +31,8 @@ func reviewCases() map[string]caseSetup {
 	}
 }
 
-func (w *world) reviews() reviewv1alpha1connect.ReviewAppServiceClient {
-	return reviewv1alpha1connect.NewReviewAppServiceClient(w.http, w.base)
+func (w *world) reviews() reviewv1connect.ReviewAppServiceClient {
+	return reviewv1connect.NewReviewAppServiceClient(w.http, w.base)
 }
 
 type bought struct{ orderNo, item string }

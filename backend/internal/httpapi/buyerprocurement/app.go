@@ -12,8 +12,8 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -63,7 +63,7 @@ type App struct {
 	publishableKey string
 }
 
-var _ procurementv1alpha1connect.BuyerProcurementAppServiceHandler = (*App)(nil)
+var _ procurementv1connect.BuyerProcurementAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, callers rpc.Caller, cards StoreCards, images rpc.Images, publishableKey string, log *slog.Logger) *App {
 	required.Deps("buyerprocurement.NewApp", map[string]bool{"Logger": log == nil})

@@ -10,8 +10,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1/buyerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -47,7 +47,7 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 	if err != nil {
 		return nil, err
 	}
-	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListMemberCardsProcedure, buyerID)
+	s := rpc.PageScope(buyerv1connect.BuyerAppServiceListMemberCardsProcedure, buyerID)
 	after, err := rpc.PageCursor[merchantCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -191,7 +191,7 @@ func (h *App) ListSpendingRecords(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListSpendingRecordsProcedure, buyerID) + "\x00" + storeID.String()
+	s := rpc.PageScope(buyerv1connect.BuyerAppServiceListSpendingRecordsProcedure, buyerID) + "\x00" + storeID.String()
 	after, err := rpc.PageCursor[spendingCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

@@ -72,7 +72,7 @@ async function open(
 	for (const [method, body] of Object.entries(media)) {
 		await page.route(
 			new RegExp(
-				`/api/connect/hawkr\\.media\\.v1alpha1\\.MediaAppService/${method}(?:\\?|$)`,
+				`/api/connect/hawkr\\.media\\.v1\\.MediaAppService/${method}(?:\\?|$)`,
 			),
 			(route) => fulfillConnect(route, body),
 		);

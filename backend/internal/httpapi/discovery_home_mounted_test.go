@@ -14,9 +14,9 @@ import (
 	"connectrpc.com/connect"
 
 	httpdiscovery "github.com/Will413028/hawkr/backend/internal/httpapi/discovery"
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1/discoveryv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -62,7 +62,7 @@ func (t *mountedStatusTransport) status() int {
 	return t.code
 }
 
-func mountedDiscoveryClient(t *testing.T, home mountedHomeLayout, products mountedCollectionProducts) (discoveryv1alpha1connect.DiscoveryPublicServiceClient, *mountedStatusTransport) {
+func mountedDiscoveryClient(t *testing.T, home mountedHomeLayout, products mountedCollectionProducts) (discoveryv1connect.DiscoveryPublicServiceClient, *mountedStatusTransport) {
 	t.Helper()
 	stats, err := httpseller.NewStatsSource(publicFollowers{}, publicRatings{}, slog.New(slog.DiscardHandler))
 	if err != nil {
@@ -73,11 +73,11 @@ func mountedDiscoveryClient(t *testing.T, home mountedHomeLayout, products mount
 		t.Fatal(err)
 	}
 	options := connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))
-	path, serviceHandler := discoveryv1alpha1connect.NewDiscoveryPublicServiceHandler(handler, options)
+	path, serviceHandler := discoveryv1connect.NewDiscoveryPublicServiceHandler(handler, options)
 	server := httptest.NewServer(entry(t, nil, service{path, serviceHandler}))
 	t.Cleanup(server.Close)
 	transport := &mountedStatusTransport{base: http.DefaultTransport}
-	client := discoveryv1alpha1connect.NewDiscoveryPublicServiceClient(&http.Client{Transport: transport}, server.URL)
+	client := discoveryv1connect.NewDiscoveryPublicServiceClient(&http.Client{Transport: transport}, server.URL)
 	return client, transport
 }
 

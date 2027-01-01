@@ -16,8 +16,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -39,29 +39,29 @@ var (
 var ownedRun = uuid.MustParse("22222222-2222-4222-8222-222222222222")
 
 var testAccess = map[string]rpc.Access{
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/AcceptSellerQuote":       {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/CancelRun":               {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/DeleteConversation":      {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/DeleteShortlistEntry":    {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ExecuteRfqPublication":   {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetCandidateSearch":      {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetConversationMessages": {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetRuntimeSnapshot":      {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/GetSnapshot":             {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ListConversations":       {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ListSellerResponses":     {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewQuoteCheckout":    {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewRfqPrice":         {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PreviewRfqPublication":   {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/PutShortlistEntry":       {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/RenameConversation":      {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ResumeRun":               {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/Rewind":                  {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/StartCandidateSearch":    {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/SubmitAnswer":            {Identities: rpc.CallerAccount | rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/SubmitTurn":              {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/ToggleSelection":         {Identities: rpc.CallerBuyer},
-	"/hawkr.procurement.v1alpha1.BuyerProcurementAppService/WatchRun":                {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/AcceptSellerQuote":       {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/CancelRun":               {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/DeleteConversation":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/DeleteShortlistEntry":    {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/ExecuteRfqPublication":   {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/GetCandidateSearch":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/GetConversationMessages": {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/GetRuntimeSnapshot":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/GetSnapshot":             {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/ListConversations":       {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/ListSellerResponses":     {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/PreviewQuoteCheckout":    {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/PreviewRfqPrice":         {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/PreviewRfqPublication":   {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/PutShortlistEntry":       {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/RenameConversation":      {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/ResumeRun":               {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/Rewind":                  {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/StartCandidateSearch":    {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/SubmitAnswer":            {Identities: rpc.CallerAccount | rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/SubmitTurn":              {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/ToggleSelection":         {Identities: rpc.CallerBuyer},
+	"/hawkr.procurement.v1.BuyerProcurementAppService/WatchRun":                {Identities: rpc.CallerBuyer},
 }
 
 type buyerLookup struct{}
@@ -196,14 +196,14 @@ func (cardStub) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.StoreCa
 	return out, nil
 }
 
-func setup(t *testing.T, m Module) procurementv1alpha1connect.BuyerProcurementAppServiceClient {
+func setup(t *testing.T, m Module) procurementv1connect.BuyerProcurementAppServiceClient {
 	t.Helper()
 	images, err := rpc.NewImages("https://media.example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
 	app := NewApp(m, rpc.NewCaller(buyerLookup{}, nil), cardStub{}, images, "pk_test_quote", slog.New(slog.DiscardHandler))
-	path, h := procurementv1alpha1connect.NewBuyerProcurementAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
+	path, h := procurementv1connect.NewBuyerProcurementAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
@@ -214,7 +214,7 @@ func setup(t *testing.T, m Module) procurementv1alpha1connect.BuyerProcurementAp
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return procurementv1alpha1connect.NewBuyerProcurementAppServiceClient(srv.Client(), srv.URL)
+	return procurementv1connect.NewBuyerProcurementAppServiceClient(srv.Client(), srv.URL)
 }
 
 func as[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {

@@ -3,7 +3,7 @@ import {
 	CommentSchema,
 	CommentState,
 	type Comment as WireComment,
-} from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { socialAppClient, socialViewerClient } from "../connect/social";
 import { imageUri } from "../media/image";

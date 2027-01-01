@@ -11,9 +11,9 @@ import (
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -60,7 +60,7 @@ func (h *Admin) ListKYCApplications(ctx context.Context, req *connect.Request[ad
 	if status := rpc.EnumFromProto[model.KYCStatus](msg.GetStatus()); status != "" {
 		in.Status = &status
 	}
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAdminServiceListKYCApplicationsProcedure, msg.GetStatus().String(), in.Query)
+	scope := rpc.FilterScope(sellerv1connect.SellerAdminServiceListKYCApplicationsProcedure, msg.GetStatus().String(), in.Query)
 	after, err := rpc.ValidCursor[model.KYCCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -144,7 +144,7 @@ func (h *Admin) ListKYCDocumentAccesses(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	scope := auditScope(sellerv1alpha1connect.SellerAdminServiceListKYCDocumentAccessesProcedure, id)
+	scope := auditScope(sellerv1connect.SellerAdminServiceListKYCDocumentAccessesProcedure, id)
 	after, err := rpc.ValidCursor[model.KYCAuditCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

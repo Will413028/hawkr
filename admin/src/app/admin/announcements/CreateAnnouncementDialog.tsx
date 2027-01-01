@@ -1,7 +1,7 @@
 "use client";
 
 import { createConnectQueryKey, useMutation } from "@connectrpc/connect-query";
-import { NotificationAdminService } from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
+import { NotificationAdminService } from "@hawkr/api/gen/hawkr/admin/notification/v1/notification_pb";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useRef, useState } from "react";
 import { Button, Dialog, useToast } from "@/components/UI";

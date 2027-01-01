@@ -1,4 +1,4 @@
-import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { discoveryPublicClient } from "@/lib/connect/discovery";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";

@@ -4,12 +4,12 @@ import type {
 	ListMeasuresRequestSchema,
 	Measure,
 	MeasureRequest,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 
 import { moderationMeasureRequestKind } from "@hawkr/ui-text/keys";
 import {

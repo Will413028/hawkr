@@ -14,8 +14,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1/notificationv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1/notificationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
@@ -90,14 +90,14 @@ func (f *fakeStreams) Watch(_ context.Context, p notification.WatchParams) (noti
 	return f.watcher, nil
 }
 
-func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notificationv1alpha1connect.NotificationAppServiceClient {
+func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notificationv1connect.NotificationAppServiceClient {
 	t.Helper()
 	app, err := NewApp(fs, rpc.NewCaller(nil, stores{}), rpc.Images{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	app.lifetime = func() time.Duration { return lifetime }
-	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := notificationv1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
@@ -108,10 +108,10 @@ func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notifica
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return notificationv1alpha1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
+	return notificationv1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
 }
 
-func watch(t *testing.T, c notificationv1alpha1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) (*connect.ServerStreamForClient[pb.WatchNotificationsResponse], error) {
+func watch(t *testing.T, c notificationv1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) (*connect.ServerStreamForClient[pb.WatchNotificationsResponse], error) {
 	t.Helper()
 	req := connect.NewRequest(&pb.WatchNotificationsRequest{Audience: aud})
 	req.Header().Set("X-Test-Account", a.String())
@@ -205,7 +205,7 @@ func TestWatchBuyerAudienceSubscribesWithoutAStore(t *testing.T) {
 	}
 }
 
-func failure(t *testing.T, c notificationv1alpha1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) connect.Code {
+func failure(t *testing.T, c notificationv1connect.NotificationAppServiceClient, a uuid.UUID, aud pb.NotificationAudience) connect.Code {
 	t.Helper()
 	st, err := watch(t, c, a, aud)
 	if err != nil {
@@ -244,7 +244,7 @@ func TestWatchRejectsNonAccountPrincipals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, h := notificationv1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)}))
@@ -252,7 +252,7 @@ func TestWatchRejectsNonAccountPrincipals(t *testing.T) {
 	}))
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	c := notificationv1alpha1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
+	c := notificationv1connect.NewNotificationAppServiceClient(srv.Client(), srv.URL)
 	st, err := c.WatchNotifications(t.Context(), connect.NewRequest(&pb.WatchNotificationsRequest{Audience: pb.NotificationAudience_NOTIFICATION_AUDIENCE_BUYER}))
 	if err == nil {
 		defer func() { _ = st.Close() }()

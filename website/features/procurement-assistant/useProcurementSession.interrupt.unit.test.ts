@@ -3,7 +3,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
 import {
 	type GetSnapshotResponse,
 	InterruptKind,
@@ -14,7 +14,7 @@ import {
 	RunStatus,
 	SlotKey,
 	SubmitAnswerResponseSchema,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";

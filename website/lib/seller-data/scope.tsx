@@ -1,10 +1,10 @@
 "use client";
 
 import { createClient, type Transport } from "@connectrpc/connect";
-import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
-import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
-import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import type { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1/media_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+import { SocialAppService } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import * as React from "react";
 import { authedTransport } from "@/lib/connect/transport";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";

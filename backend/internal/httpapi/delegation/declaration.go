@@ -3,15 +3,15 @@ package delegation
 import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
+	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1/delegationv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
 var declarations = map[string]rpc.SellerAccess{
-	delegationv1alpha1connect.DelegationAppServiceListMyDelegationSessionsProcedure: rpc.AtResolver(seller.CapAccountSelfRead),
-	delegationv1alpha1connect.DelegationAppServiceListMyDelegationActionsProcedure:  rpc.AtResolver(seller.CapAccountSelfRead),
+	delegationv1connect.DelegationAppServiceListMyDelegationSessionsProcedure: rpc.AtResolver(seller.CapAccountSelfRead),
+	delegationv1connect.DelegationAppServiceListMyDelegationActionsProcedure:  rpc.AtResolver(seller.CapAccountSelfRead),
 }
 
 func CheckDeclarations() error {
@@ -23,5 +23,5 @@ func SellerDeclarations() map[string]rpc.SellerAccess {
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
-	return dpb.File_hawkr_delegation_v1alpha1_delegation_app_proto.Services().ByName("DelegationAppService")
+	return dpb.File_hawkr_delegation_v1_delegation_app_proto.Services().ByName("DelegationAppService")
 }

@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
-import { OrderingAdminService } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
+import { OrderingAdminService } from "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb";
 import {
 	PaymentAdminService,
 	PaymentRefundAction,
 	PaymentRefundDuplicateResolution,
 	PaymentRefundSchema,
-} from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
-import { PaymentRefundStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
+import { PaymentRefundStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	bodyText,
 	byId,

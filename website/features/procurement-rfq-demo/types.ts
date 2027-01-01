@@ -1,4 +1,4 @@
-import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
 
 export type DemoStep = "buyer-offer" | "seller-inbox" | "buyer-confirm";
 

@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
 	type Dashboard,
 	DashboardSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it } from "vitest";
 import { buildStats, formatGrowth, todosPhaseOf } from "./DashboardPage";
 

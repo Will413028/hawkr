@@ -1,7 +1,7 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { GetMyReportResponse } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { GetMyReportResponse } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	useInfiniteQuery,
 	useQuery,

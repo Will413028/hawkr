@@ -8,7 +8,7 @@ import {
 	OrderingAdminService,
 	type ReturnRequest,
 	type RevealReturnDetailsResponse,
-} from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb";
 import {
 	AfterSaleEvidenceRole,
 	AfterSaleType,
@@ -19,7 +19,7 @@ import {
 	type ReturnAddress,
 	ReturnRequestStatus,
 	type SellerRefund,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	adminOrderingReturnRequestRefundNeedsHandling,
 	orderingAfterSalePersonalDataRemovedNotice,

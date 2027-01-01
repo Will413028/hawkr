@@ -11,8 +11,8 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1/identityv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -88,7 +88,7 @@ func (a *AppLogin) identityOf(ctx context.Context, provider pb.LoginProvider, id
 
 type Public struct{ login *AppLogin }
 
-var _ identityv1alpha1connect.IdentityPublicServiceHandler = (*Public)(nil)
+var _ identityv1connect.IdentityPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(login *AppLogin) *Public { return &Public{login: login} }
 

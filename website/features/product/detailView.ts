@@ -1,6 +1,6 @@
-import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
-import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
+import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import type {
 	CatalogCategory,
 	Product,

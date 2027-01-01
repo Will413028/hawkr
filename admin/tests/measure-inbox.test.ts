@@ -5,12 +5,12 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
 	MeasureRequestSchema,
 	MeasureSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	MeasureRequestKind,
 	MeasureRequestState,
 	MeasureState,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 
 import {
 	MEASURE_LIST_TABS,

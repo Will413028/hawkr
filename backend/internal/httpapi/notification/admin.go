@@ -10,9 +10,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1/notificationv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -35,7 +35,7 @@ type AdminSource interface {
 
 type Admin struct{ m AdminSource }
 
-var _ notificationv1alpha1connect.NotificationAdminServiceHandler = (*Admin)(nil)
+var _ notificationv1connect.NotificationAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminSource) *Admin { return &Admin{m: m} }
 
@@ -74,7 +74,7 @@ func (h *Admin) CreateAnnouncement(ctx context.Context, req *connect.Request[adm
 }
 
 func (h *Admin) ListAnnouncements(ctx context.Context, req *connect.Request[adminpb.ListAnnouncementsRequest]) (*connect.Response[adminpb.ListAnnouncementsResponse], error) {
-	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAdminServiceListAnnouncementsProcedure)
+	scope := rpc.FilterScope(notificationv1connect.NotificationAdminServiceListAnnouncementsProcedure)
 	after, err := rpc.ValidCursor[notification.AnnouncementCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -141,7 +141,7 @@ func timeOf(ts *timestamppb.Timestamp) time.Time {
 }
 
 func (h *Admin) ListUnreachedNotifications(ctx context.Context, req *connect.Request[adminpb.ListUnreachedNotificationsRequest]) (*connect.Response[adminpb.ListUnreachedNotificationsResponse], error) {
-	scope := rpc.FilterScope(notificationv1alpha1connect.NotificationAdminServiceListUnreachedNotificationsProcedure, strconv.Itoa(int(req.Msg.GetDays())))
+	scope := rpc.FilterScope(notificationv1connect.NotificationAdminServiceListUnreachedNotificationsProcedure, strconv.Itoa(int(req.Msg.GetDays())))
 	after, err := rpc.ValidCursor[notification.UnreachedCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

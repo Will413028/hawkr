@@ -20,9 +20,9 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1alpha1/notificationv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/notification/v1/notificationv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -72,14 +72,14 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	clock := newSteppingClock()
 	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Logger: slog.New(slog.DiscardHandler), Now: clock.Now}).Notification
-	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := notificationv1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := notificationv1alpha1connect.NewNotificationAdminServiceClient(srv.Client(), srv.URL)
+	client := notificationv1connect.NewNotificationAdminServiceClient(srv.Client(), srv.URL)
 	ctx := context.Background()
 	both := []pb.NotificationAudience{pb.NotificationAudience_NOTIFICATION_AUDIENCE_STORE, pb.NotificationAudience_NOTIFICATION_AUDIENCE_BUYER}
 	rid := uuid.NewV4().String()
@@ -124,7 +124,7 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 	}
 
 	audit := adminaudit.New(d, clock.Now)
-	recs, err := audit.List(ctx, adminaudit.Filter{Action: notificationv1alpha1connect.NotificationAdminServiceCreateAnnouncementProcedure})
+	recs, err := audit.List(ctx, adminaudit.Filter{Action: notificationv1connect.NotificationAdminServiceCreateAnnouncementProcedure})
 	if err != nil || len(recs) != 2 {
 		t.Fatalf("稽核紀錄 %d 筆（%v），預期 2（重送與失敗的不記）", len(recs), err)
 	}
@@ -157,14 +157,14 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	clock := newSteppingClock()
 	m := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Logger: slog.New(slog.DiscardHandler), Now: clock.Now}).Notification
-	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := notificationv1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := notificationv1alpha1connect.NewNotificationAdminServiceClient(srv.Client(), srv.URL)
+	client := notificationv1connect.NewNotificationAdminServiceClient(srv.Client(), srv.URL)
 	ctx := context.Background()
 	failedAt := time.Date(2026, 11, 24, 2, 0, 0, 0, time.UTC)
 
@@ -215,14 +215,14 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 		t.Fatalf("dry run = %v, %v", dry, err)
 	}
 	audit := adminaudit.New(d, clock.Now)
-	if recs, _ := audit.List(ctx, adminaudit.Filter{Action: notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure}); len(recs) != 0 {
+	if recs, _ := audit.List(ctx, adminaudit.Filter{Action: notificationv1connect.NotificationAdminServiceResendDeliveriesProcedure}); len(recs) != 0 {
 		t.Fatalf("dry run 寫了稽核紀錄：%+v", recs)
 	}
 	res, err := client.ResendDeliveries(ctx, window(&adminpb.ResendDeliveriesRequest{Reasons: []adminpb.DeliveryFailureReason{adminpb.DeliveryFailureReason_DELIVERY_FAILURE_REASON_EMAIL_REJECTED}}))
 	if err != nil || res.Msg.GetResendCount() != 1 {
 		t.Fatalf("resend = %v, %v", res, err)
 	}
-	recs, err := audit.List(ctx, adminaudit.Filter{Action: notificationv1alpha1connect.NotificationAdminServiceResendDeliveriesProcedure})
+	recs, err := audit.List(ctx, adminaudit.Filter{Action: notificationv1connect.NotificationAdminServiceResendDeliveriesProcedure})
 	if err != nil || len(recs) != 1 || recs[0].AdminID != idfixture.Admin(77) || recs[0].TargetType != "delivery_resend" {
 		t.Fatalf("稽核紀錄 = %+v, %v", recs, err)
 	}

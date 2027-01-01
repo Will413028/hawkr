@@ -1,6 +1,6 @@
 "use client";
 
-import type { SellerFacingRfq } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { SellerFacingRfq } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { formatMoney } from "@hawkr/api/proto/money";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";

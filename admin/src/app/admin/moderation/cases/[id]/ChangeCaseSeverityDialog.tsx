@@ -4,8 +4,8 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import type {
 	Case,
 	ChangeCaseSeverityRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";
 import { violationSeverityText } from "@/app/admin/merchants/[id]/measure";

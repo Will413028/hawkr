@@ -35,7 +35,7 @@ test("accept and pay a quote with the locked quote lines and an address in its d
 	]);
 	await page.route(
 		connectMethod(
-			"procurement\\.v1alpha1\\.BuyerProcurementAppService",
+			"procurement\\.v1\\.BuyerProcurementAppService",
 			"PreviewQuoteCheckout",
 		),
 		(route) =>
@@ -63,7 +63,7 @@ test("accept and pay a quote with the locked quote lines and an address in its d
 	const accepted: Record<string, unknown>[] = [];
 	await page.route(
 		connectMethod(
-			"procurement\\.v1alpha1\\.BuyerProcurementAppService",
+			"procurement\\.v1\\.BuyerProcurementAppService",
 			"AcceptSellerQuote",
 		),
 		(route) => {
@@ -87,7 +87,7 @@ test("accept and pay a quote with the locked quote lines and an address in its d
 		);
 	}
 	await page.route(
-		connectMethod("ordering\\.v1alpha1\\.OrderingAppService", "GetOrder"),
+		connectMethod("ordering\\.v1\\.OrderingAppService", "GetOrder"),
 		(route) =>
 			fulfillConnect(route, {
 				order: {

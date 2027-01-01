@@ -1,11 +1,11 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	type Store,
 	type StoreOpeningUnavailability,
 	StoreOpeningUnavailableReason,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import type { ApplyStoreInput, StoreUpdate } from "./repo";
 
 export type StoreOpeningRefusal =

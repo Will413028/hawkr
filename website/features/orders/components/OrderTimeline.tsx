@@ -6,7 +6,7 @@ import {
 	type OrderRefund,
 	OrderStatus,
 	type OrderTimeline as OrderTimelineTimes,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { orderingOrderCancellationReason } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";

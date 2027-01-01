@@ -10,7 +10,7 @@ import {
 	OnboardingTaskState,
 	type PaymentAccount,
 	type PayoutStore,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerOnboardingActionButton } from "@hawkr/ui-text/keys";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";

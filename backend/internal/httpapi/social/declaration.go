@@ -6,8 +6,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -65,41 +65,41 @@ const (
 )
 
 var declarations = map[string]declaration{
-	socialv1alpha1connect.SocialAppServiceCreatePostProcedure:            delegable(seller.CapMarketing, writeMethod(social.PostCreated{})),
-	socialv1alpha1connect.SocialAppServiceUpdatePostProcedure:            delegable(seller.CapMarketing, writeMethod(social.PostUpdated{})),
-	socialv1alpha1connect.SocialAppServicePublishPostProcedure:           delegable(seller.CapMarketing, writeMethod(social.PostPublished{})),
-	socialv1alpha1connect.SocialAppServiceSchedulePostProcedure:          delegable(seller.CapMarketing, writeMethod(social.PostScheduled{})),
-	socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure:         delegable(seller.CapContentContract, writeMethod(social.PostUnpublished{})),
-	socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure:    delegable(seller.CapMarketing, writeMethod(social.PostUnscheduled{})),
-	socialv1alpha1connect.SocialAppServiceDeletePostProcedure:            delegable(seller.CapContentContract, writeMethod(social.PostDeleted{})),
-	socialv1alpha1connect.SocialAppServiceGetMyPostProcedure:             delegable(seller.CapContentContract, postRead),
-	socialv1alpha1connect.SocialAppServiceListMyPostsProcedure:           delegable(seller.CapContentContract, postRead),
-	socialv1alpha1connect.SocialAppServiceListStoreCommentsProcedure:     requires(seller.CapContentContract),
-	socialv1alpha1connect.SocialAppServiceGetStoreSocialSummaryProcedure: delegable(seller.CapContentContract, postRead),
+	socialv1connect.SocialAppServiceCreatePostProcedure:            delegable(seller.CapMarketing, writeMethod(social.PostCreated{})),
+	socialv1connect.SocialAppServiceUpdatePostProcedure:            delegable(seller.CapMarketing, writeMethod(social.PostUpdated{})),
+	socialv1connect.SocialAppServicePublishPostProcedure:           delegable(seller.CapMarketing, writeMethod(social.PostPublished{})),
+	socialv1connect.SocialAppServiceSchedulePostProcedure:          delegable(seller.CapMarketing, writeMethod(social.PostScheduled{})),
+	socialv1connect.SocialAppServiceUnpublishPostProcedure:         delegable(seller.CapContentContract, writeMethod(social.PostUnpublished{})),
+	socialv1connect.SocialAppServiceCancelPostScheduleProcedure:    delegable(seller.CapMarketing, writeMethod(social.PostUnscheduled{})),
+	socialv1connect.SocialAppServiceDeletePostProcedure:            delegable(seller.CapContentContract, writeMethod(social.PostDeleted{})),
+	socialv1connect.SocialAppServiceGetMyPostProcedure:             delegable(seller.CapContentContract, postRead),
+	socialv1connect.SocialAppServiceListMyPostsProcedure:           delegable(seller.CapContentContract, postRead),
+	socialv1connect.SocialAppServiceListStoreCommentsProcedure:     requires(seller.CapContentContract),
+	socialv1connect.SocialAppServiceGetStoreSocialSummaryProcedure: delegable(seller.CapContentContract, postRead),
 
-	socialv1alpha1connect.SocialAppServiceSharePostProcedure:        exempt(buyerOnlyReason),
-	socialv1alpha1connect.SocialAppServiceLikePostProcedure:         exempt(buyerOnlyReason),
-	socialv1alpha1connect.SocialAppServiceUnlikePostProcedure:       exempt(buyerOnlyReason),
-	socialv1alpha1connect.SocialAppServiceLikeCommentProcedure:      exempt(byResourceReason),
-	socialv1alpha1connect.SocialAppServiceUnlikeCommentProcedure:    exempt(byResourceReason),
-	socialv1alpha1connect.SocialAppServiceCreateCommentProcedure:    exempt(byResourceReason),
-	socialv1alpha1connect.SocialAppServiceUpdateCommentProcedure:    exempt(byResourceReason),
-	socialv1alpha1connect.SocialAppServiceDeleteCommentProcedure:    exempt(byResourceReason),
-	socialv1alpha1connect.SocialAppServiceCreateForumEntryProcedure: exempt(byResourceReason),
-	socialv1alpha1connect.SocialAppServiceUpdateForumEntryProcedure: exempt(byResourceReason),
-	socialv1alpha1connect.SocialAppServiceDeleteForumEntryProcedure: exempt(byResourceReason),
+	socialv1connect.SocialAppServiceSharePostProcedure:        exempt(buyerOnlyReason),
+	socialv1connect.SocialAppServiceLikePostProcedure:         exempt(buyerOnlyReason),
+	socialv1connect.SocialAppServiceUnlikePostProcedure:       exempt(buyerOnlyReason),
+	socialv1connect.SocialAppServiceLikeCommentProcedure:      exempt(byResourceReason),
+	socialv1connect.SocialAppServiceUnlikeCommentProcedure:    exempt(byResourceReason),
+	socialv1connect.SocialAppServiceCreateCommentProcedure:    exempt(byResourceReason),
+	socialv1connect.SocialAppServiceUpdateCommentProcedure:    exempt(byResourceReason),
+	socialv1connect.SocialAppServiceDeleteCommentProcedure:    exempt(byResourceReason),
+	socialv1connect.SocialAppServiceCreateForumEntryProcedure: exempt(byResourceReason),
+	socialv1connect.SocialAppServiceUpdateForumEntryProcedure: exempt(byResourceReason),
+	socialv1connect.SocialAppServiceDeleteForumEntryProcedure: exempt(byResourceReason),
 }
 
 var publicDeclarations = map[string]declaration{
-	socialv1alpha1connect.SocialPublicServiceGetForumThreadProcedure:       exempt(publicReadReason),
-	socialv1alpha1connect.SocialPublicServiceGetPostProcedure:              exempt(publicReadReason),
-	socialv1alpha1connect.SocialPublicServiceListCommentsProcedure:         exempt(publicReadReason),
-	socialv1alpha1connect.SocialPublicServiceListForumEntriesProcedure:     exempt(publicReadReason),
-	socialv1alpha1connect.SocialPublicServiceListPostsProcedure:            exempt(publicReadReason),
-	socialv1alpha1connect.SocialPublicServiceRecordPostViewProcedure:       exempt(publicReadReason),
-	socialv1alpha1connect.SocialPublicServiceSuggestTrendingPostsProcedure: exempt(publicReadReason),
-	socialv1alpha1connect.SocialPublicServiceSuggestTagsProcedure:          exempt(anonymousReason),
-	socialv1alpha1connect.SocialPublicServiceSuggestTrendingTagsProcedure:  exempt(anonymousReason),
+	socialv1connect.SocialPublicServiceGetForumThreadProcedure:       exempt(publicReadReason),
+	socialv1connect.SocialPublicServiceGetPostProcedure:              exempt(publicReadReason),
+	socialv1connect.SocialPublicServiceListCommentsProcedure:         exempt(publicReadReason),
+	socialv1connect.SocialPublicServiceListForumEntriesProcedure:     exempt(publicReadReason),
+	socialv1connect.SocialPublicServiceListPostsProcedure:            exempt(publicReadReason),
+	socialv1connect.SocialPublicServiceRecordPostViewProcedure:       exempt(publicReadReason),
+	socialv1connect.SocialPublicServiceSuggestTrendingPostsProcedure: exempt(publicReadReason),
+	socialv1connect.SocialPublicServiceSuggestTagsProcedure:          exempt(anonymousReason),
+	socialv1connect.SocialPublicServiceSuggestTrendingTagsProcedure:  exempt(anonymousReason),
 }
 
 var DelegatedDeclaration = delegatedDeclaration(declarations)
@@ -125,9 +125,9 @@ func SellerDeclarations() map[string]rpc.SellerAccess {
 }
 
 func publicServiceDescriptor() protoreflect.ServiceDescriptor {
-	return pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialPublicService")
+	return pb.File_hawkr_social_v1_social_proto.Services().ByName("SocialPublicService")
 }
 
 func serviceDescriptor() protoreflect.ServiceDescriptor {
-	return pb.File_hawkr_social_v1alpha1_social_proto.Services().ByName("SocialAppService")
+	return pb.File_hawkr_social_v1_social_proto.Services().ByName("SocialAppService")
 }

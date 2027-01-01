@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";

@@ -5,11 +5,11 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	AgreementKind,
 	StoreOpeningUnavailableReason,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	cleanup,
 	fireEvent,

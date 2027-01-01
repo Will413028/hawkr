@@ -6,7 +6,7 @@ import {
 	SellerRequirement,
 	type Store,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 import { imageUri } from "../media/image";
 

@@ -4,7 +4,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
 	InboxPresentation,
 	type NotificationCategory,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { gsap } from "gsap";
 import { useTranslations } from "next-intl";
 import * as React from "react";

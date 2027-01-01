@@ -4,7 +4,7 @@ import {
 	createClient,
 	createRouterTransport,
 } from "@connectrpc/connect";
-import { BuyerProcurementAppService } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { BuyerProcurementAppService } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import type { ErrorRef } from "@/lib/errors/coded";
 import { errorRefTextFor } from "@/lib/i18n/error-ref-text";
 

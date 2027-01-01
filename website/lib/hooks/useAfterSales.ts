@@ -1,6 +1,6 @@
 "use client";
 
-import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
+import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1/postal_address_pb";
 import type {
 	AfterSale,
 	BuyerAfterSaleListItem,
@@ -9,8 +9,8 @@ import type {
 	ReturnReason,
 	ReturnShippingPayer,
 	SellerAfterSaleListItem,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import type { MoneyValue } from "@hawkr/api/proto/money";
 import {
 	useInfiniteQuery,

@@ -41,9 +41,9 @@ func TestMountedAdminServicesMatchTheDeclarations(t *testing.T) {
 }
 
 func TestMountedAdminServiceWithoutDeclarationsIsRejected(t *testing.T) {
-	const pkg = "hawkr.admin.fakeundeclared.v1alpha1"
+	const pkg = "hawkr.admin.fakeundeclared.v1"
 	fd, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-		Name:       proto.String("hawkr/admin/fakeundeclared/v1alpha1/fake.proto"),
+		Name:       proto.String("hawkr/admin/fakeundeclared/v1/fake.proto"),
 		Package:    proto.String(pkg),
 		Syntax:     proto.String("proto3"),
 		Dependency: []string{"google/protobuf/empty.proto"},
@@ -73,7 +73,7 @@ func TestMountedAdminServiceWithoutDeclarationsIsRejected(t *testing.T) {
 		t.Fatalf("掛了沒有宣告的 admin service：err=%v", err)
 	}
 
-	err = checkAdminDeclarations([]service{{path: "/hawkr.admin.nodescriptor.v1alpha1.NoneAdminService/", handler: http.NotFoundHandler()}})
+	err = checkAdminDeclarations([]service{{path: "/hawkr.admin.nodescriptor.v1.NoneAdminService/", handler: http.NotFoundHandler()}})
 	if err == nil || !strings.Contains(err.Error(), "找不到 admin service") {
 		t.Fatalf("沒有 descriptor：err=%v", err)
 	}

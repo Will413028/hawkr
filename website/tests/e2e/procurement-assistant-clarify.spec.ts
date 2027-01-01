@@ -253,7 +253,7 @@ test.describe("procurement assistant — 配送地區可從地址簿帶入", {
 		const addresses: MockBuyerAddress[] = [];
 		await mockBuyerAddresses(page, addresses);
 		await page.route(
-			/\/api\/connect\/hawkr\.buyer\.v1alpha1\.BuyerAppService\/CreateAddress/,
+			/\/api\/connect\/hawkr\.buyer\.v1\.BuyerAppService\/CreateAddress/,
 			(route) => {
 				addresses.push({
 					id: "8",

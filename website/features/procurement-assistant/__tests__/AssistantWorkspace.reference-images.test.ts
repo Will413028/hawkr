@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
-import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
-import { RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
+import { RunFailureReason } from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	act,
 	cleanup,

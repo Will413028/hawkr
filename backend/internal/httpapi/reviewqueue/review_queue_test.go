@@ -16,8 +16,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1/reviewqueuev1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1/reviewqueuev1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -151,7 +151,7 @@ const (
 func list(t *testing.T, h *Admin, who string, req *adminpb.ListReviewQueueRequest) (*adminpb.ListReviewQueueResponse, error) {
 	t.Helper()
 	mux := http.NewServeMux()
-	path, handler := reviewqueuev1alpha1connect.NewReviewQueueAdminServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := reviewqueuev1connect.NewReviewQueueAdminServiceHandler(h, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -166,7 +166,7 @@ func list(t *testing.T, h *Admin, who string, req *adminpb.ListReviewQueueReques
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}))
 	defer srv.Close()
-	client := reviewqueuev1alpha1connect.NewReviewQueueAdminServiceClient(srv.Client(), srv.URL)
+	client := reviewqueuev1connect.NewReviewQueueAdminServiceClient(srv.Client(), srv.URL)
 	r := connect.NewRequest(req)
 	r.Header().Set("X-Test-Caller", who)
 	resp, err := client.ListReviewQueue(context.Background(), r)
@@ -389,7 +389,7 @@ func TestPageTokenIsBoundToTheRequestedKinds(t *testing.T) {
 	foreign := rpc.TokenFor(rpc.FilterScope("/other.Service/List", "MEASURE_REVIEW", "MODERATION_CASE"), rq.CursorOf(f.items[0]))
 	_, err = list(t, h, who, &adminpb.ListReviewQueueRequest{PageToken: foreign, Kinds: []adminpb.ReviewQueueItemKind{k, m}})
 	wantInvalid(t, "別的 procedure 的 token", err)
-	invalid := rpc.TokenFor(rpc.FilterScope("/hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService/ListReviewQueue"), rq.Cursor{ID: "x"})
+	invalid := rpc.TokenFor(rpc.FilterScope("/hawkr.admin.reviewqueue.v1.ReviewQueueAdminService/ListReviewQueue"), rq.Cursor{ID: "x"})
 	_, err = list(t, h, who, &adminpb.ListReviewQueueRequest{PageToken: invalid})
 	wantInvalid(t, "游標內容不合法", err)
 }

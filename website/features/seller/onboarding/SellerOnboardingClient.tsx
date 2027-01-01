@@ -1,7 +1,7 @@
 "use client";
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import { AgreementKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { AgreementKind } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";

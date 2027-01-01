@@ -252,7 +252,7 @@ type harness struct {
 }
 
 var (
-	actor = model.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.imageai.v1alpha1.ImageAiAdminService/Test"}
+	actor = model.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.imageai.v1.ImageAiAdminService/Test"}
 	t0    = time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 )
 

@@ -5,8 +5,8 @@ import {
 	type CreateCaseNoteRequestSchema,
 	type MarkReportRequestSchema,
 	ReportMark,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import { adminModerationReportMark } from "@hawkr/ui-text/keys";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";

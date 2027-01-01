@@ -12,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-var collectionActor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.catalog.v1alpha1.CatalogAdminService/CreateCollection"}
+var collectionActor = adminaudit.Actor{AdminID: idfixture.Admin(7), Action: "/hawkr.admin.catalog.v1.CatalogAdminService/CreateCollection"}
 
 func (f *productFixture) priced(storeID uuid.UUID, acct uuid.UUID, title string, skus ...SkuInput) Product {
 	f.t.Helper()

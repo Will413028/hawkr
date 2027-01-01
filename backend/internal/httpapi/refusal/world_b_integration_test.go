@@ -9,42 +9,42 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1/crmv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1/delegationv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1/catalogv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1/crmv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1/delegationv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1/procurementv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
-func (w *world) sellerApp() sellerv1alpha1connect.SellerAppServiceClient {
-	return sellerv1alpha1connect.NewSellerAppServiceClient(w.http, w.base)
+func (w *world) sellerApp() sellerv1connect.SellerAppServiceClient {
+	return sellerv1connect.NewSellerAppServiceClient(w.http, w.base)
 }
 
-func (w *world) catalogApp() catalogv1alpha1connect.SellerCatalogAppServiceClient {
-	return catalogv1alpha1connect.NewSellerCatalogAppServiceClient(w.http, w.base)
+func (w *world) catalogApp() catalogv1connect.SellerCatalogAppServiceClient {
+	return catalogv1connect.NewSellerCatalogAppServiceClient(w.http, w.base)
 }
 
-func (w *world) couponApp() couponv1alpha1connect.CouponAppServiceClient {
-	return couponv1alpha1connect.NewCouponAppServiceClient(w.http, w.base)
+func (w *world) couponApp() couponv1connect.CouponAppServiceClient {
+	return couponv1connect.NewCouponAppServiceClient(w.http, w.base)
 }
 
-func (w *world) crmApp() crmv1alpha1connect.CrmAppServiceClient {
-	return crmv1alpha1connect.NewCrmAppServiceClient(w.http, w.base)
+func (w *world) crmApp() crmv1connect.CrmAppServiceClient {
+	return crmv1connect.NewCrmAppServiceClient(w.http, w.base)
 }
 
-func (w *world) delegationApp() delegationv1alpha1connect.DelegationAppServiceClient {
-	return delegationv1alpha1connect.NewDelegationAppServiceClient(w.http, w.base)
+func (w *world) delegationApp() delegationv1connect.DelegationAppServiceClient {
+	return delegationv1connect.NewDelegationAppServiceClient(w.http, w.base)
 }
 
-func (w *world) mediaApp() mediav1alpha1connect.MediaAppServiceClient {
-	return mediav1alpha1connect.NewMediaAppServiceClient(w.http, w.base)
+func (w *world) mediaApp() mediav1connect.MediaAppServiceClient {
+	return mediav1connect.NewMediaAppServiceClient(w.http, w.base)
 }
 
-func (w *world) sellerProcurement() procurementv1alpha1connect.SellerProcurementAppServiceClient {
-	return procurementv1alpha1connect.NewSellerProcurementAppServiceClient(w.http, w.base)
+func (w *world) sellerProcurement() procurementv1connect.SellerProcurementAppServiceClient {
+	return procurementv1connect.NewSellerProcurementAppServiceClient(w.http, w.base)
 }
 
 func (w *world) completedOrder(t *testing.T, buyer, seller actor) string {

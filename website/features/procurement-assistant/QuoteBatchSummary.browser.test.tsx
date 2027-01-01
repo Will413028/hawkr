@@ -1,4 +1,4 @@
-import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
 import { describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { PublishedRfqPublication } from "@/features/procurement-assistant/types";

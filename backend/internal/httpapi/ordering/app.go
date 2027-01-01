@@ -12,9 +12,9 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
@@ -61,7 +61,7 @@ type App struct {
 	publishableKey string
 }
 
-var _ orderingv1alpha1connect.OrderingAppServiceHandler = (*App)(nil)
+var _ orderingv1connect.OrderingAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, caller rpc.Caller, cards StoreCards, images rpc.Images,
 	displays blocks.BuyerDisplays, products ProductCards, delegated Delegated, reviews ReviewStates, publishableKey string,
@@ -208,7 +208,7 @@ func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRe
 		return nil, err
 	}
 	in.StoreID = st.StoreID
-	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure, RequestID: requestID}
+	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1connect.OrderingAppServiceShipOrderProcedure, RequestID: requestID}
 	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newShipOrderResponse, func(ctx context.Context) (*pb.ShipOrderResponse, error) {
 		return h.ship(ctx, in)
 	})
@@ -229,7 +229,7 @@ func (h *App) shipDelegated(ctx context.Context, c moddelegation.DelegatedCaller
 	}
 	out, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,
 		httpdelegation.Write[*pb.ShipOrderResponse]{
-			Procedure: orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure, Request: msg, New: newShipOrderResponse,
+			Procedure: orderingv1connect.OrderingAppServiceShipOrderProcedure, Request: msg, New: newShipOrderResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: orderNo, ResourceName: orderNo,
 			},
@@ -316,7 +316,7 @@ func (h *App) CancelSellerOrder(ctx context.Context, req *connect.Request[pb.Can
 		return nil, err
 	}
 	in.StoreID = st.StoreID
-	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure, RequestID: requestID}
+	key := idempotency.Key{StoreID: st.StoreID, Method: orderingv1connect.OrderingAppServiceCancelSellerOrderProcedure, RequestID: requestID}
 	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newCancelSellerOrderResponse, func(ctx context.Context) (*pb.CancelSellerOrderResponse, error) {
 		return h.cancelSeller(ctx, in)
 	})
@@ -337,7 +337,7 @@ func (h *App) cancelDelegated(ctx context.Context, c moddelegation.DelegatedCall
 	}
 	out, err := httpdelegation.IdempotentWrite(ctx, h.delegated, h.idem, h.log, c,
 		httpdelegation.Write[*pb.CancelSellerOrderResponse]{
-			Procedure: orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure, Request: msg, New: newCancelSellerOrderResponse,
+			Procedure: orderingv1connect.OrderingAppServiceCancelSellerOrderProcedure, Request: msg, New: newCancelSellerOrderResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: orderNo, ResourceName: orderNo,
 			},

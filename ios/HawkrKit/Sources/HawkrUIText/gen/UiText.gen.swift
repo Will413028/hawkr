@@ -9,7 +9,7 @@ public enum UiLocale: String, CaseIterable, Sendable {
   case en = "en"
 }
 
-extension Hawkr_Assistant_V1alpha1_AssistantTool {
+extension Hawkr_Assistant_V1_AssistantTool {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -30,7 +30,7 @@ extension Hawkr_Assistant_V1alpha1_AssistantTool {
   }
 }
 
-extension Hawkr_Buyer_V1alpha1_Gender {
+extension Hawkr_Buyer_V1_Gender {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -51,7 +51,7 @@ extension Hawkr_Buyer_V1alpha1_Gender {
   }
 }
 
-extension Hawkr_Catalog_V1alpha1_HashtagMatch {
+extension Hawkr_Catalog_V1_HashtagMatch {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -64,7 +64,7 @@ extension Hawkr_Catalog_V1alpha1_HashtagMatch {
   }
 }
 
-extension Hawkr_Catalog_V1alpha1_ProductAvailability {
+extension Hawkr_Catalog_V1_ProductAvailability {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -85,7 +85,7 @@ extension Hawkr_Catalog_V1alpha1_ProductAvailability {
   }
 }
 
-extension Hawkr_Catalog_V1alpha1_ProductSort {
+extension Hawkr_Catalog_V1_ProductSort {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -106,7 +106,7 @@ extension Hawkr_Catalog_V1alpha1_ProductSort {
   }
 }
 
-extension Hawkr_Catalog_V1alpha1_ProductStatus {
+extension Hawkr_Catalog_V1_ProductStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -127,7 +127,7 @@ extension Hawkr_Catalog_V1alpha1_ProductStatus {
   }
 }
 
-extension Hawkr_Common_V1alpha1_PolicyCategory {
+extension Hawkr_Common_V1_PolicyCategory {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -204,7 +204,7 @@ extension Hawkr_Common_V1alpha1_PolicyCategory {
   }
 }
 
-extension Hawkr_Common_V1alpha1_StoreCardStatus {
+extension Hawkr_Common_V1_StoreCardStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -225,7 +225,7 @@ extension Hawkr_Common_V1alpha1_StoreCardStatus {
   }
 }
 
-extension Hawkr_Common_V1alpha1_SubjectKind {
+extension Hawkr_Common_V1_SubjectKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -270,7 +270,7 @@ extension Hawkr_Common_V1alpha1_SubjectKind {
   }
 }
 
-extension Hawkr_Common_V1alpha1_Unit {
+extension Hawkr_Common_V1_Unit {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -307,7 +307,7 @@ extension Hawkr_Common_V1alpha1_Unit {
   }
 }
 
-extension Hawkr_Coupon_V1alpha1_CampaignStatus {
+extension Hawkr_Coupon_V1_CampaignStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -328,7 +328,7 @@ extension Hawkr_Coupon_V1alpha1_CampaignStatus {
   }
 }
 
-extension Hawkr_Coupon_V1alpha1_DiscountType {
+extension Hawkr_Coupon_V1_DiscountType {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -345,7 +345,7 @@ extension Hawkr_Coupon_V1alpha1_DiscountType {
   }
 }
 
-extension Hawkr_Coupon_V1alpha1_TargetType {
+extension Hawkr_Coupon_V1_TargetType {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -366,7 +366,7 @@ extension Hawkr_Coupon_V1alpha1_TargetType {
   }
 }
 
-extension Hawkr_Coupon_V1alpha1_VoucherOrigin {
+extension Hawkr_Coupon_V1_VoucherOrigin {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -383,7 +383,7 @@ extension Hawkr_Coupon_V1alpha1_VoucherOrigin {
   }
 }
 
-extension Hawkr_Coupon_V1alpha1_VoucherStatus {
+extension Hawkr_Coupon_V1_VoucherStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -408,7 +408,7 @@ extension Hawkr_Coupon_V1alpha1_VoucherStatus {
   }
 }
 
-extension Hawkr_Crm_V1alpha1_CustomerSort {
+extension Hawkr_Crm_V1_CustomerSort {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -429,7 +429,7 @@ extension Hawkr_Crm_V1alpha1_CustomerSort {
   }
 }
 
-extension Hawkr_Crm_V1alpha1_CustomerType {
+extension Hawkr_Crm_V1_CustomerType {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -444,7 +444,7 @@ extension Hawkr_Crm_V1alpha1_CustomerType {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_AuditAction {
+extension Hawkr_Delegation_V1_AuditAction {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -505,7 +505,7 @@ extension Hawkr_Delegation_V1alpha1_AuditAction {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_AuditResourceType {
+extension Hawkr_Delegation_V1_AuditResourceType {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -524,7 +524,7 @@ extension Hawkr_Delegation_V1alpha1_AuditResourceType {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_AuditResult {
+extension Hawkr_Delegation_V1_AuditResult {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 2), (.en, 2):
@@ -565,7 +565,7 @@ extension Hawkr_Delegation_V1alpha1_AuditResult {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_Capability {
+extension Hawkr_Delegation_V1_Capability {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -602,7 +602,7 @@ extension Hawkr_Delegation_V1alpha1_Capability {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_DelegationReason {
+extension Hawkr_Delegation_V1_DelegationReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -636,7 +636,7 @@ extension Hawkr_Delegation_V1alpha1_DelegationReason {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_DelegationStatus {
+extension Hawkr_Delegation_V1_DelegationStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -669,7 +669,7 @@ extension Hawkr_Delegation_V1alpha1_DelegationStatus {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_RiskLevel {
+extension Hawkr_Delegation_V1_RiskLevel {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -693,7 +693,7 @@ extension Hawkr_Delegation_V1alpha1_RiskLevel {
   }
 }
 
-extension Hawkr_Delegation_V1alpha1_SellerDelegationState {
+extension Hawkr_Delegation_V1_SellerDelegationState {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -718,7 +718,7 @@ extension Hawkr_Delegation_V1alpha1_SellerDelegationState {
   }
 }
 
-extension Hawkr_Discovery_V1alpha1_HomeBlockKind {
+extension Hawkr_Discovery_V1_HomeBlockKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -733,7 +733,7 @@ extension Hawkr_Discovery_V1alpha1_HomeBlockKind {
   }
 }
 
-extension Hawkr_Identity_V1alpha1_Role {
+extension Hawkr_Identity_V1_Role {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -744,7 +744,7 @@ extension Hawkr_Identity_V1alpha1_Role {
   }
 }
 
-extension Hawkr_Media_V1alpha1_RejectReason {
+extension Hawkr_Media_V1_RejectReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -773,7 +773,7 @@ extension Hawkr_Media_V1alpha1_RejectReason {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_EnforcementKind {
+extension Hawkr_Moderation_V1_EnforcementKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -821,7 +821,7 @@ extension Hawkr_Moderation_V1alpha1_EnforcementKind {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_EnforcementState {
+extension Hawkr_Moderation_V1_EnforcementState {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -842,7 +842,7 @@ extension Hawkr_Moderation_V1alpha1_EnforcementState {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_MeasureBasis {
+extension Hawkr_Moderation_V1_MeasureBasis {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -857,7 +857,7 @@ extension Hawkr_Moderation_V1alpha1_MeasureBasis {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_MeasureRequestKind {
+extension Hawkr_Moderation_V1_MeasureRequestKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -881,7 +881,7 @@ extension Hawkr_Moderation_V1alpha1_MeasureRequestKind {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_MeasureRequestState {
+extension Hawkr_Moderation_V1_MeasureRequestState {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -897,7 +897,7 @@ extension Hawkr_Moderation_V1alpha1_MeasureRequestState {
     }
   }
 
-  public func withKind(_ locale: UiLocale, kind: Hawkr_Moderation_V1alpha1_MeasureRequestKind) -> String? {
+  public func withKind(_ locale: UiLocale, kind: Hawkr_Moderation_V1_MeasureRequestKind) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
       let _part0: String =
@@ -929,8 +929,8 @@ extension Hawkr_Moderation_V1alpha1_MeasureRequestState {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_MeasureState {
-  public func uiText(_ locale: UiLocale, kind: Hawkr_Seller_V1alpha1_MeasureKind) -> String? {
+extension Hawkr_Moderation_V1_MeasureState {
+  public func uiText(_ locale: UiLocale, kind: Hawkr_Seller_V1_MeasureKind) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
       return "已發出"
@@ -954,7 +954,7 @@ extension Hawkr_Moderation_V1alpha1_MeasureState {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_ReportOutcome {
+extension Hawkr_Moderation_V1_ReportOutcome {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -983,7 +983,7 @@ extension Hawkr_Moderation_V1alpha1_ReportOutcome {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_RevokeReason {
+extension Hawkr_Moderation_V1_RevokeReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -1002,7 +1002,7 @@ extension Hawkr_Moderation_V1alpha1_RevokeReason {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_RiskGround {
+extension Hawkr_Moderation_V1_RiskGround {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -1027,7 +1027,7 @@ extension Hawkr_Moderation_V1alpha1_RiskGround {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_TerminationGround {
+extension Hawkr_Moderation_V1_TerminationGround {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -1058,7 +1058,7 @@ extension Hawkr_Moderation_V1alpha1_TerminationGround {
   }
 }
 
-extension Hawkr_Moderation_V1alpha1_ViolationSeverity {
+extension Hawkr_Moderation_V1_ViolationSeverity {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -1075,7 +1075,7 @@ extension Hawkr_Moderation_V1alpha1_ViolationSeverity {
   }
 }
 
-extension Hawkr_Notification_V1alpha1_NotificationCategory {
+extension Hawkr_Notification_V1_NotificationCategory {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1140,7 +1140,7 @@ extension Hawkr_Notification_V1alpha1_NotificationCategory {
   }
 }
 
-extension Hawkr_Notification_V1alpha1_NotificationChannel {
+extension Hawkr_Notification_V1_NotificationChannel {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1159,7 +1159,7 @@ extension Hawkr_Notification_V1alpha1_NotificationChannel {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_AfterSaleType {
+extension Hawkr_Ordering_V1_AfterSaleType {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1176,7 +1176,7 @@ extension Hawkr_Ordering_V1alpha1_AfterSaleType {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_Carrier {
+extension Hawkr_Ordering_V1_Carrier {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1225,7 +1225,7 @@ extension Hawkr_Ordering_V1alpha1_Carrier {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_NotReceivedReportStatus {
+extension Hawkr_Ordering_V1_NotReceivedReportStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1273,7 +1273,7 @@ extension Hawkr_Ordering_V1alpha1_NotReceivedReportStatus {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
+extension Hawkr_Ordering_V1_OrderCancellationReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1310,7 +1310,7 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_OrderCancellationRole {
+extension Hawkr_Ordering_V1_OrderCancellationRole {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1331,7 +1331,7 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationRole {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_OrderRefundState {
+extension Hawkr_Ordering_V1_OrderRefundState {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1356,7 +1356,7 @@ extension Hawkr_Ordering_V1alpha1_OrderRefundState {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_OrderSource {
+extension Hawkr_Ordering_V1_OrderSource {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1373,7 +1373,7 @@ extension Hawkr_Ordering_V1alpha1_OrderSource {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_OrderStatus {
+extension Hawkr_Ordering_V1_OrderStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1402,7 +1402,7 @@ extension Hawkr_Ordering_V1alpha1_OrderStatus {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_ReturnReason {
+extension Hawkr_Ordering_V1_ReturnReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1539,7 +1539,7 @@ extension Hawkr_Ordering_V1alpha1_ReturnReason {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_ReturnRequestStatus {
+extension Hawkr_Ordering_V1_ReturnRequestStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1611,7 +1611,7 @@ extension Hawkr_Ordering_V1alpha1_ReturnRequestStatus {
   }
 }
 
-extension Hawkr_Ordering_V1alpha1_ReturnShippingPayer {
+extension Hawkr_Ordering_V1_ReturnShippingPayer {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1643,7 +1643,7 @@ extension Hawkr_Ordering_V1alpha1_ReturnShippingPayer {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_EarningsHoldReason {
+extension Hawkr_Payment_V1_EarningsHoldReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1664,7 +1664,7 @@ extension Hawkr_Payment_V1alpha1_EarningsHoldReason {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentAccountStatus {
+extension Hawkr_Payment_V1_PaymentAccountStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1693,7 +1693,7 @@ extension Hawkr_Payment_V1alpha1_PaymentAccountStatus {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentAnomalyKind {
+extension Hawkr_Payment_V1_PaymentAnomalyKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1714,7 +1714,7 @@ extension Hawkr_Payment_V1alpha1_PaymentAnomalyKind {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentAnomalyOutcome {
+extension Hawkr_Payment_V1_PaymentAnomalyOutcome {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1731,7 +1731,7 @@ extension Hawkr_Payment_V1alpha1_PaymentAnomalyOutcome {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentAnomalyResolutionReason {
+extension Hawkr_Payment_V1_PaymentAnomalyResolutionReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1756,7 +1756,7 @@ extension Hawkr_Payment_V1alpha1_PaymentAnomalyResolutionReason {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentDisputeStatus {
+extension Hawkr_Payment_V1_PaymentDisputeStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1781,7 +1781,7 @@ extension Hawkr_Payment_V1alpha1_PaymentDisputeStatus {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentMovementKind {
+extension Hawkr_Payment_V1_PaymentMovementKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1798,7 +1798,7 @@ extension Hawkr_Payment_V1alpha1_PaymentMovementKind {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentMovementStatus {
+extension Hawkr_Payment_V1_PaymentMovementStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1823,7 +1823,7 @@ extension Hawkr_Payment_V1alpha1_PaymentMovementStatus {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentRefundStatus {
+extension Hawkr_Payment_V1_PaymentRefundStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1864,7 +1864,7 @@ extension Hawkr_Payment_V1alpha1_PaymentRefundStatus {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_PaymentStatus {
+extension Hawkr_Payment_V1_PaymentStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1901,7 +1901,7 @@ extension Hawkr_Payment_V1alpha1_PaymentStatus {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_RequirementCollection {
+extension Hawkr_Payment_V1_RequirementCollection {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1918,7 +1918,7 @@ extension Hawkr_Payment_V1alpha1_RequirementCollection {
   }
 }
 
-extension Hawkr_Payment_V1alpha1_SettlementBlockedReason {
+extension Hawkr_Payment_V1_SettlementBlockedReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1955,7 +1955,7 @@ extension Hawkr_Payment_V1alpha1_SettlementBlockedReason {
   }
 }
 
-extension Hawkr_Procurement_V1alpha1_CancelDisposition {
+extension Hawkr_Procurement_V1_CancelDisposition {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -1980,7 +1980,7 @@ extension Hawkr_Procurement_V1alpha1_CancelDisposition {
   }
 }
 
-extension Hawkr_Procurement_V1alpha1_QuoteAcceptability {
+extension Hawkr_Procurement_V1_QuoteAcceptability {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2013,7 +2013,7 @@ extension Hawkr_Procurement_V1alpha1_QuoteAcceptability {
   }
 }
 
-extension Hawkr_Procurement_V1alpha1_RejectionReason {
+extension Hawkr_Procurement_V1_RejectionReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2074,7 +2074,7 @@ extension Hawkr_Procurement_V1alpha1_RejectionReason {
   }
 }
 
-extension Hawkr_Procurement_V1alpha1_RunFailureReason {
+extension Hawkr_Procurement_V1_RunFailureReason {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2107,7 +2107,7 @@ extension Hawkr_Procurement_V1alpha1_RunFailureReason {
   }
 }
 
-extension Hawkr_Procurement_V1alpha1_SellerResponseStatus {
+extension Hawkr_Procurement_V1_SellerResponseStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2151,7 +2151,7 @@ extension Hawkr_Procurement_V1alpha1_SellerResponseStatus {
   }
 }
 
-extension Hawkr_Procurement_V1alpha1_StepStatus {
+extension Hawkr_Procurement_V1_StepStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2188,7 +2188,7 @@ extension Hawkr_Procurement_V1alpha1_StepStatus {
   }
 }
 
-extension Hawkr_Procurement_V1alpha1_WriteClosedReason {
+extension Hawkr_Procurement_V1_WriteClosedReason {
   public func sellerBanner(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2263,7 +2263,7 @@ extension Hawkr_Procurement_V1alpha1_WriteClosedReason {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_InquiryKind {
+extension Hawkr_Seller_V1_InquiryKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2280,7 +2280,7 @@ extension Hawkr_Seller_V1alpha1_InquiryKind {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_InquiryReplyChannel {
+extension Hawkr_Seller_V1_InquiryReplyChannel {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2309,7 +2309,7 @@ extension Hawkr_Seller_V1alpha1_InquiryReplyChannel {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_InquiryState {
+extension Hawkr_Seller_V1_InquiryState {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2330,7 +2330,7 @@ extension Hawkr_Seller_V1alpha1_InquiryState {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_KYCField {
+extension Hawkr_Seller_V1_KYCField {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -2355,7 +2355,7 @@ extension Hawkr_Seller_V1alpha1_KYCField {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_KYCStatus {
+extension Hawkr_Seller_V1_KYCStatus {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2384,7 +2384,7 @@ extension Hawkr_Seller_V1alpha1_KYCStatus {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_MeasureKind {
+extension Hawkr_Seller_V1_MeasureKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -2403,7 +2403,7 @@ extension Hawkr_Seller_V1alpha1_MeasureKind {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_OnboardingAction {
+extension Hawkr_Seller_V1_OnboardingAction {
   public func button(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 2):
@@ -2432,7 +2432,7 @@ extension Hawkr_Seller_V1alpha1_OnboardingAction {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_OnboardingTaskId {
+extension Hawkr_Seller_V1_OnboardingTaskId {
   public func description(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2503,7 +2503,7 @@ extension Hawkr_Seller_V1alpha1_OnboardingTaskId {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_SellerRequirement {
+extension Hawkr_Seller_V1_SellerRequirement {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -2528,7 +2528,7 @@ extension Hawkr_Seller_V1alpha1_SellerRequirement {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_ShippingRateKind {
+extension Hawkr_Seller_V1_ShippingRateKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1):
@@ -2545,7 +2545,7 @@ extension Hawkr_Seller_V1alpha1_ShippingRateKind {
   }
 }
 
-extension Hawkr_Seller_V1alpha1_StoreField {
+extension Hawkr_Seller_V1_StoreField {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 1), (.en, 1):
@@ -2564,7 +2564,7 @@ extension Hawkr_Seller_V1alpha1_StoreField {
   }
 }
 
-extension Hawkr_Social_V1alpha1_CommentState {
+extension Hawkr_Social_V1_CommentState {
   public func placeholder(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
     case (.zhTw, 2):
@@ -3368,7 +3368,7 @@ public func orderingSellerRefundNote(_ locale: UiLocale) -> String {
   }
 }
 
-public func procurementActivitySellerCount(_ locale: UiLocale, status: Hawkr_Procurement_V1alpha1_StepStatus, count: Int) -> String {
+public func procurementActivitySellerCount(_ locale: UiLocale, status: Hawkr_Procurement_V1_StepStatus, count: Int) -> String {
   switch locale {
   case .zhTw:
     let _part0: String =
@@ -3468,7 +3468,7 @@ public func sellerMeasureAppealDeadline(_ locale: UiLocale, deadline: String) ->
   }
 }
 
-public func sellerMeasureMetaKind(_ locale: UiLocale, kind: Hawkr_Seller_V1alpha1_MeasureKind) -> String? {
+public func sellerMeasureMetaKind(_ locale: UiLocale, kind: Hawkr_Seller_V1_MeasureKind) -> String? {
   guard let kindText = kind.uiText(locale) else { return nil }
   switch locale {
   case .zhTw:
@@ -3478,7 +3478,7 @@ public func sellerMeasureMetaKind(_ locale: UiLocale, kind: Hawkr_Seller_V1alpha
   }
 }
 
-public func sellerMeasureMetaSeverity(_ locale: UiLocale, severity: Hawkr_Moderation_V1alpha1_ViolationSeverity) -> String? {
+public func sellerMeasureMetaSeverity(_ locale: UiLocale, severity: Hawkr_Moderation_V1_ViolationSeverity) -> String? {
   guard let severityText = severity.uiText(locale) else { return nil }
   switch locale {
   case .zhTw, .en:
@@ -3486,7 +3486,7 @@ public func sellerMeasureMetaSeverity(_ locale: UiLocale, severity: Hawkr_Modera
   }
 }
 
-public func sellerMeasureMetaTerminationGround(_ locale: UiLocale, ground: Hawkr_Moderation_V1alpha1_TerminationGround) -> String? {
+public func sellerMeasureMetaTerminationGround(_ locale: UiLocale, ground: Hawkr_Moderation_V1_TerminationGround) -> String? {
   guard let groundText = ground.uiText(locale) else { return nil }
   switch locale {
   case .zhTw, .en:
@@ -3574,7 +3574,7 @@ public func sellerMeasureTitleFallback(_ locale: UiLocale) -> String {
   }
 }
 
-public func sellerMeasureTitleRisk(_ locale: UiLocale, ground: Hawkr_Moderation_V1alpha1_RiskGround) -> String? {
+public func sellerMeasureTitleRisk(_ locale: UiLocale, ground: Hawkr_Moderation_V1_RiskGround) -> String? {
   guard let groundText = ground.uiText(locale) else { return nil }
   switch locale {
   case .zhTw, .en:

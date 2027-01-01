@@ -5,7 +5,7 @@ import {
 	UploadError,
 	uploadPublicFile,
 } from "@hawkr/api/connect/upload";
-import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1/media_pb";
 import { authedTransport } from "@/lib/connect/transport";
 import { CodedError } from "@/lib/errors/coded";
 import { MediaRejectedError } from "@/lib/errors/media-rejected-error";

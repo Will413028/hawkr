@@ -1,6 +1,6 @@
 "use client";
 
-import type { ShippingProfile } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { ShippingProfile } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { formatMoney } from "@hawkr/api/proto/money";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";

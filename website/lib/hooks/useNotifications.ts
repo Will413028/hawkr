@@ -1,5 +1,5 @@
 import { errorText } from "@hawkr/api/connect/errors";
-import type { NotificationCategory } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import type { NotificationCategory } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import {
 	type InfiniteData,
 	useInfiniteQuery,

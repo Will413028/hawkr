@@ -2,21 +2,21 @@ import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { createRouterTransport } from "@connectrpc/connect";
-import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import { MeasureSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	CaseState,
 	ModerationAdminService,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import {
 	KYCSummarySchema,
 	SellerAdminService,
 	StoreSchema,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1/deadline_pb";
 import {
 	MeasureRequestKind,
 	MeasureRequestState,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	bodyText,
 	click,

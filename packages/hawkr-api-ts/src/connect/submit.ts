@@ -5,7 +5,7 @@ import {
 	type DefaultErrorText,
 	factsFromError,
 } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 
 export type SubmitError =
 	| { kind: "conflict"; metadata: Readonly<Record<string, string>> }

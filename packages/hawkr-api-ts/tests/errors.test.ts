@@ -24,8 +24,8 @@ import {
 	LocalizedMessageSchema,
 	RetryInfoSchema,
 } from "../src/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "../src/gen/hawkr/common/v1alpha1/error_reason_pb";
-import { ContentPublicService } from "../src/gen/hawkr/content/v1alpha1/content_pb";
+import { ErrorReason } from "../src/gen/hawkr/common/v1/error_reason_pb";
+import { ContentPublicService } from "../src/gen/hawkr/content/v1/content_pb";
 
 const table = JSON.parse(
 	readFileSync(

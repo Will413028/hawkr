@@ -1,6 +1,6 @@
 "use client";
 
-import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+import { ProductStatus } from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { catalogProductStatus } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";

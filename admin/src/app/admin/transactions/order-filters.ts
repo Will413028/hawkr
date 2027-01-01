@@ -1,4 +1,4 @@
-import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 
 export const PAGE_SIZE = 20;
 

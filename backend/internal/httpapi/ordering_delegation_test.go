@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 )
 
 func TestOnlyTheSellerOrderReadsShippingCancellationAndRefundAreDelegable(t *testing.T) {
@@ -17,13 +17,13 @@ func TestOnlyTheSellerOrderReadsShippingCancellationAndRefundAreDelegable(t *tes
 		}
 	}
 	want := []string{
-		orderingv1alpha1connect.OrderingAppServiceListSellerOrdersProcedure,
-		orderingv1alpha1connect.OrderingAppServiceGetSellerOrderProcedure,
-		orderingv1alpha1connect.OrderingAppServiceGetSellerOrderStatusCountsProcedure,
-		orderingv1alpha1connect.OrderingAppServiceRevealRecipientContactProcedure,
-		orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure,
-		orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure,
-		orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure,
+		orderingv1connect.OrderingAppServiceListSellerOrdersProcedure,
+		orderingv1connect.OrderingAppServiceGetSellerOrderProcedure,
+		orderingv1connect.OrderingAppServiceGetSellerOrderStatusCountsProcedure,
+		orderingv1connect.OrderingAppServiceRevealRecipientContactProcedure,
+		orderingv1connect.OrderingAppServiceShipOrderProcedure,
+		orderingv1connect.OrderingAppServiceCancelSellerOrderProcedure,
+		orderingv1connect.OrderingAppServiceRefundSellerOrderProcedure,
 	}
 	slices.Sort(got)
 	slices.Sort(want)
@@ -36,13 +36,13 @@ func TestBuyerAndAfterSaleOrderingMethodsStayNotDelegable(t *testing.T) {
 	t.Parallel()
 	delegable := delegableProcedures()
 	for _, p := range []string{
-		orderingv1alpha1connect.OrderingAppServicePreviewCheckoutProcedure,
-		orderingv1alpha1connect.OrderingAppServiceConfirmCheckoutProcedure,
-		orderingv1alpha1connect.OrderingAppServiceConfirmReceiptProcedure,
-		orderingv1alpha1connect.OrderingAppServiceCancelOrderProcedure,
-		orderingv1alpha1connect.OrderingAppServiceListOrdersProcedure,
-		orderingv1alpha1connect.OrderingAppServiceGetOrderProcedure,
-		orderingv1alpha1connect.OrderingAppServiceGetOrderStatusCountsProcedure,
+		orderingv1connect.OrderingAppServicePreviewCheckoutProcedure,
+		orderingv1connect.OrderingAppServiceConfirmCheckoutProcedure,
+		orderingv1connect.OrderingAppServiceConfirmReceiptProcedure,
+		orderingv1connect.OrderingAppServiceCancelOrderProcedure,
+		orderingv1connect.OrderingAppServiceListOrdersProcedure,
+		orderingv1connect.OrderingAppServiceGetOrderProcedure,
+		orderingv1connect.OrderingAppServiceGetOrderStatusCountsProcedure,
 	} {
 		if slices.Contains(delegable, p) {
 			t.Errorf("%s must not be delegable", p)

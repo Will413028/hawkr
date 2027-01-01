@@ -96,7 +96,7 @@ var caller = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
 const testOrigin = "https://web.example"
 
-const probePath = "/hawkr.test.v1alpha1.TestPublicService/"
+const probePath = "/hawkr.test.v1.TestPublicService/"
 
 func entry(t *testing.T, probe http.Handler, services ...service) http.Handler {
 	t.Helper()
@@ -119,8 +119,8 @@ func entryWithAuth(t *testing.T, probe http.Handler) http.Handler {
 	t.Helper()
 	inner := http.NewServeMux()
 	inner.Handle("/api/files/", probe)
-	inner.Handle("/hawkr.identity.v1alpha1.IdentityAppService/", probe)
-	inner.Handle("/hawkr.buyer.v1alpha1.BuyerAppService/", probe)
+	inner.Handle("/hawkr.identity.v1.IdentityAppService/", probe)
+	inner.Handle("/hawkr.buyer.v1.BuyerAppService/", probe)
 	return withSession(fakeAuth{}, inner)
 }
 
@@ -182,7 +182,7 @@ func TestSessionMiddleware(t *testing.T) {
 	}
 
 	newBuyerRequest := func() *http.Request {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.buyer.v1alpha1.BuyerAppService/GetProfile", nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.buyer.v1.BuyerAppService/GetProfile", nil)
 		r.Header.Set("Authorization", "Bearer new")
 		return r
 	}
@@ -198,7 +198,7 @@ func TestSessionMiddleware(t *testing.T) {
 	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "不能登入後台") {
 		t.Fatalf("REST 的 403 = %d %q", rec.Code, rec.Body)
 	}
-	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.identity.v1alpha1.IdentityAppService/GetSession", strings.NewReader("{}"))
+	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.identity.v1.IdentityAppService/GetSession", strings.NewReader("{}"))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Authorization", "Bearer denied")
 	if rec := do(h, r); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"code":"permission_denied"`) {
@@ -212,7 +212,7 @@ func TestSessionMiddleware(t *testing.T) {
 	if rec := do(h, withBearer("denied-bare")); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"message":"`+want+`"`) {
 		t.Fatalf("REST 的 403（模組沒給文字）= %d %q", rec.Code, rec.Body)
 	}
-	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.identity.v1alpha1.IdentityAppService/GetSession", strings.NewReader("{}"))
+	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.identity.v1.IdentityAppService/GetSession", strings.NewReader("{}"))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Authorization", "Bearer denied-bare")
 	if rec := do(h, r); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), want) {
@@ -223,7 +223,7 @@ func TestSessionMiddleware(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"code":503`) {
 		t.Fatalf("REST 的 503 = %d %q", rec.Code, rec.Body)
 	}
-	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.identity.v1alpha1.IdentityAppService/GetSession", strings.NewReader("{}"))
+	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hawkr.identity.v1.IdentityAppService/GetSession", strings.NewReader("{}"))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Authorization", "Bearer boom")
 	rec = do(h, r)
@@ -234,7 +234,7 @@ func TestSessionMiddleware(t *testing.T) {
 
 func TestCrossOriginPreflightGetsNoCORSHeaders(t *testing.T) {
 	h := entry(t, caller)
-	for _, path := range []string{"/hawkr.identity.v1alpha1.IdentityAppService/GetSession", probePath + "Get"} {
+	for _, path := range []string{"/hawkr.identity.v1.IdentityAppService/GetSession", probePath + "Get"} {
 		for _, origin := range []string{testOrigin, "https://evil.example"} {
 			pre := httptest.NewRequestWithContext(t.Context(), http.MethodOptions, path, nil)
 			pre.Header.Set("Origin", origin)
@@ -328,16 +328,16 @@ func TestRateLimitSubject(t *testing.T) {
 }
 
 func TestConnectIsRateLimitedByTier(t *testing.T) {
-	if tierOf("/hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners") != tierPublic ||
-		tierOf("/hawkr.identity.v1alpha1.IdentityAppService/GetSession") != tierDefault ||
-		tierOf("/hawkr.admin.content.v1alpha1.ContentAdminService/ListBanners") != tierDefault {
+	if tierOf("/hawkr.content.v1.ContentPublicService/ListLiveBanners") != tierPublic ||
+		tierOf("/hawkr.identity.v1.IdentityAppService/GetSession") != tierDefault ||
+		tierOf("/hawkr.admin.content.v1.ContentAdminService/ListBanners") != tierDefault {
 		t.Fatal("級別對錯了")
 	}
 	if tierPublic.limit("s:ssr") != 12000 || tierPublic.limit("v:1.2.3.4") != 600 || tierDefault.limit("s:ssr") != 300 {
 		t.Fatal("SSR 的額度不對")
 	}
 
-	const path = "/hawkr.identity.v1alpha1.IdentityAppService/"
+	const path = "/hawkr.identity.v1.IdentityAppService/"
 	h := entry(t, nil, service{path, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })})
 	call := func() *httptest.ResponseRecorder {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path+"GetSession", strings.NewReader("{}"))
@@ -398,7 +398,7 @@ func TestEvidenceImagesUseTheirOwnQuotaAndLeaveTheAdminRPCQuota(t *testing.T) {
 	h, err := assemble(Deps{
 		Now: func() time.Time { return entryNow }, Origins: []string{testOrigin}, OriginAuth: OriginAuth{Main: []byte("main-secret"), CI: []byte("ci-secret")},
 		Logger: slog.New(slog.DiscardHandler),
-	}, []service{{path: "/hawkr.admin.test.v1alpha1.TestAdminService/", handler: ok}}, image)
+	}, []service{{path: "/hawkr.admin.test.v1.TestAdminService/", handler: ok}}, image)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,13 +413,13 @@ func TestEvidenceImagesUseTheirOwnQuotaAndLeaveTheAdminRPCQuota(t *testing.T) {
 	if code := read(); code != http.StatusTooManyRequests {
 		t.Fatalf("over the image quota = %d", code)
 	}
-	if rec := do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/hawkr.admin.test.v1alpha1.TestAdminService/List", nil)); rec.Code != http.StatusOK {
+	if rec := do(h, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/hawkr.admin.test.v1.TestAdminService/List", nil)); rec.Code != http.StatusOK {
 		t.Fatalf("admin RPC after image reads = %d", rec.Code)
 	}
 }
 
 func TestStreamsSurviveTheMiddlewareChain(t *testing.T) {
-	const streamPath = "/hawkr.test.v1alpha1.TestAppService/"
+	const streamPath = "/hawkr.test.v1.TestAppService/"
 	probe := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case streamPath + "Upgrade":
@@ -652,7 +652,7 @@ func TestSessionFailureResponsesNegotiateTheLocale(t *testing.T) {
 	h := entryWithAuth(t, caller)
 	for name, path := range map[string]string{
 		"REST":    "/api/files/app/buyers/me",
-		"Connect": "/hawkr.identity.v1alpha1.IdentityAppService/GetSession",
+		"Connect": "/hawkr.identity.v1.IdentityAppService/GetSession",
 	} {
 		for status, token := range map[int]string{http.StatusServiceUnavailable: "boom", http.StatusForbidden: "denied-bare"} {
 			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}"))

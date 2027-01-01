@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	catalogv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
+	catalogv1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 )
 
 func reachable(root protoreflect.MessageDescriptor) (messages, enums map[string]bool) {
@@ -32,11 +32,11 @@ func reachable(root protoreflect.MessageDescriptor) (messages, enums map[string]
 
 func TestPublicMessagesCarryNoSellerStatusEnum(t *testing.T) {
 	t.Parallel()
-	svc := catalogv1.File_hawkr_catalog_v1alpha1_catalog_proto.Services().ByName("CatalogPublicService")
+	svc := catalogv1.File_hawkr_catalog_v1_catalog_proto.Services().ByName("CatalogPublicService")
 	if svc == nil {
 		t.Fatal("CatalogPublicService not found")
 	}
-	const status = "hawkr.catalog.v1alpha1.ProductStatus"
+	const status = "hawkr.catalog.v1.ProductStatus"
 	sawAvailability := false
 	for i := range svc.Methods().Len() {
 		m := svc.Methods().Get(i)
@@ -45,12 +45,12 @@ func TestPublicMessagesCarryNoSellerStatusEnum(t *testing.T) {
 			if enums[status] {
 				t.Errorf("%s 的 %s 能走到賣家的狀態 enum ProductStatus", m.Name(), root.Name())
 			}
-			for _, seller := range []string{"hawkr.catalog.v1alpha1.SellerProduct", "hawkr.catalog.v1alpha1.SellerProductSummary"} {
+			for _, seller := range []string{"hawkr.catalog.v1.SellerProduct", "hawkr.catalog.v1.SellerProductSummary"} {
 				if msgs[seller] {
 					t.Errorf("%s 的 %s 能走到賣家的訊息 %s", m.Name(), root.Name(), seller)
 				}
 			}
-			if enums["hawkr.catalog.v1alpha1.ProductAvailability"] {
+			if enums["hawkr.catalog.v1.ProductAvailability"] {
 				sawAvailability = true
 			}
 		}

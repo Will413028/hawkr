@@ -5,7 +5,7 @@ import {
 	Carrier,
 	type ReturnReason,
 	ReturnShippingPayer,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	currencyDecimals,
 	formatMoney,

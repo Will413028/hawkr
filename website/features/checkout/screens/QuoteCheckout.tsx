@@ -2,12 +2,12 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { errorText } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	AcceptSellerQuoteRequestSchema,
 	type PreviewQuoteCheckoutResponse,
 	QuoteAcceptability,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { formatArea } from "@hawkr/twaddr/postal-address";
 import {
 	commonUnknown,

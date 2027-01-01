@@ -31,7 +31,7 @@ func TestConnectStreamIsNotBuffered(t *testing.T) {
 		}
 		writeEnvelope(w, connectEndStream, `{}`)
 	})
-	const path = "/hawkr.test.v1alpha1.StreamPublicService/"
+	const path = "/hawkr.test.v1.StreamPublicService/"
 	h, err := assemble(Deps{Logger: slog.New(slog.DiscardHandler)}, []service{{path, stream}})
 	if err != nil {
 		t.Fatal(err)

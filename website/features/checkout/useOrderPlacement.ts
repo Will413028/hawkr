@@ -9,7 +9,7 @@ import {
 	toJson,
 } from "@bufbuild/protobuf";
 import { errorText } from "@hawkr/api/connect/errors";
-import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import * as React from "react";
 import {
 	clearAttempt,

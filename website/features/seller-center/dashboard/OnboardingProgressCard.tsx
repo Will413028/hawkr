@@ -1,7 +1,7 @@
 "use client";
 
 import { Code } from "@connectrpc/connect";
-import type { GetMyOnboardingResponse } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { GetMyOnboardingResponse } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";

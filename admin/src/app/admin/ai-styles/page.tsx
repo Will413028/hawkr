@@ -9,8 +9,8 @@ import {
 	AiStyleSchema,
 	ImageAiAdminService,
 	type AiStyle as ProtoAiStyle,
-} from "@hawkr/api/gen/hawkr/admin/imageai/v1alpha1/imageai_pb";
-import { AiStyleCategory } from "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb";
+} from "@hawkr/api/gen/hawkr/admin/imageai/v1/imageai_pb";
+import { AiStyleCategory } from "@hawkr/api/gen/hawkr/imageai/v1/imageai_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

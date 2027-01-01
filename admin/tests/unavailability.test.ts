@@ -5,7 +5,7 @@ import { create } from "@bufbuild/protobuf";
 import {
 	StoreActionUnavailabilitySchema,
 	StoreActionUnavailableReason,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import {
 	firstIsStructural,
 	firstVisibleLabel,
@@ -23,7 +23,7 @@ const why = (reason: StoreActionUnavailableReason, message?: string) =>
 
 test("結構性集合恰好是契約註解標明「表示沒有入口」的值（讀 proto 檔，不抄一份）", async () => {
 	const proto = await readFile(
-		"../api/hawkr/admin/seller/v1alpha1/seller.proto",
+		"../api/hawkr/admin/seller/v1/seller.proto",
 		"utf8",
 	);
 	const body = proto.slice(

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import { IMAGE_PRESETS, imageUri } from "../src/utils/image";
 
 test("imageUri 只把 {preset} 換成 preset 名稱", () => {

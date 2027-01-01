@@ -347,7 +347,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 	if err != nil || buyerID != o.Owner.BuyerID || storeID != o.StoreID {
 		t.Fatalf("label owner = %s %s, %v", buyerID, storeID, err)
 	}
-	revealed, err := f.ordering.AdminRevealReturnDetails(ctx, adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}, id, RevealGrounds{Reason: RevealReasonLegalRequest})
+	revealed, err := f.ordering.AdminRevealReturnDetails(ctx, adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/hawkr.admin.ordering.v1.OrderingAdminService/RevealReturnDetails"}, id, RevealGrounds{Reason: RevealReasonLegalRequest})
 	if err != nil || revealed.Label == nil || revealed.Label.ID != r.Label.ID || len(revealed.Evidence) != 0 {
 		t.Fatalf("revealed = %+v, %v", revealed, err)
 	}
@@ -697,7 +697,7 @@ func TestB8AfterSaleAdminRevealNeedsAReasonAndLeavesARecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actor := adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/hawkr.admin.ordering.v1alpha1.OrderingAdminService/RevealReturnDetails"}
+	actor := adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/hawkr.admin.ordering.v1.OrderingAdminService/RevealReturnDetails"}
 	records := func() int {
 		t.Helper()
 		var n int

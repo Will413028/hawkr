@@ -9,9 +9,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -52,7 +52,7 @@ type Public struct {
 	web    rpc.WebOrigin
 }
 
-var _ sellerv1alpha1connect.SellerPublicServiceHandler = (*Public)(nil)
+var _ sellerv1connect.SellerPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(m PublicModule, caller rpc.Caller, views ViewRecorder, stats *StatsSource, images rpc.Images, web rpc.WebOrigin) (*Public, error) {
 	if err := rpc.CheckSellerDeclarations("httpapi/seller", publicDeclarations, publicServiceDescriptor()); err != nil {
@@ -124,7 +124,7 @@ func (h *Public) toPublicStore(s model.PublicStore) (*pb.PublicStore, error) {
 }
 
 func (h *Public) ListStores(ctx context.Context, req *connect.Request[pb.ListStoresRequest]) (*connect.Response[pb.ListStoresResponse], error) {
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerPublicServiceListStoresProcedure)
+	scope := rpc.FilterScope(sellerv1connect.SellerPublicServiceListStoresProcedure)
 	after, err := rpc.ValidCursor[model.PublicStoreCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

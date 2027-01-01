@@ -3,7 +3,7 @@
 import type {
 	OrderRecipient,
 	OrderShipment,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { orderingOrderRecipientRemovedNotice } from "@hawkr/ui-text/keys";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";

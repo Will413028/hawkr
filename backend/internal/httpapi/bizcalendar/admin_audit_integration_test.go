@@ -14,8 +14,8 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1/bizcalendarv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -36,18 +36,18 @@ func TestEveryAuditedBizcalendarProcedureWritesOneRecordForTheCaller(t *testing.
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 	))
 	audit := adminaudit.New(d, func() time.Time { return time.Date(2026, 11, 22, 4, 0, 0, 0, time.UTC) })
-	path, handler := bizcalendarv1alpha1connect.NewBizCalendarAdminServiceHandler(NewAdmin(bizcalendar.New(d, audit), func() time.Time { return time.Date(2026, 11, 22, 4, 0, 0, 0, time.UTC) }), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	path, handler := bizcalendarv1connect.NewBizCalendarAdminServiceHandler(NewAdmin(bizcalendar.New(d, audit), func() time.Time { return time.Date(2026, 11, 22, 4, 0, 0, 0, time.UTC) }), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	client := bizcalendarv1alpha1connect.NewBizCalendarAdminServiceClient(srv.Client(), srv.URL)
+	client := bizcalendarv1connect.NewBizCalendarAdminServiceClient(srv.Client(), srv.URL)
 	ctx := context.Background()
 
 	scenarios := map[string]func() (target string, err error){
-		bizcalendarv1alpha1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure: func() (string, error) {
+		bizcalendarv1connect.BizCalendarAdminServiceImportHolidayCalendarProcedure: func() (string, error) {
 			_, err := client.ImportHolidayCalendar(ctx, connect.NewRequest(&adminpb.ImportHolidayCalendarRequest{Year: 2026, CsvContent: fixture(t, "115.csv")}))
 			return "2026", err
 		},

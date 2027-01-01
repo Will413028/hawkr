@@ -3,8 +3,8 @@
 import { create } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
 import { BadRequestSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { OrderRecipientSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { OrderRecipientSchema } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -162,7 +162,7 @@ function serve(handlers: Record<string, Handler>) {
 	const calls: Array<{ method: string; body: Body }> = [];
 	server.use(
 		http.all(
-			/\/hawkr\.(ordering|seller)\.v1alpha1\.(OrderingAppService|SellerAppService)\//,
+			/\/hawkr\.(ordering|seller)\.v1\.(OrderingAppService|SellerAppService)\//,
 			async ({ request }) => {
 				const url = new URL(request.url);
 				const method = url.pathname.split("/").at(-1) ?? "";

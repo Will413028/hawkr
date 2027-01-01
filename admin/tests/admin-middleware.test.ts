@@ -14,7 +14,7 @@ function run(
 
 test("跨來源的 /api 寫入回 403", () => {
 	const blocked = run(
-		"/api/bff/hawkr.content.v1alpha1.ContentAdminService/CreateBanner",
+		"/api/bff/hawkr.content.v1.ContentAdminService/CreateBanner",
 		{
 			method: "POST",
 			headers: { "sec-fetch-site": "same-site" },
@@ -25,7 +25,7 @@ test("跨來源的 /api 寫入回 403", () => {
 
 test("同源的 /api 寫入放行", () => {
 	const res = run(
-		"/api/bff/hawkr.admin.identity.v1alpha1.IdentityAdminService/SignOut",
+		"/api/bff/hawkr.admin.identity.v1.IdentityAdminService/SignOut",
 		{ method: "POST", headers: { "sec-fetch-site": "same-origin" } },
 	);
 	assert.notEqual(res.status, 403);

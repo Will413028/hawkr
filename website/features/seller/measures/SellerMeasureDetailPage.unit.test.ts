@@ -7,13 +7,13 @@ import {
 	MeasureState,
 	RiskGround,
 	TerminationGround,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import {
 	AppealUnavailableReason,
 	type Measure,
 	MeasureKind,
 	MeasureSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	cleanup,
 	render as renderWithoutIntl,

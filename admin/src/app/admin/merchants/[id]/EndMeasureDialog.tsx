@@ -1,7 +1,7 @@
 "use client";
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 
 import { useState } from "react";
 import { MeasureActorName } from "@/components/reference/MeasureActor";

@@ -4,13 +4,13 @@ import { useQuery } from "@connectrpc/connect-query";
 import {
 	type AuditLog,
 	DelegationAdminService,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	type AuditAction,
 	type AuditResourceType,
 	AuditResult,
 	DelegationStatus,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";

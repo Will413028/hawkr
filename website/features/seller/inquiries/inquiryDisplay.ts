@@ -2,7 +2,7 @@ import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	InquiryReplyChannel,
 	InquiryState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import type { ChipColor } from "@/components/ui/Chip";
 import type { SellerInquiry } from "@/lib/seller/inquiries";
 

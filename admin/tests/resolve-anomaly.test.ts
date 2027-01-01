@@ -5,7 +5,7 @@ import {
 	PaymentMovementSchema,
 	PaymentRefundSchema,
 	PaymentSchema,
-} from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
 import {
 	PaymentAnomalyKind,
 	PaymentAnomalyOutcome,
@@ -13,7 +13,7 @@ import {
 	PaymentMovementStatus,
 	PaymentRefundStatus,
 	PaymentStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	EMPTY_RESOLVE_DRAFT,
 	movementResolveTargets,

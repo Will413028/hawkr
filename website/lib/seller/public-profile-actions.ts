@@ -1,9 +1,9 @@
 "use server";
 
 import { createClient } from "@connectrpc/connect";
-import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
-import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { DelegationStatus } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { isResourceId } from "@hawkr/api/proto/resource-id";
 import { revalidateTag } from "next/cache";
 import { headers } from "next/headers";

@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { RestockSubscriptionSchema } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { RestockSubscriptionSchema } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const client = vi.hoisted(() => ({

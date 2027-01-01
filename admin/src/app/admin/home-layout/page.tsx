@@ -4,14 +4,14 @@ import { create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { submitError } from "@hawkr/api/connect/submit";
-import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
 import {
 	DiscoveryAdminService,
 	type HomeBlock,
 	type HomeBlockInput,
 	HomeBlockInputSchema,
-} from "@hawkr/api/gen/hawkr/admin/discovery/v1alpha1/discovery_pb";
-import { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+} from "@hawkr/api/gen/hawkr/admin/discovery/v1/discovery_pb";
+import { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1/discovery_pb";
 import { discoveryHomeBlockKind } from "@hawkr/ui-text/keys";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import { useCallback, useEffect, useMemo, useState } from "react";

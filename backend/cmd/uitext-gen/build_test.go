@@ -210,7 +210,7 @@ func TestUnavailableShapeGuard(t *testing.T) {
 	bad := func(fds *descriptorSet) {
 		fds.File[0].MessageType = append(fds.File[0].MessageType, &messageProto{
 			Name:  ptr("Legacy"),
-			Field: []*fieldProto{field("unavailable_reasons", 1, typeEnum, ".hawkr.fx.v1alpha1.GadgetUnavailableReason", true)},
+			Field: []*fieldProto{field("unavailable_reasons", 1, typeEnum, ".hawkr.fx.v1.GadgetUnavailableReason", true)},
 		})
 	}
 	in := validInputs()

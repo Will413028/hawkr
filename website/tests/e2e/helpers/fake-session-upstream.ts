@@ -12,18 +12,18 @@ import {
 } from "./fake-social-fixtures";
 
 export const GET_SESSION_PATH =
-	"/hawkr.identity.v1alpha1.IdentityAppService/GetSession";
+	"/hawkr.identity.v1.IdentityAppService/GetSession";
 export const LIST_HOME_BLOCKS_PATH =
-	"/hawkr.discovery.v1alpha1.DiscoveryPublicService/ListHomeBlocks";
+	"/hawkr.discovery.v1.DiscoveryPublicService/ListHomeBlocks";
 export const LIST_CATEGORIES_PATH =
-	"/hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories";
+	"/hawkr.catalog.v1.CatalogPublicService/ListCategories";
 
 export const GET_STORE_REVIEW_STATS_PATH =
-	"/hawkr.review.v1alpha1.ReviewPublicService/GetStoreReviewStats";
+	"/hawkr.review.v1.ReviewPublicService/GetStoreReviewStats";
 export const LIST_STORE_REVIEWS_PATH =
-	"/hawkr.review.v1alpha1.ReviewPublicService/ListStoreReviews";
+	"/hawkr.review.v1.ReviewPublicService/ListStoreReviews";
 export const LIST_CLAIMABLE_CAMPAIGNS_PATH =
-	"/hawkr.coupon.v1alpha1.CouponPublicService/ListClaimableCampaigns";
+	"/hawkr.coupon.v1.CouponPublicService/ListClaimableCampaigns";
 export const STORE_REVIEW_COUNT = 200;
 
 export const SESSION_VALUE_PREFIX = "e2e-session-";

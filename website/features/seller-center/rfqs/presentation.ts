@@ -1,7 +1,7 @@
 import type {
 	DeliveryArea,
 	SellerFacingRfq,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	formatArea,
 	hasRegionDataset,

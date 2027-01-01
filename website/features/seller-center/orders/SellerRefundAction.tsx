@@ -1,6 +1,6 @@
 "use client";
 
-import type { SellerOrder } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import type { SellerOrder } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	orderingAfterSaleSellerSuspended,
 	orderingSellerRefundAction,

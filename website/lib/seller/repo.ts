@@ -7,7 +7,7 @@ import {
 	type DesignatedBuyer,
 	TargetType,
 	type SellerCampaign as WireSellerCampaign,
-} from "@hawkr/api/gen/hawkr/coupon/v1alpha1/coupon_pb";
+} from "@hawkr/api/gen/hawkr/coupon/v1/coupon_pb";
 import {
 	type GetMyStoreOpeningResponse,
 	type GetMyStoreResponse,
@@ -15,8 +15,8 @@ import {
 	StoreSchema,
 	type UpdateMyStoreRequest,
 	UpdateMyStoreRequestSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
 import { type PostalParts, postalAddressOf } from "../addresses/postal";

@@ -4,7 +4,7 @@ import { errorText } from "@hawkr/api/connect/errors";
 import type {
 	NotificationCategory,
 	NotificationChannel,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import {
 	commonUnknown,
 	notificationNotificationCategory,

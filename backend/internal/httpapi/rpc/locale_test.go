@@ -12,17 +12,17 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1/contentv1alpha1connect"
-	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1"
-	publicconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1/contentv1connect"
+	contentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1"
+	publicconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1/contentv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type localeProbe struct {
 	publicconnect.UnimplementedContentPublicServiceHandler
-	contentv1alpha1connect.UnimplementedContentAdminServiceHandler
+	contentv1connect.UnimplementedContentAdminServiceHandler
 	seen       uitext.Locale
 	requested  bool
 	failPublic bool
@@ -47,7 +47,7 @@ func localeServer(t *testing.T, p *localeProbe) *httptest.Server {
 	opt := connect.WithInterceptors(NewInterceptor(slog.New(slog.DiscardHandler)))
 	mux := http.NewServeMux()
 	mux.Handle(publicconnect.NewContentPublicServiceHandler(p, opt))
-	mux.Handle(contentv1alpha1connect.NewContentAdminServiceHandler(p, opt))
+	mux.Handle(contentv1connect.NewContentAdminServiceHandler(p, opt))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 		mux.ServeHTTP(w, r.WithContext(ctx))
@@ -145,7 +145,7 @@ func containsFold(vals []string, want string) bool {
 func TestAdminServiceIgnoresAcceptLanguage(t *testing.T) {
 	p := &localeProbe{}
 	srv := localeServer(t, p)
-	c := contentv1alpha1connect.NewContentAdminServiceClient(srv.Client(), srv.URL)
+	c := contentv1connect.NewContentAdminServiceClient(srv.Client(), srv.URL)
 	req := connect.NewRequest(&adminpb.ListBannersRequest{})
 	req.Header().Set("Accept-Language", "en")
 	resp, err := c.ListBanners(context.Background(), req)
@@ -161,7 +161,7 @@ func TestAdminServiceIgnoresAcceptLanguage(t *testing.T) {
 }
 
 func TestNegotiatedFollowsTheInterceptorRules(t *testing.T) {
-	adminPath := contentv1alpha1connect.ContentAdminServiceListBannersProcedure
+	adminPath := contentv1connect.ContentAdminServiceListBannersProcedure
 	publicPath := publicconnect.ContentPublicServiceListLiveBannersProcedure
 	for name, tc := range map[string]struct {
 		path, header string

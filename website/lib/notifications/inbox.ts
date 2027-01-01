@@ -4,7 +4,7 @@ import {
 	type NotificationCategory,
 	type NotificationChannel,
 	type PreferenceEntry,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import type { RoleSlot } from "@/lib/auth/active-role";
 import { notificationAppClient } from "@/lib/connect/notification";
 

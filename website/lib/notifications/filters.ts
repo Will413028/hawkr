@@ -1,7 +1,7 @@
 import type {
 	NotificationCategory as NotificationCategoryType,
 	PreferenceEntry,
-} from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+} from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { notificationNotificationCategory } from "@hawkr/ui-text/keys";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 

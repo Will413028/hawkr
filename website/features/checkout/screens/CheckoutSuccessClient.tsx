@@ -4,8 +4,8 @@ import { errorText } from "@hawkr/api/connect/errors";
 import {
 	type BuyerOrder,
 	OrderStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { PaymentStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
+import { PaymentStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";

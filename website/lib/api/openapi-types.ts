@@ -1,4 +1,4 @@
-import type { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import type { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 
 export const ACCOUNT_TYPE = {
 	BUYER: 1,

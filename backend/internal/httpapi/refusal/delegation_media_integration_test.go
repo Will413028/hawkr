@@ -10,13 +10,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	delegationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
-	mediapb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
+	delegationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1"
+	mediapb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1"
 )
 
 const (
-	delegationApp = "delegation.v1alpha1.DelegationAppService"
-	mediaApp      = "media.v1alpha1.MediaAppService"
+	delegationApp = "delegation.v1.DelegationAppService"
+	mediaApp      = "media.v1.MediaAppService"
 )
 
 func delegationCases() map[string]caseSetup {

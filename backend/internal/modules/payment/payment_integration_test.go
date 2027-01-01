@@ -227,9 +227,9 @@ func (f *fixture) build(t *testing.T, jc jobs.Enqueuer) {
 }
 
 const (
-	actionRetryCreate   = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/RetryPaymentAccountCreate"
-	actionRetryPurge    = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/RetryPaymentAccountPurge"
-	actionDeleteMapping = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/DeletePaymentAccountMapping"
+	actionRetryCreate   = "/hawkr.admin.payment.v1.PaymentAdminService/RetryPaymentAccountCreate"
+	actionRetryPurge    = "/hawkr.admin.payment.v1.PaymentAdminService/RetryPaymentAccountPurge"
+	actionDeleteMapping = "/hawkr.admin.payment.v1.PaymentAdminService/DeletePaymentAccountMapping"
 )
 
 func admin(action string) AdminActor { return AdminActor{AdminID: idfixture.Admin(7), Action: action} }

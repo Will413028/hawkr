@@ -9,7 +9,7 @@ import {
 	type TerminationInputSchema,
 	type TerminationOption,
 	TerminationViolationRequirement,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	MeasureBasis,
 	MeasureState,
@@ -17,8 +17,8 @@ import {
 	RiskGround,
 	type TerminationGround,
 	type ViolationSeverity,
-} from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
-import { MeasureKind as SellerMeasureKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
+import { MeasureKind as SellerMeasureKind } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
 import {
 	adminModerationMeasureKindLabel,

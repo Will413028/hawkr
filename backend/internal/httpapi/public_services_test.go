@@ -19,10 +19,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/discovery"
-	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
-	socialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1/discoveryv1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
+	socialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -114,8 +114,8 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerPath, sellerHandler := sellerv1alpha1connect.NewSellerPublicServiceHandler(sellerPublic, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations()))))
-	discoveryPath, discoveryHandler := discoveryv1alpha1connect.NewDiscoveryPublicServiceHandler(discoveryPublic)
+	sellerPath, sellerHandler := sellerv1connect.NewSellerPublicServiceHandler(sellerPublic, connect.WithInterceptors(rpc.NewAccessInterceptor(accessTable(customerProcedures, sellerDeclarations()))))
+	discoveryPath, discoveryHandler := discoveryv1connect.NewDiscoveryPublicServiceHandler(discoveryPublic)
 	return entry(t, nil, service{sellerPath, sellerHandler}, service{discoveryPath, discoveryHandler})
 }
 
@@ -128,12 +128,12 @@ func connectGET(t *testing.T, procedure, message string) *http.Request {
 func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 	h := publicEntry(t)
 	for name, c := range map[string]struct{ procedure, message string }{
-		"GetStore":                  {sellerv1alpha1connect.SellerPublicServiceGetStoreProcedure, `{"storeCode":"2600000001"}`},
-		"ListStores":                {sellerv1alpha1connect.SellerPublicServiceListStoresProcedure, `{}`},
-		"BatchGetStores":            {sellerv1alpha1connect.SellerPublicServiceBatchGetStoresProcedure, `{"ids":["00000000-0000-7000-800c-000000000001","00000000-0000-7000-800c-000000000002"]}`},
-		"GetSellerAgreements":       {sellerv1alpha1connect.SellerPublicServiceGetSellerAgreementsProcedure, `{}`},
-		"SuggestRecommendedSellers": {discoveryv1alpha1connect.DiscoveryPublicServiceSuggestRecommendedSellersProcedure, `{}`},
-		"ListHomeBlocks":            {discoveryv1alpha1connect.DiscoveryPublicServiceListHomeBlocksProcedure, `{}`},
+		"GetStore":                  {sellerv1connect.SellerPublicServiceGetStoreProcedure, `{"storeCode":"2600000001"}`},
+		"ListStores":                {sellerv1connect.SellerPublicServiceListStoresProcedure, `{}`},
+		"BatchGetStores":            {sellerv1connect.SellerPublicServiceBatchGetStoresProcedure, `{"ids":["00000000-0000-7000-800c-000000000001","00000000-0000-7000-800c-000000000002"]}`},
+		"GetSellerAgreements":       {sellerv1connect.SellerPublicServiceGetSellerAgreementsProcedure, `{}`},
+		"SuggestRecommendedSellers": {discoveryv1connect.DiscoveryPublicServiceSuggestRecommendedSellersProcedure, `{}`},
+		"ListHomeBlocks":            {discoveryv1connect.DiscoveryPublicServiceListHomeBlocksProcedure, `{}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rec := do(h, connectGET(t, c.procedure, c.message))
@@ -158,7 +158,7 @@ func TestPublicReadsAreServedAsCacheableGETs(t *testing.T) {
 
 func TestRecordProductViewIsAnUncachedPOST(t *testing.T) {
 	h := publicEntry(t)
-	procedure := sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure
+	procedure := sellerv1connect.SellerPublicServiceRecordProductViewProcedure
 	if rec := do(h, connectGET(t, procedure, `{"productId":"0190a000-0000-7000-8000-000000000001"}`)); rec.Code == http.StatusOK {
 		t.Fatalf("GET 呼叫了寫入的方法：%d", rec.Code)
 	}
@@ -172,7 +172,7 @@ func TestRecordProductViewIsAnUncachedPOST(t *testing.T) {
 
 func TestRecordProductViewIsLimitedPerSourceIP(t *testing.T) {
 	h := publicEntry(t)
-	procedure := sellerv1alpha1connect.SellerPublicServiceRecordProductViewProcedure
+	procedure := sellerv1connect.SellerPublicServiceRecordProductViewProcedure
 	post := func(ip string) *httptest.ResponseRecorder {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure, strings.NewReader(`{"productId":"0190a000-0000-7000-8000-000000000001"}`))
 		r.Header.Set("Content-Type", "application/json")
@@ -192,7 +192,7 @@ func TestRecordProductViewIsLimitedPerSourceIP(t *testing.T) {
 	if rec := post("192.0.2.2"); rec.Code != http.StatusOK {
 		t.Fatalf("另一個 IP 不該被擋：%d", rec.Code)
 	}
-	if rec := do(h, connectGET(t, sellerv1alpha1connect.SellerPublicServiceGetStoreProcedure, `{"storeCode":"2600000001"}`)); rec.Code != http.StatusOK {
+	if rec := do(h, connectGET(t, sellerv1connect.SellerPublicServiceGetStoreProcedure, `{"storeCode":"2600000001"}`)); rec.Code != http.StatusOK {
 		t.Fatalf("同一個 IP 的店面讀取不該被打點的額度擋住：%d", rec.Code)
 	}
 	if tierProductView.visitor >= tierPublic.visitor {

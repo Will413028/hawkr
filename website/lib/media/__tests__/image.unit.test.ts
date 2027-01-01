@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import { describe, expect, it } from "vitest";
 import { IMAGE_PRESETS, imageUri } from "../image";
 

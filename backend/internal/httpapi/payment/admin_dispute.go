@@ -7,9 +7,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1/paymentv1connect"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 )
@@ -25,7 +25,7 @@ func (h *Admin) ListPaymentDisputes(ctx context.Context, req *connect.Request[ad
 		}
 		f.DisputeID = &id
 	}
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentDisputesProcedure, f.OrderNo, strconv.FormatBool(f.NeedsAssignmentOnly), req.Msg.GetDisputeId())
+	scope := rpc.FilterScope(paymentv1connect.PaymentAdminServiceListPaymentDisputesProcedure, f.OrderNo, strconv.FormatBool(f.NeedsAssignmentOnly), req.Msg.GetDisputeId())
 	after, err := pageCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

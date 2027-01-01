@@ -17,8 +17,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1/mediav1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -63,13 +63,13 @@ func (f *fakeUploads) BeginSecureUpload(_ context.Context, u media.Uploader, siz
 }
 
 type env struct {
-	client mediav1alpha1connect.MediaAppServiceClient
+	client mediav1connect.MediaAppServiceClient
 	url    string
 }
 
 func newEnv(t *testing.T, app *App) *env {
 	t.Helper()
-	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
+	path, handler := mediav1connect.NewMediaAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {
@@ -82,14 +82,14 @@ func newEnv(t *testing.T, app *App) *env {
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &env{url: srv.URL, client: mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
+	return &env{url: srv.URL, client: mediav1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
 }
 
 var testAccess = map[string]rpc.Access{
-	mediav1alpha1connect.MediaAppServiceBeginUploadProcedure:       {Identities: rpc.CallerAccount},
-	mediav1alpha1connect.MediaAppServiceCompleteUploadProcedure:    {Identities: rpc.CallerAccount},
-	mediav1alpha1connect.MediaAppServiceGetUploadProcedure:         {Identities: rpc.CallerAccount},
-	mediav1alpha1connect.MediaAppServiceBeginSecureUploadProcedure: {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceBeginUploadProcedure:       {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceCompleteUploadProcedure:    {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceGetUploadProcedure:         {Identities: rpc.CallerAccount},
+	mediav1connect.MediaAppServiceBeginSecureUploadProcedure: {Identities: rpc.CallerAccount},
 }
 
 func signedIn[T any](msg *T) *connect.Request[T] {
@@ -109,13 +109,13 @@ const token = "x"
 func TestMediaAppRequiresALogin(t *testing.T) {
 	f := &fakeUploads{}
 	e := newEnv(t, newApp(f, rpc.Caller{}, nil, slog.New(slog.DiscardHandler)))
-	methods := pb.File_hawkr_media_v1alpha1_media_proto.Services().ByName("MediaAppService").Methods()
+	methods := pb.File_hawkr_media_v1_media_proto.Services().ByName("MediaAppService").Methods()
 	if methods.Len() != 4 {
 		t.Fatalf("MediaAppService 有 %d 支方法，預期 4", methods.Len())
 	}
 	for i := range methods.Len() {
 		name := string(methods.Get(i).Name())
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url+"/hawkr.media.v1alpha1.MediaAppService/"+name, strings.NewReader("{}"))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.url+"/hawkr.media.v1.MediaAppService/"+name, strings.NewReader("{}"))
 		if err != nil {
 			t.Fatal(err)
 		}

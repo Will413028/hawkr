@@ -1,33 +1,32 @@
 import type http from "node:http";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { GetSessionResponseSchema } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { GetSessionResponseSchema } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	Capability,
 	DelegationStatus,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	GetMyStoreResponseSchema,
 	SellerCapability,
 	type Store,
 	StoreSchema,
 	UpdateMyStoreResponseSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { createOrderBook } from "./fake-order-book";
 import { createPostShelf } from "./fake-post-shelf";
 
 export const E2E_ADMIN_TOKEN = "e2e.admin.identity";
 
 const GET_DELEGATION_SESSION_PATH =
-	"/hawkr.admin.delegation.v1alpha1.DelegationAdminService/GetSession";
-const GET_MY_STORE_PATH = "/hawkr.seller.v1alpha1.SellerAppService/GetMyStore";
-const UPDATE_MY_STORE_PATH =
-	"/hawkr.seller.v1alpha1.SellerAppService/UpdateMyStore";
+	"/hawkr.admin.delegation.v1.DelegationAdminService/GetSession";
+const GET_MY_STORE_PATH = "/hawkr.seller.v1.SellerAppService/GetMyStore";
+const UPDATE_MY_STORE_PATH = "/hawkr.seller.v1.SellerAppService/UpdateMyStore";
 
-const SOCIAL_PATH = "/hawkr.social.v1alpha1.SocialAppService/";
-const ORDERING_PATH = "/hawkr.ordering.v1alpha1.OrderingAppService/";
+const SOCIAL_PATH = "/hawkr.social.v1.SocialAppService/";
+const ORDERING_PATH = "/hawkr.ordering.v1.OrderingAppService/";
 const LIST_PRODUCTS_PATH =
-	"/hawkr.catalog.v1alpha1.SellerCatalogAppService/ListMyProducts";
+	"/hawkr.catalog.v1.SellerCatalogAppService/ListMyProducts";
 
 const SESSION_ID_PATTERN = /^0196a2b0-0000-7000-8000-([1-9])000([0-9]{8})$/;
 

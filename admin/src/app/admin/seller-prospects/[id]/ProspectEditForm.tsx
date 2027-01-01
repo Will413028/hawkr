@@ -8,7 +8,7 @@ import {
 	ProspectStatus,
 	SellerProspectAdminService,
 	type VendorType,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";

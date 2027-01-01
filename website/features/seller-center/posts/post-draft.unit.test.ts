@@ -1,4 +1,4 @@
-import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1alpha1/social_pb";
+import { PostStatus } from "@hawkr/api/gen/hawkr/social/v1/social_pb";
 import { expect, test } from "vitest";
 
 import { isPostDraft, isPostUnpublished } from "./PostDraftBadge";

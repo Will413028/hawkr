@@ -6,8 +6,8 @@ import { errorText } from "@hawkr/api/connect/errors";
 import type {
 	BlockedBuyer,
 	BlockedStore,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { buyerProfileDeletedName } from "@hawkr/ui-text/keys";
 import {
 	type InfiniteData,

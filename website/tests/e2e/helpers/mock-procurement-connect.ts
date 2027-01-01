@@ -7,7 +7,7 @@ import {
 	localizedMessageDetail,
 } from "./mock-gateway";
 
-const SERVICE = "hawkr.procurement.v1alpha1.BuyerProcurementAppService";
+const SERVICE = "hawkr.procurement.v1.BuyerProcurementAppService";
 
 function procurementMethod(method: string): RegExp {
 	return new RegExp(`/api/connect/${SERVICE}/${method}(?:\\?|$)`);

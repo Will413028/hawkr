@@ -5,8 +5,8 @@ import type {
 	DeclineRfqPublicationRequestSchema,
 	SubmitSellerResponseRequestSchema,
 	WithdrawSellerResponseRequestSchema,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	useInfiniteQuery,
 	useMutation,

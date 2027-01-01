@@ -14,7 +14,7 @@ import {
 	ReturnRequestStatus,
 	RevealRecipientContactResponseSchema,
 	ShipOrderResponseSchema,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 
 export const FAKE_ORDER_NO = "HKE2E0001";
 export const MASKED_NAME = "王＊＊";

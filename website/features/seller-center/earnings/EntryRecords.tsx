@@ -4,8 +4,8 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	EarningsEntryKind,
 	EarningsEntrySource,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
-import type { EarningsEntry } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
+import type { EarningsEntry } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useTranslations } from "next-intl";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useEarningsEntries } from "@/lib/hooks/useSellerEarnings";

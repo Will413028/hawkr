@@ -1,4 +1,4 @@
-import { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
+import { SellerDelegationState } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_app_pb";
 import {
 	delegationAuditAction,
 	delegationAuditResourceType,

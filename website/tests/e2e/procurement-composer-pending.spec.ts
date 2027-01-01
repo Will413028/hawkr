@@ -14,7 +14,7 @@ const CONVERSATION_ID = "018f3b2e-7c1a-7d4e-9a51-2b6c8d9e0f02";
 const REQUEST_ID = "1234567890123456781";
 const RUN_ID = "1234567890123456801";
 const SUBMIT_TURN_URL =
-	/\/api\/connect\/hawkr\.procurement\.v1alpha1\.BuyerProcurementAppService\/SubmitTurn(?:\?|$)/;
+	/\/api\/connect\/hawkr\.procurement\.v1\.BuyerProcurementAppService\/SubmitTurn(?:\?|$)/;
 
 async function holdSubmitTurn(page: Page, ms: number) {
 	await page.route(SUBMIT_TURN_URL, async (route) => {

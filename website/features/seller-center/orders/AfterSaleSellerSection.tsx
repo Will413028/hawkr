@@ -8,7 +8,7 @@ import {
 	NotReceivedReportStatus,
 	ReturnRequestStatus,
 	type SellerOrder,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { formatMoney, minorToMoney } from "@hawkr/api/proto/money";
 import {
 	orderingAfterSalePersonalDataRemovedNotice,

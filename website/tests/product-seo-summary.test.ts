@@ -4,8 +4,8 @@ import { create } from "@bufbuild/protobuf";
 import {
 	type ProductDescriptionBlock,
 	ProductDescriptionBlockSchema,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import {
 	PRODUCT_SEO_DESCRIPTION_MAX,
 	type ProductSummarySource,

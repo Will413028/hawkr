@@ -1,4 +1,4 @@
-import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { SellerAppService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
@@ -10,8 +10,8 @@ import {
 	SellerProductSchema,
 	type SetProductStatusRequest,
 	type UpdateProductRequest,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
-import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
+import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	act,
@@ -704,7 +704,7 @@ describe("product editor in the delegated scope", () => {
 		await waitFor(() => expect(calls.length).toBeGreaterThan(0));
 		const first = calls.find((c) => c.url.includes("GetMyProduct"));
 		expect(first?.url).toBe(
-			"/adm/api/connect/hawkr.catalog.v1alpha1.SellerCatalogAppService/GetMyProduct",
+			"/adm/api/connect/hawkr.catalog.v1.SellerCatalogAppService/GetMyProduct",
 		);
 		expect(first?.sessionId).toBe("0196a2b0-0000-7000-8000-000000000001");
 		expect(calls.every((c) => c.url.startsWith("/adm/api/connect/"))).toBe(
@@ -752,7 +752,7 @@ describe("product editor in the delegated scope", () => {
 			c.url.endsWith("SellerAppService/GetMyStore"),
 		);
 		expect(read?.url).toBe(
-			"/adm/api/connect/hawkr.seller.v1alpha1.SellerAppService/GetMyStore",
+			"/adm/api/connect/hawkr.seller.v1.SellerAppService/GetMyStore",
 		);
 		expect(read?.sessionId).toBe("0196a2b0-0000-7000-8000-000000000001");
 	});

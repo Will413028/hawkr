@@ -6,7 +6,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	ListSellerResponsesResponseSchema,
 	QuoteAcceptability,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	cleanup,
 	fireEvent,

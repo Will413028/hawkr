@@ -6,8 +6,8 @@ import {
 	type RequestIdSlot,
 	requestIdFor,
 } from "@hawkr/api/connect/request-id";
-import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
-import { RiskGround } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import type { CreateMeasureRequestSchema } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
+import { RiskGround } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { useRef, useState } from "react";
 import { Button, Dialog } from "@/components/UI";

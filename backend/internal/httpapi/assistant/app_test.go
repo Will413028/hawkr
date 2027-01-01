@@ -16,9 +16,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1/assistantv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1/assistantv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -35,9 +35,9 @@ var (
 )
 
 var testAccess = map[string]rpc.Access{
-	"/hawkr.assistant.v1alpha1.AssistantAppService/GetLatestAssistantSession": {Identities: rpc.CallerBuyer},
-	"/hawkr.assistant.v1alpha1.AssistantAppService/SendAssistantMessage":      {Identities: rpc.CallerBuyer},
-	"/hawkr.assistant.v1alpha1.AssistantAppService/WatchAssistantTurn":        {Identities: rpc.CallerBuyer},
+	"/hawkr.assistant.v1.AssistantAppService/GetLatestAssistantSession": {Identities: rpc.CallerBuyer},
+	"/hawkr.assistant.v1.AssistantAppService/SendAssistantMessage":      {Identities: rpc.CallerBuyer},
+	"/hawkr.assistant.v1.AssistantAppService/WatchAssistantTurn":        {Identities: rpc.CallerBuyer},
 }
 
 type buyerLookup struct{}
@@ -117,10 +117,10 @@ func (f *fakeModule) LatestSession(_ context.Context, buyer uuid.UUID) (assistan
 	return f.history, nil
 }
 
-func setup(t *testing.T, m Module, window time.Duration) (assistantv1alpha1connect.AssistantAppServiceClient, struct{}) {
+func setup(t *testing.T, m Module, window time.Duration) (assistantv1connect.AssistantAppServiceClient, struct{}) {
 	t.Helper()
 	app := NewApp(m, rpc.NewCaller(buyerLookup{}, nil), slog.New(slog.DiscardHandler)).WithWatchWindow(window)
-	path, h := assistantv1alpha1connect.NewAssistantAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
+	path, h := assistantv1connect.NewAssistantAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Account") != "" {
@@ -131,7 +131,7 @@ func setup(t *testing.T, m Module, window time.Duration) (assistantv1alpha1conne
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return assistantv1alpha1connect.NewAssistantAppServiceClient(srv.Client(), srv.URL), struct{}{}
+	return assistantv1connect.NewAssistantAppServiceClient(srv.Client(), srv.URL), struct{}{}
 }
 
 func asAccount[T any](req *connect.Request[T], account uuid.UUID) *connect.Request[T] {
@@ -250,7 +250,7 @@ func TestRequestsWithoutAnAccountAreRejected(t *testing.T) {
 	}
 }
 
-func drain(t *testing.T, c assistantv1alpha1connect.AssistantAppServiceClient, req *pb.WatchAssistantTurnRequest, account uuid.UUID) ([]*pb.WatchAssistantTurnResponse, error) {
+func drain(t *testing.T, c assistantv1connect.AssistantAppServiceClient, req *pb.WatchAssistantTurnRequest, account uuid.UUID) ([]*pb.WatchAssistantTurnResponse, error) {
 	t.Helper()
 	stream, err := c.WatchAssistantTurn(t.Context(), asAccount(connect.NewRequest(req), account))
 	if err != nil {

@@ -13,7 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -28,12 +28,12 @@ type who struct {
 
 type connectDriver struct {
 	m       *monolith
-	clients map[ch.Caller]orderingv1alpha1connect.OrderingAppServiceClient
+	clients map[ch.Caller]orderingv1connect.OrderingAppServiceClient
 	ids     map[ch.Caller]who
 }
 
 func newConnectDriver(httpClient *http.Client, m *monolith, tokens map[ch.Caller]string, ids map[ch.Caller]who) *connectDriver {
-	d := &connectDriver{m: m, ids: ids, clients: map[ch.Caller]orderingv1alpha1connect.OrderingAppServiceClient{}}
+	d := &connectDriver{m: m, ids: ids, clients: map[ch.Caller]orderingv1connect.OrderingAppServiceClient{}}
 	for _, c := range []ch.Caller{ch.Anonymous, ch.Buyer, ch.Buyer2, ch.Seller, ch.Seller2} {
 		token := tokens[c]
 		auth := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
@@ -44,12 +44,12 @@ func newConnectDriver(httpClient *http.Client, m *monolith, tokens map[ch.Caller
 				return next(ctx, req)
 			}
 		}))
-		d.clients[c] = orderingv1alpha1connect.NewOrderingAppServiceClient(httpClient, m.srv.URL, auth)
+		d.clients[c] = orderingv1connect.NewOrderingAppServiceClient(httpClient, m.srv.URL, auth)
 	}
 	return d
 }
 
-func (d *connectDriver) Client(c ch.Caller) orderingv1alpha1connect.OrderingAppServiceClient {
+func (d *connectDriver) Client(c ch.Caller) orderingv1connect.OrderingAppServiceClient {
 	return d.clients[c]
 }
 

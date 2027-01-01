@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { ChatAppService } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
+import { ChatAppService } from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
 import { authedTransport, streamTransport } from "./transport";
 
 export function chatAppClient() {

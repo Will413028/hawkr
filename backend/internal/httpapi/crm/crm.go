@@ -14,8 +14,8 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1/crmv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1/crmv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -53,7 +53,7 @@ type App struct {
 	reasonOf func(error) crm.Reason
 }
 
-var _ crmv1alpha1connect.CrmAppServiceHandler = (*App)(nil)
+var _ crmv1connect.CrmAppServiceHandler = (*App)(nil)
 
 func NewApp(reads Reads, writes Writes, buyers Buyers, caller rpc.Caller, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, reads, writes, buyers, caller, images, log)
@@ -159,7 +159,7 @@ func lists(mask *fieldmaskpb.FieldMask, field string) bool {
 
 func (h *App) ListCustomers(ctx context.Context, req *connect.Request[pb.ListCustomersRequest]) (*connect.Response[pb.ListCustomersResponse], error) {
 	msg := req.Msg
-	const procedure = crmv1alpha1connect.CrmAppServiceListCustomersProcedure
+	const procedure = crmv1connect.CrmAppServiceListCustomersProcedure
 	storeID, err := rpc.ParseID("store_id", msg.GetStoreId())
 	if err != nil {
 		return nil, err

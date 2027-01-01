@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { ModerationAppService } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+import { ModerationAppService } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { authedTransport } from "@/lib/connect/transport";
 
 export function listMyEnforcements(pageToken: string) {

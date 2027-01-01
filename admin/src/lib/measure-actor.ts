@@ -28,4 +28,4 @@ export function measureSystemActorText(
 import {
 	type MeasureActor,
 	MeasureSystemCause,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";

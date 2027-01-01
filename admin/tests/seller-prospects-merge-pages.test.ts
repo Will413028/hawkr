@@ -22,8 +22,8 @@ import {
 	ProspectStatus,
 	SellerProspectAdminService,
 	VendorType,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
-import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
+import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	bodyText,
 	buttonByText,

@@ -7,7 +7,7 @@
 - 措施的紀錄以 `account_id` 與 `store_id` 記歸屬，效果以帳號為單位：停權與終止措施在同一個 transaction 寫 `seller` 的限制（`ImposeRestriction` 一類的公開方法；建立、改期、結束、撤銷與連帶撤銷、隨關店結束、內容比對連帶終止）。限制的形狀、生效定義、停權推導與事件見 `backend/docs/modules/seller/restrictions.md`。措施的 `state`（ISSUED、SCHEDULED、ACTIVE、ENDED、REVOKED）讀取時推導，不存。`TestMeasureFollowsTheAccount`。
 
 - 主體：`measures` 與 `violations` 各以 `store_id` 或 `buyer_id` 剛好一個記主體（`account_id` 一律必填）。店家措施是 `WARNING`、`SUSPENSION`、`TERMINATION`、`CONTENT_TAKEDOWN`；買家只有 `WARNING`、`CONTENT_TAKEDOWN`、`BUYER_RESTRICTION`、`ACCOUNT_SUSPENSION`，依據一定是認定，終止、風險、衍生、系統建立、取消訂單與連帶撤銷的欄位都是空（`measures_subject_check`）。買家認定沒有累犯升級與連帶撤銷（`violations_buyer_check`）；每筆認定由一筆措施建立（`origin_measure_id` 必填）。累犯升級、引用認定、認定的清單與單筆讀取、賣家端的措施讀取只算店家主體；後台的 `ListMeasures`、`GetMeasure` 店家與買家措施都列（`../moderation.md` §3.2）。`TestMeasureSubjectChecks`、`TestViolationSubjectChecks`、`TestBuyerSubjectRowsAreInvisibleToStoreMeasures`。
-- 後台的措施寫入（建立、修改、結束、撤銷、排複審、標記關聯帳號、裁定申覆與解除請求）在同一個 transaction 寫一筆 `adminaudit`（目標 `measure`）；建立與標記的重送、系統撤銷不記。後台契約的措施種類是自己的 `hawkr.admin.moderation.v1alpha1.MeasureKind`（六值），賣家契約維持四值。
+- 後台的措施寫入（建立、修改、結束、撤銷、排複審、標記關聯帳號、裁定申覆與解除請求）在同一個 transaction 寫一筆 `adminaudit`（目標 `measure`）；建立與標記的重送、系統撤銷不記。後台契約的措施種類是自己的 `hawkr.admin.moderation.v1.MeasureKind`（六值），賣家契約維持四值。
 
 - 措施的版本化是 SQL:2011 的系統版本表模式：`measures` 存給賣家的理由（`statement`）與 `ends_at` 的目前值，`measure_revisions` 是含目前那一版的不可變快照歷史；寫入新版本只經 `InsertMeasure`、`AdvanceMeasureRevision`（單一 SQL 語句同時更新主表並追加歷史），不得另寫一條路徑；「此刻生效中」的讀取只讀 `measures`（部分索引 `measures_active_timed`、`measures_active_open`），不 join `measure_revisions`。`assertCurrentValuesMatchHistory` 檢查兩者一致。
 

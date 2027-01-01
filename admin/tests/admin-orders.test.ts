@@ -11,17 +11,17 @@ import {
 	ErrorInfoSchema,
 	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1/identity_pb";
 import {
 	AdminOrderListItemSchema,
 	AdminOrderSchema,
 	GetOrderResponseSchema,
 	OrderingAdminService,
 	RecipientRevealReason,
-} from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
-import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+} from "@hawkr/api/gen/hawkr/admin/ordering/v1/ordering_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
+import { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
 import {
 	AfterSaleEvidenceRole,
 	Carrier,
@@ -32,13 +32,13 @@ import {
 	OrderStatus,
 	ReturnReason,
 	ReturnRequestStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	PaymentMovementKind,
 	PaymentMovementStatus,
 	PaymentRefundStatus,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
-import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
+import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	bodyText,
 	buttonByText,

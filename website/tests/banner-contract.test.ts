@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
+import { ImageSchema } from "@hawkr/api/gen/hawkr/common/v1/image_pb";
 import {
 	BannerActionSchema,
 	BannerSchema,
-} from "@hawkr/api/gen/hawkr/content/v1alpha1/content_pb";
+} from "@hawkr/api/gen/hawkr/content/v1/content_pb";
 import {
 	bannerActionLabel,
 	resolveBannerActionHref,
@@ -157,7 +157,7 @@ test("fetchBanners reads ListLiveBanners with a GET and keeps a valid empty list
 	assert.equal(requests[0].method, "GET");
 	assert.match(
 		requests[0].url,
-		/\/hawkr\.content\.v1alpha1\.ContentPublicService\/ListLiveBanners\?/,
+		/\/hawkr\.content\.v1\.ContentPublicService\/ListLiveBanners\?/,
 	);
 });
 

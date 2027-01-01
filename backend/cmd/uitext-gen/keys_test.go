@@ -70,14 +70,14 @@ func TestParseKey(t *testing.T) {
 func TestSchemaRejectsSamePackageWithoutVersion(t *testing.T) {
 	_, err := LoadSchema(fixtureImage(func(fds *descriptorSet) {
 		fds.File = append(fds.File, &descriptorpb.FileDescriptorProto{
-			Name:     ptr("hawkr/fx/v1/fx.proto"),
-			Package:  ptr("hawkr.fx.v1"),
+			Name:     ptr("hawkr/fx/v2/fx.proto"),
+			Package:  ptr("hawkr.fx.v2"),
 			Syntax:   ptr("proto3"),
 			EnumType: []*descriptorpb.EnumDescriptorProto{enumProto("Other", "OTHER_", "X")},
 		})
 	}))
 	if err == nil || !strings.Contains(err.Error(), "去掉版本後同名") {
-		t.Fatalf("v1alpha1 與 v1 並存要失敗：%v", err)
+		t.Fatalf("v1 與 v2 並存要失敗：%v", err)
 	}
 }
 
@@ -86,12 +86,12 @@ func TestServerOwnedAndShape(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"hawkr.common.v1alpha1.ErrorReason", "hawkr.fx.v1alpha1.GadgetUnavailableReason"} {
+	for _, name := range []string{"hawkr.common.v1.ErrorReason", "hawkr.fx.v1.GadgetUnavailableReason"} {
 		if !s.serverOwned[protoName(name)] {
 			t.Errorf("%s 應該是伺服器擁有的", name)
 		}
 	}
-	if s.serverOwned[protoName("hawkr.fx.v1alpha1.Color")] {
+	if s.serverOwned[protoName("hawkr.fx.v1.Color")] {
 		t.Error("Color 不是伺服器擁有的")
 	}
 	if len(s.unavailableShapeErrors) != 0 {
@@ -101,7 +101,7 @@ func TestServerOwnedAndShape(t *testing.T) {
 		fds.File[0].MessageType = append(fds.File[0].MessageType, &messageProto{
 			Name: ptr("Legacy"),
 			Field: []*fieldProto{
-				field("unavailable_reasons", 1, typeEnum, ".hawkr.fx.v1alpha1.GadgetUnavailableReason", true),
+				field("unavailable_reasons", 1, typeEnum, ".hawkr.fx.v1.GadgetUnavailableReason", true),
 			},
 		})
 	}))

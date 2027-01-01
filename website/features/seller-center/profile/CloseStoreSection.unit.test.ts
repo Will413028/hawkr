@@ -6,7 +6,7 @@ import { LocalizedMessageSchema } from "@hawkr/api/gen/google/rpc/error_details_
 import {
 	GetMyStoreResponseSchema,
 	SellerCapability,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	cleanup,
 	fireEvent,

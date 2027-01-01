@@ -4,7 +4,7 @@ import { factsFromError } from "@hawkr/api/connect/errors";
 import {
 	type LiftCorrectionSchema,
 	LiftReason,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 
 export const LIFT_REASON_LEGEND = "解除原因";
 export const SAME_IMAGE_CONFIRM_LABEL = "我確認以上都是同一張沒有問題的圖";

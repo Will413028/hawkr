@@ -3,7 +3,7 @@
 import {
 	KYCField,
 	KYCIssueCode,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { type FormEvent, useState } from "react";
 import { Button, Dialog, StatusBadge } from "@/components/UI";
 import type { ActionResult } from "@/lib/connect-action";

@@ -8,8 +8,8 @@ import {
 import {
 	SellerResponseStatus,
 	WriteClosedReason,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
-import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
+import { SellerCapability } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,
@@ -123,7 +123,7 @@ function serve(handlers: Record<string, (body: Body) => Response>) {
 	const calls: Array<{ method: string; body: Body }> = [];
 	server.use(
 		http.all(
-			/\/hawkr\.procurement\.v1alpha1\.SellerProcurementAppService\//,
+			/\/hawkr\.procurement\.v1\.SellerProcurementAppService\//,
 			async ({ request }) => {
 				const url = new URL(request.url);
 				const method = url.pathname.split("/").at(-1) ?? "";

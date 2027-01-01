@@ -9,7 +9,7 @@ import {
 	EarningsHoldReason,
 	PaymentAccountStatus,
 	PayoutTransferKind,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import {
 	EarningsEntrySchema,
 	OnboardingAction,
@@ -21,7 +21,7 @@ import {
 	PayoutTransferSchema,
 	SellerCapability,
 	StoreStatus,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	focusManager,
 	QueryClient,

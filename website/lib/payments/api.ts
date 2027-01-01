@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { Payment } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { Payment } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import { paymentAppClient } from "@/lib/connect/payment";
 import { type PollResult, pollPayment } from "./poll";
 import { isSettled, paymentView } from "./state";

@@ -14,8 +14,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -158,7 +158,7 @@ func TestOwnerSuccessPaths(t *testing.T) {
 	if in := f.create; in.Body != "新品" || in.ImageToken != "tok" || in.ProductID == nil || *in.ProductID != (uuid.UUID{15: 88}) || len(in.Hashtags) != 2 || !in.Publish {
 		t.Errorf("CreatePost 的輸入 = %+v", in)
 	}
-	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != idfixture.Store(5) || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServiceCreatePostProcedure || e.idem.keys[0].RequestID.String() != rid {
+	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != idfixture.Store(5) || e.idem.keys[0].Method != socialv1connect.SocialAppServiceCreatePostProcedure || e.idem.keys[0].RequestID.String() != rid {
 		t.Errorf("冪等的鍵 = %+v，預期（店家 5、CreatePost、%s）", e.idem.keys, rid)
 	}
 	got := cp.Msg.GetPost()
@@ -435,7 +435,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 			t.Errorf("缺 %s 的宣告卻通過了檢查", procedure)
 		}
 	}
-	extra := map[string]declaration{"/hawkr.social.v1alpha1.SocialAppService/Nope": exempt("x")}
+	extra := map[string]declaration{"/hawkr.social.v1.SocialAppService/Nope": exempt("x")}
 	for k, v := range declarations {
 		extra[k] = v
 	}
@@ -451,7 +451,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 		for k, v := range declarations {
 			bad[k] = v
 		}
-		bad[socialv1alpha1connect.SocialAppServiceCreatePostProcedure] = d
+		bad[socialv1connect.SocialAppServiceCreatePostProcedure] = d
 		if err := rpc.CheckSellerDeclarations("httpapi/social", bad, svc); err == nil {
 			t.Errorf("%s 的宣告通過了檢查", name)
 		}
@@ -571,47 +571,47 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 		do     func(e *appEnv) error
 	}
 	calls := map[string]call{
-		socialv1alpha1connect.SocialAppServiceCreatePostProcedure: {"CreatePost", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceCreatePostProcedure: {"CreatePost", func(e *appEnv) error {
 			_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceUpdatePostProcedure: {"UpdatePost", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceUpdatePostProcedure: {"UpdatePost", func(e *appEnv) error {
 			_, err := e.client.UpdatePost(t.Context(), signedIn(&pb.UpdatePostRequest{RequestId: v4(), Post: &pb.Post{Id: id, Etag: "1", Body: "x"}, UpdateMask: mask("body")}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServicePublishPostProcedure: {"PublishPost", func(e *appEnv) error {
+		socialv1connect.SocialAppServicePublishPostProcedure: {"PublishPost", func(e *appEnv) error {
 			_, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceUnpublishPostProcedure: {"UnpublishPost", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceUnpublishPostProcedure: {"UnpublishPost", func(e *appEnv) error {
 			_, err := e.client.UnpublishPost(t.Context(), signedIn(&pb.UnpublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceDeletePostProcedure: {"DeletePost", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceDeletePostProcedure: {"DeletePost", func(e *appEnv) error {
 			_, err := e.client.DeletePost(t.Context(), signedIn(&pb.DeletePostRequest{RequestId: v4(), PostId: id}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceSchedulePostProcedure: {"SchedulePost", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceSchedulePostProcedure: {"SchedulePost", func(e *appEnv) error {
 			_, err := e.client.SchedulePost(t.Context(), signedIn(&pb.SchedulePostRequest{RequestId: v4(), PostId: id, Etag: "1", PublishTime: future}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceCancelPostScheduleProcedure: {"CancelPostSchedule", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceCancelPostScheduleProcedure: {"CancelPostSchedule", func(e *appEnv) error {
 			_, err := e.client.CancelPostSchedule(t.Context(), signedIn(&pb.CancelPostScheduleRequest{RequestId: v4(), PostId: id, Etag: "1"}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceGetMyPostProcedure: {"MyPost", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceGetMyPostProcedure: {"MyPost", func(e *appEnv) error {
 			_, err := e.client.GetMyPost(t.Context(), signedIn(&pb.GetMyPostRequest{PostId: id}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceListMyPostsProcedure: {"ListMyPosts", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceListMyPostsProcedure: {"ListMyPosts", func(e *appEnv) error {
 			_, err := e.client.ListMyPosts(t.Context(), signedIn(&pb.ListMyPostsRequest{}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceListStoreCommentsProcedure: {"ListStoreComments", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceListStoreCommentsProcedure: {"ListStoreComments", func(e *appEnv) error {
 			_, err := e.client.ListStoreComments(t.Context(), signedIn(&pb.ListStoreCommentsRequest{}))
 			return err
 		}},
-		socialv1alpha1connect.SocialAppServiceGetStoreSocialSummaryProcedure: {"StoreSocialSummary", func(e *appEnv) error {
+		socialv1connect.SocialAppServiceGetStoreSocialSummaryProcedure: {"StoreSocialSummary", func(e *appEnv) error {
 			_, err := e.client.GetStoreSocialSummary(t.Context(), signedIn(&pb.GetStoreSocialSummaryRequest{}))
 			return err
 		}},
@@ -803,7 +803,7 @@ func TestNewAppRejectsADeclarationTableMissingARow(t *testing.T) {
 	for k, v := range declarations {
 		short[k] = v
 	}
-	delete(short, socialv1alpha1connect.SocialAppServiceUpdatePostProcedure)
+	delete(short, socialv1connect.SocialAppServiceUpdatePostProcedure)
 	if _, err := newApp(short, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("缺一列的宣告表要不能啟動")
 	}
@@ -970,7 +970,7 @@ func TestOwnerWritesAreKeyedByStoreMethodAndRequestID(t *testing.T) {
 	if _, err := e.client.PublishPost(ctx, signedIn(&pb.PublishPostRequest{RequestId: rid, PostId: id, Etag: "4"})); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != idfixture.Store(5) || e.idem.keys[0].Method != socialv1alpha1connect.SocialAppServicePublishPostProcedure || e.idem.keys[0].RequestID.String() != rid {
+	if len(e.idem.keys) != 1 || e.idem.keys[0].StoreID != idfixture.Store(5) || e.idem.keys[0].Method != socialv1connect.SocialAppServicePublishPostProcedure || e.idem.keys[0].RequestID.String() != rid {
 		t.Fatalf("冪等的鍵 = %+v", e.idem.keys)
 	}
 	stored, err := proto.Marshal(&pb.PublishPostResponse{Post: &pb.Post{Id: id, Body: "第一次的結果"}})

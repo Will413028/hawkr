@@ -10,9 +10,9 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { clientIdentityInterceptor } from "@hawkr/api/connect/client-identity";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
 import { retryInterceptor } from "@hawkr/api/connect/retry";
-import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { ChatAppService } from "@hawkr/api/gen/hawkr/chat/v1alpha1/chat_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { BuyerAppService } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
+import { ChatAppService } from "@hawkr/api/gen/hawkr/chat/v1/chat_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	AUTH_EXPIRED_EVENT,
 	emitAccountSuspended,

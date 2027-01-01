@@ -1,10 +1,7 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import type {
-	Favorite,
-	Follow,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import type { Favorite, Follow } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import {
 	type InfiniteData,
 	type UseInfiniteQueryResult,

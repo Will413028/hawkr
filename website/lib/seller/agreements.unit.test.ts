@@ -5,13 +5,13 @@ import {
 	createRouterTransport,
 } from "@connectrpc/connect";
 import { ErrorInfoSchema } from "@hawkr/api/gen/google/rpc/error_details_pb";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import {
 	AgreementKind,
 	type ApplyStoreRequest,
 	SellerAppService,
 	type SubmitKYCRequest,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
 import { SELLER_AGREEMENTS } from "@/lib/seller/agreements.gen";
 import { acceptancesOf, agreementUrl, isAgreementOutdated } from "./agreements";
@@ -26,7 +26,7 @@ vi.mock("../connect/seller", async () => {
 		"@connectrpc/connect"
 	);
 	const { SellerAppService } = await import(
-		"@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb"
+		"@hawkr/api/gen/hawkr/seller/v1/seller_pb"
 	);
 	return {
 		sellerAppClient: () =>

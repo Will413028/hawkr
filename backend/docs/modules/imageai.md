@@ -51,7 +51,7 @@ schema `imageai`，三張業務表，沒有預約表（A9-D9）（`styles.thumbn
 4. 呼叫圖片模型（每次呼叫 60 秒 deadline，由 `platform/llm` 設定）。沒有產出圖片時：`BlockReason` 非空且不是 `BLOCKED_REASON_UNSPECIFIED`，或結束原因是安全類（`IMAGE_SAFETY`、`IMAGE_PROHIBITED_CONTENT`、`SAFETY`、`PROHIBITED_CONTENT`、`BLOCKLIST`、`SPII`）回 `invalid_argument` 與 `IMAGE_SAFETY_BLOCKED`；`IMAGE_RECITATION`、`RECITATION` 回 `invalid_argument` 與 `IMAGE_RECITATION_BLOCKED`；其餘（`NO_IMAGE`、`IMAGE_OTHER`、`STOP`、空）重試一次，仍沒有回 `unavailable` 與 `IMAGE_NOT_PRODUCED`。供應商錯誤回 `unavailable`（沒有 reason；停用也是），HTTP 429 回 `resource_exhausted` 帶 `RetryInfo`（30 秒）、沒有 reason。呼叫端自己取消則回原錯誤。
 5. 扣額度之後的任何失敗都以 `Usage.PeriodStart` 退回（`RefundQuota`，不隨呼叫端取消）；退回失敗只記 error log，原錯誤照回。成功回圖與扣後的 `weekly_usage`、`weekly_limit`。
 
-`ListAiStyles` 只要求呼叫者有店家，不需要賣家能力，停權的店家仍可讀。用途沒設是 `PRODUCT`，`UNSPECIFIED` 回 `invalid_argument`（`category`）。一個查詢取該用途啟用中的風格，依 `display_order`、`name` 排序；預設風格只提供 `default_prompt`、不在清單；用途沒有啟用中的預設風格是不變量被破壞（內部錯誤）。不快取。本週用量走唯讀的 `CurrentUsage`，資料庫錯誤往上回。縮圖是 `hawkr.common.v1alpha1.Image`，`thumbnail_key` 空字串時不設。
+`ListAiStyles` 只要求呼叫者有店家，不需要賣家能力，停權的店家仍可讀。用途沒設是 `PRODUCT`，`UNSPECIFIED` 回 `invalid_argument`（`category`）。一個查詢取該用途啟用中的風格，依 `display_order`、`name` 排序；預設風格只提供 `default_prompt`、不在清單；用途沒有啟用中的預設風格是不變量被破壞（內部錯誤）。不快取。本週用量走唯讀的 `CurrentUsage`，資料庫錯誤往上回。縮圖是 `hawkr.common.v1.Image`，`thumbnail_key` 空字串時不設。
 
 `ImageAiAppService` 單獨把 Connect 讀取上限設成 3 MiB（A9-D42，〈API 設計規範（Connect）〉§十），其他 service 維持 2 MiB。
 

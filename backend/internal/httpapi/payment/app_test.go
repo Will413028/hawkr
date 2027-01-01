@@ -11,7 +11,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -37,12 +37,12 @@ func (m *fakeAppModule) GetPayment(_ context.Context, buyerID uuid.UUID, orderNo
 }
 
 var testAccess = map[string]rpc.Access{
-	"/hawkr.payment.v1alpha1.PaymentAppService/CreatePayment": {Identities: rpc.CallerBuyer},
-	"/hawkr.payment.v1alpha1.PaymentAppService/GetPayment":    {Identities: rpc.CallerBuyer},
+	"/hawkr.payment.v1.PaymentAppService/CreatePayment": {Identities: rpc.CallerBuyer},
+	"/hawkr.payment.v1.PaymentAppService/GetPayment":    {Identities: rpc.CallerBuyer},
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.payment.v1alpha1.PaymentAppService/" + method
+	procedure := "/hawkr.payment.v1.PaymentAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 

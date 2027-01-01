@@ -1,10 +1,10 @@
 "use client";
 
-import { EarningsHoldReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { EarningsHoldReason } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 import type {
 	EarningsBalance,
 	PendingAmount,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { paymentEarningsHoldReason } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/Card";

@@ -1,5 +1,5 @@
-import type { AuditLog } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { AuditResourceType } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import type { AuditLog } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { AuditResourceType } from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { StoreReference } from "@/components/reference/Reference";
 import { delegatedAuditResourceDisplay } from "../labels";
 

@@ -5,8 +5,8 @@ import {
 	type RequestIdSlot,
 	requestIdFor,
 } from "@hawkr/api/connect/request-id";
-import { AuthorityOrderKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/authority_order_pb";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
+import { AuthorityOrderKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/authority_order_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { GovernanceNoticeBanner } from "@/app/admin/merchants/[id]/GovernanceNotice";

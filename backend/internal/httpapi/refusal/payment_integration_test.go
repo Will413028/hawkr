@@ -10,11 +10,11 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
-const paymentApp = "payment.v1alpha1.PaymentAppService"
+const paymentApp = "payment.v1.PaymentAppService"
 
 func paymentCases() map[string]caseSetup {
 	return map[string]caseSetup{

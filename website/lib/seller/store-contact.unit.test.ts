@@ -1,4 +1,4 @@
-import { StoreField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { StoreField } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { describe, expect, it } from "vitest";
 import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 import { errorRefTextFor } from "@/lib/i18n/error-ref-text";

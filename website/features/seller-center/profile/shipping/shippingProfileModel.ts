@@ -5,7 +5,7 @@ import {
 	type ShippingZone,
 	type ShippingZoneMember,
 	type ShippingZoneTemplate,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { formatMoney } from "@hawkr/api/proto/money";
 import {
 	areaNames,

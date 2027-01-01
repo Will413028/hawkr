@@ -3,7 +3,7 @@ import {
 	type ReferenceImage,
 	type ReferenceImageList,
 	ReferenceImageListSchema,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import { createTranslator } from "next-intl";
 import { activeLocale } from "@/lib/intl/active-locale";
 import { messagesFor } from "@/lib/intl/config";

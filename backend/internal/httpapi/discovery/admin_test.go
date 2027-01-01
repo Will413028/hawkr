@@ -14,8 +14,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1"
-	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1"
+	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -32,7 +32,7 @@ type adminFake struct {
 }
 
 func TestHomeLayoutAdminProtoMetadataMatchesCatalog(t *testing.T) {
-	service := adminpb.File_hawkr_admin_discovery_v1alpha1_discovery_proto.Services().ByName("DiscoveryAdminService")
+	service := adminpb.File_hawkr_admin_discovery_v1_discovery_proto.Services().ByName("DiscoveryAdminService")
 	get := service.Methods().ByName("GetHomeLayout")
 	options, ok := get.Options().(*descriptorpb.MethodOptions)
 	if !ok || options.GetIdempotencyLevel() != descriptorpb.MethodOptions_NO_SIDE_EFFECTS {

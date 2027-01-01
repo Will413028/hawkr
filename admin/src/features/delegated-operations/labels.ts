@@ -4,7 +4,7 @@ import type {
 	AuthorizationSource,
 	GrantOutcome,
 	PreflightDenial,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import type {
 	AuditAction,
 	AuditResourceType,
@@ -13,7 +13,7 @@ import type {
 	DelegationReason,
 	DelegationStatus,
 	RiskLevel,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	adminDelegationAuditOrigin,
 	adminDelegationAuthorizationAction,

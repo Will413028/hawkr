@@ -15,8 +15,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1/orderingv1connect"
 	httpordering "github.com/Will413028/hawkr/backend/internal/httpapi/ordering"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -40,7 +40,7 @@ type delegatedShipping struct {
 	delegation *delegation.Module
 	admin      uuid.UUID
 	owner      uuid.UUID
-	client     orderingv1alpha1connect.OrderingAppServiceClient
+	client     orderingv1connect.OrderingAppServiceClient
 }
 
 func newDelegatedShipping(t *testing.T) *delegatedShipping {
@@ -63,11 +63,11 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	w.must(err)
 	interceptor, err := httpdelegation.NewInterceptor(m, log, httpordering.DelegatedDeclaration)
 	w.must(err)
-	path, handler := orderingv1alpha1connect.NewOrderingAppServiceHandler(app,
+	path, handler := orderingv1connect.NewOrderingAppServiceHandler(app,
 		connect.WithInterceptors(rpc.NewAccessInterceptor(map[string]rpc.Access{
-			orderingv1alpha1connect.OrderingAppServiceShipOrderProcedure:         {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderFulfill)},
-			orderingv1alpha1connect.OrderingAppServiceRefundSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderContract)},
-			orderingv1alpha1connect.OrderingAppServiceCancelSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderContract)},
+			orderingv1connect.OrderingAppServiceShipOrderProcedure:         {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderFulfill)},
+			orderingv1connect.OrderingAppServiceRefundSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderContract)},
+			orderingv1connect.OrderingAppServiceCancelSellerOrderProcedure: {Identities: rpc.CallerAccount | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapOrderContract)},
 		}), rpc.NewInterceptor(log, httpordering.DelegatedDeclaration.Procedures()...), interceptor))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
@@ -79,7 +79,7 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 		mux.ServeHTTP(rw, r.WithContext(rpc.WithPrincipal(r.Context(), p)))
 	}))
 	t.Cleanup(srv.Close)
-	s.client = orderingv1alpha1connect.NewOrderingAppServiceClient(srv.Client(), srv.URL)
+	s.client = orderingv1connect.NewOrderingAppServiceClient(srv.Client(), srv.URL)
 	return s
 }
 

@@ -9,9 +9,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1/catalogv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1/catalogv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -22,7 +22,7 @@ type Admin struct {
 	images rpc.Images
 }
 
-var _ catalogv1alpha1connect.CatalogAdminServiceHandler = (*Admin)(nil)
+var _ catalogv1connect.CatalogAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminModule, images rpc.Images) (*Admin, error) {
 	if m == nil {
@@ -54,7 +54,7 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 	if msg.GetStatus() != pb.ProductStatus_PRODUCT_STATUS_UNSPECIFIED {
 		f.Status = rpc.EnumFromProto[catalog.ProductStatus](msg.GetStatus())
 	}
-	scope := rpc.FilterScope(catalogv1alpha1connect.CatalogAdminServiceListProductsProcedure, query, msg.GetStoreId(), msg.GetStatus().String())
+	scope := rpc.FilterScope(catalogv1connect.CatalogAdminServiceListProductsProcedure, query, msg.GetStoreId(), msg.GetStatus().String())
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

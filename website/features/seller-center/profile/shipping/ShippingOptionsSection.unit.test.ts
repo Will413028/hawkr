@@ -6,7 +6,7 @@ import {
 	ShippingProfileSchema,
 	ShippingRateSchema,
 	ShippingZoneSchema,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,

@@ -8,8 +8,8 @@ import {
 	BlockedStoreSchema,
 	ListBlockedBuyersResponseSchema,
 	ListBlockedStoresResponseSchema,
-} from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
-import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
+} from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
+import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,

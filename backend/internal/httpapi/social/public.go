@@ -12,9 +12,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -92,7 +92,7 @@ type Public struct {
 	now   func() time.Time
 }
 
-var _ socialv1alpha1connect.SocialPublicServiceHandler = (*Public)(nil)
+var _ socialv1connect.SocialPublicServiceHandler = (*Public)(nil)
 
 func NewPublic(reads Reads, views Views, resolve rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, webOrigin rpc.WebOrigin, now func() time.Time, log *slog.Logger) (*Public, error) {
 	if err := rpc.CheckSellerDeclarations("httpapi/social", publicDeclarations, publicServiceDescriptor()); err != nil {
@@ -195,7 +195,7 @@ func (h *Public) ListPosts(ctx context.Context, req *connect.Request[pb.ListPost
 	if msg.Hashtag != nil {
 		scopeTag, _, _ = hashtag.Normalize(msg.GetHashtag())
 	}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialPublicServiceListPostsProcedure, scopeStore, scopeTag)
+	scope := rpc.FilterScope(socialv1connect.SocialPublicServiceListPostsProcedure, scopeStore, scopeTag)
 	after, err := rpc.ValidCursor[postCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -245,7 +245,7 @@ func (h *Public) ListComments(ctx context.Context, req *connect.Request[pb.ListC
 		}
 		scopeParent = parentID.String()
 	}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialPublicServiceListCommentsProcedure, postID.String(), scopeParent)
+	scope := rpc.FilterScope(socialv1connect.SocialPublicServiceListCommentsProcedure, postID.String(), scopeParent)
 	after, err := rpc.ValidCursor[commentCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -357,7 +357,7 @@ func (h *Public) ListForumEntries(ctx context.Context, req *connect.Request[pb.L
 		}
 		scopeParent = parentID.String()
 	}
-	scope := rpc.FilterScope(socialv1alpha1connect.SocialPublicServiceListForumEntriesProcedure, storeID.String(), scopeParent)
+	scope := rpc.FilterScope(socialv1connect.SocialPublicServiceListForumEntriesProcedure, storeID.String(), scopeParent)
 	after, err := rpc.ValidCursor[commentCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -423,7 +423,7 @@ func (h *Public) GetForumThread(ctx context.Context, req *connect.Request[pb.Get
 	}
 	out := &pb.GetForumThreadResponse{Entry: items[0], Replies: items[1:], ViewerActor: actor, ViewerCanComment: viewer.canComment}
 	if view.Replies.Next != nil {
-		scope := rpc.FilterScope(socialv1alpha1connect.SocialPublicServiceListForumEntriesProcedure, storeID.String(), threadID.String())
+		scope := rpc.FilterScope(socialv1connect.SocialPublicServiceListForumEntriesProcedure, storeID.String(), threadID.String())
 		out.NextPageToken = rpc.TokenFor(scope, commentCursor{CreatedAt: view.Replies.Next.CreatedAt, ID: view.Replies.Next.ID})
 	}
 	return connect.NewResponse(out), nil

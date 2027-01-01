@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/deadline_pb";
+import { DeadlineSchema } from "@hawkr/api/gen/hawkr/common/v1/deadline_pb";
 import {
 	deadlineDisplay,
 	deadlineView,

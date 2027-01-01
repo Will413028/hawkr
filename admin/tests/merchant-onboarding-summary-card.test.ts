@@ -7,7 +7,7 @@ import {
 	OnboardingTaskId,
 	OnboardingTaskSchema,
 	OnboardingTaskState,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};

@@ -10,9 +10,9 @@ import {
 import {
 	CatalogAdminService,
 	CollectionKind,
-} from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
-import { HomeBlockInputSchema } from "@hawkr/api/gen/hawkr/admin/discovery/v1alpha1/discovery_pb";
-import { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1alpha1/discovery_pb";
+} from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
+import { HomeBlockInputSchema } from "@hawkr/api/gen/hawkr/admin/discovery/v1/discovery_pb";
+import { HomeBlockKind } from "@hawkr/api/gen/hawkr/discovery/v1/discovery_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import {

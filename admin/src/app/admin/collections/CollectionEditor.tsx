@@ -10,12 +10,12 @@ import {
 	CollectionInputSchema,
 	CollectionKind,
 	type ProductSummary,
-} from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/admin/catalog/v1/catalog_pb";
 import {
 	CatalogPublicService,
 	HashtagMatch,
 	ProductSort,
-} from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
+} from "@hawkr/api/gen/hawkr/catalog/v1/catalog_pb";
 import { MoneyError, moneyToMinor } from "@hawkr/api/proto/money";
 import {
 	adminCatalogCollectionKind,

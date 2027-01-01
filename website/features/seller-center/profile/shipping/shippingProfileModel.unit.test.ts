@@ -1,4 +1,4 @@
-import { ShippingRateKind } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { ShippingRateKind } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { describe, expect, it } from "vitest";
 import {

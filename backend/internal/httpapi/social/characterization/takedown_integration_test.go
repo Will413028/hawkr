@@ -7,23 +7,23 @@ import (
 	"testing"
 	"uuid"
 
-	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
+	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 
-	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1/moderationv1alpha1connect"
+	adminmoderationconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1/moderationv1connect"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	adminmoderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	adminmoderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1/socialv1connect"
 )
 
 type takedownFixture struct {
-	owner      socialv1alpha1connect.SocialAppServiceClient
-	public     socialv1alpha1connect.SocialPublicServiceClient
-	buyer      socialv1alpha1connect.SocialPublicServiceClient
+	owner      socialv1connect.SocialAppServiceClient
+	public     socialv1connect.SocialPublicServiceClient
+	buyer      socialv1connect.SocialPublicServiceClient
 	governance adminmoderationconnect.ModerationAdminServiceClient
 	post       *pb.Post
 	storeID    string
@@ -44,9 +44,9 @@ func newTakedownFixture(t *testing.T, m *monolith) *takedownFixture {
 	hc := m.srv.Client()
 	ownerToken := m.newCustomer(t, true)
 	f := &takedownFixture{
-		owner:      socialv1alpha1connect.NewSocialAppServiceClient(hc, m.srv.URL, bearer(ownerToken)),
-		public:     socialv1alpha1connect.NewSocialPublicServiceClient(hc, m.srv.URL),
-		buyer:      socialv1alpha1connect.NewSocialPublicServiceClient(hc, m.srv.URL, bearer(m.newCustomer(t, false))),
+		owner:      socialv1connect.NewSocialAppServiceClient(hc, m.srv.URL, bearer(ownerToken)),
+		public:     socialv1connect.NewSocialPublicServiceClient(hc, m.srv.URL),
+		buyer:      socialv1connect.NewSocialPublicServiceClient(hc, m.srv.URL, bearer(m.newCustomer(t, false))),
 		governance: adminmoderationconnect.NewModerationAdminServiceClient(hc, m.srv.URL, bearer(m.adminToken)),
 	}
 	res, err := f.owner.CreatePost(ctx, connect.NewRequest(&pb.CreatePostRequest{RequestId: uuid.NewV4().String(), Body: "下架測試 " + uuid.NewV4().String(), ImageStagedToken: m.image(t, ownerToken, image()), Release: &pb.CreatePostRequest_PublishNow{PublishNow: &pb.PublishNow{}}}))
@@ -167,7 +167,7 @@ func TestContentTakedownThroughConnect(t *testing.T) {
 
 	t.Run("public read never shows the measure id", func(t *testing.T) {
 		f := newTakedownFixture(t, m)
-		for name, c := range map[string]socialv1alpha1connect.SocialPublicServiceClient{"visitor": f.public, "buyer": f.buyer} {
+		for name, c := range map[string]socialv1connect.SocialPublicServiceClient{"visitor": f.public, "buyer": f.buyer} {
 			res, err := c.GetPost(t.Context(), connect.NewRequest(&pb.GetPostRequest{PostId: f.post.GetId()}))
 			if err != nil || res.Msg.GetPost().TakedownMeasureId != nil {
 				t.Fatalf("%s 下架前：err=%v post=%+v", name, err, res.Msg.GetPost())
@@ -179,7 +179,7 @@ func TestContentTakedownThroughConnect(t *testing.T) {
 		})); err != nil {
 			t.Fatal(err)
 		}
-		for name, c := range map[string]socialv1alpha1connect.SocialPublicServiceClient{"visitor": f.public, "buyer": f.buyer} {
+		for name, c := range map[string]socialv1connect.SocialPublicServiceClient{"visitor": f.public, "buyer": f.buyer} {
 			res, err := c.GetPost(t.Context(), connect.NewRequest(&pb.GetPostRequest{PostId: f.post.GetId()}))
 			if err != nil || res.Msg.GetPost().TakedownMeasureId != nil {
 				t.Fatalf("%s 撤銷後：err=%v post=%+v", name, err, res.Msg.GetPost())

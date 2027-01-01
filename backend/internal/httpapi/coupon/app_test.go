@@ -17,10 +17,10 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
 	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -237,13 +237,13 @@ func (f *fakeStores) CurrentStore(context.Context, uuid.UUID) (seller.Store, err
 }
 
 var testAccess = map[string]rpc.Access{
-	couponv1alpha1connect.CouponAppServiceClaimCouponProcedure:               {Identities: rpc.CallerBuyer},
-	couponv1alpha1connect.CouponAppServiceListMyVouchersProcedure:            {Identities: rpc.CallerBuyer},
-	couponv1alpha1connect.CouponAppServiceCreateCampaignProcedure:            {Identities: rpc.CallerBuyer | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapMarketing)},
-	couponv1alpha1connect.CouponAppServiceListCampaignsProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
-	couponv1alpha1connect.CouponAppServiceGetCampaignProcedure:               {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
-	couponv1alpha1connect.CouponAppServiceEndCampaignProcedure:               {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
-	couponv1alpha1connect.CouponPublicServiceListClaimableCampaignsProcedure: {Identities: rpc.CallerBuyer, ViewerReadable: true},
+	couponv1connect.CouponAppServiceClaimCouponProcedure:               {Identities: rpc.CallerBuyer},
+	couponv1connect.CouponAppServiceListMyVouchersProcedure:            {Identities: rpc.CallerBuyer},
+	couponv1connect.CouponAppServiceCreateCampaignProcedure:            {Identities: rpc.CallerBuyer | rpc.CallerStore, Seller: rpc.AtResolver(seller.CapMarketing)},
+	couponv1connect.CouponAppServiceListCampaignsProcedure:             {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
+	couponv1connect.CouponAppServiceGetCampaignProcedure:               {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
+	couponv1connect.CouponAppServiceEndCampaignProcedure:               {Identities: rpc.CallerStore, Seller: rpc.AtResolver(seller.CapContentContract)},
+	couponv1connect.CouponPublicServiceListClaimableCampaignsProcedure: {Identities: rpc.CallerBuyer, ViewerReadable: true},
 }
 
 func init() {
@@ -256,7 +256,7 @@ func init() {
 }
 
 func declared(ctx context.Context, method string) context.Context {
-	procedure := "/hawkr.coupon.v1alpha1.CouponAppService/" + method
+	procedure := "/hawkr.coupon.v1.CouponAppService/" + method
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
@@ -265,7 +265,7 @@ func tableAccess(ctx context.Context, procedure string) context.Context {
 }
 
 func declaredPublic(ctx context.Context) context.Context {
-	procedure := couponv1alpha1connect.CouponPublicServiceListClaimableCampaignsProcedure
+	procedure := couponv1connect.CouponPublicServiceListClaimableCampaignsProcedure
 	return rpc.WithAccess(ctx, procedure, testAccess[procedure])
 }
 
@@ -312,7 +312,7 @@ func campaign() coupon.Campaign {
 
 func TestDeclarationsMatchTheServiceAndDriveTheCapabilityCheck(t *testing.T) {
 	r := newRig(t)
-	for _, p := range []string{couponv1alpha1connect.CouponAppServiceCreateCampaignProcedure, couponv1alpha1connect.CouponAppServiceEndCampaignProcedure} {
+	for _, p := range []string{couponv1connect.CouponAppServiceCreateCampaignProcedure, couponv1connect.CouponAppServiceEndCampaignProcedure} {
 		if _, err := r.app.caller.Store(tableAccess(signedIn(), p)); err != nil {
 			t.Fatal(err)
 		}
@@ -327,7 +327,7 @@ func TestDeclarationsMatchTheServiceAndDriveTheCapabilityCheck(t *testing.T) {
 	for k, v := range declarations {
 		missing[k] = v
 	}
-	delete(missing, couponv1alpha1connect.CouponAppServiceGetCampaignProcedure)
+	delete(missing, couponv1connect.CouponAppServiceGetCampaignProcedure)
 	if _, err := newApp(missing, r.module, r.caller(), r.buyers, r.custs, r.stores, r.spent, r.app.images, r.app.log); err == nil {
 		t.Fatal("缺宣告要不能啟動")
 	}
@@ -618,7 +618,7 @@ func TestListMyVouchersRejectsOrderAmountAboveTheMaximum(t *testing.T) {
 
 func TestSellerReadsDeclareTheContractionCapability(t *testing.T) {
 	r := newRig(t)
-	for _, p := range []string{couponv1alpha1connect.CouponAppServiceListCampaignsProcedure, couponv1alpha1connect.CouponAppServiceGetCampaignProcedure, couponv1alpha1connect.CouponAppServiceEndCampaignProcedure} {
+	for _, p := range []string{couponv1connect.CouponAppServiceListCampaignsProcedure, couponv1connect.CouponAppServiceGetCampaignProcedure, couponv1connect.CouponAppServiceEndCampaignProcedure} {
 		if _, err := r.app.caller.Store(tableAccess(signedIn(), p)); err != nil {
 			t.Fatal(err)
 		}
@@ -847,12 +847,12 @@ func TestErrorLocaleFollowsTheRequestLocale(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess))
-	path, h := couponv1alpha1connect.NewCouponAppServiceHandler(app, opts)
+	path, h := couponv1connect.NewCouponAppServiceHandler(app, opts)
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
 	srv := httptest.NewServer(withAccount(mux))
 	defer srv.Close()
-	client := couponv1alpha1connect.NewCouponAppServiceClient(srv.Client(), srv.URL)
+	client := couponv1connect.NewCouponAppServiceClient(srv.Client(), srv.URL)
 	for lang, want := range map[string]string{"en": "en", "": "zh-TW", "zh-TW": "zh-TW"} {
 		req := connect.NewRequest(&pb.ClaimCouponRequest{CampaignId: campID.String()})
 		if lang != "" {
@@ -941,7 +941,7 @@ func TestMalformedIDsAreRejectedNotSwallowed(t *testing.T) {
 
 func TestCreateCampaignRefusalAnswersInEnglish(t *testing.T) {
 	r := newRig(t)
-	path, h := couponv1alpha1connect.NewCouponAppServiceHandler(r.app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
+	path, h := couponv1connect.NewCouponAppServiceHandler(r.app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), rpc.NewAccessInterceptor(testAccess)))
 	mux := http.NewServeMux()
 	mux.Handle(path, h)
 	srv := httptest.NewServer(withAccount(mux))
@@ -951,7 +951,7 @@ func TestCreateCampaignRefusalAnswersInEnglish(t *testing.T) {
 	in.TotalIssueLimit = &zero
 	req := connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})
 	req.Header().Set("Accept-Language", "en")
-	_, err := couponv1alpha1connect.NewCouponAppServiceClient(srv.Client(), srv.URL).CreateCampaign(context.Background(), req)
+	_, err := couponv1connect.NewCouponAppServiceClient(srv.Client(), srv.URL).CreateCampaign(context.Background(), req)
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v", err)

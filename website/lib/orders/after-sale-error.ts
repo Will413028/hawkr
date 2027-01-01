@@ -1,6 +1,6 @@
 import { ConnectError } from "@connectrpc/connect";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
-import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1/error_reason_pb";
 import { isResultUnknown } from "@/lib/connect/result-unknown";
 
 export type AfterSaleFailure =

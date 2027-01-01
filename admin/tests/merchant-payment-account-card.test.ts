@@ -4,11 +4,11 @@ import test from "node:test";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PaymentAccountSchema } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
+import { PaymentAccountSchema } from "@hawkr/api/gen/hawkr/admin/payment/v1/payment_pb";
 import {
 	PaymentAccountStatus,
 	RequirementCollection,
-} from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+} from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
 
 const requireFromTest = createRequire(__filename);
 requireFromTest.extensions[".css"] = () => {};

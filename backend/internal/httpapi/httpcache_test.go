@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
@@ -49,8 +49,8 @@ func TestCachePolicyVary(t *testing.T) {
 }
 
 const (
-	procViewer    = "/hawkr.social.v1alpha1.SocialPublicService/GetPost"
-	procNonViewer = "/hawkr.social.v1alpha1.SocialPublicService/SuggestTags"
+	procViewer    = "/hawkr.social.v1.SocialPublicService/GetPost"
+	procNonViewer = "/hawkr.social.v1.SocialPublicService/SuggestTags"
 )
 
 func TestCachePolicyCredential(t *testing.T) {
@@ -100,7 +100,7 @@ func TestCachePolicyCredential(t *testing.T) {
 }
 
 func TestClaimableCampaignsAreNotSharedCachedWithCredentials(t *testing.T) {
-	if !isViewerDependent(couponv1alpha1connect.CouponPublicServiceListClaimableCampaignsProcedure) {
+	if !isViewerDependent(couponv1connect.CouponPublicServiceListClaimableCampaignsProcedure) {
 		t.Fatal("可領活動依登入身分而不同，帶憑證的回應不能進共享快取")
 	}
 }

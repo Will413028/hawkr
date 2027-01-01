@@ -9,10 +9,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -57,7 +57,7 @@ type Admin struct {
 	log       *slog.Logger
 }
 
-var _ sellerv1alpha1connect.SellerAdminServiceHandler = (*Admin)(nil)
+var _ sellerv1connect.SellerAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminModule, sanctions AdminSanctions, shipping ShippingFees, images rpc.Images, payments PaymentReader, links measurepb.ContentSource, log *slog.Logger) *Admin {
 	required.Deps("seller.NewAdmin", map[string]bool{"Logger": log == nil})
@@ -139,7 +139,7 @@ func (h *Admin) ListStores(ctx context.Context, req *connect.Request[adminpb.Lis
 	if kyc := rpc.EnumFromProto[model.KYCStatus](msg.GetKycStatus()); kyc != "" {
 		in.KYCStatus = &kyc
 	}
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAdminServiceListStoresProcedure, in.Query, string(rpc.EnumFromProto[model.Status](msg.GetStatus())), msg.GetKycStatus().String(), msg.GetAccountId(), suspendedScope(msg.Suspended), strconv.FormatBool(msg.GetKycAwaitingReview()))
+	scope := rpc.FilterScope(sellerv1connect.SellerAdminServiceListStoresProcedure, in.Query, string(rpc.EnumFromProto[model.Status](msg.GetStatus())), msg.GetKycStatus().String(), msg.GetAccountId(), suspendedScope(msg.Suspended), strconv.FormatBool(msg.GetKycAwaitingReview()))
 	after, err := rpc.ValidCursor[model.StoreCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

@@ -1,6 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CreateAnnouncementRequestSchema } from "@hawkr/api/gen/hawkr/admin/notification/v1alpha1/notification_pb";
-import { NotificationAudience } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
+import type { CreateAnnouncementRequestSchema } from "@hawkr/api/gen/hawkr/admin/notification/v1/notification_pb";
+import { NotificationAudience } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
 import { trimGoSpace } from "@hawkr/api/text/server-text";
 import { unknownText } from "./ui-text";
 

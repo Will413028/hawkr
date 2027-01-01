@@ -14,8 +14,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
@@ -106,7 +106,7 @@ type App struct {
 	log       *slog.Logger
 }
 
-var _ sellerv1alpha1connect.SellerAppServiceHandler = (*App)(nil)
+var _ sellerv1connect.SellerAppServiceHandler = (*App)(nil)
 
 var ErrShippingRequired = errors.New("httpapi/seller：運送設定需要 shipping 模組")
 
@@ -395,7 +395,7 @@ func (h *App) ownerUpdate(ctx context.Context, req *pb.UpdateMyStoreRequest, req
 		return nil, err
 	}
 	in.StoreID, in.UploaderID = current.StoreID, current.AccountID
-	key := idempotency.Key{StoreID: current.StoreID, Method: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure, RequestID: requestID}
+	key := idempotency.Key{StoreID: current.StoreID, Method: sellerv1connect.SellerAppServiceUpdateMyStoreProcedure, RequestID: requestID}
 	out, _, err := rpc.Idempotent(ctx, h.idem, key, hash, newUpdateMyStoreResponse, func(ctx context.Context) (*pb.UpdateMyStoreResponse, error) {
 		return h.updateStore(ctx, in, nil)
 	})
@@ -407,7 +407,7 @@ func (h *App) delegatedUpdate(ctx context.Context, c httpdelegation.Caller, req 
 	version := in.ExpectedVersion
 	out, err := httpdelegation.IdempotentWrite(ctx, h.runner, h.idem, h.log, c,
 		httpdelegation.Write[*pb.UpdateMyStoreResponse]{
-			Procedure: sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure, Request: req, New: newUpdateMyStoreResponse,
+			Procedure: sellerv1connect.SellerAppServiceUpdateMyStoreProcedure, Request: req, New: newUpdateMyStoreResponse,
 			Audit: moddelegation.DelegatedWrite{
 				RequestID: requestID, ResourceID: in.StoreID.String(), Version: &version,
 			},
@@ -464,7 +464,7 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.PageScope(sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure, current.StoreID)
+	scope := rpc.PageScope(sellerv1connect.SellerAppServiceListMyFollowersProcedure, current.StoreID)
 	after, err := rpc.ValidCursor[buyer.Cursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err

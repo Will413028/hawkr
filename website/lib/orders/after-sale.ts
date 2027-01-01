@@ -9,7 +9,7 @@ import {
 	OrderStatus,
 	ReturnReason,
 	ReturnRequestStatus,
-} from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { type MoneyValue, moneyToMinor } from "@hawkr/api/proto/money";
 
 export const AFTER_SALE_PHOTO_LIMIT = 3;

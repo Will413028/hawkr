@@ -1,7 +1,7 @@
 "use client";
 
 import { fieldMessage, submitError } from "@hawkr/api/connect/submit";
-import { Carrier } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { Carrier } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import {
 	orderingCarrier,
 	orderingSellerOrderCarrierNameLabel,

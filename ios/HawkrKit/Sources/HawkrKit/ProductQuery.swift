@@ -13,7 +13,7 @@ public enum ProductSort: CaseIterable, Equatable, Sendable {
     proto.uiText(UiLocale(rawValue: language) ?? .zhTw)
   }
 
-  var proto: Hawkr_Catalog_V1alpha1_ProductSort {
+  var proto: Hawkr_Catalog_V1_ProductSort {
     switch self {
     case .relevance: .relevance
     case .latest: .latest

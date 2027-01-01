@@ -9,15 +9,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1/sellerv1connect"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 
 	"uuid"
 
-	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -275,16 +275,16 @@ func TestEarningsEntriesPageTokensBelongToTheirStoreAndList(t *testing.T) {
 func TestADelegatedSessionCannotReadEarnings(t *testing.T) {
 	t.Parallel()
 	for _, procedure := range []string{
-		sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure,
-		sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure,
-		sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure,
-		sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure,
-		sellerv1alpha1connect.SellerAppServiceGetMyPayoutStoresProcedure,
-		sellerv1alpha1connect.SellerAppServiceGetMyEarningsBalancesProcedure,
-		sellerv1alpha1connect.SellerAppServiceGetMyEarningsSummaryProcedure,
-		sellerv1alpha1connect.SellerAppServiceListMyEarningsEntriesProcedure,
-		sellerv1alpha1connect.SellerAppServiceListMyPayoutTransfersProcedure,
-		sellerv1alpha1connect.SellerAppServiceCreatePayoutViewSessionProcedure,
+		sellerv1connect.SellerAppServiceGetMyPaymentAccountProcedure,
+		sellerv1connect.SellerAppServiceRefreshMyPaymentAccountProcedure,
+		sellerv1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure,
+		sellerv1connect.SellerAppServiceGetMyOrderEarningsProcedure,
+		sellerv1connect.SellerAppServiceGetMyPayoutStoresProcedure,
+		sellerv1connect.SellerAppServiceGetMyEarningsBalancesProcedure,
+		sellerv1connect.SellerAppServiceGetMyEarningsSummaryProcedure,
+		sellerv1connect.SellerAppServiceListMyEarningsEntriesProcedure,
+		sellerv1connect.SellerAppServiceListMyPayoutTransfersProcedure,
+		sellerv1connect.SellerAppServiceCreatePayoutViewSessionProcedure,
 	} {
 		if _, ok := delegatedMethods[procedure]; ok || DelegatedDeclaration.NotDelegable[procedure] == "" {
 			t.Errorf("%s 可以代行", procedure)

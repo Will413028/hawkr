@@ -1,10 +1,10 @@
-import type { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
+import type { Unit } from "@hawkr/api/gen/hawkr/common/v1/unit_pb";
 import {
 	QuoteAcceptability as ProtoAcceptability,
 	type BuyerFacingSellerResponse as ProtoSellerResponse,
 	SellerResponseStatus,
 	SellerResponseType,
-} from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+} from "@hawkr/api/gen/hawkr/procurement/v1/procurement_pb";
 import {
 	commonUnknown,
 	procurementQuoteAcceptability,

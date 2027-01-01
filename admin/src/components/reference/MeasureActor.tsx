@@ -1,4 +1,4 @@
-import type { MeasureActor } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { MeasureActor } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import { measureSystemActorText } from "@/lib/measure-actor";
 import { AdminReference } from "./Reference";
 

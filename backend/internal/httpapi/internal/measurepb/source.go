@@ -3,7 +3,7 @@ package measurepb
 import (
 	"context"
 	"fmt"
-	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
+	modpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/evidencepb"

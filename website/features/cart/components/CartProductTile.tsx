@@ -1,6 +1,6 @@
 "use client";
 
-import { CartLineUnavailableReason } from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
+import { CartLineUnavailableReason } from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Link from "@/components/shared/Link";

@@ -3,11 +3,11 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { CapabilityDescriptorSchema } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { CapabilityDescriptorSchema } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import {
 	Capability,
 	RiskLevel,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import {
 	type DelegationCapabilityCatalog,
 	delegationCapabilityDependencyClosure,

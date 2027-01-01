@@ -10,14 +10,14 @@ import {
 	SellerDelegationActionSchema,
 	SellerDelegationSessionSchema,
 	SellerDelegationState,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_app_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_app_pb";
 import {
 	AuditAction,
 	AuditResourceType,
 	AuditResult,
 	Capability,
 	DelegationReason,
-} from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/delegation/v1/delegation_pb";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	cleanup,

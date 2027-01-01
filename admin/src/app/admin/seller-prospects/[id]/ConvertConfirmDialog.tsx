@@ -3,8 +3,8 @@
 import {
 	ContactKind,
 	type Prospect,
-} from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
-import type { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+} from "@hawkr/api/gen/hawkr/admin/seller/v1/prospect_pb";
+import type { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { useState } from "react";
 import {
 	type GovernanceNotice,

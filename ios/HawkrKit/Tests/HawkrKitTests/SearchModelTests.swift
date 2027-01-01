@@ -10,7 +10,7 @@ private let suggestions = "SuggestProductNames"
 private let trending = "SuggestTrendingHashtags"
 
 private func names(_ names: [String]) -> HTTPResponse {
-  var response = Hawkr_Catalog_V1alpha1_SuggestProductNamesResponse()
+  var response = Hawkr_Catalog_V1_SuggestProductNamesResponse()
   response.names = names
   return .message(response)
 }
@@ -47,7 +47,7 @@ private func emptyDefaults() -> UserDefaults {
   }
 
   private func queries() throws -> [String] {
-    try server.requests(suggestions, as: Hawkr_Catalog_V1alpha1_SuggestProductNamesRequest.self)
+    try server.requests(suggestions, as: Hawkr_Catalog_V1_SuggestProductNamesRequest.self)
       .map(\.query)
   }
 
@@ -153,8 +153,8 @@ private func emptyDefaults() -> UserDefaults {
   }
 
   @Test func showsTrendingHashtagsAndHidesThemOnFailure() async {
-    var response = Hawkr_Catalog_V1alpha1_SuggestTrendingHashtagsResponse()
-    var tag = Hawkr_Catalog_V1alpha1_HashtagCount()
+    var response = Hawkr_Catalog_V1_SuggestTrendingHashtagsResponse()
+    var tag = Hawkr_Catalog_V1_HashtagCount()
     tag.name = "camp"
     response.hashtags = [tag, .init()]
     server.on(trending, .failed(), .message(response))

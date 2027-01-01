@@ -1,8 +1,8 @@
 import { createClient } from "@connectrpc/connect";
-import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
-import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
-import { NotificationAppService } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
-import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { DelegationAdminService } from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
+import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
+import { NotificationAppService } from "@hawkr/api/gen/hawkr/notification/v1/notification_pb";
+import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	authedTransport,

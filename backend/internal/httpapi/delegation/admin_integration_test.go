@@ -13,9 +13,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1alpha1/delegationv1alpha1connect"
-	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/delegation/v1/delegationv1connect"
+	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -141,7 +141,7 @@ func TestGrantingProductsDeleteRoundTripsThroughTheContract(t *testing.T) {
 	if err := e.d.Pool().QueryRow(e.ctx, `SELECT granted_capabilities FROM delegation.seller_delegation_authorizations WHERE target_store_id = $1`, e.store).Scan(&stored); err != nil || len(stored) != 1 || stored[0] != "PRODUCTS_DELETE" {
 		t.Fatalf("stored = %v, %v", stored, err)
 	}
-	recs, err := e.audit.List(e.ctx, adminaudit.Filter{Action: delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure})
+	recs, err := e.audit.List(e.ctx, adminaudit.Filter{Action: delegationv1connect.DelegationAdminServiceGrantAuthorizationProcedure})
 	if err != nil || len(recs) != 1 || recs[0].AdminID != e.adminID || recs[0].TargetType != "store" || recs[0].TargetID != e.store.String() {
 		t.Fatalf("admin audit = %+v, %v", recs, err)
 	}
@@ -252,7 +252,7 @@ func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoSecret(t *testin
 	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM delegation.delegated_operation_sessions`).Scan(&sessions); err != nil || sessions != 1 {
 		t.Fatalf("sessions = %d, %v", sessions, err)
 	}
-	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM adminaudit.records WHERE action = $1`, delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure).Scan(&audits); err != nil || audits != 1 {
+	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM adminaudit.records WHERE action = $1`, delegationv1connect.DelegationAdminServiceStartDelegationProcedure).Scan(&audits); err != nil || audits != 1 {
 		t.Fatalf("admin audit rows = %d, %v", audits, err)
 	}
 	_, err := e.h.StartDelegation(e.ctx, req(&adminpb.StartDelegationRequest{
@@ -278,7 +278,7 @@ func TestIdempotencyIsScopedToTheCallingAdmin(t *testing.T) {
 		t.Fatal("the second admin must not receive the first admin's session from the idempotency cache")
 	}
 	var n int
-	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM idempotency.store_requests WHERE method LIKE $1`, delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure+"#admin=%").Scan(&n); err != nil || n != 2 {
+	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM idempotency.store_requests WHERE method LIKE $1`, delegationv1connect.DelegationAdminServiceStartDelegationProcedure+"#admin=%").Scan(&n); err != nil || n != 2 {
 		t.Fatalf("cache rows per admin = %d, %v (first session %s)", n, err, first.GetSession().GetId())
 	}
 }
@@ -329,7 +329,7 @@ func TestGetAndEndSessionServeOnlyTheCallingAdmin(t *testing.T) {
 	audits := func() int {
 		t.Helper()
 		var n int
-		if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM adminaudit.records WHERE action = $1`, delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure).Scan(&n); err != nil {
+		if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM adminaudit.records WHERE action = $1`, delegationv1connect.DelegationAdminServiceEndSessionProcedure).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n

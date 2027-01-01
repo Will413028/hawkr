@@ -1,9 +1,9 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import type { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import { PaymentDisputeStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
-import type { OrderDispute } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import type { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
+import { PaymentDisputeStatus } from "@hawkr/api/gen/hawkr/payment/v1/payment_pb";
+import type { OrderDispute } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import {
 	formatMoney,
 	minorToMoney,

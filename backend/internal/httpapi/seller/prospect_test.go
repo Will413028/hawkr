@@ -11,9 +11,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1/sellerv1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -500,7 +500,7 @@ func TestListProspectsBindsThePageTokenToTheFilters(t *testing.T) {
 	req.PageToken = "不是 token"
 	_, err = h.ListProspects(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	wantInvalidArgument(t, err)
-	scope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectsProcedure, req.GetStatus().String(), req.GetOutreachStatus().String(), req.GetVendorType().String(), req.GetCategory(), req.GetRegion(), req.GetKeyword())
+	scope := rpc.FilterScope(sellerv1connect.SellerProspectAdminServiceListProspectsProcedure, req.GetStatus().String(), req.GetOutreachStatus().String(), req.GetVendorType().String(), req.GetCategory(), req.GetRegion(), req.GetKeyword())
 	req.PageToken = rpc.TokenFor(scope, &model.ProspectCursor{})
 	_, err = h.ListProspects(adminCtx(idfixture.Admin(1)), connect.NewRequest(req))
 	wantInvalidArgument(t, err)
@@ -535,10 +535,10 @@ func TestProspectPairListsMapEveryFieldAndRejectEmptyCursors(t *testing.T) {
 	if _, err := h.ListProspectTaxIDMatches(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{PageToken: tax.Msg.GetNextPageToken()})); err != nil || *m.taxAfter != (model.TaxIDMatchCursor{CreatedAt: prospectNow, ProspectID: id9, StoreID: idfixture.Store(70)}) {
 		t.Fatalf("after=%v err=%v", m.taxAfter, err)
 	}
-	dupScope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectDuplicatesProcedure)
+	dupScope := rpc.FilterScope(sellerv1connect.SellerProspectAdminServiceListProspectDuplicatesProcedure)
 	_, err = h.ListProspectDuplicates(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectDuplicatesRequest{PageToken: rpc.TokenFor(dupScope, &model.DuplicateCursor{})}))
 	wantInvalidArgument(t, err)
-	taxScope := rpc.FilterScope(sellerv1alpha1connect.SellerProspectAdminServiceListProspectTaxIDMatchesProcedure)
+	taxScope := rpc.FilterScope(sellerv1connect.SellerProspectAdminServiceListProspectTaxIDMatchesProcedure)
 	_, err = h.ListProspectTaxIDMatches(adminCtx(idfixture.Admin(1)), connect.NewRequest(&adminpb.ListProspectTaxIDMatchesRequest{PageToken: rpc.TokenFor(taxScope, &model.TaxIDMatchCursor{})}))
 	wantInvalidArgument(t, err)
 }

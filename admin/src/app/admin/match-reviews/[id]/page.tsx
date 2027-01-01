@@ -6,9 +6,9 @@ import {
 	useMutation,
 	useQuery,
 } from "@connectrpc/connect-query";
-import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
-import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+import { ModerationAdminService } from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { ReviewQueueAdminService } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1/review_queue_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { commonSubjectKind } from "@hawkr/ui-text/keys";
 import { useQueryClient } from "@tanstack/react-query";

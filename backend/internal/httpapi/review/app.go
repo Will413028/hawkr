@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
+	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1/reviewv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -25,7 +25,7 @@ type App struct {
 	stores Stores
 }
 
-var _ reviewv1alpha1connect.ReviewAppServiceHandler = (*App)(nil)
+var _ reviewv1connect.ReviewAppServiceHandler = (*App)(nil)
 
 func NewApp(reads Reads, writes Writes, caller rpc.Caller, buyers Buyers, stores Stores, products Products, images rpc.Images, log *slog.Logger) (*App, error) {
 	return newApp(declarations, reads, writes, caller, buyers, stores, products, images, log)
@@ -146,7 +146,7 @@ func (h *App) ListMyReviews(ctx context.Context, req *connect.Request[pb.ListMyR
 	if err != nil {
 		return nil, err
 	}
-	scope := rpc.FilterScope(reviewv1alpha1connect.ReviewAppServiceListMyReviewsProcedure, buyerID.String(), itemScope)
+	scope := rpc.FilterScope(reviewv1connect.ReviewAppServiceListMyReviewsProcedure, buyerID.String(), itemScope)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -170,7 +170,7 @@ func (h *App) ListOwnStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	scope := filterScope(reviewv1alpha1connect.ReviewAppServiceListOwnStoreReviewsProcedure, st.StoreID.String(), f)
+	scope := filterScope(reviewv1connect.ReviewAppServiceListOwnStoreReviewsProcedure, st.StoreID.String(), f)
 	after, err := decodeCursor(scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err

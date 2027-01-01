@@ -4,7 +4,7 @@ import {
 	type Authorization,
 	DelegationAdminService,
 	type RevokeAuthorizationResponse,
-} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1/delegation_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type FormEvent, useState } from "react";
 import { StoreReference } from "@/components/reference/Reference";

@@ -1,14 +1,14 @@
 "use client";
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { MeasureKind } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	type Case,
 	CaseDecision,
 	type DecideCaseRequestSchema,
-} from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/moderation_pb";
-import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1alpha1/policy_category_pb";
-import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
+} from "@hawkr/api/gen/hawkr/admin/moderation/v1/moderation_pb";
+import { PolicyCategory } from "@hawkr/api/gen/hawkr/common/v1/policy_category_pb";
+import { ViolationSeverity } from "@hawkr/api/gen/hawkr/moderation/v1/moderation_pb";
 import { useState } from "react";
 import { ViolatingImagesField } from "@/app/admin/governance/ViolatingImagesField";
 import {

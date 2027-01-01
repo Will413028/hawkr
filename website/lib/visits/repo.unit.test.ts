@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { ListVisitsResponseSchema } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { ListVisitsResponseSchema } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { MoneyError } from "@hawkr/api/proto/money";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

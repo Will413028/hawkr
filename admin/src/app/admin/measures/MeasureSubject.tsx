@@ -1,4 +1,4 @@
-import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1alpha1/measure_pb";
+import type { Measure } from "@hawkr/api/gen/hawkr/admin/moderation/v1/measure_pb";
 import {
 	BuyerReference,
 	StoreReference,

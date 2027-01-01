@@ -15,7 +15,7 @@ vi.mock("@/lib/connect/transport", () => ({
 }));
 
 import { Code, ConnectError } from "@connectrpc/connect";
-import { Role } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { Role } from "@hawkr/api/gen/hawkr/identity/v1/identity_pb";
 import { SESSION_COOKIE_NAME } from "./session-cookie";
 
 const { verifySession } = await import("./dal");

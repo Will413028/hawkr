@@ -1,4 +1,4 @@
-import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { KYCStatus } from "@hawkr/api/gen/hawkr/seller/v1/seller_pb";
 import { sellerKYCStatus } from "@hawkr/ui-text/keys";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 

@@ -1,4 +1,4 @@
-import { Gender } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
+import { Gender } from "@hawkr/api/gen/hawkr/buyer/v1/buyer_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => ({

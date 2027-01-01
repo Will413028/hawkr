@@ -2,9 +2,9 @@ import { create } from "@bufbuild/protobuf";
 import {
 	CartLineSchema,
 	CartStoreGroupSchema,
-} from "@hawkr/api/gen/hawkr/cart/v1alpha1/cart_pb";
-import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import { BuyerOrderSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+} from "@hawkr/api/gen/hawkr/cart/v1/cart_pb";
+import { StoreCardSchema } from "@hawkr/api/gen/hawkr/common/v1/store_card_pb";
+import { BuyerOrderSchema } from "@hawkr/api/gen/hawkr/ordering/v1/ordering_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const gtag = vi.hoisted(() => ({
