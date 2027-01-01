@@ -1,6 +1,6 @@
 module github.com/Will413028/hawkr/backend
 
-go 1.27.4
+go 1.27.5
 
 require (
 	connectrpc.com/connect v1.21.1

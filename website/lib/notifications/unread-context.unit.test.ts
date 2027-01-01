@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 		onSignal: (s: unknown) => void;
 		onStatus: (s: string) => void;
 		stop: ReturnType<typeof vi.fn>;
+		resume: ReturnType<typeof vi.fn>;
 	}>,
 	fetchUnreadCount: vi.fn(async () => 0),
 	invalidateNotificationLists: vi.fn(async (..._args: unknown[]) => {}),
@@ -28,9 +29,15 @@ vi.mock("@/lib/notifications/watch", () => ({
 		onSignal: (s: unknown) => void,
 		onStatus: (s: string) => void,
 	) => {
-		const handle = { audience, onSignal, onStatus, stop: vi.fn() };
+		const handle = {
+			audience,
+			onSignal,
+			onStatus,
+			stop: vi.fn(),
+			resume: vi.fn(),
+		};
 		mocks.watches.push(handle);
-		return { stop: handle.stop, resume: vi.fn() };
+		return { stop: handle.stop, resume: handle.resume };
 	},
 }));
 vi.mock("@tanstack/react-query", () => {
@@ -263,6 +270,44 @@ describe("NotificationUnreadProvider 持有通知串流並分派訊號", () => {
 		expect(mocks.invalidateNotificationLists).toHaveBeenCalledTimes(1);
 		await act(async () => watch.onStatus("unavailable"));
 		expect(mocks.fetchUnreadCount.mock.calls.length).toBe(readsAfterFirst);
+	});
+});
+
+describe("通知串流的恢復時機", () => {
+	const events: Array<[string, () => void]> = [
+		["focus", () => window.dispatchEvent(new Event("focus"))],
+		["online", () => window.dispatchEvent(new Event("online"))],
+		[
+			"visibilitychange",
+			() => document.dispatchEvent(new Event("visibilitychange")),
+		],
+	];
+	const setHidden = (hidden: boolean) =>
+		Object.defineProperty(document, "hidden", {
+			configurable: true,
+			get: () => hidden,
+		});
+
+	beforeEach(() => {
+		mocks.watches.length = 0;
+	});
+	afterEach(() => {
+		cleanup();
+		Reflect.deleteProperty(document, "hidden");
+	});
+
+	it.each(events)("分頁可見時 %s 恢復串流", (_name, fire) => {
+		const watch = mount();
+		setHidden(false);
+		fire();
+		expect(watch.resume).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(events)("分頁隱藏時 %s 不動", (_name, fire) => {
+		const watch = mount();
+		setHidden(true);
+		fire();
+		expect(watch.resume).not.toHaveBeenCalled();
 	});
 });
 

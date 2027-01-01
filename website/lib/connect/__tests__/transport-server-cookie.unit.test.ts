@@ -1,7 +1,12 @@
 import { createClient } from "@connectrpc/connect";
 import { IdentityAppService } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { SellerPublicService } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authedTransport } from "../transport";
+import {
+	authedTransport,
+	optionalAuthTransport,
+	publicTransport,
+} from "../transport";
 
 const fetchMock = vi.fn<typeof fetch>();
 const COOKIE = "__Host-hk_session=opaque";
@@ -51,5 +56,41 @@ describe("authedTransport on the server (RSC, server action)", () => {
 		).getSession({});
 		const [, init] = fetchMock.mock.calls[0];
 		expect(new Headers(init?.headers).has("Cookie")).toBe(false);
+	});
+});
+
+describe("server-side GET reads stay cacheable", () => {
+	const reads: Array<[string, () => Promise<unknown>]> = [
+		[
+			"publicTransport",
+			() =>
+				createClient(
+					SellerPublicService,
+					publicTransport({ locale: "zh-TW" }),
+				).getStore({}),
+		],
+		[
+			"optionalAuthTransport",
+			() =>
+				createClient(
+					SellerPublicService,
+					optionalAuthTransport({ locale: "zh-TW" }),
+				).getStore({}),
+		],
+		[
+			"authedTransport",
+			() =>
+				createClient(
+					IdentityAppService,
+					authedTransport({ locale: "zh-TW" }),
+				).getSession({}),
+		],
+	];
+
+	it.each(reads)("%s does not ask for no-store", async (_name, read) => {
+		await read();
+		const [, init] = fetchMock.mock.calls[0];
+		expect(init?.method).toBe("GET");
+		expect(init?.cache).toBeUndefined();
 	});
 });

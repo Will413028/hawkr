@@ -37,7 +37,7 @@ function reportDataLayerError(
 ) {
 	if (!(error instanceof Error)) return;
 	if (error instanceof CancelledError) return;
-	if (error.name === "UnauthorizedError" || error.name === "AbortError") return;
+	if (error.name === "AbortError") return;
 	if (meta?.isExpectedError?.(error)) return;
 	if (error instanceof ConnectError) {
 		if (CONNECT_NOT_REPORTED.has(error.code)) return;

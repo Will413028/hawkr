@@ -167,10 +167,13 @@ describe("watchNotifications", () => {
 			Code.PermissionDenied,
 			Code.FailedPrecondition,
 		]) {
-			const h = harness([{ error: code }]);
+			const h = harness([{ error: code }, { hold: true }]);
 			await h.flush();
 			expect(h.opens()).toBe(1);
 			expect(h.statuses.at(-1)).toBe("unavailable");
+			h.handle.resume();
+			await h.flush();
+			expect(h.opens()).toBe(1);
 		}
 	});
 
