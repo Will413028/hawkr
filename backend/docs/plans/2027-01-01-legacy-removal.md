@@ -154,9 +154,9 @@
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 舊 gateway | 程式完成待驗收 | 本機 lint、vet、單元測試、build | integration、mutation、e2e：CI | 本列所在的 commit |
-| 2 內部 gRPC、`pkg/`、RabbitMQ | 未開始 | | | |
-| 3 監控與文件 | 未開始 | | | |
+| 1 舊 gateway | 完成 | 本機 lint、vet、單元測試、build；CI 的 integration、mutation、e2e（PR #683） | 無 | `a59810372`、`a751d44c7` |
+| 2 內部 gRPC、`pkg/`、RabbitMQ | 程式完成待驗收 | 本機 lint、vet、單元測試、生成無差異 | integration：CI；乾淨環境的 `make infra-up migrate dev-seed` | 與步驟 3 同一批 |
+| 3 監控與文件 | 程式完成待驗收 | 文件路徑、註解檢查 | 各 workflow 的實跑：CI | 與步驟 2 同一批 |
 | 4 CodeMeta | 未開始 | | | |
 | 5 baseline | 未開始 | | | |
 | 6 uuid 試點 | 未開始 | | | |
