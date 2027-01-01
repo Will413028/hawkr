@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -102,7 +103,7 @@ type Campaign struct {
 type Voucher struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	Origin     Origin
 	Status     VoucherStatus
 
@@ -356,11 +357,12 @@ func Discount(c Campaign, orderAmount int64) int64 {
 	return min(orderAmount*int64(c.DiscountPercent)/100, c.MaxDiscountAmount)
 }
 
-func PositiveUnique(ctx context.Context, field string, ids []uuid.UUID) ([]uuid.UUID, error) {
-	seen := make(map[uuid.UUID]struct{}, len(ids))
-	out := make([]uuid.UUID, 0, len(ids))
-	for _, id := range ids {
-		if id == uuid.Nil() {
+func PositiveUnique[I comparable](ctx context.Context, field string, in []I) ([]I, error) {
+	var zero I
+	seen := make(map[I]struct{}, len(in))
+	out := make([]I, 0, len(in))
+	for _, id := range in {
+		if id == zero {
 			return nil, Invalid(ctx, field, InvalidIDPositive)
 		}
 		if _, dup := seen[id]; !dup {
@@ -376,7 +378,7 @@ const ExpiringHandler = "coupon.voucher-expiring"
 type VoucherExpiring struct {
 	EventID       uuid.UUID
 	OccurredAt    time.Time
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	VoucherID     uuid.UUID
 	CampaignID    uuid.UUID
 	CampaignTitle string

@@ -39,8 +39,8 @@ type Calendar interface {
 }
 
 type Buyers interface {
-	LockActive(ctx context.Context, buyerID uuid.UUID) error
-	RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error
+	LockActive(ctx context.Context, buyerID ids.BuyerID) error
+	RequireUnrestricted(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type Stores interface {
@@ -58,7 +58,7 @@ type Catalog interface {
 }
 
 type Cart interface {
-	RemovePurchased(ctx context.Context, buyerID uuid.UUID, purchased []cart.Purchased) error
+	RemovePurchased(ctx context.Context, buyerID ids.BuyerID, purchased []cart.Purchased) error
 }
 
 type Coupon interface {
@@ -82,7 +82,7 @@ type Deps struct {
 }
 
 type Spending interface {
-	StoresWithSpending(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error)
+	StoresWithSpending(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error)
 }
 
 type repo interface {
@@ -206,7 +206,7 @@ type preparedCheckout struct {
 
 func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (model.PreviewCheckoutResult, error) {
 	l := uitext.LocaleFrom(ctx)
-	if in.Owner.BuyerID == uuid.Nil() || in.Owner.AccountID == uuid.Nil() {
+	if in.Owner.BuyerID.IsZero() || in.Owner.AccountID == uuid.Nil() {
 		return model.PreviewCheckoutResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
 	skuIDs, err := validateItems(l, in.Items, model.MaxPreviewCheckoutRequestItems)
@@ -282,7 +282,7 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 	return buildPreviewResult(prepared, quotes, selectedOpts, discountByStore), nil
 }
 
-func (s *Service) memberStores(ctx context.Context, buyerID uuid.UUID) (coupon.MemberStores, error) {
+func (s *Service) memberStores(ctx context.Context, buyerID ids.BuyerID) (coupon.MemberStores, error) {
 	stores, err := s.d.Spending.StoresWithSpending(ctx, buyerID)
 	if err != nil {
 		return coupon.MemberStores{}, err
@@ -987,7 +987,7 @@ func NormalizeRecipient(l uitext.Locale, r model.ShippingRecipient) (model.Shipp
 }
 
 func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []ids.SkuID, map[uuid.UUID]model.ConfirmStoreSelection, error) {
-	if in.Owner.BuyerID == uuid.Nil() || in.Owner.AccountID == uuid.Nil() {
+	if in.Owner.BuyerID.IsZero() || in.Owner.AccountID == uuid.Nil() {
 		return model.ConfirmCheckoutInput{}, nil, nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
 	if n := utf8.RuneCountInString(in.IdempotencyKey); n < 1 || n > model.MaxIdempotencyKeyRunes || trimtext.Trim(in.IdempotencyKey) != in.IdempotencyKey {

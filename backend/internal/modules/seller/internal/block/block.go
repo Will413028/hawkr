@@ -1,6 +1,7 @@
 package block
 
 import (
+	"cmp"
 	"context"
 	"time"
 	"uuid"
@@ -11,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -35,8 +37,8 @@ func New(d Deps) *Service {
 	return &Service{d: d, gate: retention.NewGate(d.Preservation, d.Parties)}
 }
 
-func (s *Service) Add(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error) {
-	if err := model.Positive(storeID, buyerID); err != nil {
+func (s *Service) Add(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error) {
+	if err := cmp.Or(model.Positive(storeID), model.Positive(buyerID)); err != nil {
 		return false, err
 	}
 	changed := false
@@ -56,8 +58,8 @@ func (s *Service) Add(ctx context.Context, storeID, buyerID uuid.UUID) (bool, er
 	return changed && err == nil, err
 }
 
-func (s *Service) Remove(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error) {
-	if err := model.Positive(storeID, buyerID); err != nil {
+func (s *Service) Remove(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error) {
+	if err := cmp.Or(model.Positive(storeID), model.Positive(buyerID)); err != nil {
 		return false, err
 	}
 	count, err := store.New(s.d.DB.Conn(ctx)).RemoveStoreBlock(ctx, store.RemoveStoreBlockParams{StoreID: storeID, BuyerID: buyerID})
@@ -83,7 +85,7 @@ func (s *Service) List(ctx context.Context, input model.BlockedBuyerListInput) (
 		StoreID:   input.StoreID,
 		HasAfter:  input.After != nil,
 		AfterTime: cursor.Time,
-		AfterID:   cursor.BuyerID,
+		AfterID:   cursor.BuyerID.UUID(),
 		PageLimit: size + 1,
 	})
 	if err != nil {
@@ -102,14 +104,14 @@ func (s *Service) List(ctx context.Context, input model.BlockedBuyerListInput) (
 	return page, nil
 }
 
-func (s *Service) Blocks(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error) {
-	if err := model.Positive(storeID, buyerID); err != nil {
+func (s *Service) Blocks(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error) {
+	if err := cmp.Or(model.Positive(storeID), model.Positive(buyerID)); err != nil {
 		return false, err
 	}
 	return store.New(s.d.DB.Conn(ctx)).StoreBlocksBuyer(ctx, store.StoreBlocksBuyerParams{StoreID: storeID, BuyerID: buyerID})
 }
 
-func (s *Service) Blocking(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) Blocking(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
 	}
@@ -127,19 +129,19 @@ func (s *Service) Blocking(ctx context.Context, buyerID uuid.UUID, storeIDs []uu
 	return result, nil
 }
 
-func (s *Service) BlockedBuyers(ctx context.Context, storeID uuid.UUID, buyerIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) BlockedBuyers(ctx context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
 	if err := model.Positive(storeID); err != nil {
 		return nil, err
 	}
 	if err := model.BatchIDs(buyerIDs); err != nil {
 		return nil, err
 	}
-	ids, err := store.New(s.d.DB.Conn(ctx)).BuyersBlockedByStore(ctx, store.BuyersBlockedByStoreParams{StoreID: storeID, Column2: buyerIDs})
+	blocked, err := store.New(s.d.DB.Conn(ctx)).BuyersBlockedByStore(ctx, store.BuyersBlockedByStoreParams{StoreID: storeID, Column2: ids.UUIDs(buyerIDs)})
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[uuid.UUID]bool, len(ids))
-	for _, id := range ids {
+	result := make(map[ids.BuyerID]bool, len(blocked))
+	for _, id := range blocked {
 		result[id] = true
 	}
 	return result, nil

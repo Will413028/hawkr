@@ -14,8 +14,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func positive(buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func positive(buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 	}
 	return nil
@@ -31,7 +31,7 @@ func nonNil[I comparable](values ...I) error {
 	return nil
 }
 
-func (s *Service) Subscribe(ctx context.Context, buyerID uuid.UUID, productID uuid.UUID, skuID ids.SkuID) error {
+func (s *Service) Subscribe(ctx context.Context, buyerID ids.BuyerID, productID uuid.UUID, skuID ids.SkuID) error {
 	if err := positive(buyerID); err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func (s *Service) Subscribe(ctx context.Context, buyerID uuid.UUID, productID uu
 	return s.q(ctx).SubscribeRestock(ctx, store.SubscribeRestockParams{BuyerID: buyerID, SkuID: skuID, ProductID: productID, CreatedAt: s.d.Now().UTC()})
 }
 
-func (s *Service) Unsubscribe(ctx context.Context, buyerID uuid.UUID, skuID ids.SkuID) error {
+func (s *Service) Unsubscribe(ctx context.Context, buyerID ids.BuyerID, skuID ids.SkuID) error {
 	if err := positive(buyerID); err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func (s *Service) Unsubscribe(ctx context.Context, buyerID uuid.UUID, skuID ids.
 	return s.q(ctx).UnsubscribeRestock(ctx, store.UnsubscribeRestockParams{BuyerID: buyerID, SkuID: skuID})
 }
 
-func (s *Service) BatchCheck(ctx context.Context, buyerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) BatchCheck(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	if err := positive(buyerID); err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (s *Service) List(ctx context.Context, input model.RestockListInput) (model
 	return result, nil
 }
 
-func (s *Service) EnqueueBuyerPurge(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) EnqueueBuyerPurge(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := positive(buyerID); err != nil {
 		return err
 	}
@@ -132,7 +132,7 @@ func (s *Service) EnqueueBuyerPurge(ctx context.Context, buyerID uuid.UUID) erro
 	return s.d.Jobs.Enqueue(ctx, PurgeBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) PurgeBuyer(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) PurgeBuyer(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := positive(buyerID); err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func (s *Service) PurgeBuyer(ctx context.Context, buyerID uuid.UUID) error {
 }
 
 func (s *Service) SweepBuyerPurge(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, buyerSweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
-		return s.q(ctx).ListErasableBuyersWithRestockSubscriptions(ctx, store.ListErasableBuyersWithRestockSubscriptionsParams{AfterBuyerID: after, MaxRows: buyerSweepBatch})
+	return jobs.EnqueuePages(ctx, s.d.DB, buyerSweepBatch, func(ctx context.Context, after ids.BuyerID) ([]ids.BuyerID, error) {
+		return s.q(ctx).ListErasableBuyersWithRestockSubscriptions(ctx, store.ListErasableBuyersWithRestockSubscriptionsParams{AfterBuyerID: after.UUID(), MaxRows: buyerSweepBatch})
 	}, s.EnqueueBuyerPurge)
 }

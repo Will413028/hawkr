@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -20,7 +21,7 @@ const SweepInterval = time.Hour
 const sweepBatch int32 = 100
 
 type ClearArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (ClearArgs) Kind() string { return "seller.clear_buyer_blocks" }
@@ -39,15 +40,18 @@ func (SweepArgs) InsertOpts() river.InsertOpts {
 	return o
 }
 
-type blockedStore struct{ buyerID, storeID uuid.UUID }
+type blockedStore struct {
+	buyerID ids.BuyerID
+	storeID uuid.UUID
+}
 
 var clearHolds = retention.Policy[blockedStore]{
 	Job:    "seller.clear_buyer_blocks",
-	Buyers: func(b blockedStore) []uuid.UUID { return retention.Self(b.buyerID) },
+	Buyers: func(b blockedStore) []ids.BuyerID { return retention.Self(b.buyerID) },
 	Stores: func(b blockedStore) []uuid.UUID { return retention.Self(b.storeID) },
 }
 
-func (s *Service) EnqueueClear(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) EnqueueClear(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -58,7 +62,7 @@ func (s *Service) EnqueueClear(ctx context.Context, buyerID uuid.UUID) error {
 	return s.d.Jobs.Enqueue(ctx, ClearArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Clear(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Clear(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -85,7 +89,7 @@ func (s *Service) Clear(ctx context.Context, buyerID uuid.UUID) error {
 }
 
 func (s *Service) Sweep(ctx context.Context) error {
-	var cursor uuid.UUID
+	var cursor ids.BuyerID
 	var failures []error
 	for {
 		buyerIDs, err := store.New(s.d.DB.Conn(ctx)).ListErasableBlockedBuyerIDs(ctx, store.ListErasableBlockedBuyerIDsParams{AfterBuyerID: cursor, MaxRows: sweepBatch})

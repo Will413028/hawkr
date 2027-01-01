@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -103,7 +104,7 @@ func (f *fakes) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
-func (f *fakes) StoreIDsBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (f *fakes) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	f.noTx()
 	if f.blockErr != nil {
 		return nil, f.blockErr
@@ -233,7 +234,7 @@ func (f *fixture) count(sql string, args ...any) int {
 
 func (f *fixture) candidates(set uuid.UUID) []store.ProcurementCandidate {
 	f.t.Helper()
-	cs, err := store.New(f.d.Conn(context.Background())).ListCandidates(context.Background(), store.ListCandidatesParams{CandidateSetID: set, BuyerID: buyer})
+	cs, err := store.New(f.d.Conn(context.Background())).ListCandidates(context.Background(), store.ListCandidatesParams{CandidateSetID: set, BuyerID: buyer.UUID()})
 	must(f.t, err)
 	return cs
 }
@@ -677,7 +678,7 @@ func TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted(t *testing.T) 
 
 func (f *fixture) leave() {
 	f.t.Helper()
-	if _, err := f.d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) VALUES ($1::uuid, $2::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer, idfixture.Account(idfixture.Number(buyer)+1000)); err != nil {
+	if _, err := f.d.Pool().Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) VALUES ($1::uuid, $2::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer, idfixture.Account(idfixture.Number(buyer.UUID())+1000)); err != nil {
 		f.t.Error(err)
 	}
 }

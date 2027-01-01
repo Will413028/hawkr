@@ -57,7 +57,7 @@ func TestMissingExposureMapsEachConditionToItsRequirement(t *testing.T) {
 }
 
 func TestBatchIDs(t *testing.T) {
-	if err := BatchIDs(nil); err != nil {
+	if err := BatchIDs[uuid.UUID](nil); err != nil {
 		t.Fatalf("empty: %v", err)
 	}
 	if err := BatchIDs([]uuid.UUID{idfixture.Store(1), uuid.Nil()}); err == nil {

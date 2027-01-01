@@ -10,14 +10,15 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) markErasable(t *testing.T, buyerIDs ...uuid.UUID) {
+func (f *fixture) markErasable(t *testing.T, buyerIDs ...ids.BuyerID) {
 	t.Helper()
 	for _, buyerID := range buyerIDs {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-			VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID, int64(5000)))))
+			VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID.UUID(), int64(5000)))))
 		must(t, err)
 	}
 }
@@ -30,7 +31,7 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 	_, byOwner := f.open(t)
 	_, free := f.open(t)
 	for _, s := range []Store{byStore, byOwner, free} {
-		for _, buyerID := range []uuid.UUID{idfixture.Buyer(91), idfixture.Buyer(92)} {
+		for _, buyerID := range []ids.BuyerID{idfixture.Buyer(91), idfixture.Buyer(92)} {
 			_, err := f.module.BlockBuyer(ctx, s.StoreID, buyerID)
 			must(t, err)
 		}
@@ -45,7 +46,7 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 		return registry.PlaceSubject(ctx, preservation.Account(byOwner.AccountID), ownerHolder, preservation.Indefinite())
 	}))
 	must(t, f.module.SweepBuyerBlocks(ctx))
-	rows := func(buyerID uuid.UUID) int64 {
+	rows := func(buyerID ids.BuyerID) int64 {
 		return f.count(t, "SELECT count(*) FROM seller.store_blocks WHERE buyer_id = $1", buyerID)
 	}
 	if rows(idfixture.Buyer(91)) != 3 {
@@ -75,7 +76,7 @@ func TestSweepClearsOnlyErasableBuyersAcrossBatches(t *testing.T) {
 	_, s := f.open(t)
 	const total = 250
 	var first = idfixture.Buyer(1001)
-	for n := idfixture.Number(first); n < idfixture.Number(first)+total; n++ {
+	for n := idfixture.Number(first.UUID()); n < idfixture.Number(first.UUID())+total; n++ {
 		buyerID := idfixture.Buyer(n)
 		_, err := f.module.BlockBuyer(ctx, s.StoreID, buyerID)
 		must(t, err)

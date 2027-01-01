@@ -40,7 +40,7 @@ func (f *fixture) approve(ttl time.Duration, state string) uuid.UUID {
 	}
 	id := uuid.NewV7()
 	setID := uuid.NewV7()
-	if err := q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: setID, RequestID: f.request, RequestRevisionID: active.ID, BuyerID: buyer, Now: now}); err != nil {
+	if err := q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: setID, RequestID: f.request, RequestRevisionID: active.ID, BuyerID: buyer.UUID(), Now: now}); err != nil {
 		f.t.Fatal(err)
 	}
 	if n, err := q.InsertApproval(ctx, store.InsertApprovalParams{

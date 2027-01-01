@@ -10,9 +10,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
+func closeBuyerOutside(d *db.DB, buyerID ids.BuyerID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)
@@ -57,10 +58,10 @@ func TestAMessageCommittedAfterItsSenderLeftReadsAsErasedThenIsErased(t *testing
 			t.Parallel()
 			f := setup(t)
 			ctx := context.Background()
-			sender, counterpart, reader, id := f.buyerParty(b1), f.s1, f.storeParty(t, f.s1), b1
+			sender, counterpart, reader, id := f.buyerParty(b1.UUID()), f.s1, f.storeParty(t, f.s1), b1
 			leave := func() error { return closeBuyerOutside(f.db, b1) }
 			if kind == im.PartyStore {
-				sender, counterpart, reader, id = f.storeParty(t, f.s1), b1, f.buyerParty(b1), f.s1
+				sender, counterpart, reader, id = f.storeParty(t, f.s1), b1.UUID(), f.buyerParty(b1.UUID()), ids.From[ids.BuyerID](f.s1)
 				leave = func() error { return retireStoreOutside(f.db, f.s1) }
 			}
 			var left error
@@ -82,7 +83,7 @@ func TestAMessageCommittedAfterItsSenderLeftReadsAsErasedThenIsErased(t *testing
 			if n, err := f.m.SweepErase(ctx); err != nil || n != 1 {
 				t.Fatalf("補掃要排清除：n=%d err=%v", n, err)
 			}
-			if err := f.m.ErasePartyMessages(ctx, kind, id); err != nil {
+			if err := f.m.ErasePartyMessages(ctx, kind, id.UUID()); err != nil {
 				t.Fatal(err)
 			}
 			if n := f.scalar(t, "SELECT count(*) FROM im.messages WHERE erased_at IS NULL"); n != 0 {

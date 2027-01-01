@@ -19,6 +19,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -90,7 +91,7 @@ type orders struct {
 	paidCalls int
 }
 
-func (o *orders) PaidOrderBetween(ctx context.Context, _, _ uuid.UUID) (bool, error) {
+func (o *orders) PaidOrderBetween(ctx context.Context, _ ids.BuyerID, _ uuid.UUID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.paidCalls++
@@ -100,7 +101,7 @@ func (o *orders) PaidOrderBetween(ctx context.Context, _, _ uuid.UUID) (bool, er
 	return o.paid, o.err
 }
 
-func (o *orders) OpenOrderBetween(ctx context.Context, _, _ uuid.UUID) (bool, error) {
+func (o *orders) OpenOrderBetween(ctx context.Context, _ ids.BuyerID, _ uuid.UUID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.calls++
@@ -112,18 +113,18 @@ func (o *orders) OpenOrderBetween(ctx context.Context, _, _ uuid.UUID) (bool, er
 
 type buyers struct {
 	mu       sync.Mutex
-	accounts map[uuid.UUID]uuid.UUID
+	accounts map[ids.BuyerID]uuid.UUID
 	blocking bool
 	blockErr error
 	owner    *buyer.Module
 }
 
-func seedBuyers(t *testing.T, d *db.DB, buyerIDs []uuid.UUID) {
+func seedBuyers(t *testing.T, d *db.DB, buyerIDs []ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	accountIDs := make([]uuid.UUID, len(buyerIDs))
 	for i, id := range buyerIDs {
-		accountIDs[i] = idfixture.Account(idfixture.Number(id) + 1000)
+		accountIDs[i] = idfixture.Account(idfixture.Number(id.UUID()) + 1000)
 	}
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at)
 		SELECT g.buyer_id, g.account_id, 'b', now(), now() FROM unnest($1::uuid[], $2::uuid[]) AS g(buyer_id, account_id)`, buyerIDs, accountIDs); err != nil {
@@ -131,28 +132,28 @@ func seedBuyers(t *testing.T, d *db.DB, buyerIDs []uuid.UUID) {
 	}
 }
 
-func (b *buyers) RequireNotClosed(ctx context.Context, id uuid.UUID) error {
+func (b *buyers) RequireNotClosed(ctx context.Context, id ids.BuyerID) error {
 	return b.owner.RequireNotClosed(ctx, id)
 }
 
-func (b *buyers) RequireUnrestricted(ctx context.Context, id uuid.UUID) error {
+func (b *buyers) RequireUnrestricted(ctx context.Context, id ids.BuyerID) error {
 	return b.owner.RequireUnrestricted(ctx, id)
 }
 
-func (b *buyers) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+func (b *buyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if a, ok := b.accounts[id]; ok {
 		return a, nil
 	}
-	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
 }
 
-func (b *buyers) ProfileByBuyerID(context.Context, uuid.UUID) (buyer.Profile, error) {
+func (b *buyers) ProfileByBuyerID(context.Context, ids.BuyerID) (buyer.Profile, error) {
 	return buyer.Profile{}, nil
 }
 
-func (b *buyers) IsBlockingStore(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (b *buyers) IsBlockingStore(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.blocking, b.blockErr
@@ -188,18 +189,26 @@ func (s *stores) RequireNotRetired(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-func (s *stores) StoreBlocksBuyer(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (s *stores) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.block, s.blockErr
 }
 
-func (s *stores) StoresBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *stores) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return s.blockedAll(ids)
 }
 
-func (s *stores) BuyersBlockedByStore(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return s.blockedAll(ids)
+func (s *stores) BuyersBlockedByStore(_ context.Context, _ uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[ids.BuyerID]bool{}
+	if s.block {
+		for _, id := range buyerIDs {
+			out[id] = true
+		}
+	}
+	return out, s.blockErr
 }
 
 func (s *stores) blockedAll(ids []uuid.UUID) (map[uuid.UUID]bool, error) {
@@ -268,7 +277,7 @@ func setup(t *testing.T) *fixture {
 	))
 	f := &fixture{
 		db: database, bus: events.NewBus(), jobs: &queue{},
-		buyers: &buyers{accounts: map[uuid.UUID]uuid.UUID{}}, stores: &stores{byID: map[uuid.UUID]seller.Store{}}, orders: &orders{paid: true},
+		buyers: &buyers{accounts: map[ids.BuyerID]uuid.UUID{}}, stores: &stores{byID: map[uuid.UUID]seller.Store{}}, orders: &orders{paid: true},
 		now: time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
 	}
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
@@ -282,7 +291,7 @@ func setup(t *testing.T) *fixture {
 	identityModule := sellerfixture.NewIdentity(database, bus, jobs.NewDiscard(), f.clock, logger)
 	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
 	f.stores.owner = seller.New(seller.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), Buyer: buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media}), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, owners.Jobs, f.clock, logger), Jobs: owners.Jobs, Media: f.media, Registry: owners.Registry})
-	seedBuyers(t, database, []uuid.UUID{b1, b2, idfixture.Buyer(5), idfixture.Buyer(7)})
+	seedBuyers(t, database, []ids.BuyerID{b1, b2, idfixture.Buyer(5), idfixture.Buyer(7)})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())
 		if err != nil {
@@ -360,7 +369,7 @@ func (f *fixture) scalar(t *testing.T, sql string, args ...any) int64 {
 }
 
 func (f *fixture) buyerParty(id uuid.UUID) im.Party {
-	return im.Party{Kind: im.PartyBuyer, BuyerID: id}
+	return im.Party{Kind: im.PartyBuyer, BuyerID: ids.From[ids.BuyerID](id)}
 }
 
 func (f *fixture) storeParty(t *testing.T, id uuid.UUID) im.Party {
@@ -383,7 +392,7 @@ func (f *fixture) say(t *testing.T, from im.Party, counterpart uuid.UUID, text s
 
 func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
-func (f *fixture) conversation(t *testing.T, buyerID, storeID uuid.UUID) uuid.UUID {
+func (f *fixture) conversation(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT id FROM im.conversations WHERE buyer_id = $1 AND store_id = $2", buyerID, storeID).Scan(&id); err != nil {
@@ -393,7 +402,7 @@ func (f *fixture) conversation(t *testing.T, buyerID, storeID uuid.UUID) uuid.UU
 }
 
 func (f *fixture) takedown(ctx context.Context, measure, id uuid.UUID) error {
-	var buyerID uuid.UUID
+	var buyerID ids.BuyerID
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT c.buyer_id FROM im.messages AS m JOIN im.conversations AS c ON c.id = m.conversation_id WHERE m.id = $1", id).Scan(&buyerID); err != nil {
 		return err
 	}

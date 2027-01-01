@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"iter"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -44,7 +44,7 @@ func (r *Retention) OnBuyerErasable(ctx context.Context, e BuyerErasable) error 
 	return r.svc.EnqueueErase(ctx, e.BuyerID)
 }
 
-func (r *Retention) Erase(ctx context.Context, buyerID uuid.UUID) error {
+func (r *Retention) Erase(ctx context.Context, buyerID ids.BuyerID) error {
 	return r.svc.Erase(ctx, buyerID)
 }
 
@@ -83,7 +83,7 @@ func newModule(d ports) *Module {
 
 func openBuyerGuard(buyers buyerGuard) adksession.Guard {
 	return func(ctx context.Context, userID string) error {
-		buyerID, err := uuid.Parse(userID)
+		buyerID, err := ids.Parse[ids.BuyerID](userID)
 		if err != nil {
 			return err
 		}
@@ -97,13 +97,13 @@ func (m *Module) SubmitTurn(ctx context.Context, in SubmitTurnInput) (TurnRef, e
 	return m.turns.Submit(ctx, in)
 }
 
-func (m *Module) WatchTurn(ctx context.Context, buyerID uuid.UUID, turnID, cursor string) (iter.Seq2[TurnEvent, error], error) {
+func (m *Module) WatchTurn(ctx context.Context, buyerID ids.BuyerID, turnID, cursor string) (iter.Seq2[TurnEvent, error], error) {
 	return m.turns.Watch(ctx, buyerID, turnID, cursor)
 }
 
-func (m *Module) AbortTurn(buyerID uuid.UUID, turnID string) { m.turns.Abort(buyerID, turnID) }
+func (m *Module) AbortTurn(buyerID ids.BuyerID, turnID string) { m.turns.Abort(buyerID, turnID) }
 
-func (m *Module) LatestSession(ctx context.Context, buyerID uuid.UUID) (History, error) {
+func (m *Module) LatestSession(ctx context.Context, buyerID ids.BuyerID) (History, error) {
 	return history.Latest(ctx, m.sessions, buyerID)
 }
 

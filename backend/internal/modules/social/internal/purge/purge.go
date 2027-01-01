@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -57,7 +58,7 @@ func New(d Deps) *Service {
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 type PurgeBuyerContentArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeBuyerContentArgs) Kind() string { return "social.purge_buyer_content" }
@@ -94,7 +95,7 @@ func (CleanupViewsArgs) InsertOpts() river.InsertOpts {
 	return jobs.SweepOpts(12 * time.Hour)
 }
 
-func EnqueueBuyer(ctx context.Context, jc jobs.Enqueuer, buyerID uuid.UUID) error {
+func EnqueueBuyer(ctx context.Context, jc jobs.Enqueuer, buyerID ids.BuyerID) error {
 	opts := PurgeBuyerContentArgs{}.InsertOpts()
 	return jc.Enqueue(ctx, PurgeBuyerContentArgs{BuyerID: buyerID}, &opts)
 }
@@ -105,9 +106,9 @@ func EnqueueStore(ctx context.Context, jc jobs.Enqueuer, storeID uuid.UUID) erro
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	buyers, err := jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
-		return s.q(ctx).ListErasableBuyersWithSocialContent(ctx, store.ListErasableBuyersWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
-	}, func(ctx context.Context, id uuid.UUID) error { return EnqueueBuyer(ctx, s.d.Jobs, id) })
+	buyers, err := jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after ids.BuyerID) ([]ids.BuyerID, error) {
+		return s.q(ctx).ListErasableBuyersWithSocialContent(ctx, store.ListErasableBuyersWithSocialContentParams{AfterID: after.UUID(), MaxRows: sweepBatch})
+	}, func(ctx context.Context, id ids.BuyerID) error { return EnqueueBuyer(ctx, s.d.Jobs, id) })
 	if err != nil {
 		return buyers, err
 	}
@@ -117,13 +118,16 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 	return buyers + stores, err
 }
 
-type party struct{ buyerID, storeID uuid.UUID }
+type party struct {
+	buyerID ids.BuyerID
+	storeID uuid.UUID
+}
 
-func buyersOf(p party) []uuid.UUID {
-	if p.buyerID == uuid.Nil() {
+func buyersOf(p party) []ids.BuyerID {
+	if p.buyerID.IsZero() {
 		return nil
 	}
-	return []uuid.UUID{p.buyerID}
+	return []ids.BuyerID{p.buyerID}
 }
 
 func storesOf(p party) []uuid.UUID {
@@ -137,7 +141,7 @@ var purgeBuyerHolds = retention.Policy[party]{Job: "social.purge_buyer_content",
 
 var purgeStoreHolds = retention.Policy[party]{Job: "social.purge_store_content", Buyers: buyersOf, Stores: storesOf}
 
-func (s *Service) releasableStores(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) releasableStores(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	rows := make([]party, len(storeIDs))
 	for i, id := range storeIDs {
 		rows[i] = party{buyerID: buyerID, storeID: id}
@@ -185,7 +189,7 @@ type buyerCursor struct {
 	comment, entry, like, share, commentLike uuid.UUID
 }
 
-func (s *Service) PurgeBuyer(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) PurgeBuyer(ctx context.Context, buyerID ids.BuyerID) error {
 	var cursor buyerCursor
 	kept := false
 	for {
@@ -205,21 +209,21 @@ func (s *Service) PurgeBuyer(ctx context.Context, buyerID uuid.UUID) error {
 		}
 	}
 	if !kept {
-		if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, model.ActorBuyer, buyerID); err != nil {
+		if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, model.ActorBuyer, buyerID.UUID()); err != nil {
 			return fmt.Errorf("social：清除買家未保全的證據快照：%w", err)
 		}
 	}
 	return s.scrubBodies(ctx, buyerID)
 }
 
-func (s *Service) purgeBuyerBatch(ctx context.Context, buyerID uuid.UUID, b *batch, cursor *buyerCursor, skipped *bool) error {
+func (s *Service) purgeBuyerBatch(ctx context.Context, buyerID ids.BuyerID, b *batch, cursor *buyerCursor, skipped *bool) error {
 	q := s.q(ctx)
 	now := s.d.Now().UTC()
-	comments, err := q.LockBuyerCommentBatch(ctx, store.LockBuyerCommentBatchParams{BuyerID: buyerID, AfterID: cursor.comment, MaxRows: batchSize})
+	comments, err := q.LockBuyerCommentBatch(ctx, store.LockBuyerCommentBatchParams{BuyerID: buyerID.UUID(), AfterID: cursor.comment, MaxRows: batchSize})
 	if err != nil {
 		return fmt.Errorf("social：鎖定買家的留言：%w", err)
 	}
-	entries, err := q.LockBuyerForumEntryBatch(ctx, store.LockBuyerForumEntryBatchParams{BuyerID: buyerID, AfterID: cursor.entry, MaxRows: batchSize})
+	entries, err := q.LockBuyerForumEntryBatch(ctx, store.LockBuyerForumEntryBatchParams{BuyerID: buyerID.UUID(), AfterID: cursor.entry, MaxRows: batchSize})
 	if err != nil {
 		return fmt.Errorf("social：鎖定買家的討論區留言：%w", err)
 	}
@@ -231,7 +235,7 @@ func (s *Service) purgeBuyerBatch(ctx context.Context, buyerID uuid.UUID, b *bat
 	if err != nil {
 		return fmt.Errorf("social：列出買家的分享：%w", err)
 	}
-	commentLikes, err := q.ListActorCommentLikeBatch(ctx, store.ListActorCommentLikeBatchParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID, AfterID: cursor.commentLike, MaxRows: batchSize})
+	commentLikes, err := q.ListActorCommentLikeBatch(ctx, store.ListActorCommentLikeBatchParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID.UUID(), AfterID: cursor.commentLike, MaxRows: batchSize})
 	if err != nil {
 		return fmt.Errorf("social：列出買家的留言讚：%w", err)
 	}
@@ -325,13 +329,13 @@ func (s *Service) purgeBuyerBatch(ctx context.Context, buyerID uuid.UUID, b *bat
 	if err := q.DeleteBuyerPostShares(ctx, store.DeleteBuyerPostSharesParams{BuyerID: buyerID, PostIds: sharedPosts}); err != nil {
 		return fmt.Errorf("social：刪除買家的分享：%w", err)
 	}
-	if err := q.DeleteActorCommentLikes(ctx, store.DeleteActorCommentLikesParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID, CommentIds: likedComments}); err != nil {
+	if err := q.DeleteActorCommentLikes(ctx, store.DeleteActorCommentLikesParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID.UUID(), CommentIds: likedComments}); err != nil {
 		return fmt.Errorf("social：刪除買家的留言讚：%w", err)
 	}
 	return s.finish(ctx, b)
 }
 
-func (s *Service) scrubBodies(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) scrubBodies(ctx context.Context, buyerID ids.BuyerID) error {
 	var comment, entry uuid.UUID
 	for {
 		var n int
@@ -339,11 +343,11 @@ func (s *Service) scrubBodies(ctx context.Context, buyerID uuid.UUID) error {
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			n, nextComment, nextEntry = 0, comment, entry
 			q := s.q(ctx)
-			comments, err := q.LockBuyerDeletedCommentBatch(ctx, store.LockBuyerDeletedCommentBatchParams{BuyerID: buyerID, AfterID: comment, MaxRows: batchSize})
+			comments, err := q.LockBuyerDeletedCommentBatch(ctx, store.LockBuyerDeletedCommentBatchParams{BuyerID: buyerID.UUID(), AfterID: comment, MaxRows: batchSize})
 			if err != nil {
 				return fmt.Errorf("social：鎖定買家已刪除的留言：%w", err)
 			}
-			entries, err := q.LockBuyerDeletedForumEntryBatch(ctx, store.LockBuyerDeletedForumEntryBatchParams{BuyerID: buyerID, AfterID: entry, MaxRows: batchSize})
+			entries, err := q.LockBuyerDeletedForumEntryBatch(ctx, store.LockBuyerDeletedForumEntryBatchParams{BuyerID: buyerID.UUID(), AfterID: entry, MaxRows: batchSize})
 			if err != nil {
 				return fmt.Errorf("social：鎖定買家已刪除的討論區留言：%w", err)
 			}
@@ -425,7 +429,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID uuid.UUID) error {
 			var entryParties []party
 			for _, e := range entries {
 				if e.ActorKind == string(model.ActorBuyer) {
-					entryParties = append(entryParties, party{buyerID: e.ActorID, storeID: storeID})
+					entryParties = append(entryParties, party{buyerID: ids.From[ids.BuyerID](e.ActorID), storeID: storeID})
 				}
 			}
 			releasable, err := purgeStoreHolds.Releasable(ctx, s.gate, party{storeID: storeID})
@@ -440,7 +444,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID uuid.UUID) error {
 			if err != nil {
 				return fmt.Errorf("social：讀取依法保留：%w", err)
 			}
-			releasableBuyers := make(map[uuid.UUID]bool, len(freeEntries))
+			releasableBuyers := make(map[ids.BuyerID]bool, len(freeEntries))
 			for _, p := range freeEntries {
 				releasableBuyers[p.buyerID] = true
 			}
@@ -460,7 +464,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID uuid.UUID) error {
 			}
 			for _, e := range entries {
 				next.entry = e.ID
-				if e.ActorKind == string(model.ActorBuyer) && !releasableBuyers[e.ActorID] {
+				if e.ActorKind == string(model.ActorBuyer) && !releasableBuyers[ids.From[ids.BuyerID](e.ActorID)] {
 					continue
 				}
 				entryIDs = append(entryIDs, e.ID)

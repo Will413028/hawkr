@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -101,7 +102,7 @@ type Sources interface {
 }
 
 type Validity interface {
-	VoucherAvailable(ctx context.Context, buyerID uuid.UUID, voucherID uuid.UUID) (bool, error)
+	VoucherAvailable(ctx context.Context, buyerID ids.BuyerID, voucherID uuid.UUID) (bool, error)
 }
 
 type Loaded struct {
@@ -446,7 +447,7 @@ func (e *entry[P]) Expand(ctx context.Context, r Resolver, params json.RawMessag
 		return Expanded{}, false, fmt.Errorf("通知型別 %s：%w", d.Name, err)
 	}
 	out := Expanded{Resolved: Resolved{Recipient: x.Recipient, AggregationKey: e.aggregationKey(p)}, Actors: x.Actors}
-	out.Self = Principal{Side: d.Audiences[0], ID: x.BuyerID}
+	out.Self = Principal{Side: d.Audiences[0], ID: x.BuyerID.UUID()}
 	if d.Audiences[0] == model.AudienceStore {
 		out.Self.ID = x.Recipient.StoreID
 	}
@@ -666,34 +667,34 @@ func (e *entry[P]) validate() []error {
 
 type echoResolver struct{}
 
-func (echoResolver) echo(ids []uuid.UUID) map[uuid.UUID]uuid.UUID {
-	out := make(map[uuid.UUID]uuid.UUID, len(ids))
-	for _, id := range ids {
+func echo[I comparable](in []I) map[I]uuid.UUID {
+	out := make(map[I]uuid.UUID, len(in))
+	for _, id := range in {
 		out[id] = uuid.NewV7()
 	}
 	return out
 }
 
-func (r echoResolver) BuyerAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return r.echo(ids), nil
+func (r echoResolver) BuyerAccounts(_ context.Context, ids []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+	return echo(ids), nil
 }
 
 func (r echoResolver) StoreAccounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return r.echo(ids), nil
+	return echo(ids), nil
 }
 
 func (echoResolver) StoreSuspended(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
-func (echoResolver) BuyersBlockedBetween(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (echoResolver) BuyersBlockedBetween(context.Context, ids.BuyerID, ids.BuyerID) (bool, error) {
 	return false, nil
 }
-func (echoResolver) BuyerBlocksStore(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (echoResolver) BuyerBlocksStore(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
 	return false, nil
 }
-func (echoResolver) StoreBlocksBuyer(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (echoResolver) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (bool, error) {
 	return false, nil
 }
-func (echoResolver) StoreFollowers(context.Context, uuid.UUID, uuid.UUID, int, time.Time) ([]FollowerRef, error) {
+func (echoResolver) StoreFollowers(context.Context, uuid.UUID, ids.BuyerID, int, time.Time) ([]FollowerRef, error) {
 	return nil, nil
 }
 

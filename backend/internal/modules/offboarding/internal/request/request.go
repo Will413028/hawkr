@@ -21,17 +21,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Buyer interface {
-	CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error)
-	ProfileByBuyerID(context.Context, uuid.UUID) (buyer.Profile, error)
-	LockForDeletion(context.Context, uuid.UUID) error
-	BeginDeletion(context.Context, uuid.UUID) error
-	CloseForDeletion(context.Context, uuid.UUID) error
+	CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error)
+	ProfileByBuyerID(context.Context, ids.BuyerID) (buyer.Profile, error)
+	LockForDeletion(context.Context, ids.BuyerID) error
+	BeginDeletion(context.Context, ids.BuyerID) error
+	CloseForDeletion(context.Context, ids.BuyerID) error
 }
 
 type Seller interface {
@@ -62,7 +63,7 @@ type Deps struct {
 	Identity           Identity
 	Buyer              Buyer
 	Seller             Seller
-	HasUnsettledOrders func(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
+	HasUnsettledOrders func(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
 	Ordering           Ordering
 	Events             *events.Bus
 	Jobs               jobs.Enqueuer
@@ -111,7 +112,7 @@ func (s *Service) lockAccount(ctx context.Context, accountID uuid.UUID) error {
 
 type snapshot struct {
 	deleted, seller bool
-	buyerID         uuid.UUID
+	buyerID         ids.BuyerID
 	store           *seller.Store
 }
 

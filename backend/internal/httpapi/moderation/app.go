@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	sellermod "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -28,8 +29,8 @@ import (
 type Reports interface {
 	SubmitReport(ctx context.Context, in moderation.SubmitInput) (moderation.SubmitResult, error)
 	CountsTowardReportLimit(ctx context.Context, in moderation.SubmitInput) (bool, error)
-	MyReport(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (moderation.MyReport, error)
-	MyReports(ctx context.Context, buyerID uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
+	MyReport(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (moderation.MyReport, error)
+	MyReports(ctx context.Context, buyerID ids.BuyerID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 	MyStoreReports(ctx context.Context, storeID uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error)
 }
 
@@ -77,7 +78,7 @@ func target(t *pb.ReportTarget) (moderation.Target, error) {
 	}
 	switch kind {
 	case moderation.TargetBuyer:
-		id, err := rpc.ParseID("target.id", t.GetId())
+		id, err := rpc.ParseEntityID[ids.BuyerID]("target.id", t.GetId())
 		return moderation.Target{Kind: kind, BuyerID: id}, err
 	case moderation.TargetStore:
 		id, err := rpc.ParseID("target.id", t.GetId())

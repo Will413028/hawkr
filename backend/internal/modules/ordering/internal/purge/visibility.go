@@ -9,10 +9,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (s *Service) SyncVisibilityPage(ctx context.Context, buyerID uuid.UUID, after uuid.UUID) (*uuid.UUID, error) {
-	rows, err := s.q(ctx).ListDeactivatedBuyerOrders(ctx, store.ListDeactivatedBuyerOrdersParams{AfterID: after, BuyerID: db.NullID(buyerID), BatchSize: s.d.BatchSize})
+func (s *Service) SyncVisibilityPage(ctx context.Context, buyerID ids.BuyerID, after uuid.UUID) (*uuid.UUID, error) {
+	rows, err := s.q(ctx).ListDeactivatedBuyerOrders(ctx, store.ListDeactivatedBuyerOrdersParams{AfterID: after, BuyerID: db.NullID(buyerID.UUID()), BatchSize: s.d.BatchSize})
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}

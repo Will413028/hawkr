@@ -17,12 +17,13 @@ import (
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reader struct{ DB *db.DB }
 
-func (g Reader) Get(ctx context.Context, buyerID uuid.UUID, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
+func (g Reader) Get(ctx context.Context, buyerID ids.BuyerID, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
 	var out model.CandidateSearch
 	err := g.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -32,7 +33,7 @@ func (g Reader) Get(ctx context.Context, buyerID uuid.UUID, requestID, runID uui
 	return out, err
 }
 
-func (g Reader) read(ctx context.Context, buyerID uuid.UUID, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
+func (g Reader) read(ctx context.Context, buyerID ids.BuyerID, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
 	q := store.New(g.DB.Conn(ctx))
 	if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
 		return model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))
@@ -73,7 +74,7 @@ func (g Reader) read(ctx context.Context, buyerID uuid.UUID, requestID, runID uu
 		return model.CandidateSearch{}, fmt.Errorf("search：讀取現行版本：%w", err)
 	}
 	matched, unverifiable := reply.CandidateFacts(locale, slots.FromRevision(rev))
-	rows, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: *r.CandidateSetID, BuyerID: buyerID})
+	rows, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: *r.CandidateSetID, BuyerID: buyerID.UUID()})
 	if err != nil {
 		return model.CandidateSearch{}, fmt.Errorf("search：讀取候選：%w", err)
 	}

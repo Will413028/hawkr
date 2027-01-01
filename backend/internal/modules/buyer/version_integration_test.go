@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -200,7 +201,7 @@ func TestAvatarAndTextInOneUpdate(t *testing.T) {
 	if updated.Version != p.Version+2 {
 		t.Fatalf("expected version %d, got %d", p.Version+2, updated.Version)
 	}
-	ds, err := f.module.BatchDisplay(ctx, []uuid.UUID{p.BuyerID})
+	ds, err := f.module.BatchDisplay(ctx, []ids.BuyerID{p.BuyerID})
 	must(t, err)
 	var stored uuid.UUID
 	if err := f.database.Conn(ctx).QueryRow(ctx, "SELECT avatar_asset_id FROM buyer.buyers WHERE buyer_id = $1", p.BuyerID).Scan(&stored); err != nil {

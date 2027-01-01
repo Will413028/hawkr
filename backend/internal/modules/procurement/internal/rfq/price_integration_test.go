@@ -64,7 +64,7 @@ func TestPreviewPriceBranches(t *testing.T) {
 	_, err = f.service().PreviewPrice(ctx, both)
 	wantInvalid(t, err, "UpperBoundAmount")
 
-	other := f.sibling(idfixture.Offset(buyer, 1))
+	other := f.sibling(idfixture.OffsetBuyer(buyer, 1))
 	foreign := f.priceIn()
 	foreign.RequestID, foreign.ExpectedRevisionID = other.request, other.revision
 	_, err = f.service().PreviewPrice(ctx, foreign)

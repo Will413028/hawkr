@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -18,7 +19,7 @@ WHERE buyer_id = $1 AND campaign_id = ANY($2::uuid[])
 `
 
 type DeleteTargetAccountsParams struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	CampaignIds []uuid.UUID
 }
 
@@ -43,15 +44,15 @@ type ListErasableBuyersWithTargetAccountsParams struct {
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasableBuyersWithTargetAccounts(ctx context.Context, arg ListErasableBuyersWithTargetAccountsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasableBuyersWithTargetAccounts(ctx context.Context, arg ListErasableBuyersWithTargetAccountsParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithTargetAccounts, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -77,7 +78,7 @@ type LockTargetAccountsByBuyerRow struct {
 	StoreID    *uuid.UUID
 }
 
-func (q *Queries) LockTargetAccountsByBuyer(ctx context.Context, buyerID uuid.UUID) ([]LockTargetAccountsByBuyerRow, error) {
+func (q *Queries) LockTargetAccountsByBuyer(ctx context.Context, buyerID ids.BuyerID) ([]LockTargetAccountsByBuyerRow, error) {
 	rows, err := q.db.Query(ctx, lockTargetAccountsByBuyer, buyerID)
 	if err != nil {
 		return nil, err
@@ -105,7 +106,7 @@ RETURNING id, campaign_id
 
 type VoidAvailableVouchersByBuyerParams struct {
 	Now     *time.Time
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type VoidAvailableVouchersByBuyerRow struct {

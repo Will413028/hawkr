@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type facts struct {
@@ -98,18 +99,18 @@ func (s *Service) due(ctx context.Context, rows []store.OrderingOrder) ([]store.
 	return out, nil
 }
 
-func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder) (map[uuid.UUID]bool, error) {
-	buyerIDs := make([]uuid.UUID, len(rows))
+func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder) (map[ids.BuyerID]bool, error) {
+	buyerIDs := make([]ids.BuyerID, len(rows))
 	for i, o := range rows {
 		buyerIDs[i] = o.BuyerID
 	}
-	ids, err := s.q(ctx).ListErasableBuyersAmong(ctx, buyerIDs)
+	erasable, err := s.q(ctx).ListErasableBuyersAmong(ctx, ids.UUIDs(buyerIDs))
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(ids))
-	for _, id := range ids {
-		out[id] = true
+	out := make(map[ids.BuyerID]bool, len(erasable))
+	for _, id := range erasable {
+		out[ids.From[ids.BuyerID](id)] = true
 	}
 	return out, nil
 }

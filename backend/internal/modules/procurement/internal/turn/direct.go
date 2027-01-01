@@ -19,6 +19,7 @@ import (
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -47,7 +48,7 @@ type directState struct {
 }
 
 type command struct {
-	buyer           uuid.UUID
+	buyer           ids.BuyerID
 	request         uuid.UUID
 	clientRequestID uuid.UUID
 	expected        uuid.UUID
@@ -204,7 +205,7 @@ func (d Direct) execute(ctx context.Context, c command, source, message string) 
 	var out []byte
 	err := d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(d.DB.Conn(ctx))
-		if err := q.LockBuyerSubmits(ctx, c.buyer); err != nil {
+		if err := q.LockBuyerSubmits(ctx, c.buyer.UUID()); err != nil {
 			return fmt.Errorf("turn：鎖買家的送出：%w", err)
 		}
 		if stored, ok, err := d.replay(ctx, q, c); err != nil || ok {
@@ -220,7 +221,7 @@ func (d Direct) execute(ctx context.Context, c command, source, message string) 
 			return err
 		}
 		now := d.Now()
-		id := ids{request: c.request, conversation: conv.ID, revision: uuid.NewV7(), turn: uuid.NewV7()}
+		id := turnIDs{request: c.request, conversation: conv.ID, revision: uuid.NewV7(), turn: uuid.NewV7()}
 		tr, err := turnResultWire(dec, id, now, uuid.UUID{})
 		if err != nil {
 			return err

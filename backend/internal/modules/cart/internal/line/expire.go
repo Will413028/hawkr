@@ -3,8 +3,8 @@ package line
 import (
 	"context"
 	"time"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
@@ -21,25 +21,25 @@ const (
 
 var expireHolds = retention.Policy[store.ListExpiredCartsRow]{
 	Job:    "cart.expire",
-	Buyers: func(r store.ListExpiredCartsRow) []uuid.UUID { return retention.Self(r.BuyerID) },
+	Buyers: func(r store.ListExpiredCartsRow) []ids.BuyerID { return retention.Self(r.BuyerID) },
 }
 
 func (s *Service) Expire(ctx context.Context) (int, error) {
 	cutoff := s.d.Now().Add(-model.ExpireAfter)
 	done, err := retention.Drain(ctx, s.d.DB, s.gate, expireHolds, expireBatch,
 		func(ctx context.Context, after store.ListExpiredCartsRow) ([]store.ListExpiredCartsRow, error) {
-			return s.q(ctx).ListExpiredCarts(ctx, store.ListExpiredCartsParams{Cutoff: cutoff, AfterUpdatedAt: after.UpdatedAt, AfterBuyerID: after.BuyerID, MaxRows: expireBatch})
+			return s.q(ctx).ListExpiredCarts(ctx, store.ListExpiredCartsParams{Cutoff: cutoff, AfterUpdatedAt: after.UpdatedAt, AfterBuyerID: after.BuyerID.UUID(), MaxRows: expireBatch})
 		},
 		func(r store.ListExpiredCartsRow) store.ListExpiredCartsRow { return r },
 		func(ctx context.Context, free, _ []store.ListExpiredCartsRow) (int64, error) {
 			if len(free) == 0 {
 				return 0, nil
 			}
-			buyerIDs := make([]uuid.UUID, len(free))
+			buyerIDs := make([]ids.BuyerID, len(free))
 			for i, r := range free {
 				buyerIDs[i] = r.BuyerID
 			}
-			return s.q(ctx).DeleteCarts(ctx, buyerIDs)
+			return s.q(ctx).DeleteCarts(ctx, ids.UUIDs(buyerIDs))
 		})
 	return int(done.Cleared), err
 }

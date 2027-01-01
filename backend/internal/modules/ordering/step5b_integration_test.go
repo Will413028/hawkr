@@ -115,7 +115,7 @@ func TestStep5bCheckoutPaidFiresOnlyWhenTheLastOrderOfTheGroupIsPaid(t *testing.
 	}
 	want := []string{ordA.OrderNo, ordB.OrderNo}
 	slices.Sort(want)
-	if got[0].CheckoutID != res.CheckoutID || got[0].BuyerID == uuid.Nil() || !slices.Equal(got[0].OrderNos, want) || len(got[0].OrderIDs) != 2 || got[0].PayableTotal != res.PayableTotal || got[0].Currency != "TWD" {
+	if got[0].CheckoutID != res.CheckoutID || got[0].BuyerID.IsZero() || !slices.Equal(got[0].OrderNos, want) || len(got[0].OrderIDs) != 2 || got[0].PayableTotal != res.PayableTotal || got[0].Currency != "TWD" {
 		t.Fatalf("CheckoutPaid = %+v, want the two orders of checkout %s", got[0], res.CheckoutID)
 	}
 	f.payOnly(t, ordB)

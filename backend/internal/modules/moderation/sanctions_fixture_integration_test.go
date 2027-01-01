@@ -13,6 +13,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -361,8 +362,8 @@ func (f *fixture) newModulesAt(t *testing.T, mac *seal.MAC, clock func() time.Ti
 	})
 	return sellers, newModule(ports{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
-		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
-			return idfixture.Account(idfixture.Number(buyerID) + 900000), nil
+		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+			return idfixture.Account(idfixture.Number(buyerID.UUID()) + 900000), nil
 		}, nil).Buyers, Stores: partyfixture.DB(d).Stores},
 		DB: d, Events: f.bus, Jobs: jobsfixture.Transactional{Queue: river}, Seller: sellers, Buyer: buyers, NewID: uuid.NewV7, Now: clock, Logger: log,
 		Identity: f.identity, Media: f.probe, Payment: f.payments, Calendar: calendar, ContentMatch: f.matcher, Audit: audit,

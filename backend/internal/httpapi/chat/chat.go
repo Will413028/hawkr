@@ -19,12 +19,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
 	ListConversations(ctx context.Context, p im.Party, after *im.Cursor, size int32) (im.ConversationPage, error)
-	StoreConversationByBuyer(ctx context.Context, p im.Party, buyerID uuid.UUID) (im.Conversation, error)
+	StoreConversationByBuyer(ctx context.Context, p im.Party, buyerID ids.BuyerID) (im.Conversation, error)
 	ListMessages(ctx context.Context, conversationID uuid.UUID, p im.Party, beforeSeq int64, size int32) (im.MessagePage, error)
 	MessagesAfter(ctx context.Context, conversationID uuid.UUID, p im.Party, afterSeq int64, size int32) (im.MessagePage, error)
 	UnreadTotal(ctx context.Context, p im.Party) (int64, error)
@@ -39,7 +40,7 @@ type Writes interface {
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error)
 }
 
 type Stores interface {
@@ -270,7 +271,7 @@ func (h *App) buyerConversations(ctx context.Context, in []im.Conversation) ([]*
 }
 
 func (h *App) storeConversations(ctx context.Context, in []im.Conversation) ([]*pb.Conversation, error) {
-	views, err := blocks.BuyerViews(ctx, h.buyers, uniqueIDs(in, func(c im.Conversation) uuid.UUID { return c.BuyerID }))
+	views, err := blocks.BuyerViews(ctx, h.buyers, uniqueIDs(in, func(c im.Conversation) ids.BuyerID { return c.BuyerID }))
 	if err != nil {
 		return nil, err
 	}
@@ -295,9 +296,9 @@ func (h *App) storeConversations(ctx context.Context, in []im.Conversation) ([]*
 	return out, nil
 }
 
-func uniqueIDs(in []im.Conversation, id func(im.Conversation) uuid.UUID) []uuid.UUID {
-	seen := make(map[uuid.UUID]bool, len(in))
-	out := make([]uuid.UUID, 0, len(in))
+func uniqueIDs[I comparable](in []im.Conversation, id func(im.Conversation) I) []I {
+	seen := make(map[I]bool, len(in))
+	out := make([]I, 0, len(in))
 	for _, c := range in {
 		if v := id(c); !seen[v] {
 			seen[v] = true

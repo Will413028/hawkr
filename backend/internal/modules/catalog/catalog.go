@@ -314,8 +314,8 @@ type ports struct {
 	Jobs                    jobs.Enqueuer
 	StoreIDsByAccount       func(context.Context, uuid.UUID) ([]uuid.UUID, error)
 
-	BuyerAccounts  func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
-	BuyerNotClosed func(context.Context, uuid.UUID) error
+	BuyerAccounts  func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
+	BuyerNotClosed func(context.Context, ids.BuyerID) error
 	Logger         *slog.Logger
 	Preservation   *preservation.Module
 }
@@ -345,7 +345,7 @@ func portsOf(d Deps) ports {
 		Media: d.Media, Fingerprints: d.Media,
 		ContentMatch: d.ContentMatch, StoreIDsByAccount: d.Seller.StoreIDsByAccount,
 		BuyerAccounts: buyer.AccountLookup(d.DB),
-		BuyerNotClosed: func(ctx context.Context, buyerID uuid.UUID) error {
+		BuyerNotClosed: func(ctx context.Context, buyerID ids.BuyerID) error {
 			_, err := d.Buyer.ProfileByBuyerID(ctx, buyerID)
 			return err
 		},
@@ -414,11 +414,11 @@ func newModule(d ports) *Module {
 	}
 }
 
-func (m *Module) SubscribeRestock(ctx context.Context, buyerID uuid.UUID, productID uuid.UUID, skuID ids.SkuID) error {
+func (m *Module) SubscribeRestock(ctx context.Context, buyerID ids.BuyerID, productID uuid.UUID, skuID ids.SkuID) error {
 	return m.restock.Subscribe(ctx, buyerID, productID, skuID)
 }
 
-func (m *Module) UnsubscribeRestock(ctx context.Context, buyerID uuid.UUID, skuID ids.SkuID) error {
+func (m *Module) UnsubscribeRestock(ctx context.Context, buyerID ids.BuyerID, skuID ids.SkuID) error {
 	return m.restock.Unsubscribe(ctx, buyerID, skuID)
 }
 
@@ -426,7 +426,7 @@ func (m *Module) ListRestock(ctx context.Context, input RestockListInput) (Resto
 	return m.restock.List(ctx, input)
 }
 
-func (m *Module) BatchCheckRestock(ctx context.Context, buyerID uuid.UUID, productIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (m *Module) BatchCheckRestock(ctx context.Context, buyerID ids.BuyerID, productIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return m.restock.BatchCheck(ctx, buyerID, productIDs)
 }
 
@@ -434,7 +434,7 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 	return m.restock.EnqueueBuyerPurge(ctx, e.BuyerID)
 }
 
-func (m *Module) PurgeRestockBuyer(ctx context.Context, buyerID uuid.UUID) error {
+func (m *Module) PurgeRestockBuyer(ctx context.Context, buyerID ids.BuyerID) error {
 	return m.restock.PurgeBuyer(ctx, buyerID)
 }
 

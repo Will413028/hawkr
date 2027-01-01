@@ -15,11 +15,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type judgeInput struct {
-	BuyerID               uuid.UUID
+	BuyerID               ids.BuyerID
 	RequestID, ResponseID uuid.UUID
 	Version               int32
 	SellerFacingHash      *string
@@ -43,15 +44,15 @@ func (j *judgement) refuse(acceptability string, err error) {
 }
 
 type judgeFacts interface {
-	parties(ctx context.Context, buyerID, storeID uuid.UUID) error
+	parties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error
 	response(ctx context.Context, q *store.Queries, seen store.ProcurementSellerResponse) (store.ProcurementSellerResponse, error)
-	currentRevision(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error)
-	conversation(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) error
+	currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error)
+	conversation(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) error
 }
 
 type lockedFacts struct{ s Service }
 
-func (f lockedFacts) parties(ctx context.Context, buyerID, storeID uuid.UUID) error {
+func (f lockedFacts) parties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
 	return judgeParties(ctx, buyerID, storeID, f.s.Buyers.LockActive, f.s.Stores.LockOpen)
 }
 
@@ -63,17 +64,17 @@ func (lockedFacts) response(ctx context.Context, q *store.Queries, seen store.Pr
 	return locked, nil
 }
 
-func (lockedFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
+func (lockedFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
 	return lockCurrentRevision(ctx, q, buyerID, requestID)
 }
 
-func (lockedFacts) conversation(ctx context.Context, q *store.Queries, _ uuid.UUID, requestID uuid.UUID) error {
+func (lockedFacts) conversation(ctx context.Context, q *store.Queries, _ ids.BuyerID, requestID uuid.UUID) error {
 	return lockLiveConversation(ctx, q, requestID)
 }
 
 type readFacts struct{ s Service }
 
-func (f readFacts) parties(ctx context.Context, buyerID, storeID uuid.UUID) error {
+func (f readFacts) parties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
 	return judgeParties(ctx, buyerID, storeID, f.s.Buyers.RequireActive, f.s.Stores.RequireOpen)
 }
 
@@ -81,7 +82,7 @@ func (readFacts) response(_ context.Context, _ *store.Queries, seen store.Procur
 	return seen, nil
 }
 
-func (readFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
+func (readFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
 	active, err := q.GetActiveRevision(ctx, store.GetActiveRevisionParams{RequestID: requestID, BuyerID: &buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -92,7 +93,7 @@ func (readFacts) currentRevision(ctx context.Context, q *store.Queries, buyerID 
 	return &active, nil
 }
 
-func (readFacts) conversation(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) error {
+func (readFacts) conversation(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) error {
 	_, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return conversationGone(ctx)
@@ -103,7 +104,7 @@ func (readFacts) conversation(ctx context.Context, q *store.Queries, buyerID uui
 	return nil
 }
 
-func compareRequest(ctx context.Context, q *store.Queries, facts judgeFacts, buyerID uuid.UUID, requestID, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, error) {
+func compareRequest(ctx context.Context, q *store.Queries, facts judgeFacts, buyerID ids.BuyerID, requestID, approvalID uuid.UUID) (bool, store.ProcurementRequestRevision, error) {
 	approval, published, err := publishedRequest(ctx, q, buyerID, requestID, approvalID)
 	if err != nil {
 		return false, published, err

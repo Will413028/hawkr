@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -42,7 +43,7 @@ func newAppealRace(t *testing.T) *appealRace {
 	return f
 }
 
-func (f *appealRace) buyer(t *testing.T, subject string) (buyerID uuid.UUID, accountID uuid.UUID) {
+func (f *appealRace) buyer(t *testing.T, subject string) (buyerID ids.BuyerID, accountID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	accountID = lifecycleAccount(t, ctx, f.m.Identity, subject)
@@ -53,7 +54,7 @@ func (f *appealRace) buyer(t *testing.T, subject string) (buyerID uuid.UUID, acc
 	return profile.BuyerID, accountID
 }
 
-func (f *appealRace) restriction(t *testing.T, buyerID uuid.UUID, endsAt *time.Time) moderation.BuyerMeasure {
+func (f *appealRace) restriction(t *testing.T, buyerID ids.BuyerID, endsAt *time.Time) moderation.BuyerMeasure {
 	t.Helper()
 	res, err := f.module.CreateBuyerMeasure(context.Background(), moderation.CreateBuyerMeasureInput{
 		Actor: adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/Create"}, BuyerID: buyerID, Kind: moderation.BuyerRestriction, Category: policy.Harassment,
@@ -65,7 +66,7 @@ func (f *appealRace) restriction(t *testing.T, buyerID uuid.UUID, endsAt *time.T
 	return res.Measure
 }
 
-func (f *appealRace) appeal(accountID uuid.UUID, buyerID uuid.UUID, id, requestID uuid.UUID) error {
+func (f *appealRace) appeal(accountID uuid.UUID, buyerID ids.BuyerID, id, requestID uuid.UUID) error {
 	_, err := f.module.SubmitEnforcementAppeal(context.Background(), moderation.SubmitEnforcementAppeal{
 		AccountID: accountID, BuyerID: buyerID, EnforcementID: id, Reason: "我不同意", RequestID: requestID,
 	})

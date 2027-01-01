@@ -11,21 +11,34 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
 )
 
 const maxBatchReferences = 100
 
 func parseIDs(path string, raw []string) ([]uuid.UUID, error) {
-	ids := make([]uuid.UUID, len(raw))
+	out := make([]uuid.UUID, len(raw))
 	for i, s := range raw {
 		id, err := rpc.ParseID(path, s)
 		if err != nil {
 			return nil, err
 		}
-		ids[i] = id
+		out[i] = id
 	}
-	return ids, nil
+	return out, nil
+}
+
+func parseBuyerIDs(path string, raw []string) ([]ids.BuyerID, error) {
+	out := make([]ids.BuyerID, len(raw))
+	for i, s := range raw {
+		id, err := rpc.ParseEntityID[ids.BuyerID](path, s)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = id
+	}
+	return out, nil
 }
 
 func (h *Admin) BatchGetAdmins(ctx context.Context, req *connect.Request[adminpb.BatchGetAdminsRequest]) (*connect.Response[adminpb.BatchGetAdminsResponse], error) {
@@ -69,7 +82,7 @@ func (h *Admin) BatchGetAccountReferences(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	buyerIDs, err := parseIDs("buyer_ids", rawBuyers)
+	buyerIDs, err := parseBuyerIDs("buyer_ids", rawBuyers)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +91,7 @@ func (h *Admin) BatchGetAccountReferences(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 	byAccount := make(map[uuid.UUID]buyer.Reference, len(refs))
-	byBuyer := make(map[uuid.UUID]uuid.UUID, len(refs))
+	byBuyer := make(map[ids.BuyerID]uuid.UUID, len(refs))
 	for _, r := range refs {
 		byAccount[r.AccountID], byBuyer[r.BuyerID] = r, r.AccountID
 	}
@@ -113,7 +126,7 @@ func (h *Admin) BatchGetAccountReferences(ctx context.Context, req *connect.Requ
 
 func accountReference(a identity.Account, b buyer.Reference) *adminpb.AccountReference {
 	out := &adminpb.AccountReference{AccountId: a.ID.String(), Deleted: a.Deleted}
-	if b.BuyerID != uuid.Nil() {
+	if !b.BuyerID.IsZero() {
 		out.BuyerId = b.BuyerID.String()
 	}
 	if !a.Deleted {

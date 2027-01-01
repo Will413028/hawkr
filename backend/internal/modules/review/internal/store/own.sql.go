@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -36,7 +37,7 @@ type GetReviewForDiagnosisRow struct {
 	ID             uuid.UUID
 	OrderNo        string
 	OrderItemID    uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 	ProductID      uuid.UUID
 	Rating         int16
@@ -108,7 +109,7 @@ type InsertReviewParams struct {
 	ID          uuid.UUID
 	OrderNo     string
 	OrderItemID uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	StoreID     uuid.UUID
 	ProductID   uuid.UUID
 	Rating      int16
@@ -188,7 +189,7 @@ LIMIT $5
 `
 
 type ListMyReviewsParams struct {
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	OrderItemID    *uuid.UUID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID

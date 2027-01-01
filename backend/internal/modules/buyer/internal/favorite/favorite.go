@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -25,7 +26,7 @@ type Service struct {
 
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-func (service *Service) Add(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
+func (service *Service) Add(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -91,7 +92,7 @@ func (service *Service) List(ctx context.Context, input model.ProductListInput) 
 	return model.ProductPageOf(items, count), nil
 }
 
-func (service *Service) Remove(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
+func (service *Service) Remove(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -119,7 +120,7 @@ func (service *Service) Remove(ctx context.Context, buyerID uuid.UUID, id uuid.U
 	})
 }
 
-func (service *Service) Check(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (bool, error) {
+func (service *Service) Check(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (bool, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return false, err
 	}
@@ -129,7 +130,7 @@ func (service *Service) Check(ctx context.Context, buyerID uuid.UUID, id uuid.UU
 	return store.New(service.deps.DB.Conn(ctx)).CheckFavorite(ctx, store.CheckFavoriteParams{BuyerID: buyerID, ProductID: id})
 }
 
-func (service *Service) IDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (service *Service) IDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
 	}
@@ -140,14 +141,14 @@ func (service *Service) IDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID
 	return result, nil
 }
 
-func (service *Service) Count(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (service *Service) Count(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return 0, err
 	}
 	return store.New(service.deps.DB.Conn(ctx)).CountFavorite(ctx, buyerID)
 }
 
-func (service *Service) BatchCheck(ctx context.Context, buyerID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (service *Service) BatchCheck(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return nil, err
 	}

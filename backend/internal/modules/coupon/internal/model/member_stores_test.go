@@ -4,6 +4,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -11,7 +12,7 @@ func TestMemberStoresAnswersOnlyForTheQueriedBuyer(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
 		facts   MemberStores
-		buyerID uuid.UUID
+		buyerID ids.BuyerID
 		storeID uuid.UUID
 		want    bool
 		wantErr bool

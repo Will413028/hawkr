@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -39,7 +40,7 @@ func unfinishedPreview(ctx context.Context, t *testing.T, d *db.DB, c chain) {
 	}
 }
 
-func seedFinished(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID, published bool) chain {
+func seedFinished(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID, published bool) chain {
 	t.Helper()
 	c := seed(ctx, t, store.New(d.Conn(ctx)), buyerID, published)
 	exec(ctx, t, d, `UPDATE procurement.agent_runs SET status = 'SUCCEEDED', completed_at = $2 WHERE id = $1`, c.run, epoch)
@@ -185,7 +186,7 @@ func TestConversationsExpireNinetyDaysAfterTheLastActivity(t *testing.T) {
 	}
 }
 
-func settled(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID) chain {
+func settled(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID) chain {
 	t.Helper()
 	c := seedFinished(ctx, t, d, buyerID, true)
 	idle(ctx, t, d, c, epoch.AddDate(0, 0, -chatDays-1))
@@ -429,19 +430,19 @@ func TestPurgingRemovesTheTextOfRevisionsNoSellerReceived(t *testing.T) {
 
 type fixedQuota struct{}
 
-func (fixedQuota) TurnQuota(context.Context, uuid.UUID) (turn.Quota, error) {
+func (fixedQuota) TurnQuota(context.Context, ids.BuyerID) (turn.Quota, error) {
 	return turn.Quota{Limit: 5, PeriodStart: epoch, PeriodEnd: epoch.AddDate(0, 1, 0)}, nil
 }
 
 type openBuyers struct{}
 
-func (openBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return nil }
+func (openBuyers) RequireNotClosed(context.Context, ids.BuyerID) error { return nil }
 
-func (openBuyers) RequireActive(context.Context, uuid.UUID) error { return nil }
+func (openBuyers) RequireActive(context.Context, ids.BuyerID) error { return nil }
 
-func (openBuyers) LockActive(context.Context, uuid.UUID) error { return nil }
+func (openBuyers) LockActive(context.Context, ids.BuyerID) error { return nil }
 
-func (openBuyers) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
+func (openBuyers) RequireUnrestricted(context.Context, ids.BuyerID) error { return nil }
 
 func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing.T) {
 	ctx := context.Background()

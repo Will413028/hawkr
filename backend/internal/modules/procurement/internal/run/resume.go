@@ -12,11 +12,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ResumeInput struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	InterruptID     uuid.UUID
 	ClientRequestID uuid.UUID
 
@@ -29,7 +30,7 @@ func (s Submitter) Resume(ctx context.Context, in ResumeInput) (uuid.UUID, error
 	var answerID uuid.UUID
 	err := s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
-		if err := q.LockBuyerSubmits(ctx, in.BuyerID); err != nil {
+		if err := q.LockBuyerSubmits(ctx, in.BuyerID.UUID()); err != nil {
 			return fmt.Errorf("run：鎖買家的送出：%w", err)
 		}
 		existing, err := q.GetRunByIdempotencyKey(ctx, store.GetRunByIdempotencyKeyParams{BuyerID: in.BuyerID, ClientRequestID: in.ClientRequestID})

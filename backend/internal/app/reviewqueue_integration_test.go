@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -506,7 +507,7 @@ type reviewQueueCase struct {
 	decision string
 }
 
-func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *uuid.UUID, buyerID *uuid.UUID) {
+func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *uuid.UUID, buyerID *ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	var subjectStore *uuid.UUID

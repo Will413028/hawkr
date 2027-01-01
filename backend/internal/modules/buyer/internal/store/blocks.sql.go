@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -19,8 +20,8 @@ ON CONFLICT (blocker_buyer_id, blocked_buyer_id) DO NOTHING
 `
 
 type AddBlockedBuyerParams struct {
-	BlockerBuyerID uuid.UUID
-	BlockedBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
+	BlockedBuyerID ids.BuyerID
 	CreatedAt      time.Time
 }
 
@@ -39,7 +40,7 @@ ON CONFLICT (blocker_buyer_id, store_id) DO NOTHING
 `
 
 type AddBlockedStoreParams struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 	CreatedAt      time.Time
 }
@@ -58,7 +59,7 @@ FROM buyer.blocked_buyers
 WHERE blocker_buyer_id = $1
 `
 
-func (q *Queries) ClearBlockedBuyers(ctx context.Context, blockerBuyerID uuid.UUID) error {
+func (q *Queries) ClearBlockedBuyers(ctx context.Context, blockerBuyerID ids.BuyerID) error {
 	_, err := q.db.Exec(ctx, clearBlockedBuyers, blockerBuyerID)
 	return err
 }
@@ -69,7 +70,7 @@ FROM buyer.blocked_stores
 WHERE blocker_buyer_id = $1
 `
 
-func (q *Queries) ClearBlockedStores(ctx context.Context, blockerBuyerID uuid.UUID) error {
+func (q *Queries) ClearBlockedStores(ctx context.Context, blockerBuyerID ids.BuyerID) error {
 	_, err := q.db.Exec(ctx, clearBlockedStores, blockerBuyerID)
 	return err
 }
@@ -81,7 +82,7 @@ WHERE blocked_buyer_id = $1 AND blocker_buyer_id = ANY($2::uuid[])
 `
 
 type DeleteBlocksAgainstBuyerParams struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	BlockerBuyerIds []uuid.UUID
 }
 
@@ -97,8 +98,8 @@ WHERE (blocker_buyer_id = $1 AND blocked_buyer_id = $2) OR (blocker_buyer_id = $
 `
 
 type IsBlockedBetweenBuyersParams struct {
-	BuyerA uuid.UUID
-	BuyerB uuid.UUID
+	BuyerA ids.BuyerID
+	BuyerB ids.BuyerID
 }
 
 func (q *Queries) IsBlockedBetweenBuyers(ctx context.Context, arg IsBlockedBetweenBuyersParams) (bool, error) {
@@ -115,7 +116,7 @@ WHERE blocker_buyer_id = $1 AND store_id = $2)
 `
 
 type IsBlockingStoreParams struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 }
 
@@ -137,7 +138,7 @@ LIMIT $5
 `
 
 type ListBlockedBuyersParams struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	HasAfter       bool
 	AfterTime      time.Time
 	AfterID        uuid.UUID
@@ -145,7 +146,7 @@ type ListBlockedBuyersParams struct {
 }
 
 type ListBlockedBuyersRow struct {
-	BlockedBuyerID uuid.UUID
+	BlockedBuyerID ids.BuyerID
 	CreatedAt      time.Time
 }
 
@@ -185,7 +186,7 @@ LIMIT $5
 `
 
 type ListBlockedStoresParams struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	HasAfter       bool
 	AfterTime      time.Time
 	AfterID        uuid.UUID
@@ -233,19 +234,19 @@ LIMIT $2
 `
 
 type ListErasableBlockedBuyersParams struct {
-	AfterBuyerID uuid.UUID
+	AfterBuyerID ids.BuyerID
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasableBlockedBuyers(ctx context.Context, arg ListErasableBlockedBuyersParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasableBlockedBuyers(ctx context.Context, arg ListErasableBlockedBuyersParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasableBlockedBuyers, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var blocked_buyer_id uuid.UUID
+		var blocked_buyer_id ids.BuyerID
 		if err := rows.Scan(&blocked_buyer_id); err != nil {
 			return nil, err
 		}
@@ -267,11 +268,11 @@ FOR UPDATE OF k
 `
 
 type LockBlocksAgainstBuyerRow struct {
-	BlockerBuyerID   uuid.UUID
+	BlockerBuyerID   ids.BuyerID
 	BlockerAccountID uuid.UUID
 }
 
-func (q *Queries) LockBlocksAgainstBuyer(ctx context.Context, buyerID uuid.UUID) ([]LockBlocksAgainstBuyerRow, error) {
+func (q *Queries) LockBlocksAgainstBuyer(ctx context.Context, buyerID ids.BuyerID) ([]LockBlocksAgainstBuyerRow, error) {
 	rows, err := q.db.Query(ctx, lockBlocksAgainstBuyer, buyerID)
 	if err != nil {
 		return nil, err
@@ -298,8 +299,8 @@ WHERE blocker_buyer_id = $1 AND blocked_buyer_id = $2
 `
 
 type RemoveBlockedBuyerParams struct {
-	BlockerBuyerID uuid.UUID
-	BlockedBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
+	BlockedBuyerID ids.BuyerID
 }
 
 func (q *Queries) RemoveBlockedBuyer(ctx context.Context, arg RemoveBlockedBuyerParams) (int64, error) {
@@ -317,7 +318,7 @@ WHERE blocker_buyer_id = $1 AND store_id = $2
 `
 
 type RemoveBlockedStoreParams struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 }
 

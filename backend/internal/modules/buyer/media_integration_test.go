@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -24,7 +25,7 @@ func setAvatar(t *testing.T, f *fixture, p Profile, token string) (Profile, erro
 	})
 }
 
-func avatarAssetOf(t *testing.T, f *fixture, buyerID uuid.UUID) *uuid.UUID {
+func avatarAssetOf(t *testing.T, f *fixture, buyerID ids.BuyerID) *uuid.UUID {
 	t.Helper()
 	var id *uuid.UUID
 	must(t, f.database.Conn(context.Background()).QueryRow(context.Background(),

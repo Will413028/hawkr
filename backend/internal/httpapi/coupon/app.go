@@ -20,14 +20,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Module interface {
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 	ListClaimable(ctx context.Context, in coupon.ClaimableInput) (coupon.CampaignPage, error)
-	GetVoucher(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (coupon.VoucherView, error)
-	Claim(ctx context.Context, campaignID uuid.UUID, buyerID uuid.UUID, members coupon.MemberStores) (coupon.ClaimResult, error)
+	GetVoucher(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (coupon.VoucherView, error)
+	Claim(ctx context.Context, campaignID uuid.UUID, buyerID ids.BuyerID, members coupon.MemberStores) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)
 	GetSellerCampaign(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (coupon.CampaignDetail, error)
@@ -35,15 +36,15 @@ type Module interface {
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error)
 }
 
 type Customers interface {
-	CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error)
 }
 
 type Spending interface {
-	StoresWithSpending(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error)
+	StoresWithSpending(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error)
 }
 
 type Stores interface {
@@ -89,7 +90,7 @@ func newApp(table map[string]rpc.SellerAccess, m Module, caller rpc.Caller, buye
 	return &App{module: m, caller: caller, buyers: buyers, customers: customers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}, nil
 }
 
-func (h *App) memberStores(ctx context.Context, buyerID uuid.UUID) (coupon.MemberStores, error) {
+func (h *App) memberStores(ctx context.Context, buyerID ids.BuyerID) (coupon.MemberStores, error) {
 	stores, err := h.spending.StoresWithSpending(ctx, buyerID)
 	if err != nil {
 		return coupon.MemberStores{}, err
@@ -143,7 +144,7 @@ var (
 	}
 )
 
-func (h *App) requireCustomers(ctx context.Context, storeID uuid.UUID, raw []string, ids []uuid.UUID) error {
+func (h *App) requireCustomers(ctx context.Context, storeID uuid.UUID, raw []string, ids []ids.BuyerID) error {
 	have, err := h.customers.CustomersAmong(ctx, storeID, ids)
 	if err != nil {
 		return err

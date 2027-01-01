@@ -53,7 +53,7 @@ func newFakeRepo() *fakeRepo {
 	}
 }
 
-func keyFor(buyerID uuid.UUID, idemKey string) string {
+func keyFor(buyerID ids.BuyerID, idemKey string) string {
 	return buyerID.String() + ":" + idemKey
 }
 
@@ -145,12 +145,12 @@ type fakeBuyers struct {
 	restrictionCalls int
 }
 
-func (f *fakeBuyers) RequireUnrestricted(context.Context, uuid.UUID) error {
+func (f *fakeBuyers) RequireUnrestricted(context.Context, ids.BuyerID) error {
 	f.restrictionCalls++
 	return f.restricted
 }
 
-func (f *fakeBuyers) LockActive(context.Context, uuid.UUID) error {
+func (f *fakeBuyers) LockActive(context.Context, ids.BuyerID) error {
 	f.lockCalls++
 	if f.steps != nil {
 		*f.steps = append(*f.steps, "lock buyer")
@@ -227,7 +227,7 @@ type fakeCart struct {
 	removed []cart.Purchased
 }
 
-func (f *fakeCart) RemovePurchased(_ context.Context, _ uuid.UUID, p []cart.Purchased) error {
+func (f *fakeCart) RemovePurchased(_ context.Context, _ ids.BuyerID, p []cart.Purchased) error {
 	f.removed = append(f.removed, p...)
 	return nil
 }
@@ -336,7 +336,7 @@ func sampleShippingQuote() shipping.ShippingQuote {
 
 type fakeSpending []uuid.UUID
 
-func (f fakeSpending) StoresWithSpending(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+func (f fakeSpending) StoresWithSpending(context.Context, ids.BuyerID) ([]uuid.UUID, error) {
 	return f, nil
 }
 

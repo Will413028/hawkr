@@ -13,6 +13,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -27,7 +28,7 @@ func TestListMyReportsPagesOnlyTheCallersReports(t *testing.T) {
 
 	base := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Hour)
 	var want []string
-	report := func(reporter, target uuid.UUID) string {
+	report := func(reporter, target ids.BuyerID) string {
 		r, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: target}, Category: policy.Spam})
 		if err != nil {
 			t.Fatal(err)

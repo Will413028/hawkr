@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -41,8 +42,8 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) VoidBuyerVouchers(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) VoidBuyerVouchers(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	q := s.q(ctx)
@@ -62,15 +63,15 @@ func (s *Service) VoidBuyerVouchers(ctx context.Context, buyerID uuid.UUID) erro
 }
 
 type PurgeBuyerArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeBuyerArgs) Kind() string { return "coupon.purge_buyer" }
 
 func (PurgeBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueuePurge(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	if s.d.Jobs == nil {
@@ -82,17 +83,17 @@ func (s *Service) EnqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
 
 type target struct {
 	campaignID uuid.UUID
-	buyerID    uuid.UUID
+	buyerID    ids.BuyerID
 	storeID    *uuid.UUID
 }
 
 var purgeHolds = retention.Policy[target]{
 	Job:    "coupon.purge_buyer",
-	Buyers: func(t target) []uuid.UUID { return retention.Self(t.buyerID) },
+	Buyers: func(t target) []ids.BuyerID { return retention.Self(t.buyerID) },
 	Stores: func(t target) []uuid.UUID { return retention.Optional(t.storeID) },
 }
 
-func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Purge(ctx context.Context, buyerID ids.BuyerID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		locked, err := q.LockTargetAccountsByBuyer(ctx, buyerID)
@@ -117,8 +118,8 @@ func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
-		return s.q(ctx).ListErasableBuyersWithTargetAccounts(ctx, store.ListErasableBuyersWithTargetAccountsParams{AfterBuyerID: after, MaxRows: sweepBatch})
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after ids.BuyerID) ([]ids.BuyerID, error) {
+		return s.q(ctx).ListErasableBuyersWithTargetAccounts(ctx, store.ListErasableBuyersWithTargetAccountsParams{AfterBuyerID: after.UUID(), MaxRows: sweepBatch})
 	}, s.EnqueuePurge)
 }
 

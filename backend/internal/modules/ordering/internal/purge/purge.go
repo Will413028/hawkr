@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -91,14 +92,14 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) MarkBuyerDeleted(ctx context.Context, buyerID uuid.UUID, at time.Time) error {
+func (s *Service) MarkBuyerDeleted(ctx context.Context, buyerID ids.BuyerID, at time.Time) error {
 	if _, err := s.q(ctx).MarkBuyerOrdersDeleted(ctx, store.MarkBuyerOrdersDeletedParams{BuyerID: buyerID, DeletedAt: at.UTC()}); err != nil {
 		return err
 	}
 	return s.enqueue(ctx, VisibilityArgs{BuyerID: buyerID})
 }
 
-func (s *Service) EnqueueErase(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) EnqueueErase(ctx context.Context, buyerID ids.BuyerID) error {
 	return s.enqueue(ctx, PersonalDataArgs{BuyerID: buyerID})
 }
 
@@ -113,7 +114,7 @@ func (s *Service) enqueue(ctx context.Context, args interface {
 
 var personalDataHolds = retention.Policy[store.OrderingOrder]{
 	Job:    KindPurgePersonalData,
-	Buyers: func(o store.OrderingOrder) []uuid.UUID { return retention.Self(o.BuyerID) },
+	Buyers: func(o store.OrderingOrder) []ids.BuyerID { return retention.Self(o.BuyerID) },
 	Stores: func(o store.OrderingOrder) []uuid.UUID { return retention.Self(o.StoreID) },
 }
 
@@ -125,9 +126,9 @@ func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []u
 	return cleared, nil
 }
 
-func (s *Service) PurgePage(ctx context.Context, buyerID uuid.UUID, after uuid.UUID) (*uuid.UUID, error) {
+func (s *Service) PurgePage(ctx context.Context, buyerID ids.BuyerID, after uuid.UUID) (*uuid.UUID, error) {
 	rows, err := s.q(ctx).ListPurgeCandidates(ctx, store.ListPurgeCandidatesParams{
-		AfterID: after, BuyerID: db.NullID(buyerID), EndedUntil: s.d.Now().UTC().Add(-Retention), BatchSize: s.d.BatchSize,
+		AfterID: after, BuyerID: db.NullID(buyerID.UUID()), EndedUntil: s.d.Now().UTC().Add(-Retention), BatchSize: s.d.BatchSize,
 	})
 	if err != nil || len(rows) == 0 {
 		return nil, err

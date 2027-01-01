@@ -21,6 +21,7 @@ import (
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -243,7 +244,7 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 
 type fakeEvidence struct{}
 
-func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID, error) {
+func (fakeEvidence) EvidenceAsset(context.Context, uuid.UUID) (uuid.UUID, ids.BuyerID, uuid.UUID, error) {
 	return uuid.NewV7(), idfixture.Buyer(50), idfixture.Store(700), nil
 }
 
@@ -312,8 +313,8 @@ func TestEvidenceForAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
 
 type missingBuyer struct{}
 
-func (missingBuyer) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
-	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
+func (missingBuyer) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+	return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 }
 
 func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {

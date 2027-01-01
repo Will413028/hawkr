@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
@@ -23,7 +24,7 @@ type Service struct {
 
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-func (service *Service) Add(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
+func (service *Service) Add(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -78,7 +79,7 @@ func (service *Service) List(ctx context.Context, input model.ProductListInput) 
 	return model.ProductPageOf(items, count), nil
 }
 
-func (service *Service) Clear(ctx context.Context, buyerID uuid.UUID) error {
+func (service *Service) Clear(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}

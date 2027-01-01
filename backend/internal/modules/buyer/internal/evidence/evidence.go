@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -39,14 +40,14 @@ func (e *ImageUnavailableError) Error() string { return e.Err.Error() }
 func (e *ImageUnavailableError) Unwrap() error { return e.Err }
 
 type FreezeInput struct {
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	AccountID  uuid.UUID
 	CapturedAt time.Time
 }
 
 type Target struct {
 	tx            db.DBTX
-	buyerID       uuid.UUID
+	buyerID       ids.BuyerID
 	accountID     uuid.UUID
 	capturedAt    time.Time
 	displayName   *string
@@ -65,7 +66,7 @@ type Content struct {
 
 type Snapshot struct {
 	ID         uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	CapturedAt time.Time
 	Content    Content
 }
@@ -80,7 +81,7 @@ type Service struct {
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, pres *preservation.Module, media Media, buyers func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, pres *preservation.Module, media Media, buyers func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error), now func() time.Time, newID func() uuid.UUID) *Service {
 	s := &Service{db: database, media: media, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds[preservation.Owner, preservation.Holder]{Registry: pres, Owner: preservation.OwnerBuyer, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
@@ -99,7 +100,7 @@ func (s *Service) LockTarget(ctx context.Context, in FreezeInput) (Target, error
 	if !ok {
 		return Target{}, errors.New("buyer: evidence freeze requires the caller's transaction")
 	}
-	if in.BuyerID == uuid.Nil() || in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
+	if in.BuyerID.IsZero() || in.AccountID == uuid.Nil() || in.CapturedAt.IsZero() {
 		return Target{}, errors.New("buyer: invalid evidence freeze input")
 	}
 	current, err := s.q(ctx).BuyerForEvidence(ctx, in.BuyerID)
@@ -132,7 +133,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 		return Snapshot{}, err
 	}
 	contentHash := sha256.Sum256(contentHashInput)
-	existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID, ContentSha256: contentHash[:]})
+	existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID.UUID(), ContentSha256: contentHash[:]})
 	if err == nil {
 		snapshot, err := s.reuseSnapshot(ctx, existing)
 		if err != nil {
@@ -163,7 +164,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 	}
 	id := s.newID()
 	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-		ID: id, CaptureID: caseID, BuyerID: current.buyerID, CapturedAt: current.capturedAt.UTC(),
+		ID: id, CaptureID: caseID, BuyerID: current.buyerID.UUID(), CapturedAt: current.capturedAt.UTC(),
 		Content: encoded, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
 	})
 	if err != nil {
@@ -175,7 +176,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 				return Snapshot{}, err
 			}
 		}
-		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID, ContentSha256: contentHash[:]})
+		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID.UUID(), ContentSha256: contentHash[:]})
 		if err != nil {
 			return Snapshot{}, err
 		}
@@ -222,7 +223,7 @@ func (s *Service) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holder
 	return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderKind(holderKind), ID: holderID})
 }
 
-func (s *Service) PurgeForBuyer(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) PurgeForBuyer(ctx context.Context, buyerID ids.BuyerID) error {
 	_, err := s.retention.SweepInTx(ctx, func(ctx context.Context, _ time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
 		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfBuyer(ctx, store.ClaimEvidenceSnapshotsOfBuyerParams{BuyerID: buyerID, AfterID: after, MaxRows: limit})
 		return rowsOf(rows, func(r store.ClaimEvidenceSnapshotsOfBuyerRow) pevidence.Row {

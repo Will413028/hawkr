@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -37,7 +38,7 @@ type ReportNotReceivedInput struct {
 }
 
 type ShipReturnInput struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	ReturnID    uuid.UUID
 	Carrier     model.Carrier
 	CarrierName string
@@ -130,7 +131,7 @@ func (s *Service) replayedReport(ctx context.Context, orderID, requestID uuid.UU
 
 func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput) (uuid.UUID, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
-	if in.Owner.BuyerID == uuid.Nil() || orderNo == "" {
+	if in.Owner.BuyerID.IsZero() || orderNo == "" {
 		return uuid.UUID{}, orderNotFound(ctx)
 	}
 	if !in.Reason.Valid() {
@@ -206,7 +207,7 @@ func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput)
 
 func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInput) (uuid.UUID, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
-	if in.Owner.BuyerID == uuid.Nil() || orderNo == "" {
+	if in.Owner.BuyerID.IsZero() || orderNo == "" {
 		return uuid.UUID{}, orderNotFound(ctx)
 	}
 	if in.RequestID == (uuid.UUID{}) {
@@ -271,7 +272,7 @@ func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInp
 	return id, nil
 }
 
-func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
+func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
 	ref, err := s.afterSaleRef(ctx, id, buyerIs(buyerID))
 	if err != nil {
 		return err

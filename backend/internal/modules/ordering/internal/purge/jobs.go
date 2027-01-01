@@ -7,6 +7,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -19,7 +20,7 @@ const (
 )
 
 type PersonalDataArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id,omitzero"`
+	BuyerID ids.BuyerID `json:"buyer_id,omitzero"`
 }
 
 func (PersonalDataArgs) Kind() string { return KindPurgePersonalData }
@@ -29,7 +30,7 @@ func (PersonalDataArgs) InsertOpts() river.InsertOpts {
 }
 
 type VisibilityArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id,omitzero"`
+	BuyerID ids.BuyerID `json:"buyer_id,omitzero"`
 }
 
 func (VisibilityArgs) Kind() string { return KindSyncVisibility }

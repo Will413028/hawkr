@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -55,7 +56,7 @@ SELECT EXISTS (
 
 type ConversationExpirableParams struct {
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Cutoff  time.Time
 	Today   time.Time
 	Now     time.Time
@@ -78,7 +79,7 @@ const deleteBuyerDeletedRunKeys = `-- name: DeleteBuyerDeletedRunKeys :execrows
 DELETE FROM procurement.deleted_run_keys WHERE buyer_id = $1
 `
 
-func (q *Queries) DeleteBuyerDeletedRunKeys(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (q *Queries) DeleteBuyerDeletedRunKeys(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteBuyerDeletedRunKeys, buyerID)
 	if err != nil {
 		return 0, err
@@ -187,7 +188,7 @@ type ListExpiredConversationsParams struct {
 
 type ListExpiredConversationsRow struct {
 	ID        uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	UpdatedAt time.Time
 }
 
@@ -290,7 +291,7 @@ SELECT EXISTS (SELECT 1 FROM procurement.deleted_run_keys WHERE buyer_id = $1 AN
 `
 
 type RunKeyDeletedParams struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	ClientRequestID uuid.UUID
 }
 

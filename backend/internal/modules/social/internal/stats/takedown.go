@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type TakedownContentError struct {
@@ -57,7 +58,7 @@ func (c contentSet) empty() bool { return len(c.posts)+len(c.comments)+len(c.ent
 
 type Party struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (s *Service) ApplyTakedowns(ctx context.Context, measureID uuid.UUID, party Party, at time.Time, contents []Content) error {
@@ -120,7 +121,7 @@ func (s *Service) checkTakedownOwnership(ctx context.Context, party Party, set c
 	if err != nil {
 		return contentSet{}, fmt.Errorf("social：讀取已刪除或已清除的下架內容：%w", err)
 	}
-	if party.BuyerID != uuid.Nil() && len(deleted) > 0 {
+	if !party.BuyerID.IsZero() && len(deleted) > 0 {
 		return contentSet{}, ErrBuyerContentGone
 	}
 	gone := map[uuid.UUID]bool{}
@@ -132,12 +133,12 @@ func (s *Service) checkTakedownOwnership(ctx context.Context, party Party, set c
 
 func (s *Service) checkAuthor(ctx context.Context, party Party, set contentSet) error {
 	q := store.New(s.d.DB.Conn(ctx))
-	if party.BuyerID != uuid.Nil() {
+	if !party.BuyerID.IsZero() {
 		if len(set.posts) > 0 {
 			return &TakedownContentError{Kind: contentkind.Post, ID: set.posts[0]}
 		}
 		bad, err := q.InvalidBuyerTakedownContents(ctx, store.InvalidBuyerTakedownContentsParams{
-			BuyerID: party.BuyerID, CommentIds: set.comments, ForumEntryIds: set.entries,
+			BuyerID: party.BuyerID.UUID(), CommentIds: set.comments, ForumEntryIds: set.entries,
 		})
 		if err != nil {
 			return fmt.Errorf("social：核對買家內容下架的歸屬：%w", err)

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type noFollowerCounts struct{}
@@ -33,13 +34,13 @@ type unusedBlocking struct{}
 func (unusedBlocking) ContentAuthorFor(context.Context, social.Caller, social.Target) (social.ContentAuthor, error) {
 	panic("unused")
 }
-func (unusedBlocking) GetReview(context.Context, uuid.UUID, uuid.UUID) (review.Review, error) {
+func (unusedBlocking) GetReview(context.Context, uuid.UUID, ids.BuyerID) (review.Review, error) {
 	panic("unused")
 }
 func (unusedBlocking) MessageParties(context.Context, uuid.UUID) (im.ConversationParties, error) {
 	panic("unused")
 }
-func (unusedBlocking) AccountIDByBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+func (unusedBlocking) AccountIDByBuyerID(context.Context, ids.BuyerID) (uuid.UUID, error) {
 	panic("unused")
 }
 func (unusedBlocking) Store(context.Context, uuid.UUID) (seller.Store, error) { panic("unused") }

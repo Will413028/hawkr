@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -22,7 +23,7 @@ import (
 const MaxFreeTextRunes = 2000
 
 type ResumeInput struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	InterruptID     uuid.UUID
 	ClientRequestID uuid.UUID
 	OptionID        string

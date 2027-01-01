@@ -141,7 +141,7 @@ func catalogBuyerNow() time.Time {
 	return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 }
 
-func (f *catalogBuyerFixture) newBuyer(ctx context.Context) uuid.UUID {
+func (f *catalogBuyerFixture) newBuyer(ctx context.Context) ids.BuyerID {
 	f.t.Helper()
 	f.logins++
 	login, err := f.accts.Login(ctx, identity.LoginInput{
@@ -287,7 +287,7 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 	product := f.product(ctx, 0, 0)
 	skuA, skuB := product.Skus[0].ID, product.Skus[1].ID
 	for _, sub := range []struct {
-		buyer uuid.UUID
+		buyer ids.BuyerID
 		sku   ids.SkuID
 	}{{first, skuA}, {first, skuB}, {second, skuB}} {
 		if err := f.catalog.SubscribeRestock(ctx, sub.buyer, product.ID, sub.sku); err != nil {

@@ -11,9 +11,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
+func closeBuyerOutside(d *db.DB, buyerID ids.BuyerID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)
@@ -83,7 +84,7 @@ func TestACustomerWriteCommittedAfterTheBuyerClosedIsHiddenThenErased(t *testing
 			if _, err := f.m.SweepErase(ctx); err != nil || f.q.count("crm.erase_party") != 1 {
 				t.Fatalf("補掃要排清除：jobs=%d err=%v", f.q.count("crm.erase_party"), err)
 			}
-			if err := f.m.ErasePartyData(ctx, "BUYER", buyer1); err != nil {
+			if err := f.m.ErasePartyData(ctx, "BUYER", buyer1.UUID()); err != nil {
 				t.Fatal(err)
 			}
 			if n := f.rowsOfBuyer(buyer1); n != 0 {

@@ -40,9 +40,9 @@ type Shipping interface {
 }
 
 type Buyers interface {
-	DefaultAddress(ctx context.Context, buyerID uuid.UUID) (buyer.Address, bool, error)
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
-	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
+	DefaultAddress(ctx context.Context, buyerID ids.BuyerID) (buyer.Address, bool, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type Deps struct {
@@ -51,7 +51,7 @@ type Deps struct {
 	Stores        Stores
 	Shipping      Shipping
 	Buyers        Buyers
-	BuyerAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
 	Preservation  *preservation.Module
@@ -68,7 +68,7 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) Get(ctx context.Context, buyerID uuid.UUID, selected []ids.SkuID) (model.Cart, error) {
+func (s *Service) Get(ctx context.Context, buyerID ids.BuyerID, selected []ids.SkuID) (model.Cart, error) {
 	selected = distinct(selected)
 	if len(selected) > model.MaxGetCartRequestSelectedSkuIds {
 		return model.Cart{}, apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxGetCartRequestSelectedSkuIds})).On("selected_sku_ids")
@@ -191,7 +191,7 @@ func parseHandle(ctx context.Context, handle string) (*uuid.UUID, error) {
 	return &id, nil
 }
 
-func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) error {
+func (s *Service) SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) error {
 	optionID, err := parseHandle(ctx, handle)
 	if err != nil {
 		return err
@@ -233,7 +233,7 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID uui
 	})
 }
 
-func (s *Service) Remove(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) error {
+func (s *Service) Remove(ctx context.Context, buyerID ids.BuyerID, skuIDs []ids.SkuID) error {
 	skuIDs = distinct(skuIDs)
 	if len(skuIDs) == 0 || len(skuIDs) > model.MaxRemoveCartItemsRequestSkuIds {
 		return apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds})).On("sku_ids")
@@ -246,7 +246,7 @@ func (s *Service) Remove(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.Sk
 	})
 }
 
-func (s *Service) deleteLocked(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) error {
+func (s *Service) deleteLocked(ctx context.Context, buyerID ids.BuyerID, skuIDs []ids.SkuID) error {
 	q := s.q(ctx)
 	locked, err := q.LockCart(ctx, buyerID)
 	if err != nil || len(locked) == 0 {
@@ -271,7 +271,7 @@ func distinct[I comparable](values []I) []I {
 	return out
 }
 
-func (s *Service) RemovePurchased(ctx context.Context, buyerID uuid.UUID, purchased []model.Purchased) error {
+func (s *Service) RemovePurchased(ctx context.Context, buyerID ids.BuyerID, purchased []model.Purchased) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errNoCallerTx
 	}

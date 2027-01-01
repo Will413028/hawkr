@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -79,11 +80,11 @@ type Shipping interface {
 
 type Followers interface {
 	Subscribers(context.Context, buyer.SubscribersInput) (buyer.Page, error)
-	BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error)
+	BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error)
 }
 
 type ClosingOrders interface {
-	CountUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (int32, error)
+	CountUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (int32, error)
 }
 
 type App struct {
@@ -284,7 +285,7 @@ func (h *App) storeClosing(ctx context.Context, current model.Store) (*pb.StoreC
 	if current.Status != model.Closing && current.Status != model.Closed {
 		return nil, nil
 	}
-	count, err := h.orders.CountUnsettledOrders(ctx, uuid.Nil(), current.StoreID)
+	count, err := h.orders.CountUnsettledOrders(ctx, ids.BuyerID{}, current.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -473,9 +474,9 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 	if err != nil {
 		return nil, err
 	}
-	buyerIDs := make([]uuid.UUID, len(page.Items))
+	buyerIDs := make([]ids.BuyerID, len(page.Items))
 	for i, item := range page.Items {
-		buyerIDs[i] = item.ID
+		buyerIDs[i] = ids.From[ids.BuyerID](item.ID)
 	}
 	displays, err := h.followers.BatchDisplay(ctx, buyerIDs)
 	if err != nil {
@@ -483,7 +484,7 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 	}
 	displayOf := make(map[uuid.UUID]buyer.Display, len(displays))
 	for _, d := range displays {
-		displayOf[d.BuyerID] = d
+		displayOf[d.BuyerID.UUID()] = d
 	}
 	out := &pb.ListMyFollowersResponse{Followers: make([]*pb.Follower, len(page.Items))}
 	if page.Next != nil {

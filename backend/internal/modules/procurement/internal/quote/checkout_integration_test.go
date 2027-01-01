@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -86,7 +87,7 @@ func TestPreviewCheckoutIsNotFoundWhereAcceptIs(t *testing.T) {
 	f := newFixture(t)
 	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	foreign := f.checkoutIn(r, 1)
-	foreign.BuyerID = uuid.NewV7()
+	foreign.BuyerID = ids.From[ids.BuyerID](uuid.NewV7())
 	_, err := f.service().PreviewCheckout(t.Context(), foreign)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.service().PreviewCheckout(t.Context(), f.checkoutIn(uuid.NewV7(), 1))

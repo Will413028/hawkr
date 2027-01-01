@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -31,7 +32,7 @@ type Identity interface {
 }
 
 type Buyers interface {
-	BuyerIDsByAccount(context.Context, uuid.UUID) ([]uuid.UUID, error)
+	BuyerIDsByAccount(context.Context, uuid.UUID) ([]ids.BuyerID, error)
 	AccountRestricted(context.Context, uuid.UUID) (bool, error)
 }
 

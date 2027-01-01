@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -121,7 +122,9 @@ func newTestHubStreams(t *testing.T, r Reader, s Streams, cfg Config) *Hub {
 	return NewHub(r, s, cfg)
 }
 
-func buyerParty(id uuid.UUID) model.Party { return model.Party{Kind: model.PartyBuyer, BuyerID: id} }
+func buyerParty(id uuid.UUID) model.Party {
+	return model.Party{Kind: model.PartyBuyer, BuyerID: ids.From[ids.BuyerID](id)}
+}
 
 func storeParty(id uuid.UUID) model.Party {
 	st := seller.Store{

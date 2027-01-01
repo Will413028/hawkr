@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -52,13 +53,13 @@ type buyerResolver struct {
 	buyers *buyer.Module
 }
 
-func (r buyerResolver) BuyerAccounts(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+func (r buyerResolver) BuyerAccounts(ctx context.Context, ids []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
 	return r.buyers.ResolvePrincipals(ctx, ids)
 }
 
 type noVouchers struct{}
 
-func (noVouchers) VoucherAvailable(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (noVouchers) VoucherAvailable(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
 	return true, nil
 }
 
@@ -67,7 +68,7 @@ type fakeVouchers struct {
 	unavailable map[uuid.UUID]bool
 }
 
-func (f *fakeVouchers) VoucherAvailable(_ context.Context, _ uuid.UUID, id uuid.UUID) (bool, error) {
+func (f *fakeVouchers) VoucherAvailable(_ context.Context, _ ids.BuyerID, id uuid.UUID) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.unavailable[id], nil
@@ -117,12 +118,12 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	return &voucherEnv{fixture: f, clock: clock, vouchers: vouchers}
 }
 
-func (e *voucherEnv) expiring(t *testing.T, buyerID uuid.UUID, voucher uuid.UUID) {
+func (e *voucherEnv) expiring(t *testing.T, buyerID ids.BuyerID, voucher uuid.UUID) {
 	t.Helper()
 	e.expiringAt(t, buyerID, voucher, e.clock.Now().Add(24*time.Hour).UTC())
 }
 
-func (e *voucherEnv) expiringAt(t *testing.T, buyerID uuid.UUID, voucher uuid.UUID, expiresAt time.Time) {
+func (e *voucherEnv) expiringAt(t *testing.T, buyerID ids.BuyerID, voucher uuid.UUID, expiresAt time.Time) {
 	t.Helper()
 	err := e.db.InTx(context.Background(), func(ctx context.Context) error {
 		return events.PublishRequired(ctx, e.bus, coupon.VoucherExpiring{
@@ -135,7 +136,7 @@ func (e *voucherEnv) expiringAt(t *testing.T, buyerID uuid.UUID, voucher uuid.UU
 	e.run(t)
 }
 
-func (e *voucherEnv) buyerWithToken(t *testing.T, token string) (account uuid.UUID, buyerID uuid.UUID) {
+func (e *voucherEnv) buyerWithToken(t *testing.T, token string) (account uuid.UUID, buyerID ids.BuyerID) {
 	t.Helper()
 	account, buyerID = e.newBuyer(t)
 	e.addToken(t, account, "BUYER", token)

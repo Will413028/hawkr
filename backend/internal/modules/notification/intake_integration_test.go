@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -814,6 +815,6 @@ func TestListInboxSkipsARowThatCannotRender(t *testing.T) {
 	}
 }
 
-func noBuyerAccount(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+func noBuyerAccount(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
 	return uuid.Nil(), fmt.Errorf("notification 不查買家帳號，卻查了 %s", buyerID)
 }

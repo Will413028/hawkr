@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -20,15 +20,15 @@ const (
 )
 
 type EraseBuyerArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (EraseBuyerArgs) Kind() string { return "procurement.purge_buyer" }
 
 func (EraseBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueueErase(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueueErase(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return fmt.Errorf("retention：可清除的買家 %s 不合法", buyerID)
 	}
 	opts := EraseBuyerArgs{}.InsertOpts()
@@ -36,8 +36,9 @@ func (s *Service) EnqueueErase(ctx context.Context, buyerID uuid.UUID) error {
 }
 
 func (s *Service) SweepErase(ctx context.Context) (int, error) {
-	total, err := jobs.EnqueuePages(ctx, s.db, eraseSweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
-		return store.New(s.db.Conn(ctx)).ListErasableBuyersWithProcurementData(ctx, store.ListErasableBuyersWithProcurementDataParams{AfterID: after, MaxRows: eraseSweepBatch})
+	total, err := jobs.EnqueuePages(ctx, s.db, eraseSweepBatch, func(ctx context.Context, after ids.BuyerID) ([]ids.BuyerID, error) {
+		found, err := store.New(s.db.Conn(ctx)).ListErasableBuyersWithProcurementData(ctx, store.ListErasableBuyersWithProcurementDataParams{AfterID: after.UUID(), MaxRows: eraseSweepBatch})
+		return ids.FromSlice[ids.BuyerID](found), err
 	}, s.EnqueueErase)
 	if err != nil {
 		return total, fmt.Errorf("retention：補清代購資料：%w", err)

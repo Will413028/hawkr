@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
@@ -97,7 +98,7 @@ func (w *world) order(t *testing.T, buyer, seller actor, status string) placed {
 	return placed{id: id.String(), orderNo: w.text(t, "SELECT order_no FROM ordering.orders WHERE id = $1", id), receiver: receiver}
 }
 
-func (w *world) ordersOf(buyerIDs ...uuid.UUID) func(t *testing.T) string {
+func (w *world) ordersOf(buyerIDs ...ids.BuyerID) func(t *testing.T) string {
 	var selections []selection
 	for _, buyerID := range buyerIDs {
 		mine := "(SELECT id FROM ordering.orders WHERE buyer_id = $1)"

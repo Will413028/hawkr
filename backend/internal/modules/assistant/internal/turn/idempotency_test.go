@@ -6,17 +6,17 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"google.golang.org/adk/v2/session"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 const requestA = "11111111-1111-4111-8111-111111111111"
 
-func submitKeyed(e *Executor, buyerID uuid.UUID, requestID, sessionID, msg string) (Ref, error) {
+func submitKeyed(e *Executor, buyerID ids.BuyerID, requestID, sessionID, msg string) (Ref, error) {
 	return e.Submit(context.Background(), SubmitInput{BuyerID: buyerID, Topic: model.TopicChat, SessionID: sessionID, Message: msg, RequestID: requestID})
 }
 
@@ -69,7 +69,7 @@ func TestIdempotencyKeyIsScopedToTheBuyer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	theirs, err := submitKeyed(e, idfixture.Offset(buyer, 1), requestA, "", "你好")
+	theirs, err := submitKeyed(e, idfixture.OffsetBuyer(buyer, 1), requestA, "", "你好")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestIdempotencyKeyIsScopedToTheBuyer(t *testing.T) {
 		t.Fatalf("別的買家拿到我的 Ref：%+v vs %+v", theirs, mine)
 	}
 	collect(t, e, buyer, mine.TurnID, "")
-	collect(t, e, idfixture.Offset(buyer, 1), theirs.TurnID, "")
+	collect(t, e, idfixture.OffsetBuyer(buyer, 1), theirs.TurnID, "")
 }
 
 func TestAFailedFirstSubmitLeavesNoIdempotencyRecord(t *testing.T) {

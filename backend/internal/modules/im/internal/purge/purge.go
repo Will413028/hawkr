@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -39,7 +40,7 @@ type Deps struct {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
 }
 
 type Stores interface {
@@ -95,17 +96,17 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 type locked struct {
 	id      uuid.UUID
 	asset   *uuid.UUID
-	buyerID uuid.UUID
+	buyerID ids.BuyerID
 	storeID uuid.UUID
 }
 
 var eraseHolds = retention.Policy[locked]{
 	Job: "im.erase_party",
-	Buyers: func(m locked) []uuid.UUID {
-		if m.buyerID == uuid.Nil() {
+	Buyers: func(m locked) []ids.BuyerID {
+		if m.buyerID.IsZero() {
 			return nil
 		}
-		return []uuid.UUID{m.buyerID}
+		return []ids.BuyerID{m.buyerID}
 	},
 	Stores: func(m locked) []uuid.UUID {
 		if m.storeID == uuid.Nil() {
@@ -145,7 +146,7 @@ func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id 
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		party := locked{storeID: id}
 		if kind == model.PartyBuyer {
-			party = locked{buyerID: id}
+			party = locked{buyerID: ids.From[ids.BuyerID](id)}
 		}
 		var err error
 		releasable, err = eraseHolds.Releasable(ctx, s.gate, party)
@@ -156,7 +157,7 @@ func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id 
 
 func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id uuid.UUID) (uuid.UUID, error) {
 	if kind == model.PartyBuyer {
-		return s.d.Buyers.AccountIDByBuyerID(ctx, id)
+		return s.d.Buyers.AccountIDByBuyerID(ctx, ids.From[ids.BuyerID](id))
 	}
 	st, err := s.d.Stores.Store(ctx, id)
 	return st.AccountID, err
@@ -165,7 +166,7 @@ func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id uui
 func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.PartyKind, id uuid.UUID, after uuid.UUID) ([]locked, error) {
 	var batch []locked
 	if kind == model.PartyBuyer {
-		rs, err := q.LockBuyerMessageBatch(ctx, store.LockBuyerMessageBatchParams{BuyerID: id, AfterID: after, MaxRows: batchSize})
+		rs, err := q.LockBuyerMessageBatch(ctx, store.LockBuyerMessageBatchParams{BuyerID: ids.From[ids.BuyerID](id), AfterID: after, MaxRows: batchSize})
 		if err != nil {
 			return nil, fmt.Errorf("im：鎖定買家的訊息：%w", err)
 		}

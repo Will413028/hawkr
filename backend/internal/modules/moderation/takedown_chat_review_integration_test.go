@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -102,7 +103,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	if decidedMeasure(d) == nil {
 		t.Fatal("要建立措施")
 	}
-	got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, uuid.Nil()))
+	got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, ids.BuyerID{}))
 	if got.Reply != nil || got.Content != "普通" {
 		t.Fatalf("只遮回覆：%+v", got)
 	}
@@ -114,7 +115,7 @@ func TestReviewReplyTakedownHidesOnlyTheReply(t *testing.T) {
 	}
 
 	f.revokeMeasure(t, *decidedMeasure(d))
-	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, uuid.Nil())); got.Reply == nil || got.Reply.Content != "不實的回覆" {
+	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, ids.BuyerID{})); got.Reply == nil || got.Reply.Content != "不實的回覆" {
 		t.Fatalf("撤銷後回覆回來：%+v", got.Reply)
 	}
 }
@@ -176,7 +177,7 @@ func TestStoreReporterIsAcceptedOnlyForChatMessages(t *testing.T) {
 	}
 	rid := uuid.New()
 	first, err := submit(storeID, TargetChatMessage, ids[1], &rid)
-	if err != nil || !first.Created || first.Report.ReporterStoreID != storeID || first.Report.ReporterBuyerID != uuid.Nil() {
+	if err != nil || !first.Created || first.Report.ReporterStoreID != storeID || !first.Report.ReporterBuyerID.IsZero() {
 		t.Fatalf("店家檢舉買家寄的訊息：%+v %v", first, err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_store_id = $2 AND reporter_buyer_id IS NULL`, first.Report.ID, storeID); n != 1 {

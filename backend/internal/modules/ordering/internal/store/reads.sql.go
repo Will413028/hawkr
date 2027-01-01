@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -24,7 +25,7 @@ type CountBuyerOrderStatusesRow struct {
 	Total  int64
 }
 
-func (q *Queries) CountBuyerOrderStatuses(ctx context.Context, buyerID uuid.UUID) ([]CountBuyerOrderStatusesRow, error) {
+func (q *Queries) CountBuyerOrderStatuses(ctx context.Context, buyerID ids.BuyerID) ([]CountBuyerOrderStatusesRow, error) {
 	rows, err := q.db.Query(ctx, countBuyerOrderStatuses, buyerID)
 	if err != nil {
 		return nil, err
@@ -89,7 +90,7 @@ SELECT COUNT(*)::int AS total FROM ordering.orders o
 `
 
 type CountUnsettledOrdersParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 
@@ -112,7 +113,7 @@ WHERE e.id = $1
 type GetAfterSaleEvidenceOwnerRow struct {
 	AssetID uuid.UUID
 	OrderID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 
@@ -138,7 +139,7 @@ WHERE o.id = (SELECT r.order_id FROM ordering.return_requests r WHERE r.id = $1
 type GetAfterSaleOrderRow struct {
 	OrderNo string
 	OrderID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 
@@ -221,7 +222,7 @@ WHERE o.order_no = $1 AND o.buyer_id = $2
 
 type GetBuyerOrderParams struct {
 	OrderNo string
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type GetBuyerOrderRow struct {
@@ -311,7 +312,7 @@ WHERE o.order_no = $1
 type GetOrderForReviewRow struct {
 	ID            uuid.UUID
 	OrderNo       string
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	Status        string
 	Currency      string
@@ -443,7 +444,7 @@ SELECT EXISTS (
 `
 
 type HasOrderInProgressBetweenParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 
@@ -464,7 +465,7 @@ SELECT EXISTS (
 `
 
 type HasPaidOrderBetweenParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 
@@ -486,7 +487,7 @@ LIMIT $5::int
 `
 
 type ListBuyerAfterSalePageParams struct {
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	OpenOnly       bool
 	AfterCreatedAt time.Time
 	AfterID        uuid.UUID
@@ -541,7 +542,7 @@ type ListBuyerMerchantSummariesRow struct {
 	Refunded int64
 }
 
-func (q *Queries) ListBuyerMerchantSummaries(ctx context.Context, buyerID uuid.UUID) ([]ListBuyerMerchantSummariesRow, error) {
+func (q *Queries) ListBuyerMerchantSummaries(ctx context.Context, buyerID ids.BuyerID) ([]ListBuyerMerchantSummariesRow, error) {
 	rows, err := q.db.Query(ctx, listBuyerMerchantSummaries, buyerID)
 	if err != nil {
 		return nil, err
@@ -576,7 +577,7 @@ LIMIT $7::int
 `
 
 type ListBuyerOrderPageParams struct {
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	Statuses       []string
 	PlacedFrom     time.Time
 	KeywordPattern string
@@ -672,7 +673,7 @@ LIMIT $5::int
 `
 
 type ListBuyerStoreSpendingOrdersParams struct {
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	AfterPlacedAt time.Time
 	AfterID       uuid.UUID
@@ -727,7 +728,7 @@ WHERE buyer_id = $1 AND has_spending
 ORDER BY store_id
 `
 
-func (q *Queries) ListBuyerStoresWithSpending(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListBuyerStoresWithSpending(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listBuyerStoresWithSpending, buyerID)
 	if err != nil {
 		return nil, err
@@ -1412,7 +1413,7 @@ WHERE o.buyer_id = $1 AND o.store_id = $2 AND o.order_no = $3
 `
 
 type ReportableOrderParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	StoreID   uuid.UUID
 	OrderNo   string
 	ProductID *uuid.UUID

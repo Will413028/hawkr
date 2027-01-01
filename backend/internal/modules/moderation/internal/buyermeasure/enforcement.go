@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -81,7 +82,7 @@ type EnforcementPage struct {
 
 const enforcementPageMax = 100
 
-func (s *Service) Enforcements(ctx context.Context, buyerID uuid.UUID, after *EnforcementCursor, size int32) (EnforcementPage, error) {
+func (s *Service) Enforcements(ctx context.Context, buyerID ids.BuyerID, after *EnforcementCursor, size int32) (EnforcementPage, error) {
 	if err := sanction.Positive(buyerID); err != nil {
 		return EnforcementPage{}, err
 	}
@@ -90,7 +91,7 @@ func (s *Service) Enforcements(ctx context.Context, buyerID uuid.UUID, after *En
 	}
 	var out EnforcementPage
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
-		p := store.MyEnforcementsParams{BuyerID: buyerID, PageSize: size + 1}
+		p := store.MyEnforcementsParams{BuyerID: buyerID.UUID(), PageSize: size + 1}
 		if after != nil {
 			p.AfterID, p.AfterCreatedAt = &after.ID, &after.CreatedAt
 		}
@@ -117,7 +118,7 @@ func (s *Service) Enforcements(ctx context.Context, buyerID uuid.UUID, after *En
 	return out, err
 }
 
-func (s *Service) Enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (Enforcement, error) {
+func (s *Service) Enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (Enforcement, error) {
 	if err := sanction.Positive(buyerID); err != nil {
 		return Enforcement{}, err
 	}
@@ -130,7 +131,7 @@ func (s *Service) Enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UU
 	return out, err
 }
 
-func (s *Service) enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (Enforcement, error) {
+func (s *Service) enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (Enforcement, error) {
 	q := s.q(ctx)
 	now := s.now()
 	row, err := q.BuyerMeasureByID(ctx, id)

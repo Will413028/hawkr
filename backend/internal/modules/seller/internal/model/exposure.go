@@ -13,7 +13,7 @@ import (
 
 const MaxBatchSize = 100
 
-func BatchIDs(ids []uuid.UUID) error {
+func BatchIDs[I comparable](ids []I) error {
 	if len(ids) > MaxBatchSize {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}

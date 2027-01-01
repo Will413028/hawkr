@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
@@ -40,8 +41,8 @@ func newDB(t *testing.T) *db.DB {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
 	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
 	})
@@ -56,7 +57,7 @@ func id() uuid.UUID {
 func ptr[T any](v T) *T { return &v }
 
 type chain struct {
-	buyer                                               uuid.UUID
+	buyer                                               ids.BuyerID
 	request, revision, conversation, turn, candidateSet uuid.UUID
 	candidate, approval, publication                    uuid.UUID
 	invite, sellerResponse, acceptance, run             uuid.UUID
@@ -65,7 +66,7 @@ type chain struct {
 
 var storeID = idfixture.Store(900)
 
-func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID uuid.UUID, published bool) chain {
+func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID ids.BuyerID, published bool) chain {
 	t.Helper()
 	c := chain{buyer: buyerID, request: id(), revision: id(), conversation: id(), turn: id(), candidateSet: id(), candidate: id(),
 		run: id(), acceptanceClientRequest: id()}
@@ -94,7 +95,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID uuid.UUID
 		BuyerMessage: "我要三件外套", AssistantReply: "好的", Steps: []byte("[]"), RecordedThisTurn: []byte("[]"), OptionalStreak: 2, SkippedSlots: []string{"SPEC"}, TurnResult: []byte("{}"), ClientRequestID: id(), Now: epoch,
 	})
 	rows("InsertTurn", n, err)
-	must("InsertCandidateSet", q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: c.candidateSet, RequestID: c.request, RequestRevisionID: c.revision, BuyerID: buyerID, Now: epoch}))
+	must("InsertCandidateSet", q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: c.candidateSet, RequestID: c.request, RequestRevisionID: c.revision, BuyerID: buyerID.UUID(), Now: epoch}))
 	must("InsertCandidate", q.InsertCandidate(ctx, store.InsertCandidateParams{
 		ID: c.candidate, CandidateSetID: c.candidateSet, StoreID: storeID, SourceID: "p1", Rank: 1, Now: epoch,
 	}))
@@ -132,7 +133,7 @@ func seed(ctx context.Context, t *testing.T, q *store.Queries, buyerID uuid.UUID
 	return c
 }
 
-func acceptanceParams(c chain, buyerID uuid.UUID, acceptanceID, clientRequest uuid.UUID) store.InsertAcceptanceParams {
+func acceptanceParams(c chain, buyerID ids.BuyerID, acceptanceID, clientRequest uuid.UUID) store.InsertAcceptanceParams {
 	return store.InsertAcceptanceParams{
 		ID: acceptanceID, BuyerID: &buyerID, RequestID: c.request, PublicationID: c.publication, SellerResponseID: c.sellerResponse, SellerResponseVersion: 1,
 		SellerResponsePayloadHash: "h1", SellerFacingHash: "h2", StoreID: storeID, Currency: "TWD", GoodsAmount: 1000, ShippingAmount: 100,
@@ -253,23 +254,23 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 		t.Fatalf("GetTurnByClientRequest = %+v, %v", got, err)
 	}
 
-	if _, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: c.candidateSet, RequestID: c.request, BuyerID: c.buyer}); err != nil {
+	if _, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: c.candidateSet, RequestID: c.request, BuyerID: c.buyer.UUID()}); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: true, Now: epoch, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: c.buyer}); err != nil || n != 1 {
+	if n, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: true, Now: epoch, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: c.buyer.UUID()}); err != nil || n != 1 {
 		t.Fatalf("SetCandidateSelected n=%d err=%v", n, err)
 	}
-	cands, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: c.candidateSet, BuyerID: c.buyer})
+	cands, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: c.candidateSet, BuyerID: c.buyer.UUID()})
 	if err != nil || len(cands) != 1 || !cands[0].Selected || cands[0].SelectedAt == nil {
 		t.Fatalf("ListCandidates = %+v, %v", cands, err)
 	}
-	if n, _ := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: false, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: idfixture.Buyer(999)}); n != 0 {
+	if n, _ := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: false, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: idfixture.Buyer(999).UUID()}); n != 0 {
 		t.Fatal("別的買家不能切換選取")
 	}
-	if n, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: false, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: c.buyer}); err != nil || n != 1 {
+	if n, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{Selected: false, ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: c.buyer.UUID()}); err != nil || n != 1 {
 		t.Fatalf("取消選取 n=%d err=%v", n, err)
 	}
-	if cands, _ := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: c.candidateSet, BuyerID: c.buyer}); cands[0].Selected || cands[0].SelectedAt != nil {
+	if cands, _ := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: c.candidateSet, BuyerID: c.buyer.UUID()}); cands[0].Selected || cands[0].SelectedAt != nil {
 		t.Fatal("取消選取後 selected_at 要清掉")
 	}
 
@@ -309,7 +310,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if n, _ := q.SupersedeActiveRevision(ctx, store.SupersedeActiveRevisionParams{RequestID: c.request, BuyerID: &otherBuyer}); n != 0 {
 		t.Fatal("別的買家不能把版本轉成 SUPERSEDED")
 	}
-	if cs, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: c.candidateSet, BuyerID: otherBuyer}); err != nil || len(cs) != 0 {
+	if cs, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: c.candidateSet, BuyerID: otherBuyer.UUID()}); err != nil || len(cs) != 0 {
 		t.Fatalf("別的買家列不到候選：%d, %v", len(cs), err)
 	}
 	if rs, err := q.ListApprovalRecipients(ctx, store.ListApprovalRecipientsParams{ApprovalID: c.approval, BuyerID: &otherBuyer}); err != nil || len(rs) != 0 {
@@ -327,7 +328,7 @@ func TestStoreQueriesRoundTrip(t *testing.T) {
 	if _, err := q.GetRunInput(ctx, store.GetRunInputParams{RunID: c.run, BuyerID: otherBuyer}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("別的買家不能讀 run 輸入：%v", err)
 	}
-	if _, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: c.candidateSet, RequestID: c.request, BuyerID: otherBuyer}); !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: c.candidateSet, RequestID: c.request, BuyerID: otherBuyer.UUID()}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("別的買家不能讀候選集：%v", err)
 	}
 	if _, err := q.NextRevisionNo(ctx, store.NextRevisionNoParams{RequestID: c.request, BuyerID: &otherBuyer}); !errors.Is(err, pgx.ErrNoRows) {

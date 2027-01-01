@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/rows"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -86,7 +87,7 @@ type VoucherView struct {
 }
 
 type VoucherListInput struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	Statuses []model.VoucherStatus
 	Checkout *Checkout
 	Size     int32
@@ -99,7 +100,7 @@ type VoucherPage struct {
 }
 
 func (s *Service) ListVouchers(ctx context.Context, in VoucherListInput) (VoucherPage, error) {
-	if in.BuyerID == uuid.Nil() {
+	if in.BuyerID.IsZero() {
 		return VoucherPage{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	statuses := make([]string, 0, len(in.Statuses))
@@ -211,7 +212,7 @@ func (s *Service) voucherOrderNos(ctx context.Context, q *store.Queries, vs []st
 	return out, nil
 }
 
-func usable(ctx context.Context, qualifier *qualify.Service, c model.Campaign, buyerID uuid.UUID, co Checkout, now time.Time) (int64, bool, error) {
+func usable(ctx context.Context, qualifier *qualify.Service, c model.Campaign, buyerID ids.BuyerID, co Checkout, now time.Time) (int64, bool, error) {
 	discount, _, err := qualifier.Offer(ctx, c, buyerID, co.Members, now, co.OrderCurrency, co.shares())
 	if err != nil {
 		return 0, false, rejection(err)
@@ -227,7 +228,7 @@ func rejection(err error) error {
 }
 
 type ClaimableInput struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 	Size    int32
 	After   *Cursor
@@ -363,7 +364,7 @@ func (s *Service) GetSellerQuota(ctx context.Context, storeID uuid.UUID) (int32,
 
 type CampaignDetail struct {
 	SellerCampaign
-	TargetBuyers []uuid.UUID
+	TargetBuyers []ids.BuyerID
 	Available    int32
 	Locked       int32
 	Redeemed     int32
@@ -474,8 +475,8 @@ func (s *Service) ListCampaigns(ctx context.Context, in AdminListInput) (AdminCa
 	return out, err
 }
 
-func (s *Service) GetVoucher(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (VoucherView, error) {
-	if buyerID == uuid.Nil() {
+func (s *Service) GetVoucher(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (VoucherView, error) {
+	if buyerID.IsZero() {
 		return VoucherView{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
 	var out VoucherView

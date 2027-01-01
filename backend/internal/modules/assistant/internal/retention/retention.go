@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -52,7 +53,7 @@ LIMIT $2`
 type Deps struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Preservation  *preservation.Module
@@ -97,43 +98,43 @@ func Covered() map[string]string {
 	return out
 }
 
-var purgeBuyerHolds = platformretention.Policy[uuid.UUID]{Job: "assistant.purge_buyer", Buyers: platformretention.Self[uuid.UUID]}
+var purgeBuyerHolds = platformretention.Policy[ids.BuyerID]{Job: "assistant.purge_buyer", Buyers: platformretention.Self[ids.BuyerID]}
 
 var expiredChatHolds = platformretention.Policy[ownedSession]{
 	Job:    KindPurgeExpiredChats,
-	Buyers: func(e ownedSession) []uuid.UUID { return platformretention.Self(e.buyerID) },
+	Buyers: func(e ownedSession) []ids.BuyerID { return platformretention.Self(e.buyerID) },
 }
 
 type ownedSession struct {
-	buyerID uuid.UUID
+	buyerID ids.BuyerID
 	session expiredSession
 }
 
-func buyerOf(userID string) (uuid.UUID, error) {
-	id, err := uuid.Parse(userID)
-	if err != nil || len(userID) != 36 || id == uuid.Nil() {
-		return uuid.Nil(), fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
+func buyerOf(userID string) (ids.BuyerID, error) {
+	id, err := ids.Parse[ids.BuyerID](userID)
+	if err != nil || len(userID) != 36 || id.IsZero() {
+		return ids.BuyerID{}, fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
 	}
 	return id, nil
 }
 
 type EraseBuyerArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (EraseBuyerArgs) Kind() string { return "assistant.purge_buyer" }
 
 func (EraseBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueueErase(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueueErase(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return fmt.Errorf("retention：可清除的買家 %s 不合法", buyerID)
 	}
 	opts := EraseBuyerArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, EraseBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Erase(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Erase(ctx context.Context, buyerID ids.BuyerID) error {
 	userID := buyerID.String()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		conn := s.d.DB.Conn(ctx)

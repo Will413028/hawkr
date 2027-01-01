@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -161,7 +162,7 @@ func setup(t *testing.T) *fixture {
 		}
 		storeIDs[i] = storeID
 	}
-	seedBuyers(t, d, buyer1, idfixture.Offset(buyer1, int64(99)))
+	seedBuyers(t, d, buyer1.UUID(), idfixture.Offset(buyer1.UUID(), int64(99)))
 	ids, hook := newIDs(), &atomic.Pointer[func()]{}
 	newID := func() uuid.UUID {
 		if h := hook.Load(); h != nil {
@@ -202,7 +203,7 @@ func (f *fixture) scalar(sql string, args ...any) int64 {
 
 func (f *fixture) count(table string) int64 { return f.scalar("SELECT count(*) FROM " + table) }
 
-func (f *fixture) order(storeID, buyerID uuid.UUID, amount int64, status string) uuid.UUID {
+func (f *fixture) order(storeID uuid.UUID, buyerID ids.BuyerID, amount int64, status string) uuid.UUID {
 	f.t.Helper()
 	at := epoch.Add(time.Duration(f.tick.Add(1)) * time.Second)
 	id, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{StoreID: storeID, BuyerID: buyerID, Payable: amount, Status: status, CompletedAt: at})
@@ -212,7 +213,7 @@ func (f *fixture) order(storeID, buyerID uuid.UUID, amount int64, status string)
 	return id
 }
 
-func (f *fixture) mustOrder(storeID, buyerID uuid.UUID, amount int64) uuid.UUID {
+func (f *fixture) mustOrder(storeID uuid.UUID, buyerID ids.BuyerID, amount int64) uuid.UUID {
 	f.t.Helper()
 	return f.order(storeID, buyerID, amount, "COMPLETED")
 }

@@ -69,7 +69,7 @@ func (f *productFixture) arm(sku ids.SkuID) {
 		ON CONFLICT (sku_id) DO UPDATE SET due_at = $2, claimed_until = NULL, claim_token = NULL, attempts = 0, last_error = NULL, failed_at = NULL`, sku, f.clock())
 }
 
-func (f *productFixture) waitAs(buyerID uuid.UUID, sku ids.SkuID) {
+func (f *productFixture) waitAs(buyerID ids.BuyerID, sku ids.SkuID) {
 	f.t.Helper()
 	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at)
 		SELECT $1, s.id, s.product_id, $3 FROM catalog.product_skus s WHERE s.id = $2
@@ -398,11 +398,11 @@ func TestRestockAfterNotifyingAndSellingOutNotifiesNewSubscribers(t *testing.T) 
 	f.setStock(storeID, sku, 4, 0)
 	f.cycle()
 	f.cycle()
-	got := []uuid.UUID{}
+	got := []ids.BuyerID{}
 	for _, e := range f.rn.notified {
 		got = append(got, e.BuyerID)
 	}
-	if !slices.Equal(got, []uuid.UUID{idfixture.Buyer(1), idfixture.Buyer(2)}) {
+	if !slices.Equal(got, []ids.BuyerID{idfixture.Buyer(1), idfixture.Buyer(2)}) {
 		t.Fatalf("each subscription is notified exactly once, got %v", got)
 	}
 }

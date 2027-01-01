@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -24,7 +25,7 @@ const (
 	reviewTakedownRows = "SELECT count(*) FROM review.content_takedowns WHERE review_id = $1 AND content_kind = 'REVIEW'"
 )
 
-func (f *fixture) takenDown(t *testing.T, kind contentkind.Kind, id uuid.UUID, authorBuyerID uuid.UUID) uuid.UUID {
+func (f *fixture) takenDown(t *testing.T, kind contentkind.Kind, id uuid.UUID, authorBuyerID ids.BuyerID) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	takedown := contentaction.Takedown{MeasureID: uuid.NewV7(), BuyerID: authorBuyerID, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: kind, ID: id}}}

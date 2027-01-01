@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -41,7 +42,7 @@ type Period struct {
 type CreateInput struct {
 	Actor     adminaudit.Actor
 	RequestID *uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	Kind      Kind
 	Category  policy.Category
 	Severity  string
@@ -67,7 +68,7 @@ type RevokeInput struct {
 
 type Measure struct {
 	ID        uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 	Kind      Kind
 	Category  policy.Category
@@ -96,7 +97,7 @@ type BuyerMeasureCreated struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	AccountID      uuid.UUID
 	Kind           Kind
 	Category       policy.Category
@@ -110,7 +111,7 @@ type BuyerMeasureRevised struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	AccountID      uuid.UUID
 	Kind           Kind
 	Revision       int32
@@ -123,7 +124,7 @@ type BuyerMeasureEnded struct {
 	EventID        uuid.UUID
 	OccurredAt     time.Time
 	MeasureID      uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	AccountID      uuid.UUID
 	Kind           Kind
 	Cause          EndCause
@@ -138,7 +139,7 @@ type EnforcementAppealDecided struct {
 	OccurredAt    time.Time
 	RequestID     uuid.UUID
 	EnforcementID uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	AccountID     uuid.UUID
 	Kind          EnforcementKind
 	Outcome       sanction.RequestState

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -19,7 +20,7 @@ SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resol
 
 type GetActiveRevisionParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) GetActiveRevision(ctx context.Context, arg GetActiveRevisionParams) (ProcurementRequestRevision, error) {
@@ -56,7 +57,7 @@ SELECT id, buyer_id, request_id, title, title_source, last_message_preview, dele
 
 type GetConversationByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) GetConversationByRequest(ctx context.Context, arg GetConversationByRequestParams) (ProcurementConversation, error) {
@@ -82,7 +83,7 @@ SELECT id, buyer_id, request_id, title, title_source, last_message_preview, dele
 
 type GetConversationForBuyerParams struct {
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) GetConversationForBuyer(ctx context.Context, arg GetConversationForBuyerParams) (ProcurementConversation, error) {
@@ -108,7 +109,7 @@ SELECT id, buyer_id, request_id, title, title_source, last_message_preview, dele
 
 type GetConversationIncludingDeletedParams struct {
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) GetConversationIncludingDeleted(ctx context.Context, arg GetConversationIncludingDeletedParams) (ProcurementConversation, error) {
@@ -134,7 +135,7 @@ SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, bu
 
 type GetLatestTurnByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) GetLatestTurnByRequest(ctx context.Context, arg GetLatestTurnByRequestParams) (ProcurementTurn, error) {
@@ -167,7 +168,7 @@ SELECT id, buyer_id, status, created_at, updated_at FROM procurement.requests WH
 
 type GetRequestForBuyerParams struct {
 	ID      uuid.UUID
-	BuyerID *uuid.UUID
+	BuyerID *ids.BuyerID
 }
 
 func (q *Queries) GetRequestForBuyer(ctx context.Context, arg GetRequestForBuyerParams) (ProcurementRequest, error) {
@@ -191,7 +192,7 @@ SELECT id, request_id, revision_no, parent_revision_id, status, item, item_resol
 type GetRevisionParams struct {
 	ID        uuid.UUID
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (ProcurementRequestRevision, error) {
@@ -227,7 +228,7 @@ SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, bu
 `
 
 type GetTurnByClientRequestParams struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	ClientRequestID uuid.UUID
 }
 
@@ -262,7 +263,7 @@ VALUES ($1, $2, $3, $4, $4)
 
 type InsertConversationParams struct {
 	ID        uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	RequestID uuid.UUID
 	Now       time.Time
 }
@@ -284,7 +285,7 @@ VALUES ($1, $2, 'CLARIFYING', $3, $3)
 
 type InsertRequestParams struct {
 	ID      uuid.UUID
-	BuyerID *uuid.UUID
+	BuyerID *ids.BuyerID
 	Now     time.Time
 }
 
@@ -328,7 +329,7 @@ type InsertRevisionParams struct {
 	ReferenceImageIds        []uuid.UUID
 	Now                      time.Time
 	RequestID                uuid.UUID
-	BuyerID                  *uuid.UUID
+	BuyerID                  *ids.BuyerID
 }
 
 func (q *Queries) InsertRevision(ctx context.Context, arg InsertRevisionParams) (int64, error) {
@@ -374,7 +375,7 @@ type InsertTurnParams struct {
 	ID               uuid.UUID
 	RequestID        uuid.UUID
 	ConversationID   uuid.UUID
-	BuyerID          uuid.UUID
+	BuyerID          ids.BuyerID
 	ResultRevisionID uuid.UUID
 	Source           string
 	BuyerMessage     string
@@ -422,7 +423,7 @@ LIMIT $2
 `
 
 type ListConversationsParams struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	PageSize int32
 }
 
@@ -464,7 +465,7 @@ LIMIT $4
 `
 
 type ListConversationsAfterParams struct {
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	AfterUpdatedAt time.Time
 	AfterID        uuid.UUID
 	PageSize       int32
@@ -513,7 +514,7 @@ ORDER BY revision_no
 
 type ListRevisionsParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([]ProcurementRequestRevision, error) {
@@ -563,7 +564,7 @@ SELECT id, request_id, conversation_id, buyer_id, result_revision_id, source, bu
 
 type ListTurnsByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) ListTurnsByRequest(ctx context.Context, arg ListTurnsByRequestParams) ([]ProcurementTurn, error) {
@@ -611,7 +612,7 @@ FOR UPDATE OF v
 
 type LockActiveRevisionParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) LockActiveRevision(ctx context.Context, arg LockActiveRevisionParams) (ProcurementRequestRevision, error) {
@@ -648,7 +649,7 @@ SELECT id, buyer_id, status, created_at, updated_at FROM procurement.requests WH
 
 type LockRequestForBuyerParams struct {
 	ID      uuid.UUID
-	BuyerID *uuid.UUID
+	BuyerID *ids.BuyerID
 }
 
 func (q *Queries) LockRequestForBuyer(ctx context.Context, arg LockRequestForBuyerParams) (ProcurementRequest, error) {
@@ -674,7 +675,7 @@ GROUP BY r.id
 
 type NextRevisionNoParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) NextRevisionNo(ctx context.Context, arg NextRevisionNoParams) (int32, error) {
@@ -693,7 +694,7 @@ type RenameConversationParams struct {
 	Title   string
 	Now     time.Time
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) RenameConversation(ctx context.Context, arg RenameConversationParams) (int64, error) {
@@ -718,7 +719,7 @@ type SetConversationAutoTitleParams struct {
 	Title   string
 	Now     time.Time
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) SetConversationAutoTitle(ctx context.Context, arg SetConversationAutoTitleParams) error {
@@ -740,7 +741,7 @@ type SetConversationPreviewParams struct {
 	Preview string
 	Now     time.Time
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) SetConversationPreview(ctx context.Context, arg SetConversationPreviewParams) error {
@@ -762,7 +763,7 @@ type SetRequestStatusParams struct {
 	Status     string
 	Now        time.Time
 	ID         uuid.UUID
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	FromStatus string
 }
 
@@ -789,7 +790,7 @@ type SetRequestStatusFromAnyParams struct {
 	ToStatus     string
 	Now          time.Time
 	ID           uuid.UUID
-	BuyerID      *uuid.UUID
+	BuyerID      *ids.BuyerID
 	FromStatuses []string
 }
 
@@ -815,7 +816,7 @@ WHERE id = $2 AND buyer_id = $3 AND deleted_at IS NULL
 type SoftDeleteConversationParams struct {
 	Now     *time.Time
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) SoftDeleteConversation(ctx context.Context, arg SoftDeleteConversationParams) (int64, error) {
@@ -834,7 +835,7 @@ WHERE v.request_id = $1 AND v.status = 'ACTIVE'
 
 type SupersedeActiveRevisionParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) SupersedeActiveRevision(ctx context.Context, arg SupersedeActiveRevisionParams) (int64, error) {

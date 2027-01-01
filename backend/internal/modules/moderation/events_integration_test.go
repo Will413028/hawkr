@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -167,7 +168,7 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	ctx := context.Background()
-	want := map[uuid.UUID]uuid.UUID{}
+	want := map[ids.BuyerID]uuid.UUID{}
 	var c Case
 	for range 5 {
 		reporter, _ := f.newBuyer(t)
@@ -175,14 +176,14 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 		want[reporter], c = res.Report.ID, res.Case
 		f.advance(1)
 	}
-	var got []uuid.UUID
+	var got []ids.BuyerID
 	var after uuid.UUID
 	pages := 0
 	for {
 		page := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideBuyer, after, 2))
 		pages++
 		for _, r := range page.Items {
-			if r.StoreID != uuid.Nil() || want[r.BuyerID] != r.ReportID || r.BuyerID.Compare(after) <= 0 {
+			if r.StoreID != uuid.Nil() || want[r.BuyerID] != r.ReportID || r.BuyerID.Compare(ids.From[ids.BuyerID](after)) <= 0 {
 				t.Fatalf("reporter=%+v after=%s", r, after)
 			}
 			got = append(got, r.BuyerID)
@@ -192,7 +193,7 @@ func TestCaseReportersPagesEveryReporterOnce(t *testing.T) {
 		}
 		after = page.Next
 	}
-	if pages != 3 || len(got) != len(want) || !slices.IsSortedFunc(got, uuid.UUID.Compare) {
+	if pages != 3 || len(got) != len(want) || !slices.IsSortedFunc(got, ids.BuyerID.Compare) {
 		t.Fatalf("pages=%d got=%v want=%v", pages, got, want)
 	}
 	if stores := mustV[ReporterPage](t)(f.module.CaseReporters(ctx, c.ID, ReporterSideStore, uuid.Nil(), 10)); len(stores.Items) != 0 || stores.Next != uuid.Nil() {

@@ -3,6 +3,8 @@ package retention
 import (
 	"context"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Holds interface {
@@ -10,7 +12,7 @@ type Holds interface {
 }
 
 type PartyAccounts struct {
-	Buyers func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	Buyers func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
 	Stores func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 }
 
@@ -26,7 +28,7 @@ func NewGate(holds Holds, accounts PartyAccounts) Gate {
 	return newGate(holds, accounts)
 }
 
-func NewBuyerGate(holds Holds, buyers func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)) Gate {
+func NewBuyerGate(holds Holds, buyers func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)) Gate {
 	if buyers == nil {
 		panic("retention: buyer account lookup is required")
 	}

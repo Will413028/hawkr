@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -23,7 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) deleteComment(t *testing.T, buyerID uuid.UUID, id uuid.UUID) {
+func (f *fixture) deleteComment(t *testing.T, buyerID ids.BuyerID, id uuid.UUID) {
 	t.Helper()
 	must(t, f.social.DeleteComment(context.Background(), social.Caller{BuyerID: buyerID}, id, 0))
 }
@@ -497,7 +498,7 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 		t.Fatalf("第二頁：%+v", p2)
 	}
 	for _, it := range append(p1.Items, p2.Items...) {
-		if it.Report.ReporterStoreID != storeID || it.Report.ReporterBuyerID != uuid.Nil() {
+		if it.Report.ReporterStoreID != storeID || !it.Report.ReporterBuyerID.IsZero() {
 			t.Fatalf("只能有這家店送出的檢舉：%+v", it.Report)
 		}
 	}
@@ -515,7 +516,7 @@ func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
 	ctx := context.Background()
 	reporter, reporterAccount := f.newBuyer(t)
 	bystander, _ := f.newBuyer(t)
-	for _, id := range []uuid.UUID{reporter, bystander} {
+	for _, id := range []ids.BuyerID{reporter, bystander} {
 		rid := uuid.New()
 		mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: id, Target: commentTarget(w.comment), Category: policy.Spam, Description: "說明", RequestID: &rid}))
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -44,8 +45,8 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
 	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
 	})
@@ -70,7 +71,7 @@ func newWorld(t *testing.T) *world {
 	return &world{t: t, d: d, media: fake, service: evidence.New(d, preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), fake, testParties().Buyers, func() time.Time { return now }, uuid.NewV7)}
 }
 
-func (w *world) insert(buyerID uuid.UUID, secure ...uuid.UUID) uuid.UUID {
+func (w *world) insert(buyerID ids.BuyerID, secure ...uuid.UUID) uuid.UUID {
 	w.t.Helper()
 	id := uuid.NewV7()
 	content := `{"display_name":"x"}`
@@ -180,7 +181,7 @@ func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	ctx := context.Background()
-	var buyerID uuid.UUID
+	var buyerID ids.BuyerID
 	if err := w.d.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) VALUES (uuidv7(), '00000000-0000-7000-800a-0000000003e9', 'x', $1, $1) RETURNING buyer_id`, now).Scan(&buyerID); err != nil {
 		t.Fatal(err)
 	}

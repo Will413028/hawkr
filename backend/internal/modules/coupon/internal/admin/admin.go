@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -23,7 +24,7 @@ type Audit interface {
 }
 
 type Buyers interface {
-	Existing(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	Existing(ctx context.Context, ids []ids.BuyerID) ([]ids.BuyerID, error)
 }
 
 type Deps struct {
@@ -42,14 +43,14 @@ func (s *Service) record(ctx context.Context, actor adminaudit.Actor, targetType
 	return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: targetType, TargetID: targetID, Detail: detail})
 }
 
-func uniqueBuyers(ctx context.Context, field string, raw []uuid.UUID, limit int) (out []uuid.UUID, index []int, err error) {
+func uniqueBuyers(ctx context.Context, field string, raw []ids.BuyerID, limit int) (out []ids.BuyerID, index []int, err error) {
 	if len(raw) > limit {
 		return nil, nil, model.Invalid(ctx, field, model.InvalidBuyerCountInvalid)
 	}
-	seen := make(map[uuid.UUID]struct{}, len(raw))
-	out, index = make([]uuid.UUID, 0, len(raw)), make([]int, 0, len(raw))
+	seen := make(map[ids.BuyerID]struct{}, len(raw))
+	out, index = make([]ids.BuyerID, 0, len(raw)), make([]int, 0, len(raw))
 	for i, id := range raw {
-		if id == uuid.Nil() {
+		if id.IsZero() {
 			return nil, nil, model.Invalid(ctx, apperr.IndexedField(field, i), model.InvalidIDPositive)
 		}
 		if _, dup := seen[id]; !dup {
@@ -60,19 +61,19 @@ func uniqueBuyers(ctx context.Context, field string, raw []uuid.UUID, limit int)
 	return out, index, nil
 }
 
-func (s *Service) requireBuyers(ctx context.Context, field string, ids []uuid.UUID, index []int) error {
-	if len(ids) == 0 {
+func (s *Service) requireBuyers(ctx context.Context, field string, buyerIDs []ids.BuyerID, index []int) error {
+	if len(buyerIDs) == 0 {
 		return nil
 	}
-	existing, err := s.d.Buyers.Existing(ctx, ids)
+	existing, err := s.d.Buyers.Existing(ctx, buyerIDs)
 	if err != nil {
 		return err
 	}
-	have := make(map[uuid.UUID]struct{}, len(existing))
+	have := make(map[ids.BuyerID]struct{}, len(existing))
 	for _, id := range existing {
 		have[id] = struct{}{}
 	}
-	for i, id := range ids {
+	for i, id := range buyerIDs {
 		if _, ok := have[id]; !ok {
 			return model.Invalid(ctx, apperr.IndexedField(field, index[i]), model.InvalidBuyerNotFound)
 		}

@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -18,17 +19,17 @@ import (
 
 type fakeEnforcements struct {
 	page      moderation.EnforcementPage
-	gotBuyer  uuid.UUID
+	gotBuyer  ids.BuyerID
 	gotAfter  *moderation.EnforcementCursor
 	gotSubmit moderation.SubmitEnforcementAppeal
 }
 
-func (f *fakeEnforcements) Enforcements(_ context.Context, buyerID uuid.UUID, after *moderation.EnforcementCursor, _ int32) (moderation.EnforcementPage, error) {
+func (f *fakeEnforcements) Enforcements(_ context.Context, buyerID ids.BuyerID, after *moderation.EnforcementCursor, _ int32) (moderation.EnforcementPage, error) {
 	f.gotBuyer, f.gotAfter = buyerID, after
 	return f.page, nil
 }
 
-func (f *fakeEnforcements) Enforcement(_ context.Context, buyerID uuid.UUID, _ uuid.UUID) (moderation.Enforcement, error) {
+func (f *fakeEnforcements) Enforcement(_ context.Context, buyerID ids.BuyerID, _ uuid.UUID) (moderation.Enforcement, error) {
 	f.gotBuyer = buyerID
 	return f.page.Items[0], nil
 }

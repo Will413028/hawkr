@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func statusRefusal(status string) error {
@@ -37,7 +38,7 @@ func productRefusal(productID uuid.UUID) error {
 	return nil
 }
 
-func (s *Service) ItemStates(ctx context.Context, buyerID uuid.UUID, items []model.StateCandidate) (map[uuid.UUID]model.ItemState, error) {
+func (s *Service) ItemStates(ctx context.Context, buyerID ids.BuyerID, items []model.StateCandidate) (map[uuid.UUID]model.ItemState, error) {
 	out := make(map[uuid.UUID]model.ItemState, len(items))
 	if len(items) == 0 {
 		return out, nil
@@ -55,7 +56,7 @@ func (s *Service) ItemStates(ctx context.Context, buyerID uuid.UUID, items []mod
 	for _, id := range reviewed {
 		written[id] = true
 	}
-	inactive, err := q.AuthorInactive(ctx, buyerID)
+	inactive, err := q.AuthorInactive(ctx, buyerID.UUID())
 	if err != nil {
 		return nil, err
 	}

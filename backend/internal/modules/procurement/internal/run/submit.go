@@ -17,6 +17,7 @@ import (
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -61,7 +62,7 @@ func (l Limits) perMinute() int32 {
 }
 
 type SubmitInput struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	RequestID       uuid.UUID
 	ConversationID  *uuid.UUID
 	RunType         string
@@ -91,7 +92,7 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error
 	id := uuid.NewV7()
 	err := s.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.DB.Conn(ctx))
-		if err := q.LockBuyerSubmits(ctx, in.BuyerID); err != nil {
+		if err := q.LockBuyerSubmits(ctx, in.BuyerID.UUID()); err != nil {
 			return fmt.Errorf("run：鎖買家的送出：%w", err)
 		}
 		existing, err := q.GetRunByIdempotencyKey(ctx, store.GetRunByIdempotencyKeyParams{BuyerID: in.BuyerID, ClientRequestID: in.ClientRequestID})
@@ -187,7 +188,7 @@ func (s Submitter) insertRun(ctx context.Context, q *store.Queries, p store.Inse
 	return n, nil
 }
 
-func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID *uuid.UUID, now time.Time) error {
+func (s Submitter) checkLimits(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID *uuid.UUID, now time.Time) error {
 	if requestID != nil {
 		n, err := q.CountRequestActiveRuns(ctx, *requestID)
 		if err != nil {
@@ -274,7 +275,7 @@ func (s Submitter) start(ctx context.Context, q *store.Queries, id uuid.UUID, in
 	return nil
 }
 
-func (s Submitter) cancelSuperseded(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) error {
+func (s Submitter) cancelSuperseded(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) error {
 	ids, err := q.ListWaitingRunIDs(ctx, store.ListWaitingRunIDsParams{BuyerID: buyerID, RequestID: requestID})
 	if err != nil {
 		return fmt.Errorf("run：列出等待輸入的 run：%w", err)

@@ -12,16 +12,17 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-type ids struct {
+type stageIDs struct {
 	request, revision, conversation, set, candidate, run   string
 	approval, approvalVersion, hash, publication, response string
 	responseVersion, interrupt, option, image, staged      string
 }
 
 type stage struct {
-	ids
+	stageIDs
 	buyer  actor
 	seller actor
 	item   string
@@ -71,7 +72,7 @@ func (w *world) approved(t *testing.T, buyer actor) *stage {
 func (w *world) published(t *testing.T, buyer actor) *stage {
 	t.Helper()
 	s := w.approved(t, buyer)
-	res, err := w.procurement.ExecuteRfqPublication(context.Background(), as(buyer, executeRequest(s.ids)))
+	res, err := w.procurement.ExecuteRfqPublication(context.Background(), as(buyer, executeRequest(s.stageIDs)))
 	ok(t, res, err)
 	s.publication = w.text(t, "SELECT id::text FROM procurement.rfq_publications WHERE request_id = $1", s.request)
 	return s
@@ -132,14 +133,14 @@ func (w *world) stagedImage(t *testing.T, a actor) string {
 func (w *world) illustrated(t *testing.T, buyer actor) *stage {
 	t.Helper()
 	s := w.stage(t, buyer)
-	res, err := w.procurement.SubmitAnswer(context.Background(), as(buyer, answerWithImage(s.ids, "", w.stagedImage(t, buyer))))
+	res, err := w.procurement.SubmitAnswer(context.Background(), as(buyer, answerWithImage(s.stageIDs, "", w.stagedImage(t, buyer))))
 	ok(t, res, err)
 	s.revision = w.text(t, "SELECT id::text FROM procurement.request_revisions WHERE request_id = $1 AND status = 'ACTIVE'", s.request)
 	s.image = w.text(t, "SELECT id::text FROM procurement.request_reference_images WHERE request_id = $1", s.request)
 	return s
 }
 
-func (w *world) procurementOf(buyerID uuid.UUID) func(t *testing.T) string {
+func (w *world) procurementOf(buyerID ids.BuyerID) func(t *testing.T) string {
 	requests := "(SELECT id FROM procurement.requests WHERE buyer_id = $1)"
 	selections := []selection{
 		from("procurement.requests WHERE buyer_id = $1", buyerID),
@@ -162,8 +163,8 @@ func (w *world) procurementOf(buyerID uuid.UUID) func(t *testing.T) string {
 type procurementField struct {
 	setup func(*testing.T, actor) *stage
 	own   bool
-	of    func(*ids) *string
-	call  func(who actor, in ids) (proto.Message, error)
+	of    func(*stageIDs) *string
+	call  func(who actor, in stageIDs) (proto.Message, error)
 	fresh func(string) string
 }
 
@@ -171,23 +172,23 @@ func (w *world) probeProcurement(t *testing.T, f procurementField) probe {
 	t.Helper()
 	a, b := w.customer(t), w.merchant(t)
 	theirs := f.setup(t, a)
-	base := theirs.ids
+	base := theirs.stageIDs
 	if f.own {
-		base = f.setup(t, b).ids
+		base = f.setup(t, b).stageIDs
 	}
 	absent := newUUID()
 	if f.fresh != nil {
-		absent = f.fresh(*f.of(&theirs.ids))
+		absent = f.fresh(*f.of(&theirs.stageIDs))
 	}
 	return probe{
-		target: *f.of(&theirs.ids), absent: absent,
+		target: *f.of(&theirs.stageIDs), absent: absent,
 		as: func(_ *testing.T, sent string) (proto.Message, error) {
 			in := base
 			*f.of(&in) = sent
 			return f.call(b, in)
 		},
 		owner: func(t *testing.T) {
-			if _, err := f.call(a, theirs.ids); err != nil {
+			if _, err := f.call(a, theirs.stageIDs); err != nil {
 				t.Fatalf("甲自己的呼叫要成功：%v", err)
 			}
 		},

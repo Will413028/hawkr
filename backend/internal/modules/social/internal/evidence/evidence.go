@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -439,7 +440,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID)}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(ids.From[ids.BuyerID](r.AuthorBuyerID))}
 		}
 		return out, err
 	})
@@ -452,7 +453,7 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind,
 		})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID)}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(ids.From[ids.BuyerID](r.AuthorBuyerID))}
 		}
 		return out, err
 	})

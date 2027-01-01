@@ -39,6 +39,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -433,15 +434,15 @@ func (m *Module) ListForumReplies(ctx context.Context, c Caller, storeID uuid.UU
 	return m.forum.ListReplies(ctx, c, storeID, parentID, after, size)
 }
 
-func (m *Module) LikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error) {
+func (m *Module) LikePost(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error) {
 	return m.engage.LikePost(ctx, buyerID, postID)
 }
 
-func (m *Module) UnlikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error) {
+func (m *Module) UnlikePost(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error) {
 	return m.engage.UnlikePost(ctx, buyerID, postID)
 }
 
-func (m *Module) PostsLikedBy(ctx context.Context, buyerID uuid.UUID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (m *Module) PostsLikedBy(ctx context.Context, buyerID ids.BuyerID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return m.engage.PostsLikedBy(ctx, buyerID, postIDs)
 }
 
@@ -457,7 +458,7 @@ func (m *Module) CommentsLikedBy(ctx context.Context, a Actor, commentIDs []uuid
 	return m.engage.CommentsLikedBy(ctx, a, commentIDs)
 }
 
-func (m *Module) RecordShare(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error) {
+func (m *Module) RecordShare(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error) {
 	return m.engage.RecordShare(ctx, buyerID, postID)
 }
 
@@ -491,7 +492,7 @@ func (m *Module) RecountAll(ctx context.Context) (RecountReport, error) {
 
 func (m *Module) Reconcile(ctx context.Context) (RecountReport, error) { return m.stats.Reconcile(ctx) }
 
-func (m *Module) PurgeBuyerContent(ctx context.Context, buyerID uuid.UUID) error {
+func (m *Module) PurgeBuyerContent(ctx context.Context, buyerID ids.BuyerID) error {
 	return m.purge.PurgeBuyer(ctx, buyerID)
 }
 
@@ -546,7 +547,7 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	if err != nil {
 		return err
 	}
-	if takedown.BuyerID != uuid.Nil() {
+	if !takedown.BuyerID.IsZero() {
 		return nil
 	}
 	for _, c := range contents {

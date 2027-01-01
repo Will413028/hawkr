@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -46,14 +47,14 @@ const (
 
 type Party struct {
 	Kind    PartyKind
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Store   *seller.Store
 }
 
 func (p Party) ID() uuid.UUID {
 	switch {
 	case p.Kind == PartyBuyer:
-		return p.BuyerID
+		return p.BuyerID.UUID()
 	case p.Kind == PartyStore && p.Store != nil:
 		return p.Store.StoreID
 	}
@@ -100,8 +101,8 @@ func ReasonOf(err error) Reason {
 }
 
 type Orders interface {
-	OpenOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
-	PaidOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
+	OpenOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
+	PaidOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
 }
 
 type Image struct {
@@ -132,7 +133,7 @@ type Preview struct {
 
 type Conversation struct {
 	ID            uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	LastSeq       int64
 	Unread        int64
@@ -179,13 +180,13 @@ type SendInput struct {
 
 type ConversationParties struct {
 	ConversationID uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 }
 
 type RelayMessage struct {
 	Message
-	BuyerID          uuid.UUID
+	BuyerID          ids.BuyerID
 	StoreID          uuid.UUID
 	ReceiverInactive bool
 	Preview          Preview
@@ -193,7 +194,7 @@ type RelayMessage struct {
 
 type ReportedMessage struct {
 	ConversationID uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 	Message        ReportedChatMessage
 	Context        []ReportedChatMessage
@@ -225,6 +226,6 @@ type MessageSent struct {
 	MessageID      uuid.UUID
 	Seq            int64
 	SenderKind     PartyKind
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 }

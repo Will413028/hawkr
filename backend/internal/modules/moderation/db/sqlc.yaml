@@ -11,6 +11,65 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "buyer.pub_blocked_buyer.blocked_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_blocked_buyer.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_blocked_store.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_closed_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_erasable_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_inactive_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "moderation.cases.subject_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "moderation.measure_requests.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "moderation.measures.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "moderation.report_requests.reporter_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "moderation.reporter_daily_counts.reporter_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "moderation.reports.reporter_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "moderation.violations.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
           - db_type: "uuid"
             go_type:
               import: "uuid"

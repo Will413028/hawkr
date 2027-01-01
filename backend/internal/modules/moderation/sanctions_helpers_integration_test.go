@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -287,7 +288,7 @@ func (f *fixture) warningFrom(storeID uuid.UUID) CreateMeasureInput {
 	}
 }
 
-func storeReportWith(reporterBuyerID, storeID uuid.UUID, tokens ...string) SubmitInput {
+func storeReportWith(reporterBuyerID ids.BuyerID, storeID uuid.UUID, tokens ...string) SubmitInput {
 	return SubmitInput{
 		RequestID: new(uuid.New()), ReporterBuyerID: reporterBuyerID, Target: Target{Kind: TargetStore, StoreID: storeID},
 		Category: policy.Fraud, Description: "附圖", EvidenceTokens: tokens,

@@ -35,20 +35,20 @@ type Ports struct {
 
 type listModule interface {
 	ListFavorites(context.Context, model.ProductListInput) (model.ProductPage, error)
-	FavoriteCount(context.Context, uuid.UUID) (int64, error)
-	CheckFavorite(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	BatchCheckFavorites(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
-	AddFavorite(context.Context, uuid.UUID, uuid.UUID) error
-	RemoveFavorite(context.Context, uuid.UUID, uuid.UUID) error
+	FavoriteCount(context.Context, ids.BuyerID) (int64, error)
+	CheckFavorite(context.Context, ids.BuyerID, uuid.UUID) (bool, error)
+	BatchCheckFavorites(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	AddFavorite(context.Context, ids.BuyerID, uuid.UUID) error
+	RemoveFavorite(context.Context, ids.BuyerID, uuid.UUID) error
 	ListFollows(context.Context, model.ListInput) (model.Page, error)
-	FollowCount(context.Context, uuid.UUID) (int64, error)
-	CheckFollow(context.Context, uuid.UUID, uuid.UUID) (bool, error)
-	BatchCheckFollows(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
-	Follow(context.Context, uuid.UUID, uuid.UUID) error
-	Unfollow(context.Context, uuid.UUID, uuid.UUID) error
+	FollowCount(context.Context, ids.BuyerID) (int64, error)
+	CheckFollow(context.Context, ids.BuyerID, uuid.UUID) (bool, error)
+	BatchCheckFollows(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	Follow(context.Context, ids.BuyerID, uuid.UUID) error
+	Unfollow(context.Context, ids.BuyerID, uuid.UUID) error
 	ListVisits(context.Context, model.ProductListInput) (model.ProductPage, error)
-	RecordVisit(context.Context, uuid.UUID, uuid.UUID) error
-	ClearVisits(context.Context, uuid.UUID) error
+	RecordVisit(context.Context, ids.BuyerID, uuid.UUID) error
+	ClearVisits(context.Context, ids.BuyerID) error
 }
 
 func (h *App) lists() listModule { return h.m }
@@ -94,7 +94,7 @@ func productIDs(items []model.ProductItem) []uuid.UUID {
 	return out
 }
 
-func (h *App) productCards(ctx context.Context, buyerID uuid.UUID, items []model.ProductItem, includeInactive bool) (map[uuid.UUID]*pb.ProductCard, error) {
+func (h *App) productCards(ctx context.Context, buyerID ids.BuyerID, items []model.ProductItem, includeInactive bool) (map[uuid.UUID]*pb.ProductCard, error) {
 	productIDs := productIDs(items)
 	products, err := h.ports.Products.Cards(ctx, productIDs, includeInactive)
 	if err != nil {

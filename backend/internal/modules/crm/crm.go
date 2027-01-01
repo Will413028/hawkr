@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
@@ -141,11 +142,11 @@ func (m *Module) ListCustomers(ctx context.Context, in CustomerListInput) (Custo
 	return m.read.ListCustomers(ctx, in)
 }
 
-func (m *Module) GetCustomer(ctx context.Context, storeID, buyerID uuid.UUID) (Customer, error) {
+func (m *Module) GetCustomer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (Customer, error) {
 	return m.read.GetCustomer(ctx, storeID, buyerID)
 }
 
-func (m *Module) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (m *Module) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
 	return m.read.CustomersAmong(ctx, storeID, buyerIDs)
 }
 
@@ -153,11 +154,11 @@ func (m *Module) ListTags(ctx context.Context, storeID uuid.UUID) ([]Tag, error)
 	return m.read.ListTags(ctx, storeID)
 }
 
-func (m *Module) VIPStatuses(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (m *Module) VIPStatuses(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return m.read.VIPStatuses(ctx, buyerID, storeIDs)
 }
 
-func (m *Module) SetCustomerType(ctx context.Context, storeID, buyerID uuid.UUID, t CustomerType) (Customer, error) {
+func (m *Module) SetCustomerType(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, t CustomerType) (Customer, error) {
 	return m.write.SetCustomerType(ctx, storeID, buyerID, t)
 }
 
@@ -173,16 +174,16 @@ func (m *Module) DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UU
 	return m.write.DeleteTag(ctx, storeID, tagID)
 }
 
-func (m *Module) AddCustomerTags(ctx context.Context, storeID, buyerID uuid.UUID, names []string) (Customer, error) {
+func (m *Module) AddCustomerTags(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, names []string) (Customer, error) {
 	return m.write.AddCustomerTags(ctx, storeID, buyerID, names)
 }
 
-func (m *Module) RemoveCustomerTag(ctx context.Context, storeID, buyerID uuid.UUID, tagID uuid.UUID) (Customer, error) {
+func (m *Module) RemoveCustomerTag(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, tagID uuid.UUID) (Customer, error) {
 	return m.write.RemoveCustomerTag(ctx, storeID, buyerID, tagID)
 }
 
 func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
-	return m.purge.EnqueueErase(ctx, purge.Buyer, e.BuyerID)
+	return m.purge.EnqueueErase(ctx, purge.Buyer, e.BuyerID.UUID())
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {

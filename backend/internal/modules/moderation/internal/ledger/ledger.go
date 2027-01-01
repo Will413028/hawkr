@@ -7,25 +7,26 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func AddMeasure(ctx context.Context, q *store.Queries, p store.InsertMeasureParams) (store.ModerationMeasure, error) {
 	switch {
 	case p.RequestID == nil:
 		row, err := q.InsertMeasure(ctx, p)
-		return store.ModerationMeasure(row), err
+		return measureOf(row), err
 	case p.AdminID != nil:
 		row, err := q.InsertMeasureWithAdminRequest(ctx, store.InsertMeasureWithAdminRequestParams(p))
-		return store.ModerationMeasure(row), err
+		return measureOf(store.InsertMeasureRow(row)), err
 	default:
 		row, err := q.InsertMeasureWithSystemRequest(ctx, store.InsertMeasureWithSystemRequestParams(p))
-		return store.ModerationMeasure(row), err
+		return measureOf(store.InsertMeasureRow(row)), err
 	}
 }
 
 func Revise(ctx context.Context, q *store.Queries, p store.AdvanceMeasureRevisionParams) (store.ModerationMeasure, error) {
 	row, err := q.AdvanceMeasureRevision(ctx, p)
-	return store.ModerationMeasure(row), err
+	return measureOf(store.InsertMeasureRow(row)), err
 }
 
 type Finding struct {
@@ -84,4 +85,43 @@ func AddRequest(ctx context.Context, q *store.Queries, r Request) (store.Moderat
 		}
 	}
 	return row, nil
+}
+
+func measureOf(row store.InsertMeasureRow) store.ModerationMeasure {
+	return store.ModerationMeasure{
+		ID:                          row.ID,
+		AccountID:                   row.AccountID,
+		StoreID:                     row.StoreID,
+		BuyerID:                     ids.FromPtr[ids.BuyerID](row.BuyerID),
+		Kind:                        row.Kind,
+		Basis:                       row.Basis,
+		RiskGround:                  row.RiskGround,
+		LeadFindingID:               row.LeadFindingID,
+		ReviewBy:                    row.ReviewBy,
+		Statement:                   row.Statement,
+		StartsAt:                    row.StartsAt,
+		EndsAt:                      row.EndsAt,
+		TerminationGround:           row.TerminationGround,
+		DerivedFromMeasureID:        row.DerivedFromMeasureID,
+		Derivation:                  row.Derivation,
+		Status:                      row.Status,
+		Version:                     row.Version,
+		CurrentRevision:             row.CurrentRevision,
+		RequestID:                   row.RequestID,
+		RequestHash:                 row.RequestHash,
+		CreatedByAdminID:            row.CreatedByAdminID,
+		SystemCause:                 row.SystemCause,
+		AutomatedDetection:          row.AutomatedDetection,
+		AutomatedDecision:           row.AutomatedDecision,
+		CreatedAt:                   row.CreatedAt,
+		UpdatedAt:                   row.UpdatedAt,
+		RevokedReason:               row.RevokedReason,
+		RevokedByAdminID:            row.RevokedByAdminID,
+		RevokedBySystemCause:        row.RevokedBySystemCause,
+		RevokedAt:                   row.RevokedAt,
+		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
+		SourceAuthorityOrderID:      row.SourceAuthorityOrderID,
+		CancelUnshippedOrders:       row.CancelUnshippedOrders,
+		EndNotifiedAt:               row.EndNotifiedAt,
+	}
 }

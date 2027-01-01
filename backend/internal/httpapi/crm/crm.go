@@ -21,26 +21,27 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
 	ListCustomers(ctx context.Context, in crm.CustomerListInput) (crm.CustomerPage, error)
-	GetCustomer(ctx context.Context, storeID, buyerID uuid.UUID) (crm.Customer, error)
+	GetCustomer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (crm.Customer, error)
 	ListTags(ctx context.Context, storeID uuid.UUID) ([]crm.Tag, error)
 }
 
 type Writes interface {
-	SetCustomerType(ctx context.Context, storeID, buyerID uuid.UUID, t crm.CustomerType) (crm.Customer, error)
+	SetCustomerType(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, t crm.CustomerType) (crm.Customer, error)
 	CreateTag(ctx context.Context, storeID uuid.UUID, name string) (crm.Tag, error)
 	RenameTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID, name string) (crm.Tag, error)
 	DeleteTag(ctx context.Context, storeID uuid.UUID, tagID uuid.UUID) error
-	AddCustomerTags(ctx context.Context, storeID, buyerID uuid.UUID, names []string) (crm.Customer, error)
-	RemoveCustomerTag(ctx context.Context, storeID, buyerID uuid.UUID, tagID uuid.UUID) (crm.Customer, error)
+	AddCustomerTags(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, names []string) (crm.Customer, error)
+	RemoveCustomerTag(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID, tagID uuid.UUID) (crm.Customer, error)
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error)
 }
 
 type App struct {
@@ -112,12 +113,12 @@ var (
 )
 
 type cursor struct {
-	Number  int64     `json:"n"`
-	At      time.Time `json:"a"`
-	BuyerID uuid.UUID `json:"b"`
+	Number  int64       `json:"n"`
+	At      time.Time   `json:"a"`
+	BuyerID ids.BuyerID `json:"b"`
 }
 
-func (c cursor) Valid() bool { return c.BuyerID != uuid.Nil() }
+func (c cursor) Valid() bool { return !c.BuyerID.IsZero() }
 
 func decodeCursor(scope, token string) (*crm.CustomerCursor, error) {
 	c, err := rpc.ValidCursor[cursor](scope, token)
@@ -231,7 +232,7 @@ func (h *App) UpdateCustomer(ctx context.Context, req *connect.Request[pb.Update
 	if c == nil {
 		return nil, rpc.DeveloperFieldError("customer", "customer is required")
 	}
-	buyerID, err := rpc.ParseID("customer.buyer_id", c.GetBuyerId())
+	buyerID, err := rpc.ParseEntityID[ids.BuyerID]("customer.buyer_id", c.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +359,7 @@ func (h *App) RemoveCustomerTag(ctx context.Context, req *connect.Request[pb.Rem
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := rpc.ParseID("buyer_id", msg.GetBuyerId())
+	buyerID, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
@@ -380,15 +381,15 @@ func (h *App) RemoveCustomerTag(ctx context.Context, req *connect.Request[pb.Rem
 	return connect.NewResponse(&pb.RemoveCustomerTagResponse{Customer: c}), nil
 }
 
-func (h *App) customerKey(ctx context.Context, rawStoreID, rawBuyerID, buyerField string) (storeID, buyerID uuid.UUID, err error) {
+func (h *App) customerKey(ctx context.Context, rawStoreID, rawBuyerID, buyerField string) (storeID uuid.UUID, buyerID ids.BuyerID, err error) {
 	if storeID, err = rpc.ParseID("store_id", rawStoreID); err != nil {
-		return uuid.Nil(), uuid.Nil(), err
+		return uuid.Nil(), ids.BuyerID{}, err
 	}
-	if buyerID, err = rpc.ParseID(buyerField, rawBuyerID); err != nil {
-		return uuid.Nil(), uuid.Nil(), err
+	if buyerID, err = rpc.ParseEntityID[ids.BuyerID](buyerField, rawBuyerID); err != nil {
+		return uuid.Nil(), ids.BuyerID{}, err
 	}
 	if err := h.ownStore(ctx, storeID); err != nil {
-		return uuid.Nil(), uuid.Nil(), err
+		return uuid.Nil(), ids.BuyerID{}, err
 	}
 	return storeID, buyerID, nil
 }
@@ -412,15 +413,15 @@ func toTags(in []crm.Tag) []*pb.Tag {
 }
 
 func (h *App) toCustomers(ctx context.Context, in []crm.Customer) ([]*pb.Customer, error) {
-	ids := make([]uuid.UUID, 0, len(in))
+	buyerIDs := make([]ids.BuyerID, 0, len(in))
 	for _, c := range in {
-		if !slices.Contains(ids, c.BuyerID) {
-			ids = append(ids, c.BuyerID)
+		if !slices.Contains(buyerIDs, c.BuyerID) {
+			buyerIDs = append(buyerIDs, c.BuyerID)
 		}
 	}
-	displays := make(map[uuid.UUID]buyer.Display, len(ids))
-	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
-		rows, err := h.buyers.BatchDisplay(ctx, ids[start:min(start+buyer.MaxBatchSize, len(ids))])
+	displays := make(map[ids.BuyerID]buyer.Display, len(buyerIDs))
+	for start := 0; start < len(buyerIDs); start += buyer.MaxBatchSize {
+		rows, err := h.buyers.BatchDisplay(ctx, buyerIDs[start:min(start+buyer.MaxBatchSize, len(buyerIDs))])
 		if err != nil {
 			return nil, err
 		}
@@ -444,7 +445,7 @@ func (h *App) toCustomer(c crm.Customer, d buyer.Display) (*pb.Customer, error) 
 	if typ == pb.CustomerType_CUSTOMER_TYPE_UNSPECIFIED {
 		return nil, fmt.Errorf("httpapi/crm：客戶 %s 的分類 %q 不在契約的列舉", c.BuyerID, c.Type)
 	}
-	display := &pb.CustomerDisplay{Deleted: d.BuyerID == uuid.Nil() || d.Deleted}
+	display := &pb.CustomerDisplay{Deleted: d.BuyerID.IsZero() || d.Deleted}
 	if !display.Deleted {
 		display.Nickname = d.DisplayName
 		if d.Avatar != nil {

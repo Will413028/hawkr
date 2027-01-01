@@ -8,6 +8,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -34,7 +35,7 @@ func found(ids ...uuid.UUID) []Hit {
 	return out
 }
 
-func ids(fs []Hit) []uuid.UUID {
+func hitStores(fs []Hit) []uuid.UUID {
 	out := []uuid.UUID{}
 	for _, f := range fs {
 		out = append(out, f.StoreID)
@@ -48,8 +49,8 @@ func TestKeepOpenDropsStoresThatAreNotOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(30)}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("候選 = %v，要 %v", ids(got), want)
+	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(30)}; !reflect.DeepEqual(hitStores(got), want) {
+		t.Fatalf("候選 = %v，要 %v", hitStores(got), want)
 	}
 	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(20), idfixture.Store(30)}; !reflect.DeepEqual(gate.got, want) {
 		t.Fatalf("查了 %v，要把全部都問過 %v", gate.got, want)
@@ -80,8 +81,8 @@ func TestKeepOpenDeduplicatesStoresKeepingTheFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(20)}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("候選 = %v，要 %v", ids(got), want)
+	if want := []uuid.UUID{idfixture.Store(10), idfixture.Store(20)}; !reflect.DeepEqual(hitStores(got), want) {
+		t.Fatalf("候選 = %v，要 %v", hitStores(got), want)
 	}
 	if got[0].ProductID == productID(7) {
 		t.Fatal("重複時要留第一筆")
@@ -130,7 +131,7 @@ type fakeBlocks struct {
 	batches [][]uuid.UUID
 }
 
-func (f *fakeBlocks) StoreIDsBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (f *fakeBlocks) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	f.batches = append(f.batches, ids)
 	return f.blocked, f.err
 }
@@ -165,7 +166,7 @@ func TestSearchStopsOnceTwentyStoresAreKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(got) != MaxStores || got[0].StoreID != idfixture.Store(1) || got[MaxStores-1].StoreID != idfixture.Store(20) {
-		t.Fatalf("stores = %v", ids(got))
+		t.Fatalf("stores = %v", hitStores(got))
 	}
 	if !reflect.DeepEqual(s.calls, []Cursor{"", "p1"}) {
 		t.Fatalf("pages = %v，滿 20 家就不再翻頁", s.calls)
@@ -176,7 +177,7 @@ func TestSearchStopsAtAShortLastPage(t *testing.T) {
 	s := &fakeSearcher{pages: []Page{{Hits: seq(idfixture.Store(1), idfixture.Store(3)), Next: endCursor}, {Hits: seq(idfixture.Store(4), idfixture.Store(6))}}}
 	got, err := search(t, s, allOpen{}, &fakeBlocks{})
 	if err != nil || len(got) != 3 || !reflect.DeepEqual(s.calls, []Cursor{""}) {
-		t.Fatalf("got=%v err=%v pages=%v", ids(got), err, s.calls)
+		t.Fatalf("got=%v err=%v pages=%v", hitStores(got), err, s.calls)
 	}
 }
 
@@ -215,8 +216,8 @@ func TestSearchDropsClosedAndBlockingStoresBeforeCounting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []uuid.UUID{idfixture.Store(1), idfixture.Store(3), idfixture.Store(4), idfixture.Store(5)}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("stores = %v，要 %v", ids(got), want)
+	if want := []uuid.UUID{idfixture.Store(1), idfixture.Store(3), idfixture.Store(4), idfixture.Store(5)}; !reflect.DeepEqual(hitStores(got), want) {
+		t.Fatalf("stores = %v，要 %v", hitStores(got), want)
 	}
 	if want := []uuid.UUID{idfixture.Store(1), idfixture.Store(2), idfixture.Store(3), idfixture.Store(4), idfixture.Store(5)}; len(blocks.batches) != 1 || !reflect.DeepEqual(blocks.batches[0], want) {
 		t.Fatalf("封鎖只查通過 KeepOpen 的店：%v", blocks.batches)
@@ -232,7 +233,7 @@ func TestSearchCountsOnlyFilteredStoresTowardTheCap(t *testing.T) {
 	s := &fakeSearcher{pages: []Page{{Hits: seq(idfixture.Store(1), idfixture.Store(15))}, {Hits: seq(idfixture.Store(16), idfixture.Store(40))}}}
 	got, err := search(t, s, allOpen{}, &fakeBlocks{blocked: blocked})
 	if err != nil || len(got) != MaxStores || got[0].StoreID != idfixture.Store(11) || !reflect.DeepEqual(s.calls, []Cursor{"", "p1"}) {
-		t.Fatalf("got=%v err=%v pages=%v", ids(got), err, s.calls)
+		t.Fatalf("got=%v err=%v pages=%v", hitStores(got), err, s.calls)
 	}
 }
 

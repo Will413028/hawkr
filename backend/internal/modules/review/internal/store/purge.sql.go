@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -15,8 +16,8 @@ const deleteReviewsByID = `-- name: DeleteReviewsByID :execrows
 DELETE FROM review.reviews WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) DeleteReviewsByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteReviewsByID, ids)
+func (q *Queries) DeleteReviewsByID(ctx context.Context, argIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteReviewsByID, argIds)
 	if err != nil {
 		return 0, err
 	}
@@ -39,15 +40,15 @@ type ListDeactivatedBuyersWithPublicImagesParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]uuid.UUID, error) {
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -72,15 +73,15 @@ type ListErasableBuyersWithReviewsParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) ListErasableBuyersWithReviews(ctx context.Context, arg ListErasableBuyersWithReviewsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasableBuyersWithReviews(ctx context.Context, arg ListErasableBuyersWithReviewsParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithReviews, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -101,7 +102,7 @@ FOR NO KEY UPDATE
 `
 
 type LockBuyerReviewBatchParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterID uuid.UUID
 	MaxRows int32
 }

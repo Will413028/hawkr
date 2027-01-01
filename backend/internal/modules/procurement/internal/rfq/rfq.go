@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -37,7 +38,7 @@ const (
 )
 
 type Buyers interface {
-	RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error
+	RequireUnrestricted(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type Service struct {
@@ -88,7 +89,7 @@ func conversationGone(l uitext.Locale) error {
 	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(l))
 }
 
-func checkOwner(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (store.ProcurementRequest, error) {
+func checkOwner(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (store.ProcurementRequest, error) {
 	buyer := buyerID
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: requestID, BuyerID: &buyer})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -115,7 +116,7 @@ func settle(req store.ProcurementRequest, active store.ProcurementRequestRevisio
 	return req, active, nil
 }
 
-func readRequest(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
+func readRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
 	req, err := checkOwner(ctx, q, buyerID, requestID)
 	if err != nil {
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, err
@@ -128,7 +129,7 @@ func readRequest(ctx context.Context, q *store.Queries, buyerID uuid.UUID, reque
 	return settle(req, active, err == nil, expected)
 }
 
-func lockRequest(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
+func lockRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, expected uuid.UUID) (store.ProcurementRequest, store.ProcurementRequestRevision, error) {
 	if _, err := checkOwner(ctx, q, buyerID, requestID); err != nil {
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, err
 	}
@@ -152,7 +153,7 @@ func lockRequest(ctx context.Context, q *store.Queries, buyerID uuid.UUID, reque
 	return settle(req, active, hasActive, expected)
 }
 
-func (s Service) checkStores(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) error {
+func (s Service) checkStores(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) error {
 	if s.Blocks == nil || s.Open == nil {
 		return errors.New("rfq：Service.Blocks 與 Service.Open 必填：發布要檢查封鎖與營業中")
 	}

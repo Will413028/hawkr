@@ -6,7 +6,6 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -15,6 +14,7 @@ import (
 	chatpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
@@ -41,7 +41,7 @@ func (w *world) address(t *testing.T, a actor, receiver string) *pb.Address {
 	return ok(t, res, err).GetAddress()
 }
 
-func (w *world) addressesOf(buyerID uuid.UUID) func(t *testing.T) string {
+func (w *world) addressesOf(buyerID ids.BuyerID) func(t *testing.T) string {
 	return w.snapshot(from("buyer.shipping_addresses WHERE buyer_id = $1", buyerID))
 }
 

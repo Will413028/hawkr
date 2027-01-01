@@ -286,7 +286,7 @@ func TestOwnerStoreScopedCommentsAndSummary(t *testing.T) {
 		comments: social.CommentPage{
 			StoreID: idfixture.Store(5),
 			Comments: []social.Comment{
-				{ID: uuid.New(), PostID: uuid.New(), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(9)}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2},
+				{ID: uuid.New(), PostID: uuid.New(), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(9).UUID()}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2},
 				{ID: parent, PostID: uuid.New(), State: social.CommentDeleted, CreatedAt: at, ReplyCount: 1},
 			},
 			Next: &social.CommentCursor{CreatedAt: at, ID: parent},
@@ -421,7 +421,7 @@ func TestDeclarationsMatchTheServiceMethods(t *testing.T) {
 	if err := rpc.CheckSellerDeclarations("httpapi/social", declarations, svc); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewApp(&fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}, &fakeProducts{}, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler)); err != nil {
+	if _, err := NewApp(&fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}, &fakeProducts{}, mustImages(t), mustWeb(t), slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 	for procedure := range declarations {
@@ -804,10 +804,10 @@ func TestNewAppRejectsADeclarationTableMissingARow(t *testing.T) {
 		short[k] = v
 	}
 	delete(short, socialv1connect.SocialAppServiceUpdatePostProcedure)
-	if _, err := newApp(short, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err == nil {
+	if _, err := newApp(short, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err == nil {
 		t.Fatal("缺一列的宣告表要不能啟動")
 	}
-	if _, err := newApp(declarations, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err != nil {
+	if _, err := newApp(declarations, &fakeWrites{}, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}), fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{}, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 }

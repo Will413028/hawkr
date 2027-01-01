@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -58,7 +59,7 @@ func TestCaseClosedFanoutTellsMarkedReportersApartAndKeepsTheCaseResult(t *testi
 			}
 		}
 	}
-	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(1), ReportID: exampleReportID, Mark: "OTHER"}}}}}
+	bad := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(1).UUID(), ReportID: exampleReportID, Mark: "OTHER"}}}}}
 	if _, err := entryOf(t, "moderation_case_closed_buyers").Spawn(context.Background(), bad,
 		mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: ModerationOutcomeViolation, OccurredAt: exampleAt}), PageRequest{Limit: 10, OccurredAt: exampleAt}); err == nil {
 		t.Error("不認得的標記要失敗")
@@ -69,9 +70,9 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 	caseID := exampleCaseID
 	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {
 		model.AudienceBuyer: {
-			{ID: idfixture.Buyer(7), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")},
-			{ID: idfixture.Buyer(8), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a4")},
-			{ID: idfixture.Buyer(12), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a6")},
+			{ID: idfixture.Buyer(7).UUID(), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a1")},
+			{ID: idfixture.Buyer(8).UUID(), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a4")},
+			{ID: idfixture.Buyer(12).UUID(), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a6")},
 		},
 		model.AudienceStore: {
 			{ID: idfixture.Store(21), ReportID: uuid.MustParse("0190a000-0000-7000-8000-0000000000a2")},
@@ -94,7 +95,7 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 				if err := json.Unmarshal(it.Params, &p); err != nil {
 					t.Fatal(err)
 				}
-				if p.Outcome != ReportOutcomeActionTaken || (store && p.StoreID != it.ID) || (!store && p.BuyerID != it.ID) {
+				if p.Outcome != ReportOutcomeActionTaken || (store && p.StoreID != it.ID) || (!store && p.BuyerID.UUID() != it.ID) {
 					t.Fatalf("%s 的子參數 %+v", parent, p)
 				}
 			}
@@ -104,7 +105,7 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 			after = page.Next
 		}
 	}
-	if ids, cursors := collect("moderation_case_closed_buyers", false); !slices.Equal(ids, []uuid.UUID{idfixture.Buyer(7), idfixture.Buyer(8), idfixture.Buyer(12)}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Buyer(8)}) {
+	if ids, cursors := collect("moderation_case_closed_buyers", false); !slices.Equal(ids, []uuid.UUID{idfixture.Buyer(7).UUID(), idfixture.Buyer(8).UUID(), idfixture.Buyer(12).UUID()}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Buyer(8).UUID()}) {
 		t.Errorf("買家檢舉人 %v，游標 %v", ids, cursors)
 	}
 	if ids, cursors := collect("moderation_case_closed_stores", true); !slices.Equal(ids, []uuid.UUID{idfixture.Store(21), idfixture.Store(22)}) || !slices.Equal(cursors, []uuid.UUID{uuid.Nil(), idfixture.Store(22)}) {
@@ -114,7 +115,7 @@ func TestCaseClosedFanoutReadsOnlyItsSideAndPagesFromTheCursor(t *testing.T) {
 
 func TestCaseClosedFanoutRejectsAnUnknownOutcomeAndANonIncreasingReporter(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(7), ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(7).UUID(), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	bad := mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: "OTHER", OccurredAt: exampleAt})
 	if _, err := e.Spawn(context.Background(), r, bad, PageRequest{Limit: 10}); !errors.Is(err, ErrBadParams) {
@@ -124,7 +125,7 @@ func TestCaseClosedFanoutRejectsAnUnknownOutcomeAndANonIncreasingReporter(t *tes
 	if _, err := e.Spawn(context.Background(), r, good, PageRequest{Limit: 10}); err != nil {
 		t.Errorf("第一頁：%v", err)
 	}
-	if _, err := e.Spawn(context.Background(), staleReporters{r}, good, PageRequest{After: idfixture.Buyer(7), Limit: 10}); err == nil {
+	if _, err := e.Spawn(context.Background(), staleReporters{r}, good, PageRequest{After: idfixture.Buyer(7).UUID(), Limit: 10}); err == nil {
 		t.Error("檢舉人號碼沒有大於游標要回錯誤")
 	}
 }
@@ -137,7 +138,7 @@ func (s staleReporters) CaseReporters(ctx context.Context, caseID uuid.UUID, aud
 
 func TestModerationOutcomesMapToTheReportOutcomeCategories(t *testing.T) {
 	caseID := exampleCaseID
-	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(7), ReportID: exampleReportID}}}}}
+	r := fakeResolver{reporters: map[uuid.UUID]map[model.Audience][]ReporterRef{caseID: {model.AudienceBuyer: {{ID: idfixture.Buyer(7).UUID(), ReportID: exampleReportID}}}}}
 	e := entryOf(t, "moderation_case_closed_buyers")
 	for outcome, want := range map[string]string{ModerationOutcomeViolation: ReportOutcomeActionTaken, ModerationOutcomeNoViolation: ReportOutcomeNoViolation} {
 		page, err := e.Spawn(context.Background(), r, mustJSON(t, ModerationCaseClosedParams{CaseID: caseID, Outcome: outcome, OccurredAt: exampleAt}), PageRequest{Limit: 10})
@@ -167,7 +168,7 @@ func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 }
 
 func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
-	r := fakeResolver{buyers: map[uuid.UUID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, gone := range map[string]ReportSubmissionParams{
 		"report_insufficient":       {ReportID: exampleReportID, BuyerID: idfixture.Buyer(43), OccurredAt: exampleAt},
 		"store_report_insufficient": {ReportID: exampleReportID, StoreID: idfixture.Store(12), OccurredAt: exampleAt},
@@ -179,7 +180,7 @@ func TestReportNoticesSkipReportersWhoAreGone(t *testing.T) {
 }
 
 func TestExpandRejectsValuesThatHaveNoText(t *testing.T) {
-	r := fakeResolver{buyers: map[uuid.UUID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
+	r := fakeResolver{buyers: map[ids.BuyerID]uuid.UUID{idfixture.Buyer(42): idfixture.Account(4)}, stores: map[uuid.UUID]uuid.UUID{idfixture.Store(11): idfixture.Account(1)}}
 	for name, c := range map[string]struct {
 		typ    string
 		params any

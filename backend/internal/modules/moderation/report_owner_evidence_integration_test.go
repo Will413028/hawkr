@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -272,8 +273,8 @@ func TestConcurrentSameCaseReportsCopyMediaOnce(t *testing.T) {
 		err    error
 	}
 	results := make(chan result, 2)
-	for _, reporter := range []uuid.UUID{firstReporter, secondReporter} {
-		go func(reporter uuid.UUID) {
+	for _, reporter := range []ids.BuyerID{firstReporter, secondReporter} {
+		go func(reporter ids.BuyerID) {
 			submit, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: TargetPost, ContentID: w.post.ID}, Category: policy.Spam})
 			results <- result{submit: submit, err: err}
 		}(reporter)

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -110,7 +111,7 @@ func sweep(ctx context.Context, list func(context.Context, uuid.UUID) ([]uuid.UU
 	}
 }
 
-func anyParty(uuid.UUID, uuid.UUID) bool { return true }
+func anyParty(ids.BuyerID, uuid.UUID) bool { return true }
 
 func ignoreMissing(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) || apperr.KindOf(err) == apperr.KindNotFound {

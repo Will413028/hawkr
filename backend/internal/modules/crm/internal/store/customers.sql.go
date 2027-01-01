@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -58,7 +59,7 @@ ON CONFLICT (store_id, buyer_id) DO NOTHING
 
 type InsertCustomerParams struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Now     time.Time
 }
 
@@ -523,7 +524,7 @@ WHERE c.buyer_id = $1 AND c.store_id = ANY($2::uuid[]) AND c.customer_type = 'VI
 `
 
 type ListVIPStoresParams struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	StoreIds []uuid.UUID
 }
 
@@ -556,7 +557,7 @@ type SetCustomerTypeParams struct {
 	CustomerType string
 	Now          time.Time
 	StoreID      uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 }
 
 func (q *Queries) SetCustomerType(ctx context.Context, arg SetCustomerTypeParams) error {

@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const PublicationStatePublished = "PUBLISHED"
@@ -64,7 +66,7 @@ type RfqInvite struct {
 
 type RfqPublished struct {
 	PublicationID, RequestID, ApprovalID uuid.UUID
-	BuyerID                              uuid.UUID
+	BuyerID                              ids.BuyerID
 	PublishedAt                          time.Time
 	Invites                              []RfqInvite
 }

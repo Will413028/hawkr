@@ -6,6 +6,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -30,8 +31,9 @@ func held[T comparable](asked, holding []T) map[T]bool {
 }
 
 type policyRow struct {
-	buyer, store uuid.UUID
-	account      uuid.UUID
+	buyer   ids.BuyerID
+	store   uuid.UUID
+	account uuid.UUID
 }
 
 func nonZeroSubject[T comparable](id T) []T {
@@ -44,7 +46,7 @@ func nonZeroSubject[T comparable](id T) []T {
 
 var threeSubjects = retention.Policy[policyRow]{
 	Job:      "test.purge",
-	Buyers:   func(r policyRow) []uuid.UUID { return nonZeroSubject(r.buyer) },
+	Buyers:   func(r policyRow) []ids.BuyerID { return nonZeroSubject(r.buyer) },
 	Stores:   func(r policyRow) []uuid.UUID { return nonZeroSubject(r.store) },
 	Accounts: func(r policyRow) []uuid.UUID { return nonZeroSubject(r.account) },
 }
@@ -62,7 +64,7 @@ func offsetAccounts(offset int64, unknown ...uuid.UUID) func(context.Context, []
 }
 
 func policyGate(holds retention.Holds) retention.Gate {
-	return retention.NewGate(holds, retention.PartyAccounts{Buyers: offsetAccounts(1000, idfixture.Buyer(404)), Stores: offsetAccounts(2000)})
+	return retention.NewGate(holds, retention.PartyAccounts{Buyers: offsetBuyerAccounts(1000, idfixture.Buyer(404)), Stores: offsetAccounts(2000)})
 }
 
 func TestSplitHoldsARowWhenAnyOfItsPartiesIsHeld(t *testing.T) {
@@ -93,17 +95,33 @@ func TestSplitRefusesToGuessAMissingAccount(t *testing.T) {
 	}
 }
 
+func offsetBuyerAccounts(offset int64, unknown ...ids.BuyerID) func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+	return func(_ context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+		out := map[ids.BuyerID]uuid.UUID{}
+		for _, id := range buyerIDs {
+			if !slices.Contains(unknown, id) {
+				out[id] = idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), offset)))
+			}
+		}
+		return out, nil
+	}
+}
+
 func noAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
+
+func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+	return nil, nil
+}
 
 func TestGateConstructorsRefuseMissingDependencies(t *testing.T) {
 	t.Parallel()
 	holds := fakeHolds{}
 	for name, build := range map[string]func(){
 		"full without buyer lookup":  func() { retention.NewGate(holds, retention.PartyAccounts{Stores: noAccounts}) },
-		"full without store lookup":  func() { retention.NewGate(holds, retention.PartyAccounts{Buyers: noAccounts}) },
-		"full without registry":      func() { retention.NewGate(nil, retention.PartyAccounts{Buyers: noAccounts, Stores: noAccounts}) },
+		"full without store lookup":  func() { retention.NewGate(holds, retention.PartyAccounts{Buyers: noBuyerAccounts}) },
+		"full without registry":      func() { retention.NewGate(nil, retention.PartyAccounts{Buyers: noBuyerAccounts, Stores: noAccounts}) },
 		"buyer without lookup":       func() { retention.NewBuyerGate(holds, nil) },
-		"buyer without registry":     func() { retention.NewBuyerGate(nil, noAccounts) },
+		"buyer without registry":     func() { retention.NewBuyerGate(nil, noBuyerAccounts) },
 		"store without lookup":       func() { retention.NewStoreGate(holds, nil) },
 		"store without registry":     func() { retention.NewStoreGate(nil, noAccounts) },
 		"account without a registry": func() { retention.NewAccountGate(nil) },
@@ -120,10 +138,12 @@ func TestGateConstructorsRefuseMissingDependencies(t *testing.T) {
 	}
 }
 
+func selfBuyer(id uuid.UUID) []ids.BuyerID { return []ids.BuyerID{ids.From[ids.BuyerID](id)} }
+
 func TestPartialGatesRefuseSubjectsTheyCannotCheck(t *testing.T) {
 	t.Parallel()
-	account, buyer := retention.NewAccountGate(fakeHolds{}), retention.NewBuyerGate(fakeHolds{}, noAccounts)
-	buyers := retention.Policy[uuid.UUID]{Job: "j", Buyers: retention.Self[uuid.UUID]}
+	account, buyer := retention.NewAccountGate(fakeHolds{}), retention.NewBuyerGate(fakeHolds{}, noBuyerAccounts)
+	buyers := retention.Policy[uuid.UUID]{Job: "j", Buyers: selfBuyer}
 	stores := retention.Policy[uuid.UUID]{Job: "j", Stores: retention.Self[uuid.UUID]}
 	for name, c := range map[string]struct {
 		gate   retention.Gate

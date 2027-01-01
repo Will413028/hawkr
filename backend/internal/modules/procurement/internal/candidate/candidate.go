@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type OpenStores interface {
@@ -37,10 +39,10 @@ type Searcher interface {
 }
 
 type BlockedStores interface {
-	StoreIDsBlockingBuyer(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error)
+	StoreIDsBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error)
 }
 
-func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStores, buyerID uuid.UUID, q Query) ([]Hit, error) {
+func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStores, buyerID ids.BuyerID, q Query) ([]Hit, error) {
 	seen := make(map[uuid.UUID]struct{})
 	var out []Hit
 	var after Cursor
@@ -76,7 +78,7 @@ func Search(ctx context.Context, s Searcher, open OpenStores, blocks BlockedStor
 	return out, nil
 }
 
-func dropBlocking(ctx context.Context, blocks BlockedStores, buyerID uuid.UUID, hits []Hit) ([]Hit, error) {
+func dropBlocking(ctx context.Context, blocks BlockedStores, buyerID ids.BuyerID, hits []Hit) ([]Hit, error) {
 	if len(hits) == 0 {
 		return nil, nil
 	}

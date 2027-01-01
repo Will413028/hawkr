@@ -61,7 +61,7 @@ func TestChatReportFromTheStoreSideUsesTheCurrentStoreNotTheBuyer(t *testing.T) 
 	if _, err := e.client.SubmitReport(context.Background(), signedIn(chatReport(id))); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.in) != 1 || r.in[0].ReporterStoreID != callerStore || r.in[0].ReporterBuyerID != uuid.Nil() {
+	if len(r.in) != 1 || r.in[0].ReporterStoreID != callerStore || !r.in[0].ReporterBuyerID.IsZero() {
 		t.Fatalf("店家方的檢舉人：%+v", r.in)
 	}
 	if r.in[0].Target != (moderation.Target{Kind: moderation.TargetChatMessage, ContentID: id}) {
@@ -139,7 +139,7 @@ func TestListMyStoreReportsReadsTheCurrentStoresReportsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.gotStore != callerStore || r.gotSize != 5 || r.gotBuyer != uuid.Nil() {
+	if r.gotStore != callerStore || r.gotSize != 5 || !r.gotBuyer.IsZero() {
 		t.Fatalf("要以呼叫者此刻的店讀：store=%s size=%d buyer=%s", r.gotStore, r.gotSize, r.gotBuyer)
 	}
 	got := resp.Msg.GetReports()

@@ -75,7 +75,7 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	if n := count("SELECT count(*) FROM im.messages WHERE erased_at IS NOT NULL"); n != 0 {
 		t.Fatalf("抹除由 job 做，訂閱者不抹：%d", n)
 	}
-	if err := m.ErasePartyMessages(ctx, im.PartyBuyer, buyerID); err != nil {
+	if err := m.ErasePartyMessages(ctx, im.PartyBuyer, buyerID.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := count("SELECT count(*) FROM im.messages WHERE erased_at IS NOT NULL"); n != 2 {

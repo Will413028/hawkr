@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -28,9 +29,9 @@ const (
 )
 
 type Buyers interface {
-	RequireActive(ctx context.Context, buyerID uuid.UUID) error
-	LockActive(ctx context.Context, buyerID uuid.UUID) error
-	RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error
+	RequireActive(ctx context.Context, buyerID ids.BuyerID) error
+	LockActive(ctx context.Context, buyerID ids.BuyerID) error
+	RequireUnrestricted(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type Stores interface {

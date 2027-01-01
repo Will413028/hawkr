@@ -58,9 +58,9 @@ type RestockSku struct {
 
 type Restocks interface {
 	ListRestock(context.Context, catalog.RestockListInput) (catalog.RestockPage, error)
-	SubscribeRestock(context.Context, uuid.UUID, uuid.UUID, ids.SkuID) error
-	UnsubscribeRestock(context.Context, uuid.UUID, ids.SkuID) error
-	BatchCheckRestock(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	SubscribeRestock(context.Context, ids.BuyerID, uuid.UUID, ids.SkuID) error
+	UnsubscribeRestock(context.Context, ids.BuyerID, ids.SkuID) error
+	BatchCheckRestock(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 type Skus interface {
@@ -74,10 +74,10 @@ type Stores interface {
 }
 
 type Orders interface {
-	MerchantSummary(context.Context, uuid.UUID) ([]MerchantSummary, error)
-	SpendingRecords(context.Context, uuid.UUID, uuid.UUID, *SpendingPosition, int) (SpendingPage, error)
+	MerchantSummary(context.Context, ids.BuyerID) ([]MerchantSummary, error)
+	SpendingRecords(context.Context, ids.BuyerID, uuid.UUID, *SpendingPosition, int) (SpendingPage, error)
 }
 
 type CRM interface {
-	VIPStatuses(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
+	VIPStatuses(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error)
 }

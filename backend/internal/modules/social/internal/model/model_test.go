@@ -24,11 +24,11 @@ func TestTruncateRunesNeverSplitsACharacter(t *testing.T) {
 
 func TestCallerIdentity(t *testing.T) {
 	var c Caller
-	if c.OwnsStore(idfixture.Store(1)) || c.IsAuthor(Actor{Kind: ActorBuyer, ID: idfixture.Buyer(1)}) || c.IsAuthor(Actor{Kind: ActorStore, ID: idfixture.Store(1)}) {
+	if c.OwnsStore(idfixture.Store(1)) || c.IsAuthor(Actor{Kind: ActorBuyer, ID: idfixture.Buyer(1).UUID()}) || c.IsAuthor(Actor{Kind: ActorStore, ID: idfixture.Store(1)}) {
 		t.Fatal("沒有身分")
 	}
 	c.BuyerID = idfixture.Buyer(7)
-	if !c.IsAuthor(Actor{Kind: ActorBuyer, ID: c.BuyerID}) || c.IsAuthor(Actor{Kind: ActorStore, ID: c.BuyerID}) || c.IsAuthor(Actor{Kind: "X", ID: c.BuyerID}) {
+	if !c.IsAuthor(Actor{Kind: ActorBuyer, ID: c.BuyerID.UUID()}) || c.IsAuthor(Actor{Kind: ActorStore, ID: c.BuyerID.UUID()}) || c.IsAuthor(Actor{Kind: "X", ID: c.BuyerID.UUID()}) {
 		t.Fatal("buyer_id 與 store_id 是兩個命名空間，不可只比 id")
 	}
 }

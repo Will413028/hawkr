@@ -21,15 +21,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
-	ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID uuid.UUID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
-	ListStoreReviews(ctx context.Context, storeID, viewerBuyerID uuid.UUID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
+	ListProductReviews(ctx context.Context, productID uuid.UUID, viewerBuyerID ids.BuyerID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
+	ListStoreReviews(ctx context.Context, storeID uuid.UUID, viewerBuyerID ids.BuyerID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
 	ListOwnStoreReviews(ctx context.Context, storeID uuid.UUID, f review.Filter, after *review.Cursor, size int32) (review.Page, error)
-	ListMyReviews(ctx context.Context, buyerID uuid.UUID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error)
-	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (review.Review, error)
+	ListMyReviews(ctx context.Context, buyerID ids.BuyerID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error)
+	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID ids.BuyerID) (review.Review, error)
 	ReviewStore(ctx context.Context, id uuid.UUID) (review.ReviewStore, error)
 	StoreStats(ctx context.Context, storeID uuid.UUID) (review.StoreStats, error)
 	ProductStats(ctx context.Context, productID uuid.UUID) (review.ProductStats, error)
@@ -41,7 +42,7 @@ type Writes interface {
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error)
 }
 
 type Stores interface {
@@ -74,10 +75,10 @@ func newPresenter(caller rpc.Caller, buyers Buyers, products Products, images rp
 	return &presenter{caller: caller, buyers: buyers, products: products, images: images, log: log, reasonOf: review.ReasonOf}, nil
 }
 
-func (p *presenter) viewer(ctx context.Context) (uuid.UUID, error) {
+func (p *presenter) viewer(ctx context.Context) (ids.BuyerID, error) {
 	pr, ok, err := p.caller.Viewer(ctx)
 	if err != nil || !ok {
-		return uuid.Nil(), err
+		return ids.BuyerID{}, err
 	}
 	return p.caller.BuyerOf(ctx, pr.AccountID)
 }
@@ -125,7 +126,7 @@ func ratingOf(r *int32) int {
 	return int(*r)
 }
 
-func respond[T any](ctx context.Context, p *presenter, page review.Page, scope string, withOrder bool, viewer uuid.UUID, build func([]*pb.Review, string) *T) (*connect.Response[T], error) {
+func respond[T any](ctx context.Context, p *presenter, page review.Page, scope string, withOrder bool, viewer ids.BuyerID, build func([]*pb.Review, string) *T) (*connect.Response[T], error) {
 	reviews, err := p.toReviews(ctx, page.Reviews, withOrder, viewer)
 	if err != nil {
 		return nil, err
@@ -162,7 +163,7 @@ func (p *presenter) failure(err error) error {
 	return rpc.WithFieldPaths(err, reviewPaths)
 }
 
-func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder bool, viewer uuid.UUID) ([]*pb.Review, error) {
+func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder bool, viewer ids.BuyerID) ([]*pb.Review, error) {
 	covers, err := p.covers(ctx, in)
 	if err != nil {
 		return nil, err
@@ -170,7 +171,7 @@ func (p *presenter) toReviews(ctx context.Context, in []review.Review, withOrder
 	return p.present(ctx, in, covers, withOrder, viewer)
 }
 
-func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer uuid.UUID) (*pb.Review, error) {
+func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer ids.BuyerID) (*pb.Review, error) {
 	in := []review.Review{r}
 	covers, err := p.covers(ctx, in)
 	if err != nil {
@@ -183,18 +184,18 @@ func (p *presenter) toWrittenReview(ctx context.Context, r review.Review, viewer
 	return out[0], nil
 }
 
-func (p *presenter) present(ctx context.Context, in []review.Review, covers map[uuid.UUID]string, withOrder bool, viewer uuid.UUID) ([]*pb.Review, error) {
-	ids := make([]uuid.UUID, 0, len(in))
-	seen := make(map[uuid.UUID]bool, len(in))
+func (p *presenter) present(ctx context.Context, in []review.Review, covers map[uuid.UUID]string, withOrder bool, viewer ids.BuyerID) ([]*pb.Review, error) {
+	buyerIDs := make([]ids.BuyerID, 0, len(in))
+	seen := make(map[ids.BuyerID]bool, len(in))
 	for _, r := range in {
 		if !seen[r.BuyerID] {
 			seen[r.BuyerID] = true
-			ids = append(ids, r.BuyerID)
+			buyerIDs = append(buyerIDs, r.BuyerID)
 		}
 	}
-	displays := make(map[uuid.UUID]buyer.Display, len(ids))
-	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
-		rows, err := p.buyers.BatchDisplay(ctx, ids[start:min(start+buyer.MaxBatchSize, len(ids))])
+	displays := make(map[ids.BuyerID]buyer.Display, len(buyerIDs))
+	for start := 0; start < len(buyerIDs); start += buyer.MaxBatchSize {
+		rows, err := p.buyers.BatchDisplay(ctx, buyerIDs[start:min(start+buyer.MaxBatchSize, len(buyerIDs))])
 		if err != nil {
 			return nil, err
 		}
@@ -238,7 +239,7 @@ func (p *presenter) covers(ctx context.Context, in []review.Review) (map[uuid.UU
 	return out, nil
 }
 
-func (p *presenter) toReview(r review.Review, d buyer.Display, cover string, withOrder bool, viewer uuid.UUID) (*pb.Review, error) {
+func (p *presenter) toReview(r review.Review, d buyer.Display, cover string, withOrder bool, viewer ids.BuyerID) (*pb.Review, error) {
 	amounts := rpc.NewAmounts(r.Currency)
 	out := &pb.Review{
 		Id:         r.ID.String(),
@@ -250,7 +251,7 @@ func (p *presenter) toReview(r review.Review, d buyer.Display, cover string, wit
 		Price:      amounts.Of(r.Price),
 		CreateTime: timestamppb.New(r.CreatedAt),
 		Author:     &pb.ReviewAuthor{},
-		IsMine:     viewer != uuid.Nil() && r.BuyerID == viewer,
+		IsMine:     !viewer.IsZero() && r.BuyerID == viewer,
 	}
 	if err := amounts.Err(); err != nil {
 		return nil, err

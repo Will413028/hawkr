@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"time"
-	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var ErrOrderNotFound = errors.New("buyeragent：找不到訂單")
 
 type Orders interface {
-	MyOrders(ctx context.Context, buyerID uuid.UUID, q OrderQuery) (OrderList, error)
+	MyOrders(ctx context.Context, buyerID ids.BuyerID, q OrderQuery) (OrderList, error)
 
-	OrderDetail(ctx context.Context, buyerID uuid.UUID, orderNo string) (Order, error)
+	OrderDetail(ctx context.Context, buyerID ids.BuyerID, orderNo string) (Order, error)
 }
 
 type OrderQuery struct {

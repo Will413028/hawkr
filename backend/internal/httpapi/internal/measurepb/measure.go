@@ -62,7 +62,7 @@ func ToAdminMeasure(m moderation.Measure) *modpb.Measure {
 		ShortenUnavailabilities:         toActionUnavailabilities(m, moderation.MeasureActionShorten),
 		RevokeUnavailabilities:          toActionUnavailabilities(m, moderation.MeasureActionRevoke),
 	}
-	if m.BuyerID != uuid.Nil() {
+	if !m.BuyerID.IsZero() {
 		out.BuyerId = m.BuyerID.String()
 	} else {
 		out.StoreId = m.StoreID.String()

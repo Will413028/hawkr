@@ -5,11 +5,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type RestrictInput struct {
 	MeasureID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	At        time.Time
 	EndsAt    *time.Time
 }

@@ -20,13 +20,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type recordedWrite struct {
 	op     string
 	caller social.Caller
-	buyer  uuid.UUID
+	buyer  ids.BuyerID
 	id     uuid.UUID
 	body   string
 	ver    int64
@@ -44,15 +45,15 @@ type fakeWrites struct {
 
 func (f *fakeWrites) rec(c recordedWrite) error { f.calls = append(f.calls, c); return f.err }
 
-func (f *fakeWrites) RecordShare(_ context.Context, b uuid.UUID, id uuid.UUID) (bool, error) {
+func (f *fakeWrites) RecordShare(_ context.Context, b ids.BuyerID, id uuid.UUID) (bool, error) {
 	return true, f.rec(recordedWrite{op: "share", buyer: b, id: id})
 }
 
-func (f *fakeWrites) LikePost(_ context.Context, b uuid.UUID, id uuid.UUID) (bool, error) {
+func (f *fakeWrites) LikePost(_ context.Context, b ids.BuyerID, id uuid.UUID) (bool, error) {
 	return true, f.rec(recordedWrite{op: "likePost", buyer: b, id: id})
 }
 
-func (f *fakeWrites) UnlikePost(_ context.Context, b uuid.UUID, id uuid.UUID) (bool, error) {
+func (f *fakeWrites) UnlikePost(_ context.Context, b ids.BuyerID, id uuid.UUID) (bool, error) {
 	return true, f.rec(recordedWrite{op: "unlikePost", buyer: b, id: id})
 }
 
@@ -71,7 +72,7 @@ func (f *fakeWrites) CreateComment(_ context.Context, c social.Caller, in social
 	at := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	return f.comment(social.Comment{
 		ID: uuid.New(), PostID: in.PostID, ParentID: in.ParentID, ReplyToID: in.ReplyToID, State: social.CommentVisible,
-		Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID}, Body: in.Body, CreatedAt: at, UpdatedAt: at, Version: 1, StoreID: f.post.StoreID,
+		Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID.UUID()}, Body: in.Body, CreatedAt: at, UpdatedAt: at, Version: 1, StoreID: f.post.StoreID,
 	}), nil
 }
 
@@ -79,7 +80,7 @@ func (f *fakeWrites) UpdateComment(_ context.Context, c social.Caller, id uuid.U
 	err := f.rec(recordedWrite{op: "updateComment", caller: c, id: id, ver: version, body: body})
 	at := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	return f.comment(social.Comment{
-		ID: id, PostID: f.post.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID},
+		ID: id, PostID: f.post.ID, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID.UUID()},
 		Body: body, CreatedAt: at, UpdatedAt: at, Version: version + 1, Likes: 4, ReplyCount: 2, StoreID: f.post.StoreID,
 	}), err
 }
@@ -95,7 +96,7 @@ func (f *fakeWrites) CreateForumEntry(_ context.Context, c social.Caller, in soc
 	at := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	return f.entry(social.ForumEntry{
 		ID: uuid.New(), StoreID: in.StoreID, ParentID: in.ParentID, State: social.CommentVisible,
-		Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID}, Body: in.Body, CreatedAt: at, UpdatedAt: at, Version: 1,
+		Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID.UUID()}, Body: in.Body, CreatedAt: at, UpdatedAt: at, Version: 1,
 	}), nil
 }
 
@@ -103,7 +104,7 @@ func (f *fakeWrites) UpdateForumEntry(_ context.Context, c social.Caller, id uui
 	err := f.rec(recordedWrite{op: "updateForum", caller: c, id: id, ver: version, body: body})
 	at := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	return f.entry(social.ForumEntry{
-		ID: id, StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID},
+		ID: id, StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID.UUID()},
 		Body: body, CreatedAt: at, UpdatedAt: at, Version: version + 1, ReplyCount: 3,
 	}), err
 }
@@ -136,7 +137,7 @@ func newAppEnvWith(t *testing.T, w *fakeWrites, owner Owner, s *fakeStores) *app
 		t.Fatal(err)
 	}
 	idem := &fakeIdem{}
-	h, err := NewApp(w, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7)}, s), fakeBuyers{id: idfixture.Buyer(7)}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, owner, &fakeRunner{}, idem, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7).UUID()}, s), fakeBuyers{id: idfixture.Buyer(7).UUID()}, s, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,10 +358,10 @@ func TestForumWriteResponsesDoNotLookUpTheViewerIdentity(t *testing.T) {
 	}
 	rid := uuid.New().String()
 	rid = rid[:14] + "4" + rid[15:]
-	var displayIDs [][]uuid.UUID
+	var displayIDs [][]ids.BuyerID
 	stores := &fakeStores{}
 	w := &fakeWrites{}
-	h, err := NewApp(w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7), displayIDs: &displayIDs}, stores), fakeBuyers{id: idfixture.Buyer(7), displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
+	h, err := NewApp(w, &fakeOwner{}, &fakeRunner{}, &fakeIdem{}, rpc.NewCaller(fakeBuyers{id: idfixture.Buyer(7).UUID(), displayIDs: &displayIDs}, stores), fakeBuyers{id: idfixture.Buyer(7).UUID(), displayIDs: &displayIDs}, stores, &fakeProducts{}, images, web, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +369,7 @@ func TestForumWriteResponsesDoNotLookUpTheViewerIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(stores.asked) != 0 || stores.cardCalls != 0 || len(displayIDs) != 1 || !slices.Equal(displayIDs[0], []uuid.UUID{idfixture.Buyer(7)}) {
+	if len(stores.asked) != 0 || stores.cardCalls != 0 || len(displayIDs) != 1 || !slices.Equal(displayIDs[0], []ids.BuyerID{idfixture.Buyer(7)}) {
 		t.Errorf("asked=%v cardCalls=%d displayIDs=%v，預期封鎖 0 次（可讀性由模組隨資料回傳）、卡片 0 次、名稱 1 次且只有作者 7", stores.asked, stores.cardCalls, displayIDs)
 	}
 	if !resp.Msg.GetEntry().GetViewerCanReply() || !resp.Msg.GetEntry().GetIsMine() {

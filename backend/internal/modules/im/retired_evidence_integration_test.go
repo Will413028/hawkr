@@ -19,7 +19,7 @@ func TestStoreRetirementKeepsReportCaseHold(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1), f.s1, "退場前的訊息")
+	f.say(t, f.buyerParty(b1.UUID()), f.s1, "退場前的訊息")
 	messageID := mustMessageID(t, f, b1)
 	caseID := uuid.NewV7()
 	var rows []im.EvidenceSnapshot
@@ -59,7 +59,7 @@ func TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound(t *testing.T) 
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1), f.s1, "會被抹除的訊息")
+	f.say(t, f.buyerParty(b1.UUID()), f.s1, "會被抹除的訊息")
 	erasedID := mustMessageID(t, f, b1)
 	f.exec(t, "UPDATE im.messages SET erased_at = now(), content = NULL WHERE id = $1", erasedID)
 	for name, id := range map[string]uuid.UUID{"unknown message": uuid.NewV7(), "erased message": erasedID} {

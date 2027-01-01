@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -39,7 +40,7 @@ type ClaimExpiringVouchersParams struct {
 type ClaimExpiringVouchersRow struct {
 	ID         uuid.UUID
 	CampaignID uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	Title      string
 	EndAt      time.Time
 }

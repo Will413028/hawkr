@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -457,9 +458,9 @@ func TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund(t *testing.T)
 	}
 }
 
-func (f *lifecycleFixture) orderOwner(t *testing.T, orderNo string) uuid.UUID {
+func (f *lifecycleFixture) orderOwner(t *testing.T, orderNo string) ids.BuyerID {
 	t.Helper()
-	var buyerID uuid.UUID
+	var buyerID ids.BuyerID
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT buyer_id FROM ordering.orders WHERE order_no = $1`, orderNo).Scan(&buyerID); err != nil {
 		t.Fatal(err)
 	}

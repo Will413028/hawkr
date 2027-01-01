@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -44,7 +45,7 @@ LIMIT 1
 
 type GetLatestSucceededSearchSetParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) GetLatestSucceededSearchSet(ctx context.Context, arg GetLatestSucceededSearchSetParams) (*uuid.UUID, error) {

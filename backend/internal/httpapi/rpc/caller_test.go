@@ -16,12 +16,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type callerBuyers struct{ accounts []uuid.UUID }
 
-func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (b *callerBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	b.accounts = append(b.accounts, accountID)
 	return idfixture.Buyer(idfixture.Number(accountID) + 100), nil
 }

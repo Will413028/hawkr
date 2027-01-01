@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -39,7 +40,7 @@ type Deps struct {
 }
 
 type buyerGuard interface {
-	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
+	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type ports struct {
@@ -66,7 +67,7 @@ type RetentionDeps struct {
 type retentionPorts struct {
 	DB            *db.DB
 	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
 	Now           func() time.Time
 	Logger        *slog.Logger
 	Preservation  *preservation.Module
@@ -82,8 +83,8 @@ func newRetention(d retentionPorts) *Retention {
 }
 
 type orderViews interface {
-	ListOrders(ctx context.Context, buyerID uuid.UUID, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
-	BuyerOrderView(ctx context.Context, buyerID uuid.UUID, orderNo string) (ordering.OrderDetail, error)
+	ListOrders(ctx context.Context, buyerID ids.BuyerID, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
+	BuyerOrderView(ctx context.Context, buyerID ids.BuyerID, orderNo string) (ordering.OrderDetail, error)
 	OrderShipments(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID][]ordering.OrderShipment, error)
 	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]ordering.AfterSales, error)
 }
@@ -116,7 +117,7 @@ func (a buyerOrders) storeNames(ctx context.Context, storeIDs []uuid.UUID) (map[
 	return names, nil
 }
 
-func (a buyerOrders) MyOrders(ctx context.Context, buyerID uuid.UUID, q BuyerOrderQuery) (BuyerOrderList, error) {
+func (a buyerOrders) MyOrders(ctx context.Context, buyerID ids.BuyerID, q BuyerOrderQuery) (BuyerOrderList, error) {
 	statuses := make([]ordering.Status, 0, len(q.Statuses))
 	for _, code := range q.Statuses {
 		statuses = append(statuses, ordering.Status(code))
@@ -150,7 +151,7 @@ func (a buyerOrders) MyOrders(ctx context.Context, buyerID uuid.UUID, q BuyerOrd
 	return out, nil
 }
 
-func (a buyerOrders) OrderDetail(ctx context.Context, buyerID uuid.UUID, orderNo string) (BuyerOrder, error) {
+func (a buyerOrders) OrderDetail(ctx context.Context, buyerID ids.BuyerID, orderNo string) (BuyerOrder, error) {
 	d, err := a.orders.BuyerOrderView(ctx, buyerID, orderNo)
 	if err != nil {
 		if errors.Is(err, ordering.ErrOrderNotFound) {

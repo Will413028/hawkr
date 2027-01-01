@@ -11,11 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type RewindInput struct {
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	RequestID          uuid.UUID
 	Slot               model.SlotKey
 	ExpectedRevisionID uuid.UUID

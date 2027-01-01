@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"uuid"
 
@@ -364,7 +365,7 @@ type Measure struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
 	StoreID                     uuid.UUID
-	BuyerID                     uuid.UUID
+	BuyerID                     ids.BuyerID
 	Kind                        MeasureKind
 	Basis                       seller.MeasureBasis
 	RiskGround                  *seller.RiskGround
@@ -711,7 +712,7 @@ func ActionUnavailableText(reason MeasureActionUnavailableReason, action Measure
 }
 
 func (m Measure) frozenByRequest() bool {
-	return m.BuyerID == uuid.Nil() && (m.Appeal() != nil || m.PendingRemediation() != nil)
+	return m.BuyerID.IsZero() && (m.Appeal() != nil || m.PendingRemediation() != nil)
 }
 
 func (m Measure) UpdateStatementUnavailableReasons() []MeasureActionUnavailableReason {
@@ -725,7 +726,7 @@ func (m Measure) UpdateStatementUnavailableReasons() []MeasureActionUnavailableR
 	if m.frozenByRequest() {
 		out = append(out, ActionReasonRequestPendingFrozen)
 	}
-	if m.BuyerID != uuid.Nil() {
+	if !m.BuyerID.IsZero() {
 		out = append(out, ActionReasonBuyerStatementFixed)
 	}
 	return out
@@ -807,7 +808,7 @@ func (m Measure) RevokeUnavailableReasons() []MeasureActionUnavailableReason {
 	if m.Status != MeasureStatusEnforced {
 		out = append(out, ActionReasonRevoked)
 	}
-	if pending := m.Pending(); m.BuyerID == uuid.Nil() && pending != nil && pending.Kind == RequestKindAppeal {
+	if pending := m.Pending(); m.BuyerID.IsZero() && pending != nil && pending.Kind == RequestKindAppeal {
 		out = append(out, ActionReasonAppealPending)
 	}
 	return out
@@ -822,7 +823,7 @@ func (m Measure) LiftReasonRequired() bool { return LiftReasonRequired(m.Kind, m
 func (m Measure) CanRevoke() bool { return len(m.RevokeUnavailableReasons()) == 0 }
 
 func (m Measure) CanRevokeFindings() bool {
-	if m.Basis != BasisViolation || m.BuyerID != uuid.Nil() {
+	if m.Basis != BasisViolation || !m.BuyerID.IsZero() {
 		return false
 	}
 	for _, f := range m.Findings {
@@ -1241,7 +1242,7 @@ func SubjectKindValues() []SubjectKind { return []SubjectKind{SubjectStore, Subj
 type AdminMeasureListInput struct {
 	StoreID      uuid.UUID
 	AccountID    uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	SubjectKind  *SubjectKind
 	State        *MeasureState
 	Basis        *seller.MeasureBasis

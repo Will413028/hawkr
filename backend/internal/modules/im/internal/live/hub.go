@@ -235,7 +235,7 @@ func (h *Hub) dispatch(raw string) {
 			f(s)
 		}
 	}
-	buyer, store := partyKey{model.PartyBuyer, p.Buyer}, partyKey{model.PartyStore, p.Store}
+	buyer, store := partyKey{model.PartyBuyer, p.Buyer.UUID()}, partyKey{model.PartyStore, p.Store}
 	switch p.Kind {
 	case KindMessage, KindVisible:
 		visible := p.Kind == KindVisible
@@ -251,7 +251,7 @@ func (h *Hub) dispatch(raw string) {
 		each(peer, func(s *Subscription) { s.markPeerRead(conv, p.Seq) })
 	case KindReadBatch:
 		k := buyer
-		if p.Buyer == uuid.Nil() {
+		if p.Buyer.IsZero() {
 			k = store
 		}
 		each(k, func(s *Subscription) { s.markUnread() })

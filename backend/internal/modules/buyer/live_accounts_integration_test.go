@@ -10,6 +10,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -28,14 +29,14 @@ func TestListLiveAccountsPagesByBuyerIDAndExcludesClosed(t *testing.T) {
 	var got []AccountRef
 	after, pages := uuid.Nil(), 0
 	for {
-		page, err := fixture.module.ListLiveAccounts(ctx, after, 2)
+		page, err := fixture.module.ListLiveAccounts(ctx, ids.From[ids.BuyerID](after), 2)
 		must(t, err)
 		pages++
 		got = append(got, page...)
 		if len(page) < 2 {
 			break
 		}
-		after = page[len(page)-1].BuyerID
+		after = page[len(page)-1].BuyerID.UUID()
 	}
 	if len(got) != len(want) || pages != 2 {
 		t.Fatalf("得到 %v（%d 頁），預期 %v（2 頁）", got, pages, want)
@@ -49,9 +50,9 @@ func TestListLiveAccountsPagesByBuyerIDAndExcludesClosed(t *testing.T) {
 		t.Errorf("最後一個之後 = %v（%v），預期空", page, err)
 	}
 	for name, c := range map[string]struct {
-		after uuid.UUID
+		after ids.BuyerID
 		limit int
-	}{"limit 0": {uuid.Nil(), 0}, "limit 過大": {uuid.Nil(), MaxLiveAccountsPage + 1}} {
+	}{"limit 0": {ids.BuyerID{}, 0}, "limit 過大": {ids.BuyerID{}, MaxLiveAccountsPage + 1}} {
 		if _, err := fixture.module.ListLiveAccounts(ctx, c.after, c.limit); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
 		}
@@ -76,14 +77,14 @@ func TestListLiveFollowerAccountsPagesByBuyerIDForOneStore(t *testing.T) {
 	var got []AccountRef
 	after, pages := uuid.Nil(), 0
 	for {
-		page, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(5), after, 2, fixture.now)
+		page, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(5), ids.From[ids.BuyerID](after), 2, fixture.now)
 		must(t, err)
 		pages++
 		got = append(got, page...)
 		if len(page) < 2 {
 			break
 		}
-		after = page[len(page)-1].BuyerID
+		after = page[len(page)-1].BuyerID.UUID()
 	}
 	if len(got) != len(want) || pages != 2 {
 		t.Fatalf("得到 %v（%d 頁），預期 %v（2 頁）", got, pages, want)
@@ -93,13 +94,14 @@ func TestListLiveFollowerAccountsPagesByBuyerIDForOneStore(t *testing.T) {
 			t.Fatalf("第 %d 筆 = %v，預期 %v", i, got[i], want[i])
 		}
 	}
-	if page, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(99), uuid.Nil(), 5, fixture.now); err != nil || len(page) != 0 {
+	if page, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(99), ids.BuyerID{}, 5, fixture.now); err != nil || len(page) != 0 {
 		t.Errorf("沒有人追蹤的店 = %v（%v），預期空", page, err)
 	}
 	for name, c := range map[string]struct {
-		store, after uuid.UUID
-		limit        int
-	}{"limit 0": {idfixture.Store(5), uuid.Nil(), 0}, "limit 過大": {idfixture.Store(5), uuid.Nil(), MaxLiveAccountsPage + 1}, "店不合法": {uuid.Nil(), uuid.Nil(), 1}} {
+		store uuid.UUID
+		after ids.BuyerID
+		limit int
+	}{"limit 0": {idfixture.Store(5), ids.BuyerID{}, 0}, "limit 過大": {idfixture.Store(5), ids.BuyerID{}, MaxLiveAccountsPage + 1}, "店不合法": {uuid.Nil(), ids.BuyerID{}, 1}} {
 		if _, err := fixture.module.ListLiveFollowerAccounts(ctx, c.store, c.after, c.limit, fixture.now); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
 		}
@@ -121,13 +123,13 @@ func TestListLiveFollowerAccountsExcludesFollowersAfterTheEvent(t *testing.T) {
 	fixture.now = eventAt.Add(time.Second)
 	must(t, fixture.module.Follow(ctx, late.BuyerID, idfixture.Store(7)))
 
-	got, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(7), uuid.Nil(), 10, eventAt)
+	got, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(7), ids.BuyerID{}, 10, eventAt)
 	must(t, err)
 	want := []AccountRef{{BuyerID: early.BuyerID, AccountID: idfixture.Account(31)}, {BuyerID: atEvent.BuyerID, AccountID: idfixture.Account(32)}}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("得到 %v，預期 %v", got, want)
 	}
-	if _, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(7), uuid.Nil(), 10, time.Time{}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := fixture.module.ListLiveFollowerAccounts(ctx, idfixture.Store(7), ids.BuyerID{}, 10, time.Time{}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("零值 followedBy：%v，預期 InvalidInput", err)
 	}
 }

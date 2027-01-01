@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -14,7 +15,8 @@ import (
 type Takedown struct {
 	MeasureID            uuid.UUID
 	DerivedFromMeasureID *uuid.UUID
-	StoreID, BuyerID     uuid.UUID
+	StoreID              uuid.UUID
+	BuyerID              ids.BuyerID
 	AccountID            uuid.UUID
 	PrimaryCategory      policy.Category
 	OccurredAt           time.Time

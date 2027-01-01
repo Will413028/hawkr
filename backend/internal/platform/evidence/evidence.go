@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -20,7 +21,7 @@ const BatchSize = 100
 type Row struct {
 	ID      uuid.UUID
 	Content []byte
-	Buyers  []uuid.UUID
+	Buyers  []ids.BuyerID
 	Stores  []uuid.UUID
 }
 
@@ -116,12 +117,13 @@ func (r Retention[O]) sweep(ctx context.Context, claim Claim, run func(context.C
 	}
 }
 
-func BuyersOf(row Row) []uuid.UUID { return row.Buyers }
+func BuyersOf(row Row) []ids.BuyerID { return row.Buyers }
 
 func StoresOf(row Row) []uuid.UUID { return row.Stores }
 
-func Parties(ids ...uuid.UUID) []uuid.UUID {
-	return slices.DeleteFunc(ids, func(id uuid.UUID) bool { return id == uuid.Nil() })
+func Parties[I comparable](in ...I) []I {
+	var zero I
+	return slices.DeleteFunc(in, func(id I) bool { return id == zero })
 }
 
 func (r Retention[O]) batch(ctx context.Context, claim Claim, after *uuid.UUID) (int, int, error) {

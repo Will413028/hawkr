@@ -8,12 +8,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AfterSaleParams struct {
-	BuyerID     uuid.UUID              `json:"buyer_id,omitzero"`
+	BuyerID     ids.BuyerID            `json:"buyer_id,omitzero"`
 	StoreID     uuid.UUID              `json:"store_id,omitzero"`
 	AfterSaleID uuid.UUID              `json:"after_sale_id"`
 	OrderID     uuid.UUID              `json:"order_id"`

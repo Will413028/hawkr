@@ -8,10 +8,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/jet/table"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/pubsql"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Viewer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 
 	SkipOwnBlocks bool
 }
@@ -22,7 +23,7 @@ func StoreExposable(at time.Time, storeID StringExpression) BoolExpression {
 	return pubsql.SellerExposableStoresHasStoreID(TimestampzT(at), storeID)
 }
 
-func (v Viewer) anonymous() bool { return v.BuyerID == uuid.Nil() }
+func (v Viewer) anonymous() bool { return v.BuyerID.IsZero() }
 
 func and(parts ...BoolExpression) BoolExpression {
 	var out BoolExpression
@@ -41,6 +42,8 @@ func and(parts ...BoolExpression) BoolExpression {
 	return out
 }
 
+func buyerLiteral(id ids.BuyerID) StringExpression { return UUID(id) }
+
 func storeBlocked(blocker StringExpression, store StringExpression) BoolExpression {
 	return pubsql.BuyerBlockedStoresHasBlockerBuyerID(blocker, StringColumn("store_id").EQ(store))
 }
@@ -53,14 +56,14 @@ func storeNotBlocked(v Viewer, storeID StringExpression) BoolExpression {
 	if v.anonymous() || v.SkipOwnBlocks {
 		return nil
 	}
-	return NOT(storeBlocked(UUID(v.BuyerID), storeID))
+	return NOT(storeBlocked(buyerLiteral(v.BuyerID), storeID))
 }
 
 func authorAdmitted(v Viewer, kind ColumnString, id ColumnString) BoolExpression {
 	if v.anonymous() {
 		return nil
 	}
-	viewer := UUID(v.BuyerID)
+	viewer := buyerLiteral(v.BuyerID)
 	if v.SkipOwnBlocks {
 		return kind.NOT_EQ(NewEnumValue("BUYER")).OR(NOT(buyerBlocked(id, viewer)))
 	}

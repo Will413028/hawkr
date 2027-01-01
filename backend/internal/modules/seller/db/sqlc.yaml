@@ -11,6 +11,34 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "buyer.pub_blocked_buyer.blocked_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_blocked_buyer.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_blocked_store.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_closed_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_erasable_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_inactive_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "seller.store_blocks.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

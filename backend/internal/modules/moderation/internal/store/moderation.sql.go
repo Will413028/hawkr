@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -104,7 +105,7 @@ RETURNING c.submitted
 `
 
 type BumpDailyCountParams struct {
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	Day             time.Time
 	DailyLimit      int32
 }
@@ -144,7 +145,7 @@ SELECT COALESCE((SELECT submitted FROM moderation.reporter_daily_counts WHERE re
 `
 
 type BuyerDailyCountParams struct {
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	Day             time.Time
 }
 
@@ -313,7 +314,7 @@ type CaseMeasuresOfRow struct {
 	StartsAt     time.Time
 	EndsAt       *time.Time
 	StoreID      *uuid.UUID
-	BuyerID      *uuid.UUID
+	BuyerID      *ids.BuyerID
 	LeadCategory *string
 }
 
@@ -548,7 +549,7 @@ const deleteReporterDailyCount = `-- name: DeleteReporterDailyCount :execrows
 DELETE FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1
 `
 
-func (q *Queries) DeleteReporterDailyCount(ctx context.Context, reporterBuyerID *uuid.UUID) (int64, error) {
+func (q *Queries) DeleteReporterDailyCount(ctx context.Context, reporterBuyerID *ids.BuyerID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteReporterDailyCount, reporterBuyerID)
 	if err != nil {
 		return 0, err
@@ -560,7 +561,7 @@ const deleteReporterRequests = `-- name: DeleteReporterRequests :execrows
 DELETE FROM moderation.report_requests WHERE reporter_buyer_id = $1
 `
 
-func (q *Queries) DeleteReporterRequests(ctx context.Context, reporterBuyerID *uuid.UUID) (int64, error) {
+func (q *Queries) DeleteReporterRequests(ctx context.Context, reporterBuyerID *ids.BuyerID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteReporterRequests, reporterBuyerID)
 	if err != nil {
 		return 0, err
@@ -643,9 +644,9 @@ WHERE c.target_kind = $1 AND c.closed_at IS NULL
 type ExistingOpenReportParams struct {
 	TargetKind      string
 	ContentID       *uuid.UUID
-	BuyerID         *uuid.UUID
+	BuyerID         *ids.BuyerID
 	StoreID         *uuid.UUID
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 }
 
@@ -710,7 +711,7 @@ RETURNING id, target_kind, content_id, subject_buyer_id, subject_store_id, sever
 
 type InsertBuyerCaseParams struct {
 	ID       uuid.UUID
-	BuyerID  *uuid.UUID
+	BuyerID  *ids.BuyerID
 	Severity string
 	DueAt    time.Time
 	OpenedAt time.Time
@@ -781,7 +782,7 @@ type InsertContentCaseParams struct {
 	ID             uuid.UUID
 	TargetKind     string
 	ContentID      *uuid.UUID
-	SubjectBuyerID *uuid.UUID
+	SubjectBuyerID *ids.BuyerID
 	SubjectStoreID *uuid.UUID
 	Severity       string
 	DueAt          time.Time
@@ -830,7 +831,7 @@ RETURNING id, case_id, reporter_buyer_id, reporter_store_id, created_at, mark, m
 type InsertReportParams struct {
 	ID              uuid.UUID
 	CaseID          uuid.UUID
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 	CreatedAt       time.Time
 	ProductName     *string
@@ -870,7 +871,7 @@ ON CONFLICT DO NOTHING
 `
 
 type InsertReportRequestParams struct {
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 	RequestID       uuid.UUID
 	ReportID        uuid.UUID
@@ -1064,7 +1065,7 @@ type LatestSubmissionsOfCaseSnapshotsRow struct {
 	ReportID           uuid.UUID
 	Seq                int16
 	CreatedAt          time.Time
-	ReporterBuyerID    *uuid.UUID
+	ReporterBuyerID    *ids.BuyerID
 	ReporterStoreID    *uuid.UUID
 }
 
@@ -1192,15 +1193,15 @@ type ListErasableBuyersWithReporterDataParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) ListErasableBuyersWithReporterData(ctx context.Context, arg ListErasableBuyersWithReporterDataParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasableBuyersWithReporterData(ctx context.Context, arg ListErasableBuyersWithReporterDataParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithReporterData, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -1365,7 +1366,7 @@ type ListReportEntriesRow struct {
 	Mark           *string
 	TargetKind     string
 	ContentID      *uuid.UUID
-	SubjectBuyerID *uuid.UUID
+	SubjectBuyerID *ids.BuyerID
 	SubjectStoreID *uuid.UUID
 	Decision       *string
 }
@@ -1420,7 +1421,7 @@ LIMIT $4::int
 `
 
 type ListReportsOfReporterParams struct {
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	AfterCreated    time.Time
 	AfterID         uuid.UUID
 	MaxRows         int32
@@ -1431,7 +1432,7 @@ type ListReportsOfReporterRow struct {
 	ModerationReportSubmission ModerationReportSubmission
 	TargetKind                 string
 	ContentID                  *uuid.UUID
-	SubjectBuyerID             *uuid.UUID
+	SubjectBuyerID             *ids.BuyerID
 	SubjectStoreID             *uuid.UUID
 	Decision                   *string
 	DecisionNote               *string
@@ -1513,7 +1514,7 @@ type ListReportsOfStoreReporterRow struct {
 	ModerationReportSubmission ModerationReportSubmission
 	TargetKind                 string
 	ContentID                  *uuid.UUID
-	SubjectBuyerID             *uuid.UUID
+	SubjectBuyerID             *ids.BuyerID
 	SubjectStoreID             *uuid.UUID
 	Decision                   *string
 	DecisionNote               *string
@@ -1664,7 +1665,7 @@ WHERE target_kind = 'BUYER' AND subject_buyer_id = $1 AND closed_at IS NULL
 FOR UPDATE
 `
 
-func (q *Queries) LockOpenBuyerCase(ctx context.Context, buyerID *uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) LockOpenBuyerCase(ctx context.Context, buyerID *ids.BuyerID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockOpenBuyerCase, buyerID)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -1697,14 +1698,14 @@ FOR UPDATE OF r
 type LockPurgeReportsRow struct {
 	ID              uuid.UUID
 	CaseID          uuid.UUID
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
-	SubjectBuyerID  *uuid.UUID
+	SubjectBuyerID  *ids.BuyerID
 	SubjectStoreID  *uuid.UUID
 }
 
-func (q *Queries) LockPurgeReports(ctx context.Context, ids []uuid.UUID) ([]LockPurgeReportsRow, error) {
-	rows, err := q.db.Query(ctx, lockPurgeReports, ids)
+func (q *Queries) LockPurgeReports(ctx context.Context, argIds []uuid.UUID) ([]LockPurgeReportsRow, error) {
+	rows, err := q.db.Query(ctx, lockPurgeReports, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1740,7 +1741,7 @@ FOR UPDATE OF r
 
 type LockReportMarkRow struct {
 	Mark            *string
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 	LatestSeq       int16
 }
@@ -1768,7 +1769,7 @@ FOR UPDATE
 type OpenCaseByTargetParams struct {
 	TargetKind string
 	ContentID  *uuid.UUID
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	StoreID    *uuid.UUID
 }
 
@@ -1842,7 +1843,7 @@ WHERE (q.reporter_buyer_id = $1 OR q.reporter_store_id = $2) AND q.request_id = 
 `
 
 type ReportByRequestParams struct {
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 	RequestID       uuid.UUID
 }
@@ -1922,14 +1923,14 @@ WHERE r.id = $1 AND r.reporter_buyer_id = $2
 
 type ReportOfReporterParams struct {
 	ID              uuid.UUID
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 }
 
 type ReportOfReporterRow struct {
 	ModerationReport ModerationReport
 	TargetKind       string
 	ContentID        *uuid.UUID
-	SubjectBuyerID   *uuid.UUID
+	SubjectBuyerID   *ids.BuyerID
 	SubjectStoreID   *uuid.UUID
 	Decision         *string
 	DecisionNote     *string

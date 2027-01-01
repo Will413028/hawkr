@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -217,9 +218,9 @@ func (h *Admin) GrantVouchers(ctx context.Context, req *connect.Request[adminpb.
 	if len(raw) == 0 || len(raw) > coupon.MaxIssueRequestBuyers {
 		return nil, rpc.UserFieldError("buyer_ids", text.CouponGrantBuyerCount(text.CouponGrantBuyerCountArgs{Ids: coupon.MaxIssueRequestBuyers, Buyers: coupon.MaxIssueBatch}))
 	}
-	buyers := make([]uuid.UUID, len(raw))
+	buyers := make([]ids.BuyerID, len(raw))
 	for i, r := range raw {
-		if buyers[i], err = rpc.ParseID("buyer_ids["+strconv.Itoa(i)+"]", r); err != nil {
+		if buyers[i], err = rpc.ParseEntityID[ids.BuyerID]("buyer_ids["+strconv.Itoa(i)+"]", r); err != nil {
 			return nil, err
 		}
 	}
@@ -357,7 +358,7 @@ func (h *Admin) GetCampaign(ctx context.Context, req *connect.Request[adminpb.Ge
 func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[adminpb.ListBuyerVouchersRequest]) (*connect.Response[adminpb.ListBuyerVouchersResponse], error) {
 	msg := req.Msg
 	const procedure = couponv1connect.CouponAdminServiceListBuyerVouchersProcedure
-	buyerID, err := rpc.ParseID("buyer_id", msg.GetBuyerId())
+	buyerID, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}

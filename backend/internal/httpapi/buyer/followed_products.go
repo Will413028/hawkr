@@ -13,11 +13,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type FollowedProducts struct {
 	Follows interface {
-		FollowedStoreIDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error)
+		FollowedStoreIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error)
 	}
 	Catalog interface {
 		ListPublicProductsOfStores(ctx context.Context, at time.Time, storeIDs []uuid.UUID, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)

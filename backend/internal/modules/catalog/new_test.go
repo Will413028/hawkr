@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestNewRequiresBuyerAccounts(t *testing.T) {
@@ -69,6 +70,8 @@ func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	}
 }
 
-func noBuyerAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
+func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+	return nil, nil
+}
 
-func anyBuyerNotClosed(context.Context, uuid.UUID) error { return nil }
+func anyBuyerNotClosed(context.Context, ids.BuyerID) error { return nil }

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -36,7 +37,7 @@ SELECT count(*) FROM procurement.agent_runs
 WHERE buyer_id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED')
 `
 
-func (q *Queries) CountBuyerActiveRuns(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (q *Queries) CountBuyerActiveRuns(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	row := q.db.QueryRow(ctx, countBuyerActiveRuns, buyerID)
 	var count int64
 	err := row.Scan(&count)
@@ -86,7 +87,7 @@ LIMIT 1
 
 type GetInProgressRunForRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) GetInProgressRunForRequest(ctx context.Context, arg GetInProgressRunForRequestParams) (ProcurementAgentRun, error) {
@@ -145,7 +146,7 @@ WHERE i.id = $1 AND r.buyer_id = $2
 
 type GetInterruptForBuyerParams struct {
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) GetInterruptForBuyer(ctx context.Context, arg GetInterruptForBuyerParams) (ProcurementAgentRunInterrupt, error) {
@@ -177,7 +178,7 @@ WHERE i.request_id = $1 AND r.buyer_id = $2 AND r.status = 'WAITING_FOR_INPUT' A
 
 type GetOpenInterruptForRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 type GetOpenInterruptForRequestRow struct {
@@ -223,7 +224,7 @@ WHERE i.run_id = $1 AND r.buyer_id = $2 AND r.status = 'WAITING_FOR_INPUT' AND i
 
 type GetOpenInterruptForRunParams struct {
 	RunID   uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type GetOpenInterruptForRunRow struct {
@@ -293,7 +294,7 @@ SELECT id, buyer_id, request_id, conversation_id, interrupt_id, candidate_set_id
 `
 
 type GetRunByIdempotencyKeyParams struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	ClientRequestID uuid.UUID
 }
 
@@ -454,7 +455,7 @@ LIMIT $3::int
 
 type ListRunsByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	MaxRows   int32
 }
 
@@ -506,7 +507,7 @@ ORDER BY id
 
 type ListUnfinishedRunIDsByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) ListUnfinishedRunIDsByRequest(ctx context.Context, arg ListUnfinishedRunIDsByRequestParams) ([]uuid.UUID, error) {
@@ -536,7 +537,7 @@ ORDER BY id
 `
 
 type ListWaitingRunIDsParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	RequestID uuid.UUID
 }
 
@@ -620,7 +621,7 @@ type LockExpirableRunsParams struct {
 
 type LockExpirableRunsRow struct {
 	ID          uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	CompletedAt time.Time
 }
 
@@ -786,7 +787,7 @@ LIMIT $3::int
 `
 
 type OldestBuyerRunsSinceParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Since   time.Time
 	MaxRows int32
 }

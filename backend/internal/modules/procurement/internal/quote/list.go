@@ -17,11 +17,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ListInput struct {
-	BuyerID                  uuid.UUID
+	BuyerID                  ids.BuyerID
 	RequestID, PublicationID uuid.UUID
 	PageSize                 int32
 	PageToken                string
@@ -57,7 +58,7 @@ func DecodeToken(kind, raw string) (Token, bool) {
 	return t, true
 }
 
-func publishedRequest(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID, approvalID uuid.UUID) (store.ProcurementRfqPublicationApproval, store.ProcurementRequestRevision, error) {
+func publishedRequest(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, approvalID uuid.UUID) (store.ProcurementRfqPublicationApproval, store.ProcurementRequestRevision, error) {
 	approval, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &buyerID})
 	if err != nil {
 		return store.ProcurementRfqPublicationApproval{}, store.ProcurementRequestRevision{}, fmt.Errorf("quote：讀取核准 %s：%w", approvalID, err)

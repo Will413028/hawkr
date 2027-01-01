@@ -12,25 +12,25 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID uuid.UUID
-	BlockedBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
+	BlockedBuyerID ids.BuyerID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type OrderingAfterSaleCase struct {
@@ -60,7 +60,7 @@ type OrderingCancellation struct {
 
 type OrderingCheckout struct {
 	ID             uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	IdempotencyKey string
 	RequestHash    []byte
 	CreatedAt      time.Time
@@ -89,7 +89,7 @@ type OrderingOrder struct {
 	CheckoutID             *uuid.UUID
 	QuoteAcceptanceID      *uuid.UUID
 	OrderNo                string
-	BuyerID                uuid.UUID
+	BuyerID                ids.BuyerID
 	StoreID                uuid.UUID
 	Status                 string
 	Currency               string
@@ -143,7 +143,7 @@ type OrderingOrderItem struct {
 type OrderingOrderRefund struct {
 	ID             uuid.UUID
 	OrderNo        string
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 	Status         string
 	Currency       string

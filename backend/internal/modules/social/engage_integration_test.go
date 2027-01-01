@@ -248,18 +248,18 @@ func TestTopPostsRanksTheLatestThirtyByViews(t *testing.T) {
 	view(posts[1], 1)
 	got := mustV[[]social.Post](t)(f.module.TopPosts(ctx, social.Caller{}, 3))
 	if len(got) != 3 || got[0].ID != posts[2].ID || got[1].ID != posts[0].ID || got[2].ID != posts[1].ID {
-		t.Fatalf("依瀏覽數、同分較新的在前：%v", ids(got))
+		t.Fatalf("依瀏覽數、同分較新的在前：%v", postIDStrings(got))
 	}
 	must(t, f.module.DeleteOwnPost(ctx, f.store(t, storeID), posts[2].ID, 0, nil))
 	if got := mustV[[]social.Post](t)(f.module.TopPosts(ctx, social.Caller{}, 1)); got[0].ID != posts[0].ID {
-		t.Fatalf("刪除的不算：%v", ids(got))
+		t.Fatalf("刪除的不算：%v", postIDStrings(got))
 	}
 	if got := mustV[[]social.Post](t)(f.module.TopPosts(ctx, social.Caller{}, 99)); len(got) != 3 {
 		t.Fatalf("n 最多 30，只有 3 篇公開：%d", len(got))
 	}
 }
 
-func ids(ps []social.Post) []string {
+func postIDStrings(ps []social.Post) []string {
 	out := make([]string, len(ps))
 	for i, p := range ps {
 		out[i] = p.ID.String()[:8]
@@ -296,7 +296,7 @@ func TestCommentLikedIsPublishedOnlyWhenARowIsInserted(t *testing.T) {
 	e := got[0]
 	mu.Unlock()
 	if e.CommentID != c.ID || e.PostID != p.ID || e.StoreID != storeID ||
-		e.Actor != (social.Actor{Kind: social.ActorBuyer, ID: fan.BuyerID}) || e.Author != (social.Actor{Kind: social.ActorBuyer, ID: author.BuyerID}) {
+		e.Actor != (social.Actor{Kind: social.ActorBuyer, ID: fan.BuyerID.UUID()}) || e.Author != (social.Actor{Kind: social.ActorBuyer, ID: author.BuyerID.UUID()}) {
 		t.Fatalf("事件內容：%+v", e)
 	}
 	if ok := mustV[bool](t)(f.module.LikeComment(ctx, caller, c.ID)); ok || count() != 1 {
@@ -308,7 +308,7 @@ func TestCommentLikedIsPublishedOnlyWhenARowIsInserted(t *testing.T) {
 	if ok := mustV[bool](t)(f.module.LikeComment(ctx, caller, c.ID)); !ok || count() != 2 {
 		t.Fatalf("取消後再讚是新的一列，發第二次：added=%v events=%d", ok, count())
 	}
-	if rel := mustV[social.Comment](t)(f.module.CommentForRelay(ctx, c.ID)); rel.Likes != 1 || rel.ID != c.ID || rel.Body != "留言" || rel.Actor.ID != author.BuyerID {
+	if rel := mustV[social.Comment](t)(f.module.CommentForRelay(ctx, c.ID)); rel.Likes != 1 || rel.ID != c.ID || rel.Body != "留言" || rel.Actor.ID != author.BuyerID.UUID() {
 		t.Fatalf("CommentForRelay 讀到此刻的內容與計數：%+v", rel)
 	}
 }

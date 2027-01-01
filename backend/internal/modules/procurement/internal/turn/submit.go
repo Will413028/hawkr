@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -27,15 +28,15 @@ type Quota struct {
 }
 
 type QuotaSource interface {
-	TurnQuota(ctx context.Context, buyerID uuid.UUID) (Quota, error)
+	TurnQuota(ctx context.Context, buyerID ids.BuyerID) (Quota, error)
 }
 
 type Buyers interface {
-	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
+	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type SubmitInput struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	RequestID       *uuid.UUID
 	Message         string
 	ClientRequestID uuid.UUID
@@ -68,7 +69,7 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (Submitted, error
 			return err
 		}
 		q := store.New(s.Submitter.DB.Conn(ctx))
-		if err := q.LockBuyerSubmits(ctx, in.BuyerID); err != nil {
+		if err := q.LockBuyerSubmits(ctx, in.BuyerID.UUID()); err != nil {
 			return fmt.Errorf("turn：鎖買家的送出：%w", err)
 		}
 		requestID, conversationID, replayed, err := s.resolve(ctx, q, in)
@@ -132,7 +133,7 @@ func (s Submitter) resolve(ctx context.Context, q *store.Queries, in SubmitInput
 	return *in.RequestID, conv.ID, false, nil
 }
 
-func (s Submitter) create(ctx context.Context, q *store.Queries, buyerID uuid.UUID) (uuid.UUID, uuid.UUID, error) {
+func (s Submitter) create(ctx context.Context, q *store.Queries, buyerID ids.BuyerID) (uuid.UUID, uuid.UUID, error) {
 	now := s.Submitter.Ledger.Now()
 	requestID, conversationID := uuid.NewV7(), uuid.NewV7()
 	if err := q.InsertRequest(ctx, store.InsertRequestParams{ID: requestID, BuyerID: &buyerID, Now: now}); err != nil {

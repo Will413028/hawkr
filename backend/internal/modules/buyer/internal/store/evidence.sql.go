@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -24,7 +25,7 @@ type BuyerForEvidenceRow struct {
 	AvatarAssetID *uuid.UUID
 }
 
-func (q *Queries) BuyerForEvidence(ctx context.Context, buyerID uuid.UUID) (BuyerForEvidenceRow, error) {
+func (q *Queries) BuyerForEvidence(ctx context.Context, buyerID ids.BuyerID) (BuyerForEvidenceRow, error) {
 	row := q.db.QueryRow(ctx, buyerForEvidence, buyerID)
 	var i BuyerForEvidenceRow
 	err := row.Scan(&i.DisplayName, &i.AvatarAssetID)
@@ -39,7 +40,7 @@ ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT $3
 `
 
 type ClaimEvidenceSnapshotsOfBuyerParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -47,7 +48,7 @@ type ClaimEvidenceSnapshotsOfBuyerParams struct {
 type ClaimEvidenceSnapshotsOfBuyerRow struct {
 	ID      uuid.UUID
 	Content []byte
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) ClaimEvidenceSnapshotsOfBuyer(ctx context.Context, arg ClaimEvidenceSnapshotsOfBuyerParams) ([]ClaimEvidenceSnapshotsOfBuyerRow, error) {
@@ -86,7 +87,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID      uuid.UUID
 	Content []byte
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -159,13 +160,13 @@ type ListEvidenceSnapshotsByIDsRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	CapturedAt  time.Time
 	Content     []byte
 }
 
-func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListEvidenceSnapshotsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, ids)
+func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, argIds []uuid.UUID) ([]ListEvidenceSnapshotsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +211,7 @@ type LockEvidenceSnapshotByHashRow struct {
 	CaptureID   uuid.UUID
 	ContentKind string
 	ContentID   uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	CapturedAt  time.Time
 	Content     []byte
 }

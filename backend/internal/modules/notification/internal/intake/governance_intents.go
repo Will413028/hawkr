@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func measureCreatedIntent(e moderation.MeasureCreated) (name string, params any, ok bool) {
@@ -105,11 +106,11 @@ func moderationReportReceivedIntent(e moderation.ReportReceived) (name string, p
 	}, nil
 }
 
-func reporterNotice(reportID uuid.UUID, buyerID, storeID uuid.UUID, buyerName, storeName string) (string, error) {
+func reporterNotice(reportID uuid.UUID, buyerID ids.BuyerID, storeID uuid.UUID, buyerName, storeName string) (string, error) {
 	switch {
-	case buyerID != uuid.Nil() && storeID == uuid.Nil():
+	case !buyerID.IsZero() && storeID == uuid.Nil():
 		return buyerName, nil
-	case storeID != uuid.Nil() && buyerID == uuid.Nil():
+	case storeID != uuid.Nil() && buyerID.IsZero():
 		return storeName, nil
 	}
 	return "", fmt.Errorf("moderation 檢舉 %s 的檢舉人要恰好有買家或店家一個（%s、%s）", reportID, buyerID, storeID)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
@@ -62,5 +63,6 @@ func withMatchStubs(d ports) ports {
 
 func unitParties() retention.PartyAccounts {
 	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
-	return retention.PartyAccounts{Buyers: none, Stores: none}
+	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) { return nil, nil }
+	return retention.PartyAccounts{Buyers: buyers, Stores: none}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -19,28 +20,28 @@ const (
 )
 
 type OrderGroupParams struct {
-	BuyerID    uuid.UUID  `json:"buyer_id"`
-	CheckoutID *uuid.UUID `json:"checkout_id,omitempty"`
-	OrderID    uuid.UUID  `json:"order_id"`
-	OrderNos   []string   `json:"order_nos"`
-	OccurredAt time.Time  `json:"occurred_at"`
+	BuyerID    ids.BuyerID `json:"buyer_id"`
+	CheckoutID *uuid.UUID  `json:"checkout_id,omitempty"`
+	OrderID    uuid.UUID   `json:"order_id"`
+	OrderNos   []string    `json:"order_nos"`
+	OccurredAt time.Time   `json:"occurred_at"`
 }
 
 type OrderStoreSuspendedParams struct {
-	BuyerID           uuid.UUID `json:"buyer_id"`
-	SuspensionEventID uuid.UUID `json:"suspension_event_id"`
-	OccurredAt        time.Time `json:"occurred_at"`
+	BuyerID           ids.BuyerID `json:"buyer_id"`
+	SuspensionEventID uuid.UUID   `json:"suspension_event_id"`
+	OccurredAt        time.Time   `json:"occurred_at"`
 }
 
 type OrderStoreClosedParams struct {
-	BuyerID    uuid.UUID `json:"buyer_id"`
-	OrderID    uuid.UUID `json:"order_id"`
-	OrderNo    string    `json:"order_no"`
-	OccurredAt time.Time `json:"occurred_at"`
+	BuyerID    ids.BuyerID `json:"buyer_id"`
+	OrderID    uuid.UUID   `json:"order_id"`
+	OrderNo    string      `json:"order_no"`
+	OccurredAt time.Time   `json:"occurred_at"`
 }
 
 type OrderShippedParams struct {
-	BuyerID    uuid.UUID        `json:"buyer_id"`
+	BuyerID    ids.BuyerID      `json:"buyer_id"`
 	OrderID    uuid.UUID        `json:"order_id"`
 	OrderNo    string           `json:"order_no"`
 	Carrier    ordering.Carrier `json:"carrier"`
@@ -49,20 +50,20 @@ type OrderShippedParams struct {
 }
 
 type OrderParams struct {
-	BuyerID    uuid.UUID `json:"buyer_id,omitzero"`
-	StoreID    uuid.UUID `json:"store_id,omitzero"`
-	OrderID    uuid.UUID `json:"order_id"`
-	OrderNo    string    `json:"order_no"`
-	OccurredAt time.Time `json:"occurred_at"`
+	BuyerID    ids.BuyerID `json:"buyer_id,omitzero"`
+	StoreID    uuid.UUID   `json:"store_id,omitzero"`
+	OrderID    uuid.UUID   `json:"order_id"`
+	OrderNo    string      `json:"order_no"`
+	OccurredAt time.Time   `json:"occurred_at"`
 }
 
 type OrderSellerCancelledParams struct {
-	BuyerID      uuid.UUID `json:"buyer_id"`
-	OrderID      uuid.UUID `json:"order_id"`
-	OrderNo      string    `json:"order_no"`
-	Reason       string    `json:"reason"`
-	RefundAmount int64     `json:"refund_amount"`
-	OccurredAt   time.Time `json:"occurred_at"`
+	BuyerID      ids.BuyerID `json:"buyer_id"`
+	OrderID      uuid.UUID   `json:"order_id"`
+	OrderNo      string      `json:"order_no"`
+	Reason       string      `json:"reason"`
+	RefundAmount int64       `json:"refund_amount"`
+	OccurredAt   time.Time   `json:"occurred_at"`
 }
 
 type OrderDelegateCancelledParams struct {

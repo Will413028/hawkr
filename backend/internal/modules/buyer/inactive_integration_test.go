@@ -13,6 +13,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -22,7 +23,7 @@ func TestInactiveBuyersAndDeletionRequestedEvent(t *testing.T) {
 	ctx := context.Background()
 	active := profile(t, f, idfixture.Account(71))
 	leaving := profile(t, f, idfixture.Account(72))
-	inactive := func(id uuid.UUID) int64 {
+	inactive := func(id ids.BuyerID) int64 {
 		return count(t, f, "SELECT count(*) FROM buyer.pub_inactive_buyers() b WHERE b.buyer_id = $1", id)
 	}
 	var requested []BuyerDeletionRequested
@@ -71,8 +72,8 @@ func TestLockActiveSerializesWithBeginDeletion(t *testing.T) {
 	for _, c := range []struct {
 		id   uuid.UUID
 		kind apperr.Kind
-	}{{pending.BuyerID, apperr.KindFailedPrecondition}, {closed.BuyerID, apperr.KindNotFound}, {idfixture.Buyer(999999), apperr.KindNotFound}} {
-		err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockActive(ctx, c.id) })
+	}{{pending.BuyerID.UUID(), apperr.KindFailedPrecondition}, {closed.BuyerID.UUID(), apperr.KindNotFound}, {idfixture.Buyer(999999).UUID(), apperr.KindNotFound}} {
+		err := f.database.InTx(ctx, func(ctx context.Context) error { return f.module.LockActive(ctx, ids.From[ids.BuyerID](c.id)) })
 		if apperr.KindOf(err) != c.kind {
 			t.Fatalf("買家 %s：要 %v，得到 %v", c.id, c.kind, err)
 		}
@@ -131,17 +132,17 @@ func TestClosedBuyersAndRequireNotClosed(t *testing.T) {
 	isClosed := func(id uuid.UUID) int64 {
 		return count(t, f, "SELECT count(*) FROM buyer.pub_closed_buyers() b WHERE b.buyer_id = $1", id)
 	}
-	if isClosed(active.BuyerID) != 0 || isClosed(pending.BuyerID) != 0 || isClosed(idfixture.Buyer(999999)) != 0 {
+	if isClosed(active.BuyerID.UUID()) != 0 || isClosed(pending.BuyerID.UUID()) != 0 || isClosed(idfixture.Buyer(999999).UUID()) != 0 {
 		t.Fatal("營運中、刪除中與不存在的買家不該在 pub_closed_buyers")
 	}
-	if isClosed(closed.BuyerID) != 1 {
+	if isClosed(closed.BuyerID.UUID()) != 1 {
 		t.Fatal("已關閉的買家要在 pub_closed_buyers")
 	}
 	for _, c := range []struct {
 		id uuid.UUID
 		ok bool
-	}{{active.BuyerID, true}, {pending.BuyerID, true}, {closed.BuyerID, false}, {idfixture.Buyer(999999), false}} {
-		err := f.module.RequireNotClosed(ctx, c.id)
+	}{{active.BuyerID.UUID(), true}, {pending.BuyerID.UUID(), true}, {closed.BuyerID.UUID(), false}, {idfixture.Buyer(999999).UUID(), false}} {
+		err := f.module.RequireNotClosed(ctx, ids.From[ids.BuyerID](c.id))
 		if c.ok {
 			must(t, err)
 		} else if apperr.KindOf(err) != apperr.KindNotFound {
@@ -157,12 +158,12 @@ func TestLockExistingSkipsClosedBuyersAndBlocksClosingUntilCommit(t *testing.T) 
 	defer cancel()
 	open, closed := profile(t, f, idfixture.Account(95)), profile(t, f, idfixture.Account(96))
 	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
-	if _, err := f.module.LockExisting(ctx, []uuid.UUID{open.BuyerID}); err == nil {
+	if _, err := f.module.LockExisting(ctx, []ids.BuyerID{open.BuyerID}); err == nil {
 		t.Fatal("沒有 transaction 時要拒絕")
 	}
 	done := make(chan error, 1)
 	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
-		got, err := f.module.LockExisting(txCtx, []uuid.UUID{open.BuyerID, closed.BuyerID, idfixture.Buyer(999999)})
+		got, err := f.module.LockExisting(txCtx, []ids.BuyerID{open.BuyerID, closed.BuyerID, idfixture.Buyer(999999)})
 		if err != nil {
 			return err
 		}
@@ -209,12 +210,12 @@ func TestRequireChecksTakeNoLockAndRequireActiveRefusesLikeLockActive(t *testing
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	states := map[string]func(uuid.UUID){
-		"active":   func(uuid.UUID) {},
-		"deleting": func(id uuid.UUID) { must(t, f.module.BeginDeletion(ctx, id)) },
-		"closed":   func(id uuid.UUID) { must(t, f.module.CloseForDeletion(ctx, id)) },
+	states := map[string]func(ids.BuyerID){
+		"active":   func(ids.BuyerID) {},
+		"deleting": func(id ids.BuyerID) { must(t, f.module.BeginDeletion(ctx, id)) },
+		"closed":   func(id ids.BuyerID) { must(t, f.module.CloseForDeletion(ctx, id)) },
 	}
-	ids := map[string]uuid.UUID{"missing": idfixture.Buyer(999999)}
+	ids := map[string]ids.BuyerID{"missing": idfixture.Buyer(999999)}
 	account := idfixture.Account(7100)
 	for name, move := range states {
 		account = idfixture.Offset(account, 1)

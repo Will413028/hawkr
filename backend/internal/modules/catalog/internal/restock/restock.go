@@ -62,8 +62,8 @@ var queueConfig = workqueue.Config{
 }
 
 var (
-	deletedSKUHolds = retention.Policy[uuid.UUID]{Job: "catalog.restock_orphan_sweep", Buyers: retention.Self[uuid.UUID]}
-	buyerPurgeHolds = retention.Policy[uuid.UUID]{Job: "catalog.restock_purge_buyer", Buyers: retention.Self[uuid.UUID]}
+	deletedSKUHolds = retention.Policy[ids.BuyerID]{Job: "catalog.restock_orphan_sweep", Buyers: retention.Self[ids.BuyerID]}
+	buyerPurgeHolds = retention.Policy[ids.BuyerID]{Job: "catalog.restock_purge_buyer", Buyers: retention.Self[ids.BuyerID]}
 )
 
 var errNoRestockProgress = errors.New("補貨通知這一批沒有進展")
@@ -77,8 +77,8 @@ type Deps struct {
 	Logger         *slog.Logger
 	Jobs           jobs.Enqueuer
 	Events         *events.Bus
-	BuyerAccounts  func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
-	BuyerNotClosed func(context.Context, uuid.UUID) error
+	BuyerAccounts  func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
+	BuyerNotClosed func(context.Context, ids.BuyerID) error
 	Preservation   *preservation.Module
 }
 
@@ -257,7 +257,7 @@ func (w *runWorker) Work(ctx context.Context, _ *river.Job[RunArgs]) error { ret
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return runTimeout }
 
 func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
-	total, afterBuyer := 0, uuid.Nil()
+	total, afterBuyer := 0, ids.BuyerID{}
 	var afterSKU ids.SkuID
 	for {
 		var (
@@ -267,7 +267,7 @@ func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			deleted = 0
 			q := s.q(ctx)
-			rows, err := q.LockDeletedSkuSubscriptions(ctx, store.LockDeletedSkuSubscriptionsParams{AfterSkuID: afterSKU.UUID(), AfterBuyerID: afterBuyer, MaxRows: model.MaxRestockBatch})
+			rows, err := q.LockDeletedSkuSubscriptions(ctx, store.LockDeletedSkuSubscriptionsParams{AfterSkuID: afterSKU.UUID(), AfterBuyerID: afterBuyer.UUID(), MaxRows: model.MaxRestockBatch})
 			if err != nil {
 				return err
 			}
@@ -275,16 +275,16 @@ func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
 			if len(rows) == 0 {
 				return nil
 			}
-			skuIDs, buyerIDs := make([]ids.SkuID, len(rows)), make([]uuid.UUID, len(rows))
+			skuIDs, buyerIDs := make([]ids.SkuID, len(rows)), make([]ids.BuyerID, len(rows))
 			for i, row := range rows {
 				skuIDs[i], buyerIDs[i] = row.SkuID, row.BuyerID
 			}
-			slices.SortFunc(buyerIDs, uuid.UUID.Compare)
+			slices.SortFunc(buyerIDs, ids.BuyerID.Compare)
 			free, _, err := deletedSKUHolds.Split(ctx, s.gate, slices.Compact(buyerIDs))
 			if err != nil || len(free) == 0 {
 				return err
 			}
-			deleted, err = q.DeleteRestockSubscriptionsOfSkus(ctx, store.DeleteRestockSubscriptionsOfSkusParams{SkuIds: ids.UUIDs(skuIDs), BuyerIds: free})
+			deleted, err = q.DeleteRestockSubscriptionsOfSkus(ctx, store.DeleteRestockSubscriptionsOfSkusParams{SkuIds: ids.UUIDs(skuIDs), BuyerIds: ids.UUIDs(free)})
 			return err
 		})
 		if err != nil {
@@ -322,7 +322,7 @@ func (w *orphanSweepWorker) Work(ctx context.Context, _ *river.Job[OrphanSweepAr
 func (w *orphanSweepWorker) Timeout(*river.Job[OrphanSweepArgs]) time.Duration { return runTimeout }
 
 type PurgeBuyerArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeBuyerArgs) Kind() string { return "catalog.restock_purge_buyer" }

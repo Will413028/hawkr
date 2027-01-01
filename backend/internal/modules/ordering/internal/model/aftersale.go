@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -129,7 +130,7 @@ type AfterSaleFacts struct {
 	AfterSaleID uuid.UUID
 	OrderID     uuid.UUID
 	OrderNo     string
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	StoreID     uuid.UUID
 	Currency    string
 	Amount      int64

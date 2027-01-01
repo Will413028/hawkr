@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -51,14 +52,14 @@ func newOffboardingFixture(t *testing.T) *offboardingFixture {
 	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus}
 }
 
-func (f *offboardingFixture) openOrder(t *testing.T, buyerID, storeID uuid.UUID) {
+func (f *offboardingFixture) openOrder(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) {
 	t.Helper()
 	if _, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 100, Status: "PAID", CompletedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func (f *offboardingFixture) account(t *testing.T) (uuid.UUID, uuid.UUID) {
+func (f *offboardingFixture) account(t *testing.T) (uuid.UUID, ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	var id uuid.UUID
@@ -280,7 +281,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	}
 }
 
-func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID uuid.UUID, buyerID, storeID uuid.UUID, upper string, touched func() bool) {
+func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID uuid.UUID, buyerID ids.BuyerID, storeID uuid.UUID, upper string, touched func() bool) {
 	t.Helper()
 	ctx := context.Background()
 	held, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
@@ -369,7 +370,7 @@ func TestClosingABuyerWaitsForAHeldAccountLockBeforeTouchingTheBuyer(t *testing.
 	}
 }
 
-func (f *offboardingFixture) behindHeldAccountLock(t *testing.T, accountID uuid.UUID, buyerID uuid.UUID, run func(context.Context) error) (waited, buyerLocked bool) {
+func (f *offboardingFixture) behindHeldAccountLock(t *testing.T, accountID uuid.UUID, buyerID ids.BuyerID, run func(context.Context) error) (waited, buyerLocked bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

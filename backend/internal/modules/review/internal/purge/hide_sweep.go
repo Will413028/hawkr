@@ -3,11 +3,11 @@ package purge
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -22,8 +22,8 @@ func (HideSweepArgs) InsertOpts() river.InsertOpts {
 }
 
 func (s *Service) SweepHide(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
-		return s.q(ctx).ListDeactivatedBuyersWithPublicImages(ctx, store.ListDeactivatedBuyersWithPublicImagesParams{AfterID: after, MaxRows: sweepBatch})
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after ids.BuyerID) ([]ids.BuyerID, error) {
+		return s.q(ctx).ListDeactivatedBuyersWithPublicImages(ctx, store.ListDeactivatedBuyersWithPublicImagesParams{AfterID: after.UUID(), MaxRows: sweepBatch})
 	}, s.EnqueueHide)
 }
 

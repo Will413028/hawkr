@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -234,8 +235,8 @@ type ListEvidenceSnapshotsByIDsRow struct {
 	Content     []byte
 }
 
-func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]ListEvidenceSnapshotsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, ids)
+func (q *Queries) ListEvidenceSnapshotsByIDs(ctx context.Context, argIds []uuid.UUID) ([]ListEvidenceSnapshotsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listEvidenceSnapshotsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -345,7 +346,7 @@ SELECT id, buyer_id, store_id, product_id, reply_content, replied_at FROM review
 
 type ReplyForEvidenceRow struct {
 	ID           uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	StoreID      uuid.UUID
 	ProductID    uuid.UUID
 	ReplyContent *string
@@ -374,7 +375,7 @@ FROM review.reviews r LEFT JOIN review.review_images ri ON ri.review_id = r.id W
 
 type ReviewForEvidenceRow struct {
 	ID           uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	StoreID      uuid.UUID
 	ProductID    uuid.UUID
 	Rating       int16

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -76,7 +77,7 @@ func TestSubscriberStatsCountsEachWindowHalfOpenForTheStore(t *testing.T) {
 	end := start.AddDate(0, 0, 7)
 	previous := TimeWindow{Start: start.AddDate(0, 0, -7), End: start}
 	current := TimeWindow{Start: start, End: end}
-	var buyerIDs []uuid.UUID
+	var buyerIDs []ids.BuyerID
 	for index, follow := range []struct {
 		at    time.Time
 		store uuid.UUID
@@ -133,11 +134,11 @@ func TestReadErrorsReturnNilCollections(t *testing.T) {
 			t.Fatalf("failed read returned defaults: %#v, %v", value, err)
 		}
 	}
-	displays, err := fixture.module.BatchDisplay(ctx, []uuid.UUID{buyer.BuyerID})
+	displays, err := fixture.module.BatchDisplay(ctx, []ids.BuyerID{buyer.BuyerID})
 	assertNil(displays, err)
-	profiles, err := fixture.module.BatchMeta(ctx, []uuid.UUID{buyer.BuyerID})
+	profiles, err := fixture.module.BatchMeta(ctx, []ids.BuyerID{buyer.BuyerID})
 	assertNil(profiles, err)
-	principals, err := fixture.module.ResolvePrincipals(ctx, []uuid.UUID{buyer.BuyerID})
+	principals, err := fixture.module.ResolvePrincipals(ctx, []ids.BuyerID{buyer.BuyerID})
 	assertNil(principals, err)
 	addresses, err := fixture.module.ListAddresses(ctx, buyer.BuyerID)
 	assertNil(addresses, err)

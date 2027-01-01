@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -162,8 +163,8 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return NewForTest(Ports{
 		Preservation: preservation.New(preservation.Deps{DB: f.db, Now: now}),
-		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
-			return idfixture.Account(idfixture.Number(buyerID) + 900000), nil
+		Parties: retention.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+			return idfixture.Account(idfixture.Number(buyerID.UUID()) + 900000), nil
 		}, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
 		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, Buyer: f.buyers, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
 		Now: now, Logger: log, Audit: f.audit,

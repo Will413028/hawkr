@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -235,7 +236,7 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 	}
 	authorID, authorKind := reported.StoreID, string(model.PartyStore)
 	if reported.Message.SenderKind == model.PartyBuyer {
-		authorID, authorKind = reported.BuyerID, string(model.PartyBuyer)
+		authorID, authorKind = reported.BuyerID.UUID(), string(model.PartyBuyer)
 	}
 	hashBytes, err := json.Marshal(struct {
 		Content    Content       `json:"content"`
@@ -373,7 +374,7 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snaps
 	}
 	authorID := m.StoreID
 	if m.SenderKind == "BUYER" {
-		authorID = m.BuyerID
+		authorID = m.BuyerID.UUID()
 	}
 	hashBytes, err := json.Marshal(struct {
 		Content    Content     `json:"content"`
@@ -497,7 +498,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID, r.ConversationBuyerID)}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(ids.From[ids.BuyerID](r.AuthorBuyerID), ids.From[ids.BuyerID](r.ConversationBuyerID))}
 		}
 		return out, err
 	})
@@ -508,7 +509,7 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.PartyKind,
 		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfAuthor(ctx, store.ClaimEvidenceSnapshotsOfAuthorParams{AuthorKind: string(kind), AuthorID: authorID, AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID, r.ConversationBuyerID)}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(ids.From[ids.BuyerID](r.AuthorBuyerID), ids.From[ids.BuyerID](r.ConversationBuyerID))}
 		}
 		return out, err
 	})

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -80,7 +81,7 @@ DELETE FROM social.post_likes WHERE post_id = $1 AND buyer_id = $2
 
 type DeletePostLikeParams struct {
 	PostID  uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) DeletePostLike(ctx context.Context, arg DeletePostLikeParams) (int64, error) {
@@ -125,7 +126,7 @@ ON CONFLICT (post_id, buyer_id) DO NOTHING
 
 type InsertPostLikeParams struct {
 	PostID  uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Now     time.Time
 }
 
@@ -145,7 +146,7 @@ ON CONFLICT (post_id, buyer_id) DO NOTHING
 
 type InsertPostShareParams struct {
 	PostID  uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Now     time.Time
 }
 
@@ -182,7 +183,7 @@ SELECT post_id FROM social.post_likes WHERE buyer_id = $1 AND post_id = ANY($2::
 `
 
 type PostsLikedByParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	PostIds []uuid.UUID
 }
 

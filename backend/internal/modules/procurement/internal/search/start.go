@@ -15,11 +15,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type StartInput struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	RequestID       uuid.UUID
 	ClientRequestID uuid.UUID
 }
@@ -90,7 +91,7 @@ func (s Starter) prepare(ctx context.Context, q *store.Queries, in StartInput) (
 		return uuid.UUID{}, notReady()
 	}
 	id := uuid.NewV7()
-	if err := q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: id, RequestID: in.RequestID, RequestRevisionID: rev.ID, BuyerID: in.BuyerID, Now: s.Submitter.Ledger.Now()}); err != nil {
+	if err := q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: id, RequestID: in.RequestID, RequestRevisionID: rev.ID, BuyerID: in.BuyerID.UUID(), Now: s.Submitter.Ledger.Now()}); err != nil {
 		return uuid.UUID{}, fmt.Errorf("search：建立候選集：%w", err)
 	}
 	return id, nil

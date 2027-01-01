@@ -42,7 +42,7 @@ func TestOwnerCommentViewerCanReplyRequiresReadablePost(t *testing.T) {
 	at := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
 	open, closed := uuid.New(), uuid.New()
 	mk := func(post uuid.UUID) social.Comment {
-		return social.Comment{ID: uuid.New(), PostID: post, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(9)}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2}
+		return social.Comment{ID: uuid.New(), PostID: post, State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(9).UUID()}, Body: "請問", CreatedAt: at, UpdatedAt: at, Version: 2}
 	}
 	f := &fakeOwner{comments: social.CommentPage{StoreID: idfixture.Store(5), Comments: []social.Comment{mk(open), mk(closed), mk(open)}}}
 	f.unreadable = map[uuid.UUID]bool{closed: true}
@@ -62,7 +62,7 @@ func TestOwnerCommentViewerCanReplyRequiresReadablePost(t *testing.T) {
 
 func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 	now := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
-	e := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(8)}, Body: "x", CreatedAt: now, UpdatedAt: now}
+	e := social.ForumEntry{ID: uuid.New(), StoreID: idfixture.Store(5), State: social.CommentVisible, Actor: social.Actor{Kind: social.ActorBuyer, ID: idfixture.Buyer(8).UUID()}, Body: "x", CreatedAt: now, UpdatedAt: now}
 	for _, c := range []struct {
 		name   string
 		store  *seller.Store
@@ -77,7 +77,7 @@ func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			r := &fakeReads{forum: social.ForumPage{Entries: []social.ForumEntry{e}}}
 			r.forumClosed = c.closed
-			h := newPublic(t, r, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{own: c.store})
+			h := newPublic(t, r, fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{own: c.store})
 			resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: idfixture.Store(5).String()}))
 			if err != nil {
 				t.Fatal(err)
@@ -90,7 +90,7 @@ func TestForumViewerHintsFollowForumReadability(t *testing.T) {
 	t.Run("被店家封鎖的買家", func(t *testing.T) {
 		r := &fakeReads{}
 		r.forumClosed = true
-		h := newPublic(t, r, fakeBuyers{id: idfixture.Buyer(7)}, &fakeStores{blocking: map[uuid.UUID]bool{idfixture.Store(5): true}})
+		h := newPublic(t, r, fakeBuyers{id: idfixture.Buyer(7).UUID()}, &fakeStores{blocking: map[uuid.UUID]bool{idfixture.Store(5): true}})
 		resp, err := h.ListForumEntries(accessCtx("ListForumEntries", asBuyer(t.Context())), connect.NewRequest(&pb.ListForumEntriesRequest{StoreId: idfixture.Store(5).String()}))
 		if err != nil || resp.Msg.GetViewerCanComment() {
 			t.Errorf("err=%v can=%v", err, resp.Msg.GetViewerCanComment())

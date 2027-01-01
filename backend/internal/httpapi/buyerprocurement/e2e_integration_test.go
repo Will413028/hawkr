@@ -66,7 +66,7 @@ func newClient(t *testing.T, l *llm.Fake) procurementv1connect.BuyerProcurementA
 	input.CategoryID = catID(18)
 	world.Active(storeID, seller, input)
 	httpapitest.SeedBuyer(t, d, accountID, buyerID)
-	httpapitest.SeedBuyer(t, d, idfixture.Offset(accountID, 1), idfixture.Offset(buyerID, 1))
+	httpapitest.SeedBuyer(t, d, idfixture.Offset(accountID, 1), idfixture.OffsetBuyer(buyerID, 1))
 	serve := stack.Procurement
 	worker := procurement.NewWorker(procurement.WorkerDeps{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}),

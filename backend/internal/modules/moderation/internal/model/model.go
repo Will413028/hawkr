@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -53,7 +54,7 @@ func (k TargetKind) Valid() bool { return slices.Contains(TargetKinds(), k) }
 type Target struct {
 	Kind      TargetKind
 	ContentID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	StoreID   uuid.UUID
 }
 
@@ -64,7 +65,7 @@ func (t Target) ContentIDPtr() *uuid.UUID {
 	return &t.ContentID
 }
 
-func (t Target) BuyerIDPtr() *uuid.UUID {
+func (t Target) BuyerIDPtr() *ids.BuyerID {
 	if t.Kind != TargetBuyer {
 		return nil
 	}
@@ -84,12 +85,12 @@ func (t Target) Validate() bool {
 	}
 	switch t.Kind {
 	case TargetBuyer:
-		return t.BuyerID != uuid.Nil() && t.StoreID == uuid.Nil() && t.ContentID == uuid.UUID{}
+		return !t.BuyerID.IsZero() && t.StoreID == uuid.Nil() && t.ContentID == uuid.UUID{}
 	case TargetStore:
-		return t.StoreID != uuid.Nil() && t.BuyerID == uuid.Nil() && t.ContentID == uuid.UUID{}
+		return t.StoreID != uuid.Nil() && t.BuyerID.IsZero() && t.ContentID == uuid.UUID{}
 	case TargetPost, TargetComment, TargetForumEntry, TargetReview, TargetChatMessage, TargetReviewReply, TargetProduct:
 	}
-	return t.ContentID != uuid.UUID{} && t.BuyerID == uuid.Nil() && t.StoreID == uuid.Nil()
+	return t.ContentID != uuid.UUID{} && t.BuyerID.IsZero() && t.StoreID == uuid.Nil()
 }
 
 func (k TargetKind) OwnsStoreReportFields() bool { return k == TargetProduct || k == TargetStore }
@@ -250,7 +251,7 @@ type Case struct {
 	SupplementCount    int64
 	Categories         []policy.Category
 	SubjectStoreID     uuid.UUID
-	SubjectBuyerID     uuid.UUID
+	SubjectBuyerID     ids.BuyerID
 	AwaitingSeller     bool
 	StorePurged        bool
 	EvidenceOwnerKind  string
@@ -283,7 +284,7 @@ type CaseMeasure struct {
 	State     string
 	EndsAt    *time.Time
 	StoreID   uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	Category  policy.Category
 }
 
@@ -307,7 +308,7 @@ type Report struct {
 	ID     uuid.UUID
 	CaseID uuid.UUID
 
-	ReporterBuyerID    uuid.UUID
+	ReporterBuyerID    ids.BuyerID
 	ReporterStoreID    uuid.UUID
 	Category           policy.Category
 	Description        string
@@ -322,7 +323,7 @@ type Report struct {
 }
 
 type SubmitInput struct {
-	ReporterBuyerID uuid.UUID
+	ReporterBuyerID ids.BuyerID
 	ReporterStoreID uuid.UUID
 	Target          Target
 	Category        policy.Category
@@ -410,7 +411,7 @@ type CaseSnapshot struct {
 	SnapshotID      uuid.UUID
 	ReportID        uuid.UUID
 	Seq             int32
-	ReporterBuyerID uuid.UUID
+	ReporterBuyerID ids.BuyerID
 	ReporterStoreID uuid.UUID
 	CreatedAt       time.Time
 }
@@ -531,7 +532,7 @@ type CaseFilter struct {
 	Categories     []policy.Category
 	Severities     []policy.Severity
 	StoreID        uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	AwaitingSeller bool
 	Order          CaseOrder
 }
@@ -555,7 +556,7 @@ type ReportReceived struct {
 	SubmissionSeq   int32
 	CaseID          uuid.UUID
 	Target          Target
-	ReporterBuyerID uuid.UUID
+	ReporterBuyerID ids.BuyerID
 	ReporterStoreID uuid.UUID
 	Category        policy.Category
 }
@@ -565,7 +566,7 @@ type ReportMarkedInsufficient struct {
 	OccurredAt      time.Time
 	ReportID        uuid.UUID
 	SubmissionSeq   int32
-	ReporterBuyerID uuid.UUID
+	ReporterBuyerID ids.BuyerID
 	ReporterStoreID uuid.UUID
 }
 
@@ -580,7 +581,7 @@ type CaseClosedEvent struct {
 
 type Reporter struct {
 	ReportID uuid.UUID
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	StoreID  uuid.UUID
 	Mark     ReportMark
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var quotePaths = postal.Merge(rpc.FieldPaths{
@@ -103,7 +104,7 @@ func (h *App) DeleteShortlistEntry(ctx context.Context, req *connect.Request[pb.
 	}), nil
 }
 
-func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVersion string) (buyerID uuid.UUID, requestID, responseID uuid.UUID, version int32, err error) {
+func (h *App) shortlistArgs(ctx context.Context, rawRequest, rawResponse, rawVersion string) (buyerID ids.BuyerID, requestID, responseID uuid.UUID, version int32, err error) {
 	if buyerID, err = h.callers.Buyer(ctx); err != nil {
 		return
 	}

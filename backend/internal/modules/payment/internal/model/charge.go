@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type PaymentStatus string
@@ -134,7 +136,7 @@ type PaymentOrder struct {
 
 type Payment struct {
 	ID        uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	Amount    int64
 	Currency  string
 	Provider  string
@@ -156,7 +158,7 @@ type OrderPayment struct {
 type PaymentChanged struct {
 	OccurredAt time.Time
 	PaymentID  uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 
 	Amount   int64
 	Orders   []PaymentOrder
@@ -230,7 +232,7 @@ type RefundWaiverVoided struct {
 	PaymentID  uuid.UUID
 	OrderNo    string
 	StoreID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	Amount     int64
 	RequestKey string
 }
@@ -263,7 +265,7 @@ type RefundChanged struct {
 	PaymentID     uuid.UUID
 	OrderNo       string
 	StoreID       uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	Amount        int64
 	Currency      string
 	Auto          bool
@@ -288,7 +290,7 @@ type AutoRefundCompleted struct {
 	PaymentID  uuid.UUID
 	OrderNo    string
 	StoreID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	Amount     int64
 }
 

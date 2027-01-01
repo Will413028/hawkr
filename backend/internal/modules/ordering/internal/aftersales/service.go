@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -94,14 +95,14 @@ func (s *Service) now() time.Time { return s.d.Now().UTC() }
 
 type order = store.LockOrderForFulfillmentByIDRow
 
-type viewer func(buyerID, storeID uuid.UUID) bool
+type viewer func(buyerID ids.BuyerID, storeID uuid.UUID) bool
 
-func buyerIs(id uuid.UUID) viewer {
-	return func(buyerID uuid.UUID, _ uuid.UUID) bool { return id != uuid.Nil() && buyerID == id }
+func buyerIs(id ids.BuyerID) viewer {
+	return func(buyerID ids.BuyerID, _ uuid.UUID) bool { return !id.IsZero() && buyerID == id }
 }
 
 func storeIs(id uuid.UUID) viewer {
-	return func(_ uuid.UUID, storeID uuid.UUID) bool { return id != uuid.Nil() && storeID == id }
+	return func(_ ids.BuyerID, storeID uuid.UUID) bool { return id != uuid.Nil() && storeID == id }
 }
 
 func (s *Service) afterSaleRef(ctx context.Context, id uuid.UUID, owns viewer) (store.GetAfterSaleOrderRow, error) {

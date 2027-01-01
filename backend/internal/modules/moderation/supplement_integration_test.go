@@ -11,10 +11,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-func (f *fixture) resubmit(t *testing.T, reporter uuid.UUID, target Target, category policy.Category, description string) (SubmitResult, error) {
+func (f *fixture) resubmit(t *testing.T, reporter ids.BuyerID, target Target, category policy.Category, description string) (SubmitResult, error) {
 	t.Helper()
 	return f.module.SubmitReport(context.Background(), SubmitInput{
 		RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category, Description: description,

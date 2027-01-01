@@ -19,15 +19,16 @@ import (
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
-	ListOrders(ctx context.Context, buyerID uuid.UUID, f modordering.OrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
-	BuyerOrderView(ctx context.Context, buyerID uuid.UUID, orderNo string) (modordering.OrderDetail, error)
-	BuyerOrderStatusCounts(ctx context.Context, buyerID uuid.UUID) (map[modordering.Status]int64, error)
+	ListOrders(ctx context.Context, buyerID ids.BuyerID, f modordering.OrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
+	BuyerOrderView(ctx context.Context, buyerID ids.BuyerID, orderNo string) (modordering.OrderDetail, error)
+	BuyerOrderStatusCounts(ctx context.Context, buyerID ids.BuyerID) (map[modordering.Status]int64, error)
 	ListSellerOrders(ctx context.Context, storeID uuid.UUID, f modordering.SellerOrderFilter, after *modordering.OrderCursor, size int32) (modordering.OrderPage, error)
 	SellerOrderView(ctx context.Context, storeID uuid.UUID, orderNo string) (modordering.OrderDetail, error)
 	SellerOrderStatusCounts(ctx context.Context, storeID uuid.UUID) (modordering.SellerOrderStatusCounts, error)
@@ -98,6 +99,13 @@ func parseOptionalID(path, raw string) (uuid.UUID, error) {
 	return rpc.ParseID(path, raw)
 }
 
+func parseOptionalBuyerID(path, raw string) (ids.BuyerID, error) {
+	if raw == "" {
+		return ids.BuyerID{}, nil
+	}
+	return rpc.ParseEntityID[ids.BuyerID](path, raw)
+}
+
 func parseOrderNo(l uitext.Locale, raw string) (string, error) {
 	if raw == "" || utf8.RuneCountInString(raw) > modordering.MaxOrderNoRunes || !utf8.ValidString(raw) || strings.ContainsRune(raw, 0) {
 		return "", rpc.UserFieldError("order_no", text.OrderingOrderNoRequired(l, text.OrderingOrderNoRequiredArgs{Max: 64}))
@@ -115,7 +123,7 @@ func parseTime(path string, t *timestamppb.Timestamp) (time.Time, error) {
 	return t.AsTime(), nil
 }
 
-func (h *App) itemStates(ctx context.Context, buyerID uuid.UUID, orders []modordering.Order) (map[uuid.UUID]review.ItemState, error) {
+func (h *App) itemStates(ctx context.Context, buyerID ids.BuyerID, orders []modordering.Order) (map[uuid.UUID]review.ItemState, error) {
 	var items []review.StateCandidate
 	for _, o := range orders {
 		var completedAt time.Time
@@ -313,7 +321,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := parseOptionalID("buyer_id", msg.GetBuyerId())
+	buyerID, err := parseOptionalBuyerID("buyer_id", msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}

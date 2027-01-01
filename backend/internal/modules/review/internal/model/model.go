@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -63,7 +64,7 @@ var ErrOrderNotFound = errors.New("review：訂單不存在")
 
 type OrderForReview struct {
 	OrderNo       string
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	Status        string
 	CompletedAt   time.Time
@@ -112,7 +113,7 @@ type Review struct {
 	ID          uuid.UUID
 	OrderNo     string
 	OrderItemID uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	StoreID     uuid.UUID
 	ProductID   uuid.UUID
 	Rating      int
@@ -127,7 +128,7 @@ type Review struct {
 
 type ReportedReview struct {
 	ID        uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	StoreID   uuid.UUID
 	ProductID uuid.UUID
 	Rating    int
@@ -159,7 +160,7 @@ type Filter struct {
 }
 
 type SubmitInput struct {
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	OrderNo      string
 	OrderItemID  uuid.UUID
 	Rating       int
@@ -202,7 +203,7 @@ type ReviewCreated struct {
 	EventID    uuid.UUID
 	OccurredAt time.Time
 	ReviewID   uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	StoreID    uuid.UUID
 	ProductID  uuid.UUID
 }

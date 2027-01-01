@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"uuid"
@@ -484,11 +485,11 @@ const PaymentIdempotencyRetention = charge.IdempotencyRetention
 
 func (m *Module) ChargeConfigured() bool { return m.charges.Configured() }
 
-func (m *Module) CreatePayment(ctx context.Context, buyerID uuid.UUID, orders []PaymentOrder) (Payment, error) {
+func (m *Module) CreatePayment(ctx context.Context, buyerID ids.BuyerID, orders []PaymentOrder) (Payment, error) {
 	return m.charges.CreatePayment(ctx, buyerID, orders)
 }
 
-func (m *Module) GetPayment(ctx context.Context, buyerID uuid.UUID, orderNo string) (Payment, error) {
+func (m *Module) GetPayment(ctx context.Context, buyerID ids.BuyerID, orderNo string) (Payment, error) {
 	return m.charges.GetPayment(ctx, buyerID, orderNo)
 }
 

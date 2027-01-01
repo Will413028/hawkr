@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -46,7 +47,7 @@ type fakeReads struct {
 	partiesErr   error
 	convPage     im.ConversationPage
 	conversation im.Conversation
-	byBuyer      uuid.UUID
+	byBuyer      ids.BuyerID
 	msgPage      im.MessagePage
 	unread       int64
 	presence     []im.PresenceState
@@ -67,7 +68,7 @@ func (f *fakeReads) ListConversations(_ context.Context, p im.Party, after *im.C
 	return f.convPage, f.err
 }
 
-func (f *fakeReads) StoreConversationByBuyer(_ context.Context, p im.Party, buyerID uuid.UUID) (im.Conversation, error) {
+func (f *fakeReads) StoreConversationByBuyer(_ context.Context, p im.Party, buyerID ids.BuyerID) (im.Conversation, error) {
 	f.calls, f.party, f.byBuyer = append(f.calls, "StoreConversationByBuyer"), p, buyerID
 	return f.conversation, f.err
 }
@@ -129,22 +130,22 @@ func (f *fakeWrites) MarkAllRead(_ context.Context, p im.Party) error {
 
 type fakeBuyers struct {
 	displays []buyer.Display
-	batches  [][]uuid.UUID
-	swapped  atomic.Pointer[uuid.UUID]
+	batches  [][]ids.BuyerID
+	swapped  atomic.Pointer[ids.BuyerID]
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	if id := f.swapped.Load(); id != nil {
 		return *id, nil
 	}
 	if accountID != callerAccount {
-		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+		return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
 	return callerBuyer, nil
 }
 
-func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
-	f.batches = append(f.batches, slices.Clone(ids))
+func (f *fakeBuyers) BatchDisplay(_ context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error) {
+	f.batches = append(f.batches, slices.Clone(buyerIDs))
 	return f.displays, nil
 }
 
@@ -266,7 +267,7 @@ func sampleMessage(seq int64) im.Message {
 
 func assertBuyerParty(t *testing.T, p im.Party) {
 	t.Helper()
-	if p.Kind != im.PartyBuyer || p.BuyerID != callerBuyer || p.Store != nil || p.ID() != callerBuyer {
+	if p.Kind != im.PartyBuyer || p.BuyerID != callerBuyer || p.Store != nil || p.ID() != callerBuyer.UUID() {
 		t.Errorf("要以買家 %s 的身分傳給模組：%+v", callerBuyer, p)
 	}
 }
@@ -354,7 +355,7 @@ func TestEveryMethodSucceedsAndPassesTheDerivedPartyToTheModule(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertStoreParty(t, e.writes.send.Sender)
-		if e.writes.send.CounterpartID != idfixture.Buyer(5) {
+		if e.writes.send.CounterpartID != idfixture.Buyer(5).UUID() {
 			t.Errorf("以對方 buyer_id 送出：%+v", e.writes.send)
 		}
 	})
@@ -747,7 +748,7 @@ func TestNewAppRejectsMissingReadsAndWrites(t *testing.T) {
 	}
 }
 
-func sampleConversation(id byte, storeID, buyerID uuid.UUID) im.Conversation {
+func sampleConversation(id byte, storeID uuid.UUID, buyerID ids.BuyerID) im.Conversation {
 	txt := "最後一句"
 	return im.Conversation{
 		ID: uuid.UUID{id}, BuyerID: buyerID, StoreID: storeID, LastSeq: 9, Unread: 4, LastMessageAt: at, PeerReadSeq: 6,
@@ -877,11 +878,11 @@ func TestConversationPageTokenRoundTripsAndIsBoundToProcedureAndIdentity(t *test
 
 type otherBuyerStub struct{}
 
-func (otherBuyerStub) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
-	return idfixture.Store(71), nil
+func (otherBuyerStub) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+	return ids.From[ids.BuyerID](idfixture.Store(71)), nil
 }
 
-func (otherBuyerStub) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) {
+func (otherBuyerStub) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {
 	return nil, nil
 }
 

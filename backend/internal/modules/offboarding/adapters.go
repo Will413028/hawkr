@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -30,7 +31,7 @@ type Deps struct {
 }
 
 type orders interface {
-	HasUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
+	HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
 }
 
 type ports struct {

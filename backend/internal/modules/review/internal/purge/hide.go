@@ -11,11 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/rows"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type HideAuthorArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (HideAuthorArgs) Kind() string { return "review.hide_author" }
@@ -24,15 +25,15 @@ func (HideAuthorArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueueHide(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueueHide(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return fmt.Errorf("review：停用的買家 %s 不合法", buyerID)
 	}
 	opts := HideAuthorArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, HideAuthorArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Hide(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Hide(ctx context.Context, buyerID ids.BuyerID) error {
 	account, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
 		return fmt.Errorf("review：讀取買家 %s 的帳號：%w", buyerID, err)
@@ -50,7 +51,7 @@ func (s *Service) Hide(ctx context.Context, buyerID uuid.UUID) error {
 	}
 }
 
-func (s *Service) hideBatch(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID, after uuid.UUID) (uuid.UUID, int, error) {
+func (s *Service) hideBatch(ctx context.Context, buyerID ids.BuyerID, accountID uuid.UUID, after uuid.UUID) (uuid.UUID, int, error) {
 	var next uuid.UUID
 	n := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {

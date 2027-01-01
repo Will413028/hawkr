@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type couponStores struct{ sellers storeReader }
@@ -29,18 +30,18 @@ func (s couponStores) StoreFacts(ctx context.Context, storeID uuid.UUID) (StoreF
 type couponBuyers struct{ buyers buyerReader }
 
 type buyerReader interface {
-	BatchMeta(ctx context.Context, ids []uuid.UUID) ([]buyer.Profile, error)
-	LockExisting(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
-	RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error
+	BatchMeta(ctx context.Context, buyerIDs []ids.BuyerID) ([]buyer.Profile, error)
+	LockExisting(ctx context.Context, buyerIDs []ids.BuyerID) ([]ids.BuyerID, error)
+	RequireUnrestricted(ctx context.Context, buyerID ids.BuyerID) error
 }
 
-func (b couponBuyers) RequireUnrestricted(ctx context.Context, buyerID uuid.UUID) error {
+func (b couponBuyers) RequireUnrestricted(ctx context.Context, buyerID ids.BuyerID) error {
 	return b.buyers.RequireUnrestricted(ctx, buyerID)
 }
 
-func (b couponBuyers) Existing(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	out := make([]uuid.UUID, 0, len(ids))
-	for chunk := range slices.Chunk(ids, buyer.MaxBatchSize) {
+func (b couponBuyers) Existing(ctx context.Context, buyerIDs []ids.BuyerID) ([]ids.BuyerID, error) {
+	out := make([]ids.BuyerID, 0, len(buyerIDs))
+	for chunk := range slices.Chunk(buyerIDs, buyer.MaxBatchSize) {
 		ps, err := b.buyers.BatchMeta(ctx, chunk)
 		if err != nil {
 			return nil, err
@@ -52,9 +53,9 @@ func (b couponBuyers) Existing(ctx context.Context, ids []uuid.UUID) ([]uuid.UUI
 	return out, nil
 }
 
-func (b couponBuyers) LockExisting(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	out := make([]uuid.UUID, 0, len(ids))
-	for chunk := range slices.Chunk(slices.SortedFunc(slices.Values(ids), uuid.UUID.Compare), buyer.MaxBatchSize) {
+func (b couponBuyers) LockExisting(ctx context.Context, buyerIDs []ids.BuyerID) ([]ids.BuyerID, error) {
+	out := make([]ids.BuyerID, 0, len(buyerIDs))
+	for chunk := range slices.Chunk(slices.SortedFunc(slices.Values(buyerIDs), ids.BuyerID.Compare), buyer.MaxBatchSize) {
 		existing, err := b.buyers.LockExisting(ctx, chunk)
 		if err != nil {
 			return nil, err

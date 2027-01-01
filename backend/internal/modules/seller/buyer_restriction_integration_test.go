@@ -14,9 +14,10 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func (f *fixture) buyerAccount(t *testing.T) (uuid.UUID, uuid.UUID) {
+func (f *fixture) buyerAccount(t *testing.T) (uuid.UUID, ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	accountID := f.account(t)
@@ -25,7 +26,7 @@ func (f *fixture) buyerAccount(t *testing.T) (uuid.UUID, uuid.UUID) {
 	return accountID, buyerID
 }
 
-func (f *fixture) restrict(ctx context.Context, buyerID uuid.UUID) error {
+func (f *fixture) restrict(ctx context.Context, buyerID ids.BuyerID) error {
 	accountID, err := f.buyers.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
 		return err
@@ -38,8 +39,8 @@ func (f *fixture) restrict(ctx context.Context, buyerID uuid.UUID) error {
 	})
 }
 
-func restrictionOf(buyerID uuid.UUID) uuid.UUID {
-	measureID := buyerID
+func restrictionOf(buyerID ids.BuyerID) uuid.UUID {
+	measureID := buyerID.UUID()
 	measureID[15] ^= 0xff
 	return measureID
 }

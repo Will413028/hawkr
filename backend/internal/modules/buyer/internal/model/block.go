@@ -3,23 +3,25 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type BlockedBuyerCursor struct {
 	Time    time.Time
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
-func (c BlockedBuyerCursor) Valid() bool { return c.BuyerID != uuid.Nil() && !c.Time.IsZero() }
+func (c BlockedBuyerCursor) Valid() bool { return !c.BuyerID.IsZero() && !c.Time.IsZero() }
 
 type BlockedBuyerListInput struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	PageSize int32
 	After    *BlockedBuyerCursor
 }
 
 type BlockedBuyerItem struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Time    time.Time
 }
 
@@ -36,7 +38,7 @@ type BlockedStoreCursor struct {
 func (c BlockedStoreCursor) Valid() bool { return c.StoreID != uuid.Nil() && !c.Time.IsZero() }
 
 type BlockedStoreListInput struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	PageSize int32
 	After    *BlockedStoreCursor
 }

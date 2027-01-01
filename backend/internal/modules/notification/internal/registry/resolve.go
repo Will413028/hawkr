@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var ErrBadParams = errors.New("通知參數永久不合法")
@@ -24,24 +25,24 @@ func permanent(err error) error {
 }
 
 type FollowerRef struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 }
 
 type Resolver interface {
-	BuyerAccounts(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
 
 	StoreAccounts(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 
 	StoreSuspended(ctx context.Context, storeID uuid.UUID) (bool, error)
 
-	BuyersBlockedBetween(ctx context.Context, buyerA, buyerB uuid.UUID) (bool, error)
+	BuyersBlockedBetween(ctx context.Context, buyerA, buyerB ids.BuyerID) (bool, error)
 
-	BuyerBlocksStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
+	BuyerBlocksStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
 
-	StoreBlocksBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error)
+	StoreBlocksBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error)
 
-	StoreFollowers(ctx context.Context, storeID, afterBuyerID uuid.UUID, limit int, followedBy time.Time) ([]FollowerRef, error)
+	StoreFollowers(ctx context.Context, storeID uuid.UUID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]FollowerRef, error)
 
 	CaseReporters(ctx context.Context, caseID uuid.UUID, audience model.Audience, afterID uuid.UUID, limit int) ([]ReporterRef, error)
 }
@@ -64,7 +65,7 @@ type Actor struct {
 
 type Expansion struct {
 	Recipient Recipient
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	Actors    []Actor
 }
 
@@ -83,11 +84,11 @@ func (x *Expansion) validate(aud model.Audience) error {
 	}
 	switch aud {
 	case model.AudienceBuyer:
-		if x.BuyerID == uuid.Nil() || r.StoreID != uuid.Nil() {
+		if x.BuyerID.IsZero() || r.StoreID != uuid.Nil() {
 			return fmt.Errorf("%w：BUYER 收件人要有 buyer_id、不能有 store_id（%s、%s）", ErrBadParams, x.BuyerID, r.StoreID)
 		}
 	case model.AudienceStore:
-		if r.StoreID == uuid.Nil() || x.BuyerID != uuid.Nil() {
+		if r.StoreID == uuid.Nil() || !x.BuyerID.IsZero() {
 			return fmt.Errorf("%w：STORE 收件人要有 store_id、不能有 buyer_id（%s、%s）", ErrBadParams, r.StoreID, x.BuyerID)
 		}
 	}
@@ -100,21 +101,23 @@ func (x *Expansion) validate(aud model.Audience) error {
 }
 
 func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, error) {
-	var buyers, stores []uuid.UUID
+	var buyers []ids.BuyerID
+	var stores []uuid.UUID
 	for _, p := range ps {
 		if p.ID == uuid.Nil() {
 			return nil, fmt.Errorf("%w：actor %v 的號碼不合法", ErrBadParams, p)
 		}
 		switch p.Side {
 		case model.AudienceBuyer:
-			buyers = append(buyers, p.ID)
+			buyers = append(buyers, ids.From[ids.BuyerID](p.ID))
 		case model.AudienceStore:
 			stores = append(stores, p.ID)
 		default:
 			return nil, fmt.Errorf("%w：actor 身分面 %q 不合法", ErrBadParams, p.Side)
 		}
 	}
-	var buyerAcc, storeAcc map[uuid.UUID]uuid.UUID
+	var buyerAcc map[ids.BuyerID]uuid.UUID
+	var storeAcc map[uuid.UUID]uuid.UUID
 	var err error
 	if len(buyers) > 0 {
 		if buyerAcc, err = r.BuyerAccounts(ctx, buyers); err != nil {
@@ -130,7 +133,7 @@ func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, e
 	for i, p := range ps {
 		out[i] = Actor{Principal: p}
 		if p.Side == model.AudienceBuyer {
-			out[i].AccountID = buyerAcc[p.ID]
+			out[i].AccountID = buyerAcc[ids.From[ids.BuyerID](p.ID)]
 		} else {
 			out[i].AccountID = storeAcc[p.ID]
 		}
@@ -138,11 +141,11 @@ func ResolveActors(ctx context.Context, r Resolver, ps ...Principal) ([]Actor, e
 	return out, nil
 }
 
-func BuyerRecipient(ctx context.Context, r Resolver, buyerID uuid.UUID, actors ...Principal) (*Expansion, error) {
-	if buyerID == uuid.Nil() {
+func BuyerRecipient(ctx context.Context, r Resolver, buyerID ids.BuyerID, actors ...Principal) (*Expansion, error) {
+	if buyerID.IsZero() {
 		return nil, fmt.Errorf("%w：收件買家號碼 %s 不合法", ErrBadParams, buyerID)
 	}
-	accounts, err := r.BuyerAccounts(ctx, []uuid.UUID{buyerID})
+	accounts, err := r.BuyerAccounts(ctx, []ids.BuyerID{buyerID})
 	if err != nil {
 		return nil, fmt.Errorf("解析收件買家帳號：%w", err)
 	}
@@ -197,7 +200,7 @@ func FollowersCursor(page []FollowerRef, after uuid.UUID, limit int) (next uuid.
 	if len(page) == 0 {
 		return after, true
 	}
-	return page[len(page)-1].BuyerID, len(page) < limit
+	return page[len(page)-1].BuyerID.UUID(), len(page) < limit
 }
 
 type Broadcast[P any] struct {

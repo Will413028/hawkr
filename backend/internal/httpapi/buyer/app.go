@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -28,10 +29,10 @@ type Module interface {
 	Profile(context.Context, uuid.UUID) (model.Profile, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error)
 	PageAddresses(context.Context, model.AddressListInput) (model.AddressPage, error)
-	GetAddress(context.Context, uuid.UUID, uuid.UUID) (model.Address, error)
+	GetAddress(context.Context, ids.BuyerID, uuid.UUID) (model.Address, error)
 	AddAddress(context.Context, model.AddressInput) (model.Address, error)
 	UpdateAddress(context.Context, model.AddressInput) (model.Address, error)
-	DeleteAddress(context.Context, uuid.UUID, uuid.UUID, int64) error
+	DeleteAddress(context.Context, ids.BuyerID, uuid.UUID, int64) error
 }
 
 type App struct {
@@ -131,7 +132,7 @@ func genderModel(g pb.Gender) (model.Gender, error) {
 	return "", rpc.DeveloperError(connect.CodeInvalidArgument, "gender is not valid")
 }
 
-func addressInput(buyerID uuid.UUID, addressID uuid.UUID, expected int64, a *pb.Address) model.AddressInput {
+func addressInput(buyerID ids.BuyerID, addressID uuid.UUID, expected int64, a *pb.Address) model.AddressInput {
 	return model.AddressInput{
 		BuyerID:         buyerID,
 		AddressID:       addressID,

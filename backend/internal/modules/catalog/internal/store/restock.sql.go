@@ -66,7 +66,7 @@ const deleteRestockSubscriptionsOfBuyer = `-- name: DeleteRestockSubscriptionsOf
 DELETE FROM catalog.restock_subscriptions WHERE buyer_id = $1
 `
 
-func (q *Queries) DeleteRestockSubscriptionsOfBuyer(ctx context.Context, buyerID uuid.UUID) error {
+func (q *Queries) DeleteRestockSubscriptionsOfBuyer(ctx context.Context, buyerID ids.BuyerID) error {
 	_, err := q.db.Exec(ctx, deleteRestockSubscriptionsOfBuyer, buyerID)
 	return err
 }
@@ -209,15 +209,15 @@ type ListErasableBuyersWithRestockSubscriptionsParams struct {
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasableBuyersWithRestockSubscriptions(ctx context.Context, arg ListErasableBuyersWithRestockSubscriptionsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasableBuyersWithRestockSubscriptions(ctx context.Context, arg ListErasableBuyersWithRestockSubscriptionsParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithRestockSubscriptions, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -236,7 +236,7 @@ WHERE r.buyer_id = $1 AND r.product_id = ANY($2::uuid[])
 `
 
 type ListRestockSubscribedProductsParams struct {
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	ProductIds []uuid.UUID
 }
 
@@ -271,7 +271,7 @@ LIMIT $5
 `
 
 type ListRestockSubscriptionsParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	HasAfter  bool
 	AfterTime time.Time
 	AfterID   uuid.UUID
@@ -411,7 +411,7 @@ type LockDeletedSkuSubscriptionsParams struct {
 }
 
 type LockDeletedSkuSubscriptionsRow struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	SkuID   ids.SkuID
 }
 
@@ -442,7 +442,7 @@ ORDER BY sku_id
 FOR UPDATE
 `
 
-func (q *Queries) LockRestockSubscriptionsOfBuyer(ctx context.Context, buyerID uuid.UUID) ([]ids.SkuID, error) {
+func (q *Queries) LockRestockSubscriptionsOfBuyer(ctx context.Context, buyerID ids.BuyerID) ([]ids.SkuID, error) {
 	rows, err := q.db.Query(ctx, lockRestockSubscriptionsOfBuyer, buyerID)
 	if err != nil {
 		return nil, err
@@ -512,7 +512,7 @@ ON CONFLICT (buyer_id, sku_id) DO NOTHING
 `
 
 type SubscribeRestockParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	SkuID     ids.SkuID
 	ProductID uuid.UUID
 	CreatedAt time.Time
@@ -548,15 +548,15 @@ type TakeRestockSubscribersParams struct {
 	BatchLimit int32
 }
 
-func (q *Queries) TakeRestockSubscribers(ctx context.Context, arg TakeRestockSubscribersParams) ([]uuid.UUID, error) {
+func (q *Queries) TakeRestockSubscribers(ctx context.Context, arg TakeRestockSubscribersParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, takeRestockSubscribers, arg.SkuID, arg.BatchLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -574,7 +574,7 @@ WHERE buyer_id = $1 AND sku_id = $2
 `
 
 type UnsubscribeRestockParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	SkuID   ids.SkuID
 }
 

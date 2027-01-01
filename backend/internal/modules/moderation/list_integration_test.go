@@ -37,7 +37,7 @@ func (f *fixture) listWorld(t *testing.T) listWorld {
 	return lw
 }
 
-func ids(p CasePage) []uuid.UUID {
+func caseIDs(p CasePage) []uuid.UUID {
 	out := make([]uuid.UUID, len(p.Cases))
 	for i, c := range p.Cases {
 		out[i] = c.ID
@@ -56,29 +56,29 @@ func TestCasesFilterByStateAndTargetKind(t *testing.T) {
 		return mustV[CasePage](t)(f.module.Cases(ctx, fl, nil, 0))
 	}
 
-	if got := ids(list(CaseFilter{})); !sameIDs(got, lw.commentOpen.ID, lw.postOpen.ID, lw.postClosed.ID) {
+	if got := caseIDs(list(CaseFilter{})); !sameIDs(got, lw.commentOpen.ID, lw.postOpen.ID, lw.postClosed.ID) {
 		t.Fatalf("全部（新到舊）= %v", got)
 	}
-	if got := ids(list(CaseFilter{State: CaseOpen})); !sameIDs(got, lw.commentOpen.ID, lw.postOpen.ID) {
+	if got := caseIDs(list(CaseFilter{State: CaseOpen})); !sameIDs(got, lw.commentOpen.ID, lw.postOpen.ID) {
 		t.Fatalf("進行中 = %v", got)
 	}
 	closed := list(CaseFilter{State: CaseClosed})
-	if got := ids(closed); !sameIDs(got, lw.postClosed.ID) || closed.Cases[0].ClosedAt == nil || closed.Cases[0].Decision == nil {
+	if got := caseIDs(closed); !sameIDs(got, lw.postClosed.ID) || closed.Cases[0].ClosedAt == nil || closed.Cases[0].Decision == nil {
 		t.Fatalf("已結案 = %+v", closed.Cases)
 	}
-	if got := ids(list(CaseFilter{TargetKinds: []TargetKind{TargetPost}})); !sameIDs(got, lw.postOpen.ID, lw.postClosed.ID) {
+	if got := caseIDs(list(CaseFilter{TargetKinds: []TargetKind{TargetPost}})); !sameIDs(got, lw.postOpen.ID, lw.postClosed.ID) {
 		t.Fatalf("貼文 = %v", got)
 	}
-	if got := ids(list(CaseFilter{TargetKinds: []TargetKind{TargetComment}})); !sameIDs(got, lw.commentOpen.ID) {
+	if got := caseIDs(list(CaseFilter{TargetKinds: []TargetKind{TargetComment}})); !sameIDs(got, lw.commentOpen.ID) {
 		t.Fatalf("留言 = %v", got)
 	}
-	if got := ids(list(CaseFilter{State: CaseOpen, TargetKinds: []TargetKind{TargetPost}})); !sameIDs(got, lw.postOpen.ID) {
+	if got := caseIDs(list(CaseFilter{State: CaseOpen, TargetKinds: []TargetKind{TargetPost}})); !sameIDs(got, lw.postOpen.ID) {
 		t.Fatalf("進行中的貼文 = %v", got)
 	}
-	if got := ids(list(CaseFilter{State: CaseClosed, TargetKinds: []TargetKind{TargetComment}})); len(got) != 0 {
+	if got := caseIDs(list(CaseFilter{State: CaseClosed, TargetKinds: []TargetKind{TargetComment}})); len(got) != 0 {
 		t.Fatalf("已結案的留言應該沒有：%v", got)
 	}
-	if got := ids(list(CaseFilter{TargetKinds: []TargetKind{TargetBuyer}})); len(got) != 0 {
+	if got := caseIDs(list(CaseFilter{TargetKinds: []TargetKind{TargetBuyer}})); len(got) != 0 {
 		t.Fatalf("買家案件應該沒有：%v", got)
 	}
 }
@@ -95,7 +95,7 @@ func TestCasesKeysetPagingHasNoDuplicatesOrGaps(t *testing.T) {
 			t.Fatal("分頁沒有結束")
 		}
 		p := mustV[CasePage](t)(f.module.Cases(ctx, CaseFilter{}, after, 1))
-		got = append(got, ids(p)...)
+		got = append(got, caseIDs(p)...)
 		if p.Next == nil {
 			break
 		}
@@ -120,18 +120,18 @@ func TestCasesWithTheSameOpenTimePageByID(t *testing.T) {
 	}
 	for i := 1; i < len(all.Cases); i++ {
 		if all.Cases[i-1].ID.String() < all.Cases[i].ID.String() {
-			t.Fatalf("同時間要依 ID 由大到小：%v", ids(all))
+			t.Fatalf("同時間要依 ID 由大到小：%v", caseIDs(all))
 		}
 	}
 	var got []uuid.UUID
 	var after *CaseCursor
 	for range 3 {
 		p := mustV[CasePage](t)(f.module.Cases(context.Background(), CaseFilter{}, after, 1))
-		got = append(got, ids(p)...)
+		got = append(got, caseIDs(p)...)
 		after = p.Next
 	}
-	if !sameIDs(got, ids(all)...) || after != nil {
-		t.Fatalf("同時間分頁 = %v，全部 = %v，after=%v（lw=%v）", got, ids(all), after, lw.postOpen.ID)
+	if !sameIDs(got, caseIDs(all)...) || after != nil {
+		t.Fatalf("同時間分頁 = %v，全部 = %v，after=%v（lw=%v）", got, caseIDs(all), after, lw.postOpen.ID)
 	}
 }
 

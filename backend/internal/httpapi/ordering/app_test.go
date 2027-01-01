@@ -40,11 +40,11 @@ type fakeModule struct {
 	shipRes      modordering.ShipOrderResult
 	shipErr      error
 	shipCount    int
-	receiptBuyer uuid.UUID
+	receiptBuyer ids.BuyerID
 	receiptNo    string
 	receiptRes   modordering.ConfirmReceiptResult
 	receiptErr   error
-	cancelBuyer  uuid.UUID
+	cancelBuyer  ids.BuyerID
 	cancelNo     string
 	cancelRes    modordering.CancelOrderResult
 	cancelErr    error
@@ -52,7 +52,7 @@ type fakeModule struct {
 	cancelCount  int
 }
 
-func (m *fakeModule) CancelOrder(_ context.Context, buyerID uuid.UUID, orderNo string) (modordering.CancelOrderResult, error) {
+func (m *fakeModule) CancelOrder(_ context.Context, buyerID ids.BuyerID, orderNo string) (modordering.CancelOrderResult, error) {
 	m.cancelBuyer, m.cancelNo = buyerID, orderNo
 	return m.cancelRes, m.cancelErr
 }
@@ -69,7 +69,7 @@ func (m *fakeModule) ShipOrder(_ context.Context, in modordering.ShipOrderInput)
 	return m.shipRes, m.shipErr
 }
 
-func (m *fakeModule) ConfirmReceipt(_ context.Context, buyerID uuid.UUID, orderNo string) (modordering.ConfirmReceiptResult, error) {
+func (m *fakeModule) ConfirmReceipt(_ context.Context, buyerID ids.BuyerID, orderNo string) (modordering.ConfirmReceiptResult, error) {
 	m.receiptBuyer, m.receiptNo = buyerID, orderNo
 	return m.receiptRes, m.receiptErr
 }
@@ -103,22 +103,22 @@ func (m *fakeModule) ConfirmCheckout(_ context.Context, in modordering.ConfirmCh
 
 type fakeReviews struct {
 	states map[uuid.UUID]review.ItemState
-	buyers []uuid.UUID
+	buyers []ids.BuyerID
 	asked  [][]review.StateCandidate
 	err    error
 }
 
-func (f *fakeReviews) ItemStates(_ context.Context, buyerID uuid.UUID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error) {
+func (f *fakeReviews) ItemStates(_ context.Context, buyerID ids.BuyerID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error) {
 	f.buyers, f.asked = append(f.buyers, buyerID), append(f.asked, items)
 	return f.states, f.err
 }
 
-type fakeBuyers map[uuid.UUID]uuid.UUID
+type fakeBuyers map[uuid.UUID]ids.BuyerID
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	id, ok := b[accountID]
 	if !ok {
-		return uuid.Nil(), errors.New("no buyer")
+		return ids.BuyerID{}, errors.New("no buyer")
 	}
 	return id, nil
 }

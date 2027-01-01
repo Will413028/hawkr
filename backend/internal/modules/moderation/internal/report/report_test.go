@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -82,10 +83,11 @@ func TestValidateCapsTheDescription(t *testing.T) {
 
 func TestValidateReporterErrorPointsAtTheOffendingField(t *testing.T) {
 	for name, tt := range map[string]struct {
-		buyer, store uuid.UUID
-		want         []string
+		buyer ids.BuyerID
+		store uuid.UUID
+		want  []string
 	}{
-		"沒有檢舉人": {uuid.Nil(), uuid.Nil(), []string{"ReporterBuyerID", "ReporterStoreID"}},
+		"沒有檢舉人": {ids.BuyerID{}, uuid.Nil(), []string{"ReporterBuyerID", "ReporterStoreID"}},
 		"兩者都有":  {idfixture.Buyer(1), idfixture.Store(3), []string{"ReporterBuyerID", "ReporterStoreID"}},
 	} {
 		in := input()
@@ -107,16 +109,16 @@ func TestValidateReporterErrorPointsAtTheOffendingField(t *testing.T) {
 
 func TestValidateRejectsMalformedInput(t *testing.T) {
 	for name, mutate := range map[string]func(*model.SubmitInput){
-		"沒有檢舉人":   func(in *model.SubmitInput) { in.ReporterBuyerID = uuid.Nil() },
+		"沒有檢舉人":   func(in *model.SubmitInput) { in.ReporterBuyerID = ids.BuyerID{} },
 		"買家與店家同時": func(in *model.SubmitInput) { in.ReporterStoreID = idfixture.Store(3) },
 		"店家檢舉評價": func(in *model.SubmitInput) {
-			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = uuid.Nil(), idfixture.Store(3), model.TargetReview
+			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = ids.BuyerID{}, idfixture.Store(3), model.TargetReview
 		},
 		"店家檢舉社群留言": func(in *model.SubmitInput) {
-			in.ReporterBuyerID, in.ReporterStoreID = uuid.Nil(), idfixture.Store(3)
+			in.ReporterBuyerID, in.ReporterStoreID = ids.BuyerID{}, idfixture.Store(3)
 		},
 		"店家檢舉評價回覆": func(in *model.SubmitInput) {
-			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = uuid.Nil(), idfixture.Store(3), model.TargetReviewReply
+			in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = ids.BuyerID{}, idfixture.Store(3), model.TargetReviewReply
 		},
 		"對象形狀錯":  func(in *model.SubmitInput) { in.Target.BuyerID = idfixture.Buyer(5) },
 		"說明太長":   func(in *model.SubmitInput) { in.Description = strings.Repeat("字", model.MaxDescriptionRunes+1) },
@@ -145,7 +147,7 @@ func TestValidateTrimsAndBoundsTheDescriptionByRunes(t *testing.T) {
 
 func TestValidateAcceptsAStoreReporterOnlyOnChatMessages(t *testing.T) {
 	in := input()
-	in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = uuid.Nil(), idfixture.Store(3), model.TargetChatMessage
+	in.ReporterBuyerID, in.ReporterStoreID, in.Target.Kind = ids.BuyerID{}, idfixture.Store(3), model.TargetChatMessage
 	if _, err := Validate(context.Background(), in); err != nil {
 		t.Fatalf("店家檢舉聊天訊息：%v", err)
 	}

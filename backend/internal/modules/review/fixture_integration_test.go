@@ -19,6 +19,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -244,7 +245,7 @@ type hookedBuyers struct {
 	onAccountLookup atomic.Pointer[func()]
 }
 
-func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+func (h *hookedBuyers) AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
 	if hook := h.onAccountLookup.Swap(nil); hook != nil {
 		(*hook)()
 	}
@@ -437,7 +438,7 @@ func (f *fixture) submit(t *testing.T, b buyer.Profile, storeID uuid.UUID, produ
 	return r
 }
 
-func ids(p review.Page) []uuid.UUID {
+func reviewIDsOf(p review.Page) []uuid.UUID {
 	out := make([]uuid.UUID, len(p.Reviews))
 	for i, r := range p.Reviews {
 		out[i] = r.ID

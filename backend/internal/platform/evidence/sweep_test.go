@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -105,10 +106,10 @@ func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	var deleted []uuid.UUID
 	sweeper := evidence.Retention[string]{
 		Registry: holds, Owner: "social", Now: time.Now,
-		Gate: retention.NewBuyerGate(holds, func(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-			out := map[uuid.UUID]uuid.UUID{}
-			for _, id := range ids {
-				out[id] = idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000))))
+		Gate: retention.NewBuyerGate(holds, func(_ context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+			out := map[ids.BuyerID]uuid.UUID{}
+			for _, id := range buyerIDs {
+				out[id] = idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000))))
 			}
 			return out, nil
 		}),
@@ -121,7 +122,7 @@ func TestSweepKeepsSnapshotsHeldThemselvesOrThroughAParty(t *testing.T) {
 	}
 
 	n, err := sweeper.SweepInTx(t.Context(), func(context.Context, time.Time, uuid.UUID, int32) ([]evidence.Row, error) {
-		return []evidence.Row{{ID: own}, {ID: party, Buyers: []uuid.UUID{idfixture.Buyer(7)}}, {ID: free, Buyers: []uuid.UUID{idfixture.Buyer(8)}}}, nil
+		return []evidence.Row{{ID: own}, {ID: party, Buyers: []ids.BuyerID{idfixture.Buyer(7)}}, {ID: free, Buyers: []ids.BuyerID{idfixture.Buyer(8)}}}, nil
 	})
 
 	if err != nil || n != 1 || !slices.Equal(deleted, []uuid.UUID{free}) {

@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -44,8 +45,8 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() retention.PartyAccounts {
-	return partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	return partyfixture.Each(func(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
 	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
 	})
@@ -118,9 +119,9 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	keptCopy, goneA, goneB := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	kept := w.insert(idfixture.Buyer(1), keptCopy)
+	kept := w.insert(idfixture.Buyer(1).UUID(), keptCopy)
 	w.held(kept)
-	gone := w.insert(idfixture.Buyer(2), goneA, goneB, goneA)
+	gone := w.insert(idfixture.Buyer(2).UUID(), goneA, goneB, goneA)
 	n, err := w.service.Cleanup(context.Background())
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
@@ -136,7 +137,7 @@ func TestCleanupDeletesUnheldSnapshotsAndReleasesTheirCopies(t *testing.T) {
 func TestPurgeUnheldOfAuthorKeepsOtherAuthorsAndHeldSnapshots(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	mine, theirs, heldMine := w.insert(idfixture.Buyer(7)), w.insert(idfixture.Buyer(8)), w.insert(idfixture.Buyer(7))
+	mine, theirs, heldMine := w.insert(idfixture.Buyer(7).UUID()), w.insert(idfixture.Buyer(8).UUID()), w.insert(idfixture.Buyer(7).UUID())
 	w.held(heldMine)
 	n, err := w.service.PurgeUnheldOfAuthor(context.Background(), idfixture.Buyer(7))
 	if err != nil || n != 1 {
@@ -160,7 +161,7 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 	} {
 		w := newWorld(t)
 		ctx := context.Background()
-		id := w.insert(idfixture.Buyer(2))
+		id := w.insert(idfixture.Buyer(2).UUID())
 		registry := preservation.New(preservation.Deps{DB: w.d, Now: time.Now})
 		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 		if err := w.d.InTx(ctx, func(ctx context.Context) error {

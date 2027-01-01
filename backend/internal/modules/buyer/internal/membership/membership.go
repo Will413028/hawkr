@@ -3,13 +3,13 @@ package membership
 import (
 	"context"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -45,7 +45,7 @@ func nextMonth(current time.Time) time.Time {
 	return time.Date(year, month+1, min(day, last), current.Hour(), current.Minute(), current.Second(), current.Nanosecond(), time.UTC)
 }
 
-func (service *Service) Entitlement(ctx context.Context, buyerID uuid.UUID) (model.Entitlement, error) {
+func (service *Service) Entitlement(ctx context.Context, buyerID ids.BuyerID) (model.Entitlement, error) {
 	if err := model.Positive(buyerID); err != nil {
 		return model.Entitlement{}, err
 	}

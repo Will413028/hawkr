@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -51,7 +52,7 @@ func (w *world) reportStore(who actor, storeID uuid.UUID, description, orderNo s
 	}))
 }
 
-func (w *world) reportsOf(buyerIDs ...uuid.UUID) func(t *testing.T) string {
+func (w *world) reportsOf(buyerIDs ...ids.BuyerID) func(t *testing.T) string {
 	var selections []selection
 	for _, buyerID := range buyerIDs {
 		mine := "(SELECT id FROM moderation.reports WHERE reporter_buyer_id = $1)"

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var errIncompleteSuccess = errors.New("charge: 入帳的快照還沒有 charge 或入帳時間")
@@ -64,7 +65,7 @@ func lateOutcomeOf(row model.PaymentStatus, snap State) lateOutcome {
 	return lateRecord
 }
 
-func newPaymentParams(id uuid.UUID, buyerID uuid.UUID, orders []Order, provider string, now time.Time) store.InsertPaymentParams {
+func newPaymentParams(id uuid.UUID, buyerID ids.BuyerID, orders []Order, provider string, now time.Time) store.InsertPaymentParams {
 	return store.InsertPaymentParams{ID: id, BuyerID: buyerID, Amount: totalOf(orders), Currency: orders[0].Currency, Provider: provider, Description: paymentDescription(orders[0]), Now: now}
 }
 

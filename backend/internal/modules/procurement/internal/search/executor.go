@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -79,7 +80,7 @@ type found struct {
 	categoryGone bool
 }
 
-func (e Executor) find(ctx context.Context, buyerID uuid.UUID, q candidate.Query, notBefore time.Time) (found, error) {
+func (e Executor) find(ctx context.Context, buyerID ids.BuyerID, q candidate.Query, notBefore time.Time) (found, error) {
 	if q.CategoryID != uuid.Nil() {
 		_, leaf, err := e.Resolver.LeafAsOf(ctx, q.CategoryID, notBefore)
 		if err != nil {
@@ -128,7 +129,7 @@ func (e Executor) load(ctx context.Context, r store.ProcurementAgentRun) (loaded
 	}
 	q := store.New(e.DB.Conn(ctx))
 	buyer := r.BuyerID
-	set, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: *r.CandidateSetID, RequestID: r.RequestID, BuyerID: buyer})
+	set, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: *r.CandidateSetID, RequestID: r.RequestID, BuyerID: buyer.UUID()})
 	if err != nil {
 		return loaded{}, fmt.Errorf("search：讀取候選集：%w", err)
 	}

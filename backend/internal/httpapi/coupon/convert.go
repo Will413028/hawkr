@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -83,10 +84,10 @@ func discountSpec(ctx context.Context, title string, cash *pb.CashDiscount, perc
 	return spec, currency, nil
 }
 
-func parseBuyerIDs(raw []string) ([]uuid.UUID, error) {
-	out := make([]uuid.UUID, 0, len(raw))
+func parseBuyerIDs(raw []string) ([]ids.BuyerID, error) {
+	out := make([]ids.BuyerID, 0, len(raw))
 	for i, r := range raw {
-		id, err := rpc.ParseID("campaign.designated_buyer_ids["+strconv.Itoa(i)+"]", r)
+		id, err := rpc.ParseEntityID[ids.BuyerID]("campaign.designated_buyer_ids["+strconv.Itoa(i)+"]", r)
 		if err != nil {
 			return nil, err
 		}
@@ -180,10 +181,10 @@ func (h *App) storeCards(ctx context.Context, ids []uuid.UUID) map[uuid.UUID]*co
 	return loadStoreCards(ctx, h.log, h.stores, h.images, ids)
 }
 
-func (h *App) designated(ctx context.Context, ids []uuid.UUID) ([]*pb.DesignatedBuyer, error) {
-	displays := make(map[uuid.UUID]buyer.Display, len(ids))
-	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
-		rows, err := h.buyers.BatchDisplay(ctx, ids[start:min(start+buyer.MaxBatchSize, len(ids))])
+func (h *App) designated(ctx context.Context, buyerIDs []ids.BuyerID) ([]*pb.DesignatedBuyer, error) {
+	displays := make(map[ids.BuyerID]buyer.Display, len(buyerIDs))
+	for start := 0; start < len(buyerIDs); start += buyer.MaxBatchSize {
+		rows, err := h.buyers.BatchDisplay(ctx, buyerIDs[start:min(start+buyer.MaxBatchSize, len(buyerIDs))])
 		if err != nil {
 			return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonBuyersUnavailable(uitext.LocaleFrom(ctx))), err)
 		}
@@ -191,8 +192,8 @@ func (h *App) designated(ctx context.Context, ids []uuid.UUID) ([]*pb.Designated
 			displays[d.BuyerID] = d
 		}
 	}
-	out := make([]*pb.DesignatedBuyer, 0, len(ids))
-	for _, id := range ids {
+	out := make([]*pb.DesignatedBuyer, 0, len(buyerIDs))
+	for _, id := range buyerIDs {
 		d, ok := displays[id]
 		if !ok {
 			return nil, fmt.Errorf("httpapi/coupon：名單裡的買家 %s 在 buyer 模組沒有資料", id)

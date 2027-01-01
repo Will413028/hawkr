@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -35,7 +36,7 @@ type delegatedScheduleWorld struct {
 	closing     *offboarding.Module
 	sellerID    uuid.UUID
 	storeID     uuid.UUID
-	reportBuyer uuid.UUID
+	reportBuyer ids.BuyerID
 	scheduleID  uuid.UUID
 	sessionID   uuid.UUID
 }

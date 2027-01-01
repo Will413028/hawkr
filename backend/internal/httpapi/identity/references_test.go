@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -49,7 +50,7 @@ type referenceBuyers struct {
 	calls int
 }
 
-func (f *referenceBuyers) References(_ context.Context, accountIDs, buyerIDs []uuid.UUID) ([]buyer.Reference, error) {
+func (f *referenceBuyers) References(_ context.Context, accountIDs []uuid.UUID, buyerIDs []ids.BuyerID) ([]buyer.Reference, error) {
 	f.calls++
 	var out []buyer.Reference
 	for _, r := range f.refs {
@@ -159,7 +160,7 @@ func TestBatchGetAccountReferencesOrdersDeduplicatesAndMasks(t *testing.T) {
 	h := NewAdmin(accounts, nil, nil, buyers, fakeBuyerKinds{})
 	res, err := h.BatchGetAccountReferences(adminContext(), connect.NewRequest(&adminpb.BatchGetAccountReferencesRequest{
 		AccountIds: referenceStrings(a3, idfixture.Account(9), a1, a3),
-		BuyerIds:   referenceStrings(b1, idfixture.Buyer(9), b2, b2),
+		BuyerIds:   referenceStrings(b1.UUID(), idfixture.Buyer(9).UUID(), b2.UUID(), b2.UUID()),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +184,7 @@ func TestBatchGetAccountReferencesHidesADeletedAccount(t *testing.T) {
 	buyers := &referenceBuyers{refs: []buyer.Reference{{AccountID: accountID, BuyerID: buyerID, DisplayName: "Gone"}}}
 	h := NewAdmin(accounts, nil, nil, buyers, fakeBuyerKinds{})
 	res, err := h.BatchGetAccountReferences(adminContext(), connect.NewRequest(&adminpb.BatchGetAccountReferencesRequest{
-		BuyerIds: referenceStrings(buyerID),
+		BuyerIds: referenceStrings(buyerID.UUID()),
 	}))
 	if err != nil {
 		t.Fatal(err)

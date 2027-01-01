@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -34,10 +35,10 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 	}
 }
 
-func (f *fixture) sendImage(t *testing.T, buyerID, storeID uuid.UUID) (im.Message, uuid.UUID) {
+func (f *fixture) sendImage(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) (im.Message, uuid.UUID) {
 	t.Helper()
-	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID, 1000))))
-	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID), CounterpartID: storeID, Type: im.TypeImage, StagedToken: token})
+	token, asset := f.stage(t, idfixture.Account(idfixture.Number(idfixture.Offset(buyerID.UUID(), 1000))))
+	m, err := f.m.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(buyerID.UUID()), CounterpartID: storeID, Type: im.TypeImage, StagedToken: token})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestHidingAClosedBuyerWithdrawsImagesAndKeepsTheMessages(t *testing.T) {
 	if n := f.scalar(t, "SELECT count(*) FROM im.messages WHERE erased_at IS NOT NULL"); n != 0 {
 		t.Fatalf("隱藏不清內容：%d", n)
 	}
-	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.assetState(t, kept); got != "DELETING" {
@@ -88,7 +89,7 @@ func TestErasureKeepsConversationsOfAHeldCounterpartUntilReleased(t *testing.T) 
 	f := setup(t)
 	ctx := context.Background()
 	held, public := f.sendImage(t, b1, f.s1)
-	f.say(t, f.buyerParty(b1), f.s2, "沒有保留的店")
+	f.say(t, f.buyerParty(b1.UUID()), f.s2, "沒有保留的店")
 	store, err := f.stores.Store(ctx, f.s1)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func TestErasureKeepsConversationsOfAHeldCounterpartUntilReleased(t *testing.T) 
 	f.buyerDeleted(t, b1)
 	const erased = "SELECT count(*) FROM im.messages m JOIN im.conversations c ON c.id = m.conversation_id WHERE c.store_id = $1 AND m.erased_at IS NOT NULL"
 	for range 2 {
-		if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+		if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,7 +110,7 @@ func TestErasureKeepsConversationsOfAHeldCounterpartUntilReleased(t *testing.T) 
 		t.Fatalf("保留中的訊息圖要撤下公開檔、留副本：%s %s", f.assetState(t, public), f.assetState(t, kept))
 	}
 	release()
-	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if f.scalar(t, erased, f.s1) != 1 || f.assetState(t, kept) != "DELETING" {
@@ -121,27 +122,27 @@ func TestErasureKeepsEverythingOfAHeldBuyerAndHeldStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1), f.s1, "一")
-	f.say(t, f.buyerParty(b1), f.s2, "二")
-	releaseBuyer := f.holdSubject(t, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000))))))
+	f.say(t, f.buyerParty(b1.UUID()), f.s1, "一")
+	f.say(t, f.buyerParty(b1.UUID()), f.s2, "二")
+	releaseBuyer := f.holdSubject(t, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000))))))
 	releaseStore := f.holdSubject(t, preservation.Store(f.s2))
 	f.buyerDeleted(t, b1)
 	const erased = "SELECT count(*) FROM im.messages WHERE erased_at IS NOT NULL"
-	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.scalar(t, erased); n != 0 {
 		t.Fatalf("買家帳號被保留時不清：%d", n)
 	}
 	releaseBuyer()
-	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.scalar(t, erased); n != 1 {
 		t.Fatalf("保留的店那一則留著：%d", n)
 	}
 	releaseStore()
-	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.scalar(t, erased); n != 2 {
@@ -192,7 +193,7 @@ func TestErasingEvidenceWaitsForAHoldBeingPlaced(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.say(t, f.buyerParty(b1), f.s1, "要保全的訊息")
+	f.say(t, f.buyerParty(b1.UUID()), f.s1, "要保全的訊息")
 	messageID := mustMessageID(t, f, b1)
 	caseID := uuid.NewV7()
 	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
@@ -203,7 +204,7 @@ func TestErasingEvidenceWaitsForAHoldBeingPlaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.buyerDeleted(t, b1)
-	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1); err != nil {
+	if err := f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	registry := preservation.New(preservation.Deps{DB: f.db, Now: f.clock})
@@ -215,8 +216,8 @@ func TestErasingEvidenceWaitsForAHoldBeingPlaced(t *testing.T) {
 		t.Fatalf("前提：案件保全期間快照還在：%d", n)
 	}
 	waited := testdb.WaitsBehind(t, f.db, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(b1, int64(1000))))), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
-	}, func(ctx context.Context) error { return f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1) })
+		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(b1.UUID(), int64(1000))))), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+	}, func(ctx context.Context) error { return f.m.ErasePartyMessages(ctx, im.PartyBuyer, b1.UUID()) })
 	if n := f.scalar(t, snapshots); !waited || n != 1 {
 		t.Fatalf("清除要等正在登記的保留並留住證據：waited=%v snapshots=%d", waited, n)
 	}

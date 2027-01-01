@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -252,7 +253,7 @@ func (h *Admin) createBuyerMeasure(ctx context.Context, msg *adminpb.CreateMeasu
 	if msg.GetNote() != "" || msg.GetSourceAuthorityOrderId() != "" {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer measures take no note or store sources")
 	}
-	buyerID, err := rpc.ParseID("buyer_id", msg.GetBuyerId())
+	buyerID, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
@@ -405,7 +406,7 @@ func (h *Admin) ListMeasures(ctx context.Context, req *connect.Request[adminpb.L
 		}
 	}
 	if msg.GetBuyerId() != "" {
-		if in.BuyerID, err = rpc.ParseID("buyer_id", msg.GetBuyerId()); err != nil {
+		if in.BuyerID, err = rpc.ParseEntityID[ids.BuyerID]("buyer_id", msg.GetBuyerId()); err != nil {
 			return nil, err
 		}
 	}

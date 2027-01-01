@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -56,7 +57,7 @@ type fakeReads struct {
 	pstats  review.ProductStats
 	err     error
 	calls   []string
-	viewer  uuid.UUID
+	viewer  ids.BuyerID
 	id      uuid.UUID
 	filter  review.Filter
 	item    *uuid.UUID
@@ -71,31 +72,31 @@ func pidU(n int) uuid.UUID { return uuid.UUID{14: byte(n >> 8), 15: byte(n)} }
 
 func pid(n int) string { return pidU(n).String() }
 
-func (f *fakeReads) rec(op string, id, viewer uuid.UUID, filter review.Filter, after *review.Cursor, size int32) (review.Page, error) {
+func (f *fakeReads) rec(op string, id uuid.UUID, viewer ids.BuyerID, filter review.Filter, after *review.Cursor, size int32) (review.Page, error) {
 	f.calls = append(f.calls, op)
 	f.id, f.viewer, f.filter, f.after, f.size = id, viewer, filter, after, size
 	return f.page, f.err
 }
 
-func (f *fakeReads) ListProductReviews(_ context.Context, productID uuid.UUID, viewer uuid.UUID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
+func (f *fakeReads) ListProductReviews(_ context.Context, productID uuid.UUID, viewer ids.BuyerID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
 	f.product = productID
 	return f.rec("ListProductReviews", uuid.Nil(), viewer, flt, after, size)
 }
 
-func (f *fakeReads) ListStoreReviews(_ context.Context, storeID uuid.UUID, viewer uuid.UUID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
+func (f *fakeReads) ListStoreReviews(_ context.Context, storeID uuid.UUID, viewer ids.BuyerID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
 	return f.rec("ListStoreReviews", storeID, viewer, flt, after, size)
 }
 
 func (f *fakeReads) ListOwnStoreReviews(_ context.Context, storeID uuid.UUID, flt review.Filter, after *review.Cursor, size int32) (review.Page, error) {
-	return f.rec("ListOwnStoreReviews", storeID, uuid.Nil(), flt, after, size)
+	return f.rec("ListOwnStoreReviews", storeID, ids.BuyerID{}, flt, after, size)
 }
 
-func (f *fakeReads) ListMyReviews(_ context.Context, buyerID uuid.UUID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error) {
+func (f *fakeReads) ListMyReviews(_ context.Context, buyerID ids.BuyerID, orderItemID *uuid.UUID, after *review.Cursor, size int32) (review.Page, error) {
 	f.item = orderItemID
-	return f.rec("ListMyReviews", buyerID, uuid.Nil(), review.Filter{}, after, size)
+	return f.rec("ListMyReviews", buyerID.UUID(), ids.BuyerID{}, review.Filter{}, after, size)
 }
 
-func (f *fakeReads) GetReview(_ context.Context, id uuid.UUID, viewer uuid.UUID) (review.Review, error) {
+func (f *fakeReads) GetReview(_ context.Context, id uuid.UUID, viewer ids.BuyerID) (review.Review, error) {
 	f.calls = append(f.calls, "GetReview")
 	f.gotID, f.viewer = id, viewer
 	return f.one, f.err
@@ -145,19 +146,19 @@ func (f *fakeWrites) Reply(_ context.Context, in review.ReplyInput) (review.Revi
 type fakeBuyers struct {
 	displays []buyer.Display
 	calls    int
-	batches  [][]uuid.UUID
+	batches  [][]ids.BuyerID
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	if accountID != callerAccount {
-		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+		return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
 	return callerBuyer, nil
 }
 
-func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
+func (f *fakeBuyers) BatchDisplay(_ context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error) {
 	f.calls++
-	f.batches = append(f.batches, slices.Clone(ids))
+	f.batches = append(f.batches, slices.Clone(buyerIDs))
 	return f.displays, nil
 }
 
@@ -400,7 +401,7 @@ func TestListProductReviewsReadsAsTheViewerAndPassesFilterAndPaging(t *testing.T
 	if _, err := e.public.ListProductReviews(accessCtx("ListProductReviews", context.Background()), connect.NewRequest(req)); err != nil {
 		t.Fatal(err)
 	}
-	if e.reads.viewer != uuid.Nil() || e.reads.product != pidU(31) || e.reads.size != 7 || e.reads.filter != (review.Filter{Rating: 5, WithImages: true}) || e.reads.after != nil {
+	if !e.reads.viewer.IsZero() || e.reads.product != pidU(31) || e.reads.size != 7 || e.reads.filter != (review.Filter{Rating: 5, WithImages: true}) || e.reads.after != nil {
 		t.Errorf("訪客：viewer=%s product=%v size=%d filter=%+v", e.reads.viewer, e.reads.product, e.reads.size, e.reads.filter)
 	}
 	if _, err := e.public.ListProductReviews(accessCtx("ListProductReviews", signedIn()), connect.NewRequest(req)); err != nil {
@@ -409,7 +410,7 @@ func TestListProductReviewsReadsAsTheViewerAndPassesFilterAndPaging(t *testing.T
 	if e.reads.viewer != callerBuyer {
 		t.Errorf("登入的觀看者要以買家 ID 傳給模組（套用封鎖）：%s", e.reads.viewer)
 	}
-	if _, err := e.public.ListProductReviews(accessCtx("ListProductReviews", asAdmin()), connect.NewRequest(req)); err != nil || e.reads.viewer != uuid.Nil() {
+	if _, err := e.public.ListProductReviews(accessCtx("ListProductReviews", asAdmin()), connect.NewRequest(req)); err != nil || !e.reads.viewer.IsZero() {
 		t.Errorf("管理員以訪客讀：%v viewer=%s", err, e.reads.viewer)
 	}
 }
@@ -422,7 +423,7 @@ func TestListStoreReviewsPassesTheViewerBuyerSoTheModuleAppliesBlocks(t *testing
 	if e.reads.calls[0] != "ListStoreReviews" || e.reads.id != idfixture.Store(11) || e.reads.viewer != callerBuyer {
 		t.Fatalf("店家公開評價要帶觀看者的買家 ID：%v id=%s viewer=%s", e.reads.calls, e.reads.id, e.reads.viewer)
 	}
-	if _, err := e.public.ListStoreReviews(accessCtx("ListStoreReviews", context.Background()), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: idfixture.Store(11).String()})); err != nil || e.reads.viewer != uuid.Nil() {
+	if _, err := e.public.ListStoreReviews(accessCtx("ListStoreReviews", context.Background()), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: idfixture.Store(11).String()})); err != nil || !e.reads.viewer.IsZero() {
 		t.Fatalf("訪客不套封鎖：%v viewer=%s", err, e.reads.viewer)
 	}
 }
@@ -534,7 +535,7 @@ func TestGetProductReviewStatsReturnsCountAndAverageWithoutReadingTheViewer(t *t
 			}
 		}
 	}
-	if e.buyers.calls != 0 || e.reads.viewer != uuid.Nil() {
+	if e.buyers.calls != 0 || !e.reads.viewer.IsZero() {
 		t.Error("統計不依觀看者")
 	}
 }
@@ -571,7 +572,7 @@ func TestAuthorDisplayIsLookedUpOncePerUniqueBuyer(t *testing.T) {
 	if _, err := e.public.ListProductReviews(accessCtx("ListProductReviews", context.Background()), connect.NewRequest(&pb.ListProductReviewsRequest{ProductId: pid(31)})); err != nil {
 		t.Fatal(err)
 	}
-	if e.buyers.calls != 1 || !slices.Equal(e.buyers.batches[0], []uuid.UUID{idfixture.Buyer(80), idfixture.Buyer(81)}) {
+	if e.buyers.calls != 1 || !slices.Equal(e.buyers.batches[0], []ids.BuyerID{idfixture.Buyer(80), idfixture.Buyer(81)}) {
 		t.Errorf("一次批次、去重：%d %v", e.buyers.calls, e.buyers.batches)
 	}
 }
@@ -837,7 +838,7 @@ func TestListMyReviewsFiltersByOrderItemAndScopesTheToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.reads.id != callerBuyer || e.reads.item == nil || *e.reads.item != orderItem501 || e.reads.size != 5 {
+	if e.reads.id != callerBuyer.UUID() || e.reads.item == nil || *e.reads.item != orderItem501 || e.reads.size != 5 {
 		t.Errorf("買家 %s 訂單項目 %v size %d", e.reads.id, e.reads.item, e.reads.size)
 	}
 	if resp.Msg.GetReviews()[0].GetOrderNo() != "ORD-1" {
@@ -1009,7 +1010,7 @@ func TestExplicitRatingOutsideOneToFiveIsInvalidArgumentOnTheRatingField(t *test
 func TestPublicReviewListsMarkOnlyTheSignedInAuthorsOwnReviewsAsMine(t *testing.T) {
 	e := newEnv(t, nil)
 	mine, other := sampleReview(1), sampleReview(2)
-	mine.BuyerID, other.BuyerID = callerBuyer, idfixture.Offset(callerBuyer, int64(1))
+	mine.BuyerID, other.BuyerID = callerBuyer, ids.From[ids.BuyerID](idfixture.Offset(callerBuyer.UUID(), int64(1)))
 	e.reads.page = review.Page{Reviews: []review.Review{mine, other}}
 	flags := func(ctx context.Context) []bool {
 		p, err := e.public.ListProductReviews(accessCtx("ListProductReviews", ctx), connect.NewRequest(&pb.ListProductReviewsRequest{ProductId: pid(31)}))

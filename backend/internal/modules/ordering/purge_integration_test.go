@@ -15,6 +15,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -548,7 +549,7 @@ func TestAnErasableBuyerSkipsTheWaitButNotTheConditions(t *testing.T) {
 	f.assertLockOrderClean(t)
 }
 
-func (f *purgeFixture) makeErasable(t *testing.T, buyerID uuid.UUID) {
+func (f *purgeFixture) makeErasable(t *testing.T, buyerID ids.BuyerID) {
 	t.Helper()
 	f.exec(t, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1`, buyerID)
 }
@@ -645,7 +646,7 @@ func (f *purgeFixture) workVisibilityJobs(t *testing.T) {
 
 func (f *purgeFixture) syncVisibility(t *testing.T) error {
 	t.Helper()
-	next, err := f.module.purge.SyncVisibilityPage(context.Background(), uuid.Nil(), uuid.UUID{})
+	next, err := f.module.purge.SyncVisibilityPage(context.Background(), ids.BuyerID{}, uuid.UUID{})
 	if next != nil {
 		t.Fatal("one page is enough for this fixture")
 	}
@@ -826,7 +827,7 @@ func TestPurgeReachesOrdersBehindAFullPageOfBlockedOnes(t *testing.T) {
 	var cursor uuid.UUID
 	pages := 0
 	for {
-		next, err := svc.PurgePage(ctx, uuid.Nil(), cursor)
+		next, err := svc.PurgePage(ctx, ids.BuyerID{}, cursor)
 		if err != nil {
 			t.Fatal(err)
 		}

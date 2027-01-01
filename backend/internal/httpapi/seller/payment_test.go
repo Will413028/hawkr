@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -367,6 +368,6 @@ type closingOrders struct {
 	err   error
 }
 
-func (o *closingOrders) CountUnsettledOrders(context.Context, uuid.UUID, uuid.UUID) (int32, error) {
+func (o *closingOrders) CountUnsettledOrders(context.Context, ids.BuyerID, uuid.UUID) (int32, error) {
 	return o.count, o.err
 }

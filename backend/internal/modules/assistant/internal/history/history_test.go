@@ -7,13 +7,13 @@ import (
 	"strconv"
 	"testing"
 	"time"
-	"uuid"
 
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -44,7 +44,7 @@ func loadFixture(t *testing.T, name string) latestFixture {
 	return f
 }
 
-func newSession(t *testing.T, svc session.Service, buyerID uuid.UUID, id string) session.Session {
+func newSession(t *testing.T, svc session.Service, buyerID ids.BuyerID, id string) session.Session {
 	t.Helper()
 	resp, err := svc.Create(t.Context(), &session.CreateRequest{AppName: buyeragent.AppName, UserID: buyerID.String(), SessionID: id})
 	if err != nil {

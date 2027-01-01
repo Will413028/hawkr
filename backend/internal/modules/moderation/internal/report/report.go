@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -46,7 +47,7 @@ type unreadableTarget struct{ error }
 func (e unreadableTarget) Unwrap() error { return e.error }
 
 type Reviews interface {
-	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (review.ReportedReview, error)
+	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID ids.BuyerID) (review.ReportedReview, error)
 	LockReportEvidenceTarget(ctx context.Context, in review.ReportEvidenceInput) (review.EvidenceTarget, error)
 	FreezeReportEvidence(ctx context.Context, target review.EvidenceTarget, caseID uuid.UUID) (review.EvidenceSnapshot, error)
 }
@@ -63,7 +64,7 @@ type Catalog interface {
 }
 
 type Orders interface {
-	ReportableOrder(ctx context.Context, buyerID, storeID uuid.UUID, productID *uuid.UUID, orderNo string) error
+	ReportableOrder(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, productID *uuid.UUID, orderNo string) error
 }
 
 type Deps struct {
@@ -94,7 +95,7 @@ func New(d Deps) *Service {
 
 func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, error) {
 	l := uitext.LocaleFrom(ctx)
-	if (in.ReporterBuyerID != uuid.Nil()) == (in.ReporterStoreID != uuid.Nil()) {
+	if (!in.ReporterBuyerID.IsZero()) == (in.ReporterStoreID != uuid.Nil()) {
 		fields := []string{"ReporterBuyerID", "ReporterStoreID"}
 		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportReporterRequired(l)).On(fields...)
 	}
@@ -531,8 +532,8 @@ func (s *Service) quotaExceeded(ctx context.Context, now time.Time) error {
 	return apperr.ForUser(apperr.KindResourceExhausted, moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit})).WithRetryAfter(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now))
 }
 
-func buyerPtr(in model.SubmitInput) *uuid.UUID {
-	if in.ReporterBuyerID != uuid.Nil() {
+func buyerPtr(in model.SubmitInput) *ids.BuyerID {
+	if !in.ReporterBuyerID.IsZero() {
 		return &in.ReporterBuyerID
 	}
 	return nil
@@ -576,7 +577,7 @@ func requestHash(in model.SubmitInput) []byte {
 	return idempotency.Hash(append(parts, in.EvidenceTokens...)...)
 }
 
-func (s *Service) MyReports(ctx context.Context, buyerID uuid.UUID, after *model.ReportCursor, size int32) (model.ReportPage, error) {
+func (s *Service) MyReports(ctx context.Context, buyerID ids.BuyerID, after *model.ReportCursor, size int32) (model.ReportPage, error) {
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {
 		return model.ReportPage{}, err
@@ -596,7 +597,7 @@ func (s *Service) MyReports(ctx context.Context, buyerID uuid.UUID, after *model
 	return reportPage(items, rows, more, func(r store.ListReportsOfReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func (s *Service) MyReport(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (model.MyReport, error) {
+func (s *Service) MyReport(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (model.MyReport, error) {
 	var out model.MyReport
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -646,7 +647,7 @@ func (s *Service) MyStoreReports(ctx context.Context, storeID uuid.UUID, after *
 	return reportPage(items, rows, more, func(r store.ListReportsOfStoreReporterRow) store.ModerationReport { return r.ModerationReport }), nil
 }
 
-func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID, storeID *uuid.UUID, decision, decisionNote *string, closedAt *time.Time) model.ReportItem {
+func reportItem(r store.ModerationReport, first store.ModerationReportSubmission, targetKind string, contentID *uuid.UUID, buyerID *ids.BuyerID, storeID *uuid.UUID, decision, decisionNote *string, closedAt *time.Time) model.ReportItem {
 	t := model.Target{Kind: model.TargetKind(targetKind)}
 	if contentID != nil {
 		t.ContentID = *contentID
@@ -685,10 +686,11 @@ func (s *Service) openCase(ctx context.Context, q *store.Queries, in model.Submi
 		return store.ModerationCase{}, false, err
 	}
 	t := in.Target
-	var subjectBuyer, subjectStore *uuid.UUID
+	var subjectBuyer *ids.BuyerID
+	var subjectStore *uuid.UUID
 	switch subject.Kind {
 	case social.ActorBuyer:
-		subjectBuyer = &subject.ID
+		subjectBuyer = new(ids.From[ids.BuyerID](subject.ID))
 	case social.ActorStore:
 		subjectStore = &subject.ID
 	default:
@@ -740,7 +742,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 	}
 	switch in.Target.Kind {
 	case model.TargetBuyer:
-		same, err := s.sameAccount(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
+		same, err := s.sameAccount(ctx, in, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID.UUID()})
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, err
 		}
@@ -751,7 +753,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, buyerEvidenceError(ctx, err)
 		}
-		caseID, err := capture(ctx, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID})
+		caseID, err := capture(ctx, social.Actor{Kind: social.ActorBuyer, ID: in.Target.BuyerID.UUID()})
 		if err != nil {
 			return "", uuid.Nil(), subjectNames{}, buyerEvidenceError(ctx, err)
 		}
@@ -792,7 +794,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 			return "", uuid.Nil(), subjectNames{}, contentNotFound(ctx, err)
 		}
 		kind := contentkind.Kind("REVIEW")
-		subject := social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID}
+		subject := social.Actor{Kind: social.ActorBuyer, ID: reported.BuyerID.UUID()}
 		if in.Target.Kind == model.TargetReview {
 			if err := s.notSelf(ctx, in, subject); err != nil {
 				return "", uuid.Nil(), subjectNames{}, err
@@ -952,7 +954,7 @@ func (s *Service) sameAccount(ctx context.Context, in model.SubmitInput, author 
 	}
 	switch author.Kind {
 	case social.ActorBuyer:
-		other, err := s.d.Buyer.AccountIDByBuyerID(ctx, author.ID)
+		other, err := s.d.Buyer.AccountIDByBuyerID(ctx, ids.From[ids.BuyerID](author.ID))
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return false, nil
 		}

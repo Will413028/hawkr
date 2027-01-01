@@ -29,17 +29,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
-	RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
+	RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error
 	RestrictBuyer(ctx context.Context, in buyer.RestrictInput) error
-	RescheduleRestriction(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, endsAt *time.Time) error
-	LiftRestriction(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, at time.Time) error
+	RescheduleRestriction(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, endsAt *time.Time) error
+	LiftRestriction(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, at time.Time) error
 }
 
 type Accounts interface {
@@ -406,7 +407,7 @@ func (s *Service) refuseStoreOwner(ctx context.Context, accountID uuid.UUID) err
 	return nil
 }
 
-func (s *Service) otherActive(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, now time.Time) (bool, error) {
+func (s *Service) otherActive(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, now time.Time) (bool, error) {
 	other, err := s.q(ctx).BuyerHasOtherActiveMeasure(ctx, store.BuyerHasOtherActiveMeasureParams{BuyerID: &buyerID, MeasureID: measureID, Now: now})
 	if err != nil {
 		return false, fmt.Errorf("moderation：讀取其他生效中的買家措施：%w", err)

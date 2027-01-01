@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -52,7 +53,7 @@ func (s *Service) Restrict(ctx context.Context, in model.RestrictInput) error {
 	})
 }
 
-func (s *Service) Reschedule(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, endsAt *time.Time) error {
+func (s *Service) Reschedule(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, endsAt *time.Time) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -72,7 +73,7 @@ func (s *Service) Reschedule(ctx context.Context, buyerID uuid.UUID, measureID u
 	})
 }
 
-func (s *Service) Lift(ctx context.Context, buyerID uuid.UUID, measureID uuid.UUID, at time.Time) error {
+func (s *Service) Lift(ctx context.Context, buyerID ids.BuyerID, measureID uuid.UUID, at time.Time) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
 	}
@@ -88,7 +89,7 @@ func (s *Service) Lift(ctx context.Context, buyerID uuid.UUID, measureID uuid.UU
 	})
 }
 
-func (s *Service) Require(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Require(ctx context.Context, buyerID ids.BuyerID) error {
 	restricted, err := s.q(ctx).IsRestricted(ctx, store.IsRestrictedParams{BuyerID: buyerID, Now: s.deps.Now()})
 	if err != nil {
 		return fmt.Errorf("buyer：讀取買家 %s 是否受限：%w", buyerID, err)
@@ -129,7 +130,7 @@ func (s *Service) Current(ctx context.Context, accountID uuid.UUID) (model.Curre
 	return model.CurrentRestriction{MeasureID: row.MeasureID, RestrictedAt: row.RestrictedAt}, true, nil
 }
 
-func lockOpenBuyer(ctx context.Context, q *store.Queries, buyerID uuid.UUID) error {
+func lockOpenBuyer(ctx context.Context, q *store.Queries, buyerID ids.BuyerID) error {
 	buyerRow, err := q.LockBuyerForTransition(ctx, buyerID)
 	if err != nil {
 		return model.Error(ctx, err)

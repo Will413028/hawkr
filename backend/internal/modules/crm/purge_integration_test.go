@@ -10,12 +10,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) seedBuyerEverywhere(buyerID uuid.UUID) {
+func (f *fixture) seedBuyerEverywhere(buyerID ids.BuyerID) {
 	f.t.Helper()
 	for _, store := range []uuid.UUID{f.storeA, f.storeB} {
 		f.mustOrder(store, buyerID, 1000)
@@ -23,7 +24,7 @@ func (f *fixture) seedBuyerEverywhere(buyerID uuid.UUID) {
 	}
 }
 
-func (f *fixture) deleteBuyer(buyerID uuid.UUID) {
+func (f *fixture) deleteBuyer(buyerID ids.BuyerID) {
 	f.t.Helper()
 	ctx := context.Background()
 	if err := f.owner.CloseForDeletion(ctx, buyerID); err != nil {
@@ -59,7 +60,7 @@ func (f *fixture) retireStoreErr(storeID uuid.UUID) error {
 	return nil
 }
 
-func (f *fixture) rowsOfBuyer(buyerID uuid.UUID) int64 {
+func (f *fixture) rowsOfBuyer(buyerID ids.BuyerID) int64 {
 	return f.scalar(`SELECT (SELECT count(*) FROM crm.customers WHERE buyer_id = $1)
 	  + (SELECT count(*) FROM crm.customer_tags WHERE buyer_id = $1)`, buyerID)
 }
@@ -76,7 +77,7 @@ func TestBuyerDeletionErasesOnlyThatBuyer(t *testing.T) {
 	if f.rowsOfBuyer(buyer1) == 0 {
 		t.Fatal("訂閱者在事件 transaction 內就改了客戶列（單體規則 4：只排 job）")
 	}
-	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1); err != nil {
+	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.rowsOfBuyer(buyer1); n != 0 {
@@ -88,7 +89,7 @@ func TestBuyerDeletionErasesOnlyThatBuyer(t *testing.T) {
 	if n := f.count("crm.tags"); n != 2 {
 		t.Fatalf("標籤 %d 個：買家刪帳不刪店家的標籤定義，預期 2", n)
 	}
-	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1); err != nil {
+	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -117,7 +118,7 @@ func TestSweepRequeuesPartiesStillHoldingData(t *testing.T) {
 	f := setup(t)
 	f.seedBuyerEverywhere(buyer1)
 	f.seedBuyerEverywhere(buyer2)
-	f.markInactive("BUYER", buyer1)
+	f.markInactive("BUYER", buyer1.UUID())
 	n, err := f.m.SweepErase(context.Background())
 	if err != nil || n != 1 {
 		t.Fatalf("掃到 %d 個身分 err=%v，預期 1（買家 2 沒有被停用）", n, err)
@@ -125,7 +126,7 @@ func TestSweepRequeuesPartiesStillHoldingData(t *testing.T) {
 	if got := f.q.count("crm.erase_party"); got != 1 {
 		t.Fatalf("補排 %d 個 job，預期 1", got)
 	}
-	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1); err != nil {
+	if err := f.m.ErasePartyData(context.Background(), "BUYER", buyer1.UUID()); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := f.m.SweepErase(context.Background()); err != nil || n != 0 {

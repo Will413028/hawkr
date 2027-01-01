@@ -12,11 +12,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type BuyerAccounts interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
 }
 
 type StoreReader interface {
@@ -28,7 +29,7 @@ type Identities struct {
 	Stores StoreReader
 }
 
-func (i Identities) RejectSamePerson(ctx context.Context, buyerID, storeID uuid.UUID) error {
+func (i Identities) RejectSamePerson(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) error {
 	store, err := i.Stores.Store(ctx, storeID)
 	if err != nil {
 		return err
@@ -48,7 +49,7 @@ type Authors interface {
 }
 
 type Reviews interface {
-	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID uuid.UUID) (review.Review, error)
+	GetReview(ctx context.Context, id uuid.UUID, viewerBuyerID ids.BuyerID) (review.Review, error)
 }
 
 type Messages interface {
@@ -129,14 +130,14 @@ func (s Sources) reviewAuthor(ctx context.Context, c social.Caller, rawID string
 		return social.ContentAuthor{}, err
 	}
 	if c.Store != nil {
-		r, err := s.Reviews.GetReview(ctx, id, uuid.Nil())
+		r, err := s.Reviews.GetReview(ctx, id, ids.BuyerID{})
 		if apperr.KindOf(err) == apperr.KindNotFound {
 			return social.ContentAuthor{}, nil
 		}
 		if err != nil {
 			return social.ContentAuthor{}, err
 		}
-		return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: r.BuyerID}, StoreID: r.StoreID}, nil
+		return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: r.BuyerID.UUID()}, StoreID: r.StoreID}, nil
 	}
 	r, err := s.Reviews.GetReview(ctx, id, c.BuyerID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
@@ -167,7 +168,7 @@ func (s Sources) messageAuthor(ctx context.Context, c social.Caller, rawID strin
 		if parties.StoreID != c.Store.StoreID {
 			return social.ContentAuthor{}, nil
 		}
-		return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: parties.BuyerID}, StoreID: parties.StoreID}, nil
+		return social.ContentAuthor{Found: true, Author: social.Actor{Kind: social.ActorBuyer, ID: parties.BuyerID.UUID()}, StoreID: parties.StoreID}, nil
 	}
 	if parties.BuyerID != c.BuyerID {
 		return social.ContentAuthor{}, nil
@@ -176,22 +177,22 @@ func (s Sources) messageAuthor(ctx context.Context, c social.Caller, rawID strin
 }
 
 type BuyerView struct {
-	ID          uuid.UUID
+	ID          ids.BuyerID
 	Deleted     bool
 	DisplayName string
 	Avatar      *string
 }
 
 type BuyerDisplays interface {
-	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error)
 }
 
-func BuyerViews(ctx context.Context, d BuyerDisplays, ids []uuid.UUID) (map[uuid.UUID]BuyerView, error) {
-	out := make(map[uuid.UUID]BuyerView, len(ids))
-	if len(ids) == 0 {
+func BuyerViews(ctx context.Context, d BuyerDisplays, buyerIDs []ids.BuyerID) (map[ids.BuyerID]BuyerView, error) {
+	out := make(map[ids.BuyerID]BuyerView, len(buyerIDs))
+	if len(buyerIDs) == 0 {
 		return out, nil
 	}
-	rows, err := d.BatchDisplay(ctx, ids)
+	rows, err := d.BatchDisplay(ctx, buyerIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +206,7 @@ func BuyerViews(ctx context.Context, d BuyerDisplays, ids []uuid.UUID) (map[uuid
 		}
 		out[r.BuyerID] = v
 	}
-	for _, id := range ids {
+	for _, id := range buyerIDs {
 		if _, ok := out[id]; !ok {
 			out[id] = BuyerView{ID: id, Deleted: true}
 		}
@@ -213,8 +214,8 @@ func BuyerViews(ctx context.Context, d BuyerDisplays, ids []uuid.UUID) (map[uuid
 	return out, nil
 }
 
-func LiveBuyer(ctx context.Context, d BuyerDisplays, buyerID uuid.UUID) error {
-	views, err := BuyerViews(ctx, d, []uuid.UUID{buyerID})
+func LiveBuyer(ctx context.Context, d BuyerDisplays, buyerID ids.BuyerID) error {
+	views, err := BuyerViews(ctx, d, []ids.BuyerID{buyerID})
 	if err != nil {
 		return err
 	}

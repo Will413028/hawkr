@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -18,7 +19,7 @@ SELECT count(*) FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2
 
 type CountCustomerTagsParams struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) CountCustomerTags(ctx context.Context, arg CountCustomerTagsParams) (int64, error) {
@@ -35,7 +36,7 @@ WHERE store_id = $1 AND buyer_id = $2 AND tag_id = ANY($3::uuid[])
 
 type CountCustomerTagsAmongParams struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	TagIds  []uuid.UUID
 }
 
@@ -63,7 +64,7 @@ DELETE FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2 AND tag_id =
 
 type DeleteCustomerTagParams struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	TagID   uuid.UUID
 }
 
@@ -100,7 +101,7 @@ ON CONFLICT (store_id, buyer_id, tag_id) DO NOTHING
 
 type InsertCustomerTagsParams struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Now     time.Time
 	TagIds  []uuid.UUID
 }
@@ -157,7 +158,7 @@ type ListCustomerTagsParams struct {
 }
 
 type ListCustomerTagsRow struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	ID      uuid.UUID
 	Name    string
 }
@@ -256,7 +257,7 @@ FOR UPDATE
 
 type LockCustomerParams struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) LockCustomer(ctx context.Context, arg LockCustomerParams) (string, error) {

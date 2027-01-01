@@ -16,13 +16,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Writes interface {
-	RecordShare(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error)
-	LikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error)
-	UnlikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error)
+	RecordShare(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error)
+	LikePost(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error)
+	UnlikePost(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error)
 	LikeComment(ctx context.Context, c social.Caller, commentID uuid.UUID) (bool, error)
 	UnlikeComment(ctx context.Context, c social.Caller, commentID uuid.UUID) (bool, error)
 	CreateComment(ctx context.Context, c social.Caller, in social.CommentInput) (social.Comment, error)
@@ -63,7 +64,7 @@ func newApp(table map[string]declaration, writes Writes, owner Owner, runner Del
 	return &App{runner: runner, idem: idem, presenter: &presenter{resolve: resolve, buyers: buyers, stores: stores, products: products, ownerView: true, images: images, webOrigin: webOrigin, log: log, liked: noViewerLikes}, writes: writes, owner: owner}, nil
 }
 
-func noViewerLikes(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func noViewerLikes(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return nil, nil
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -24,29 +25,29 @@ import (
 
 type Module interface {
 	SubmitTurn(ctx context.Context, in procurement.SubmitTurnInput) (procurement.TurnSubmitted, error)
-	WatchRun(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID, cursor string) (iter.Seq2[procurement.RunEvent, error], error)
-	CancelRun(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID) (procurement.CancelRunOutcome, error)
+	WatchRun(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID, cursor string) (iter.Seq2[procurement.RunEvent, error], error)
+	CancelRun(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID) (procurement.CancelRunOutcome, error)
 	ResumeRun(ctx context.Context, in procurement.ResumeRunInput) (procurement.ResumeRunResult, error)
 	StartCandidateSearch(ctx context.Context, in procurement.StartCandidateSearchInput) (procurement.CandidateSearchStarted, error)
 	ToggleSelection(ctx context.Context, in procurement.ToggleSelectionInput) error
 	SubmitAnswer(ctx context.Context, in procurement.SubmitAnswerInput) ([]byte, error)
 	Rewind(ctx context.Context, in procurement.RewindInput) ([]byte, error)
-	GetRuntimeSnapshot(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (procurement.RuntimeSnapshot, error)
-	GetSnapshot(ctx context.Context, buyerID uuid.UUID, requestID uuid.UUID) (procurement.RequestSnapshot, error)
-	GetConversationMessages(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (procurement.ConversationMessages, error)
-	ListConversations(ctx context.Context, buyerID uuid.UUID, pageSize int32, pageToken string) (procurement.ConversationPage, error)
-	RenameConversation(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID, title string) error
-	DeleteConversation(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) error
-	GetCandidateSearch(ctx context.Context, buyerID uuid.UUID, requestID, runID uuid.UUID, locale uitext.Locale) (procurement.CandidateSearch, error)
+	GetRuntimeSnapshot(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (procurement.RuntimeSnapshot, error)
+	GetSnapshot(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (procurement.RequestSnapshot, error)
+	GetConversationMessages(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (procurement.ConversationMessages, error)
+	ListConversations(ctx context.Context, buyerID ids.BuyerID, pageSize int32, pageToken string) (procurement.ConversationPage, error)
+	RenameConversation(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID, title string) error
+	DeleteConversation(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) error
+	GetCandidateSearch(ctx context.Context, buyerID ids.BuyerID, requestID, runID uuid.UUID, locale uitext.Locale) (procurement.CandidateSearch, error)
 	PreviewRfqPrice(ctx context.Context, in procurement.PreviewRfqPriceInput) (procurement.PriceQuote, error)
 	PreviewRfqPublication(ctx context.Context, in procurement.PreviewRfqPublicationInput) (procurement.PublicationPreview, error)
 	ExecuteRfqPublication(ctx context.Context, in procurement.ExecuteRfqPublicationInput) (procurement.Publication, error)
 	ListSellerResponses(ctx context.Context, in procurement.ListSellerResponsesInput) (procurement.SellerResponsePage, error)
-	PutShortlistEntry(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
-	DeleteShortlistEntry(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
+	PutShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
+	DeleteShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (procurement.ShortlistEntry, error)
 	PreviewQuoteCheckout(ctx context.Context, in procurement.PreviewQuoteCheckoutInput) (procurement.QuoteCheckout, error)
 	AcceptSellerQuote(ctx context.Context, in procurement.AcceptSellerQuoteInput) (procurement.QuoteAcceptance, error)
-	ReferenceImages(ctx context.Context, buyerID uuid.UUID, ids []uuid.UUID) ([]procurement.ReferenceImage, error)
+	ReferenceImages(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) ([]procurement.ReferenceImage, error)
 }
 
 type StoreCards interface {
@@ -157,7 +158,7 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 	return nil
 }
 
-func (h *App) sendEvent(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID, e procurement.RunEvent, stream *connect.ServerStream[pb.WatchRunResponse]) error {
+func (h *App) sendEvent(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID, e procurement.RunEvent, stream *connect.ServerStream[pb.WatchRunResponse]) error {
 	out, err := eventToProto(e)
 	if err != nil {
 		h.log.ErrorContext(ctx, "procurement.event_unconvertible", "run_id", runID, "cursor", e.Cursor, "error", err)

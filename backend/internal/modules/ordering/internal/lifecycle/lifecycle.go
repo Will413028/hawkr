@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
@@ -46,7 +47,7 @@ type Coupon interface {
 }
 
 type Payments interface {
-	CreatePayment(ctx context.Context, buyerID uuid.UUID, orders []payment.PaymentOrder) (payment.Payment, error)
+	CreatePayment(ctx context.Context, buyerID ids.BuyerID, orders []payment.PaymentOrder) (payment.Payment, error)
 	CreatePaymentRefund(ctx context.Context, in payment.RefundRequest) (payment.PaymentRefund, error)
 	CloseOrderPayment(ctx context.Context, orderNo string) (bool, error)
 }
@@ -430,7 +431,7 @@ type pendingCandidate struct {
 	orderNo      string
 	checkoutID   *uuid.UUID
 	sourceKind   string
-	buyerID      uuid.UUID
+	buyerID      ids.BuyerID
 	storeID      uuid.UUID
 	voucherID    *uuid.UUID
 	paymentDueAt time.Time

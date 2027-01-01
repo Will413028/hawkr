@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -19,24 +20,24 @@ const (
 )
 
 type PurgeBuyerArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeBuyerArgs) Kind() string { return "cart.purge_buyer" }
 
 func (PurgeBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueuePurge(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return fmt.Errorf("cart：可清除的買家 %s 不合法", buyerID)
 	}
 	opts := PurgeBuyerArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, PurgeBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-var purgeHolds = retention.Policy[uuid.UUID]{Job: "cart.purge_buyer", Buyers: retention.Self[uuid.UUID]}
+var purgeHolds = retention.Policy[ids.BuyerID]{Job: "cart.purge_buyer", Buyers: retention.Self[ids.BuyerID]}
 
-func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Purge(ctx context.Context, buyerID ids.BuyerID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		locked, err := q.LockCart(ctx, buyerID)
@@ -47,14 +48,14 @@ func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
 		if err != nil || !releasable {
 			return err
 		}
-		_, err = q.DeleteCarts(ctx, []uuid.UUID{buyerID})
+		_, err = q.DeleteCarts(ctx, []uuid.UUID{buyerID.UUID()})
 		return err
 	})
 }
 
 func (s *Service) SweepPurge(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
-		return s.q(ctx).ListErasableBuyersWithCarts(ctx, store.ListErasableBuyersWithCartsParams{AfterBuyerID: after, MaxRows: sweepBatch})
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after ids.BuyerID) ([]ids.BuyerID, error) {
+		return s.q(ctx).ListErasableBuyersWithCarts(ctx, store.ListErasableBuyersWithCartsParams{AfterBuyerID: after.UUID(), MaxRows: sweepBatch})
 	}, s.EnqueuePurge)
 }
 

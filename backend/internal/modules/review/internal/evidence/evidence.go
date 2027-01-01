@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -61,13 +62,13 @@ type Target struct {
 }
 
 type Content struct {
-	Body       string    `json:"body"`
-	AuthoredAt time.Time `json:"authored_at"`
-	ProductID  uuid.UUID `json:"product_id,omitempty"`
-	ReviewerID uuid.UUID `json:"reviewer_id,omitzero"`
-	Rating     int       `json:"rating,omitempty"`
-	Images     []Image   `json:"images,omitempty"`
-	ReplyBody  string    `json:"reply_body,omitempty"`
+	Body       string      `json:"body"`
+	AuthoredAt time.Time   `json:"authored_at"`
+	ProductID  uuid.UUID   `json:"product_id,omitempty"`
+	ReviewerID ids.BuyerID `json:"reviewer_id,omitzero"`
+	Rating     int         `json:"rating,omitempty"`
+	Images     []Image     `json:"images,omitempty"`
+	ReplyBody  string      `json:"reply_body,omitempty"`
 }
 
 type Image struct {
@@ -263,7 +264,7 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		content.ReplyBody = *r.ReplyContent
 	}
 	originalIDs := append([]uuid.UUID(nil), r.AssetIds...)
-	contentHash, err := hashContent(ref.Kind, content, r.StoreID, "BUYER", r.BuyerID, originalIDs)
+	contentHash, err := hashContent(ref.Kind, content, r.StoreID, "BUYER", r.BuyerID.UUID(), originalIDs)
 	if err != nil {
 		return Snapshot{}, false, err
 	}
@@ -293,7 +294,7 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	}
 	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
 		ID: rowID, CaptureID: in.CaptureID, ContentKind: "REVIEW", ContentID: ref.ID,
-		StoreID: r.StoreID, AuthorKind: "BUYER", AuthorID: r.BuyerID,
+		StoreID: r.StoreID, AuthorKind: "BUYER", AuthorID: r.BuyerID.UUID(),
 		CapturedAt: in.CapturedAt.UTC(), Content: encoded, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
 	})
 	if err != nil {
@@ -311,7 +312,7 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		}
 		return s.reuseSnapshot(ctx, existing, in.CapturedAt)
 	}
-	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: r.StoreID, AuthorKind: "BUYER", AuthorID: r.BuyerID, CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
+	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: r.StoreID, AuthorKind: "BUYER", AuthorID: r.BuyerID.UUID(), CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
 }
 
 func hashContent(kind contentkind.Kind, content Content, storeID uuid.UUID, authorKind string, authorID uuid.UUID, imageIDs []uuid.UUID) ([32]byte, error) {
@@ -391,18 +392,18 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID, r.ReviewBuyerID)}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(ids.From[ids.BuyerID](r.AuthorBuyerID), ids.From[ids.BuyerID](r.ReviewBuyerID))}
 		}
 		return out, err
 	})
 }
 
-func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	return s.retention.Sweep(ctx, func(ctx context.Context, _ time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
-		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfAuthor(ctx, store.ClaimEvidenceSnapshotsOfAuthorParams{AuthorID: buyerID, AfterID: after, MaxRows: limit})
+		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfAuthor(ctx, store.ClaimEvidenceSnapshotsOfAuthorParams{AuthorID: buyerID.UUID(), AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID, r.ReviewBuyerID)}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(ids.From[ids.BuyerID](r.AuthorBuyerID), ids.From[ids.BuyerID](r.ReviewBuyerID))}
 		}
 		return out, err
 	})

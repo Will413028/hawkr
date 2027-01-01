@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const DefaultTrending = 10
@@ -32,7 +33,7 @@ type Reads interface {
 	ListComments(ctx context.Context, c social.Caller, postID uuid.UUID, after *social.CommentCursor, size int32) (social.CommentPage, error)
 	ListReplies(ctx context.Context, c social.Caller, postID, parentID uuid.UUID, after *social.CommentCursor, size int32) (social.CommentPage, error)
 	TopPosts(ctx context.Context, c social.Caller, n int32) ([]social.Post, error)
-	PostsLikedBy(ctx context.Context, buyerID uuid.UUID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	PostsLikedBy(ctx context.Context, buyerID ids.BuyerID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 	ListHashtagPosts(ctx context.Context, c social.Caller, tag string, after *social.PostCursor, size int32) (social.PostPage, error)
 	SuggestHashtags(ctx context.Context, q string, contains bool, limit int32) ([]social.HashtagCount, error)
 	TrendingHashtags(ctx context.Context, from, to time.Time, limit int32) ([]social.HashtagCount, error)
@@ -42,12 +43,12 @@ type Reads interface {
 }
 
 type Buyers interface {
-	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]buyer.Display, error)
+	BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error)
 }
 
 type Stores interface {
 	StoreCards(ctx context.Context, storeIDs []uuid.UUID) ([]seller.StoreCard, error)
-	StoresBlockingBuyer(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 type ProductInfo struct {
@@ -74,7 +75,7 @@ type presenter struct {
 	webOrigin      rpc.WebOrigin
 	products       Products
 	ownerView      bool
-	liked          func(ctx context.Context, buyerID uuid.UUID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	liked          func(ctx context.Context, buyerID ids.BuyerID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 	log            *slog.Logger
 	productTimeout time.Duration
 }
@@ -452,14 +453,15 @@ func (h *presenter) forumViewerState(ctx context.Context, c social.Caller, store
 }
 
 func (h *presenter) loadForumState(ctx context.Context, c social.Caller, storeID uuid.UUID, entries []social.ForumEntry, readable, withViewer bool) (forumViewer, error) {
-	var buyerIDs, storeIDs []uuid.UUID
+	var buyerIDs []ids.BuyerID
+	var storeIDs []uuid.UUID
 	for _, e := range entries {
 		if e.State != social.CommentVisible {
 			continue
 		}
 		switch e.Actor.Kind {
 		case social.ActorBuyer:
-			buyerIDs = append(buyerIDs, e.Actor.ID)
+			buyerIDs = append(buyerIDs, ids.From[ids.BuyerID](e.Actor.ID))
 		case social.ActorStore:
 			storeIDs = append(storeIDs, e.Actor.ID)
 		}
@@ -469,7 +471,7 @@ func (h *presenter) loadForumState(ctx context.Context, c social.Caller, storeID
 		switch {
 		case owns:
 			storeIDs = append(storeIDs, storeID)
-		case c.BuyerID != uuid.Nil():
+		case !c.BuyerID.IsZero():
 			buyerIDs = append(buyerIDs, c.BuyerID)
 		}
 	}
@@ -481,7 +483,7 @@ func (h *presenter) loadForumState(ctx context.Context, c social.Caller, storeID
 	if stores.buyerDisplay, err = h.buyerDisplays(ctx, buyerIDs); err != nil {
 		return forumViewer{}, err
 	}
-	can := readable && (owns || c.BuyerID != uuid.Nil())
+	can := readable && (owns || !c.BuyerID.IsZero())
 	return forumViewer{storeID: storeID, canComment: can, stores: stores}, nil
 }
 
@@ -526,11 +528,12 @@ func (h *presenter) loadShared(ctx context.Context, actors []social.Actor) (post
 	if len(actors) == 0 {
 		return postStores{}, nil
 	}
-	var buyerIDs, storeIDs []uuid.UUID
+	var buyerIDs []ids.BuyerID
+	var storeIDs []uuid.UUID
 	for _, a := range actors {
 		switch a.Kind {
 		case social.ActorBuyer:
-			buyerIDs = append(buyerIDs, a.ID)
+			buyerIDs = append(buyerIDs, ids.From[ids.BuyerID](a.ID))
 		case social.ActorStore:
 			storeIDs = append(storeIDs, a.ID)
 		}
@@ -546,8 +549,8 @@ func (h *presenter) loadShared(ctx context.Context, actors []social.Actor) (post
 	return postStores{cards: cards, buyerDisplay: display}, nil
 }
 
-func (h *presenter) buyerDisplays(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]buyer.Display, error) {
-	display := map[uuid.UUID]buyer.Display{}
+func (h *presenter) buyerDisplays(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]buyer.Display, error) {
+	display := map[ids.BuyerID]buyer.Display{}
 	if buyerIDs = uniq(buyerIDs); len(buyerIDs) == 0 {
 		return display, nil
 	}
@@ -566,7 +569,7 @@ type postStores struct {
 	blocking     map[uuid.UUID]bool
 	liked        map[uuid.UUID]bool
 	products     map[uuid.UUID]ProductInfo
-	buyerDisplay map[uuid.UUID]buyer.Display
+	buyerDisplay map[ids.BuyerID]buyer.Display
 }
 
 func (h *presenter) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UUID]seller.StoreCard, error) {
@@ -587,7 +590,7 @@ func (h *presenter) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[u
 
 func (h *presenter) blockingStores(ctx context.Context, c social.Caller, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	ids := uniq(storeIDs)
-	if c.BuyerID == uuid.Nil() || len(ids) == 0 {
+	if c.BuyerID.IsZero() || len(ids) == 0 {
 		return nil, nil
 	}
 	return h.stores.StoresBlockingBuyer(ctx, c.BuyerID, ids)
@@ -597,7 +600,7 @@ func canComment(c social.Caller, storeID uuid.UUID, blocking map[uuid.UUID]bool)
 	if c.OwnsStore(storeID) {
 		return true
 	}
-	return c.BuyerID != uuid.Nil() && !blocking[storeID]
+	return !c.BuyerID.IsZero() && !blocking[storeID]
 }
 
 type productLookup func(ctx context.Context, posts []social.Post) func() map[uuid.UUID]ProductInfo
@@ -625,8 +628,8 @@ func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social
 	}
 	products := awaitProducts()
 	stores := postStores{cards: cards, blocking: blocking, liked: liked, products: products}
-	if c.BuyerID != uuid.Nil() && slices.ContainsFunc(posts, func(p social.Post) bool { return !c.OwnsStore(p.StoreID) }) {
-		if stores.buyerDisplay, err = h.buyerDisplays(ctx, []uuid.UUID{c.BuyerID}); err != nil {
+	if !c.BuyerID.IsZero() && slices.ContainsFunc(posts, func(p social.Post) bool { return !c.OwnsStore(p.StoreID) }) {
+		if stores.buyerDisplay, err = h.buyerDisplays(ctx, []ids.BuyerID{c.BuyerID}); err != nil {
 			return nil, err
 		}
 	}
@@ -722,7 +725,7 @@ func (h *presenter) toPostProduct(info ProductInfo) (*pb.PostProduct, error) {
 }
 
 func (h *presenter) likedPosts(ctx context.Context, c social.Caller, posts []social.Post) (map[uuid.UUID]bool, error) {
-	if c.BuyerID == uuid.Nil() {
+	if c.BuyerID.IsZero() {
 		return nil, nil
 	}
 	ids := make([]uuid.UUID, len(posts))
@@ -789,8 +792,8 @@ func (h *presenter) viewerActor(c social.Caller, storeID uuid.UUID, stores postS
 	switch {
 	case c.OwnsStore(storeID):
 		return h.toActor(social.Actor{Kind: social.ActorStore, ID: storeID}, stores)
-	case c.BuyerID != uuid.Nil():
-		return h.toActor(social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID}, stores)
+	case !c.BuyerID.IsZero():
+		return h.toActor(social.Actor{Kind: social.ActorBuyer, ID: c.BuyerID.UUID()}, stores)
 	}
 	return nil, nil
 }
@@ -848,7 +851,7 @@ func (h *presenter) toActor(a social.Actor, stores postStores) (*pb.Actor, error
 	var avatar *string
 	switch a.Kind {
 	case social.ActorBuyer:
-		if d, ok := stores.buyerDisplay[a.ID]; ok && !d.Deleted {
+		if d, ok := stores.buyerDisplay[ids.From[ids.BuyerID](a.ID)]; ok && !d.Deleted {
 			out.Name, avatar = d.DisplayName, d.Avatar
 		}
 	case social.ActorStore:
@@ -865,9 +868,12 @@ func (h *presenter) toActor(a social.Actor, stores postStores) (*pb.Actor, error
 	return out, nil
 }
 
-func uniq(ids []uuid.UUID) []uuid.UUID {
-	out := slices.Clone(ids)
-	slices.SortFunc(out, uuid.UUID.Compare)
+func uniq[I interface {
+	comparable
+	Compare(I) int
+}](in []I) []I {
+	out := slices.Clone(in)
+	slices.SortFunc(out, I.Compare)
 	return slices.Compact(out)
 }
 

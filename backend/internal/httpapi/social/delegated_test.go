@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/status"
@@ -265,8 +266,12 @@ func (f *fakePosts) ListMyPosts(_ context.Context, st seller.Store, status socia
 
 type noBuyers struct{}
 
-func (noBuyers) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error)       { return uuid.Nil(), nil }
-func (noBuyers) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) { return nil, nil }
+func (noBuyers) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+	return ids.BuyerID{}, nil
+}
+func (noBuyers) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {
+	return nil, nil
+}
 
 type delegatedCards struct{}
 
@@ -287,7 +292,7 @@ func (delegatedCards) StoreCards(_ context.Context, ids []uuid.UUID) ([]seller.S
 	return out, nil
 }
 
-func (delegatedCards) StoresBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (delegatedCards) StoresBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return nil, nil
 }
 

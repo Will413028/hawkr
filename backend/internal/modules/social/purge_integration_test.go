@@ -406,7 +406,7 @@ func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.jobs.sweptIDs(t, "social.purge_buyer_content", "buyer_id"); n != 1 || !slices.Equal(got, []uuid.UUID{stuck.BuyerID}) {
+	if got := f.jobs.sweptIDs(t, "social.purge_buyer_content", "buyer_id"); n != 1 || !slices.Equal(got, []uuid.UUID{stuck.BuyerID.UUID()}) {
 		t.Fatalf("只補排還有內容的刪帳者：n=%d %v", n, got)
 	}
 

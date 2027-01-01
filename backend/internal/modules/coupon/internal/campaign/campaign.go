@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/rows"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 )
 
@@ -37,10 +38,10 @@ type CreateInput struct {
 	TotalLimit int32
 	Issuer     model.Issuer
 
-	TargetBuyers []uuid.UUID
+	TargetBuyers []ids.BuyerID
 }
 
-func validateCreateInput(ctx context.Context, in CreateInput) (string, []uuid.UUID, bool, error) {
+func validateCreateInput(ctx context.Context, in CreateInput) (string, []ids.BuyerID, bool, error) {
 	title, err := in.Validate(ctx)
 	if err != nil {
 		return "", nil, false, err
@@ -133,7 +134,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (model.Campaign, e
 			return err
 		}
 		if len(buyers) > 0 {
-			if _, err := q.InsertTargetAccounts(ctx, store.InsertTargetAccountsParams{CampaignID: p.ID, BuyerIds: buyers, Now: now}); err != nil {
+			if _, err := q.InsertTargetAccounts(ctx, store.InsertTargetAccountsParams{CampaignID: p.ID, BuyerIds: ids.UUIDs(buyers), Now: now}); err != nil {
 				return err
 			}
 		}

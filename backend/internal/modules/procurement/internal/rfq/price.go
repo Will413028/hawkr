@@ -10,11 +10,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type PriceInput struct {
-	BuyerID                            uuid.UUID
+	BuyerID                            ids.BuyerID
 	RequestID, ExpectedRevisionID      uuid.UUID
 	LowerBoundAmount, UpperBoundAmount int64
 }

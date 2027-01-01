@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -32,8 +33,8 @@ const deletePresenceStreams = `-- name: DeletePresenceStreams :exec
 DELETE FROM im.presence_streams WHERE stream_id = ANY($1::uuid[])
 `
 
-func (q *Queries) DeletePresenceStreams(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deletePresenceStreams, ids)
+func (q *Queries) DeletePresenceStreams(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePresenceStreams, argIds)
 	return err
 }
 
@@ -136,7 +137,7 @@ type PresenceForPartyParams struct {
 
 type PresenceForPartyRow struct {
 	ID               uuid.UUID
-	BuyerID          uuid.UUID
+	BuyerID          ids.BuyerID
 	StoreID          uuid.UUID
 	PeerInactive     bool
 	BuyerBlocksStore bool

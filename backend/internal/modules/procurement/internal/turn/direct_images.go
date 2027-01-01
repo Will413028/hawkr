@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (d Direct) attach(ctx context.Context, q *store.Queries, in AnswerSlotInput) ([]uuid.UUID, error) {
@@ -105,6 +106,6 @@ func sameImages(ctx context.Context, q *store.Queries, images *[]ReferenceImageI
 	return true, nil
 }
 
-func (d Direct) ReferenceImages(ctx context.Context, buyerID uuid.UUID, ids []uuid.UUID) ([]model.ReferenceImage, error) {
+func (d Direct) ReferenceImages(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) ([]model.ReferenceImage, error) {
 	return refimage.OfBuyer(ctx, store.New(d.DB.Conn(ctx)), buyerID, ids)
 }

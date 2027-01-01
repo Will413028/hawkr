@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 
@@ -124,7 +125,7 @@ func TestGetCaseCarriesTheAccountOfABuyerSubjectOnly(t *testing.T) {
 		"買家對不到帳號":  {idfixture.Store(5), idfixture.Account(0), "", 1},
 		"店家案件沒有買家": {uuid.Nil(), idfixture.Account(77), "", 0},
 	} {
-		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.New(), SubjectBuyerID: tc.subject}}}
+		f := &fakeCases{accountID: tc.account, detail: moderation.CaseDetail{Case: moderation.Case{ID: uuid.New(), SubjectBuyerID: ids.From[ids.BuyerID](tc.subject)}}}
 		got, err := newAdminEnv(t, f).GetCase(context.Background(), connect.NewRequest(&adminpb.GetCaseRequest{Id: f.detail.Case.ID.String()}))
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)

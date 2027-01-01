@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -90,7 +91,7 @@ type fixture struct {
 	bus         *events.Bus
 	stores      *fakeStores
 	now         time.Time
-	buyer       uuid.UUID
+	buyer       ids.BuyerID
 	request     uuid.UUID
 	revision    uuid.UUID
 	publication uuid.UUID
@@ -110,13 +111,13 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) sibling(buyer uuid.UUID, at time.Time) *fixture {
+func (f *fixture) sibling(buyer ids.BuyerID, at time.Time) *fixture {
 	g := &fixture{t: f.t, d: f.d, jobs: f.jobs, bus: f.bus, stores: f.stores, now: at}
 	g.adopt(buyer)
 	return g
 }
 
-func (f *fixture) adopt(buyer uuid.UUID) {
+func (f *fixture) adopt(buyer ids.BuyerID) {
 	ctx := context.Background()
 	f.buyer, f.request, f.revision = buyer, uuid.NewV7(), uuid.NewV7()
 	q := store.New(f.d.Conn(ctx))
@@ -167,7 +168,7 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}, Buyers: acceptParties{}}
 	q := store.New(f.d.Conn(ctx))
 	set := uuid.NewV7()
-	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer, Now: f.now}))
+	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
 	var cands []uuid.UUID
 	for i, s := range []uuid.UUID{invitedStore, otherInvitedStore} {
 		cand := uuid.NewV7()
@@ -271,7 +272,7 @@ func wantClosed(t *testing.T, err error, want apperr.Reason) {
 
 type allStores struct{}
 
-func (allStores) StoreIDsBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (allStores) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	return map[uuid.UUID]struct{}{}, nil
 }
 
@@ -285,14 +286,14 @@ func (allStores) OpenStoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID
 
 type acceptParties struct{}
 
-func (acceptParties) RequireActive(context.Context, uuid.UUID) error { return nil }
+func (acceptParties) RequireActive(context.Context, ids.BuyerID) error { return nil }
 
 func (acceptParties) RequireOpen(context.Context, []uuid.UUID) error { return nil }
 
-func (acceptParties) LockActive(context.Context, uuid.UUID) error { return nil }
+func (acceptParties) LockActive(context.Context, ids.BuyerID) error { return nil }
 
-func (acceptParties) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
-func (acceptParties) LockOpen(context.Context, []uuid.UUID) error          { return nil }
+func (acceptParties) RequireUnrestricted(context.Context, ids.BuyerID) error { return nil }
+func (acceptParties) LockOpen(context.Context, []uuid.UUID) error            { return nil }
 
 type acceptOrders struct{}
 
@@ -300,7 +301,7 @@ func (acceptOrders) CreateFromAcceptance(_ context.Context, in ordering.Acceptan
 	return ordering.AcceptanceOrderResult{OrderNo: "O-" + in.AcceptanceID.String(), PayableAmount: in.DealPrice, PaymentDueAt: in.AcceptedAt.Add(30 * time.Minute)}, nil
 }
 
-func (f *fixture) leave(ctx context.Context, buyer uuid.UUID) error {
-	_, err := f.d.Conn(ctx).Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) VALUES ($1::uuid, $2::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer, idfixture.Account(idfixture.Number(buyer)+1000))
+func (f *fixture) leave(ctx context.Context, buyer ids.BuyerID) error {
+	_, err := f.d.Conn(ctx).Exec(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at) VALUES ($1::uuid, $2::uuid, 'CLOSED', '買家', now(), now(), now())`, buyer, idfixture.Account(idfixture.Number(buyer.UUID())+1000))
 	return err
 }

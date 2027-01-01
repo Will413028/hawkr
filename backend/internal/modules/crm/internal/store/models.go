@@ -7,41 +7,42 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID uuid.UUID
-	BlockedBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
+	BlockedBuyerID ids.BuyerID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type CrmCustomer struct {
 	StoreID      uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	CustomerType string
 	UpdatedAt    time.Time
 }
 
 type CrmCustomerTag struct {
 	StoreID   uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	TagID     uuid.UUID
 	CreatedAt time.Time
 }
@@ -55,7 +56,7 @@ type CrmTag struct {
 }
 
 type OrderingPubStoreCustomer struct {
-	BuyerID          uuid.UUID
+	BuyerID          ids.BuyerID
 	NetSpent         int64
 	OrderCount       int64
 	FirstCompletedAt time.Time

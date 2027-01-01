@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -57,11 +58,11 @@ func TestVoucherExpiringIdempotencyKeyIsTheVoucherID(t *testing.T) {
 type fakeValidity struct {
 	available bool
 	err       error
-	gotBuyer  uuid.UUID
+	gotBuyer  ids.BuyerID
 	gotID     uuid.UUID
 }
 
-func (f *fakeValidity) VoucherAvailable(_ context.Context, buyerID uuid.UUID, id uuid.UUID) (bool, error) {
+func (f *fakeValidity) VoucherAvailable(_ context.Context, buyerID ids.BuyerID, id uuid.UUID) (bool, error) {
 	f.gotBuyer, f.gotID = buyerID, id
 	return f.available, f.err
 }

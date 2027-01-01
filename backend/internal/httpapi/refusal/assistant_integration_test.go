@@ -5,11 +5,11 @@ package refusal_test
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const assistantApp = "assistant.v1.AssistantAppService"
@@ -53,7 +53,7 @@ func (w *world) finishedTurn(t *testing.T, who actor, message string) *pb.SendAs
 	return turn
 }
 
-func (w *world) sessionsOf(buyerID uuid.UUID) func(t *testing.T) string {
+func (w *world) sessionsOf(buyerID ids.BuyerID) func(t *testing.T) string {
 	id := buyerID.String()
 	return w.snapshot(
 		from("assistant.sessions WHERE user_id = $1", id),

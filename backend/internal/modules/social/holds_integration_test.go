@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -38,7 +39,7 @@ func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (relea
 	}
 }
 
-func (f *fixture) engagedIn(t *testing.T, buyerID, storeID uuid.UUID) []int64 {
+func (f *fixture) engagedIn(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID) []int64 {
 	t.Helper()
 	return []int64{
 		f.scalar(t, "SELECT count(*) FROM social.comments c JOIN social.posts p ON p.id = c.post_id WHERE c.actor_kind = 'BUYER' AND c.actor_id = $1 AND p.store_id = $2 AND c.body IS NOT NULL", buyerID, storeID),
@@ -130,7 +131,7 @@ func TestStorePurgeKeepsContentOfHeldBuyers(t *testing.T) {
 type engagement struct {
 	postID    uuid.UUID
 	commentID uuid.UUID
-	leaving   uuid.UUID
+	leaving   ids.BuyerID
 }
 
 func (f *fixture) twoBuyersEngaged(t *testing.T) engagement {
@@ -140,7 +141,7 @@ func (f *fixture) twoBuyersEngaged(t *testing.T) engagement {
 	leaving, staying := f.newBuyer(t), f.newBuyer(t)
 	p := f.publishedPost(t, storeID, "貼文")
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asStore(t, storeID), social.CommentInput{PostID: p.ID, Body: "店家留言"}))
-	for _, b := range []uuid.UUID{leaving.BuyerID, staying.BuyerID} {
+	for _, b := range []ids.BuyerID{leaving.BuyerID, staying.BuyerID} {
 		mustV[bool](t)(f.module.LikePost(ctx, b, p.ID))
 		mustV[bool](t)(f.module.RecordShare(ctx, b, p.ID))
 		mustV[bool](t)(f.module.LikeComment(ctx, social.Caller{BuyerID: b}, c.ID))

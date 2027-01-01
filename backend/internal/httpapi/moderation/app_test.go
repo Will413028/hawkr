@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	sellermod "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -36,7 +37,7 @@ type fakeReports struct {
 	result   moderation.SubmitResult
 	page     moderation.ReportPage
 	err      error
-	gotBuyer uuid.UUID
+	gotBuyer ids.BuyerID
 	gotSize  int32
 	gotAfter *moderation.ReportCursor
 	gotStore uuid.UUID
@@ -58,7 +59,7 @@ func (*fakeStores) ActingStore(context.Context, uuid.UUID, sellermod.Capability)
 	return sellermod.Store{}, errors.New("this package resolves the current store, not an acting one")
 }
 
-func (f *fakeReports) MyReport(_ context.Context, b uuid.UUID, _ uuid.UUID) (moderation.MyReport, error) {
+func (f *fakeReports) MyReport(_ context.Context, b ids.BuyerID, _ uuid.UUID) (moderation.MyReport, error) {
 	f.gotBuyer = b
 	return f.mine, f.mineErr
 }
@@ -87,16 +88,16 @@ func (f *fakeReports) SubmitReport(_ context.Context, in moderation.SubmitInput)
 	return f.result, f.err
 }
 
-func (f *fakeReports) MyReports(_ context.Context, b uuid.UUID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
+func (f *fakeReports) MyReports(_ context.Context, b ids.BuyerID, after *moderation.ReportCursor, size int32) (moderation.ReportPage, error) {
 	f.gotBuyer, f.gotSize, f.gotAfter = b, size, after
 	return f.page, f.err
 }
 
 type fakeBuyers struct{ missing bool }
 
-func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+func (f fakeBuyers) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
 	if f.missing {
-		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
+		return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 	}
 	return idfixture.Buyer(7), nil
 }
@@ -196,7 +197,7 @@ func TestModerationAppRequiresALogin(t *testing.T) {
 			t.Errorf("%s 未登入回 %d，預期 401", name, resp.StatusCode)
 		}
 	}
-	if len(e.r.in) != 0 || e.r.gotBuyer != uuid.Nil() {
+	if len(e.r.in) != 0 || !e.r.gotBuyer.IsZero() {
 		t.Fatalf("未登入不該到模組：%v", e.r.in)
 	}
 }
@@ -378,7 +379,7 @@ func TestReviewAndChatMessageTargetsAreContentIDs(t *testing.T) {
 		commonpb.SubjectKind_SUBJECT_KIND_REVIEW_REPLY: moderation.TargetReviewReply,
 	} {
 		got, err := target(&pb.ReportTarget{Kind: kind, Id: id.String()})
-		if err != nil || got.Kind != want || got.ContentID != id || got.BuyerID != uuid.Nil() {
+		if err != nil || got.Kind != want || got.ContentID != id || !got.BuyerID.IsZero() {
 			t.Errorf("%v：%+v %v", kind, got, err)
 		}
 		if back := targetPB(got); back.GetKind() != kind || back.GetId() != id.String() {

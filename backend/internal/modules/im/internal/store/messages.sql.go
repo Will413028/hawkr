@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -59,7 +60,7 @@ type GetMessageForRelayRow struct {
 	ImageObjectKey   *string
 	CreatedAt        time.Time
 	ErasedAt         *time.Time
-	BuyerID          uuid.UUID
+	BuyerID          ids.BuyerID
 	StoreID          uuid.UUID
 	Hidden           bool
 	ReceiverInactive bool
@@ -155,15 +156,15 @@ type ListDeactivatedBuyersWithPublicImagesParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]uuid.UUID, error) {
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -370,7 +371,7 @@ FOR NO KEY UPDATE OF m
 `
 
 type LockBuyerImageBatchParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -410,7 +411,7 @@ FOR NO KEY UPDATE OF m
 `
 
 type LockBuyerMessageBatchParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -418,7 +419,7 @@ type LockBuyerMessageBatchParams struct {
 type LockBuyerMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	StoreID      uuid.UUID
 }
 
@@ -486,7 +487,7 @@ type LockStoreMessageBatchParams struct {
 type LockStoreMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	StoreID      uuid.UUID
 }
 
@@ -540,7 +541,7 @@ WHERE c.buyer_id = $1 AND c.store_id = $2
 `
 
 type MessageByRequestParams struct {
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	StoreID    uuid.UUID
 	SenderKind string
 	RequestID  uuid.UUID
@@ -592,7 +593,7 @@ WHERE m.id = $1
 
 type MessagePartiesRow struct {
 	ConversationID uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 }
 
@@ -635,7 +636,7 @@ type MessagesForReportRow struct {
 	ImageAssetID   *uuid.UUID
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 	Hidden         bool
 	AuthorGone     bool

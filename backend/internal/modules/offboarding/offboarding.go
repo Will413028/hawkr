@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -127,7 +128,7 @@ func (m *Module) OnSellerRefundIssued(ctx context.Context, e ordering.SellerRefu
 	return m.orderEnded(ctx, e.StoreID, e.BuyerID)
 }
 
-func (m *Module) orderEnded(ctx context.Context, storeID, buyerID uuid.UUID) error {
+func (m *Module) orderEnded(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) error {
 	if err := m.request.StoreProgressed(ctx, storeID); err != nil {
 		return err
 	}

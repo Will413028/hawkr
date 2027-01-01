@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -33,7 +34,7 @@ DELETE FROM social.post_likes WHERE buyer_id = $1 AND post_id = ANY($2::uuid[])
 `
 
 type DeleteBuyerPostLikesParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	PostIds []uuid.UUID
 }
 
@@ -47,7 +48,7 @@ DELETE FROM social.post_shares WHERE buyer_id = $1 AND post_id = ANY($2::uuid[])
 `
 
 type DeleteBuyerPostSharesParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	PostIds []uuid.UUID
 }
 
@@ -112,7 +113,7 @@ FOR UPDATE OF l
 `
 
 type ListBuyerLikedPostBatchParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -151,7 +152,7 @@ FOR UPDATE OF sh
 `
 
 type ListBuyerSharedPostBatchParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -200,15 +201,15 @@ type ListErasableBuyersWithSocialContentParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) ListErasableBuyersWithSocialContent(ctx context.Context, arg ListErasableBuyersWithSocialContentParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasableBuyersWithSocialContent(ctx context.Context, arg ListErasableBuyersWithSocialContentParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithSocialContent, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -570,8 +571,8 @@ UPDATE social.comments SET body = NULL, version = version + 1, request_id = NULL
 WHERE id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
 `
 
-func (q *Queries) ScrubCommentBodies(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, scrubCommentBodies, ids)
+func (q *Queries) ScrubCommentBodies(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubCommentBodies, argIds)
 	return err
 }
 
@@ -580,8 +581,8 @@ UPDATE social.forum_entries SET body = NULL, version = version + 1, request_id =
 WHERE id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
 `
 
-func (q *Queries) ScrubForumEntryBodies(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, scrubForumEntryBodies, ids)
+func (q *Queries) ScrubForumEntryBodies(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubForumEntryBodies, argIds)
 	return err
 }
 

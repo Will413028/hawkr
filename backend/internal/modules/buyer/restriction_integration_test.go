@@ -10,10 +10,11 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func restrictInput(f *fixture, buyerID uuid.UUID, endsAt *time.Time) RestrictInput {
+func restrictInput(f *fixture, buyerID ids.BuyerID, endsAt *time.Time) RestrictInput {
 	return RestrictInput{MeasureID: uuid.New(), BuyerID: buyerID, At: f.now.Add(-2 * time.Hour), EndsAt: endsAt}
 }
 
@@ -110,7 +111,7 @@ func TestRestrictionInputsAndBuyerStates(t *testing.T) {
 	ctx := context.Background()
 	f := setup(t)
 	b := profile(t, f, idfixture.Account(1))
-	if err := f.module.RestrictBuyer(ctx, restrictInput(f, uuid.NewV7(), nil)); apperr.KindOf(err) != apperr.KindNotFound {
+	if err := f.module.RestrictBuyer(ctx, restrictInput(f, ids.From[ids.BuyerID](uuid.NewV7()), nil)); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的買家：%v", err)
 	}
 

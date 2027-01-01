@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
@@ -335,7 +336,7 @@ func (d *connectDriver) ensureCustomers(ctx context.Context, c ch.Caller, accoun
 		if err != nil {
 			continue
 		}
-		if _, err := orderfixture.Insert(ctx, d.db, orderfixture.Order{StoreID: store, BuyerID: buyerID, Payable: 100, CompletedAt: time.Now().UTC()}); err != nil {
+		if _, err := orderfixture.Insert(ctx, d.db, orderfixture.Order{StoreID: store, BuyerID: ids.From[ids.BuyerID](buyerID), Payable: 100, CompletedAt: time.Now().UTC()}); err != nil {
 			return err
 		}
 	}

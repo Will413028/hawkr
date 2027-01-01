@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -303,7 +304,7 @@ func TestAdminWritesCarryTheActorToTheModule(t *testing.T) {
 	if r.module.voidIn.Reason != "卡住" || r.module.voidIn.VoucherID != voucherA {
 		t.Errorf("作廢的輸入 = %+v，預期去空白的理由與券 ID", r.module.voidIn)
 	}
-	if !slices.Equal(r.module.issueIn.BuyerIDs, []uuid.UUID{idfixture.Buyer(9), idfixture.Buyer(10)}) || r.module.issueIn.CampaignID != campID {
+	if !slices.Equal(r.module.issueIn.BuyerIDs, []ids.BuyerID{idfixture.Buyer(9), idfixture.Buyer(10)}) || r.module.issueIn.CampaignID != campID {
 		t.Errorf("發放的輸入 = %+v", r.module.issueIn)
 	}
 	if r.module.endIn.CampaignID != campID || r.module.endIn.AdminID != idfixture.Admin(0) || r.module.endIn.StoreID != uuid.Nil() {
@@ -427,7 +428,7 @@ func TestAdminCreateCampaignRejectsBadInputWithoutCallingTheModule(t *testing.T)
 		t.Fatal(err)
 	}
 	got := r.module.createIn
-	if got.StoreID != uuid.Nil() || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []uuid.UUID{idfixture.Buyer(9)}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
+	if got.StoreID != uuid.Nil() || got.TargetType != coupon.TargetDesignated || !slices.Equal(got.TargetBuyers, []ids.BuyerID{idfixture.Buyer(9)}) || got.Title != "平台券" || got.DiscountAmount != 50 || got.ThresholdAmount != 200 || got.Issuer != (coupon.Issuer{}) {
 		t.Fatalf("交給模組的輸入 = %+v", got)
 	}
 }
@@ -616,7 +617,7 @@ func TestAdminGetCampaignShowsIssuedLimitStatusAndCounts(t *testing.T) {
 	limit := int32(10)
 	c.TotalLimit, c.IssuedCount, c.Status, c.TargetType = &limit, 4, coupon.StatusActive, coupon.TargetDesignated
 	r.module.detail = coupon.CampaignDetail{
-		SellerCampaign: coupon.SellerCampaign{Campaign: c}, TargetBuyers: []uuid.UUID{idfixture.Buyer(9), idfixture.Buyer(10)}, Available: 1, Locked: 2, Redeemed: 3, Voided: 4,
+		SellerCampaign: coupon.SellerCampaign{Campaign: c}, TargetBuyers: []ids.BuyerID{idfixture.Buyer(9), idfixture.Buyer(10)}, Available: 1, Locked: 2, Redeemed: 3, Voided: 4,
 	}
 	res, err := r.client.GetCampaign(context.Background(), connect.NewRequest(&adminpb.GetCampaignRequest{CampaignId: campaignIDString()}))
 	if err != nil {

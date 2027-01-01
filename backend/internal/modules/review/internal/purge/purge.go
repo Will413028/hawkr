@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
@@ -46,7 +47,7 @@ type Deps struct {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
 }
 
 type Service struct {
@@ -61,7 +62,7 @@ func New(d Deps) *Service {
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 type PurgeAuthorArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (PurgeAuthorArgs) Kind() string { return "review.purge_author" }
@@ -70,36 +71,36 @@ func (PurgeAuthorArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func (s *Service) EnqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueuePurge(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return fmt.Errorf("review：可清除的買家 %s 不合法", buyerID)
 	}
 	return s.enqueuePurge(ctx, buyerID)
 }
 
-func (s *Service) enqueuePurge(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) enqueuePurge(ctx context.Context, buyerID ids.BuyerID) error {
 	opts := PurgeAuthorArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, PurgeAuthorArgs{BuyerID: buyerID}, &opts)
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
-		return s.q(ctx).ListErasableBuyersWithReviews(ctx, store.ListErasableBuyersWithReviewsParams{AfterID: after, MaxRows: sweepBatch})
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after ids.BuyerID) ([]ids.BuyerID, error) {
+		return s.q(ctx).ListErasableBuyersWithReviews(ctx, store.ListErasableBuyersWithReviewsParams{AfterID: after.UUID(), MaxRows: sweepBatch})
 	}, s.enqueuePurge)
 }
 
 type authoredReview struct {
-	buyerID uuid.UUID
+	buyerID ids.BuyerID
 	row     store.LockBuyerReviewBatchRow
 }
 
 var purgeHolds = retention.Policy[authoredReview]{
 	Job:    "review.purge_author",
-	Buyers: func(r authoredReview) []uuid.UUID { return retention.Self(r.buyerID) },
+	Buyers: func(r authoredReview) []ids.BuyerID { return retention.Self(r.buyerID) },
 	Stores: func(r authoredReview) []uuid.UUID { return retention.Self(r.row.StoreID) },
 }
 
-func (s *Service) Purge(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Purge(ctx context.Context, buyerID ids.BuyerID) error {
 	_, err := retention.Drain(ctx, s.d.DB, s.gate, purgeHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]authoredReview, error) {
 			locked, err := s.q(ctx).LockBuyerReviewBatch(ctx, store.LockBuyerReviewBatchParams{BuyerID: buyerID, AfterID: after, MaxRows: batchSize})

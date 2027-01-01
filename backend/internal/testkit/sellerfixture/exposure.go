@@ -14,6 +14,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -211,7 +212,7 @@ func SetPayoutCapability(ctx context.Context, d *db.DB, storeID uuid.UUID, now t
 	})
 }
 
-func BlockBuyer(ctx context.Context, d *db.DB, storeID, buyerID uuid.UUID, now time.Time) error {
+func BlockBuyer(ctx context.Context, d *db.DB, storeID uuid.UUID, buyerID ids.BuyerID, now time.Time) error {
 	module, err := NewModule(d, func() time.Time { return now })
 	if err != nil {
 		return err

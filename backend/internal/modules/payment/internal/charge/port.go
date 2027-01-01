@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type State string
@@ -292,7 +294,7 @@ func (e *RefusalError) Unwrap() error { return e.Err }
 
 type Order struct {
 	OrderNo string
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 
 	Amount   int64

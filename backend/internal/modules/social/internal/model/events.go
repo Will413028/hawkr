@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type PostPublished struct {
@@ -64,7 +65,7 @@ type PostLiked struct {
 	OccurredAt time.Time
 	PostID     uuid.UUID
 	StoreID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 }
 
 type CommentLiked struct {

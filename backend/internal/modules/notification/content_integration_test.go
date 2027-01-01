@@ -112,8 +112,8 @@ type contentWorld struct {
 	ownerAccount  uuid.UUID
 	storeID       uuid.UUID
 	buyerAAccount uuid.UUID
-	buyerA        uuid.UUID
-	buyerB        uuid.UUID
+	buyerA        ids.BuyerID
+	buyerB        ids.BuyerID
 }
 
 func newContentWorld(t *testing.T, f *fixture) contentWorld {
@@ -169,11 +169,11 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 		account uuid.UUID
 		event   any
 	}{
-		{"comment_created", w.ownerAccount, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Actor: buyerSide(w.buyerB)}},
-		{"comment_replied_buyer", w.buyerAAccount, social.CommentReplied{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, ReplyToActor: buyerSide(w.buyerA), Actor: storeSide(w.storeID)}},
-		{"comment_replied_store", w.ownerAccount, social.CommentReplied{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, ReplyToActor: storeSide(w.storeID), Actor: buyerSide(w.buyerB)}},
-		{"comment_liked_buyer", w.buyerAAccount, social.CommentLiked{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Author: buyerSide(w.buyerA), Actor: buyerSide(w.buyerB)}},
-		{"comment_liked_store", w.ownerAccount, social.CommentLiked{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Author: storeSide(w.storeID), Actor: buyerSide(w.buyerB)}},
+		{"comment_created", w.ownerAccount, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Actor: buyerSide(w.buyerB.UUID())}},
+		{"comment_replied_buyer", w.buyerAAccount, social.CommentReplied{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, ReplyToActor: buyerSide(w.buyerA.UUID()), Actor: storeSide(w.storeID)}},
+		{"comment_replied_store", w.ownerAccount, social.CommentReplied{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, ReplyToActor: storeSide(w.storeID), Actor: buyerSide(w.buyerB.UUID())}},
+		{"comment_liked_buyer", w.buyerAAccount, social.CommentLiked{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Author: buyerSide(w.buyerA.UUID()), Actor: buyerSide(w.buyerB.UUID())}},
+		{"comment_liked_store", w.ownerAccount, social.CommentLiked{EventID: uuid.NewV7(), OccurredAt: now, CommentID: comment, PostID: post, StoreID: w.storeID, Author: storeSide(w.storeID), Actor: buyerSide(w.buyerB.UUID())}},
 		{"post_liked", w.ownerAccount, social.PostLiked{EventID: uuid.NewV7(), OccurredAt: now, PostID: post, StoreID: w.storeID, BuyerID: w.buyerB}},
 		{"store_followed", w.ownerAccount, buyer.SellerFollowed{EventID: uuid.NewV7(), OccurredAt: now, StoreID: w.storeID, BuyerID: w.buyerB}},
 		{"review_created", w.ownerAccount, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: now, ReviewID: uuid.NewV7(), BuyerID: w.buyerB, StoreID: w.storeID, ProductID: uuid.UUID{15: 11}}},
@@ -223,24 +223,24 @@ func TestContentTypesSkipBlockedPairsInBothDirections(t *testing.T) {
 			return events.Publish(ctx, f.bus, social.CommentReplied{EventID: uuid.NewV7(), OccurredAt: now, CommentID: uuid.NewV7(), PostID: uuid.NewV7(), StoreID: w.storeID, ReplyToActor: buyerSide(recipient), Actor: buyerSide(actor)})
 		})
 	}
-	comment(w.buyerB)
+	comment(w.buyerB.UUID())
 	if n := f.typeCount(t, w.ownerAccount, "comment_created"); n != 1 {
 		t.Fatalf("沒有封鎖時店家有 %d 列，預期 1", n)
 	}
 	ok(t)(f.buyer.BlockStore(ctx, w.buyerB, w.storeID))
-	comment(w.buyerB)
+	comment(w.buyerB.UUID())
 	ok(t)(f.sellerMod.BlockBuyer(ctx, w.storeID, buyerC))
-	comment(buyerC)
+	comment(buyerC.UUID())
 	if n := f.typeCount(t, w.ownerAccount, "comment_created"); n != 1 {
 		t.Fatalf("買家封鎖店、店封鎖買家之後店家有 %d 列，預期仍是 1", n)
 	}
 
-	reply(w.buyerA, buyerD)
+	reply(w.buyerA.UUID(), buyerD.UUID())
 	if n := f.typeCount(t, w.buyerAAccount, "comment_replied_buyer"); n != 1 {
 		t.Fatalf("沒有封鎖時收件買家有 %d 列，預期 1", n)
 	}
 	ok(t)(f.buyer.BlockBuyer(ctx, w.buyerA, buyerD))
-	reply(w.buyerA, buyerD)
+	reply(w.buyerA.UUID(), buyerD.UUID())
 	if n := f.typeCount(t, w.buyerAAccount, "comment_replied_buyer"); n != 1 {
 		t.Fatalf("買家封鎖買家之後有 %d 列，預期仍是 1", n)
 	}
@@ -283,7 +283,7 @@ func TestContentDeepLinkUsesTheStoreCodeAndLocalePrefix(t *testing.T) {
 	w := newContentWorld(t, f)
 	post := uuid.NewV7()
 	f.publishEvent(t, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, CommentID: uuid.NewV7(), PostID: post, StoreID: w.storeID, Actor: buyerSide(w.buyerB)})
+		return events.Publish(ctx, f.bus, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, CommentID: uuid.NewV7(), PostID: post, StoreID: w.storeID, Actor: buyerSide(w.buyerB.UUID())})
 	})
 	r := Recipient{AccountID: w.ownerAccount, Audience: AudienceStore, StoreID: w.storeID}
 	for l, prefix := range map[uitext.Locale]string{uitext.ZhTW: "", uitext.EN: "/en"} {
@@ -336,7 +336,7 @@ func TestRepublishingAPostDoesNotNotifyFollowersAgain(t *testing.T) {
 func TestReviewCreatedSkipsABuyerTheStoreBlocked(t *testing.T) {
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
-	publishReview := func(buyerID uuid.UUID) {
+	publishReview := func(buyerID ids.BuyerID) {
 		f.publishEvent(t, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, ReviewID: uuid.NewV7(), BuyerID: buyerID, StoreID: w.storeID, ProductID: uuid.UUID{15: 11}})
 		})
@@ -372,7 +372,7 @@ func TestAnInboxRowWithAnInvalidStoreIDDoesNotFailThePage(t *testing.T) {
 	w := newContentWorld(t, f)
 	post := uuid.NewV7()
 	f.publishEvent(t, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, CommentID: uuid.NewV7(), PostID: post, StoreID: w.storeID, Actor: buyerSide(w.buyerB)})
+		return events.Publish(ctx, f.bus, social.CommentCreated{EventID: uuid.NewV7(), OccurredAt: contentBase, CommentID: uuid.NewV7(), PostID: post, StoreID: w.storeID, Actor: buyerSide(w.buyerB.UUID())})
 	})
 	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, occurred_at, created_at, updated_at)
 		VALUES ($1, $2, 'STORE', $3, 'comment_created', $4::jsonb, $5, $5, $5)`,

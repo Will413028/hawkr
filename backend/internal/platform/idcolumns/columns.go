@@ -677,4 +677,4 @@ var ViewColumns = map[string]string{
 	"seller.store_requirement_flags.store_id":     "seller.stores.store_id",
 }
 
-var Converted = []string{"SkuID"}
+var Converted = []string{"BuyerID", "SkuID"}

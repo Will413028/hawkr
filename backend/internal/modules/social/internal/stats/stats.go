@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -114,7 +115,7 @@ func (s *Service) Reevaluate(ctx context.Context, comments, entries []uuid.UUID)
 	return changed, err
 }
 
-func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID uuid.UUID, since time.Time) (bool, error) {
+func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID ids.BuyerID, since time.Time) (bool, error) {
 	inserted := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		inserted = false
@@ -127,11 +128,11 @@ func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID uuid.UUID, sin
 			return nil
 		}
 		inserted = true
-		comments, err := q.LockAuthorComments(ctx, buyerID)
+		comments, err := q.LockAuthorComments(ctx, buyerID.UUID())
 		if err != nil {
 			return fmt.Errorf("social：鎖定買家的留言：%w", err)
 		}
-		entries, err := q.LockAuthorForumEntries(ctx, buyerID)
+		entries, err := q.LockAuthorForumEntries(ctx, buyerID.UUID())
 		if err != nil {
 			return fmt.Errorf("social：鎖定買家的討論區留言：%w", err)
 		}
@@ -141,7 +142,7 @@ func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID uuid.UUID, sin
 		if _, err := q.LockAuthorPostShares(ctx, buyerID); err != nil {
 			return fmt.Errorf("social：鎖定買家的分享：%w", err)
 		}
-		if _, err := q.LockAuthorCommentLikes(ctx, buyerID); err != nil {
+		if _, err := q.LockAuthorCommentLikes(ctx, buyerID.UUID()); err != nil {
 			return fmt.Errorf("social：鎖定買家的留言讚：%w", err)
 		}
 		engaged, err := q.AuthorEngagement(ctx, buyerID)
@@ -182,7 +183,7 @@ func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID uuid.UUID, sin
 		if err := q.UncountAuthorPostShares(ctx, buyerID); err != nil {
 			return fmt.Errorf("social：扣除買家的分享：%w", err)
 		}
-		if err := q.UncountAuthorCommentLikes(ctx, buyerID); err != nil {
+		if err := q.UncountAuthorCommentLikes(ctx, buyerID.UUID()); err != nil {
 			return fmt.Errorf("social：扣除買家的留言讚：%w", err)
 		}
 		if _, err := s.Reevaluate(ctx, commentIDs, entryIDs); err != nil {
@@ -193,11 +194,11 @@ func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID uuid.UUID, sin
 	return inserted, err
 }
 
-func (s *Service) bustAuthor(ctx context.Context, q *store.Queries, buyerID uuid.UUID, postIDs []uuid.UUID) error {
+func (s *Service) bustAuthor(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, postIDs []uuid.UUID) error {
 	if err := s.d.Cache.BustPosts(ctx, Sorted(postIDs)); err != nil {
 		return err
 	}
-	storeIDs, err := q.AuthorForumStores(ctx, buyerID)
+	storeIDs, err := q.AuthorForumStores(ctx, buyerID.UUID())
 	if err != nil {
 		return fmt.Errorf("social：列出買家留言的討論區：%w", err)
 	}

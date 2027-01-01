@@ -163,7 +163,7 @@ func questionWire(q *reply.RenderedQuestion) *QuestionJSON {
 	}
 }
 
-func turnResultWire(d decision, ids ids, now time.Time, interruptID uuid.UUID) (turnResultJSON, error) {
+func turnResultWire(d decision, ids turnIDs, now time.Time, interruptID uuid.UUID) (turnResultJSON, error) {
 	slotsOut, err := slotsWire(d.next)
 	if err != nil {
 		return turnResultJSON{}, err
@@ -204,7 +204,7 @@ func turnResultEventOf(tr turnResultJSON) ([]byte, error) {
 	return b, nil
 }
 
-func turnResultEvent(d decision, ids ids, now time.Time, interruptID uuid.UUID) ([]byte, error) {
+func turnResultEvent(d decision, ids turnIDs, now time.Time, interruptID uuid.UUID) ([]byte, error) {
 	tr, err := turnResultWire(d, ids, now, interruptID)
 	if err != nil {
 		return nil, err

@@ -8,11 +8,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Order struct {
 	StoreID     uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	Payable     int64
 	Status      string
 	CompletedAt time.Time

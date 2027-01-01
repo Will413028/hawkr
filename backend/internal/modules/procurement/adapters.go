@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -100,7 +101,7 @@ func (d SubscriberDeps) validate() {
 
 type sellerStores interface {
 	ExposableStores(ctx context.Context, storeIDs []uuid.UUID) ([]seller.ExposableStore, error)
-	StoresBlockingBuyer(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	StoresBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 type sellerStoreGuard interface {
@@ -109,7 +110,7 @@ type sellerStoreGuard interface {
 }
 
 type entitlementReader interface {
-	Entitlement(ctx context.Context, buyerID uuid.UUID) (buyer.Entitlement, error)
+	Entitlement(ctx context.Context, buyerID ids.BuyerID) (buyer.Entitlement, error)
 }
 
 type buyerGuard interface {

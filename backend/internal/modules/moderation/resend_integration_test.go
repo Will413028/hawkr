@@ -11,11 +11,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
-func (f *fixture) countsAsSupplement(reporter uuid.UUID, target Target, rid uuid.UUID, description string) (bool, error) {
+func (f *fixture) countsAsSupplement(reporter ids.BuyerID, target Target, rid uuid.UUID, description string) (bool, error) {
 	return f.module.CountsTowardReportLimit(context.Background(), SubmitInput{
 		ReporterBuyerID: reporter, Target: target, Category: policy.Spam, Description: description, RequestID: &rid,
 	})

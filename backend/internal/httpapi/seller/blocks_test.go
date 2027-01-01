@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -32,12 +33,12 @@ type blockModuleFake struct {
 	input     model.BlockedBuyerListInput
 }
 
-func (f *blockModuleFake) BlockBuyer(_ context.Context, store, b uuid.UUID) (bool, error) {
-	f.blocked = append(f.blocked, [2]uuid.UUID{store, b})
+func (f *blockModuleFake) BlockBuyer(_ context.Context, store uuid.UUID, b ids.BuyerID) (bool, error) {
+	f.blocked = append(f.blocked, [2]uuid.UUID{store, b.UUID()})
 	return f.changed, nil
 }
-func (f *blockModuleFake) UnblockBuyer(_ context.Context, store, b uuid.UUID) (bool, error) {
-	f.unblocked = append(f.unblocked, [2]uuid.UUID{store, b})
+func (f *blockModuleFake) UnblockBuyer(_ context.Context, store uuid.UUID, b ids.BuyerID) (bool, error) {
+	f.unblocked = append(f.unblocked, [2]uuid.UUID{store, b.UUID()})
 	return f.changed, nil
 }
 func (f *blockModuleFake) ListBlockedBuyers(_ context.Context, in model.BlockedBuyerListInput) (model.BlockedBuyerPage, error) {
@@ -62,10 +63,10 @@ func (f *authorFake) ContentAuthorFor(_ context.Context, c social.Caller, _ soci
 type reviewFake struct {
 	r         review.Review
 	err       error
-	gotViewer uuid.UUID
+	gotViewer ids.BuyerID
 }
 
-func (f *reviewFake) GetReview(_ context.Context, _ uuid.UUID, viewer uuid.UUID) (review.Review, error) {
+func (f *reviewFake) GetReview(_ context.Context, _ uuid.UUID, viewer ids.BuyerID) (review.Review, error) {
 	f.gotViewer = viewer
 	return f.r, f.err
 }
@@ -83,8 +84,8 @@ func (f *messagesFake) MessageParties(_ context.Context, id uuid.UUID) (im.Conve
 
 type accountsOf map[uuid.UUID]uuid.UUID
 
-func (a accountsOf) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-	if v, ok := a[id]; ok {
+func (a accountsOf) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+	if v, ok := a[id.UUID()]; ok {
 		return v, nil
 	}
 	return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
@@ -121,7 +122,7 @@ func newBlockEnv(t *testing.T) *blockEnv {
 		t.Fatal(err)
 	}
 	msgs := &messagesFake{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
-	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{Buyers: accountsOf{idfixture.Buyer(70): idfixture.Account(7), idfixture.Buyer(80): idfixture.Account(8), idfixture.Buyer(81): idfixture.Account(9)}, Stores: storesOf{idfixture.Store(11): idfixture.Account(7)}}}
+	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{Buyers: accountsOf{idfixture.Buyer(70).UUID(): idfixture.Account(7), idfixture.Buyer(80).UUID(): idfixture.Account(8), idfixture.Buyer(81).UUID(): idfixture.Account(9)}, Stores: storesOf{idfixture.Store(11): idfixture.Account(7)}}}
 	h, err := NewApp(m, rpc.Caller{}, m, m, noProfileProducts{}, &paymentModule{}, &closingOrders{}, f, images, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), src, &delegationRunner{}, newMemIdem(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -141,15 +142,15 @@ func TestBlockBuyerBlocksTheAuthorOfAReferenceInTheCallersStore(t *testing.T) {
 	for _, changed := range []bool{true, false} {
 		e := newBlockEnv(t)
 		e.m.changed = changed
-		e.authors.author = buyerAuthor(idfixture.Buyer(80), idfixture.Store(11))
+		e.authors.author = buyerAuthor(idfixture.Buyer(80).UUID(), idfixture.Store(11))
 		resp, err := e.h.BlockBuyer(e.ctx, connect.NewRequest(commentRef()))
 		if err != nil || resp.Msg.GetChanged() != changed {
 			t.Fatalf("changed=%v resp=%v err=%v", changed, resp, err)
 		}
-		if len(e.m.blocked) != 1 || e.m.blocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80)} {
+		if len(e.m.blocked) != 1 || e.m.blocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80).UUID()} {
 			t.Fatalf("要以店 11 封鎖買家 80：%+v", e.m.blocked)
 		}
-		if e.authors.got.Store == nil || e.authors.got.Store.StoreID != idfixture.Store(11) || e.authors.got.BuyerID != uuid.Nil() {
+		if e.authors.got.Store == nil || e.authors.got.Store.StoreID != idfixture.Store(11) || !e.authors.got.BuyerID.IsZero() {
 			t.Fatalf("解析要以店主身分讀：%+v", e.authors.got)
 		}
 	}
@@ -157,7 +158,7 @@ func TestBlockBuyerBlocksTheAuthorOfAReferenceInTheCallersStore(t *testing.T) {
 
 func TestBlockBuyerRejectsTheOwnersOwnBuyerIdentity(t *testing.T) {
 	e := newBlockEnv(t)
-	e.authors.author = buyerAuthor(idfixture.Buyer(70), idfixture.Store(11))
+	e.authors.author = buyerAuthor(idfixture.Buyer(70).UUID(), idfixture.Store(11))
 	_, err := e.h.BlockBuyer(e.ctx, connect.NewRequest(commentRef()))
 	if apperr.KindOf(err) != apperr.KindInvalidInput || len(e.m.blocked) != 0 {
 		t.Fatalf("店家封鎖店主本人的買家身分要 invalid_argument、不寫入：%v %+v", err, e.m.blocked)
@@ -174,7 +175,7 @@ func TestBlockBuyerRejectsAStoreAuthorAndUnreadableOrForeignReferences(t *testin
 	if _, err := e.h.BlockBuyer(e.ctx, connect.NewRequest(commentRef())); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("讀不到：%v", err)
 	}
-	e.authors.author = buyerAuthor(idfixture.Buyer(80), idfixture.Store(12))
+	e.authors.author = buyerAuthor(idfixture.Buyer(80).UUID(), idfixture.Store(12))
 	if _, err := e.h.BlockBuyer(e.ctx, connect.NewRequest(commentRef())); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("別家店的內容與讀不到同一個答案：%v", err)
 	}
@@ -185,7 +186,7 @@ func TestBlockBuyerRejectsAStoreAuthorAndUnreadableOrForeignReferences(t *testin
 
 func TestBlockBuyerChecksThatTheTargetBuyerExists(t *testing.T) {
 	e := newBlockEnv(t)
-	e.authors.author = buyerAuthor(idfixture.Buyer(81), idfixture.Store(11))
+	e.authors.author = buyerAuthor(idfixture.Buyer(81).UUID(), idfixture.Store(11))
 	if _, err := e.h.BlockBuyer(e.ctx, connect.NewRequest(commentRef())); apperr.KindOf(err) != apperr.KindNotFound || len(e.m.blocked) != 0 {
 		t.Fatalf("已關閉的買家不能封鎖：%v %+v", err, e.m.blocked)
 	}
@@ -195,7 +196,7 @@ func TestUnblockBuyerIsIdempotent(t *testing.T) {
 	e := newBlockEnv(t)
 	e.m.changed = false
 	resp, err := e.h.UnblockBuyer(e.ctx, connect.NewRequest(&pb.UnblockBuyerRequest{BuyerId: idfixture.Buyer(80).String()}))
-	if err != nil || resp.Msg.GetChanged() || e.m.unblocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80)} {
+	if err != nil || resp.Msg.GetChanged() || e.m.unblocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80).UUID()} {
 		t.Fatalf("%v %v %+v", resp, err, e.m.unblocked)
 	}
 }
@@ -258,10 +259,10 @@ func TestBlockBuyerByReviewBlocksTheReviewerInTheCallersStore(t *testing.T) {
 	if err != nil || !resp.Msg.GetChanged() {
 		t.Fatalf("%v %v", resp, err)
 	}
-	if len(e.m.blocked) != 1 || e.m.blocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80)} {
+	if len(e.m.blocked) != 1 || e.m.blocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80).UUID()} {
 		t.Fatalf("要以店 11 封鎖寫評價的買家 80：%+v", e.m.blocked)
 	}
-	if e.reviews.gotViewer != uuid.Nil() || e.authors.got != (social.Caller{}) {
+	if !e.reviews.gotViewer.IsZero() || e.authors.got != (social.Caller{}) {
 		t.Fatalf("店家以訪客的公開規則讀評價、不問 social：觀看者 %s social %+v", e.reviews.gotViewer, e.authors.got)
 	}
 }
@@ -303,10 +304,10 @@ func TestBlockBuyerByMessageBlocksTheConversationsBuyerForTheStoreSide(t *testin
 	if err != nil || !resp.Msg.GetChanged() {
 		t.Fatalf("%v %v", resp, err)
 	}
-	if len(e.m.blocked) != 1 || e.m.blocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80)} {
+	if len(e.m.blocked) != 1 || e.m.blocked[0] != [2]uuid.UUID{idfixture.Store(11), idfixture.Buyer(80).UUID()} {
 		t.Fatalf("要以店 11 封鎖對話的買家 80：%+v", e.m.blocked)
 	}
-	if e.msgs.gotID != (uuid.UUID{9}) || e.authors.got != (social.Caller{}) || e.reviews.gotViewer != uuid.Nil() {
+	if e.msgs.gotID != (uuid.UUID{9}) || e.authors.got != (social.Caller{}) || !e.reviews.gotViewer.IsZero() {
 		t.Fatalf("訊息參照只問 im：%v social %+v", e.msgs.gotID, e.authors.got)
 	}
 }
@@ -332,7 +333,7 @@ func TestBlockBuyerByMessageOfAnotherStoresConversationIsNotFoundLikeAMissingMes
 func TestBlockBuyerByMessageRejectsTheOwnersOwnBuyerIdentityAndAClosedBuyer(t *testing.T) {
 	e := newBlockEnv(t)
 	e.msgs.err = nil
-	for buyerID, kind := range map[uuid.UUID]apperr.Kind{idfixture.Buyer(70): apperr.KindInvalidInput, idfixture.Buyer(81): apperr.KindNotFound} {
+	for buyerID, kind := range map[ids.BuyerID]apperr.Kind{idfixture.Buyer(70): apperr.KindInvalidInput, idfixture.Buyer(81): apperr.KindNotFound} {
 		e.msgs.parties = im.ConversationParties{BuyerID: buyerID, StoreID: idfixture.Store(11)}
 		if _, err := e.h.BlockBuyer(e.ctx, connect.NewRequest(messageRef())); apperr.KindOf(err) != kind {
 			t.Fatalf("買家 %s：%v", buyerID, err)

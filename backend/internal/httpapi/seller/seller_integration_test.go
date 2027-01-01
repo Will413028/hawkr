@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -66,7 +67,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type noClosingOrders struct{}
 
-func (noClosingOrders) CountUnsettledOrders(context.Context, uuid.UUID, uuid.UUID) (int32, error) {
+func (noClosingOrders) CountUnsettledOrders(context.Context, ids.BuyerID, uuid.UUID) (int32, error) {
 	return 0, nil
 }
 

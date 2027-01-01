@@ -4,20 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"uuid"
 
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/genai"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const MaxMessages = 100
 
 const eventsPerMessage = 4
 
-func Latest(ctx context.Context, sessions session.Service, buyerID uuid.UUID) (model.History, error) {
+func Latest(ctx context.Context, sessions session.Service, buyerID ids.BuyerID) (model.History, error) {
 	userID := buyerID.String()
 	list, err := sessions.List(ctx, &session.ListRequest{AppName: buyeragent.AppName, UserID: userID})
 	if err != nil {

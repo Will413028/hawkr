@@ -21,6 +21,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -505,7 +506,7 @@ func uuidNew() uuid.UUID { return uuid.NewV7() }
 
 type storeBlocksFromTable struct{ db *db.DB }
 
-func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error) {
+func (s storeBlocksFromTable) StoreBlocksBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error) {
 	var blocked bool
 	err := s.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM seller.store_blocks WHERE store_id = $1 AND buyer_id = $2)", storeID, buyerID).Scan(&blocked)
 	return blocked, err
@@ -523,9 +524,9 @@ func (f *fixture) takedown(ctx context.Context, measure uuid.UUID, target social
 	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT actor_kind, actor_id FROM social."+table+" WHERE id = $1", target.ID).Scan(&kind, &actor); err != nil {
 		return err
 	}
-	in := contentaction.Takedown{MeasureID: measure, BuyerID: actor, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Kind(target.Kind), ID: target.ID}}}
+	in := contentaction.Takedown{MeasureID: measure, BuyerID: ids.From[ids.BuyerID](actor), OccurredAt: f.clock(), Contents: []contentkind.ContentRef{{Kind: contentkind.Kind(target.Kind), ID: target.ID}}}
 	if social.ActorKind(kind) == social.ActorStore {
-		in.BuyerID, in.StoreID = uuid.Nil(), actor
+		in.BuyerID, in.StoreID = ids.BuyerID{}, actor
 	}
 	return f.db.InTx(ctx, func(ctx context.Context) error {
 		_, err := f.module.ApplyTakedown(ctx, in)

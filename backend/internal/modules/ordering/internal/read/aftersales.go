@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type afterSaleKey struct {
@@ -18,7 +19,7 @@ type afterSaleKey struct {
 	orderID uuid.UUID
 }
 
-func (s *Service) BuyerAfterSales(ctx context.Context, buyerID uuid.UUID, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
+func (s *Service) BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *model.OrderCursor, size int32) (model.AfterSalePage, error) {
 	if err := checkAfterSalePage(buyerID, size); err != nil {
 		return model.AfterSalePage{}, err
 	}
@@ -61,9 +62,10 @@ func (s *Service) StoreAfterSales(ctx context.Context, storeID uuid.UUID, openOn
 	return page, nil
 }
 
-func checkAfterSalePage(owner uuid.UUID, size int32) error {
-	if owner == uuid.Nil() || size < 1 || size > model.MaxAfterSalePageSize {
-		return fmt.Errorf("ordering/read: invalid after-sale page owner %s size %d", owner, size)
+func checkAfterSalePage[I comparable](owner I, size int32) error {
+	var zero I
+	if owner == zero || size < 1 || size > model.MaxAfterSalePageSize {
+		return fmt.Errorf("ordering/read: invalid after-sale page owner %v size %d", owner, size)
 	}
 	return nil
 }
@@ -103,7 +105,7 @@ func (s *Service) AfterSale(ctx context.Context, id uuid.UUID) (model.AfterSaleV
 	return views[0], nil
 }
 
-func (s *Service) BuyerAfterSale(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (model.AfterSaleView, error) {
+func (s *Service) BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (model.AfterSaleView, error) {
 	v, err := s.AfterSale(ctx, id)
 	if err == nil && v.Order.BuyerID != buyerID {
 		return model.AfterSaleView{}, afterSaleNotFound(ctx)
@@ -155,13 +157,13 @@ func (s *Service) afterSaleViews(ctx context.Context, keys []afterSaleKey) ([]mo
 	return out, nil
 }
 
-func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID uuid.UUID, buyerID, storeID uuid.UUID, err error) {
+func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID uuid.UUID, buyerID ids.BuyerID, storeID uuid.UUID, err error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.UUID{}, uuid.Nil(), uuid.Nil(), afterSaleNotFound(ctx)
+		return uuid.UUID{}, ids.BuyerID{}, uuid.Nil(), afterSaleNotFound(ctx)
 	}
 	if err != nil {
-		return uuid.UUID{}, uuid.Nil(), uuid.Nil(), err
+		return uuid.UUID{}, ids.BuyerID{}, uuid.Nil(), err
 	}
 	return row.AssetID, row.BuyerID, row.StoreID, nil
 }

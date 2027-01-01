@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -36,7 +37,7 @@ type quoteWorld struct {
 	procurement  *procurement.Module
 	sellers      *seller.Module
 	now          time.Time
-	buyerID      uuid.UUID
+	buyerID      ids.BuyerID
 	storeID      uuid.UUID
 	requestID    uuid.UUID
 	revisionID   uuid.UUID

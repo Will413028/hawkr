@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -30,7 +31,7 @@ const purgeBatch = 100
 
 var eventHolds = retention.Policy[store.LockExpirableRunsRow]{
 	Job:    "procurement.run_event_purge",
-	Buyers: func(r store.LockExpirableRunsRow) []uuid.UUID { return retention.Self(r.BuyerID) },
+	Buyers: func(r store.LockExpirableRunsRow) []ids.BuyerID { return retention.Self(r.BuyerID) },
 }
 
 func (p Purger) Purge(ctx context.Context) (int64, error) {

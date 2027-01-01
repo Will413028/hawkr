@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -48,7 +49,7 @@ func New(d Deps) *Service {
 
 var expiredReportHolds = platformretention.Policy[purgeRow]{
 	Job: "moderation.purge_expired_reports",
-	Buyers: func(r purgeRow) []uuid.UUID {
+	Buyers: func(r purgeRow) []ids.BuyerID {
 		return append(platformretention.Optional(r.reporterBuyer), platformretention.Optional(r.subjectBuyer)...)
 	},
 	Stores: func(r purgeRow) []uuid.UUID {
@@ -59,10 +60,11 @@ var expiredReportHolds = platformretention.Policy[purgeRow]{
 var eraseReporterHolds = platformretention.Policy[uuid.UUID]{Job: "moderation.erase_reporter", Accounts: platformretention.Self[uuid.UUID]}
 
 type purgeRow struct {
-	id, caseID                   uuid.UUID
-	reporterBuyer, reporterStore *uuid.UUID
-	subjectBuyer                 *uuid.UUID
-	subjectStore                 *uuid.UUID
+	id, caseID    uuid.UUID
+	reporterBuyer *ids.BuyerID
+	reporterStore *uuid.UUID
+	subjectBuyer  *ids.BuyerID
+	subjectStore  *uuid.UUID
 }
 
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
@@ -145,8 +147,8 @@ func (s *Service) purgeClearable(ctx context.Context, free, held []purgeRow) (in
 }
 
 type EraseReporterArgs struct {
-	BuyerID   uuid.UUID `json:"buyer_id" river:"unique"`
-	AccountID uuid.UUID `json:"account_id" river:"unique"`
+	BuyerID   ids.BuyerID `json:"buyer_id" river:"unique"`
+	AccountID uuid.UUID   `json:"account_id" river:"unique"`
 }
 
 func (EraseReporterArgs) Kind() string { return "moderation.erase_reporter" }
@@ -161,7 +163,7 @@ func (s *Service) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) er
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) EraseReporter(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID) error {
+func (s *Service) EraseReporter(ctx context.Context, buyerID ids.BuyerID, accountID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		return s.clearReporter(ctx, buyerID, accountID)
 	})
@@ -187,7 +189,7 @@ func ClearStoreReporterRecords(ctx context.Context, d *db.DB, storeID uuid.UUID)
 	return nil
 }
 
-func (s *Service) clearReporter(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID) error {
+func (s *Service) clearReporter(ctx context.Context, buyerID ids.BuyerID, accountID uuid.UUID) error {
 	releasable, err := eraseReporterHolds.Releasable(ctx, s.gate, accountID)
 	if err != nil || !releasable {
 		return err
@@ -217,10 +219,10 @@ const reporterSweepBatch int32 = 100
 
 func (s *Service) SweepReporters(ctx context.Context) (int, error) {
 	total := 0
-	var after uuid.UUID
+	var after ids.BuyerID
 	var failures []error
 	for {
-		ids, err := store.New(s.d.DB.Conn(ctx)).ListErasableBuyersWithReporterData(ctx, store.ListErasableBuyersWithReporterDataParams{AfterID: after, MaxRows: reporterSweepBatch})
+		ids, err := store.New(s.d.DB.Conn(ctx)).ListErasableBuyersWithReporterData(ctx, store.ListErasableBuyersWithReporterDataParams{AfterID: after.UUID(), MaxRows: reporterSweepBatch})
 		if err != nil {
 			return total, errors.Join(append(failures, fmt.Errorf("moderation：列出待清除的檢舉人：%w", err))...)
 		}
@@ -238,7 +240,7 @@ func (s *Service) SweepReporters(ctx context.Context) (int, error) {
 	}
 }
 
-func (s *Service) enqueueReporter(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) enqueueReporter(ctx context.Context, buyerID ids.BuyerID) error {
 	accountID, err := s.d.Buyer.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
 		return err

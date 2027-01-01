@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -52,7 +53,7 @@ const AcceptanceSweepPageSize = retention.SweepPageSize
 
 type quotaOf struct{ r entitlementReader }
 
-func (q quotaOf) TurnQuota(ctx context.Context, buyerID uuid.UUID) (turn.Quota, error) {
+func (q quotaOf) TurnQuota(ctx context.Context, buyerID ids.BuyerID) (turn.Quota, error) {
 	e, err := q.r.Entitlement(ctx, buyerID)
 	if err != nil {
 		return turn.Quota{}, err
@@ -62,17 +63,17 @@ func (q quotaOf) TurnQuota(ctx context.Context, buyerID uuid.UUID) (turn.Quota, 
 
 type noQuota struct{}
 
-func (noQuota) TurnQuota(context.Context, uuid.UUID) (turn.Quota, error) {
+func (noQuota) TurnQuota(context.Context, ids.BuyerID) (turn.Quota, error) {
 	return turn.Quota{}, errors.New("procurement：SubmitTurn 需要 Deps.Entitlements")
 }
 
 type noBuyers struct{}
 
-func (noBuyers) RequireNotClosed(context.Context, uuid.UUID) error {
+func (noBuyers) RequireNotClosed(context.Context, ids.BuyerID) error {
 	return errors.New("procurement：SubmitTurn 需要 Deps.Buyers")
 }
 
-func asOpenBuyer[T any](ctx context.Context, m *Module, buyerID uuid.UUID, fn func(context.Context) (T, error)) (T, error) {
+func asOpenBuyer[T any](ctx context.Context, m *Module, buyerID ids.BuyerID, fn func(context.Context) (T, error)) (T, error) {
 	var out T
 	err := m.db.InTx(ctx, func(ctx context.Context) error {
 		if err := m.buyers.RequireNotClosed(ctx, buyerID); err != nil {
@@ -275,7 +276,7 @@ type blockingStores struct{ sellers sellerStores }
 
 var _ candidate.BlockedStores = blockingStores{}
 
-func (b blockingStores) StoreIDsBlockingBuyer(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (b blockingStores) StoreIDsBlockingBuyer(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	out := make(map[uuid.UUID]struct{})
 	for start := 0; start < len(storeIDs); start += seller.MaxBatchSize {
 		end := min(start+seller.MaxBatchSize, len(storeIDs))
@@ -314,7 +315,7 @@ type (
 	ReferenceImage      = model.ReferenceImage
 )
 
-func (m *Module) ReferenceImages(ctx context.Context, buyerID uuid.UUID, ids []uuid.UUID) ([]ReferenceImage, error) {
+func (m *Module) ReferenceImages(ctx context.Context, buyerID ids.BuyerID, ids []uuid.UUID) ([]ReferenceImage, error) {
 	return m.direct.ReferenceImages(ctx, buyerID, ids)
 }
 
@@ -349,7 +350,7 @@ type (
 	SlotKey = model.SlotKey
 )
 
-func (m *Module) GetRuntimeSnapshot(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (RuntimeSnapshot, error) {
+func (m *Module) GetRuntimeSnapshot(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (RuntimeSnapshot, error) {
 	return m.snapshots.Get(ctx, buyerID, conversationID)
 }
 
@@ -371,13 +372,13 @@ const (
 
 type CancelRunOutcome = run.CancelOutcome
 
-func (m *Module) CancelRun(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID) (CancelRunOutcome, error) {
+func (m *Module) CancelRun(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID) (CancelRunOutcome, error) {
 	return m.canceller.Cancel(ctx, buyerID, runID)
 }
 
 type RunEvent = run.Delivery
 
-func (m *Module) WatchRun(ctx context.Context, buyerID uuid.UUID, runID uuid.UUID, cursor string) (iter.Seq2[RunEvent, error], error) {
+func (m *Module) WatchRun(ctx context.Context, buyerID ids.BuyerID, runID uuid.UUID, cursor string) (iter.Seq2[RunEvent, error], error) {
 	return m.watcher.Open(ctx, buyerID, runID, cursor)
 }
 
@@ -397,27 +398,27 @@ type (
 
 const MaxConversationTitleRunes = conversation.MaxTitleRunes
 
-func (m *Module) GetSnapshot(ctx context.Context, buyerID uuid.UUID, requestID uuid.UUID) (RequestSnapshot, error) {
+func (m *Module) GetSnapshot(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (RequestSnapshot, error) {
 	return m.snapshots.GetByRequest(ctx, buyerID, requestID)
 }
 
-func (m *Module) GetConversationMessages(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (ConversationMessages, error) {
+func (m *Module) GetConversationMessages(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (ConversationMessages, error) {
 	return m.snapshots.Messages(ctx, buyerID, conversationID)
 }
 
-func (m *Module) ListConversations(ctx context.Context, buyerID uuid.UUID, pageSize int32, pageToken string) (ConversationPage, error) {
+func (m *Module) ListConversations(ctx context.Context, buyerID ids.BuyerID, pageSize int32, pageToken string) (ConversationPage, error) {
 	return m.convs.List(ctx, buyerID, pageSize, pageToken)
 }
 
-func (m *Module) RenameConversation(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID, title string) error {
+func (m *Module) RenameConversation(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID, title string) error {
 	return m.convs.Rename(ctx, buyerID, conversationID, title)
 }
 
-func (m *Module) DeleteConversation(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) error {
+func (m *Module) DeleteConversation(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) error {
 	return m.convs.Delete(ctx, buyerID, conversationID)
 }
 
-func (m *Module) GetCandidateSearch(ctx context.Context, buyerID uuid.UUID, requestID, runID uuid.UUID, locale uitext.Locale) (CandidateSearch, error) {
+func (m *Module) GetCandidateSearch(ctx context.Context, buyerID ids.BuyerID, requestID, runID uuid.UUID, locale uitext.Locale) (CandidateSearch, error) {
 	return m.candidates.Get(ctx, buyerID, requestID, runID, locale)
 }
 
@@ -492,13 +493,13 @@ func (m *Module) ListSellerResponses(ctx context.Context, in ListSellerResponses
 	return m.quotes.List(ctx, in)
 }
 
-func (m *Module) PutShortlistEntry(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
+func (m *Module) PutShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
 	return asOpenBuyer(ctx, m, buyerID, func(ctx context.Context) (ShortlistEntry, error) {
 		return m.quotes.PutShortlist(ctx, buyerID, requestID, sellerResponseID, version)
 	})
 }
 
-func (m *Module) DeleteShortlistEntry(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
+func (m *Module) DeleteShortlistEntry(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
 	return asOpenBuyer(ctx, m, buyerID, func(ctx context.Context) (ShortlistEntry, error) {
 		return m.quotes.DeleteShortlist(ctx, buyerID, requestID, sellerResponseID, version)
 	})

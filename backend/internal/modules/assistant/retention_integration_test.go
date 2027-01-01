@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
@@ -30,11 +31,11 @@ var retentionNow = time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 const chatDays = 90
 
 type closedBuyers struct {
-	closed map[uuid.UUID]bool
-	after  map[uuid.UUID]func()
+	closed map[ids.BuyerID]bool
+	after  map[ids.BuyerID]func()
 }
 
-func (c closedBuyers) RequireNotClosed(_ context.Context, id uuid.UUID) error {
+func (c closedBuyers) RequireNotClosed(_ context.Context, id ids.BuyerID) error {
 	if c.closed[id] {
 		return apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
 	}
@@ -47,8 +48,8 @@ func (c closedBuyers) RequireNotClosed(_ context.Context, id uuid.UUID) error {
 
 type buyerAccounts struct{}
 
-func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(5000)))), nil
+func (buyerAccounts) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(5000)))), nil
 }
 
 type recorder struct{ args []river.JobArgs }
@@ -72,20 +73,20 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	now := func() time.Time { return retentionNow }
-	closed := closedBuyers{closed: map[uuid.UUID]bool{idfixture.Buyer(99): true}, after: map[uuid.UUID]func(){}}
+	closed := closedBuyers{closed: map[ids.BuyerID]bool{idfixture.Buyer(99): true}, after: map[ids.BuyerID]func(){}}
 	jobs := &recorder{}
 	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 	return d, m, newRetention(retentionPorts{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.DiscardHandler)}), closed, jobs
 }
 
-func holdBuyer(t *testing.T, d *db.DB, buyerID uuid.UUID) (release func()) {
+func holdBuyer(t *testing.T, d *db.DB, buyerID ids.BuyerID) (release func()) {
 	t.Helper()
 	ctx := context.Background()
 	registry := preservation.New(preservation.Deps{DB: d, Now: time.Now})
 	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
 	if err := d.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(buyerID, 5000)))), holder, preservation.Indefinite())
+		return registry.PlaceSubject(ctx, preservation.Account(idfixture.Account(idfixture.Number(idfixture.Offset(buyerID.UUID(), 5000)))), holder, preservation.Indefinite())
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +97,7 @@ func holdBuyer(t *testing.T, d *db.DB, buyerID uuid.UUID) (release func()) {
 	}
 }
 
-func insertSession(t *testing.T, d *db.DB, buyerID uuid.UUID, id string, created, updated time.Time) {
+func insertSession(t *testing.T, d *db.DB, buyerID ids.BuyerID, id string, created, updated time.Time) {
 	t.Helper()
 	ctx := context.Background()
 	userID := buyerID.String()
@@ -120,7 +121,7 @@ func countRows(t *testing.T, d *db.DB, sql string, args ...any) int {
 func TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld(t *testing.T) {
 	d, _, r, _, jobs := retentionWorldWith(t)
 	ctx := context.Background()
-	for _, buyerID := range []uuid.UUID{idfixture.Buyer(7), idfixture.Buyer(8)} {
+	for _, buyerID := range []ids.BuyerID{idfixture.Buyer(7), idfixture.Buyer(8)} {
 		insertSession(t, d, buyerID, "s", retentionNow, retentionNow)
 		if _, err := d.Pool().Exec(ctx, `INSERT INTO assistant.user_states (app_name, user_id, state, updated_at) VALUES ($1, $2, '{"note":"x"}', $3)`, app, buyerID.String(), retentionNow); err != nil {
 			t.Fatal(err)
@@ -288,7 +289,7 @@ func TestNoSessionIsCreatedForAClosedBuyer(t *testing.T) {
 	}
 }
 
-func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
+func closeBuyerOutside(d *db.DB, buyerID ids.BuyerID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)

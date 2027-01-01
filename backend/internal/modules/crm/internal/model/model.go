@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const RequiredCapability = seller.CapMarketing
@@ -53,7 +54,7 @@ type Tag struct {
 
 type Customer struct {
 	StoreID      uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	Type         CustomerType
 	TotalSpent   int64
 	Currency     string
@@ -65,7 +66,7 @@ type Customer struct {
 type CustomerCursor struct {
 	Number  int64
 	At      time.Time
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type CustomerListInput struct {

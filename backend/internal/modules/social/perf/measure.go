@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type namedQuery struct {
@@ -130,9 +131,9 @@ func main() {
 	floor := flag.Float64("floor", 10, "比值判斷的雜訊下限（毫秒）：觀看者 p95 低於它的情境不比倍數")
 	viewer := flag.String("viewer", "", "有觀看者的變體用的買家 ID（要先跑 step-1b-perf/seed-blocks.sql；空字串是不跑變體）")
 	flag.Parse()
-	var viewerID uuid.UUID
+	var viewerID ids.BuyerID
 	if *viewer != "" {
-		id, err := uuid.Parse(*viewer)
+		id, err := ids.Parse[ids.BuyerID](*viewer)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -154,7 +155,7 @@ func scalar[T any](ctx context.Context, c *pgx.Conn, sql string, args ...any) T 
 	return v
 }
 
-func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only string, viewerID uuid.UUID, ratioLimit, floorMs float64) error {
+func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only string, viewerID ids.BuyerID, ratioLimit, floorMs float64) error {
 	queries, err := loadQueries(queriesDir)
 	if err != nil {
 		return err
@@ -325,7 +326,7 @@ func run(ctx context.Context, dsn string, reps int, outDir, queriesDir, only str
 		{label: "歸屬 ReadableCommentPost（留言按讚）", query: "ReadableCommentPost", build: jet(reads.ReadableCommentPost(parseID(hotParent), now, v))},
 	}
 
-	if viewerID != uuid.Nil() {
+	if !viewerID.IsZero() {
 		pair := func(label, query string, keyset bool, mk func(visibility.Viewer) func() (string, []any)) scenario {
 			return scenario{label: "觀看者 " + label, query: query, keyset: keyset, build: mk(vv), anon: mk(v)}
 		}

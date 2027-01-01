@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -247,7 +248,7 @@ func (r *Retention) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) 
 	return r.svc.OnBuyerErasable(ctx, e)
 }
 
-func (r *Retention) EraseReporter(ctx context.Context, buyerID uuid.UUID, accountID uuid.UUID) error {
+func (r *Retention) EraseReporter(ctx context.Context, buyerID ids.BuyerID, accountID uuid.UUID) error {
 	return r.svc.EraseReporter(ctx, buyerID, accountID)
 }
 
@@ -267,11 +268,11 @@ func (m *Module) CountsTowardReportLimit(ctx context.Context, in SubmitInput) (b
 	return m.report.CountsTowardReportLimit(ctx, in)
 }
 
-func (m *Module) MyReport(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (MyReport, error) {
+func (m *Module) MyReport(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (MyReport, error) {
 	return m.report.MyReport(ctx, buyerID, id)
 }
 
-func (m *Module) MyReports(ctx context.Context, buyerID uuid.UUID, after *ReportCursor, size int32) (ReportPage, error) {
+func (m *Module) MyReports(ctx context.Context, buyerID ids.BuyerID, after *ReportCursor, size int32) (ReportPage, error) {
 	return m.report.MyReports(ctx, buyerID, after, size)
 }
 
@@ -283,7 +284,7 @@ func (m *Module) CreateBuyerMeasure(ctx context.Context, in CreateBuyerMeasureIn
 	if in.CaseID == nil {
 		return m.buyers.Create(ctx, in)
 	}
-	if err := m.requireCaseSubject(ctx, *in.CaseID, social.ActorBuyer, in.BuyerID); err != nil {
+	if err := m.requireCaseSubject(ctx, *in.CaseID, social.ActorBuyer, in.BuyerID.UUID()); err != nil {
 		return CreateBuyerMeasureResult{}, err
 	}
 	return m.buyers.CreateForCase(ctx, in, m.handle.LockCaseForMeasure(*in.CaseID))
@@ -341,13 +342,13 @@ func (m *Module) CreatableMeasureKinds(ctx context.Context, c Case) ([]MeasureKi
 	if !c.Open() {
 		return nil, nil
 	}
-	if c.SubjectBuyerID != uuid.Nil() {
+	if !c.SubjectBuyerID.IsZero() {
 		return m.CreatableBuyerMeasureKinds(ctx, c.SubjectBuyerID)
 	}
 	return m.measure.CreatableKinds(ctx, c.SubjectStoreID, c.Target.Kind.TakedownOutsideDecision())
 }
 
-func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID uuid.UUID) ([]MeasureKind, error) {
+func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID ids.BuyerID) ([]MeasureKind, error) {
 	kinds, err := m.buyers.CreatableKinds(ctx, buyerID)
 	if err != nil {
 		return nil, err
@@ -359,7 +360,7 @@ func (m *Module) CreatableBuyerMeasureKinds(ctx context.Context, buyerID uuid.UU
 	return out, nil
 }
 
-func (m *Module) LiveBuyerAccountID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+func (m *Module) LiveBuyerAccountID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
 	return m.buyers.LiveAccountID(ctx, buyerID)
 }
 

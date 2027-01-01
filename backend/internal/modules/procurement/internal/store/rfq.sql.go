@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -41,7 +42,7 @@ type ClaimApprovalForExecuteParams struct {
 	Now     time.Time
 	ID      uuid.UUID
 	Version int32
-	BuyerID *uuid.UUID
+	BuyerID *ids.BuyerID
 }
 
 func (q *Queries) ClaimApprovalForExecute(ctx context.Context, arg ClaimApprovalForExecuteParams) (ProcurementRfqPublicationApproval, error) {
@@ -81,7 +82,7 @@ SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_resp
 `
 
 type GetAcceptanceByClientRequestParams struct {
-	BuyerID         *uuid.UUID
+	BuyerID         *ids.BuyerID
 	ClientRequestID uuid.UUID
 }
 
@@ -122,7 +123,7 @@ SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_l
 type GetApprovalParams struct {
 	ID        uuid.UUID
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (ProcurementRfqPublicationApproval, error) {
@@ -157,7 +158,7 @@ SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_l
 `
 
 type GetApprovalByClientRequestParams struct {
-	BuyerID         *uuid.UUID
+	BuyerID         *ids.BuyerID
 	ClientRequestID uuid.UUID
 }
 
@@ -194,7 +195,7 @@ SELECT id, version, buyer_id, request_id, request_revision_id, currency, range_l
 
 type GetApprovalForBuyerParams struct {
 	ID      uuid.UUID
-	BuyerID *uuid.UUID
+	BuyerID *ids.BuyerID
 }
 
 func (q *Queries) GetApprovalForBuyer(ctx context.Context, arg GetApprovalForBuyerParams) (ProcurementRfqPublicationApproval, error) {
@@ -232,7 +233,7 @@ ORDER BY created_at DESC, id DESC LIMIT 1
 
 type GetLatestPendingApprovalByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 	Now       time.Time
 }
 
@@ -276,7 +277,7 @@ LIMIT 1
 
 type GetLatestPublicationByRequestParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 type GetLatestPublicationByRequestRow struct {
@@ -310,7 +311,7 @@ SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_resp
 
 type GetLiveAcceptanceParams struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) GetLiveAcceptance(ctx context.Context, arg GetLiveAcceptanceParams) (ProcurementBuyerQuoteAcceptance, error) {
@@ -349,7 +350,7 @@ SELECT id, version, buyer_id, request_id, request_revision_id, approval_id, appr
 
 type GetPublicationParams struct {
 	ID      uuid.UUID
-	BuyerID *uuid.UUID
+	BuyerID *ids.BuyerID
 }
 
 func (q *Queries) GetPublication(ctx context.Context, arg GetPublicationParams) (ProcurementRfqPublication, error) {
@@ -378,7 +379,7 @@ SELECT id, version, buyer_id, request_id, request_revision_id, approval_id, appr
 `
 
 type GetPublicationByClientRequestParams struct {
-	BuyerID         *uuid.UUID
+	BuyerID         *ids.BuyerID
 	ClientRequestID uuid.UUID
 }
 
@@ -447,7 +448,7 @@ ON CONFLICT DO NOTHING
 
 type InsertAcceptanceParams struct {
 	ID                        uuid.UUID
-	BuyerID                   *uuid.UUID
+	BuyerID                   *ids.BuyerID
 	RequestID                 uuid.UUID
 	PublicationID             uuid.UUID
 	SellerResponseID          uuid.UUID
@@ -505,7 +506,7 @@ ON CONFLICT (buyer_id, client_request_id) DO NOTHING
 
 type InsertApprovalParams struct {
 	ID                 uuid.UUID
-	BuyerID            *uuid.UUID
+	BuyerID            *ids.BuyerID
 	RequestID          uuid.UUID
 	RequestRevisionID  uuid.UUID
 	Currency           string
@@ -594,7 +595,7 @@ ON CONFLICT DO NOTHING
 
 type InsertPublicationParams struct {
 	ID                uuid.UUID
-	BuyerID           *uuid.UUID
+	BuyerID           *ids.BuyerID
 	RequestID         uuid.UUID
 	RequestRevisionID uuid.UUID
 	ApprovalID        uuid.UUID
@@ -655,7 +656,7 @@ ORDER BY r.position
 
 type ListApprovalRecipientsParams struct {
 	ApprovalID uuid.UUID
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 }
 
 func (q *Queries) ListApprovalRecipients(ctx context.Context, arg ListApprovalRecipientsParams) ([]ProcurementRfqPublicationApprovalRecipient, error) {
@@ -687,7 +688,7 @@ ORDER BY i.position
 
 type ListInvitesParams struct {
 	PublicationID uuid.UUID
-	BuyerID       *uuid.UUID
+	BuyerID       *ids.BuyerID
 }
 
 func (q *Queries) ListInvites(ctx context.Context, arg ListInvitesParams) ([]ProcurementRfqPublicationInvite, error) {

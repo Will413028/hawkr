@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -43,7 +44,7 @@ type fixture struct {
 	d           *db.DB
 	jobs        *jobs.Client
 	now         time.Time
-	buyer       uuid.UUID
+	buyer       ids.BuyerID
 	request     uuid.UUID
 	revision    uuid.UUID
 	publication uuid.UUID
@@ -65,13 +66,13 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) sibling(buyerID uuid.UUID) *fixture {
+func (f *fixture) sibling(buyerID ids.BuyerID) *fixture {
 	g := &fixture{t: f.t, d: f.d, jobs: f.jobs, now: f.now, bus: f.bus}
 	g.adopt(buyerID)
 	return g
 }
 
-func (f *fixture) adopt(buyerID uuid.UUID) {
+func (f *fixture) adopt(buyerID ids.BuyerID) {
 	ctx := context.Background()
 	f.buyer, f.request, f.revision = buyerID, uuid.NewV7(), uuid.NewV7()
 	q := store.New(f.d.Conn(ctx))
@@ -116,7 +117,7 @@ func (f *fixture) publish() (uuid.UUID, string) {
 	svc := rfq.Service{DB: f.d, Now: func() time.Time { return f.now }, Events: f.bus, Blocks: allStores{}, Open: allStores{}, Buyers: fakeParties{}}
 	q := store.New(f.d.Conn(ctx))
 	set := uuid.NewV7()
-	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer, Now: f.now}))
+	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
 	var cands []uuid.UUID
 	for n := int64(inviteFirstStore); n <= idfixture.Number(inviteLastStore); n++ {
 		s := idfixture.Store(n)
@@ -144,7 +145,7 @@ var inviteFirstStore, inviteLastStore = 10, idfixture.Store(21)
 
 type allStores struct{}
 
-func (allStores) StoreIDsBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (allStores) StoreIDsBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	return map[uuid.UUID]struct{}{}, nil
 }
 
@@ -165,14 +166,14 @@ type version struct {
 
 type fakeParties struct{ restricted error }
 
-func (fakeParties) RequireActive(context.Context, uuid.UUID) error { return nil }
+func (fakeParties) RequireActive(context.Context, ids.BuyerID) error { return nil }
 
 func (fakeParties) RequireOpen(context.Context, []uuid.UUID) error { return nil }
 
-func (fakeParties) LockActive(context.Context, uuid.UUID) error { return nil }
+func (fakeParties) LockActive(context.Context, ids.BuyerID) error { return nil }
 
-func (p fakeParties) RequireUnrestricted(context.Context, uuid.UUID) error { return p.restricted }
-func (fakeParties) LockOpen(context.Context, []uuid.UUID) error            { return nil }
+func (p fakeParties) RequireUnrestricted(context.Context, ids.BuyerID) error { return p.restricted }
+func (fakeParties) LockOpen(context.Context, []uuid.UUID) error              { return nil }
 
 type fakeOrders struct{ err error }
 

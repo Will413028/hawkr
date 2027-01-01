@@ -8,6 +8,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -40,28 +41,34 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 	ctx := context.Background()
 	for _, invalidID := range []uuid.UUID{uuid.Nil()} {
 		checks := map[string]func() error{
-			"profile":               func() error { _, err := module.Profile(ctx, uuid.Nil()); return err },
-			"profile by buyer":      func() error { _, err := module.ProfileByBuyerID(ctx, invalidID); return err },
-			"lock active":           func() error { return module.LockActive(ctx, invalidID) },
-			"account stints":        func() error { _, err := module.BuyerIDsByAccount(ctx, uuid.Nil()); return err },
-			"addresses":             func() error { _, err := module.ListAddresses(ctx, invalidID); return err },
-			"address owner":         func() error { _, err := module.GetAddress(ctx, invalidID, validUUID); return err },
+			"profile":          func() error { _, err := module.Profile(ctx, uuid.Nil()); return err },
+			"profile by buyer": func() error { _, err := module.ProfileByBuyerID(ctx, ids.From[ids.BuyerID](invalidID)); return err },
+			"lock active":      func() error { return module.LockActive(ctx, ids.From[ids.BuyerID](invalidID)) },
+			"account stints":   func() error { _, err := module.BuyerIDsByAccount(ctx, uuid.Nil()); return err },
+			"addresses":        func() error { _, err := module.ListAddresses(ctx, ids.From[ids.BuyerID](invalidID)); return err },
+			"address owner": func() error {
+				_, err := module.GetAddress(ctx, ids.From[ids.BuyerID](invalidID), validUUID)
+				return err
+			},
 			"address ID":            func() error { _, err := module.GetAddress(ctx, idfixture.Buyer(1), uuid.Nil()); return err },
-			"remove favorite buyer": func() error { return module.RemoveFavorite(ctx, invalidID, validUUID) },
-			"add favorite buyer":    func() error { return module.AddFavorite(ctx, invalidID, validUUID) },
-			"record visit buyer":    func() error { return module.RecordVisit(ctx, invalidID, validUUID) },
-			"check favorite buyer":  func() error { _, err := module.CheckFavorite(ctx, invalidID, validUUID); return err },
-			"unfollow buyer":        func() error { return module.Unfollow(ctx, invalidID, idfixture.Store(1)) },
-			"unfollow store":        func() error { return module.Unfollow(ctx, idfixture.Buyer(1), invalidID) },
-			"check follow":          func() error { _, err := module.CheckFollow(ctx, idfixture.Buyer(1), invalidID); return err },
-			"clear visits":          func() error { return module.ClearVisits(ctx, invalidID) },
-			"subscriber counts":     func() error { _, err := module.SubscriberCounts(ctx, []uuid.UUID{invalidID}); return err },
+			"remove favorite buyer": func() error { return module.RemoveFavorite(ctx, ids.From[ids.BuyerID](invalidID), validUUID) },
+			"add favorite buyer":    func() error { return module.AddFavorite(ctx, ids.From[ids.BuyerID](invalidID), validUUID) },
+			"record visit buyer":    func() error { return module.RecordVisit(ctx, ids.From[ids.BuyerID](invalidID), validUUID) },
+			"check favorite buyer": func() error {
+				_, err := module.CheckFavorite(ctx, ids.From[ids.BuyerID](invalidID), validUUID)
+				return err
+			},
+			"unfollow buyer":    func() error { return module.Unfollow(ctx, ids.From[ids.BuyerID](invalidID), idfixture.Store(1)) },
+			"unfollow store":    func() error { return module.Unfollow(ctx, idfixture.Buyer(1), invalidID) },
+			"check follow":      func() error { _, err := module.CheckFollow(ctx, idfixture.Buyer(1), invalidID); return err },
+			"clear visits":      func() error { return module.ClearVisits(ctx, ids.From[ids.BuyerID](invalidID)) },
+			"subscriber counts": func() error { _, err := module.SubscriberCounts(ctx, []uuid.UUID{invalidID}); return err },
 			"subscriber stats": func() error {
 				_, err := module.SubscriberStats(ctx, invalidID, []TimeWindow{{Start: time.Unix(1, 0), End: time.Unix(2, 0)}})
 				return err
 			},
-			"entitlement":       func() error { _, err := module.Entitlement(ctx, invalidID); return err },
-			"complete deletion": func() error { return module.CloseForDeletion(ctx, invalidID) },
+			"entitlement":       func() error { _, err := module.Entitlement(ctx, ids.From[ids.BuyerID](invalidID)); return err },
+			"complete deletion": func() error { return module.CloseForDeletion(ctx, ids.From[ids.BuyerID](invalidID)) },
 		}
 		for name, check := range checks {
 			t.Run(name, func(t *testing.T) {
@@ -98,17 +105,17 @@ func TestBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 	for index := range oversized {
 		oversized[index] = idfixture.Store(int64(index + 1))
 	}
-	for _, ids := range [][]uuid.UUID{{idfixture.Store(1), uuid.Nil()}, oversized} {
+	for _, batch := range [][]uuid.UUID{{idfixture.Store(1), uuid.Nil()}, oversized} {
 		checks := map[string]func() error{
-			"display":    func() error { _, err := module.BatchDisplay(ctx, ids); return err },
-			"meta":       func() error { _, err := module.BatchMeta(ctx, ids); return err },
-			"principals": func() error { _, err := module.ResolvePrincipals(ctx, ids); return err },
-			"counts":     func() error { _, err := module.SubscriberCounts(ctx, ids); return err },
+			"display":    func() error { _, err := module.BatchDisplay(ctx, ids.FromSlice[ids.BuyerID](batch)); return err },
+			"meta":       func() error { _, err := module.BatchMeta(ctx, ids.FromSlice[ids.BuyerID](batch)); return err },
+			"principals": func() error { _, err := module.ResolvePrincipals(ctx, ids.FromSlice[ids.BuyerID](batch)); return err },
+			"counts":     func() error { _, err := module.SubscriberCounts(ctx, batch); return err },
 		}
 		for name, check := range checks {
 			t.Run(name, func(t *testing.T) {
 				if err := check(); apperr.KindOf(err) != apperr.KindInvalidInput {
-					t.Fatalf("batch %v: %v", ids, err)
+					t.Fatalf("batch %v: %v", batch, err)
 				}
 			})
 		}

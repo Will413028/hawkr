@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var ErrOrderNotFound = apperr.DeveloperOnly(apperr.KindNotFound, "order not found")
@@ -13,7 +14,7 @@ var ErrAfterSaleNotFound = apperr.DeveloperOnly(apperr.KindNotFound, "after-sale
 
 type ReviewOrder struct {
 	OrderNo       string
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	Status        Status
 	Currency      string

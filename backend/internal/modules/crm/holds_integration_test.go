@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {
@@ -32,7 +33,7 @@ func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {
 	}
 }
 
-func (f *fixture) accountOfBuyer(buyerID uuid.UUID) uuid.UUID {
+func (f *fixture) accountOfBuyer(buyerID ids.BuyerID) uuid.UUID {
 	f.t.Helper()
 	id, err := f.owner.AccountIDByBuyerID(context.Background(), buyerID)
 	if err != nil {
@@ -41,7 +42,7 @@ func (f *fixture) accountOfBuyer(buyerID uuid.UUID) uuid.UUID {
 	return id
 }
 
-func (f *fixture) rowsAt(storeID, buyerID uuid.UUID) int64 {
+func (f *fixture) rowsAt(storeID uuid.UUID, buyerID ids.BuyerID) int64 {
 	return f.scalar(`SELECT (SELECT count(*) FROM crm.customers WHERE store_id = $1 AND buyer_id = $2)
 	  + (SELECT count(*) FROM crm.customer_tags WHERE store_id = $1 AND buyer_id = $2)`, storeID, buyerID)
 }
@@ -54,7 +55,7 @@ func TestBuyerErasureKeepsRowsAtHeldStoresUntilReleased(t *testing.T) {
 	releaseBuyer := f.holdSubject(preservation.Account(f.accountOfBuyer(buyer1)))
 	releaseStore := f.holdSubject(preservation.Store(f.storeB))
 	erase := func() {
-		if err := f.m.ErasePartyData(ctx, "BUYER", buyer1); err != nil {
+		if err := f.m.ErasePartyData(ctx, "BUYER", buyer1.UUID()); err != nil {
 			t.Fatal(err)
 		}
 	}

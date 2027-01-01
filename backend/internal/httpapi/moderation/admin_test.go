@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -71,7 +72,7 @@ func (f *fakeCases) ActiveTakedownOfContent(context.Context, contentkind.Content
 	return nil, nil
 }
 
-func (f *fakeCases) LiveBuyerAccountID(context.Context, uuid.UUID) (uuid.UUID, error) {
+func (f *fakeCases) LiveBuyerAccountID(context.Context, ids.BuyerID) (uuid.UUID, error) {
 	f.called("LiveBuyerAccountID")
 	return f.accountID, nil
 }
@@ -554,7 +555,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 		},
 		"評價": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "REVIEW", SnapshotID: id},
-			readers: EvidenceOwners{Review: reviewEvidenceFake{id: {ID: id, Kind: "REVIEW", AuthorID: idfixture.Buyer(9), StoreID: idfixture.Store(4), Content: review.EvidenceContent{Rating: 2, Body: "差", ReplyBody: "抱歉", AuthoredAt: at}}}},
+			readers: EvidenceOwners{Review: reviewEvidenceFake{id: {ID: id, Kind: "REVIEW", AuthorID: idfixture.Buyer(9).UUID(), StoreID: idfixture.Store(4), Content: review.EvidenceContent{Rating: 2, Body: "差", ReplyBody: "抱歉", AuthoredAt: at}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				return s.GetReview().GetAuthorId() == idfixture.Buyer(9).String() && s.GetReview().GetStoreId() == idfixture.Store(4).String() && s.GetReview().GetRating() == 2 && s.GetReview().GetReplyBody() == "抱歉"
 			},
@@ -568,7 +569,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 		},
 		"聊天": {
 			owner:   moderation.CaseSnapshot{OwnerKind: "IM", SnapshotID: id},
-			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, StoreID: idfixture.Store(4), AuthorKind: "STORE", AuthorID: idfixture.Store(4), Content: im.EvidenceContent{Body: "訊息", ConversationID: uuid.NewV7(), Seq: 6, Context: []im.EvidenceContext{{Seq: 5, SenderKind: "BUYER", SenderID: idfixture.Buyer(9), Type: "TEXT", Hidden: true, SentAt: at}}}}}},
+			readers: EvidenceOwners{IM: imEvidenceFake{id: {ID: id, StoreID: idfixture.Store(4), AuthorKind: "STORE", AuthorID: idfixture.Store(4), Content: im.EvidenceContent{Body: "訊息", ConversationID: uuid.NewV7(), Seq: 6, Context: []im.EvidenceContext{{Seq: 5, SenderKind: "BUYER", SenderID: idfixture.Buyer(9).UUID(), Type: "TEXT", Hidden: true, SentAt: at}}}}}},
 			check: func(s *adminpb.ReportedContentSnapshot) bool {
 				x := s.GetChat()
 				return x.GetSeq() == 6 && len(x.GetContext()) == 1 && x.GetContext()[0].GetHidden() && x.GetContext()[0].GetSenderId() == idfixture.Buyer(9).String()
@@ -594,7 +595,7 @@ func TestGetCaseReadsTheReferencedOwnerSnapshot(t *testing.T) {
 
 func TestGetCaseReadsEachOwnerOnceForItsSnapshots(t *testing.T) {
 	id, other, caseID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
-	reader := &countedSocialEvidence{row: social.EvidenceSnapshot{ID: id, Kind: "COMMENT", AuthorKind: "BUYER", AuthorID: idfixture.Buyer(8)}}
+	reader := &countedSocialEvidence{row: social.EvidenceSnapshot{ID: id, Kind: "COMMENT", AuthorKind: "BUYER", AuthorID: idfixture.Buyer(8).UUID()}}
 	f := &fakeCases{detail: moderation.CaseDetail{
 		Case:      moderation.Case{ID: caseID, Version: 1, OpenedAt: time.Now()},
 		Snapshots: []moderation.CaseSnapshot{{OwnerKind: "SOCIAL", SnapshotID: id, ReporterStoreID: idfixture.Store(7), Seq: 1}, {OwnerKind: "SOCIAL", SnapshotID: other, ReporterBuyerID: idfixture.Buyer(5)}},

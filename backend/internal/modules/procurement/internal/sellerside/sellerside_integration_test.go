@@ -305,7 +305,7 @@ func TestListPageTokensAreBoundToTheirList(t *testing.T) {
 	} else {
 		wantKind(t, err, apperr.KindInvalidInput)
 	}
-	f.sibling(idfixture.Offset(buyerID, 1), f.now.Add(time.Hour))
+	f.sibling(idfixture.OffsetBuyer(buyerID, 1), f.now.Add(time.Hour))
 	first, err := svc.List(ctx, invitedStore, 1, "")
 	must(t, err)
 	if first.NextPageToken == "" {

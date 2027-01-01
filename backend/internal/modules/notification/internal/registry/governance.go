@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -113,7 +114,7 @@ func storeExpand[P any](storeID func(P) uuid.UUID) func(ctx context.Context, r R
 	}
 }
 
-func buyerExpand[P any](buyerID func(P) uuid.UUID) func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
+func buyerExpand[P any](buyerID func(P) ids.BuyerID) func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
 	return func(ctx context.Context, r Resolver, p P) (*Expansion, error) {
 		return BuyerRecipient(ctx, r, buyerID(p))
 	}
@@ -497,9 +498,9 @@ var storeResumed = Define(withStore(Definition[StoreResumedParams]{
 }, inboxPushEmail))
 
 type BuyerDeletionRequestedParams struct {
-	BuyerID    uuid.UUID `json:"buyer_id"`
-	EventID    uuid.UUID `json:"event_id"`
-	OccurredAt time.Time `json:"occurred_at"`
+	BuyerID    ids.BuyerID `json:"buyer_id"`
+	EventID    uuid.UUID   `json:"event_id"`
+	OccurredAt time.Time   `json:"occurred_at"`
 }
 
 var buyerDeletionRequested = Define(Definition[BuyerDeletionRequestedParams]{
@@ -511,7 +512,7 @@ var buyerDeletionRequested = Define(Definition[BuyerDeletionRequestedParams]{
 	IdempotencySource: "buyer.BuyerDeletionRequested.EventID",
 	IdempotencyKey:    func(p BuyerDeletionRequestedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p BuyerDeletionRequestedParams) time.Time { return p.OccurredAt },
-	Expand:            buyerExpand(func(p BuyerDeletionRequestedParams) uuid.UUID { return p.BuyerID }),
+	Expand:            buyerExpand(func(p BuyerDeletionRequestedParams) ids.BuyerID { return p.BuyerID }),
 	Text: func(l uitext.Locale, p BuyerDeletionRequestedParams) (Content, error) {
 		return Content{Title: text.BuyerDeletionRequestedTitle(l), Body: text.BuyerDeletionRequestedBody(l, text.BuyerDeletionRequestedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
@@ -623,7 +624,7 @@ func contentSourceLabel(l uitext.Locale, source string) (uitext.Message, error) 
 
 type ContentHiddenParams struct {
 	EnforcementID  uuid.UUID       `json:"enforcement_id"`
-	BuyerID        uuid.UUID       `json:"buyer_id"`
+	BuyerID        ids.BuyerID     `json:"buyer_id"`
 	Source         string          `json:"source"`
 	Category       policy.Category `json:"category"`
 	AppealDeadline time.Time       `json:"appeal_deadline"`
@@ -631,13 +632,13 @@ type ContentHiddenParams struct {
 }
 
 type ContentHideLiftedParams struct {
-	EnforcementID uuid.UUID `json:"enforcement_id"`
-	BuyerID       uuid.UUID `json:"buyer_id"`
-	Source        string    `json:"source"`
-	OccurredAt    time.Time `json:"occurred_at"`
+	EnforcementID uuid.UUID   `json:"enforcement_id"`
+	BuyerID       ids.BuyerID `json:"buyer_id"`
+	Source        string      `json:"source"`
+	OccurredAt    time.Time   `json:"occurred_at"`
 }
 
-func authorDefinition[P any](d Definition[P], buyerID func(P) uuid.UUID, enforcementID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
+func authorDefinition[P any](d Definition[P], buyerID func(P) ids.BuyerID, enforcementID func(P) uuid.UUID, occurredAt func(P) time.Time) Definition[P] {
 	d.Audiences = []model.Audience{model.AudienceBuyer}
 	d.Category = model.CategoryAccount
 	d.Presentation = model.PresentationAccount
@@ -675,7 +676,7 @@ var contentHidden = Define(authorDefinition(Definition[ContentHiddenParams]{
 		AppealDeadline: exampleAt.AddDate(1, 0, 0), OccurredAt: exampleAt,
 	},
 },
-	func(p ContentHiddenParams) uuid.UUID { return p.BuyerID },
+	func(p ContentHiddenParams) ids.BuyerID { return p.BuyerID },
 	func(p ContentHiddenParams) uuid.UUID { return p.EnforcementID },
 	func(p ContentHiddenParams) time.Time { return p.OccurredAt }))
 
@@ -699,16 +700,16 @@ var contentHideLifted = Define(authorDefinition(Definition[ContentHideLiftedPara
 	DeepLink: func(p ContentHideLiftedParams) string { return enforcementPath(p.EnforcementID) },
 	Example:  ContentHideLiftedParams{EnforcementID: exampleBuyerMeasureID, BuyerID: exampleBuyerID, Source: ContentSourceReview, OccurredAt: exampleAt},
 },
-	func(p ContentHideLiftedParams) uuid.UUID { return p.BuyerID },
+	func(p ContentHideLiftedParams) ids.BuyerID { return p.BuyerID },
 	func(p ContentHideLiftedParams) uuid.UUID { return p.EnforcementID },
 	func(p ContentHideLiftedParams) time.Time { return p.OccurredAt }))
 
 type ReportSubmissionParams struct {
-	ReportID      uuid.UUID `json:"report_id"`
-	SubmissionSeq int32     `json:"submission_seq,omitempty"`
-	BuyerID       uuid.UUID `json:"buyer_id,omitzero"`
-	StoreID       uuid.UUID `json:"store_id,omitzero"`
-	OccurredAt    time.Time `json:"occurred_at"`
+	ReportID      uuid.UUID   `json:"report_id"`
+	SubmissionSeq int32       `json:"submission_seq,omitempty"`
+	BuyerID       ids.BuyerID `json:"buyer_id,omitzero"`
+	StoreID       uuid.UUID   `json:"store_id,omitzero"`
+	OccurredAt    time.Time   `json:"occurred_at"`
 }
 
 func reportSubmissionKey(p ReportSubmissionParams) string {
@@ -720,15 +721,15 @@ func reportSubmissionKey(p ReportSubmissionParams) string {
 
 func reportPath(id uuid.UUID) string { return "/account/reports/" + id.String() }
 
-func buyerReporter(ctx context.Context, r Resolver, buyerID, storeID uuid.UUID) (*Expansion, error) {
+func buyerReporter(ctx context.Context, r Resolver, buyerID ids.BuyerID, storeID uuid.UUID) (*Expansion, error) {
 	if storeID != uuid.Nil() {
 		return nil, badParams("買家檢舉人的通知不能帶 store_id（%s）", storeID)
 	}
 	return BuyerRecipient(ctx, r, buyerID)
 }
 
-func storeReporter(ctx context.Context, r Resolver, buyerID, storeID uuid.UUID) (*Expansion, error) {
-	if buyerID != uuid.Nil() {
+func storeReporter(ctx context.Context, r Resolver, buyerID ids.BuyerID, storeID uuid.UUID) (*Expansion, error) {
+	if !buyerID.IsZero() {
 		return nil, badParams("店家檢舉人的通知不能帶 buyer_id（%s）", buyerID)
 	}
 	return StoreRecipient(ctx, r, storeID)
@@ -809,12 +810,12 @@ var storeReportInsufficient = Define(Definition[ReportSubmissionParams]{
 })
 
 type ReportResolvedParams struct {
-	ReportID    uuid.UUID `json:"report_id"`
-	BuyerID     uuid.UUID `json:"buyer_id,omitzero"`
-	StoreID     uuid.UUID `json:"store_id,omitzero"`
-	Outcome     string    `json:"outcome"`
-	CaseOutcome string    `json:"case_outcome,omitempty"`
-	OccurredAt  time.Time `json:"occurred_at"`
+	ReportID    uuid.UUID   `json:"report_id"`
+	BuyerID     ids.BuyerID `json:"buyer_id,omitzero"`
+	StoreID     uuid.UUID   `json:"store_id,omitzero"`
+	Outcome     string      `json:"outcome"`
+	CaseOutcome string      `json:"case_outcome,omitempty"`
+	OccurredAt  time.Time   `json:"occurred_at"`
 }
 
 func reportOutcomeByMark(outcome string) bool {
@@ -955,7 +956,7 @@ func caseReporterTargets(ctx context.Context, r Resolver, p ModerationCaseClosed
 			return TargetPage{}, fmt.Errorf("案件 %s 的檢舉標記 %q 沒有文案", p.CaseID, ref.Mark)
 		}
 		if audience == model.AudienceBuyer {
-			child.BuyerID = ref.ID
+			child.BuyerID = ids.From[ids.BuyerID](ref.ID)
 		} else {
 			child.StoreID = ref.ID
 		}

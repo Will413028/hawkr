@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -100,7 +101,7 @@ func (h *App) ReplyReview(ctx context.Context, req *connect.Request[pb.ReplyRevi
 	if err != nil {
 		return nil, h.failure(err)
 	}
-	saved, err := h.toWrittenReview(ctx, r, uuid.Nil())
+	saved, err := h.toWrittenReview(ctx, r, ids.BuyerID{})
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +180,7 @@ func (h *App) ListOwnStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, h.failure(err)
 	}
-	return respond(ctx, h.presenter, page, scope, true, uuid.Nil(), func(r []*pb.Review, token string) *pb.ListOwnStoreReviewsResponse {
+	return respond(ctx, h.presenter, page, scope, true, ids.BuyerID{}, func(r []*pb.Review, token string) *pb.ListOwnStoreReviewsResponse {
 		return &pb.ListOwnStoreReviewsResponse{Reviews: r, NextPageToken: token}
 	})
 }

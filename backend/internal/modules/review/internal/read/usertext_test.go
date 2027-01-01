@@ -11,12 +11,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestAnOutOfRangeRatingFilterIsRejectedInTheRequestLocale(t *testing.T) {
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
-	_, err := (&Service{}).ListProductReviews(ctx, uuid.UUID{}, uuid.Nil(), model.Filter{Rating: model.MaxRating + 1}, nil, 1)
+	_, err := (&Service{}).ListProductReviews(ctx, uuid.UUID{}, ids.BuyerID{}, model.Filter{Rating: model.MaxRating + 1}, nil, 1)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)

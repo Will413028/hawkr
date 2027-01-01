@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -160,9 +161,9 @@ func TestCreateCampaignValidatesTheSpec(t *testing.T) {
 		"起日晚於迄日":        func(in *coupon.CreateCampaignInput) { in.StartAt = in.EndAt.Add(time.Second) },
 		"未知的折抵方式":       func(in *coupon.CreateCampaignInput) { in.DiscountType = "FREE_SHIPPING" },
 		"平台活動不能以會員設定對象": func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember },
-		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []uuid.UUID{buyer1} },
+		"ALL 帶名單":       func(in *coupon.CreateCampaignInput) { in.TargetBuyers = []ids.BuyerID{buyer1} },
 		"名單含非正數": func(in *coupon.CreateCampaignInput) {
-			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{uuid.Nil()}
+			in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []ids.BuyerID{ids.BuyerID{}}
 		},
 		"總量為負":  func(in *coupon.CreateCampaignInput) { in.TotalLimit = -1 },
 		"沒有發行者": func(in *coupon.CreateCampaignInput) { in.Issuer = coupon.Issuer{} },

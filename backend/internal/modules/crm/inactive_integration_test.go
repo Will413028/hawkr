@@ -57,7 +57,7 @@ func TestInactiveBuyerIsInvisibleAndReadOnlyToSellers(t *testing.T) {
 	if err != nil || len(tags) != 1 {
 		t.Fatalf("tags=%v err=%v", tags, err)
 	}
-	f.markInactive("BUYER", buyer1)
+	f.markInactive("BUYER", buyer1.UUID())
 
 	t.Run("ListCustomers", func(t *testing.T) {
 		page, err := f.m.ListCustomers(ctx, crm.CustomerListInput{StoreID: f.storeA, Sort: crm.SortTotalSpent})
@@ -183,8 +183,8 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 			t.Fatalf("第 %d 輪掃到 %d 個身分 err=%v，預期 %d", round, n, err, parties)
 		}
 		got := seen()
-		if len(got) != parties || got[idfixture.Buyer(1000+parties-1)] != round || got[idfixture.Buyer(1000)] != round {
-			t.Fatalf("第 %d 輪後補排了 %d 個不同的身分，最後一個 %d 次、第一個 %d 次", round, len(got), got[idfixture.Buyer(1000+parties-1)], got[idfixture.Buyer(1000)])
+		if len(got) != parties || got[idfixture.Buyer(1000+parties-1).UUID()] != round || got[idfixture.Buyer(1000).UUID()] != round {
+			t.Fatalf("第 %d 輪後補排了 %d 個不同的身分，最後一個 %d 次、第一個 %d 次", round, len(got), got[idfixture.Buyer(1000+parties-1).UUID()], got[idfixture.Buyer(1000).UUID()])
 		}
 	}
 }

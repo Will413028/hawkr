@@ -15,17 +15,18 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type blockModule interface {
-	BlockBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error)
-	UnblockBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error)
-	BlockStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
-	UnblockStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error)
+	BlockBuyer(ctx context.Context, buyerID, targetBuyerID ids.BuyerID) (bool, error)
+	UnblockBuyer(ctx context.Context, buyerID, targetBuyerID ids.BuyerID) (bool, error)
+	BlockStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
+	UnblockStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error)
 	ListBlockedBuyers(context.Context, model.BlockedBuyerListInput) (model.BlockedBuyerPage, error)
 	ListBlockedStores(context.Context, model.BlockedStoreListInput) (model.BlockedStorePage, error)
-	BatchDisplay(ctx context.Context, ids []uuid.UUID) ([]model.Display, error)
+	BatchDisplay(ctx context.Context, buyerIDs []ids.BuyerID) ([]model.Display, error)
 }
 
 func (h *App) BlockAuthor(ctx context.Context, req *connect.Request[pb.BlockAuthorRequest]) (*connect.Response[pb.BlockAuthorResponse], error) {
@@ -41,7 +42,7 @@ func (h *App) BlockAuthor(ctx context.Context, req *connect.Request[pb.BlockAuth
 	var changed bool
 	switch author.Author.Kind {
 	case social.ActorBuyer:
-		changed, err = h.m.BlockBuyer(ctx, buyerID, author.Author.ID)
+		changed, err = h.m.BlockBuyer(ctx, buyerID, ids.From[ids.BuyerID](author.Author.ID))
 	case social.ActorStore:
 		if req.Msg.GetMessageId() != "" {
 			changed, err = h.blockKnownStore(ctx, buyerID, author.Author.ID)
@@ -73,7 +74,7 @@ func (h *App) BlockStore(ctx context.Context, req *connect.Request[pb.BlockStore
 	return connect.NewResponse(&pb.BlockStoreResponse{Changed: changed}), nil
 }
 
-func (h *App) blockStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+func (h *App) blockStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
 	cards, err := h.storeCards(ctx, []uuid.UUID{storeID})
 	if err != nil {
 		return false, err
@@ -84,7 +85,7 @@ func (h *App) blockStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool,
 	return h.blockKnownStore(ctx, buyerID, storeID)
 }
 
-func (h *App) blockKnownStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+func (h *App) blockKnownStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
 	if err := h.blocking.Identities.RejectSamePerson(ctx, buyerID, storeID); err != nil {
 		return false, err
 	}
@@ -96,7 +97,7 @@ func (h *App) UnblockBuyer(ctx context.Context, req *connect.Request[pb.UnblockB
 	if err != nil {
 		return nil, err
 	}
-	target, err := rpc.ParseID("buyer_id", req.Msg.GetBuyerId())
+	target, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", req.Msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
@@ -137,11 +138,11 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]uuid.UUID, len(page.Items))
+	buyerIDs := make([]ids.BuyerID, len(page.Items))
 	for i, item := range page.Items {
-		ids[i] = item.BuyerID
+		buyerIDs[i] = item.BuyerID
 	}
-	views, err := blocks.BuyerViews(ctx, h.m, ids)
+	views, err := blocks.BuyerViews(ctx, h.m, buyerIDs)
 	if err != nil {
 		return nil, err
 	}

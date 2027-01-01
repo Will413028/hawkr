@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -245,7 +246,7 @@ func (m *Module) ListConversations(ctx context.Context, p Party, after *Cursor, 
 	return m.read.ListConversations(ctx, p, after, size)
 }
 
-func (m *Module) StoreConversationByBuyer(ctx context.Context, p Party, buyerID uuid.UUID) (Conversation, error) {
+func (m *Module) StoreConversationByBuyer(ctx context.Context, p Party, buyerID ids.BuyerID) (Conversation, error) {
 	return m.read.StoreConversationByBuyer(ctx, p, buyerID)
 }
 
@@ -313,10 +314,10 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 }
 
 func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
-	return m.purge.EnqueueErase(ctx, PartyBuyer, e.BuyerID)
+	return m.purge.EnqueueErase(ctx, PartyBuyer, e.BuyerID.UUID())
 }
 
-func (m *Module) HideBuyerMessages(ctx context.Context, buyerID uuid.UUID) error {
+func (m *Module) HideBuyerMessages(ctx context.Context, buyerID ids.BuyerID) error {
 	return m.purge.Hide(ctx, buyerID)
 }
 
@@ -365,7 +366,7 @@ func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Taked
 	if err := m.write.TakedownCreated(ctx, takedown); err != nil {
 		return err
 	}
-	if takedown.BuyerID != uuid.Nil() {
+	if !takedown.BuyerID.IsZero() {
 		return nil
 	}
 	for ref, evidenceRef := range takedown.EvidenceSnapshots {

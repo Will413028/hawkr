@@ -6,13 +6,12 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
+func closeBuyerOutside(d *db.DB, buyerID ids.BuyerID) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	tx, err := d.Pool().Begin(ctx)

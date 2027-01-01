@@ -52,9 +52,10 @@ func NoteBody(body, field string) (string, error) {
 	return trimmed, nil
 }
 
-func Positive(ids ...uuid.UUID) error {
+func Positive[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID must be positive")
 		}
 	}

@@ -11,13 +11,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func (f *fixture) seedKeysetStore(base uuid.UUID, n int) {
 	f.t.Helper()
 	for i := 0; i < n; i++ {
-		buyer := idfixture.Offset(base, int64(i))
+		buyer := ids.From[ids.BuyerID](idfixture.Offset(base, int64(i)))
 		f.mustOrder(f.storeA, buyer, int64(100*(i%3+1)))
 		if i%2 == 0 {
 			f.mustOrder(f.storeA, buyer, 0)
@@ -53,7 +54,7 @@ func TestKeysetPaginationWithTies(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	const n = 25
-	f.seedKeysetStore(buyer1, n)
+	f.seedKeysetStore(buyer1.UUID(), n)
 	for _, sort := range []crm.SortBy{crm.SortTotalSpent, crm.SortOrderCount, crm.SortFirstOrderAt} {
 		for _, desc := range []bool{true, false} {
 			t.Run(fmt.Sprintf("sort=%d desc=%v", sort, desc), func(t *testing.T) {
@@ -61,7 +62,7 @@ func TestKeysetPaginationWithTies(t *testing.T) {
 				if len(got) != n {
 					t.Fatalf("共 %d 筆，預期 %d", len(got), n)
 				}
-				seen := map[uuid.UUID]bool{}
+				seen := map[ids.BuyerID]bool{}
 				for _, c := range got {
 					if seen[c.BuyerID] {
 						t.Fatalf("買家 %s 重複出現", c.BuyerID)
@@ -115,14 +116,14 @@ func TestListCustomersFilters(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	f.seedKeysetStore(buyer1, 10)
-	for _, b := range []uuid.UUID{buyer1, idfixture.Offset(buyer1, int64(3)), idfixture.Offset(buyer1, int64(7))} {
+	f.seedKeysetStore(buyer1.UUID(), 10)
+	for _, b := range []ids.BuyerID{buyer1, ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(3))), ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(7)))} {
 		if _, err := f.m.SetCustomerType(ctx, f.storeA, b, crm.TypeVIP); err != nil {
 			t.Fatal(err)
 		}
 	}
-	f.mustAddTags(f.storeA, idfixture.Offset(buyer1, int64(3)), "常客")
-	f.mustAddTags(f.storeA, idfixture.Offset(buyer1, int64(4)), "常客", "團購")
+	f.mustAddTags(f.storeA, ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(3))), "常客")
+	f.mustAddTags(f.storeA, ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(4))), "常客", "團購")
 	tags, _ := f.m.ListTags(ctx, f.storeA)
 	var regular crm.Tag
 	for _, tg := range tags {
@@ -132,23 +133,23 @@ func TestListCustomersFilters(t *testing.T) {
 	}
 	vip := crm.TypeVIP
 	got := f.allCustomers(crm.CustomerListInput{Type: &vip, Sort: crm.SortFirstOrderAt})
-	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{buyer1, idfixture.Offset(buyer1, int64(3)), idfixture.Offset(buyer1, int64(7))}) {
-		t.Fatalf("VIP 篩選 %v", ids)
+	if found := buyerIDs(got); !slices.Equal(found, []ids.BuyerID{buyer1, idfixture.OffsetBuyer(buyer1, 3), idfixture.OffsetBuyer(buyer1, 7)}) {
+		t.Fatalf("VIP 篩選 %v", found)
 	}
 	got = f.allCustomers(crm.CustomerListInput{TagID: &regular.ID, Sort: crm.SortFirstOrderAt})
-	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Offset(buyer1, int64(3)), idfixture.Offset(buyer1, int64(4))}) {
-		t.Fatalf("標籤篩選 %v", ids)
+	if found := buyerIDs(got); !slices.Equal(found, []ids.BuyerID{idfixture.OffsetBuyer(buyer1, 3), idfixture.OffsetBuyer(buyer1, 4)}) {
+		t.Fatalf("標籤篩選 %v", found)
 	}
 	got = f.allCustomers(crm.CustomerListInput{TagID: &regular.ID, Type: &vip, Sort: crm.SortFirstOrderAt})
-	if ids := buyerIDs(got); !slices.Equal(ids, []uuid.UUID{idfixture.Offset(buyer1, int64(3))}) {
-		t.Fatalf("標籤加 VIP 篩選 %v", ids)
+	if found := buyerIDs(got); !slices.Equal(found, []ids.BuyerID{idfixture.OffsetBuyer(buyer1, 3)}) {
+		t.Fatalf("標籤加 VIP 篩選 %v", found)
 	}
 	all := f.allCustomers(crm.CustomerListInput{Sort: crm.SortFirstOrderAt})
 	for _, c := range all {
 		if c.Tags == nil {
 			t.Fatalf("買家 %s 的 Tags 是 nil", c.BuyerID)
 		}
-		if c.BuyerID == idfixture.Offset(buyer1, int64(4)) && (len(c.Tags) != 2 || c.Tags[0].Name != "團購" && c.Tags[0].Name != "常客") {
+		if c.BuyerID == idfixture.OffsetBuyer(buyer1, 4) && (len(c.Tags) != 2 || c.Tags[0].Name != "團購" && c.Tags[0].Name != "常客") {
 			t.Fatalf("買家 %s 的標籤 %+v", c.BuyerID, c.Tags)
 		}
 	}
@@ -163,12 +164,12 @@ func TestListCustomersFilters(t *testing.T) {
 
 func ptr[T any](v T) *T { return &v }
 
-func buyerIDs(cs []crm.Customer) []uuid.UUID {
-	out := make([]uuid.UUID, len(cs))
+func buyerIDs(cs []crm.Customer) []ids.BuyerID {
+	out := make([]ids.BuyerID, len(cs))
 	for i, c := range cs {
 		out[i] = c.BuyerID
 	}
-	slices.SortFunc(out, uuid.UUID.Compare)
+	slices.SortFunc(out, ids.BuyerID.Compare)
 	return out
 }
 
@@ -227,30 +228,30 @@ func TestCustomersAmong(t *testing.T) {
 	ctx := context.Background()
 	f.mustOrder(f.storeA, buyer1, 100)
 	f.mustOrder(f.storeB, buyer2, 100)
-	got, err := f.m.CustomersAmong(ctx, f.storeA, []uuid.UUID{buyer1, buyer2, buyer1})
+	got, err := f.m.CustomersAmong(ctx, f.storeA, []ids.BuyerID{buyer1, buyer2, buyer1})
 	if err != nil || len(got) != 1 || !got[buyer1] {
 		t.Fatalf("got %v err=%v，預期只有 buyer1", got, err)
 	}
 	if got, err := f.m.CustomersAmong(ctx, f.storeA, nil); err != nil || got == nil || len(got) != 0 {
 		t.Fatalf("空清單：%v %v", got, err)
 	}
-	var tooMany []uuid.UUID
+	var tooMany []ids.BuyerID
 	for n := int64(1); n <= int64(crm.MaxBuyerIDs)+1; n++ {
-		i := idfixture.Store(n)
+		i := idfixture.Buyer(n)
 		tooMany = append(tooMany, i)
 	}
 	if _, err := f.m.CustomersAmong(ctx, f.storeA, tooMany); err == nil {
 		t.Fatal("超過上限要失敗")
 	}
-	if _, err := f.m.CustomersAmong(ctx, f.storeA, []uuid.UUID{buyer1, uuid.Nil()}); err == nil {
+	if _, err := f.m.CustomersAmong(ctx, f.storeA, []ids.BuyerID{buyer1, ids.BuyerID{}}); err == nil {
 		t.Fatal("非正整數要失敗")
 	}
-	f.markInactive("BUYER", buyer1)
-	if got, err := f.m.CustomersAmong(ctx, f.storeA, []uuid.UUID{buyer1}); err != nil || len(got) != 0 {
+	f.markInactive("BUYER", buyer1.UUID())
+	if got, err := f.m.CustomersAmong(ctx, f.storeA, []ids.BuyerID{buyer1}); err != nil || len(got) != 0 {
 		t.Fatalf("已關閉的買家：%v %v", got, err)
 	}
 	f.markInactive("STORE", f.storeB)
-	wantKind(t, errOnly(f.m.CustomersAmong(ctx, f.storeB, []uuid.UUID{buyer2})), apperr.KindNotFound, crm.ReasonCustomerNotFound)
+	wantKind(t, errOnly(f.m.CustomersAmong(ctx, f.storeB, []ids.BuyerID{buyer2})), apperr.KindNotFound, crm.ReasonCustomerNotFound)
 }
 
 func TestVIPStatuses(t *testing.T) {
@@ -292,5 +293,5 @@ func TestVIPStatuses(t *testing.T) {
 
 type customerKey struct {
 	value int64
-	buyer uuid.UUID
+	buyer ids.BuyerID
 }

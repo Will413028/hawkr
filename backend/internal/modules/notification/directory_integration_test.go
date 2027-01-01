@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
@@ -65,15 +66,15 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantBuyers = append(wantBuyers, announce.Recipient{AccountID: a, Cursor: bid})
+		wantBuyers = append(wantBuyers, announce.Recipient{AccountID: a, Cursor: bid.UUID()})
 	}
 	slices.SortFunc(wantBuyers, func(x, y announce.Recipient) int { return x.Cursor.Compare(y.Cursor) })
 
-	first, err := dir.Buyers(ctx, uuid.Nil(), 2)
+	first, err := dir.Buyers(ctx, ids.BuyerID{}, 2)
 	if err != nil || !slices.Equal(first, wantBuyers[:2]) {
 		t.Fatalf("第一頁買家 = %+v（%v），預期 %+v", first, err, wantBuyers[:2])
 	}
-	rest, err := dir.Buyers(ctx, first[1].Cursor, 2)
+	rest, err := dir.Buyers(ctx, ids.From[ids.BuyerID](first[1].Cursor), 2)
 	if err != nil || !slices.Equal(rest, wantBuyers[2:]) {
 		t.Fatalf("第二頁買家 = %+v（%v），預期 %+v", rest, err, wantBuyers[2:])
 	}

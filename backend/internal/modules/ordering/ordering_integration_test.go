@@ -14,6 +14,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -55,7 +56,7 @@ func mustUUID(t *testing.T) uuid.UUID {
 	return uuid.NewV7()
 }
 
-func insertCheckout(t *testing.T, ctx context.Context, conn db.DBTX, buyerID uuid.UUID, key string) uuid.UUID {
+func insertCheckout(t *testing.T, ctx context.Context, conn db.DBTX, buyerID ids.BuyerID, key string) uuid.UUID {
 	t.Helper()
 	id := mustUUID(t)
 	h := sha256.Sum256([]byte(key))

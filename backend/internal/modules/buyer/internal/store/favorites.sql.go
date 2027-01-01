@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -19,7 +20,7 @@ ON CONFLICT (buyer_id, product_id) DO NOTHING
 `
 
 type AddFavoriteParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 	CreatedAt time.Time
 }
@@ -39,7 +40,7 @@ WHERE buyer_id = $1 AND product_id = ANY($2::uuid[])
 `
 
 type BatchFavoriteParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Column2 []uuid.UUID
 }
 
@@ -70,7 +71,7 @@ WHERE buyer_id = $1 AND product_id = $2)
 `
 
 type CheckFavoriteParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 }
 
@@ -88,7 +89,7 @@ WHERE buyer_id = $1
 RETURNING product_id
 `
 
-func (q *Queries) ClearFavorite(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ClearFavorite(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, clearFavorite, buyerID)
 	if err != nil {
 		return nil, err
@@ -114,7 +115,7 @@ FROM buyer.favorites
 WHERE buyer_id = $1
 `
 
-func (q *Queries) CountFavorite(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (q *Queries) CountFavorite(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	row := q.db.QueryRow(ctx, countFavorite, buyerID)
 	var count int64
 	err := row.Scan(&count)
@@ -128,7 +129,7 @@ WHERE buyer_id = $1
 ORDER BY product_id
 `
 
-func (q *Queries) FavoriteIDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) FavoriteIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, favoriteIDs, buyerID)
 	if err != nil {
 		return nil, err
@@ -157,7 +158,7 @@ LIMIT $5
 `
 
 type ListFavoriteParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	HasAfter  bool
 	AfterTime time.Time
 	AfterID   uuid.UUID
@@ -197,7 +198,7 @@ WHERE buyer_id = $1 AND product_id = $2
 `
 
 type RemoveFavoriteParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 }
 

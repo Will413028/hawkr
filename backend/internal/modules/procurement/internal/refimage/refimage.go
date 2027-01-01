@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Media interface {
@@ -61,7 +62,7 @@ func Fill(ctx context.Context, q *store.Queries, lists ...[]model.ReferenceImage
 	return nil
 }
 
-func OfBuyer(ctx context.Context, q *store.Queries, buyerID uuid.UUID, ids []uuid.UUID) ([]model.ReferenceImage, error) {
+func OfBuyer(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, ids []uuid.UUID) ([]model.ReferenceImage, error) {
 	rows, err := q.ListBuyerReferenceImages(ctx, store.ListBuyerReferenceImagesParams{Ids: ids, BuyerID: &buyerID})
 	if err != nil {
 		return nil, fmt.Errorf("refimage：讀取買家 %s 的參考圖：%w", buyerID, err)
@@ -92,7 +93,7 @@ func DeleteOfRequest(ctx context.Context, q *store.Queries, m Media, requestID u
 	return markDeleted(ctx, m, assets)
 }
 
-func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID uuid.UUID, requestIDs []uuid.UUID, now time.Time) (int64, error) {
+func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID ids.BuyerID, requestIDs []uuid.UUID, now time.Time) (int64, error) {
 	assets, err := q.DeleteBuyerReferenceImages(ctx, store.DeleteBuyerReferenceImagesParams{BuyerID: &buyerID, RequestIds: requestIDs, Now: &now})
 	if err != nil {
 		return 0, fmt.Errorf("refimage：刪除買家 %s 的參考圖：%w", buyerID, err)

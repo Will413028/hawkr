@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -127,15 +128,15 @@ func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort
 	return f
 }
 
-func (f *chargeFixture) order(no string, buyerID, storeID uuid.UUID, amount int64) {
+func (f *chargeFixture) order(no string, buyerID ids.BuyerID, storeID uuid.UUID, amount int64) {
 	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: storeID, Amount: amount, Payable: true, Description: "商品"})
 }
 
-func (f *chargeFixture) unpayable(no string, buyerID uuid.UUID) {
+func (f *chargeFixture) unpayable(no string, buyerID ids.BuyerID) {
 	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: idfixture.Store(7), Amount: 100, Payable: false})
 }
 
-func (f *chargeFixture) pay(ctx context.Context, buyerID uuid.UUID, orderNos ...string) (Payment, error) {
+func (f *chargeFixture) pay(ctx context.Context, buyerID ids.BuyerID, orderNos ...string) (Payment, error) {
 	f.orders.mu.Lock()
 	orders := make([]PaymentOrder, len(orderNos))
 	for i, no := range orderNos {
@@ -184,7 +185,7 @@ func (f *chargeFixture) keyOf(t *testing.T, orderNo string) string {
 	return f.text(t, "SELECT id::text FROM payment.payment_attempts WHERE superseded_at IS NULL AND payment_id = (SELECT payment_id FROM payment.payment_orders WHERE order_no = $1)", orderNo)
 }
 
-func (f *chargeFixture) create(t *testing.T, buyerID uuid.UUID, orderNo string) Payment {
+func (f *chargeFixture) create(t *testing.T, buyerID ids.BuyerID, orderNo string) Payment {
 	t.Helper()
 	p, err := f.pay(context.Background(), buyerID, orderNo)
 	must(t, err)
@@ -453,10 +454,10 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	f.orders.put(PaymentOrder{OrderNo: "O-7z", BuyerID: idfixture.Buyer(11), StoreID: idfixture.Store(7), Amount: 0, Payable: true})
 	f.order("O-7o", idfixture.Buyer(12), idfixture.Store(7), 100)
 	for _, c := range []struct {
-		buyer uuid.UUID
+		buyer ids.BuyerID
 		nos   []string
 		kind  apperr.Kind
-	}{{idfixture.Buyer(11), []string{"O-7"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7z"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7o"}, apperr.KindNotFound}, {idfixture.Buyer(11), nil, apperr.KindInvalidInput}, {uuid.Nil(), []string{"O-7"}, apperr.KindInvalidInput}} {
+	}{{idfixture.Buyer(11), []string{"O-7"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7z"}, apperr.KindFailedPrecondition}, {idfixture.Buyer(11), []string{"O-7o"}, apperr.KindNotFound}, {idfixture.Buyer(11), nil, apperr.KindInvalidInput}, {ids.BuyerID{}, []string{"O-7"}, apperr.KindInvalidInput}} {
 		if _, err := f.pay(ctx, c.buyer, c.nos...); apperr.KindOf(err) != c.kind {
 			t.Fatalf("buyer=%s orders=%v：%v，預期 %v", c.buyer, c.nos, err, c.kind)
 		}

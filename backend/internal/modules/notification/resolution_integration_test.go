@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -77,28 +78,28 @@ func (f *fixture) openStore(t *testing.T, account uuid.UUID) uuid.UUID {
 }
 
 type storeCommentParams struct {
-	EventID      string    `json:"event_id"`
-	StoreID      uuid.UUID `json:"store_id"`
-	ActorBuyerID uuid.UUID `json:"actor_buyer_id"`
+	EventID      string      `json:"event_id"`
+	StoreID      uuid.UUID   `json:"store_id"`
+	ActorBuyerID ids.BuyerID `json:"actor_buyer_id"`
 }
 
 type buyerReplyParams struct {
 	EventID          string         `json:"event_id"`
-	RecipientBuyerID uuid.UUID      `json:"recipient_buyer_id"`
+	RecipientBuyerID ids.BuyerID    `json:"recipient_buyer_id"`
 	ActorSide        model.Audience `json:"actor_side"`
 	ActorID          uuid.UUID      `json:"actor_id"`
 }
 
 type postParams struct {
-	EventID string      `json:"event_id"`
-	StoreID uuid.UUID   `json:"store_id"`
-	At      time.Time   `json:"at"`
-	Skip    []uuid.UUID `json:"skip"`
+	EventID string        `json:"event_id"`
+	StoreID uuid.UUID     `json:"store_id"`
+	At      time.Time     `json:"at"`
+	Skip    []ids.BuyerID `json:"skip"`
 }
 
 type followerItemParams struct {
-	StoreID uuid.UUID `json:"store_id"`
-	BuyerID uuid.UUID `json:"buyer_id"`
+	StoreID uuid.UUID   `json:"store_id"`
+	BuyerID ids.BuyerID `json:"buyer_id"`
 }
 
 func plainText[P any](l uitext.Locale, _ P) (registry.Content, error) {
@@ -113,7 +114,7 @@ var (
 		IdempotencyKey:    func(p storeCommentParams) string { return p.EventID },
 		OccurredAt:        func(storeCommentParams) time.Time { return epoch },
 		Expand: func(ctx context.Context, r registry.Resolver, p storeCommentParams) (*registry.Expansion, error) {
-			return registry.StoreRecipient(ctx, r, p.StoreID, registry.Principal{Side: model.AudienceBuyer, ID: p.ActorBuyerID})
+			return registry.StoreRecipient(ctx, r, p.StoreID, registry.Principal{Side: model.AudienceBuyer, ID: p.ActorBuyerID.UUID()})
 		},
 		Text:    plainText[storeCommentParams],
 		Example: storeCommentParams{EventID: "e", StoreID: idfixture.Store(1), ActorBuyerID: idfixture.Buyer(2)},
@@ -140,14 +141,14 @@ var (
 		Broadcast: &registry.Broadcast[postParams]{
 			Child: "test_follow_post_item",
 			Targets: func(ctx context.Context, r registry.Resolver, p postParams, req registry.PageRequest) (registry.TargetPage, error) {
-				page, err := r.StoreFollowers(ctx, p.StoreID, req.After, req.Limit, req.OccurredAt)
+				page, err := r.StoreFollowers(ctx, p.StoreID, ids.From[ids.BuyerID](req.After), req.Limit, req.OccurredAt)
 				if err != nil {
 					return registry.TargetPage{}, err
 				}
 				var out []registry.Target
 				for _, f := range page {
 					if !slices.Contains(p.Skip, f.BuyerID) {
-						out = append(out, registry.Target{ID: f.BuyerID, Params: followerItemParams{StoreID: p.StoreID, BuyerID: f.BuyerID}})
+						out = append(out, registry.Target{ID: f.BuyerID.UUID(), Params: followerItemParams{StoreID: p.StoreID, BuyerID: f.BuyerID}})
 					}
 				}
 				next, done := registry.FollowersCursor(page, req.After, req.Limit)
@@ -180,7 +181,7 @@ func resolutionTestEntries() []registry.Entry {
 	return []registry.Entry{testStoreComment, testBuyerReply, testFollowPost, testFollowPostItem}
 }
 
-func (f *fixture) buyerID(t *testing.T, account uuid.UUID) uuid.UUID {
+func (f *fixture) buyerID(t *testing.T, account uuid.UUID) ids.BuyerID {
 	t.Helper()
 	p, err := f.buyer.Profile(context.Background(), account)
 	if err != nil {
@@ -189,7 +190,7 @@ func (f *fixture) buyerID(t *testing.T, account uuid.UUID) uuid.UUID {
 	return p.BuyerID
 }
 
-func (f *fixture) newBuyer(t *testing.T) (account uuid.UUID, buyerID uuid.UUID) {
+func (f *fixture) newBuyer(t *testing.T) (account uuid.UUID, buyerID ids.BuyerID) {
 	t.Helper()
 	account = f.newAccount(t)
 	return account, f.buyerID(t, account)
@@ -306,7 +307,7 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 
 	ok(t)(f.sellerMod.BlockBuyer(ctx, open, blockedBuyer))
 	for name, c := range map[string]struct {
-		buyer uuid.UUID
+		buyer ids.BuyerID
 		want  bool
 	}{"店封鎖的買家": {blockedBuyer, true}, "沒被封鎖的買家": {otherBuyer, false}} {
 		if blocked, err := f.resolver.StoreBlocksBuyer(ctx, open, c.buyer); err != nil || blocked != c.want {
@@ -328,11 +329,11 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 	s7, s8, s9 := f.openStore(t, owner7), f.openStore(t, owner8), f.openStore(t, owner9)
 	ctx := context.Background()
 
-	reply := func(id string, recipient uuid.UUID, side model.Audience, actor uuid.UUID) {
+	reply := func(id string, recipient ids.BuyerID, side model.Audience, actor uuid.UUID) {
 		f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: id, RecipientBuyerID: recipient, ActorSide: side, ActorID: actor})
 		f.run(t)
 	}
-	comment := func(id string, store, actorBuyer uuid.UUID) {
+	comment := func(id string, store uuid.UUID, actorBuyer ids.BuyerID) {
 		f.accept(t, "test_store_comment", storeCommentParams{EventID: id, StoreID: store, ActorBuyerID: actorBuyer})
 		f.run(t)
 	}
@@ -343,12 +344,12 @@ func TestBlockedPairsAreSkippedInBothDirections(t *testing.T) {
 		}
 	}
 
-	reply("bb-control", b1, model.AudienceBuyer, b2)
+	reply("bb-control", b1, model.AudienceBuyer, b2.UUID())
 	want("買家對買家沒有封鎖", a1, 1)
 	ok(t)(f.buyer.BlockBuyer(ctx, b1, b2))
-	reply("bb-recipient-blocks", b1, model.AudienceBuyer, b2)
+	reply("bb-recipient-blocks", b1, model.AudienceBuyer, b2.UUID())
 	want("收件買家封鎖 actor", a1, 1)
-	reply("bb-actor-blocks", b2, model.AudienceBuyer, b1)
+	reply("bb-actor-blocks", b2, model.AudienceBuyer, b1.UUID())
 	want("actor 封鎖收件買家", a2, 0)
 
 	comment("sb-control", s9, b1)
@@ -376,7 +377,7 @@ func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 	a1, b1 := f.newBuyer(t)
 	_, b2 := f.newBuyer(t)
 
-	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "retry", RecipientBuyerID: b1, ActorSide: model.AudienceBuyer, ActorID: b2})
+	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "retry", RecipientBuyerID: b1, ActorSide: model.AudienceBuyer, ActorID: b2.UUID()})
 	f.run(t)
 	if n := f.inboxCount(t, a1); n != 1 {
 		t.Fatalf("第一次處理寫了 %d 列，預期 1", n)
@@ -399,7 +400,7 @@ func TestRetryAfterABlockDoesNotScrubAnAlreadyDeliveredIntent(t *testing.T) {
 
 func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 	f := setupResolution(t)
-	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: uuid.Nil(), ActorSide: model.AudienceStore, ActorID: idfixture.Store(1)})
+	f.accept(t, "test_buyer_reply", buyerReplyParams{EventID: "bad-id", RecipientBuyerID: ids.BuyerID{}, ActorSide: model.AudienceStore, ActorID: idfixture.Store(1)})
 	jobs := f.jobs.take()
 	if len(jobs) != 1 {
 		t.Fatalf("排了 %d 個 job", len(jobs))
@@ -421,8 +422,8 @@ func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 
 type noBuyersResolver struct{ registry.Resolver }
 
-func (noBuyersResolver) BuyerAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	return map[uuid.UUID]uuid.UUID{}, nil
+func (noBuyersResolver) BuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+	return map[ids.BuyerID]uuid.UUID{}, nil
 }
 
 func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
@@ -432,7 +433,7 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
 	var accounts []uuid.UUID
-	var buyerIDs []uuid.UUID
+	var buyerIDs []ids.BuyerID
 	for range 5 {
 		a, b := f.newBuyer(t)
 		accounts, buyerIDs = append(accounts, a), append(buyerIDs, b)
@@ -441,7 +442,7 @@ func TestFanoutPagesFollowersAndRerunningCreatesNoDuplicates(t *testing.T) {
 		}
 	}
 	ok(t)(f.buyer.BlockStore(ctx, buyerIDs[3], storeID))
-	slices.SortFunc(buyerIDs, uuid.UUID.Compare)
+	slices.SortFunc(buyerIDs, ids.BuyerID.Compare)
 
 	f.accept(t, "test_follow_post", postParams{EventID: "post-1", StoreID: storeID, At: time.Now().Add(time.Hour)})
 	if n, _ := f.runAll(t, svc); len(n) != 3 {
@@ -496,7 +497,7 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 	storeOwner, _ := f.newBuyer(t)
 	storeID := f.openStore(t, storeOwner)
 	var accounts []uuid.UUID
-	var buyerIDs []uuid.UUID
+	var buyerIDs []ids.BuyerID
 	for range 5 {
 		a, b := f.newBuyer(t)
 		accounts, buyerIDs = append(accounts, a), append(buyerIDs, b)
@@ -504,7 +505,7 @@ func TestFanoutContinuesPastAPageThatTheTypeFilteredEmpty(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	slices.SortFunc(buyerIDs, uuid.UUID.Compare)
+	slices.SortFunc(buyerIDs, ids.BuyerID.Compare)
 	skip := buyerIDs[:2]
 	f.accept(t, "test_follow_post", postParams{EventID: "skip-first-page", StoreID: storeID, At: time.Now().Add(time.Hour), Skip: skip})
 	pages, _ := f.runAll(t, svc)

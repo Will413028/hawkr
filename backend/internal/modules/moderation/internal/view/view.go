@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -447,7 +448,7 @@ func caseListParams(f model.CaseFilter, after *model.CaseCursor) (store.ListCase
 		return p, "", err
 	}
 	p.Categories = categories
-	p.State, p.StoreID, p.BuyerID, p.AwaitingSeller = string(f.State), db.NullID(f.StoreID), db.NullID(f.BuyerID), f.AwaitingSeller
+	p.State, p.StoreID, p.BuyerID, p.AwaitingSeller = string(f.State), db.NullID(f.StoreID), db.NullID(f.BuyerID.UUID()), f.AwaitingSeller
 	switch {
 	case after != nil:
 		p.AfterAt, p.AfterID = after.At, after.ID
@@ -592,9 +593,10 @@ func derefID(p *uuid.UUID) uuid.UUID {
 	return *p
 }
 
-func deref(p *uuid.UUID) uuid.UUID {
+func deref[T any](p *T) T {
 	if p == nil {
-		return uuid.Nil()
+		var zero T
+		return zero
 	}
 	return *p
 }
@@ -629,7 +631,7 @@ func (r Reader) CaseReporters(ctx context.Context, caseID uuid.UUID, side model.
 			out.Items[i].Mark = model.ReportMark(*row.Mark)
 		}
 		if side == model.ReporterSideBuyer {
-			out.Items[i].BuyerID = row.ReporterID
+			out.Items[i].BuyerID = ids.From[ids.BuyerID](row.ReporterID)
 		} else {
 			out.Items[i].StoreID = row.ReporterID
 		}

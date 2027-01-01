@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
@@ -156,7 +157,7 @@ type PaymentOrderEntitlement struct {
 
 type PaymentPayment struct {
 	ID                  uuid.UUID
-	BuyerID             uuid.UUID
+	BuyerID             ids.BuyerID
 	Amount              int64
 	Currency            string
 	SettlementCurrency  *string

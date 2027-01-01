@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
@@ -54,7 +55,7 @@ type fakeModule struct {
 	sellerListIn coupon.SellerListInput
 	createIn     coupon.CreateCampaignInput
 	endIn        coupon.EndCampaignInput
-	claimedBy    uuid.UUID
+	claimedBy    ids.BuyerID
 	claimedWith  coupon.MemberStores
 	detailStore  uuid.UUID
 
@@ -78,7 +79,7 @@ func (f *fakeModule) ListClaimable(_ context.Context, in coupon.ClaimableInput) 
 	return f.claimable, f.err
 }
 
-func (f *fakeModule) GetVoucher(context.Context, uuid.UUID, uuid.UUID) (coupon.VoucherView, error) {
+func (f *fakeModule) GetVoucher(context.Context, ids.BuyerID, uuid.UUID) (coupon.VoucherView, error) {
 	f.calls = append(f.calls, "GetVoucher")
 	if f.events != nil {
 		*f.events = append(*f.events, "GetVoucher")
@@ -86,7 +87,7 @@ func (f *fakeModule) GetVoucher(context.Context, uuid.UUID, uuid.UUID) (coupon.V
 	return f.view, f.err
 }
 
-func (f *fakeModule) Claim(_ context.Context, _ uuid.UUID, buyerID uuid.UUID, members coupon.MemberStores) (coupon.ClaimResult, error) {
+func (f *fakeModule) Claim(_ context.Context, _ uuid.UUID, buyerID ids.BuyerID, members coupon.MemberStores) (coupon.ClaimResult, error) {
 	f.claimedWith = members
 	f.calls = append(f.calls, "Claim")
 	if f.events != nil {
@@ -134,32 +135,32 @@ type fakeBuyers struct {
 	err      error
 }
 
-func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	if accountID != callerAccount {
-		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
+		return ids.BuyerID{}, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
 	return callerBuyerID, nil
 }
 
-func (f *fakeBuyers) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) {
+func (f *fakeBuyers) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {
 	return f.displays, f.err
 }
 
 type fakeCustomers struct {
-	customers map[uuid.UUID]bool
+	customers map[ids.BuyerID]bool
 	err       error
-	asked     []uuid.UUID
+	asked     []ids.BuyerID
 	calls     int
 }
 
-func (f *fakeCustomers) CustomersAmong(_ context.Context, storeID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (f *fakeCustomers) CustomersAmong(_ context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
 	f.calls++
-	f.asked = append(f.asked, ids...)
+	f.asked = append(f.asked, buyerIDs...)
 	if f.err != nil {
 		return nil, f.err
 	}
-	out := map[uuid.UUID]bool{}
-	for _, id := range ids {
+	out := map[ids.BuyerID]bool{}
+	for _, id := range buyerIDs {
 		if storeID == callerStoreID && f.customers[id] {
 			out[id] = true
 		}
@@ -194,10 +195,10 @@ func (f *fakeStores) StoreCards(context.Context, []uuid.UUID) ([]seller.StoreCar
 
 type fakeSpending struct {
 	stores []uuid.UUID
-	asked  []uuid.UUID
+	asked  []ids.BuyerID
 }
 
-func (f *fakeSpending) StoresWithSpending(_ context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (f *fakeSpending) StoresWithSpending(_ context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	f.asked = append(f.asked, buyerID)
 	return f.stores, nil
 }
@@ -218,7 +219,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[uuid.UUID]bool{idfixture.Buyer(9): true, idfixture.Buyer(10): true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}, spent: &fakeSpending{stores: []uuid.UUID{idfixture.Store(11)}}}
+	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[ids.BuyerID]bool{idfixture.Buyer(9): true, idfixture.Buyer(10): true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}, spent: &fakeSpending{stores: []uuid.UUID{idfixture.Store(11)}}}
 	r.app, err = NewApp(r.module, r.caller(), r.buyers, r.custs, r.stores, r.spent, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -486,7 +487,7 @@ func TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes(t
 		t.Fatalf("店家卡片讀取失敗只省略卡片：res=%v err=%v", res, err)
 	}
 	r.stores.cardsErr = nil
-	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []uuid.UUID{idfixture.Buyer(9)}}
+	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []ids.BuyerID{idfixture.Buyer(9)}}
 	r.buyers.err = errors.New("buyer down")
 	if _, err := r.app.GetCampaign(declared(signedIn(), "GetCampaign"), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()})); codeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("買家顯示資料讀取失敗應整個請求失敗（unavailable，與店家卡片同一種分類），得到 %v", err)
@@ -496,7 +497,7 @@ func TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes(t
 func TestDesignatedBuyersDeletedAreOmittedAndMissingFailsTheRequest(t *testing.T) {
 	r := newRig(t)
 	name := "小明"
-	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []uuid.UUID{idfixture.Buyer(9), idfixture.Buyer(10)}}
+	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []ids.BuyerID{idfixture.Buyer(9), idfixture.Buyer(10)}}
 	r.buyers.displays = []buyer.Display{{BuyerID: idfixture.Buyer(9), DisplayName: &name}, {BuyerID: idfixture.Buyer(10), Deleted: true}}
 	res, err := r.app.GetCampaign(declared(signedIn(), "GetCampaign"), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()}))
 	if err != nil || len(res.Msg.GetDesignatedBuyers()) != 1 {
@@ -567,7 +568,7 @@ func TestCreateCampaignDesignatedListMustBeStoreCustomers(t *testing.T) {
 		t.Fatalf("非客戶：code=%v fields=%v calls=%v", codeOf(err), fields, r.module.calls)
 	}
 	in.DesignatedBuyerIds = []string{idfixture.Buyer(9).String(), idfixture.Buyer(10).String()}
-	if _, err := r.app.CreateCampaign(declared(signedIn(), "CreateCampaign"), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})); err != nil || !slices.Equal(r.module.createIn.TargetBuyers, []uuid.UUID{idfixture.Buyer(9), idfixture.Buyer(10)}) {
+	if _, err := r.app.CreateCampaign(declared(signedIn(), "CreateCampaign"), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})); err != nil || !slices.Equal(r.module.createIn.TargetBuyers, []ids.BuyerID{idfixture.Buyer(9), idfixture.Buyer(10)}) {
 		t.Fatalf("全是客戶：err=%v in=%+v", err, r.module.createIn)
 	}
 	r.module.calls = nil
@@ -879,7 +880,7 @@ func TestErrorLocaleFollowsTheRequestLocale(t *testing.T) {
 
 type localizedModule struct{ *fakeModule }
 
-func (m *localizedModule) Claim(ctx context.Context, _ uuid.UUID, _ uuid.UUID, _ coupon.MemberStores) (coupon.ClaimResult, error) {
+func (m *localizedModule) Claim(ctx context.Context, _ uuid.UUID, _ ids.BuyerID, _ coupon.MemberStores) (coupon.ClaimResult, error) {
 	loc := uitext.LocaleFrom(ctx)
 	text := "活動已結束"
 	if loc == uitext.EN {
@@ -901,7 +902,7 @@ func TestGuestsAndAdminsListClaimableAsNobody(t *testing.T) {
 		if _, err := r.public.ListClaimableCampaigns(declaredPublic(ctx), connect.NewRequest(&pb.ListClaimableCampaignsRequest{})); err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
-		if r.module.claimableIn.BuyerID != uuid.Nil() {
+		if !r.module.claimableIn.BuyerID.IsZero() {
 			t.Fatalf("%s：BuyerID = %s，要以訪客查詢", name, r.module.claimableIn.BuyerID)
 		}
 	}
@@ -1000,7 +1001,7 @@ func TestBuyerEligibilityFactsAreReadForTheCallerAndHandedToTheModule(t *testing
 	r.module.view = coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA}, Campaign: campaign()}
 	_, _ = r.app.ClaimCoupon(declared(signedIn(), "ClaimCoupon"), connect.NewRequest(&pb.ClaimCouponRequest{CampaignId: campID.String()}))
 	spent(t, r.module.claimedWith)
-	if !slices.Equal(r.spent.asked, []uuid.UUID{callerBuyerID, callerBuyerID, callerBuyerID}) {
+	if !slices.Equal(r.spent.asked, []ids.BuyerID{callerBuyerID, callerBuyerID, callerBuyerID}) {
 		t.Fatalf("查詢的買家 = %v", r.spent.asked)
 	}
 }

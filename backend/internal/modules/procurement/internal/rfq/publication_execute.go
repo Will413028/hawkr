@@ -16,11 +16,12 @@ import (
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ExecuteInput struct {
-	BuyerID                                                    uuid.UUID
+	BuyerID                                                    ids.BuyerID
 	RequestID, ClientRequestID, ApprovalID, ExpectedRevisionID uuid.UUID
 	ApprovalVersion                                            int32
 	PayloadHash                                                string

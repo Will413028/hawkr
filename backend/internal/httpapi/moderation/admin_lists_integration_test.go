@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 
@@ -139,7 +140,7 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 	t.Parallel()
 	s := startAdminStack(t)
 	ctx := t.Context()
-	account := func(buyerID uuid.UUID) (uuid.UUID, string) {
+	account := func(buyerID ids.BuyerID) (uuid.UUID, string) {
 		var id uuid.UUID
 		if err := s.db.Conn(ctx).QueryRow(ctx, "SELECT account_id FROM buyer.buyers WHERE buyer_id = $1", buyerID).Scan(&id); err != nil {
 			t.Fatal(err)
@@ -153,7 +154,7 @@ func TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts(t *testing.T) {
 		}
 		return res.Msg.GetCreatableMeasureKinds()
 	}
-	suspend := func(buyerID uuid.UUID) error {
+	suspend := func(buyerID ids.BuyerID) error {
 		_, err := s.admin.CreateMeasure(ctx, connect.NewRequest(&adminpb.CreateMeasureRequest{
 			Subject: &adminpb.CreateMeasureRequest_BuyerId{BuyerId: buyerID.String()}, Statement: "停權",
 			Measure: &adminpb.CreateMeasureRequest_Buyer{Buyer: &adminpb.BuyerMeasureSpec{

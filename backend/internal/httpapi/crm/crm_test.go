@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -53,7 +54,7 @@ type fakeReads struct {
 	calls    []string
 	listIn   crm.CustomerListInput
 	gotStore uuid.UUID
-	gotBuyer uuid.UUID
+	gotBuyer ids.BuyerID
 }
 
 func (f *fakeReads) ListCustomers(_ context.Context, in crm.CustomerListInput) (crm.CustomerPage, error) {
@@ -62,7 +63,7 @@ func (f *fakeReads) ListCustomers(_ context.Context, in crm.CustomerListInput) (
 	return f.page, f.err
 }
 
-func (f *fakeReads) GetCustomer(_ context.Context, storeID, buyerID uuid.UUID) (crm.Customer, error) {
+func (f *fakeReads) GetCustomer(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (crm.Customer, error) {
 	f.calls = append(f.calls, "GetCustomer")
 	f.gotStore, f.gotBuyer = storeID, buyerID
 	return f.customer, f.err
@@ -78,7 +79,7 @@ type fakeWrites struct {
 	err      error
 	calls    []string
 	storeID  uuid.UUID
-	buyerID  uuid.UUID
+	buyerID  ids.BuyerID
 	typ      crm.CustomerType
 	tagID    uuid.UUID
 	name     string
@@ -88,7 +89,7 @@ type fakeWrites struct {
 	renamed  crm.Tag
 }
 
-func (f *fakeWrites) SetCustomerType(_ context.Context, storeID, buyerID uuid.UUID, t crm.CustomerType) (crm.Customer, error) {
+func (f *fakeWrites) SetCustomerType(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID, t crm.CustomerType) (crm.Customer, error) {
 	f.calls = append(f.calls, "SetCustomerType")
 	f.storeID, f.buyerID, f.typ = storeID, buyerID, t
 	return f.customer, f.err
@@ -112,13 +113,13 @@ func (f *fakeWrites) DeleteTag(_ context.Context, storeID uuid.UUID, id uuid.UUI
 	return f.err
 }
 
-func (f *fakeWrites) AddCustomerTags(_ context.Context, storeID, buyerID uuid.UUID, names []string) (crm.Customer, error) {
+func (f *fakeWrites) AddCustomerTags(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID, names []string) (crm.Customer, error) {
 	f.calls = append(f.calls, "AddCustomerTags")
 	f.storeID, f.buyerID, f.names = storeID, buyerID, slices.Clone(names)
 	return f.customer, f.err
 }
 
-func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID, buyerID uuid.UUID, id uuid.UUID) (crm.Customer, error) {
+func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID uuid.UUID, buyerID ids.BuyerID, id uuid.UUID) (crm.Customer, error) {
 	f.calls = append(f.calls, "RemoveCustomerTag")
 	f.storeID, f.buyerID, f.tagID = storeID, buyerID, id
 	return f.customer, f.err
@@ -126,11 +127,11 @@ func (f *fakeWrites) RemoveCustomerTag(_ context.Context, storeID, buyerID uuid.
 
 type fakeBuyers struct {
 	displays []buyer.Display
-	batches  [][]uuid.UUID
+	batches  [][]ids.BuyerID
 }
 
-func (f *fakeBuyers) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
-	f.batches = append(f.batches, slices.Clone(ids))
+func (f *fakeBuyers) BatchDisplay(_ context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error) {
+	f.batches = append(f.batches, slices.Clone(buyerIDs))
 	return f.displays, nil
 }
 
@@ -253,7 +254,7 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-func sampleCustomer(buyerID uuid.UUID) crm.Customer {
+func sampleCustomer(buyerID ids.BuyerID) crm.Customer {
 	return crm.Customer{
 		StoreID: callerStoreID, BuyerID: buyerID, Type: crm.TypeVIP, TotalSpent: 4200, Currency: "USD", OrderCount: 3, FirstOrderAt: at,
 		Tags: []crm.Tag{{ID: tagA, Name: "常客"}, {ID: tagB, Name: "批發"}},
@@ -557,7 +558,7 @@ func TestListCustomersMapsEveryFieldAndTheDisplayFromBuyer(t *testing.T) {
 	if d := got[2].GetDisplay(); d.Nickname != nil || !d.GetDeleted() {
 		t.Errorf("buyer 沒有回的買家當成已刪除：%v", d)
 	}
-	if len(e.buyers.batches) != 1 || !slices.Equal(e.buyers.batches[0], []uuid.UUID{idfixture.Buyer(70), idfixture.Buyer(71), idfixture.Buyer(72)}) {
+	if len(e.buyers.batches) != 1 || !slices.Equal(e.buyers.batches[0], []ids.BuyerID{idfixture.Buyer(70), idfixture.Buyer(71), idfixture.Buyer(72)}) {
 		t.Errorf("顯示資料要一次批次查詢：%v", e.buyers.batches)
 	}
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -45,7 +46,7 @@ type fakeReads struct {
 	detail     modordering.OrderDetail
 	admin      modordering.AdminOrderDetail
 	viewErr    error
-	buyerAsked []uuid.UUID
+	buyerAsked []ids.BuyerID
 	storeAsked []uuid.UUID
 	after      *modordering.OrderCursor
 	filter     modordering.SellerOrderFilter
@@ -94,17 +95,17 @@ func (f *fakeReads) AdminRevealReturnDetails(_ context.Context, actor adminaudit
 	return modordering.RevealedReturn{ReturnAddress: request.ReturnAddress, Evidence: request.Evidence, Label: request.Label}, nil
 }
 
-func (f *fakeReads) ListOrders(_ context.Context, buyerID uuid.UUID, _ modordering.OrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
+func (f *fakeReads) ListOrders(_ context.Context, buyerID ids.BuyerID, _ modordering.OrderFilter, after *modordering.OrderCursor, _ int32) (modordering.OrderPage, error) {
 	f.buyerAsked, f.after = append(f.buyerAsked, buyerID), after
 	return f.page, nil
 }
 
-func (f *fakeReads) BuyerOrderView(_ context.Context, buyerID uuid.UUID, _ string) (modordering.OrderDetail, error) {
+func (f *fakeReads) BuyerOrderView(_ context.Context, buyerID ids.BuyerID, _ string) (modordering.OrderDetail, error) {
 	f.buyerAsked = append(f.buyerAsked, buyerID)
 	return f.detail, f.viewErr
 }
 
-func (f *fakeReads) BuyerOrderStatusCounts(_ context.Context, buyerID uuid.UUID) (map[modordering.Status]int64, error) {
+func (f *fakeReads) BuyerOrderStatusCounts(_ context.Context, buyerID ids.BuyerID) (map[modordering.Status]int64, error) {
 	f.buyerAsked = append(f.buyerAsked, buyerID)
 	return map[modordering.Status]int64{modordering.StatusPaid: 2}, nil
 }
@@ -135,10 +136,10 @@ func (f *fakeReads) AdminOrderView(context.Context, string) (modordering.AdminOr
 
 type fakeDisplays struct{ deleted bool }
 
-func (f fakeDisplays) BatchDisplay(_ context.Context, ids []uuid.UUID) ([]buyer.Display, error) {
+func (f fakeDisplays) BatchDisplay(_ context.Context, buyerIDs []ids.BuyerID) ([]buyer.Display, error) {
 	name := "buyer name"
 	var out []buyer.Display
-	for _, id := range ids {
+	for _, id := range buyerIDs {
 		out = append(out, buyer.Display{BuyerID: id, DisplayName: &name, Deleted: f.deleted})
 	}
 	return out, nil
@@ -325,7 +326,7 @@ func TestBuyerReadsUseTheResolvedBuyerAndShowStoreAndImages(t *testing.T) {
 	if err != nil || counts.Msg.GetPaid() != 2 || counts.Msg.GetShipped() != 0 {
 		t.Fatalf("counts = %v, %v", counts, err)
 	}
-	if !slices.Equal(f.m.buyerAsked, []uuid.UUID{idfixture.Buyer(50), idfixture.Buyer(50), idfixture.Buyer(50)}) {
+	if !slices.Equal(f.m.buyerAsked, []ids.BuyerID{idfixture.Buyer(50), idfixture.Buyer(50), idfixture.Buyer(50)}) {
 		t.Fatalf("buyers asked = %v", f.m.buyerAsked)
 	}
 	_, err = f.app.ListOrders(accessCtx("ListOrders", ctx), connect.NewRequest(&pb.ListOrdersRequest{PageToken: list.Msg.GetNextPageToken()}))

@@ -14,9 +14,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func goldenIDs() ids {
+func goldenIDs() turnIDs {
 	mk := func(s string) uuid.UUID { return uuid.MustParse(s) }
-	return ids{
+	return turnIDs{
 		request: mk("0192a000-0000-7000-8000-000000000001"), conversation: mk("0192a000-0000-7000-8000-000000000002"),
 		revision: mk("0192a000-0000-7000-8000-000000000003"), turn: mk("0192a000-0000-7000-8000-000000000004"), run: mk("0192a000-0000-7000-8000-000000000005"),
 	}

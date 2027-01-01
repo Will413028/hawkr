@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
@@ -470,7 +471,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 
 type InsertPaymentParams struct {
 	ID          uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	Amount      int64
 	Currency    string
 	Provider    string
@@ -1021,7 +1022,7 @@ RETURNING id, buyer_id, amount, currency, settlement_currency, settlement_amount
 type ResetPaymentParams struct {
 	Provider    string
 	Description string
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	Amount      int64
 	Now         time.Time
 	ID          uuid.UUID

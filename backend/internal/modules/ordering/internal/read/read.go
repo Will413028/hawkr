@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -51,7 +52,7 @@ func notFound(ctx context.Context, err error) error {
 	return err
 }
 
-func (s *Service) StoresWithSpending(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (s *Service) StoresWithSpending(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	return s.q(ctx).ListBuyerStoresWithSpending(ctx, buyerID)
 }
 
@@ -83,7 +84,7 @@ func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.Rev
 	return out, nil
 }
 
-func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID uuid.UUID) ([]model.MerchantSummary, error) {
+func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID ids.BuyerID) ([]model.MerchantSummary, error) {
 	rows, err := s.q(ctx).ListBuyerMerchantSummaries(ctx, buyerID)
 	if err != nil {
 		return nil, err
@@ -95,7 +96,7 @@ func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID uuid.UUID) (
 	return out, nil
 }
 
-func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID uuid.UUID, after *model.OrderCursor, size int) (model.SpendingPage, error) {
+func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, after *model.OrderCursor, size int) (model.SpendingPage, error) {
 	if size < 1 || size > maxPageSize {
 		return model.SpendingPage{}, fmt.Errorf("ordering/read: invalid page size %d", size)
 	}
@@ -118,20 +119,20 @@ func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID uui
 	return out, nil
 }
 
-func (s *Service) HasOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+func (s *Service) HasOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
 	return s.q(ctx).HasOrderInProgressBetween(ctx, store.HasOrderInProgressBetweenParams{BuyerID: buyerID, StoreID: storeID})
 }
 
-func (s *Service) HasPaidOrderBetween(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+func (s *Service) HasPaidOrderBetween(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
 	return s.q(ctx).HasPaidOrderBetween(ctx, store.HasPaidOrderBetweenParams{BuyerID: buyerID, StoreID: storeID})
 }
 
-func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
 	n, err := s.CountUnsettledOrders(ctx, buyerID, storeID)
 	return n > 0, err
 }
 
-func (s *Service) CountUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (int32, error) {
+func (s *Service) CountUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (int32, error) {
 	return s.q(ctx).CountUnsettledOrders(ctx, store.CountUnsettledOrdersParams{BuyerID: buyerID, StoreID: storeID})
 }
 

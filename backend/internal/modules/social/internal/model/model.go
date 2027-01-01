@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -58,7 +59,7 @@ type Actor struct {
 func ActorFrom(kind string, id uuid.UUID) Actor { return Actor{Kind: ActorKind(kind), ID: id} }
 
 type Caller struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Store   *seller.Store
 }
 
@@ -69,7 +70,7 @@ func (c Caller) OwnsStore(storeID uuid.UUID) bool {
 func (c Caller) IsAuthor(a Actor) bool {
 	switch a.Kind {
 	case ActorBuyer:
-		return c.BuyerID != uuid.Nil() && c.BuyerID == a.ID
+		return !c.BuyerID.IsZero() && c.BuyerID.UUID() == a.ID
 	case ActorStore:
 		return c.Store != nil && c.Store.StoreID == a.ID
 	}

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -121,7 +121,7 @@ func TestStatsMatchTheDatasetAfterRandomWrites(t *testing.T) {
 			c := comments[rng.IntN(len(comments))]
 			caller := store
 			if c.Actor.Kind == social.ActorBuyer {
-				caller = buyers[indexOf(profiles, c.Actor.ID)]
+				caller = buyers[indexOf(profiles, ids.From[ids.BuyerID](c.Actor.ID))]
 			}
 			step("刪除", f.module.DeleteComment(ctx, caller, c.ID, 0))
 		case op == 5 && len(comments) > 0:
@@ -210,7 +210,7 @@ func ignoreNotFound(err error) error {
 	return err
 }
 
-func indexOf(ps []buyerP, id uuid.UUID) int {
+func indexOf(ps []buyerP, id ids.BuyerID) int {
 	for i, p := range ps {
 		if p.BuyerID == id {
 			return i

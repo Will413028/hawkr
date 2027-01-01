@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -48,7 +49,7 @@ func productTarget(id uuid.UUID) Target { return Target{Kind: TargetProduct, Con
 
 func storeTarget(storeID uuid.UUID) Target { return Target{Kind: TargetStore, StoreID: storeID} }
 
-func storeReport(reporter uuid.UUID, target Target, category policy.Category) SubmitInput {
+func storeReport(reporter ids.BuyerID, target Target, category policy.Category) SubmitInput {
 	return SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category, Description: "商品標示不實"}
 }
 
@@ -69,7 +70,7 @@ func (f *fixture) attachments(t *testing.T, accountID uuid.UUID, n int) ([]strin
 	return tokens, assets
 }
 
-func (f *fixture) accountOfBuyer(t *testing.T, buyerID uuid.UUID) uuid.UUID {
+func (f *fixture) accountOfBuyer(t *testing.T, buyerID ids.BuyerID) uuid.UUID {
 	t.Helper()
 	id, err := f.buyer.AccountIDByBuyerID(context.Background(), buyerID)
 	must(t, err)
@@ -177,7 +178,7 @@ func TestReportOrderNumberMustBeTheReportersOwnOrderOfThatStore(t *testing.T) {
 	no := "O" + order.String()
 	unrelated := f.listedProduct(t, s.storeID, "沒買過")
 	for name, c := range map[string]struct {
-		reporter uuid.UUID
+		reporter ids.BuyerID
 		target   Target
 	}{
 		"別人的訂單":  {stranger, storeTarget(s.storeID)},

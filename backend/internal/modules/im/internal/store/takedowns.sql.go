@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -48,14 +49,14 @@ FOR NO KEY UPDATE OF m
 type LockMessagesForTakedownRow struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 	Seq            int64
 	SenderKind     string
 }
 
-func (q *Queries) LockMessagesForTakedown(ctx context.Context, ids []uuid.UUID) ([]LockMessagesForTakedownRow, error) {
-	rows, err := q.db.Query(ctx, lockMessagesForTakedown, ids)
+func (q *Queries) LockMessagesForTakedown(ctx context.Context, argIds []uuid.UUID) ([]LockMessagesForTakedownRow, error) {
+	rows, err := q.db.Query(ctx, lockMessagesForTakedown, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -93,8 +94,8 @@ type MessageContentsByIDsRow struct {
 	Body    string
 }
 
-func (q *Queries) MessageContentsByIDs(ctx context.Context, ids []uuid.UUID) ([]MessageContentsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, messageContentsByIDs, ids)
+func (q *Queries) MessageContentsByIDs(ctx context.Context, argIds []uuid.UUID) ([]MessageContentsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, messageContentsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}

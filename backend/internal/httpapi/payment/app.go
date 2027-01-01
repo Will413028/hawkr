@@ -3,7 +3,6 @@ package payment
 import (
 	"context"
 	"errors"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -12,14 +11,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1/paymentv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Orders interface {
-	CreatePayment(ctx context.Context, buyerID uuid.UUID, orderNos []string) (payment.Payment, error)
+	CreatePayment(ctx context.Context, buyerID ids.BuyerID, orderNos []string) (payment.Payment, error)
 }
 
 type AppModule interface {
-	GetPayment(ctx context.Context, buyerID uuid.UUID, orderNo string) (payment.Payment, error)
+	GetPayment(ctx context.Context, buyerID ids.BuyerID, orderNo string) (payment.Payment, error)
 }
 
 var (

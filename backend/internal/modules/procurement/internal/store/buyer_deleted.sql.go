@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -17,7 +18,7 @@ WHERE buyer_id = $1 AND request_id = ANY($2::uuid[])
 `
 
 type AnonymizeBuyerAcceptancesParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -34,7 +35,7 @@ UPDATE procurement.rfq_publication_approvals SET buyer_id = NULL WHERE buyer_id 
 `
 
 type AnonymizeBuyerApprovalsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -51,7 +52,7 @@ UPDATE procurement.candidate_sets SET buyer_id = NULL WHERE buyer_id = $1 AND re
 `
 
 type AnonymizeBuyerCandidateSetsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -68,7 +69,7 @@ UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE buyer_id = $1 AND 
 `
 
 type AnonymizeBuyerPublicationsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -85,7 +86,7 @@ UPDATE procurement.requests SET buyer_id = NULL WHERE buyer_id = $1 AND id = ANY
 `
 
 type AnonymizeBuyerRequestsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -121,7 +122,7 @@ DELETE FROM procurement.conversations WHERE buyer_id = $1 AND request_id = ANY($
 `
 
 type DeleteBuyerConversationsParams struct {
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -138,7 +139,7 @@ DELETE FROM procurement.agent_runs WHERE buyer_id = $1 AND request_id = ANY($2::
 `
 
 type DeleteBuyerRunsParams struct {
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -156,7 +157,7 @@ WHERE request_id IN (SELECT id FROM procurement.requests WHERE buyer_id = $1) AN
 `
 
 type DeleteBuyerShortlistsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -172,7 +173,7 @@ const deleteBuyerUsage = `-- name: DeleteBuyerUsage :execrows
 DELETE FROM procurement.usage WHERE buyer_id = $1
 `
 
-func (q *Queries) DeleteBuyerUsage(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (q *Queries) DeleteBuyerUsage(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteBuyerUsage, buyerID)
 	if err != nil {
 		return 0, err
@@ -187,7 +188,7 @@ WHERE r.buyer_id = $1 AND r.id = ANY($2::uuid[])
 `
 
 type DeleteUnpublishedBuyerRequestsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -248,7 +249,7 @@ ORDER BY p.request_id, i.store_id
 `
 
 type ListBuyerRequestStoresParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -283,7 +284,7 @@ WHERE buyer_id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'WAI
 ORDER BY id
 `
 
-func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listBuyerUnfinishedRunIDs, buyerID)
 	if err != nil {
 		return nil, err
@@ -375,7 +376,7 @@ SELECT id FROM procurement.requests WHERE buyer_id = $1 AND id = ANY($2::uuid[])
 `
 
 type LockBuyerRequestsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -407,7 +408,7 @@ FOR UPDATE OF v
 `
 
 type LockBuyerRevisionsParams struct {
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -436,7 +437,7 @@ SELECT id FROM procurement.agent_runs WHERE buyer_id = $1 AND request_id = ANY($
 `
 
 type LockBuyerRunsParams struct {
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	RequestIds []uuid.UUID
 }
 

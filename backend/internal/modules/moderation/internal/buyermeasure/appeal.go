@@ -18,12 +18,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type SubmitAppealInput struct {
 	AccountID     uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	EnforcementID uuid.UUID
 	Reason        string
 	RequestID     uuid.UUID
@@ -101,7 +102,7 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 			return errEnforcementNotFound(ctx)
 		}
 		q := s.q(ctx)
-		existing, err := q.RequestByBuyerRequestID(ctx, store.RequestByBuyerRequestIDParams{BuyerID: in.BuyerID, RequestID: in.RequestID})
+		existing, err := q.RequestByBuyerRequestID(ctx, store.RequestByBuyerRequestIDParams{BuyerID: in.BuyerID.UUID(), RequestID: in.RequestID})
 		switch {
 		case err == nil:
 			if !requestTargets(existing, in.EnforcementID) || existing.Reason != reason {
@@ -138,7 +139,7 @@ func (s *Service) SubmitAppeal(ctx context.Context, in SubmitAppealInput) (Enfor
 			return fmt.Errorf("moderation：前進措施版本：%w", err)
 		}
 		if _, err := q.InsertMeasureRequest(ctx, store.InsertMeasureRequestParams{
-			ID: uuid.NewV7(), BuyerID: &in.BuyerID, RequestID: &in.RequestID, Kind: string(sanction.RequestKindAppeal), Reason: reason,
+			ID: uuid.NewV7(), BuyerID: new(in.BuyerID.UUID()), RequestID: &in.RequestID, Kind: string(sanction.RequestKindAppeal), Reason: reason,
 			Revision: row.CurrentRevision, Now: now, MeasureID: row.ID,
 		}); err != nil {
 			return fmt.Errorf("moderation：寫入申覆：%w", err)

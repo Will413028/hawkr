@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -130,7 +131,7 @@ type order struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	StoreID            uuid.UUID
 	Status             string
 	Currency           string
@@ -244,9 +245,9 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 	return out, err
 }
 
-func (s *Service) ConfirmReceipt(ctx context.Context, buyerID uuid.UUID, orderNo string) (ConfirmReceiptResult, error) {
+func (s *Service) ConfirmReceipt(ctx context.Context, buyerID ids.BuyerID, orderNo string) (ConfirmReceiptResult, error) {
 	orderNo = trimtext.Trim(orderNo)
-	if buyerID == uuid.Nil() || orderNo == "" {
+	if buyerID.IsZero() || orderNo == "" {
 		return ConfirmReceiptResult{}, orderNotFound(ctx)
 	}
 	var out ConfirmReceiptResult

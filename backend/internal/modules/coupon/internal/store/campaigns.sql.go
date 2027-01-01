@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -164,7 +165,7 @@ SELECT EXISTS (
 
 type HasTargetAccountParams struct {
 	CampaignID uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 }
 
 func (q *Queries) HasTargetAccount(ctx context.Context, arg HasTargetAccountParams) (bool, error) {
@@ -358,8 +359,8 @@ const listCampaignsByIDs = `-- name: ListCampaignsByIDs :many
 SELECT id, title, discount_type, discount_amount, discount_percent, max_discount_amount, threshold_amount, currency, target_type, store_id, issuer_type, issuer_admin_id, issuer_store_id, start_at, end_at, total_limit, issued_count, status, ended_at, created_at, updated_at FROM coupon.coupon_campaigns WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) ListCampaignsByIDs(ctx context.Context, ids []uuid.UUID) ([]CouponCouponCampaign, error) {
-	rows, err := q.db.Query(ctx, listCampaignsByIDs, ids)
+func (q *Queries) ListCampaignsByIDs(ctx context.Context, argIds []uuid.UUID) ([]CouponCouponCampaign, error) {
+	rows, err := q.db.Query(ctx, listCampaignsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +417,7 @@ LIMIT $6
 type ListClaimCandidatesParams struct {
 	Now            time.Time
 	StoreID        *uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	AfterCreatedAt *time.Time
 	AfterID        *uuid.UUID
 	MaxRows        int32
@@ -540,15 +541,15 @@ const listTargetBuyers = `-- name: ListTargetBuyers :many
 SELECT buyer_id FROM coupon.coupon_target_accounts WHERE campaign_id = $1 ORDER BY buyer_id
 `
 
-func (q *Queries) ListTargetBuyers(ctx context.Context, campaignID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListTargetBuyers(ctx context.Context, campaignID uuid.UUID) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listTargetBuyers, campaignID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}

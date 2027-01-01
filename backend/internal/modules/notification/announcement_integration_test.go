@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -93,8 +94,8 @@ type testDirectory struct {
 	poison *announce.Recipient
 }
 
-func (d testDirectory) Buyers(ctx context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
-	first := d.poison != nil && after == uuid.Nil()
+func (d testDirectory) Buyers(ctx context.Context, after ids.BuyerID, limit int) ([]announce.Recipient, error) {
+	first := d.poison != nil && after.IsZero()
 	n := limit
 	if first {
 		n = limit - 1
@@ -108,7 +109,7 @@ func (d testDirectory) Buyers(ctx context.Context, after uuid.UUID, limit int) (
 		out = append(out, *d.poison)
 	}
 	for _, r := range rows {
-		out = append(out, announce.Recipient{AccountID: r.AccountID, Cursor: r.BuyerID})
+		out = append(out, announce.Recipient{AccountID: r.AccountID, Cursor: r.BuyerID.UUID()})
 	}
 	return out, nil
 }

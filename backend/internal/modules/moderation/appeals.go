@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/buyermeasure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type (
@@ -39,11 +40,11 @@ type DecideAppealResult struct {
 	Measure Measure
 }
 
-func (m *Module) Enforcements(ctx context.Context, buyerID uuid.UUID, after *EnforcementCursor, size int32) (EnforcementPage, error) {
+func (m *Module) Enforcements(ctx context.Context, buyerID ids.BuyerID, after *EnforcementCursor, size int32) (EnforcementPage, error) {
 	return m.buyers.Enforcements(ctx, buyerID, after, size)
 }
 
-func (m *Module) Enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (Enforcement, error) {
+func (m *Module) Enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (Enforcement, error) {
 	return m.buyers.Enforcement(ctx, buyerID, id)
 }
 

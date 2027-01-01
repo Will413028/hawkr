@@ -11,6 +11,75 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "buyer.pub_blocked_buyer.blocked_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_blocked_buyer.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_blocked_store.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_closed_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_erasable_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.pub_inactive_buyer.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "procurement.agent_runs.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "procurement.buyer_quote_acceptances.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "procurement.candidate_sets.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "procurement.conversations.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "procurement.deleted_run_keys.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "procurement.requests.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "procurement.rfq_publication_approvals.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "procurement.rfq_publications.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+              pointer: true
+          - column: "procurement.turns.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "procurement.usage.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

@@ -19,11 +19,12 @@ import (
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AcceptInput struct {
-	BuyerID                                uuid.UUID
+	BuyerID                                ids.BuyerID
 	RequestID, ClientRequestID, ResponseID uuid.UUID
 	ExpectedVersion                        int32
 	ExpectedSellerFacingHash               string
@@ -136,7 +137,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 	return out, nil
 }
 
-func judgeParties(ctx context.Context, buyerID, storeID uuid.UUID, buyer func(context.Context, uuid.UUID) error, open func(context.Context, []uuid.UUID) error) error {
+func judgeParties(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, buyer func(context.Context, ids.BuyerID) error, open func(context.Context, []uuid.UUID) error) error {
 	if err := buyer(ctx, buyerID); err != nil {
 		if unavailable(err) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer cannot place orders").WithReason(apperr.ReasonRfqBuyerInactive)
@@ -204,7 +205,7 @@ func (s Service) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled
 
 const lockRevisionAttempts = 2
 
-func lockCurrentRevision(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
+func lockCurrentRevision(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (*store.ProcurementRequestRevision, error) {
 	for range lockRevisionAttempts {
 		active, err := q.LockActiveRevision(ctx, store.LockActiveRevisionParams{RequestID: requestID, BuyerID: &buyerID})
 		if err == nil {

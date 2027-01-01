@@ -7,6 +7,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/announce"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Announcement = announce.Announcement
@@ -34,14 +35,14 @@ func newDirectory(b *buyer.Module, s *seller.Module) announce.Directory {
 	return directory{buyers: b, stores: s}
 }
 
-func (d directory) Buyers(ctx context.Context, after uuid.UUID, limit int) ([]announce.Recipient, error) {
+func (d directory) Buyers(ctx context.Context, after ids.BuyerID, limit int) ([]announce.Recipient, error) {
 	rows, err := d.buyers.ListLiveAccounts(ctx, after, limit)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]announce.Recipient, len(rows))
 	for i, r := range rows {
-		out[i] = announce.Recipient{AccountID: r.AccountID, Cursor: r.BuyerID}
+		out[i] = announce.Recipient{AccountID: r.AccountID, Cursor: r.BuyerID.UUID()}
 	}
 	return out, nil
 }

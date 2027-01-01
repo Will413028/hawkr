@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"uuid"
 
 	adkmodel "google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/session"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -207,7 +207,7 @@ func TestRetentionSweepAlsoRunsWhenANewTurnIsRegistered(t *testing.T) {
 
 type panicOrders struct{ fakeOrders }
 
-func (*panicOrders) MyOrders(context.Context, uuid.UUID, buyeragent.OrderQuery) (buyeragent.OrderList, error) {
+func (*panicOrders) MyOrders(context.Context, ids.BuyerID, buyeragent.OrderQuery) (buyeragent.OrderList, error) {
 	panic("order client exploded")
 }
 

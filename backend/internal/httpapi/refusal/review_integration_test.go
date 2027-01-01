@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
@@ -55,7 +56,7 @@ func (w *world) createReview(who actor, orderNo, item, content string, images ..
 	return w.reviews().CreateReview(context.Background(), as(who, &pb.CreateReviewRequest{OrderNo: orderNo, OrderItemId: item, Rating: 5, Content: content, ImageStagedTokens: images}))
 }
 
-func (w *world) reviewsOf(buyerIDs ...uuid.UUID) func(t *testing.T) string {
+func (w *world) reviewsOf(buyerIDs ...ids.BuyerID) func(t *testing.T) string {
 	var selections []selection
 	for _, buyerID := range buyerIDs {
 		selections = append(selections,

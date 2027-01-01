@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
@@ -18,7 +19,7 @@ SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY ($1::uuid[])
 `
 
 type AccountIDsByBuyerIDsRow struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 }
 
@@ -50,7 +51,7 @@ ORDER BY buyer_id
 `
 
 type BatchDisplayRow struct {
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	DisplayName   *string
 	Avatar        *string
 	AvatarAssetID *uuid.UUID
@@ -135,15 +136,15 @@ WHERE account_id = $1
 ORDER BY buyer_id
 `
 
-func (q *Queries) BuyerIDs(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) BuyerIDs(ctx context.Context, accountID uuid.UUID) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, buyerIDs, accountID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -179,7 +180,7 @@ FROM buyer.buyers
 WHERE buyer_id = $1
 `
 
-func (q *Queries) ByID(ctx context.Context, buyerID uuid.UUID) (BuyerBuyer, error) {
+func (q *Queries) ByID(ctx context.Context, buyerID ids.BuyerID) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, byID, buyerID)
 	var i BuyerBuyer
 	err := row.Scan(
@@ -221,7 +222,7 @@ WHERE buyer_id = $1 AND erasable_at IS NOT NULL AND pii_cleared_at IS NULL
 `
 
 type ClearPIIParams struct {
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	PiiClearedAt *time.Time
 }
 
@@ -240,7 +241,7 @@ WHERE buyer_id = $1
 `
 
 type CloseParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	DeletedAt *time.Time
 }
 
@@ -256,7 +257,7 @@ RETURNING buyer_id, account_id, status, version, display_name, phone, gender, av
 `
 
 type CreateBuyerParams struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	AccountID   uuid.UUID
 	DisplayName *string
 	CreatedAt   time.Time
@@ -329,9 +330,9 @@ FROM buyer.buyers
 WHERE account_id = $1 AND status <> 'CLOSED'
 `
 
-func (q *Queries) CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (q *Queries) CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	row := q.db.QueryRow(ctx, currentBuyerID, accountID)
-	var buyer_id uuid.UUID
+	var buyer_id ids.BuyerID
 	err := row.Scan(&buyer_id)
 	return buyer_id, err
 }
@@ -344,7 +345,7 @@ WHERE account_id = ANY($1::uuid[]) AND status <> 'CLOSED'
 
 type CurrentBuyerIDsRow struct {
 	AccountID uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) CurrentBuyerIDs(ctx context.Context, accountIds []uuid.UUID) ([]CurrentBuyerIDsRow, error) {
@@ -375,7 +376,7 @@ WHERE buyer_id = $2
 
 type KeepAvatarPrivatelyParams struct {
 	AvatarAssetID uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 }
 
 func (q *Queries) KeepAvatarPrivately(ctx context.Context, arg KeepAvatarPrivatelyParams) error {
@@ -392,19 +393,19 @@ LIMIT $2
 `
 
 type ListErasureBacklogParams struct {
-	AfterBuyerID uuid.UUID
+	AfterBuyerID ids.BuyerID
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasureBacklog(ctx context.Context, arg ListErasureBacklogParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasureBacklog(ctx context.Context, arg ListErasureBacklogParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasureBacklog, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -425,12 +426,12 @@ LIMIT $2
 `
 
 type ListLiveAccountsParams struct {
-	AfterBuyerID uuid.UUID
+	AfterBuyerID ids.BuyerID
 	PageSize     int32
 }
 
 type ListLiveAccountsRow struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 }
 
@@ -461,7 +462,7 @@ WHERE buyer_id = $1
 FOR NO KEY UPDATE
 `
 
-func (q *Queries) LockBuyer(ctx context.Context, buyerID uuid.UUID) (BuyerBuyer, error) {
+func (q *Queries) LockBuyer(ctx context.Context, buyerID ids.BuyerID) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, lockBuyer, buyerID)
 	var i BuyerBuyer
 	err := row.Scan(
@@ -525,7 +526,7 @@ WHERE buyer_id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockBuyerForTransition(ctx context.Context, buyerID uuid.UUID) (BuyerBuyer, error) {
+func (q *Queries) LockBuyerForTransition(ctx context.Context, buyerID ids.BuyerID) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, lockBuyerForTransition, buyerID)
 	var i BuyerBuyer
 	err := row.Scan(
@@ -557,7 +558,7 @@ WHERE buyer_id = $1
 FOR KEY SHARE
 `
 
-func (q *Queries) LockBuyerShared(ctx context.Context, buyerID uuid.UUID) (BuyerBuyer, error) {
+func (q *Queries) LockBuyerShared(ctx context.Context, buyerID ids.BuyerID) (BuyerBuyer, error) {
 	row := q.db.QueryRow(ctx, lockBuyerShared, buyerID)
 	var i BuyerBuyer
 	err := row.Scan(
@@ -590,15 +591,15 @@ ORDER BY buyer_id
 FOR KEY SHARE
 `
 
-func (q *Queries) LockExistingShared(ctx context.Context, buyerIds []uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockExistingShared(ctx context.Context, buyerIds []uuid.UUID) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, lockExistingShared, buyerIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -618,7 +619,7 @@ WHERE buyer_id = $2 AND erasable_at IS NULL
 
 type MarkErasableParams struct {
 	ErasableAt time.Time
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 }
 
 func (q *Queries) MarkErasable(ctx context.Context, arg MarkErasableParams) error {
@@ -635,7 +636,7 @@ WHERE buyer_id = $1
 `
 
 type PendingParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	UpdatedAt time.Time
 }
 
@@ -652,7 +653,7 @@ ORDER BY buyer_id
 `
 
 type PrincipalsRow struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 }
 
@@ -688,7 +689,7 @@ type ReferencesParams struct {
 }
 
 type ReferencesRow struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	AccountID   uuid.UUID
 	DisplayName *string
 }
@@ -740,7 +741,7 @@ type UpdateAvatarParams struct {
 	Avatar        *string
 	AvatarAssetID *uuid.UUID
 	UpdatedAt     time.Time
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	Version       int64
 }
 
@@ -790,7 +791,7 @@ RETURNING buyer_id, account_id, status, version, display_name, phone, gender, av
 `
 
 type UpdateProfileParams struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	DisplayName *string
 	Phone       *string
 	Gender      *string

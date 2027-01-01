@@ -16,22 +16,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type fakeAppModule struct {
 	payment payment.Payment
 	err     error
-	buyers  []uuid.UUID
+	buyers  []ids.BuyerID
 	orders  []string
 }
 
-func (m *fakeAppModule) CreatePayment(_ context.Context, buyerID uuid.UUID, orderNos []string) (payment.Payment, error) {
+func (m *fakeAppModule) CreatePayment(_ context.Context, buyerID ids.BuyerID, orderNos []string) (payment.Payment, error) {
 	m.buyers, m.orders = append(m.buyers, buyerID), append(m.orders, orderNos...)
 	return m.payment, m.err
 }
 
-func (m *fakeAppModule) GetPayment(_ context.Context, buyerID uuid.UUID, orderNo string) (payment.Payment, error) {
+func (m *fakeAppModule) GetPayment(_ context.Context, buyerID ids.BuyerID, orderNo string) (payment.Payment, error) {
 	m.buyers, m.orders = append(m.buyers, buyerID), append(m.orders, orderNo)
 	return m.payment, m.err
 }
@@ -50,12 +51,12 @@ func newApp(m *fakeAppModule, buyers fakeBuyers, publishableKey string) *App {
 	return NewApp(m, m, rpc.NewCaller(buyers, nil), publishableKey)
 }
 
-type fakeBuyers struct{ byAccount map[uuid.UUID]uuid.UUID }
+type fakeBuyers struct{ byAccount map[uuid.UUID]ids.BuyerID }
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	id, ok := b.byAccount[accountID]
 	if !ok {
-		return uuid.Nil(), errors.New("沒有買家")
+		return ids.BuyerID{}, errors.New("沒有買家")
 	}
 	return id, nil
 }
@@ -70,7 +71,7 @@ func awaiting(provider, secret string) payment.Payment {
 
 func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) {
 	m := &fakeAppModule{payment: awaiting(payment.ChargeStripeName, "pi_1_secret_x")}
-	h := newApp(m, fakeBuyers{map[uuid.UUID]uuid.UUID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
+	h := newApp(m, fakeBuyers{map[uuid.UUID]ids.BuyerID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
 	if _, err := h.CreatePayment(declared(accountCtx(idfixture.Account(5)), "CreatePayment"), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}})); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) 
 
 func TestPaymentAppRejectsACallerThatIsNotACustomerAccount(t *testing.T) {
 	m := &fakeAppModule{payment: awaiting(payment.ChargeStripeName, "s")}
-	h := newApp(m, fakeBuyers{map[uuid.UUID]uuid.UUID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk")
+	h := newApp(m, fakeBuyers{map[uuid.UUID]ids.BuyerID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk")
 	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(9)})
 	_, err := h.CreatePayment(declared(adminCtx, "CreatePayment"), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}}))
 	if codeOf(err) != connect.CodePermissionDenied || len(m.orders) != 0 {
@@ -108,7 +109,7 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			h := newApp(&fakeAppModule{payment: c.p}, fakeBuyers{map[uuid.UUID]uuid.UUID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
+			h := newApp(&fakeAppModule{payment: c.p}, fakeBuyers{map[uuid.UUID]ids.BuyerID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
 			got, err := h.GetPayment(declared(accountCtx(idfixture.Account(5)), "GetPayment"), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
 			if err != nil {
 				t.Fatal(err)
@@ -129,7 +130,7 @@ func TestPaymentAppReturnsTheStripeSessionOnlyWhenTheModuleReturnedASecret(t *te
 }
 
 func TestPaymentAppFailsInsteadOfReturningASessionTheClientCannotUse(t *testing.T) {
-	buyers := fakeBuyers{map[uuid.UUID]uuid.UUID{idfixture.Account(5): idfixture.Buyer(50)}}
+	buyers := fakeBuyers{map[uuid.UUID]ids.BuyerID{idfixture.Account(5): idfixture.Buyer(50)}}
 	_, err := newApp(&fakeAppModule{payment: awaiting(payment.ChargeStripeName, "s")}, buyers, "").GetPayment(declared(accountCtx(idfixture.Account(5)), "GetPayment"), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"}))
 	if !errors.Is(err, errNoPublishableKey) {
 		t.Fatalf("沒有公開金鑰時 err=%v", err)
@@ -141,7 +142,7 @@ func TestPaymentAppFailsInsteadOfReturningASessionTheClientCannotUse(t *testing.
 }
 
 func TestPaymentAppPassesModuleErrorsThrough(t *testing.T) {
-	h := newApp(&fakeAppModule{err: apperr.DeveloperOnly(apperr.KindNotFound, "order not found")}, fakeBuyers{map[uuid.UUID]uuid.UUID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk")
+	h := newApp(&fakeAppModule{err: apperr.DeveloperOnly(apperr.KindNotFound, "order not found")}, fakeBuyers{map[uuid.UUID]ids.BuyerID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk")
 	if _, err := h.CreatePayment(declared(accountCtx(idfixture.Account(5)), "CreatePayment"), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O9"}})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
 	}
@@ -159,7 +160,7 @@ func TestPaymentAppReturnsMultipleOrderNosFromPayment(t *testing.T) {
 		Status:   payment.PaymentAwaitingPayment,
 	}
 	m := &fakeAppModule{payment: p}
-	h := newApp(m, fakeBuyers{map[uuid.UUID]uuid.UUID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
+	h := newApp(m, fakeBuyers{map[uuid.UUID]ids.BuyerID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
 	got, err := h.CreatePayment(declared(accountCtx(idfixture.Account(5)), "CreatePayment"), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1", "O2"}}))
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +205,7 @@ func codeOf(err error) connect.Code {
 func TestPaymentAppRefusesAnAmountWhoseCurrencyIsNotInThePlatformTable(t *testing.T) {
 	p := awaiting(payment.ChargeStripeName, "pi_1_secret_x")
 	p.Currency = "JPY"
-	h := newApp(&fakeAppModule{payment: p}, fakeBuyers{map[uuid.UUID]uuid.UUID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
+	h := newApp(&fakeAppModule{payment: p}, fakeBuyers{map[uuid.UUID]ids.BuyerID{idfixture.Account(5): idfixture.Buyer(50)}}, "pk_test_1")
 	if _, err := h.GetPayment(declared(accountCtx(idfixture.Account(5)), "GetPayment"), connect.NewRequest(&paymentpb.GetPaymentRequest{OrderNo: "O1"})); err == nil {
 		t.Fatal("a payment without a known currency must not be returned as a bare number")
 	}

@@ -36,12 +36,12 @@ func (stubCalendar) Load(context.Context) (*bizcalendar.Calendar, error) {
 
 type stubBuyers struct{}
 
-func (stubBuyers) LockActive(context.Context, uuid.UUID) error { return nil }
+func (stubBuyers) LockActive(context.Context, ids.BuyerID) error { return nil }
 
-func (stubBuyers) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
+func (stubBuyers) RequireUnrestricted(context.Context, ids.BuyerID) error { return nil }
 
-func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
-	return idfixture.Account(idfixture.Number(buyerID)), nil
+func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(buyerID.UUID())), nil
 }
 
 type stubStores struct{}
@@ -67,7 +67,7 @@ func (stubCatalog) RestoreStock(context.Context, string, string, []catalog.Stock
 
 type stubCart struct{}
 
-func (stubCart) RemovePurchased(context.Context, uuid.UUID, []cart.Purchased) error { return nil }
+func (stubCart) RemovePurchased(context.Context, ids.BuyerID, []cart.Purchased) error { return nil }
 
 type stubCoupon struct{}
 
@@ -98,7 +98,7 @@ func (stubPayments) DisputesByOrderNos(context.Context, []string) ([]payment.Ord
 	return nil, nil
 }
 
-func (stubPayments) CreatePayment(context.Context, uuid.UUID, []payment.PaymentOrder) (payment.Payment, error) {
+func (stubPayments) CreatePayment(context.Context, ids.BuyerID, []payment.PaymentOrder) (payment.Payment, error) {
 	return payment.Payment{}, nil
 }
 func (stubPayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
@@ -134,7 +134,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 			Buyers:       stubBuyers{},
 			Stores:       stubStores{},
 			Shipping:     stubStores{},
-			Parties:      platformretention.PartyAccounts{Buyers: noAccounts, Stores: noAccounts},
+			Parties:      platformretention.PartyAccounts{Buyers: noBuyerAccounts, Stores: noAccounts},
 			Catalog:      stubCatalog{},
 			Cart:         stubCart{},
 			Coupon:       stubCoupon{},
@@ -175,6 +175,10 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	if newModule(full()) == nil {
 		t.Fatal("依賴齊全時 New 要成功")
 	}
+}
+
+func noBuyerAccounts(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+	return nil, nil
 }
 
 func noAccounts(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {

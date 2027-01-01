@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -33,8 +34,8 @@ func (ownStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
 
 type ownBuyers struct{}
 
-func (ownBuyers) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+func (ownBuyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(2000)))), nil
 }
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
@@ -60,12 +61,12 @@ func TestEraseBatchCountsNothingWhenTheRerunFindsTheMessagesErased(t *testing.T)
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
 	}), Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "im.messages", "40001", func() {
-		if n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Buyer(7)); err != nil || n != 1 {
+		if n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Buyer(7).UUID()); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應抹除這一則：%d %v", n, err)
 		}
 	})
 
-	n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Buyer(7))
+	n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, idfixture.Buyer(7).UUID())
 	if err != nil {
 		t.Fatal(err)
 	}

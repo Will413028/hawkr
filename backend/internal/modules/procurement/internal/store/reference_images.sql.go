@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -21,7 +22,7 @@ RETURNING i.asset_id
 
 type DeleteBuyerReferenceImagesParams struct {
 	Now        *time.Time
-	BuyerID    *uuid.UUID
+	BuyerID    *ids.BuyerID
 	RequestIds []uuid.UUID
 }
 
@@ -110,7 +111,7 @@ WHERE i.id = ANY($1::uuid[]) AND r.buyer_id = $2
 
 type ListBuyerReferenceImagesParams struct {
 	Ids     []uuid.UUID
-	BuyerID *uuid.UUID
+	BuyerID *ids.BuyerID
 }
 
 func (q *Queries) ListBuyerReferenceImages(ctx context.Context, arg ListBuyerReferenceImagesParams) ([]ProcurementRequestReferenceImage, error) {
@@ -181,8 +182,8 @@ const listReferenceImages = `-- name: ListReferenceImages :many
 SELECT id, request_id, asset_id, object_key, upload_digest, created_at, deleted_at, public_withdrawn FROM procurement.request_reference_images WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) ListReferenceImages(ctx context.Context, ids []uuid.UUID) ([]ProcurementRequestReferenceImage, error) {
-	rows, err := q.db.Query(ctx, listReferenceImages, ids)
+func (q *Queries) ListReferenceImages(ctx context.Context, argIds []uuid.UUID) ([]ProcurementRequestReferenceImage, error) {
+	rows, err := q.db.Query(ctx, listReferenceImages, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +223,7 @@ type LockBuyerPublicReferenceImagesRow struct {
 	AssetID uuid.UUID
 }
 
-func (q *Queries) LockBuyerPublicReferenceImages(ctx context.Context, buyerID *uuid.UUID) ([]LockBuyerPublicReferenceImagesRow, error) {
+func (q *Queries) LockBuyerPublicReferenceImages(ctx context.Context, buyerID *ids.BuyerID) ([]LockBuyerPublicReferenceImagesRow, error) {
 	rows, err := q.db.Query(ctx, lockBuyerPublicReferenceImages, buyerID)
 	if err != nil {
 		return nil, err

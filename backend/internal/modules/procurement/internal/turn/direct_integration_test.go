@@ -348,11 +348,11 @@ func TestAnswerAndRewindOfSomeoneElsesRequestAreNotFound(t *testing.T) {
 	f := newFixture(t)
 	rev := f.seed("臺北市", "REQUIREMENT_READY")
 	_, err := f.direct().Answer(context.Background(), turn.AnswerSlotInput{
-		BuyerID: idfixture.Offset(buyer, 1), RequestID: f.request, Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: idfixture.OffsetBuyer(buyer, 1), RequestID: f.request, Slot: slots.DeliveryAddress, DeliveryArea: areaOf(addrTaipei), ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 	_, err = f.direct().Rewind(context.Background(), turn.RewindInput{
-		BuyerID: idfixture.Offset(buyer, 1), RequestID: f.request, Slot: slots.DeliveryAddress, ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
+		BuyerID: idfixture.OffsetBuyer(buyer, 1), RequestID: f.request, Slot: slots.DeliveryAddress, ExpectedRevisionID: rev, ClientRequestID: uuid.NewV7(), Locale: uitext.ZhTW,
 	})
 	wantErr(t, err, apperr.KindNotFound, "")
 	_, err = f.direct().Answer(context.Background(), turn.AnswerSlotInput{

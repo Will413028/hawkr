@@ -16,13 +16,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func SeedBuyer(t testing.TB, d *db.DB, accountID, buyerID uuid.UUID) {
+func SeedBuyer(t testing.TB, d *db.DB, accountID uuid.UUID, buyerID ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO identity.accounts (id) VALUES ($1)`, accountID); err != nil {
 		t.Fatal(err)
 	}
-	enrollment := buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: time.Now, NewID: func() uuid.UUID { return buyerID }, Logger: slog.New(slog.DiscardHandler)})
+	enrollment := buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: time.Now, NewID: func() uuid.UUID { return buyerID.UUID() }, Logger: slog.New(slog.DiscardHandler)})
 	if err := enrollment.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "買家"}); err != nil {
 		t.Fatal(err)
 	}

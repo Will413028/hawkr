@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
 )
 
@@ -72,18 +73,18 @@ func (v views) storeCards(ctx context.Context, orders []modordering.Order) (map[
 	return storeCards(ctx, v.cards, v.images, ids)
 }
 
-func (v views) buyerViews(ctx context.Context, orders []modordering.Order) (map[uuid.UUID]*pb.OrderBuyer, error) {
-	var ids []uuid.UUID
+func (v views) buyerViews(ctx context.Context, orders []modordering.Order) (map[ids.BuyerID]*pb.OrderBuyer, error) {
+	var buyerIDs []ids.BuyerID
 	for _, o := range orders {
-		if !slices.Contains(ids, o.BuyerID) {
-			ids = append(ids, o.BuyerID)
+		if !slices.Contains(buyerIDs, o.BuyerID) {
+			buyerIDs = append(buyerIDs, o.BuyerID)
 		}
 	}
-	rows, err := blocks.BuyerViews(ctx, v.buyers, ids)
+	rows, err := blocks.BuyerViews(ctx, v.buyers, buyerIDs)
 	if err != nil {
 		return nil, fmt.Errorf("httpapi/ordering: read buyer names: %w", err)
 	}
-	out := make(map[uuid.UUID]*pb.OrderBuyer, len(rows))
+	out := make(map[ids.BuyerID]*pb.OrderBuyer, len(rows))
 	for id, row := range rows {
 		out[id] = &pb.OrderBuyer{BuyerId: id.String(), DisplayName: row.DisplayName, Deleted: row.Deleted}
 	}

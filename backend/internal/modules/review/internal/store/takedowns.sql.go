@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -48,12 +49,12 @@ FOR NO KEY UPDATE
 type LockReviewsForTakedownRow struct {
 	ID        uuid.UUID
 	StoreID   uuid.UUID
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 }
 
-func (q *Queries) LockReviewsForTakedown(ctx context.Context, ids []uuid.UUID) ([]LockReviewsForTakedownRow, error) {
-	rows, err := q.db.Query(ctx, lockReviewsForTakedown, ids)
+func (q *Queries) LockReviewsForTakedown(ctx context.Context, argIds []uuid.UUID) ([]LockReviewsForTakedownRow, error) {
+	rows, err := q.db.Query(ctx, lockReviewsForTakedown, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -88,8 +89,8 @@ type ReviewContentsByIDsRow struct {
 	Body    string
 }
 
-func (q *Queries) ReviewContentsByIDs(ctx context.Context, ids []uuid.UUID) ([]ReviewContentsByIDsRow, error) {
-	rows, err := q.db.Query(ctx, reviewContentsByIDs, ids)
+func (q *Queries) ReviewContentsByIDs(ctx context.Context, argIds []uuid.UUID) ([]ReviewContentsByIDsRow, error) {
+	rows, err := q.db.Query(ctx, reviewContentsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -113,8 +114,8 @@ SELECT review_id FROM review.content_takedowns
 WHERE review_id = ANY($1::uuid[]) AND content_kind = 'REVIEW_REPLY'
 `
 
-func (q *Queries) TakenDownReplyIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, takenDownReplyIDs, ids)
+func (q *Queries) TakenDownReplyIDs(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, takenDownReplyIDs, argIds)
 	if err != nil {
 		return nil, err
 	}

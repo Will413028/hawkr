@@ -12,13 +12,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type orderEnv struct {
 	*fixture
 	buyerAccount  uuid.UUID
-	buyerID       uuid.UUID
+	buyerID       ids.BuyerID
 	sellerAccount uuid.UUID
 	storeID       uuid.UUID
 }

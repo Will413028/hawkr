@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -16,7 +17,7 @@ DELETE FROM crm.customers WHERE buyer_id = $1 AND store_id = ANY($2::uuid[])
 `
 
 type DeleteBuyerCustomersParams struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	StoreIds []uuid.UUID
 }
 
@@ -43,8 +44,8 @@ const deleteTags = `-- name: DeleteTags :exec
 DELETE FROM crm.tags WHERE id = ANY($1::uuid[])
 `
 
-func (q *Queries) DeleteTags(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteTags, ids)
+func (q *Queries) DeleteTags(ctx context.Context, argIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTags, argIds)
 	return err
 }
 
@@ -102,7 +103,7 @@ FOR UPDATE
 `
 
 type LockCustomersByBuyerParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterID uuid.UUID
 	MaxRows int32
 }
@@ -141,15 +142,15 @@ type LockCustomersByStoreParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) LockCustomersByStore(ctx context.Context, arg LockCustomersByStoreParams) ([]uuid.UUID, error) {
+func (q *Queries) LockCustomersByStore(ctx context.Context, arg LockCustomersByStoreParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, lockCustomersByStore, arg.StoreID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}

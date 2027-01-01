@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
@@ -25,7 +26,7 @@ const (
 var errEvidenceHidden = errors.New("httpapi/ordering: evidence is not visible to this account")
 
 type EvidenceModule interface {
-	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID, error)
+	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, ids.BuyerID, uuid.UUID, error)
 	ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
 	StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID) (bool, error)
 }

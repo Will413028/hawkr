@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
@@ -14,6 +13,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -126,7 +126,7 @@ type Deps struct {
 	Orders Orders
 	Model  model.LLM
 
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 
 	Now func() time.Time
 

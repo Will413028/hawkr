@@ -73,7 +73,7 @@ func (a buyerSkus) RestockSku(ctx context.Context, skuID ids.SkuID) (httpbuyer.R
 
 type buyerOrders struct{ reads *ordering.Reader }
 
-func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID uuid.UUID) ([]httpbuyer.MerchantSummary, error) {
+func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID ids.BuyerID) ([]httpbuyer.MerchantSummary, error) {
 	items, err := a.reads.BuyerMerchantSummary(ctx, buyerID)
 	if err != nil {
 		return nil, err
@@ -85,7 +85,7 @@ func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID uuid.UUID) ([]
 	return out, nil
 }
 
-func (a buyerOrders) SpendingRecords(ctx context.Context, buyerID, storeID uuid.UUID, after *httpbuyer.SpendingPosition, size int) (httpbuyer.SpendingPage, error) {
+func (a buyerOrders) SpendingRecords(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, after *httpbuyer.SpendingPosition, size int) (httpbuyer.SpendingPage, error) {
 	var cursor *ordering.OrderCursor
 	if after != nil {
 		cursor = &ordering.OrderCursor{PlacedAt: after.PlacedAt, ID: after.ID}

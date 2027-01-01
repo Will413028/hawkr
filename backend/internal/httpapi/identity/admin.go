@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
@@ -40,14 +41,14 @@ type AdminAccounts interface {
 }
 
 type AccountBuyers interface {
-	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]ids.BuyerID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
 	AccountRestricted(ctx context.Context, accountID uuid.UUID) (bool, error)
-	References(ctx context.Context, accountIDs, buyerIDs []uuid.UUID) ([]buyer.Reference, error)
+	References(ctx context.Context, accountIDs []uuid.UUID, buyerIDs []ids.BuyerID) ([]buyer.Reference, error)
 }
 
 type BuyerMeasureKinds interface {
-	CreatableBuyerMeasureKinds(context.Context, uuid.UUID) ([]moderation.MeasureKind, error)
+	CreatableBuyerMeasureKinds(context.Context, ids.BuyerID) ([]moderation.MeasureKind, error)
 }
 
 type Admin struct {
@@ -136,7 +137,7 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 		}
 	}
 	if buyerFilter != "" {
-		buyerID, err := rpc.ParseID("buyer_id", buyerFilter)
+		buyerID, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", buyerFilter)
 		if err != nil {
 			return nil, err
 		}
@@ -162,7 +163,7 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 	return connect.NewResponse(out), nil
 }
 
-func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]*adminpb.Account, map[uuid.UUID]uuid.UUID, error) {
+func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]*adminpb.Account, map[uuid.UUID]ids.BuyerID, error) {
 	ids := make([]uuid.UUID, len(accounts))
 	for i, a := range accounts {
 		ids[i] = a.ID

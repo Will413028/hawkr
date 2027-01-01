@@ -11,6 +11,46 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "buyer.blocked_buyers.blocked_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.blocked_buyers.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.blocked_stores.blocker_buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.buyers.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.evidence_snapshots.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.favorites.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.restrictions.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.seller_subscriptions.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.shipping_addresses.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
+          - column: "buyer.visit_history.buyer_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "BuyerID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

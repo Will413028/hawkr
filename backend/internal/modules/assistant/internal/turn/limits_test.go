@@ -37,14 +37,14 @@ func TestAtMostTwoConcurrentTurnsPerBuyerAcrossSessions(t *testing.T) {
 	}
 	_, err := e.Submit(context.Background(), SubmitInput{BuyerID: buyer, Topic: model.TopicChat, Message: "第三輪"})
 	wantLimit(t, err, model.ErrTooManyTurns)
-	other, err := e.Submit(context.Background(), SubmitInput{BuyerID: idfixture.Offset(buyer, 1), Topic: model.TopicChat, Message: "別人"})
+	other, err := e.Submit(context.Background(), SubmitInput{BuyerID: idfixture.OffsetBuyer(buyer, 1), Topic: model.TopicChat, Message: "別人"})
 	if err != nil {
 		t.Fatalf("別的買家被擋：%v", err)
 	}
 	close(g.release)
 	collect(t, e, buyer, refs[0].TurnID, "")
 	collect(t, e, buyer, refs[1].TurnID, "")
-	collect(t, e, idfixture.Offset(buyer, 1), other.TurnID, "")
+	collect(t, e, idfixture.OffsetBuyer(buyer, 1), other.TurnID, "")
 	ref, err := e.Submit(context.Background(), SubmitInput{BuyerID: buyer, Topic: model.TopicChat, Message: "結束後再送"})
 	if err != nil {
 		t.Fatalf("輪次結束後名額沒有釋放：%v", err)
@@ -70,7 +70,7 @@ func TestAtMostTenSubmitsPerMinutePerBuyer(t *testing.T) {
 	wantLimit(t, err, model.ErrRateLimited)
 	_, err = e.Submit(context.Background(), SubmitInput{BuyerID: buyer, Topic: model.TopicReturnPolicy})
 	wantLimit(t, err, model.ErrRateLimited)
-	if _, err := e.Submit(context.Background(), SubmitInput{BuyerID: idfixture.Offset(buyer, 1), Topic: model.TopicChat, Message: "別人"}); err != nil {
+	if _, err := e.Submit(context.Background(), SubmitInput{BuyerID: idfixture.OffsetBuyer(buyer, 1), Topic: model.TopicChat, Message: "別人"}); err != nil {
 		t.Fatalf("別的買家被擋：%v", err)
 	}
 	clock.advance(time.Minute)
@@ -191,7 +191,7 @@ func TestAbortEndsTheTurnAsFailedAndReleasesTheSession(t *testing.T) {
 	if _, err := e.Submit(context.Background(), SubmitInput{BuyerID: buyer, Topic: model.TopicChat, SessionID: ref.SessionID, Message: "再一則"}); !errors.Is(err, model.ErrTurnInProgress) {
 		t.Fatalf("進行中的對話 = %v，要 ErrTurnInProgress", err)
 	}
-	e.Abort(idfixture.Offset(buyer, 1), ref.TurnID)
+	e.Abort(idfixture.OffsetBuyer(buyer, 1), ref.TurnID)
 	e.Abort(buyer, ref.TurnID)
 	evs := collect(t, e, buyer, ref.TurnID, "")
 	if last := evs[len(evs)-1]; last.Kind != model.EventError {

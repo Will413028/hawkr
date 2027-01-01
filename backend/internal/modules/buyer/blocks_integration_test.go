@@ -4,6 +4,7 @@ package buyer_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -12,17 +13,18 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func isBlockingStore(t *testing.T, f *fixture, buyerID, storeID uuid.UUID) bool {
+func isBlockingStore(t *testing.T, f *fixture, buyerID ids.BuyerID, storeID uuid.UUID) bool {
 	t.Helper()
 	got, err := f.module.IsBlockingStore(context.Background(), buyerID, storeID)
 	must(t, err)
 	return got
 }
 
-func isBlockedBetween(t *testing.T, f *fixture, a, b uuid.UUID) bool {
+func isBlockedBetween(t *testing.T, f *fixture, a, b ids.BuyerID) bool {
 	t.Helper()
 	got, err := f.module.IsBlockedBetween(context.Background(), a, b)
 	must(t, err)
@@ -87,22 +89,22 @@ func TestBlockRejectsSelfAndInvalidTargets(t *testing.T) {
 		t.Fatalf("封鎖自己要 InvalidInput：%v", err)
 	}
 	for name, err := range map[string]error{
-		"非正數的對象買家": func() error { _, err := f.module.BlockBuyer(ctx, a.BuyerID, uuid.Nil()); return err }(),
-		"非正數的發起者":  func() error { _, err := f.module.BlockBuyer(ctx, uuid.Nil(), idfixture.Buyer(5)); return err }(),
+		"非正數的對象買家": func() error { _, err := f.module.BlockBuyer(ctx, a.BuyerID, ids.BuyerID{}); return err }(),
+		"非正數的發起者":  func() error { _, err := f.module.BlockBuyer(ctx, ids.BuyerID{}, idfixture.Buyer(5)); return err }(),
 		"非正數的店":    func() error { _, err := f.module.BlockStore(ctx, a.BuyerID, uuid.Nil()); return err }(),
-		"非正數的店發起者": func() error { _, err := f.module.BlockStore(ctx, uuid.Nil(), idfixture.Store(5)); return err }(),
+		"非正數的店發起者": func() error { _, err := f.module.BlockStore(ctx, ids.BuyerID{}, idfixture.Store(5)); return err }(),
 	} {
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("%s：要 InvalidInput，得到 %v", name, err)
 		}
 	}
-	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, uuid.NewV7()); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.BlockBuyer(ctx, a.BuyerID, ids.From[ids.BuyerID](uuid.NewV7())); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("封鎖不存在的買家要 NotFound：%v", err)
 	}
 	if _, err := f.database.Conn(ctx).Exec(ctx, "INSERT INTO buyer.blocked_buyers (blocker_buyer_id, blocked_buyer_id, created_at) VALUES ($1, $1, now())", a.BuyerID); err == nil {
 		t.Fatal("DB CHECK 要拒絕封鎖自己")
 	}
-	if changed, err := f.module.BlockStore(ctx, a.BuyerID, a.BuyerID); err != nil || !changed {
+	if changed, err := f.module.BlockStore(ctx, a.BuyerID, a.BuyerID.UUID()); err != nil || !changed {
 		t.Fatalf("封鎖與自己同號的店不是封鎖自己：%v %v", changed, err)
 	}
 	if n := count(t, f, "SELECT (SELECT count(*) FROM buyer.blocked_buyers WHERE blocker_buyer_id = $1) + (SELECT count(*) FROM buyer.blocked_stores WHERE blocker_buyer_id = $1)", a.BuyerID); n != 1 {
@@ -118,28 +120,28 @@ func TestBuyerAndStoreBlocksWithTheSameIDAreIndependent(t *testing.T) {
 	other := profile(t, f, idfixture.Account(122))
 	id := other.BuyerID
 
-	if changed, err := f.module.BlockStore(ctx, a.BuyerID, id); err != nil || !changed {
+	if changed, err := f.module.BlockStore(ctx, a.BuyerID, id.UUID()); err != nil || !changed {
 		t.Fatalf("%v %v", changed, err)
 	}
-	if !isBlockingStore(t, f, a.BuyerID, id) || isBlockedBetween(t, f, a.BuyerID, id) {
+	if !isBlockingStore(t, f, a.BuyerID, id.UUID()) || isBlockedBetween(t, f, a.BuyerID, id) {
 		t.Fatal("封鎖店不等於封鎖同號的買家")
 	}
 	if changed, err := f.module.BlockBuyer(ctx, a.BuyerID, id); err != nil || !changed {
 		t.Fatalf("同號的買家要能另外封鎖：%v %v", changed, err)
 	}
-	if changed, err := f.module.UnblockStore(ctx, a.BuyerID, id); err != nil || !changed {
+	if changed, err := f.module.UnblockStore(ctx, a.BuyerID, id.UUID()); err != nil || !changed {
 		t.Fatalf("%v %v", changed, err)
 	}
-	if isBlockingStore(t, f, a.BuyerID, id) || !isBlockedBetween(t, f, a.BuyerID, id) {
+	if isBlockingStore(t, f, a.BuyerID, id.UUID()) || !isBlockedBetween(t, f, a.BuyerID, id) {
 		t.Fatal("解除店不影響同號的買家")
 	}
-	if changed, err := f.module.BlockStore(ctx, a.BuyerID, id); err != nil || !changed {
+	if changed, err := f.module.BlockStore(ctx, a.BuyerID, id.UUID()); err != nil || !changed {
 		t.Fatalf("%v %v", changed, err)
 	}
 	if changed, err := f.module.UnblockBuyer(ctx, a.BuyerID, id); err != nil || !changed {
 		t.Fatalf("%v %v", changed, err)
 	}
-	if !isBlockingStore(t, f, a.BuyerID, id) || isBlockedBetween(t, f, a.BuyerID, id) {
+	if !isBlockingStore(t, f, a.BuyerID, id.UUID()) || isBlockedBetween(t, f, a.BuyerID, id) {
 		t.Fatal("解除買家不影響同號的店")
 	}
 }
@@ -170,7 +172,7 @@ func TestIsBlockedBetweenCoversBothDirections(t *testing.T) {
 	if !isBlockedBetween(t, f, a.BuyerID, b.BuyerID) {
 		t.Fatal("b 仍封鎖 a")
 	}
-	if _, err := f.module.IsBlockedBetween(ctx, uuid.Nil(), b.BuyerID); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.IsBlockedBetween(ctx, ids.BuyerID{}, b.BuyerID); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正數的 ID：%v", err)
 	}
 	if _, err := f.module.BlockStore(ctx, a.BuyerID, idfixture.Store(55)); err != nil {
@@ -187,7 +189,7 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 	ctx := context.Background()
 	a := profile(t, f, idfixture.Account(141))
 	other := profile(t, f, idfixture.Account(142))
-	peers := []uuid.UUID{profile(t, f, idfixture.Account(143)).BuyerID, profile(t, f, idfixture.Account(144)).BuyerID, profile(t, f, idfixture.Account(145)).BuyerID, profile(t, f, idfixture.Account(146)).BuyerID, profile(t, f, idfixture.Account(147)).BuyerID}
+	peers := []ids.BuyerID{profile(t, f, idfixture.Account(143)).BuyerID, profile(t, f, idfixture.Account(144)).BuyerID, profile(t, f, idfixture.Account(145)).BuyerID, profile(t, f, idfixture.Account(146)).BuyerID, profile(t, f, idfixture.Account(147)).BuyerID}
 	base := f.now
 	offsets := []time.Duration{0, 0, time.Minute, 2 * time.Minute, 3 * time.Minute}
 	for i, peer := range peers {
@@ -195,7 +197,7 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 		if _, err := f.module.BlockBuyer(ctx, a.BuyerID, peer); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.module.BlockStore(ctx, a.BuyerID, peer); err != nil {
+		if _, err := f.module.BlockStore(ctx, a.BuyerID, peer.UUID()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -205,9 +207,9 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 	if _, err := f.module.BlockStore(ctx, other.BuyerID, idfixture.Store(99)); err != nil {
 		t.Fatal(err)
 	}
-	want := []uuid.UUID{peers[4], peers[3], peers[2], peers[1], peers[0]}
+	want := []ids.BuyerID{peers[4], peers[3], peers[2], peers[1], peers[0]}
 
-	var gotBuyers []uuid.UUID
+	var gotBuyers []ids.BuyerID
 	var afterBuyer *BlockedBuyerCursor
 	pages := 0
 	for {
@@ -222,7 +224,7 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 		}
 		afterBuyer = page.Next
 	}
-	if pages != 3 || !equalIDs(gotBuyers, want) {
+	if pages != 3 || !slices.Equal(gotBuyers, want) {
 		t.Fatalf("買家名單 pages=%d 要 %v，得到 %v", pages, want, gotBuyers)
 	}
 
@@ -241,11 +243,11 @@ func TestListBlockedBuyersAndStoresPaginateNewestFirst(t *testing.T) {
 		}
 		afterStore = page.Next
 	}
-	if pages != 3 || !equalIDs(gotStores, want) {
+	if pages != 3 || !equalIDs(gotStores, ids.UUIDs(want)) {
 		t.Fatalf("店名單 pages=%d 要 %v，得到 %v", pages, want, gotStores)
 	}
 
-	if _, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: a.BuyerID, After: &BlockedBuyerCursor{BuyerID: uuid.Nil(), Time: base}}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.ListBlockedBuyers(ctx, BlockedBuyerListInput{BuyerID: a.BuyerID, After: &BlockedBuyerCursor{BuyerID: ids.BuyerID{}, Time: base}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("不合法的買家 cursor：%v", err)
 	}
 	if _, err := f.module.ListBlockedStores(ctx, BlockedStoreListInput{BuyerID: a.BuyerID, After: &BlockedStoreCursor{StoreID: idfixture.Store(1)}}); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -409,7 +411,7 @@ func TestMutualBlocksDoNotDeadlock(t *testing.T) {
 		start := make(chan struct{})
 		errs := make([]error, 2)
 		var wg sync.WaitGroup
-		for i, pair := range [][2]uuid.UUID{{a.BuyerID, b.BuyerID}, {b.BuyerID, a.BuyerID}} {
+		for i, pair := range [][2]ids.BuyerID{{a.BuyerID, b.BuyerID}, {b.BuyerID, a.BuyerID}} {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -427,7 +429,7 @@ func TestMutualBlocksDoNotDeadlock(t *testing.T) {
 		if n := count(t, f, "SELECT count(*) FROM buyer.blocked_buyers WHERE blocker_buyer_id IN ($1, $2)", a.BuyerID, b.BuyerID); n != 2 {
 			t.Fatalf("第 %d 輪兩個方向都要有列：%d", round, n)
 		}
-		for _, pair := range [][2]uuid.UUID{{a.BuyerID, b.BuyerID}, {b.BuyerID, a.BuyerID}} {
+		for _, pair := range [][2]ids.BuyerID{{a.BuyerID, b.BuyerID}, {b.BuyerID, a.BuyerID}} {
 			if _, err := f.module.UnblockBuyer(ctx, pair[0], pair[1]); err != nil {
 				t.Fatal(err)
 			}

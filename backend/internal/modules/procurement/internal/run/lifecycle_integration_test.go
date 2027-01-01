@@ -19,10 +19,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func seedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer uuid.UUID, status string, jobID *int64) uuid.UUID {
+func seedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer ids.BuyerID, status string, jobID *int64) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.agent_runs (id, buyer_id, request_id, run_type, status, client_request_id, job_id, quota_period_start, created_at, updated_at)
@@ -32,7 +33,7 @@ func seedRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer u
 	return id
 }
 
-func seedUsage(ctx context.Context, t *testing.T, d *db.DB, buyer uuid.UUID, usedCount int) {
+func seedUsage(ctx context.Context, t *testing.T, d *db.DB, buyer ids.BuyerID, usedCount int) {
 	t.Helper()
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.usage (buyer_id, period_start, used, updated_at) VALUES ($1, $2, $3, $2)
 		ON CONFLICT (buyer_id, period_start) DO UPDATE SET used = EXCLUDED.used`, buyer, now, usedCount); err != nil {
@@ -326,7 +327,7 @@ func TestReconcilerSkipsARowLockedByAnotherWriter(t *testing.T) {
 	}
 }
 
-func submitOne(ctx context.Context, t *testing.T, d *db.DB, jobs run.JobQueue, buyer uuid.UUID) uuid.UUID {
+func submitOne(ctx context.Context, t *testing.T, d *db.DB, jobs run.JobQueue, buyer ids.BuyerID) uuid.UUID {
 	t.Helper()
 	id, err := run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs}.Submit(ctx, input(buyer, seedRequest(ctx, t, d, buyer), 5))
 	if err != nil {
@@ -544,7 +545,7 @@ func TestCancelSettlesInTheSameTransactionWhenTheJobIsAlreadyCancelled(t *testin
 	}
 }
 
-func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer uuid.UUID, req uuid.UUID) uuid.UUID {
+func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer ids.BuyerID, req uuid.UUID) uuid.UUID {
 	t.Helper()
 	id := uuid.NewV7()
 	if err := store.New(d.Conn(ctx)).InsertConversation(ctx, store.InsertConversationParams{ID: id, BuyerID: buyer, RequestID: req, Now: now}); err != nil {
@@ -553,7 +554,7 @@ func seedConversation(ctx context.Context, t *testing.T, d *db.DB, buyer uuid.UU
 	return id
 }
 
-func seedConversationRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer uuid.UUID, conv uuid.UUID, status string) uuid.UUID {
+func seedConversationRun(ctx context.Context, t *testing.T, d *db.DB, req uuid.UUID, buyer ids.BuyerID, conv uuid.UUID, status string) uuid.UUID {
 	t.Helper()
 	id := seedRun(ctx, t, d, req, buyer, status, nil)
 	if _, err := d.Pool().Exec(ctx, `UPDATE procurement.agent_runs SET conversation_id = $2 WHERE id = $1`, id, conv); err != nil {
@@ -713,7 +714,7 @@ func TestBuyerSubmitLockUsesTheNamespacedKeyOfThatBuyer(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- d.InTx(ctx, func(ctx context.Context) error {
-			if err := store.New(d.Conn(ctx)).LockBuyerSubmits(ctx, idfixture.Buyer(7)); err != nil {
+			if err := store.New(d.Conn(ctx)).LockBuyerSubmits(ctx, idfixture.Buyer(7).UUID()); err != nil {
 				return err
 			}
 			close(held)

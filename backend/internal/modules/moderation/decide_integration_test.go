@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -54,7 +55,7 @@ func (f *fixture) suspended(t *testing.T, accountID uuid.UUID) bool {
 	return f.count(t, "SELECT count(*) FROM identity.account_suspensions WHERE account_id = $1 AND released_at IS NULL AND (ends_at IS NULL OR ends_at > $2)", accountID, f.clock()) > 0
 }
 
-func (f *fixture) warnings(t *testing.T, buyerID uuid.UUID) int {
+func (f *fixture) warnings(t *testing.T, buyerID ids.BuyerID) int {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM moderation.measures WHERE buyer_id = $1 AND kind = 'WARNING'", buyerID)
 }
@@ -220,7 +221,7 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	w := f.world(t)
-	var reporters []uuid.UUID
+	var reporters []ids.BuyerID
 	for range 3 {
 		r, _ := f.newBuyer(t)
 		reporters = append(reporters, r)

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -25,7 +26,7 @@ import (
 )
 
 type target struct {
-	buyerID uuid.UUID
+	buyerID ids.BuyerID
 	store   seller.Store
 }
 
@@ -56,7 +57,7 @@ func (s *Service) Send(ctx context.Context, in model.SendInput) (model.Message, 
 		q := s.q(ctx)
 		sender := in.Sender.Kind
 		if err := q.LockSendRequest(ctx, store.LockSendRequestParams{
-			BuyerID: t.buyerID, StoreID: t.store.StoreID, SenderKind: string(sender), RequestID: in.RequestID,
+			BuyerID: t.buyerID.UUID(), StoreID: t.store.StoreID, SenderKind: string(sender), RequestID: in.RequestID,
 		}); err != nil {
 			return err
 		}
@@ -166,7 +167,7 @@ func counterpart(k model.PartyKind) model.PartyKind {
 
 func partyID(k model.PartyKind, t target) uuid.UUID {
 	if k == model.PartyBuyer {
-		return t.buyerID
+		return t.buyerID.UUID()
 	}
 	return t.store.StoreID
 }
@@ -206,7 +207,8 @@ func unavailable(l uitext.Locale, cause error) error {
 }
 
 func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInput) (target, uuid.UUID, error) {
-	var buyerID, storeID uuid.UUID
+	var buyerID ids.BuyerID
+	var storeID uuid.UUID
 	existing := in.ConversationID != (uuid.UUID{})
 	if existing {
 		c, err := s.q(ctx).GetConversation(ctx, in.ConversationID)
@@ -227,7 +229,7 @@ func (s *Service) resolve(ctx context.Context, l uitext.Locale, in model.SendInp
 		if in.Sender.Kind == model.PartyBuyer {
 			buyerID, storeID = in.Sender.BuyerID, in.CounterpartID
 		} else {
-			buyerID, storeID = in.CounterpartID, in.Sender.Store.StoreID
+			buyerID, storeID = ids.From[ids.BuyerID](in.CounterpartID), in.Sender.Store.StoreID
 		}
 	}
 

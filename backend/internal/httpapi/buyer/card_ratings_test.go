@@ -17,6 +17,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -62,7 +63,7 @@ type followModule struct {
 func (f followModule) ListFollows(context.Context, model.ListInput) (model.Page, error) {
 	return model.Page{Items: f.items}, nil
 }
-func (f followModule) FollowCount(context.Context, uuid.UUID) (int64, error) {
+func (f followModule) FollowCount(context.Context, ids.BuyerID) (int64, error) {
 	return int64(len(f.items)), nil
 }
 

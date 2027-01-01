@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -82,19 +83,23 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 	})
 }
 
-type customer struct{ buyerID, storeID uuid.UUID }
+type customer struct {
+	buyerID ids.BuyerID
+	storeID uuid.UUID
+}
 
 var eraseHolds = retention.Policy[customer]{
 	Job:    "crm.erase_party",
-	Buyers: func(c customer) []uuid.UUID { return nonZero(c.buyerID) },
+	Buyers: func(c customer) []ids.BuyerID { return nonZero(c.buyerID) },
 	Stores: func(c customer) []uuid.UUID { return nonZero(c.storeID) },
 }
 
-func nonZero(id uuid.UUID) []uuid.UUID {
-	if id == uuid.Nil() {
+func nonZero[I comparable](id I) []I {
+	var zero I
+	if id == zero {
 		return nil
 	}
-	return []uuid.UUID{id}
+	return []I{id}
 }
 
 func (s *Service) Erase(ctx context.Context, kind Kind, id uuid.UUID) error {
@@ -128,9 +133,11 @@ func (s *Service) lockCustomers(ctx context.Context, kind Kind, id uuid.UUID, af
 	var others []uuid.UUID
 	var err error
 	if kind == Buyer {
-		others, err = q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: id, AfterID: after.storeID, MaxRows: batchSize})
+		others, err = q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: ids.From[ids.BuyerID](id), AfterID: after.storeID, MaxRows: batchSize})
 	} else {
-		others, err = q.LockCustomersByStore(ctx, store.LockCustomersByStoreParams{StoreID: id, AfterID: after.buyerID, MaxRows: batchSize})
+		var buyers []ids.BuyerID
+		buyers, err = q.LockCustomersByStore(ctx, store.LockCustomersByStoreParams{StoreID: id, AfterID: after.buyerID.UUID(), MaxRows: batchSize})
+		others = ids.UUIDs(buyers)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("crm：鎖定客戶列：%w", err)
@@ -138,9 +145,9 @@ func (s *Service) lockCustomers(ctx context.Context, kind Kind, id uuid.UUID, af
 	out := make([]customer, len(others))
 	for i, other := range others {
 		if kind == Buyer {
-			out[i] = customer{buyerID: id, storeID: other}
+			out[i] = customer{buyerID: ids.From[ids.BuyerID](id), storeID: other}
 		} else {
-			out[i] = customer{buyerID: other, storeID: id}
+			out[i] = customer{buyerID: ids.From[ids.BuyerID](other), storeID: id}
 		}
 	}
 	return out, nil
@@ -155,11 +162,11 @@ func (s *Service) deleteCustomers(ctx context.Context, kind Kind, id uuid.UUID, 
 		if kind == Buyer {
 			others[i] = c.storeID
 		} else {
-			others[i] = c.buyerID
+			others[i] = c.buyerID.UUID()
 		}
 	}
 	if kind == Buyer {
-		return s.q(ctx).DeleteBuyerCustomers(ctx, store.DeleteBuyerCustomersParams{BuyerID: id, StoreIds: others})
+		return s.q(ctx).DeleteBuyerCustomers(ctx, store.DeleteBuyerCustomersParams{BuyerID: ids.From[ids.BuyerID](id), StoreIds: others})
 	}
 	return s.q(ctx).DeleteStoreCustomers(ctx, store.DeleteStoreCustomersParams{StoreID: id, BuyerIds: others})
 }

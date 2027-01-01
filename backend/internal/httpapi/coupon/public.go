@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1/couponv1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Public struct{ app *App }
@@ -32,10 +32,10 @@ func NewPublic(m Module, caller rpc.Caller, stores Stores, spending Spending, im
 	return &Public{app: &App{module: m, caller: caller, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}}, nil
 }
 
-func (h *Public) viewerBuyerID(ctx context.Context) (uuid.UUID, error) {
+func (h *Public) viewerBuyerID(ctx context.Context) (ids.BuyerID, error) {
 	p, ok, err := h.app.caller.Viewer(ctx)
 	if err != nil || !ok {
-		return uuid.Nil(), err
+		return ids.BuyerID{}, err
 	}
 	return h.app.caller.BuyerOf(ctx, p.AccountID)
 }
@@ -59,14 +59,14 @@ func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Reques
 		return nil, err
 	}
 	viewerKey := ""
-	if in.BuyerID != uuid.Nil() {
+	if !in.BuyerID.IsZero() {
 		viewerKey = in.BuyerID.String()
 	}
 	scope := rpc.FilterScope(procedure, viewerKey, storeKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
-	if in.BuyerID != uuid.Nil() {
+	if !in.BuyerID.IsZero() {
 		if in.Members, err = h.app.memberStores(ctx, in.BuyerID); err != nil {
 			return nil, h.app.failure(err, noFieldPaths)
 		}

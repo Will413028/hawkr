@@ -8,21 +8,21 @@ import (
 	"log/slog"
 	"testing"
 	"time"
-	"uuid"
 
 	"google.golang.org/adk/v2/session"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 type noOrders struct{}
 
-func (noOrders) MyOrders(context.Context, uuid.UUID, BuyerOrderQuery) (BuyerOrderList, error) {
+func (noOrders) MyOrders(context.Context, ids.BuyerID, BuyerOrderQuery) (BuyerOrderList, error) {
 	return BuyerOrderList{}, nil
 }
 
-func (noOrders) OrderDetail(context.Context, uuid.UUID, string) (BuyerOrder, error) {
+func (noOrders) OrderDetail(context.Context, ids.BuyerID, string) (BuyerOrder, error) {
 	return BuyerOrder{}, errors.New("no orders")
 }
 

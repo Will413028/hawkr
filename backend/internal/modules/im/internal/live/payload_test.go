@@ -8,6 +8,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -29,7 +30,7 @@ func TestEncodedPayloadFitsFarBelowTheNotifyLimit(t *testing.T) {
 func TestPayloadRoundTrip(t *testing.T) {
 	t.Parallel()
 	c := uuid.NewV7()
-	for _, want := range []Payload{Message(c, idfixture.Buyer(5), idfixture.Store(9), 17), Visible(c, idfixture.Buyer(5), idfixture.Store(9), 3), Read(c, idfixture.Buyer(5), idfixture.Store(9), 4, SideBuyer), ReadBatch(uuid.Nil(), idfixture.Store(9))} {
+	for _, want := range []Payload{Message(c, idfixture.Buyer(5), idfixture.Store(9), 17), Visible(c, idfixture.Buyer(5), idfixture.Store(9), 3), Read(c, idfixture.Buyer(5), idfixture.Store(9), 4, SideBuyer), ReadBatch(ids.BuyerID{}, idfixture.Store(9))} {
 		got, conv, err := Decode(want.Encode())
 		if err != nil {
 			t.Fatalf("%+v：%v", want, err)
@@ -80,7 +81,7 @@ func TestUnknownVersionBadJSONAndMissingFieldsAreDroppedAndCountedWithoutBreakin
 		}
 	}
 	h := newTestHub(t, newFakeReader(), Config{Logger: slog.New(slog.DiscardHandler)})
-	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5)), nil)
+	sub, err := h.Subscribe(t.Context(), buyerParty(idfixture.Buyer(5).UUID()), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

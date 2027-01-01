@@ -59,7 +59,7 @@ type CancelPendingOrdersByIDsRow struct {
 	ID         uuid.UUID
 	OrderNo    string
 	CheckoutID *uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	StoreID    uuid.UUID
 }
 
@@ -96,7 +96,7 @@ WHERE buyer_id = $1 AND idempotency_key = $2
 `
 
 type GetCheckoutByKeyParams struct {
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	IdempotencyKey string
 }
 
@@ -125,7 +125,7 @@ type GetOrderForFulfillmentByIDRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	StoreID            uuid.UUID
 	Status             string
 	Currency           string
@@ -171,7 +171,7 @@ type GetOrderForFulfillmentByOrderNoRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	StoreID            uuid.UUID
 	Status             string
 	Currency           string
@@ -216,7 +216,7 @@ type GetOrderForUpdateByOrderNoRow struct {
 	ID            uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	Status        string
 	Currency      string
@@ -252,7 +252,7 @@ type GetPendingOrderByIDRow struct {
 	OrderNo      string
 	CheckoutID   *uuid.UUID
 	SourceKind   string
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	StoreID      uuid.UUID
 	Status       string
 	VoucherID    *uuid.UUID
@@ -324,7 +324,7 @@ ON CONFLICT (buyer_id, idempotency_key) DO NOTHING
 
 type InsertCheckoutParams struct {
 	ID             uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	IdempotencyKey string
 	RequestHash    []byte
 	CreatedAt      time.Time
@@ -366,7 +366,7 @@ type InsertOrderParams struct {
 	CheckoutID             *uuid.UUID
 	QuoteAcceptanceID      *uuid.UUID
 	OrderNo                string
-	BuyerID                uuid.UUID
+	BuyerID                ids.BuyerID
 	StoreID                uuid.UUID
 	Status                 string
 	Currency               string
@@ -903,7 +903,7 @@ WHERE o.order_no = ANY($1::text[])
 
 type ListOrdersForPaymentRow struct {
 	OrderNo           string
-	BuyerID           uuid.UUID
+	BuyerID           ids.BuyerID
 	StoreID           uuid.UUID
 	Status            string
 	Currency          string
@@ -1089,7 +1089,7 @@ type ListPendingOrdersByCheckoutIDRow struct {
 	OrderNo      string
 	CheckoutID   *uuid.UUID
 	SourceKind   string
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	StoreID      uuid.UUID
 	Status       string
 	VoucherID    *uuid.UUID
@@ -1284,7 +1284,7 @@ FOR UPDATE
 
 type LockCheckoutRow struct {
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) LockCheckout(ctx context.Context, id uuid.UUID) (LockCheckoutRow, error) {
@@ -1307,7 +1307,7 @@ type LockOrderForFulfillmentByIDRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	StoreID            uuid.UUID
 	Status             string
 	Currency           string
@@ -1354,7 +1354,7 @@ type LockOrderForFulfillmentByOrderNoRow struct {
 	OrderNo            string
 	CheckoutID         *uuid.UUID
 	SourceKind         string
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	StoreID            uuid.UUID
 	Status             string
 	Currency           string

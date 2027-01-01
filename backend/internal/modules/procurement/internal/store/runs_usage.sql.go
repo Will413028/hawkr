@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -22,7 +23,7 @@ RETURNING used
 `
 
 type ConsumeUsageParams struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	PeriodStart time.Time
 	Now         time.Time
 	QuotaLimit  int32
@@ -46,7 +47,7 @@ SELECT id, buyer_id, request_id, conversation_id, interrupt_id, candidate_set_id
 
 type GetRunForBuyerParams struct {
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) GetRunForBuyer(ctx context.Context, arg GetRunForBuyerParams) (ProcurementAgentRun, error) {
@@ -84,7 +85,7 @@ WHERE i.run_id = $1 AND r.buyer_id = $2
 
 type GetRunInputParams struct {
 	RunID   uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) GetRunInput(ctx context.Context, arg GetRunInputParams) (ProcurementAgentRunInput, error) {
@@ -105,7 +106,7 @@ SELECT used FROM procurement.usage WHERE buyer_id = $1 AND period_start = $2
 `
 
 type GetUsageParams struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	PeriodStart time.Time
 }
 
@@ -124,7 +125,7 @@ ON CONFLICT (buyer_id, client_request_id) DO NOTHING
 
 type InsertRunParams struct {
 	ID               uuid.UUID
-	BuyerID          uuid.UUID
+	BuyerID          ids.BuyerID
 	RequestID        uuid.UUID
 	ConversationID   *uuid.UUID
 	InterruptID      *uuid.UUID
@@ -184,7 +185,7 @@ WHERE buyer_id = $2 AND period_start = $3 AND used > 0
 
 type RefundUsageParams struct {
 	Now         time.Time
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	PeriodStart time.Time
 }
 

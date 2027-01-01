@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -20,7 +21,7 @@ RETURNING address_id, buyer_id, receiver_name, receiver_phone, region_code, post
 
 type AddAddressParams struct {
 	AddressID          uuid.UUID
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	ReceiverName       string
 	ReceiverPhone      string
 	RegionCode         string
@@ -75,7 +76,7 @@ WHERE buyer_id = $1 AND address_id = $2
 `
 
 type AddressParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AddressID uuid.UUID
 }
 
@@ -112,7 +113,7 @@ LIMIT $6
 `
 
 type AddressesParams struct {
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	HasCursor     bool
 	CursorDefault bool
 	CursorTime    time.Time
@@ -167,7 +168,7 @@ SELECT address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_
 ORDER BY is_default DESC, updated_at DESC, address_id DESC
 `
 
-func (q *Queries) AllAddresses(ctx context.Context, buyerID uuid.UUID) ([]BuyerShippingAddress, error) {
+func (q *Queries) AllAddresses(ctx context.Context, buyerID ids.BuyerID) ([]BuyerShippingAddress, error) {
 	rows, err := q.db.Query(ctx, allAddresses, buyerID)
 	if err != nil {
 		return nil, err
@@ -211,7 +212,7 @@ WHERE buyer_id = $1 AND is_default AND address_id <> $2
 `
 
 type ClearDefaultParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AddressID uuid.UUID
 	UpdatedAt time.Time
 }
@@ -229,7 +230,7 @@ RETURNING address_id
 `
 
 type DeleteAddressParams struct {
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	AddressID       uuid.UUID
 	CheckVersion    bool
 	ExpectedVersion int64
@@ -253,7 +254,7 @@ FROM buyer.shipping_addresses
 WHERE buyer_id = $1
 `
 
-func (q *Queries) DeleteAddresses(ctx context.Context, buyerID uuid.UUID) error {
+func (q *Queries) DeleteAddresses(ctx context.Context, buyerID ids.BuyerID) error {
 	_, err := q.db.Exec(ctx, deleteAddresses, buyerID)
 	return err
 }
@@ -273,7 +274,7 @@ WHERE d.buyer_id = $1 AND d.is_default)
 `
 
 type PromoteDefaultParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	UpdatedAt time.Time
 }
 
@@ -300,7 +301,7 @@ RETURNING address_id, buyer_id, receiver_name, receiver_phone, region_code, post
 `
 
 type UpdateAddressParams struct {
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	AddressID          uuid.UUID
 	ReceiverName       string
 	ReceiverPhone      string

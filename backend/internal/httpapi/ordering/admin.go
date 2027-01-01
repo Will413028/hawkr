@@ -73,7 +73,7 @@ func (h *Admin) SearchOrders(ctx context.Context, req *connect.Request[adminpb.S
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := parseOptionalID("buyer_id", msg.GetBuyerId())
+	buyerID, err := parseOptionalBuyerID("buyer_id", msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}

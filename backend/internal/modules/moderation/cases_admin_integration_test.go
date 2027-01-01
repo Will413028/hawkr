@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -91,7 +92,7 @@ func (f *fixture) caseDetail(t *testing.T, id uuid.UUID) reportedCase {
 	return f.withReports(t, d)
 }
 
-func (f *fixture) reporterOutcome(t *testing.T, reporter uuid.UUID, reportID uuid.UUID) Outcome {
+func (f *fixture) reporterOutcome(t *testing.T, reporter ids.BuyerID, reportID uuid.UUID) Outcome {
 	t.Helper()
 	r, err := f.module.MyReport(context.Background(), reporter, reportID)
 	must(t, err)
@@ -101,7 +102,7 @@ func (f *fixture) reporterOutcome(t *testing.T, reporter uuid.UUID, reportID uui
 type markedCase struct {
 	Case
 	storeID  uuid.UUID
-	reporter uuid.UUID
+	reporter ids.BuyerID
 	report   uuid.UUID
 }
 
@@ -115,7 +116,7 @@ func (f *fixture) markedCase(t *testing.T) markedCase {
 	return markedCase{Case: f.caseNow(t, r.Case.ID), storeID: storeID, reporter: reporter, report: r.Report.ID}
 }
 
-func (f *fixture) supplementAs(t *testing.T, reporter uuid.UUID, storeID uuid.UUID, description string) (SubmitResult, error) {
+func (f *fixture) supplementAs(t *testing.T, reporter ids.BuyerID, storeID uuid.UUID, description string) (SubmitResult, error) {
 	t.Helper()
 	return f.module.SubmitReport(context.Background(), SubmitInput{
 		RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(storeID), Category: policy.Fraud, Description: description,

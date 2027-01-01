@@ -23,6 +23,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -306,7 +307,7 @@ func (f *fakeFollowers) Subscribers(_ context.Context, in buyer.SubscribersInput
 	return f.page, nil
 }
 
-func (f *fakeFollowers) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) {
+func (f *fakeFollowers) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {
 	return f.displays, nil
 }
 
@@ -314,7 +315,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name := "小明"
 	f := &fakeFollowers{
-		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5), Time: at}, {ID: idfixture.Buyer(4), Time: at}}, Next: &buyer.Cursor{ID: idfixture.Buyer(4), Time: at}},
+		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5).UUID(), Time: at}, {ID: idfixture.Buyer(4).UUID(), Time: at}}, Next: &buyer.Cursor{ID: idfixture.Buyer(4).UUID(), Time: at}},
 		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name}, {BuyerID: idfixture.Buyer(4), Deleted: true}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
@@ -327,7 +328,7 @@ func TestListMyFollowersPagesTheActingStoresFollowers(t *testing.T) {
 		got.GetFollowers()[0].GetBuyer().GetDisplayName() != "小明" || !got.GetFollowers()[1].GetBuyer().GetDeleted() || got.GetNextPageToken() == "" {
 		t.Fatalf("input=%+v resp=%v", f.input, got)
 	}
-	if _, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: got.GetNextPageToken()})); err != nil || f.input.After == nil || f.input.After.ID != idfixture.Buyer(4) {
+	if _, err := h.ListMyFollowers(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListMyFollowersRequest{PageToken: got.GetNextPageToken()})); err != nil || f.input.After == nil || f.input.After.ID != idfixture.Buyer(4).UUID() {
 		t.Fatalf("err=%v input=%+v", err, f.input)
 	}
 	other := currentStore()
@@ -375,7 +376,7 @@ func TestListMyFollowersRejectsAvatarsThatAreNotObjectKeys(t *testing.T) {
 	at := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	name, avatar := "小明", "https://cdn.example.com/a.png"
 	f := &fakeFollowers{
-		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5), Time: at}}},
+		page:     buyer.Page{Items: []buyer.Item{{ID: idfixture.Buyer(5).UUID(), Time: at}}},
 		displays: []buyer.Display{{BuyerID: idfixture.Buyer(5), DisplayName: &name, Avatar: &avatar}},
 	}
 	h := mustApp(t, &fakeModule{}, f, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))

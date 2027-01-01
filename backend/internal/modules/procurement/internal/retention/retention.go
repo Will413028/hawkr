@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -53,7 +54,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.
 const eraseRequestBatch = 100
 
 type eraseBatch struct {
-	buyerID             uuid.UUID
+	buyerID             ids.BuyerID
 	requests, clearable []uuid.UUID
 }
 
@@ -85,7 +86,7 @@ var steps = []step{
 		return q.DeleteUnpublishedBuyerRequests(ctx, store.DeleteUnpublishedBuyerRequestsParams{BuyerID: &b.buyerID, RequestIds: b.requests})
 	}},
 	{name: "候選集", tables: []string{"candidate_sets"}, run: func(ctx context.Context, _ *Service, q *store.Queries, b eraseBatch) (int64, error) {
-		n, err := q.DeleteBuyerCandidateSets(ctx, store.DeleteBuyerCandidateSetsParams{BuyerID: b.buyerID, RequestIds: b.clearable})
+		n, err := q.DeleteBuyerCandidateSets(ctx, store.DeleteBuyerCandidateSetsParams{BuyerID: b.buyerID.UUID(), RequestIds: b.clearable})
 		if err != nil {
 			return 0, err
 		}
@@ -133,14 +134,14 @@ func Covered() map[string]string {
 	return out
 }
 
-func (s *Service) StopBuyer(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) StopBuyer(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := s.canceller.CancelAllOfBuyer(ctx, buyerID); err != nil {
 		return fmt.Errorf("retention：停止買家 %s 的 run：%w", buyerID, err)
 	}
 	return s.EnqueueHide(ctx, buyerID)
 }
 
-func (s *Service) Erase(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) Erase(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := s.Hide(ctx, buyerID); err != nil {
 		return err
 	}
@@ -154,12 +155,12 @@ func (s *Service) Erase(ctx context.Context, buyerID uuid.UUID) error {
 	}
 }
 
-func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID uuid.UUID, after uuid.UUID) (uuid.UUID, error) {
+func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID ids.BuyerID, after uuid.UUID) (uuid.UUID, error) {
 	var next uuid.UUID
 	err := s.db.InTx(ctx, func(ctx context.Context) error {
 		next = uuid.Nil()
 		q := store.New(s.db.Conn(ctx))
-		ids, err := q.ListBuyerRequestIDs(ctx, store.ListBuyerRequestIDsParams{BuyerID: buyerID, AfterID: after, MaxRows: eraseRequestBatch})
+		ids, err := q.ListBuyerRequestIDs(ctx, store.ListBuyerRequestIDsParams{BuyerID: buyerID.UUID(), AfterID: after, MaxRows: eraseRequestBatch})
 		if err != nil {
 			return fmt.Errorf("retention：讀取買家 %s 的需求：%w", buyerID, err)
 		}
@@ -213,15 +214,16 @@ func (s *Service) eraseRequestsAfter(ctx context.Context, buyerID uuid.UUID, aft
 }
 
 type requester struct {
-	buyerID, storeID uuid.UUID
-	requestID        uuid.UUID
+	buyerID   ids.BuyerID
+	storeID   uuid.UUID
+	requestID uuid.UUID
 }
 
-func requesterBuyers(r requester) []uuid.UUID {
-	if r.buyerID == uuid.Nil() {
+func requesterBuyers(r requester) []ids.BuyerID {
+	if r.buyerID.IsZero() {
 		return nil
 	}
-	return []uuid.UUID{r.buyerID}
+	return []ids.BuyerID{r.buyerID}
 }
 
 func requesterStores(r requester) []uuid.UUID {
@@ -244,13 +246,13 @@ func heldError(err error) error {
 	return nil
 }
 
-func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *uuid.UUID, requestID uuid.UUID, extraStores ...uuid.UUID) (bool, error) {
+func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy platformretention.Policy[requester], buyerID *ids.BuyerID, requestID uuid.UUID, extraStores ...uuid.UUID) (bool, error) {
 	stores, err := q.ListRequestStores(ctx, requestID)
 	if err != nil {
 		return false, fmt.Errorf("retention：讀取需求 %s 往來的店家：%w", requestID, err)
 	}
 	stores = append(stores, extraStores...)
-	var buyer uuid.UUID
+	var buyer ids.BuyerID
 	if buyerID != nil {
 		buyer = *buyerID
 	}

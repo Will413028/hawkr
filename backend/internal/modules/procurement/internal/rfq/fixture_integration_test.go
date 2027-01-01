@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -36,7 +37,7 @@ func ptr[T any](v T) *T { return &v }
 type fixture struct {
 	t             *testing.T
 	d             *db.DB
-	buyer         uuid.UUID
+	buyer         ids.BuyerID
 	request       uuid.UUID
 	revision      uuid.UUID
 	revisionNo    int32
@@ -68,13 +69,13 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) sibling(buyerID uuid.UUID) *fixture {
+func (f *fixture) sibling(buyerID ids.BuyerID) *fixture {
 	g := &fixture{t: f.t, d: f.d, bus: f.bus, now: f.now}
 	g.adopt(buyerID)
 	return g
 }
 
-func (f *fixture) adopt(buyerID uuid.UUID) {
+func (f *fixture) adopt(buyerID ids.BuyerID) {
 	ctx := context.Background()
 	f.buyer, f.request, f.revision, f.revisionNo = buyerID, uuid.NewV7(), uuid.NewV7(), 0
 	q := store.New(f.d.Conn(ctx))
@@ -100,7 +101,7 @@ type stores struct {
 	err     error
 }
 
-func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
+func (s *stores) StoreIDsBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]struct{}, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := map[uuid.UUID]struct{}{}
@@ -167,7 +168,7 @@ func (f *fixture) seedSearch(stores ...uuid.UUID) (uuid.UUID, []uuid.UUID) {
 	ctx := context.Background()
 	q := store.New(f.d.Conn(ctx))
 	set := uuid.NewV7()
-	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer, Now: f.now}))
+	must(f.t, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: set, RequestID: f.request, RequestRevisionID: f.revision, BuyerID: f.buyer.UUID(), Now: f.now}))
 	ids := make([]uuid.UUID, len(stores))
 	for i, s := range stores {
 		ids[i] = uuid.NewV7()
@@ -299,4 +300,4 @@ func wantReason(t *testing.T, err error, reason apperr.Reason, present bool) {
 
 type fakeBuyer struct{ restricted error }
 
-func (b fakeBuyer) RequireUnrestricted(context.Context, uuid.UUID) error { return b.restricted }
+func (b fakeBuyer) RequireUnrestricted(context.Context, ids.BuyerID) error { return b.restricted }

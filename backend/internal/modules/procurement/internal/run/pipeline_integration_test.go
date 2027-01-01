@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -31,7 +32,7 @@ func submitter(d *db.DB, jobs run.JobQueue, l run.Limits) run.Submitter {
 	return run.Submitter{DB: d, Ledger: ledger(d, now), Jobs: jobs, Limits: l}
 }
 
-func searchInput(buyer uuid.UUID, request uuid.UUID) run.SubmitInput {
+func searchInput(buyer ids.BuyerID, request uuid.UUID) run.SubmitInput {
 	in := input(buyer, request, 5)
 	in.RunType = run.RunTypeCandidateSearch
 	in.Message = ""
@@ -57,7 +58,7 @@ func searchInput(buyer uuid.UUID, request uuid.UUID) run.SubmitInput {
 			return uuid.UUID{}, err
 		}
 		id := uuid.NewV7()
-		return id, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: id, RequestID: request, RequestRevisionID: rev.ID, BuyerID: buyer, Now: now})
+		return id, q.InsertCandidateSet(ctx, store.InsertCandidateSetParams{ID: id, RequestID: request, RequestRevisionID: rev.ID, BuyerID: buyer.UUID(), Now: now})
 	}
 	return in
 }
@@ -256,7 +257,7 @@ func TestAtMostTenSubmitsPerBuyerPerMinute(t *testing.T) {
 	}
 }
 
-func waitingParent(ctx context.Context, t *testing.T, d *db.DB, s run.Submitter, buyer uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID) {
+func waitingParent(ctx context.Context, t *testing.T, d *db.DB, s run.Submitter, buyer ids.BuyerID) (uuid.UUID, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	req := seedRequest(ctx, t, d, buyer)
 	conv := seedConversation(ctx, t, d, buyer, req)

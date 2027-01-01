@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -62,18 +63,11 @@ func pageSize(size int32) int32 {
 	return size
 }
 
-type row struct {
-	BuyerID      uuid.UUID
-	CustomerType string
-	TotalSpent   int64
-	Currency     string
-	OrderCount   int32
-	FirstOrderAt time.Time
-}
+type row = store.GetCustomerRow
 
 func toCustomer(storeID uuid.UUID, r row) model.Customer {
 	return model.Customer{
-		StoreID: storeID, BuyerID: r.BuyerID, Type: model.CustomerType(r.CustomerType),
+		StoreID: storeID, BuyerID: ids.From[ids.BuyerID](r.BuyerID), Type: model.CustomerType(r.CustomerType),
 		TotalSpent: r.TotalSpent, Currency: r.Currency, OrderCount: r.OrderCount, FirstOrderAt: r.FirstOrderAt, Tags: []model.Tag{},
 	}
 }
@@ -96,7 +90,7 @@ func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput)
 		v := string(*in.Type)
 		typ = &v
 	}
-	if in.After != nil && in.After.BuyerID == uuid.Nil() {
+	if in.After != nil && in.After.BuyerID.IsZero() {
 		return model.CustomerPage{}, fmt.Errorf("crm：游標的 buyer_id %s 不可為空", in.After.BuyerID)
 	}
 	n := pageSize(in.Size)
@@ -108,7 +102,7 @@ func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput)
 	if len(rows) > int(n) {
 		rows = rows[:n]
 		last := rows[n-1]
-		next = &model.CustomerCursor{BuyerID: last.BuyerID}
+		next = &model.CustomerCursor{BuyerID: ids.From[ids.BuyerID](last.BuyerID)}
 		switch in.Sort {
 		case model.SortTotalSpent:
 			next.Number = last.TotalSpent
@@ -119,17 +113,17 @@ func (s *Service) ListCustomers(ctx context.Context, in model.CustomerListInput)
 		}
 	}
 	page := model.CustomerPage{Customers: make([]model.Customer, len(rows)), Next: next}
-	buyerIDs := make([]uuid.UUID, len(rows))
-	index := make(map[uuid.UUID]int, len(rows))
+	buyerIDs := make([]ids.BuyerID, len(rows))
+	index := make(map[ids.BuyerID]int, len(rows))
 	for i, r := range rows {
 		page.Customers[i] = toCustomer(in.StoreID, r)
-		buyerIDs[i] = r.BuyerID
-		index[r.BuyerID] = i
+		buyerIDs[i] = ids.From[ids.BuyerID](r.BuyerID)
+		index[buyerIDs[i]] = i
 	}
 	if len(rows) == 0 {
 		return page, nil
 	}
-	tags, err := s.q(ctx).ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: in.StoreID, BuyerIds: buyerIDs})
+	tags, err := s.q(ctx).ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: in.StoreID, BuyerIds: ids.UUIDs(buyerIDs)})
 	if err != nil {
 		return model.CustomerPage{}, err
 	}
@@ -146,7 +140,7 @@ func (s *Service) list(ctx context.Context, in model.CustomerListInput, typ *str
 	var afterNum *int64
 	var afterAt *time.Time
 	if in.After != nil {
-		b := in.After.BuyerID
+		b := in.After.BuyerID.UUID()
 		afterBuyer = &b
 		afterNum = &in.After.Number
 		afterAt = &in.After.At
@@ -188,15 +182,15 @@ func convert[R any](rs []R, err error, f func(R) row) ([]row, error) {
 	return out, nil
 }
 
-func (s *Service) GetCustomer(ctx context.Context, storeID, buyerID uuid.UUID) (model.Customer, error) {
-	if storeID == uuid.Nil() || buyerID == uuid.Nil() {
+func (s *Service) GetCustomer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (model.Customer, error) {
+	if storeID == uuid.Nil() || buyerID.IsZero() {
 		return model.Customer{}, fmt.Errorf("crm：店家 %s 或買家 %s 不可為空", storeID, buyerID)
 	}
 	if err := s.authorize(ctx, storeID, customerNotFound); err != nil {
 		return model.Customer{}, err
 	}
 	q := s.q(ctx)
-	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID, BuyerID: buyerID})
+	r, err := q.GetCustomer(ctx, store.GetCustomerParams{StoreID: storeID, BuyerID: buyerID.UUID()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Customer{}, customerNotFound(ctx)
 	}
@@ -204,7 +198,7 @@ func (s *Service) GetCustomer(ctx context.Context, storeID, buyerID uuid.UUID) (
 		return model.Customer{}, err
 	}
 	c := toCustomer(storeID, row(r))
-	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: storeID, BuyerIds: []uuid.UUID{buyerID}})
+	tags, err := q.ListCustomerTags(ctx, store.ListCustomerTagsParams{StoreID: storeID, BuyerIds: []uuid.UUID{buyerID.UUID()}})
 	if err != nil {
 		return model.Customer{}, err
 	}
@@ -214,7 +208,7 @@ func (s *Service) GetCustomer(ctx context.Context, storeID, buyerID uuid.UUID) (
 	return c, nil
 }
 
-func (s *Service) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerIDs []ids.BuyerID) (map[ids.BuyerID]bool, error) {
 	if storeID == uuid.Nil() {
 		return nil, fmt.Errorf("crm：店家 %s 不可為空", storeID)
 	}
@@ -222,23 +216,23 @@ func (s *Service) CustomersAmong(ctx context.Context, storeID uuid.UUID, buyerID
 		return nil, fmt.Errorf("crm：買家 %d 位超過上限 %d", len(buyerIDs), model.MaxBuyerIDs)
 	}
 	for _, id := range buyerIDs {
-		if id == uuid.Nil() {
+		if id.IsZero() {
 			return nil, fmt.Errorf("crm：買家 %s 不可為空", id)
 		}
 	}
 	if err := s.authorize(ctx, storeID, customerNotFound); err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]bool, len(buyerIDs))
+	out := make(map[ids.BuyerID]bool, len(buyerIDs))
 	if len(buyerIDs) == 0 {
 		return out, nil
 	}
-	ids, err := s.q(ctx).ListCustomerBuyerIDs(ctx, store.ListCustomerBuyerIDsParams{StoreID: storeID, BuyerIds: buyerIDs})
+	customers, err := s.q(ctx).ListCustomerBuyerIDs(ctx, store.ListCustomerBuyerIDsParams{StoreID: storeID, BuyerIds: ids.UUIDs(buyerIDs)})
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range ids {
-		out[id] = true
+	for _, id := range customers {
+		out[ids.From[ids.BuyerID](id)] = true
 	}
 	return out, nil
 }
@@ -261,11 +255,11 @@ func (s *Service) ListTags(ctx context.Context, storeID uuid.UUID) ([]model.Tag,
 	return out, nil
 }
 
-func (s *Service) VIPStatuses(ctx context.Context, buyerID uuid.UUID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) VIPStatuses(ctx context.Context, buyerID ids.BuyerID, storeIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	if len(storeIDs) == 0 {
 		return map[uuid.UUID]bool{}, nil
 	}
-	if buyerID == uuid.Nil() {
+	if buyerID.IsZero() {
 		return nil, fmt.Errorf("crm：買家 %s 不可為空", buyerID)
 	}
 	invalid := apperr.ForUser(apperr.KindInvalidInput, text.CrmStoreIdsInvalid(uitext.LocaleFrom(ctx), text.CrmStoreIdsInvalidArgs{Max: model.MaxStoreIDs})).On("StoreIDs")

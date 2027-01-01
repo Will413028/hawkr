@@ -15,12 +15,13 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type blockModule interface {
-	BlockBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error)
-	UnblockBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error)
+	BlockBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error)
+	UnblockBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error)
 	ListBlockedBuyers(context.Context, model.BlockedBuyerListInput) (model.BlockedBuyerPage, error)
 }
 
@@ -40,7 +41,7 @@ func (h *App) BlockBuyer(ctx context.Context, req *connect.Request[pb.BlockBuyer
 	if author.Author.Kind != social.ActorBuyer {
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "only buyers can be blocked")
 	}
-	buyerID := author.Author.ID
+	buyerID := ids.From[ids.BuyerID](author.Author.ID)
 	if err := blocks.LiveBuyer(ctx, h.followers, buyerID); err != nil {
 		return nil, err
 	}
@@ -59,7 +60,7 @@ func (h *App) UnblockBuyer(ctx context.Context, req *connect.Request[pb.UnblockB
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := rpc.ParseID("buyer_id", req.Msg.GetBuyerId())
+	buyerID, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", req.Msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
@@ -86,11 +87,11 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]uuid.UUID, len(page.Items))
+		buyerIDs := make([]ids.BuyerID, len(page.Items))
 		for i, item := range page.Items {
-			ids[i] = item.BuyerID
+			buyerIDs[i] = item.BuyerID
 		}
-		views, err := blocks.BuyerViews(ctx, h.followers, ids)
+		views, err := blocks.BuyerViews(ctx, h.followers, buyerIDs)
 		if err != nil {
 			return nil, err
 		}

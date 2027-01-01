@@ -34,6 +34,16 @@ func namesKind(name string, kinds []string) (string, bool) {
 	return "", false
 }
 
+func lookupKey(name string, kinds []string) bool {
+	kind, ok := namesKind(name, kinds)
+	if !ok {
+		return false
+	}
+	lower := strings.ToLower(name)
+	k := strings.ToLower(kind)
+	return strings.HasSuffix(strings.TrimSuffix(strings.TrimSuffix(lower, "s"), k), "by")
+}
+
 func mentionsUUID(expr ast.Expr) bool {
 	found := false
 	ast.Inspect(expr, func(n ast.Node) bool {
@@ -87,7 +97,7 @@ func CheckTypedIDs(file string, src []byte, kinds []string) ([]TypedIDViolation,
 		}
 	}
 	function := func(name *ast.Ident, typ *ast.FuncType) {
-		if typ.Results == nil {
+		if typ.Results == nil || lookupKey(name.Name, kinds) {
 			return
 		}
 		for _, result := range typ.Results.List {

@@ -78,7 +78,7 @@ type ports struct {
 	Stores        line.Stores
 	Shipping      line.Shipping
 	Buyers        line.Buyers
-	BuyerAccounts func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	BuyerAccounts func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
 	Preservation  *preservation.Module
@@ -101,7 +101,7 @@ func newModule(d ports) *Module {
 	return &Module{line: line.New(line.Deps{Preservation: d.Preservation, DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Shipping: d.Shipping, Buyers: d.Buyers, BuyerAccounts: d.BuyerAccounts, Jobs: d.Jobs, Now: d.Now})}
 }
 
-func (m *Module) Cart(ctx context.Context, buyerID uuid.UUID, selected []ids.SkuID) (Cart, error) {
+func (m *Module) Cart(ctx context.Context, buyerID ids.BuyerID, selected []ids.SkuID) (Cart, error) {
 	return m.line.Get(ctx, buyerID, selected)
 }
 
@@ -119,21 +119,21 @@ func (m *Module) SetItemQuantity(ctx context.Context, owner Owner, skuID ids.Sku
 	return m.line.Get(ctx, owner.BuyerID, nil)
 }
 
-func (m *Module) RemoveItems(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) (Cart, error) {
+func (m *Module) RemoveItems(ctx context.Context, buyerID ids.BuyerID, skuIDs []ids.SkuID) (Cart, error) {
 	if err := m.line.Remove(ctx, buyerID, skuIDs); err != nil {
 		return Cart{}, err
 	}
 	return m.line.Get(ctx, buyerID, nil)
 }
 
-func (m *Module) SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (Cart, error) {
+func (m *Module) SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (Cart, error) {
 	if err := m.line.SetShippingSelection(ctx, buyerID, storeID, handle, selected); err != nil {
 		return Cart{}, err
 	}
 	return m.line.Get(ctx, buyerID, selected)
 }
 
-func (m *Module) RemovePurchased(ctx context.Context, buyerID uuid.UUID, purchased []Purchased) error {
+func (m *Module) RemovePurchased(ctx context.Context, buyerID ids.BuyerID, purchased []Purchased) error {
 	return m.line.RemovePurchased(ctx, buyerID, purchased)
 }
 
@@ -147,7 +147,7 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 	return m.line.EnqueuePurge(ctx, e.BuyerID)
 }
 
-func (m *Module) Purge(ctx context.Context, buyerID uuid.UUID) error {
+func (m *Module) Purge(ctx context.Context, buyerID ids.BuyerID) error {
 	return m.line.Purge(ctx, buyerID)
 }
 

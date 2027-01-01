@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -149,7 +150,7 @@ func permanent(err error) bool {
 func (s *Service) recipients(ctx context.Context, aud model.Audience, after uuid.UUID) ([]Recipient, error) {
 	switch aud {
 	case model.AudienceBuyer:
-		return s.d.Directory.Buyers(ctx, after, s.d.Chunk)
+		return s.d.Directory.Buyers(ctx, ids.From[ids.BuyerID](after), s.d.Chunk)
 	case model.AudienceStore:
 		return s.d.Directory.Stores(ctx, after, s.d.Chunk)
 	default:

@@ -6,11 +6,11 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
@@ -36,7 +36,7 @@ func (w *world) unpaidOrder(t *testing.T, buyer, seller actor) string {
 	return orderNo
 }
 
-func (w *world) paymentsOf(buyerID uuid.UUID) func(t *testing.T) string {
+func (w *world) paymentsOf(buyerID ids.BuyerID) func(t *testing.T) string {
 	return w.snapshot(
 		from("ordering.orders WHERE buyer_id = $1", buyerID),
 		from("payment.payments WHERE buyer_id = $1", buyerID),

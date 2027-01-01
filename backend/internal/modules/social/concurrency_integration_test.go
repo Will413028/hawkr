@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -342,7 +343,7 @@ func TestPurgeJobsAreUniquePerSubject(t *testing.T) {
 		return f.scalar(t, "SELECT count(*) FROM river.river_job WHERE kind = $1", kind)
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		for _, id := range []uuid.UUID{idfixture.Buyer(7), idfixture.Buyer(7), idfixture.Buyer(8)} {
+		for _, id := range []ids.BuyerID{idfixture.Buyer(7), idfixture.Buyer(7), idfixture.Buyer(8)} {
 			if err := purge.EnqueueBuyer(ctx, client, id); err != nil {
 				return err
 			}
@@ -437,13 +438,13 @@ func TestBatchRecountDoesNotOverwriteAConcurrentWrite(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name  string
-		write func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID uuid.UUID) error
+		write func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID ids.BuyerID) error
 	}{
-		{"讚", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID uuid.UUID) error {
+		{"讚", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID ids.BuyerID) error {
 			_, err := f.module.LikePost(ctx, buyerID, postID)
 			return err
 		}},
-		{"留言", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID uuid.UUID) error {
+		{"留言", func(f *fixture, ctx context.Context, postID uuid.UUID, buyerID ids.BuyerID) error {
 			_, err := f.module.CreateComment(ctx, social.Caller{BuyerID: buyerID}, social.CommentInput{PostID: postID, Body: "並行的留言"})
 			return err
 		}},

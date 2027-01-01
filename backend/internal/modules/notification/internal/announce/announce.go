@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -45,7 +46,7 @@ type Recipient struct {
 }
 
 type Directory interface {
-	Buyers(ctx context.Context, after uuid.UUID, limit int) ([]Recipient, error)
+	Buyers(ctx context.Context, after ids.BuyerID, limit int) ([]Recipient, error)
 	Stores(ctx context.Context, after uuid.UUID, limit int) ([]Recipient, error)
 }
 

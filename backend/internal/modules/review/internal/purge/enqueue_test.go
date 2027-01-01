@@ -7,6 +7,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -14,7 +15,7 @@ func TestEnqueuePurgeRejectsNonPositiveBuyer(t *testing.T) {
 	t.Parallel()
 	s := New(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Parties: unitParties()})
 	for _, id := range []uuid.UUID{uuid.Nil()} {
-		if err := s.EnqueuePurge(context.Background(), id); err == nil {
+		if err := s.EnqueuePurge(context.Background(), ids.From[ids.BuyerID](id)); err == nil {
 			t.Errorf("buyer %s 應該被拒絕", id)
 		}
 	}
@@ -22,5 +23,6 @@ func TestEnqueuePurgeRejectsNonPositiveBuyer(t *testing.T) {
 
 func unitParties() retention.PartyAccounts {
 	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
-	return retention.PartyAccounts{Buyers: none, Stores: none}
+	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) { return nil, nil }
+	return retention.PartyAccounts{Buyers: buyers, Stores: none}
 }

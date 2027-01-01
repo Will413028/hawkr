@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -37,7 +38,7 @@ SELECT a.request_id, a.buyer_id, a.store_id FROM procurement.buyer_quote_accepta
 
 type GetAcceptancePartiesRow struct {
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 	StoreID   uuid.UUID
 }
 

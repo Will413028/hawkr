@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
@@ -50,7 +51,7 @@ func (f *fakeReporters) CaseReporters(_ context.Context, _ uuid.UUID, side moder
 	var ids []uuid.UUID
 	byID := map[uuid.UUID]moderation.Reporter{}
 	for _, r := range f.items {
-		id := r.BuyerID
+		id := r.BuyerID.UUID()
 		if side == moderation.ReporterSideStore {
 			id = r.StoreID
 		}
@@ -479,7 +480,7 @@ func TestInsufficientReportersAreToldAtOnceAndAgainAfterASupplement(t *testing.T
 	buyerAccount, buyerID := f.newBuyer(t)
 	storeAccount, storeID := f.storeOwner(t)
 	report, storeReport := uuid.NewV7(), uuid.NewV7()
-	marked := func(id uuid.UUID, seq int32, buyer, store uuid.UUID) moderation.ReportMarkedInsufficient {
+	marked := func(id uuid.UUID, seq int32, buyer ids.BuyerID, store uuid.UUID) moderation.ReportMarkedInsufficient {
 		return moderation.ReportMarkedInsufficient{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: id, SubmissionSeq: seq, ReporterBuyerID: buyer, ReporterStoreID: store}
 	}
 
@@ -492,7 +493,7 @@ func TestInsufficientReportersAreToldAtOnceAndAgainAfterASupplement(t *testing.T
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_insufficient", "report_insufficient"}) {
 		t.Fatalf("補充後再次標記要再通知：%v", got)
 	}
-	emit(t, f, marked(storeReport, 0, uuid.Nil(), storeID))
+	emit(t, f, marked(storeReport, 0, ids.BuyerID{}, storeID))
 	if got := f.inboxTypes(t, storeAccount); !slices.Equal(got, []string{"store_report_insufficient"}) {
 		t.Fatalf("店家檢舉人 %v", got)
 	}
@@ -509,7 +510,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 	var buyers, stores []account
 	for range 3 {
 		a, b := f.newBuyer(t)
-		buyers = append(buyers, account{a, b})
+		buyers = append(buyers, account{a, b.UUID()})
 	}
 	for range 2 {
 		a, s := f.storeOwner(t)
@@ -525,7 +526,7 @@ func TestCaseClosedFansOutToBuyerAndStoreReportersAcrossPages(t *testing.T) {
 		if o.isStore {
 			r.StoreID = stores[o.idx].id
 		} else {
-			r.BuyerID = buyers[o.idx].id
+			r.BuyerID = ids.From[ids.BuyerID](buyers[o.idx].id)
 		}
 		items = append(items, r)
 	}

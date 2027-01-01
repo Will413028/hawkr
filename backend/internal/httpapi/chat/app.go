@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -115,7 +116,7 @@ func (h *App) ListStoreConversations(ctx context.Context, req *connect.Request[p
 }
 
 func (h *App) GetStoreConversationByBuyer(ctx context.Context, req *connect.Request[pb.GetStoreConversationByBuyerRequest]) (*connect.Response[pb.GetStoreConversationByBuyerResponse], error) {
-	buyerID, err := rpc.ParseID("buyer_id", req.Msg.GetBuyerId())
+	buyerID, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", req.Msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +259,7 @@ func (h *App) SendMessageToStore(ctx context.Context, req *connect.Request[pb.Se
 
 func (h *App) SendMessageToBuyer(ctx context.Context, req *connect.Request[pb.SendMessageToBuyerRequest]) (*connect.Response[pb.SendMessageToBuyerResponse], error) {
 	msg := req.Msg
-	buyerID, err := rpc.ParseID("buyer_id", msg.GetBuyerId())
+	buyerID, err := rpc.ParseEntityID[ids.BuyerID]("buyer_id", msg.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
@@ -269,7 +270,7 @@ func (h *App) SendMessageToBuyer(ctx context.Context, req *connect.Request[pb.Se
 	if in.Sender, err = h.storeParty(ctx); err != nil {
 		return nil, err
 	}
-	in.CounterpartID = buyerID
+	in.CounterpartID = buyerID.UUID()
 	m, err := h.send(ctx, in, toBuyerPaths)
 	if err != nil {
 		return nil, err

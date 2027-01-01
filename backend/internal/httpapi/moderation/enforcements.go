@@ -17,12 +17,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
 type Enforcements interface {
-	Enforcements(ctx context.Context, buyerID uuid.UUID, after *moderation.EnforcementCursor, size int32) (moderation.EnforcementPage, error)
-	Enforcement(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (moderation.Enforcement, error)
+	Enforcements(ctx context.Context, buyerID ids.BuyerID, after *moderation.EnforcementCursor, size int32) (moderation.EnforcementPage, error)
+	Enforcement(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (moderation.Enforcement, error)
 	SubmitEnforcementAppeal(ctx context.Context, in moderation.SubmitEnforcementAppeal) (moderation.Enforcement, error)
 }
 

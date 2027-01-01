@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"uuid"
 
@@ -51,7 +52,7 @@ type Catalog interface {
 }
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
 }
 
 type Deps struct {
@@ -351,22 +352,22 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 		if author.Kind != social.ActorBuyer {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideWarnNotBuyer())
 		}
-		return s.buyerMeasure(ctx, c, in, author.ID, buyermeasure.Warning, res)
+		return s.buyerMeasure(ctx, c, in, ids.From[ids.BuyerID](author.ID), buyermeasure.Warning, res)
 	case model.ActionRestrict:
 		if author.Kind != social.ActorBuyer {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideRestrictNotBuyer())
 		}
-		return s.buyerMeasure(ctx, c, in, author.ID, buyermeasure.Restriction, res)
+		return s.buyerMeasure(ctx, c, in, ids.From[ids.BuyerID](author.ID), buyermeasure.Restriction, res)
 	case model.ActionBan:
 		if author.Kind != social.ActorBuyer {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideBanNotBuyer())
 		}
-		return s.buyerMeasure(ctx, c, in, author.ID, buyermeasure.Suspension, res)
+		return s.buyerMeasure(ctx, c, in, ids.From[ids.BuyerID](author.ID), buyermeasure.Suspension, res)
 	case model.ActionBuyerTakedown:
 		if author.Kind != social.ActorBuyer {
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideHideStoreContent())
 		}
-		return s.buyerTakedown(ctx, q, c, owner, in, author.ID, res)
+		return s.buyerTakedown(ctx, q, c, owner, in, ids.From[ids.BuyerID](author.ID), res)
 	case model.ActionTakedown:
 		if !in.Action.TakedownCategoryAllowed(in.Category, contentkind.Kind(c.Target.Kind)) {
 			return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
@@ -380,7 +381,7 @@ func errContentGone() error {
 	return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideContentGone()).On("Action")
 }
 
-func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.DecideInput, buyerID uuid.UUID, kind buyermeasure.Kind, res *applied) error {
+func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.DecideInput, buyerID ids.BuyerID, kind buyermeasure.Kind, res *applied) error {
 	created, err := s.d.BuyerMeasures.CreateInTx(ctx, buyermeasure.CreateInput{
 		Actor: in.Actor, BuyerID: buyerID, Kind: kind, Category: in.Category, Severity: in.Severity, Statement: in.Text,
 		Period: buyermeasure.Period{EndsAt: in.EndsAt, UntilLifted: in.UntilLifted}, CaseID: &c.ID,
@@ -392,7 +393,7 @@ func (s *Service) buyerMeasure(ctx context.Context, c model.Case, in model.Decid
 	return nil
 }
 
-func (s *Service) buyerTakedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, buyerID uuid.UUID, res *applied) error {
+func (s *Service) buyerTakedown(ctx context.Context, q *store.Queries, c model.Case, owner social.ContentOwner, in model.DecideInput, buyerID ids.BuyerID, res *applied) error {
 	if !owner.Exists {
 		return errContentGone()
 	}
@@ -432,7 +433,7 @@ func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, re
 	t := c.Target
 	switch t.Kind {
 	case model.TargetBuyer:
-		return social.Actor{Kind: social.ActorBuyer, ID: t.BuyerID}, social.ContentOwner{}, nil
+		return social.Actor{Kind: social.ActorBuyer, ID: t.BuyerID.UUID()}, social.ContentOwner{}, nil
 	case model.TargetProduct, model.TargetStore:
 		subject := social.Actor{Kind: social.ActorStore, ID: c.SubjectStoreID}
 		return subject, social.ContentOwner{Author: subject, StoreID: c.SubjectStoreID, Exists: true}, nil

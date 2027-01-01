@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"strings"
-	"uuid"
 
 	"connectrpc.com/connect"
 )
@@ -70,7 +70,7 @@ func ValidCursor[T interface{ Valid() bool }](scope, token string) (*T, error) {
 	return c, nil
 }
 
-func PageScope(procedure string, ownerID uuid.UUID) string {
+func PageScope(procedure string, ownerID fmt.Stringer) string {
 	return FilterScope(procedure, ownerID.String())
 }
 

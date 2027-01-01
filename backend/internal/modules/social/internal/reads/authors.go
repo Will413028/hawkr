@@ -8,6 +8,7 @@ import (
 	. "github.com/go-jet/jet/v2/postgres"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type AuthorRow struct {
@@ -16,7 +17,7 @@ type AuthorRow struct {
 	StoreID   uuid.UUID `db:"store_id"`
 }
 
-func ReadableCommentAuthor(id uuid.UUID, now time.Time, buyerID uuid.UUID) SelectStatement {
+func ReadableCommentAuthor(id uuid.UUID, now time.Time, buyerID ids.BuyerID) SelectStatement {
 	v := visibility.Viewer{BuyerID: buyerID, SkipOwnBlocks: true}
 	c := visibility.CommentsOf("c", v)
 	p := visibility.ReadablePosts("p", now, v)
@@ -33,7 +34,7 @@ func OwnerCommentAuthor(id uuid.UUID, storeID uuid.UUID) SelectStatement {
 		WHERE(c.Where(c.T.ID.EQ(UUID(id)), c.Counted(), p.Where()))
 }
 
-func ReadableForumEntryAuthor(id uuid.UUID, now time.Time, buyerID uuid.UUID) SelectStatement {
+func ReadableForumEntryAuthor(id uuid.UUID, now time.Time, buyerID ids.BuyerID) SelectStatement {
 	v := visibility.Viewer{BuyerID: buyerID, SkipOwnBlocks: true}
 	e := visibility.ForumEntriesOf("e", v)
 	return SELECT(e.T.ActorKind.AS("actor_kind"), e.T.ActorID.AS("actor_id"), e.T.StoreID.AS("store_id")).

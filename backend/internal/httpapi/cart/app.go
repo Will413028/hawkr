@@ -21,11 +21,11 @@ import (
 )
 
 type Module interface {
-	Cart(ctx context.Context, buyerID uuid.UUID, selected []ids.SkuID) (cart.Cart, error)
+	Cart(ctx context.Context, buyerID ids.BuyerID, selected []ids.SkuID) (cart.Cart, error)
 	AddItem(ctx context.Context, owner cart.Owner, skuID ids.SkuID, quantity int32) (cart.Cart, error)
 	SetItemQuantity(ctx context.Context, owner cart.Owner, skuID ids.SkuID, quantity int32) (cart.Cart, error)
-	RemoveItems(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) (cart.Cart, error)
-	SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error)
+	RemoveItems(ctx context.Context, buyerID ids.BuyerID, skuIDs []ids.SkuID) (cart.Cart, error)
+	SetShippingSelection(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error)
 }
 
 type StoreCards interface {

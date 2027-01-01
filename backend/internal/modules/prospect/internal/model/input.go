@@ -21,9 +21,10 @@ func ConfirmAll(ctx context.Context, m Media, uploader media.Uploader, items []C
 	return media.ConfirmFields(ctx, m, uploader, items, want)
 }
 
-func Positive(ids ...uuid.UUID) error {
+func Positive[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID must be positive")
 		}
 	}

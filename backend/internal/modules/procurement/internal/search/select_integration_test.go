@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -21,7 +22,7 @@ func (f *fixture) selector() search.Selector {
 	return search.Selector{DB: f.d, Now: func() time.Time { return now }}
 }
 
-func (f *fixture) toggle(buyerID uuid.UUID, set, candidate uuid.UUID, selected bool) error {
+func (f *fixture) toggle(buyerID ids.BuyerID, set, candidate uuid.UUID, selected bool) error {
 	return f.selector().Select(context.Background(), search.SelectInput{BuyerID: buyerID, RequestID: f.request, CandidateSetID: set, CandidateID: candidate, Selected: selected})
 }
 
@@ -113,7 +114,7 @@ func TestToggleSelectionIsAbortedOnceTheRequestLeavesMatching(t *testing.T) {
 func TestToggleSelectionNotFoundBranches(t *testing.T) {
 	f := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")
 	set, c := f.searched()
-	wantKind(t, f.toggle(idfixture.Offset(buyer, 1), set, c.ID, true), apperr.KindNotFound)
+	wantKind(t, f.toggle(idfixture.OffsetBuyer(buyer, 1), set, c.ID, true), apperr.KindNotFound)
 	wantKind(t, f.toggle(buyer, uuid.NewV7(), c.ID, true), apperr.KindNotFound)
 	wantKind(t, f.toggle(buyer, set, uuid.NewV7(), true), apperr.KindNotFound)
 	other := newFixture(t, "REQUIREMENT_READY", "CATEGORY_CONFIRMED")

@@ -7,24 +7,25 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
 type BuyerBlockedBuyer struct {
-	BlockerBuyerID uuid.UUID
-	BlockedBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
+	BlockedBuyerID ids.BuyerID
 	CreatedAt      time.Time
 }
 
 type BuyerBlockedStore struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 	CreatedAt      time.Time
 }
 
 type BuyerBuyer struct {
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	AccountID     uuid.UUID
 	Status        string
 	Version       int64
@@ -48,7 +49,7 @@ type BuyerEvidenceSnapshot struct {
 	CaptureID     uuid.UUID
 	ContentKind   string
 	ContentID     uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	CapturedAt    time.Time
 	Content       []byte
 	ContentSha256 []byte
@@ -56,28 +57,28 @@ type BuyerEvidenceSnapshot struct {
 }
 
 type BuyerFavorite struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 	CreatedAt time.Time
 }
 
 type BuyerRestriction struct {
 	MeasureID    uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	RestrictedAt time.Time
 	EndsAt       *time.Time
 	ReleasedAt   *time.Time
 }
 
 type BuyerSellerSubscription struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	StoreID   uuid.UUID
 	CreatedAt time.Time
 }
 
 type BuyerShippingAddress struct {
 	AddressID          uuid.UUID
-	BuyerID            uuid.UUID
+	BuyerID            ids.BuyerID
 	ReceiverName       string
 	ReceiverPhone      string
 	RegionCode         string
@@ -93,7 +94,7 @@ type BuyerShippingAddress struct {
 }
 
 type BuyerVisitHistory struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 	VisitedAt time.Time
 }

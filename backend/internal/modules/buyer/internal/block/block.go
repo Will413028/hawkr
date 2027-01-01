@@ -1,6 +1,7 @@
 package block
 
 import (
+	"cmp"
 	"context"
 	"time"
 	"uuid"
@@ -11,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -26,7 +28,7 @@ type Service struct {
 
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error) {
+func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID ids.BuyerID) (bool, error) {
 	if err := model.Positive(buyerID, targetBuyerID); err != nil {
 		return false, err
 	}
@@ -50,7 +52,7 @@ func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID uui
 	return changed && err == nil, err
 }
 
-func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID uuid.UUID) error {
+func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID ids.BuyerID) error {
 	lockTarget := func() error {
 		target, err := queries.LockBuyerShared(ctx, targetID)
 		if err != nil {
@@ -77,7 +79,7 @@ func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID
 	return lockInitiator()
 }
 
-func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID uuid.UUID) (bool, error) {
+func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID ids.BuyerID) (bool, error) {
 	if err := model.Positive(buyerID, targetBuyerID); err != nil {
 		return false, err
 	}
@@ -94,8 +96,8 @@ func (service *Service) RemoveBuyer(ctx context.Context, buyerID, targetBuyerID 
 	return changed && err == nil, err
 }
 
-func (service *Service) AddStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
-	if err := model.Positive(buyerID, storeID); err != nil {
+func (service *Service) AddStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+	if err := cmp.Or(model.Positive(buyerID), model.Positive(storeID)); err != nil {
 		return false, err
 	}
 	changed := false
@@ -115,8 +117,8 @@ func (service *Service) AddStore(ctx context.Context, buyerID, storeID uuid.UUID
 	return changed && err == nil, err
 }
 
-func (service *Service) RemoveStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
-	if err := model.Positive(buyerID, storeID); err != nil {
+func (service *Service) RemoveStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+	if err := cmp.Or(model.Positive(buyerID), model.Positive(storeID)); err != nil {
 		return false, err
 	}
 	changed := false
@@ -151,7 +153,7 @@ func (service *Service) ListBuyers(ctx context.Context, input model.BlockedBuyer
 		BlockerBuyerID: input.BuyerID,
 		HasAfter:       input.After != nil,
 		AfterTime:      cursor.Time,
-		AfterID:        cursor.BuyerID,
+		AfterID:        cursor.BuyerID.UUID(),
 		PageLimit:      size + 1,
 	})
 	if err != nil {
@@ -208,14 +210,14 @@ func (service *Service) ListStores(ctx context.Context, input model.BlockedStore
 	return page, nil
 }
 
-func (service *Service) IsBlockingStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
-	if err := model.Positive(buyerID, storeID); err != nil {
+func (service *Service) IsBlockingStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
+	if err := cmp.Or(model.Positive(buyerID), model.Positive(storeID)); err != nil {
 		return false, err
 	}
 	return store.New(service.deps.DB.Conn(ctx)).IsBlockingStore(ctx, store.IsBlockingStoreParams{BlockerBuyerID: buyerID, StoreID: storeID})
 }
 
-func (service *Service) IsBlockedBetween(ctx context.Context, buyerA, buyerB uuid.UUID) (bool, error) {
+func (service *Service) IsBlockedBetween(ctx context.Context, buyerA, buyerB ids.BuyerID) (bool, error) {
 	if err := model.Positive(buyerA, buyerB); err != nil {
 		return false, err
 	}

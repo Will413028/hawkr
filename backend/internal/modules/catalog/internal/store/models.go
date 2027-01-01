@@ -12,25 +12,25 @@ import (
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID uuid.UUID
-	BlockedBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
+	BlockedBuyerID ids.BuyerID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type CatalogCategory struct {
@@ -174,7 +174,7 @@ type CatalogRestockQueue struct {
 }
 
 type CatalogRestockSubscription struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	SkuID     ids.SkuID
 	ProductID uuid.UUID
 	CreatedAt time.Time

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -20,7 +21,7 @@ SET visited_at = excluded.visited_at
 `
 
 type AddVisitParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 	VisitedAt time.Time
 }
@@ -40,7 +41,7 @@ WHERE buyer_id = $1
 RETURNING product_id
 `
 
-func (q *Queries) ClearVisit(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ClearVisit(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, clearVisit, buyerID)
 	if err != nil {
 		return nil, err
@@ -69,7 +70,7 @@ LIMIT $5
 `
 
 type ListVisitParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	HasAfter  bool
 	AfterTime time.Time
 	AfterID   uuid.UUID

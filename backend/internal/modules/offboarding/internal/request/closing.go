@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const (
@@ -58,7 +59,7 @@ func (s *Service) StoreProgressed(ctx context.Context, storeID uuid.UUID) error 
 	return s.enqueueAdvance(ctx, storeID)
 }
 
-func (s *Service) BuyerProgressed(ctx context.Context, buyerID uuid.UUID) error {
+func (s *Service) BuyerProgressed(ctx context.Context, buyerID ids.BuyerID) error {
 	profile, err := s.d.Buyer.ProfileByBuyerID(ctx, buyerID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return nil
@@ -99,7 +100,7 @@ func (s *Service) AdvanceClosingStore(ctx context.Context, storeID uuid.UUID) er
 		if err := s.d.Seller.LockForDeletion(ctx, storeID); err != nil {
 			return err
 		}
-		open, err := s.d.HasUnsettledOrders(ctx, uuid.Nil(), storeID)
+		open, err := s.d.HasUnsettledOrders(ctx, ids.BuyerID{}, storeID)
 		if err != nil || open {
 			return err
 		}

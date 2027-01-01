@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -83,7 +84,7 @@ func (f *erasureFixture) hold(subject preservation.Subject) (release func()) {
 	}
 }
 
-func (f *erasureFixture) erase(buyerID uuid.UUID) {
+func (f *erasureFixture) erase(buyerID ids.BuyerID) {
 	f.t.Helper()
 	if err := f.m.retention.Erase(context.Background(), buyerID); err != nil {
 		f.t.Fatal(err)
@@ -313,7 +314,7 @@ type closedBuyers struct{ openBuyers }
 
 var errBuyerClosed = errors.New("buyer closed")
 
-func (closedBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return errBuyerClosed }
+func (closedBuyers) RequireNotClosed(context.Context, ids.BuyerID) error { return errBuyerClosed }
 
 func TestADeactivatedBuyerCannotChangeTheirRequests(t *testing.T) {
 	ctx := context.Background()

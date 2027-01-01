@@ -17,7 +17,7 @@ const countLines = `-- name: CountLines :one
 SELECT count(*)::integer FROM cart.cart_lines WHERE buyer_id = $1
 `
 
-func (q *Queries) CountLines(ctx context.Context, buyerID uuid.UUID) (int32, error) {
+func (q *Queries) CountLines(ctx context.Context, buyerID ids.BuyerID) (int32, error) {
 	row := q.db.QueryRow(ctx, countLines, buyerID)
 	var column_1 int32
 	err := row.Scan(&column_1)
@@ -32,7 +32,7 @@ WHERE c.buyer_id = $1 AND c.sku_id = p.sku_id AND c.quantity > p.quantity
 `
 
 type DecrementPurchasedLinesParams struct {
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	SkuIds     []uuid.UUID
 	Quantities []int32
 }
@@ -62,7 +62,7 @@ DELETE FROM cart.cart_lines WHERE buyer_id = $1 AND sku_id = ANY($2::uuid[])
 `
 
 type DeleteLinesParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	SkuIds  []uuid.UUID
 }
 
@@ -83,7 +83,7 @@ WHERE c.buyer_id = $3 AND c.sku_id = p.sku_id AND c.quantity <= p.quantity
 type DeletePurchasedLinesParams struct {
 	SkuIds     []uuid.UUID
 	Quantities []int32
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 }
 
 func (q *Queries) DeletePurchasedLines(ctx context.Context, arg DeletePurchasedLinesParams) (int64, error) {
@@ -99,7 +99,7 @@ SELECT quantity FROM cart.cart_lines WHERE buyer_id = $1 AND sku_id = $2
 `
 
 type LineQuantityParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	SkuID   ids.SkuID
 }
 
@@ -123,15 +123,15 @@ type ListErasableBuyersWithCartsParams struct {
 	MaxRows      int32
 }
 
-func (q *Queries) ListErasableBuyersWithCarts(ctx context.Context, arg ListErasableBuyersWithCartsParams) ([]uuid.UUID, error) {
+func (q *Queries) ListErasableBuyersWithCarts(ctx context.Context, arg ListErasableBuyersWithCartsParams) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, listErasableBuyersWithCarts, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -160,7 +160,7 @@ type ListExpiredCartsParams struct {
 }
 
 type ListExpiredCartsRow struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	UpdatedAt time.Time
 }
 
@@ -202,7 +202,7 @@ type ListLinesRow struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) ListLines(ctx context.Context, buyerID uuid.UUID) ([]ListLinesRow, error) {
+func (q *Queries) ListLines(ctx context.Context, buyerID ids.BuyerID) ([]ListLinesRow, error) {
 	rows, err := q.db.Query(ctx, listLines, buyerID)
 	if err != nil {
 		return nil, err
@@ -233,7 +233,7 @@ type ListShippingSelectionsRow struct {
 	OptionID *uuid.UUID
 }
 
-func (q *Queries) ListShippingSelections(ctx context.Context, buyerID uuid.UUID) ([]ListShippingSelectionsRow, error) {
+func (q *Queries) ListShippingSelections(ctx context.Context, buyerID ids.BuyerID) ([]ListShippingSelectionsRow, error) {
 	rows, err := q.db.Query(ctx, listShippingSelections, buyerID)
 	if err != nil {
 		return nil, err
@@ -257,15 +257,15 @@ const lockCart = `-- name: LockCart :many
 SELECT buyer_id FROM cart.carts WHERE buyer_id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockCart(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockCart(ctx context.Context, buyerID ids.BuyerID) ([]ids.BuyerID, error) {
 	rows, err := q.db.Query(ctx, lockCart, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.BuyerID{}
 	for rows.Next() {
-		var buyer_id uuid.UUID
+		var buyer_id ids.BuyerID
 		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
@@ -284,7 +284,7 @@ ON CONFLICT (buyer_id) DO UPDATE SET updated_at = GREATEST(cart.carts.updated_at
 `
 
 type OpenCartParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Now     time.Time
 }
 
@@ -299,7 +299,7 @@ UPDATE cart.carts SET updated_at = GREATEST(updated_at, $1) WHERE buyer_id = $2
 
 type TouchCartParams struct {
 	Now     time.Time
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 func (q *Queries) TouchCart(ctx context.Context, arg TouchCartParams) error {
@@ -314,7 +314,7 @@ WHERE buyer_id = $2 AND sku_id = $3
 
 type UpdateLineQuantityParams struct {
 	Quantity int32
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	SkuID    ids.SkuID
 }
 
@@ -333,7 +333,7 @@ ON CONFLICT (buyer_id, sku_id) DO UPDATE SET quantity = EXCLUDED.quantity
 `
 
 type UpsertLineParams struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	SkuID    ids.SkuID
 	Quantity int32
 	Now      time.Time
@@ -356,7 +356,7 @@ ON CONFLICT (buyer_id, store_id) DO UPDATE SET option_id = EXCLUDED.option_id, u
 `
 
 type UpsertShippingSelectionParams struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	StoreID  uuid.UUID
 	OptionID *uuid.UUID
 	Now      time.Time

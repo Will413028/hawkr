@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -19,7 +20,7 @@ LIMIT $3::bigint
 `
 
 type ActiveConversationIDsBuyerParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Since   time.Time
 	MaxRows int64
 }
@@ -94,7 +95,7 @@ RETURNING id, last_seq, (xmax = 0) AS created, last_message_at
 
 type AllocateSeqParams struct {
 	NewID      uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	StoreID    uuid.UUID
 	SenderKind string
 }
@@ -130,7 +131,7 @@ SELECT EXISTS (
 `
 
 type ConversationExistsParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 
@@ -147,7 +148,7 @@ SELECT id AS conversation_id, buyer_id, store_id FROM im.conversations WHERE id 
 
 type ConversationPartiesRow struct {
 	ConversationID uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 }
 
@@ -204,12 +205,12 @@ WHERE c.store_id = $1 AND c.buyer_id = $2
 
 type GetConversationStoreBuyerParams struct {
 	StoreID uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type GetConversationStoreBuyerRow struct {
 	ID            uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	LastSeq       int64
 	ReadSeq       int64
@@ -263,7 +264,7 @@ LIMIT $4
 `
 
 type ListConversationsBuyerParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	AfterAt *time.Time
 	AfterID *uuid.UUID
 	MaxRows int32
@@ -271,7 +272,7 @@ type ListConversationsBuyerParams struct {
 
 type ListConversationsBuyerRow struct {
 	ID            uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	LastSeq       int64
 	ReadSeq       int64
@@ -351,7 +352,7 @@ type ListConversationsStoreParams struct {
 
 type ListConversationsStoreRow struct {
 	ID            uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	LastSeq       int64
 	ReadSeq       int64
@@ -411,7 +412,7 @@ UPDATE im.conversations SET buyer_last_read_seq = last_seq
 WHERE buyer_id = $1 AND buyer_last_read_seq < last_seq
 `
 
-func (q *Queries) MarkAllReadBuyer(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (q *Queries) MarkAllReadBuyer(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	result, err := q.db.Exec(ctx, markAllReadBuyer, buyerID)
 	if err != nil {
 		return 0, err
@@ -449,13 +450,13 @@ RETURNING c.buyer_last_read_seq AS read_seq, c.last_seq, c.buyer_id, c.store_id,
 type MarkReadBuyerParams struct {
 	UptoSeq int64
 	ID      uuid.UUID
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type MarkReadBuyerRow struct {
 	ReadSeq  int64
 	LastSeq  int64
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	StoreID  uuid.UUID
 	Advanced bool
 }
@@ -496,7 +497,7 @@ type MarkReadStoreParams struct {
 type MarkReadStoreRow struct {
 	ReadSeq  int64
 	LastSeq  int64
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	StoreID  uuid.UUID
 	Advanced bool
 }
@@ -518,7 +519,7 @@ const unreadTotalBuyer = `-- name: UnreadTotalBuyer :one
 SELECT COALESCE(SUM(last_seq - buyer_last_read_seq), 0)::bigint FROM im.conversations WHERE buyer_id = $1
 `
 
-func (q *Queries) UnreadTotalBuyer(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (q *Queries) UnreadTotalBuyer(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	row := q.db.QueryRow(ctx, unreadTotalBuyer, buyerID)
 	var column_1 int64
 	err := row.Scan(&column_1)

@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -188,7 +189,7 @@ type Module struct {
 	purge       *purge.Service
 }
 
-func NewMemberStores(buyerID uuid.UUID, members []uuid.UUID) MemberStores {
+func NewMemberStores(buyerID ids.BuyerID, members []uuid.UUID) MemberStores {
 	return model.NewMemberStores(buyerID, members)
 }
 
@@ -255,7 +256,7 @@ func (m *Module) SetSellerQuota(ctx context.Context, storeID uuid.UUID, maxCount
 	return m.campaign.SetQuota(ctx, storeID, maxCount)
 }
 
-func (m *Module) Claim(ctx context.Context, campaignID uuid.UUID, buyerID uuid.UUID, members MemberStores) (ClaimResult, error) {
+func (m *Module) Claim(ctx context.Context, campaignID uuid.UUID, buyerID ids.BuyerID, members MemberStores) (ClaimResult, error) {
 	return m.voucher.Claim(ctx, campaignID, buyerID, members)
 }
 
@@ -299,7 +300,7 @@ func (m *Module) GetSellerCampaign(ctx context.Context, storeID uuid.UUID, id uu
 	return m.read.GetSellerCampaign(ctx, storeID, id)
 }
 
-func (m *Module) GetVoucher(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (VoucherView, error) {
+func (m *Module) GetVoucher(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (VoucherView, error) {
 	return m.read.GetVoucher(ctx, buyerID, id)
 }
 
@@ -328,7 +329,7 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 	return m.purge.EnqueuePurge(ctx, e.BuyerID)
 }
 
-func (m *Module) Purge(ctx context.Context, buyerID uuid.UUID) error {
+func (m *Module) Purge(ctx context.Context, buyerID ids.BuyerID) error {
 	return m.purge.Purge(ctx, buyerID)
 }
 

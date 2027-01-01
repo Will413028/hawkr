@@ -9,15 +9,16 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
 type EnforcedCursor struct {
 	StartsAt time.Time
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 }
 
-func (c EnforcedCursor) Valid() bool { return c.BuyerID != uuid.Nil() && !c.StartsAt.IsZero() }
+func (c EnforcedCursor) Valid() bool { return !c.BuyerID.IsZero() && !c.StartsAt.IsZero() }
 
 type EnforcedMeasure struct {
 	ID       uuid.UUID
@@ -27,7 +28,7 @@ type EnforcedMeasure struct {
 }
 
 type EnforcedBuyer struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 	Measures  []EnforcedMeasure
 }
@@ -59,7 +60,7 @@ func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *E
 	}
 	query := store.ListEnforcedBuyersParams{Kinds: params, HasCursor: after != nil, MaxRows: size + 1}
 	if after != nil {
-		query.BeforeStartsAt, query.BeforeBuyerID = after.StartsAt, after.BuyerID
+		query.BeforeStartsAt, query.BeforeBuyerID = after.StartsAt, after.BuyerID.UUID()
 	}
 	var out EnforcedPage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -78,13 +79,13 @@ func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *E
 			rows = rows[:size]
 		}
 		out.Items = make([]EnforcedBuyer, len(rows))
-		ids := make([]uuid.UUID, len(rows))
+		buyerIDs := make([]ids.BuyerID, len(rows))
 		at := make(map[uuid.UUID]int, len(rows))
 		for i, r := range rows {
-			out.Items[i] = EnforcedBuyer{BuyerID: r.BuyerID, AccountID: r.AccountID}
-			ids[i], at[r.BuyerID] = r.BuyerID, i
+			out.Items[i] = EnforcedBuyer{BuyerID: ids.From[ids.BuyerID](r.BuyerID), AccountID: r.AccountID}
+			buyerIDs[i], at[r.BuyerID] = out.Items[i].BuyerID, i
 		}
-		measures, err := q.ActiveMeasuresOfBuyers(ctx, store.ActiveMeasuresOfBuyersParams{BuyerIds: ids, Now: now})
+		measures, err := q.ActiveMeasuresOfBuyers(ctx, store.ActiveMeasuresOfBuyersParams{BuyerIds: ids.UUIDs(buyerIDs), Now: now})
 		if err != nil {
 			return fmt.Errorf("moderation：讀取買家生效中的措施：%w", err)
 		}
@@ -94,7 +95,7 @@ func (s *Service) EnforcedBuyers(ctx context.Context, f EnforcedFilter, after *E
 		}
 		if more {
 			last := rows[len(rows)-1]
-			out.Next = &EnforcedCursor{StartsAt: last.LatestStartsAt, BuyerID: last.BuyerID}
+			out.Next = &EnforcedCursor{StartsAt: last.LatestStartsAt, BuyerID: ids.From[ids.BuyerID](last.BuyerID)}
 		}
 		return nil
 	})
@@ -106,7 +107,7 @@ const (
 	enforcedMaxPageSize     = 100
 )
 
-func (s *Service) CreatableKinds(ctx context.Context, buyerID uuid.UUID) ([]Kind, error) {
+func (s *Service) CreatableKinds(ctx context.Context, buyerID ids.BuyerID) ([]Kind, error) {
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if err != nil {
 		return nil, err
@@ -129,7 +130,7 @@ func (s *Service) CreatableKinds(ctx context.Context, buyerID uuid.UUID) ([]Kind
 	return kinds, nil
 }
 
-func (s *Service) LiveAccountID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+func (s *Service) LiveAccountID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
 	accountID, err := s.d.Buyers.AccountIDByBuyerID(ctx, buyerID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return uuid.Nil(), nil

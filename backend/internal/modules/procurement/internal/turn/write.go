@@ -11,11 +11,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type turnWrite struct {
-	ids             ids
-	buyerID         uuid.UUID
+	ids             turnIDs
+	buyerID         ids.BuyerID
 	parent          *uuid.UUID
 	d               decision
 	source, message string

@@ -43,7 +43,7 @@ func PublishSellerOrdersChanged(ctx context.Context, bus *events.Bus, storeID uu
 }
 
 type Owner struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 }
 
@@ -168,7 +168,7 @@ func (r ShippingRecipient) AddressLines() (string, *string) {
 
 type AcceptanceOrderInput struct {
 	AcceptanceID   uuid.UUID
-	BuyerID        uuid.UUID
+	BuyerID        ids.BuyerID
 	StoreID        uuid.UUID
 	Currency       string
 	GoodsAmount    int64
@@ -192,7 +192,7 @@ type OrderPlaced struct {
 	OrderID       uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	Status        Status
 	Currency      string
@@ -216,7 +216,7 @@ type OrderPaid struct {
 	OrderID       uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	Currency      string
 	PayableAmount int64
@@ -228,7 +228,7 @@ type OrderCancelled struct {
 	OrderID      uuid.UUID
 	OrderNo      string
 	CheckoutID   *uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	StoreID      uuid.UUID
 	Role         CancellationRole
 	ReasonCode   CancellationReason
@@ -252,7 +252,7 @@ type OrderPersonalDataCleared struct {
 
 type CheckoutPaid struct {
 	CheckoutID   uuid.UUID
-	BuyerID      uuid.UUID
+	BuyerID      ids.BuyerID
 	Currency     string
 	OrderIDs     []uuid.UUID
 	OrderNos     []string
@@ -372,7 +372,7 @@ type OrderShipped struct {
 	OrderID         uuid.UUID
 	OrderNo         string
 	CheckoutID      *uuid.UUID
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	StoreID         uuid.UUID
 	Carrier         Carrier
 	CarrierName     *string
@@ -386,7 +386,7 @@ type OrderReceiptConfirmed struct {
 	OrderID         uuid.UUID
 	OrderNo         string
 	CheckoutID      *uuid.UUID
-	BuyerID         uuid.UUID
+	BuyerID         ids.BuyerID
 	StoreID         uuid.UUID
 	ConfirmedAt     time.Time
 	CompletionDueAt time.Time
@@ -396,7 +396,7 @@ type OrderCompleted struct {
 	OrderID       uuid.UUID
 	OrderNo       string
 	CheckoutID    *uuid.UUID
-	BuyerID       uuid.UUID
+	BuyerID       ids.BuyerID
 	StoreID       uuid.UUID
 	Currency      string
 	PayableAmount int64

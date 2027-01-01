@@ -7,29 +7,30 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
 type BuyerPubBlockedBuyer struct {
-	BlockerBuyerID uuid.UUID
-	BlockedBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
+	BlockedBuyerID ids.BuyerID
 }
 
 type BuyerPubBlockedStore struct {
-	BlockerBuyerID uuid.UUID
+	BlockerBuyerID ids.BuyerID
 	StoreID        uuid.UUID
 }
 
 type BuyerPubClosedBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubErasableBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type BuyerPubInactiveBuyer struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 }
 
 type ModerationAuthorityOrder struct {
@@ -112,7 +113,7 @@ type ModerationCase struct {
 	ID               uuid.UUID
 	TargetKind       string
 	ContentID        *uuid.UUID
-	SubjectBuyerID   *uuid.UUID
+	SubjectBuyerID   *ids.BuyerID
 	SubjectStoreID   *uuid.UUID
 	Severity         string
 	SeveritySetAt    *time.Time
@@ -235,7 +236,7 @@ type ModerationMeasure struct {
 	ID                          uuid.UUID
 	AccountID                   uuid.UUID
 	StoreID                     *uuid.UUID
-	BuyerID                     *uuid.UUID
+	BuyerID                     *ids.BuyerID
 	Kind                        string
 	Basis                       string
 	RiskGround                  *string
@@ -294,7 +295,7 @@ type ModerationMeasureLinkedReview struct {
 type ModerationMeasureRequest struct {
 	ID               uuid.UUID
 	MeasureID        uuid.UUID
-	BuyerID          *uuid.UUID
+	BuyerID          *ids.BuyerID
 	RequestID        *uuid.UUID
 	Kind             string
 	State            string
@@ -328,7 +329,7 @@ type ModerationMeasureRevision struct {
 type ModerationReport struct {
 	ID              uuid.UUID
 	CaseID          uuid.UUID
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 	CreatedAt       time.Time
 	Mark            *string
@@ -339,7 +340,7 @@ type ModerationReport struct {
 }
 
 type ModerationReportRequest struct {
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 	RequestID       uuid.UUID
 	ReportID        uuid.UUID
@@ -360,7 +361,7 @@ type ModerationReportSubmission struct {
 }
 
 type ModerationReporterDailyCount struct {
-	ReporterBuyerID *uuid.UUID
+	ReporterBuyerID *ids.BuyerID
 	ReporterStoreID *uuid.UUID
 	Day             time.Time
 	Submitted       int32
@@ -387,7 +388,7 @@ type ModerationSubmissionEvidence struct {
 type ModerationViolation struct {
 	ID                          uuid.UUID
 	StoreID                     *uuid.UUID
-	BuyerID                     *uuid.UUID
+	BuyerID                     *ids.BuyerID
 	AccountID                   uuid.UUID
 	CaseID                      *uuid.UUID
 	Category                    string

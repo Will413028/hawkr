@@ -17,13 +17,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
 
 type who struct {
-	Account      uuid.UUID
-	Buyer, Store uuid.UUID
+	Account uuid.UUID
+	Buyer   ids.BuyerID
+	Store   uuid.UUID
 }
 
 type connectDriver struct {

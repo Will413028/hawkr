@@ -13,10 +13,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s Service) PutShortlist(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
+func (s Service) PutShortlist(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
 	if version <= 0 {
 		return model.ShortlistEntry{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "seller_response_version must be a positive integer").On("seller_response_version")
 	}
@@ -41,7 +42,7 @@ func (s Service) PutShortlist(ctx context.Context, buyerID uuid.UUID, requestID,
 	return out, err
 }
 
-func (s Service) DeleteShortlist(ctx context.Context, buyerID uuid.UUID, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
+func (s Service) DeleteShortlist(ctx context.Context, buyerID ids.BuyerID, requestID, sellerResponseID uuid.UUID, version int32) (model.ShortlistEntry, error) {
 	if version <= 0 {
 		return model.ShortlistEntry{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "seller_response_version must be a positive integer").On("seller_response_version")
 	}

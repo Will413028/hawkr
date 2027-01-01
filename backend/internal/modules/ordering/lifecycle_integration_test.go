@@ -251,7 +251,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 	return storeID, p.Skus[0].ID, opts[0].ID.String()
 }
 
-func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID uuid.UUID, discount, threshold int64) uuid.UUID {
+func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID ids.BuyerID, discount, threshold int64) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	c, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
@@ -282,7 +282,7 @@ func (f *lifecycleFixture) claimPlatformVoucher(t *testing.T, buyerID uuid.UUID,
 	return res.Voucher.ID
 }
 
-func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID, buyerID uuid.UUID, discount, threshold int64) uuid.UUID {
+func (f *lifecycleFixture) claimStoreVoucher(t *testing.T, storeID uuid.UUID, buyerID ids.BuyerID, discount, threshold int64) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	c, err := f.coupon.CreateCampaign(ctx, coupon.CreateCampaignInput{
@@ -602,7 +602,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 
 type mismatchedPayment struct {
 	paid, mismatched CreatedOrder
-	buyerID          uuid.UUID
+	buyerID          ids.BuyerID
 	paymentID        uuid.UUID
 }
 

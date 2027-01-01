@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type CallerIdentity uint8
@@ -108,24 +109,24 @@ func (c Caller) Session(ctx context.Context) (Session, error) {
 	return s, nil
 }
 
-func (c Caller) Buyer(ctx context.Context) (uuid.UUID, error) {
+func (c Caller) Buyer(ctx context.Context) (ids.BuyerID, error) {
 	if _, err := requireDeclared(ctx, CallerBuyer, "買家"); err != nil {
-		return uuid.Nil(), err
+		return ids.BuyerID{}, err
 	}
 	p, err := RequireAccount(ctx)
 	if err != nil {
-		return uuid.Nil(), err
+		return ids.BuyerID{}, err
 	}
 	return c.BuyerOf(ctx, p.AccountID)
 }
 
-func (c Caller) BuyerOf(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (c Caller) BuyerOf(ctx context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	if _, err := requireDeclared(ctx, CallerBuyer, "買家"); err != nil {
-		return uuid.Nil(), err
+		return ids.BuyerID{}, err
 	}
 	id, err := c.buyers.CurrentBuyerID(ctx, accountID)
 	if err != nil {
-		return uuid.Nil(), BuyerInvariant(accountID, err)
+		return ids.BuyerID{}, BuyerInvariant(accountID, err)
 	}
 	return id, nil
 }

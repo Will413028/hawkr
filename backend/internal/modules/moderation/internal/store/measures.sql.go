@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -802,7 +803,7 @@ SELECT EXISTS (
 `
 
 type BuyerHasOtherActiveMeasureParams struct {
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 	MeasureID uuid.UUID
 	Now       time.Time
 }
@@ -1581,7 +1582,7 @@ type InsertMeasureParams struct {
 	ID                     uuid.UUID
 	AccountID              uuid.UUID
 	StoreID                *uuid.UUID
-	BuyerID                *uuid.UUID
+	BuyerID                *ids.BuyerID
 	Kind                   string
 	Basis                  string
 	RiskGround             *string
@@ -1827,7 +1828,7 @@ type InsertMeasureWithAdminRequestParams struct {
 	ID                     uuid.UUID
 	AccountID              uuid.UUID
 	StoreID                *uuid.UUID
-	BuyerID                *uuid.UUID
+	BuyerID                *ids.BuyerID
 	Kind                   string
 	Basis                  string
 	RiskGround             *string
@@ -1980,7 +1981,7 @@ type InsertMeasureWithSystemRequestParams struct {
 	ID                     uuid.UUID
 	AccountID              uuid.UUID
 	StoreID                *uuid.UUID
-	BuyerID                *uuid.UUID
+	BuyerID                *ids.BuyerID
 	Kind                   string
 	Basis                  string
 	RiskGround             *string
@@ -2144,7 +2145,7 @@ RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escal
 type InsertViolationParams struct {
 	ID              uuid.UUID
 	StoreID         *uuid.UUID
-	BuyerID         *uuid.UUID
+	BuyerID         *ids.BuyerID
 	AccountID       uuid.UUID
 	CaseID          *uuid.UUID
 	Category        string
@@ -2361,8 +2362,8 @@ const lockCasesByID = `-- name: LockCasesByID :many
 SELECT id FROM moderation.cases WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE
 `
 
-func (q *Queries) LockCasesByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockCasesByID, ids)
+func (q *Queries) LockCasesByID(ctx context.Context, argIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockCasesByID, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -2817,8 +2818,8 @@ WHERE id = ANY($1::uuid[]) AND store_id IS NOT NULL
 ORDER BY id
 `
 
-func (q *Queries) MeasuresByIDs(ctx context.Context, ids []uuid.UUID) ([]ModerationMeasure, error) {
-	rows, err := q.db.Query(ctx, measuresByIDs, ids)
+func (q *Queries) MeasuresByIDs(ctx context.Context, argIds []uuid.UUID) ([]ModerationMeasure, error) {
+	rows, err := q.db.Query(ctx, measuresByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -3104,7 +3105,7 @@ ORDER BY r.id
 
 type PendingBuyerAppealsOfAccountRow struct {
 	ID        uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 	MeasureID uuid.UUID
 }
 
@@ -3792,8 +3793,8 @@ WHERE id = ANY($1::uuid[]) AND store_id IS NOT NULL
 ORDER BY id
 `
 
-func (q *Queries) ViolationsByIDs(ctx context.Context, ids []uuid.UUID) ([]ModerationViolation, error) {
-	rows, err := q.db.Query(ctx, violationsByIDs, ids)
+func (q *Queries) ViolationsByIDs(ctx context.Context, argIds []uuid.UUID) ([]ModerationViolation, error) {
+	rows, err := q.db.Query(ctx, violationsByIDs, argIds)
 	if err != nil {
 		return nil, err
 	}

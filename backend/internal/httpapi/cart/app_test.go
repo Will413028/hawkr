@@ -27,22 +27,23 @@ type fakeModule struct {
 	cart     cart.Cart
 	err      error
 	owners   []cart.Owner
-	buyers   []uuid.UUID
+	buyers   []ids.BuyerID
 	selected []ids.SkuID
 	skus     []ids.SkuID
 	qty      []int32
 	picked   struct {
-		buyer, store uuid.UUID
-		handle       string
+		buyer  ids.BuyerID
+		store  uuid.UUID
+		handle string
 	}
 }
 
-func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error) {
+func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID ids.BuyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error) {
 	m.picked.buyer, m.picked.store, m.picked.handle, m.selected = buyerID, storeID, handle, selected
 	return m.cart, m.err
 }
 
-func (m *fakeModule) Cart(_ context.Context, buyerID uuid.UUID, selected []ids.SkuID) (cart.Cart, error) {
+func (m *fakeModule) Cart(_ context.Context, buyerID ids.BuyerID, selected []ids.SkuID) (cart.Cart, error) {
 	m.buyers, m.selected = append(m.buyers, buyerID), selected
 	return m.cart, m.err
 }
@@ -57,19 +58,19 @@ func (m *fakeModule) SetItemQuantity(_ context.Context, o cart.Owner, sku ids.Sk
 	return m.cart, m.err
 }
 
-func (m *fakeModule) RemoveItems(_ context.Context, buyerID uuid.UUID, ids []ids.SkuID) (cart.Cart, error) {
+func (m *fakeModule) RemoveItems(_ context.Context, buyerID ids.BuyerID, ids []ids.SkuID) (cart.Cart, error) {
 	m.buyers, m.skus = append(m.buyers, buyerID), ids
 	return m.cart, m.err
 }
 
 type fakeBuyers map[uuid.UUID]uuid.UUID
 
-func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	id, ok := b[accountID]
 	if !ok {
-		return uuid.Nil(), errors.New("沒有買家")
+		return ids.BuyerID{}, errors.New("沒有買家")
 	}
-	return id, nil
+	return ids.From[ids.BuyerID](id), nil
 }
 
 type fakeCards struct {
@@ -114,7 +115,7 @@ func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50)}, nil), cards, images)
+	h, err := NewApp(m, rpc.NewCaller(fakeBuyers{idfixture.Account(5): idfixture.Buyer(50).UUID()}, nil), cards, images)
 	if err != nil {
 		t.Fatal(err)
 	}

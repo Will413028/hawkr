@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -144,7 +145,7 @@ func recordLess(a, b SpendingRecord) bool {
 	return a.OrderNo > b.OrderNo
 }
 
-func (h *App) allSpendingRecords(ctx context.Context, buyerID, storeID uuid.UUID) ([]SpendingRecord, error) {
+func (h *App) allSpendingRecords(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) ([]SpendingRecord, error) {
 	const batchSize = 100
 	var rows []SpendingRecord
 	var after *SpendingPosition

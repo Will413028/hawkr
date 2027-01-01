@@ -127,14 +127,14 @@ func (s storeSource) PublicStores(_ context.Context, ids []uuid.UUID) ([]seller.
 	return out, nil
 }
 
-func (s *source) MerchantSummary(context.Context, uuid.UUID) ([]httpbuyer.MerchantSummary, error) {
+func (s *source) MerchantSummary(context.Context, ids.BuyerID) ([]httpbuyer.MerchantSummary, error) {
 	return s.summaries, nil
 }
-func (*source) SpendingRecords(context.Context, uuid.UUID, uuid.UUID, *httpbuyer.SpendingPosition, int) (httpbuyer.SpendingPage, error) {
+func (*source) SpendingRecords(context.Context, ids.BuyerID, uuid.UUID, *httpbuyer.SpendingPosition, int) (httpbuyer.SpendingPage, error) {
 	return httpbuyer.SpendingPage{}, nil
 }
 func (*source) OpenOrders(context.Context, int64) (bool, error) { return false, nil }
-func (*source) VIPStatuses(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (*source) VIPStatuses(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return map[uuid.UUID]bool{}, nil
 }
 
@@ -152,7 +152,7 @@ type fixture struct {
 	id         *identity.Module
 	dev        *identity.DevAuth
 	accountID  uuid.UUID
-	buyerID    uuid.UUID
+	buyerID    ids.BuyerID
 	source     *source
 	stores     *switchStores
 	seller     *seller.Module
@@ -667,7 +667,7 @@ func TestConnectDeleteAccount(t *testing.T) {
 	if account, err := f.id.Account(context.Background(), f.accountID); err != nil || !account.Deleted {
 		t.Fatalf("account=%+v err=%v", account, err)
 	}
-	if ds, err := f.module.BatchDisplay(context.Background(), []uuid.UUID{f.buyerID}); err != nil || len(ds) != 1 || !ds[0].Deleted {
+	if ds, err := f.module.BatchDisplay(context.Background(), []ids.BuyerID{f.buyerID}); err != nil || len(ds) != 1 || !ds[0].Deleted {
 		t.Fatalf("帳號刪了、買家沒關：display=%+v err=%v", ds, err)
 	}
 }

@@ -13,13 +13,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var buyerMeasureActor = adminaudit.Actor{AdminID: idfixture.Admin(9), Action: "/test/BuyerMeasure"}
 
-func (f *fixture) buyerMeasure(t *testing.T, buyerID uuid.UUID, kind BuyerMeasureKind, period BuyerMeasurePeriod) BuyerMeasure {
+func (f *fixture) buyerMeasure(t *testing.T, buyerID ids.BuyerID, kind BuyerMeasureKind, period BuyerMeasurePeriod) BuyerMeasure {
 	t.Helper()
 	res, err := f.module.CreateBuyerMeasure(context.Background(), CreateBuyerMeasureInput{
 		Actor: buyerMeasureActor, BuyerID: buyerID, Kind: kind, Category: policy.Harassment, Severity: string(SeverityValues()[0]), Statement: "違反社群規範", Period: period,
@@ -39,7 +40,7 @@ func (f *fixture) revokeBuyerMeasure(t *testing.T, m BuyerMeasure) BuyerMeasure 
 	return out
 }
 
-func (f *fixture) restricted(t *testing.T, buyerID uuid.UUID) bool {
+func (f *fixture) restricted(t *testing.T, buyerID ids.BuyerID) bool {
 	t.Helper()
 	err := f.buyer.RequireUnrestricted(context.Background(), buyerID)
 	if err != nil && apperr.KindOf(err) != apperr.KindPermissionDenied {

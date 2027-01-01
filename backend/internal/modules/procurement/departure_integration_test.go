@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -26,7 +27,7 @@ type departingBuyers struct {
 	leave func()
 }
 
-func (d departingBuyers) RequireNotClosed(ctx context.Context, buyerID uuid.UUID) error {
+func (d departingBuyers) RequireNotClosed(ctx context.Context, buyerID ids.BuyerID) error {
 	if err := d.Module.RequireNotClosed(ctx, buyerID); err != nil {
 		return err
 	}
@@ -34,10 +35,10 @@ func (d departingBuyers) RequireNotClosed(ctx context.Context, buyerID uuid.UUID
 	return nil
 }
 
-func insertBuyer(ctx context.Context, t *testing.T, f *erasureFixture, buyerID uuid.UUID, status string) {
+func insertBuyer(ctx context.Context, t *testing.T, f *erasureFixture, buyerID ids.BuyerID, status string) {
 	t.Helper()
 	exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		VALUES ($1::uuid, $3::uuid, $2::text, '買家', now(), now(), CASE WHEN $2::text = 'CLOSED' THEN now() END, CASE WHEN $2::text = 'CLOSED' THEN now() END)`, buyerID, status, idfixture.Account(idfixture.Number(buyerID)+1000))
+		VALUES ($1::uuid, $3::uuid, $2::text, '買家', now(), now(), CASE WHEN $2::text = 'CLOSED' THEN now() END, CASE WHEN $2::text = 'CLOSED' THEN now() END)`, buyerID, status, idfixture.Account(idfixture.Number(buyerID.UUID())+1000))
 }
 
 func TestABuyerLeavingAfterTheEntryCheckDoesNotWaitAndTheWriteStands(t *testing.T) {
@@ -99,13 +100,13 @@ func TestLateRowsOfAnErasableBuyerAreSweptAway(t *testing.T) {
 		}
 		exec(ctx, t, f.d, `UPDATE procurement.requests SET buyer_id = NULL WHERE id = $1`, anonymized.c.request)
 	}
-	for _, buyerID := range []uuid.UUID{idfixture.Buyer(51), idfixture.Buyer(52), idfixture.Buyer(53)} {
+	for _, buyerID := range []ids.BuyerID{idfixture.Buyer(51), idfixture.Buyer(52), idfixture.Buyer(53)} {
 		insertBuyer(ctx, t, f, buyerID, "CLOSED")
 	}
 	if n, err := f.m.retention.SweepErase(ctx); err != nil || n != 3 {
 		t.Fatalf("補掃要排入三位晚寫入的買家 = %d, %v", n, err)
 	}
-	for _, buyerID := range []uuid.UUID{idfixture.Buyer(51), idfixture.Buyer(52), idfixture.Buyer(53)} {
+	for _, buyerID := range []ids.BuyerID{idfixture.Buyer(51), idfixture.Buyer(52), idfixture.Buyer(53)} {
 		f.erase(buyerID)
 	}
 	f.want("晚寫入的需求", "requests", "id = $1", 0, demand.request)

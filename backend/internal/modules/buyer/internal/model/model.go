@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -40,7 +41,7 @@ func StatusValues() []Status { return []Status{Active, PendingDeletion, Closed} 
 func GenderValues() []Gender { return []Gender{Male, Female, Other} }
 
 type Profile struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 	Version   int64
 
@@ -54,7 +55,7 @@ type Profile struct {
 }
 
 type UpdateProfileInput struct {
-	BuyerID           uuid.UUID
+	BuyerID           ids.BuyerID
 	ExpectedVersion   int64
 	DisplayName       *string
 	Phone             *string
@@ -65,19 +66,19 @@ type UpdateProfileInput struct {
 }
 
 type Display struct {
-	BuyerID             uuid.UUID
+	BuyerID             ids.BuyerID
 	DisplayName, Avatar *string
 	AvatarAssetID       *uuid.UUID
 	Deleted             bool
 }
 
 type AccountRef struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 }
 
 type Reference struct {
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	AccountID   uuid.UUID
 	DisplayName string
 }
@@ -86,7 +87,7 @@ const MaxLiveAccountsPage = 1000
 
 type Address struct {
 	AddressID                   uuid.UUID
-	BuyerID                     uuid.UUID
+	BuyerID                     ids.BuyerID
 	Version                     int64
 	ReceiverName, ReceiverPhone string
 	Postal                      postaladdr.Address
@@ -95,7 +96,7 @@ type Address struct {
 }
 
 type AddressInput struct {
-	BuyerID                     uuid.UUID
+	BuyerID                     ids.BuyerID
 	AddressID                   uuid.UUID
 	ExpectedVersion             int64
 	ReceiverName, ReceiverPhone string
@@ -124,7 +125,7 @@ type AddressCursor struct {
 }
 
 type AddressListInput struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	PageSize int32
 	After    *AddressCursor
 }
@@ -135,7 +136,7 @@ type AddressPage struct {
 }
 
 type ListInput struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	PageSize int32
 	After    *Cursor
 }
@@ -151,7 +152,7 @@ type Page struct {
 }
 
 type ProductListInput struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	PageSize int32
 	After    *ProductCursor
 }
@@ -192,41 +193,42 @@ type Entitlement struct {
 type FavoriteAdded struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	ProductID  uuid.UUID
 }
 
 type FavoriteRemoved struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	ProductID  uuid.UUID
 }
 
 type SellerFollowed struct {
-	OccurredAt       time.Time
-	EventID          uuid.UUID
-	BuyerID, StoreID uuid.UUID
+	OccurredAt time.Time
+	EventID    uuid.UUID
+	BuyerID    ids.BuyerID
+	StoreID    uuid.UUID
 }
 
 type BuyerDeleted struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	AccountID  uuid.UUID
 }
 
 type BuyerErasable struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	AccountID  uuid.UUID
 }
 
 type BuyerDeletionRequested struct {
 	OccurredAt time.Time
 	EventID    uuid.UUID
-	BuyerID    uuid.UUID
+	BuyerID    ids.BuyerID
 	AccountID  uuid.UUID
 }
 
@@ -237,9 +239,10 @@ func Error(ctx context.Context, err error) error {
 	return err
 }
 
-func Positive(ids ...uuid.UUID) error {
+func Positive[I comparable](ids ...I) error {
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 		}
 	}
@@ -286,7 +289,7 @@ func BatchUUIDs(ids []uuid.UUID) error {
 	return NonNil(ids...)
 }
 
-func BatchIDs(ids []uuid.UUID) error {
+func BatchIDs[I comparable](ids []I) error {
 	if len(ids) > MaxBatchSize {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}

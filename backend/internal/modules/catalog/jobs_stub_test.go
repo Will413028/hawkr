@@ -4,17 +4,17 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type recordedJobs struct {
 	mu     sync.Mutex
-	purges []uuid.UUID
+	purges []ids.BuyerID
 }
 
 func (r *recordedJobs) Enqueue(ctx context.Context, args river.JobArgs, _ *river.InsertOpts) error {

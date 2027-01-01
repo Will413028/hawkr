@@ -7,7 +7,6 @@ import (
 	"iter"
 	"log/slog"
 	"time"
-	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -19,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -27,9 +27,9 @@ const WatchWindow = 100 * time.Second
 
 type Module interface {
 	SubmitTurn(ctx context.Context, in model.SubmitTurnInput) (model.TurnRef, error)
-	WatchTurn(ctx context.Context, buyerID uuid.UUID, turnID, cursor string) (iter.Seq2[model.TurnEvent, error], error)
-	LatestSession(ctx context.Context, buyerID uuid.UUID) (model.History, error)
-	AbortTurn(buyerID uuid.UUID, turnID string)
+	WatchTurn(ctx context.Context, buyerID ids.BuyerID, turnID, cursor string) (iter.Seq2[model.TurnEvent, error], error)
+	LatestSession(ctx context.Context, buyerID ids.BuyerID) (model.History, error)
+	AbortTurn(buyerID ids.BuyerID, turnID string)
 }
 
 type App struct {

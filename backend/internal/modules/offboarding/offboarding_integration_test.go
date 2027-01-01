@@ -14,6 +14,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	"github.com/riverqueue/river"
@@ -76,12 +77,12 @@ type testOrders struct {
 	failStore  map[uuid.UUID]error
 }
 
-func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	var open bool
 	var err error
-	if buyerID.Compare(uuid.Nil()) > 0 {
+	if buyerID.Compare(ids.BuyerID{}) > 0 {
 		o.calls++
 		open, err = o.open, o.err
 	}
@@ -149,7 +150,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 
-func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID uuid.UUID) {
+func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	if err := f.identity.ReleaseErasure(ctx, accountID); err != nil {
@@ -163,7 +164,7 @@ func (f *fixture) erase(t *testing.T, accountID uuid.UUID, buyerID uuid.UUID) {
 	}
 }
 
-func (f *fixture) account(t *testing.T) (uuid.UUID, uuid.UUID) {
+func (f *fixture) account(t *testing.T) (uuid.UUID, ids.BuyerID) {
 	t.Helper()
 	ctx := context.Background()
 	id := f.accountWithoutBuyer(t)
@@ -676,7 +677,7 @@ func (f *fixture) storeStatus(t *testing.T, storeID uuid.UUID) seller.Status {
 	return s.Status
 }
 
-func (f *fixture) buyerStatus(t *testing.T, buyerID uuid.UUID) string {
+func (f *fixture) buyerStatus(t *testing.T, buyerID ids.BuyerID) string {
 	t.Helper()
 	var status string
 	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT status FROM buyer.buyers WHERE buyer_id=$1", buyerID).Scan(&status); err != nil {

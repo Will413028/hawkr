@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
@@ -454,7 +455,7 @@ func (m *Module) CreateFromAcceptance(ctx context.Context, in AcceptanceOrderInp
 	return m.checkout.CreateFromAcceptance(ctx, in)
 }
 
-func (m *Module) CreatePayment(ctx context.Context, buyerID uuid.UUID, orderNos []string) (payment.Payment, error) {
+func (m *Module) CreatePayment(ctx context.Context, buyerID ids.BuyerID, orderNos []string) (payment.Payment, error) {
 	return m.lifecycle.CreatePayment(ctx, buyerID, orderNos)
 }
 
@@ -490,11 +491,11 @@ func (m *Module) ShipOrder(ctx context.Context, in ShipOrderInput) (ShipOrderRes
 	return m.fulfill.ShipOrder(ctx, in)
 }
 
-func (m *Module) ConfirmReceipt(ctx context.Context, buyerID uuid.UUID, orderNo string) (ConfirmReceiptResult, error) {
+func (m *Module) ConfirmReceipt(ctx context.Context, buyerID ids.BuyerID, orderNo string) (ConfirmReceiptResult, error) {
 	return m.fulfill.ConfirmReceipt(ctx, buyerID, orderNo)
 }
 
-func (m *Module) CancelOrder(ctx context.Context, buyerID uuid.UUID, orderNo string) (CancelOrderResult, error) {
+func (m *Module) CancelOrder(ctx context.Context, buyerID ids.BuyerID, orderNo string) (CancelOrderResult, error) {
 	return m.fulfill.CancelOrder(ctx, buyerID, orderNo)
 }
 
@@ -510,7 +511,7 @@ func (m *Module) ReportNotReceived(ctx context.Context, in ReportNotReceivedInpu
 	return m.afterSale.ReportNotReceived(ctx, in)
 }
 
-func (m *Module) WithdrawAfterSale(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error {
+func (m *Module) WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error {
 	return m.afterSale.WithdrawAfterSale(ctx, buyerID, id)
 }
 
@@ -576,7 +577,7 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 }
 
 func (m *Module) PurgePersonalData(ctx context.Context, after uuid.UUID) (*uuid.UUID, error) {
-	return m.purge.PurgePage(ctx, uuid.Nil(), after)
+	return m.purge.PurgePage(ctx, ids.BuyerID{}, after)
 }
 
 func (m *Module) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {

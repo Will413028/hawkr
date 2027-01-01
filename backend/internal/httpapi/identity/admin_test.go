@@ -16,6 +16,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1"
 	moderationpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -105,24 +106,24 @@ func TestListAdminsPagesWithAnOpaqueToken(t *testing.T) {
 }
 
 type fakeAccountBuyers struct {
-	id         uuid.UUID
+	id         ids.BuyerID
 	restricted bool
 	err        error
 }
 
-func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	out := map[uuid.UUID]uuid.UUID{}
-	if f.id != uuid.Nil() {
+func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []uuid.UUID) (map[uuid.UUID]ids.BuyerID, error) {
+	out := map[uuid.UUID]ids.BuyerID{}
+	if !f.id.IsZero() {
 		out[accountIDs[0]] = f.id
 	}
 	return out, f.err
 }
 
-func (fakeAccountBuyers) References(context.Context, []uuid.UUID, []uuid.UUID) ([]buyer.Reference, error) {
+func (fakeAccountBuyers) References(context.Context, []uuid.UUID, []ids.BuyerID) ([]buyer.Reference, error) {
 	return nil, errors.New("not used")
 }
 
-func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
 	if buyerID != f.id {
 		return uuid.Nil(), apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	}
@@ -138,7 +139,7 @@ type fakeBuyerKinds struct {
 	err   error
 }
 
-func (f fakeBuyerKinds) CreatableBuyerMeasureKinds(context.Context, uuid.UUID) ([]moderation.MeasureKind, error) {
+func (f fakeBuyerKinds) CreatableBuyerMeasureKinds(context.Context, ids.BuyerID) ([]moderation.MeasureKind, error) {
 	return f.kinds, f.err
 }
 

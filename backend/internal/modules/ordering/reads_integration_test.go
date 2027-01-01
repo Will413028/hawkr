@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -29,7 +30,8 @@ type readSeed struct {
 }
 
 type orderSpec struct {
-	buyer, store      uuid.UUID
+	buyer             ids.BuyerID
+	store             uuid.UUID
 	payable, discount int64
 	status            Status
 	placedAgo         time.Duration
@@ -123,7 +125,7 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 		if err != nil || buyer != want {
 			t.Fatalf("buyer HasUnsettledOrders(%s) = %v, %v, want %v", status, buyer, err, want)
 		}
-		store, err := reads.HasUnsettledOrders(ctx, uuid.Nil(), idfixture.Store(100+n))
+		store, err := reads.HasUnsettledOrders(ctx, ids.BuyerID{}, idfixture.Store(100+n))
 		if err != nil || store != want {
 			t.Fatalf("store HasUnsettledOrders(%s) = %v, %v, want %v", status, store, err, want)
 		}
@@ -132,7 +134,7 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 	seed.returnRequest(withReturn.id, "REQUESTED", nil)
 	withReport := seed.order(orderSpec{buyer: idfixture.Buyer(51), store: idfixture.Store(151), payable: 100, status: StatusCompleted})
 	seed.notReceived(withReport.id, "REPORTED")
-	for _, buyer := range []uuid.UUID{idfixture.Buyer(50), idfixture.Buyer(51)} {
+	for _, buyer := range []ids.BuyerID{idfixture.Buyer(50), idfixture.Buyer(51)} {
 		got, err := reads.HasUnsettledOrders(ctx, buyer, uuid.Nil())
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep buyer %s open: %v, %v", buyer, got, err)
@@ -141,11 +143,11 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 	for i, status := range []Status{StatusPaid, StatusShipped, StatusPendingPayment, StatusCompleted} {
 		seed.order(orderSpec{buyer: idfixture.Buyer(52 + int64(i)), store: idfixture.Store(152), payable: 100, status: status})
 	}
-	if count, err := reads.CountUnsettledOrders(ctx, uuid.Nil(), idfixture.Store(152)); err != nil || count != 3 {
+	if count, err := reads.CountUnsettledOrders(ctx, ids.BuyerID{}, idfixture.Store(152)); err != nil || count != 3 {
 		t.Fatalf("CountUnsettledOrders = %d, %v, want 3", count, err)
 	}
 	for _, store := range []uuid.UUID{idfixture.Store(150), idfixture.Store(151)} {
-		got, err := reads.HasUnsettledOrders(ctx, uuid.Nil(), store)
+		got, err := reads.HasUnsettledOrders(ctx, ids.BuyerID{}, store)
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep store %s open: %v, %v", store, got, err)
 		}
@@ -157,10 +159,13 @@ func TestAShippedOrderStaysUnsettledThroughTheAfterSaleWindow(t *testing.T) {
 	ctx := context.Background()
 	rejected := seed.order(orderSpec{buyer: idfixture.Buyer(60), store: idfixture.Store(160), payable: 100, status: StatusShipped})
 	seed.returnRequest(rejected.id, "REJECTED", nil)
-	for _, party := range [][2]uuid.UUID{{idfixture.Buyer(60), uuid.Nil()}, {uuid.Nil(), idfixture.Store(160)}, {idfixture.Buyer(60), idfixture.Store(999)}, {idfixture.Buyer(999), idfixture.Store(160)}} {
-		got, err := reads.HasUnsettledOrders(ctx, party[0], party[1])
+	for _, party := range []struct {
+		buyer ids.BuyerID
+		store uuid.UUID
+	}{{idfixture.Buyer(60), uuid.Nil()}, {ids.BuyerID{}, idfixture.Store(160)}, {idfixture.Buyer(60), idfixture.Store(999)}, {idfixture.Buyer(999), idfixture.Store(160)}} {
+		got, err := reads.HasUnsettledOrders(ctx, party.buyer, party.store)
 		if err != nil || !got {
-			t.Fatalf("售後期限內（買家 %s、店家 %s）= %v, %v", party[0], party[1], got, err)
+			t.Fatalf("售後期限內（買家 %s、店家 %s）= %v, %v", party.buyer, party.store, got, err)
 		}
 	}
 	if got, err := reads.HasUnsettledOrders(ctx, idfixture.Buyer(999), idfixture.Store(999)); err != nil || got {
@@ -176,8 +181,9 @@ func TestHasOrderBetweenMatchesBothPartiesAndOnlyOrdersInProgress(t *testing.T) 
 	seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(30), payable: 100, status: StatusCompleted})
 	seed.order(orderSpec{buyer: idfixture.Buyer(3), store: idfixture.Store(30), payable: 100, status: StatusPendingPayment})
 	for _, c := range []struct {
-		buyer, store uuid.UUID
-		want         bool
+		buyer ids.BuyerID
+		store uuid.UUID
+		want  bool
 	}{{idfixture.Buyer(1), idfixture.Store(10), true}, {idfixture.Buyer(2), idfixture.Store(20), true}, {idfixture.Buyer(1), idfixture.Store(20), false}, {idfixture.Buyer(2), idfixture.Store(10), false}, {idfixture.Buyer(3), idfixture.Store(30), false}} {
 		got, err := reads.HasOrderBetween(ctx, c.buyer, c.store)
 		if err != nil || got != c.want {
@@ -197,8 +203,9 @@ func TestHasPaidOrderBetweenCountsEveryPaidOrderWhateverHappenedLater(t *testing
 	seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(40), payable: 100, status: StatusPendingPayment})
 	seed.order(orderSpec{buyer: idfixture.Buyer(5), store: idfixture.Store(50), payable: 100, status: StatusCancelled})
 	for _, c := range []struct {
-		buyer, store uuid.UUID
-		want         bool
+		buyer ids.BuyerID
+		store uuid.UUID
+		want  bool
 	}{{idfixture.Buyer(1), idfixture.Store(10), true}, {idfixture.Buyer(2), idfixture.Store(20), true}, {idfixture.Buyer(3), idfixture.Store(30), true}, {idfixture.Buyer(4), idfixture.Store(40), false}, {idfixture.Buyer(5), idfixture.Store(50), false}, {idfixture.Buyer(1), idfixture.Store(20), false}, {idfixture.Buyer(2), idfixture.Store(10), false}} {
 		got, err := reads.HasPaidOrderBetween(ctx, c.buyer, c.store)
 		if err != nil || got != c.want {
@@ -218,7 +225,7 @@ func TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders(t *testing.T) {
 	seed.returnRequest(partial.id, "RECEIVED", amount(40))
 	seed.order(orderSpec{buyer: idfixture.Buyer(4), store: idfixture.Store(10), payable: 100, status: StatusShipped})
 	seed.order(orderSpec{buyer: idfixture.Buyer(5), store: idfixture.Store(20), payable: 100, status: StatusCompleted})
-	for buyer, want := range map[uuid.UUID]bool{idfixture.Buyer(1): false, idfixture.Buyer(2): false, idfixture.Buyer(3): true, idfixture.Buyer(4): false, idfixture.Buyer(5): false} {
+	for buyer, want := range map[ids.BuyerID]bool{idfixture.Buyer(1): false, idfixture.Buyer(2): false, idfixture.Buyer(3): true, idfixture.Buyer(4): false, idfixture.Buyer(5): false} {
 		stores, err := reads.StoresWithSpending(ctx, buyer)
 		if got := slices.Contains(stores, idfixture.Store(10)); err != nil || got != want {
 			t.Errorf("StoresWithSpending(%s) = %v, %v, want store 10 = %v", buyer, stores, err, want)

@@ -16,10 +16,10 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	sent := f.say(t, f.buyerParty(b1), f.s1, "hello")
+	sent := f.say(t, f.buyerParty(b1.UUID()), f.s1, "hello")
 	conv := sent.ConversationID
 	store := f.storeParty(t, f.s1)
-	buyer := f.buyerParty(b1)
+	buyer := f.buyerParty(b1.UUID())
 	lockConversation := `SELECT 1 FROM im.conversations WHERE id = $1 FOR UPDATE`
 	cases := []struct {
 		name string
@@ -96,7 +96,7 @@ func TestSendStraddlingLastOKIsResyncedOnReconnect(t *testing.T) {
 	holder := make(chan error, 1)
 	go func() {
 		holder <- f.db.InTx(ctx, func(ctx context.Context) error {
-			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeText, Text: "straddles"})
+			m, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1.UUID()), CounterpartID: f.s1, Type: im.TypeText, Text: "straddles"})
 			if err != nil {
 				return err
 			}

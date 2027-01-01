@@ -11,11 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type HideBuyerArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (HideBuyerArgs) Kind() string { return "im.hide_buyer" }
@@ -29,16 +30,16 @@ type image struct {
 	assetID   uuid.UUID
 }
 
-func (s *Service) EnqueueHide(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueueHide(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return fmt.Errorf("im：停用的買家 %s 不合法", buyerID)
 	}
 	opts := HideBuyerArgs{}.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, HideBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Hide(ctx context.Context, buyerID uuid.UUID) error {
-	account, err := s.partyAccount(ctx, model.PartyBuyer, buyerID)
+func (s *Service) Hide(ctx context.Context, buyerID ids.BuyerID) error {
+	account, err := s.partyAccount(ctx, model.PartyBuyer, buyerID.UUID())
 	if err != nil {
 		return fmt.Errorf("im：讀取買家 %s 的帳號：%w", buyerID, err)
 	}

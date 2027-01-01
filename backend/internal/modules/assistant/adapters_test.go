@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -25,14 +26,14 @@ type fakeOrderReads struct {
 	size       *int32
 }
 
-func (f fakeOrderReads) ListOrders(_ context.Context, _ uuid.UUID, filter ordering.OrderFilter, _ *ordering.OrderCursor, size int32) (ordering.OrderPage, error) {
+func (f fakeOrderReads) ListOrders(_ context.Context, _ ids.BuyerID, filter ordering.OrderFilter, _ *ordering.OrderCursor, size int32) (ordering.OrderPage, error) {
 	if f.filter != nil {
 		*f.filter, *f.size = filter, size
 	}
 	return f.page, f.err
 }
 
-func (f fakeOrderReads) BuyerOrderView(context.Context, uuid.UUID, string) (ordering.OrderDetail, error) {
+func (f fakeOrderReads) BuyerOrderView(context.Context, ids.BuyerID, string) (ordering.OrderDetail, error) {
 	return f.detail, f.err
 }
 

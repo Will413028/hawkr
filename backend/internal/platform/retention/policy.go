@@ -8,11 +8,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Policy[T any] struct {
 	Job      string
-	Buyers   func(T) []uuid.UUID
+	Buyers   func(T) []ids.BuyerID
 	Accounts func(T) []uuid.UUID
 	Stores   func(T) []uuid.UUID
 }
@@ -42,11 +43,11 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	if len(rows) == 0 {
 		return nil, nil, nil
 	}
-	buyers, buyerAccounts, err := resolve(ctx, g.accounts.Buyers, collect(rows, p.Buyers))
+	buyers, buyerAccounts, err := resolve(ctx, g.accounts.Buyers, collect(rows, p.Buyers), ids.BuyerID.Compare)
 	if err != nil {
 		return nil, nil, fmt.Errorf("retention: %s: buyer accounts: %w", p.Job, err)
 	}
-	stores, storeAccounts, err := resolve(ctx, g.accounts.Stores, collect(rows, p.Stores))
+	stores, storeAccounts, err := resolve(ctx, g.accounts.Stores, collect(rows, p.Stores), uuid.UUID.Compare)
 	if err != nil {
 		return nil, nil, fmt.Errorf("retention: %s: store accounts: %w", p.Job, err)
 	}
@@ -64,7 +65,7 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	var free, held []T
 	for _, row := range rows {
 		if anyOf(row, p.Accounts, func(id uuid.UUID) bool { return heldAccounts[id] }) ||
-			anyOf(row, p.Buyers, func(id uuid.UUID) bool { return heldAccounts[buyerAccounts[id]] }) ||
+			anyOf(row, p.Buyers, func(id ids.BuyerID) bool { return heldAccounts[buyerAccounts[id]] }) ||
 			anyOf(row, p.Stores, func(id uuid.UUID) bool { return heldStores[id] || heldAccounts[storeAccounts[id]] }) {
 			held = append(held, row)
 			continue
@@ -141,19 +142,19 @@ func unique[I comparable](ids []I, compare func(I, I) int) []I {
 	return slices.Compact(out)
 }
 
-func resolve(ctx context.Context, lookup func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error), ids []uuid.UUID) ([]uuid.UUID, map[uuid.UUID]uuid.UUID, error) {
-	ids = unique(ids, uuid.UUID.Compare)
-	if len(ids) == 0 {
+func resolve[I comparable](ctx context.Context, lookup func(context.Context, []I) (map[I]uuid.UUID, error), in []I, compare func(I, I) int) ([]I, map[I]uuid.UUID, error) {
+	in = unique(in, compare)
+	if len(in) == 0 {
 		return nil, nil, nil
 	}
-	accounts, err := lookup(ctx, ids)
+	accounts, err := lookup(ctx, in)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, id := range ids {
+	for _, id := range in {
 		if _, ok := accounts[id]; !ok {
-			return nil, nil, fmt.Errorf("no account for %s", id)
+			return nil, nil, fmt.Errorf("no account for %v", id)
 		}
 	}
-	return ids, accounts, nil
+	return in, accounts, nil
 }

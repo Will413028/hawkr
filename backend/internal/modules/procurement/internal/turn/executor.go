@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -41,13 +42,13 @@ type Executor struct {
 
 var _ run.Executor = Executor{}
 
-type ids struct {
+type turnIDs struct {
 	request, conversation, revision, turn, run uuid.UUID
 }
 
 type loaded struct {
 	run            store.ProcurementAgentRun
-	buyerID        *uuid.UUID
+	buyerID        *ids.BuyerID
 	message        string
 	optionID       string
 	source         string
@@ -128,7 +129,7 @@ func (e Executor) load(ctx context.Context, r store.ProcurementAgentRun) (loaded
 	return ld, nil
 }
 
-func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementRequest, active *store.ProcurementRequestRevision, buyerID uuid.UUID, now time.Time) (priorState, error) {
+func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementRequest, active *store.ProcurementRequestRevision, buyerID ids.BuyerID, now time.Time) (priorState, error) {
 	prior := priorState{requestOf: req.Status}
 	buyer := &buyerID
 	prev, err := q.GetLatestTurnByRequest(ctx, store.GetLatestTurnByRequestParams{RequestID: req.ID, BuyerID: buyerID})
@@ -146,7 +147,7 @@ func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementReque
 		return prior, nil
 	}
 	prior.current = slots.FromRevision(*active)
-	if prior.current.UnitMentioned, err = q.UnitWasMentioned(ctx, store.UnitWasMentionedParams{RequestID: req.ID, BuyerID: buyerID}); err != nil {
+	if prior.current.UnitMentioned, err = q.UnitWasMentioned(ctx, store.UnitWasMentionedParams{RequestID: req.ID, BuyerID: buyerID.UUID()}); err != nil {
 		return priorState{}, fmt.Errorf("turn：讀取是否提過單位：%w", err)
 	}
 	appr, err := q.GetLatestPendingApprovalByRequest(ctx, store.GetLatestPendingApprovalByRequestParams{RequestID: req.ID, BuyerID: buyer, Now: now})
@@ -160,7 +161,7 @@ func loadPrior(ctx context.Context, q *store.Queries, req store.ProcurementReque
 }
 
 func (e Executor) commit(ctx context.Context, ld loaded, d decision, now time.Time) error {
-	id := ids{request: ld.run.RequestID, conversation: ld.conversationID, revision: uuid.NewV7(), turn: uuid.NewV7(), run: ld.run.ID}
+	id := turnIDs{request: ld.run.RequestID, conversation: ld.conversationID, revision: uuid.NewV7(), turn: uuid.NewV7(), run: ld.run.ID}
 	var interruptID uuid.UUID
 	if d.interrupt != nil {
 		interruptID = uuid.NewV7()

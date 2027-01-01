@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -56,9 +57,9 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{}, nil, 20))
-	if !sameIDs(ids(page), kept.ID) {
-		t.Fatalf("申請後只剩留下的：%v", ids(page))
+	page := must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), ids.BuyerID{}, review.Filter{}, nil, 20))
+	if !sameIDs(reviewIDsOf(page), kept.ID) {
+		t.Fatalf("申請後只剩留下的：%v", reviewIDsOf(page))
 	}
 	if s := must[review.ProductStats](t)(f.module.ProductStats(ctx, pid(700))); s.Count != 1 || s.Average != 5 {
 		t.Fatalf("申請後商品統計不計他：%+v", s)
@@ -66,7 +67,7 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 	if s := must[review.StoreStats](t)(f.module.StoreStats(ctx, storeID)); s.Count != 1 || s.Average != 5 {
 		t.Fatalf("申請後店家統計不計他：%+v", s)
 	}
-	if _, err := f.module.GetReview(ctx, gone.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.GetReview(ctx, gone.ID, ids.BuyerID{}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("單筆讀取不給刪帳者的評價：%v", err)
 	}
 	if n := f.reviewsOf(t, leaving); n != 1 {
@@ -144,7 +145,7 @@ func TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable(t *
 	if n := f.scalar(t, "SELECT count(*) FROM review.review_images WHERE review_id IN ($1, $2)", withImages.ID, withoutImages.ID); n != 0 {
 		t.Fatalf("附圖列隨評價刪除：%d", n)
 	}
-	if n := f.reviewsOf(t, staying); n != 1 || !sameIDs(ids(must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), uuid.Nil(), review.Filter{}, nil, 20))), other.ID) {
+	if n := f.reviewsOf(t, staying); n != 1 || !sameIDs(reviewIDsOf(must[review.Page](t)(f.module.ListProductReviews(ctx, pid(700), ids.BuyerID{}, review.Filter{}, nil, 20))), other.ID) {
 		t.Fatalf("別人的評價不動：%d", n)
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM review.review_images WHERE review_id = $1", other.ID); n != 1 {
@@ -253,16 +254,16 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	seen := map[uuid.UUID]int{}
 	for _, a := range f.jobs.args {
 		var v struct {
-			BuyerID uuid.UUID `json:"buyer_id"`
+			BuyerID ids.BuyerID `json:"buyer_id"`
 		}
 		b, _ := json.Marshal(a)
 		if err := json.Unmarshal(b, &v); err != nil {
 			t.Fatal(err)
 		}
-		seen[v.BuyerID]++
+		seen[v.BuyerID.UUID()]++
 	}
-	if len(seen) != buyers || seen[idfixture.Buyer(int64(last))] != 1 || seen[idfixture.Buyer(100000)] != 1 {
-		t.Fatalf("補排了 %d 位不同的買家，最後一位 %d 次、第一位 %d 次", len(seen), seen[idfixture.Buyer(int64(last))], seen[idfixture.Buyer(100000)])
+	if len(seen) != buyers || seen[idfixture.Buyer(int64(last)).UUID()] != 1 || seen[idfixture.Buyer(100000).UUID()] != 1 {
+		t.Fatalf("補排了 %d 位不同的買家，最後一位 %d 次、第一位 %d 次", len(seen), seen[idfixture.Buyer(int64(last)).UUID()], seen[idfixture.Buyer(100000).UUID()])
 	}
 }
 

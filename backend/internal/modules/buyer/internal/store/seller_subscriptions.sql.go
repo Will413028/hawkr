@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -19,7 +20,7 @@ ON CONFLICT (buyer_id, store_id) DO NOTHING
 `
 
 type AddFollowParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	StoreID   uuid.UUID
 	CreatedAt time.Time
 }
@@ -39,7 +40,7 @@ WHERE buyer_id = $1 AND store_id = ANY($2::uuid[])
 `
 
 type BatchFollowParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	Column2 []uuid.UUID
 }
 
@@ -70,7 +71,7 @@ WHERE buyer_id = $1 AND store_id = $2)
 `
 
 type CheckFollowParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 
@@ -88,7 +89,7 @@ WHERE buyer_id = $1
 RETURNING store_id
 `
 
-func (q *Queries) ClearFollow(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ClearFollow(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, clearFollow, buyerID)
 	if err != nil {
 		return nil, err
@@ -112,7 +113,7 @@ const followCount = `-- name: FollowCount :one
 SELECT count(*)::bigint FROM buyer.seller_subscriptions WHERE buyer_id = $1
 `
 
-func (q *Queries) FollowCount(ctx context.Context, buyerID uuid.UUID) (int64, error) {
+func (q *Queries) FollowCount(ctx context.Context, buyerID ids.BuyerID) (int64, error) {
 	row := q.db.QueryRow(ctx, followCount, buyerID)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -126,7 +127,7 @@ WHERE buyer_id = $1
 ORDER BY store_id
 `
 
-func (q *Queries) FollowIDs(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) FollowIDs(ctx context.Context, buyerID ids.BuyerID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, followIDs, buyerID)
 	if err != nil {
 		return nil, err
@@ -155,7 +156,7 @@ LIMIT $5
 `
 
 type ListFollowParams struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	HasAfter  bool
 	AfterTime time.Time
 	AfterID   uuid.UUID
@@ -199,13 +200,13 @@ LIMIT $4
 
 type ListLiveFollowerAccountsParams struct {
 	StoreID      uuid.UUID
-	AfterBuyerID uuid.UUID
+	AfterBuyerID ids.BuyerID
 	FollowedBy   time.Time
 	PageSize     int32
 }
 
 type ListLiveFollowerAccountsRow struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	AccountID uuid.UUID
 }
 
@@ -241,7 +242,7 @@ WHERE buyer_id = $1 AND store_id = $2
 `
 
 type RemoveFollowParams struct {
-	BuyerID uuid.UUID
+	BuyerID ids.BuyerID
 	StoreID uuid.UUID
 }
 

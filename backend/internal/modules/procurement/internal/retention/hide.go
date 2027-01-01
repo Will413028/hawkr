@@ -10,29 +10,30 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const hideTimeout = 5 * time.Minute
 
 type HideBuyerArgs struct {
-	BuyerID uuid.UUID `json:"buyer_id" river:"unique"`
+	BuyerID ids.BuyerID `json:"buyer_id" river:"unique"`
 }
 
 func (HideBuyerArgs) Kind() string { return "procurement.hide_buyer" }
 
 func (HideBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(10) }
 
-func (s *Service) EnqueueHide(ctx context.Context, buyerID uuid.UUID) error {
-	if buyerID == uuid.Nil() {
+func (s *Service) EnqueueHide(ctx context.Context, buyerID ids.BuyerID) error {
+	if buyerID.IsZero() {
 		return fmt.Errorf("retention：停用的買家 %s 不合法", buyerID)
 	}
 	opts := HideBuyerArgs{}.InsertOpts()
 	return s.jobs.Enqueue(ctx, HideBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
-func (s *Service) Hide(ctx context.Context, buyerID uuid.UUID) error {
-	accounts, err := s.parties.Buyers(ctx, []uuid.UUID{buyerID})
+func (s *Service) Hide(ctx context.Context, buyerID ids.BuyerID) error {
+	accounts, err := s.parties.Buyers(ctx, []ids.BuyerID{buyerID})
 	if err != nil {
 		return fmt.Errorf("retention：讀取買家 %s 的帳號：%w", buyerID, err)
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -33,19 +34,19 @@ type fakeBuyers struct {
 	account     uuid.UUID
 }
 
-func (f *fakeBuyers) AccountIDByBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+func (f *fakeBuyers) AccountIDByBuyerID(context.Context, ids.BuyerID) (uuid.UUID, error) {
 	return f.account, f.accountErr
 }
 
-func (f *fakeBuyers) ProfileByBuyerID(context.Context, uuid.UUID) (buyer.Profile, error) {
+func (f *fakeBuyers) ProfileByBuyerID(context.Context, ids.BuyerID) (buyer.Profile, error) {
 	return buyer.Profile{}, f.profileErr
 }
 
-func (f *fakeBuyers) RequireNotClosed(context.Context, uuid.UUID) error { return nil }
+func (f *fakeBuyers) RequireNotClosed(context.Context, ids.BuyerID) error { return nil }
 
-func (f *fakeBuyers) RequireUnrestricted(context.Context, uuid.UUID) error { return nil }
+func (f *fakeBuyers) RequireUnrestricted(context.Context, ids.BuyerID) error { return nil }
 
-func (f *fakeBuyers) IsBlockingStore(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (f *fakeBuyers) IsBlockingStore(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
 	return f.blocking, f.blockingErr
 }
 
@@ -65,17 +66,17 @@ func (f *fakeStores) Store(context.Context, uuid.UUID) (seller.Store, error) {
 
 func (f *fakeStores) RequireNotRetired(context.Context, uuid.UUID) error { return nil }
 
-func (f *fakeStores) StoreBlocksBuyer(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (f *fakeStores) StoreBlocksBuyer(context.Context, uuid.UUID, ids.BuyerID) (bool, error) {
 	f.blocksCalls++
 	return f.blocks, f.blocksErr
 }
 
-func (f *fakeStores) StoresBlockingBuyer(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (f *fakeStores) StoresBlockingBuyer(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return map[uuid.UUID]bool{}, nil
 }
 
-func (f *fakeStores) BuyersBlockedByStore(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return map[uuid.UUID]bool{}, nil
+func (f *fakeStores) BuyersBlockedByStore(context.Context, uuid.UUID, []ids.BuyerID) (map[ids.BuyerID]bool, error) {
+	return map[ids.BuyerID]bool{}, nil
 }
 
 type fakeOrders struct {
@@ -87,12 +88,12 @@ type fakeOrders struct {
 	paidCalls int
 }
 
-func (o *fakeOrders) PaidOrderBetween(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (o *fakeOrders) PaidOrderBetween(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
 	o.paidCalls++
 	return o.paid, o.paidErr
 }
 
-func (o *fakeOrders) OpenOrderBetween(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+func (o *fakeOrders) OpenOrderBetween(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
 	o.calls++
 	return o.open, o.err
 }
@@ -125,7 +126,7 @@ func newFixture() *fixture {
 	f.s.inactive = func(_ context.Context, kind model.PartyKind, id uuid.UUID) (bool, error) {
 		return f.gone[string(kind)+":"+id.String()], f.goneErr
 	}
-	f.s.conversationExists = func(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	f.s.conversationExists = func(context.Context, ids.BuyerID, uuid.UUID) (bool, error) {
 		return f.hasConversation, f.conversationErr
 	}
 	return f
@@ -144,7 +145,7 @@ func (f *fixture) input(kind model.PartyKind) model.SendInput {
 	if kind == model.PartyBuyer {
 		in.CounterpartID = storeID
 	} else {
-		in.CounterpartID = buyerID
+		in.CounterpartID = buyerID.UUID()
 	}
 	return in
 }

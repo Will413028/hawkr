@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -80,9 +81,9 @@ func (s *hookedStores) RequireNotRetired(ctx context.Context, storeID uuid.UUID)
 }
 
 type departingBuyers interface {
-	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error)
-	BeginDeletion(ctx context.Context, buyerID uuid.UUID) error
-	CloseForDeletion(ctx context.Context, buyerID uuid.UUID) error
+	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (ids.BuyerID, error)
+	BeginDeletion(ctx context.Context, buyerID ids.BuyerID) error
+	CloseForDeletion(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 func departAccount(t *testing.T, accounts *identity.Module, buyers departingBuyers, accountID uuid.UUID) func() {

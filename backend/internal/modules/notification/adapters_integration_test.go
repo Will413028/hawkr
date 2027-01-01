@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -43,15 +44,15 @@ func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 	missingAccount := idfixture.Account(987654321)
 	reads := map[string]func(context.Context) (int, error){
 		"店家帳號": func(ctx context.Context) (int, error) {
-			m, err := direct.StoreAccounts(ctx, []uuid.UUID{missing})
+			m, err := direct.StoreAccounts(ctx, []uuid.UUID{missing.UUID()})
 			return len(m), err
 		},
 		"停用店家的帳號": func(ctx context.Context) (int, error) {
-			m, err := retained.StoreAccounts(ctx, []uuid.UUID{missing})
+			m, err := retained.StoreAccounts(ctx, []uuid.UUID{missing.UUID()})
 			return len(m), err
 		},
 		"停用買家的帳號": func(ctx context.Context) (int, error) {
-			m, err := retained.BuyerAccounts(ctx, []uuid.UUID{missing})
+			m, err := retained.BuyerAccounts(ctx, []ids.BuyerID{missing})
 			return len(m), err
 		},
 		"票券": func(ctx context.Context) (int, error) {

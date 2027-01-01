@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 
@@ -169,7 +170,7 @@ func (s *adminStack) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-func (s *adminStack) newBuyer(t *testing.T) uuid.UUID {
+func (s *adminStack) newBuyer(t *testing.T) ids.BuyerID {
 	t.Helper()
 	var accountID uuid.UUID
 	if err := s.db.Conn(t.Context()).QueryRow(t.Context(), "INSERT INTO identity.accounts (id) VALUES ($1) RETURNING id", uuid.NewV7()).Scan(&accountID); err != nil {
@@ -188,7 +189,7 @@ func (s *adminStack) newBuyer(t *testing.T) uuid.UUID {
 type world struct {
 	storeID                           uuid.UUID
 	postOpen, postClosed, commentOpen string
-	commentAuthor                     uuid.UUID
+	commentAuthor                     ids.BuyerID
 }
 
 func (s *adminStack) world(t *testing.T) world {

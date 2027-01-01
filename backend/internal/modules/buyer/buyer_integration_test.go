@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -187,7 +188,7 @@ func erase(t *testing.T, fixture *fixture, buyer Profile) {
 	must(t, fixture.module.EraseBuyer(context.Background(), buyer.BuyerID))
 }
 
-func addressInput(buyerID uuid.UUID) AddressInput {
+func addressInput(buyerID ids.BuyerID) AddressInput {
 	return AddressInput{
 		BuyerID:       buyerID,
 		ReceiverName:  "測試收件人",
@@ -237,7 +238,7 @@ func TestAccountCreatedCreatesTheOnlyBuyer(t *testing.T) {
 	if owner != idfixture.Account(101) {
 		t.Fatalf("owner of the closed buyer = %s", owner)
 	}
-	ds, err := fixture.module.BatchDisplay(ctx, []uuid.UUID{buyer.BuyerID})
+	ds, err := fixture.module.BatchDisplay(ctx, []ids.BuyerID{buyer.BuyerID})
 	must(t, err)
 	if len(ds) != 1 || ds[0].DisplayName != nil || ds[0].Avatar != nil || ds[0].AvatarAssetID != nil || !ds[0].Deleted {
 		t.Fatal(ds)
@@ -401,7 +402,7 @@ func TestDefaultAddressFollowsTheDefaultFlag(t *testing.T) {
 	if err != nil || !ok || got.AddressID != second.AddressID || got.Postal.Locality != "63000040" {
 		t.Fatalf("after switching: got=%+v ok=%v err=%v; want the second address", got, ok, err)
 	}
-	if _, ok, err := fixture.module.DefaultAddress(ctx, uuid.NewV7()); err != nil || ok {
+	if _, ok, err := fixture.module.DefaultAddress(ctx, ids.From[ids.BuyerID](uuid.NewV7())); err != nil || ok {
 		t.Fatalf("other buyer: ok=%v err=%v; want no default", ok, err)
 	}
 }

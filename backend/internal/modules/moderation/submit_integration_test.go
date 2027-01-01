@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -22,7 +23,7 @@ type world struct {
 	storeID       uuid.UUID
 	storeAccount  uuid.UUID
 	post          social.Post
-	author        uuid.UUID
+	author        ids.BuyerID
 	authorAccount uuid.UUID
 	comment       social.Comment
 }
@@ -37,7 +38,7 @@ func (f *fixture) world(t *testing.T) world {
 	return w
 }
 
-func (f *fixture) submit(t *testing.T, reporter uuid.UUID, target Target, category policy.Category) SubmitResult {
+func (f *fixture) submit(t *testing.T, reporter ids.BuyerID, target Target, category policy.Category) SubmitResult {
 	t.Helper()
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: category}))
 }
@@ -241,7 +242,7 @@ func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	other, _ := f.newBuyer(t)
-	submit := func(reporter uuid.UUID, tg Target, c policy.Category) error {
+	submit := func(reporter ids.BuyerID, tg Target, c policy.Category) error {
 		_, err := f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: tg, Category: c})
 		return err
 	}
@@ -277,7 +278,7 @@ func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 	}
 }
 
-func (f *fixture) storeOwnerBuyer(t *testing.T, w world) uuid.UUID {
+func (f *fixture) storeOwnerBuyer(t *testing.T, w world) ids.BuyerID {
 	t.Helper()
 	p, err := f.buyer.Profile(context.Background(), w.storeAccount)
 	if err != nil {
@@ -291,7 +292,7 @@ func TestConcurrentReportsOfOneTargetShareExactlyOneOpenCase(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	const n = 25
-	reporters := make([]uuid.UUID, n)
+	reporters := make([]ids.BuyerID, n)
 	for i := range reporters {
 		reporters[i], _ = f.newBuyer(t)
 	}

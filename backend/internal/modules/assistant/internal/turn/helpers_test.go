@@ -10,7 +10,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	adkmodel "google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/session"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type chunk struct {
@@ -168,10 +168,10 @@ type fakeOrders struct {
 	detailErrs  map[string]error
 	mu          sync.Mutex
 	listCalls   int
-	listBuyerID []uuid.UUID
+	listBuyerID []ids.BuyerID
 }
 
-func (f *fakeOrders) MyOrders(_ context.Context, buyerID uuid.UUID, q buyeragent.OrderQuery) (buyeragent.OrderList, error) {
+func (f *fakeOrders) MyOrders(_ context.Context, buyerID ids.BuyerID, q buyeragent.OrderQuery) (buyeragent.OrderList, error) {
 	f.mu.Lock()
 	f.listCalls++
 	f.listBuyerID = append(f.listBuyerID, buyerID)
@@ -193,7 +193,7 @@ func (f *fakeOrders) MyOrders(_ context.Context, buyerID uuid.UUID, q buyeragent
 	return out, nil
 }
 
-func (f *fakeOrders) OrderDetail(_ context.Context, _ uuid.UUID, orderNo string) (buyeragent.Order, error) {
+func (f *fakeOrders) OrderDetail(_ context.Context, _ ids.BuyerID, orderNo string) (buyeragent.Order, error) {
 	if err := f.detailErrs[orderNo]; err != nil {
 		return buyeragent.Order{}, err
 	}
@@ -228,7 +228,7 @@ func newExecutor(t *testing.T, llm adkmodel.LLM, orders buyeragent.Orders, mutat
 	return e
 }
 
-func collect(t *testing.T, e *Executor, buyerID uuid.UUID, turnID, cursor string) []model.Event {
+func collect(t *testing.T, e *Executor, buyerID ids.BuyerID, turnID, cursor string) []model.Event {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

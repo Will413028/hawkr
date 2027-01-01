@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -391,7 +392,7 @@ WHERE id IN (
 
 type MarkBuyerOrdersDeletedParams struct {
 	DeletedAt time.Time
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 }
 
 func (q *Queries) MarkBuyerOrdersDeleted(ctx context.Context, arg MarkBuyerOrdersDeletedParams) (int64, error) {

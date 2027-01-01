@@ -12,11 +12,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *moderationDecideFixture) report(ctx context.Context, reporter uuid.UUID, target moderation.Target) (moderation.SubmitResult, error) {
+func (f *moderationDecideFixture) report(ctx context.Context, reporter ids.BuyerID, target moderation.Target) (moderation.SubmitResult, error) {
 	return f.module.SubmitReport(ctx, moderation.SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: target, Category: policy.MisleadingInfo})
 }
 

@@ -17,13 +17,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 var createPaymentNow = time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
 
-func payableRow(orderNo string, buyerID, storeID uuid.UUID, amount int64) store.ListOrdersForPaymentRow {
+func payableRow(orderNo string, buyerID ids.BuyerID, storeID uuid.UUID, amount int64) store.ListOrdersForPaymentRow {
 	return store.ListOrdersForPaymentRow{
 		OrderNo:           orderNo,
 		BuyerID:           buyerID,

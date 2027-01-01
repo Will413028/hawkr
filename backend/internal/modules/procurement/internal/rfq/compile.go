@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type compiled struct {
@@ -20,7 +21,7 @@ type compiled struct {
 	storeIDs     []uuid.UUID
 }
 
-func compile(ctx context.Context, q *store.Queries, buyerID uuid.UUID, a store.ProcurementRfqPublicationApproval) (compiled, error) {
+func compile(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, a store.ProcurementRfqPublicationApproval) (compiled, error) {
 	owner := buyerID
 	rev, err := q.GetRevision(ctx, store.GetRevisionParams{ID: a.RequestRevisionID, RequestID: a.RequestID, BuyerID: &owner})
 	if err != nil {
@@ -77,7 +78,7 @@ func RequestChanged(a store.ProcurementRfqPublicationApproval, published store.P
 	return before != after, nil
 }
 
-func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID, approvalID uuid.UUID) (string, error) {
+func SellerFacingHash(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, approvalID uuid.UUID) (string, error) {
 	owner := buyerID
 	a, err := q.GetApproval(ctx, store.GetApprovalParams{ID: approvalID, RequestID: requestID, BuyerID: &owner})
 	if err != nil {

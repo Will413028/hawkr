@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
@@ -40,8 +41,8 @@ func (ownStores) Store(_ context.Context, id uuid.UUID) (seller.Store, error) {
 
 type ownBuyers struct{}
 
-func (ownBuyers) AccountIDByBuyerID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-	return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
+func (ownBuyers) AccountIDByBuyerID(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+	return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(2000)))), nil
 }
 
 func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T) {

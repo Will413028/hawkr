@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -137,7 +138,7 @@ func TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne(t *testi
 		t.Fatal(err)
 	}
 	replied := func() bool {
-		got, err := f.module.GetReview(ctx, r.ID, uuid.Nil())
+		got, err := f.module.GetReview(ctx, r.ID, ids.BuyerID{})
 		if err != nil {
 			t.Fatal(err)
 		}

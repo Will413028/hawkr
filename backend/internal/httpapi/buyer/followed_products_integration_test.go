@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"connectrpc.com/connect"
@@ -33,12 +34,12 @@ import (
 type feedModule struct {
 	httpbuyer.Module
 	account uuid.UUID
-	buyerID uuid.UUID
+	buyerID ids.BuyerID
 }
 
-func (m feedModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (m feedModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	if accountID != m.account {
-		return uuid.Nil(), connect.NewError(connect.CodeNotFound, nil)
+		return ids.BuyerID{}, connect.NewError(connect.CodeNotFound, nil)
 	}
 	return m.buyerID, nil
 }
@@ -82,7 +83,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 	w.SetExposable(suspended, false)
 
 	account := idfixture.Account(42)
-	var buyerID uuid.UUID
+	var buyerID ids.BuyerID
 	if err := w.DB.Pool().QueryRow(ctx, `INSERT INTO buyer.buyers (buyer_id, account_id, display_name, created_at, updated_at) VALUES (uuidv7(), $1, '買家', $2, $2) RETURNING buyer_id`, account, w.Now()).Scan(&buyerID); err != nil {
 		t.Fatal(err)
 	}

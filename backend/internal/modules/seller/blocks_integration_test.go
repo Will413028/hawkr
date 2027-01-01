@@ -10,6 +10,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -43,7 +44,7 @@ func TestStoreBlockAndUnblockAreIdempotent(t *testing.T) {
 		t.Fatalf("店家不存在要 NotFound：%v", err)
 	}
 	for _, c := range [][2]uuid.UUID{{uuid.Nil(), idfixture.Store(1)}, {idfixture.Store(1), uuid.Nil()}} {
-		if _, err := f.module.BlockBuyer(ctx, c[0], c[1]); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, err := f.module.BlockBuyer(ctx, c[0], ids.From[ids.BuyerID](c[1])); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Fatalf("非正數的 ID %v：%v", c, err)
 		}
 	}
@@ -67,7 +68,7 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	if _, err := f.module.BlockBuyer(ctx, b.StoreID, idfixture.Buyer(78)); err != nil {
 		t.Fatal(err)
 	}
-	check := func(storeID, buyerID uuid.UUID) bool {
+	check := func(storeID uuid.UUID, buyerID ids.BuyerID) bool {
 		got, err := f.module.StoreBlocksBuyer(ctx, storeID, buyerID)
 		must(t, err)
 		return got
@@ -75,7 +76,7 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	if !check(a.StoreID, buyer) || check(b.StoreID, buyer) || check(a.StoreID, idfixture.Buyer(78)) {
 		t.Fatal("只有封鎖了該買家的店成立")
 	}
-	if check(buyer, a.StoreID) {
+	if check(buyer.UUID(), ids.From[ids.BuyerID](a.StoreID)) {
 		t.Fatal("店與買家的號碼空間不互換：買家 77 封鎖不是店 77")
 	}
 
@@ -94,7 +95,7 @@ func TestStoreBlocksAreDirectedAndBatchedPerBuyer(t *testing.T) {
 	if _, err := f.module.StoresBlockingBuyer(ctx, buyer, over); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("超過批次上限：%v", err)
 	}
-	if _, err := f.module.StoresBlockingBuyer(ctx, uuid.Nil(), []uuid.UUID{idfixture.Store(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.StoresBlockingBuyer(ctx, ids.BuyerID{}, []uuid.UUID{idfixture.Store(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正數的買家：%v", err)
 	}
 }
@@ -105,12 +106,15 @@ func TestBuyersBlockedByStoreReturnsOnlyThisStoresBlocks(t *testing.T) {
 	ctx := context.Background()
 	_, a := f.open(t)
 	_, b := f.open(t)
-	for _, e := range []struct{ store, buyer uuid.UUID }{{a.StoreID, idfixture.Buyer(11)}, {a.StoreID, idfixture.Buyer(13)}, {b.StoreID, idfixture.Buyer(12)}} {
+	for _, e := range []struct {
+		store uuid.UUID
+		buyer ids.BuyerID
+	}{{a.StoreID, idfixture.Buyer(11)}, {a.StoreID, idfixture.Buyer(13)}, {b.StoreID, idfixture.Buyer(12)}} {
 		if _, err := f.module.BlockBuyer(ctx, e.store, e.buyer); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, []uuid.UUID{idfixture.Buyer(11), idfixture.Buyer(12), idfixture.Buyer(13), idfixture.Buyer(999999)})
+	got, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, []ids.BuyerID{idfixture.Buyer(11), idfixture.Buyer(12), idfixture.Buyer(13), idfixture.Buyer(999999)})
 	must(t, err)
 	if len(got) != 2 || !got[idfixture.Buyer(11)] || !got[idfixture.Buyer(13)] || got[idfixture.Buyer(12)] {
 		t.Fatalf("批次要只含被該店封鎖的買家：%v", got)
@@ -118,14 +122,14 @@ func TestBuyersBlockedByStoreReturnsOnlyThisStoresBlocks(t *testing.T) {
 	if got, err = f.module.BuyersBlockedByStore(ctx, a.StoreID, nil); err != nil || len(got) != 0 {
 		t.Fatalf("空輸入是空結果：%v %v", got, err)
 	}
-	over := make([]uuid.UUID, MaxBatchSize+1)
+	over := make([]ids.BuyerID, MaxBatchSize+1)
 	for i := range over {
-		over[i] = idfixture.Store(int64(i + 1))
+		over[i] = idfixture.Buyer(int64(i + 1))
 	}
 	if _, err := f.module.BuyersBlockedByStore(ctx, a.StoreID, over); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("超過批次上限：%v", err)
 	}
-	if _, err := f.module.BuyersBlockedByStore(ctx, uuid.Nil(), []uuid.UUID{idfixture.Buyer(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.module.BuyersBlockedByStore(ctx, uuid.Nil(), []ids.BuyerID{idfixture.Buyer(1)}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("非正數的店：%v", err)
 	}
 }
@@ -138,7 +142,7 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	_, other := f.open(t)
 	base := f.now
 	for _, e := range []struct {
-		buyer uuid.UUID
+		buyer ids.BuyerID
 		at    time.Time
 	}{{idfixture.Buyer(5), base}, {idfixture.Buyer(9), base}, {idfixture.Buyer(3), base.Add(time.Minute)}, {idfixture.Buyer(8), base.Add(2 * time.Minute)}, {idfixture.Buyer(1), base.Add(3 * time.Minute)}} {
 		f.now = e.at
@@ -149,8 +153,8 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	if _, err := f.module.BlockBuyer(ctx, other.StoreID, idfixture.Buyer(99)); err != nil {
 		t.Fatal(err)
 	}
-	want := []uuid.UUID{idfixture.Buyer(1), idfixture.Buyer(8), idfixture.Buyer(3), idfixture.Buyer(9), idfixture.Buyer(5)}
-	var got []uuid.UUID
+	want := []ids.BuyerID{idfixture.Buyer(1), idfixture.Buyer(8), idfixture.Buyer(3), idfixture.Buyer(9), idfixture.Buyer(5)}
+	var got []ids.BuyerID
 	var after *BlockedBuyerCursor
 	pages := 0
 	for {
@@ -187,16 +191,20 @@ func TestClearErasableBuyerBlocksDeletesOnlyThatBuyersRows(t *testing.T) {
 	ctx := context.Background()
 	_, a := f.open(t)
 	_, b := f.open(t)
-	for _, c := range [][2]uuid.UUID{{a.StoreID, idfixture.Buyer(91)}, {b.StoreID, idfixture.Buyer(91)}, {a.StoreID, idfixture.Buyer(92)}} {
-		if _, err := f.module.BlockBuyer(ctx, c[0], c[1]); err != nil {
+	for _, c := range []struct {
+		store uuid.UUID
+		buyer ids.BuyerID
+	}{{a.StoreID, idfixture.Buyer(91)}, {b.StoreID, idfixture.Buyer(91)}, {a.StoreID, idfixture.Buyer(92)}} {
+		if _, err := f.module.BlockBuyer(ctx, c.store, c.buyer); err != nil {
 			t.Fatal(err)
 		}
 	}
 	must(t, f.module.ClearErasableBuyerBlocks(ctx, idfixture.Buyer(91)))
 	must(t, f.module.ClearErasableBuyerBlocks(ctx, idfixture.Buyer(91)))
 	for _, c := range []struct {
-		store, buyer uuid.UUID
-		want         bool
+		store uuid.UUID
+		buyer ids.BuyerID
+		want  bool
 	}{{a.StoreID, idfixture.Buyer(91), false}, {b.StoreID, idfixture.Buyer(91), false}, {a.StoreID, idfixture.Buyer(92), true}} {
 		got, err := f.module.StoreBlocksBuyer(ctx, c.store, c.buyer)
 		must(t, err)

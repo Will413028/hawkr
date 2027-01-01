@@ -249,7 +249,7 @@ func TestStep5aConfirmReceiptOnlyMovesCompletionDeadlineAndNeverCompletes(t *tes
 		t.Fatalf("confirm on PAID must be ORDER_STATUS_INVALID, got %v", err)
 	}
 	shipped := f.ship(t, o)
-	if _, err := f.ordering.ConfirmReceipt(ctx, uuid.NewV7(), o.No); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := f.ordering.ConfirmReceipt(ctx, ids.From[ids.BuyerID](uuid.NewV7()), o.No); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("non-owner buyer must get not_found, got %v", err)
 	}
 

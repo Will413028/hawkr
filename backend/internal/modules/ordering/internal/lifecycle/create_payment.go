@@ -4,16 +4,16 @@ import (
 	"context"
 	"strings"
 	"unicode/utf8"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) CreatePayment(ctx context.Context, buyerID uuid.UUID, orderNos []string) (payment.Payment, error) {
+func (s *Service) CreatePayment(ctx context.Context, buyerID ids.BuyerID, orderNos []string) (payment.Payment, error) {
 	nos, err := normalizeOrderNos(uitext.LocaleFrom(ctx), orderNos)
 	if err != nil {
 		return payment.Payment{}, err

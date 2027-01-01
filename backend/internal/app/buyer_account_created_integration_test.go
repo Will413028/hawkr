@@ -6,9 +6,9 @@ import (
 	"context"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -43,7 +43,7 @@ func TestAccountCreationProvisionsBuyerInSameTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if profile.BuyerID.Compare(uuid.Nil()) <= 0 || profile.DisplayName != "新買家" {
+	if profile.BuyerID.Compare(ids.BuyerID{}) <= 0 || profile.DisplayName != "新買家" {
 		t.Fatalf("profile=%+v", profile)
 	}
 }

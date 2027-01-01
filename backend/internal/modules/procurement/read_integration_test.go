@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river/rivertype"
@@ -52,7 +53,7 @@ func wantField(t *testing.T, what string, err error, field string) {
 	}
 }
 
-func newConversation(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID, at time.Time) uuid.UUID {
+func newConversation(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID, at time.Time) uuid.UUID {
 	t.Helper()
 	q := store.New(d.Conn(ctx))
 	req, conv := id(), id()
@@ -138,7 +139,7 @@ func TestGetSnapshotIsKeyedByRequestAndRecomputesTheHash(t *testing.T) {
 	wantKind(t, "對話已刪除的需求", err, apperr.KindNotFound)
 }
 
-func partialRequest(ctx context.Context, t *testing.T, d *db.DB, buyerID uuid.UUID) uuid.UUID {
+func partialRequest(ctx context.Context, t *testing.T, d *db.DB, buyerID ids.BuyerID) uuid.UUID {
 	t.Helper()
 	q := store.New(d.Conn(ctx))
 	req := id()
@@ -481,7 +482,7 @@ func TestGetCandidateSearchHasThreeShapes(t *testing.T) {
 	if len(cand.MatchedFacts) != 1 || cand.MatchedFacts[0].SlotKey != "ITEM" || len(cand.UnverifiableFacts) != 4 {
 		t.Errorf("事實由需求現行版本組出（品項、預算、數量、縣市、交期）：%+v %+v", cand.MatchedFacts, cand.UnverifiableFacts)
 	}
-	if _, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: idfixture.Buyer(7), Selected: true, Now: epoch}); err != nil {
+	if _, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{ID: c.candidate, CandidateSetID: c.candidateSet, RequestID: c.request, BuyerID: idfixture.Buyer(7).UUID(), Selected: true, Now: epoch}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ = get(); len(got.Candidates) != 1 || !got.Candidates[0].Selected {

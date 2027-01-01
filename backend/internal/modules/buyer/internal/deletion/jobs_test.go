@@ -8,10 +8,11 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestCleanupPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{Preservation: &preservation.Module{}, Buyers: func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }}).PeriodicJobs()
+	periodicJobs := New(Deps{Preservation: &preservation.Module{}, Buyers: func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) { return nil, nil }}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}

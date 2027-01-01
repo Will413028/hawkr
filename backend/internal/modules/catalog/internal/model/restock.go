@@ -17,13 +17,13 @@ type RestockCursor struct {
 func (c RestockCursor) Valid() bool { return !c.ID.IsZero() && !c.Time.IsZero() }
 
 type RestockListInput struct {
-	BuyerID  uuid.UUID
+	BuyerID  ids.BuyerID
 	PageSize int32
 	After    *RestockCursor
 }
 
 type Restock struct {
-	BuyerID   uuid.UUID
+	BuyerID   ids.BuyerID
 	ProductID uuid.UUID
 	SKUID     ids.SkuID
 	CreatedAt time.Time
@@ -37,7 +37,7 @@ type RestockPage struct {
 type RestockTargeted struct {
 	OccurredAt  time.Time
 	EventID     uuid.UUID
-	BuyerID     uuid.UUID
+	BuyerID     ids.BuyerID
 	ProductID   uuid.UUID
 	SKUID       ids.SkuID
 	ProductName string

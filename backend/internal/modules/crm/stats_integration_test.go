@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
@@ -22,7 +22,7 @@ func TestOnlyCompletedOrdersMakeACustomerWhoStartsAsNormal(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	for i, status := range []string{"PENDING_PAYMENT", "PAID", "SHIPPED", "CANCELLED"} {
-		f.order(f.storeA, idfixture.Offset(buyer1, int64(i)), 100, status)
+		f.order(f.storeA, ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(i))), 100, status)
 	}
 	page, err := f.m.ListCustomers(ctx, crm.CustomerListInput{StoreID: f.storeA, Sort: crm.SortTotalSpent})
 	if err != nil || len(page.Customers) != 0 {
@@ -62,14 +62,14 @@ func TestFullyRefundedAndNotReceivedOrdersKeepTheCustomerWithNoSpending(t *testi
 	ctx := context.Background()
 	f.refund(f.mustOrder(f.storeA, buyer1, 1000), 1000)
 	f.notReceived(f.mustOrder(f.storeA, buyer2, 500), "APPROVED")
-	f.notReceived(f.mustOrder(f.storeA, idfixture.Offset(buyer1, int64(5)), 500), "REJECTED")
-	for buyerID, want := range map[uuid.UUID]int64{buyer1: 0, buyer2: 0, idfixture.Offset(buyer1, 5): 500} {
+	f.notReceived(f.mustOrder(f.storeA, ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(5))), 500), "REJECTED")
+	for buyerID, want := range map[ids.BuyerID]int64{buyer1: 0, buyer2: 0, idfixture.OffsetBuyer(buyer1, 5): 500} {
 		c, err := f.m.GetCustomer(ctx, f.storeA, buyerID)
 		if err != nil || c.TotalSpent != want || c.OrderCount != 1 {
 			t.Errorf("買家 %s：%+v err=%v，預期消費 %d、1 筆", buyerID, c, err, want)
 		}
 	}
-	got, err := f.m.CustomersAmong(ctx, f.storeA, []uuid.UUID{buyer1, buyer2})
+	got, err := f.m.CustomersAmong(ctx, f.storeA, []ids.BuyerID{buyer1, buyer2})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("CustomersAmong = %v, %v", got, err)
 	}

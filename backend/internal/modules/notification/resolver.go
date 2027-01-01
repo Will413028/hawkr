@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type resolver struct {
@@ -33,8 +34,8 @@ func (r resolver) Retained() registry.Resolver { return retainedResolver{r} }
 
 type retainedResolver struct{ resolver }
 
-func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
-	out := make(map[uuid.UUID]uuid.UUID, len(buyerIDs))
+func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
+	out := make(map[ids.BuyerID]uuid.UUID, len(buyerIDs))
 	for _, id := range buyerIDs {
 		account, err := r.buyers.AccountIDByBuyerID(ctx, id)
 		if apperr.KindOf(err) == apperr.KindNotFound {
@@ -63,7 +64,7 @@ func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []uuid.UUI
 	return out, nil
 }
 
-func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) {
 	return r.buyers.ResolvePrincipals(ctx, buyerIDs)
 }
 
@@ -93,19 +94,19 @@ func (r resolver) StoreSuspended(ctx context.Context, storeID uuid.UUID) (bool, 
 	return st.Suspended(), nil
 }
 
-func (r resolver) BuyersBlockedBetween(ctx context.Context, buyerA, buyerB uuid.UUID) (bool, error) {
+func (r resolver) BuyersBlockedBetween(ctx context.Context, buyerA, buyerB ids.BuyerID) (bool, error) {
 	return r.buyers.IsBlockedBetween(ctx, buyerA, buyerB)
 }
 
-func (r resolver) BuyerBlocksStore(ctx context.Context, buyerID, storeID uuid.UUID) (bool, error) {
+func (r resolver) BuyerBlocksStore(ctx context.Context, buyerID ids.BuyerID, storeID uuid.UUID) (bool, error) {
 	return r.buyers.IsBlockingStore(ctx, buyerID, storeID)
 }
 
-func (r resolver) StoreBlocksBuyer(ctx context.Context, storeID, buyerID uuid.UUID) (bool, error) {
+func (r resolver) StoreBlocksBuyer(ctx context.Context, storeID uuid.UUID, buyerID ids.BuyerID) (bool, error) {
 	return r.stores.StoreBlocksBuyer(ctx, storeID, buyerID)
 }
 
-func (r resolver) StoreFollowers(ctx context.Context, storeID, afterBuyerID uuid.UUID, limit int, followedBy time.Time) ([]registry.FollowerRef, error) {
+func (r resolver) StoreFollowers(ctx context.Context, storeID uuid.UUID, afterBuyerID ids.BuyerID, limit int, followedBy time.Time) ([]registry.FollowerRef, error) {
 	rows, err := r.buyers.ListLiveFollowerAccounts(ctx, storeID, afterBuyerID, limit, followedBy)
 	if err != nil {
 		return nil, err
@@ -148,7 +149,7 @@ func (r resolver) CaseReporters(ctx context.Context, caseID uuid.UUID, audience 
 			return nil, err
 		}
 		for _, it := range page.Items {
-			id := it.BuyerID
+			id := it.BuyerID.UUID()
 			if side == moderation.ReporterSideStore {
 				id = it.StoreID
 			}

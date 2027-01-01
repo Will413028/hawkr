@@ -33,15 +33,15 @@ type Module interface {
 	PreviewCheckout(ctx context.Context, in modordering.PreviewCheckoutInput) (modordering.PreviewCheckoutResult, error)
 	ConfirmCheckout(ctx context.Context, in modordering.ConfirmCheckoutInput) (modordering.ConfirmCheckoutResult, error)
 	ShipOrder(ctx context.Context, in modordering.ShipOrderInput) (modordering.ShipOrderResult, error)
-	ConfirmReceipt(ctx context.Context, buyerID uuid.UUID, orderNo string) (modordering.ConfirmReceiptResult, error)
-	CancelOrder(ctx context.Context, buyerID uuid.UUID, orderNo string) (modordering.CancelOrderResult, error)
+	ConfirmReceipt(ctx context.Context, buyerID ids.BuyerID, orderNo string) (modordering.ConfirmReceiptResult, error)
+	CancelOrder(ctx context.Context, buyerID ids.BuyerID, orderNo string) (modordering.CancelOrderResult, error)
 	CancelSellerOrder(ctx context.Context, in modordering.CancelSellerOrderInput) (modordering.CancelOrderResult, error)
 	OrderRefunds(ctx context.Context, orders []modordering.Order) (map[uuid.UUID][]modordering.OrderRefund, error)
 	AfterSales
 }
 
 type ReviewStates interface {
-	ItemStates(ctx context.Context, buyerID uuid.UUID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error)
+	ItemStates(ctx context.Context, buyerID ids.BuyerID, items []review.StateCandidate) (map[uuid.UUID]review.ItemState, error)
 }
 
 type StoreCards interface {

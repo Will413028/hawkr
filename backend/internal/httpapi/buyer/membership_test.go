@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -30,11 +31,11 @@ type fakeOrders struct {
 	stuck     bool
 }
 
-func (f *fakeOrders) MerchantSummary(context.Context, uuid.UUID) ([]MerchantSummary, error) {
+func (f *fakeOrders) MerchantSummary(context.Context, ids.BuyerID) ([]MerchantSummary, error) {
 	return append([]MerchantSummary(nil), f.summaries...), nil
 }
 
-func (f *fakeOrders) SpendingRecords(_ context.Context, _ uuid.UUID, storeID uuid.UUID, after *SpendingPosition, size int) (SpendingPage, error) {
+func (f *fakeOrders) SpendingRecords(_ context.Context, _ ids.BuyerID, storeID uuid.UUID, after *SpendingPosition, size int) (SpendingPage, error) {
 	f.calls++
 	if f.stuck {
 		return SpendingPage{Next: &SpendingPosition{}}, nil
@@ -56,7 +57,7 @@ func (f *fakeOrders) SpendingRecords(_ context.Context, _ uuid.UUID, storeID uui
 
 type fakeCRM struct{}
 
-func (fakeCRM) VIPStatuses(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (fakeCRM) VIPStatuses(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return map[uuid.UUID]bool{}, nil
 }
 

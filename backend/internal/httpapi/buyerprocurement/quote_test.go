@@ -16,6 +16,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -42,14 +43,14 @@ func (f *fakeModule) ListSellerResponses(_ context.Context, in procurement.ListS
 	return f.quote.page, f.quote.err
 }
 
-func (f *fakeModule) PutShortlistEntry(_ context.Context, _ uuid.UUID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
+func (f *fakeModule) PutShortlistEntry(_ context.Context, _ ids.BuyerID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
 	f.quote.puts = append(f.quote.puts, version)
 	e := f.quote.entry
 	e.Version = version
 	return e, f.quote.err
 }
 
-func (f *fakeModule) DeleteShortlistEntry(_ context.Context, _ uuid.UUID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
+func (f *fakeModule) DeleteShortlistEntry(_ context.Context, _ ids.BuyerID, _, _ uuid.UUID, version int32) (procurement.ShortlistEntry, error) {
 	f.quote.deletes = append(f.quote.deletes, version)
 	e := f.quote.entry
 	e.Version, e.Present = version, false

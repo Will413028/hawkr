@@ -14,28 +14,28 @@ import (
 
 const procurementApp = "procurement.v1.BuyerProcurementAppService"
 
-func requestID(in *ids) *string      { return &in.request }
-func revisionID(in *ids) *string     { return &in.revision }
-func conversationID(in *ids) *string { return &in.conversation }
-func setID(in *ids) *string          { return &in.set }
-func candidateID(in *ids) *string    { return &in.candidate }
-func runID(in *ids) *string          { return &in.run }
-func approvalID(in *ids) *string     { return &in.approval }
-func publicationID(in *ids) *string  { return &in.publication }
-func responseID(in *ids) *string     { return &in.response }
-func interruptID(in *ids) *string    { return &in.interrupt }
-func optionID(in *ids) *string       { return &in.option }
-func imageID(in *ids) *string        { return &in.image }
-func stagedToken(in *ids) *string    { return &in.staged }
+func requestID(in *stageIDs) *string      { return &in.request }
+func revisionID(in *stageIDs) *string     { return &in.revision }
+func conversationID(in *stageIDs) *string { return &in.conversation }
+func setID(in *stageIDs) *string          { return &in.set }
+func candidateID(in *stageIDs) *string    { return &in.candidate }
+func runID(in *stageIDs) *string          { return &in.run }
+func approvalID(in *stageIDs) *string     { return &in.approval }
+func publicationID(in *stageIDs) *string  { return &in.publication }
+func responseID(in *stageIDs) *string     { return &in.response }
+func interruptID(in *stageIDs) *string    { return &in.interrupt }
+func optionID(in *stageIDs) *string       { return &in.option }
+func imageID(in *stageIDs) *string        { return &in.image }
+func stagedToken(in *stageIDs) *string    { return &in.staged }
 
-func executeRequest(in ids) *pb.ExecuteRfqPublicationRequest {
+func executeRequest(in stageIDs) *pb.ExecuteRfqPublicationRequest {
 	return &pb.ExecuteRfqPublicationRequest{
 		RequestId: in.request, ClientRequestId: newUUID(), ApprovalId: in.approval, ApprovalVersion: in.approvalVersion,
 		ExpectedRevisionId: in.revision, PayloadHash: in.hash,
 	}
 }
 
-func answerWithImage(in ids, imageRef, staged string) *pb.SubmitAnswerRequest {
+func answerWithImage(in stageIDs, imageRef, staged string) *pb.SubmitAnswerRequest {
 	image := &pb.ReferenceImageInput{}
 	if staged != "" {
 		image.Source = &pb.ReferenceImageInput_StagedToken{StagedToken: staged}
@@ -61,8 +61,8 @@ func procurementCases() map[string]caseSetup {
 	}
 	ctx := context.Background()
 
-	accept := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	accept := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.AcceptSellerQuote(ctx, as(who, &pb.AcceptSellerQuoteRequest{
 				RequestId: in.request, ClientRequestId: newUUID(), SellerResponseId: in.response, ExpectedSellerResponseVersion: in.responseVersion,
 				ExpectedSellerFacingHash: in.hash, ReceiverName: "收件人", ReceiverPhone: "0912345678",
@@ -78,7 +78,7 @@ func procurementCases() map[string]caseSetup {
 	})
 
 	add("CancelRun", "run_id", func(w *world) procurementField {
-		return procurementField{setup: func(t *testing.T, a actor) *stage { return w.asking(t, a) }, of: runID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: func(t *testing.T, a actor) *stage { return w.asking(t, a) }, of: runID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.CancelRun(ctx, as(who, &pb.CancelRunRequest{RunId: in.run})))
 		}}
 	})
@@ -87,43 +87,43 @@ func procurementCases() map[string]caseSetup {
 		return func(t *testing.T, a actor) *stage { return w.stage(t, a) }
 	}
 	add("DeleteConversation", "conversation_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.DeleteConversation(ctx, as(who, &pb.DeleteConversationRequest{ConversationId: in.conversation, ClientRequestId: newUUID()})))
 		}}
 	})
 	add("RenameConversation", "conversation_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.RenameConversation(ctx, as(who, &pb.RenameConversationRequest{ConversationId: in.conversation, Title: "新標題", ClientRequestId: newUUID()})))
 		}}
 	})
 	add("GetConversationMessages", "conversation_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.GetConversationMessages(ctx, as(who, &pb.GetConversationMessagesRequest{ConversationId: in.conversation})))
 		}}
 	})
 	add("GetRuntimeSnapshot", "conversation_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: conversationID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.GetRuntimeSnapshot(ctx, as(who, &pb.GetRuntimeSnapshotRequest{ConversationId: in.conversation})))
 		}}
 	})
 	add("GetSnapshot", "request_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: requestID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: requestID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.GetSnapshot(ctx, as(who, &pb.GetSnapshotRequest{RequestId: in.request})))
 		}}
 	})
 	add("SubmitTurn", "request_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: requestID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: requestID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.SubmitTurn(ctx, as(who, &pb.SubmitTurnRequest{RequestId: in.request, Message: "再加一個", ClientRequestId: newUUID()})))
 		}}
 	})
 	add("StartCandidateSearch", "request_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: requestID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: requestID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.StartCandidateSearch(ctx, as(who, &pb.StartCandidateSearchRequest{RequestId: in.request, ClientRequestId: newUUID()})))
 		}}
 	})
 
-	search := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	search := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.GetCandidateSearch(ctx, as(who, &pb.GetCandidateSearchRequest{RequestId: in.request, RunId: in.run})))
 		}
 	}
@@ -134,8 +134,8 @@ func procurementCases() map[string]caseSetup {
 		return procurementField{setup: staged(w), own: true, of: runID, call: search(w)}
 	})
 
-	toggle := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	toggle := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.ToggleSelection(ctx, as(who, &pb.ToggleSelectionRequest{RequestId: in.request, CandidateSetId: in.set, CandidateId: in.candidate, Selected: true})))
 		}
 	}
@@ -150,7 +150,7 @@ func procurementCases() map[string]caseSetup {
 	})
 
 	add("WatchRun", "run_id", func(w *world) procurementField {
-		return procurementField{setup: staged(w), of: runID, call: func(who actor, in ids) (proto.Message, error) {
+		return procurementField{setup: staged(w), of: runID, call: func(who actor, in stageIDs) (proto.Message, error) {
 			stream, err := w.procurement.WatchRun(ctx, as(who, &pb.WatchRunRequest{RunId: in.run}))
 			if err != nil {
 				return nil, err
@@ -167,8 +167,8 @@ func procurementCases() map[string]caseSetup {
 	asking := func(w *world) func(*testing.T, actor) *stage {
 		return func(t *testing.T, a actor) *stage { return w.asking(t, a) }
 	}
-	resume := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	resume := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.ResumeRun(ctx, as(who, &pb.ResumeRunRequest{
 				InterruptId: in.interrupt, ClientRequestId: newUUID(),
 				Response: &pb.ResumeRunRequest_Clarification{Clarification: &pb.ClarificationResponse{OptionId: in.option}},
@@ -185,8 +185,8 @@ func procurementCases() map[string]caseSetup {
 	revised := func(w *world) func(*testing.T, actor) *stage {
 		return func(t *testing.T, a actor) *stage { return w.revised(t, a) }
 	}
-	rewind := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	rewind := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.Rewind(ctx, as(who, &pb.RewindRequest{
 				RequestId: in.request, SlotKey: pb.SlotKey_SLOT_KEY_QUANTITY, ExpectedRevisionId: in.revision, ClientRequestId: newUUID(),
 			})))
@@ -199,8 +199,8 @@ func procurementCases() map[string]caseSetup {
 		return procurementField{setup: revised(w), own: true, of: revisionID, call: rewind(w)}
 	})
 
-	price := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	price := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.PreviewRfqPrice(ctx, as(who, &pb.PreviewRfqPriceRequest{
 				RequestId: in.request, ExpectedRevisionId: in.revision, BuyerRequestedRange: priceRange(),
 			})))
@@ -213,8 +213,8 @@ func procurementCases() map[string]caseSetup {
 		return procurementField{setup: staged(w), own: true, of: revisionID, call: price(w)}
 	})
 
-	preview := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	preview := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.PreviewRfqPublication(ctx, as(who, &pb.PreviewRfqPublicationRequest{
 				RequestId: in.request, ClientRequestId: newUUID(), ExpectedRevisionId: in.revision, BuyerRequestedRange: priceRange(),
 				CandidateSetId: in.set, SelectedCandidateIds: []string{in.candidate},
@@ -237,8 +237,8 @@ func procurementCases() map[string]caseSetup {
 	approved := func(w *world) func(*testing.T, actor) *stage {
 		return func(t *testing.T, a actor) *stage { return w.approved(t, a) }
 	}
-	execute := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	execute := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.ExecuteRfqPublication(ctx, as(who, executeRequest(in))))
 		}
 	}
@@ -255,8 +255,8 @@ func procurementCases() map[string]caseSetup {
 	published := func(w *world) func(*testing.T, actor) *stage {
 		return func(t *testing.T, a actor) *stage { return w.published(t, a) }
 	}
-	responses := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	responses := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.ListSellerResponses(ctx, as(who, &pb.ListSellerResponsesRequest{RequestId: in.request, PublicationId: in.publication})))
 		}
 	}
@@ -270,8 +270,8 @@ func procurementCases() map[string]caseSetup {
 	quoted := func(w *world) func(*testing.T, actor) *stage {
 		return func(t *testing.T, a actor) *stage { return w.quoted(t, a) }
 	}
-	checkout := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	checkout := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.PreviewQuoteCheckout(ctx, as(who, &pb.PreviewQuoteCheckoutRequest{
 				RequestId: in.request, SellerResponseId: in.response, ExpectedSellerResponseVersion: in.responseVersion,
 			})))
@@ -284,8 +284,8 @@ func procurementCases() map[string]caseSetup {
 		return procurementField{setup: quoted(w), own: true, of: responseID, call: checkout(w)}
 	})
 
-	put := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	put := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.PutShortlistEntry(ctx, as(who, &pb.PutShortlistEntryRequest{
 				RequestId: in.request, SellerResponseId: in.response, SellerResponseVersion: in.responseVersion,
 			})))
@@ -301,14 +301,14 @@ func procurementCases() map[string]caseSetup {
 	shortlisted := func(w *world) func(*testing.T, actor) *stage {
 		return func(t *testing.T, a actor) *stage {
 			s := w.quoted(t, a)
-			if _, err := put(w)(a, s.ids); err != nil {
+			if _, err := put(w)(a, s.stageIDs); err != nil {
 				t.Fatal(err)
 			}
 			return s
 		}
 	}
-	remove := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	remove := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.DeleteShortlistEntry(ctx, as(who, &pb.DeleteShortlistEntryRequest{
 				RequestId: in.request, SellerResponseId: in.response, SellerResponseVersion: in.responseVersion,
 			})))
@@ -321,8 +321,8 @@ func procurementCases() map[string]caseSetup {
 		return procurementField{setup: shortlisted(w), own: true, of: responseID, call: remove(w)}
 	})
 
-	answer := func(w *world) func(actor, ids) (proto.Message, error) {
-		return func(who actor, in ids) (proto.Message, error) {
+	answer := func(w *world) func(actor, stageIDs) (proto.Message, error) {
+		return func(who actor, in stageIDs) (proto.Message, error) {
 			return reply(w.procurement.SubmitAnswer(ctx, as(who, &pb.SubmitAnswerRequest{
 				RequestId: in.request, SlotKey: pb.SlotKey_SLOT_KEY_SPEC, FreeText: "藍色", ExpectedRevisionId: in.revision, ClientRequestId: newUUID(),
 			})))
@@ -337,7 +337,7 @@ func procurementCases() map[string]caseSetup {
 	add("SubmitAnswer", "reference_images.images.reference_image_id", func(w *world) procurementField {
 		return procurementField{
 			setup: func(t *testing.T, a actor) *stage { return w.illustrated(t, a) }, own: true, of: imageID,
-			call: func(who actor, in ids) (proto.Message, error) {
+			call: func(who actor, in stageIDs) (proto.Message, error) {
 				return reply(w.procurement.SubmitAnswer(ctx, as(who, answerWithImage(in, in.image, ""))))
 			},
 		}
@@ -350,7 +350,7 @@ func procurementCases() map[string]caseSetup {
 				return s
 			},
 			own: true, of: stagedToken, fresh: unknownToken,
-			call: func(who actor, in ids) (proto.Message, error) {
+			call: func(who actor, in stageIDs) (proto.Message, error) {
 				return reply(w.procurement.SubmitAnswer(ctx, as(who, answerWithImage(in, "", in.staged))))
 			},
 		}

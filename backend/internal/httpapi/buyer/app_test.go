@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -40,7 +41,7 @@ type fakeModule struct {
 }
 
 func (f fakeModule) Profile(context.Context, uuid.UUID) (model.Profile, error) { return f.profile, nil }
-func (f fakeModule) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+func (f fakeModule) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
 	return f.profile.BuyerID, nil
 }
 func (f fakeModule) UpdateProfile(context.Context, model.UpdateProfileInput) (model.Profile, error) {
@@ -54,12 +55,12 @@ type lookupModule struct {
 	err   error
 }
 
-func (m lookupModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (uuid.UUID, error) {
+func (m lookupModule) CurrentBuyerID(_ context.Context, accountID uuid.UUID) (ids.BuyerID, error) {
 	*m.calls++
 	if accountID != idfixture.Account(1) {
-		return uuid.Nil(), errors.New("wrong account")
+		return ids.BuyerID{}, errors.New("wrong account")
 	}
-	return m.id, m.err
+	return ids.From[ids.BuyerID](m.id), m.err
 }
 
 type profileModule struct {
@@ -76,9 +77,9 @@ func (m profileModule) Profile(_ context.Context, accountID uuid.UUID) (model.Pr
 	return model.Profile{BuyerID: idfixture.Buyer(5007), AccountID: idfixture.Account(1), DisplayName: "買家甲", Version: 3}, m.err
 }
 
-func (m profileModule) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
+func (m profileModule) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
 	*m.calls += 100
-	return uuid.Nil(), errors.New("GetProfile 不該另外查 buyer_id")
+	return ids.BuyerID{}, errors.New("GetProfile 不該另外查 buyer_id")
 }
 
 func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
@@ -108,13 +109,13 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 		id        uuid.UUID
 		err       error
 		wantCalls int
-		wantID    uuid.UUID
+		wantID    ids.BuyerID
 		wantErr   bool
 		wantKind  apperr.Kind
 		wantCode  connect.Code
 	}{
-		{name: "帳號", ctx: account(), id: idfixture.Buyer(5007), wantCalls: 1, wantID: idfixture.Buyer(5007)},
-		{name: "賣家也是買家", ctx: account(identity.RoleSeller), id: idfixture.Buyer(5007), wantCalls: 1, wantID: idfixture.Buyer(5007)},
+		{name: "帳號", ctx: account(), id: idfixture.Buyer(5007).UUID(), wantCalls: 1, wantID: idfixture.Buyer(5007)},
+		{name: "賣家也是買家", ctx: account(identity.RoleSeller), id: idfixture.Buyer(5007).UUID(), wantCalls: 1, wantID: idfixture.Buyer(5007)},
 		{name: "管理員", ctx: admin, wantCode: connect.CodePermissionDenied},
 		{name: "未登入", ctx: context.Background(), wantErr: true, wantKind: apperr.KindInternal},
 		{name: "存活的帳號沒有買家", ctx: account(), err: apperr.DeveloperOnly(apperr.KindNotFound, "buyer profile not found"), wantCalls: 1, wantErr: true, wantKind: apperr.KindInternal},
@@ -151,7 +152,7 @@ type fakeRestocks struct {
 	subscribed map[uuid.UUID]bool
 }
 
-func (f fakeRestocks) BatchCheckRestock(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (f fakeRestocks) BatchCheckRestock(context.Context, ids.BuyerID, []uuid.UUID) (map[uuid.UUID]bool, error) {
 	return f.subscribed, nil
 }
 
@@ -408,7 +409,7 @@ func TestUpdateProfileGender(t *testing.T) {
 var product9 = uuid.MustParse("0190a000-0000-7000-8000-000000000009")
 
 type visitCall struct {
-	buyerID   uuid.UUID
+	buyerID   ids.BuyerID
 	productID uuid.UUID
 }
 
@@ -418,10 +419,10 @@ type visitModule struct {
 	visitID uuid.UUID
 }
 
-func (m visitModule) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
-	return m.visitID, nil
+func (m visitModule) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+	return ids.From[ids.BuyerID](m.visitID), nil
 }
-func (m visitModule) RecordVisit(_ context.Context, buyerID uuid.UUID, productID uuid.UUID) error {
+func (m visitModule) RecordVisit(_ context.Context, buyerID ids.BuyerID, productID uuid.UUID) error {
 	*m.calls = append(*m.calls, visitCall{buyerID, productID})
 	return nil
 }
@@ -436,7 +437,7 @@ func (f forbiddenProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.U
 func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
 	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: idfixture.Account(1)})
 	var calls []visitCall
-	h := mustApp(t, visitModule{calls: &calls, visitID: idfixture.Buyer(5007)}, rpc.Images{}, Ports{Products: forbiddenProducts{t}})
+	h := mustApp(t, visitModule{calls: &calls, visitID: idfixture.Buyer(5007).UUID()}, rpc.Images{}, Ports{Products: forbiddenProducts{t}})
 	if _, err := h.RecordVisit(declared(ctx, "RecordVisit"), connect.NewRequest(&pb.RecordVisitRequest{ProductId: product9.String()})); err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
@@ -116,8 +117,8 @@ func TestErasingABuyerClearsTheAcceptanceDigest(t *testing.T) {
 	r := f.respond(f.publication, idfixture.Store(11), version{goods: 400})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
-	must(t, retention.New(retention.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }}), DB: f.d, Media: mediatest.NewFake(), Now: func() time.Time { return f.now }, Parties: partyfixture.Each(func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
-		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(1000)))), nil
+	must(t, retention.New(retention.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }}), DB: f.d, Media: mediatest.NewFake(), Now: func() time.Time { return f.now }, Parties: partyfixture.Each(func(_ context.Context, id ids.BuyerID) (uuid.UUID, error) {
+		return idfixture.Account(idfixture.Number(idfixture.Offset(id.UUID(), int64(1000)))), nil
 	}, func(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
 		return idfixture.Account(idfixture.Number(idfixture.Offset(id, int64(2000)))), nil
 	})}).Erase(t.Context(), f.buyer))

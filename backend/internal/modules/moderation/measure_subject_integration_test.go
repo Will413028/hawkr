@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -212,7 +213,7 @@ func TestBuyerSubjectRowsAreInvisibleToStoreMeasures(t *testing.T) {
 	if _, err := f.module.AccountMeasure(ctx, accountID, buyerMeasure); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("賣家讀不到同一個帳號的買家措施：%v", err)
 	}
-	if got, err := f.module.Measure(ctx, buyerMeasure); err != nil || got.BuyerID.Compare(uuid.Nil()) <= 0 || got.StoreID != uuid.Nil() {
+	if got, err := f.module.Measure(ctx, buyerMeasure); err != nil || got.BuyerID.Compare(ids.BuyerID{}) <= 0 || got.StoreID != uuid.Nil() {
 		t.Errorf("後台讀到的買家措施 = %+v, %v", got, err)
 	}
 	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{Action: "test",

@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -20,7 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func (f *fixture) mustAddTags(storeID, buyerID uuid.UUID, names ...string) {
+func (f *fixture) mustAddTags(storeID uuid.UUID, buyerID ids.BuyerID, names ...string) {
 	f.t.Helper()
 	if _, err := f.m.AddCustomerTags(context.Background(), storeID, buyerID, names); err != nil {
 		f.t.Fatal(err)
@@ -59,12 +60,12 @@ func TestAddCustomerTagsConcurrentSameNameCreatesOneTag(t *testing.T) {
 	f := setup(t)
 	const buyers = 16
 	for i := 0; i < buyers; i++ {
-		f.mustOrder(f.storeA, idfixture.Offset(buyer1, int64(i)), 100)
+		f.mustOrder(f.storeA, ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(i))), 100)
 	}
 	f.exec(`CREATE FUNCTION crm.slow_tag_insert() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.2); RETURN NEW; END $$`)
 	f.exec(`CREATE TRIGGER slow_tag_insert BEFORE INSERT ON crm.tags FOR EACH ROW EXECUTE FUNCTION crm.slow_tag_insert()`)
 	errs := parallel(buyers, func(i int) error {
-		return errOnly(f.m.AddCustomerTags(context.Background(), f.storeA, idfixture.Offset(buyer1, int64(i)), []string{"常客"}))
+		return errOnly(f.m.AddCustomerTags(context.Background(), f.storeA, ids.From[ids.BuyerID](idfixture.Offset(buyer1.UUID(), int64(i))), []string{"常客"}))
 	})
 	noErrors(t, errs)
 	if got := f.tagNames(f.storeA); len(got) != 1 || got[0] != "常客" {

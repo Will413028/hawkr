@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -52,7 +53,7 @@ func (f *fixture) buyerProfile(t *testing.T) buyer.Profile {
 	return p
 }
 
-func (f *fixture) seedChat(t *testing.T, buyerID, storeID uuid.UUID, n, imageSeq int) (conv uuid.UUID, ids map[int64]uuid.UUID) {
+func (f *fixture) seedChat(t *testing.T, buyerID ids.BuyerID, storeID uuid.UUID, n, imageSeq int) (conv uuid.UUID, ids map[int64]uuid.UUID) {
 	t.Helper()
 	conv = uuid.NewV7()
 	base := f.clock()
@@ -178,7 +179,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 		t.Fatalf("評價案件的 owner 快照：%+v", rows)
 	}
 	snap := rows[0]
-	if snap.Content.Rating != 2 || snap.Content.Body != "不好吃" || snap.AuthorID != author.BuyerID || snap.StoreID != storeID ||
+	if snap.Content.Rating != 2 || snap.Content.Body != "不好吃" || snap.AuthorID != author.BuyerID.UUID() || snap.StoreID != storeID ||
 		len(snap.Content.Images) != 1 || snap.Content.Images[0].OriginalAssetID != r.Images[0].AssetID || snap.Content.Images[0].SecureAssetID == r.Images[0].AssetID {
 		t.Fatalf("快照欄位：%+v", snap)
 	}
@@ -186,7 +187,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	const seqSQL = "SELECT coalesce(max(seq), 0) FROM review.rating_recompute_queue WHERE product_id = $1"
 	before := f.count(t, seqSQL, r.ProductID)
 	mustV[CaseDetail](t)(f.decide(t, res.Case, ActionBuyerTakedown, policy.Spam))
-	if _, err := f.review.GetReview(ctx, r.ID, uuid.Nil()); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.review.GetReview(ctx, r.ID, ids.BuyerID{}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("隱藏後 GetReview：%v", err)
 	}
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 0 {
@@ -208,7 +209,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	if len(d.Findings) != 1 || d.Findings[0].Enforced {
 		t.Fatalf("撤銷後認定要是撤銷狀態：%+v", d.Findings)
 	}
-	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, uuid.Nil())); got.ID != r.ID {
+	if got := mustV[review.Review](t)(f.review.GetReview(ctx, r.ID, ids.BuyerID{})); got.ID != r.ID {
 		t.Fatalf("還原後 GetReview：%+v", got)
 	}
 	if st := mustV[review.ProductStats](t)(f.review.ProductStats(ctx, r.ProductID)); st.Count != 1 {
@@ -361,25 +362,25 @@ func TestReportAuthorizationForChatAndReview(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	party, _ := f.newBuyer(t)
 	stranger, _ := f.newBuyer(t)
-	_, ids := f.seedChat(t, party, storeID, 6, 0)
-	submit := func(reporter uuid.UUID, kind TargetKind, id uuid.UUID) error {
+	_, messageIDs := f.seedChat(t, party, storeID, 6, 0)
+	submit := func(reporter ids.BuyerID, kind TargetKind, id uuid.UUID) error {
 		_, err := f.module.SubmitReport(ctx, SubmitInput{RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: Target{Kind: kind, ContentID: id}, Category: policy.Harassment})
 		return err
 	}
-	if err := submit(stranger, TargetChatMessage, ids[2]); kindOf(err) != apperr.KindNotFound {
+	if err := submit(stranger, TargetChatMessage, messageIDs[2]); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("非對話方：%v", err)
 	}
-	if err := submit(party, TargetChatMessage, ids[1]); kindOf(err) != apperr.KindInvalidInput {
+	if err := submit(party, TargetChatMessage, messageIDs[1]); kindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("檢舉自己的訊息：%v", err)
 	}
-	f.takenDown(t, contentkind.ChatMessage, ids[5], party)
-	if err := submit(party, TargetChatMessage, ids[5]); kindOf(err) != apperr.KindNotFound {
+	f.takenDown(t, contentkind.ChatMessage, messageIDs[5], party)
+	if err := submit(party, TargetChatMessage, messageIDs[5]); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("已隱藏的訊息：%v", err)
 	}
 	if err := submit(party, TargetChatMessage, uuid.NewV7()); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的訊息：%v", err)
 	}
-	if err := submit(party, TargetChatMessage, ids[2]); err != nil {
+	if err := submit(party, TargetChatMessage, messageIDs[2]); err != nil {
 		t.Fatalf("對話方檢舉店家寫的訊息：%v", err)
 	}
 
@@ -493,7 +494,7 @@ func TestBuyerTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 		var wg sync.WaitGroup
 		ops := []func() error{
 			func() error { _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); return err },
-			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyBuyer, b) },
+			func() error { return f.im.ErasePartyMessages(context.Background(), im.PartyBuyer, b.UUID()) },
 			func() error {
 				_, err := f.im.Send(context.Background(), im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: b}, CounterpartID: storeID, Type: im.TypeText, Text: "並行送出"})
 				return err
@@ -586,7 +587,7 @@ func TestTakedownOfAlreadyHiddenReviewAndCommentIsRefused(t *testing.T) {
 		visible func() bool
 	}{
 		{"review", Target{Kind: TargetReview, ContentID: r.ID}, func() bool {
-			_, err := f.review.GetReview(context.Background(), r.ID, uuid.Nil())
+			_, err := f.review.GetReview(context.Background(), r.ID, ids.BuyerID{})
 			return err == nil
 		}},
 		{"comment", commentTarget(w.comment), func() bool { return f.readable(t, social.TargetComment, w.comment.ID) }},

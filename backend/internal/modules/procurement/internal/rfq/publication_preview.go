@@ -19,13 +19,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type PreviewPublicationInput struct {
-	BuyerID                                        uuid.UUID
+	BuyerID                                        ids.BuyerID
 	RequestID, ClientRequestID, ExpectedRevisionID uuid.UUID
 	LowerBoundAmount, UpperBoundAmount             int64
 	BuyerNote                                      string
@@ -65,7 +66,7 @@ func (s Service) PreviewPublication(ctx context.Context, in PreviewPublicationIn
 		if _, err := quote(uitext.LocaleFrom(ctx), rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 			return err
 		}
-		set, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID})
+		set, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID.UUID()})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorCandidateSetNotFound(uitext.LocaleFrom(ctx)))
 		}
@@ -150,7 +151,7 @@ func checkAudienceShape(l uitext.Locale, in PreviewPublicationInput) error {
 }
 
 func resolveStores(ctx context.Context, q *store.Queries, in PreviewPublicationInput) ([]uuid.UUID, error) {
-	candidates, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: in.CandidateSetID, BuyerID: in.BuyerID})
+	candidates, err := q.ListCandidates(ctx, store.ListCandidatesParams{CandidateSetID: in.CandidateSetID, BuyerID: in.BuyerID.UUID()})
 	if err != nil {
 		return nil, fmt.Errorf("rfq：讀取候選：%w", err)
 	}
@@ -209,7 +210,7 @@ func deadlineOf(in *time.Time, at time.Time) time.Time {
 	return dateOnly(*in)
 }
 
-func previewOfApproval(ctx context.Context, q *store.Queries, buyerID uuid.UUID, a store.ProcurementRfqPublicationApproval) (model.PublicationPreview, error) {
+func previewOfApproval(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, a store.ProcurementRfqPublicationApproval) (model.PublicationPreview, error) {
 	c, err := compile(ctx, q, buyerID, a)
 	if err != nil {
 		return model.PublicationPreview{}, err

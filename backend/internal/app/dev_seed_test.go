@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -108,9 +109,9 @@ func TestEverySeedAccountHasExactlyOneBuyer(t *testing.T) {
 	for _, r := range seedTable(t, sql, "seed_accounts (id, email, seller_store_id)") {
 		unclaimed[mustUUID(t, r[0])] = true
 	}
-	buyers := map[uuid.UUID]bool{}
+	buyers := map[ids.BuyerID]bool{}
 	for _, r := range seedTable(t, sql, "seed_buyers (buyer_id, account_id, display_name, phone, gender, city)") {
-		buyerID, accountID := mustUUID(t, r[0]), mustUUID(t, r[1])
+		buyerID, accountID := ids.From[ids.BuyerID](mustUUID(t, r[0])), mustUUID(t, r[1])
 		if buyers[buyerID] || !unclaimed[accountID] {
 			t.Errorf("買家 %s 重複，或帳號 %s 不在種子帳號內、已經有買家", buyerID, accountID)
 		}
@@ -138,17 +139,17 @@ func TestAccountSeedAddressesMatchTheBuyerModule(t *testing.T) {
 	if len(n) != 2 || n[1] != strconv.Itoa(buyer.MaxAddresses) {
 		t.Errorf("01-account.sql 的 max_addresses %v 與買家模組的 MaxAddresses %d 不一致", n, buyer.MaxAddresses)
 	}
-	buyers := map[uuid.UUID]bool{}
+	buyers := map[ids.BuyerID]bool{}
 	for _, r := range seedTable(t, sql, "seed_buyers (buyer_id, account_id, display_name, phone, gender, city)") {
-		buyers[mustUUID(t, r[0])] = true
+		buyers[ids.From[ids.BuyerID](mustUUID(t, r[0]))] = true
 	}
-	defaults := map[uuid.UUID]int{}
+	defaults := map[ids.BuyerID]int{}
 	for _, r := range seedTable(t, sql, "seed_addresses (address_id, buyer_id, receiver_name, receiver_phone, region_code, postal_code, administrative_area, locality, address_line1, is_default)") {
 		serial, ok := strings.CutPrefix(r[0], "019a0000-0000-7000-8000-")
 		if _, err := uuid.Parse(r[0]); err != nil || !ok {
 			t.Errorf("種子地址 %s 不是固定前綴的 UUIDv7", r[0])
 		}
-		buyer := mustUUID(t, r[1])
+		buyer := ids.From[ids.BuyerID](mustUUID(t, r[1]))
 		buyerSerial, fixed := strings.CutPrefix(buyer.String(), "019a0000-0000-7000-8000-")
 		if !fixed {
 			t.Errorf("種子買家 %s 不是固定前綴的 UUIDv7", buyer)

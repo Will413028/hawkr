@@ -158,7 +158,7 @@ var sqlcName = regexp.MustCompile(`(?m)^-- name: (\w+) `)
 
 var hideSweepFiles = []string{"modules/im/internal/purge/hide_sweep.go", "modules/review/internal/purge/hide_sweep.go", "modules/procurement/internal/retention/hide_sweep.go"}
 
-var hideSweepCalls = []string{"EnqueueHide", "EnqueuePages", "InTx", "SweepHide", "SweepOpts", "len", "q"}
+var hideSweepCalls = []string{"EnqueueHide", "EnqueuePages", "FromSlice", "InTx", "SweepHide", "SweepOpts", "UUID", "len", "q"}
 
 var writingSQL = regexp.MustCompile(`(?i)\b(DELETE|UPDATE|INSERT|TRUNCATE|MERGE)\b`)
 
@@ -171,7 +171,11 @@ func hideSweepViolations(filename string, src []byte, listings []string) ([]stri
 	var out []string
 	ast.Inspect(f, func(n ast.Node) bool {
 		if v, ok := n.(*ast.CallExpr); ok {
-			if name := typeName(v.Fun); !slices.Contains(hideSweepCalls, name) && !slices.Contains(listings, name) {
+			fun := v.Fun
+			if generic, ok := fun.(*ast.IndexExpr); ok {
+				fun = generic.X
+			}
+			if name := typeName(fun); !slices.Contains(hideSweepCalls, name) && !slices.Contains(listings, name) {
 				out = append(out, fset.Position(v.Pos()).String()+"：隱藏補跑只能列出停用的作者並排隱藏工作，不能呼叫 "+name)
 			}
 		}

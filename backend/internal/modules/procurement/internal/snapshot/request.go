@@ -17,10 +17,11 @@ import (
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (r Reader) GetByRequest(ctx context.Context, buyerID uuid.UUID, requestID uuid.UUID) (model.RequestSnapshot, error) {
+func (r Reader) GetByRequest(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (model.RequestSnapshot, error) {
 	var out model.RequestSnapshot
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -30,7 +31,7 @@ func (r Reader) GetByRequest(ctx context.Context, buyerID uuid.UUID, requestID u
 	return out, err
 }
 
-func (r Reader) readRequest(ctx context.Context, buyerID uuid.UUID, requestID uuid.UUID) (model.RequestSnapshot, error) {
+func (r Reader) readRequest(ctx context.Context, buyerID ids.BuyerID, requestID uuid.UUID) (model.RequestSnapshot, error) {
 	q := store.New(r.DB.Conn(ctx))
 	owner := buyerID
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: requestID, BuyerID: &owner})
@@ -71,7 +72,7 @@ func (r Reader) readRequest(ctx context.Context, buyerID uuid.UUID, requestID uu
 	}, nil
 }
 
-func pendingQuestion(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID, revisionID uuid.UUID) (*model.ClarifyQuestion, error) {
+func pendingQuestion(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID, revisionID uuid.UUID) (*model.ClarifyQuestion, error) {
 	latest, err := q.GetLatestTurnByRequest(ctx, store.GetLatestTurnByRequestParams{RequestID: requestID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -109,7 +110,7 @@ func slotsOf(s slots.Set) model.RequirementSlots {
 	return out
 }
 
-func (r Reader) Messages(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (model.ConversationMessages, error) {
+func (r Reader) Messages(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (model.ConversationMessages, error) {
 	var out model.ConversationMessages
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(r.DB.Conn(ctx))

@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
@@ -37,18 +38,18 @@ func (f *fixture) watchEnforcements() *enforcementEvents {
 	return out
 }
 
-func (f *fixture) submitEnforcementAppeal(buyerID uuid.UUID, accountID uuid.UUID, id uuid.UUID, reason string, requestID uuid.UUID) (Enforcement, error) {
+func (f *fixture) submitEnforcementAppeal(buyerID ids.BuyerID, accountID uuid.UUID, id uuid.UUID, reason string, requestID uuid.UUID) (Enforcement, error) {
 	return f.module.SubmitEnforcementAppeal(context.Background(), SubmitEnforcementAppeal{
 		AccountID: accountID, BuyerID: buyerID, EnforcementID: id, Reason: reason, RequestID: requestID,
 	})
 }
 
-func (f *fixture) enforcementAppeal(t *testing.T, buyerID uuid.UUID, accountID uuid.UUID, id uuid.UUID) Enforcement {
+func (f *fixture) enforcementAppeal(t *testing.T, buyerID ids.BuyerID, accountID uuid.UUID, id uuid.UUID) Enforcement {
 	t.Helper()
 	return mustV[Enforcement](t)(f.submitEnforcementAppeal(buyerID, accountID, id, "我不同意", uuid.New()))
 }
 
-func (f *fixture) enforcement(t *testing.T, buyerID uuid.UUID, id uuid.UUID) Enforcement {
+func (f *fixture) enforcement(t *testing.T, buyerID ids.BuyerID, id uuid.UUID) Enforcement {
 	t.Helper()
 	return mustV[Enforcement](t)(f.module.Enforcement(context.Background(), buyerID, id))
 }

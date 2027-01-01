@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -45,10 +46,10 @@ func (g gatedStreams) Subscribe(context.Context, im.Party, map[uuid.UUID]int64) 
 
 type chatBuyers struct{}
 
-func (chatBuyers) CurrentBuyerID(context.Context, uuid.UUID) (uuid.UUID, error) {
-	return idfixture.Store(70), nil
+func (chatBuyers) CurrentBuyerID(context.Context, uuid.UUID) (ids.BuyerID, error) {
+	return ids.From[ids.BuyerID](idfixture.Store(70)), nil
 }
-func (chatBuyers) BatchDisplay(context.Context, []uuid.UUID) ([]buyer.Display, error) {
+func (chatBuyers) BatchDisplay(context.Context, []ids.BuyerID) ([]buyer.Display, error) {
 	return nil, nil
 }
 

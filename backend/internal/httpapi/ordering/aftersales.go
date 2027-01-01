@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -27,7 +28,7 @@ import (
 type AfterSales interface {
 	CreateReturnRequest(ctx context.Context, in modordering.CreateReturnRequestInput) (uuid.UUID, error)
 	ReportNotReceived(ctx context.Context, in modordering.ReportNotReceivedInput) (uuid.UUID, error)
-	WithdrawAfterSale(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) error
+	WithdrawAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) error
 	ShipReturn(ctx context.Context, in modordering.ShipReturnInput) error
 	ApproveReturnRequest(ctx context.Context, in modordering.ApproveReturnRequestInput) error
 	RejectReturnRequest(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error
@@ -38,9 +39,9 @@ type AfterSales interface {
 	RejectNotReceivedReport(ctx context.Context, storeID uuid.UUID, id uuid.UUID, reason string) error
 	RefundSellerOrder(ctx context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error)
 	OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (map[uuid.UUID]modordering.AfterSales, error)
-	BuyerAfterSales(ctx context.Context, buyerID uuid.UUID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
+	BuyerAfterSales(ctx context.Context, buyerID ids.BuyerID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
 	StoreAfterSales(ctx context.Context, storeID uuid.UUID, openOnly bool, after *modordering.OrderCursor, size int32) (modordering.AfterSalePage, error)
-	BuyerAfterSale(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (modordering.AfterSaleView, error)
+	BuyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (modordering.AfterSaleView, error)
 	StoreAfterSale(ctx context.Context, storeID uuid.UUID, id uuid.UUID) (modordering.AfterSaleView, error)
 }
 
@@ -243,7 +244,7 @@ func (h *App) afterSaleMessage(ctx context.Context, v modordering.AfterSaleView)
 	return toAfterSale(v.Order, v.AfterSale, refunds, false)
 }
 
-func (h *App) buyerAfterSale(ctx context.Context, buyerID uuid.UUID, id uuid.UUID) (*pb.AfterSale, error) {
+func (h *App) buyerAfterSale(ctx context.Context, buyerID ids.BuyerID, id uuid.UUID) (*pb.AfterSale, error) {
 	v, err := h.m.BuyerAfterSale(ctx, buyerID, id)
 	if err != nil {
 		return nil, err
@@ -312,7 +313,7 @@ func (h *App) ReportNotReceived(ctx context.Context, req *connect.Request[pb.Rep
 	return connect.NewResponse(&pb.ReportNotReceivedResponse{AfterSale: out}), nil
 }
 
-func (h *App) buyerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(buyerID uuid.UUID, id uuid.UUID) error) (*pb.AfterSale, error) {
+func (h *App) buyerAction(ctx context.Context, field, raw string, paths rpc.FieldPaths, act func(buyerID ids.BuyerID, id uuid.UUID) error) (*pb.AfterSale, error) {
 	buyerID, err := h.caller.Buyer(ctx)
 	if err != nil {
 		return nil, err
@@ -328,7 +329,7 @@ func (h *App) buyerAction(ctx context.Context, field, raw string, paths rpc.Fiel
 }
 
 func (h *App) WithdrawAfterSale(ctx context.Context, req *connect.Request[pb.WithdrawAfterSaleRequest]) (*connect.Response[pb.WithdrawAfterSaleResponse], error) {
-	out, err := h.buyerAction(ctx, "after_sale_id", req.Msg.GetAfterSaleId(), afterSaleIDPaths, func(buyerID uuid.UUID, id uuid.UUID) error {
+	out, err := h.buyerAction(ctx, "after_sale_id", req.Msg.GetAfterSaleId(), afterSaleIDPaths, func(buyerID ids.BuyerID, id uuid.UUID) error {
 		return h.m.WithdrawAfterSale(ctx, buyerID, id)
 	})
 	if err != nil {
@@ -339,7 +340,7 @@ func (h *App) WithdrawAfterSale(ctx context.Context, req *connect.Request[pb.Wit
 
 func (h *App) ShipReturn(ctx context.Context, req *connect.Request[pb.ShipReturnRequest]) (*connect.Response[pb.ShipReturnResponse], error) {
 	msg := req.Msg
-	out, err := h.buyerAction(ctx, "return_request_id", msg.GetReturnRequestId(), shipReturnPaths, func(buyerID uuid.UUID, id uuid.UUID) error {
+	out, err := h.buyerAction(ctx, "return_request_id", msg.GetReturnRequestId(), shipReturnPaths, func(buyerID ids.BuyerID, id uuid.UUID) error {
 		return h.m.ShipReturn(ctx, modordering.ShipReturnInput{
 			BuyerID: buyerID, ReturnID: id, Carrier: fromCarrier(msg.GetCarrier()), CarrierName: msg.GetCarrierName(), TrackingNo: msg.GetTrackingNo(),
 		})
@@ -351,7 +352,7 @@ func (h *App) ShipReturn(ctx context.Context, req *connect.Request[pb.ShipReturn
 }
 
 func (h *App) GetAfterSale(ctx context.Context, req *connect.Request[pb.GetAfterSaleRequest]) (*connect.Response[pb.GetAfterSaleResponse], error) {
-	out, err := h.buyerAction(ctx, "after_sale_id", req.Msg.GetAfterSaleId(), afterSaleIDPaths, func(uuid.UUID, uuid.UUID) error { return nil })
+	out, err := h.buyerAction(ctx, "after_sale_id", req.Msg.GetAfterSaleId(), afterSaleIDPaths, func(ids.BuyerID, uuid.UUID) error { return nil })
 	if err != nil {
 		return nil, err
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -33,7 +34,7 @@ type Reader struct {
 	Ledger run.Ledger
 }
 
-func (r Reader) Get(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
+func (r Reader) Get(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
 	var out model.RuntimeSnapshot
 	err := r.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		var err error
@@ -43,7 +44,7 @@ func (r Reader) Get(ctx context.Context, buyerID uuid.UUID, conversationID uuid.
 	return out, err
 }
 
-func (r Reader) read(ctx context.Context, buyerID uuid.UUID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
+func (r Reader) read(ctx context.Context, buyerID ids.BuyerID, conversationID uuid.UUID) (model.RuntimeSnapshot, error) {
 	q := store.New(r.DB.Conn(ctx))
 	conv, err := q.GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: conversationID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -81,7 +82,7 @@ type progress struct {
 	published    *model.PublishedRfq
 }
 
-func (r Reader) progress(ctx context.Context, q *store.Queries, buyerID uuid.UUID, requestID uuid.UUID) (progress, error) {
+func (r Reader) progress(ctx context.Context, q *store.Queries, buyerID ids.BuyerID, requestID uuid.UUID) (progress, error) {
 	var out progress
 	runs, err := q.ListRunsByRequest(ctx, store.ListRunsByRequestParams{RequestID: requestID, BuyerID: buyerID, MaxRows: model.RuntimeSnapshotMaxRuns})
 	if err != nil {

@@ -11,10 +11,10 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -24,10 +24,10 @@ const fixtureDir = "../../testdata/legacy"
 type fixture struct {
 	Scenario string `json:"scenario"`
 	Input    struct {
-		RPC      string    `json:"rpc"`
-		Message  string    `json:"message"`
-		ImageURL string    `json:"image_url"`
-		BuyerID  uuid.UUID `json:"buyer_id"`
+		RPC      string      `json:"rpc"`
+		Message  string      `json:"message"`
+		ImageURL string      `json:"image_url"`
+		BuyerID  ids.BuyerID `json:"buyer_id"`
 	} `json:"input"`
 	Backend struct {
 		Orders      []fixtureOrder           `json:"orders"`

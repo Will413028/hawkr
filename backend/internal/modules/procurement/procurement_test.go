@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
@@ -39,7 +40,7 @@ type fakeSellers struct {
 	blockErrorOn int
 }
 
-func (f *fakeSellers) StoresBlockingBuyer(_ context.Context, _ uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (f *fakeSellers) StoresBlockingBuyer(_ context.Context, _ ids.BuyerID, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 	f.blockCalls = append(f.blockCalls, append([]uuid.UUID(nil), ids...))
 	if f.blockErrorOn > 0 && len(f.blockCalls) == f.blockErrorOn {
 		return nil, errors.New("boom")
@@ -392,5 +393,6 @@ func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
 
 func unitParties() platformretention.PartyAccounts {
 	none := func(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) { return nil, nil }
-	return platformretention.PartyAccounts{Buyers: none, Stores: none}
+	buyers := func(context.Context, []ids.BuyerID) (map[ids.BuyerID]uuid.UUID, error) { return nil, nil }
+	return platformretention.PartyAccounts{Buyers: buyers, Stores: none}
 }

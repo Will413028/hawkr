@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -67,9 +68,9 @@ func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID uuid.U
 	return s.cancelPaid(ctx, o, paidCancel{role: model.RoleSystem, reason: model.CancelReasonStoreTerminated, at: s.d.Now().UTC()})
 }
 
-func (s *Service) CancelOrder(ctx context.Context, buyerID uuid.UUID, orderNo string) (CancelResult, error) {
+func (s *Service) CancelOrder(ctx context.Context, buyerID ids.BuyerID, orderNo string) (CancelResult, error) {
 	orderNo = trimtext.Trim(orderNo)
-	if buyerID == uuid.Nil() || orderNo == "" {
+	if buyerID.IsZero() || orderNo == "" {
 		return CancelResult{}, orderNotFound(ctx)
 	}
 	owned := func(o order) bool { return o.BuyerID == buyerID }

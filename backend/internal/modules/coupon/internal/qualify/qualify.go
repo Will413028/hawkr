@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type StoreFact struct {
@@ -89,7 +90,7 @@ func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID uuid.U
 	return fact, nil
 }
 
-func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID uuid.UUID, members model.MemberStores, now time.Time) error {
+func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID ids.BuyerID, members model.MemberStores, now time.Time) error {
 	if c.Status != model.StatusActive {
 		return model.Precondition(ctx, model.ReasonCampaignNotActive)
 	}
@@ -115,7 +116,7 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID uuid.UUID
 	return nil
 }
 
-func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID uuid.UUID, members model.MemberStores, now time.Time, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
+func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID ids.BuyerID, members model.MemberStores, now time.Time, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
 	if err := s.Check(ctx, c, buyerID, members, now); err != nil {
 		return 0, nil, err
 	}
@@ -129,8 +130,8 @@ func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID uuid.UUID
 	return discount, alloc, nil
 }
 
-func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID uuid.UUID, members model.MemberStores) (bool, error) {
-	if buyerID == uuid.Nil() && c.TargetType != model.TargetAll {
+func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID ids.BuyerID, members model.MemberStores) (bool, error) {
+	if buyerID.IsZero() && c.TargetType != model.TargetAll {
 		return false, nil
 	}
 	switch c.TargetType {

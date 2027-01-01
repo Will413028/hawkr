@@ -8,6 +8,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -17,12 +18,12 @@ import (
 
 var errRollback = errors.New("rollback the outer transaction")
 
-func (f *fixture) deleteBuyer(buyerID uuid.UUID, fail bool) error {
+func (f *fixture) deleteBuyer(buyerID ids.BuyerID, fail bool) error {
 	f.t.Helper()
 	bus := events.NewBus()
 	events.Subscribe(bus, f.m.OnBuyerDeleted)
 	return f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := events.Publish(ctx, bus, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerID, AccountID: idfixture.Account(idfixture.Number(buyerID))}); err != nil {
+		if err := events.Publish(ctx, bus, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerID, AccountID: idfixture.Account(idfixture.Number(buyerID.UUID()))}); err != nil {
 			return err
 		}
 		if fail {
@@ -52,7 +53,7 @@ func TestBuyerDeletedSubscriberRunsInTheOuterTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer1, buyer2}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []ids.BuyerID{buyer1, buyer2}
 	})
 	const (
 		targets = "SELECT count(*) FROM coupon.coupon_target_accounts WHERE buyer_id = $1"
@@ -141,9 +142,9 @@ func TestDeletedBuyerCannotHoldOrReceiveVouchers(t *testing.T) {
 		t.Fatal("已刪帳的買家不該領得到券")
 	}
 	designated := f.campaign(func(in *coupon.CreateCampaignInput) {
-		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []uuid.UUID{buyer2}
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []ids.BuyerID{buyer2}
 	})
-	if _, err := f.m.Issue(ctx, coupon.IssueInput{CampaignID: designated.ID, AdminID: adminID, BuyerIDs: []uuid.UUID{buyer1}}); err == nil {
+	if _, err := f.m.Issue(ctx, coupon.IssueInput{CampaignID: designated.ID, AdminID: adminID, BuyerIDs: []ids.BuyerID{buyer1}}); err == nil {
 		t.Fatal("已刪帳的買家不該被指定發放")
 	}
 	if n := f.count("SELECT count(*) FROM coupon.coupon_vouchers WHERE buyer_id = $1 AND status <> 'VOIDED'", buyer1); n != 0 {

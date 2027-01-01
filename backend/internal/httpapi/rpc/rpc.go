@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Audience int
@@ -116,7 +117,7 @@ func BuyerInvariant(accountID uuid.UUID, err error) error {
 }
 
 type BuyerLookup interface {
-	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (uuid.UUID, error)
+	CurrentBuyerID(ctx context.Context, accountID uuid.UUID) (ids.BuyerID, error)
 }
 
 var ErrNoPrincipal = errors.New("httpapi/rpc：ctx 裡沒有呼叫者")

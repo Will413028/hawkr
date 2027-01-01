@@ -15,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -260,7 +261,7 @@ func (noSchedules) PendingSchedulerRefs(context.Context, social.ScheduleKind) ([
 	return nil, nil
 }
 
-func noBuyerAccount(_ context.Context, buyerID uuid.UUID) (uuid.UUID, error) {
+func noBuyerAccount(_ context.Context, buyerID ids.BuyerID) (uuid.UUID, error) {
 	return uuid.Nil(), fmt.Errorf("delegation 不查買家帳號，卻查了 %s", buyerID)
 }
 

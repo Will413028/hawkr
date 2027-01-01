@@ -26,7 +26,7 @@ func TestContentOwnerReportsAuthorStoreAndReadability(t *testing.T) {
 	owner := func(k social.TargetKind, id uuidT) social.ContentOwner {
 		return mustV[social.ContentOwner](t)(f.module.ContentOwner(ctx, social.Target{Kind: k, ID: id}))
 	}
-	want := social.ContentOwner{Exists: true, Author: social.Actor{Kind: social.ActorBuyer, ID: b.BuyerID}, StoreID: storeID, Readable: true}
+	want := social.ContentOwner{Exists: true, Author: social.Actor{Kind: social.ActorBuyer, ID: b.BuyerID.UUID()}, StoreID: storeID, Readable: true}
 	if got := owner(social.TargetComment, c.ID); got != want {
 		t.Fatalf("留言 %+v", got)
 	}

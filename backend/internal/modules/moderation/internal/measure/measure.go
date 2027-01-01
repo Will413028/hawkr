@@ -211,7 +211,7 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Mo
 	for _, r := range requests {
 		i := index[r.MeasureID]
 		request := toRequest(r)
-		if out[i].BuyerID != uuid.Nil() && request.Decider != nil && request.Decider.SystemCause != nil {
+		if !out[i].BuyerID.IsZero() && request.Decider != nil && request.Decider.SystemCause != nil {
 			cause := sanction.MeasureSystemCauseAccountDeleted
 			request.Decider = &sanction.MeasureActor{SystemCause: &cause}
 		}
@@ -502,9 +502,10 @@ func (s *Service) audit(ctx context.Context, adminID uuid.UUID, action string, m
 	})
 }
 
-func deref(p *uuid.UUID) uuid.UUID {
+func deref[T any](p *T) T {
 	if p == nil {
-		return uuid.Nil()
+		var zero T
+		return zero
 	}
 	return *p
 }

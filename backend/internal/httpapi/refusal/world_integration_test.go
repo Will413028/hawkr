@@ -33,13 +33,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
 type actor struct {
 	token   string
 	account uuid.UUID
-	buyer   uuid.UUID
+	buyer   ids.BuyerID
 	store   uuid.UUID
 }
 

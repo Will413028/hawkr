@@ -12,11 +12,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) submitWith(t *testing.T, reporter uuid.UUID, target Target, category policy.Category, requestID *uuid.UUID) SubmitResult {
+func (f *fixture) submitWith(t *testing.T, reporter ids.BuyerID, target Target, category policy.Category, requestID *uuid.UUID) SubmitResult {
 	t.Helper()
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{ReporterBuyerID: reporter, Target: target, Category: category, RequestID: requestID}))
 }

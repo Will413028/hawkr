@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -39,7 +40,7 @@ WHERE r.id = $1 AND r.request_id = $2 AND p.buyer_id = $3
 type GetSellerResponseForBuyerParams struct {
 	ID        uuid.UUID
 	RequestID uuid.UUID
-	BuyerID   *uuid.UUID
+	BuyerID   *ids.BuyerID
 }
 
 func (q *Queries) GetSellerResponseForBuyer(ctx context.Context, arg GetSellerResponseForBuyerParams) (ProcurementSellerResponse, error) {
@@ -116,7 +117,7 @@ LIMIT $6
 type ListCurrentSellerResponsesParams struct {
 	RequestID      uuid.UUID
 	PublicationID  uuid.UUID
-	BuyerID        *uuid.UUID
+	BuyerID        *ids.BuyerID
 	AfterID        *uuid.UUID
 	AfterCreatedAt *time.Time
 	PageSize       int32

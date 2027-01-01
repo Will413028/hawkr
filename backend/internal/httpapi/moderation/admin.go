@@ -11,6 +11,7 @@ import (
 	"time"
 
 	modsharedpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"uuid"
 
@@ -44,7 +45,7 @@ type Cases interface {
 	DecideCase(ctx context.Context, in moderation.DecideInput) (moderation.CaseDetail, error)
 	ReportEntries(ctx context.Context, f moderation.ReportEntryFilter, after *moderation.ReportCursor, size int32) (moderation.ReportEntryPage, error)
 	CreatableMeasureKinds(ctx context.Context, c moderation.Case) ([]moderation.MeasureKind, error)
-	LiveBuyerAccountID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	LiveBuyerAccountID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
 	ActiveTakedownOfContent(context.Context, contentkind.ContentRef) (*uuid.UUID, error)
 }
 
@@ -217,7 +218,7 @@ func caseFilter(msg *adminpb.ListCasesRequest) (moderation.CaseFilter, string, e
 		}
 	}
 	if raw := msg.GetBuyerId(); raw != "" {
-		if f.BuyerID, err = rpc.ParseID("buyer_id", raw); err != nil {
+		if f.BuyerID, err = rpc.ParseEntityID[ids.BuyerID]("buyer_id", raw); err != nil {
 			return f, "", err
 		}
 	}
@@ -255,7 +256,7 @@ func (h *Admin) GetCase(ctx context.Context, req *connect.Request[adminpb.GetCas
 	for _, k := range kinds {
 		creatable = append(creatable, rpc.EnumToProto[adminpb.MeasureKind](k))
 	}
-	if d.Case.SubjectBuyerID != uuid.Nil() {
+	if !d.Case.SubjectBuyerID.IsZero() {
 		accountID, err := h.cases.LiveBuyerAccountID(ctx, d.Case.SubjectBuyerID)
 		if err != nil {
 			return nil, err
@@ -401,7 +402,7 @@ func casePB(c moderation.Case) *adminpb.Case {
 		id := c.SubjectStoreID.String()
 		out.StoreId = &id
 	}
-	if c.SubjectBuyerID != uuid.Nil() {
+	if !c.SubjectBuyerID.IsZero() {
 		id := c.SubjectBuyerID.String()
 		out.BuyerId = &id
 	}

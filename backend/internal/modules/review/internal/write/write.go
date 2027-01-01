@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
@@ -29,9 +30,9 @@ import (
 )
 
 type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID uuid.UUID) (uuid.UUID, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID ids.BuyerID) (uuid.UUID, error)
 
-	RequireActive(ctx context.Context, buyerID uuid.UUID) error
+	RequireActive(ctx context.Context, buyerID ids.BuyerID) error
 }
 
 type Stores interface {
@@ -84,7 +85,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 	if err := refundRefusal(order.FullyRefunded); err != nil {
 		return model.Review{}, err
 	}
-	inactive, err := s.q(ctx).AuthorInactive(ctx, in.BuyerID)
+	inactive, err := s.q(ctx).AuthorInactive(ctx, in.BuyerID.UUID())
 	if err != nil {
 		return model.Review{}, err
 	}

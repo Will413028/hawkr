@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -62,7 +63,7 @@ func (f *fakeCoupon) Release(_ context.Context, orderNo string) (coupon.ReleaseR
 }
 
 type createCall struct {
-	buyerID uuid.UUID
+	buyerID ids.BuyerID
 	orders  []payment.PaymentOrder
 }
 
@@ -72,7 +73,7 @@ type fakePayments struct {
 	created   []createCall
 }
 
-func (f *fakePayments) CreatePayment(_ context.Context, buyerID uuid.UUID, orders []payment.PaymentOrder) (payment.Payment, error) {
+func (f *fakePayments) CreatePayment(_ context.Context, buyerID ids.BuyerID, orders []payment.PaymentOrder) (payment.Payment, error) {
 	f.created = append(f.created, createCall{buyerID: buyerID, orders: orders})
 	return payment.Payment{BuyerID: buyerID}, nil
 }

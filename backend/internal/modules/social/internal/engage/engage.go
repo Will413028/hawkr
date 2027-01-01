@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
@@ -40,7 +41,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 
 func (s *Service) rows() fetch.Rows { return fetch.Rows{DB: s.d.DB} }
 
-func (s *Service) LikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error) {
+func (s *Service) LikePost(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error) {
 	now := s.d.Now().UTC()
 	var added bool
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -69,8 +70,8 @@ func (s *Service) LikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.U
 	return added, err
 }
 
-func (s *Service) UnlikePost(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error) {
-	if buyerID == uuid.Nil() {
+func (s *Service) UnlikePost(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error) {
+	if buyerID.IsZero() {
 		return false, apperr.ForUser(apperr.KindPermissionDenied, text.CallerBuyerRequired(uitext.LocaleFrom(ctx)))
 	}
 	n, err := s.q(ctx).DeletePostLike(ctx, store.DeletePostLikeParams{PostID: postID, BuyerID: buyerID})
@@ -80,9 +81,9 @@ func (s *Service) UnlikePost(ctx context.Context, buyerID uuid.UUID, postID uuid
 	return n == 1, nil
 }
 
-func (s *Service) PostsLikedBy(ctx context.Context, buyerID uuid.UUID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+func (s *Service) PostsLikedBy(ctx context.Context, buyerID ids.BuyerID, postIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
 	out := map[uuid.UUID]bool{}
-	if buyerID == uuid.Nil() || len(postIDs) == 0 {
+	if buyerID.IsZero() || len(postIDs) == 0 {
 		return out, nil
 	}
 	ids, err := s.q(ctx).PostsLikedBy(ctx, store.PostsLikedByParams{BuyerID: buyerID, PostIds: postIDs})
@@ -128,7 +129,7 @@ func (s *Service) LikeComment(ctx context.Context, c model.Caller, commentID uui
 }
 
 func (s *Service) UnlikeComment(ctx context.Context, c model.Caller, commentID uuid.UUID) (bool, error) {
-	if c.BuyerID == uuid.Nil() && c.Store == nil {
+	if c.BuyerID.IsZero() && c.Store == nil {
 		return false, apperr.ForUser(apperr.KindPermissionDenied, text.CallerLoginRequired(uitext.LocaleFrom(ctx)))
 	}
 	storeID, ok, err := s.rows().CommentStore(ctx, commentID)
@@ -161,7 +162,7 @@ func (s *Service) CommentsLikedBy(ctx context.Context, a model.Actor, commentIDs
 	return out, nil
 }
 
-func (s *Service) RecordShare(ctx context.Context, buyerID uuid.UUID, postID uuid.UUID) (bool, error) {
+func (s *Service) RecordShare(ctx context.Context, buyerID ids.BuyerID, postID uuid.UUID) (bool, error) {
 	now := s.d.Now().UTC()
 	var added bool
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {

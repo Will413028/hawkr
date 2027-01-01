@@ -15,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) assemble(ctx context.Context, buyerID uuid.UUID, lines []model.Line, selected []ids.SkuID) (model.Cart, error) {
+func (s *Service) assemble(ctx context.Context, buyerID ids.BuyerID, lines []model.Line, selected []ids.SkuID) (model.Cart, error) {
 	skuIDs := make([]ids.SkuID, len(lines))
 	for i, l := range lines {
 		skuIDs[i] = l.SkuID
@@ -103,7 +103,7 @@ func quantityLimit(loc uitext.Locale, p catalog.Purchase) (int32, *uitext.Messag
 	return maxQuantity, &message
 }
 
-func (s *Service) destination(ctx context.Context, buyerID uuid.UUID) (*model.ShippingDestination, error) {
+func (s *Service) destination(ctx context.Context, buyerID ids.BuyerID) (*model.ShippingDestination, error) {
 	addr, ok, err := s.d.Buyers.DefaultAddress(ctx, buyerID)
 	if err != nil || !ok {
 		return nil, err
@@ -111,7 +111,7 @@ func (s *Service) destination(ctx context.Context, buyerID uuid.UUID) (*model.Sh
 	return &model.ShippingDestination{RegionCode: addr.Postal.RegionCode, AdministrativeArea: addr.Postal.AdministrativeArea, Locality: addr.Postal.Locality}, nil
 }
 
-func (s *Service) shippingSelections(ctx context.Context, buyerID uuid.UUID) (map[uuid.UUID]string, error) {
+func (s *Service) shippingSelections(ctx context.Context, buyerID ids.BuyerID) (map[uuid.UUID]string, error) {
 	rows, err := s.q(ctx).ListShippingSelections(ctx, buyerID)
 	if err != nil {
 		return nil, err
