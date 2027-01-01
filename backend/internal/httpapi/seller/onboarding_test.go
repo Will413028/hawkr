@@ -229,7 +229,7 @@ func TestGetMyOnboardingStartActionNeedsConfiguredPaymentOnboarding(t *testing.T
 
 func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	m := &onboardingAdminModule{store: storeWithGate(true, true)}
-	h := NewAdmin(m, nil, m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, nil)
+	h := NewAdmin(m, nil, m, rpc.Images{}, &paymentModule{account: payment.Account{Status: payment.StatusEnabled}}, fakeLinks{}, slog.New(slog.DiscardHandler))
 	got, err := h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func TestGetStoreOnboardingUsesTheSameDerivation(t *testing.T) {
 	}
 
 	m = &onboardingAdminModule{store: storeWithGate(false, false), kycErr: errors.New("壞了"), shippingFeeErr: errors.New("壞了")}
-	h = NewAdmin(m, nil, m, rpc.Images{}, nil, fakeLinks{}, nil)
+	h = NewAdmin(m, nil, m, rpc.Images{}, nil, fakeLinks{}, slog.New(slog.DiscardHandler))
 	got, err = h.GetStoreOnboarding(adminCtx(1), connect.NewRequest(&adminpb.GetStoreOnboardingRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatalf("讀取失敗讓方法失敗：%v", err)
@@ -321,7 +321,7 @@ func TestGetMyOnboardingLogsToItsOwnLogger(t *testing.T) {
 	if _, err := h.GetMyOnboarding(ctxWithStore(storeWithGate(false, false)), connect.NewRequest(&pb.GetMyOnboardingRequest{})); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), "KYC") {
+	if !strings.Contains(buf.String(), "seller.onboarding_kyc_unavailable") {
 		t.Fatalf("沒有記到 App 的 logger：%q", buf.String())
 	}
 }

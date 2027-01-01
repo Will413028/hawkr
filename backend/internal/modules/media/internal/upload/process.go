@@ -85,7 +85,7 @@ func (s *Service) Process(ctx context.Context, id uuid.UUID, attempt, maxAttempt
 	res, err := s.d.Process(ctx, pin)
 	if err == nil {
 		if res.ContentType == "" || res.SizeBytes < 0 {
-			s.d.Logger.ErrorContext(ctx, "media：處理函式回傳不合法的結果，標記拒絕", "upload_id", row.ID)
+			s.d.Logger.ErrorContext(ctx, "media.process_result_invalid", "upload_id", row.ID)
 			return s.reject(ctx, row.ID, model.RejectProcessingFailed)
 		}
 		return s.finish(ctx, row, res)
@@ -97,7 +97,7 @@ func (s *Service) Process(ctx context.Context, id uuid.UUID, attempt, maxAttempt
 	case errors.Is(ctx.Err(), context.Canceled):
 		return fmt.Errorf("media：處理暫存上傳 %s 被中斷：%w", row.ID, err)
 	case attempt >= maxAttempts:
-		s.d.Logger.ErrorContext(ctx, "media：處理重試用盡，標記拒絕", "upload_id", row.ID, "error", err)
+		s.d.Logger.ErrorContext(ctx, "media.process_retries_exhausted", "upload_id", row.ID, "error", err)
 		return s.reject(ctx, row.ID, model.RejectProcessingFailed)
 	default:
 		return fmt.Errorf("media：處理暫存上傳 %s：%w", row.ID, err)
@@ -132,7 +132,7 @@ func (s *Service) finish(ctx context.Context, row store.MediaStagedUpload, res P
 			return nil
 		}
 		if err := s.d.Store.Delete(ctx, *row.TmpKey); err != nil {
-			s.d.Logger.WarnContext(ctx, "media：刪除暫存物件失敗，留給 bucket lifecycle", "upload_id", row.ID, "error", err)
+			s.d.Logger.WarnContext(ctx, "media.staged_object_delete_failed", "upload_id", row.ID, "error", err)
 		}
 		return nil
 	case errors.Is(err, errLost):
@@ -162,7 +162,7 @@ func (s *Service) lost(ctx context.Context, row store.MediaStagedUpload) error {
 		if !uploaded {
 			return fmt.Errorf("media：刪除未被資產採用的正式物件：%w", err)
 		}
-		s.d.Logger.WarnContext(ctx, "media：刪除未被資產採用的正式物件失敗，留給 GC", "upload_id", row.ID, "error", err)
+		s.d.Logger.WarnContext(ctx, "media.unused_object_delete_failed", "upload_id", row.ID, "error", err)
 	}
 	if uploaded {
 		return s.reject(ctx, row.ID, model.RejectExpired)

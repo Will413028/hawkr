@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -93,3 +94,5 @@ func (a *AppLogin) Verify(ctx context.Context, idToken, wantNonce string) (model
 		HostedDomain: c.HostedDomain, Name: c.Name,
 	}, nil
 }
+
+func (AppLoginConfig) LogValue() slog.Value { return slog.StringValue("***") }

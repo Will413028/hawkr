@@ -38,7 +38,7 @@ func secureServiceWith(t *testing.T, wrap func(*storage.Fake) storage.Store) (*S
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "media", Dir: os.DirFS("../../db/migrations")}))
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func secureServiceWith(t *testing.T, wrap func(*storage.Fake) storage.Store) (*S
 		Process: func(context.Context, ProcessInput) (ProcessResult, error) {
 			return ProcessResult{}, errors.New("unused")
 		},
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	})
 	return svc, d, st
 }

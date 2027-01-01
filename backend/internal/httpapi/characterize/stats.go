@@ -2,7 +2,6 @@ package characterize
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"testing"
 
@@ -24,7 +23,7 @@ func (noRatings) StoreRatingStats(context.Context, []int64) (map[int64]httpselle
 
 func Stats(t testing.TB) *httpseller.StatsSource {
 	t.Helper()
-	s, err := httpseller.NewStatsSource(noFollowers{}, noRatings{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s, err := httpseller.NewStatsSource(noFollowers{}, noRatings{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

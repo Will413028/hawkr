@@ -63,7 +63,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("assistant.New", map[string]bool{"DB": d.DB == nil, "Buyers": d.Buyers == nil, "Orders": d.Orders == nil, "Sellers": d.Sellers == nil, "LLM": d.LLM.LLM() == nil})
+	required.Deps("assistant.New", map[string]bool{"DB": d.DB == nil, "Buyers": d.Buyers == nil, "Orders": d.Orders == nil, "Sellers": d.Sellers == nil, "LLM": d.LLM.LLM() == nil, "Logger": d.Logger == nil})
 	return newModule(portsOf(d))
 }
 
@@ -75,7 +75,7 @@ func newModule(d ports) *Module {
 	return &Module{
 		feature:  feature.New(feature.Deps{}),
 		sessions: sessions,
-		turns:    turn.New(turn.Config{Sessions: sessions, Model: d.LLM.LLM(), Orders: d.Orders, Now: d.Now}),
+		turns:    turn.New(turn.Config{Sessions: sessions, Model: d.LLM.LLM(), Orders: d.Orders, Now: d.Now, Logger: d.Logger}),
 	}
 }
 

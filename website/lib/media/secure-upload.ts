@@ -1,6 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import { uploadSecureFile } from "@hawkr/api/connect/upload";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
+import { webClientHeaders } from "@/lib/config/app-version";
 import { authedTransport } from "@/lib/connect/transport";
 import { CodedError } from "@/lib/errors/coded";
 
@@ -26,6 +27,7 @@ export async function uploadSecureDocument(
 	const client = createClient(MediaAppService, authedTransport());
 	const { stagedToken } = await uploadSecureFile(client, file, {
 		onProgress,
+		headers: webClientHeaders(),
 	});
 	return { stagedToken, referenceId: stagedToken };
 }

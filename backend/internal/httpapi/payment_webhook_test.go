@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -34,7 +33,7 @@ func webhookRouter(events *recordingEvents) (http.Handler, *int) {
 		inner++
 		w.WriteHeader(http.StatusOK)
 	}))
-	return withPaymentWebhook(events, slog.New(slog.DiscardHandler), chain), &inner
+	return withPaymentWebhook(events, chain), &inner
 }
 
 func post(h http.Handler, path, body string) *httptest.ResponseRecorder {

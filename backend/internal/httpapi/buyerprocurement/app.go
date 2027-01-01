@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -65,9 +66,7 @@ type App struct {
 var _ procurementv1alpha1connect.BuyerProcurementAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, callers rpc.Caller, cards StoreCards, images rpc.Images, publishableKey string, log *slog.Logger) *App {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("buyerprocurement.NewApp", map[string]bool{"Logger": log == nil})
 	return &App{m: m, callers: callers, cards: cards, images: images, publishableKey: publishableKey, log: log}
 }
 
@@ -161,7 +160,7 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 func (h *App) sendEvent(ctx context.Context, buyerID int64, runID uuid.UUID, e procurement.RunEvent, stream *connect.ServerStream[pb.WatchRunResponse]) error {
 	out, err := eventToProto(e)
 	if err != nil {
-		h.log.ErrorContext(ctx, "procurement：run 事件無法轉成回應", "run_id", runID, "cursor", e.Cursor, "error", err)
+		h.log.ErrorContext(ctx, "procurement.event_unconvertible", "run_id", runID, "cursor", e.Cursor, "error", err)
 		return err
 	}
 	if err := h.fillReferenceImages(ctx, buyerID, out.GetTurnResult().GetSlots()); err != nil {

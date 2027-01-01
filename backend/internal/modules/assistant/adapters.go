@@ -23,6 +23,8 @@ import (
 )
 
 type Deps struct {
+	Logger *slog.Logger
+
 	DB *db.DB
 
 	LLM llm.Model
@@ -46,10 +48,11 @@ type ports struct {
 	Orders buyeragent.Orders
 	Buyers buyerGuard
 	Now    func() time.Time
+	Logger *slog.Logger
 }
 
 func portsOf(d Deps) ports {
-	return ports{DB: d.DB, LLM: d.LLM, Now: d.Now, Orders: buyerOrders{orders: d.Orders, stores: d.Sellers}, Buyers: d.Buyers}
+	return ports{DB: d.DB, LLM: d.LLM, Now: d.Now, Logger: d.Logger, Orders: buyerOrders{orders: d.Orders, stores: d.Sellers}, Buyers: d.Buyers}
 }
 
 type RetentionDeps struct {

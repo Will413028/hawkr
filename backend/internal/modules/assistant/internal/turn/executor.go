@@ -60,6 +60,8 @@ type Config struct {
 	MaxSubmitsPerMinute int
 
 	ToolObserver func(buyeragent.ToolCall)
+
+	Logger *slog.Logger
 }
 
 type SubmitInput struct {
@@ -107,8 +109,8 @@ type idemEntry struct {
 }
 
 func New(cfg Config) *Executor {
-	if cfg.Now == nil || cfg.Sessions == nil || cfg.Model == nil || cfg.Orders == nil {
-		panic("turn：Config 的 Now、Sessions、Model、Orders 都必填")
+	if cfg.Now == nil || cfg.Sessions == nil || cfg.Model == nil || cfg.Orders == nil || cfg.Logger == nil {
+		panic("turn：Config 的 Now、Sessions、Model、Orders、Logger 都必填")
 	}
 	if cfg.BufferCapacity <= 0 {
 		cfg.BufferCapacity = DefaultBufferCapacity
@@ -360,7 +362,7 @@ func (e *Executor) submit(ctx context.Context, in SubmitInput) (Ref, error) {
 			SessionID: sessionID,
 			State:     map[string]any{buyeragent.StateKeyBuyer: userID},
 		}); err != nil {
-			slog.ErrorContext(ctx, "assistant：建立 session 失敗", "error", err)
+			e.cfg.Logger.ErrorContext(ctx, "assistant.session_create_failed", "error", err)
 			return Ref{}, fmt.Errorf("%w: %w", model.ErrSessionCreate, err)
 		}
 	} else if _, err := e.cfg.Sessions.Get(ctx, &session.GetRequest{AppName: buyeragent.AppName, UserID: userID, SessionID: sessionID}); err != nil {
@@ -389,7 +391,7 @@ func (e *Executor) submit(ctx context.Context, in SubmitInput) (Ref, error) {
 		defer stop()
 		terminal := e.execute(runCtx, t, in, userID, sessionID, content, loc)
 		if terminal.Kind == model.EventError {
-			slog.WarnContext(runCtx, "assistant：這一輪以失敗結束", "turn_id", turnID, "failure", int(terminal.Failure))
+			e.cfg.Logger.WarnContext(runCtx, "assistant.turn_failed", "turn_id", turnID, "failure", int(terminal.Failure))
 		}
 		e.release(in.BuyerID, key)
 		t.buf.append(terminal, e.cfg.Now())
@@ -443,7 +445,7 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			slog.ErrorContext(ctx, "assistant：輪次 panic", "panic", r, "stack", string(debug.Stack()))
+			e.cfg.Logger.ErrorContext(ctx, "assistant.turn_panicked", "panic", r, "stack", string(debug.Stack()))
 			terminal = fail()
 		}
 	}()
@@ -456,12 +458,13 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 			return true
 		}
 		if overflow.CompareAndSwap(false, true) {
-			slog.WarnContext(ctx, "assistant：這一輪的事件數超過上限，中止", "limit", e.cfg.BufferCapacity)
+			e.cfg.Logger.WarnContext(ctx, "assistant.turn_event_limit_exceeded", "limit", e.cfg.BufferCapacity)
 		}
 		stopRun()
 		return false
 	}
 	deps := buyeragent.Deps{
+		Log:     e.cfg.Logger,
 		Orders:  e.cfg.Orders,
 		Model:   e.cfg.Model,
 		BuyerID: in.BuyerID,
@@ -489,19 +492,19 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 		err = errors.New("退貨政策不經 agent")
 	}
 	if err != nil {
-		slog.ErrorContext(ctx, "assistant：建立 agent 失敗", "error", err)
+		e.cfg.Logger.ErrorContext(ctx, "assistant.agent_create_failed", "error", err)
 		return fail()
 	}
 	r, err := runner.New(runner.Config{AppName: buyeragent.AppName, Agent: ag, SessionService: e.cfg.Sessions})
 	if err != nil {
-		slog.ErrorContext(ctx, "assistant：建立 runner 失敗", "error", err)
+		e.cfg.Logger.ErrorContext(ctx, "assistant.runner_create_failed", "error", err)
 		return fail()
 	}
 
 	finalSeen := false
 	for ev, err := range r.Run(ctx, userID, sessionID, content, agent.RunConfig{StreamingMode: agent.StreamingModeSSE}) {
 		if err != nil {
-			slog.WarnContext(ctx, "assistant：agent 執行失敗", "error", err)
+			e.cfg.Logger.WarnContext(ctx, "assistant.agent_run_failed", "error", err)
 			return fail()
 		}
 		if ev == nil {
@@ -509,7 +512,7 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 		}
 		if ev.Author == ag.Name() && ev.IsFinalResponse() && ev.ErrorCode == "" {
 			if ev.FinishReason != genai.FinishReasonStop {
-				slog.WarnContext(ctx, "assistant：最終回應的結束原因不是 STOP", "finish_reason", string(ev.FinishReason))
+				e.cfg.Logger.WarnContext(ctx, "assistant.unexpected_finish_reason", "finish_reason", string(ev.FinishReason))
 				return fail()
 			}
 			finalSeen = true
@@ -551,11 +554,11 @@ func (e *Executor) execute(ctx context.Context, t *turnState, in SubmitInput, us
 		}
 	}
 	if overflow.Load() {
-		slog.WarnContext(ctx, "assistant：這一輪因事件數超過上限而以失敗結束", "limit", e.cfg.BufferCapacity)
+		e.cfg.Logger.WarnContext(ctx, "assistant.turn_failed_over_event_limit", "limit", e.cfg.BufferCapacity)
 		return fail()
 	}
 	if !finalSeen {
-		slog.WarnContext(ctx, "assistant：事件流結束但沒有根 agent 的最終回應", "ctxErr", ctx.Err())
+		e.cfg.Logger.WarnContext(ctx, "assistant.final_response_missing", "error", ctx.Err())
 		return fail()
 	}
 	return model.Event{Kind: model.EventFinished, SessionID: sessionID}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -351,3 +352,5 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (Claims, error) {
 	_ = tok.Get("email_verified", &verified)
 	return Claims{Subject: sub, Email: email, EmailVerified: verified == true || verified == "true", Audience: audience, Name: name, HostedDomain: hostedDomain, AuthorizedParty: authorizedParty, Nonce: nonce, IssuedAt: issuedAt}, nil
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }

@@ -6,6 +6,7 @@ struct RetryingClient: ProtocolClientInterface {
   let base: @Sendable (TimeInterval) -> any ProtocolClientInterface
   let timeout: TimeInterval
   let language: String
+  let appVersion: String
   var token: @Sendable () async -> String?
   let sleep: @Sendable (Duration) async throws -> Void
   let jitter: @Sendable () -> Double
@@ -41,9 +42,15 @@ struct RetryingClient: ProtocolClientInterface {
   }
 
   private func outgoing(_ headers: Headers) async -> Headers {
-    var headers = headers
+    var headers = identified(headers)
     headers["accept-language"] = [language]
     headers["authorization"] = await token().map { ["Bearer \($0)"] }
+    return headers
+  }
+
+  private func identified(_ headers: Headers) -> Headers {
+    var headers = headers
+    headers["x-hawkr-client"] = ["ios/\(appVersion)"]
     return headers
   }
 
@@ -73,7 +80,7 @@ struct RetryingClient: ProtocolClientInterface {
     headers: Headers,
     onResult: @escaping @Sendable (StreamResult<Output>) -> Void
   ) -> any BidirectionalStreamInterface<Input> {
-    base(timeout).bidirectionalStream(path: path, headers: headers, onResult: onResult)
+    base(timeout).bidirectionalStream(path: path, headers: identified(headers), onResult: onResult)
   }
 
   func clientOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
@@ -81,7 +88,7 @@ struct RetryingClient: ProtocolClientInterface {
     headers: Headers,
     onResult: @escaping @Sendable (StreamResult<Output>) -> Void
   ) -> any ClientOnlyStreamInterface<Input> {
-    base(timeout).clientOnlyStream(path: path, headers: headers, onResult: onResult)
+    base(timeout).clientOnlyStream(path: path, headers: identified(headers), onResult: onResult)
   }
 
   func serverOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
@@ -89,28 +96,28 @@ struct RetryingClient: ProtocolClientInterface {
     headers: Headers,
     onResult: @escaping @Sendable (StreamResult<Output>) -> Void
   ) -> any ServerOnlyStreamInterface<Input> {
-    base(timeout).serverOnlyStream(path: path, headers: headers, onResult: onResult)
+    base(timeout).serverOnlyStream(path: path, headers: identified(headers), onResult: onResult)
   }
 
   func bidirectionalStream<Input: ProtobufMessage, Output: ProtobufMessage>(
     path: String,
     headers: Headers
   ) -> any BidirectionalAsyncStreamInterface<Input, Output> {
-    base(timeout).bidirectionalStream(path: path, headers: headers)
+    base(timeout).bidirectionalStream(path: path, headers: identified(headers))
   }
 
   func clientOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
     path: String,
     headers: Headers
   ) -> any ClientOnlyAsyncStreamInterface<Input, Output> {
-    base(timeout).clientOnlyStream(path: path, headers: headers)
+    base(timeout).clientOnlyStream(path: path, headers: identified(headers))
   }
 
   func serverOnlyStream<Input: ProtobufMessage, Output: ProtobufMessage>(
     path: String,
     headers: Headers
   ) -> any ServerOnlyAsyncStreamInterface<Input, Output> {
-    base(timeout).serverOnlyStream(path: path, headers: headers)
+    base(timeout).serverOnlyStream(path: path, headers: identified(headers))
   }
 }
 

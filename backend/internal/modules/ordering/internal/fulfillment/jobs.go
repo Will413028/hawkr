@@ -79,7 +79,7 @@ type resubmitTransfersWorker struct {
 }
 
 func (w *resubmitTransfersWorker) Work(ctx context.Context, job *river.Job[ResubmitTransfersArgs]) error {
-	return jobs.WorkPages(ctx, w.svc.d.Logger, job.JobRow, w.svc.ResubmitUnreleasedTransfers)
+	return jobs.WorkPages(ctx, w.svc.d.Logger, w.svc.ResubmitUnreleasedTransfers)
 }
 
 type ResubmitPaymentCommandsArgs struct{}
@@ -96,7 +96,7 @@ type resubmitPaymentCommandsWorker struct {
 }
 
 func (w *resubmitPaymentCommandsWorker) Work(ctx context.Context, job *river.Job[ResubmitPaymentCommandsArgs]) error {
-	return jobs.WorkPages(ctx, w.svc.d.Logger, job.JobRow, w.svc.ResubmitPaymentCommands)
+	return jobs.WorkPages(ctx, w.svc.d.Logger, w.svc.ResubmitPaymentCommands)
 }
 
 type submitTransferWorker struct {

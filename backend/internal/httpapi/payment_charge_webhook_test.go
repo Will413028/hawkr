@@ -8,6 +8,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	httppayment "github.com/Will413028/hawkr/backend/internal/httpapi/payment"
 )
 
 type recordingChargeEvents struct {
@@ -22,13 +25,13 @@ func (r *recordingChargeEvents) ReceivePaymentEvent(_ context.Context, _ http.He
 	return r.err
 }
 
-func chargeWebhookRouter(charge *recordingChargeEvents, log *slog.Logger) http.Handler {
-	return withChargeWebhook(charge, log, http.NotFoundHandler())
+func chargeWebhookRouter(charge *recordingChargeEvents) http.Handler {
+	return withChargeWebhook(charge, http.NotFoundHandler())
 }
 
 func TestChargeWebhookAcceptsSnapshotSizedBodiesButStillCapsThem(t *testing.T) {
 	charge := &recordingChargeEvents{}
-	h := chargeWebhookRouter(charge, slog.New(slog.DiscardHandler))
+	h := chargeWebhookRouter(charge)
 	if rec := post(h, "/webhooks/stripe-payments", strings.Repeat("x", 100<<10)); rec.Code != http.StatusNoContent || charge.calls != 1 {
 		t.Fatalf("100 KiB 的 snapshot：%d calls=%d", rec.Code, charge.calls)
 	}
@@ -39,11 +42,12 @@ func TestChargeWebhookAcceptsSnapshotSizedBodiesButStillCapsThem(t *testing.T) {
 
 func TestChargeWebhookFailureLogNamesThePaymentDestination(t *testing.T) {
 	var logs bytes.Buffer
-	h := chargeWebhookRouter(&recordingChargeEvents{err: errors.New("db down")}, slog.New(slog.NewTextHandler(&logs, nil)))
+	logged := requestLogger{log: slog.New(slog.NewTextHandler(&logs, nil)), routes: newRouteTable(http.NewServeMux(), nil, httppayment.ChargeWebhookRoute, httppayment.WebhookRoute), now: time.Now}
+	h := logged.wrap(chargeWebhookRouter(&recordingChargeEvents{err: errors.New("db down")}))
 	if rec := post(h, "/webhooks/stripe-payments", "{}"); rec.Code != http.StatusInternalServerError {
 		t.Fatalf("%d", rec.Code)
 	}
-	if got := logs.String(); !strings.Contains(got, "付款 webhook 處理失敗") || strings.Contains(got, "收款") {
+	if got := logs.String(); !strings.Contains(got, `route="POST /webhooks/stripe-payments"`) || !strings.Contains(got, `error="db down"`) || strings.Count(got, "\n") != 1 {
 		t.Fatalf("log=%q", got)
 	}
 }
@@ -56,7 +60,7 @@ func TestChargeWebhookIsSeparateFromTheAccountWebhook(t *testing.T) {
 	}
 	inner := 0
 	chain := csrf.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { inner++; w.WriteHeader(http.StatusOK) }))
-	h := withChargeWebhook(charge, slog.New(slog.DiscardHandler), withPaymentWebhook(account, slog.New(slog.DiscardHandler), chain))
+	h := withChargeWebhook(charge, withPaymentWebhook(account, chain))
 	if rec := post(h, "/webhooks/stripe-payments", `{"id":"evt_p"}`); rec.Code != http.StatusNoContent || charge.calls != 1 || charge.body != `{"id":"evt_p"}` || account.calls != 0 || inner != 0 {
 		t.Fatalf("付款 webhook：%d charge=%d account=%d inner=%d", rec.Code, charge.calls, account.calls, inner)
 	}

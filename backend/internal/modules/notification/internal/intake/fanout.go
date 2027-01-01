@@ -52,18 +52,15 @@ func (s *Service) Fanout(ctx context.Context, a FanoutArgs) error {
 	e, ok := s.d.Registry.Lookup(parent.Type)
 	if !ok || !e.Spec().Broadcast {
 		err := fmt.Errorf("通知型別 %q 沒有註冊或不是 fan-out 母意圖", parent.Type)
-		s.log().WarnContext(ctx, "fan-out 的母意圖型別不對，取消 job", "intent_id", parent.ID, "type", parent.Type)
-		return river.JobCancel(err)
+		return river.JobCancel(fmt.Errorf("intent %s：%w", parent.ID, err))
 	}
 	child := e.Spec().Child
 	if c, ok := s.d.Registry.Lookup(child); !ok || !c.Spec().Spawned {
-		s.log().WarnContext(ctx, "fan-out 的子型別沒有註冊或不是 Spawned，取消 job", "intent_id", parent.ID, "type", parent.Type, "child", child)
-		return river.JobCancel(fmt.Errorf("通知型別 %q 的子型別 %q 沒有註冊或不是 Spawned", parent.Type, child))
+		return river.JobCancel(fmt.Errorf("intent %s：通知型別 %q 的子型別 %q 沒有註冊或不是 Spawned", parent.ID, parent.Type, child))
 	}
 	page, err := e.Spawn(ctx, s.d.Resolver, parent.Params, registry.PageRequest{After: a.AfterID, Limit: s.fanoutChunk(), OccurredAt: parent.OccurredAt})
 	if errors.Is(err, registry.ErrBadParams) {
-		s.log().WarnContext(ctx, "fan-out 母意圖的參數無法展開，取消 job", "intent_id", parent.ID, "type", parent.Type, "error", err)
-		return river.JobCancel(err)
+		return river.JobCancel(fmt.Errorf("intent %s（%s）：%w", parent.ID, parent.Type, err))
 	}
 	if err != nil {
 		return err

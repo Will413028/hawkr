@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -76,9 +77,7 @@ func NewWebLogin(d WebLoginDeps) (*WebLogin, error) {
 	if d.Module == nil {
 		return nil, errors.New("httpapi：web 登入需要 identity 模組")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("identity.NewWebLogin", map[string]bool{"Logger": d.Logger == nil})
 	w := &WebLogin{d: d, providers: map[identity.Provider]WebProvider{}}
 	for _, p := range d.Providers {
 		if !p.Provider().Valid() {
@@ -150,7 +149,7 @@ func (w *WebLogin) start(rw http.ResponseWriter, r *http.Request, p WebProvider)
 	}
 	flow, err := w.d.Module.BeginLoginFlow(r.Context(), input)
 	if err != nil {
-		w.d.Logger.ErrorContext(r.Context(), "httpapi：建立登入流程失敗", "provider", p.Provider(), "error", err)
+		w.d.Logger.ErrorContext(r.Context(), "identity.login_flow_start_failed", "provider", p.Provider(), "error", err)
 		redirectToLogin(rw, r, ErrorUnavailable)
 		return
 	}
@@ -186,7 +185,7 @@ func (w *WebLogin) callback(rw http.ResponseWriter, r *http.Request, p WebProvid
 		if providerError == "access_denied" {
 			code = ErrorAccessDenied
 		}
-		log.InfoContext(ctx, "httpapi：provider 回報登入失敗", "error", providerError)
+		log.InfoContext(ctx, "identity.provider_reported_failure", "error", providerError)
 		fail(code)
 		return
 	}
@@ -195,19 +194,19 @@ func (w *WebLogin) callback(rw http.ResponseWriter, r *http.Request, p WebProvid
 			fail(ErrorInvalidFlow)
 			return
 		}
-		log.ErrorContext(ctx, "httpapi：取出登入流程失敗", "error", err)
+		log.ErrorContext(ctx, "identity.login_flow_read_failed", "error", err)
 		fail(ErrorUnavailable)
 		return
 	}
 	if flow.LinkAccountID != nil {
 		if caller, ok := rpc.PrincipalFrom(ctx); !ok || caller.Kind != identity.PrincipalAccount || caller.ID != *flow.LinkAccountID {
-			log.WarnContext(ctx, "httpapi：連結流程的帳號不是現在登入的帳號")
+			log.InfoContext(ctx, "identity.link_account_mismatch")
 			fail(ErrorInvalidFlow)
 			return
 		}
 	}
 	if q.Has("iss") && !p.CheckIssuer(q.Get("iss")) || !q.Has("iss") && p.RequiresIssuer() {
-		log.WarnContext(ctx, "httpapi：授權回應的 iss 缺少或不是這家 provider")
+		log.InfoContext(ctx, "identity.login_issuer_mismatch")
 		fail(ErrorInvalidFlow)
 		return
 	}
@@ -220,10 +219,10 @@ func (w *WebLogin) callback(rw http.ResponseWriter, r *http.Request, p WebProvid
 	if err != nil {
 		switch {
 		case errors.Is(err, identity.ErrInvalidToken), errors.Is(err, identity.ErrRejected):
-			log.WarnContext(ctx, "httpapi：provider 的 code 或 ID token 無效", "error", err)
+			log.InfoContext(ctx, "identity.provider_credential_invalid", "error", err)
 			fail(ErrorInvalidFlow)
 		default:
-			log.ErrorContext(ctx, "httpapi：向 provider 換 token 失敗", "error", err)
+			log.ErrorContext(ctx, "identity.token_exchange_failed", "error", err)
 			fail(ErrorUnavailable)
 		}
 		return
@@ -239,11 +238,11 @@ func (w *WebLogin) callback(rw http.ResponseWriter, r *http.Request, p WebProvid
 	res, err := w.d.Module.Login(ctx, identity.LoginInput{Identity: id, Client: identity.ClientWeb, PreviousToken: previous, Locale: returnPathLocale(flow.ReturnPath)})
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindUnauthenticated || apperr.KindOf(err) == apperr.KindInvalidInput {
-			log.WarnContext(ctx, "httpapi：這個身分不能登入", "error", err)
+			log.InfoContext(ctx, "identity.login_rejected", "error", err)
 			redirectToLogin(rw, r, ErrorLoginFailed)
 			return
 		}
-		log.ErrorContext(ctx, "httpapi：登入失敗", "error", err)
+		log.ErrorContext(ctx, "identity.login_failed", "error", err)
 		redirectToLogin(rw, r, ErrorUnavailable)
 		return
 	}
@@ -267,13 +266,13 @@ func (w *WebLogin) link(ctx context.Context, rw http.ResponseWriter, r *http.Req
 	case err == nil:
 		http.Redirect(rw, r, returnPath, http.StatusFound)
 	case apperr.KindOf(err) == apperr.KindAlreadyExists:
-		log.InfoContext(ctx, "httpapi：這個身分已連結到另一個帳號")
+		log.InfoContext(ctx, "identity.link_taken")
 		redirectLinkError(rw, r, returnPath, LinkErrorAlreadyLinked)
 	case apperr.KindOf(err) == apperr.KindNotFound, apperr.KindOf(err) == apperr.KindInvalidInput:
-		log.WarnContext(ctx, "httpapi：這個身分不能連結", "error", err)
+		log.InfoContext(ctx, "identity.link_rejected", "error", err)
 		redirectLinkError(rw, r, returnPath, ErrorLoginFailed)
 	default:
-		log.ErrorContext(ctx, "httpapi：連結失敗", "error", err)
+		log.ErrorContext(ctx, "identity.link_failed", "error", err)
 		redirectLinkError(rw, r, returnPath, ErrorUnavailable)
 	}
 }

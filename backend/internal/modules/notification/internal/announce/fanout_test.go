@@ -3,6 +3,7 @@ package announce
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -36,7 +37,7 @@ func TestPermanentOnlyCoversErrorsThatRetryingCannotFix(t *testing.T) {
 
 func TestNewClampsChunk(t *testing.T) {
 	for chunk, want := range map[int]int{-1: ChunkSize, 0: ChunkSize, 7: 7, MaxChunk: MaxChunk, MaxChunk + 1: MaxChunk, 5000: MaxChunk} {
-		if got := New(Deps{Chunk: chunk}).d.Chunk; got != want {
+		if got := New(Deps{Logger: slog.New(slog.DiscardHandler), Chunk: chunk}).d.Chunk; got != want {
 			t.Errorf("Chunk %d → %d，預期 %d", chunk, got, want)
 		}
 	}

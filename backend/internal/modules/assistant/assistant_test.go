@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
@@ -23,7 +24,7 @@ func (stubOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error
 }
 
 func TestNewDefaultsNilNowToTheSystemClock(t *testing.T) {
-	m := newModule(ports{LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: stubBuyers{}})
+	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: stubBuyers{}})
 	if m.turns == nil {
 		t.Fatal("New 沒有建出輪次執行器")
 	}

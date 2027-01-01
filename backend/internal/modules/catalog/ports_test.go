@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"log/slog"
 	"reflect"
 	"slices"
 	"testing"
@@ -34,7 +35,7 @@ func TestPortsOfSetsEveryPortOfACompleteAssembly(t *testing.T) {
 		"MeasureLinkedAccountIDs", "Media", "RequireStoreNotRetired", "ShippingFeeConfigured",
 		"ShippingProfileInStore", "StoreAccount", "StoreAccounts", "StoreCurrency", "StoreIDsByAccount",
 	}
-	got := setPorts(portsOf(Deps{Preservation: &preservation.Module{}, Jobs: &jobs.Client{}, Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}}))
+	got := setPorts(portsOf(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Jobs: &jobs.Client{}, Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}}))
 	if !slices.Equal(got, want) {
 		t.Errorf("有值的 port = %v，預期 %v", got, want)
 	}

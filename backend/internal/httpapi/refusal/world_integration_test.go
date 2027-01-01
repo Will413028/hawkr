@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -105,7 +104,7 @@ func newWorld(t *testing.T, adjust ...func(*httpapitest.Options)) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	options := httpapitest.Options{
 		Providers: identity.Providers{Admin: dev.Admins()}, Logger: log,

@@ -1,6 +1,7 @@
 package assembly
 
 import (
+	"log/slog"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
@@ -64,14 +65,14 @@ func New(r Resources) *Modules {
 	m := &Modules{Core: NewCore(r.CoreResources)}
 	d, bus, queue, log, now := m.DB, m.Bus, m.Jobs, m.Logger, m.Now
 	m.OrderReads = ordering.NewReader(d, now)
-	m.Coupon = coupon.New(coupon.Deps{Preservation: m.Preservation, DB: d, Stores: m.Seller, Buyers: m.Buyer, Events: bus, Jobs: queue, NewID: uuid.NewV7, Now: now})
+	m.Coupon = coupon.New(coupon.Deps{Preservation: m.Preservation, DB: d, Stores: m.Seller, Buyers: m.Buyer, Events: bus, Jobs: queue, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Cart = cart.New(cart.Deps{Preservation: m.Preservation, DB: d, Catalog: m.Catalog, Stores: m.Seller, Shipping: m.Shipping, Buyers: m.Buyer, Jobs: queue, Now: now})
 	m.Ordering = ordering.New(ordering.Deps{Preservation: m.Preservation, DB: d, Events: bus, Jobs: queue, Calendar: m.Calendar, Buyers: m.Buyer, Stores: m.Seller, Shipping: m.Shipping, Catalog: m.Catalog, Cart: m.Cart, Coupon: m.Coupon, Payments: m.Payment, Media: m.Media, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Social = social.New(social.Deps{Preservation: m.Preservation, DB: d, Events: bus, Media: m.Media, ContentMatch: m.ContentMatch, Jobs: queue, Buyers: m.Buyer, Sellers: m.Seller, Catalog: m.Catalog, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Review = review.New(review.Deps{Preservation: m.Preservation, DB: d, Events: bus, Media: m.Media, Jobs: queue, Buyers: m.Buyer, Stores: m.Seller, Orders: m.OrderReads, Catalog: m.Catalog, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.IM = im.New(im.Deps{Preservation: m.Preservation, DB: d, Events: bus, Jobs: queue, Media: m.Media, Buyers: m.Buyer, Stores: m.Seller, Orders: m.OrderReads, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.CRM = crm.New(crm.Deps{Preservation: m.Preservation, DB: d, Jobs: queue, Buyers: m.Buyer, Stores: m.Seller, NewID: uuid.NewV7, Now: now, Logger: log})
-	m.Delegation = delegation.New(delegation.Deps{Preservation: m.Preservation, DB: d, Events: bus, Identity: m.Identity, Seller: seller.NewReader(d, now), Social: m.Social, Jobs: queue, NewID: uuid.NewV7, Now: now, Logger: log})
+	m.Delegation = delegation.New(delegation.Deps{Preservation: m.Preservation, DB: d, Events: bus, Identity: m.Identity, Seller: seller.NewReader(d, now, log), Social: m.Social, Jobs: queue, NewID: uuid.NewV7, Now: now, Logger: log})
 	m.Idempotency = idempotency.NewStore(idempotency.Deps{DB: d, Now: now})
 	m.ViewerKeys = viewerkey.NewStore(viewerkey.Deps{DB: d, Now: now})
 	m.ImageAI = imageai.New(imageai.Deps{DB: d, Now: now, Seller: m.Seller, Images: r.Images, Log: log, MaxConcurrent: r.ImageMaxConcurrent, Media: m.Media, NewID: uuid.NewV7})
@@ -87,3 +88,5 @@ func New(r Resources) *Modules {
 	m.ProcurementSubscriber = procurement.NewSubscriber(procurement.SubscriberDeps{Preservation: m.Preservation, DB: d, Now: now, Logger: log, Events: bus, Jobs: queue, Media: m.Media})
 	return m
 }
+
+func (Resources) LogValue() slog.Value { return slog.StringValue("***") }

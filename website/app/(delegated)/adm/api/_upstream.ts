@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { CLIENT_HEADER } from "@hawkr/api/connect/client-identity";
 import { DELEGATED_SESSION_HEADER } from "@/lib/api/delegated-session-id";
 import {
 	connectBaseUrl,
@@ -50,6 +51,7 @@ export interface DelegatedRpcRequest {
 	contentType: string;
 	protocolVersion: string | null;
 	acceptLanguage: string | null;
+	clientIdentity: string | null;
 	clientTimeoutMs?: number | null;
 	body: ArrayBuffer;
 }
@@ -80,6 +82,9 @@ export async function callDelegatedRpc(
 	}
 	if (request.acceptLanguage !== null) {
 		headers.set("Accept-Language", request.acceptLanguage);
+	}
+	if (request.clientIdentity !== null) {
+		headers.set(CLIENT_HEADER, request.clientIdentity);
 	}
 	const timeoutMs = clampTimeoutMs(
 		TIMEOUT_MS[request.timeout],

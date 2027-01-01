@@ -251,7 +251,7 @@ type purgeExpiredChatsWorker struct {
 }
 
 func (w *purgeExpiredChatsWorker) Work(ctx context.Context, job *river.Job[PurgeExpiredChatsArgs]) error {
-	return jobs.WorkPages(ctx, w.s.d.Logger, job.JobRow, w.s.PurgeExpiredPage)
+	return jobs.WorkPages(ctx, w.s.d.Logger, w.s.PurgeExpiredPage)
 }
 
 type eraseBuyerWorker struct {

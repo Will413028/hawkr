@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -40,9 +41,7 @@ type App struct {
 var _ assistantv1alpha1connect.AssistantAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, callers rpc.Caller, log *slog.Logger) *App {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("assistant.NewApp", map[string]bool{"Logger": log == nil})
 	return &App{m: m, callers: callers, log: log, window: WatchWindow}
 }
 
@@ -138,7 +137,7 @@ func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.Wa
 		}
 		out, err := eventToProto(ctx, ev)
 		if err != nil {
-			h.log.ErrorContext(ctx, "assistant：事件無法轉成回應，以失敗結束這條串流", "turn_id", req.Msg.GetTurnId(), "error", err)
+			h.log.ErrorContext(ctx, "assistant.event_unconvertible", "turn_id", req.Msg.GetTurnId(), "error", err)
 			out = &pb.WatchAssistantTurnResponse{Cursor: ev.Cursor, Event: &pb.WatchAssistantTurnResponse_Error{Error: &pb.AssistantStreamError{
 				Reason:           commonpb.ErrorReason_ASSISTANT_TURN_FAILED,
 				LocalizedMessage: turnFailedText(ctx),

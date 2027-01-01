@@ -66,8 +66,8 @@ func roundTrip(t *testing.T, method, path, contentType, body string, respStatus 
 
 func TestRecorderLogsTheRequestSummaryAndNeverTheCredential(t *testing.T) {
 	logs := roundTrip(t, "POST", "/v1/account_sessions", "application/x-www-form-urlencoded", "account=acct_1&components[account_onboarding][enabled]=true", 200, `{"id":"acct_1"}`)
-	mustContain(t, logs, "method=POST", "path=/v1/account_sessions", "status=200", "request_id=req_ABC123", "idempotency_key=idem-key-77", "duration=", "account=acct_1", `acct_1`)
-	mustNotContain(t, logs, "sk_test_SECRETKEY123", "SECRETKEY123", "Authorization", "Bearer")
+	mustContain(t, logs, "method=POST", "path=/v1/account_sessions", "http_status=200", "stripe_request_id=req_ABC123", "idempotency_key=idem-key-77", "duration_ms=")
+	mustNotContain(t, logs, "sk_test_SECRETKEY123", "SECRETKEY123", "Authorization", "Bearer", "acct_1", "account_onboarding")
 }
 
 func TestSecretKeyAndWebhookSecretNeverAppearEvenInsideFreeText(t *testing.T) {
@@ -101,7 +101,7 @@ func TestPatternsRedactValuesUnderInnocuousKeys(t *testing.T) {
 	})
 }
 
-var expectedDeniedNames = []string{
+var sensitiveFieldNames = []string{
 	"authorization", "secret", "secret_key", "api_key", "token", "password", "url",
 	"card", "number", "cvc", "cvv", "exp_month", "exp_year", "last4", "bank_account", "iban", "account_number", "routing_number",
 	"email", "phone",
@@ -109,86 +109,64 @@ var expectedDeniedNames = []string{
 	"name", "surname",
 	"individual", "person", "billing_details", "shipping", "attestations", "evidence",
 	"dob", "id_number", "ssn_last_4", "tax_id", "ip", "user_agent",
+	"client_secret", "contact_email", "receipt_email", "mobile_phone", "payment_intent_client_secret", "legal_name", "first_name", "last_name", "given_name", "full_name", "display_name", "billing_address", "access_token",
 }
 
-func TestEveryDeniedFieldNameIsRedactedInFormAndJSON(t *testing.T) {
-	for _, k := range expectedDeniedNames {
+func TestNoFieldOfTheRequestOrResponseReachesTheLog(t *testing.T) {
+	for _, k := range sensitiveFieldNames {
 		t.Run(k, func(t *testing.T) {
 			val := "plainvalue-" + k
 			formLogs := roundTrip(t, "POST", "/v1/x", "application/x-www-form-urlencoded", url.QueryEscape("outer["+k+"][inner]")+"="+val, 200, `{}`)
-			mustNotContain(t, formLogs, val)
-			jsonLogs := roundTrip(t, "POST", "/v1/x", "application/json", `{"outer":{"`+k+`":{"inner":"`+val+`"}}}`, 200, `{"outer":[{"`+k+`":"`+val+`"}]}`)
-			mustNotContain(t, jsonLogs, val)
-			mustContain(t, jsonLogs, redacted)
+			mustNotContain(t, formLogs, val, "outer")
+			jsonLogs := roundTrip(t, "POST", "/v1/x", "application/json", `{"outer":{"`+k+`":{"inner":"`+val+`"}}}`, 400, `{"outer":[{"`+k+`":"`+val+`"}],"error":{"message":"`+val+`"}}`)
+			mustNotContain(t, jsonLogs, val, "outer", "inner")
 		})
 	}
 }
 
-func TestTheDenyTablesAndTheExpectedNamesAgree(t *testing.T) {
-	want := map[string]bool{}
-	for _, k := range expectedDeniedNames {
-		want[k] = true
-	}
-	got := map[string]bool{}
-	for _, list := range [][]string{credentialKeys, cardKeys, contactKeys, addressKeys, nameKeys, containerKeys, identityKeys} {
-		for _, k := range list {
-			got[k] = true
-		}
-	}
-	for k := range got {
-		if !want[k] {
-			t.Errorf("遮罩表有 %q，測試的 expectedDeniedNames 沒有", k)
-		}
-	}
-	for k := range want {
-		if !got[k] {
-			t.Errorf("expectedDeniedNames 有 %q，遮罩表沒有", k)
-		}
-	}
-}
-
-func TestSensitiveNameSuffixesAreRedacted(t *testing.T) {
-	for _, k := range []string{"client_secret", "contact_email", "receipt_email", "mobile_phone", "payment_intent_client_secret", "legal_name", "first_name", "last_name", "given_name", "full_name", "display_name", "billing_address", "access_token"} {
-		t.Run(k, func(t *testing.T) {
-			val := "plainvalue-" + k
-			logs := roundTrip(t, "POST", "/v1/x", "application/json", `{"`+k+`":"`+val+`"}`, 200, `{"`+k+`":"`+val+`"}`)
-			mustNotContain(t, logs, val)
+func TestBodiesOfAnyShapeAreNotLogged(t *testing.T) {
+	for name, c := range map[string]struct {
+		contentType, request, response string
+		status                         int
+		secrets                        []string
+	}{
+		"unknown identity fields": {"application/json", `{"identity":{"individual":{"some_new_field":"mystery-pii"}}}`, `{"shipping":{"carrier":"mystery-carrier"}}`, 200, []string{"mystery-pii", "mystery-carrier"}},
+		"not json":                {"application/json", `not json buyer 4242424242424242`, `<html>oops buyer@example.com</html>`, 500, []string{"4242424242424242", "buyer@example.com", "oops"}},
+		"plain text":              {"text/plain", "buyer 4242424242424242 plaintext-body", `{}`, 200, []string{"4242424242424242", "plaintext-body"}},
+		"identifiers":             {"application/x-www-form-urlencoded", "amount=1200&destination=acct_1Abc&metadata[store_id]=42", `{"id":"tr_1Abc","created":1767225600}`, 200, []string{"amount=1200", "acct_1Abc", "store_id", "tr_1Abc", "1767225600"}},
+		"long":                    {"application/json", `{"a":"` + strings.Repeat("x", 1<<16) + `"}`, `{}`, 200, []string{"xxxxxxxx"}},
+		"keys as data":            {"application/json", `{"owner@example.com":"v","sk_test_KEYASNAME":"v"}`, `{}`, 200, []string{"owner@example.com", "sk_test_KEYASNAME"}},
+		"attestations":            {"application/json", `{"identity":{"attestations":{"account":{"ip":"plain-ip-value","date":"plain-date-value"}}}}`, `{"x":{"ip":"plain-ip-resp"}}`, 200, []string{"plain-ip-value", "plain-date-value", "plain-ip-resp"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			logs := roundTrip(t, "POST", "/v1/x", c.contentType, c.request, c.status, c.response)
+			mustNotContain(t, logs, c.secrets...)
+			mustNotContain(t, logs, "request_body", "response_body")
 		})
 	}
 }
 
-func TestUnknownFieldsInsideAPIIdentityContainerAreRedactedWithoutBeingListed(t *testing.T) {
-	logs := roundTrip(t, "POST", "/v2/core/accounts/acct_1", "application/json",
-		`{"identity":{"individual":{"some_new_field":"mystery-pii","nested":{"deep":"mystery-deep"}}},"metadata":{"store_id":"42"}}`,
-		200, `{"shipping":{"carrier":"mystery-carrier"},"billing_details":{"whatever":"mystery-bd"}}`)
-	mustNotContain(t, logs, "mystery-pii", "mystery-deep", "mystery-carrier", "mystery-bd")
-	mustContain(t, logs, "store_id", "42")
+func TestAnAPIErrorLogsItsClassificationButNotItsMessage(t *testing.T) {
+	logs := roundTrip(t, "POST", "/v1/x", "application/json", `{}`, 402,
+		`{"error":{"type":"card_error","code":"card_declined","decline_code":"insufficient_funds","param":"payment_method","message":"buyer message text"}}`)
+	mustContain(t, logs, "level=WARN", "http_status=402", "error_type=card_error", "error_code=card_declined", "decline_code=insufficient_funds", "param=payment_method")
+	mustNotContain(t, logs, "buyer message text")
 }
 
-func TestNonRedactableBodiesAreOmittedNotLogged(t *testing.T) {
-	logs := roundTrip(t, "POST", "/v1/x", "application/json", `not json buyer 4242424242424242`, 500, `<html>oops buyer@example.com</html>`)
-	mustNotContain(t, logs, "4242424242424242", "buyer@example.com", "oops")
-	mustContain(t, logs, "body omitted", "status=500")
-}
-
-func TestUnknownContentTypesAreOmittedNotLogged(t *testing.T) {
-	logs := roundTrip(t, "POST", "/v1/x", "text/plain", "buyer 4242424242424242 plaintext-body", 200, `{}`)
-	mustNotContain(t, logs, "4242424242424242", "plaintext-body")
-	mustContain(t, logs, "body omitted")
-}
-
-func TestNonSecretIdentifiersAreKept(t *testing.T) {
-	logs := roundTrip(t, "POST", "/v1/transfers", "application/x-www-form-urlencoded", "amount=1200&currency=usd&destination=acct_1Abc&metadata[store_id]=42", 200,
-		`{"id":"tr_1Abc","object":"transfer","amount":1200,"created":1767225600}`)
-	mustContain(t, logs, "amount=1200", "currency=usd", "destination=acct_1Abc", "metadata[store_id]=42", "tr_1Abc", "1767225600")
-}
-
-func TestLongBodiesAreTruncated(t *testing.T) {
-	logs := roundTrip(t, "POST", "/v1/x", "application/json", `{"a":"`+strings.Repeat("x", 3*maxLogBodyBytes)+`"}`, 200, `{}`)
-	mustContain(t, logs, "[truncated]")
-	if len(logs) > 3*maxLogBodyBytes {
-		t.Errorf("記錄 %d bytes，沒有截斷", len(logs))
+func TestTheConnectedAccountIsLogged(t *testing.T) {
+	lg, buf := capture()
+	hc := &http.Client{Transport: recorder{next: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+	}), log: lg}}
+	req, _ := http.NewRequestWithContext(context.Background(), "GET", "http://stripe.invalid/v1/x?email=plain-mail-value", nil)
+	req.Header.Set("Stripe-Account", "acct_9")
+	resp, err := hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
 	}
+	_ = resp.Body.Close()
+	mustContain(t, buf.String(), "stripe_account=acct_9", "path=/v1/x")
+	mustNotContain(t, buf.String(), "plain-mail-value", "email")
 }
 
 func TestClientCallsLogRedactedSummariesEndToEnd(t *testing.T) {
@@ -209,7 +187,8 @@ func TestClientCallsLogRedactedSummariesEndToEnd(t *testing.T) {
 	}
 	logs := buf.String()
 	mustNotContain(t, logs, "sk_test_E2ESECRET", clientSecret, "AbCdEf123456", "owner@example.com")
-	mustContain(t, logs, "method=POST", "path=/v1/account_sessions", "status=200", "request_id=req_E2E", "idempotency_key=idem-shell-1", "acct_1")
+	mustContain(t, logs, "method=POST", "path=/v1/account_sessions", "http_status=200", "stripe_request_id=req_E2E", "idempotency_key=idem-shell-1")
+	mustNotContain(t, logs, "expires_at", "livemode")
 }
 
 func TestRetriesLogEachAttempt(t *testing.T) {
@@ -224,7 +203,8 @@ func TestRetriesLogEachAttempt(t *testing.T) {
 	if _, err := c.CreateAccountSession(context.Background(), "acct_1"); err != nil {
 		t.Fatal(err)
 	}
-	mustContain(t, buf.String(), "status=429", "request_id=req_R1", "status=200", "request_id=req_R2")
+	mustContain(t, buf.String(), "http_status=429", "stripe_request_id=req_R1", "error_code=rate_limit", "http_status=200", "stripe_request_id=req_R2")
+	mustNotContain(t, buf.String(), "slow down", "accss_secret__x")
 }
 
 func TestTransportErrorsAreLoggedWithoutLeakingTheRequestBody(t *testing.T) {
@@ -239,7 +219,7 @@ func TestTransportErrorsAreLoggedWithoutLeakingTheRequestBody(t *testing.T) {
 		_ = resp.Body.Close()
 		t.Fatal("預期錯誤")
 	}
-	mustContain(t, buf.String(), "stripe request failed", "method=POST", "dial failed")
+	mustContain(t, buf.String(), "stripe.request_failed", "method=POST", "dial failed")
 	mustNotContain(t, buf.String(), "sk_test_LEAKED99")
 }
 
@@ -247,30 +227,15 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestNilLoggerIsSilent(t *testing.T) {
-	s := &stub{resp: replay(loadFixture(t, "account_session_platform"))}
-	c := newTestClient(t, s)
-	if _, err := c.CreateAccountSession(context.Background(), "acct_1"); err != nil {
-		t.Fatal(err)
+func TestNewRejectsNilLogger(t *testing.T) {
+	if _, err := New(Config{SecretKey: "k", WebhookSecret: "w", AccountNamespace: testNamespace}); err == nil {
+		t.Fatal("a client without a logger was accepted")
 	}
 }
 
-func TestQueryStringIsRedactedByKey(t *testing.T) {
+func TestTheQueryStringIsNotLogged(t *testing.T) {
 	logs := roundTrip(t, "GET", "/v1/x?email=plain-mail-value&client_secret=plain-cs-value&limit=3", "", "", 200, `{}`)
-	mustNotContain(t, logs, "plain-mail-value", "plain-cs-value")
-	mustContain(t, logs, "limit=3")
-}
-
-func TestAttestationContainerAndIPFieldsAreRedacted(t *testing.T) {
-	logs := roundTrip(t, "POST", "/v2/core/accounts/acct_1", "application/json",
-		`{"identity":{"attestations":{"terms_of_service":{"account":{"ip":"plain-ip-value","user_agent":"plain-ua-value","date":"plain-date-value"}}}}}`,
-		200, `{"x":{"ip":"plain-ip-resp","user_agent":"plain-ua-resp"}}`)
-	mustNotContain(t, logs, "plain-ip-value", "plain-ua-value", "plain-date-value", "plain-ip-resp", "plain-ua-resp")
-}
-
-func TestJSONObjectKeysAreScrubbed(t *testing.T) {
-	logs := roundTrip(t, "POST", "/v1/x", "application/json", `{"owner@example.com":"v","sk_test_KEYASNAME":"v"}`, 200, `{}`)
-	mustNotContain(t, logs, "owner@example.com", "sk_test_KEYASNAME")
+	mustNotContain(t, logs, "plain-mail-value", "plain-cs-value", "limit=3", "query")
 }
 
 func TestRequestWithoutGetBodyIsSentIntactAndBodyIsNotLogged(t *testing.T) {
@@ -293,8 +258,7 @@ func TestRequestWithoutGetBodyIsSentIntactAndBodyIsNotLogged(t *testing.T) {
 	if string(sent) != "note=plain-note-value" {
 		t.Fatalf("送出的本文被改動：%q", sent)
 	}
-	mustContain(t, buf.String(), "request_body=[unavailable]")
-	mustNotContain(t, buf.String(), "plain-note-value")
+	mustNotContain(t, buf.String(), "plain-note-value", "request_body")
 }
 
 type failingReader struct{}
@@ -317,7 +281,7 @@ func TestResponseReadFailureAndOversizeAreLogged(t *testing.T) {
 				_ = resp.Body.Close()
 				t.Fatal("預期錯誤")
 			}
-			mustContain(t, buf.String(), "stripe response unreadable", "status=502", "method=GET", "idempotency_key=idem-rf")
+			mustContain(t, buf.String(), "stripe.response_unreadable", "http_status=502", "method=GET", "idempotency_key=idem-rf")
 			mustNotContain(t, buf.String(), "sk_test_READFAIL")
 		})
 	}

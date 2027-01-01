@@ -4,6 +4,7 @@ package quote_test
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -114,7 +115,7 @@ func TestErasingABuyerClearsTheAcceptanceDigest(t *testing.T) {
 	r := f.respond(f.publication, 11, version{goods: 400})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
-	must(t, retention.New(retention.Deps{Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }}), DB: f.d, Media: mediatest.NewFake(), Now: func() time.Time { return f.now }, Parties: partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })}).Erase(t.Context(), f.buyer))
+	must(t, retention.New(retention.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }}), DB: f.d, Media: mediatest.NewFake(), Now: func() time.Time { return f.now }, Parties: partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })}).Erase(t.Context(), f.buyer))
 	if n := f.count("procurement.buyer_quote_acceptances WHERE id = $1 AND buyer_id IS NULL AND request_hash IS NULL", a.ID); n != 1 {
 		t.Fatal("刪除帳號後接受單的摘要要清除")
 	}

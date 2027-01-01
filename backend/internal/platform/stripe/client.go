@@ -2,6 +2,7 @@ package stripe
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -58,6 +59,9 @@ func New(cfg Config) (*Client, error) {
 	if strings.TrimSpace(cfg.WebhookSecret) == "" {
 		return nil, errors.New("stripe：缺少 WebhookSecret")
 	}
+	if cfg.Logger == nil {
+		return nil, errors.New("stripe：缺少 Logger")
+	}
 	if strings.TrimSpace(cfg.WebhookSecret) != cfg.WebhookSecret {
 		return nil, errors.New("stripe：WebhookSecret 前後有空白或換行，請去掉後再設定")
 	}
@@ -81,11 +85,7 @@ func New(cfg Config) (*Client, error) {
 	if next == nil {
 		next = http.DefaultTransport
 	}
-	lg := cfg.Logger
-	if lg == nil {
-		lg = slog.New(slog.DiscardHandler)
-	}
-	hc.Transport = recorder{next: next, log: lg}
+	hc.Transport = recorder{next: next, log: cfg.Logger}
 	backends := sdk.NewBackendsWithConfig(&sdk.BackendConfig{
 		URL:               sdk.String(base.String()),
 		HTTPClient:        hc,
@@ -157,6 +157,8 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("stripe：HTTP %d %s：%s", e.Status, e.Code, e.Message)
 }
 
+func (e *APIError) LogText() string { return fmt.Sprintf("stripe：HTTP %d %s", e.Status, e.Code) }
+
 func (e *APIError) Permanent() bool {
 	if e.Status == http.StatusConflict {
 		return e.Code == "idempotency_error"
@@ -184,7 +186,7 @@ func (e *exchange) apiError() *APIError {
 		} `json:"error"`
 	}
 	_ = json.Unmarshal(e.body, &env)
-	return &APIError{Status: e.status, Code: env.Error.Code, Message: env.Error.Message}
+	return &APIError{Status: e.status, Code: env.Error.Code, Message: scrub(env.Error.Message)}
 }
 
 type recorder struct {
@@ -193,34 +195,31 @@ type recorder struct {
 }
 
 func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
-	reqBody := requestBody(req)
 	start := time.Now()
 	resp, err := r.next.RoundTrip(req)
 	if err != nil {
-		r.log.LogAttrs(req.Context(), slog.LevelWarn, "stripe request failed", append(r.requestAttrs(req, reqBody, start), slog.String("error", scrub(err.Error())))...)
+		r.log.LogAttrs(req.Context(), slog.LevelWarn, "stripe.request_failed", append(requestAttrs(req, start), slog.String("error", scrubbedError{err}.Error()))...)
 		return nil, err
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	_ = resp.Body.Close()
 	if err != nil {
-		r.logReadFailure(req, reqBody, start, resp.StatusCode, err)
+		r.logReadFailure(req, start, resp, err)
 		return nil, fmt.Errorf("stripe：讀回應失敗：%w", err)
 	}
 	if len(data) > maxResponseBytes {
-		r.logReadFailure(req, reqBody, start, resp.StatusCode, errors.New("response too large"))
+		r.logReadFailure(req, start, resp, errors.New("response too large"))
 		return nil, fmt.Errorf("stripe：回應超過 %d bytes", maxResponseBytes)
 	}
 	resp.Body = io.NopCloser(bytes.NewReader(data))
 	resp.ContentLength = int64(len(data))
 	level := slog.LevelInfo
+	attrs := append(requestAttrs(req, start), responseAttrs(resp)...)
 	if resp.StatusCode >= 400 {
 		level = slog.LevelWarn
+		attrs = append(attrs, errorAttrs(data)...)
 	}
-	attrs := append(r.requestAttrs(req, reqBody, start),
-		slog.Int("status", resp.StatusCode),
-		slog.String("request_id", scrub(resp.Header.Get("Request-Id"))),
-		slog.String("response_body", redactBody(resp.Header.Get("Content-Type"), data)))
-	r.log.LogAttrs(req.Context(), level, "stripe request", attrs...)
+	r.log.LogAttrs(req.Context(), level, "stripe.request", attrs...)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if ex, ok := req.Context().Value(exchangeKey{}).(*exchange); ok {
 			*ex = exchange{status: resp.StatusCode, header: resp.Header.Clone(), body: data}
@@ -229,43 +228,51 @@ func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-func (r recorder) logReadFailure(req *http.Request, reqBody []byte, start time.Time, status int, err error) {
-	r.log.LogAttrs(req.Context(), slog.LevelWarn, "stripe response unreadable", append(r.requestAttrs(req, reqBody, start),
-		slog.Int("status", status), slog.String("error", scrub(err.Error())))...)
+func (r recorder) logReadFailure(req *http.Request, start time.Time, resp *http.Response, err error) {
+	attrs := append(requestAttrs(req, start), responseAttrs(resp)...)
+	r.log.LogAttrs(req.Context(), slog.LevelWarn, "stripe.response_unreadable", append(attrs, slog.String("error", scrub(err.Error())))...)
 }
 
-func (r recorder) requestAttrs(req *http.Request, body []byte, start time.Time) []slog.Attr {
+func requestAttrs(req *http.Request, start time.Time) []slog.Attr {
 	attrs := []slog.Attr{
 		slog.String("method", req.Method),
 		slog.String("path", scrub(req.URL.Path)),
 		slog.String("idempotency_key", scrub(req.Header.Get("Idempotency-Key"))),
-		slog.Duration("duration", time.Since(start)),
+		slog.Int64("duration_ms", time.Since(start).Milliseconds()),
 	}
-	if req.URL.RawQuery != "" {
-		attrs = append(attrs, slog.String("query", redactForm(req.URL.RawQuery)))
-	}
-	if b := redactBody(req.Header.Get("Content-Type"), body); b != "" {
-		attrs = append(attrs, slog.String("request_body", b))
-	} else if body == nil && req.Body != nil && req.Body != http.NoBody && req.GetBody == nil {
-		attrs = append(attrs, slog.String("request_body", "[unavailable]"))
+	if account := cmp.Or(req.Header.Get("Stripe-Account"), req.Header.Get("Stripe-Context")); account != "" {
+		attrs = append(attrs, slog.String("stripe_account", scrub(account)))
 	}
 	return attrs
 }
 
-func requestBody(req *http.Request) []byte {
-	if req.Body == nil || req.Body == http.NoBody {
-		return nil
+func responseAttrs(resp *http.Response) []slog.Attr {
+	return []slog.Attr{
+		slog.Int("http_status", resp.StatusCode),
+		slog.String("stripe_request_id", scrub(resp.Header.Get("Request-Id"))),
 	}
-	if req.GetBody != nil {
-		rc, err := req.GetBody()
-		if err != nil {
-			return nil
+}
+
+func errorAttrs(body []byte) []slog.Attr {
+	var env struct {
+		Error struct {
+			Type        string `json:"type"`
+			Code        string `json:"code"`
+			DeclineCode string `json:"decline_code"`
+			Param       string `json:"param"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(body, &env)
+	var attrs []slog.Attr
+	for _, f := range []slog.Attr{
+		slog.String("error_type", env.Error.Type), slog.String("error_code", env.Error.Code),
+		slog.String("decline_code", env.Error.DeclineCode), slog.String("param", env.Error.Param),
+	} {
+		if v := f.Value.String(); v != "" {
+			attrs = append(attrs, slog.String(f.Key, scrub(v)))
 		}
-		defer func() { _ = rc.Close() }()
-		b, _ := io.ReadAll(io.LimitReader(rc, maxResponseBytes))
-		return b
 	}
-	return nil
+	return attrs
 }
 
 func (c *Client) call(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -278,7 +285,7 @@ func (c *Client) call(ctx context.Context, fn func(ctx context.Context) error) e
 			return nil
 		}
 		if ex.status == 0 {
-			return err
+			return scrubbedError{err}
 		}
 		if ex.status == http.StatusTooManyRequests && attempt < maxAttempts {
 			if werr := c.wait(ctx, backoff(attempt, ex.header.Get("Retry-After"))); werr != nil {
@@ -289,6 +296,20 @@ func (c *Client) call(ctx context.Context, fn func(ctx context.Context) error) e
 		return ex.apiError()
 	}
 }
+
+type scrubbedError struct{ cause error }
+
+func (e scrubbedError) Error() string {
+	cause := e.cause
+	var ue *url.Error
+	if errors.As(cause, &ue) {
+		cause = ue.Err
+	}
+	text, _, _ := strings.Cut(cause.Error(), ", body sample:")
+	return scrub(text)
+}
+
+func (e scrubbedError) Unwrap() error { return e.cause }
 
 func backoff(attempt int, retryAfter string) time.Duration {
 	if s, err := strconv.Atoi(strings.TrimSpace(retryAfter)); err == nil && s >= 0 {
@@ -615,3 +636,7 @@ func (c *Client) ListBankAccountFingerprints(ctx context.Context, accountID stri
 	}
 	return nil, fmt.Errorf("stripe：外部銀行帳號超過 %d 頁", maxBankAccountPages)
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (AccountSession) LogValue() slog.Value { return slog.StringValue("***") }

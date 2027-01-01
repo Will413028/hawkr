@@ -60,7 +60,7 @@ func (f *Fake) Send(ctx context.Context, tokens []string, m Message) ([]Result, 
 		}
 	}
 	if f.log != nil {
-		f.log.Info("fcm fake：推播已記錄，沒有送出", "tokens", len(tokens))
+		f.log.InfoContext(ctx, "fcm.fake_push_recorded", "token_count", len(tokens))
 	}
 	return out, nil
 }

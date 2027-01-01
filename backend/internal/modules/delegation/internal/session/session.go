@@ -302,7 +302,7 @@ func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error
 		return fmt.Errorf("delegation：結束管理員進行中的代行：%w", err)
 	}
 	if len(rows) > 0 {
-		m.d.Logger.InfoContext(ctx, "delegation：結束管理員進行中的代行", "admin_id", adminID, "sessions", len(rows))
+		m.d.Logger.InfoContext(ctx, "delegation.admin_sessions_ended", "admin_id", adminID, "session_count", len(rows))
 	}
 	return nil
 }
@@ -313,7 +313,7 @@ func (m *Module) EndDelegationsOfStore(ctx context.Context, storeID int64) error
 		return fmt.Errorf("delegation：結束店家進行中的代行：%w", err)
 	}
 	if len(ids) > 0 {
-		m.d.Logger.InfoContext(ctx, "delegation：店家不可代行，結束進行中的代行", "store_id", storeID, "sessions", len(ids))
+		m.d.Logger.InfoContext(ctx, "delegation.store_sessions_ended", "store_id", storeID, "session_count", len(ids))
 	}
 	return nil
 }
@@ -341,7 +341,7 @@ func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID int64) er
 		return fmt.Errorf("delegation：撤銷管理員進行中的代行：%w", err)
 	}
 	if len(ids) > 0 {
-		m.d.Logger.InfoContext(ctx, "delegation：撤銷管理員進行中的代行", "admin_id", adminID, "sessions", len(ids))
+		m.d.Logger.InfoContext(ctx, "delegation.admin_sessions_revoked", "admin_id", adminID, "session_count", len(ids))
 	}
 	return nil
 }

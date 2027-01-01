@@ -2,6 +2,7 @@ package deliver
 
 import (
 	"encoding/json"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func TestQuietWait(t *testing.T) {
 		{"非行銷類不延後", "buyer_measure_issued", at(24, 23, 0), time.Time{}, 0},
 	}
 	for _, c := range cases {
-		s := New(Deps{Now: func() time.Time { return c.now }})
+		s := New(Deps{Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return c.now }})
 		got, err := s.quietWait(quietPlan(t, c.typ, c.expires))
 		if err != nil || got != c.want {
 			t.Errorf("%s：quietWait = %v（%v），預期 %v", c.name, got, err, c.want)

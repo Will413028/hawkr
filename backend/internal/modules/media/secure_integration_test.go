@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,7 +40,8 @@ func mustKeyring(t *testing.T, s string) *media.Keyring {
 
 func (f *fixture) withKeyring(ring *media.Keyring) *media.Module {
 	return media.New(media.Deps{
-		DB: f.d, Jobs: f.jobs, Store: mediatest.NewStore(f.store), NewID: uuid.NewV7, Now: f.clock.Now, Keyring: ring,
+		Logger: slog.New(slog.DiscardHandler),
+		DB:     f.d, Jobs: f.jobs, Store: mediatest.NewStore(f.store), NewID: uuid.NewV7, Now: f.clock.Now, Keyring: ring,
 	})
 }
 

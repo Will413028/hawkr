@@ -65,7 +65,7 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	q := store.New(s.d.DB.Conn(ctx))
 	pay, err := q.PaymentByExternal(ctx, store.PaymentByExternalParams{Provider: provider, ExternalPaymentID: &snap.ExternalPaymentID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		s.d.Logger.ErrorContext(ctx, "payment：爭議對不到任何付款，不建列", "dispute_id", externalID, "external_payment_id", snap.ExternalPaymentID, "status", string(snap.Status))
+		s.d.Logger.ErrorContext(ctx, "payment.dispute_unmatched", "dispute_id", externalID, "external_payment_id", snap.ExternalPaymentID, "status", string(snap.Status))
 		return nil
 	}
 	if err != nil {
@@ -76,7 +76,7 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 		return err
 	}
 	if !snap.Status.Known() {
-		s.d.Logger.WarnContext(ctx, "payment：不認得的爭議狀態，當作未結束", "dispute_id", externalID, "payment_id", pay.ID.String(), "status", string(snap.Status))
+		s.d.Logger.WarnContext(ctx, "payment.dispute_status_unknown", "dispute_id", externalID, "payment_id", pay.ID.String(), "status", string(snap.Status))
 	}
 	var closedAt *time.Time
 	if snap.Status.Closed() {
@@ -122,11 +122,11 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 
 func (s *Service) usableDebit(ctx context.Context, pay store.PaymentPayment, externalID string, snap DisputeSnapshot) (debit *DisputeDebit, unreadable bool) {
 	if snap.DebitErr != nil {
-		s.d.Logger.ErrorContext(ctx, "payment：爭議的扣款紀錄無法解析，只記狀態，不依它動錢", "dispute_id", externalID, "payment_id", pay.ID.String(), "err", snap.DebitErr)
+		s.d.Logger.ErrorContext(ctx, "payment.dispute_debit_unparseable", "dispute_id", externalID, "payment_id", pay.ID.String(), "error", snap.DebitErr)
 		return nil, true
 	}
 	if snap.Debit != nil && pay.SettlementCurrency != nil && snap.Debit.Currency != *pay.SettlementCurrency {
-		s.d.Logger.ErrorContext(ctx, "payment：爭議扣款的幣別與付款的入帳幣別不符，不依它動錢", "dispute_id", externalID, "payment_id", pay.ID.String(), "debit_currency", snap.Debit.Currency, "settlement_currency", *pay.SettlementCurrency)
+		s.d.Logger.ErrorContext(ctx, "payment.dispute_currency_mismatch", "dispute_id", externalID, "payment_id", pay.ID.String(), "debit_currency", snap.Debit.Currency, "settlement_currency", *pay.SettlementCurrency)
 		return nil, true
 	}
 	return snap.Debit, false

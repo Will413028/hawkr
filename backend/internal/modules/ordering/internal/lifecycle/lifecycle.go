@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const (
@@ -195,9 +196,7 @@ func newWithRepo(d Deps, r repo) *Service {
 	case d.Now == nil:
 		panic("ordering/lifecycle: missing Now")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("lifecycle.newWithRepo", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d, repo: r}
 }
 
@@ -395,7 +394,7 @@ func (s *Service) cancelEach(ctx context.Context, targets []cancelTarget, spec g
 			if target.checkoutID != nil {
 				id = *target.checkoutID
 			}
-			s.d.Logger.ErrorContext(ctx, "ordering.pending_cancel_failed", "target_id", id, "error", err)
+			s.d.Logger.WarnContext(ctx, "ordering.pending_cancel_failed", "target_id", id, "error", err)
 			*failures = append(*failures, fmt.Errorf("pending cancel %s: %w", id, err))
 		}
 	}

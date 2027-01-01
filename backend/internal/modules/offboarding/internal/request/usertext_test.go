@@ -3,6 +3,7 @@ package request
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"unicode"
@@ -13,7 +14,7 @@ import (
 
 func TestAFailedOpenOrderCheckAnswersInTheRequestLocale(t *testing.T) {
 	t.Parallel()
-	s := &Service{d: Deps{HasUnsettledOrders: func(context.Context, int64, int64) (bool, error) {
+	s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), HasUnsettledOrders: func(context.Context, int64, int64) (bool, error) {
 		return false, errors.New("orders unavailable")
 	}}}
 	_, err := s.openOrders(uitext.WithLocale(t.Context(), uitext.EN), snapshot{})

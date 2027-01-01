@@ -23,8 +23,8 @@ const (
 func (s *Service) classify(ctx context.Context, op string, err error) callOutcome {
 	var rejected *AuthRejectedError
 	if errors.As(err, &rejected) {
-		s.d.Logger.ErrorContext(ctx, "payment：provider 拒絕認證或權限（金鑰或權限壞了，需要人修；結果視為不明，同鍵重送或查回）",
-			"op", op, "provider", s.d.Provider.Name(), "http_status", rejected.Status, "provider_error_code", rejected.Code)
+		s.d.Logger.ErrorContext(ctx, "payment.provider_auth_rejected",
+			"operation", op, "provider", s.d.Provider.Name(), "http_status", rejected.Status, "provider_error_code", rejected.Code)
 	}
 	return classifyCall(err)
 }

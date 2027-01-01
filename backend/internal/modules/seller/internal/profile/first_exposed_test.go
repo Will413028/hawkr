@@ -1,13 +1,14 @@
 package profile
 
 import (
+	"log/slog"
 	"reflect"
 	"testing"
 	"time"
 )
 
 func TestFirstExposedPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{}).PeriodicJobs()
+	periodicJobs := New(Deps{Logger: slog.New(slog.DiscardHandler)}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}

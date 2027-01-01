@@ -44,7 +44,7 @@ type visibilityWorker struct {
 }
 
 func (w *visibilityWorker) Work(ctx context.Context, job *river.Job[VisibilityArgs]) error {
-	return jobs.WorkPages(ctx, w.svc.d.Logger, job.JobRow, func(ctx context.Context, cursor uuid.UUID) (*uuid.UUID, error) {
+	return jobs.WorkPages(ctx, w.svc.d.Logger, func(ctx context.Context, cursor uuid.UUID) (*uuid.UUID, error) {
 		return w.svc.SyncVisibilityPage(ctx, job.Args.BuyerID, cursor)
 	})
 }
@@ -55,7 +55,7 @@ type personalDataWorker struct {
 }
 
 func (w *personalDataWorker) Work(ctx context.Context, job *river.Job[PersonalDataArgs]) error {
-	return jobs.WorkPages(ctx, w.svc.d.Logger, job.JobRow, func(ctx context.Context, cursor uuid.UUID) (*uuid.UUID, error) {
+	return jobs.WorkPages(ctx, w.svc.d.Logger, func(ctx context.Context, cursor uuid.UUID) (*uuid.UUID, error) {
 		return w.svc.PurgePage(ctx, job.Args.BuyerID, cursor)
 	})
 }

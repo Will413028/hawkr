@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -131,6 +132,7 @@ func newStripeRig(t *testing.T, handler func(w http.ResponseWriter, req recorded
 	t.Cleanup(srv.Close)
 	rig.deadline = &deadlineTransport{next: http.DefaultTransport}
 	client, err := stripe.New(stripe.Config{
+		Logger:  slog.New(slog.DiscardHandler),
 		BaseURL: srv.URL, SecretKey: stripeTestKey, WebhookSecret: stripeTestWebhook, AccountNamespace: "unit",
 		HTTPClient: &http.Client{Transport: rig.deadline},
 		Wait:       func(context.Context, time.Duration) error { return nil },
@@ -302,6 +304,7 @@ func TestStripeTransportFailuresAreUnknown(t *testing.T) {
 		})
 		t.Run("deadline exceeded/"+call, func(t *testing.T) {
 			client, err := stripe.New(stripe.Config{
+				Logger:  slog.New(slog.DiscardHandler),
 				BaseURL: "http://127.0.0.1:1", SecretKey: stripeTestKey, WebhookSecret: stripeTestWebhook, AccountNamespace: "unit",
 				HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, context.DeadlineExceeded })},
 			})

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -72,14 +73,15 @@ type Hub struct {
 }
 
 func NewHub(read func(ctx context.Context, key Key, storeID int64) (Inbox, error), log *slog.Logger, now func() time.Time) *Hub {
-	h := newHub(read, MaxPerAccount)
-	h.log = log
+	required.Deps("stream.NewHub", map[string]bool{"Logger": log == nil})
+	h := newHub(read, MaxPerAccount, log)
 	h.now = now
 	return h
 }
 
-func newHub(read func(context.Context, Key, int64) (Inbox, error), limit int) *Hub {
+func newHub(read func(context.Context, Key, int64) (Inbox, error), limit int, log *slog.Logger) *Hub {
 	return &Hub{
+		log:  log,
 		read: read, limit: limit, listening: make(chan struct{}),
 		byKey: map[Key]map[*Subscription]struct{}{}, byStore: map[int64]map[*Subscription]struct{}{}, byAccount: map[int64]int{},
 	}

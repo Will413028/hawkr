@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { buildRobots } from "../app/robots";
 import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
 process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
+process.env.APP_VERSION = "0a1b2c3d4";
 
 process.env.NEXT_PUBLIC_WEB_ORIGIN = "https://example.com";
 
@@ -24,7 +26,9 @@ async function xRobotsTagFor(indexable: boolean) {
 	__setEnvForTest({ ...getEnv(), seoIndexable: indexable });
 	try {
 		const config = await import(`../next.config.ts?seoIndexable=${indexable}`);
-		const rules = (await config.default.headers?.()) as HeaderRule[];
+		const rules = (await config
+			.default(PHASE_PRODUCTION_BUILD)
+			.headers?.()) as HeaderRule[];
 		const security = rules.findLast(
 			(rule) =>
 				rule.source === "/(.*)" &&

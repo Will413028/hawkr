@@ -197,9 +197,9 @@ func runDevToken(ctx context.Context, args []string, out, errOut io.Writer) erro
 		return err
 	}
 	defer d.Close()
-	log := newLogger()
+	log := newLogger("dev-token")
 	bus := events.NewBus()
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, log)
 	if err != nil {
 		return err
 	}
@@ -301,3 +301,5 @@ func appParties(p identity.Provider, c identityConfig) []string {
 	}
 	return nil
 }
+
+func (identityConfig) LogValue() slog.Value { return slog.StringValue("***") }

@@ -107,7 +107,7 @@ func TestChatReportWhenTheCallerIsBothSidesIsAnInvariantFailure(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeInternal || len(r.in) != 0 {
 		t.Fatalf("兩邊都是：%v %+v", err, r.in)
 	}
-	if !strings.Contains(e.logs.String(), "不變量被破壞") {
+	if !strings.Contains(e.logs.String(), "chat.same_account_conversation") {
 		t.Fatalf("要記 error log：%s", e.logs.String())
 	}
 }

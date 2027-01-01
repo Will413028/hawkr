@@ -5,7 +5,6 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net"
 	"testing"
@@ -30,7 +29,7 @@ func (a assemblyJobArgs) Kind() string { return a.name }
 
 func builderTestOptions(t *testing.T, extra ...map[string]string) appOptions {
 	t.Helper()
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.DiscardHandler)
 	key := "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 	env := config.FromMap(mergeEnv(append([]map[string]string{{
 		"DATABASE_URL":               pg.NewURL(t, testdb.Jobs(), testdb.Migrations(migrations()...)),
@@ -47,7 +46,7 @@ func builderTestOptions(t *testing.T, extra ...map[string]string) appOptions {
 		"MEDIA_S3_SECRET_ACCESS_KEY": "secret",
 		"MEDIA_KEKS":                 "test1:" + key,
 	}}, extra...)...))
-	options := productionAppOptions(env)
+	options := productionAppOptions(env, "serve")
 	options.logger = logger
 	options.bus = events.NewBus()
 	options.openMediaStore = func(media.StoreConfig) (*media.ObjectStore, error) {

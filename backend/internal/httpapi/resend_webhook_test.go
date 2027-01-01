@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -33,7 +32,7 @@ func resendRouter(ev *recordingResend) (http.Handler, *int) {
 		inner++
 		w.WriteHeader(http.StatusOK)
 	}))
-	return withResendWebhook(ev, slog.New(slog.DiscardHandler), chain), &inner
+	return withResendWebhook(ev, chain), &inner
 }
 
 func TestResendWebhookBypassesCSRFAndSessionButOtherRoutesDoNot(t *testing.T) {

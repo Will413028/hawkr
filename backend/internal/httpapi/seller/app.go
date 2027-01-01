@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -154,9 +155,7 @@ func NewApp(m Module, caller rpc.Caller, sanctions Sanctions, shipping Shipping,
 	if !blocking.Complete() {
 		return nil, ErrBlockingRequired
 	}
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("seller.NewApp", map[string]bool{"Logger": log == nil, "Dashboard.Log": dash.Log == nil})
 	return &App{m: m, caller: caller, sanctions: sanctions, shipping: shipping, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
 }
 

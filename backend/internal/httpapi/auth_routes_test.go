@@ -53,6 +53,7 @@ func (authProvider) Exchange(context.Context, string, string, string) (identity.
 func webLogin(t *testing.T) *httpidentity.WebLogin {
 	t.Helper()
 	w, err := httpidentity.NewWebLogin(httpidentity.WebLoginDeps{
+		Logger:    slog.New(slog.DiscardHandler),
 		Module:    authModule{},
 		Providers: []httpidentity.WebProvider{authProvider{identity.ProviderGoogle}, authProvider{identity.ProviderLine}},
 	})
@@ -99,7 +100,7 @@ func TestAuthRoutesAreGetOnlyAndOutsideTheProcedureTable(t *testing.T) {
 	for _, route := range routes {
 		inner.Handle(route.Pattern, route.Handler)
 	}
-	h := withSession(suspendedAccountAuth{}, slog.New(slog.DiscardHandler), inner)
+	h := withSession(suspendedAccountAuth{}, inner)
 	for _, route := range routes {
 		method, path, _ := strings.Cut(route.Pattern, " ")
 		if method != http.MethodGet || !strings.HasPrefix(path, httpidentity.AuthPathPrefix) {
@@ -181,14 +182,14 @@ func TestSessionAndLoginCookiesHaveTheHostPrefix(t *testing.T) {
 
 func TestGETOnAWriteProcedureNeverReachesTheHandler(t *testing.T) {
 	t.Parallel()
-	app, err := httpidentity.NewApp(nil, rpc.Caller{}, nil, nil, time.Now, &buyer.Module{}, &moderation.Module{}, rpc.Images{}, nil)
+	app, err := httpidentity.NewApp(nil, rpc.Caller{}, nil, nil, time.Now, &buyer.Module{}, &moderation.Module{}, rpc.Images{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	path, handler := identityconnect.NewIdentityAppServiceHandler(app)
 	inner := http.NewServeMux()
 	mount(inner, path, handler)
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), inner)
+	h := withSession(fakeAuth{}, inner)
 	credentials := map[string]func(*http.Request){
 		"cookie": func(r *http.Request) { r.AddCookie(&http.Cookie{Name: rpc.SessionCookie, Value: "good"}) },
 		"Bearer": func(r *http.Request) { r.Header.Set("Authorization", "Bearer good") },

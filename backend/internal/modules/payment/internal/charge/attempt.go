@@ -85,14 +85,14 @@ func (s *Service) applyLate(ctx context.Context, q *store.Queries, locked store.
 		if err := q.MarkAttemptExcessPaid(ctx, store.MarkAttemptExcessPaidParams{ID: att.ID, Now: s.d.Now().UTC()}); err != nil {
 			return applyResult{}, err
 		}
-		s.d.Logger.ErrorContext(ctx, "payment：同一張訂單的兩個 PaymentIntent 都入帳（重複入帳），不自動退款，待訂單一方或後台處理",
+		s.d.Logger.ErrorContext(ctx, "payment.duplicate_capture",
 			"payment_id", locked.ID.String(), "paid_external_payment_id", derefString(locked.ExternalPaymentID), "excess_external_payment_id", snap.ExternalID)
 	case lateAdopt:
 		if _, keep, err := Next(model.PaymentStatus(locked.Status), snap); err != nil || keep {
 			if err != nil {
 				return applyResult{row: locked}, err
 			}
-			s.d.Logger.WarnContext(ctx, "payment：舊 PaymentIntent 的入帳與付款列的狀態衝突，不採用", "payment_id", locked.ID.String(), "status", locked.Status)
+			s.d.Logger.WarnContext(ctx, "payment.stale_intent_capture_conflict", "payment_id", locked.ID.String(), "status", locked.Status)
 			return applyResult{row: locked, judged: true}, nil
 		}
 		prev, err := q.SupersedeEffectiveAttempt(ctx, store.SupersedeEffectiveAttemptParams{PaymentID: locked.ID, Now: ptr(s.d.Now().UTC())})

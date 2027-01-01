@@ -104,7 +104,8 @@ private func read(
           host: url.absoluteString, codec: ProtoCodec(), unaryGET: .alwaysEnabled,
           timeout: remaining))
     },
-    timeout: timeout, language: "zh-TW", token: { nil }, sleep: { _ in }, jitter: { 0 })
+    timeout: timeout, language: "zh-TW", appVersion: "1.2.0", token: { nil }, sleep: { _ in },
+    jitter: { 0 })
   return await Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(client: client)
     .listHomeBlocks(request: .init(), headers: [:])
 }
@@ -147,7 +148,8 @@ private func read(
   @Test func theClientSendsTheFifteenSecondTimeout() async throws {
     let stub = try StubHTTPClient.ok(response([]))
     let client = HawkrClient(
-      baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", httpClient: stub)
+      baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", appVersion: "1.2.0",
+      httpClient: stub)
 
     _ = try await client.homeFeed()
 

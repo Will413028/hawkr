@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ func TestNewRequiresBuyerAccounts(t *testing.T) {
 			t.Error("沒有 BuyerAccounts：應該 panic")
 		}
 	}()
-	newModule(ports{Preservation: &preservation.Module{}})
+	newModule(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}})
 }
 
 func TestNewRequiresBuyerNotClosed(t *testing.T) {
@@ -26,7 +27,7 @@ func TestNewRequiresBuyerNotClosed(t *testing.T) {
 			t.Error("沒有 BuyerNotClosed：應該 panic")
 		}
 	}()
-	newModule(ports{Preservation: &preservation.Module{}, BuyerAccounts: noBuyerAccounts})
+	newModule(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, BuyerAccounts: noBuyerAccounts})
 }
 
 func TestNewRequiresEvents(t *testing.T) {
@@ -35,16 +36,16 @@ func TestNewRequiresEvents(t *testing.T) {
 			t.Error("沒有 Events：應該 panic")
 		}
 	}()
-	newModule(ports{Preservation: &preservation.Module{}, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed})
+	newModule(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed})
 }
 
 func TestNewAcceptsBuyerLookupsAndEvents(t *testing.T) {
-	newModule(withMatchStubs(ports{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	newModule(withMatchStubs(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 }
 
 func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	complete := func() ports {
-		return withMatchStubs(ports{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+		return withMatchStubs(ports{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	}
 	cases := map[string]func(*ports){
 		"Fingerprints":           func(d *ports) { d.Fingerprints = nil },

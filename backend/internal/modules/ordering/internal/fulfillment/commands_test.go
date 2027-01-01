@@ -1,6 +1,7 @@
 package fulfillment
 
 import (
+	"log/slog"
 	"reflect"
 	"slices"
 	"testing"
@@ -112,7 +113,7 @@ func TestOnlyAPaymentThatCanStillBePaidNeedsClosing(t *testing.T) {
 func TestASweepHasANextPageOnlyAfterAFullOne(t *testing.T) {
 	t.Parallel()
 	last := uuid.NewV7()
-	s := &Service{d: Deps{SweepBatchSize: 2}}
+	s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), SweepBatchSize: 2}}
 	for listed, want := range map[int]bool{0: false, 1: false, 2: true} {
 		next := s.nextPage(listed, last)
 		if (next != nil) != want || next != nil && *next != last {

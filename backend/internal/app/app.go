@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"maps"
 	"net"
@@ -31,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
+	"github.com/Will413028/hawkr/backend/internal/platform/logging"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/telemetry"
@@ -115,10 +117,18 @@ func RunMain() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "hawkr:", err)
+		reportFailure(ctx, os.Stderr, os.Args[1:], err)
 		return 1
 	}
 	return 0
+}
+
+func reportFailure(ctx context.Context, w io.Writer, args []string, err error) {
+	if len(args) > 0 && (args[0] == "serve" || args[0] == "worker") {
+		logging.New(w, serviceName(args[0])).ErrorContext(ctx, "app.command_failed", "error", err)
+		return
+	}
+	_, _ = fmt.Fprintln(w, "hawkr:", err)
 }
 
 func run(ctx context.Context, args []string) error {
@@ -196,7 +206,7 @@ func runServe(ctx context.Context) error {
 }
 
 func NewServeApp(ctx context.Context) (*ServeApp, error) {
-	return buildServeApp(ctx, productionAppOptions(config.NewEnv()))
+	return buildServeApp(ctx, productionAppOptions(config.NewEnv(), "serve"))
 }
 
 func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
@@ -281,7 +291,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, log)
 	if err != nil {
 		return nil, err
 	}
@@ -378,7 +388,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 			return err
 		}
 		listeners = append(listeners, ln)
-		return serveWithRun(ctx, func(ctx context.Context) error { return runServeRunners(ctx, serveApp.graph.composition.runners) }, listening{ln, newServer(serveApp.graph.handler)})
+		return serveWithRun(ctx, func(ctx context.Context) error { return runServeRunners(ctx, serveApp.graph.composition.runners) }, listening{ln, newServer(serveApp.graph.handler, log)})
 	}
 	return serveApp, nil
 }
@@ -497,7 +507,7 @@ func runWorker(ctx context.Context) error {
 }
 
 func NewWorkerApp(ctx context.Context) (*WorkerApp, error) {
-	return buildWorkerApp(ctx, productionAppOptions(config.NewEnv()))
+	return buildWorkerApp(ctx, productionAppOptions(config.NewEnv(), "worker"))
 }
 
 func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error) {
@@ -561,7 +571,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, log)
 	if err != nil {
 		return nil, err
 	}
@@ -612,7 +622,7 @@ func prepareKYCIdentities(ctx context.Context, sellers *seller.Module, log *slog
 		return err
 	}
 	if n > 0 {
-		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
+		log.InfoContext(ctx, "kyc.identity_hashes_backfilled", "applications", n)
 	}
 	return nil
 }
@@ -622,9 +632,13 @@ func readTelemetry(e *config.Env) telemetry.Config {
 	return telemetry.ReadConfig(e, dev)
 }
 
-func newLogger() *slog.Logger {
-	return slog.New(slog.NewJSONHandler(os.Stderr, nil))
+func newLogger(service string) *slog.Logger {
+	log := logging.New(os.Stderr, serviceName(service))
+	slog.SetDefault(log)
+	return log
 }
+
+func serviceName(command string) string { return "hawkr-" + command }
 
 func runMigrate(ctx context.Context) error {
 	e := config.NewEnv()
@@ -644,12 +658,13 @@ func runMigrate(ctx context.Context) error {
 	return migrate.Apply(ctx, d, migrations())
 }
 
-func serve(ctx context.Context, ln net.Listener, h http.Handler) error {
-	return serveAll(ctx, listening{ln, newServer(h)})
+func serve(ctx context.Context, ln net.Listener, h http.Handler, log *slog.Logger) error {
+	return serveAll(ctx, listening{ln, newServer(h, log)})
 }
 
-func newServer(h http.Handler) *http.Server {
+func newServer(h http.Handler, log *slog.Logger) *http.Server {
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, Protocols: new(http.Protocols)}
+	srv.ErrorLog = slog.NewLogLogger(logging.Library(log, "http.server_error", slog.LevelError).Handler(), slog.LevelError)
 	srv.Protocols.SetHTTP1(true)
 	srv.Protocols.SetUnencryptedHTTP2(true)
 	return srv

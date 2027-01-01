@@ -70,7 +70,7 @@ func (s *Service) Recompute(ctx context.Context) (Result, error) {
 		return Result{}, s.fail(ctx, started, "store", err)
 	}
 	if !written {
-		s.d.Logger.WarnContext(ctx, "discovery：重算的結果被丟棄，已有更晚開始的重算成功", "started_at", started)
+		s.d.Logger.InfoContext(ctx, "discovery.recompute_superseded", "started_at", started)
 	}
 	return Result{Candidates: len(scores), Written: written}, nil
 }
@@ -80,7 +80,6 @@ const failureRecordTimeout = 5 * time.Second
 const maxErrorLen = 500
 
 func (s *Service) fail(ctx context.Context, started time.Time, upstream string, err error) error {
-	s.d.Logger.ErrorContext(ctx, "discovery：重算推薦賣家失敗，保留上一份快照", "upstream", upstream, "error", err)
 	wrapped := fmt.Errorf("discovery：重算（%s）：%w", upstream, err)
 	failedAt := s.d.Now().UTC().Truncate(time.Microsecond)
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureRecordTimeout)
@@ -88,7 +87,7 @@ func (s *Service) fail(ctx context.Context, started time.Time, upstream string, 
 	if recErr := store.New(s.d.DB.Conn(rctx)).RecordRecomputeFailure(rctx, store.RecordRecomputeFailureParams{
 		Job: scoresJob, StartedAt: started, FailedAt: &failedAt, Error: truncate(wrapped.Error(), maxErrorLen),
 	}); recErr != nil {
-		s.d.Logger.ErrorContext(ctx, "discovery：記錄重算失敗時再失敗", "upstream", upstream, "error", recErr)
+		s.d.Logger.ErrorContext(ctx, "discovery.recompute_failure_unrecorded", "upstream", upstream, "error", recErr)
 	}
 	return wrapped
 }

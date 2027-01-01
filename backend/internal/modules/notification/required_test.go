@@ -24,6 +24,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Identity:     &identity.Module{},
@@ -72,6 +73,7 @@ func TestNewDelegationNoticesNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() DelegationNoticesDeps {
 		return DelegationNoticesDeps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Jobs:         &jobs.Client{},
@@ -106,10 +108,10 @@ func TestNewTreatsUnbuiltSendersAsMissing(t *testing.T) {
 		field string
 		deps  Deps
 	}{
-		"零值推播":  {"Push", Deps{Preservation: &preservation.Module{}, Push: &fcm.Sender{}, Mail: resend.NewFakeSender(resend.NewFake(nil))}},
-		"推播空替身": {"Push", Deps{Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(nil), Mail: resend.NewFakeSender(resend.NewFake(nil))}},
-		"零值寄信":  {"Mail", Deps{Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(fcm.NewFake(nil)), Mail: &resend.Sender{}}},
-		"寄信空替身": {"Mail", Deps{Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(fcm.NewFake(nil)), Mail: resend.NewFakeSender(nil)}},
+		"零值推播":  {"Push", Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Push: &fcm.Sender{}, Mail: resend.NewFakeSender(resend.NewFake(nil))}},
+		"推播空替身": {"Push", Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(nil), Mail: resend.NewFakeSender(resend.NewFake(nil))}},
+		"零值寄信":  {"Mail", Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(fcm.NewFake(nil)), Mail: &resend.Sender{}}},
+		"寄信空替身": {"Mail", Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Push: fcm.NewFakeSender(fcm.NewFake(nil)), Mail: resend.NewFakeSender(nil)}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := c.deps

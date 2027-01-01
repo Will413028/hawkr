@@ -356,7 +356,7 @@ func (s *Service) Reconcile(ctx context.Context, orderID uuid.UUID) error {
 		s.logSourceCapacity(ctx, order)
 		return s.writeSettleState(ctx, q, order.ID, model.SettleSourceCapacity, nil, now)
 	case stepStopped:
-		s.d.Logger.ErrorContext(ctx, "payment：金流商永久拒絕過這種移動，對平停手，等後台重新嘗試", "payment_order_id", order.ID.String(), "movement_id", d.stoppedBy.ID.String())
+		s.d.Logger.ErrorContext(ctx, "payment.settlement_stopped_by_refusal", "payment_order_id", order.ID.String(), "movement_id", d.stoppedBy.ID.String())
 		return s.writeSettleState(ctx, q, order.ID, model.SettleProviderRefused, nil, now)
 	case stepDelayed:
 		return s.writeSettleState(ctx, q, order.ID, d.reason, &d.retryAt, now)
@@ -391,7 +391,7 @@ func (s *Service) logSourceCapacity(ctx context.Context, order store.PaymentPaym
 	if order.SettleBlockedReason != nil && *order.SettleBlockedReason == string(model.SettleSourceCapacity) {
 		return
 	}
-	s.d.Logger.ErrorContext(ctx, "payment：同一筆付款的來源額度不夠，這張訂單轉不滿，額度回來時自動補轉", "payment_order_id", order.ID.String(), "payment_id", order.PaymentID.String())
+	s.d.Logger.WarnContext(ctx, "payment.settlement_source_short", "payment_order_id", order.ID.String(), "payment_id", order.PaymentID.String())
 }
 
 func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (model.SettlementRelease, error) {

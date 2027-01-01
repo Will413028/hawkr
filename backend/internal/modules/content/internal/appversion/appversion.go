@@ -46,7 +46,7 @@ func (m *Service) CheckAppVersion(ctx context.Context, appType model.AppType, cl
 	}
 	gate, err := m.q(ctx).GetAppVersionGate(ctx, string(appType))
 	if errors.Is(err, pgx.ErrNoRows) {
-		m.d.Logger.InfoContext(ctx, "App 版本門檻沒有設定，放行", "app_type", appType)
+		m.d.Logger.InfoContext(ctx, "content.app_version_gate_unset", "app_type", appType)
 		return model.VersionCheck{}, nil
 	}
 	if err != nil {
@@ -62,7 +62,7 @@ func (m *Service) CheckAppVersion(ctx context.Context, appType model.AppType, cl
 	minimum, okMin := parseSemver(g.MinimumVersion)
 	client, okClient := parseSemver(clientVersion)
 	if !okMin || !okClient {
-		m.d.Logger.WarnContext(ctx, "App 版本格式不對，放行",
+		m.d.Logger.WarnContext(ctx, "content.app_version_malformed",
 			"app_type", appType, "minimum_version", g.MinimumVersion, "client_version", clientVersion)
 		return result, nil
 	}

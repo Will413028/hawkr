@@ -242,7 +242,8 @@ func TestSentTextSettledAfterItsRecipientLeftIsClearedBySweep(t *testing.T) {
 
 func (f *fixture) hookedDeliver() *deliver.Service {
 	return deliver.New(deliver.Deps{
-		DB: f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: hookedBuyers{f.buyer, f.hook}, Stores: f.stores}, Contacts: f.contacts, Locales: f.identity,
+		Logger: slog.New(slog.DiscardHandler),
+		DB:     f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: hookedBuyers{f.buyer, f.hook}, Stores: f.stores}, Contacts: f.contacts, Locales: f.identity,
 		Registry: testRegistry{}, Sources: f.module.app, Push: f.push, Mail: f.mail, Suppression: suppress.NewHasher(testSuppressionKeys), Now: time.Now,
 	})
 }
@@ -330,7 +331,7 @@ func TestAnAnnouncementPushQueuedAsItsRecipientLeftIsNeverSent(t *testing.T) {
 	if err := f.db.Pool().QueryRow(ctx, `SELECT id FROM notification.deliveries WHERE intent_id = $1 AND account_id = $2`, a.ID, acct).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	sender := deliver.New(deliver.Deps{DB: f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: f.buyers, Stores: f.stores}, Registry: registry.Registry{}, Now: time.Now})
+	sender := deliver.New(deliver.Deps{Logger: slog.New(slog.DiscardHandler), DB: f.db, Checks: intake.Checks{Accounts: f.identity, Buyers: f.buyers, Stores: f.stores}, Registry: registry.Registry{}, Now: time.Now})
 	if err := sender.Deliver(ctx, id, false); err != nil {
 		t.Fatal(err)
 	}

@@ -71,7 +71,7 @@ func (h *Hub) listenLoop(ctx context.Context, dial Dial) {
 				return
 			}
 			d := bo.Next()
-			h.cfg.Logger.Warn("im：監聽連線失敗，稍後重連", "error", err, "retry_in", d)
+			h.cfg.Logger.WarnContext(ctx, "im.listener_connect_failed", "error", err, "retry_in_ms", d.Milliseconds())
 			if h.cfg.Sleep(ctx, d) != nil {
 				return
 			}
@@ -87,7 +87,7 @@ func (h *Hub) listenLoop(ctx context.Context, dial Dial) {
 			return
 		}
 		d := bo.Next()
-		h.cfg.Logger.Warn("im：監聽連線中斷，稍後重連", "error", err, "retry_in", d)
+		h.cfg.Logger.WarnContext(ctx, "im.listener_interrupted", "error", err, "retry_in_ms", d.Milliseconds())
 		if h.cfg.Sleep(ctx, d) != nil {
 			return
 		}
@@ -147,7 +147,7 @@ func (h *Hub) startTime(ctx context.Context, bo *Backoff) (time.Time, bool) {
 			break
 		}
 		d := bo.Next()
-		h.cfg.Logger.Warn("im：讀取資料庫時間失敗，稍後重試", "error", err, "retry_in", d)
+		h.cfg.Logger.WarnContext(ctx, "im.database_time_unavailable", "error", err, "retry_in_ms", d.Milliseconds())
 		if h.cfg.Sleep(ctx, d) != nil {
 			break
 		}

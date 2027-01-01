@@ -109,11 +109,12 @@ func setupPurge(t *testing.T) *purgeFixture {
 			closures: map[string]payment.OrderRefundClosure{}, disputes: map[string]payment.OrderDisputes{},
 		},
 	}
-	queue, err := jobs.NewInsertOnly(base.d)
+	queue, err := jobs.NewInsertOnly(base.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.module = newModule(ports{
+		Logger: slog.New(slog.DiscardHandler),
 		Preservation: preservation.New(preservation.Deps{DB: base.d, Now: func() time.Time {
 			base.mu.Lock()
 			defer base.mu.Unlock()
@@ -812,11 +813,12 @@ func TestPurgeReachesOrdersBehindAFullPageOfBlockedOnes(t *testing.T) {
 		}
 	}
 	f.setNow(at.Add(retention))
-	queue, err := jobs.NewInsertOnly(f.d)
+	queue, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	svc := purge.New(purge.Deps{
+		Logger:       slog.New(slog.DiscardHandler),
 		Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return at.Add(retention) }}),
 		DB:           f.d, Events: f.bus, Jobs: queue, Payments: f.pay, Refunds: f.module.fulfill, Evidence: f.module.afterSale, Parties: partyfixture.DB(f.d),
 		Now: func() time.Time { return at.Add(retention) }, BatchSize: 2,

@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 type auditMode string
@@ -277,9 +278,7 @@ func NewInterceptor(log *slog.Logger) connect.Interceptor {
 }
 
 func newInterceptor(table map[string]declaration, log *slog.Logger) connect.Interceptor {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("adminauth.newInterceptor", map[string]bool{"Logger": log == nil})
 	return &interceptor{table: table, log: log}
 }
 
@@ -316,7 +315,7 @@ func (i *interceptor) enter(ctx context.Context, procedure string) error {
 }
 
 func (i *interceptor) deny(ctx context.Context, p identity.Principal, procedure, need string) {
-	i.log.WarnContext(ctx, "adminauth：拒絕", "admin_id", strconv.FormatInt(p.ID, 10), "procedure", procedure, "need", need)
+	i.log.InfoContext(ctx, "adminauth.denied", "admin_id", strconv.FormatInt(p.ID, 10), "route", procedure, "need", need)
 }
 
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {

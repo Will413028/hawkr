@@ -73,7 +73,7 @@ func NewMediaProbe(t testing.TB, d *db.DB, now func() time.Time) *MediaProbe {
 	}
 	return &MediaProbe{Module: media.New(media.Deps{
 		DB: d, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7,
-		Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now: now, Logger: slog.New(slog.DiscardHandler),
 	})}
 }
 

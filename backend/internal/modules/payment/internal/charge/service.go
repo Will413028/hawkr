@@ -333,7 +333,7 @@ func sameCurrency(l uitext.Locale, orders []Order) error {
 func (s *Service) createInRequest(ctx context.Context, row store.PaymentPayment) (model.Payment, error) {
 	res, err := s.create(ctx, row.ID, requestCallTimeout)
 	if err != nil {
-		s.d.Logger.WarnContext(ctx, "payment：請求內建立 PaymentIntent 沒有結果，回 pending 由補做 job 接手", "payment_id", row.ID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.intent_pending", "payment_id", row.ID.String(), "error", err)
 		latest, rerr := store.New(s.d.DB.Conn(ctx)).PaymentByID(ctx, row.ID)
 		if rerr != nil {
 			return model.Payment{}, rerr
@@ -345,7 +345,7 @@ func (s *Service) createInRequest(ctx context.Context, row store.PaymentPayment)
 		if verr == nil {
 			return out, nil
 		}
-		s.d.Logger.WarnContext(ctx, "payment：請求內建立後讀不到 client_secret，由 client 重讀", "payment_id", row.ID.String(), "err", verr)
+		s.d.Logger.WarnContext(ctx, "payment.client_secret_unreadable", "payment_id", row.ID.String(), "error", verr)
 	}
 	if err := amountTooSmallRefusal(res.row); err != nil {
 		return model.Payment{}, err

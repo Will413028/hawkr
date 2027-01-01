@@ -341,7 +341,7 @@ func setup(t *testing.T) *fixture {
 	f.posts = &autoMedia{Module: f.media, tokens: map[string]string{}}
 	owners := sellerfixture.NewProviders(t, database, f.clock, logger)
 	f.buyers = buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: database, Now: f.clock}), DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
-	f.sellers = seller.NewReader(database, f.clock)
+	f.sellers = seller.NewReader(database, f.clock, slog.New(slog.DiscardHandler))
 	f.sellerMod, err = sellerfixture.NewModuleWithEvents(database, f.bus, f.clock)
 	if err != nil {
 		t.Fatal(err)
@@ -370,7 +370,7 @@ func setup(t *testing.T) *fixture {
 		f.events.published = append(f.events.published, e)
 		return nil
 	})
-	f.accounts = sellerfixture.NewIdentity(database, f.bus, jobs.NewDiscard(), f.clock, nil)
+	f.accounts = sellerfixture.NewIdentity(database, f.bus, jobs.NewDiscard(), f.clock, slog.New(slog.DiscardHandler))
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostScheduleCanceled) error {
 		f.events.mu.Lock()
 		defer f.events.mu.Unlock()

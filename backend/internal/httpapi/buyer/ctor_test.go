@@ -3,7 +3,6 @@ package buyer
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"testing"
 	"uuid"
@@ -89,7 +88,7 @@ func mustAppWith(t testing.TB, m Module, images rpc.Images, ports Ports, blockin
 		s = stats[0]
 	} else {
 		var err error
-		if s, err = httpseller.NewStatsSource(noFollowerCounts{}, noRatings{}, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+		if s, err = httpseller.NewStatsSource(noFollowerCounts{}, noRatings{}, slog.New(slog.DiscardHandler)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -107,7 +106,7 @@ func TestNewAppRejectsANilStatsSource(t *testing.T) {
 }
 
 func TestNewAppRejectsIncompleteBlockingSources(t *testing.T) {
-	s, err := httpseller.NewStatsSource(noFollowerCounts{}, noRatings{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s, err := httpseller.NewStatsSource(noFollowerCounts{}, noRatings{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

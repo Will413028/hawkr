@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
 process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
+process.env.APP_VERSION = "0a1b2c3d4";
 
 type Redirect = {
 	source: string;
@@ -22,7 +24,9 @@ async function loadConfig(
 	__setEnvForTest(null);
 	__setEnvForTest({ ...getEnv(), ...overrides });
 	try {
-		const config = (await import(`../next.config.ts?${tag}`)).default;
+		const config = (await import(`../next.config.ts?${tag}`)).default(
+			PHASE_PRODUCTION_BUILD,
+		);
 		return {
 			redirects: (await config.redirects()) as Redirect[],
 			headers: (await config.headers()) as HeaderRule[],

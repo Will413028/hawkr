@@ -5,7 +5,6 @@ package seller_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -121,11 +120,11 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
 	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: paymenttest.NewFake(), registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	clock := func() time.Time { return f.now }
 	f.audit = adminaudit.New(d, clock)
 	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
-	river, err := jobs.NewInsertOnly(d)
+	river, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	must(t, err)
 	f.payments = payment.New(payment.Deps{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
@@ -246,7 +245,7 @@ func TestReaderReadsTheSameStoreAsTheModuleWithOnlyTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s := f.open(t)
-	r := NewReader(f.db, func() time.Time { return f.now })
+	r := NewReader(f.db, func() time.Time { return f.now }, slog.New(slog.DiscardHandler))
 	got, err := r.Store(context.Background(), s.StoreID)
 	must(t, err)
 	want, err := f.module.Store(context.Background(), s.StoreID)

@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -72,9 +73,7 @@ type Deps struct {
 type Service struct{ d Deps }
 
 func New(d Deps) *Service {
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("request.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d}
 }
 
@@ -131,7 +130,7 @@ func (s *Service) snapshot(ctx context.Context, accountID int64) (snapshot, erro
 		if aerr == nil && again.Deleted {
 			return snapshot{deleted: true}, nil
 		}
-		return snapshot{}, s.brokenInvariant(ctx, accountID, "存活的帳號沒有現任買家", err)
+		return snapshot{}, s.brokenInvariant(accountID, "存活的帳號沒有現任買家", err)
 	}
 	if err != nil {
 		return snapshot{}, err
@@ -148,13 +147,13 @@ func (s *Service) withStore(ctx context.Context, accountID int64, snap *snapshot
 	switch {
 	case apperr.KindOf(err) == apperr.KindNotFound:
 		if snap.seller {
-			return s.brokenInvariant(ctx, accountID, "帳號有 SELLER 但沒有目前的店家", nil)
+			return s.brokenInvariant(accountID, "帳號有 SELLER 但沒有目前的店家", nil)
 		}
 		return nil
 	case err != nil:
 		return err
 	case !snap.seller:
-		return s.brokenInvariant(ctx, accountID, "帳號有目前的店家但沒有 SELLER", nil)
+		return s.brokenInvariant(accountID, "帳號有目前的店家但沒有 SELLER", nil)
 	}
 	snap.store = &current
 	return nil
@@ -187,8 +186,10 @@ func pendingStore(snap snapshot) bool {
 	return snap.store != nil && snap.store.Status == seller.Closing
 }
 
-func (s *Service) brokenInvariant(ctx context.Context, accountID int64, what string, cause error) error {
-	s.d.Logger.ErrorContext(ctx, "offboarding："+what, "account_id", accountID, "error", cause)
+func (s *Service) brokenInvariant(accountID int64, what string, cause error) error {
+	if cause != nil {
+		return fmt.Errorf("offboarding: account %d: %s (%s)", accountID, what, cause.Error())
+	}
 	return fmt.Errorf("offboarding: account %d: %s", accountID, what)
 }
 
@@ -328,7 +329,7 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 			return errStoreChanged(ctx)
 		}
 		if current.seller && !current.deleted && !pendingStore(current) {
-			return s.brokenInvariant(ctx, accountID, "等待中的申請，店家卻不在等待刪除", nil)
+			return s.brokenInvariant(accountID, "等待中的申請，店家卻不在等待刪除", nil)
 		}
 		q := store.New(s.d.DB.Conn(ctx))
 		pending, err := q.PendingRequest(ctx, accountID)

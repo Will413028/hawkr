@@ -78,7 +78,7 @@ func Open(ctx context.Context, cfg Config, role Role, log *slog.Logger) (*Provid
 		return &Providers{Tracer: tp, Meter: noop.NewMeterProvider(), log: log, shutdowns: []func(context.Context) error{tp.Shutdown}}, nil
 	}
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
-		log.Error("telemetry.error", "error", err)
+		log.WarnContext(ctx, "telemetry.error", "error", err)
 	}))
 	spans, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(cfg.endpoint.JoinPath("v1", "traces").String()))
 	if err != nil {
@@ -119,7 +119,7 @@ func (p *Providers) Shutdown(ctx context.Context) {
 	for _, shutdown := range p.shutdowns {
 		wg.Go(func() {
 			if err := shutdown(ctx); err != nil {
-				p.log.Error("telemetry.shutdown_failed", "error", err)
+				p.log.WarnContext(ctx, "telemetry.shutdown_failed", "error", err)
 			}
 		})
 	}

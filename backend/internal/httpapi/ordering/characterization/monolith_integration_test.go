@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http/httptest"
 	"strings"
@@ -92,7 +91,7 @@ func startMonolith(t *testing.T) *monolith {
 		}
 	})
 	m := &monolith{db: d, charge: paymenttest.NewChargeFake()}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{
 		Now: m.now, IdentityNow: time.Now, Logger: log,

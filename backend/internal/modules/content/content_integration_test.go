@@ -5,7 +5,6 @@ package content_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -152,7 +151,7 @@ func setup(t *testing.T) *fixture {
 		Media:    f.media,
 		NewID:    func() uuid.UUID { return f.newID() },
 		Now:      func() time.Time { return f.now },
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger:   slog.New(slog.DiscardHandler),
 	})
 	return f
 }

@@ -10,7 +10,6 @@ import (
 	"errors"
 	goimage "image"
 	"image/png"
-	"io"
 	"log/slog"
 	"reflect"
 	"regexp"
@@ -105,7 +104,7 @@ func setup(t *testing.T) *fixture {
 		Keyring: testKeyring(t),
 		NewID:   uuid.NewV7,
 		Now:     func() time.Time { return fixture.now },
-		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger:  slog.New(slog.DiscardHandler),
 	})
 	fixture.module = NewForTest(Ports{
 		Preservation:   preservation.New(preservation.Deps{DB: database, Now: func() time.Time { return fixture.now }}),
@@ -115,7 +114,7 @@ func setup(t *testing.T) *fixture {
 		Jobs:           fixture.jobs,
 		Now:            func() time.Time { return fixture.now },
 		NicknameNumber: func() int { return 42 },
-		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger:         slog.New(slog.DiscardHandler),
 	})
 	return fixture
 }

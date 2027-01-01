@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -46,34 +47,13 @@ func Write(w http.ResponseWriter, r *http.Request, log *slog.Logger, content Con
 	w.Header().Set("Content-Type", safeContentType(content.ContentType))
 	w.Header().Set("Content-Disposition", "inline")
 	w.WriteHeader(http.StatusOK)
-	cw := &clientWriter{w: w}
-	if _, err := io.Copy(cw, br); err != nil {
-		if cw.err != nil {
-			log.WarnContext(r.Context(), "adminfile：送出機敏檔中斷（client 端）", "error", err)
-		} else {
-			log.ErrorContext(r.Context(), "adminfile：送出機敏檔中斷（讀取端失敗）", "error", err)
-		}
-		panic(http.ErrAbortHandler)
-	}
-}
-
-type clientWriter struct {
-	w   io.Writer
-	err error
-}
-
-func (c *clientWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	if err != nil {
-		c.err = err
-	}
-	return n, err
+	filebody.Send(w, r, log, br)
 }
 
 func Failure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error, what string) {
 	switch {
 	case errors.Is(err, media.ErrNotSecure), errors.Is(err, seller.ErrFileMissing), errors.Is(err, moderation.ErrFileMissing):
-		log.ErrorContext(r.Context(), "adminfile："+what+"在 media 讀不到，資料不一致", "error", err)
+		log.ErrorContext(r.Context(), "adminfile.media_missing", "what", what, "error", err)
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
@@ -83,10 +63,10 @@ func Failure(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error
 	case apperr.KindNotFound, apperr.KindInvalidInput:
 		http.Error(w, "not found", http.StatusNotFound)
 	case apperr.KindUnavailable, apperr.KindResourceExhausted:
-		log.WarnContext(r.Context(), "adminfile：讀取"+what+"暫時失敗", "error", err)
+		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindFailedPrecondition:
-		log.ErrorContext(r.Context(), "adminfile：讀取"+what+"失敗", "error", err)
+		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }

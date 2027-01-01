@@ -4,6 +4,7 @@ package assistant
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {
 	d := pg.NewDB(t, httpapitest.Migrations()...)
-	stack := httpapitest.New(t, d, buses.NewBus(), httpapitest.Options{LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！"))})
+	stack := httpapitest.New(t, d, buses.NewBus(), httpapitest.Options{Logger: slog.New(slog.DiscardHandler), LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！"))})
 	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID, buyerID)
 	httpapitest.SeedBuyer(t, d, stack.Buyer, accountID+1, buyerID+1)
 	m := stack.Assistant

@@ -3,7 +3,6 @@ package buyer
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"testing"
@@ -26,7 +25,7 @@ func (noFollowers) SubscriberCounts(context.Context, []int64) (map[int64]int64, 
 }
 
 func testStats(ratings httpseller.Ratings) *httpseller.StatsSource {
-	s, err := httpseller.NewStatsSource(noFollowers{}, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s, err := httpseller.NewStatsSource(noFollowers{}, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		panic(err)
 	}

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	stdimage "image"
 	"image/png"
-	"io"
 	"log/slog"
 	"sync"
 	"testing"
@@ -100,11 +99,11 @@ func build(t *testing.T, withSocial bool) *fixture {
 	d := pg.NewDB(t, steps...)
 	f.db = d
 	f.bus = events.NewBus()
-	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler)})
 	if withSocial {
-		log := slog.New(slog.NewTextHandler(io.Discard, nil))
+		log := slog.New(slog.DiscardHandler)
 		clock := func() time.Time { return f.now }
-		jc, err := jobs.NewInsertOnly(d)
+		jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,7 +155,7 @@ func (f *fixture) deps() ports {
 		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
 	}
 	ports := portsOf(Deps{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: func() time.Time { return f.now }}), DB: f.db, Events: f.bus, Identity: f.identity,
-		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler)})
 	ports.StoreAccounts, ports.Seller, ports.Social, ports.Jobs = parties.Stores, fakeSeller{f}, f.social, f.jobs
 	return ports
 }

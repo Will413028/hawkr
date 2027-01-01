@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"log/slog"
 	"slices"
 	"strconv"
 	"testing"
@@ -25,7 +26,7 @@ type streamRig struct {
 
 func newStreamRig(t *testing.T, after int64, pages func(r *streamRig, n int) ([]Event, bool, error)) *streamRig {
 	t.Helper()
-	r := &streamRig{hub: NewHub(nil, 1, nil), runID: uuid.NewV7()}
+	r := &streamRig{hub: NewHub(nil, 1, slog.New(slog.DiscardHandler)), runID: uuid.NewV7()}
 	deadline, stop := context.WithTimeout(context.Background(), 2*time.Second)
 	t.Cleanup(stop)
 	r.ctx = deadline

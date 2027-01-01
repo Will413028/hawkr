@@ -16,7 +16,8 @@ private let baseURL = URL(string: "http://hawkr.test")!
         block(4, .UNRECOGNIZED(99), "future"),
         block(5, .unspecified, "unset"),
       ]))
-    let client = HawkrClient(baseURL: baseURL, language: "zh-TW", httpClient: stub)
+    let client = HawkrClient(
+      baseURL: baseURL, language: "zh-TW", appVersion: "1.2.0", httpClient: stub)
 
     let feed = try await client.homeFeed()
 
@@ -33,7 +34,8 @@ private let baseURL = URL(string: "http://hawkr.test")!
   @Test(arguments: ["zh-TW", "en"])
   func sendsTheConfiguredLanguageWithAGETRequest(language: String) async throws {
     let stub = try StubHTTPClient.ok(response([]))
-    let client = HawkrClient(baseURL: baseURL, language: language, httpClient: stub)
+    let client = HawkrClient(
+      baseURL: baseURL, language: language, appVersion: "1.2.0", httpClient: stub)
 
     _ = try await client.homeFeed()
 
@@ -48,7 +50,8 @@ private let baseURL = URL(string: "http://hawkr.test")!
   @Test func readsTheServerErrorCodeInsteadOfTheHTTPStatus() async throws {
     let stub = StubHTTPClient.failure(
       httpStatus: 400, json: #"{"code":"invalid_argument","message":"bad"}"#)
-    let client = HawkrClient(baseURL: baseURL, language: "zh-TW", httpClient: stub)
+    let client = HawkrClient(
+      baseURL: baseURL, language: "zh-TW", appVersion: "1.2.0", httpClient: stub)
 
     await #expect(throws: HawkrError(kind: .message, message: "參數錯誤", isInvalidArgument: true)) {
       try await client.homeFeed()
@@ -58,7 +61,7 @@ private let baseURL = URL(string: "http://hawkr.test")!
   @Test(arguments: [[:], ["content-encoding": ["gzip"]]])
   func reportsADroppedResponseBodyAsATransportError(encoding: [String: [String]]) async throws {
     let client = HawkrClient(
-      baseURL: baseURL, language: "zh-TW",
+      baseURL: baseURL, language: "zh-TW", appVersion: "1.2.0",
       httpClient: StubHTTPClient.droppedBody(encoding: encoding), sleep: { _ in })
 
     await #expect(throws: HawkrError(kind: .retryable, message: "服務暫時不可用")) {
@@ -69,14 +72,16 @@ private let baseURL = URL(string: "http://hawkr.test")!
   @Test(arguments: [true, false])
   func reportsWhetherTheFeedIsPartial(partial: Bool) async throws {
     let stub = try StubHTTPClient.ok(response([], partial: partial))
-    let client = HawkrClient(baseURL: baseURL, language: "zh-TW", httpClient: stub)
+    let client = HawkrClient(
+      baseURL: baseURL, language: "zh-TW", appVersion: "1.2.0", httpClient: stub)
 
     #expect(try await client.homeFeed().isPartial == partial)
   }
 
   @Test func reportsARefusedConnectionAsATransportError() async throws {
     let client = HawkrClient(
-      baseURL: URL(string: "http://127.0.0.1:1")!, language: "zh-TW", sleep: { _ in })
+      baseURL: URL(string: "http://127.0.0.1:1")!, language: "zh-TW", appVersion: "1.2.0",
+      sleep: { _ in })
 
     await #expect(throws: HawkrError(kind: .retryable, message: "服務暫時不可用")) {
       try await client.homeFeed()

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"io"
 	"log/slog"
 	"strings"
 	"time"
@@ -29,7 +28,7 @@ import (
 )
 
 func discardLogger() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
+	return slog.New(slog.DiscardHandler)
 }
 
 func NewModule(d *db.DB, now func() time.Time) (*seller.Module, error) {
@@ -66,6 +65,7 @@ func newModuleWithSetup(d *db.DB, bus *events.Bus, now func() time.Time, setup [
 		return nil, err
 	}
 	deps := seller.Deps{
+		Logger:       discardLogger(),
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: now}),
 		DB:           d, Events: bus, Identity: identityModule, Jobs: queue, Media: media, Registry: registry,
 		Buyer:  buyer.New(buyer.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Media: media, Jobs: queue, Now: now, Logger: discardLogger()}),

@@ -5,6 +5,7 @@ package httpapitest
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
@@ -35,7 +36,7 @@ type CatalogWorld struct {
 
 func NewCatalogWorld(t *testing.T, d *db.DB) *CatalogWorld {
 	t.Helper()
-	return NewCatalogWorldWith(t, d, Options{})
+	return NewCatalogWorldWith(t, d, Options{Logger: slog.New(slog.DiscardHandler)})
 }
 
 func NewCatalogWorldWith(t *testing.T, d *db.DB, options Options) *CatalogWorld {

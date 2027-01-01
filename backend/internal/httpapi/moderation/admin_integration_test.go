@@ -5,7 +5,6 @@ package moderation_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http/httptest"
 	"slices"
@@ -109,14 +108,14 @@ func startAdminStack(t *testing.T) *adminStack {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{Now: clock, Logger: log, Providers: identity.Providers{Admin: dev.Admins()}})
 	id, buyers, sellers, socialModule, mod := stack.Identity, stack.Buyer, stack.Seller, stack.Social, stack.Moderation
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	reader := seller.NewReader(d, clock)
+	reader := seller.NewReader(d, clock, slog.New(slog.DiscardHandler))
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

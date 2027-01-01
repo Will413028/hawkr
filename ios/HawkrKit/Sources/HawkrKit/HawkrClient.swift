@@ -20,6 +20,7 @@ public struct HawkrClient: Sendable {
   public init(
     baseURL: URL,
     language: String,
+    appVersion: String,
     httpClient: any HTTPClientInterface = URLSessionHTTPClient(),
     token: @escaping @Sendable () async -> String? = { nil },
     timeout: TimeInterval = 15,
@@ -39,7 +40,8 @@ public struct HawkrClient: Sendable {
             timeout: remaining
           ))
       },
-      timeout: timeout, language: language, token: token, sleep: sleep, jitter: jitter)
+      timeout: timeout, language: language, appVersion: appVersion, token: token, sleep: sleep,
+      jitter: jitter)
     self.retrying = client
     self.discovery = Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(client: client)
     self.content = Hawkr_Content_V1alpha1_ContentPublicServiceClient(client: client)

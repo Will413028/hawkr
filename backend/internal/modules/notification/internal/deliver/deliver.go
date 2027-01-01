@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/emailaddr"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -99,7 +100,10 @@ type Deps struct {
 
 type Service struct{ d Deps }
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	required.Deps("deliver.New", map[string]bool{"Logger": d.Logger == nil})
+	return &Service{d: d}
+}
 
 type plan struct {
 	delivery    store.DeliveryForUpdateRow
@@ -137,23 +141,23 @@ func (s *Service) Deliver(ctx context.Context, id uuid.UUID, final bool) error {
 	if model.Channel(head.Channel) == model.ChannelPush {
 		wait, err := s.quietWait(p)
 		if errors.Is(err, registry.ErrBadParams) {
-			s.log().WarnContext(ctx, "通知參數快照無法判斷時效，投遞標為永久失敗", "delivery_id", p.delivery.ID, "type", p.typeName, "error", err)
+			s.d.Logger.WarnContext(ctx, "notification.delivery_params_unassessable", "delivery_id", p.delivery.ID, "type", p.typeName, "error", err)
 			return s.settle(ctx, p, false, ReasonRenderFailed)
 		}
 		if wait > 0 {
-			s.log().InfoContext(ctx, "行銷類推播在靜音時段，延到靜音結束再送", "delivery_id", p.delivery.ID, "type", p.typeName, "wait", wait)
+			s.d.Logger.InfoContext(ctx, "notification.delivery_quiet_hours_deferred", "delivery_id", p.delivery.ID, "type", p.typeName, "wait_ms", wait.Milliseconds())
 			return river.JobSnooze(wait)
 		}
 	}
 	ok, err := p.entry.StillValid(ctx, s.d.Validity, p.params)
 	switch {
 	case errors.Is(err, registry.ErrBadParams):
-		s.log().WarnContext(ctx, "通知參數快照無法重查，投遞標為永久失敗", "delivery_id", p.delivery.ID, "type", p.typeName, "error", err)
+		s.d.Logger.WarnContext(ctx, "notification.delivery_params_unrecheckable", "delivery_id", p.delivery.ID, "type", p.typeName, "error", err)
 		return s.settle(ctx, p, false, ReasonRenderFailed)
 	case err != nil:
 		return s.retryOrFail(ctx, p, final, fmt.Errorf("送出前重查：%w", err))
 	case !ok:
-		s.log().InfoContext(ctx, "來源事實已不成立，投遞標為永久失敗、不送出", "delivery_id", p.delivery.ID, "type", p.typeName)
+		s.d.Logger.InfoContext(ctx, "notification.delivery_source_obsolete", "delivery_id", p.delivery.ID, "type", p.typeName)
 		return s.settle(ctx, p, false, ReasonNoLongerValid)
 	}
 	if model.Channel(head.Channel) == model.ChannelPush {
@@ -209,7 +213,7 @@ func (s *Service) prepare(ctx context.Context, head store.DeliveryByIDRow) (plan
 		return plan{}, true, s.markFailed(ctx, q, d.ID, reason)
 	}
 	if gone != intake.GoneNone {
-		s.log().InfoContext(ctx, "收件人已不在，投遞標為永久失敗", "delivery_id", d.ID, "gone", string(gone))
+		s.d.Logger.InfoContext(ctx, "notification.delivery_recipient_gone", "delivery_id", d.ID, "gone", string(gone))
 		return fail(ReasonRecipientGone)
 	}
 	intent, err := q.IntentByID(ctx, d.IntentID)
@@ -232,12 +236,12 @@ func (s *Service) prepare(ctx context.Context, head store.DeliveryByIDRow) (plan
 		return plan{}, false, fmt.Errorf("解析通知內容：%w", err)
 	}
 	if rowErrs[0] != nil {
-		s.log().WarnContext(ctx, "通知參數快照無法解析，投遞標為永久失敗", "delivery_id", d.ID, "type", intent.Type, "error", rowErrs[0])
+		s.d.Logger.WarnContext(ctx, "notification.delivery_params_unparseable", "delivery_id", d.ID, "type", intent.Type, "error", rowErrs[0])
 		return fail(ReasonRenderFailed)
 	}
 	rendered, err := entry.RenderLoaded(locale, intent.Params, loaded[0])
 	if err != nil {
-		s.log().WarnContext(ctx, "通知組字失敗，投遞標為永久失敗", "delivery_id", d.ID, "type", intent.Type, "error", err)
+		s.d.Logger.WarnContext(ctx, "notification.delivery_render_failed", "delivery_id", d.ID, "type", intent.Type, "error", err)
 		return fail(ReasonRenderFailed)
 	}
 	p := plan{delivery: d, typeName: intent.Type, entry: entry, params: intent.Params, rendered: rendered}
@@ -321,13 +325,6 @@ func (s *Service) markFailed(ctx context.Context, q *store.Queries, id uuid.UUID
 	return nil
 }
 
-func (s *Service) log() *slog.Logger {
-	if s.d.Logger != nil {
-		return s.d.Logger
-	}
-	return slog.Default()
-}
-
 func (s *Service) settle(ctx context.Context, p plan, sent bool, failReason string) error {
 	d := p.delivery
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -367,7 +364,7 @@ func (s *Service) settle(ctx context.Context, p plan, sent bool, failReason stri
 
 func (s *Service) retryOrFail(ctx context.Context, p plan, final bool, cause error) error {
 	if final {
-		s.log().ErrorContext(ctx, "渠道暫時性失敗用完重試，投遞標為永久失敗", "delivery_id", p.delivery.ID, "channel", p.delivery.Channel, "error", cause)
+		s.d.Logger.ErrorContext(ctx, "notification.delivery_retries_exhausted", "delivery_id", p.delivery.ID, "channel", p.delivery.Channel, "error", cause)
 		return s.settle(ctx, p, false, ReasonRetriesExhausted)
 	}
 	return cause

@@ -12,7 +12,44 @@ linters:
     - exhaustive
     - forbidigo
     - depguard
+    - sloglint
   settings:
+    sloglint:
+      no-global: all
+      context: scope
+      static-msg: true
+      no-mixed-args: true
+      key-naming-case: snake
+      forbidden-keys:
+        - access_token
+        - account_number
+        - address
+        - api_key
+        - authorization
+        - bank_account
+        - body
+        - client_secret
+        - cookie
+        - email
+        - full_name
+        - headers
+        - id_number
+        - id_token
+        - mobile
+        - name
+        - national_id
+        - password
+        - payload
+        - phone
+        - private_key
+        - query
+        - refresh_token
+        - request_body
+        - response_body
+        - secret
+        - signature
+        - token
+        - tokens
     gocritic:
       disable-all: true
       enabled-tags:

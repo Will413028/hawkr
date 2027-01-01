@@ -119,9 +119,9 @@ func runAdminRole(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	defer d.Close()
-	log := newLogger()
+	log := newLogger("admin-role")
 	bus := events.NewBus()
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, log)
 	if err != nil {
 		return err
 	}

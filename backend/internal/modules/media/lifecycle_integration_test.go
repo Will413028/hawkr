@@ -179,7 +179,7 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "media", Dir: media.Migrations()}))
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func (f *fixture) module(c *clock) *media.Module {
 	return media.NewWithProcess(media.Deps{
 		DB: f.d, Jobs: f.jobs, Store: mediatest.NewStore(f.store),
 		NewID: uuid.NewV7, Now: c.Now, Keyring: f.keyring,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}, func(ctx context.Context, in media.ProcessInput) (media.ProcessResult, error) {
 		return f.process(ctx, in)
 	})

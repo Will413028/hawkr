@@ -196,7 +196,7 @@ func (s *Service) Refund(ctx context.Context, refundID uuid.UUID, final bool) er
 	}
 	err := s.refund(ctx, refundID)
 	if err != nil && final && !errors.Is(err, ErrPermanent) {
-		s.d.Logger.WarnContext(ctx, "payment：退款用完重試，留給週期掃描", "refund_id", refundID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.refund_retries_exhausted", "refund_id", refundID.String(), "error", err)
 		return nil
 	}
 	return err
@@ -248,20 +248,20 @@ func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
 	snap, err := s.d.Provider.CreateRefund(callCtx, RefundInput{ExternalPaymentID: *pay.ExternalPaymentID, Amount: row.Amount, Currency: row.Currency, IdempotencyKey: called.ID.String()})
 	switch s.classify(ctx, "create_refund", err) {
 	case callRefused:
-		s.d.Logger.WarnContext(ctx, "payment：provider 永久拒絕建立退款", "refund_id", refundID.String(), "order_no", order.OrderNo, "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.refund_refused", "refund_id", refundID.String(), "order_no", order.OrderNo, "error", err)
 		return s.failRefund(ctx, refundID, called.ID, failedRefused)
 	case callRetryable:
 		if !firstCall(current.CalledAt, called.CalledAt, now) {
-			s.d.Logger.WarnContext(ctx, "payment：重送退款被拒絕，但這把鍵之前的呼叫結果不明，不換鍵", "refund_id", refundID.String(), "order_no", order.OrderNo, "err", err)
+			s.d.Logger.WarnContext(ctx, "payment.refund_retry_refused_outcome_unknown", "refund_id", refundID.String(), "order_no", order.OrderNo, "error", err)
 			return err
 		}
-		s.d.Logger.WarnContext(ctx, "payment：provider 拒絕建立退款、沒有執行，換新冪等鍵重試", "refund_id", refundID.String(), "order_no", order.OrderNo, "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.refund_rejected_key_rotated", "refund_id", refundID.String(), "order_no", order.OrderNo, "error", err)
 		if rerr := s.rotateRefundAttempt(ctx, refundID, called.ID, now); rerr != nil {
 			return errors.Join(err, rerr)
 		}
 		return err
 	case callThrottled:
-		s.d.Logger.WarnContext(ctx, "payment：provider 對建立退款限流，沒有執行，同一把鍵稍後重送", "refund_id", refundID.String(), "order_no", order.OrderNo, "err", err)
+		s.d.Logger.WarnContext(ctx, "payment.refund_throttled", "refund_id", refundID.String(), "order_no", order.OrderNo, "error", err)
 		return err
 	case callUnknown:
 		return err
@@ -286,7 +286,7 @@ func (s *Service) lookupRefund(ctx context.Context, row store.PaymentRefund, att
 	if now.Sub(*attempt.CalledAt) < NotFoundAfter {
 		return fmt.Errorf("%w：退款 %s", errNotFoundYet, row.ID)
 	}
-	s.d.Logger.WarnContext(ctx, "payment：查回證明 provider 沒有這筆退款，這次嘗試判失敗", "refund_id", row.ID.String(), "order_no", order.OrderNo)
+	s.d.Logger.WarnContext(ctx, "payment.refund_absent_at_provider", "refund_id", row.ID.String(), "order_no", order.OrderNo)
 	return s.failRefund(ctx, row.ID, attempt.ID, failedNotFound)
 }
 
@@ -396,19 +396,19 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, att
 		return s.anomalyRefund(ctx, row.ID, attemptID, "reply_mismatch", snap.ExternalID)
 	}
 	if err == nil && orphan {
-		s.d.Logger.ErrorContext(ctx, "payment：provider 已建立退款，嘗試卻不在可接收的狀態，待人工核對",
+		s.d.Logger.ErrorContext(ctx, "payment.refund_unexpected_state",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	if err == nil && reversed {
-		s.d.Logger.ErrorContext(ctx, "payment：已成功的退款後來被 provider 回報失敗，嘗試已改記成失敗並排進對平",
+		s.d.Logger.ErrorContext(ctx, "payment.refund_failed_after_success",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	if err == nil && late {
-		s.d.Logger.ErrorContext(ctx, "payment：provider 其實執行了這筆退款，嘗試已改記成接受並排進對平",
+		s.d.Logger.ErrorContext(ctx, "payment.refund_executed_after_failure",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	if err == nil && duplicated {
-		s.d.Logger.ErrorContext(ctx, "payment：義務已了結卻又有一次退款成功，記重複退款待辦",
+		s.d.Logger.ErrorContext(ctx, "payment.duplicate_refund",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	return err
@@ -496,7 +496,7 @@ func (s *Service) syncRefundAttempt(ctx context.Context, row store.PaymentRefund
 	case errors.Is(err, ErrPermanent) && state == stateRefunding:
 		return s.anomalyRefund(ctx, row.ID, a.ID, "refund_missing_at_provider", external)
 	case errors.Is(err, ErrPermanent):
-		s.d.Logger.ErrorContext(ctx, "payment：這次退款嘗試在 provider 查不到，待人工核對", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "external_id", external)
+		s.d.Logger.ErrorContext(ctx, "payment.refund_missing_at_provider", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "external_id", external)
 		return nil
 	case err != nil:
 		return err
@@ -649,7 +649,7 @@ func (s *Service) anomalyRefund(ctx context.Context, refundID, attemptID uuid.UU
 			return err
 		}
 		if current := derefString(attempt.State); current != "" && current != stateRefunding {
-			s.d.Logger.ErrorContext(ctx, "payment：退款與 provider 對不起來，但嘗試不在可進 ANOMALY 的狀態，列不變，待人工核對 provider", "refund_id", refundID.String(), "payment_order_id", locked.PaymentOrderID.String(), "reason", reason, "external_id", detail)
+			s.d.Logger.ErrorContext(ctx, "payment.refund_mismatch", "refund_id", refundID.String(), "payment_order_id", locked.PaymentOrderID.String(), "reason", reason, "external_id", detail)
 			return nil
 		}
 		state := stateAnomaly
@@ -662,7 +662,7 @@ func (s *Service) anomalyRefund(ctx context.Context, refundID, attemptID uuid.UU
 		if err := s.moneyChanged(ctx, q, pay.ID); err != nil {
 			return err
 		}
-		s.d.Logger.ErrorContext(ctx, "payment：退款進 ANOMALY，待人工核對 provider", "refund_id", refundID.String(), "payment_order_id", locked.PaymentOrderID.String(), "reason", reason, "external_id", detail)
+		s.d.Logger.ErrorContext(ctx, "payment.refund_anomaly", "refund_id", refundID.String(), "payment_order_id", locked.PaymentOrderID.String(), "reason", reason, "external_id", detail)
 		return nil
 	})
 }
