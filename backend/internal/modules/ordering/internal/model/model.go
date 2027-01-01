@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -47,7 +48,7 @@ type Owner struct {
 }
 
 type CheckoutItemInput struct {
-	SkuID             uuid.UUID
+	SkuID             ids.SkuID
 	Quantity          int32
 	ExpectedUnitPrice int64
 	ExpectedCurrency  string
@@ -75,7 +76,7 @@ type PreviewCheckoutInput struct {
 }
 
 type CheckoutItemPreview struct {
-	SkuID        uuid.UUID
+	SkuID        ids.SkuID
 	ProductID    uuid.UUID
 	ProductTitle string
 	SkuName      string

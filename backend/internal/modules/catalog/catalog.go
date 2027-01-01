@@ -37,6 +37,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -413,11 +414,11 @@ func newModule(d ports) *Module {
 	}
 }
 
-func (m *Module) SubscribeRestock(ctx context.Context, buyerID uuid.UUID, productID, skuID uuid.UUID) error {
+func (m *Module) SubscribeRestock(ctx context.Context, buyerID uuid.UUID, productID uuid.UUID, skuID ids.SkuID) error {
 	return m.restock.Subscribe(ctx, buyerID, productID, skuID)
 }
 
-func (m *Module) UnsubscribeRestock(ctx context.Context, buyerID uuid.UUID, skuID uuid.UUID) error {
+func (m *Module) UnsubscribeRestock(ctx context.Context, buyerID uuid.UUID, skuID ids.SkuID) error {
 	return m.restock.Unsubscribe(ctx, buyerID, skuID)
 }
 
@@ -647,11 +648,11 @@ func (m *Module) RestoreStock(ctx context.Context, key, deductKey string, items 
 	return m.stock.Restore(ctx, key, deductKey, items)
 }
 
-func (m *Module) AdjustStock(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
+func (m *Module) AdjustStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error {
 	return m.stock.Adjust(ctx, storeID, skuID, delta, actor)
 }
 
-func (m *Module) SetStock(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
+func (m *Module) SetStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error {
 	return m.stock.SetQuantity(ctx, storeID, skuID, quantity, expected, actor)
 }
 
@@ -679,27 +680,27 @@ func (m *Module) StoresWithPublicProducts(ctx context.Context, at time.Time) ([]
 	return m.product.StoresWithPublicProducts(ctx, at)
 }
 
-func (m *Module) CheckoutSnapshot(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]SkuSnapshot, error) {
+func (m *Module) CheckoutSnapshot(ctx context.Context, skuIDs []ids.SkuID) (map[ids.SkuID]SkuSnapshot, error) {
 	return m.product.SkuSnapshots(ctx, skuIDs)
 }
 
-func (m *Module) SkuCartInfo(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]SkuSnapshot, error) {
+func (m *Module) SkuCartInfo(ctx context.Context, skuIDs []ids.SkuID) (map[ids.SkuID]SkuSnapshot, error) {
 	return m.product.SkuSnapshots(ctx, skuIDs)
 }
 
-func (m *Module) Purchasability(ctx context.Context, quantities map[uuid.UUID]int32) (map[uuid.UUID]Purchase, error) {
-	ids := make([]uuid.UUID, 0, len(quantities))
+func (m *Module) Purchasability(ctx context.Context, quantities map[ids.SkuID]int32) (map[ids.SkuID]Purchase, error) {
+	skuIDs := make([]ids.SkuID, 0, len(quantities))
 	for id, quantity := range quantities {
 		if quantity < 1 {
 			return nil, model.Invalid("Quantity", model.ReasonInvalid)
 		}
-		ids = append(ids, id)
+		skuIDs = append(skuIDs, id)
 	}
-	snapshots, err := m.product.SkuSnapshots(ctx, ids)
+	snapshots, err := m.product.SkuSnapshots(ctx, skuIDs)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]Purchase, len(quantities))
+	out := make(map[ids.SkuID]Purchase, len(quantities))
 	for id, quantity := range quantities {
 		out[id] = snapshots[id].Purchase(quantity)
 	}
@@ -759,7 +760,7 @@ func (m *Module) Product(ctx context.Context, storeID uuid.UUID, productID uuid.
 	return m.product.Get(ctx, storeID, productID)
 }
 
-func (m *Module) OwnSku(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID) (SkuState, error) {
+func (m *Module) OwnSku(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID) (SkuState, error) {
 	return m.product.OwnSku(ctx, storeID, skuID)
 }
 

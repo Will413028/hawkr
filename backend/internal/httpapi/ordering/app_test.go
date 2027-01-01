@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -255,7 +256,7 @@ func TestProtoIdempotencyLevels(t *testing.T) {
 
 func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 	t.Parallel()
-	skuID := uuid.NewV7()
+	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	prodID := uuid.NewV7()
 	voucherID := uuid.NewV7()
 	storeName := "好店"
@@ -315,7 +316,7 @@ func TestPreviewCheckoutMapsRequestAndResponseWithLiveCoverImage(t *testing.T) {
 
 func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 	t.Parallel()
-	skuID := uuid.NewV7()
+	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	checkoutID := uuid.NewV7()
 	orderID := uuid.NewV7()
 	due := time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
@@ -398,7 +399,7 @@ func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 
 func TestCheckoutRejectsUnauthenticatedAndMapsFieldViolations(t *testing.T) {
 	t.Parallel()
-	skuID := uuid.NewV7()
+	skuID := ids.New[ids.SkuID](uuid.NewV7)
 	m := &fakeModule{
 		previewErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "postal code required").On("destination.postal_code"),
 	}

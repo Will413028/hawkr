@@ -27,6 +27,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -52,7 +53,7 @@ type Shipping interface {
 }
 
 type Catalog interface {
-	CheckoutSnapshot(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error)
+	CheckoutSnapshot(ctx context.Context, skuIDs []ids.SkuID) (map[ids.SkuID]catalog.SkuSnapshot, error)
 	DeductStock(ctx context.Context, key string, items []catalog.StockItem) error
 }
 
@@ -200,7 +201,7 @@ type preparedStore struct {
 type preparedCheckout struct {
 	currency string
 	stores   []preparedStore
-	snaps    map[uuid.UUID]catalog.SkuSnapshot
+	snaps    map[ids.SkuID]catalog.SkuSnapshot
 }
 
 func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (model.PreviewCheckoutResult, error) {
@@ -616,7 +617,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 	return out, nil
 }
 
-func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUID, items []model.CheckoutItemInput, snaps map[uuid.UUID]catalog.SkuSnapshot, profiles []shipping.ShippingProfileQuote) error {
+func (s *Service) insertStoreOrderChildren(ctx context.Context, orderID uuid.UUID, items []model.CheckoutItemInput, snaps map[ids.SkuID]catalog.SkuSnapshot, profiles []shipping.ShippingProfileQuote) error {
 	for _, pq := range profiles {
 		freeApplied := pq.FreeShippingRemaining != nil && *pq.FreeShippingRemaining == 0
 		if err := s.repo.InsertOrderShippingProfile(ctx, store.InsertOrderShippingProfileParams{
@@ -744,7 +745,7 @@ func (s *Service) handleExistingCheckout(ctx context.Context, existing store.Ord
 	}, nil
 }
 
-func (s *Service) prepareCheckout(ctx context.Context, l uitext.Locale, accountID uuid.UUID, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedCheckout, error) {
+func (s *Service) prepareCheckout(ctx context.Context, l uitext.Locale, accountID uuid.UUID, items []model.CheckoutItemInput, skuIDs []ids.SkuID) (preparedCheckout, error) {
 	pc, err := s.buildPreparedCheckout(ctx, l, items, skuIDs, true)
 	if err != nil {
 		return preparedCheckout{}, err
@@ -761,11 +762,11 @@ func (s *Service) prepareCheckout(ctx context.Context, l uitext.Locale, accountI
 	return pc, nil
 }
 
-func (s *Service) reverifyCheckoutInTx(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []uuid.UUID) (preparedCheckout, error) {
+func (s *Service) reverifyCheckoutInTx(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []ids.SkuID) (preparedCheckout, error) {
 	return s.buildPreparedCheckout(ctx, l, items, skuIDs, false)
 }
 
-func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []uuid.UUID, checkStock bool) (preparedCheckout, error) {
+func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, items []model.CheckoutItemInput, skuIDs []ids.SkuID, checkStock bool) (preparedCheckout, error) {
 	snaps, err := s.d.Catalog.CheckoutSnapshot(ctx, skuIDs)
 	if err != nil {
 		return preparedCheckout{}, err
@@ -855,7 +856,7 @@ func (s *Service) mapStockError(ctx context.Context, l uitext.Locale, err error)
 	}
 	var ins *catalog.InsufficientStockError
 	if errors.As(err, &ins) {
-		snaps, snapErr := s.d.Catalog.CheckoutSnapshot(ctx, []uuid.UUID{ins.SkuID})
+		snaps, snapErr := s.d.Catalog.CheckoutSnapshot(ctx, []ids.SkuID{ins.SkuID})
 		if snapErr == nil {
 			if snap, ok := snaps[ins.SkuID]; ok && snap.StockQty <= 0 {
 				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
@@ -921,15 +922,15 @@ func transitRange(profiles []shipping.ShippingProfileQuote) (int32, int32) {
 	return minDays, maxDays
 }
 
-func validateItems(l uitext.Locale, items []model.CheckoutItemInput, maxItems int) ([]uuid.UUID, error) {
+func validateItems(l uitext.Locale, items []model.CheckoutItemInput, maxItems int) ([]ids.SkuID, error) {
 	if len(items) == 0 || len(items) > maxItems {
 		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingItemsInvalid(l, text.OrderingItemsInvalidArgs{Max: maxItems})).On("items")
 	}
-	seen := make(map[uuid.UUID]bool, len(items))
-	skuIDs := make([]uuid.UUID, len(items))
+	seen := make(map[ids.SkuID]bool, len(items))
+	skuIDs := make([]ids.SkuID, len(items))
 	for i, it := range items {
 		prefix := apperr.IndexedField("items", i)
-		if it.SkuID == uuid.Nil() {
+		if it.SkuID.IsZero() {
 			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingSkuNotFound(l)).On(prefix + ".sku_id")
 		}
 		if seen[it.SkuID] {
@@ -985,7 +986,7 @@ func NormalizeRecipient(l uitext.Locale, r model.ShippingRecipient) (model.Shipp
 	return r, nil
 }
 
-func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []uuid.UUID, map[uuid.UUID]model.ConfirmStoreSelection, error) {
+func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []ids.SkuID, map[uuid.UUID]model.ConfirmStoreSelection, error) {
 	if in.Owner.BuyerID == uuid.Nil() || in.Owner.AccountID == uuid.Nil() {
 		return model.ConfirmCheckoutInput{}, nil, nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
@@ -1042,7 +1043,7 @@ func validShippingHandle(handle string) bool {
 func hashConfirmRequest(in model.ConfirmCheckoutInput) []byte {
 	h := idempotency.New()
 	items := slices.Clone(in.Items)
-	slices.SortFunc(items, func(a, b model.CheckoutItemInput) int { return bytes.Compare(a.SkuID[:], b.SkuID[:]) })
+	slices.SortFunc(items, func(a, b model.CheckoutItemInput) int { return a.SkuID.Compare(b.SkuID) })
 	h.Put(strconv.Itoa(len(items)))
 	for _, it := range items {
 		h.Put(it.SkuID.String(), strconv.Itoa(int(it.Quantity)), strconv.FormatInt(it.ExpectedUnitPrice, 10), it.ExpectedCurrency)

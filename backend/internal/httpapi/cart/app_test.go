@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -27,8 +28,8 @@ type fakeModule struct {
 	err      error
 	owners   []cart.Owner
 	buyers   []uuid.UUID
-	selected []uuid.UUID
-	skus     []uuid.UUID
+	selected []ids.SkuID
+	skus     []ids.SkuID
 	qty      []int32
 	picked   struct {
 		buyer, store uuid.UUID
@@ -36,27 +37,27 @@ type fakeModule struct {
 	}
 }
 
-func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID, storeID uuid.UUID, handle string, selected []uuid.UUID) (cart.Cart, error) {
+func (m *fakeModule) SetShippingSelection(_ context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error) {
 	m.picked.buyer, m.picked.store, m.picked.handle, m.selected = buyerID, storeID, handle, selected
 	return m.cart, m.err
 }
 
-func (m *fakeModule) Cart(_ context.Context, buyerID uuid.UUID, selected []uuid.UUID) (cart.Cart, error) {
+func (m *fakeModule) Cart(_ context.Context, buyerID uuid.UUID, selected []ids.SkuID) (cart.Cart, error) {
 	m.buyers, m.selected = append(m.buyers, buyerID), selected
 	return m.cart, m.err
 }
 
-func (m *fakeModule) AddItem(_ context.Context, o cart.Owner, sku uuid.UUID, q int32) (cart.Cart, error) {
+func (m *fakeModule) AddItem(_ context.Context, o cart.Owner, sku ids.SkuID, q int32) (cart.Cart, error) {
 	m.owners, m.skus, m.qty = append(m.owners, o), append(m.skus, sku), append(m.qty, q)
 	return m.cart, m.err
 }
 
-func (m *fakeModule) SetItemQuantity(_ context.Context, o cart.Owner, sku uuid.UUID, q int32) (cart.Cart, error) {
+func (m *fakeModule) SetItemQuantity(_ context.Context, o cart.Owner, sku ids.SkuID, q int32) (cart.Cart, error) {
 	m.owners, m.skus, m.qty = append(m.owners, o), append(m.skus, sku), append(m.qty, q)
 	return m.cart, m.err
 }
 
-func (m *fakeModule) RemoveItems(_ context.Context, buyerID uuid.UUID, ids []uuid.UUID) (cart.Cart, error) {
+func (m *fakeModule) RemoveItems(_ context.Context, buyerID uuid.UUID, ids []ids.SkuID) (cart.Cart, error) {
 	m.buyers, m.skus = append(m.buyers, buyerID), ids
 	return m.cart, m.err
 }
@@ -121,9 +122,9 @@ func newTestApp(t *testing.T, m *fakeModule, cards *fakeCards) *App {
 }
 
 var (
-	skuA    = uuid.UUID{15: 1}
-	skuB    = uuid.UUID{15: 2}
-	skuGone = uuid.UUID{15: 3}
+	skuA    = ids.From[ids.SkuID](uuid.UUID{15: 1})
+	skuB    = ids.From[ids.SkuID](uuid.UUID{15: 2})
+	skuGone = ids.From[ids.SkuID](uuid.UUID{15: 3})
 	product = uuid.UUID{15: 9}
 )
 

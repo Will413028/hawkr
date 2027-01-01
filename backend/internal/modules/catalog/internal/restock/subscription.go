@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -20,20 +21,24 @@ func positive(buyerID uuid.UUID) error {
 	return nil
 }
 
-func nonNil(ids ...uuid.UUID) error {
-	for _, id := range ids {
-		if id == (uuid.UUID{}) {
+func nonNil[I comparable](values ...I) error {
+	var zero I
+	for _, id := range values {
+		if id == zero {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids are required")
 		}
 	}
 	return nil
 }
 
-func (s *Service) Subscribe(ctx context.Context, buyerID uuid.UUID, productID, skuID uuid.UUID) error {
+func (s *Service) Subscribe(ctx context.Context, buyerID uuid.UUID, productID uuid.UUID, skuID ids.SkuID) error {
 	if err := positive(buyerID); err != nil {
 		return err
 	}
-	if err := nonNil(productID, skuID); err != nil {
+	if err := nonNil(productID); err != nil {
+		return err
+	}
+	if err := nonNil(skuID); err != nil {
 		return err
 	}
 	if err := s.d.BuyerNotClosed(ctx, buyerID); err != nil {
@@ -49,7 +54,7 @@ func (s *Service) Subscribe(ctx context.Context, buyerID uuid.UUID, productID, s
 	return s.q(ctx).SubscribeRestock(ctx, store.SubscribeRestockParams{BuyerID: buyerID, SkuID: skuID, ProductID: productID, CreatedAt: s.d.Now().UTC()})
 }
 
-func (s *Service) Unsubscribe(ctx context.Context, buyerID uuid.UUID, skuID uuid.UUID) error {
+func (s *Service) Unsubscribe(ctx context.Context, buyerID uuid.UUID, skuID ids.SkuID) error {
 	if err := positive(buyerID); err != nil {
 		return err
 	}
@@ -102,7 +107,7 @@ func (s *Service) List(ctx context.Context, input model.RestockListInput) (model
 		cursor = *input.After
 	}
 	rows, err := s.q(ctx).ListRestockSubscriptions(ctx, store.ListRestockSubscriptionsParams{
-		BuyerID: input.BuyerID, HasAfter: input.After != nil, AfterTime: cursor.Time, AfterID: cursor.ID, PageLimit: count + 1,
+		BuyerID: input.BuyerID, HasAfter: input.After != nil, AfterTime: cursor.Time, AfterID: cursor.ID.UUID(), PageLimit: count + 1,
 	})
 	if err != nil {
 		return model.RestockPage{}, err

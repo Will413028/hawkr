@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -100,32 +101,32 @@ func newModule(d ports) *Module {
 	return &Module{line: line.New(line.Deps{Preservation: d.Preservation, DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Shipping: d.Shipping, Buyers: d.Buyers, BuyerAccounts: d.BuyerAccounts, Jobs: d.Jobs, Now: d.Now})}
 }
 
-func (m *Module) Cart(ctx context.Context, buyerID uuid.UUID, selected []uuid.UUID) (Cart, error) {
+func (m *Module) Cart(ctx context.Context, buyerID uuid.UUID, selected []ids.SkuID) (Cart, error) {
 	return m.line.Get(ctx, buyerID, selected)
 }
 
-func (m *Module) AddItem(ctx context.Context, owner Owner, skuID uuid.UUID, quantity int32) (Cart, error) {
+func (m *Module) AddItem(ctx context.Context, owner Owner, skuID ids.SkuID, quantity int32) (Cart, error) {
 	if err := m.line.Add(ctx, owner, skuID, quantity); err != nil {
 		return Cart{}, err
 	}
 	return m.line.Get(ctx, owner.BuyerID, nil)
 }
 
-func (m *Module) SetItemQuantity(ctx context.Context, owner Owner, skuID uuid.UUID, quantity int32) (Cart, error) {
+func (m *Module) SetItemQuantity(ctx context.Context, owner Owner, skuID ids.SkuID, quantity int32) (Cart, error) {
 	if err := m.line.SetQuantity(ctx, owner, skuID, quantity); err != nil {
 		return Cart{}, err
 	}
 	return m.line.Get(ctx, owner.BuyerID, nil)
 }
 
-func (m *Module) RemoveItems(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.UUID) (Cart, error) {
+func (m *Module) RemoveItems(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) (Cart, error) {
 	if err := m.line.Remove(ctx, buyerID, skuIDs); err != nil {
 		return Cart{}, err
 	}
 	return m.line.Get(ctx, buyerID, nil)
 }
 
-func (m *Module) SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []uuid.UUID) (Cart, error) {
+func (m *Module) SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (Cart, error) {
 	if err := m.line.SetShippingSelection(ctx, buyerID, storeID, handle, selected); err != nil {
 		return Cart{}, err
 	}

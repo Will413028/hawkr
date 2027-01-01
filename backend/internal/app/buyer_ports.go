@@ -8,6 +8,7 @@ import (
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type buyerProducts struct{ catalog *catalog.Module }
@@ -40,8 +41,8 @@ func productInfo(card catalog.ProductCard) httpbuyer.ProductInfo {
 
 type buyerSkus struct{ catalog *catalog.Module }
 
-func (a buyerSkus) RestockSku(ctx context.Context, skuID uuid.UUID) (httpbuyer.RestockSku, bool, error) {
-	snapshots, err := a.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuID})
+func (a buyerSkus) RestockSku(ctx context.Context, skuID ids.SkuID) (httpbuyer.RestockSku, bool, error) {
+	snapshots, err := a.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuID})
 	if err != nil {
 		return httpbuyer.RestockSku{}, false, err
 	}

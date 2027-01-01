@@ -82,6 +82,7 @@ dev-seed-stores: dev-key
 
 SQLC_IMAGE = $(shell sed -n 's/^IMAGE="\(.*\)"$$/\1/p' scripts/gen-sqlc.sh)
 sqlc:
+	@go run ./cmd/sqlc-overrides
 	@bash scripts/gen-monolith-sqlc.sh "$(SQLC_IMAGE)"
 
 jet:

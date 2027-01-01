@@ -62,6 +62,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -80,7 +81,7 @@ var (
 
 type source struct {
 	products  map[uuid.UUID]httpbuyer.ProductInfo
-	skus      map[uuid.UUID]httpbuyer.RestockSku
+	skus      map[ids.SkuID]httpbuyer.RestockSku
 	stores    map[uuid.UUID]seller.StoreCard
 	owners    map[uuid.UUID]uuid.UUID
 	summaries []httpbuyer.MerchantSummary
@@ -91,7 +92,7 @@ func (s *source) Cards(_ context.Context, _ []uuid.UUID, _ bool) (map[uuid.UUID]
 	return s.products, nil
 }
 
-func (s *source) RestockSku(_ context.Context, skuID uuid.UUID) (httpbuyer.RestockSku, bool, error) {
+func (s *source) RestockSku(_ context.Context, skuID ids.SkuID) (httpbuyer.RestockSku, bool, error) {
 	sku, ok := s.skus[skuID]
 	return sku, ok, nil
 }
@@ -215,7 +216,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	stores := &switchStores{}
-	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[uuid.UUID]httpbuyer.RestockSku{}, stores: map[uuid.UUID]seller.StoreCard{}, owners: map[uuid.UUID]uuid.UUID{}}
+	s := &source{products: map[uuid.UUID]httpbuyer.ProductInfo{}, skus: map[ids.SkuID]httpbuyer.RestockSku{}, stores: map[uuid.UUID]seller.StoreCard{}, owners: map[uuid.UUID]uuid.UUID{}}
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -569,7 +570,7 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sku9 := uuid.MustParse("0190a000-0000-7000-8000-0000000000a9")
+	sku9 := ids.From[ids.SkuID](uuid.MustParse("0190a000-0000-7000-8000-0000000000a9"))
 	f.source.skus[sku9] = httpbuyer.RestockSku{ProductID: product9}
 	httpapitest.SeedSKU(t, f.db, product9, sku9)
 	_, err = f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: product9.String(), SkuId: sku9.String()}))
@@ -616,22 +617,22 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	ctx := context.Background()
 	f.source.stores[idfixture.Store(3)] = openCard(idfixture.Store(3), "店家")
 	f.source.products[product9] = httpbuyer.ProductInfo{ID: product9, StoreID: idfixture.Store(3), Name: "蘋果", MinPrice: 10, MaxPrice: 10, Currency: "TWD", Visible: true}
-	soldOut := uuid.MustParse("0190a000-0000-7000-8000-0000000000b1")
-	inStock := uuid.MustParse("0190a000-0000-7000-8000-0000000000b2")
-	otherProduct := uuid.MustParse("0190a000-0000-7000-8000-0000000000b3")
-	discontinued := uuid.MustParse("0190a000-0000-7000-8000-0000000000b4")
+	soldOut := ids.From[ids.SkuID](uuid.MustParse("0190a000-0000-7000-8000-0000000000b1"))
+	inStock := ids.From[ids.SkuID](uuid.MustParse("0190a000-0000-7000-8000-0000000000b2"))
+	otherProduct := ids.From[ids.SkuID](uuid.MustParse("0190a000-0000-7000-8000-0000000000b3"))
+	discontinued := ids.From[ids.SkuID](uuid.MustParse("0190a000-0000-7000-8000-0000000000b4"))
 	f.source.skus[soldOut] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityOutOfStock}
 	f.source.skus[inStock] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityInStock}
 	f.source.skus[discontinued] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityDiscontinued}
 	f.source.skus[otherProduct] = httpbuyer.RestockSku{ProductID: product10}
 	httpapitest.SeedSKU(t, f.db, product9, soldOut)
-	subscribe := func(productID, skuID uuid.UUID) error {
+	subscribe := func(productID uuid.UUID, skuID ids.SkuID) error {
 		_, err := f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: productID.String(), SkuId: skuID.String()}))
 		return err
 	}
 	wantCode(t, subscribe(product9, inStock), connect.CodeFailedPrecondition, "RESTOCK_SKU_IN_STOCK")
 	wantCode(t, subscribe(product9, discontinued), connect.CodeFailedPrecondition, "RESTOCK_PRODUCT_DISCONTINUED")
-	wantCode(t, subscribe(product9, uuid.MustParse("0190a000-0000-7000-8000-0000000000ff")), connect.CodeNotFound, "")
+	wantCode(t, subscribe(product9, ids.From[ids.SkuID](uuid.MustParse("0190a000-0000-7000-8000-0000000000ff"))), connect.CodeNotFound, "")
 	wantCode(t, subscribe(product9, otherProduct), connect.CodeNotFound, "")
 	if n := f.rows(t, "SELECT count(*) FROM catalog.restock_subscriptions"); n != 0 {
 		t.Fatalf("rejected subscriptions wrote %d rows", n)

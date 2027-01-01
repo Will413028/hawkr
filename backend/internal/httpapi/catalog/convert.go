@@ -288,10 +288,10 @@ func optTime(t *time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(*t)
 }
 
-func optUUID(id *uuid.UUID) *string {
+func optUUID[I fmt.Stringer](id *I) *string {
 	if id == nil {
 		return nil
 	}
-	s := id.String()
+	s := (*id).String()
 	return &s
 }

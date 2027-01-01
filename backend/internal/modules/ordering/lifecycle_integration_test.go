@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -210,7 +211,7 @@ func (f *lifecycleFixture) newBuyer(t *testing.T, subject string) Owner {
 	return Owner{BuyerID: prof.BuyerID, AccountID: login.AccountID}
 }
 
-func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeName, title string, price int64, stock int32) (uuid.UUID, uuid.UUID, string) {
+func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeName, title string, price int64, stock int32) (uuid.UUID, ids.SkuID, string) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newBuyer(t, subject)
@@ -738,7 +739,7 @@ func TestStep4TimeoutBoundaryAndMixedZeroYuanGroupCancellation(t *testing.T) {
 	if f.orderStatus(t, resPending.Orders[0].OrderNo) != string(StatusCancelled) || f.orderStatus(t, resPending.Orders[1].OrderNo) != string(StatusCancelled) {
 		t.Fatal("must cancel all pending orders at 30m + 1s")
 	}
-	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuA, skuB})
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuA, skuB})
 	if err != nil || snaps[skuA].StockQty != 5 || snaps[skuB].StockQty != 5 {
 		t.Fatalf("expected stock restored to 5/5, got %+v err=%v", snaps, err)
 	}
@@ -783,7 +784,7 @@ func TestStep4TimeoutBoundaryAndMixedZeroYuanGroupCancellation(t *testing.T) {
 	if f.voucherStatus(t, mixedVoucher) == "AVAILABLE" {
 		t.Fatal("voucher must remain locked while mixed 0-yuan PAID order stays active")
 	}
-	snaps, err = f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuZero, skuB})
+	snaps, err = f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuZero, skuB})
 	if err != nil || snaps[skuZero].StockQty != 4 || snaps[skuB].StockQty != 5 {
 		t.Fatalf("expected stockZero=4 (PAID) stockB=5 (restored), got %+v", snaps)
 	}
@@ -853,7 +854,7 @@ func TestStep4StoreSuspendedCancelsCheckoutGroupAtomicallyWithLockOrder(t *testi
 	if gotB := f.cancellationReason(t, res.Orders[1].OrderID); gotB != string(CancelReasonCheckoutGroupCancelled) {
 		t.Fatalf("storeB sibling cancellation reason = %q, want CHECKOUT_GROUP_CANCELLED", gotB)
 	}
-	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuA, skuB})
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuA, skuB})
 	if err != nil || snaps[skuA].StockQty != 6 || snaps[skuB].StockQty != 6 {
 		t.Fatalf("expected both stores stock restored to 6/6, got %+v", snaps)
 	}

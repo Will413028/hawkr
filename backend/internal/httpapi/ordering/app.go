@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -441,7 +442,7 @@ func parseCheckoutItems(ctx context.Context, raw []*pb.CheckoutItemInput) ([]mod
 	items := make([]modordering.CheckoutItemInput, len(raw))
 	for i, it := range raw {
 		at := fmt.Sprintf("items[%d]", i)
-		skuID, err := rpc.ParseUUID(at+".sku_id", it.GetSkuId())
+		skuID, err := rpc.ParseEntityUUID[ids.SkuID](at+".sku_id", it.GetSkuId())
 		if err != nil {
 			return nil, err
 		}

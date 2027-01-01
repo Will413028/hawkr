@@ -5,14 +5,14 @@ package characterization
 import (
 	"context"
 	"time"
-	"uuid"
 
 	ch "github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type Product struct {
 	StoreID string
-	SkuID   uuid.UUID
+	SkuID   ids.SkuID
 	Price   int64
 	Stock   int32
 }

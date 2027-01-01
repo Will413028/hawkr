@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -27,7 +28,7 @@ import (
 )
 
 type Catalog interface {
-	SkuCartInfo(ctx context.Context, skuIDs []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error)
+	SkuCartInfo(ctx context.Context, skuIDs []ids.SkuID) (map[ids.SkuID]catalog.SkuSnapshot, error)
 }
 
 type Stores interface {
@@ -67,7 +68,7 @@ func New(d Deps) *Service {
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
-func (s *Service) Get(ctx context.Context, buyerID uuid.UUID, selected []uuid.UUID) (model.Cart, error) {
+func (s *Service) Get(ctx context.Context, buyerID uuid.UUID, selected []ids.SkuID) (model.Cart, error) {
 	selected = distinct(selected)
 	if len(selected) > model.MaxGetCartRequestSelectedSkuIds {
 		return model.Cart{}, apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxGetCartRequestSelectedSkuIds})).On("selected_sku_ids")
@@ -83,7 +84,7 @@ func (s *Service) Get(ctx context.Context, buyerID uuid.UUID, selected []uuid.UU
 	return s.assemble(ctx, buyerID, lines, selected)
 }
 
-func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, quantity int32) error {
+func (s *Service) Add(ctx context.Context, owner model.Owner, skuID ids.SkuID, quantity int32) error {
 	if err := checkQuantity(ctx, quantity); err != nil {
 		return err
 	}
@@ -136,7 +137,7 @@ func (s *Service) Add(ctx context.Context, owner model.Owner, skuID uuid.UUID, q
 	})
 }
 
-func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid.UUID, quantity int32) error {
+func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID ids.SkuID, quantity int32) error {
 	if err := checkQuantity(ctx, quantity); err != nil {
 		return err
 	}
@@ -158,7 +159,7 @@ func (s *Service) SetQuantity(ctx context.Context, owner model.Owner, skuID uuid
 			}
 			return err
 		}
-		snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})
+		snaps, err := s.d.Catalog.SkuCartInfo(ctx, []ids.SkuID{skuID})
 		if err != nil {
 			return err
 		}
@@ -190,7 +191,7 @@ func parseHandle(ctx context.Context, handle string) (*uuid.UUID, error) {
 	return &id, nil
 }
 
-func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []uuid.UUID) error {
+func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) error {
 	optionID, err := parseHandle(ctx, handle)
 	if err != nil {
 		return err
@@ -232,7 +233,7 @@ func (s *Service) SetShippingSelection(ctx context.Context, buyerID, storeID uui
 	})
 }
 
-func (s *Service) Remove(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.UUID) error {
+func (s *Service) Remove(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) error {
 	skuIDs = distinct(skuIDs)
 	if len(skuIDs) == 0 || len(skuIDs) > model.MaxRemoveCartItemsRequestSkuIds {
 		return apperr.ForUser(apperr.KindInvalidInput, text.CartSkuIdsInvalid(uitext.LocaleFrom(ctx), text.CartSkuIdsInvalidArgs{Max: model.MaxRemoveCartItemsRequestSkuIds})).On("sku_ids")
@@ -245,23 +246,23 @@ func (s *Service) Remove(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.U
 	})
 }
 
-func (s *Service) deleteLocked(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.UUID) error {
+func (s *Service) deleteLocked(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) error {
 	q := s.q(ctx)
 	locked, err := q.LockCart(ctx, buyerID)
 	if err != nil || len(locked) == 0 {
 		return err
 	}
-	n, err := q.DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: skuIDs})
+	n, err := q.DeleteLines(ctx, store.DeleteLinesParams{BuyerID: buyerID, SkuIds: ids.UUIDs(skuIDs)})
 	if err != nil || n == 0 {
 		return err
 	}
 	return q.TouchCart(ctx, store.TouchCartParams{BuyerID: buyerID, Now: s.d.Now().UTC()})
 }
 
-func distinct(ids []uuid.UUID) []uuid.UUID {
-	seen := make(map[uuid.UUID]bool, len(ids))
-	out := make([]uuid.UUID, 0, len(ids))
-	for _, id := range ids {
+func distinct[I comparable](values []I) []I {
+	seen := make(map[I]bool, len(values))
+	out := make([]I, 0, len(values))
+	for _, id := range values {
 		if !seen[id] {
 			seen[id] = true
 			out = append(out, id)
@@ -274,22 +275,22 @@ func (s *Service) RemovePurchased(ctx context.Context, buyerID uuid.UUID, purcha
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errNoCallerTx
 	}
-	totals := map[uuid.UUID]int32{}
-	var ids []uuid.UUID
+	totals := map[ids.SkuID]int32{}
+	var skuIDs []ids.SkuID
 	for _, p := range purchased {
 		if p.Quantity < 1 {
 			return errPurchasedQuantity
 		}
 		if _, seen := totals[p.SkuID]; !seen {
-			ids = append(ids, p.SkuID)
+			skuIDs = append(skuIDs, p.SkuID)
 		}
 		totals[p.SkuID] += p.Quantity
 	}
-	if len(ids) == 0 {
+	if len(skuIDs) == 0 {
 		return nil
 	}
-	quantities := make([]int32, len(ids))
-	for i, id := range ids {
+	quantities := make([]int32, len(skuIDs))
+	for i, id := range skuIDs {
 		quantities[i] = totals[id]
 	}
 	q := s.q(ctx)
@@ -297,18 +298,18 @@ func (s *Service) RemovePurchased(ctx context.Context, buyerID uuid.UUID, purcha
 	if err != nil || len(locked) == 0 {
 		return err
 	}
-	deleted, err := q.DeletePurchasedLines(ctx, store.DeletePurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities})
+	deleted, err := q.DeletePurchasedLines(ctx, store.DeletePurchasedLinesParams{BuyerID: buyerID, SkuIds: ids.UUIDs(skuIDs), Quantities: quantities})
 	if err != nil {
 		return err
 	}
-	decremented, err := q.DecrementPurchasedLines(ctx, store.DecrementPurchasedLinesParams{BuyerID: buyerID, SkuIds: ids, Quantities: quantities})
+	decremented, err := q.DecrementPurchasedLines(ctx, store.DecrementPurchasedLinesParams{BuyerID: buyerID, SkuIds: ids.UUIDs(skuIDs), Quantities: quantities})
 	if err != nil || deleted+decremented == 0 {
 		return err
 	}
 	return q.TouchCart(ctx, store.TouchCartParams{BuyerID: buyerID, Now: s.d.Now().UTC()})
 }
 
-func missingSku(id uuid.UUID) error {
+func missingSku(id ids.SkuID) error {
 	return fmt.Errorf("cart：購物車的規格 %s 在 catalog 不存在", id)
 }
 
@@ -317,8 +318,8 @@ var (
 	errPurchasedQuantity = errors.New("cart：已購買的件數要是正整數")
 )
 
-func (s *Service) sku(ctx context.Context, skuID uuid.UUID) (catalog.SkuSnapshot, error) {
-	snaps, err := s.d.Catalog.SkuCartInfo(ctx, []uuid.UUID{skuID})
+func (s *Service) sku(ctx context.Context, skuID ids.SkuID) (catalog.SkuSnapshot, error) {
+	snaps, err := s.d.Catalog.SkuCartInfo(ctx, []ids.SkuID{skuID})
 	if err != nil {
 		return catalog.SkuSnapshot{}, err
 	}

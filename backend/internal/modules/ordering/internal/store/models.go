@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -129,7 +130,7 @@ type OrderingOrder struct {
 type OrderingOrderItem struct {
 	ID           uuid.UUID
 	OrderID      uuid.UUID
-	SkuID        *uuid.UUID
+	SkuID        *ids.SkuID
 	ProductID    *uuid.UUID
 	ProductTitle string
 	SkuName      string

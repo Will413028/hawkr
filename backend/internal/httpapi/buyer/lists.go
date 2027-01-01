@@ -17,6 +17,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -77,7 +78,7 @@ func (h *App) storeCards(ctx context.Context, storeIDs []uuid.UUID) (map[uuid.UU
 	return out, nil
 }
 
-func ids(items []model.Item) []uuid.UUID {
+func itemIDs(items []model.Item) []uuid.UUID {
 	out := make([]uuid.UUID, len(items))
 	for i, item := range items {
 		out[i] = item.ID
@@ -298,7 +299,7 @@ func (h *App) ListFollows(ctx context.Context, req *connect.Request[pb.ListFollo
 	if err != nil {
 		return nil, err
 	}
-	stores, err := h.storeCards(ctx, ids(page.Items))
+	stores, err := h.storeCards(ctx, itemIDs(page.Items))
 	if err != nil {
 		return nil, err
 	}
@@ -488,7 +489,7 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 	if err != nil {
 		return nil, err
 	}
-	skuID, err := rpc.ParseUUID("sku_id", req.Msg.GetSkuId())
+	skuID, err := rpc.ParseEntityUUID[ids.SkuID]("sku_id", req.Msg.GetSkuId())
 	if err != nil {
 		return nil, err
 	}
@@ -516,7 +517,7 @@ func (h *App) UnsubscribeRestock(ctx context.Context, req *connect.Request[pb.Un
 	if err != nil {
 		return nil, err
 	}
-	skuID, err := rpc.ParseUUID("sku_id", req.Msg.GetSkuId())
+	skuID, err := rpc.ParseEntityUUID[ids.SkuID]("sku_id", req.Msg.GetSkuId())
 	if err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/requestid"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -35,6 +36,16 @@ func ParseID(path, raw string) (uuid.UUID, error) {
 		return uuid.Nil(), DeveloperFieldError(path, path+" must be a valid ID")
 	}
 	return id, err
+}
+
+func ParseEntityUUID[I any, P ids.Pointer[I]](path, raw string) (I, error) {
+	id, err := ParseUUID(path, raw)
+	return ids.From[I, P](id), err
+}
+
+func ParseEntityID[I any, P ids.Pointer[I]](path, raw string) (I, error) {
+	id, err := ParseID(path, raw)
+	return ids.From[I, P](id), err
 }
 
 func ParseRequestID(raw string) (*uuid.UUID, error) {

@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -143,7 +144,7 @@ func (f *fakeModule) Product(_ context.Context, storeID uuid.UUID, _ uuid.UUID) 
 	return f.product, f.err
 }
 
-func (f *fakeModule) OwnSku(_ context.Context, storeID uuid.UUID, _ uuid.UUID) (catalog.SkuState, error) {
+func (f *fakeModule) OwnSku(_ context.Context, storeID uuid.UUID, _ ids.SkuID) (catalog.SkuState, error) {
 	f.rec("OwnSku")
 	f.stores = append(f.stores, storeID)
 	if f.sku.Sku.Currency == "" {
@@ -186,13 +187,13 @@ func (f *fakeModule) UnpublishProducts(_ context.Context, storeID uuid.UUID, ite
 	return out, f.err
 }
 
-func (f *fakeModule) AdjustStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, delta int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) AdjustStock(_ context.Context, storeID uuid.UUID, _ ids.SkuID, delta int32, _ *delegatedactor.Actor) error {
 	f.rec("AdjustStock")
 	f.stores, f.deltas = append(f.stores, storeID), append(f.deltas, delta)
 	return f.err
 }
 
-func (f *fakeModule) SetStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _, _ int32, _ *delegatedactor.Actor) error {
+func (f *fakeModule) SetStock(_ context.Context, storeID uuid.UUID, _ ids.SkuID, _, _ int32, _ *delegatedactor.Actor) error {
 	f.rec("SetStock")
 	f.stores = append(f.stores, storeID)
 	return f.err
@@ -342,7 +343,7 @@ func (r catalogTestRequest) Any() any           { return r.message }
 
 func sampleProduct() catalog.Product {
 	return catalog.Product{ID: uuid.UUID{1}, StoreID: callerStore, CategoryID: uuid.UUID{2}, Title: "山藥", Status: catalog.StatusActive,
-		Currency: "TWD", Skus: []catalog.Sku{{ID: uuid.UUID{3}, Price: 100, Currency: "TWD", StockQty: 4}}, Version: 3}
+		Currency: "TWD", Skus: []catalog.Sku{{ID: ids.From[ids.SkuID](uuid.UUID{3}), Price: 100, Currency: "TWD", StockQty: 4}}, Version: 3}
 }
 
 func validRequestID() string { return uuid.NewV4().String() }
@@ -959,7 +960,7 @@ func TestEtagAndRequestIDReachTheModule(t *testing.T) {
 func TestStockWritesRespondWithTheAppliedStateEvenWhenTheSkuIsGone(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.m.sku = catalog.SkuState{Sku: catalog.Sku{ID: uuid.UUID{3}, Price: 100, Currency: "TWD", StockQty: 7}, Availability: catalog.AvailabilityDiscontinued}
+	r.m.sku = catalog.SkuState{Sku: catalog.Sku{ID: ids.From[ids.SkuID](uuid.UUID{3}), Price: 100, Currency: "TWD", StockQty: 7}, Availability: catalog.AvailabilityDiscontinued}
 	ctx := signedIn()
 	sku := uuid.UUID{3}.String()
 	adj, err := r.app.AdjustStock(declared(ctx, "AdjustStock"), connect.NewRequest(&pb.AdjustStockRequest{SkuId: sku, Delta: 2, RequestId: validRequestID()}))

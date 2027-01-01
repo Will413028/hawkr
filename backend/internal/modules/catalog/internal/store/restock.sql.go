@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -32,7 +33,7 @@ type ClaimRestockParams struct {
 }
 
 type ClaimRestockRow struct {
-	SkuID    uuid.UUID
+	SkuID    ids.SkuID
 	Attempts int32
 }
 
@@ -117,7 +118,7 @@ type FailRestockParams struct {
 	DueAt      time.Time
 	LastError  *string
 	FailedAt   *time.Time
-	SkuID      uuid.UUID
+	SkuID      ids.SkuID
 	ClaimToken uuid.UUID
 }
 
@@ -140,7 +141,7 @@ DELETE FROM catalog.restock_queue WHERE sku_id = $1 AND claim_token = $2::uuid
 `
 
 type FinishRestockParams struct {
-	SkuID      uuid.UUID
+	SkuID      ids.SkuID
 	ClaimToken uuid.UUID
 }
 
@@ -169,7 +170,7 @@ SELECT EXISTS (
 )
 `
 
-func (q *Queries) HasRestockSubscriber(ctx context.Context, skuID uuid.UUID) (bool, error) {
+func (q *Queries) HasRestockSubscriber(ctx context.Context, skuID ids.SkuID) (bool, error) {
 	row := q.db.QueryRow(ctx, hasRestockSubscriber, skuID)
 	var exists bool
 	err := row.Scan(&exists)
@@ -184,7 +185,7 @@ SELECT EXISTS (
 `
 
 type IsSubscribableSkuParams struct {
-	SkuID     uuid.UUID
+	SkuID     ids.SkuID
 	ProductID uuid.UUID
 }
 
@@ -324,7 +325,7 @@ type ListSkuRestockStatesParams struct {
 }
 
 type ListSkuRestockStatesRow struct {
-	SkuID       uuid.UUID
+	SkuID       ids.SkuID
 	ProductID   uuid.UUID
 	StoreID     uuid.UUID
 	Title       string
@@ -374,15 +375,15 @@ type ListSubscribedRestockSkusParams struct {
 	MaxRows    int32
 }
 
-func (q *Queries) ListSubscribedRestockSkus(ctx context.Context, arg ListSubscribedRestockSkusParams) ([]uuid.UUID, error) {
+func (q *Queries) ListSubscribedRestockSkus(ctx context.Context, arg ListSubscribedRestockSkusParams) ([]ids.SkuID, error) {
 	rows, err := q.db.Query(ctx, listSubscribedRestockSkus, arg.AfterSkuID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.SkuID{}
 	for rows.Next() {
-		var sku_id uuid.UUID
+		var sku_id ids.SkuID
 		if err := rows.Scan(&sku_id); err != nil {
 			return nil, err
 		}
@@ -411,7 +412,7 @@ type LockDeletedSkuSubscriptionsParams struct {
 
 type LockDeletedSkuSubscriptionsRow struct {
 	BuyerID uuid.UUID
-	SkuID   uuid.UUID
+	SkuID   ids.SkuID
 }
 
 func (q *Queries) LockDeletedSkuSubscriptions(ctx context.Context, arg LockDeletedSkuSubscriptionsParams) ([]LockDeletedSkuSubscriptionsRow, error) {
@@ -441,15 +442,15 @@ ORDER BY sku_id
 FOR UPDATE
 `
 
-func (q *Queries) LockRestockSubscriptionsOfBuyer(ctx context.Context, buyerID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) LockRestockSubscriptionsOfBuyer(ctx context.Context, buyerID uuid.UUID) ([]ids.SkuID, error) {
 	rows, err := q.db.Query(ctx, lockRestockSubscriptionsOfBuyer, buyerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ids.SkuID{}
 	for rows.Next() {
-		var sku_id uuid.UUID
+		var sku_id ids.SkuID
 		if err := rows.Scan(&sku_id); err != nil {
 			return nil, err
 		}
@@ -469,7 +470,7 @@ WHERE sku_id = $3 AND claim_token = $4::uuid
 type RearmRestockParams struct {
 	DueAt      time.Time
 	Attempts   int32
-	SkuID      uuid.UUID
+	SkuID      ids.SkuID
 	ClaimToken uuid.UUID
 }
 
@@ -492,7 +493,7 @@ WHERE sku_id = $1 AND claim_token = $2::uuid
 `
 
 type StartRestockParams struct {
-	SkuID      uuid.UUID
+	SkuID      ids.SkuID
 	ClaimToken uuid.UUID
 }
 
@@ -512,7 +513,7 @@ ON CONFLICT (buyer_id, sku_id) DO NOTHING
 
 type SubscribeRestockParams struct {
 	BuyerID   uuid.UUID
-	SkuID     uuid.UUID
+	SkuID     ids.SkuID
 	ProductID uuid.UUID
 	CreatedAt time.Time
 }
@@ -543,7 +544,7 @@ RETURNING subscriptions.buyer_id
 `
 
 type TakeRestockSubscribersParams struct {
-	SkuID      uuid.UUID
+	SkuID      ids.SkuID
 	BatchLimit int32
 }
 
@@ -574,7 +575,7 @@ WHERE buyer_id = $1 AND sku_id = $2
 
 type UnsubscribeRestockParams struct {
 	BuyerID uuid.UUID
-	SkuID   uuid.UUID
+	SkuID   ids.SkuID
 }
 
 func (q *Queries) UnsubscribeRestock(ctx context.Context, arg UnsubscribeRestockParams) error {

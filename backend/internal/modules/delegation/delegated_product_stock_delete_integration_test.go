@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var (
@@ -48,7 +49,7 @@ func (f *fixture) productAuditRow(t *testing.T, sid uuid.UUID, action string) (r
 	return result, capability, resourceID, after
 }
 
-func (f *fixture) requireStockFields(t *testing.T, sid uuid.UUID, action string, sku uuid.UUID, before, after int32) {
+func (f *fixture) requireStockFields(t *testing.T, sid uuid.UUID, action string, sku ids.SkuID, before, after int32) {
 	t.Helper()
 	var raw []byte
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT changed_fields FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = $2`, sid, action).Scan(&raw); err != nil {

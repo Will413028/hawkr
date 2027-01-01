@@ -15,6 +15,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -34,7 +35,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 		},
 		Gallery:           []catalog.Image{{AssetID: uuid.UUID{8}, ObjectKey: "img/g", Alt: "主圖"}},
 		Axes:              []catalog.Axis{{Name: "顏色", Values: []string{"紅", "藍"}}},
-		Skus:              []catalog.Sku{{ID: uuid.UUID{3}, Option1: "紅", Option2: "S", Price: 100, CompareAtPrice: &cmp, Currency: "TWD", StockQty: 4}, {ID: uuid.UUID{4}, Option1: "藍", Price: 120, Currency: "TWD", StockQty: 0}},
+		Skus:              []catalog.Sku{{ID: ids.From[ids.SkuID](uuid.UUID{3}), Option1: "紅", Option2: "S", Price: 100, CompareAtPrice: &cmp, Currency: "TWD", StockQty: 4}, {ID: ids.From[ids.SkuID](uuid.UUID{4}), Option1: "藍", Price: 120, Currency: "TWD", StockQty: 0}},
 		Hashtags:          []catalog.Hashtag{{Name: "tea", Display: "Tea"}},
 		CreatedAt:         first.Add(-time.Hour),
 		UpdatedAt:         first.Add(time.Hour),
@@ -47,7 +48,7 @@ func fullProduct(status catalog.ProductStatus) catalog.Product {
 func fullSummary(status catalog.ProductStatus, stock int32) catalog.ProductSummary {
 	first := time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC)
 	low := int32(7)
-	sku := uuid.UUID{3}
+	sku := ids.From[ids.SkuID](uuid.UUID{3})
 	return catalog.ProductSummary{
 		ID: uuid.UUID{1}, StoreID: idfixture.Store(9002), CategoryID: uuid.UUID{2}, Title: "山藥", Status: status, FirstPublishedAt: &first,
 		MinPrice: 100, MaxPrice: 120, Currency: "TWD", SalesCount: 31, FavoriteCount: 17, RatingAverage: 4.5, ReviewCount: 6, CoverKey: "img/cover",
@@ -238,7 +239,7 @@ func TestSellerProductMapsEveryField(t *testing.T) {
 
 func TestSellerSkuAfterStockChange(t *testing.T) {
 	t.Parallel()
-	sku := catalog.Sku{ID: uuid.UUID{3}, Option1: "S", Price: 120, Currency: "TWD", StockQty: 4}
+	sku := catalog.Sku{ID: ids.From[ids.SkuID](uuid.UUID{3}), Option1: "S", Price: 120, Currency: "TWD", StockQty: 4}
 	got, err := sellerSku(catalog.SkuState{Sku: sku, Availability: catalog.AvailabilityInStock})
 	if err != nil {
 		t.Fatal(err)

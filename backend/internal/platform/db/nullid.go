@@ -1,9 +1,8 @@
 package db
 
-import "uuid"
-
-func NullID(id uuid.UUID) *uuid.UUID {
-	if id == uuid.Nil() {
+func NullID[I comparable](id I) *I {
+	var zero I
+	if id == zero {
 		return nil
 	}
 	return &id

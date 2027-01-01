@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 var sqlcMacro = regexp.MustCompile(`sqlc\.n?arg\((\w+)\)`)
@@ -141,7 +143,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 		SELECT p.id, now() FROM catalog.products p
 		WHERE p.status = 'ACTIVE' AND p.store_id = ANY($1) ORDER BY p.id DESC LIMIT 5000`, storeIDs[20:])
 	f.exec(`ANALYZE`)
-	var sku uuid.UUID
+	var sku ids.SkuID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT id FROM catalog.product_skus ORDER BY id LIMIT 1`).Scan(&sku); err != nil {
 		t.Fatal(err)
 	}

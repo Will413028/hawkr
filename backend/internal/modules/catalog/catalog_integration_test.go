@@ -6,8 +6,8 @@ import (
 	"context"
 	"sync"
 	"testing"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -33,10 +33,10 @@ func (r *restockRecorder) handle(_ context.Context, event RestockTargeted) error
 	return r.failNotify
 }
 
-func (r *restockRecorder) skus() []uuid.UUID {
+func (r *restockRecorder) skus() []ids.SkuID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []uuid.UUID
+	var out []ids.SkuID
 	for _, event := range r.notified {
 		out = append(out, event.SKUID)
 	}

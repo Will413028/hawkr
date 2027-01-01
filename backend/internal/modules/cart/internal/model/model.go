@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -21,13 +22,13 @@ type Owner struct {
 }
 
 type Line struct {
-	SkuID    uuid.UUID
+	SkuID    ids.SkuID
 	Quantity int32
 	AddedAt  time.Time
 }
 
 type Purchased struct {
-	SkuID    uuid.UUID
+	SkuID    ids.SkuID
 	Quantity int32
 }
 

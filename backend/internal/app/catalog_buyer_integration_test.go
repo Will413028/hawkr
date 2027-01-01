@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/riverqueue/river"
 
@@ -214,7 +215,7 @@ func (f *catalogBuyerFixture) favoriteCount(ctx context.Context, product uuid.UU
 	return n
 }
 
-func (f *catalogBuyerFixture) subscriptions(ctx context.Context, sku uuid.UUID) int64 {
+func (f *catalogBuyerFixture) subscriptions(ctx context.Context, sku ids.SkuID) int64 {
 	f.t.Helper()
 	var n int64
 	if err := f.d.Pool().QueryRow(ctx, `SELECT count(*) FROM catalog.restock_subscriptions WHERE sku_id = $1`, sku).Scan(&n); err != nil {
@@ -287,7 +288,7 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 	skuA, skuB := product.Skus[0].ID, product.Skus[1].ID
 	for _, sub := range []struct {
 		buyer uuid.UUID
-		sku   uuid.UUID
+		sku   ids.SkuID
 	}{{first, skuA}, {first, skuB}, {second, skuB}} {
 		if err := f.catalog.SubscribeRestock(ctx, sub.buyer, product.ID, sub.sku); err != nil {
 			t.Fatal(err)
@@ -344,10 +345,10 @@ func TestBuyerSkusReportsStockFromTheCatalogSnapshot(t *testing.T) {
 	inStock, soldOut := product.Skus[0].ID, product.Skus[1].ID
 	skus := buyerSkus{catalog: f.catalog}
 	for name, c := range map[string]struct {
-		sku   uuid.UUID
+		sku   ids.SkuID
 		found bool
 		want  catalog.Availability
-	}{"in stock": {inStock, true, catalog.AvailabilityInStock}, "sold out": {soldOut, true, catalog.AvailabilityOutOfStock}, "unknown": {uuid.NewV7(), false, ""}} {
+	}{"in stock": {inStock, true, catalog.AvailabilityInStock}, "sold out": {soldOut, true, catalog.AvailabilityOutOfStock}, "unknown": {ids.New[ids.SkuID](uuid.NewV7), false, ""}} {
 		got, found, err := skus.RestockSku(ctx, c.sku)
 		if err != nil || found != c.found || got.Availability != c.want || (found && got.ProductID != product.ID) {
 			t.Fatalf("%s: sku=%+v found=%v err=%v", name, got, found, err)
@@ -408,7 +409,7 @@ func TestBuyerSkusReportsAnArchivedProductAsDiscontinued(t *testing.T) {
 		t.Fatal(err)
 	}
 	skus := buyerSkus{catalog: f.catalog}
-	for _, sku := range []uuid.UUID{product.Skus[0].ID, product.Skus[1].ID} {
+	for _, sku := range []ids.SkuID{product.Skus[0].ID, product.Skus[1].ID} {
 		got, found, err := skus.RestockSku(ctx, sku)
 		if err != nil || !found || got.Availability != catalog.AvailabilityDiscontinued {
 			t.Fatalf("archived sku=%+v found=%v err=%v, want discontinued", got, found, err)

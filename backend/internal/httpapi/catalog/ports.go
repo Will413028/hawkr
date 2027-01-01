@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type PublicModule interface {
@@ -29,14 +30,14 @@ type SellerModule interface {
 	ListSellerProducts(ctx context.Context, storeID uuid.UUID, f catalog.SellerFilter, after *catalog.ListCursor, size int32) (catalog.ProductPage, error)
 	CountSellerProducts(ctx context.Context, storeID uuid.UUID, f catalog.SellerFilter) (int32, error)
 	Product(ctx context.Context, storeID uuid.UUID, productID uuid.UUID) (catalog.Product, error)
-	OwnSku(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID) (catalog.SkuState, error)
+	OwnSku(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID) (catalog.SkuState, error)
 	CreateProduct(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
 	UpdateProduct(ctx context.Context, storeID uuid.UUID, uploader media.Uploader, productID uuid.UUID, version int64, in catalog.ProductInput, actor *delegatedactor.Actor) (catalog.Product, error)
 	SetProductStatus(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, to catalog.ProductStatus, actor *delegatedactor.Actor) (catalog.Product, error)
 	DeleteProduct(ctx context.Context, storeID uuid.UUID, productID uuid.UUID, version int64, actor *delegatedactor.Actor) error
 	UnpublishProducts(ctx context.Context, storeID uuid.UUID, items []catalog.VersionedProduct, actor *delegatedactor.Actor) ([]catalog.UnpublishedItem, error)
-	AdjustStock(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error
-	SetStock(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error
+	AdjustStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error
+	SetStock(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error
 }
 
 type AdminModule interface {

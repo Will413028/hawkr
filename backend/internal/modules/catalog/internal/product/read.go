@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -65,7 +66,7 @@ type axisJSON struct {
 }
 
 type skuJSON struct {
-	ID             uuid.UUID `json:"id"`
+	ID             ids.SkuID `json:"id"`
 	Option1        *string   `json:"option1"`
 	Option2        *string   `json:"option2"`
 	Price          int64     `json:"price"`
@@ -83,7 +84,7 @@ func (s *Service) Get(ctx context.Context, storeID uuid.UUID, productID uuid.UUI
 	return s.load(ctx, s.q(ctx), productID, storeID, nil)
 }
 
-func (s *Service) OwnSku(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID) (model.SkuState, error) {
+func (s *Service) OwnSku(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID) (model.SkuState, error) {
 	r, err := s.q(ctx).GetOwnSkuState(ctx, store.GetOwnSkuStateParams{ID: skuID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.SkuState{}, model.ErrSkuNotFound
@@ -226,7 +227,7 @@ func (r summaryRow) summary() model.ProductSummary {
 		MinPrice: r.MinPrice, MaxPrice: r.MaxPrice, Currency: r.Currency, SalesCount: r.SalesCount, FavoriteCount: r.FavoriteCount, RatingAverage: r.RatingAverage,
 		ReviewCount: r.ReviewCount, CoverKey: r.CoverKey, CreatedAt: r.CreatedAt, TotalStock: r.TotalStock,
 		CompareAtMinPrice: positive(r.CompareAtMinPrice), CompareAtMaxPrice: positive(r.CompareAtMaxPrice),
-		SingleSkuID: present(r.SingleSkuID), LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
+		SingleSkuID: ids.FromPtr[ids.SkuID](present(r.SingleSkuID)), LowStockThreshold: r.LowStockThreshold, Version: r.ContentVersion,
 	}
 }
 

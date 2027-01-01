@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type ProductWritten struct {
@@ -37,7 +38,7 @@ type ProductDraftRepeated struct{ ProductWritten }
 type ProductDeleted struct{ ProductWritten }
 
 type StockChange struct {
-	SkuID          uuid.UUID
+	SkuID          ids.SkuID
 	QuantityBefore int32
 	QuantityAfter  int32
 }

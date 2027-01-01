@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -40,7 +41,7 @@ type CartCart struct {
 
 type CartCartLine struct {
 	BuyerID   uuid.UUID
-	SkuID     uuid.UUID
+	SkuID     ids.SkuID
 	Quantity  int32
 	CreatedAt time.Time
 }

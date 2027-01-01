@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type ProductStatus string
@@ -125,7 +126,7 @@ type AdminProductStats struct {
 }
 
 type StockMismatchError struct {
-	SkuID   uuid.UUID
+	SkuID   ids.SkuID
 	Current int32
 }
 
@@ -206,7 +207,7 @@ type SkuInput struct {
 }
 
 type Sku struct {
-	ID               uuid.UUID
+	ID               ids.SkuID
 	Option1, Option2 string
 	Price            int64
 	CompareAtPrice   *int64
@@ -280,7 +281,7 @@ type ProductSummary struct {
 	CreatedAt        time.Time
 
 	TotalStock        int32
-	SingleSkuID       *uuid.UUID
+	SingleSkuID       *ids.SkuID
 	LowStockThreshold *int32
 	Version           int64
 

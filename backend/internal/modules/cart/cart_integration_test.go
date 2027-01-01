@@ -13,6 +13,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
@@ -50,18 +51,18 @@ var ownerA = cart.Owner{BuyerID: buyerA, AccountID: accountA}
 
 type fakeCatalog struct {
 	mu    sync.Mutex
-	skus  map[uuid.UUID]catalog.SkuSnapshot
+	skus  map[ids.SkuID]catalog.SkuSnapshot
 	fails error
 }
 
-func (c *fakeCatalog) SkuCartInfo(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
+func (c *fakeCatalog) SkuCartInfo(_ context.Context, skuIDs []ids.SkuID) (map[ids.SkuID]catalog.SkuSnapshot, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.fails != nil {
 		return nil, c.fails
 	}
-	out := map[uuid.UUID]catalog.SkuSnapshot{}
-	for _, id := range ids {
+	out := map[ids.SkuID]catalog.SkuSnapshot{}
+	for _, id := range skuIDs {
 		if s, ok := c.skus[id]; ok {
 			out[id] = s
 		}
@@ -196,7 +197,7 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{
 		t:       t,
 		db:      d,
-		catalog: &fakeCatalog{skus: map[uuid.UUID]catalog.SkuSnapshot{}},
+		catalog: &fakeCatalog{skus: map[ids.SkuID]catalog.SkuSnapshot{}},
 		stores: &fakeStores{
 			own:  map[uuid.UUID][]uuid.UUID{accountA: {storeOwn}},
 			fees: map[uuid.UUID][]fakeOption{storeX: {{handle: handleOf(4), name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
@@ -221,15 +222,15 @@ func (f *fixture) now() time.Time {
 	return f.clock
 }
 
-func (f *fixture) sku(storeID uuid.UUID, price int64, stock int32) uuid.UUID {
-	id := uuid.New()
+func (f *fixture) sku(storeID uuid.UUID, price int64, stock int32) ids.SkuID {
+	id := ids.New[ids.SkuID](uuid.New)
 	f.catalog.mu.Lock()
 	defer f.catalog.mu.Unlock()
 	f.catalog.skus[id] = catalog.SkuSnapshot{SkuID: id, ProductID: uuid.New(), StoreID: storeID, ProductTitle: "p-" + strconv.Itoa(len(f.catalog.skus)), Price: price, StockQty: stock, Status: catalog.StatusActive, Active: true, Public: true}
 	return id
 }
 
-func (f *fixture) setSku(id uuid.UUID, edit func(*catalog.SkuSnapshot)) {
+func (f *fixture) setSku(id ids.SkuID, edit func(*catalog.SkuSnapshot)) {
 	f.catalog.mu.Lock()
 	defer f.catalog.mu.Unlock()
 	s := f.catalog.skus[id]
@@ -237,7 +238,7 @@ func (f *fixture) setSku(id uuid.UUID, edit func(*catalog.SkuSnapshot)) {
 	f.catalog.skus[id] = s
 }
 
-func (f *fixture) add(owner cart.Owner, id uuid.UUID, qty int32) {
+func (f *fixture) add(owner cart.Owner, id ids.SkuID, qty int32) {
 	f.t.Helper()
 	if _, err := f.m.AddItem(context.Background(), owner, id, qty); err != nil {
 		f.t.Fatalf("AddItem: %v", err)
@@ -253,16 +254,16 @@ func (f *fixture) hasCart(buyerID uuid.UUID) bool {
 	return ok
 }
 
-func (f *fixture) lines(buyerID uuid.UUID) map[uuid.UUID]int32 {
+func (f *fixture) lines(buyerID uuid.UUID) map[ids.SkuID]int32 {
 	f.t.Helper()
 	rows, err := f.db.Pool().Query(context.Background(), "SELECT sku_id, quantity FROM cart.cart_lines WHERE buyer_id = $1", buyerID)
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	defer rows.Close()
-	out := map[uuid.UUID]int32{}
+	out := map[ids.SkuID]int32{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id ids.SkuID
 		var q int32
 		if err := rows.Scan(&id, &q); err != nil {
 			f.t.Fatal(err)
@@ -321,7 +322,7 @@ func TestAddItemRejectsTheHundredAndFirstLineButAcceptsMoreOfAnExistingOne(t *te
 	t.Parallel()
 	f := setup(t)
 	const limit = 100
-	var first uuid.UUID
+	var first ids.SkuID
 	for i := range limit {
 		id := f.sku(storeX, 10, 50)
 		if i == 0 {
@@ -347,14 +348,14 @@ func TestConcurrentAddsOfDifferentSkusStayWithinTheLineLimit(t *testing.T) {
 		f.add(ownerA, f.sku(storeX, 10, 50), 1)
 	}
 	const racers = 8
-	ids := make([]uuid.UUID, racers)
-	for i := range ids {
-		ids[i] = f.sku(storeX, 10, 50)
+	skuIDs := make([]ids.SkuID, racers)
+	for i := range skuIDs {
+		skuIDs[i] = f.sku(storeX, 10, 50)
 	}
 	var wg sync.WaitGroup
 	errs := make([]error, racers)
 	start := make(chan struct{})
-	for i, id := range ids {
+	for i, id := range skuIDs {
 		wg.Go(func() {
 			<-start
 			_, errs[i] = f.m.AddItem(context.Background(), ownerA, id, 1)
@@ -406,7 +407,7 @@ func TestWritesCheckPurchasabilityAndStockAgainstTheCatalog(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 
-	_, err := f.m.AddItem(ctx, ownerA, uuid.New(), 1)
+	_, err := f.m.AddItem(ctx, ownerA, ids.New[ids.SkuID](uuid.New), 1)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 
 	hidden := f.sku(storeX, 10, 50)
@@ -450,7 +451,7 @@ func TestAddingASkuOfANonPublicProductLooksMissing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	_, missing := f.m.AddItem(ctx, ownerA, uuid.New(), 1)
+	_, missing := f.m.AddItem(ctx, ownerA, ids.New[ids.SkuID](uuid.New), 1)
 	wantErr(t, missing, apperr.KindNotFound, apperr.Reason{})
 	for name, storeID := range map[string]uuid.UUID{"別人的店": storeX, "自己的店": storeOwn} {
 		unlisted := f.sku(storeID, 10, 50)
@@ -504,7 +505,7 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 		s.Deleted = true
 		s.Active = false
 	})
-	c, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x2, y1, deleted, uuid.New()})
+	c, err := f.m.Cart(context.Background(), buyerA, []ids.SkuID{x1, x2, y1, deleted, ids.New[ids.SkuID](uuid.New)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +547,7 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 		t.Fatalf("deleted sku line = %+v; want no sku details, not purchasable, 0 and no message", gone)
 	}
 
-	free, err := f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1, x1})
+	free, err := f.m.Cart(context.Background(), buyerA, []ids.SkuID{x1, x1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +555,7 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 		t.Fatalf("duplicate selection group = %+v", g)
 	}
 	f.setSku(x1, func(s *catalog.SkuSnapshot) { s.Price = 300 })
-	free, err = f.m.Cart(context.Background(), buyerA, []uuid.UUID{x1})
+	free, err = f.m.Cart(context.Background(), buyerA, []ids.SkuID{x1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +574,7 @@ func TestCartPreviewQuotesTheDefaultAddress(t *testing.T) {
 	if _, err := f.m.AddItem(context.Background(), ownerA, sku, 2); err != nil {
 		t.Fatal(err)
 	}
-	selected := []uuid.UUID{sku}
+	selected := []ids.SkuID{sku}
 	get := func() cart.Cart {
 		c, err := f.m.Cart(context.Background(), buyerA, selected)
 		if err != nil {
@@ -644,7 +645,7 @@ func TestRemoveItemsIgnoresUnknownSkusAndRejectsAnEmptyList(t *testing.T) {
 	keep, drop := f.sku(storeX, 10, 5), f.sku(storeX, 10, 5)
 	f.add(ownerA, keep, 1)
 	f.add(ownerA, drop, 1)
-	if _, err := f.m.RemoveItems(context.Background(), buyerA, []uuid.UUID{drop, uuid.New()}); err != nil {
+	if _, err := f.m.RemoveItems(context.Background(), buyerA, []ids.SkuID{drop, ids.New[ids.SkuID](uuid.New)}); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.lines(buyerA); len(got) != 1 || got[keep] != 1 {
@@ -693,7 +694,7 @@ func TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction(t 
 		t.Fatal(err)
 	}
 	got := f.lines(buyerA)
-	want := map[uuid.UUID]int32{more: 3, untouched: 4}
+	want := map[ids.SkuID]int32{more: 3, untouched: 4}
 	if len(got) != len(want) || got[more] != 3 || got[untouched] != 4 {
 		t.Fatalf("lines after commit = %v, want %v", got, want)
 	}
@@ -712,7 +713,7 @@ func TestSetQuantityOnAMissingLineIsNotFoundBeforeAnyOtherCheck(t *testing.T) {
 	f.catalog.mu.Lock()
 	f.catalog.fails = errors.New("catalog down")
 	f.catalog.mu.Unlock()
-	_, err = f.m.SetItemQuantity(context.Background(), ownerA, uuid.New(), 1)
+	_, err = f.m.SetItemQuantity(context.Background(), ownerA, ids.New[ids.SkuID](uuid.New), 1)
 	wantErr(t, err, apperr.KindNotFound, apperr.Reason{})
 }
 
@@ -724,7 +725,7 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 		"add": func(ctx context.Context) error { _, err := f.m.AddItem(ctx, ownerA, id, 1); return err },
 		"set": func(ctx context.Context) error { _, err := f.m.SetItemQuantity(ctx, ownerA, id, 2); return err },
 		"remove": func(ctx context.Context) error {
-			_, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{id})
+			_, err := f.m.RemoveItems(ctx, buyerA, []ids.SkuID{id})
 			return err
 		},
 		"purchased": func(ctx context.Context) error {
@@ -873,7 +874,7 @@ func TestAnEmptiedCartIsKeptUntilItExpires(t *testing.T) {
 	id := f.sku(storeX, 10, 50)
 	f.add(ownerA, id, 1)
 	ctx := context.Background()
-	if _, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{id}); err != nil {
+	if _, err := f.m.RemoveItems(ctx, buyerA, []ids.SkuID{id}); err != nil {
 		t.Fatal(err)
 	}
 	f.clock = f.clock.Add(cart.ExpireAfter - time.Hour)
@@ -897,7 +898,7 @@ func TestRemovalsCountAsChangesForExpiry(t *testing.T) {
 	f.add(ownerB, left, 1)
 	f.clock = f.clock.Add(cart.ExpireAfter - time.Hour)
 	ctx := context.Background()
-	if _, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{removed}); err != nil {
+	if _, err := f.m.RemoveItems(ctx, buyerA, []ids.SkuID{removed}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.db.InTx(ctx, func(ctx context.Context) error {
@@ -970,7 +971,7 @@ func (f *fixture) twoOptions() {
 	}
 }
 
-func (f *fixture) previewOf(buyerID uuid.UUID, selected []uuid.UUID) cart.ShippingFeePreview {
+func (f *fixture) previewOf(buyerID uuid.UUID, selected []ids.SkuID) cart.ShippingFeePreview {
 	f.t.Helper()
 	c, err := f.m.Cart(context.Background(), buyerID, selected)
 	if err != nil {
@@ -987,7 +988,7 @@ func TestShippingSelectionDefaultsToTheCheapestOptionAndIsPersisted(t *testing.T
 	f.twoOptions()
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
-	selected := []uuid.UUID{sku}
+	selected := []ids.SkuID{sku}
 	p := f.previewOf(buyerA, selected)
 	if p.SelectedHandle != handleOf(4) || p.Fee != 60 || p.SelectionChanged || len(p.Options) != 2 || p.Options[1].Handle != handleOf(6) || p.Options[1].Fee != 150 {
 		t.Fatalf("預設選最便宜且不標示變更：%+v", p)
@@ -1009,7 +1010,7 @@ func TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappear
 	f.twoOptions()
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
-	selected := []uuid.UUID{sku}
+	selected := []ids.SkuID{sku}
 	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected); err != nil {
 		t.Fatal(err)
 	}
@@ -1032,7 +1033,7 @@ func TestShippingSelectionCanBeTheCombinedHandleAndTiesPickTheFirstOption(t *tes
 	f.stores.fees[storeX] = []fakeOption{{handle: shipping.CombinedOptionHandle, name: "標準運費", rate: shipping.Rate{Kind: shipping.RateFlat, Currency: "TWD", Amount: 110}}}
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
-	selected := []uuid.UUID{sku}
+	selected := []ids.SkuID{sku}
 	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, shipping.CombinedOptionHandle, selected); err != nil {
 		t.Fatal(err)
 	}
@@ -1058,7 +1059,7 @@ func TestSetShippingSelectionRejectsUnknownHandlesAndStoresNotInTheCart(t *testi
 	f.twoOptions()
 	sku := f.sku(storeX, 200, 50)
 	f.add(ownerA, sku, 1)
-	selected := []uuid.UUID{sku}
+	selected := []ids.SkuID{sku}
 	ctx := context.Background()
 	for _, handle := range []string{"", "abc", "0", "4", uuid.Nil().String(), strings.ToUpper(handleOf(4)), "{" + handleOf(4) + "}"} {
 		_, err := f.m.SetShippingSelection(ctx, buyerA, storeX, handle, selected)
@@ -1083,7 +1084,7 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	f.add(ownerA, sku, 1)
 	other := cart.Owner{BuyerID: idfixture.Offset(buyerA, int64(1)), AccountID: idfixture.Offset(accountA, 1)}
 	f.add(other, sku, 1)
-	selected := []uuid.UUID{sku}
+	selected := []ids.SkuID{sku}
 	if _, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(6), selected); err != nil {
 		t.Fatal(err)
 	}

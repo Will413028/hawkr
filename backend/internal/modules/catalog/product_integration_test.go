@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/jackc/pgx/v5"
@@ -791,8 +792,8 @@ func TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder(t *testi
 	reversed := f.input("鎖順序")
 	reversed.Axes = colorSize()
 	reversed.Skus = nil
-	byID := map[uuid.UUID]Sku{lo.ID: lo, hi.ID: hi}
-	for _, id := range []uuid.UUID{hi.ID, lo.ID} {
+	byID := map[ids.SkuID]Sku{lo.ID: lo, hi.ID: hi}
+	for _, id := range []ids.SkuID{hi.ID, lo.ID} {
 		k := byID[id]
 		reversed.Skus = append(reversed.Skus, SkuInput{Currency: "TWD", Option1: k.Option1, Option2: k.Option2, Price: k.Price + 1})
 	}
@@ -1023,9 +1024,9 @@ func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.activate(storeID, shrink.ID)
-	want := map[uuid.UUID]*uuid.UUID{single.ID: &single.Skus[0].ID, multi.ID: nil, shrink.ID: &kept.ID}
+	want := map[uuid.UUID]*ids.SkuID{single.ID: &single.Skus[0].ID, multi.ID: nil, shrink.ID: &kept.ID}
 
-	check := func(source string, got map[uuid.UUID]*uuid.UUID) {
+	check := func(source string, got map[uuid.UUID]*ids.SkuID) {
 		t.Helper()
 		for id, w := range want {
 			g, ok := got[id]
@@ -1041,7 +1042,7 @@ func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed := map[uuid.UUID]*uuid.UUID{}
+	listed := map[uuid.UUID]*ids.SkuID{}
 	for _, s := range page.Items {
 		listed[s.ID] = s.SingleSkuID
 	}
@@ -1050,7 +1051,7 @@ func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	carded := map[uuid.UUID]*uuid.UUID{}
+	carded := map[uuid.UUID]*ids.SkuID{}
 	for id, c := range cards {
 		carded[id] = c.SingleSkuID
 	}

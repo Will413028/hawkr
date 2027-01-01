@@ -10,16 +10,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (s *Service) assemble(ctx context.Context, buyerID uuid.UUID, lines []model.Line, selected []uuid.UUID) (model.Cart, error) {
-	ids := make([]uuid.UUID, len(lines))
+func (s *Service) assemble(ctx context.Context, buyerID uuid.UUID, lines []model.Line, selected []ids.SkuID) (model.Cart, error) {
+	skuIDs := make([]ids.SkuID, len(lines))
 	for i, l := range lines {
-		ids[i] = l.SkuID
+		skuIDs[i] = l.SkuID
 	}
-	snaps, err := s.d.Catalog.SkuCartInfo(ctx, ids)
+	snaps, err := s.d.Catalog.SkuCartInfo(ctx, skuIDs)
 	if err != nil {
 		return model.Cart{}, err
 	}
@@ -27,7 +28,7 @@ func (s *Service) assemble(ctx context.Context, buyerID uuid.UUID, lines []model
 	if err != nil {
 		return model.Cart{}, err
 	}
-	chosen := make(map[uuid.UUID]bool, len(selected))
+	chosen := make(map[ids.SkuID]bool, len(selected))
 	for _, id := range selected {
 		chosen[id] = true
 	}

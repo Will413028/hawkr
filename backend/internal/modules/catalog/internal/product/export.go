@@ -8,14 +8,16 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
-func checkBatch(ids []uuid.UUID) error {
+func checkBatch[I comparable](ids []I) error {
 	if len(ids) > model.MaxBatchIDs {
 		return model.Invalid("IDs", model.ReasonTooMany)
 	}
+	var zero I
 	for _, id := range ids {
-		if id == uuid.Nil() {
+		if id == zero {
 			return model.Invalid("IDs", model.ReasonInvalid)
 		}
 	}
@@ -81,15 +83,15 @@ func (s *Service) StoresWithPublicProducts(ctx context.Context, at time.Time) ([
 	return nonNil(ids), nil
 }
 
-func (s *Service) SkuSnapshots(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]model.SkuSnapshot, error) {
-	if err := checkBatch(ids); err != nil {
+func (s *Service) SkuSnapshots(ctx context.Context, skuIDs []ids.SkuID) (map[ids.SkuID]model.SkuSnapshot, error) {
+	if err := checkBatch(skuIDs); err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]model.SkuSnapshot, len(ids))
-	if len(ids) == 0 {
+	out := make(map[ids.SkuID]model.SkuSnapshot, len(skuIDs))
+	if len(skuIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.q(ctx).GetSkuSnapshots(ctx, store.GetSkuSnapshotsParams{At: s.d.Now(), Ids: ids})
+	rows, err := s.q(ctx).GetSkuSnapshots(ctx, store.GetSkuSnapshotsParams{At: s.d.Now(), Ids: ids.UUIDs(skuIDs)})
 	if err != nil {
 		return nil, err
 	}

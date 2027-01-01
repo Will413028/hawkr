@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
@@ -30,20 +31,20 @@ func closeBuyerOutside(d *db.DB, buyerID uuid.UUID) error {
 
 func TestACartWriteCommittedAfterTheBuyerClosedIsPurgedByTheSweep(t *testing.T) {
 	t.Parallel()
-	for name, write := range map[string]func(f *fixture, sku uuid.UUID) error{
-		"add": func(f *fixture, sku uuid.UUID) error {
+	for name, write := range map[string]func(f *fixture, sku ids.SkuID) error{
+		"add": func(f *fixture, sku ids.SkuID) error {
 			_, err := f.m.AddItem(context.Background(), ownerA, sku, 1)
 			return err
 		},
-		"set": func(f *fixture, sku uuid.UUID) error {
+		"set": func(f *fixture, sku ids.SkuID) error {
 			_, err := f.m.SetItemQuantity(context.Background(), ownerA, sku, 3)
 			return err
 		},
-		"remove": func(f *fixture, sku uuid.UUID) error {
-			_, err := f.m.RemoveItems(context.Background(), buyerA, []uuid.UUID{sku})
+		"remove": func(f *fixture, sku ids.SkuID) error {
+			_, err := f.m.RemoveItems(context.Background(), buyerA, []ids.SkuID{sku})
 			return err
 		},
-		"shipping": func(f *fixture, _ uuid.UUID) error {
+		"shipping": func(f *fixture, _ ids.SkuID) error {
 			_, err := f.m.SetShippingSelection(context.Background(), buyerA, storeX, handleOf(4), nil)
 			return err
 		},

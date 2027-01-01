@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
@@ -102,7 +103,7 @@ func TestAClosedBuyerCannotWriteTheCart(t *testing.T) {
 		"add": func() error { _, err := f.m.AddItem(ctx, ownerA, id, 1); return err },
 		"set": func() error { _, err := f.m.SetItemQuantity(ctx, ownerA, id, 3); return err },
 		"remove": func() error {
-			_, err := f.m.RemoveItems(ctx, buyerA, []uuid.UUID{id})
+			_, err := f.m.RemoveItems(ctx, buyerA, []ids.SkuID{id})
 			return err
 		},
 		"shipping": func() error {

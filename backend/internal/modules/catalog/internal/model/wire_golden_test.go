@@ -24,3 +24,9 @@ func TestEventWireGolden(t *testing.T) {
 		RestockTargeted{},
 	)
 }
+
+func TestCursorWireGolden(t *testing.T) {
+	goldentest.Types(t, "cursor_wire.golden.json",
+		RestockCursor{},
+	)
+}

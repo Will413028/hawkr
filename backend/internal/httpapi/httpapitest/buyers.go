@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -27,7 +28,7 @@ func SeedBuyer(t testing.TB, d *db.DB, accountID, buyerID uuid.UUID) {
 	}
 }
 
-func SeedSKU(t testing.TB, d *db.DB, productID, skuID uuid.UUID) {
+func SeedSKU(t testing.TB, d *db.DB, productID uuid.UUID, skuID ids.SkuID) {
 	t.Helper()
 	ctx := context.Background()
 	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)

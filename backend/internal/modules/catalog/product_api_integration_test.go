@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func (f *productFixture) active(storeID uuid.UUID, acct uuid.UUID, in ProductInput) Product {
@@ -159,12 +160,12 @@ func TestSetStockChecksTheExpectedQuantityAndWritesTheLedger(t *testing.T) {
 
 	for name, c := range map[string]struct {
 		store    uuid.UUID
-		sku      uuid.UUID
+		sku      ids.SkuID
 		qty, exp int32
 		want     error
 	}{
 		"another store's sku": {f.otherStoreID, sku, 1, 25, ErrSkuNotFound},
-		"unknown sku":         {f.storeID, uuid.NewV7(), 1, 0, ErrSkuNotFound},
+		"unknown sku":         {f.storeID, ids.New[ids.SkuID](uuid.NewV7), 1, 0, ErrSkuNotFound},
 		"negative quantity":   {f.storeID, sku, -1, 25, ErrInvalidStockInput},
 		"negative expected":   {f.storeID, sku, 1, -1, ErrInvalidStockInput},
 	} {

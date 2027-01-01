@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -70,7 +71,7 @@ func (f *fixture) must(err error) {
 	}
 }
 
-func (f *fixture) sku(qty int) uuid.UUID {
+func (f *fixture) sku(qty int) ids.SkuID {
 	f.t.Helper()
 	in := f.products.input("庫存測試")
 	in.Skus[0].StockQty = int32(qty)
@@ -79,7 +80,7 @@ func (f *fixture) sku(qty int) uuid.UUID {
 	return p.Skus[0].ID
 }
 
-func (f *fixture) stockOf(sku uuid.UUID) int {
+func (f *fixture) stockOf(sku ids.SkuID) int {
 	f.t.Helper()
 	var n int
 	f.must(f.d.Pool().QueryRow(f.ct, `SELECT stock_qty FROM catalog.product_skus WHERE id = $1`, sku).Scan(&n))
@@ -96,7 +97,7 @@ func (f *fixture) count(sql string, args ...any) int {
 func items(pairs ...any) []StockItem {
 	var out []StockItem
 	for c := range slices.Chunk(pairs, 2) {
-		out = append(out, StockItem{SkuID: c[0].(uuid.UUID), Quantity: int32(c[1].(int))})
+		out = append(out, StockItem{SkuID: c[0].(ids.SkuID), Quantity: int32(c[1].(int))})
 	}
 	return out
 }
@@ -479,7 +480,7 @@ func TestAdjustOnAnotherStoresSkuOrDeletedSkuIsNotFound(t *testing.T) {
 	if err := f.m.AdjustStock(f.ct, f.storeID, sku, 1, nil); !errors.Is(err, ErrSkuNotFound) {
 		t.Fatalf("已刪除 SKU err = %v，want ErrSkuNotFound", err)
 	}
-	if err := f.m.AdjustStock(f.ct, f.storeID, uuid.NewV7(), 1, nil); !errors.Is(err, ErrSkuNotFound) {
+	if err := f.m.AdjustStock(f.ct, f.storeID, ids.New[ids.SkuID](uuid.NewV7), 1, nil); !errors.Is(err, ErrSkuNotFound) {
 		t.Fatalf("不存在的 SKU err = %v，want ErrSkuNotFound", err)
 	}
 }

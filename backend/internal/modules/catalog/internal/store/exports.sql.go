@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -139,8 +140,8 @@ type GetProductStoreIDsRow struct {
 	StoreID uuid.UUID
 }
 
-func (q *Queries) GetProductStoreIDs(ctx context.Context, ids []uuid.UUID) ([]GetProductStoreIDsRow, error) {
-	rows, err := q.db.Query(ctx, getProductStoreIDs, ids)
+func (q *Queries) GetProductStoreIDs(ctx context.Context, argIds []uuid.UUID) ([]GetProductStoreIDsRow, error) {
+	rows, err := q.db.Query(ctx, getProductStoreIDs, argIds)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +179,7 @@ type GetSkuSnapshotsParams struct {
 }
 
 type GetSkuSnapshotsRow struct {
-	SkuID             uuid.UUID
+	SkuID             ids.SkuID
 	ProductID         uuid.UUID
 	StoreID           uuid.UUID
 	ShippingProfileID *uuid.UUID

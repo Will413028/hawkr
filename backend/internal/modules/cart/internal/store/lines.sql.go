@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -99,7 +100,7 @@ SELECT quantity FROM cart.cart_lines WHERE buyer_id = $1 AND sku_id = $2
 
 type LineQuantityParams struct {
 	BuyerID uuid.UUID
-	SkuID   uuid.UUID
+	SkuID   ids.SkuID
 }
 
 func (q *Queries) LineQuantity(ctx context.Context, arg LineQuantityParams) (int32, error) {
@@ -196,7 +197,7 @@ ORDER BY created_at, sku_id
 `
 
 type ListLinesRow struct {
-	SkuID     uuid.UUID
+	SkuID     ids.SkuID
 	Quantity  int32
 	CreatedAt time.Time
 }
@@ -314,7 +315,7 @@ WHERE buyer_id = $2 AND sku_id = $3
 type UpdateLineQuantityParams struct {
 	Quantity int32
 	BuyerID  uuid.UUID
-	SkuID    uuid.UUID
+	SkuID    ids.SkuID
 }
 
 func (q *Queries) UpdateLineQuantity(ctx context.Context, arg UpdateLineQuantityParams) (int64, error) {
@@ -333,7 +334,7 @@ ON CONFLICT (buyer_id, sku_id) DO UPDATE SET quantity = EXCLUDED.quantity
 
 type UpsertLineParams struct {
 	BuyerID  uuid.UUID
-	SkuID    uuid.UUID
+	SkuID    ids.SkuID
 	Quantity int32
 	Now      time.Time
 }

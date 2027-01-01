@@ -2,6 +2,8 @@ package model
 
 import (
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type SalesItem struct {
@@ -14,9 +16,10 @@ const MaxSalesItems = 1000
 const MaxBatchIDs = 200
 
 type SkuSnapshot struct {
-	SkuID, ProductID uuid.UUID
-	StoreID          uuid.UUID
-	ProductTitle     string
+	SkuID        ids.SkuID
+	ProductID    uuid.UUID
+	StoreID      uuid.UUID
+	ProductTitle string
 
 	ShippingProfileID *uuid.UUID
 

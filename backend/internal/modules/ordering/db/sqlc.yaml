@@ -11,6 +11,11 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "ordering.order_items.sku_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SkuID"
+              pointer: true
           - db_type: "uuid"
             go_type:
               import: "uuid"

@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -24,7 +25,7 @@ WHERE s.id = $3 AND s.deleted_at IS NULL
 type AdjustOwnSkuStockParams struct {
 	Delta   int32
 	Now     time.Time
-	ID      uuid.UUID
+	ID      ids.SkuID
 	StoreID uuid.UUID
 }
 
@@ -52,7 +53,7 @@ WHERE s.id = $3 AND p.id = s.product_id AND s.deleted_at IS NULL AND s.stock_qty
 type DeductSkuStockParams struct {
 	Quantity int32
 	At       time.Time
-	ID       uuid.UUID
+	ID       ids.SkuID
 }
 
 func (q *Queries) DeductSkuStock(ctx context.Context, arg DeductSkuStockParams) (int64, error) {
@@ -71,11 +72,11 @@ FROM catalog.product_skus s WHERE s.id = $2 AND s.deleted_at IS NULL
 
 type GetLiveSkuStockParams struct {
 	At time.Time
-	ID uuid.UUID
+	ID ids.SkuID
 }
 
 type GetLiveSkuStockRow struct {
-	ID             uuid.UUID
+	ID             ids.SkuID
 	StockQty       int32
 	ProductVisible bool
 }
@@ -93,12 +94,12 @@ WHERE s.id = $1 AND s.deleted_at IS NULL AND p.store_id = $2 AND p.deleted_at IS
 `
 
 type GetOwnLiveSkuParams struct {
-	ID      uuid.UUID
+	ID      ids.SkuID
 	StoreID uuid.UUID
 }
 
 type GetOwnLiveSkuRow struct {
-	ID        uuid.UUID
+	ID        ids.SkuID
 	ProductID uuid.UUID
 	StockQty  int32
 }
@@ -118,12 +119,12 @@ WHERE s.id = $1 AND p.store_id = $2
 `
 
 type GetOwnSkuStateParams struct {
-	ID      uuid.UUID
+	ID      ids.SkuID
 	StoreID uuid.UUID
 }
 
 type GetOwnSkuStateRow struct {
-	ID             uuid.UUID
+	ID             ids.SkuID
 	Option1Value   *string
 	Option2Value   *string
 	Price          int64
@@ -175,7 +176,7 @@ INSERT INTO catalog.stock_movements (operation_id, sku_id, delta) VALUES ($1, $2
 
 type InsertStockMovementParams struct {
 	OperationID uuid.UUID
-	SkuID       uuid.UUID
+	SkuID       ids.SkuID
 	Delta       int32
 }
 
@@ -241,7 +242,7 @@ SELECT sku_id, delta FROM catalog.stock_movements WHERE operation_id = $1 ORDER 
 `
 
 type ListStockMovementsRow struct {
-	SkuID uuid.UUID
+	SkuID ids.SkuID
 	Delta int32
 }
 
@@ -292,7 +293,7 @@ WHERE id = $3
 type RestoreSkuStockParams struct {
 	Quantity int32
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.SkuID
 }
 
 func (q *Queries) RestoreSkuStock(ctx context.Context, arg RestoreSkuStockParams) (int64, error) {
@@ -315,7 +316,7 @@ WHERE s.id = $3 AND s.deleted_at IS NULL
 type SetOwnSkuStockParams struct {
 	Quantity int32
 	Now      time.Time
-	ID       uuid.UUID
+	ID       ids.SkuID
 	StoreID  uuid.UUID
 	Expected int32
 }
@@ -342,7 +343,7 @@ SELECT EXISTS (
 `
 
 type SkuInStoreParams struct {
-	ID      uuid.UUID
+	ID      ids.SkuID
 	StoreID uuid.UUID
 }
 
@@ -363,7 +364,7 @@ ORDER BY m.sku_id
 `
 
 type SumRestoredBySkuRow struct {
-	SkuID    uuid.UUID
+	SkuID    ids.SkuID
 	Restored int32
 }
 

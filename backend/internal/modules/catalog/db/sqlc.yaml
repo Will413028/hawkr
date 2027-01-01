@@ -11,6 +11,22 @@ sql:
         emit_empty_slices: true
         emit_pointers_for_null_types: true
         overrides:
+          - column: "catalog.product_skus.id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SkuID"
+          - column: "catalog.restock_queue.sku_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SkuID"
+          - column: "catalog.restock_subscriptions.sku_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SkuID"
+          - column: "catalog.stock_movements.sku_id"
+            go_type:
+              import: "github.com/Will413028/hawkr/backend/internal/platform/ids"
+              type: "SkuID"
           - db_type: "uuid"
             go_type:
               import: "uuid"

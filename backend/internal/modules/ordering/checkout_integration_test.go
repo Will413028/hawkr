@@ -15,6 +15,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -224,7 +225,7 @@ func (f *checkoutFixture) leafCategory(t *testing.T) uuid.UUID {
 	return uuid.Nil()
 }
 
-func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount uuid.UUID, storeID uuid.UUID, prod catalog.Product, skuID uuid.UUID, optionHandle string) {
+func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName, productTitle string, price int64, stock int32) (sellerAccount uuid.UUID, storeID uuid.UUID, prod catalog.Product, skuID ids.SkuID, optionHandle string) {
 	t.Helper()
 	ctx := context.Background()
 	owner := f.newAccountAndBuyer(t, subject)
@@ -322,7 +323,7 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	}
 	f.assertLockOrderClean(t)
 
-	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuA})
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuA})
 	if err != nil || snaps[skuA].StockQty != 0 {
 		t.Fatalf("expected stock=0 after exact purchase, got %+v err=%v", snaps[skuA], err)
 	}
@@ -501,7 +502,7 @@ func TestCheckoutIntegrationIdempotencyAndConcurrency(t *testing.T) {
 		t.Fatalf("concurrent mismatch: %+v vs %+v", results[0], results[1])
 	}
 
-	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuA})
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuA})
 	if err != nil || snaps[skuA].StockQty != 6 {
 		t.Fatalf("expected 4 total deducted across 2 checkouts (stock=6), got %+v err=%v", snaps[skuA], err)
 	}
@@ -615,7 +616,7 @@ func TestCheckoutIntegrationPrechecksPriceFeeSelfBuyMultiStoreDestAndCalendar(t 
 		t.Fatalf("expected plain FailedPrecondition for inactive buyer, got %v", err)
 	}
 
-	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuA})
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuA})
 	if err != nil || snaps[skuA].StockQty != 5 {
 		t.Fatalf("failed prechecks must not deduct stock: got %+v err=%v", snaps[skuA], err)
 	}
@@ -999,7 +1000,7 @@ func TestARestrictedBuyerReplaysAPlacedCheckoutAndCannotPlaceAnother(t *testing.
 	if err := f.d.Pool().QueryRow(ctx, "SELECT (SELECT count(*) FROM ordering.checkouts WHERE buyer_id = $1), (SELECT count(*) FROM ordering.orders WHERE buyer_id = $1)", owner.BuyerID).Scan(&checkouts, &orders); err != nil {
 		t.Fatal(err)
 	}
-	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{skuID})
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{skuID})
 	if err != nil {
 		t.Fatal(err)
 	}

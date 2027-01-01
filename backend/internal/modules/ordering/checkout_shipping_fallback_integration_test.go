@@ -5,7 +5,6 @@ package ordering
 import (
 	"context"
 	"testing"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -13,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 func TestCartPreviewAndCheckoutQuoteAStaleProfileReferenceWithTheDefault(t *testing.T) {
@@ -57,7 +57,7 @@ func TestCartPreviewAndCheckoutQuoteAStaleProfileReferenceWithTheDefault(t *test
 	}
 	cartFee := func() cart.ShippingFeePreview {
 		t.Helper()
-		view, err := f.cart.Cart(ctx, owner.BuyerID, []uuid.UUID{sku})
+		view, err := f.cart.Cart(ctx, owner.BuyerID, []ids.SkuID{sku})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -17,6 +17,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -540,7 +541,7 @@ func (f *visibilityFixture) deduct(p catalog.Product) error {
 
 func (f *visibilityFixture) stockOf(p catalog.Product) int32 {
 	f.t.Helper()
-	snaps, err := f.catalog.CheckoutSnapshot(context.Background(), []uuid.UUID{p.Skus[0].ID})
+	snaps, err := f.catalog.CheckoutSnapshot(context.Background(), []ids.SkuID{p.Skus[0].ID})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -603,8 +604,8 @@ func (f *visibilityFixture) expectBuyerVisibility(p catalog.Product, visible boo
 	if card, ok := all[p.ID]; !ok || card.Visible != visible {
 		t.Errorf("%s：include_inactive 卡片 ok=%v visible=%v，預期仍回卡片且 visible=%v", label, ok, card.Visible, visible)
 	}
-	for name, read := range map[string]func(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error){"CheckoutSnapshot": f.catalog.CheckoutSnapshot, "SkuCartInfo": f.catalog.SkuCartInfo} {
-		snaps, err := read(ctx, []uuid.UUID{sku})
+	for name, read := range map[string]func(context.Context, []ids.SkuID) (map[ids.SkuID]catalog.SkuSnapshot, error){"CheckoutSnapshot": f.catalog.CheckoutSnapshot, "SkuCartInfo": f.catalog.SkuCartInfo} {
+		snaps, err := read(ctx, []ids.SkuID{sku})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -612,7 +613,7 @@ func (f *visibilityFixture) expectBuyerVisibility(p catalog.Product, visible boo
 			t.Errorf("%s：%s ok=%v active=%v，預期 active=%v", label, name, ok, snap.Active, visible)
 		}
 	}
-	purchases, err := f.catalog.Purchasability(ctx, map[uuid.UUID]int32{sku: 1})
+	purchases, err := f.catalog.Purchasability(ctx, map[ids.SkuID]int32{sku: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,7 +655,7 @@ func TestSuspendedStoreSkuIsNotPurchasableAtCheckout(t *testing.T) {
 	p := f.product(storeID, accountID, catalog.StatusActive, 5)
 	sku := p.Skus[0].ID
 	f.suspend(storeID)
-	snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{sku})
+	snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{sku})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -701,7 +702,7 @@ func TestArchivedProductPageStaysViewableButNotVisible(t *testing.T) {
 	if err != nil || !cards[p.ID].Visible {
 		t.Fatalf("已下架商品的卡片仍可瀏覽（visible）：%+v err=%v", cards[p.ID], err)
 	}
-	if snaps, err := f.catalog.CheckoutSnapshot(ctx, []uuid.UUID{p.Skus[0].ID}); err != nil || snaps[p.Skus[0].ID].Active {
+	if snaps, err := f.catalog.CheckoutSnapshot(ctx, []ids.SkuID{p.Skus[0].ID}); err != nil || snaps[p.Skus[0].ID].Active {
 		t.Fatalf("已下架商品不可購買：%+v err=%v", snaps[p.Skus[0].ID], err)
 	}
 	if err := f.deduct(p); !errors.Is(err, catalog.ErrProductNotPurchasable) {

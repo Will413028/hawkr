@@ -3,16 +3,18 @@ package model
 import (
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 const MaxRestockBatch = 100
 
 type RestockCursor struct {
 	Time time.Time
-	ID   uuid.UUID
+	ID   ids.SkuID
 }
 
-func (c RestockCursor) Valid() bool { return c.ID != (uuid.UUID{}) && !c.Time.IsZero() }
+func (c RestockCursor) Valid() bool { return !c.ID.IsZero() && !c.Time.IsZero() }
 
 type RestockListInput struct {
 	BuyerID  uuid.UUID
@@ -23,7 +25,7 @@ type RestockListInput struct {
 type Restock struct {
 	BuyerID   uuid.UUID
 	ProductID uuid.UUID
-	SKUID     uuid.UUID
+	SKUID     ids.SkuID
 	CreatedAt time.Time
 }
 
@@ -37,7 +39,7 @@ type RestockTargeted struct {
 	EventID     uuid.UUID
 	BuyerID     uuid.UUID
 	ProductID   uuid.UUID
-	SKUID       uuid.UUID
+	SKUID       ids.SkuID
 	ProductName string
 	ImageKey    string
 }

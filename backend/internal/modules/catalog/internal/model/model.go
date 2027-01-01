@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type StockItem struct {
-	SkuID    uuid.UUID
+	SkuID    ids.SkuID
 	Quantity int32
 }
 
@@ -26,7 +28,7 @@ var (
 	ErrRestoreExceedsDeduction = errors.New("catalog: restore exceeds the original deduction")
 )
 
-type InsufficientStockError struct{ SkuID uuid.UUID }
+type InsufficientStockError struct{ SkuID ids.SkuID }
 
 func (e *InsufficientStockError) Error() string {
 	return fmt.Sprintf("catalog: insufficient stock for sku %s", e.SkuID)

@@ -1,7 +1,6 @@
 package stock
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
 
@@ -72,8 +72,8 @@ func (s *Service) Deduct(ctx context.Context, key string, items []model.StockIte
 	})
 }
 
-func (s *Service) Adjust(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, delta int32, actor *delegatedactor.Actor) error {
-	if storeID == uuid.Nil() || delta == 0 || skuID == uuid.Nil() {
+func (s *Service) Adjust(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, delta int32, actor *delegatedactor.Actor) error {
+	if storeID == uuid.Nil() || delta == 0 || skuID.IsZero() {
 		return model.ErrInvalidStockInput
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -107,8 +107,8 @@ func (s *Service) Adjust(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID
 	})
 }
 
-func (s *Service) SetQuantity(ctx context.Context, storeID uuid.UUID, skuID uuid.UUID, quantity, expected int32, actor *delegatedactor.Actor) error {
-	if storeID == uuid.Nil() || skuID == uuid.Nil() || quantity < 0 || expected < 0 {
+func (s *Service) SetQuantity(ctx context.Context, storeID uuid.UUID, skuID ids.SkuID, quantity, expected int32, actor *delegatedactor.Actor) error {
+	if storeID == uuid.Nil() || skuID.IsZero() || quantity < 0 || expected < 0 {
 		return model.ErrInvalidStockInput
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -143,7 +143,7 @@ func (s *Service) SetQuantity(ctx context.Context, storeID uuid.UUID, skuID uuid
 	})
 }
 
-func (s *Service) written(ctx context.Context, q *store.Queries, storeID uuid.UUID, skuID uuid.UUID, set bool, change func(after int32) model.StockChange, actor *delegatedactor.Actor) error {
+func (s *Service) written(ctx context.Context, q *store.Queries, storeID uuid.UUID, skuID ids.SkuID, set bool, change func(after int32) model.StockChange, actor *delegatedactor.Actor) error {
 	if actor == nil {
 		return nil
 	}
@@ -219,12 +219,12 @@ func (s *Service) Restore(ctx context.Context, key, deductKey string, items []mo
 	})
 }
 
-func (s *Service) restorable(ctx context.Context, q *store.Queries, deductID uuid.UUID) (map[uuid.UUID]int32, error) {
+func (s *Service) restorable(ctx context.Context, q *store.Queries, deductID uuid.UUID) (map[ids.SkuID]int32, error) {
 	moves, err := q.ListStockMovements(ctx, deductID)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[uuid.UUID]int32, len(moves))
+	out := make(map[ids.SkuID]int32, len(moves))
 	for _, m := range moves {
 		out[m.SkuID] = -m.Delta
 	}
@@ -268,7 +268,7 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, key, kind string
 	return nil
 }
 
-func (s *Service) whyNotDeducted(ctx context.Context, q *store.Queries, sku uuid.UUID, now time.Time) error {
+func (s *Service) whyNotDeducted(ctx context.Context, q *store.Queries, sku ids.SkuID, now time.Time) error {
 	state, err := q.GetLiveSkuStock(ctx, store.GetLiveSkuStockParams{At: now, ID: sku})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.ErrSkuNotFound
@@ -297,7 +297,7 @@ func normalize(key string, items []model.StockItem) ([]model.StockItem, error) {
 		return nil, model.ErrInvalidStockInput
 	}
 	out := slices.Clone(items)
-	slices.SortFunc(out, func(a, b model.StockItem) int { return bytes.Compare(a.SkuID[:], b.SkuID[:]) })
+	slices.SortFunc(out, func(a, b model.StockItem) int { return a.SkuID.Compare(b.SkuID) })
 	for i, it := range out {
 		if it.Quantity <= 0 || (i > 0 && out[i-1].SkuID == it.SkuID) {
 			return nil, model.ErrInvalidStockInput
@@ -306,11 +306,11 @@ func normalize(key string, items []model.StockItem) ([]model.StockItem, error) {
 	return out, nil
 }
 
-func sortedSkus(m map[uuid.UUID]int32) []uuid.UUID {
-	out := make([]uuid.UUID, 0, len(m))
+func sortedSkus(m map[ids.SkuID]int32) []ids.SkuID {
+	out := make([]ids.SkuID, 0, len(m))
 	for k := range m {
 		out = append(out, k)
 	}
-	slices.SortFunc(out, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	slices.SortFunc(out, ids.SkuID.Compare)
 	return out
 }

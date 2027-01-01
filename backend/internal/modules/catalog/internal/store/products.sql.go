@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -560,7 +561,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
 `
 
 type InsertSkuParams struct {
-	ID             uuid.UUID
+	ID             ids.SkuID
 	ProductID      uuid.UUID
 	Option1Value   *string
 	Option2Value   *string
@@ -1786,7 +1787,7 @@ FOR UPDATE
 `
 
 type LockLiveSkusRow struct {
-	ID             uuid.UUID
+	ID             ids.SkuID
 	ProductID      uuid.UUID
 	Option1Value   *string
 	Option2Value   *string
@@ -2062,7 +2063,7 @@ UPDATE catalog.product_skus SET deleted_at = $1, updated_at = $1 WHERE id = $2
 
 type SoftDeleteSkuParams struct {
 	Now *time.Time
-	ID  uuid.UUID
+	ID  ids.SkuID
 }
 
 func (q *Queries) SoftDeleteSku(ctx context.Context, arg SoftDeleteSkuParams) error {
@@ -2242,7 +2243,7 @@ type UpdateSkuPricesParams struct {
 	Price          int64
 	CompareAtPrice *int64
 	Now            time.Time
-	ID             uuid.UUID
+	ID             ids.SkuID
 }
 
 func (q *Queries) UpdateSkuPrices(ctx context.Context, arg UpdateSkuPricesParams) error {

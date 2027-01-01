@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -30,7 +31,7 @@ type fulfillmentOrder struct {
 	No      string
 	ID      uuid.UUID
 	StoreID uuid.UUID
-	SkuID   uuid.UUID
+	SkuID   ids.SkuID
 	Owner   Owner
 	Amount  int64
 }
@@ -104,7 +105,7 @@ func (f *lifecycleFixture) timeColumn(t *testing.T, orderNo, column string) *tim
 	return v
 }
 
-func (f *lifecycleFixture) salesCount(t *testing.T, sku uuid.UUID) int32 {
+func (f *lifecycleFixture) salesCount(t *testing.T, sku ids.SkuID) int32 {
 	t.Helper()
 	var n int32
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT p.sales_count FROM catalog.products p JOIN catalog.product_skus s ON s.product_id = p.id WHERE s.id = $1`, sku).Scan(&n); err != nil {
@@ -113,7 +114,7 @@ func (f *lifecycleFixture) salesCount(t *testing.T, sku uuid.UUID) int32 {
 	return n
 }
 
-func (f *lifecycleFixture) skuStock(t *testing.T, sku uuid.UUID) int32 {
+func (f *lifecycleFixture) skuStock(t *testing.T, sku ids.SkuID) int32 {
 	t.Helper()
 	var n int32
 	if err := f.d.Pool().QueryRow(context.Background(), `SELECT stock_qty FROM catalog.product_skus WHERE id = $1`, sku).Scan(&n); err != nil {

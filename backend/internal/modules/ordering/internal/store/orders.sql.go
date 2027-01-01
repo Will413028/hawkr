@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
@@ -441,7 +442,7 @@ INSERT INTO ordering.order_items (
 type InsertOrderItemParams struct {
 	ID           uuid.UUID
 	OrderID      uuid.UUID
-	SkuID        *uuid.UUID
+	SkuID        *ids.SkuID
 	ProductID    *uuid.UUID
 	ProductTitle string
 	SkuName      string
@@ -622,7 +623,7 @@ ORDER BY order_id ASC, id ASC
 
 type ListCatalogItemsByOrderIDsRow struct {
 	OrderID  uuid.UUID
-	SkuID    *uuid.UUID
+	SkuID    *ids.SkuID
 	Quantity int32
 }
 

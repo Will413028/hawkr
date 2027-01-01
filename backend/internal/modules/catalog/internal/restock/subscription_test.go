@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
@@ -18,16 +19,17 @@ func TestInvalidRestockInputsAreRejectedBeforeDatabaseAccess(t *testing.T) {
 	service := New(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now})
 	ctx := context.Background()
 	valid, nilID := uuid.NewV7(), uuid.Nil()
+	validSKU, nilSKU := ids.New[ids.SkuID](uuid.NewV7), ids.SkuID{}
 	tooMany := make([]uuid.UUID, model.MaxRestockBatch+1)
 	for i := range tooMany {
 		tooMany[i] = uuid.NewV7()
 	}
 	cases := map[string]func() error{
-		"subscribe product": func() error { return service.Subscribe(ctx, idfixture.Buyer(1), nilID, valid) },
-		"subscribe sku":     func() error { return service.Subscribe(ctx, idfixture.Buyer(1), valid, nilID) },
-		"subscribe buyer":   func() error { return service.Subscribe(ctx, uuid.Nil(), valid, valid) },
-		"unsubscribe sku":   func() error { return service.Unsubscribe(ctx, idfixture.Buyer(1), nilID) },
-		"unsubscribe buyer": func() error { return service.Unsubscribe(ctx, uuid.Nil(), valid) },
+		"subscribe product": func() error { return service.Subscribe(ctx, idfixture.Buyer(1), nilID, validSKU) },
+		"subscribe sku":     func() error { return service.Subscribe(ctx, idfixture.Buyer(1), valid, nilSKU) },
+		"subscribe buyer":   func() error { return service.Subscribe(ctx, uuid.Nil(), valid, validSKU) },
+		"unsubscribe sku":   func() error { return service.Unsubscribe(ctx, idfixture.Buyer(1), nilSKU) },
+		"unsubscribe buyer": func() error { return service.Unsubscribe(ctx, uuid.Nil(), validSKU) },
 		"batch buyer":       func() error { _, err := service.BatchCheck(ctx, uuid.Nil(), nil); return err },
 		"batch nil id": func() error {
 			_, err := service.BatchCheck(ctx, idfixture.Buyer(1), []uuid.UUID{valid, nilID})

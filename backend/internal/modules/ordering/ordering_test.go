@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 
 	"github.com/riverqueue/river"
@@ -55,7 +56,7 @@ func (stubStores) Store(context.Context, uuid.UUID) (seller.Store, error) { retu
 
 type stubCatalog struct{}
 
-func (stubCatalog) CheckoutSnapshot(context.Context, []uuid.UUID) (map[uuid.UUID]catalog.SkuSnapshot, error) {
+func (stubCatalog) CheckoutSnapshot(context.Context, []ids.SkuID) (map[ids.SkuID]catalog.SkuSnapshot, error) {
 	return nil, nil
 }
 func (stubCatalog) RecordSales(context.Context, string, []catalog.SalesItem) error { return nil }

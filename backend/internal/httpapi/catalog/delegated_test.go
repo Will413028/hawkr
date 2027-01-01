@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	"connectrpc.com/connect"
@@ -224,7 +225,7 @@ func (f *fakeDelegatedModule) CountSellerProducts(_ context.Context, storeID uui
 	return 3, f.err
 }
 
-func (f *fakeDelegatedModule) OwnSku(_ context.Context, storeID uuid.UUID, id uuid.UUID) (catalog.SkuState, error) {
+func (f *fakeDelegatedModule) OwnSku(_ context.Context, storeID uuid.UUID, id ids.SkuID) (catalog.SkuState, error) {
 	f.rec("OwnSku", storeID, nil)
 	return catalog.SkuState{Sku: catalog.Sku{ID: id, Currency: "TWD"}}, f.err
 }
@@ -235,12 +236,12 @@ func (f *fakeDelegatedModule) DeleteProduct(_ context.Context, storeID uuid.UUID
 	return f.err
 }
 
-func (f *fakeDelegatedModule) AdjustStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _ int32, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) AdjustStock(_ context.Context, storeID uuid.UUID, _ ids.SkuID, _ int32, a *delegatedactor.Actor) error {
 	f.rec("AdjustStock", storeID, a)
 	return f.err
 }
 
-func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID uuid.UUID, _ uuid.UUID, _, _ int32, a *delegatedactor.Actor) error {
+func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID uuid.UUID, _ ids.SkuID, _, _ int32, a *delegatedactor.Actor) error {
 	f.rec("SetStock", storeID, a)
 	return f.err
 }

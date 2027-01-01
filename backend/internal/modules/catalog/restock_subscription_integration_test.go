@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -37,7 +38,7 @@ func (f *productFixture) buyer() restockBuyer {
 	return restockBuyer{account: account, id: id}
 }
 
-func (f *productFixture) subscribe(buyerID uuid.UUID, product, sku uuid.UUID) {
+func (f *productFixture) subscribe(buyerID uuid.UUID, product uuid.UUID, sku ids.SkuID) {
 	f.t.Helper()
 	if err := f.m.SubscribeRestock(f.ct, buyerID, product, sku); err != nil {
 		f.t.Fatal(err)
@@ -96,7 +97,7 @@ func (f *productFixture) release(b restockBuyer) {
 	}
 }
 
-func (f *productFixture) twoSizes(storeID uuid.UUID, acct uuid.UUID) (Product, uuid.UUID, uuid.UUID) {
+func (f *productFixture) twoSizes(storeID uuid.UUID, acct uuid.UUID) (Product, ids.SkuID, ids.SkuID) {
 	f.t.Helper()
 	in := f.input("兩個尺寸")
 	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
@@ -244,8 +245,11 @@ func TestSubscribeRejectsSKUsThatCannotBeSubscribed(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := f.buyer()
-	cases := map[string]struct{ product, sku uuid.UUID }{
-		"unknown SKU":   {p.ID, uuid.NewV7()},
+	cases := map[string]struct {
+		product uuid.UUID
+		sku     ids.SkuID
+	}{
+		"unknown SKU":   {p.ID, ids.New[ids.SkuID](uuid.NewV7)},
 		"wrong product": {other.ID, sku},
 		"deleted SKU":   {gone.ID, goneSKU},
 	}
@@ -264,14 +268,14 @@ func TestRestockListPagesNewestFirst(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	b := f.buyer()
-	var skus []uuid.UUID
+	var skus []ids.SkuID
 	for _, name := range []string{"一", "二", "三"} {
 		p, sku := f.stocked(storeID, acct, name, 0, true)
 		f.advance(time.Minute)
 		f.subscribe(b.id, p.ID, sku)
 		skus = append(skus, sku)
 	}
-	var got []uuid.UUID
+	var got []ids.SkuID
 	var cursor *RestockCursor
 	for {
 		page, err := f.m.ListRestock(f.ct, RestockListInput{BuyerID: b.id, PageSize: 1, After: cursor})

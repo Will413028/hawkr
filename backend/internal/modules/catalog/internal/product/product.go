@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -507,7 +508,7 @@ func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID,
 			continue
 		}
 		if err := q.InsertSku(ctx, store.InsertSkuParams{
-			ID: s.d.NewID(), ProductID: id, Option1Value: optional(sk.Option1), Option2Value: optional(sk.Option2),
+			ID: ids.New[ids.SkuID](s.d.NewID), ProductID: id, Option1Value: optional(sk.Option1), Option2Value: optional(sk.Option2),
 			Price: sk.Price, CompareAtPrice: sk.CompareAtPrice, Currency: sk.Currency, StockQty: sk.StockQty, Now: now,
 		}); err != nil {
 			return err

@@ -1,0 +1,418 @@
+{
+  "AccountID": [
+    "buyer",
+    "contentmatch",
+    "delegation",
+    "identity",
+    "media",
+    "moderation",
+    "notification",
+    "offboarding",
+    "payment",
+    "seller"
+  ],
+  "AdminAuditLogID": [
+    "delegation"
+  ],
+  "AdminID": [
+    "adminaudit",
+    "contentmatch",
+    "coupon",
+    "delegation",
+    "identity",
+    "media",
+    "moderation",
+    "notification",
+    "offboarding",
+    "payment",
+    "prospect",
+    "seller"
+  ],
+  "AdminRoleEventID": [
+    "identity"
+  ],
+  "AfterSaleEvidenceID": [
+    "ordering"
+  ],
+  "AgentInterruptID": [
+    "procurement"
+  ],
+  "AgentRunID": [
+    "procurement"
+  ],
+  "AgreementAcceptanceID": [
+    "seller"
+  ],
+  "AnnouncementID": [
+    "notification"
+  ],
+  "AssetID": [
+    "buyer",
+    "catalog",
+    "content",
+    "contentmatch",
+    "im",
+    "imageai",
+    "media",
+    "moderation",
+    "ordering",
+    "procurement",
+    "prospect",
+    "review",
+    "seller",
+    "social"
+  ],
+  "AuditRecordID": [
+    "adminaudit"
+  ],
+  "AuthorityOrderID": [
+    "moderation",
+    "seller"
+  ],
+  "BankEntryID": [
+    "contentmatch",
+    "moderation"
+  ],
+  "BannerID": [
+    "content"
+  ],
+  "BuyerID": [
+    "buyer",
+    "cart",
+    "catalog",
+    "coupon",
+    "crm",
+    "im",
+    "moderation",
+    "ordering",
+    "payment",
+    "procurement",
+    "review",
+    "seller",
+    "social"
+  ],
+  "CampaignID": [
+    "coupon"
+  ],
+  "CancellationID": [
+    "ordering"
+  ],
+  "CandidateID": [
+    "procurement"
+  ],
+  "CandidateSetID": [
+    "procurement"
+  ],
+  "CaseID": [
+    "moderation",
+    "seller"
+  ],
+  "CaseInquiryID": [
+    "moderation",
+    "seller"
+  ],
+  "CategoryID": [
+    "catalog",
+    "procurement"
+  ],
+  "ChatConversationID": [
+    "im"
+  ],
+  "ChatMessageID": [
+    "im"
+  ],
+  "CheckoutID": [
+    "ordering"
+  ],
+  "CollectionID": [
+    "catalog",
+    "discovery"
+  ],
+  "CommentID": [
+    "social"
+  ],
+  "CouponRedemptionLogID": [
+    "coupon"
+  ],
+  "CustomerTagID": [
+    "crm"
+  ],
+  "DelegationAuditLogID": [
+    "delegation"
+  ],
+  "DelegationAuthorizationID": [
+    "delegation"
+  ],
+  "DelegationSessionID": [
+    "delegation"
+  ],
+  "DeletionRequestID": [
+    "offboarding"
+  ],
+  "DeliveryID": [
+    "notification"
+  ],
+  "DisputeID": [
+    "payment"
+  ],
+  "EarningsEntryID": [
+    "payment"
+  ],
+  "EvidenceAccessID": [
+    "moderation"
+  ],
+  "EvidenceSnapshotID": [
+    "buyer",
+    "catalog",
+    "contentmatch",
+    "im",
+    "moderation",
+    "review",
+    "seller",
+    "social"
+  ],
+  "ExternalPayoutID": [
+    "payment"
+  ],
+  "ForumEntryID": [
+    "social"
+  ],
+  "GovernanceNoteID": [
+    "moderation"
+  ],
+  "ImageClearanceID": [
+    "contentmatch",
+    "moderation"
+  ],
+  "ImageStyleID": [
+    "imageai"
+  ],
+  "InboxItemID": [
+    "notification"
+  ],
+  "KycApplicationID": [
+    "seller"
+  ],
+  "KycDocumentAccessID": [
+    "seller"
+  ],
+  "KycReviewID": [
+    "seller"
+  ],
+  "KycReviewIssueID": [
+    "seller"
+  ],
+  "MatchCorrectionID": [
+    "contentmatch",
+    "moderation"
+  ],
+  "MatchEventID": [
+    "contentmatch",
+    "moderation"
+  ],
+  "MatchReviewID": [
+    "moderation",
+    "seller"
+  ],
+  "MeasureID": [
+    "buyer",
+    "catalog",
+    "contentmatch",
+    "identity",
+    "im",
+    "moderation",
+    "review",
+    "seller",
+    "social"
+  ],
+  "MeasureRequestID": [
+    "moderation",
+    "seller"
+  ],
+  "MovementID": [
+    "payment"
+  ],
+  "NotReceivedReportID": [
+    "ordering"
+  ],
+  "NotificationIntentID": [
+    "notification"
+  ],
+  "OrderID": [
+    "ordering"
+  ],
+  "OrderItemID": [
+    "ordering",
+    "review"
+  ],
+  "OrderShippingProfileID": [
+    "ordering"
+  ],
+  "PaymentAttemptID": [
+    "payment"
+  ],
+  "PaymentID": [
+    "payment"
+  ],
+  "PaymentOrderID": [
+    "payment"
+  ],
+  "PostID": [
+    "social"
+  ],
+  "PostScheduleID": [
+    "social"
+  ],
+  "ProcurementConversationID": [
+    "procurement"
+  ],
+  "ProcurementRequestID": [
+    "procurement"
+  ],
+  "ProductID": [
+    "buyer",
+    "catalog",
+    "moderation",
+    "ordering",
+    "review",
+    "social"
+  ],
+  "ProspectID": [
+    "prospect"
+  ],
+  "PublicationApprovalID": [
+    "procurement"
+  ],
+  "PublicationInviteID": [
+    "procurement"
+  ],
+  "QuoteAcceptanceID": [
+    "ordering",
+    "procurement"
+  ],
+  "ReferenceImageID": [
+    "procurement"
+  ],
+  "RefundAttemptID": [
+    "payment"
+  ],
+  "RefundClosureID": [
+    "payment"
+  ],
+  "RefundDuplicateID": [
+    "payment"
+  ],
+  "RefundID": [
+    "payment"
+  ],
+  "RegistrationCheckID": [
+    "seller"
+  ],
+  "ReportID": [
+    "moderation",
+    "seller"
+  ],
+  "RequestAttemptID": [
+    "offboarding"
+  ],
+  "RequestRevisionID": [
+    "procurement"
+  ],
+  "RestrictionID": [
+    "seller"
+  ],
+  "ReturnRequestID": [
+    "ordering"
+  ],
+  "ReviewID": [
+    "review"
+  ],
+  "RfqPublicationID": [
+    "procurement"
+  ],
+  "SellerRefundID": [
+    "ordering"
+  ],
+  "SellerResponseID": [
+    "procurement"
+  ],
+  "SellerResponseVersionID": [
+    "procurement"
+  ],
+  "SessionID": [
+    "delegation",
+    "identity"
+  ],
+  "ShipmentID": [
+    "ordering"
+  ],
+  "ShippingAddressID": [
+    "buyer"
+  ],
+  "ShippingOptionID": [
+    "cart",
+    "ordering",
+    "shipping"
+  ],
+  "ShippingProfileID": [
+    "catalog",
+    "ordering",
+    "shipping"
+  ],
+  "ShippingZoneID": [
+    "shipping"
+  ],
+  "ShortlistEntryID": [
+    "procurement"
+  ],
+  "SkuID": [
+    "cart",
+    "catalog",
+    "ordering"
+  ],
+  "SnapshotImageAccessID": [
+    "moderation"
+  ],
+  "StockOperationID": [
+    "catalog"
+  ],
+  "StoreID": [
+    "buyer",
+    "cart",
+    "catalog",
+    "coupon",
+    "crm",
+    "delegation",
+    "discovery",
+    "idempotency",
+    "im",
+    "imageai",
+    "media",
+    "moderation",
+    "notification",
+    "ordering",
+    "payment",
+    "procurement",
+    "prospect",
+    "review",
+    "seller",
+    "shipping",
+    "social"
+  ],
+  "SuspensionID": [
+    "seller"
+  ],
+  "TurnID": [
+    "procurement"
+  ],
+  "UploadID": [
+    "media"
+  ],
+  "ViolationID": [
+    "moderation"
+  ],
+  "VoucherID": [
+    "coupon",
+    "ordering"
+  ]
+}

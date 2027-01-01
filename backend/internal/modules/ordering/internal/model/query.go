@@ -4,6 +4,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -54,7 +55,7 @@ type Recipient struct {
 
 type OrderLine struct {
 	ID           uuid.UUID
-	SkuID        *uuid.UUID
+	SkuID        *ids.SkuID
 	ProductID    *uuid.UUID
 	ProductTitle string
 	SkuName      string

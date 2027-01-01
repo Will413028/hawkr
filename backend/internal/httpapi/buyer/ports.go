@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 )
 
 type ProductInfo struct {
@@ -57,13 +58,13 @@ type RestockSku struct {
 
 type Restocks interface {
 	ListRestock(context.Context, catalog.RestockListInput) (catalog.RestockPage, error)
-	SubscribeRestock(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
-	UnsubscribeRestock(context.Context, uuid.UUID, uuid.UUID) error
+	SubscribeRestock(context.Context, uuid.UUID, uuid.UUID, ids.SkuID) error
+	UnsubscribeRestock(context.Context, uuid.UUID, ids.SkuID) error
 	BatchCheckRestock(context.Context, uuid.UUID, []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 type Skus interface {
-	RestockSku(ctx context.Context, skuID uuid.UUID) (sku RestockSku, found bool, err error)
+	RestockSku(ctx context.Context, skuID ids.SkuID) (sku RestockSku, found bool, err error)
 }
 
 type Stores interface {

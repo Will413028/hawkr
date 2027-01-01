@@ -7,6 +7,7 @@ package store
 import (
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"uuid"
 )
 
@@ -142,7 +143,7 @@ type CatalogProductOptionValue struct {
 }
 
 type CatalogProductSku struct {
-	ID             uuid.UUID
+	ID             ids.SkuID
 	ProductID      uuid.UUID
 	Option1Value   *string
 	Option2Value   *string
@@ -163,7 +164,7 @@ type CatalogProductView struct {
 }
 
 type CatalogRestockQueue struct {
-	SkuID        uuid.UUID
+	SkuID        ids.SkuID
 	DueAt        time.Time
 	ClaimedUntil *time.Time
 	ClaimToken   *uuid.UUID
@@ -174,7 +175,7 @@ type CatalogRestockQueue struct {
 
 type CatalogRestockSubscription struct {
 	BuyerID   uuid.UUID
-	SkuID     uuid.UUID
+	SkuID     ids.SkuID
 	ProductID uuid.UUID
 	CreatedAt time.Time
 }
@@ -186,7 +187,7 @@ type CatalogSalesOrder struct {
 
 type CatalogStockMovement struct {
 	OperationID uuid.UUID
-	SkuID       uuid.UUID
+	SkuID       ids.SkuID
 	Delta       int32
 }
 

@@ -16,15 +16,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Module interface {
-	Cart(ctx context.Context, buyerID uuid.UUID, selected []uuid.UUID) (cart.Cart, error)
-	AddItem(ctx context.Context, owner cart.Owner, skuID uuid.UUID, quantity int32) (cart.Cart, error)
-	SetItemQuantity(ctx context.Context, owner cart.Owner, skuID uuid.UUID, quantity int32) (cart.Cart, error)
-	RemoveItems(ctx context.Context, buyerID uuid.UUID, skuIDs []uuid.UUID) (cart.Cart, error)
-	SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []uuid.UUID) (cart.Cart, error)
+	Cart(ctx context.Context, buyerID uuid.UUID, selected []ids.SkuID) (cart.Cart, error)
+	AddItem(ctx context.Context, owner cart.Owner, skuID ids.SkuID, quantity int32) (cart.Cart, error)
+	SetItemQuantity(ctx context.Context, owner cart.Owner, skuID ids.SkuID, quantity int32) (cart.Cart, error)
+	RemoveItems(ctx context.Context, buyerID uuid.UUID, skuIDs []ids.SkuID) (cart.Cart, error)
+	SetShippingSelection(ctx context.Context, buyerID, storeID uuid.UUID, handle string, selected []ids.SkuID) (cart.Cart, error)
 }
 
 type StoreCards interface {
@@ -62,10 +63,10 @@ func (h *App) owner(ctx context.Context) (cart.Owner, error) {
 	return cart.Owner{BuyerID: id, AccountID: p.AccountID}, nil
 }
 
-func parseSkuIDs(path string, raw []string) ([]uuid.UUID, error) {
-	out := make([]uuid.UUID, len(raw))
+func parseSkuIDs(path string, raw []string) ([]ids.SkuID, error) {
+	out := make([]ids.SkuID, len(raw))
 	for i, r := range raw {
-		id, err := rpc.ParseUUID(path+"["+strconv.Itoa(i)+"]", r)
+		id, err := rpc.ParseEntityUUID[ids.SkuID](path+"["+strconv.Itoa(i)+"]", r)
 		if err != nil {
 			return nil, err
 		}
@@ -99,7 +100,7 @@ func (h *App) AddCartItem(ctx context.Context, req *connect.Request[pb.AddCartIt
 	if err != nil {
 		return nil, err
 	}
-	sku, err := rpc.ParseUUID("sku_id", req.Msg.GetSkuId())
+	sku, err := rpc.ParseEntityUUID[ids.SkuID]("sku_id", req.Msg.GetSkuId())
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +120,7 @@ func (h *App) UpdateCartItemQuantity(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, err
 	}
-	sku, err := rpc.ParseUUID("sku_id", req.Msg.GetSkuId())
+	sku, err := rpc.ParseEntityUUID[ids.SkuID]("sku_id", req.Msg.GetSkuId())
 	if err != nil {
 		return nil, err
 	}

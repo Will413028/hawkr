@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -380,7 +381,7 @@ func (h *App) DeleteProduct(ctx context.Context, req *connect.Request[pb.DeleteP
 
 func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustStockRequest]) (*connect.Response[pb.AdjustStockResponse], error) {
 	msg := req.Msg
-	sku, err := rpc.ParseUUID("sku_id", msg.GetSkuId())
+	sku, err := rpc.ParseEntityUUID[ids.SkuID]("sku_id", msg.GetSkuId())
 	if err != nil {
 		return nil, err
 	}
@@ -412,7 +413,7 @@ func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustSto
 
 func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequest]) (*connect.Response[pb.SetStockResponse], error) {
 	msg := req.Msg
-	sku, err := rpc.ParseUUID("sku_id", msg.GetSkuId())
+	sku, err := rpc.ParseEntityUUID[ids.SkuID]("sku_id", msg.GetSkuId())
 	if err != nil {
 		return nil, err
 	}
@@ -445,7 +446,7 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) stockResult(ctx context.Context, storeID uuid.UUID, sku uuid.UUID) (*pb.Sku, error) {
+func (h *App) stockResult(ctx context.Context, storeID uuid.UUID, sku ids.SkuID) (*pb.Sku, error) {
 	st, err := h.m.OwnSku(ctx, storeID, sku)
 	if err != nil {
 		return nil, failure(ctx, err, noPaths)

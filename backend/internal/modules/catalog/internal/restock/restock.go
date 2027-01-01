@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/ids"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -83,7 +84,7 @@ type Deps struct {
 
 type Service struct {
 	d     Deps
-	queue *workqueue.Queue[uuid.UUID]
+	queue *workqueue.Queue[ids.SkuID]
 	gate  retention.Gate
 }
 
@@ -93,7 +94,7 @@ func New(d Deps) *Service {
 		d.NewID = uuid.NewV7
 	}
 	s := &Service{d: d}
-	s.queue = workqueue.New(queueConfig, workqueue.Deps[uuid.UUID]{
+	s.queue = workqueue.New(queueConfig, workqueue.Deps[ids.SkuID]{
 		Store: queueStore{db: d.DB}, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 	})
 	if d.BuyerAccounts != nil {
@@ -121,20 +122,20 @@ func (s *Service) warnSlowScan(ctx context.Context, start time.Time) {
 func (s *Service) enqueuePurchasable(ctx context.Context) error {
 	now := s.d.Now()
 	defer s.warnSlowScan(ctx, now)
-	after := uuid.Nil()
+	var after ids.SkuID
 	for {
-		skuIDs, err := s.q(ctx).ListSubscribedRestockSkus(ctx, store.ListSubscribedRestockSkusParams{AfterSkuID: after, MaxRows: scanBatch})
+		skuIDs, err := s.q(ctx).ListSubscribedRestockSkus(ctx, store.ListSubscribedRestockSkusParams{AfterSkuID: after.UUID(), MaxRows: scanBatch})
 		if err != nil {
 			return err
 		}
 		if len(skuIDs) == 0 {
 			return nil
 		}
-		states, err := s.q(ctx).ListSkuRestockStates(ctx, store.ListSkuRestockStatesParams{SkuIds: skuIDs, At: now})
+		states, err := s.q(ctx).ListSkuRestockStates(ctx, store.ListSkuRestockStatesParams{SkuIds: ids.UUIDs(skuIDs), At: now})
 		if err != nil {
 			return err
 		}
-		var purchasable, unavailable []uuid.UUID
+		var purchasable, unavailable []ids.SkuID
 		for _, st := range states {
 			if st.Purchasable {
 				purchasable = append(purchasable, st.SkuID)
@@ -143,12 +144,12 @@ func (s *Service) enqueuePurchasable(ctx context.Context) error {
 			}
 		}
 		if len(unavailable) > 0 {
-			if err := s.q(ctx).ForgetFailedRestocks(ctx, unavailable); err != nil {
+			if err := s.q(ctx).ForgetFailedRestocks(ctx, ids.UUIDs(unavailable)); err != nil {
 				return err
 			}
 		}
 		if len(purchasable) > 0 {
-			if err := s.q(ctx).EnqueueRestocks(ctx, store.EnqueueRestocksParams{SkuIds: purchasable, DueAt: now.Add(Delay), FailedBefore: now.Add(-FailedRetryAfter)}); err != nil {
+			if err := s.q(ctx).EnqueueRestocks(ctx, store.EnqueueRestocksParams{SkuIds: ids.UUIDs(purchasable), DueAt: now.Add(Delay), FailedBefore: now.Add(-FailedRetryAfter)}); err != nil {
 				return err
 			}
 		}
@@ -159,7 +160,7 @@ func (s *Service) enqueuePurchasable(ctx context.Context) error {
 	}
 }
 
-func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) error {
+func (s *Service) handle(ctx context.Context, it workqueue.Item[ids.SkuID]) error {
 	now := s.d.Now()
 	for {
 		notified, more, err := s.notifyBatch(ctx, it.Key, now)
@@ -172,7 +173,7 @@ func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) erro
 	}
 }
 
-func (s *Service) notifyBatch(ctx context.Context, skuID uuid.UUID, now time.Time) (int, bool, error) {
+func (s *Service) notifyBatch(ctx context.Context, skuID ids.SkuID, now time.Time) (int, bool, error) {
 	var (
 		notified int
 		more     bool
@@ -180,7 +181,7 @@ func (s *Service) notifyBatch(ctx context.Context, skuID uuid.UUID, now time.Tim
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		notified, more = 0, false
 		q := s.q(ctx)
-		states, err := q.ListSkuRestockStates(ctx, store.ListSkuRestockStatesParams{SkuIds: []uuid.UUID{skuID}, At: now})
+		states, err := q.ListSkuRestockStates(ctx, store.ListSkuRestockStatesParams{SkuIds: []uuid.UUID{skuID.UUID()}, At: now})
 		if err != nil || len(states) == 0 || !states[0].Purchasable {
 			return err
 		}
@@ -212,31 +213,31 @@ type queueStore struct{ db *db.DB }
 
 func (s queueStore) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
 
-func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[uuid.UUID], error) {
+func (s queueStore) Claim(ctx context.Context, c workqueue.Claim) ([]workqueue.Item[ids.SkuID], error) {
 	rows, err := s.q(ctx).ClaimRestock(ctx, store.ClaimRestockParams{Now: c.Now, LeaseUntil: c.LeaseUntil, ClaimToken: c.Token, MaxRows: c.Max})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]workqueue.Item[uuid.UUID], len(rows))
+	out := make([]workqueue.Item[ids.SkuID], len(rows))
 	for i, r := range rows {
-		out[i] = workqueue.Item[uuid.UUID]{Key: r.SkuID, Attempts: r.Attempts}
+		out[i] = workqueue.Item[ids.SkuID]{Key: r.SkuID, Attempts: r.Attempts}
 	}
 	return out, nil
 }
 
-func (s queueStore) Start(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+func (s queueStore) Start(ctx context.Context, it workqueue.Item[ids.SkuID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).StartRestock(ctx, store.StartRestockParams{SkuID: it.Key, ClaimToken: token})
 }
 
-func (s queueStore) Finish(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID) (int64, error) {
+func (s queueStore) Finish(ctx context.Context, it workqueue.Item[ids.SkuID], token uuid.UUID) (int64, error) {
 	return s.q(ctx).FinishRestock(ctx, store.FinishRestockParams{SkuID: it.Key, ClaimToken: token})
 }
 
-func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[uuid.UUID], token uuid.UUID, dueAt time.Time) (int64, error) {
+func (s queueStore) Rearm(ctx context.Context, it workqueue.Item[ids.SkuID], token uuid.UUID, dueAt time.Time) (int64, error) {
 	return s.q(ctx).RearmRestock(ctx, store.RearmRestockParams{SkuID: it.Key, ClaimToken: token, DueAt: dueAt, Attempts: it.Attempts})
 }
 
-func (s queueStore) Fail(ctx context.Context, it workqueue.Item[uuid.UUID], f workqueue.Failure) (int64, error) {
+func (s queueStore) Fail(ctx context.Context, it workqueue.Item[ids.SkuID], f workqueue.Failure) (int64, error) {
 	return s.q(ctx).FailRestock(ctx, store.FailRestockParams{SkuID: it.Key, ClaimToken: f.Token, DueAt: f.DueAt, LastError: &f.Message, FailedAt: f.FailedAt})
 }
 
@@ -256,7 +257,8 @@ func (w *runWorker) Work(ctx context.Context, _ *river.Job[RunArgs]) error { ret
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return runTimeout }
 
 func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
-	total, afterSKU, afterBuyer := 0, uuid.Nil(), uuid.Nil()
+	total, afterBuyer := 0, uuid.Nil()
+	var afterSKU ids.SkuID
 	for {
 		var (
 			batch   []store.LockDeletedSkuSubscriptionsRow
@@ -265,7 +267,7 @@ func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			deleted = 0
 			q := s.q(ctx)
-			rows, err := q.LockDeletedSkuSubscriptions(ctx, store.LockDeletedSkuSubscriptionsParams{AfterSkuID: afterSKU, AfterBuyerID: afterBuyer, MaxRows: model.MaxRestockBatch})
+			rows, err := q.LockDeletedSkuSubscriptions(ctx, store.LockDeletedSkuSubscriptionsParams{AfterSkuID: afterSKU.UUID(), AfterBuyerID: afterBuyer, MaxRows: model.MaxRestockBatch})
 			if err != nil {
 				return err
 			}
@@ -273,7 +275,7 @@ func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
 			if len(rows) == 0 {
 				return nil
 			}
-			skuIDs, buyerIDs := make([]uuid.UUID, len(rows)), make([]uuid.UUID, len(rows))
+			skuIDs, buyerIDs := make([]ids.SkuID, len(rows)), make([]uuid.UUID, len(rows))
 			for i, row := range rows {
 				skuIDs[i], buyerIDs[i] = row.SkuID, row.BuyerID
 			}
@@ -282,7 +284,7 @@ func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
 			if err != nil || len(free) == 0 {
 				return err
 			}
-			deleted, err = q.DeleteRestockSubscriptionsOfSkus(ctx, store.DeleteRestockSubscriptionsOfSkusParams{SkuIds: skuIDs, BuyerIds: free})
+			deleted, err = q.DeleteRestockSubscriptionsOfSkus(ctx, store.DeleteRestockSubscriptionsOfSkusParams{SkuIds: ids.UUIDs(skuIDs), BuyerIds: free})
 			return err
 		})
 		if err != nil {
