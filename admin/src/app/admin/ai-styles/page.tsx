@@ -17,6 +17,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import type React from "react";
 import { useMemo, useRef, useState } from "react";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import { currentStoreSource } from "@/components/search-select/store-source";
+import type { Choice } from "@/components/search-select/types";
 import { Dialog } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
 import { useEnvironment } from "@/services/environment";
@@ -109,7 +112,8 @@ const AiStyleManagement: React.FC = () => {
 	const [formEnabled, setFormEnabled] = useState(true);
 	const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
-	const [quotaStoreId, setQuotaStoreId] = useState("");
+	const [quotaStore, setQuotaStore] = useState<Choice[]>([]);
+	const quotaStoreId = quotaStore[0]?.id ?? "";
 	const [quotaData, setQuotaData] = useState<QuotaData | null>(null);
 	const [quotaLoading, setQuotaLoading] = useState(false);
 	const [quotaLimit, setQuotaLimit] = useState("");
@@ -275,12 +279,12 @@ const AiStyleManagement: React.FC = () => {
 		}
 	};
 
-	const handleQueryQuota = async () => {
-		if (!quotaStoreId.trim()) return;
+	const handleQueryQuota = async (storeId: string) => {
+		if (!storeId) return;
 		setQuotaLoading(true);
 		setQuotaData(null);
 		try {
-			const res = await client.getAiQuota({ storeId: quotaStoreId.trim() });
+			const res = await client.getAiQuota({ storeId });
 			if (res.aiQuota) {
 				const data = toQuotaData(res.aiQuota);
 				setQuotaData(data);
@@ -295,7 +299,7 @@ const AiStyleManagement: React.FC = () => {
 	};
 
 	const handleSaveQuota = async () => {
-		if (!quotaStoreId.trim()) return;
+		if (!quotaStoreId) return;
 		const limit = Number.parseInt(quotaLimit, 10);
 		if (Number.isNaN(limit) || limit < 0 || limit > 1000) {
 			alert("額度必須為 0~1000 的整數");
@@ -305,7 +309,7 @@ const AiStyleManagement: React.FC = () => {
 		try {
 			await client.updateAiQuota({
 				aiQuota: create(AiQuotaSchema, {
-					storeId: quotaStoreId.trim(),
+					storeId: quotaStoreId,
 					weeklyLimit: limit,
 					memo: quotaMemo,
 					etag: quotaData?.etag ?? "",
@@ -313,7 +317,7 @@ const AiStyleManagement: React.FC = () => {
 				updateMask: fieldMask(AiQuotaSchema, ["weekly_limit", "memo"]),
 			});
 			alert("儲存成功");
-			handleQueryQuota();
+			handleQueryQuota(quotaStoreId);
 		} catch (err: unknown) {
 			alert(`儲存失敗：${errorMessage(err)}`);
 		} finally {
@@ -322,15 +326,15 @@ const AiStyleManagement: React.FC = () => {
 	};
 
 	const handleResetQuota = async () => {
-		if (!quotaStoreId.trim()) return;
+		if (!quotaStoreId) return;
 		if (!confirm("確定要恢復預設額度（10 次/週）？")) return;
 		try {
 			await client.deleteAiQuota({
-				storeId: quotaStoreId.trim(),
+				storeId: quotaStoreId,
 				etag: quotaData?.etag ?? "",
 			});
 			alert("已恢復預設");
-			handleQueryQuota();
+			handleQueryQuota(quotaStoreId);
 		} catch (err: unknown) {
 			alert(`操作失敗：${errorMessage(err)}`);
 		}
@@ -611,44 +615,20 @@ const AiStyleManagement: React.FC = () => {
 
 			{activeTab === "quotas" && (
 				<div>
-					<div
-						style={{
-							display: "flex",
-							gap: "8px",
-							marginBottom: "24px",
-							alignItems: "center",
-						}}
-					>
-						<input
-							type="text"
-							value={quotaStoreId}
-							onChange={(e) => setQuotaStoreId(e.target.value)}
-							placeholder="輸入 Store ID（賣家管理頁面可查）..."
-							onKeyDown={(e) => e.key === "Enter" && handleQueryQuota()}
-							style={{
-								padding: "8px 12px",
-								border: "1px solid #ddd",
-								borderRadius: "8px",
-								fontSize: "14px",
-								width: "240px",
+					<div style={{ marginBottom: "24px", maxWidth: "500px" }}>
+						<SearchSelect
+							id="ai-quota-store"
+							label="店家"
+							source={currentStoreSource}
+							value={quotaStore}
+							disabled={quotaLoading || quotaSaving}
+							onChange={(next) => {
+								setQuotaStore(next);
+								setQuotaData(null);
+								void handleQueryQuota(next[0]?.id ?? "");
 							}}
 						/>
-						<button
-							type="button"
-							onClick={handleQueryQuota}
-							disabled={quotaLoading}
-							style={{
-								padding: "8px 16px",
-								background: "var(--admin-primary-strong)",
-								color: "white",
-								border: "none",
-								borderRadius: "8px",
-								cursor: "pointer",
-								fontSize: "14px",
-							}}
-						>
-							{quotaLoading ? "查詢中..." : "查詢"}
-						</button>
+						{quotaLoading && <p role="status">查詢中...</p>}
 					</div>
 
 					{quotaData && (
@@ -668,7 +648,7 @@ const AiStyleManagement: React.FC = () => {
 									marginBottom: "16px",
 								}}
 							>
-								Store {quotaData.storeId}
+								{quotaStore[0]?.name ?? "店家"}
 							</h3>
 
 							<div

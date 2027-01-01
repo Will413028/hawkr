@@ -153,6 +153,7 @@ var declarations = map[string]declaration{
 	paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure:          requires(adminperm.PaymentDisputesSetAbsorbed, auditAudited),
 	identityv1alpha1connect.IdentityAdminServiceGetSessionProcedure:                       exempt(sessionReason, auditReadOnly),
 	identityv1alpha1connect.IdentityAdminServiceListAccountsProcedure:                     requires(adminperm.IdentityAccountsList, auditReadOnly),
+	identityv1alpha1connect.IdentityAdminServiceListAdminsProcedure:                       requires(adminperm.DelegationAuditLogsList, auditReadOnly),
 	identityv1alpha1connect.IdentityAdminServiceGetAccountProcedure:                       requires(adminperm.IdentityAccountsGet, auditReadOnly),
 	identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure:               requires(adminperm.IdentityAccountEmailsReveal, auditAudited),
 	identityv1alpha1connect.IdentityAdminServiceDeleteAccountProcedure:                    requires(adminperm.IdentityAccountsDelete, auditPending),

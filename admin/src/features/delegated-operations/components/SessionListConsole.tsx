@@ -7,6 +7,10 @@ import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { adminSource } from "@/components/search-select/admin-source";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import { anyStoreSource } from "@/components/search-select/store-source";
+import type { Choice } from "@/components/search-select/types";
 import { Button } from "@/components/UI";
 import { formatClockTime } from "@/features/delegated-operations/format";
 import {
@@ -23,25 +27,21 @@ import {
 	pageCount,
 	previousPage,
 } from "@/lib/keyset-pages";
-import {
-	enumClass,
-	isDelegatedNumericId,
-	resolveDelegatedLookup,
-} from "../governance";
+import { enumClass, resolveDelegatedLookup } from "../governance";
 import { buildSessionsRequest, SESSION_PAGE_SIZE } from "../requests";
 
 const PAGE_SIZE = SESSION_PAGE_SIZE;
 
 interface FilterDraft {
-	actorAdminId: string;
-	storeId: string;
+	actors: Choice[];
+	stores: Choice[];
 	dateFrom: string;
 	dateTo: string;
 }
 
 const EMPTY_FILTERS: FilterDraft = {
-	actorAdminId: "",
-	storeId: "",
+	actors: [],
+	stores: [],
 	dateFrom: "",
 	dateTo: "",
 };
@@ -60,8 +60,8 @@ export default function SessionListConsole() {
 		DelegationAdminService.method.listSessions,
 		buildSessionsRequest(
 			{
-				adminId: applied.actorAdminId,
-				storeId: applied.storeId,
+				adminId: applied.actors[0]?.id ?? "",
+				storeId: applied.stores[0]?.id ?? "",
 				displayCode,
 				dateFrom: applied.dateFrom,
 				dateTo: applied.dateTo,
@@ -78,8 +78,8 @@ export default function SessionListConsole() {
 	const totalPages = Math.max(1, pageCount(total, PAGE_SIZE));
 	const nextPageToken = sessionPage?.nextPageToken ?? "";
 	const isBlank = (filters: FilterDraft): boolean =>
-		filters.actorAdminId === "" &&
-		filters.storeId === "" &&
+		filters.actors.length === 0 &&
+		filters.stores.length === 0 &&
 		filters.dateFrom === "" &&
 		filters.dateTo === "";
 	const hasFilters = displayCode !== "" || !isBlank(applied);
@@ -105,15 +105,6 @@ export default function SessionListConsole() {
 
 	const applyFilters = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		for (const [value, name] of [
-			[draft.actorAdminId, "操作者 ID"],
-			[draft.storeId, "店家 ID"],
-		] as const) {
-			if (value !== "" && !isDelegatedNumericId(value)) {
-				setFilterError(`${name}是一組數字，請確認後再套用。`);
-				return;
-			}
-		}
 		if (draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo) {
 			setFilterError("起始時間不得晚於結束時間。");
 			return;
@@ -197,38 +188,24 @@ export default function SessionListConsole() {
 
 			<div className="adm-audit-main">
 				<form className="adm-audit-filters" onSubmit={applyFilters}>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-session-actor">操作者 ID</label>
-						<input
-							id="adm-session-actor"
-							value={draft.actorAdminId}
-							onChange={(event) =>
-								setDraft((current) => ({
-									...current,
-									actorAdminId: event.target.value,
-								}))
-							}
-							inputMode="numeric"
-							autoComplete="off"
-							placeholder="管理員 ID"
-						/>
-					</div>
-					<div className="adm-operation-field">
-						<label htmlFor="adm-session-store">店家 ID</label>
-						<input
-							id="adm-session-store"
-							value={draft.storeId}
-							onChange={(event) =>
-								setDraft((current) => ({
-									...current,
-									storeId: event.target.value,
-								}))
-							}
-							inputMode="numeric"
-							autoComplete="off"
-							placeholder="store_id"
-						/>
-					</div>
+					<SearchSelect
+						id="adm-session-actor"
+						label="操作者"
+						source={adminSource}
+						value={draft.actors}
+						onChange={(actors) =>
+							setDraft((current) => ({ ...current, actors }))
+						}
+					/>
+					<SearchSelect
+						id="adm-session-store"
+						label="店家"
+						source={anyStoreSource}
+						value={draft.stores}
+						onChange={(stores) =>
+							setDraft((current) => ({ ...current, stores }))
+						}
+					/>
 					<div className="adm-operation-field">
 						<label htmlFor="adm-session-date-from">起始時間</label>
 						<input

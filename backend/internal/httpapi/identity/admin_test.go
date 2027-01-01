@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -56,6 +57,46 @@ func (f *fakeAccounts) AdminRevealEmail(_ context.Context, actor adminaudit.Acto
 		return f.account.Email, f.err
 	}
 	return f.account.Email, grounds.Validate()
+}
+
+type fakeAdmins struct {
+	AdminAccounts
+	inputs []identity.ListAdminsInput
+	page   identity.AdminPage
+}
+
+func (f *fakeAdmins) ListAdmins(_ context.Context, in identity.ListAdminsInput) (identity.AdminPage, error) {
+	f.inputs = append(f.inputs, in)
+	return f.page, nil
+}
+
+func TestListAdminsPagesWithAnOpaqueToken(t *testing.T) {
+	created := time.Date(2026, 12, 1, 8, 30, 0, 123000, time.UTC)
+	fake := &fakeAdmins{page: identity.AdminPage{
+		Admins: []identity.Admin{{ID: 12, Email: "ops@example.test"}},
+		Next:   &identity.AdminCursor{CreatedAt: created, ID: 12},
+	}}
+	h := NewAdmin(fake, nil, nil, fakeAccountBuyers{}, fakeBuyerKinds{})
+	first, err := h.ListAdmins(adminContext(), connect.NewRequest(&adminpb.ListAdminsRequest{PageSize: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := first.Msg.GetAdmins()
+	if len(a) != 1 || a[0].GetId() != "12" || a[0].GetEmail() != "ops@example.test" || first.Msg.GetNextPageToken() == "" {
+		t.Fatalf("first page = %v", first.Msg)
+	}
+	fake.page.Next = nil
+	last, err := h.ListAdmins(adminContext(), connect.NewRequest(&adminpb.ListAdminsRequest{PageSize: 1, PageToken: first.Msg.GetNextPageToken()}))
+	if err != nil || last.Msg.GetNextPageToken() != "" {
+		t.Fatalf("last page = %v, %v", last, err)
+	}
+	if got := fake.inputs[1].After; got == nil || !got.CreatedAt.Equal(created) || got.ID != 12 || fake.inputs[1].Size != 1 {
+		t.Fatalf("second input = %+v", fake.inputs[1])
+	}
+	_, err = h.ListAdmins(adminContext(), connect.NewRequest(&adminpb.ListAdminsRequest{PageToken: "not-a-token"}))
+	if err == nil || rpc.ConnectError(adminContext(), err).Code() != connect.CodeInvalidArgument || len(fake.inputs) != 2 {
+		t.Fatalf("bad token = %v, calls %d", err, len(fake.inputs))
+	}
 }
 
 type fakeAccountBuyers struct {

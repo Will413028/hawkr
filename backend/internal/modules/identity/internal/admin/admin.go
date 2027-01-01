@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -28,6 +29,36 @@ func (m *Service) Admin(ctx context.Context, id int64) (model.Admin, error) {
 		return model.Admin{}, fmt.Errorf("identity：讀取管理員：%w", err)
 	}
 	return model.Admin{ID: a.ID, Email: a.Email}, nil
+}
+
+const (
+	defaultAdminPageSize = 20
+	maxAdminPageSize     = 100
+)
+
+func (m *Service) ListAdmins(ctx context.Context, in model.ListAdminsInput) (model.AdminPage, error) {
+	size, err := pagination.PageSize(in.Size, defaultAdminPageSize, maxAdminPageSize)
+	if err != nil {
+		return model.AdminPage{}, err
+	}
+	params := store.ListAdminsParams{MaxRows: size + 1}
+	if in.After != nil {
+		params.HasCursor, params.AfterCreated, params.AfterID = true, in.After.CreatedAt, in.After.ID
+	}
+	rows, err := m.q(ctx).ListAdmins(ctx, params)
+	if err != nil {
+		return model.AdminPage{}, fmt.Errorf("identity：列出管理員：%w", err)
+	}
+	var page model.AdminPage
+	if len(rows) > int(size) {
+		rows = rows[:size]
+		last := rows[len(rows)-1]
+		page.Next = &model.AdminCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+	}
+	for _, row := range rows {
+		page.Admins = append(page.Admins, model.Admin{ID: row.ID, Email: row.Email})
+	}
+	return page, nil
 }
 
 func (m *Service) Admins(ctx context.Context, ids []int64) (map[int64]model.Admin, error) {

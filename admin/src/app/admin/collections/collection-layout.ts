@@ -19,6 +19,7 @@ import {
 } from "@hawkr/api/gen/hawkr/admin/discovery/v1alpha1/discovery_pb";
 import { HashtagMatch } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { type MoneyValue, minorToMoney } from "@hawkr/api/proto/money";
+import type { Choice } from "@/components/search-select/types";
 import { requireCurrency } from "@/lib/currency-choice";
 
 export function collectionUpdateRequest(
@@ -212,7 +213,7 @@ export type CollectionRuleDraft = {
 	priceMax: string;
 	hashtags: string;
 	hashtagMatch: "any" | "all";
-	storeIds: string;
+	stores: readonly Choice[];
 	onSale: boolean;
 };
 
@@ -250,7 +251,7 @@ export function collectionRuleFilter(
 		hashtags: list(draft.hashtags),
 		hashtagMatch:
 			draft.hashtagMatch === "all" ? HashtagMatch.ALL : HashtagMatch.ANY,
-		storeIds: list(draft.storeIds),
+		storeIds: draft.stores.map((store) => store.id),
 		onSale: draft.onSale,
 	});
 }

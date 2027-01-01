@@ -300,7 +300,7 @@ const ruleDraft = {
 	priceMax: "900",
 	hashtags: "",
 	hashtagMatch: "any" as const,
-	storeIds: "",
+	stores: [],
 	onSale: false,
 };
 

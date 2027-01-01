@@ -1338,14 +1338,6 @@
 	word-break: break-all;
 }
 
-.adm-audit-copy-button {
-	border: 0;
-	background: none;
-	color: var(--admin-primary-strong);
-	cursor: pointer;
-	line-height: 1;
-}
-
 .adm-audit-summary-cards .adm-audit-copy-button {
 	margin-left: 6px;
 	font-size: 14px;

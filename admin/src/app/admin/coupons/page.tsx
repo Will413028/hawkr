@@ -32,6 +32,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { CurrencyField } from "@/components/connect/CurrencyField";
+import { buyerSource } from "@/components/search-select/account-source";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import { anyStoreSource } from "@/components/search-select/store-source";
+import type { Choice } from "@/components/search-select/types";
 import {
 	Button,
 	Dialog,
@@ -68,7 +72,7 @@ const EMPTY_FORM: CouponCampaignForm = {
 	threshold: "0",
 	currency: undefined,
 	targetType: TargetType.ALL,
-	designatedBuyerIds: "",
+	designatedBuyers: [],
 	startTime: "",
 	endTime: "",
 	issueLimit: { kind: "unlimited" },
@@ -164,14 +168,15 @@ export default function CouponsPage() {
 	const [issuerKind, setIssuerKind] = useState<"all" | "platform" | "store">(
 		"all",
 	);
-	const [issuerStoreId, setIssuerStoreId] = useState("");
+	const [issuerStore, setIssuerStore] = useState<Choice[]>([]);
+	const issuerStoreId = issuerStore[0]?.id ?? "";
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const [showCreate, setShowCreate] = useState(false);
 	const [form, setForm] = useState(EMPTY_FORM);
 	const [dialogError, setDialogError] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [buyerIdInput, setBuyerIdInput] = useState("");
-	const [buyerId, setBuyerId] = useState("");
+	const [buyer, setBuyer] = useState<Choice[]>([]);
+	const buyerId = buyer[0]?.id ?? "";
 	const [buyerPageTokens, setBuyerPageTokens] = useState(firstPage);
 	const [voidTarget, setVoidTarget] = useState<AdminVoucher | null>(null);
 	const [voidReason, setVoidReason] = useState("");
@@ -189,13 +194,13 @@ export default function CouponsPage() {
 								value: create(PlatformIssuerSchema, {}),
 							},
 						})
-					: issuerKind === "store" && issuerStoreId.trim()
+					: issuerKind === "store" && issuerStoreId
 						? create(IssuerFilterSchema, {
-								issuer: { case: "storeId", value: issuerStoreId.trim() },
+								issuer: { case: "storeId", value: issuerStoreId },
 							})
 						: undefined,
 		},
-		{ enabled: issuerKind !== "store" || issuerStoreId.trim() !== "" },
+		{ enabled: issuerKind !== "store" || issuerStoreId !== "" },
 	);
 	const buyerList = useQuery(
 		CouponAdminService.method.listBuyerVouchers,
@@ -264,9 +269,9 @@ export default function CouponsPage() {
 		}
 		if (
 			isDesignatedTarget(form.targetType) &&
-			!form.designatedBuyerIds.trim()
+			form.designatedBuyers.length === 0
 		) {
-			setDialogError("請輸入指定買家 ID");
+			setDialogError("請選擇指定買家");
 			return;
 		}
 		const currency = chosenCurrency(currencies, form.currency);
@@ -413,19 +418,15 @@ export default function CouponsPage() {
 							</select>
 						</label>
 						{issuerKind === "store" ? (
-							<label>
-								店家 ID
-								<input
-									className="form-input"
-									value={issuerStoreId}
-									onChange={(event) =>
-										changeCampaignFilter(() =>
-											setIssuerStoreId(event.target.value),
-										)
-									}
-									inputMode="numeric"
-								/>
-							</label>
+							<SearchSelect
+								id="coupon-issuer-store"
+								label="店家"
+								source={anyStoreSource}
+								value={issuerStore}
+								onChange={(next) =>
+									changeCampaignFilter(() => setIssuerStore(next))
+								}
+							/>
 						) : null}
 					</div>
 					<div className="table-container" style={{ overflowX: "auto" }}>
@@ -440,10 +441,10 @@ export default function CouponsPage() {
 								</tr>
 							</thead>
 							<tbody>
-								{issuerKind === "store" && !issuerStoreId.trim() ? (
+								{issuerKind === "store" && !issuerStoreId ? (
 									<tr>
 										<td colSpan={5} className="adm-state-row">
-											輸入店家 ID 後查詢活動
+											選擇店家後查詢活動
 										</td>
 									</tr>
 								) : (
@@ -493,30 +494,18 @@ export default function CouponsPage() {
 				</>
 			) : (
 				<>
-					<form
-						className="coupon-buyer-search"
-						onSubmit={(event) => {
-							event.preventDefault();
-							setBuyerId(buyerIdInput.trim());
-							setBuyerPageTokens(firstPage);
-						}}
-					>
-						<label htmlFor="coupon-buyer-id">買家 ID</label>
-						<input
-							id="coupon-buyer-id"
-							className="form-input"
-							value={buyerIdInput}
-							onChange={(event) => setBuyerIdInput(event.target.value)}
-							inputMode="numeric"
+					<div className="coupon-buyer-search">
+						<SearchSelect
+							id="coupon-buyer"
+							label="買家"
+							source={buyerSource}
+							value={buyer}
+							onChange={(next) => {
+								setBuyer(next);
+								setBuyerPageTokens(firstPage);
+							}}
 						/>
-						<Button
-							type="submit"
-							variant="primary"
-							disabled={!buyerIdInput.trim()}
-						>
-							查詢
-						</Button>
-					</form>
+					</div>
 					<div className="table-container" style={{ overflowX: "auto" }}>
 						<table className="data-table">
 							<thead>
@@ -533,7 +522,7 @@ export default function CouponsPage() {
 								{!buyerId ? (
 									<tr>
 										<td colSpan={6} className="adm-state-row">
-											輸入買家 ID 查詢持有的優惠券
+											選擇買家後查詢持有的優惠券
 										</td>
 									</tr>
 								) : (
@@ -797,21 +786,19 @@ export default function CouponsPage() {
 							</select>
 						</label>
 						{isDesignatedTarget(form.targetType) ? (
-							<label className="coupon-full-row">
-								指定買家 ID
-								<textarea
-									className="form-input"
-									rows={4}
-									value={form.designatedBuyerIds}
+							<div className="coupon-full-row">
+								<SearchSelect
+									id="coupon-designated-buyers"
+									label="指定買家"
+									source={buyerSource}
+									value={form.designatedBuyers}
+									multiple
 									disabled={busy}
-									onChange={(e) =>
-										setForm((f) => ({
-											...f,
-											designatedBuyerIds: e.target.value,
-										}))
+									onChange={(designatedBuyers) =>
+										setForm((f) => ({ ...f, designatedBuyers }))
 									}
 								/>
-							</label>
+							</div>
 						) : null}
 						<label>
 							開始時間

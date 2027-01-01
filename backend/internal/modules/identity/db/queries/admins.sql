@@ -13,5 +13,12 @@ WHERE a.access_subject = $1;
 -- name: GetAdmin :one
 SELECT * FROM identity.admins WHERE id = $1;
 
+-- name: ListAdmins :many
+SELECT id, email, created_at FROM identity.admins
+WHERE NOT sqlc.arg(has_cursor)::bool
+   OR (created_at, id) < (sqlc.arg(after_created)::timestamptz, sqlc.arg(after_id)::bigint)
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(max_rows);
+
 -- name: AdminsByIDs :many
 SELECT id, email FROM identity.admins WHERE id = ANY(sqlc.arg(ids)::bigint[]);

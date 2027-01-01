@@ -30,6 +30,10 @@ service IdentityAdminService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  rpc ListAdmins(ListAdminsRequest) returns (ListAdminsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   rpc RevealAccountEmail(RevealAccountEmailRequest) returns (RevealAccountEmailResponse);
 
   // DeleteAccount 刪除整個帳號（連同買家與目前的店家）。帳號與店家沒有未完成的訂單時立即刪除，否則帳號、買家與店家一起進入
@@ -55,6 +59,16 @@ message Admin {
   string id = 1 [(google.api.field_behavior) = IDENTIFIER];
   // Access JWT 的 email，供後台顯示。
   string email = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListAdminsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListAdminsResponse {
+  repeated Admin admins = 1;
+  string next_page_token = 2;
 }
 
 message ListAccountsRequest {

@@ -471,6 +471,8 @@
   {"key":"discovery.HomeBlockKind.HOME_BLOCK_KIND_RECOMMENDED_SELLERS","fn":"discovery.HomeBlockKind","value":"HOME_BLOCK_KIND_RECOMMENDED_SELLERS","audience":"default","locale":"en","want":"推薦店家"},
   {"key":"discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS","fn":"discovery.HomeBlockKind","value":"HOME_BLOCK_KIND_POSTS","audience":"default","locale":"zh-TW","want":"店家動態"},
   {"key":"discovery.HomeBlockKind.HOME_BLOCK_KIND_POSTS","fn":"discovery.HomeBlockKind","value":"HOME_BLOCK_KIND_POSTS","audience":"default","locale":"en","want":"店家動態"},
+  {"key":"identity.Role.ROLE_SELLER","fn":"identity.Role","value":"ROLE_SELLER","audience":"default","locale":"zh-TW","want":"賣家"},
+  {"key":"identity.Role.ROLE_SELLER","fn":"identity.Role","value":"ROLE_SELLER","audience":"default","locale":"en","want":"賣家"},
   {"key":"media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT","fn":"media.RejectReason","value":"REJECT_REASON_UNRECOGNIZED_FORMAT","audience":"default","locale":"zh-TW","want":"無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。"},
   {"key":"media.RejectReason.REJECT_REASON_UNRECOGNIZED_FORMAT","fn":"media.RejectReason","value":"REJECT_REASON_UNRECOGNIZED_FORMAT","audience":"default","locale":"en","want":"The file format was not recognized. Use a JPEG, PNG, WebP or GIF image."},
   {"key":"media.RejectReason.REJECT_REASON_SIZE_MISMATCH","fn":"media.RejectReason","value":"REJECT_REASON_SIZE_MISMATCH","audience":"default","locale":"zh-TW","want":"檔案大小與宣告的不一致，請重新上傳。"},

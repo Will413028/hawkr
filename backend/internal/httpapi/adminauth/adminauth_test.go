@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 158 {
-		t.Fatalf("declarations=%d methods=%d，預期 158", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 159 {
+		t.Fatalf("declarations=%d methods=%d，預期 159", got, want)
 	}
 
 	for procedure := range declarations {
@@ -143,8 +143,12 @@ func sharesCreatePermission(a, b string) bool {
 		moderationv1alpha1connect.ModerationAdminServiceGetMeasureProcedure,
 		moderationv1alpha1connect.ModerationAdminServiceGetSampleCorrectionStatsProcedure,
 	}
+	auditReads := []string{
+		delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure,
+		identityv1alpha1connect.IdentityAdminServiceListAdminsProcedure,
+	}
 	within := func(group []string) bool { return slices.Contains(group, a) && slices.Contains(group, b) }
-	return within(create) || within(measures) || within(lifts) || within(measureReads)
+	return within(create) || within(measures) || within(lifts) || within(measureReads) || within(auditReads)
 }
 
 func TestEachPermissionBelongsToOneMethod(t *testing.T) {
@@ -638,6 +642,26 @@ func TestContactRevealMethodsDeclareTheirOwnPermissionAndRefuseZeroRoles(t *test
 		if err := i.enter(zero, procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
 			t.Errorf("zero-role admin calling %s = %v, want permission denied", procedure, err)
 		}
+	}
+}
+
+func TestListAdminsRequiresTheAuditLogReadPermission(t *testing.T) {
+	procedure := identityv1alpha1connect.IdentityAdminServiceListAdminsProcedure
+	d := declarations[procedure]
+	if d.permission != adminperm.DelegationAuditLogsList || d.audit != auditReadOnly || d.exemptReason != "" {
+		t.Fatalf("%s declaration = %+v, want %s read only", procedure, d, adminperm.DelegationAuditLogsList)
+	}
+	i := &interceptor{table: declarations, log: slog.New(slog.DiscardHandler)}
+	for name, p := range map[string]identity.Principal{
+		"zero-role admin": principal(identity.PrincipalAdmin, 4),
+		"customer":        principal(identity.PrincipalAccount, 4),
+	} {
+		if err := i.enter(rpc.WithPrincipal(context.Background(), p), procedure); apperr.KindOf(err) != apperr.KindPermissionDenied {
+			t.Errorf("%s calling %s = %v, want permission denied", name, procedure, err)
+		}
+	}
+	if err := i.enter(rpc.WithPrincipal(context.Background(), principal(identity.PrincipalAdmin, 4, adminperm.RoleOwner)), procedure); err != nil {
+		t.Errorf("owner calling %s = %v", procedure, err)
 	}
 }
 

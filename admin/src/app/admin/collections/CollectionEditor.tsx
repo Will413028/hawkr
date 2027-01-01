@@ -31,6 +31,9 @@ import {
 	FieldErrorText,
 	VersionConflictNotice,
 } from "@/components/connect/FormFeedback";
+import SearchSelect from "@/components/search-select/SearchSelect";
+import { currentStoreSource } from "@/components/search-select/store-source";
+import type { Choice } from "@/components/search-select/types";
 import { Button, Dialog, useToast } from "@/components/UI";
 import { chosenCurrency } from "@/lib/currency-choice";
 import { errorMessage } from "@/lib/error-text";
@@ -60,7 +63,7 @@ type Draft = {
 	priceMax: string;
 	hashtags: string;
 	hashtagMatch: "any" | "all";
-	storeIds: string;
+	stores: Choice[];
 	onSale: boolean;
 	sort: ProductSort;
 	productIds: string[];
@@ -76,7 +79,7 @@ const emptyDraft = (): Draft => ({
 	priceMax: "",
 	hashtags: "",
 	hashtagMatch: "any",
-	storeIds: "",
+	stores: [],
 	onSale: false,
 	sort: ProductSort.LATEST,
 	productIds: [],
@@ -108,7 +111,7 @@ function draftFromCollection(collection: Collection): Draft {
 		priceMax: filter?.priceMax ? moneyToMinor(filter.priceMax).toString() : "",
 		hashtags: filter?.hashtags.join(", ") ?? "",
 		hashtagMatch: filter?.hashtagMatch === HashtagMatch.ALL ? "all" : "any",
-		storeIds: filter?.storeIds.join(", ") ?? "",
+		stores: filter?.storeIds.map((id) => ({ id })) ?? [],
 		onSale: filter?.onSale ?? false,
 		sort: collection.ruleSort,
 		productIds: collection.productIds,
@@ -278,15 +281,14 @@ function RuleFields({
 						)}
 					/>
 				</label>
-				<label className={labelClass}>
-					店家 ID
-					<input
-						className={inputClass}
-						value={draft.storeIds}
-						onChange={(event) => update("storeIds", event.target.value)}
-						aria-invalid={Boolean(
-							fieldErrorAtPath(fieldErrors, "collection.rule_filter.store_ids"),
-						)}
+				<div className="grid gap-1.5">
+					<SearchSelect
+						id="collection-stores"
+						label="店家"
+						source={currentStoreSource}
+						value={draft.stores}
+						multiple
+						onChange={(stores) => update("stores", stores)}
 					/>
 					<FieldErrorText
 						message={fieldErrorAtPath(
@@ -294,7 +296,7 @@ function RuleFields({
 							"collection.rule_filter.store_ids",
 						)}
 					/>
-				</label>
+				</div>
 				<label className={labelClass}>
 					商品排序
 					<select

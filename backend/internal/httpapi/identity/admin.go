@@ -29,6 +29,7 @@ import (
 type AdminAccounts interface {
 	Admin(ctx context.Context, adminID int64) (identity.Admin, error)
 	ListAccounts(ctx context.Context, in identity.ListAccountsInput) (identity.AccountPage, error)
+	ListAdmins(ctx context.Context, in identity.ListAdminsInput) (identity.AdminPage, error)
 	Account(ctx context.Context, id int64) (identity.Account, error)
 	AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, accountID int64, grounds reveal.ContactGrounds) (string, error)
 }
@@ -73,6 +74,38 @@ func adminSession(a identity.Admin) *adminpb.GetSessionResponse {
 		Admin:                  &adminpb.Admin{Id: rpc.FormatID(a.ID), Email: a.Email},
 		AvailableCurrencyCodes: money.Codes(),
 	}
+}
+
+func (h *Admin) ListAdmins(ctx context.Context, req *connect.Request[adminpb.ListAdminsRequest]) (*connect.Response[adminpb.ListAdminsResponse], error) {
+	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAdminServiceListAdminsProcedure)
+	key, err := rpc.DecodePageToken(scope, req.Msg.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	var after *identity.AdminCursor
+	if key != nil {
+		createdAt, id, err := decodeTimeIDCursor(key)
+		if err != nil {
+			return nil, err
+		}
+		after = &identity.AdminCursor{CreatedAt: createdAt, ID: id}
+	}
+	page, err := h.m.ListAdmins(ctx, identity.ListAdminsInput{After: after, Size: req.Msg.GetPageSize()})
+	if err != nil {
+		return nil, err
+	}
+	var next []byte
+	if page.Next != nil {
+		next = encodeTimeIDCursor(page.Next.CreatedAt, page.Next.ID)
+	}
+	out := &adminpb.ListAdminsResponse{
+		Admins:        make([]*adminpb.Admin, len(page.Admins)),
+		NextPageToken: rpc.EncodePageToken(scope, next),
+	}
+	for i, a := range page.Admins {
+		out.Admins[i] = &adminpb.Admin{Id: rpc.FormatID(a.ID), Email: a.Email}
+	}
+	return connect.NewResponse(out), nil
 }
 
 func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.ListAccountsRequest]) (*connect.Response[adminpb.ListAccountsResponse], error) {
@@ -209,20 +242,30 @@ func (h *Admin) SignOut(ctx context.Context, _ *connect.Request[adminpb.SignOutR
 	return connect.NewResponse(&adminpb.SignOutResponse{}), nil
 }
 
+func encodeTimeIDCursor(createdAt time.Time, id int64) []byte {
+	b := binary.BigEndian.AppendUint64(nil, uint64(createdAt.UnixNano()))
+	return binary.BigEndian.AppendUint64(b, uint64(id)) //nolint:gosec // cursor encodes the signed ID as unchanged bits
+}
+
+func decodeTimeIDCursor(b []byte) (time.Time, int64, error) {
+	if len(b) != 16 {
+		return time.Time{}, 0, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token cannot be used; start from the first page")
+	}
+	createdAt := time.Unix(0, int64(binary.BigEndian.Uint64(b[:8]))).UTC() //nolint:gosec // cursor restores the original signed bits
+	return createdAt, int64(binary.BigEndian.Uint64(b[8:])), nil           //nolint:gosec // cursor restores the original signed bits
+}
+
 func encodeAccountCursor(c *identity.AccountCursor) []byte {
 	if c == nil {
 		return nil
 	}
-	b := binary.BigEndian.AppendUint64(nil, uint64(c.CreatedAt.UnixNano()))
-	return binary.BigEndian.AppendUint64(b, uint64(c.ID)) //nolint:gosec // cursor encodes the signed ID as unchanged bits
+	return encodeTimeIDCursor(c.CreatedAt, c.ID)
 }
 
 func decodeAccountCursor(b []byte) (*identity.AccountCursor, error) {
-	if len(b) != 16 {
-		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token cannot be used; start from the first page")
+	createdAt, id, err := decodeTimeIDCursor(b)
+	if err != nil {
+		return nil, err
 	}
-	return &identity.AccountCursor{
-		CreatedAt: time.Unix(0, int64(binary.BigEndian.Uint64(b[:8]))).UTC(), //nolint:gosec // cursor restores the original signed bits
-		ID:        int64(binary.BigEndian.Uint64(b[8:])),                     //nolint:gosec // cursor restores the original signed bits
-	}, nil
+	return &identity.AccountCursor{CreatedAt: createdAt, ID: id}, nil
 }

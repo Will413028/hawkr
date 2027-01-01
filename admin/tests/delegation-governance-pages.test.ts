@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import {
+	Code,
+	ConnectError,
+	type ConnectRouter,
+	createRouterTransport,
+} from "@connectrpc/connect";
 import {
 	DelegationAdminService,
 	type GetSessionSummaryRequest,
@@ -14,6 +19,8 @@ import {
 	type StartDelegationRequest,
 	type UpdateAuthorizationRequest,
 } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
+import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import {
 	AuditAction,
 	AuditResourceType,
@@ -22,6 +29,7 @@ import {
 	DelegationReason,
 	DelegationStatus,
 } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	auditLog,
 	authorization,
@@ -43,6 +51,7 @@ import {
 	setValue,
 	until,
 } from "./fixtures/dom-harness";
+import { searchAndPick } from "./fixtures/search-select";
 
 const h = React.createElement;
 const doc = () => dom.window.document;
@@ -77,8 +86,29 @@ function pageOf(label: string, next: string, id: string) {
 	};
 }
 
+const ADMIN_ID = "0199aaaa-0000-7000-8000-00000000000a";
+const STORE_ID = "0199bbbb-0000-7000-8000-00000000000b";
+
+function searchServices({ service }: ConnectRouter) {
+	service(IdentityAdminService, {
+		listAdmins: () => ({
+			admins: [{ id: ADMIN_ID, email: "ops@example.test" }],
+		}),
+	});
+	service(SellerAdminService, {
+		listStores: (req) =>
+			req.status === StoreStatus.CLOSED
+				? { stores: [] }
+				: {
+						stores: [{ store: { id: STORE_ID, storeName: "梨山盛花園" } }],
+					},
+	});
+}
+
 function auditTransport(requests: ListAuditLogsRequest[]) {
-	return createRouterTransport(({ service }) => {
+	return createRouterTransport((router) => {
+		searchServices(router);
+		const { service } = router;
 		service(DelegationAdminService, {
 			listAuditLogs: (req) => {
 				requests.push(req);
@@ -127,19 +157,19 @@ test("跨工作階段稽核：篩選逐項進產生的請求，且套用篩選�
 	await click("下一頁");
 	await until(() => bodyText().includes("第二頁資源"), "第二頁");
 
-	setValue(byId("adm-all-audit-actor"), "2661027599");
-	setValue(byId("adm-all-audit-store"), "2685914682");
+	await searchAndPick("adm-all-audit-actor", "ops@", "ops@example.test");
+	await searchAndPick("adm-all-audit-store", "梨山", "梨山盛花園");
 	setValue(byId("adm-all-audit-resource"), String(AuditResourceType.PRODUCT));
 	setValue(byId("adm-all-audit-result"), String(AuditResult.FAILED));
 	setValue(byId("adm-all-audit-from"), "2026-12-01T08:00");
 	setValue(byId("adm-all-audit-to"), "2026-12-02T09:30");
 	await click("套用");
 	await until(
-		() => requests[requests.length - 1].storeId === "2685914682",
+		() => requests[requests.length - 1].storeId === STORE_ID,
 		"套用後的請求",
 	);
 	const last = requests[requests.length - 1];
-	assert.equal(last.adminId, "2661027599");
+	assert.equal(last.adminId, ADMIN_ID);
 	assert.equal(last.resourceType, AuditResourceType.PRODUCT);
 	assert.equal(last.result, AuditResult.FAILED);
 	assert.equal(last.pageToken, "");
@@ -150,17 +180,6 @@ test("跨工作階段稽核：篩選逐項進產生的請求，且套用篩選�
 		timestampDate(last.createTimeStart).getTime(),
 		new Date("2026-12-01T08:00").getTime(),
 	);
-});
-
-test("跨工作階段稽核：店家 ID 不是數字就不送出，並說明原因", async () => {
-	const requests: ListAuditLogsRequest[] = [];
-	const view = mount(h(AllAuditLogConsole), auditTransport(requests));
-	await view.render();
-	const before = requests.length;
-	setValue(byId("adm-all-audit-store"), "26859x");
-	await click("套用");
-	assert.match(bodyText(), /店家 ID 必須是數字/);
-	assert.equal(requests.length, before);
 });
 
 test("跨工作階段稽核：失敗的上游顯示伺服器文字，不是空列表", async () => {
@@ -236,10 +255,11 @@ test("工作階段列表：列帶代號、店家、操作者、原因文案、�
 	await until(() => bodyText().includes("梨山盛花園"), "回到第一頁");
 });
 
-test("工作階段列表：查詢框的代號變成篩選、數字 ID 直接開詳情，篩選逐項進請求", async () => {
+test("工作階段列表：查詢框的代號變成篩選、工作階段 ID 直接開詳情，篩選逐項進請求", async () => {
 	const requests: ListSessionsRequest[] = [];
-	const transport = createRouterTransport(({ service }) => {
-		service(DelegationAdminService, {
+	const transport = createRouterTransport((router) => {
+		searchServices(router);
+		router.service(DelegationAdminService, {
 			listSessions: (req) => {
 				requests.push(req);
 				return { sessions: [], nextPageToken: "", totalSize: 0 };
@@ -258,16 +278,16 @@ test("工作階段列表：查詢框的代號變成篩選、數字 ID 直接開�
 	);
 	assert.match(bodyText(), /沒有符合的代行工作階段|只顯示工作階段代號/);
 
-	setValue(byId("adm-session-actor"), "2661027599");
-	setValue(byId("adm-session-store"), "2685914682");
+	await searchAndPick("adm-session-actor", "ops@", "ops@example.test");
+	await searchAndPick("adm-session-store", "梨山", "梨山盛花園");
 	setValue(byId("adm-session-date-from"), "2026-12-01T08:00");
 	await click("套用篩選");
 	await until(
-		() => requests[requests.length - 1].storeId === "2685914682",
+		() => requests[requests.length - 1].storeId === STORE_ID,
 		"套用篩選",
 	);
 	const last = requests[requests.length - 1];
-	assert.equal(last.adminId, "2661027599");
+	assert.equal(last.adminId, ADMIN_ID);
 	assert.equal(last.displayCode, "OPS-1KXP05J5SRQPS");
 	assert.ok(last.issueTimeStart);
 

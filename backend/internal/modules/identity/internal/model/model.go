@@ -180,6 +180,22 @@ type AccountFilter struct {
 	Email string
 }
 
+type AdminCursor struct {
+	CreatedAt time.Time
+	ID        int64
+}
+
+type AdminPage struct {
+	Admins []Admin
+
+	Next *AdminCursor
+}
+
+type ListAdminsInput struct {
+	After *AdminCursor
+	Size  int32
+}
+
 type AccountCursor struct {
 	CreatedAt time.Time
 	ID        int64

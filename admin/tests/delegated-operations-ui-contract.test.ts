@@ -1031,7 +1031,7 @@ test("解 DOM：工作階段代號卡帶複製鍵，且剪貼簿實作在治理�
 
 	const owners: string[] = [];
 	for (const file of [
-		"src/features/delegated-operations/components/CopyIconButton.tsx",
+		"src/components/UI/CopyIconButton.tsx",
 		"src/features/delegated-operations/components/AuditDetailDialog.tsx",
 		consoleFile,
 	]) {
@@ -1040,7 +1040,7 @@ test("解 DOM：工作階段代號卡帶複製鍵，且剪貼簿實作在治理�
 	}
 	assert.deepEqual(
 		owners,
-		["src/features/delegated-operations/components/CopyIconButton.tsx"],
+		["src/components/UI/CopyIconButton.tsx"],
 		"剪貼簿呼叫散到不只一個檔 ⇒ 複製鍵被重寫了一顆，成敗回饋要各修一次",
 	);
 });

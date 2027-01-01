@@ -71,6 +71,7 @@
 
 ### 6.1 後台的帳號讀取、搜尋與揭露
 
+- `IdentityAdminService.ListAdmins` 列出全部管理員（含沒有角色的，歷史紀錄的操作者要選得到），依建立時間新到舊、同時間依 ID；每筆只有 ID 與 email（不遮罩）。`page_size` 0 用預設值 20，上限 100，負數回 `invalid_argument`。權限與代行稽核紀錄的讀取相同（`delegation.audit_logs.list`，兩支共用同一個權限），只讀、不寫後台紀錄（`TestListAdminsRequiresTheAuditLogReadPermission`、`TestListAdminsPagesWithAnOpaqueToken`、`TestListAdminsPagesNewestFirst`）。
 - `IdentityAdminService.ListAccounts` 與 `GetAccount` 的 `email` 在伺服器遮罩（`platform/redact.Email`）：保留本地端第一個字元與完整網域，其餘固定三個星號（`w***@example.com`）；本地端只有一個字元時全遮；沒有 email 是空字串。管理員自己的 email（`GetSession`）不遮。
 - `GetAccount` 另回 `buyer_id`（沒有買家身分是空字串）、`buyer_restricted`（此刻是否受限）、`creatable_measure_kinds`（現在可對這位買家建立的處分種類，httpapi 向 moderation 問，規則見 `moderation.md` §10.1；沒有買家身分是空清單）（`TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds`、`TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts`）。
 - `ListAccounts.query` 只比對帳號 ID（去掉前後空白後的正整數，完全相符）；其他文字回空清單。`email` 欄位是完整 email 相符（不分大小寫，比對前去掉前後空白），不做部分比對；email 不唯一，可能符合多個帳號。兩者空字串都不篩選。

@@ -203,6 +203,9 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 	case "discovery.HomeBlockKind":
 		m, ok := t.DiscoveryHomeBlockKind(goldenEnum(c.Value, "HOME_BLOCK_KIND_"))
 		return m.String(), ok
+	case "identity.Role":
+		m, ok := t.IdentityRole(goldenEnum(c.Value, "ROLE_"))
+		return m.String(), ok
 	case "media.RejectReason":
 		m, ok := t.MediaRejectReason(goldenEnum(c.Value, "REJECT_REASON_"))
 		return m.String(), ok
