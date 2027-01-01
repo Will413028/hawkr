@@ -87,6 +87,10 @@ func TestParseColumnsReadsNullabilityArraysAndTableKeys(t *testing.T) {
 );
 
 CREATE TABLE a.t_2027 PARTITION OF a.t FOR VALUES FROM ('2027-01-01') TO ('2028-01-01');
+
+CREATE UNLOGGED TABLE a.u (
+    id UUID PRIMARY KEY
+);
 `)
 	want := []idcolumns.Column{
 		{Name: "a.t.id", NotNull: true},
@@ -94,6 +98,7 @@ CREATE TABLE a.t_2027 PARTITION OF a.t FOR VALUES FROM ('2027-01-01') TO ('2028-
 		{Name: "a.t.parent_id"},
 		{Name: "a.t.tag_ids", NotNull: true, Array: true},
 		{Name: "a.t.left_id", NotNull: true},
+		{Name: "a.u.id", NotNull: true},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %+v want %+v", got, want)
