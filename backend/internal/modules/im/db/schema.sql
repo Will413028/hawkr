@@ -15,7 +15,8 @@ CREATE TABLE im.conversations (
     CONSTRAINT conversations_pair_key UNIQUE (buyer_id, store_id),
     CONSTRAINT conversations_last_seq_check CHECK (last_seq >= 0),
     CONSTRAINT conversations_buyer_read_check CHECK (buyer_last_read_seq >= 0 AND buyer_last_read_seq <= last_seq),
-    CONSTRAINT conversations_store_read_check CHECK (store_last_read_seq >= 0 AND store_last_read_seq <= last_seq)
+    CONSTRAINT conversations_store_read_check CHECK (store_last_read_seq >= 0 AND store_last_read_seq <= last_seq),
+    CONSTRAINT conversations_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, buyer_id, store_id]))
 );
 CREATE INDEX conversations_buyer ON im.conversations (buyer_id, last_message_at DESC, id DESC);
 CREATE INDEX conversations_store ON im.conversations (store_id, last_message_at DESC, id DESC);
@@ -46,7 +47,8 @@ CREATE TABLE im.messages (
             OR (message_type = 'IMAGE' AND content IS NULL AND image_asset_id IS NOT NULL AND image_object_key IS NOT NULL)
         ))
         OR (erased_at IS NOT NULL AND content IS NULL AND image_asset_id IS NULL AND image_object_key IS NULL)
-    )
+    ),
+    CONSTRAINT messages_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, conversation_id, request_id]))
 );
 
 CREATE UNLOGGED TABLE im.presence_streams (
@@ -54,7 +56,8 @@ CREATE UNLOGGED TABLE im.presence_streams (
     kind       TEXT        NOT NULL,
     party_id   UUID      NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT presence_streams_kind_check CHECK (kind IN ('BUYER', 'STORE'))
+    CONSTRAINT presence_streams_kind_check CHECK (kind IN ('BUYER', 'STORE')),
+    CONSTRAINT presence_streams_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[stream_id, party_id]))
 );
 CREATE INDEX presence_streams_party ON im.presence_streams (kind, party_id, expires_at);
 
@@ -74,14 +77,16 @@ CREATE TABLE im.evidence_snapshots (
     CONSTRAINT evidence_snapshots_author_check CHECK (author_kind IN ('BUYER', 'STORE')),
     CONSTRAINT evidence_snapshots_content_check CHECK (jsonb_typeof(content) = 'object'),
     CONSTRAINT evidence_snapshots_content_sha256_check CHECK (octet_length(content_sha256) = 32),
-    UNIQUE (capture_id, content_kind, content_id, content_sha256)
+    UNIQUE (capture_id, content_kind, content_id, content_sha256),
+    CONSTRAINT evidence_snapshots_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, capture_id, content_id, store_id, author_id]))
 );
 
 CREATE INDEX evidence_snapshots_author ON im.evidence_snapshots (author_kind, author_id);
 
 CREATE TABLE im.content_takedowns (
     measure_id UUID NOT NULL,
-    message_id UUID NOT NULL REFERENCES im.messages (id) ON DELETE CASCADE
+    message_id UUID NOT NULL REFERENCES im.messages (id) ON DELETE CASCADE,
+    CONSTRAINT content_takedowns_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[measure_id, message_id]))
 );
 CREATE UNIQUE INDEX content_takedowns_measure_message ON im.content_takedowns (measure_id, message_id);
 CREATE UNIQUE INDEX content_takedowns_message ON im.content_takedowns (message_id);

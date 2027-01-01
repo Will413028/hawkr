@@ -9,7 +9,8 @@ CREATE TABLE procurement.requests (
     status TEXT NOT NULL DEFAULT 'CLARIFYING',
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT requests_status_check CHECK (status IN ('CLARIFYING', 'REQUIREMENT_READY', 'MATCHING'))
+    CONSTRAINT requests_status_check CHECK (status IN ('CLARIFYING', 'REQUIREMENT_READY', 'MATCHING')),
+    CONSTRAINT requests_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 CREATE INDEX requests_buyer ON procurement.requests (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
 
@@ -58,7 +59,8 @@ CREATE TABLE procurement.request_revisions (
     CONSTRAINT request_revisions_quantity_check CHECK (quantity > 0),
     CONSTRAINT request_revisions_budget_check CHECK (budget_per_unit >= 0),
     CONSTRAINT request_revisions_currency_check CHECK (currency IN ('TWD')),
-    CONSTRAINT request_revisions_currency_budget_check CHECK ((currency IS NOT NULL) = (budget_per_unit IS NOT NULL))
+    CONSTRAINT request_revisions_currency_budget_check CHECK ((currency IS NOT NULL) = (budget_per_unit IS NOT NULL)),
+    CONSTRAINT request_revisions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id]))
 );
 CREATE UNIQUE INDEX request_revisions_no ON procurement.request_revisions (request_id, revision_no);
 CREATE UNIQUE INDEX request_revisions_active ON procurement.request_revisions (request_id) WHERE status = 'ACTIVE';
@@ -72,9 +74,9 @@ CREATE TABLE procurement.request_reference_images (
     created_at TIMESTAMPTZ NOT NULL,
     deleted_at TIMESTAMPTZ,
     public_withdrawn BOOLEAN NOT NULL DEFAULT FALSE,
-    CONSTRAINT request_reference_images_asset_check CHECK (asset_id <> '00000000-0000-0000-0000-000000000000'),
     CONSTRAINT request_reference_images_key_check CHECK (object_key <> ''),
-    CONSTRAINT request_reference_images_digest_check CHECK (octet_length(upload_digest) = 32)
+    CONSTRAINT request_reference_images_digest_check CHECK (octet_length(upload_digest) = 32),
+    CONSTRAINT request_reference_images_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id, asset_id]))
 );
 CREATE INDEX request_reference_images_request ON procurement.request_reference_images (request_id);
 CREATE UNIQUE INDEX request_reference_images_asset ON procurement.request_reference_images (asset_id);
@@ -91,7 +93,8 @@ CREATE TABLE procurement.conversations (
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT conversations_title_source_check CHECK (title_source IN ('AUTO', 'USER')),
     CONSTRAINT conversations_title_check CHECK (char_length(title) <= 40 AND title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT conversations_preview_check CHECK (char_length(last_message_preview) <= 200 AND last_message_preview !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
+    CONSTRAINT conversations_preview_check CHECK (char_length(last_message_preview) <= 200 AND last_message_preview !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT conversations_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, buyer_id, request_id]))
 );
 CREATE UNIQUE INDEX conversations_request ON procurement.conversations (request_id);
 CREATE INDEX conversations_expiry ON procurement.conversations (updated_at, id) WHERE deleted_at IS NULL;
@@ -126,7 +129,8 @@ CREATE TABLE procurement.turns (
         command_slot IS NOT NULL AND command_slot IN ('ITEM', 'QUANTITY', 'SPEC', 'BUDGET_PER_UNIT', 'DELIVERY_ADDRESS', 'DELIVERY_DATE')
         AND source IN ('ANSWER', 'REWIND')
         OR command_slot IS NULL AND source IN ('LLM_EXTRACT', 'ANSWER')
-    )
+    ),
+    CONSTRAINT turns_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id, conversation_id, buyer_id, result_revision_id, client_request_id]))
 );
 CREATE UNIQUE INDEX turns_idempotency ON procurement.turns (buyer_id, client_request_id);
 CREATE INDEX turns_request ON procurement.turns (request_id, created_at DESC);
@@ -136,7 +140,8 @@ CREATE TABLE procurement.candidate_sets (
     request_id UUID NOT NULL REFERENCES procurement.requests (id) ON DELETE CASCADE,
     request_revision_id UUID NOT NULL REFERENCES procurement.request_revisions (id) ON DELETE CASCADE,
     buyer_id UUID,
-    created_at TIMESTAMPTZ NOT NULL
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT candidate_sets_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id, request_revision_id]))
 );
 CREATE INDEX candidate_sets_request ON procurement.candidate_sets (request_id, created_at DESC);
 
@@ -150,7 +155,8 @@ CREATE TABLE procurement.candidates (
     selected_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT candidates_source_check CHECK (char_length(source_id) >= 1),
-    CONSTRAINT candidates_selected_check CHECK (selected = (selected_at IS NOT NULL))
+    CONSTRAINT candidates_selected_check CHECK (selected = (selected_at IS NOT NULL)),
+    CONSTRAINT candidates_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, candidate_set_id, store_id]))
 );
 CREATE UNIQUE INDEX candidates_set_store ON procurement.candidates (candidate_set_id, store_id);
 CREATE INDEX candidates_set_rank ON procurement.candidates (candidate_set_id, rank);
@@ -180,7 +186,8 @@ CREATE TABLE procurement.rfq_publication_approvals (
     CONSTRAINT rfq_publication_approvals_schema_check CHECK (char_length(schema_version) >= 1),
     CONSTRAINT rfq_publication_approvals_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT rfq_publication_approvals_range_check CHECK (range_lower_amount > 0 AND range_upper_amount >= range_lower_amount),
-    CONSTRAINT rfq_publication_approvals_note_check CHECK (char_length(buyer_note) <= 500 AND buyer_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
+    CONSTRAINT rfq_publication_approvals_note_check CHECK (char_length(buyer_note) <= 500 AND buyer_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT rfq_publication_approvals_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id, request_revision_id, candidate_set_id, client_request_id]))
 );
 CREATE UNIQUE INDEX rfq_publication_approvals_idempotency ON procurement.rfq_publication_approvals (buyer_id, client_request_id);
 CREATE INDEX rfq_publication_approvals_request ON procurement.rfq_publication_approvals (request_id, created_at DESC);
@@ -190,7 +197,8 @@ CREATE TABLE procurement.rfq_publication_approval_recipients (
     position INT NOT NULL,
     store_id UUID NOT NULL,
     PRIMARY KEY (approval_id, position),
-    CONSTRAINT rfq_publication_approval_recipients_position_check CHECK (position >= 0)
+    CONSTRAINT rfq_publication_approval_recipients_position_check CHECK (position >= 0),
+    CONSTRAINT rfq_publication_approval_recipients_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[approval_id, store_id]))
 );
 CREATE UNIQUE INDEX rfq_publication_approval_recipients_store ON procurement.rfq_publication_approval_recipients (approval_id, store_id);
 
@@ -211,7 +219,8 @@ CREATE TABLE procurement.rfq_publications (
     CONSTRAINT rfq_publications_version_check CHECK (version >= 1),
     CONSTRAINT rfq_publications_state_check CHECK (state IN ('PUBLISHED')),
     CONSTRAINT rfq_publications_approval_version_check CHECK (approval_version >= 1),
-    CONSTRAINT rfq_publications_schema_check CHECK (char_length(schema_version) >= 1)
+    CONSTRAINT rfq_publications_schema_check CHECK (char_length(schema_version) >= 1),
+    CONSTRAINT rfq_publications_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id, request_revision_id, approval_id, client_request_id]))
 );
 CREATE UNIQUE INDEX rfq_publications_approval ON procurement.rfq_publications (approval_id);
 CREATE UNIQUE INDEX rfq_publications_idempotency ON procurement.rfq_publications (buyer_id, client_request_id);
@@ -224,7 +233,8 @@ CREATE TABLE procurement.rfq_publication_invites (
     store_id UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT rfq_publication_invites_position_check CHECK (position >= 0)
+    CONSTRAINT rfq_publication_invites_position_check CHECK (position >= 0),
+    CONSTRAINT rfq_publication_invites_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, publication_id, store_id]))
 );
 CREATE UNIQUE INDEX rfq_publication_invites_store ON procurement.rfq_publication_invites (publication_id, store_id);
 CREATE UNIQUE INDEX rfq_publication_invites_position ON procurement.rfq_publication_invites (publication_id, position);
@@ -251,7 +261,8 @@ CREATE TABLE procurement.seller_responses (
     CONSTRAINT seller_responses_withdrawn_reason_pair CHECK (withdrawn_reason_code IS NULL OR withdrawn_version IS NOT NULL),
     CONSTRAINT seller_responses_write_closed_reason_pair CHECK (write_closed_reason_code IS NULL OR write_closed_reason IS NOT NULL),
     CONSTRAINT seller_responses_withdrawn_reason_code_check CHECK (withdrawn_reason_code IS NULL OR (char_length(withdrawn_reason_code) >= 1 AND char_length(withdrawn_reason_code) <= 64 AND withdrawn_reason_code !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')),
-    CONSTRAINT seller_responses_write_closed_reason_code_check CHECK (write_closed_reason_code IS NULL OR (char_length(write_closed_reason_code) >= 1 AND char_length(write_closed_reason_code) <= 64 AND write_closed_reason_code !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'))
+    CONSTRAINT seller_responses_write_closed_reason_code_check CHECK (write_closed_reason_code IS NULL OR (char_length(write_closed_reason_code) >= 1 AND char_length(write_closed_reason_code) <= 64 AND write_closed_reason_code !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')),
+    CONSTRAINT seller_responses_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, publication_id, request_id, store_id]))
 );
 CREATE UNIQUE INDEX seller_responses_publication_store ON procurement.seller_responses (publication_id, store_id);
 CREATE INDEX seller_responses_request_submitted ON procurement.seller_responses (request_id, created_at DESC) WHERE latest_version > 0;
@@ -286,7 +297,8 @@ CREATE TABLE procurement.seller_response_versions (
     CONSTRAINT seller_response_versions_publication_version_check CHECK (publication_version >= 1),
     CONSTRAINT seller_response_versions_spec_note_check CHECK (char_length(spec_note) <= 1000 AND spec_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT seller_response_versions_terms_check CHECK (char_length(terms_note) <= 1000 AND terms_note !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT seller_response_versions_deviation_check CHECK (char_length(deviation_disclosure) <= 1000 AND deviation_disclosure !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
+    CONSTRAINT seller_response_versions_deviation_check CHECK (char_length(deviation_disclosure) <= 1000 AND deviation_disclosure !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT seller_response_versions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, seller_response_id, client_request_id]))
 );
 CREATE UNIQUE INDEX seller_response_versions_version ON procurement.seller_response_versions (seller_response_id, version);
 CREATE UNIQUE INDEX seller_response_versions_idempotency ON procurement.seller_response_versions (seller_response_id, client_request_id);
@@ -298,7 +310,8 @@ CREATE TABLE procurement.buyer_shortlist_entries (
     seller_response_version INT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT buyer_shortlist_entries_version_check CHECK (seller_response_version >= 1)
+    CONSTRAINT buyer_shortlist_entries_version_check CHECK (seller_response_version >= 1),
+    CONSTRAINT buyer_shortlist_entries_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id, seller_response_id]))
 );
 CREATE UNIQUE INDEX buyer_shortlist_entries_response ON procurement.buyer_shortlist_entries (request_id, seller_response_id);
 
@@ -330,7 +343,8 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     CONSTRAINT buyer_quote_acceptances_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0),
     CONSTRAINT buyer_quote_acceptances_price_check CHECK (accepted_deal_price = goods_amount + shipping_amount),
-    CONSTRAINT buyer_quote_acceptances_request_hash_check CHECK ((request_hash IS NULL) = (buyer_id IS NULL OR order_data_cleared_at IS NOT NULL) AND octet_length(request_hash) = 32)
+    CONSTRAINT buyer_quote_acceptances_request_hash_check CHECK ((request_hash IS NULL) = (buyer_id IS NULL OR order_data_cleared_at IS NOT NULL) AND octet_length(request_hash) = 32),
+    CONSTRAINT buyer_quote_acceptances_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, request_id, publication_id, seller_response_id, store_id, client_request_id]))
 );
 CREATE UNIQUE INDEX buyer_quote_acceptances_idempotency ON procurement.buyer_quote_acceptances (buyer_id, client_request_id);
 CREATE UNIQUE INDEX buyer_quote_acceptances_live ON procurement.buyer_quote_acceptances (request_id) WHERE state = 'ACTIVE';
@@ -363,7 +377,8 @@ CREATE TABLE procurement.agent_runs (
     CONSTRAINT agent_runs_failure_check CHECK (failure_reason IS NULL OR failure_reason IN ('WORKER_LOST', 'SEARCH_FAILED', 'TURN_PIPELINE_ERROR', 'MODEL_UNAVAILABLE', 'ITEM_CATEGORY_UNAVAILABLE', 'ANSWER_REJECTED')),
     CONSTRAINT agent_runs_seq_check CHECK (last_event_seq >= 0 AND min_available_seq >= 1),
     CONSTRAINT agent_runs_interrupt_check CHECK ((run_type = 'CLARIFICATION_RESUME') = (interrupt_id IS NOT NULL)),
-    CONSTRAINT agent_runs_quota_check CHECK ((run_type = 'TURN') = (quota_period_start IS NOT NULL))
+    CONSTRAINT agent_runs_quota_check CHECK ((run_type = 'TURN') = (quota_period_start IS NOT NULL)),
+    CONSTRAINT agent_runs_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, buyer_id, request_id, client_request_id]))
 );
 CREATE UNIQUE INDEX agent_runs_idempotency ON procurement.agent_runs (buyer_id, client_request_id);
 CREATE INDEX agent_runs_interrupt ON procurement.agent_runs (interrupt_id) WHERE interrupt_id IS NOT NULL;
@@ -382,7 +397,8 @@ CREATE TABLE procurement.agent_run_inputs (
     CONSTRAINT agent_run_inputs_locale_check CHECK (locale IN ('ZH_TW', 'EN')),
     CONSTRAINT agent_run_inputs_message_check CHECK (char_length(buyer_message) <= 2000 AND buyer_message !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT agent_run_inputs_option_check CHECK (option_id IS NULL OR (char_length(option_id) >= 1 AND char_length(option_id) <= 200 AND option_id !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')),
-    CONSTRAINT agent_run_inputs_answer_check CHECK ((option_id IS NULL) = (char_length(buyer_message) >= 1))
+    CONSTRAINT agent_run_inputs_answer_check CHECK ((option_id IS NULL) = (char_length(buyer_message) >= 1)),
+    CONSTRAINT agent_run_inputs_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[run_id]))
 );
 
 CREATE TABLE procurement.agent_run_events (
@@ -395,7 +411,8 @@ CREATE TABLE procurement.agent_run_events (
     PRIMARY KEY (run_id, seq),
     CONSTRAINT agent_run_events_seq_check CHECK (seq >= 1),
     CONSTRAINT agent_run_events_type_check CHECK (char_length(event_type) >= 1),
-    CONSTRAINT agent_run_events_payload_check CHECK (jsonb_typeof(payload) = 'object')
+    CONSTRAINT agent_run_events_payload_check CHECK (jsonb_typeof(payload) = 'object'),
+    CONSTRAINT agent_run_events_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[run_id]))
 );
 
 CREATE TABLE procurement.agent_run_interrupts (
@@ -411,7 +428,8 @@ CREATE TABLE procurement.agent_run_interrupts (
     CONSTRAINT agent_run_interrupts_kind_check CHECK (interrupt_kind IN ('CLARIFICATION')),
     CONSTRAINT agent_run_interrupts_status_check CHECK (status IN ('PENDING', 'RESOLVED', 'CANCELLED')),
     CONSTRAINT agent_run_interrupts_payload_check CHECK (jsonb_typeof(payload) = 'object'),
-    CONSTRAINT agent_run_interrupts_closed_check CHECK ((status = 'PENDING') = (closed_at IS NULL))
+    CONSTRAINT agent_run_interrupts_closed_check CHECK ((status = 'PENDING') = (closed_at IS NULL)),
+    CONSTRAINT agent_run_interrupts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, run_id, request_id]))
 );
 CREATE INDEX agent_run_interrupts_run ON procurement.agent_run_interrupts (run_id);
 CREATE UNIQUE INDEX agent_run_interrupts_pending ON procurement.agent_run_interrupts (request_id) WHERE status = 'PENDING';
@@ -421,7 +439,8 @@ CREATE TABLE procurement.deleted_run_keys (
     buyer_id UUID NOT NULL,
     client_request_id UUID NOT NULL,
     deleted_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (buyer_id, client_request_id)
+    PRIMARY KEY (buyer_id, client_request_id),
+    CONSTRAINT deleted_run_keys_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[buyer_id, client_request_id]))
 );
 CREATE INDEX deleted_run_keys_deleted_at ON procurement.deleted_run_keys (deleted_at);
 
@@ -431,5 +450,6 @@ CREATE TABLE procurement.usage (
     used INT NOT NULL DEFAULT 0,
     updated_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (buyer_id, period_start),
-    CONSTRAINT usage_used_check CHECK (used >= 0)
+    CONSTRAINT usage_used_check CHECK (used >= 0),
+    CONSTRAINT usage_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[buyer_id]))
 );

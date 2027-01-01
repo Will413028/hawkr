@@ -52,7 +52,8 @@ CREATE TABLE prospect.prospects (
         ((logo_key IS NULL) = (logo_asset_id IS NULL)) AND ((cover_key IS NULL) = (cover_asset_id IS NULL)) AND
         (status <> 'ARCHIVED' OR (logo_key IS NULL AND cover_key IS NULL))
     ),
-    CONSTRAINT prospects_source_urls_check CHECK ((logo_key IS NOT NULL OR logo_source_url IS NULL) AND (cover_key IS NOT NULL OR cover_source_url IS NULL))
+    CONSTRAINT prospects_source_urls_check CHECK ((logo_key IS NOT NULL OR logo_source_url IS NULL) AND (cover_key IS NOT NULL OR cover_source_url IS NULL)),
+    CONSTRAINT prospects_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[prospect_id]))
 );
 CREATE UNIQUE INDEX prospects_tax_id ON prospect.prospects (tax_id) WHERE tax_id IS NOT NULL AND live;
 CREATE UNIQUE INDEX prospects_converted_store ON prospect.prospects (converted_store_id) WHERE converted_store_id IS NOT NULL;
@@ -85,7 +86,8 @@ CREATE TABLE prospect.prospect_contacts (
             WHEN 'WEBSITE' THEN match_key ~ '^(DOMAIN|SOCIAL):.+$'
             ELSE match_key ~ '^SOCIAL:.+$'
         END)
-    )
+    ),
+    CONSTRAINT prospect_contacts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[prospect_id]))
 );
 CREATE INDEX prospect_contacts_match_key ON prospect.prospect_contacts (match_key, prospect_id) WHERE match_key IS NOT NULL;
 
@@ -95,7 +97,8 @@ CREATE TABLE prospect.prospect_distinct_pairs (
     confirmed_by_admin_id UUID   NOT NULL,
     confirmed_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (low_prospect_id, high_prospect_id),
-    CONSTRAINT prospect_distinct_pairs_order_check CHECK (low_prospect_id < high_prospect_id)
+    CONSTRAINT prospect_distinct_pairs_order_check CHECK (low_prospect_id < high_prospect_id),
+    CONSTRAINT prospect_distinct_pairs_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[low_prospect_id, high_prospect_id, confirmed_by_admin_id]))
 );
 CREATE INDEX prospect_distinct_pairs_high ON prospect.prospect_distinct_pairs (high_prospect_id);
 
@@ -103,5 +106,6 @@ CREATE TABLE prospect.prospect_categories (
     prospect_id UUID NOT NULL REFERENCES prospect.prospects (prospect_id),
     category_id TEXT NOT NULL,
     PRIMARY KEY (prospect_id, category_id),
-    CONSTRAINT prospect_categories_category_check CHECK (char_length(category_id) BETWEEN 1 AND 64)
+    CONSTRAINT prospect_categories_category_check CHECK (char_length(category_id) BETWEEN 1 AND 64),
+    CONSTRAINT prospect_categories_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[prospect_id]))
 );

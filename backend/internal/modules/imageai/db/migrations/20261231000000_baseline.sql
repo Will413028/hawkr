@@ -22,7 +22,8 @@ CREATE TABLE imageai.styles (
     CONSTRAINT styles_label_check CHECK (char_length(label) >= 1 AND label !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT styles_prompt_check CHECK (char_length(prompt) >= 1 AND char_length(prompt) <= 500 AND prompt !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT styles_default_enabled_check CHECK (NOT is_default OR enabled),
-    CONSTRAINT styles_category_name_key UNIQUE (category, name)
+    CONSTRAINT styles_category_name_key UNIQUE (category, name),
+    CONSTRAINT styles_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id]))
 );
 CREATE UNIQUE INDEX styles_default_per_category ON imageai.styles (category) WHERE is_default;
 
@@ -37,7 +38,8 @@ CREATE TABLE imageai.quotas (
     created_at   TIMESTAMPTZ NOT NULL,
     updated_at   TIMESTAMPTZ NOT NULL,
     CONSTRAINT quotas_weekly_limit_check CHECK (weekly_limit >= 0),
-    CONSTRAINT quotas_memo_check CHECK (memo !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
+    CONSTRAINT quotas_memo_check CHECK (memo !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
+    CONSTRAINT quotas_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );
 
 COMMENT ON COLUMN imageai.quotas.version IS '樂觀鎖的版本，對外是 etag；每次修改加一';
@@ -47,5 +49,6 @@ CREATE TABLE imageai.usage (
     period_start TIMESTAMPTZ NOT NULL,
     used         INT         NOT NULL DEFAULT 0,
     updated_at   TIMESTAMPTZ NOT NULL,
-    CONSTRAINT usage_used_check CHECK (used >= 0)
+    CONSTRAINT usage_used_check CHECK (used >= 0),
+    CONSTRAINT usage_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );

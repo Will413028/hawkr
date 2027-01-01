@@ -27,7 +27,8 @@ CREATE TABLE content.banners (
         OR (action_type = 'URL' AND action_target ~ '^https?://')
         OR (action_type = 'PRODUCT' AND action_target ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
         OR (action_type = 'POST' AND action_target ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
-    )
+    ),
+    CONSTRAINT banners_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, preview_image_asset_id, popup_image_asset_id]))
 );
 
 COMMENT ON COLUMN content.banners.version IS '樂觀鎖的版本，對外是 etag；每次修改加一（ADR 2026-09-25-optimistic-concurrency-etag）';

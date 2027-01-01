@@ -29,7 +29,8 @@ CREATE TABLE discovery.seller_scores (
     CONSTRAINT seller_scores_rating_check CHECK (
         (rating_count = 0 AND rating_average IS NULL) OR (rating_count > 0 AND (rating_average >= 0 AND rating_average <= 5))
     ),
-    CONSTRAINT seller_scores_version_check CHECK (formula_version >= 1)
+    CONSTRAINT seller_scores_version_check CHECK (formula_version >= 1),
+    CONSTRAINT seller_scores_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );
 
 CREATE INDEX seller_scores_rank_idx ON discovery.seller_scores (score DESC, published_at DESC, store_id DESC);

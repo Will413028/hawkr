@@ -78,7 +78,8 @@ CREATE TABLE delegation.delegated_operation_sessions (
             + (CASE WHEN 'ORDERS_FULFILL'   = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'ORDERS_REFUND'    = ANY (capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'MEDIA_UPLOAD'     = ANY (capabilities) THEN 1 ELSE 0 END)
-    )
+    ),
+    CONSTRAINT delegated_operation_sessions_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, actor_admin_id, target_store_id, target_seller_account_id]))
 );
 
 CREATE UNIQUE INDEX uidx_delegated_operation_sessions_display_code
@@ -147,7 +148,8 @@ CREATE TABLE delegation.seller_delegation_authorizations (
             + (CASE WHEN 'ORDERS_FULFILL'   = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'ORDERS_REFUND'    = ANY (granted_capabilities) THEN 1 ELSE 0 END)
             + (CASE WHEN 'MEDIA_UPLOAD'     = ANY (granted_capabilities) THEN 1 ELSE 0 END)
-    )
+    ),
+    CONSTRAINT seller_delegation_authorizations_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, target_store_id, approved_by_admin_id]))
 );
 
 CREATE UNIQUE INDEX uidx_seller_delegation_authorizations_store
@@ -203,7 +205,8 @@ CREATE TABLE delegation.admin_operation_audit_logs (
             'POSTS_READ', 'POSTS_WRITE', 'POSTS_PUBLISH', 'POSTS_DELETE',
             'ORDERS_READ', 'ORDERS_FULFILL', 'ORDERS_REFUND', 'MEDIA_UPLOAD'
         )
-    )
+    ),
+    CONSTRAINT admin_operation_audit_logs_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, session_id, actor_admin_id, target_store_id, target_seller_account_id]))
 );
 
 CREATE INDEX idx_admin_operation_audit_logs_session_created_at
@@ -221,7 +224,8 @@ CREATE TABLE delegation.admin_operation_audit_log_items (
     resource_name           TEXT,
     resource_version_before BIGINT,
     resource_version_after  BIGINT,
-    PRIMARY KEY (audit_log_id, resource_id)
+    PRIMARY KEY (audit_log_id, resource_id),
+    CONSTRAINT admin_operation_audit_log_items_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[audit_log_id]))
 );
 
 CREATE TABLE delegation.delegation_authorization_audit_logs (
@@ -246,7 +250,8 @@ CREATE TABLE delegation.delegation_authorization_audit_logs (
     ),
     CONSTRAINT delegation_authorization_audit_logs_reason_check CHECK (
         char_length(operation_reason) BETWEEN 1 AND 200
-    )
+    ),
+    CONSTRAINT delegation_authorization_audit_logs_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, authorization_id, target_store_id, actor_admin_id]))
 );
 
 CREATE INDEX idx_delegation_authorization_audit_logs_store_created_at

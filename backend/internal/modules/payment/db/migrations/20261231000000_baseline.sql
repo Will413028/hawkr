@@ -48,7 +48,8 @@ CREATE TABLE payment.accounts (
     CONSTRAINT accounts_purge_blocked_check CHECK ((purge_blocked_at IS NULL) = (purge_blocked_reason IS NULL) AND (purge_blocked_at IS NULL OR purge_pending_at IS NOT NULL)),
     CONSTRAINT accounts_purge_deferred_check CHECK (purge_deferred_at IS NULL OR purge_pending_at IS NULL),
     CONSTRAINT accounts_purge_replay_check CHECK (purge_replay_requested_at IS NULL OR purge_blocked_at IS NOT NULL),
-    CONSTRAINT accounts_purge_blocked_reason_check CHECK (purge_blocked_reason IS NULL OR char_length(purge_blocked_reason) BETWEEN 1 AND 200)
+    CONSTRAINT accounts_purge_blocked_reason_check CHECK (purge_blocked_reason IS NULL OR char_length(purge_blocked_reason) BETWEEN 1 AND 200),
+    CONSTRAINT accounts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id, owner_account_id, create_idempotency_key]))
 );
 CREATE UNIQUE INDEX accounts_external ON payment.accounts (provider, external_account_id) WHERE external_account_id IS NOT NULL;
 CREATE INDEX accounts_poll ON payment.accounts (store_id) WHERE status IN ('UNDER_REVIEW', 'ACTION_REQUIRED', 'DISABLED');
@@ -98,7 +99,8 @@ CREATE TABLE payment.payments (
     CONSTRAINT payments_charge_only_when_paid_check CHECK (status = 'SUCCEEDED' OR external_charge_id IS NULL),
     CONSTRAINT payments_failure_check CHECK ((status IN ('CREATE_FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
     CONSTRAINT payments_failure_reason_check CHECK (failure_reason IS NULL OR char_length(failure_reason) BETWEEN 1 AND 200),
-    CONSTRAINT payments_last_error_check CHECK (last_error IS NULL OR char_length(last_error) BETWEEN 1 AND 200)
+    CONSTRAINT payments_last_error_check CHECK (last_error IS NULL OR char_length(last_error) BETWEEN 1 AND 200),
+    CONSTRAINT payments_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, buyer_id]))
 );
 CREATE UNIQUE INDEX payments_external ON payment.payments (provider, external_payment_id) WHERE external_payment_id IS NOT NULL;
 CREATE INDEX payments_creating ON payment.payments (created_at) WHERE status = 'CREATING';
@@ -129,7 +131,8 @@ CREATE TABLE payment.payment_orders (
     CONSTRAINT payment_orders_blocked_reason_check CHECK (settle_blocked_reason IS NULL OR settle_blocked_reason IN ('FACTS_PENDING', 'ACCOUNT_INACTIVE', 'PROVIDER_REFUSED', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED', 'RECONCILE_ERROR', 'SOURCE_CAPACITY')),
     CONSTRAINT payment_orders_blocked_pair_check CHECK ((settle_blocked_reason IS NULL) = (settle_blocked_at IS NULL)),
     CONSTRAINT payment_orders_blocked_released_check CHECK (settle_blocked_reason IS NULL OR released_at IS NOT NULL),
-    CONSTRAINT payment_orders_retry_check CHECK (settle_retry_at IS NULL OR (settle_blocked_reason IS NOT NULL AND settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED')))
+    CONSTRAINT payment_orders_retry_check CHECK (settle_retry_at IS NULL OR (settle_blocked_reason IS NOT NULL AND settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED'))),
+    CONSTRAINT payment_orders_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, payment_id, store_id]))
 );
 CREATE UNIQUE INDEX payment_orders_order ON payment.payment_orders (order_no);
 CREATE INDEX payment_orders_payment ON payment.payment_orders (payment_id);
@@ -147,7 +150,8 @@ CREATE TABLE payment.settle_queue (
     last_error       TEXT,
     failed_at        TIMESTAMPTZ,
     CONSTRAINT settle_queue_seq_check CHECK (seq >= 1),
-    CONSTRAINT settle_queue_attempts_check CHECK (attempts >= 0)
+    CONSTRAINT settle_queue_attempts_check CHECK (attempts >= 0),
+    CONSTRAINT settle_queue_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[payment_order_id]))
 );
 CREATE INDEX settle_queue_due ON payment.settle_queue (due_at) WHERE failed_at IS NULL;
 
@@ -169,7 +173,8 @@ CREATE TABLE payment.payment_attempts (
     CONSTRAINT payment_attempts_lookup_failures_check CHECK (lookup_failures >= 0),
     CONSTRAINT payment_attempts_called_check CHECK (external_payment_id IS NULL OR called_at IS NOT NULL),
     CONSTRAINT payment_attempts_state_external_check CHECK (state IS NULL OR external_payment_id IS NOT NULL),
-    CONSTRAINT payment_attempts_excess_check CHECK (excess_paid_at IS NULL OR (state = 'SUCCEEDED' AND superseded_at IS NOT NULL))
+    CONSTRAINT payment_attempts_excess_check CHECK (excess_paid_at IS NULL OR (state = 'SUCCEEDED' AND superseded_at IS NOT NULL)),
+    CONSTRAINT payment_attempts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, payment_id]))
 );
 CREATE UNIQUE INDEX payment_attempts_effective ON payment.payment_attempts (payment_id) WHERE superseded_at IS NULL;
 CREATE UNIQUE INDEX payment_attempts_external ON payment.payment_attempts (provider, external_payment_id) WHERE external_payment_id IS NOT NULL;
@@ -208,7 +213,8 @@ CREATE TABLE payment.movements (
     CONSTRAINT movements_external_check CHECK ((status = 'SUCCEEDED') = (external_id IS NOT NULL) AND (external_id IS NULL OR char_length(external_id) BETWEEN 1 AND 255)),
     CONSTRAINT movements_lookup_failures_check CHECK (lookup_failures >= 0),
     CONSTRAINT movements_send_count_check CHECK (send_count >= 0),
-    CONSTRAINT movements_called_check CHECK ((send_count = 0) = (called_at IS NULL))
+    CONSTRAINT movements_called_check CHECK ((send_count = 0) = (called_at IS NULL)),
+    CONSTRAINT movements_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, payment_order_id]))
 );
 CREATE UNIQUE INDEX movements_unsettled ON payment.movements (payment_order_id) WHERE status IN ('CALLING', 'ANOMALY');
 CREATE UNIQUE INDEX movements_external ON payment.movements (kind, external_id) WHERE external_id IS NOT NULL;
@@ -227,7 +233,8 @@ CREATE TABLE payment.external_payouts (
     created_at       TIMESTAMPTZ NOT NULL,
     CONSTRAINT external_payouts_amount_check CHECK (amount > 0),
     CONSTRAINT external_payouts_reference_check CHECK (char_length(reference) >= 1 AND char_length(reference) <= 255),
-    CONSTRAINT external_payouts_order_fk FOREIGN KEY (payment_order_id, currency) REFERENCES payment.payment_orders (id, settlement_currency)
+    CONSTRAINT external_payouts_order_fk FOREIGN KEY (payment_order_id, currency) REFERENCES payment.payment_orders (id, settlement_currency),
+    CONSTRAINT external_payouts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, payment_order_id, admin_id]))
 );
 
 CREATE INDEX external_payouts_order ON payment.external_payouts (payment_order_id);
@@ -237,12 +244,14 @@ CREATE TABLE payment.earnings_mismatches (
     recorded         BIGINT      NOT NULL,
     expected         BIGINT      NOT NULL,
     found_at         TIMESTAMPTZ NOT NULL,
-    CONSTRAINT earnings_mismatches_differ_check CHECK (recorded <> expected)
+    CONSTRAINT earnings_mismatches_differ_check CHECK (recorded <> expected),
+    CONSTRAINT earnings_mismatches_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[payment_order_id]))
 );
 
 CREATE TABLE payment.closed_stores (
     store_id  UUID      PRIMARY KEY,
-    closed_at TIMESTAMPTZ NOT NULL
+    closed_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT closed_stores_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[store_id]))
 );
 
 CREATE TABLE payment.refunds (
@@ -259,7 +268,8 @@ CREATE TABLE payment.refunds (
     CONSTRAINT refunds_request_key_check CHECK (char_length(request_key) BETWEEN 1 AND 128),
     CONSTRAINT refunds_amount_check CHECK (amount > 0),
     CONSTRAINT refunds_order_fk FOREIGN KEY (payment_order_id, currency) REFERENCES payment.payment_orders (id, currency),
-    CONSTRAINT refunds_status_check CHECK (status IN ('PENDING', 'REFUNDING', 'ANOMALY', 'NEEDS_ACTION', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED'))
+    CONSTRAINT refunds_status_check CHECK (status IN ('PENDING', 'REFUNDING', 'ANOMALY', 'NEEDS_ACTION', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED')),
+    CONSTRAINT refunds_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, payment_order_id]))
 );
 CREATE UNIQUE INDEX refunds_request ON payment.refunds (payment_order_id, request_key);
 CREATE INDEX refunds_order ON payment.refunds (payment_order_id);
@@ -288,7 +298,8 @@ CREATE TABLE payment.refund_attempts (
     CONSTRAINT refund_attempts_state_external_check CHECK (COALESCE(state, '') NOT IN ('REFUNDING', 'SUCCEEDED') OR external_refund_id IS NOT NULL),
     CONSTRAINT refund_attempts_failure_check CHECK ((COALESCE(state, '') IN ('FAILED', 'ANOMALY')) = (failure_reason IS NOT NULL)),
     CONSTRAINT refund_attempts_failure_reason_check CHECK (failure_reason IS NULL OR char_length(failure_reason) BETWEEN 1 AND 200),
-    CONSTRAINT refund_attempts_terminal_closed_check CHECK (COALESCE(state, '') NOT IN ('FAILED', 'SUCCEEDED') OR closed_at IS NOT NULL)
+    CONSTRAINT refund_attempts_terminal_closed_check CHECK (COALESCE(state, '') NOT IN ('FAILED', 'SUCCEEDED') OR closed_at IS NOT NULL),
+    CONSTRAINT refund_attempts_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, refund_id]))
 );
 CREATE UNIQUE INDEX refund_attempts_external ON payment.refund_attempts (external_refund_id) WHERE external_refund_id IS NOT NULL;
 CREATE UNIQUE INDEX refund_attempts_open ON payment.refund_attempts (refund_id) WHERE closed_at IS NULL;
@@ -321,7 +332,8 @@ CREATE TABLE payment.disputes (
     CONSTRAINT disputes_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
     CONSTRAINT disputes_external_id_check CHECK (char_length(external_dispute_id) BETWEEN 1 AND 255),
     CONSTRAINT disputes_external_payment_id_check CHECK (char_length(external_payment_id) BETWEEN 1 AND 255),
-    CONSTRAINT disputes_status_check CHECK (status ~ '^[a-z][a-z0-9_]{0,63}$')
+    CONSTRAINT disputes_status_check CHECK (status ~ '^[a-z][a-z0-9_]{0,63}$'),
+    CONSTRAINT disputes_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, payment_id]))
 );
 CREATE UNIQUE INDEX disputes_external ON payment.disputes (provider, external_dispute_id);
 CREATE INDEX disputes_payment ON payment.disputes (payment_id);
@@ -344,7 +356,8 @@ CREATE TABLE payment.refund_closures (
     CONSTRAINT refund_closures_external_check CHECK ((kind = 'REFUNDED_EXTERNALLY') = (transferred_on IS NOT NULL)),
     CONSTRAINT refund_closures_reference_kind_check CHECK ((kind = 'REFUNDED_EXTERNALLY') = (reference IS NOT NULL)),
     CONSTRAINT refund_closures_dispute_kind_check CHECK ((kind = 'RECOVERED_BY_DISPUTE') = (dispute_id IS NOT NULL)),
-    CONSTRAINT refund_closures_reason_kind_check CHECK (kind <> 'WAIVED' OR reason IS NOT NULL)
+    CONSTRAINT refund_closures_reason_kind_check CHECK (kind <> 'WAIVED' OR reason IS NOT NULL),
+    CONSTRAINT refund_closures_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, refund_id, admin_id]))
 );
 CREATE UNIQUE INDEX refund_closures_active ON payment.refund_closures (refund_id) WHERE voided_at IS NULL;
 CREATE INDEX refund_closures_dispute ON payment.refund_closures (dispute_id) WHERE voided_at IS NULL;
@@ -357,7 +370,8 @@ CREATE TABLE payment.refund_duplicates (
     resolution  TEXT,
     resolved_at TIMESTAMPTZ,
     CONSTRAINT refund_duplicates_resolution_check CHECK (resolution IS NULL OR resolution IN ('RECOVERED', 'ABSORBED')),
-    CONSTRAINT refund_duplicates_resolved_check CHECK ((resolution IS NULL) = (resolved_at IS NULL))
+    CONSTRAINT refund_duplicates_resolved_check CHECK ((resolution IS NULL) = (resolved_at IS NULL)),
+    CONSTRAINT refund_duplicates_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, refund_id, attempt_id]))
 );
 CREATE UNIQUE INDEX refund_duplicates_attempt ON payment.refund_duplicates (attempt_id);
 CREATE INDEX refund_duplicates_refund ON payment.refund_duplicates (refund_id);
@@ -371,7 +385,8 @@ CREATE TABLE payment.dispute_orders (
     assigned_by       UUID,
     PRIMARY KEY (dispute_id, payment_order_id),
     CONSTRAINT dispute_orders_weight_check CHECK (weight >= 0),
-    CONSTRAINT dispute_orders_settlement_check CHECK (settlement_amount IS NULL OR settlement_amount >= 0)
+    CONSTRAINT dispute_orders_settlement_check CHECK (settlement_amount IS NULL OR settlement_amount >= 0),
+    CONSTRAINT dispute_orders_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[dispute_id, payment_order_id]))
 );
 CREATE INDEX dispute_orders_order ON payment.dispute_orders (payment_order_id);
 
@@ -393,7 +408,8 @@ CREATE TABLE payment.earnings_entries (
     CONSTRAINT earnings_entries_source_kind_check CHECK (source_kind IN ('CAPTURE', 'REFUND', 'DISPUTE', 'PLATFORM')),
     CONSTRAINT earnings_entries_kind_check CHECK (entry_kind IN ('ORIGINAL', 'ADJUSTMENT', 'REVERSAL')),
     CONSTRAINT earnings_entries_seq_check CHECK (seq >= 1 AND (seq = 1) = (entry_kind = 'ORIGINAL')),
-    CONSTRAINT earnings_entries_amount_check CHECK (net = gross - fee AND (source_kind = 'CAPTURE' OR fee = 0))
+    CONSTRAINT earnings_entries_amount_check CHECK (net = gross - fee AND (source_kind = 'CAPTURE' OR fee = 0)),
+    CONSTRAINT earnings_entries_ids_present CHECK ('00000000-0000-0000-0000-000000000000' <> ALL (ARRAY[id, payment_order_id, store_id, source_id]))
 );
 
 CREATE UNIQUE INDEX earnings_entries_source ON payment.earnings_entries (payment_order_id, source_kind, source_id, seq);
