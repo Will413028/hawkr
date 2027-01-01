@@ -6,9 +6,18 @@ import { queryKeys } from "../lib/query/keys";
 
 test("notification refresh invalidates every list variant for only the active identity", async () => {
 	const queryClient = new QueryClient();
-	const seller = { accountId: "019a0000-0000-7000-800a-000000000001", activeRole: "seller" } as const;
-	const buyer = { accountId: "019a0000-0000-7000-800a-000000000001", activeRole: "buyer" } as const;
-	const otherSeller = { accountId: "019a0000-0000-7000-800a-000000000002", activeRole: "seller" } as const;
+	const seller = {
+		accountId: "019a0000-0000-7000-800a-000000000001",
+		activeRole: "seller",
+	} as const;
+	const buyer = {
+		accountId: "019a0000-0000-7000-800a-000000000001",
+		activeRole: "buyer",
+	} as const;
+	const otherSeller = {
+		accountId: "019a0000-0000-7000-800a-000000000002",
+		activeRole: "seller",
+	} as const;
 	const sellerAll = queryKeys.notifications.list(seller, {
 		role: "seller",
 		pageSize: 20,
