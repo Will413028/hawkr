@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"uuid"
@@ -130,7 +129,7 @@ ORDER BY store_id`
 
 const reownedStoresSQL = `
 SELECT s.store_id, s.account_id, seed.account_id
-FROM seller.stores s JOIN unnest($1::bigint[], $2::bigint[]) AS seed (store_id, account_id) USING (store_id)
+FROM seller.stores s JOIN unnest($1::bigint[], $2::uuid[]) AS seed (store_id, account_id) USING (store_id)
 WHERE s.account_id <> seed.account_id
 ORDER BY 1`
 
@@ -147,9 +146,9 @@ const seedAccountsSQL = `SELECT DISTINCT account_id FROM seller.stores WHERE sto
 
 func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs []int64, seedAccounts []uuid.UUID, now time.Time) ([]string, error) {
 	owned, err := lines(ctx, conn, seedAccountsSQL, func(rows scanner) (string, error) {
-		var id int64
+		var id uuid.UUID
 		err := rows.Scan(&id)
-		return strconv.FormatInt(id, 10), err
+		return id.String(), err
 	}, storeIDs)
 	if err != nil {
 		return nil, err
@@ -211,11 +210,12 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []u
 		return err
 	}
 	reowned, err := lines(ctx, conn, reownedStoresSQL, func(rows scanner) (string, error) {
-		var id, current, want int64
+		var id int64
+		var current, want uuid.UUID
 		if err := rows.Scan(&id, &current, &want); err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("  種子店家 %d：資料庫裡屬於帳號 %d，種子要的是帳號 %d", id, current, want), nil
+		return fmt.Sprintf("  種子店家 %d：資料庫裡屬於帳號 %s，種子要的是帳號 %s", id, current, want), nil
 	}, ids, owners)
 	if err != nil {
 		return err

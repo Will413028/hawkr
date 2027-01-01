@@ -37,7 +37,7 @@ func (d departingBuyers) RequireNotClosed(ctx context.Context, buyerID int64) er
 func insertBuyer(ctx context.Context, t *testing.T, f *erasureFixture, buyerID int64, status string) {
 	t.Helper()
 	exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
-		OVERRIDING SYSTEM VALUE VALUES ($1, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int + 1000), 12, '0'))::uuid, $2::text, '買家', now(), now(), CASE WHEN $2::text = 'CLOSED' THEN now() END, CASE WHEN $2::text = 'CLOSED' THEN now() END)`, buyerID, status)
+		OVERRIDING SYSTEM VALUE VALUES ($1::bigint, ('00000000-0000-7000-800a-' || lpad(to_hex($1::int + 1000), 12, '0'))::uuid, $2::text, '買家', now(), now(), CASE WHEN $2::text = 'CLOSED' THEN now() END, CASE WHEN $2::text = 'CLOSED' THEN now() END)`, buyerID, status)
 }
 
 func TestABuyerLeavingAfterTheEntryCheckDoesNotWaitAndTheWriteStands(t *testing.T) {

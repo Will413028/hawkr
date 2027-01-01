@@ -159,7 +159,7 @@ func TestPurgeRechecksTheAuthorityHoldAfterLockingTheCandidates(t *testing.T) {
 	must(t, err)
 	defer func() { _ = writer.Rollback(ctx) }()
 	_, err = writer.Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, until, placed_at)
-		VALUES ('ACCOUNT', 'identity', ($1::bigint)::text, 'AUTHORITY_ORDER', gen_random_uuid(), $2, $3)`, accountID, f.now.Add(24*time.Hour), f.now)
+		VALUES ('ACCOUNT', 'identity', ($1::uuid)::text, 'AUTHORITY_ORDER', gen_random_uuid(), $2, $3)`, accountID, f.now.Add(24*time.Hour), f.now)
 	must(t, err)
 
 	h := f.holdPurgeAfterCandidates(t)
@@ -188,7 +188,7 @@ func TestPurgeStageTwoRechecksTheAuthorityHoldAfterLockingTheCandidates(t *testi
 	must(t, err)
 	defer func() { _ = writer.Rollback(ctx) }()
 	_, err = writer.Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, until, placed_at)
-		VALUES ('ACCOUNT', 'identity', ($1::bigint)::text, 'AUTHORITY_ORDER', gen_random_uuid(), $2, $3)`, accountID, f.now.Add(24*time.Hour), f.now)
+		VALUES ('ACCOUNT', 'identity', ($1::uuid)::text, 'AUTHORITY_ORDER', gen_random_uuid(), $2, $3)`, accountID, f.now.Add(24*time.Hour), f.now)
 	must(t, err)
 
 	h := f.holdPurgeStageTwoAfterCandidates(t)

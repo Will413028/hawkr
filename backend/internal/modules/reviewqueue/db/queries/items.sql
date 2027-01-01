@@ -6,7 +6,7 @@ FROM (
            s.measure_id, s.request_id, s.kyc_application_id, s.match_review_id, NULL::text AS order_no, s.store_id, s.store_name, s.start_at, s.due_at
     FROM seller.pub_review_items(sqlc.arg(now)::timestamptz) s
     UNION ALL
-    SELECT p.kind, p.item_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
+    SELECT p.kind, p.item_id, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::uuid,
            NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, p.order_no, p.store_id, NULL::text, p.start_at, p.due_at
     FROM payment.pub_review_items(sqlc.arg(now)::timestamptz) p
     UNION ALL

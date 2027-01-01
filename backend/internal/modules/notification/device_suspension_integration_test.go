@@ -5,7 +5,6 @@ package notification
 import (
 	"context"
 	"errors"
-	"fmt"
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"slices"
 	"testing"
@@ -23,7 +22,8 @@ func (f *fixture) suspendAccount(ctx context.Context, account uuid.UUID) error {
 }
 
 func suspensionOf(account uuid.UUID) uuid.UUID {
-	return uuid.MustParse(fmt.Sprintf("0190a000-0000-7000-8000-%s", account))
+	account[0] ^= 0xff
+	return account
 }
 
 func (f *fixture) suspensionPurge(t *testing.T, account uuid.UUID) purge.SuspendedTokensArgs {

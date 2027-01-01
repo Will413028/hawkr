@@ -782,7 +782,7 @@ CREATE TYPE moderation.pub_review_item AS (
 CREATE FUNCTION moderation.review_moderation_case(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'MODERATION_CASE'::text, c.id::text, NULL::uuid, c.id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
+    SELECT 'MODERATION_CASE'::text, c.id::text, NULL::uuid, c.id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::uuid,
            NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint,
            c.due_at - INTERVAL '24 hours', c.due_at
     FROM moderation.cases c
@@ -802,7 +802,7 @@ END;
 CREATE FUNCTION moderation.review_case_inquiry_overdue(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'CASE_INQUIRY_OVERDUE'::text, i.id::text, NULL::uuid, i.case_id, i.id, NULL::uuid, NULL::smallint, NULL::bigint, NULL::uuid, NULL::uuid, NULL::uuid, i.store_id, i.due_at, i.due_at + INTERVAL '24 hours'
+    SELECT 'CASE_INQUIRY_OVERDUE'::text, i.id::text, NULL::uuid, i.case_id, i.id, NULL::uuid, NULL::smallint, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, i.store_id, i.due_at, i.due_at + INTERVAL '24 hours'
     FROM moderation.case_inquiries i
     WHERE i.reply_received_at IS NULL AND i.withdrawn_at IS NULL AND i.due_at <= at;
 END;
@@ -810,7 +810,7 @@ END;
 CREATE FUNCTION moderation.review_authority_order(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'AUTHORITY_ORDER'::text, o.id::text, NULL::uuid, NULL::uuid, NULL::uuid, o.id, NULL::smallint, NULL::bigint, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, o.received_at, o.due_at
+    SELECT 'AUTHORITY_ORDER'::text, o.id::text, NULL::uuid, NULL::uuid, NULL::uuid, o.id, NULL::smallint, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::bigint, o.received_at, o.due_at
     FROM moderation.authority_orders o
     WHERE o.completed_at IS NULL AND o.revoked_at IS NULL;
 END;
@@ -826,7 +826,7 @@ END;
 CREATE FUNCTION moderation.review_measure_appeal(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'MEASURE_APPEAL'::text, q.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint, q.measure_id, q.id, NULL::uuid, m.store_id, q.submitted_at, q.submitted_at + INTERVAL '168 hours'
+    SELECT 'MEASURE_APPEAL'::text, q.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::uuid, q.measure_id, q.id, NULL::uuid, m.store_id, q.submitted_at, q.submitted_at + INTERVAL '168 hours'
     FROM moderation.measure_requests q
     JOIN moderation.measures m ON m.id = q.measure_id
     WHERE q.state = 'PENDING' AND q.kind = 'APPEAL';
@@ -835,7 +835,7 @@ END;
 CREATE FUNCTION moderation.review_measure_lift_request(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'MEASURE_LIFT_REQUEST'::text, q.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint, q.measure_id, q.id, NULL::uuid, m.store_id, q.submitted_at, q.submitted_at + INTERVAL '168 hours'
+    SELECT 'MEASURE_LIFT_REQUEST'::text, q.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::uuid, q.measure_id, q.id, NULL::uuid, m.store_id, q.submitted_at, q.submitted_at + INTERVAL '168 hours'
     FROM moderation.measure_requests q
     JOIN moderation.measures m ON m.id = q.measure_id
     WHERE q.state = 'PENDING' AND q.kind = 'REMEDIATION'
@@ -845,7 +845,7 @@ END;
 CREATE FUNCTION moderation.review_measure_review(at TIMESTAMPTZ) RETURNS SETOF moderation.pub_review_item
 LANGUAGE sql STABLE
 BEGIN ATOMIC
-    SELECT 'MEASURE_REVIEW'::text, m.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint, m.id, NULL::uuid, NULL::uuid, m.store_id, m.review_by - INTERVAL '24 hours', m.review_by
+    SELECT 'MEASURE_REVIEW'::text, m.id::text, NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::smallint, NULL::uuid, m.id, NULL::uuid, NULL::uuid, m.store_id, m.review_by - INTERVAL '24 hours', m.review_by
     FROM moderation.measures m
     WHERE m.basis = 'RISK' AND m.review_by IS NOT NULL AND m.review_by - INTERVAL '24 hours' <= at
       AND EXISTS (SELECT 1 FROM moderation.active_measures(at) e WHERE e.id = m.id);
