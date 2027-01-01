@@ -2,13 +2,14 @@
 
 # ADR 索引
 
-共 193 份 ADR：現行有效 160 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 194 份 ADR：現行有效 161 份、已取代 33 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2027-01-02 | [開發用本機的 PostgreSQL 19，版本與正式環境、CI 相同](2027-01-02-local-postgres-server.md) |  |
+| 2027-01-02 | [各實體的 ID 是不同的 Go 型別](2027-01-02-entity-ids-are-distinct-go-types.md) |  |
 | 2027-01-01 | [後端 log：每個請求一行只記中繼資料的總結，寫 stderr 由收集器收](2027-01-01-structured-logging.md) |  |
 | 2026-12-30 | [模組邊界、同交易規則、狀態檢查鎖與金流指令（整合版）](2026-12-30-module-boundaries-and-transaction-rules-consolidated.md) | accepted（整合並取代… |
 | 2026-12-30 | [清除資料與登記依法保留共用一把鎖](2026-12-30-hold-registry-lock.md) |  |
