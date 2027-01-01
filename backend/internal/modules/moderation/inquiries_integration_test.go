@@ -26,10 +26,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-const (
-	inquiryCreator  = 21
-	inquiryRecorder = 22
-	inquiryWithdraw = 23
+var (
+	inquiryCreator  = idfixture.Admin(21)
+	inquiryRecorder = idfixture.Admin(22)
+	inquiryWithdraw = idfixture.Admin(23)
 )
 
 const inquiryAction = "/test/Inquiry"
@@ -296,7 +296,7 @@ func TestOnlyStoreSubjectCasesCanBeInquired(t *testing.T) {
 	wantKind(t, err, apperr.KindFailedPrecondition)
 	storeID, _ := f.storeSubject(t)
 	_, err = f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.case_inquiries (id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at)
-		VALUES (uuidv7(), $1, $2, 'RECORDS', 'x', now(), 1, now() + interval '1 day')`, c.ID, storeID)
+		VALUES (uuidv7(), $1, $2, 'RECORDS', 'x', now(), '00000000-0000-7000-8000-000000000001', now() + interval '1 day')`, c.ID, storeID)
 	var pg *pgconn.PgError
 	if !errors.As(err, &pg) || pg.ConstraintName != "case_inquiries_case_fkey" {
 		t.Fatalf("買家主體的案件要被外鍵擋下：%v", err)
@@ -424,7 +424,7 @@ func TestRecordInquiryReply(t *testing.T) {
 			t.Errorf("%s：欄位=%v err=%v", name, fields, err)
 		}
 	}
-	tokens := f.secureFiles(t, sellerfixture.Uploader{ID: inquiryRecorder, Admin: true}, "m0", "m1")
+	tokens := f.secureFiles(t, sellerfixture.Uploader{AdminID: inquiryRecorder}, "m0", "m1")
 	r, err := f.reply(t, i.ID, f.clock().Add(-time.Hour), tokens...)
 	must(t, err)
 	if r.AlreadyRecorded || r.Inquiry.State() != InquiryStateReplied || len(r.Inquiry.Reply.Evidence) != 2 || r.Inquiry.Reply.RecordedByAdminID != inquiryRecorder ||
@@ -550,7 +550,7 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	ctx := context.Background()
 	c := f.foodCase(t)
 	i := f.mustInquire(t, c.ID).Inquiry
-	_, err := f.reply(t, i.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{ID: inquiryRecorder, Admin: true}, "m0", "m1")...)
+	_, err := f.reply(t, i.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{AdminID: inquiryRecorder}, "m0", "m1")...)
 	must(t, err)
 	for name, in := range map[string]ReadEvidenceInput{
 		"位置沒有附件":     {AdminID: idfixture.Admin(9), Kind: EvidenceInquiry, RefID: i.ID, Position: 2},
@@ -573,7 +573,7 @@ func TestInquiryEvidenceReadIsRecordedBeforeTheRead(t *testing.T) {
 	if !bytes.Equal(fileData(t, read), evidencePDF("m1")) || read.ContentType != "application/pdf" {
 		t.Fatalf("read type=%s", read.ContentType)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE inquiry_id = $1 AND report_id IS NULL AND request_id IS NULL AND position = 1 AND admin_id = 9 AND accessed_at = $2", i.ID, f.clock()); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE inquiry_id = $1 AND report_id IS NULL AND request_id IS NULL AND position = 1 AND admin_id = '00000000-0000-7000-8000-000000000009' AND accessed_at = $2", i.ID, f.clock()); n != 1 {
 		t.Fatalf("讀取紀錄=%d", n)
 	}
 	f.exec(t, "ALTER TABLE moderation.evidence_accesses ADD CONSTRAINT test_no_writes CHECK (false) NOT VALID")
@@ -668,52 +668,50 @@ func TestCaseInquirySchemaConstraints(t *testing.T) {
 	f.mustInquire(t, busy.ID)
 	repliedCase := f.foodCase(t)
 	repliedInquiry := f.mustInquire(t, repliedCase.ID).Inquiry
-	_, err := f.reply(t, repliedInquiry.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{ID: inquiryRecorder, Admin: true}, "e0")...)
+	_, err := f.reply(t, repliedInquiry.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{AdminID: inquiryRecorder}, "e0")...)
 	must(t, err)
 
-	insert := func(caseID uuid.UUID, storeID int64, admin int, due string, extraColumns, extraValues string) string {
-		return fmt.Sprintf("INSERT INTO moderation.case_inquiries (id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at%s) VALUES (uuidv7(), '%s', %d, 'RECORDS', 'x', now(), %d, %s%s)",
+	creator := idfixture.Admin(1).String()
+	insert := func(caseID uuid.UUID, storeID int64, admin, due string, extraColumns, extraValues string) string {
+		return fmt.Sprintf("INSERT INTO moderation.case_inquiries (id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at%s) VALUES (uuidv7(), '%s', %d, 'RECORDS', 'x', now(), '%s', %s%s)",
 			extraColumns, caseID, storeID, admin, due, extraValues)
 	}
 	valid := func(extraColumns, extraValues string) string {
-		return insert(c.ID, s.storeID, 1, "now() + interval '1 day'", extraColumns, extraValues)
+		return insert(c.ID, s.storeID, creator, "now() + interval '1 day'", extraColumns, extraValues)
 	}
 	replyColumns := ", reply_body, reply_channel, reply_received_at, reply_recorded_at, reply_recorded_by_admin_id"
 	sellerReplyColumns := replyColumns + ", replied_by_account_id"
 	accountReplyColumns := ", reply_body, reply_channel, reply_received_at, reply_recorded_at, replied_by_account_id"
 	withdrawColumns := ", withdrawn_at, withdrawn_by_admin_id, withdraw_cause"
 	for _, v := range []struct{ name, constraint, sql string }{
-		{"店家不是案件的店家", "case_inquiries_case_fkey", insert(c.ID, other.storeID, 1, "now() + interval '1 day'", "", "")},
+		{"店家不是案件的店家", "case_inquiries_case_fkey", insert(c.ID, other.storeID, creator, "now() + interval '1 day'", "", "")},
 		{"種類不認得", "case_inquiries_kind_check", strings.Replace(valid("", ""), "'RECORDS'", "'PHONE'", 1)},
 		{"說明是空字串", "case_inquiries_message_check", strings.Replace(valid("", ""), "'x'", "''", 1)},
 		{"說明超過 2000 字", "case_inquiries_message_check", strings.Replace(valid("", ""), "'x'", "repeat('字', 2001)", 1)},
-		{"期限不晚於建立", "case_inquiries_due_check", insert(c.ID, s.storeID, 1, "now()", "", "")},
-		{"管理員是 0", "case_inquiries_admin_check", insert(c.ID, s.storeID, 0, "now() + interval '1 day'", "", "")},
+		{"期限不晚於建立", "case_inquiries_due_check", insert(c.ID, s.storeID, creator, "now()", "", "")},
 		{"只有 request_id", "case_inquiries_request_check", valid(", request_id", ", uuidv7()")},
 		{"只有 request_hash", "case_inquiries_request_check", valid(", request_hash", ", '\\x01'")},
 		{"回覆只有內容", "case_inquiries_reply_check", valid(", reply_body", ", 'x'")},
-		{"回覆管道不認得", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'SMS', now(), now(), 1")},
-		{"回覆內容超過 4000 字", "case_inquiries_reply_check", valid(replyColumns, ", repeat('字', 4001), 'PHONE', now(), now(), 1")},
-		{"收到早於建立", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'PHONE', now() - interval '1 day', now(), 1")},
-		{"記下早於收到", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'PHONE', now() + interval '1 hour', now(), 1")},
-		{"記下的管理員是 0", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'PHONE', now(), now(), 0")},
+		{"回覆管道不認得", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'SMS', now(), now(), '00000000-0000-7000-8000-000000000001'")},
+		{"回覆內容超過 4000 字", "case_inquiries_reply_check", valid(replyColumns, ", repeat('字', 4001), 'PHONE', now(), now(), '00000000-0000-7000-8000-000000000001'")},
+		{"收到早於建立", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'PHONE', now() - interval '1 day', now(), '00000000-0000-7000-8000-000000000001'")},
+		{"記下早於收到", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'PHONE', now() + interval '1 hour', now(), '00000000-0000-7000-8000-000000000001'")},
 		{"撤回只有時間", "case_inquiries_withdraw_check", valid(", withdrawn_at", ", now()")},
-		{"撤回原因不認得", "case_inquiries_withdraw_check", valid(withdrawColumns, ", now(), 1, 'OTHER'")},
-		{"撤回的管理員是 0", "case_inquiries_withdraw_check", valid(withdrawColumns, ", now(), 0, 'ADMIN'")},
-		{"撤回早於建立", "case_inquiries_withdraw_check", valid(withdrawColumns, ", now() - interval '1 day', 1, 'ADMIN'")},
-		{"賣家中心的回覆沒有帳號", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'SELLER_CENTER', now(), now(), 1")},
-		{"賣家中心的回覆同時有管理員與帳號", "case_inquiries_reply_check", valid(sellerReplyColumns, ", 'x', 'SELLER_CENTER', now(), now(), 1, 5")},
-		{"管理員記下的回覆同時有帳號", "case_inquiries_reply_check", valid(sellerReplyColumns, ", 'x', 'PHONE', now(), now(), 1, 5")},
+		{"撤回原因不認得", "case_inquiries_withdraw_check", valid(withdrawColumns, ", now(), '00000000-0000-7000-8000-000000000001', 'OTHER'")},
+		{"撤回早於建立", "case_inquiries_withdraw_check", valid(withdrawColumns, ", now() - interval '1 day', '00000000-0000-7000-8000-000000000001', 'ADMIN'")},
+		{"賣家中心的回覆沒有帳號", "case_inquiries_reply_check", valid(replyColumns, ", 'x', 'SELLER_CENTER', now(), now(), '00000000-0000-7000-8000-000000000001'")},
+		{"賣家中心的回覆同時有管理員與帳號", "case_inquiries_reply_check", valid(sellerReplyColumns, ", 'x', 'SELLER_CENTER', now(), now(), '00000000-0000-7000-8000-000000000001', 5")},
+		{"管理員記下的回覆同時有帳號", "case_inquiries_reply_check", valid(sellerReplyColumns, ", 'x', 'PHONE', now(), now(), '00000000-0000-7000-8000-000000000001', 5")},
 		{"系統外管道的回覆由帳號作者", "case_inquiries_reply_check", valid(accountReplyColumns, ", 'x', 'PHONE', now(), now(), 5")},
 		{"賣家中心的帳號是 0", "case_inquiries_reply_check", valid(accountReplyColumns, ", 'x', 'SELLER_CENTER', now(), now(), 0")},
 		{"只有回覆的帳號", "case_inquiries_reply_check", valid(", replied_by_account_id", ", 5")},
-		{"回覆與撤回同時存在", "case_inquiries_terminal_check", valid(replyColumns+withdrawColumns, ", 'x', 'PHONE', now(), now(), 1, now(), 1, 'ADMIN'")},
-		{"同一個案件第二筆還沒結束的詢問", "case_inquiries_one_open", insert(busy.ID, other.storeID, 1, "now() + interval '1 day'", "", "")},
+		{"回覆與撤回同時存在", "case_inquiries_terminal_check", valid(replyColumns+withdrawColumns, ", 'x', 'PHONE', now(), now(), '00000000-0000-7000-8000-000000000001', now(), '00000000-0000-7000-8000-000000000001', 'ADMIN'")},
+		{"同一個案件第二筆還沒結束的詢問", "case_inquiries_one_open", insert(busy.ID, other.storeID, creator, "now() + interval '1 day'", "", "")},
 		{"附件位置超過 4", "case_inquiry_reply_evidence_position_check", fmt.Sprintf("INSERT INTO moderation.case_inquiry_reply_evidence (inquiry_id, position, asset_id, object_key) VALUES ('%s', 5, '019c0000-0000-7000-8000-0000000000a1', 'k')", repliedInquiry.ID)},
 		{"附件的 object key 是空字串", "case_inquiry_reply_evidence_asset_check", fmt.Sprintf("INSERT INTO moderation.case_inquiry_reply_evidence (inquiry_id, position, asset_id, object_key) VALUES ('%s', 4, '019c0000-0000-7000-8000-0000000000a1', '')", repliedInquiry.ID)},
 		{"附件掛在不存在的詢問", "case_inquiry_reply_evidence_inquiry_id_fkey", "INSERT INTO moderation.case_inquiry_reply_evidence (inquiry_id, position, asset_id, object_key) VALUES (uuidv7(), 0, '019c0000-0000-7000-8000-0000000000a1', 'k')"},
-		{"讀取紀錄沒有擁有者", "evidence_accesses_owner_check", "INSERT INTO moderation.evidence_accesses (access_id, position, admin_id, accessed_at) VALUES (uuidv7(), 0, 1, now())"},
-		{"讀取紀錄指向不存在的附件", "evidence_accesses_inquiry_fkey", fmt.Sprintf("INSERT INTO moderation.evidence_accesses (access_id, inquiry_id, position, admin_id, accessed_at) VALUES (uuidv7(), '%s', 4, 1, now())", repliedInquiry.ID)},
+		{"讀取紀錄沒有擁有者", "evidence_accesses_owner_check", "INSERT INTO moderation.evidence_accesses (access_id, position, admin_id, accessed_at) VALUES (uuidv7(), 0, '00000000-0000-7000-8000-000000000001', now())"},
+		{"讀取紀錄指向不存在的附件", "evidence_accesses_inquiry_fkey", fmt.Sprintf("INSERT INTO moderation.evidence_accesses (access_id, inquiry_id, position, admin_id, accessed_at) VALUES (uuidv7(), '%s', 4, '00000000-0000-7000-8000-000000000001', now())", repliedInquiry.ID)},
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
@@ -725,11 +723,11 @@ func TestCaseInquirySchemaConstraints(t *testing.T) {
 	req := "'0199aaaa-0000-4000-8000-000000000002'"
 	_, err = f.db.Conn(ctx).Exec(ctx, valid(", request_id, request_hash", ", "+req+", '\\x01'"))
 	must(t, err)
-	duplicate := func(admin int) string {
-		return insert(c.ID, s.storeID, admin, "now() + interval '1 day'", withdrawColumns+", request_id, request_hash", ", now(), 1, 'ADMIN', "+req+", '\\x01'")
+	duplicate := func(admin string) string {
+		return insert(c.ID, s.storeID, admin, "now() + interval '1 day'", withdrawColumns+", request_id, request_hash", ", now(), '00000000-0000-7000-8000-000000000001', 'ADMIN', "+req+", '\\x01'")
 	}
-	f.wantViolates(t, "同一位管理員重複 request_id", "case_inquiries_request_key", duplicate(1))
-	_, err = f.db.Conn(ctx).Exec(ctx, duplicate(2))
+	f.wantViolates(t, "同一位管理員重複 request_id", "case_inquiries_request_key", duplicate(creator))
+	_, err = f.db.Conn(ctx).Exec(ctx, duplicate(idfixture.Admin(2).String()))
 	must(t, err)
 }
 

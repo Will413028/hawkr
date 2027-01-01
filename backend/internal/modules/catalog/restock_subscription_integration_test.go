@@ -310,7 +310,7 @@ func TestDeletedSKUSubscriptionsAreHiddenAtOnceAndRemovedBySweepUnlessHeld(t *te
 	keep.Axes = []Axis{{Name: "尺寸", Values: []string{"M"}}}
 	keep.Skus = []SkuInput{{Currency: "TWD", Option1: "M", Price: 100}}
 	keep.Gallery = p.Gallery
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, keep); err != nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, keep); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {

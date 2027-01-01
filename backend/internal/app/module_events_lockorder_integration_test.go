@@ -279,7 +279,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		}
 	}
 	screenRepost := func(hash pdq.Hash) uuid.UUID {
-		p, err := catalogModule.CreateProduct(ctx, store.StoreID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
+		p, err := catalogModule.CreateProduct(ctx, store.StoreID, media.Uploader{AccountID: sellerAccount}, catalog.ProductInput{
 			Title: "鎖順序來源商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: stagedImage(t, med, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}},
 		}, nil)
 		if err != nil {

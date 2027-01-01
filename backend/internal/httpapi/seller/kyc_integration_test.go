@@ -513,7 +513,7 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 		t.Fatalf("別人的措施與不存在的措施回應不同：%v / %v", theirRead, missing)
 	}
 
-	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "x", EvidenceStagedTokens: []string{f.document(t, f.accountID, "evidence").Token, f.uploads.Expired(t, media.Uploader{ID: f.accountID}, "expired-1").Token}}))
+	_, err = f.app.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: id, Etag: got.Msg.GetMeasure().GetEtag(), Reason: "x", EvidenceStagedTokens: []string{f.document(t, f.accountID, "evidence").Token, f.uploads.Expired(t, media.Uploader{AccountID: f.accountID}, "expired-1").Token}}))
 	wantCode(t, err, connect.CodeInvalidArgument, "")
 	if fields := badRequestFields(t, err); !slices.Equal(fields, []string{"evidence_staged_tokens[1]"}) {
 		t.Fatalf("fields=%v", fields)

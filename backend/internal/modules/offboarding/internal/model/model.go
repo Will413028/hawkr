@@ -21,7 +21,7 @@ const (
 type RequestInput struct {
 	AccountID       int64
 	Requester       Requester
-	OperatorAdminID *int64
+	OperatorAdminID *uuid.UUID
 	Reason          string
 }
 

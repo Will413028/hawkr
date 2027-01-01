@@ -32,8 +32,8 @@ func (w *world) goods(t *testing.T) goods {
 	t.Helper()
 	a := w.merchant(t)
 	title := "商品" + nonce()
-	token := w.uploads.Public(t, media.Uploader{ID: a.account}, "goods-"+nonce()).Token
-	p, err := w.stack.Catalog.CreateProduct(context.Background(), a.store, media.Uploader{ID: a.account}, catalog.ProductInput{
+	token := w.uploads.Public(t, media.Uploader{AccountID: a.account}, "goods-"+nonce()).Token
+	p, err := w.stack.Catalog.CreateProduct(context.Background(), a.store, media.Uploader{AccountID: a.account}, catalog.ProductInput{
 		Title: title, CategoryID: w.leafCategory(t), Skus: []catalog.SkuInput{{Price: 100, Currency: "TWD", StockQty: 10}},
 		Gallery: []catalog.Image{{Token: token}},
 	}, nil)
@@ -50,7 +50,7 @@ func (w *world) goodsOf(a actor) func(*testing.T) string {
 		from("catalog.products WHERE store_id = $1", a.store),
 		from("catalog.product_skus WHERE product_id IN "+mine, a.store),
 		from("catalog.product_images WHERE product_id IN "+mine, a.store),
-		from("media.staged_uploads WHERE uploader_id = $1", a.account),
+		from("media.staged_uploads WHERE uploader_account_id = $1", a.account),
 	)
 }
 
@@ -105,7 +105,7 @@ func (w *world) productFields(t *testing.T) map[string]productField {
 
 func (w *world) ownInput(t *testing.T, a actor, category string) *pb.ProductInput {
 	t.Helper()
-	token := w.uploads.Public(t, media.Uploader{ID: a.account}, "own-"+nonce()).Token
+	token := w.uploads.Public(t, media.Uploader{AccountID: a.account}, "own-"+nonce()).Token
 	return productInput(category, []*pb.ImageInput{stagedImageInput(token)})
 }
 
@@ -117,7 +117,7 @@ func (w *world) productTarget(t *testing.T, field string, a goods) (target, abse
 	case "product.gallery.asset_id", "product.description.image.asset_id":
 		return a.asset, newUUID()
 	default:
-		token := w.uploads.Public(t, media.Uploader{ID: a.owner.account}, "offered-"+nonce()).Token
+		token := w.uploads.Public(t, media.Uploader{AccountID: a.owner.account}, "offered-"+nonce()).Token
 		return token, unknownToken(token)
 	}
 }

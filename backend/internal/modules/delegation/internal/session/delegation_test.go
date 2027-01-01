@@ -4,18 +4,20 @@ import (
 	"regexp"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
 func TestRevokerDisplayNameMissingAdmin(t *testing.T) {
-	id := int64(7)
+	id := idfixture.Admin(7)
 	if got := revokerDisplayName(nil, &id); got != nil {
 		t.Fatalf("缺少管理員時 = %q，預期 nil", *got)
 	}
-	if got := revokerDisplayName(map[int64]identity.Admin{7: {Email: "ops@example.test"}}, &id); got == nil || *got != "ops@example.test" {
+	if got := revokerDisplayName(map[uuid.UUID]identity.Admin{id: {Email: "ops@example.test"}}, &id); got == nil || *got != "ops@example.test" {
 		t.Fatalf("存在管理員時 = %v", got)
 	}
 }

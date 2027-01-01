@@ -27,8 +27,8 @@ CREATE TABLE prospect.prospects (
     cover_key               TEXT,
     cover_asset_id          UUID,
     cover_source_url        TEXT,
-    created_by_admin_id     BIGINT,
-    updated_by_admin_id     BIGINT,
+    created_by_admin_id     UUID,
+    updated_by_admin_id     UUID,
     created_at              TIMESTAMPTZ NOT NULL,
     updated_at              TIMESTAMPTZ NOT NULL,
     CONSTRAINT prospects_version_check CHECK (version >= 1),
@@ -52,8 +52,7 @@ CREATE TABLE prospect.prospects (
         ((logo_key IS NULL) = (logo_asset_id IS NULL)) AND ((cover_key IS NULL) = (cover_asset_id IS NULL)) AND
         (status <> 'ARCHIVED' OR (logo_key IS NULL AND cover_key IS NULL))
     ),
-    CONSTRAINT prospects_source_urls_check CHECK ((logo_key IS NOT NULL OR logo_source_url IS NULL) AND (cover_key IS NOT NULL OR cover_source_url IS NULL)),
-    CONSTRAINT prospects_admin_check CHECK (created_by_admin_id > 0 AND updated_by_admin_id > 0)
+    CONSTRAINT prospects_source_urls_check CHECK ((logo_key IS NOT NULL OR logo_source_url IS NULL) AND (cover_key IS NOT NULL OR cover_source_url IS NULL))
 );
 CREATE UNIQUE INDEX prospects_tax_id ON prospect.prospects (tax_id) WHERE tax_id IS NOT NULL AND live;
 CREATE UNIQUE INDEX prospects_converted_store ON prospect.prospects (converted_store_id) WHERE converted_store_id IS NOT NULL;
@@ -93,11 +92,10 @@ CREATE INDEX prospect_contacts_match_key ON prospect.prospect_contacts (match_ke
 CREATE TABLE prospect.prospect_distinct_pairs (
     low_prospect_id       UUID NOT NULL REFERENCES prospect.prospects (prospect_id),
     high_prospect_id      UUID NOT NULL REFERENCES prospect.prospects (prospect_id),
-    confirmed_by_admin_id BIGINT NOT NULL,
+    confirmed_by_admin_id UUID   NOT NULL,
     confirmed_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (low_prospect_id, high_prospect_id),
-    CONSTRAINT prospect_distinct_pairs_order_check CHECK (low_prospect_id < high_prospect_id),
-    CONSTRAINT prospect_distinct_pairs_admin_check CHECK (confirmed_by_admin_id > 0)
+    CONSTRAINT prospect_distinct_pairs_order_check CHECK (low_prospect_id < high_prospect_id)
 );
 CREATE INDEX prospect_distinct_pairs_high ON prospect.prospect_distinct_pairs (high_prospect_id);
 

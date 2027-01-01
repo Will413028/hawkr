@@ -374,7 +374,7 @@ func rejectNotReceivedCase(t *testing.T, w *world) probe {
 func (w *world) secureToken(t *testing.T, a actor) string {
 	t.Helper()
 	name := "evidence-" + nonce()
-	return w.uploads.Secure(t, media.Uploader{ID: a.account}, name, httpapitest.PNG(t, name)).Token
+	return w.uploads.Secure(t, media.Uploader{AccountID: a.account}, name, httpapitest.PNG(t, name)).Token
 }
 
 func createReturnEvidenceCase(t *testing.T, w *world) probe {
@@ -523,7 +523,7 @@ func (w *world) delegated(t *testing.T, store int64) (token, session string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin := authenticated.Principal.ID
+	admin := authenticated.Principal.AdminID
 	if _, err := w.stack.Identity.GrantAdminRole(ctx, identity.AdminRoleChangeInput{AdminID: admin, Role: adminperm.RoleOwner, Reason: "test", Source: identity.AdminRoleSourceCLI}); err != nil {
 		t.Fatal(err)
 	}
@@ -581,8 +581,8 @@ func (w *world) product(t *testing.T, seller actor) catalog.Product {
 	t.Helper()
 	ctx := context.Background()
 	category := parsed(t, w.text(t, "SELECT id::text FROM catalog.categories WHERE parent_id IS NOT NULL ORDER BY id LIMIT 1"))
-	token := w.uploads.Public(t, media.Uploader{ID: seller.account}, "product-"+nonce()).Token
-	p, err := w.stack.Catalog.CreateProduct(ctx, seller.store, media.Uploader{ID: seller.account}, catalog.ProductInput{
+	token := w.uploads.Public(t, media.Uploader{AccountID: seller.account}, "product-"+nonce()).Token
+	p, err := w.stack.Catalog.CreateProduct(ctx, seller.store, media.Uploader{AccountID: seller.account}, catalog.ProductInput{
 		Title: "帆布袋" + nonce(), CategoryID: category, Skus: []catalog.SkuInput{{Price: 100, Currency: "TWD", StockQty: 10}}, Gallery: []catalog.Image{{Token: token}},
 	}, nil)
 	if err != nil {

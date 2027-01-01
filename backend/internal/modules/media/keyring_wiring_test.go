@@ -28,12 +28,12 @@ func TestNew_PassesTheKeyringToTheUploadService(t *testing.T) {
 		t.Fatal(err)
 	}
 	with := media.New(wiringDeps(ring))
-	_, err = with.BeginSecureUpload(t.Context(), media.Uploader{ID: 1001}, 0)
+	_, err = with.BeginSecureUpload(t.Context(), media.Uploader{AccountID: 1001}, 0)
 	if errors.Is(err, media.ErrNoKeyring) || apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("有 keyring：err = %v，預期 invalid_input（大小 0）", err)
 	}
 	without := media.New(wiringDeps(nil))
-	if _, err := without.BeginSecureUpload(t.Context(), media.Uploader{ID: 1001}, 0); !errors.Is(err, media.ErrNoKeyring) {
+	if _, err := without.BeginSecureUpload(t.Context(), media.Uploader{AccountID: 1001}, 0); !errors.Is(err, media.ErrNoKeyring) {
 		t.Fatalf("沒有 keyring：err = %v，預期 ErrNoKeyring", err)
 	}
 }

@@ -157,11 +157,11 @@ func list(t *testing.T, h *Admin, who string, req *adminpb.ListReviewQueueReques
 		ctx := r.Context()
 		switch r.Header.Get("X-Test-Caller") {
 		case asOwner:
-			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 7, AdminRoles: []adminperm.Role{adminperm.RoleOwner}})
+			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7), AdminRoles: []adminperm.Role{adminperm.RoleOwner}})
 		case asNoRole:
-			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 8})
+			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(8)})
 		case asAccount:
-			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+			ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 		}
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}))

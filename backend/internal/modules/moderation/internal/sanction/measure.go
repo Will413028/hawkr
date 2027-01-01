@@ -315,7 +315,7 @@ const (
 )
 
 type MeasureActor struct {
-	AdminID     *int64
+	AdminID     *uuid.UUID
 	SystemCause *MeasureSystemCause
 }
 
@@ -352,7 +352,7 @@ func MeasureRevisionSystemCauseValues() []MeasureSystemCause {
 
 type GovernanceNote struct {
 	ID             uuid.UUID
-	AdminID        int64
+	AdminID        uuid.UUID
 	Body           string
 	SeverityChange *SeverityChange
 	CreatedAt      time.Time
@@ -421,7 +421,7 @@ type MarkLinkedAccountReviewedInput struct {
 	Action    string
 	MeasureID uuid.UUID
 	AccountID int64
-	AdminID   int64
+	AdminID   uuid.UUID
 }
 
 func AvailableTerminationGrounds(t seller.TerminationTarget) []seller.TerminationGround {
@@ -533,7 +533,7 @@ func (m Measure) MootRemediation() *MeasureRequest {
 	return nil
 }
 
-func ActorOf(adminID *int64, systemCause *string) MeasureActor {
+func ActorOf(adminID *uuid.UUID, systemCause *string) MeasureActor {
 	if adminID != nil {
 		return MeasureActor{AdminID: adminID}
 	}
@@ -923,7 +923,7 @@ type RiskBasis struct{ Ground seller.RiskGround }
 
 type CreateMeasureInput struct {
 	Action    string
-	AdminID   int64
+	AdminID   uuid.UUID
 	RequestID *uuid.UUID
 	StoreID   int64
 	Kind      MeasureKind
@@ -1111,7 +1111,7 @@ type CreateMeasureResult struct {
 type UpdateMeasureInput struct {
 	Action          string
 	MeasureID       uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	ExpectedVersion int64
 	Statement       *string
 	ChangeEndsAt    bool
@@ -1121,14 +1121,14 @@ type UpdateMeasureInput struct {
 type EndMeasureInput struct {
 	Action          string
 	MeasureID       uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	ExpectedVersion int64
 }
 
 type RevokeMeasureInput struct {
 	Action          string
 	MeasureID       uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	Revoker         MeasureActor
 	ExpectedVersion int64
 	Reason          RevokeReason
@@ -1139,7 +1139,7 @@ type RevokeMeasureInput struct {
 type ScheduleReviewInput struct {
 	Action          string
 	MeasureID       uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	ExpectedVersion int64
 	ReviewBy        time.Time
 	Note            string
@@ -1156,7 +1156,7 @@ type SubmitAppealInput struct {
 type DecideAppealInput struct {
 	Action          string
 	RequestID       uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	ExpectedVersion int64
 	Outcome         RequestState
 	Reason          string
@@ -1175,7 +1175,7 @@ type RequestRemediationInput struct {
 type DecideRemediationInput struct {
 	Action          string
 	MeasureID       uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	ExpectedVersion int64
 	Outcome         RequestState
 	Reason          string
@@ -1183,14 +1183,14 @@ type DecideRemediationInput struct {
 
 type CreateMeasureNoteInput struct {
 	MeasureID uuid.UUID
-	AdminID   int64
+	AdminID   uuid.UUID
 	Action    string
 	Body      string
 }
 
 type CreateCaseNoteInput struct {
 	CaseID  uuid.UUID
-	AdminID int64
+	AdminID uuid.UUID
 	Action  string
 	Body    string
 }

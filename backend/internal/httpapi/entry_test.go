@@ -41,16 +41,16 @@ var entryNow = time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC)
 func (fakeAuth) Authenticate(_ context.Context, token string) (identity.Authenticated, error) {
 	switch token {
 	case "good":
-		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 7, Roles: []identity.Role{identity.RoleSeller}}}, nil
+		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7, Roles: []identity.Role{identity.RoleSeller}}}, nil
 	case "session":
 		return identity.Authenticated{
-			Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 9},
+			Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9},
 			Session:   &identity.SessionRef{ID: entrySessionID, Client: identity.ClientApp},
 		}, nil
 	case "new":
-		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 8}}, nil
+		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 8}}, nil
 	case "admin":
-		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAdmin, ID: 3}}, nil
+		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(3)}}, nil
 	case "denied":
 		return identity.Authenticated{}, apperr.ForUser(apperr.KindPermissionDenied, uitext.TestMessage(uitext.ZhTW, "這個 Google 帳號不能登入後台"))
 	case "denied-bare":
@@ -91,7 +91,7 @@ func TestSessionMiddlewarePutsTheSessionAndItsCredentialSourceInContext(t *testi
 
 var caller = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 	p, ok := rpc.PrincipalFrom(r.Context())
-	_, _ = fmt.Fprintf(w, "principal=%v ok=%v subject=%s", p.ID, ok, rpc.SubjectFrom(r.Context()))
+	_, _ = fmt.Fprintf(w, "principal=%v ok=%v subject=%s", p.AccountID, ok, rpc.SubjectFrom(r.Context()))
 })
 
 const testOrigin = "https://web.example"
@@ -498,7 +498,7 @@ func TestEntryStartsItsOwnTrace(t *testing.T) {
 func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	keys := OriginAuth{Main: []byte("main-secret")}
 	h := withSession(fakeAuth{}, withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
-	for _, tc := range []struct{ token, want string }{{"good", "a:7"}, {"admin", "m:3"}, {"dead", "v:192.0.2.1"}} {
+	for _, tc := range []struct{ token, want string }{{"good", "a:7"}, {"admin", "m:" + idfixture.Admin(3).String()}, {"dead", "v:192.0.2.1"}} {
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/files/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		r.Header.Set("Authorization", "Bearer "+tc.token)
@@ -606,7 +606,7 @@ func TestCustomerFileRoutesReceiveTheirDeclarationAndBackOfficeRoutesDoNot(t *te
 		t.Fatalf("顧客檔案路由要拿得到宣告、只因沒有登入而失敗：%v", got)
 	}
 	got = nil
-	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1, AdminRoles: []adminperm.Role{adminperm.RoleOwner}})
+	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1), AdminRoles: []adminperm.Role{adminperm.RoleOwner}})
 	do(h, httptest.NewRequestWithContext(admin, http.MethodGet, "/api/files/admin/x/1", nil))
 	if got == nil || !strings.Contains(got.Error(), "沒有呼叫者宣告") {
 		t.Fatalf("後台檔案路由不能有顧客宣告：%v", got)

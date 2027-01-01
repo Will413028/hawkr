@@ -167,8 +167,8 @@ func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 	}
 	done := toAuthorityOrder(authorityFixture(true))
 	n := done.GetTargets()[0].GetNotice()
-	if done.GetDeadline() != nil || done.GetCanComplete() || !done.GetCanExtendHold() || done.GetResolutionSummary() != "已回覆" || done.GetCompletedByAdminId() != "8" ||
-		n.GetKind() != adminpb.AuthorityTargetNoticeKind_AUTHORITY_TARGET_NOTICE_KIND_WITHHELD || n.GetRecheckDate().GetDay() != 20 || n.GetRecordedByAdminId() != "8" {
+	if done.GetDeadline() != nil || done.GetCanComplete() || !done.GetCanExtendHold() || done.GetResolutionSummary() != "已回覆" || done.GetCompletedByAdminId() != idfixture.Admin(8).String() ||
+		n.GetKind() != adminpb.AuthorityTargetNoticeKind_AUTHORITY_TARGET_NOTICE_KIND_WITHHELD || n.GetRecheckDate().GetDay() != 20 || n.GetRecordedByAdminId() != idfixture.Admin(8).String() {
 		t.Fatalf("done=%v", done)
 	}
 }
@@ -474,7 +474,7 @@ func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.
 	revoked.Availability = revoked.AuthorityOrder.Availability()
 	r := toAuthorityOrder(revoked)
 	if r.GetState() != adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_REVOKED || r.GetDeadline() != nil || r.GetRevokeReason() != "登記錯誤" ||
-		r.GetRevokedByAdminId() != "9" || !r.GetRevokeTime().AsTime().Equal(at) || r.GetCanComplete() || r.GetCanExtendHold() || r.GetCanRevoke() {
+		r.GetRevokedByAdminId() != idfixture.Admin(9).String() || !r.GetRevokeTime().AsTime().Equal(at) || r.GetCanComplete() || r.GetCanExtendHold() || r.GetCanRevoke() {
 		t.Fatalf("revoked=%v", r)
 	}
 

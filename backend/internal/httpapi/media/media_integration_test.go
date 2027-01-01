@@ -15,6 +15,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
@@ -81,13 +83,13 @@ func start(t *testing.T) *stack {
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch id := req.Header.Get("X-Test-Account"); {
 		case req.Header.Get("X-Test-Admin") != "":
-			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}))
+			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)}))
 		case id != "":
 			var n int64
 			for _, c := range id {
 				n = n*10 + int64(c-'0')
 			}
-			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: n}))
+			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: n}))
 		}
 		handler.ServeHTTP(rw, req)
 	}))

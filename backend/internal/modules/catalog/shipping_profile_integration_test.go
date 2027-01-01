@@ -59,7 +59,7 @@ func TestProductShippingProfileMustBelongToTheSameStore(t *testing.T) {
 
 	bad := f.input("跨店設定檔")
 	bad.ShippingProfileID = &foreign
-	if _, err := createP(f.m, f.ct, storeID, media.Uploader{ID: acct}, bad); err == nil {
+	if _, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, bad); err == nil {
 		t.Fatal("別家店的設定檔不能綁")
 	} else {
 		var invalid *InvalidInputError
@@ -67,11 +67,11 @@ func TestProductShippingProfileMustBelongToTheSameStore(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 	}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, withProfile(f.input("改"), foreign)); err == nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, withProfile(f.input("改"), foreign)); err == nil {
 		t.Fatal("更新時別家店的設定檔不能綁")
 	}
 
-	cleared, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, f.input("清掉"))
+	cleared, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, f.input("清掉"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestResavingAProductWhoseProfileWasDeletedBehindItClearsTheReference(t *tes
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	sellers, err := sellerfixture.NewModule(f.d, f.clock)
 	if err != nil {
 		t.Fatal(err)

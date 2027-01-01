@@ -334,7 +334,7 @@ func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Sn
 	rowID := s.newID()
 	copyIDs := make([]uuid.UUID, 0, len(current.MediaRefs))
 	for _, originalID := range originalIDs {
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: in.AccountID}, originalID)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: in.AccountID}, originalID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return Snapshot{}, false, &EvidenceImageUnavailableError{ContentID: ref.ID}
@@ -601,7 +601,7 @@ func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints
 	}
 	content := Content{Body: p.Body, AuthoredAt: authoredAt.UTC(), PostID: p.ID, Images: []Image{}}
 	if p.ImageAssetID != nil {
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, *p.ImageAssetID)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: accountID}, *p.ImageAssetID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return contentkind.EvidenceSnapshotRef{}, &EvidenceImageUnavailableError{ContentID: p.ID}

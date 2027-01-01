@@ -86,7 +86,7 @@ func (s *Service) withdraw(ctx context.Context, q *store.Queries, accountID int6
 			},
 		}
 	}
-	return media.Withdraw(ctx, s.d.Media, media.Uploader{ID: accountID}, published)
+	return media.Withdraw(ctx, s.d.Media, media.Uploader{AccountID: accountID}, published)
 }
 
 type hideWorker struct {

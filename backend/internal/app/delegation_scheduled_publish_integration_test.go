@@ -26,9 +26,9 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.Close)
-	var adminID int64
+	var adminID uuid.UUID
 	var sessionID uuid.UUID
-	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ('sub-1', 'ops@example.com') RETURNING id`).Scan(&adminID); err != nil {
+	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), 'sub-1', 'ops@example.com') RETURNING id`).Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Pool().QueryRow(ctx, `INSERT INTO delegation.delegated_operation_sessions (

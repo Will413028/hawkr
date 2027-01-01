@@ -74,7 +74,7 @@ func (s *Service) confirmUploads(ctx context.Context, in model.KYCDraftInput) ([
 	for i, t := range tokens {
 		items[i] = model.ConfirmItem{Field: t.field, Token: t.token}
 	}
-	assets, err := model.ConfirmAll(ctx, s.d.Media, media.Uploader{ID: in.AccountID}, items, media.VisibilitySecure)
+	assets, err := model.ConfirmAll(ctx, s.d.Media, media.Uploader{AccountID: in.AccountID}, items, media.VisibilitySecure)
 	if err != nil {
 		return nil, err
 	}

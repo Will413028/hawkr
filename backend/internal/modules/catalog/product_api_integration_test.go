@@ -38,7 +38,7 @@ func TestStaleEtagIsRejectedAndStockChangesDoNotMoveIt(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	p := f.create(storeID, acct, stocked(f.input("山藥"), 10))
 	if p.Version != 1 {
 		t.Fatalf("a new product starts at version 1, got %d", p.Version)
@@ -279,7 +279,7 @@ func TestLowStockCountIsPerSkuActiveOnlyWithPerProductThreshold(t *testing.T) {
 	for _, bad := range []int32{-1, 10000} {
 		in := f.input("門檻越界")
 		in.LowStockThreshold = &bad
-		if _, err := createP(f.m, f.ct, storeID, media.Uploader{ID: acct}, in); !errors.Is(err, ErrInvalidInput) {
+		if _, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, in); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("threshold %d must be invalid: %v", bad, err)
 		}
 	}

@@ -582,7 +582,7 @@ func TestEachProviderSignsInThroughItsOwnRoutes(t *testing.T) {
 
 func asAccount(id int64) func(*http.Request) {
 	return func(r *http.Request) {
-		*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: id}))
+		*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id}))
 	}
 }
 
@@ -609,7 +609,7 @@ func TestStartWithLinkNeedsASignedInAccount(t *testing.T) {
 	}{
 		"沒有登入": {"GET /api/auth/google/start?link=1", nil, ErrorLoginRequired},
 		"管理員": {"GET /api/auth/google/start?link=1", func(r *http.Request) {
-			*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}))
+			*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)}))
 		}, ErrorLoginRequired},
 		"link 不是 1": {"GET /api/auth/google/start?link=0", asAccount(idfixture.Account(42)), ErrorInvalidFlow},
 		"link 是空字串": {"GET /api/auth/google/start?link=", asAccount(idfixture.Account(42)), ErrorInvalidFlow},
@@ -655,7 +655,7 @@ func TestLinkCallbackRefusesWhenTheSignedInAccountChanged(t *testing.T) {
 		"已登出":  nil,
 		"換了帳號": asAccount(idfixture.Account(43)),
 		"換成管理員": func(r *http.Request) {
-			*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 42}))
+			*r = *r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)}))
 		},
 	} {
 		e := newEnv(t, 0, identity.ProviderGoogle)

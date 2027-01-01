@@ -91,14 +91,14 @@ LIMIT sqlc.arg(page_size);
 
 -- name: CompleteAuthorityOrder :one
 UPDATE moderation.authority_orders
-SET completed_at = sqlc.arg(now)::timestamptz, completed_by_admin_id = sqlc.arg(admin_id)::bigint, resolution_summary = sqlc.arg(resolution_summary)::text,
+SET completed_at = sqlc.arg(now)::timestamptz, completed_by_admin_id = sqlc.arg(admin_id)::uuid, resolution_summary = sqlc.arg(resolution_summary)::text,
     hold_until = sqlc.arg(hold_until)::timestamptz, version = version + 1
 WHERE id = sqlc.arg(id) AND completed_at IS NULL AND revoked_at IS NULL AND version = sqlc.arg(expected_version) AND hold_until <= sqlc.arg(hold_until)::timestamptz
 RETURNING *;
 
 -- name: RevokeAuthorityOrder :one
 UPDATE moderation.authority_orders
-SET revoked_at = sqlc.arg(now)::timestamptz, revoked_by_admin_id = sqlc.arg(admin_id)::bigint, revoke_reason = sqlc.arg(reason)::text, version = version + 1
+SET revoked_at = sqlc.arg(now)::timestamptz, revoked_by_admin_id = sqlc.arg(admin_id)::uuid, revoke_reason = sqlc.arg(reason)::text, version = version + 1
 WHERE id = sqlc.arg(id) AND completed_at IS NULL AND revoked_at IS NULL AND version = sqlc.arg(expected_version)
 RETURNING *;
 
@@ -117,7 +117,7 @@ RETURNING *;
 -- name: InsertAuthorityHoldExtension :exec
 INSERT INTO moderation.authority_order_hold_extensions (order_id, seq, from_until, to_until, cause, reason, admin_id, created_at)
 SELECT sqlc.arg(order_id)::uuid, COALESCE(max(e.seq), 0) + 1, sqlc.arg(from_until)::timestamptz, sqlc.arg(to_until)::timestamptz,
-       sqlc.arg(cause)::text, sqlc.narg(reason)::text, sqlc.arg(admin_id)::bigint, sqlc.arg(now)::timestamptz
+       sqlc.arg(cause)::text, sqlc.narg(reason)::text, sqlc.arg(admin_id)::uuid, sqlc.arg(now)::timestamptz
 FROM moderation.authority_order_hold_extensions e
 WHERE e.order_id = sqlc.arg(order_id)::uuid;
 
@@ -144,7 +144,7 @@ INSERT INTO moderation.authority_target_notice_history (
     order_id, position, seq, notice, notice_note, recheck_on, recorded_at, recorded_by_admin_id, replaced_at, replaced_by_admin_id)
 SELECT t.order_id, t.position,
        (SELECT COALESCE(max(h.seq), 0) + 1 FROM moderation.authority_target_notice_history h WHERE h.order_id = t.order_id AND h.position = t.position),
-       t.notice, t.notice_note, t.recheck_on, t.notice_recorded_at, t.notice_recorded_by_admin_id, sqlc.arg(now)::timestamptz, sqlc.arg(admin_id)::bigint
+       t.notice, t.notice_note, t.recheck_on, t.notice_recorded_at, t.notice_recorded_by_admin_id, sqlc.arg(now)::timestamptz, sqlc.arg(admin_id)::uuid
 FROM moderation.authority_order_targets t
 WHERE t.order_id = sqlc.arg(order_id) AND t.position = sqlc.arg(position) AND t.notice = 'WITHHELD';
 

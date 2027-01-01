@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
@@ -13,28 +14,30 @@ import (
 )
 
 func TestParseAdminRole(t *testing.T) {
+	seven := idfixture.Admin(7)
 	for _, tc := range []struct {
 		name   string
 		args   []string
 		action adminRoleAction
-		id     int64
+		id     uuid.UUID
 		email  string
 		valid  bool
 	}{
-		{"以 ID 授予", []string{"grant", "-admin", "7", "-role", "OWNER", "-reason", "上線前授予自己"}, adminRoleGrant, 7, "", true},
-		{"以 email 撤銷", []string{"revoke", "-admin", "ops@gmail.com", "-role", "OWNER", "-reason", "離職"}, adminRoleRevoke, 0, "ops@gmail.com", true},
-		{"沒有子命令", nil, "", 0, "", false},
-		{"不認得的子命令", []string{"list", "-admin", "7", "-role", "OWNER", "-reason", "x"}, "", 0, "", false},
-		{"沒有 -admin", []string{"grant", "-role", "OWNER", "-reason", "x"}, "", 0, "", false},
-		{"-admin 不是 ID 也不是 email", []string{"grant", "-admin", "ops", "-role", "OWNER", "-reason", "x"}, "", 0, "", false},
-		{"-admin 是 0", []string{"grant", "-admin", "0", "-role", "OWNER", "-reason", "x"}, "", 0, "", false},
-		{"-admin 是負數", []string{"grant", "-admin", "-3", "-role", "OWNER", "-reason", "x"}, "", 0, "", false},
-		{"沒有 -role（沒有預設）", []string{"grant", "-admin", "7", "-reason", "x"}, "", 0, "", false},
-		{"-role 不是角色", []string{"grant", "-admin", "7", "-role", "VIEWER", "-reason", "x"}, "", 0, "", false},
-		{"沒有 -reason", []string{"grant", "-admin", "7", "-role", "OWNER"}, "", 0, "", false},
-		{"-reason 只有空白", []string{"grant", "-admin", "7", "-role", "OWNER", "-reason", "  "}, "", 0, "", false},
-		{"多餘的參數", []string{"grant", "-admin", "7", "-role", "OWNER", "-reason", "x", "extra"}, "", 0, "", false},
-		{"不認得的旗標", []string{"grant", "-admin", "7", "-role", "OWNER", "-reason", "x", "-by", "me"}, "", 0, "", false},
+		{"以 ID 授予", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "上線前授予自己"}, adminRoleGrant, seven, "", true},
+		{"以 email 撤銷", []string{"revoke", "-admin", "ops@gmail.com", "-role", "OWNER", "-reason", "離職"}, adminRoleRevoke, uuid.Nil(), "ops@gmail.com", true},
+		{"沒有子命令", nil, "", uuid.Nil(), "", false},
+		{"不認得的子命令", []string{"list", "-admin", seven.String(), "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"沒有 -admin", []string{"grant", "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"-admin 不是 ID 也不是 email", []string{"grant", "-admin", "ops", "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"-admin 是數字", []string{"grant", "-admin", "7", "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"-admin 沒有連字號", []string{"grant", "-admin", strings.ReplaceAll(seven.String(), "-", ""), "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"-admin 是零值 ID", []string{"grant", "-admin", uuid.Nil().String(), "-role", "OWNER", "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"沒有 -role（沒有預設）", []string{"grant", "-admin", seven.String(), "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"-role 不是角色", []string{"grant", "-admin", seven.String(), "-role", "VIEWER", "-reason", "x"}, "", uuid.Nil(), "", false},
+		{"沒有 -reason", []string{"grant", "-admin", seven.String(), "-role", "OWNER"}, "", uuid.Nil(), "", false},
+		{"-reason 只有空白", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "  "}, "", uuid.Nil(), "", false},
+		{"多餘的參數", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "x", "extra"}, "", uuid.Nil(), "", false},
+		{"不認得的旗標", []string{"grant", "-admin", seven.String(), "-role", "OWNER", "-reason", "x", "-by", "me"}, "", uuid.Nil(), "", false},
 	} {
 		action, in, err := parseAdminRole(tc.args, "will")
 		if (err == nil) != tc.valid {

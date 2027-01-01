@@ -73,7 +73,7 @@ func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u m
 			if h.uploads == nil {
 				return rpc.DeveloperError(connect.CodeUnavailable, "the media module is not wired")
 			}
-			return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, h.uploads)
+			return fn(ctx, media.Uploader{AdminID: c.Session.Actor.AdminID, Store: st.StoreID}, h.uploads)
 		})
 	}
 	p, err := h.caller.Account(ctx)
@@ -83,7 +83,7 @@ func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u m
 	if h.uploads == nil {
 		return rpc.DeveloperError(connect.CodeUnavailable, "the media module is not wired")
 	}
-	return fn(ctx, media.Uploader{ID: p.ID}, h.uploads)
+	return fn(ctx, media.Uploader{AccountID: p.AccountID}, h.uploads)
 }
 
 func (h *App) BeginUpload(ctx context.Context, req *connect.Request[pb.BeginUploadRequest]) (*connect.Response[pb.BeginUploadResponse], error) {

@@ -19,7 +19,8 @@ import (
 )
 
 type authorityIn struct {
-	AdminID, StoreID   int64
+	AdminID            uuid.UUID
+	StoreID            int64
 	Now                time.Time
 	Permission         bool
 	MissingAdminDenies bool
@@ -53,7 +54,7 @@ func (m *Module) checkAuthority(ctx context.Context, q *store.Queries, in author
 		s.deny(model.DenialAdminNotAllowlisted)
 		return s, nil
 	default:
-		return s, fmt.Errorf("delegation：讀取管理員 %d：%w", in.AdminID, err)
+		return s, fmt.Errorf("delegation：讀取管理員 %s：%w", in.AdminID, err)
 	}
 	if in.Permission {
 		allowed, err := m.d.Identity.AdminAllowsNow(ctx, in.AdminID, adminperm.DelegationSessionsCreate)

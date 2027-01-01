@@ -5,6 +5,8 @@ package coupon_test
 import (
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 )
 
@@ -17,18 +19,18 @@ func TestIssuerIdentityIsExclusive(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	id := func(n int) string { return "00000000-0000-7000-8000-00000000010" + string(rune('0'+n)) }
-	if err := f.exec(insertCampaignSQL, id(1), 100, 0, "ADMIN", 1, nil, nil); err != nil {
+	if err := f.exec(insertCampaignSQL, id(1), 100, 0, "ADMIN", idfixture.Admin(1), nil, nil); err != nil {
 		t.Fatalf("admin 發行（只有 issuer_admin_id）要通過：%v", err)
 	}
 	if err := f.exec(insertCampaignSQL, id(2), 100, 0, "SELLER", nil, storeA, storeA); err != nil {
 		t.Fatalf("賣家發行（只有 issuer_store_id，店家範圍是自己的店）要通過：%v", err)
 	}
 	for name, args := range map[string][]any{
-		"admin 同時帶 store": {id(3), 100, 0, "ADMIN", 1, storeA, nil},
-		"賣家同時帶 admin":     {id(4), 100, 0, "SELLER", 1, storeA, storeA},
+		"admin 同時帶 store": {id(3), 100, 0, "ADMIN", idfixture.Admin(1), storeA, nil},
+		"賣家同時帶 admin":     {id(4), 100, 0, "SELLER", idfixture.Admin(1), storeA, storeA},
 		"admin 沒有 id":     {id(5), 100, 0, "ADMIN", nil, nil, nil},
 		"賣家沒有 store":      {id(6), 100, 0, "SELLER", nil, nil, nil},
-		"未知的發行者":          {id(7), 100, 0, "SYSTEM", 1, nil, nil},
+		"未知的發行者":          {id(7), 100, 0, "SYSTEM", idfixture.Admin(1), nil, nil},
 	} {
 		if err := f.exec(insertCampaignSQL, args...); err == nil {
 			t.Errorf("%s：要被 campaigns_issuer_check 擋下", name)

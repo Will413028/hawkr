@@ -12,7 +12,7 @@ const AuditHandler = "delegation.audit"
 
 type Actor struct {
 	SessionID uuid.UUID
-	AdminID   int64
+	AdminID   uuid.UUID
 
 	StoreID int64
 

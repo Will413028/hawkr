@@ -91,7 +91,7 @@ func (f *fakeAuth) Authenticate(_ context.Context, token string) (identity.Authe
 	if f.err != nil {
 		return identity.Authenticated{}, f.err
 	}
-	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount}}, nil
+	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: callerAccount}}, nil
 }
 
 type streamEnv struct {
@@ -116,7 +116,7 @@ func newStreamEnv(t *testing.T, store *seller.Store) *streamEnv {
 	mux := http.NewServeMux()
 	mux.Handle(path, WithStreamWriter(h))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})))
+		mux.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: callerAccount})))
 	}))
 	t.Cleanup(srv.Close)
 	hc := *srv.Client()

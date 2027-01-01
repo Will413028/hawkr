@@ -42,15 +42,15 @@ type ModerationAuthorityOrder struct {
 	DueAt               time.Time
 	HoldUntil           time.Time
 	RegisteredAt        time.Time
-	RegisteredByAdminID int64
+	RegisteredByAdminID uuid.UUID
 	CompletedAt         *time.Time
-	CompletedByAdminID  *int64
+	CompletedByAdminID  *uuid.UUID
 	ResolutionSummary   *string
 	Version             int64
 	RequestID           *uuid.UUID
 	RequestHash         []byte
 	RevokedAt           *time.Time
-	RevokedByAdminID    *int64
+	RevokedByAdminID    *uuid.UUID
 	RevokeReason        *string
 }
 
@@ -61,7 +61,7 @@ type ModerationAuthorityOrderHoldExtension struct {
 	ToUntil   time.Time
 	Cause     string
 	Reason    *string
-	AdminID   int64
+	AdminID   uuid.UUID
 	CreatedAt time.Time
 }
 
@@ -91,7 +91,7 @@ type ModerationAuthorityOrderTarget struct {
 	NoticeNote              *string
 	RecheckOn               *time.Time
 	NoticeRecordedAt        *time.Time
-	NoticeRecordedByAdminID *int64
+	NoticeRecordedByAdminID *uuid.UUID
 	PrevPosition            *int16
 }
 
@@ -103,9 +103,9 @@ type ModerationAuthorityTargetNoticeHistory struct {
 	NoticeNote        *string
 	RecheckOn         time.Time
 	RecordedAt        time.Time
-	RecordedByAdminID int64
+	RecordedByAdminID uuid.UUID
 	ReplacedAt        time.Time
-	ReplacedByAdminID int64
+	ReplacedByAdminID uuid.UUID
 }
 
 type ModerationCase struct {
@@ -122,7 +122,7 @@ type ModerationCase struct {
 	OpenedAt         time.Time
 	Decision         *string
 	DecisionNote     *string
-	DecidedByAdminID *int64
+	DecidedByAdminID *uuid.UUID
 	ClosedAt         *time.Time
 }
 
@@ -133,7 +133,7 @@ type ModerationCaseInquiry struct {
 	Kind                   string
 	Message                string
 	CreatedAt              time.Time
-	CreatedByAdminID       int64
+	CreatedByAdminID       uuid.UUID
 	DueAt                  time.Time
 	RequestID              *uuid.UUID
 	RequestHash            []byte
@@ -141,10 +141,10 @@ type ModerationCaseInquiry struct {
 	ReplyChannel           *string
 	ReplyReceivedAt        *time.Time
 	ReplyRecordedAt        *time.Time
-	ReplyRecordedByAdminID *int64
+	ReplyRecordedByAdminID *uuid.UUID
 	RepliedByAccountID     *int64
 	WithdrawnAt            *time.Time
-	WithdrawnByAdminID     *int64
+	WithdrawnByAdminID     *uuid.UUID
 	WithdrawCause          *string
 }
 
@@ -159,7 +159,7 @@ type ModerationCaseMeasure struct {
 	CaseID          uuid.UUID
 	MeasureID       uuid.UUID
 	Relation        string
-	LinkedByAdminID int64
+	LinkedByAdminID uuid.UUID
 	LinkedAt        time.Time
 }
 
@@ -170,7 +170,7 @@ type ModerationEvidenceAccess struct {
 	RequestID     *uuid.UUID
 	InquiryID     *uuid.UUID
 	Position      int32
-	AdminID       int64
+	AdminID       uuid.UUID
 	AccessedAt    time.Time
 }
 
@@ -183,7 +183,7 @@ type ModerationGovernanceNote struct {
 	NoteID       uuid.UUID
 	MeasureID    *uuid.UUID
 	CaseID       *uuid.UUID
-	AdminID      int64
+	AdminID      uuid.UUID
 	Body         string
 	SeverityFrom *string
 	SeverityTo   *string
@@ -199,13 +199,13 @@ type ModerationMatchCorrection struct {
 	MatchReviewID     *uuid.UUID
 	DisabledSampleIds []uuid.UUID
 	ClearanceID       *uuid.UUID
-	AdminID           int64
+	AdminID           uuid.UUID
 	CreatedAt         time.Time
 }
 
 type ModerationMatchCorrectionReactivation struct {
 	CorrectionID uuid.UUID
-	AdminID      int64
+	AdminID      uuid.UUID
 	CreatedAt    time.Time
 }
 
@@ -227,7 +227,7 @@ type ModerationMatchReview struct {
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	ClosedAt            *time.Time
-	ClosedByAdminID     *int64
+	ClosedByAdminID     *uuid.UUID
 	ClosedBySystemCause *string
 }
 
@@ -252,14 +252,14 @@ type ModerationMeasure struct {
 	CurrentRevision             int32
 	RequestID                   *uuid.UUID
 	RequestHash                 []byte
-	CreatedByAdminID            *int64
+	CreatedByAdminID            *uuid.UUID
 	SystemCause                 *string
 	AutomatedDetection          bool
 	AutomatedDecision           string
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	RevokedReason               *string
-	RevokedByAdminID            *int64
+	RevokedByAdminID            *uuid.UUID
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
@@ -288,7 +288,7 @@ type ModerationMeasureLinkedReview struct {
 	MeasureID         uuid.UUID
 	AccountID         int64
 	ReviewedAt        time.Time
-	ReviewedByAdminID int64
+	ReviewedByAdminID uuid.UUID
 }
 
 type ModerationMeasureRequest struct {
@@ -302,7 +302,7 @@ type ModerationMeasureRequest struct {
 	Revision         int32
 	SubmittedAt      time.Time
 	DecisionReason   *string
-	DecidedByAdminID *int64
+	DecidedByAdminID *uuid.UUID
 	DecidedAt        *time.Time
 	Basis            string
 	CloseCause       *string
@@ -320,7 +320,7 @@ type ModerationMeasureRevision struct {
 	Revision    int32
 	Statement   string
 	EndsAt      *time.Time
-	AdminID     *int64
+	AdminID     *uuid.UUID
 	SystemCause *string
 	CreatedAt   time.Time
 }
@@ -333,7 +333,7 @@ type ModerationReport struct {
 	CreatedAt       time.Time
 	Mark            *string
 	MarkedAt        *time.Time
-	MarkedByAdminID *int64
+	MarkedByAdminID *uuid.UUID
 	ProductName     *string
 	StoreName       *string
 }
@@ -371,7 +371,7 @@ type ModerationSnapshotImageAccess struct {
 	SnapshotOwnerKind string
 	SnapshotID        uuid.UUID
 	AssetID           uuid.UUID
-	AdminID           int64
+	AdminID           uuid.UUID
 	AccessedAt        time.Time
 }
 
@@ -395,11 +395,11 @@ type ModerationViolation struct {
 	EscalatedFrom               *string
 	Status                      string
 	OriginMeasureID             uuid.UUID
-	CreatedByAdminID            int64
+	CreatedByAdminID            uuid.UUID
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	RevokedReason               *string
-	RevokedByAdminID            *int64
+	RevokedByAdminID            *uuid.UUID
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID

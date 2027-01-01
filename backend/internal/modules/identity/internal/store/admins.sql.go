@@ -8,18 +8,20 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const adminsByIDs = `-- name: AdminsByIDs :many
-SELECT id, email FROM identity.admins WHERE id = ANY($1::bigint[])
+SELECT id, email FROM identity.admins WHERE id = ANY($1::uuid[])
 `
 
 type AdminsByIDsRow struct {
-	ID    int64
+	ID    uuid.UUID
 	Email string
 }
 
-func (q *Queries) AdminsByIDs(ctx context.Context, ids []int64) ([]AdminsByIDsRow, error) {
+func (q *Queries) AdminsByIDs(ctx context.Context, ids []uuid.UUID) ([]AdminsByIDsRow, error) {
 	rows, err := q.db.Query(ctx, adminsByIDs, ids)
 	if err != nil {
 		return nil, err
@@ -43,7 +45,7 @@ const getAdmin = `-- name: GetAdmin :one
 SELECT id, access_subject, email, created_at, updated_at FROM identity.admins WHERE id = $1
 `
 
-func (q *Queries) GetAdmin(ctx context.Context, id int64) (IdentityAdmin, error) {
+func (q *Queries) GetAdmin(ctx context.Context, id uuid.UUID) (IdentityAdmin, error) {
 	row := q.db.QueryRow(ctx, getAdmin, id)
 	var i IdentityAdmin
 	err := row.Scan(
@@ -57,21 +59,27 @@ func (q *Queries) GetAdmin(ctx context.Context, id int64) (IdentityAdmin, error)
 }
 
 const insertAdmin = `-- name: InsertAdmin :one
-INSERT INTO identity.admins (access_subject, email, created_at, updated_at)
-VALUES ($1, $2, $3, $3)
+INSERT INTO identity.admins (id, access_subject, email, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $4)
 ON CONFLICT (access_subject) DO NOTHING
 RETURNING id
 `
 
 type InsertAdminParams struct {
+	ID            uuid.UUID
 	AccessSubject string
 	Email         string
 	Now           time.Time
 }
 
-func (q *Queries) InsertAdmin(ctx context.Context, arg InsertAdminParams) (int64, error) {
-	row := q.db.QueryRow(ctx, insertAdmin, arg.AccessSubject, arg.Email, arg.Now)
-	var id int64
+func (q *Queries) InsertAdmin(ctx context.Context, arg InsertAdminParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertAdmin,
+		arg.ID,
+		arg.AccessSubject,
+		arg.Email,
+		arg.Now,
+	)
+	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
 }
@@ -79,7 +87,7 @@ func (q *Queries) InsertAdmin(ctx context.Context, arg InsertAdminParams) (int64
 const listAdmins = `-- name: ListAdmins :many
 SELECT id, email, created_at FROM identity.admins
 WHERE NOT $1::bool
-   OR (created_at, id) < ($2::timestamptz, $3::bigint)
+   OR (created_at, id) < ($2::timestamptz, $3::uuid)
 ORDER BY created_at DESC, id DESC
 LIMIT $4
 `
@@ -87,12 +95,12 @@ LIMIT $4
 type ListAdminsParams struct {
 	HasCursor    bool
 	AfterCreated time.Time
-	AfterID      int64
+	AfterID      uuid.UUID
 	MaxRows      int32
 }
 
 type ListAdminsRow struct {
-	ID        int64
+	ID        uuid.UUID
 	Email     string
 	CreatedAt time.Time
 }
@@ -130,7 +138,7 @@ WHERE a.access_subject = $1
 `
 
 type ResolveAdminRow struct {
-	ID    int64
+	ID    uuid.UUID
 	Roles []string
 }
 

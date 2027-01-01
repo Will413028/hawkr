@@ -80,7 +80,7 @@ func TestHighConfidenceMatchHoldsTheProductFromPublicReads(t *testing.T) {
 		t.Fatal("識別值相同的解除沒有放行商品")
 	}
 	cur := f.mustProduct(storeID, draft.ID)
-	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, draft.ID, keepImages(cur, "仍命中的新標題", f)); err != nil {
+	if _, err := updateP(m, f.ct, storeID, media.Uploader{AccountID: acct}, draft.ID, keepImages(cur, "仍命中的新標題", f)); err != nil {
 		t.Fatal(err)
 	}
 	if readable() {
@@ -88,7 +88,7 @@ func TestHighConfidenceMatchHoldsTheProductFromPublicReads(t *testing.T) {
 	}
 	high = false
 	cur = f.mustProduct(storeID, draft.ID)
-	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, draft.ID, keepImages(cur, "乾淨的標題", f)); err != nil {
+	if _, err := updateP(m, f.ct, storeID, media.Uploader{AccountID: acct}, draft.ID, keepImages(cur, "乾淨的標題", f)); err != nil {
 		t.Fatal(err)
 	}
 	if !readable() {
@@ -99,7 +99,7 @@ func TestHighConfidenceMatchHoldsTheProductFromPublicReads(t *testing.T) {
 func TestActivationAndContentEditsPublishContentChanged(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	draft := f.create(storeID, acct, f.input("草稿"))
 	if _, err := updateP(f.m, f.ct, storeID, up, draft.ID, f.input("草稿改標題與圖")); err != nil {
 		t.Fatal(err)

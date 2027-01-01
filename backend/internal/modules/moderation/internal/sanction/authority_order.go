@@ -92,7 +92,7 @@ type AuthorityNotice struct {
 	Note              string
 	RecheckOn         *time.Time
 	RecordedAt        time.Time
-	RecordedByAdminID int64
+	RecordedByAdminID uuid.UUID
 }
 
 type HoldExtensionCause string
@@ -111,7 +111,7 @@ type AuthorityHoldExtension struct {
 	From, To  time.Time
 	Cause     HoldExtensionCause
 	Reason    string
-	AdminID   int64
+	AdminID   uuid.UUID
 	CreatedAt time.Time
 }
 
@@ -156,13 +156,13 @@ func (t AuthorityOrderTarget) Names(accountID, storeID int64) bool {
 
 type AuthorityCompletion struct {
 	At      time.Time
-	AdminID int64
+	AdminID uuid.UUID
 	Summary string
 }
 
 type AuthorityRevocation struct {
 	At      time.Time
-	AdminID int64
+	AdminID uuid.UUID
 	Reason  string
 }
 
@@ -175,7 +175,7 @@ type AuthorityOrder struct {
 	DueAt               time.Time
 	HoldUntil           time.Time
 	RegisteredAt        time.Time
-	RegisteredByAdminID int64
+	RegisteredByAdminID uuid.UUID
 	Completed           *AuthorityCompletion
 	Revoked             *AuthorityRevocation
 	Version             int64
@@ -314,7 +314,7 @@ func (e *AuthorityOrderTargetEventError) Error() string {
 func (e *AuthorityOrderTargetEventError) Unwrap() error { return e.Err }
 
 type CreateAuthorityOrderInput struct {
-	AdminID    int64
+	AdminID    uuid.UUID
 	Action     string
 	RequestID  *uuid.UUID
 	Agency     string
@@ -345,7 +345,7 @@ type TargetNoticeInput struct {
 
 type CompleteAuthorityOrderInput struct {
 	ID                uuid.UUID
-	AdminID           int64
+	AdminID           uuid.UUID
 	Action            string
 	ExpectedVersion   int64
 	ResolutionSummary string
@@ -355,7 +355,7 @@ type CompleteAuthorityOrderInput struct {
 
 type ExtendAuthorityOrderHoldInput struct {
 	ID              uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	Action          string
 	ExpectedVersion int64
 	HoldUntil       time.Time
@@ -364,7 +364,7 @@ type ExtendAuthorityOrderHoldInput struct {
 
 type RevokeAuthorityOrderInput struct {
 	ID              uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	Action          string
 	ExpectedVersion int64
 	Reason          string
@@ -377,7 +377,7 @@ type RevokeAuthorityOrderResult struct {
 
 type RecordAuthorityTargetNoticeInput struct {
 	ID              uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	Action          string
 	ExpectedVersion int64
 	Position        int

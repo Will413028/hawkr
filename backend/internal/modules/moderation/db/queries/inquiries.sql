@@ -42,14 +42,14 @@ SET reply_body = sqlc.arg(body)::text,
     reply_channel = sqlc.arg(channel)::text,
     reply_received_at = sqlc.arg(received_at)::timestamptz,
     reply_recorded_at = sqlc.arg(now)::timestamptz,
-    reply_recorded_by_admin_id = sqlc.arg(admin_id)::bigint
+    reply_recorded_by_admin_id = sqlc.arg(admin_id)::uuid
 WHERE id = sqlc.arg(id) AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING *;
 
 -- name: WithdrawCaseInquiry :one
 UPDATE moderation.case_inquiries
 SET withdrawn_at = sqlc.arg(now)::timestamptz,
-    withdrawn_by_admin_id = sqlc.arg(admin_id)::bigint,
+    withdrawn_by_admin_id = sqlc.arg(admin_id)::uuid,
     withdraw_cause = 'ADMIN'
 WHERE id = sqlc.arg(id) AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING *;
@@ -57,7 +57,7 @@ RETURNING *;
 -- name: WithdrawOpenCaseInquiry :many
 UPDATE moderation.case_inquiries
 SET withdrawn_at = sqlc.arg(now)::timestamptz,
-    withdrawn_by_admin_id = sqlc.arg(admin_id)::bigint,
+    withdrawn_by_admin_id = sqlc.arg(admin_id)::uuid,
     withdraw_cause = 'CASE_CLOSED'
 WHERE case_id = sqlc.arg(case_id) AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING id;

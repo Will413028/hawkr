@@ -24,7 +24,7 @@ OWN = {
     "identity.accounts.id": "account", "identity.admins.id": "admin",
     "adminaudit.records.id": "record", "payment.dispute_orders.assigned_by": "admin",
     "seller.evidence_snapshots.content_id": "store", "buyer.evidence_snapshots.content_id": "buyer",
-    "assistant.events.seq": "order", "procurement.agent_runs.job_id": "river", "media.staged_uploads.uploader_id": "account",
+    "assistant.events.seq": "order", "procurement.agent_runs.job_id": "river",
 }
 SUFFIX = {
     "account_id": "account", "admin_id": "admin", "store_id": "store", "buyer_id": "buyer",

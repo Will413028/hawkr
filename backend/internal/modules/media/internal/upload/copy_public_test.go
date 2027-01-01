@@ -10,7 +10,7 @@ import (
 
 func TestCopyPublic_RejectsAnInvalidUploaderBeforeTouchingAnything(t *testing.T) {
 	for _, id := range []int64{0, -1} {
-		_, err := (&Service{}).CopyPublic(t.Context(), model.Uploader{ID: id}, uuid.NewV7())
+		_, err := (&Service{}).CopyPublic(t.Context(), model.Uploader{AccountID: id}, uuid.NewV7())
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("uploader %d：err = %v，預期 invalid_input", id, err)
 		}

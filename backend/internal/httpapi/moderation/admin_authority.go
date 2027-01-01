@@ -46,7 +46,7 @@ func toAuthorityNotice(n *moderation.AuthorityNotice) *adminpb.AuthorityTargetNo
 	}
 	out := &adminpb.AuthorityTargetNotice{
 		Kind: rpc.EnumToProto[adminpb.AuthorityTargetNoticeKind](n.Kind), NotifyTime: rpc.OptionalTimestamp(n.NotifiedAt), Note: n.Note,
-		RecordTime: timestamppb.New(n.RecordedAt), RecordedByAdminId: rpc.FormatID(n.RecordedByAdminID),
+		RecordTime: timestamppb.New(n.RecordedAt), RecordedByAdminId: n.RecordedByAdminID.String(),
 	}
 	if n.RecheckOn != nil {
 		out.RecheckDate = rpc.ProtoDate(*n.RecheckOn)
@@ -68,7 +68,7 @@ func toAuthorityOrder(o moderation.AdminAuthorityOrder) *adminpb.AuthorityOrder 
 	out := &adminpb.AuthorityOrder{
 		Id: o.ID.String(), Agency: o.Agency, DocumentNo: o.DocumentNo, ReceiveTime: timestamppb.New(o.ReceivedAt),
 		Kind: rpc.EnumToProto[adminpb.AuthorityOrderKind](o.Kind), Summary: o.Summary, State: rpc.EnumToProto[adminpb.AuthorityOrderState](o.State()),
-		HoldUntil: timestamppb.New(o.HoldUntil), HoldActive: o.HoldActive, RegisteredByAdminId: rpc.FormatID(o.RegisteredByAdminID),
+		HoldUntil: timestamppb.New(o.HoldUntil), HoldActive: o.HoldActive, RegisteredByAdminId: o.RegisteredByAdminID.String(),
 		CreateTime: timestamppb.New(o.RegisteredAt), Etag: rpc.Etag(o.Version),
 		CanComplete: len(o.Availability.Complete) == 0, CanExtendHold: len(o.Availability.ExtendHold) == 0,
 		CanRevoke: len(o.Availability.Revoke) == 0, RevokeUnavailabilities: authorityUnavailabilities(o.Availability.Revoke),
@@ -76,10 +76,10 @@ func toAuthorityOrder(o moderation.AdminAuthorityOrder) *adminpb.AuthorityOrder 
 	}
 	out.Deadline = rpc.ToDeadline(o.Deadline)
 	if c := o.Completed; c != nil {
-		out.CompleteTime, out.CompletedByAdminId, out.ResolutionSummary = timestamppb.New(c.At), rpc.FormatID(c.AdminID), c.Summary
+		out.CompleteTime, out.CompletedByAdminId, out.ResolutionSummary = timestamppb.New(c.At), c.AdminID.String(), c.Summary
 	}
 	if r := o.Revoked; r != nil {
-		out.RevokeTime, out.RevokedByAdminId, out.RevokeReason = timestamppb.New(r.At), rpc.FormatID(r.AdminID), r.Reason
+		out.RevokeTime, out.RevokedByAdminId, out.RevokeReason = timestamppb.New(r.At), r.AdminID.String(), r.Reason
 	}
 	for i, t := range o.Targets {
 		var noticeBlocks []moderation.AuthorityOrderBlock
@@ -108,7 +108,7 @@ func toAuthorityOrder(o moderation.AdminAuthorityOrder) *adminpb.AuthorityOrder 
 	for _, e := range o.HoldExtensions {
 		out.HoldExtensions = append(out.HoldExtensions, &adminpb.AuthorityHoldExtension{
 			FromTime: timestamppb.New(e.From), ToTime: timestamppb.New(e.To), Cause: rpc.EnumToProto[adminpb.AuthorityHoldExtensionCause](e.Cause),
-			Reason: e.Reason, AdminId: rpc.FormatID(e.AdminID), CreateTime: timestamppb.New(e.CreatedAt),
+			Reason: e.Reason, AdminId: e.AdminID.String(), CreateTime: timestamppb.New(e.CreatedAt),
 		})
 	}
 	return out

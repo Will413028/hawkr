@@ -58,9 +58,9 @@ type SampleCorrection struct {
 	Reason               CorrectionReason
 	DisabledSampleIDs    []uuid.UUID
 	ReactivatableSamples int
-	AdminID              int64
+	AdminID              uuid.UUID
 	CreatedAt            time.Time
-	ReactivatedByAdminID *int64
+	ReactivatedByAdminID *uuid.UUID
 	ReactivatedAt        *time.Time
 }
 
@@ -71,7 +71,7 @@ func (c SampleCorrection) CanReactivate() bool {
 type ReactivateSamplesInput struct {
 	Action       string
 	CorrectionID uuid.UUID
-	AdminID      int64
+	AdminID      uuid.UUID
 }
 
 type CorrectionStats struct {

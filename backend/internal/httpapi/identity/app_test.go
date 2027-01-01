@@ -433,14 +433,14 @@ func declared(ctx context.Context, method string) context.Context {
 
 func callerContext(t *testing.T, account int64, session uuid.UUID, source rpc.CredentialSource) context.Context {
 	t.Helper()
-	ctx := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: account})
+	ctx := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: account})
 	return rpc.WithSession(ctx, rpc.Session{ID: session, Client: identity.ClientWeb, Source: source})
 }
 
 func TestHandlersRefuseARequestWithoutASession(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	withPrincipalOnly := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	withPrincipalOnly := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	for name, call := range map[string]func() error{
 		"SignOut": func() error {
 			_, err := e.app.SignOut(declared(withPrincipalOnly, "SignOut"), connect.NewRequest(&pb.SignOutRequest{}))

@@ -152,7 +152,7 @@ func (m *monolith) delegateAgain(t *testing.T, key string, store int64, caps ...
 		t.Fatal(err)
 	}
 	started, err := m.delegation.StartDelegation(ctx, delegation.StartDelegationInput{
-		AdminID: a.Principal.ID, StoreID: store, Reason: delegation.ReasonSellerRequest, CaseReference: "HK-2026-" + key,
+		AdminID: a.Principal.AdminID, StoreID: store, Reason: delegation.ReasonSellerRequest, CaseReference: "HK-2026-" + key,
 		Capabilities: caps, TTLSeconds: 1800, RequestID: "start-" + key, CorrelationID: "corr-" + key, UserAgent: "integration-test",
 	})
 	if err != nil {
@@ -160,7 +160,7 @@ func (m *monolith) delegateAgain(t *testing.T, key string, store int64, caps ...
 	}
 	id := started.Session.ID
 	return delegatedSession{
-		id: id, adminID: a.Principal.ID, storeID: store,
+		id: id, adminID: a.Principal.AdminID, storeID: store,
 		client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(m.asDelegate(id))),
 	}
 }

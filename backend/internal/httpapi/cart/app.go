@@ -55,11 +55,11 @@ func (h *App) owner(ctx context.Context) (cart.Owner, error) {
 	if err != nil {
 		return cart.Owner{}, err
 	}
-	id, err := h.callers.BuyerOf(ctx, p.ID)
+	id, err := h.callers.BuyerOf(ctx, p.AccountID)
 	if err != nil {
 		return cart.Owner{}, err
 	}
-	return cart.Owner{BuyerID: id, AccountID: p.ID}, nil
+	return cart.Owner{BuyerID: id, AccountID: p.AccountID}, nil
 }
 
 func parseSkuIDs(path string, raw []string) ([]uuid.UUID, error) {

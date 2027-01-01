@@ -34,7 +34,7 @@ func TestReplaceHomeLayoutChecksVersionAndRecordsOrderedAudit(t *testing.T) {
 	}
 	var count int
 	var raw []byte
-	if err := x.d.Pool().QueryRow(ctx, `SELECT count(*) OVER (), detail FROM adminaudit.records WHERE target_type = 'discovery_home_layout' AND target_id = 'singleton' AND admin_id = 7 LIMIT 1`).Scan(&count, &raw); err != nil {
+	if err := x.d.Pool().QueryRow(ctx, `SELECT count(*) OVER (), detail FROM adminaudit.records WHERE target_type = 'discovery_home_layout' AND target_id = 'singleton' AND admin_id = '00000000-0000-7000-8000-000000000007' LIMIT 1`).Scan(&count, &raw); err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 {

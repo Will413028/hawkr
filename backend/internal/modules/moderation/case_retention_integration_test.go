@@ -443,7 +443,7 @@ func (f *fixture) derivedTerminationCase(t *testing.T) lineage {
 	}
 	l := lineage{source: terminate(first.storeID), derived: terminate(second.storeID), sourceStore: first, report: r.Report.ID, derivedCase: r.Case.ID}
 	f.exec(t, "UPDATE moderation.measures SET derived_from_measure_id = $1, derivation = 'LINKED_ACCOUNT', termination_ground = 'LINKED_ACCOUNT', basis = 'CONTRACT' WHERE id = $2", l.source, l.derived)
-	const link = "INSERT INTO moderation.case_measures (case_id, measure_id, relation, linked_by_admin_id, linked_at) VALUES ($1, $2, 'LINKED', 7, $3)"
+	const link = "INSERT INTO moderation.case_measures (case_id, measure_id, relation, linked_by_admin_id, linked_at) VALUES ($1, $2, 'LINKED', '00000000-0000-7000-8000-000000000007', $3)"
 	f.exec(t, link, own.Case.ID, l.source, f.clock())
 	f.exec(t, link, l.derivedCase, l.derived, f.clock())
 	return l

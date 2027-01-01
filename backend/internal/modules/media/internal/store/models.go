@@ -55,8 +55,8 @@ type MediaSecureChunk struct {
 type MediaStagedUpload struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderID          int64
-	UploaderAdmin       bool
+	UploaderAccountID   *int64
+	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *int64
 	Visibility          string
 	DeclaredSize        int64

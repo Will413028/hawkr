@@ -16,7 +16,7 @@ import (
 func TestParseAdminAudit(t *testing.T) {
 	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	until := time.Date(2026, 11, 15, 8, 30, 0, 0, time.UTC)
-	f, err := parseAdminAudit([]string{"-admin", "7", "-action", "/svc/A", "-target-type", "payment_account", "-target-id", "11", "-since", "2026-11-01", "-until", "2026-11-15T08:30:00Z", "-limit", "5"})
+	f, err := parseAdminAudit([]string{"-admin", idfixture.Admin(7).String(), "-action", "/svc/A", "-target-type", "payment_account", "-target-id", "11", "-since", "2026-11-01", "-until", "2026-11-15T08:30:00Z", "-limit", "5"})
 	want := adminaudit.Filter{AdminID: idfixture.Admin(7), Action: "/svc/A", TargetType: "payment_account", TargetID: "11", Since: since, Until: until, Limit: 5}
 	if err != nil || f != want {
 		t.Fatalf("f=%+v err=%v，預期 %+v", f, err, want)
@@ -25,7 +25,9 @@ func TestParseAdminAudit(t *testing.T) {
 		t.Fatalf("沒有旗標應該是空條件：%+v %v", f, err)
 	}
 	for name, args := range map[string][]string{
-		"負的管理員":           {"-admin", "-1"},
+		"管理員是數字":          {"-admin", "7"},
+		"管理員是零值 ID":       {"-admin", uuid.Nil().String()},
+		"管理員 ID 沒有連字號":    {"-admin", strings.ReplaceAll(idfixture.Admin(7).String(), "-", "")},
 		"負的筆數":            {"-limit", "-1"},
 		"target-id 沒有種類":  {"-target-id", "11"},
 		"時間格式不合":          {"-since", "yesterday"},
@@ -60,7 +62,7 @@ func TestPrintAdminAuditListsOneLinePerRecordAndPassesTheFilter(t *testing.T) {
 		t.Fatalf("篩選條件沒有傳下去：%+v", l.got)
 	}
 	got := out.String()
-	for _, want := range []string{"00000000-0000-7000-8000-000000000003\t2026-11-14T04:00:00Z\tadmin=7\t/svc/A\tpayment_account/11\t{\"outcome\":\"requested\"}\n", "共 1 筆\n"} {
+	for _, want := range []string{"00000000-0000-7000-8000-000000000003\t2026-11-14T04:00:00Z\tadmin=" + idfixture.Admin(7).String() + "\t/svc/A\tpayment_account/11\t{\"outcome\":\"requested\"}\n", "共 1 筆\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("輸出缺 %q：%q", want, got)
 		}

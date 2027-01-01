@@ -64,7 +64,7 @@ func (f *adminFixture) submittedCompanyKYC(t *testing.T, name, taxID string) (in
 func (f *adminFixture) companyDocument(t *testing.T, accountID int64, position int, name string) httpapitest.Upload {
 	t.Helper()
 	p := strconv.Itoa(position)
-	staged := f.uploads.Secure(t, media.Uploader{ID: accountID}, "doc"+p+"-"+name, []byte("%PDF-1.4 doc"+p+"-bytes"))
+	staged := f.uploads.Secure(t, media.Uploader{AccountID: accountID}, "doc"+p+"-"+name, []byte("%PDF-1.4 doc"+p+"-bytes"))
 	f.documents["doc"+p+"-"+name] = staged
 	return staged
 }
@@ -192,7 +192,7 @@ func TestAdminReviewsKYCOverConnect(t *testing.T) {
 	}
 	a := approved.Msg.GetApplication()
 	if a.GetStatus() != pb.KYCStatus_KYC_STATUS_APPROVED || a.GetDecideTime() == nil || len(a.GetReviews()) != 2 ||
-		a.GetReviews()[1].GetAction() != adminsellerpb.KYCReviewAction_KYC_REVIEW_ACTION_APPROVE || a.GetReviews()[1].GetReviewerAdminId() != sid(f.adminID) || a.GetReviews()[1].GetReason() != "資料齊全" {
+		a.GetReviews()[1].GetAction() != adminsellerpb.KYCReviewAction_KYC_REVIEW_ACTION_APPROVE || a.GetReviews()[1].GetReviewerAdminId() != f.adminID.String() || a.GetReviews()[1].GetReason() != "資料齊全" {
 		t.Fatalf("approved=%+v", a)
 	}
 	_, err = f.admin.ApproveKYC(ctx, connect.NewRequest(&adminsellerpb.ApproveKYCRequest{Id: appA.ID.String(), Etag: app.GetEtag()}))
@@ -248,7 +248,7 @@ func TestAdminReviewsKYCOverConnect(t *testing.T) {
 	last := r.GetReviews()[len(r.GetReviews())-1]
 	if r.GetStatus() != pb.KYCStatus_KYC_STATUS_REJECTED || last.GetAction() != adminsellerpb.KYCReviewAction_KYC_REVIEW_ACTION_REJECT || last.GetReason() != "文件不清楚" ||
 		len(last.GetIssues()) != 2 || last.GetIssues()[1].GetCode() != pb.KYCIssueCode_KYC_ISSUE_CODE_MISMATCH || last.GetIssues()[1].GetMessage() != "與登記的統編不符" ||
-		last.GetInternalNote() != "疑似翻拍" || len(r.GetOutstandingIssues()) != 2 || last.GetReviewerAdminId() != sid(f.adminID) {
+		last.GetInternalNote() != "疑似翻拍" || len(r.GetOutstandingIssues()) != 2 || last.GetReviewerAdminId() != f.adminID.String() {
 		t.Fatalf("rejected=%+v", r)
 	}
 	if left, err := f.admin.ListKYCApplications(ctx, connect.NewRequest(&adminsellerpb.ListKYCApplicationsRequest{Status: pb.KYCStatus_KYC_STATUS_SUBMITTED})); err != nil || len(left.Msg.GetApplications()) != 0 {
@@ -345,7 +345,7 @@ func TestKYCDocumentsNeedTheKYCReadPermissionAndEveryReadIsRecorded(t *testing.T
 		t.Fatal(err)
 	}
 	ac := listed.Msg.GetDocumentAccesses()
-	if len(ac) != 2 || listed.Msg.GetNextPageToken() == "" || ac[0].GetAdminId() != sid(f.adminID) || ac[0].GetPosition() != 0 ||
+	if len(ac) != 2 || listed.Msg.GetNextPageToken() == "" || ac[0].GetAdminId() != f.adminID.String() || ac[0].GetPosition() != 0 ||
 		ac[0].GetField() != pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS || ac[0].GetAccessTime() == nil || ac[0].GetAssetId() != f.uploaded(t, "doc0-甲店").AssetID.String() {
 		t.Fatalf("accesses=%+v token=%q", ac, listed.Msg.GetNextPageToken())
 	}

@@ -73,13 +73,13 @@ func (h *App) recipient(ctx context.Context, audience pb.NotificationAudience) (
 	}
 	switch a {
 	case notification.AudienceBuyer:
-		return notification.Recipient{AccountID: p.ID, Audience: notification.AudienceBuyer}, nil
+		return notification.Recipient{AccountID: p.AccountID, Audience: notification.AudienceBuyer}, nil
 	case notification.AudienceStore:
-		s, err := h.caller.StoreOf(ctx, p.ID)
+		s, err := h.caller.StoreOf(ctx, p.AccountID)
 		if err != nil {
 			return notification.Recipient{}, err
 		}
-		return notification.Recipient{AccountID: p.ID, Audience: notification.AudienceStore, StoreID: s.StoreID}, nil
+		return notification.Recipient{AccountID: p.AccountID, Audience: notification.AudienceStore, StoreID: s.StoreID}, nil
 	}
 	return notification.Recipient{}, fmt.Errorf("受眾 %q 通過檢查卻沒有對應的收件人", a)
 }
@@ -164,7 +164,7 @@ func (h *App) MarkInboxItemRead(ctx context.Context, req *connect.Request[pb.Mar
 	if err != nil {
 		return nil, err
 	}
-	if err := h.notifications.MarkInboxItemRead(ctx, p.ID, id); err != nil {
+	if err := h.notifications.MarkInboxItemRead(ctx, p.AccountID, id); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.MarkInboxItemReadResponse{}), nil
@@ -194,7 +194,7 @@ func (h *App) BatchDeleteInboxItems(ctx context.Context, req *connect.Request[pb
 			return nil, err
 		}
 	}
-	if err := h.notifications.BatchDeleteInboxItems(ctx, p.ID, ids); err != nil {
+	if err := h.notifications.BatchDeleteInboxItems(ctx, p.AccountID, ids); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.BatchDeleteInboxItemsResponse{}), nil
@@ -257,7 +257,7 @@ func (h *App) RegisterDeviceToken(ctx context.Context, req *connect.Request[pb.R
 	}
 	token := req.Msg.GetToken()
 	app := deviceApp(req.Msg.GetApp())
-	if err := h.notifications.RegisterDeviceToken(ctx, p.ID, app, token); err != nil {
+	if err := h.notifications.RegisterDeviceToken(ctx, p.AccountID, app, token); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.RegisterDeviceTokenResponse{}), nil
@@ -269,7 +269,7 @@ func (h *App) DeleteDeviceToken(ctx context.Context, req *connect.Request[pb.Del
 		return nil, err
 	}
 	token := req.Msg.GetToken()
-	if err := h.notifications.DeleteDeviceToken(ctx, p.ID, token); err != nil {
+	if err := h.notifications.DeleteDeviceToken(ctx, p.AccountID, token); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.DeleteDeviceTokenResponse{}), nil

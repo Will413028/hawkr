@@ -547,10 +547,9 @@ func TestKYCSchemaConstraints(t *testing.T) {
 		"unknown status":                                  "UPDATE seller.kyc_applications SET status='FORWARDED'",
 		"document position out of range":                  "INSERT INTO seller.kyc_documents (application_id, position, asset_id, object_key) SELECT application_id, 10, uuidv7(), 'k' FROM seller.kyc_applications",
 		"review without a reviewer":                       "INSERT INTO seller.kyc_reviews (review_id, application_id, action, decided_at) SELECT uuidv7(), application_id, 'APPROVE', now() FROM seller.kyc_applications",
-		"reject without a reason":                         "INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) SELECT uuidv7(), application_id, 'REJECT', 1, now() FROM seller.kyc_applications",
-		"retired rebind action":                           "INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) SELECT uuidv7(), application_id, 'REBIND', 1, now() FROM seller.kyc_applications",
-		"approve by a non positive admin":                 "INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) SELECT uuidv7(), application_id, 'APPROVE', 0, now() FROM seller.kyc_applications",
-		"seller action with a reviewer":                   "INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) SELECT uuidv7(), application_id, 'SUBMIT', 1, now() FROM seller.kyc_applications",
+		"reject without a reason":                         "INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) SELECT uuidv7(), application_id, 'REJECT', '00000000-0000-7000-8000-000000000001', now() FROM seller.kyc_applications",
+		"retired rebind action":                           "INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) SELECT uuidv7(), application_id, 'REBIND', '00000000-0000-7000-8000-000000000001', now() FROM seller.kyc_applications",
+		"seller action with a reviewer":                   "INSERT INTO seller.kyc_reviews (review_id, application_id, action, reviewer_admin_id, decided_at) SELECT uuidv7(), application_id, 'SUBMIT', '00000000-0000-7000-8000-000000000001', now() FROM seller.kyc_applications",
 	} {
 		_, err := f.db.Conn(ctx).Exec(ctx, query)
 		var pg *pgconn.PgError
@@ -1324,7 +1323,7 @@ func TestKYCDocumentAccessIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	if err := read(sub, 1); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.kyc_document_accesses WHERE application_id = $1 AND admin_id = 9", sub.ID); n != 3 {
+	if n := f.count(t, "SELECT count(*) FROM seller.kyc_document_accesses WHERE application_id = $1 AND admin_id = '00000000-0000-7000-8000-000000000009'", sub.ID); n != 3 {
 		t.Fatalf("三次嘗試各一列：%d", n)
 	}
 }
@@ -1391,7 +1390,7 @@ func TestKYCAuditListsPageAndCheckTheParent(t *testing.T) {
 	_, _, sub := f.submittedWithDocuments(t)
 	for i := range 3 {
 		f.now = f.now.Add(time.Minute)
-		if _, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: int64(9 + i), ApplicationID: sub.ID, Position: i % 2}); err != nil {
+		if _, err := f.module.ReadKYCDocument(ctx, ReadKYCDocumentInput{AdminID: idfixture.Admin(int64(9 + i)), ApplicationID: sub.ID, Position: i % 2}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1448,7 +1447,7 @@ func TestKYCDocumentsMustBeSecureAssets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	accountID, _ := f.open(t)
-	publicToken, publicAsset := f.stagePublic(t, media.Uploader{ID: accountID})
+	publicToken, publicAsset := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	in := companyDraft(accountID, taxIDOne)
 	in.CompanyDocuments = &[]KYCDocumentRef{{StagedToken: publicToken}}
 	_, err := f.module.SaveKYCDraft(context.Background(), in)

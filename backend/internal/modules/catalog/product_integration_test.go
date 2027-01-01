@@ -169,7 +169,7 @@ func (f *productFixture) input(title string) ProductInput {
 
 func (f *productFixture) create(storeID, accountID int64, in ProductInput) Product {
 	f.t.Helper()
-	p, err := createP(f.m, f.ct, storeID, media.Uploader{ID: accountID}, in)
+	p, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: accountID}, in)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func TestActiveProductNeedsAGalleryImageOnEveryWrite(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	bare := f.input("沒圖")
 	bare.Gallery = nil
 	p := f.create(storeID, acct, bare)
@@ -339,7 +339,7 @@ func TestDeleteKeepsTheRowAndIsIrreversible(t *testing.T) {
 	if err := setStatusP(f.m, f.ct, storeID, p.ID, StatusActive); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("a deleted product cannot come back: %v", err)
 	}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, f.input("y")); !errors.Is(err, ErrProductNotFound) {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, f.input("y")); !errors.Is(err, ErrProductNotFound) {
 		t.Fatalf("update after delete: %v", err)
 	}
 	if page, _ := f.m.ListSellerProducts(f.ct, storeID, SellerFilter{}, nil, 10); len(page.Items) != 0 {
@@ -361,17 +361,17 @@ func TestSkuCombinationsMustBeUniqueAndWithinOptionValues(t *testing.T) {
 
 	bad := in
 	bad.Skus = []SkuInput{{Currency: "TWD", Option1: "綠", Option2: "S", Price: 1}}
-	if _, err := createP(f.m, f.ct, storeID, media.Uploader{ID: acct}, bad); !errors.Is(err, ErrInvalidInput) {
+	if _, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, bad); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a combination outside the option values: %v", err)
 	}
 	dup := in
 	dup.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 1}, {Currency: "TWD", Option1: "紅", Option2: "S", Price: 2}}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, dup); !errors.Is(err, ErrInvalidInput) {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, dup); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a duplicate combination: %v", err)
 	}
 	flat := f.input("單一規格")
 	flat.Skus = []SkuInput{{Currency: "TWD", Price: 1}, {Currency: "TWD", Option1: "紅", Price: 1}}
-	if _, err := createP(f.m, f.ct, storeID, media.Uploader{ID: acct}, flat); !errors.Is(err, ErrInvalidInput) {
+	if _, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, flat); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a product without axes has exactly one default sku: %v", err)
 	}
 	if n := f.count(`SELECT count(*) FROM catalog.products WHERE title IN ('單一規格')`); n != 0 {
@@ -386,7 +386,7 @@ func TestPriceRangeFollowsSkuChanges(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	in := f.input("T 恤")
 	in.Axes = colorSize()
 	in.Skus = []SkuInput{{Currency: "TWD", Option1: "紅", Option2: "S", Price: 100, StockQty: 5}, {Currency: "TWD", Option1: "藍", Option2: "M", Price: 200}}
@@ -431,7 +431,7 @@ func TestImagesConfirmedInTheWriteAndMarkedDeletedWhenRemoved(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	in := f.input("圖")
 	in.Gallery = []Image{{Token: "g1", Alt: "正面"}, {Token: "g2"}}
 	in.Description = []Block{
@@ -488,7 +488,7 @@ func TestMediaFailuresRollBackTheProductWrite(t *testing.T) {
 	t.Parallel()
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	in := f.input("回滾")
 	in.Gallery = []Image{{Token: "g1"}}
 
@@ -549,7 +549,7 @@ func TestHashtagsUseThePlatformNormalization(t *testing.T) {
 		t.Fatalf("%v", names)
 	}
 	in.Hashtags = []string{"a b"}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, in); !errors.Is(err, ErrInvalidInput) || !errors.Is(err, hashtag.ErrInvalidChars) {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, in); !errors.Is(err, ErrInvalidInput) || !errors.Is(err, hashtag.ErrInvalidChars) {
 		t.Fatalf("an invalid tag: %v", err)
 	}
 }
@@ -724,7 +724,7 @@ func TestOnlyLeafCategoriesAcceptedOnWrite(t *testing.T) {
 	}
 	in := f.input("分類")
 	in.CategoryID = top
-	if _, err := createP(f.m, f.ct, storeID, media.Uploader{ID: acct}, in); !errors.Is(err, ErrInvalidInput) {
+	if _, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, in); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("a top-level group takes no products: %v", err)
 	}
 }
@@ -798,7 +798,7 @@ func TestUpdateLocksExistingSkusInAscendingIdOrderWhateverTheInputOrder(t *testi
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, reversed)
+		_, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, reversed)
 		done <- err
 	}()
 	f.waitBlockedBy(holderPID, done)
@@ -838,7 +838,7 @@ func TestUpdateAndMultiSkuDeductDoNotDeadlock(t *testing.T) {
 			if i%2 == 1 {
 				up.Skus[0], up.Skus[1] = up.Skus[1], up.Skus[0]
 			}
-			if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, up); err != nil {
+			if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, up); err != nil {
 				t.Errorf("update: %v", err)
 			}
 		}()
@@ -988,7 +988,7 @@ func TestUpdateConfirmsNewImagesBeforeLockingTheProductRow(t *testing.T) {
 	m := newModule(f.deps(f.d, probe))
 	in := f.input("確認順序")
 	in.Gallery = []Image{{Token: "probe-new"}}
-	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, in); err != nil {
+	if _, err := updateP(m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, in); err != nil {
 		t.Fatal(err)
 	}
 	if probe.calls != 1 || probe.lockedAt != 0 {
@@ -1019,7 +1019,7 @@ func TestPublicSummaryCarriesTheSkuOnlyForSingleSkuProducts(t *testing.T) {
 	for _, g := range shrink.Gallery {
 		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})
 	}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, shrink.ID, shrunk); err != nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, shrink.ID, shrunk); err != nil {
 		t.Fatal(err)
 	}
 	f.activate(storeID, shrink.ID)

@@ -53,7 +53,7 @@
 - 後台只根據驗證通過的 Access JWT（或本機 dev admin token）建立管理員，以 `sub` 對應（`admins.access_subject` UNIQUE）；Access 的 email 白名單是開通的唯一來源，`email` 只供顯示。
 - 誰是管理員由 Access 決定，角色由 `admin_roles` 決定。角色目前只有 OWNER，擁有 `platform/adminperm` 目錄裡的全部權限（由程式計算，不逐條列）；零角色等於沒有任何權限。
 - 每個請求認證管理員時一併讀角色（`Principal.AdminRoles`，與帳號的 `Roles` 分開），不快取。
-- 授予與撤銷只有 CLI `hawkr admin-role grant|revoke`（`GrantAdminRole`、`RevokeAdminRole`）。方法與 `/api/files/admin/…` 路由的權限檢查在 `internal/httpapi/adminauth`，本模組只提供角色。
+- 授予與撤銷只有 CLI `hawkr admin-role grant|revoke`（`GrantAdminRole`、`RevokeAdminRole`）。`-admin` 收管理員 ID（36 字元、非零值的 UUID）或 email；`admin-audit -admin` 只收同一種 ID。方法與 `/api/files/admin/…` 路由的權限檢查在 `internal/httpapi/adminauth`，本模組只提供角色。
 - 授予、撤銷角色與寫入 `admin_role_events` 在同一個 transaction。授予的對象必須是已存在的管理員（Access 白名單的人登入一次之後），不預建。重複授予或撤銷沒有的角色回錯誤、不寫事件。
 - 事件只追加（queries 只有 INSERT 與 SELECT）：記 action（GRANT、REVOKE）、必填理由（規則同 `platform/auditreason`）、source（目前只有 `CLI`）、`db_user`（`session_user`）與 `os_user`（取不到時 NULL）；後兩者未經驗證、只供參考，沒有自填操作者的參數。
 - 撤銷在同一個 transaction 內發出 `AdminRoleRevoked`；delegation 訂閱，剩下的角色不再允許開始代行時撤銷該管理員進行中的代行，訂閱者失敗時撤銷回滾。授予不發此事件。
@@ -108,7 +108,7 @@ schema `identity`（`db/schema.sql`）：
 
 - `accounts`：登入的 principal。主鍵目前是 IDENTITY（過渡期，對外可列舉）；`email` 是寄件地址，不是識別；`self_entered_email` 是自填、未驗證的聯絡信箱。
 - `account_roles`：`(account_id, role)`，role 只允許 `SELLER`。
-- `admins`：管理員，與帳號是不同的 principal；`access_subject` 是 Access JWT 的 `sub`（UNIQUE），`email` 是首次登入時的顯示快照。
+- `admins`：管理員，與帳號是不同的 principal，主鍵是應用端產生的 UUIDv7；`access_subject` 是 Access JWT 的 `sub`（UNIQUE），`email` 是首次登入時的顯示快照。
 - `admin_roles`：`(admin_id, role)`，role 的 CHECK 只允許 `OWNER`。
 - `admin_role_events`：角色授予與撤銷的歷史，只追加；`admin_role_events_*_check` 限定 role、action、reason（1 到 1000 字且不能全是空白）與 source。
 - `account_suspensions`：停權措施的生效列。
@@ -122,7 +122,7 @@ schema `identity`（`db/schema.sql`）：
 
 ## 10. 已知限制
 
-- 帳號與管理員的主鍵是 IDENTITY，對外可列舉。代行 session 的過渡 ID 記在 delegation。
+- 帳號的主鍵是 IDENTITY，對外可列舉。代行 session 的過渡 ID 記在 delegation。
 - 帳號的 email 只在登入時以 provider 回報的已驗證 email 更新（LINE 使用者可以拒給）；後台的清單與詳情以它的遮罩值顯示，只能以完整 email 搜尋（§6.1）。
 - Google 自動連結信任 `hd`：Workspace 管理員刪除使用者後，同一個地址的新 `sub` 會自動連到舊帳號（ADR 自建登入「已知限制」）。
 - 賣家 CRM 以手機找顧客一律回「找不到」：帳號沒有手機。

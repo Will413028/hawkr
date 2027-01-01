@@ -134,7 +134,7 @@ func (h *App) guard(header http.Header, accountID int64, kind im.PartyKind, sub 
 		if err != nil {
 			return err
 		}
-		if a.Principal.Kind != identity.PrincipalAccount || a.Principal.ID != accountID {
+		if a.Principal.Kind != identity.PrincipalAccount || a.Principal.AccountID != accountID {
 			return apperr.ForUser(apperr.KindUnauthenticated, httptext.CommonSignInRequired(uitext.LocaleFrom(ctx)))
 		}
 		p, err := reparty(ctx, accountID)
@@ -180,7 +180,7 @@ func (h *App) serveStream(ctx context.Context, header http.Header, rawCursors ma
 	return runStream(ctx, streamSpec[im.Event]{
 		Config: h.stream, Clock: h.clock, Jitter: h.jitter,
 		Next: sub.Next, Close: sub.Close, Classify: classifyEnd(uitext.LocaleFrom(ctx)),
-		Guard:            h.guard(header, acct.ID, p.Kind, sub, reparty, same),
+		Guard:            h.guard(header, acct.AccountID, p.Kind, sub, reparty, same),
 		SetWriteDeadline: setDeadline,
 		Write: func(ev im.Event, info streamInfo) error {
 			f, err := h.toEvent(ev, info)

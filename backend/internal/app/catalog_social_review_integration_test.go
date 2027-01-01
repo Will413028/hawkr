@@ -149,7 +149,7 @@ func (f *catalogSocialReviewFixture) newBuyer(ctx context.Context, subject strin
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	p, err := f.buyers.Profile(ctx, auth.Principal.ID)
+	p, err := f.buyers.Profile(ctx, auth.Principal.AccountID)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID,
 			break
 		}
 	}
-	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, catalog.ProductInput{
 		Title:      fmt.Sprintf("商品 %d", f.seq),
 		CategoryID: leaf,
 		Gallery:    []catalog.Image{{Token: stagedImage(f.t, f.media, accountID)}},

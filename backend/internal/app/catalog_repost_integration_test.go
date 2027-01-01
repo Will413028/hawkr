@@ -84,7 +84,7 @@ func (r *repostScreen) rename(id uuid.UUID, title string) {
 	for _, g := range cur.Gallery {
 		in.Gallery = append(in.Gallery, catalog.Image{AssetID: g.AssetID, Alt: g.Alt})
 	}
-	if _, err := r.catalog.UpdateProduct(context.Background(), r.storeID, media.Uploader{ID: r.accountID}, id, cur.Version, in, nil); err != nil {
+	if _, err := r.catalog.UpdateProduct(context.Background(), r.storeID, media.Uploader{AccountID: r.accountID}, id, cur.Version, in, nil); err != nil {
 		r.t.Fatal(err)
 	}
 }
@@ -195,7 +195,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 		"改圖": func(r *repostScreen, p catalog.Product) {
 			cur := r.ownProduct(p.ID)
 			in := catalog.ProductInput{Title: "完全不同的新標題", CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}}, Gallery: []catalog.Image{{Token: stagedImage(r.t, r.media, r.accountID)}}}
-			if _, err := r.catalog.UpdateProduct(context.Background(), r.storeID, media.Uploader{ID: r.accountID}, p.ID, cur.Version, in, nil); err != nil {
+			if _, err := r.catalog.UpdateProduct(context.Background(), r.storeID, media.Uploader{AccountID: r.accountID}, p.ID, cur.Version, in, nil); err != nil {
 				r.t.Fatal(err)
 			}
 		},
@@ -435,7 +435,7 @@ func TestRepostFromARevokedSourceLeavesNoProductSnapshotOrReview(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
-	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
+	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = '00000000-0000-7000-8000-000000000007' WHERE store_id = $1`, r.storeID)
 	if err := r.repostJob.Screen(context.Background(), r.args(p.ID)); err == nil {
 		t.Fatal("樣本還在、來源卻一直無效時要回錯讓工作重試")
 	}
@@ -448,7 +448,7 @@ func TestRepostFromARevokedSourceNeverFreezesEvidence(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
-	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
+	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = '00000000-0000-7000-8000-000000000007' WHERE store_id = $1`, r.storeID)
 	r.exec(`CREATE FUNCTION public.refuse_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'evidence was frozen for a revoked source'; END $$`)
 	r.exec(`CREATE TRIGGER refuse_snapshot BEFORE INSERT ON catalog.evidence_snapshots FOR EACH ROW EXECUTE FUNCTION public.refuse_snapshot()`)
 	if err := r.repostJob.Screen(context.Background(), r.args(p.ID)); err == nil || strings.Contains(err.Error(), "evidence was frozen") {

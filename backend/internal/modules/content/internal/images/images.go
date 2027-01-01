@@ -22,8 +22,8 @@ func NewSlot(field, token, current string) Slot {
 	return Slot{Field: field, Token: token, Current: current}
 }
 
-func adminUploader(adminID int64) media.Uploader {
-	return media.Uploader{ID: adminID, Admin: true}
+func adminUploader(adminID uuid.UUID) media.Uploader {
+	return media.Uploader{AdminID: adminID}
 }
 
 type Slot struct {
@@ -47,7 +47,7 @@ func Require(ctx context.Context, slots ...Slot) error {
 	return nil
 }
 
-func (m *Service) Confirm(ctx context.Context, adminID int64, slots ...Slot) ([]Resolved, error) {
+func (m *Service) Confirm(ctx context.Context, adminID uuid.UUID, slots ...Slot) ([]Resolved, error) {
 	if err := Require(ctx, slots...); err != nil {
 		return nil, err
 	}

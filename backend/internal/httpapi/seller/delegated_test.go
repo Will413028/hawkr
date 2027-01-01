@@ -40,7 +40,7 @@ type delegatedSessions struct {
 
 func (s *delegatedSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 
-func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID int64) (moddelegation.DelegationSession, error) {
+func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error) {
 	if id != uuid.MustParse(delegatedRef) || adminID != idfixture.Admin(31) {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
@@ -96,10 +96,10 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	return &delegatedRig{sessions: sessions, runner: runner, acting: acting, module: module, app: app, client: sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)}
 }
 
-func asAdmin(next http.Handler, adminID int64) http.Handler {
+func asAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: adminID}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: adminID}))
 		}
 		next.ServeHTTP(w, r)
 	})

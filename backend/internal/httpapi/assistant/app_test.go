@@ -125,7 +125,7 @@ func setup(t *testing.T, m Module, window time.Duration) (assistantv1alpha1conne
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Account") != "" {
 			acct, _ := strconv.ParseInt(r.Header.Get("X-Test-Account"), 10, 64)
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: acct}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: acct}))
 		}
 		h.ServeHTTP(w, r)
 	}))

@@ -87,7 +87,7 @@ type Campaign struct {
 
 	StoreID *int64
 
-	IssuerAdminID *int64
+	IssuerAdminID *uuid.UUID
 	IssuerStoreID *int64
 	StartAt       time.Time
 	EndAt         time.Time
@@ -276,12 +276,12 @@ func Invalid(ctx context.Context, field string, key InvalidKey) error {
 }
 
 type Issuer struct {
-	AdminID int64
+	AdminID uuid.UUID
 	StoreID int64
 }
 
 func (i Issuer) Valid() bool {
-	return (i.AdminID > 0) != (i.StoreID > 0) && i.AdminID >= 0 && i.StoreID >= 0
+	return (i.AdminID != uuid.Nil()) != (i.StoreID > 0) && i.StoreID >= 0
 }
 
 type CampaignSpec struct {

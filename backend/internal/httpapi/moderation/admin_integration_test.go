@@ -208,7 +208,7 @@ func (s *adminStack) world(t *testing.T) world {
 		t.Fatal(err)
 	}
 	post := func(body string) social.Post {
-		image := s.uploads.Public(t, media.Uploader{ID: accountID}, body)
+		image := s.uploads.Public(t, media.Uploader{AccountID: accountID}, body)
 		p, err := s.social.CreatePost(ctx, st, social.CreatePostInput{Body: body, ImageToken: image.Token, Publish: true}, nil)
 		if err != nil {
 			t.Fatal(err)

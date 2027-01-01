@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"strconv"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -316,7 +315,7 @@ func (i *interceptor) enter(ctx context.Context, procedure string) error {
 }
 
 func (i *interceptor) deny(ctx context.Context, p identity.Principal, procedure, need string) {
-	i.log.InfoContext(ctx, "adminauth.denied", "admin_id", strconv.FormatInt(p.ID, 10), "route", procedure, "need", need)
+	i.log.InfoContext(ctx, "adminauth.denied", "admin_id", p.AdminID.String(), "route", procedure, "need", need)
 }
 
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {

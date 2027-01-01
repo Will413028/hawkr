@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
@@ -14,7 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func roleChange(admin int64) identity.AdminRoleChangeInput {
+func roleChange(admin uuid.UUID) identity.AdminRoleChangeInput {
 	return identity.AdminRoleChangeInput{AdminID: admin, Role: adminperm.RoleOwner, Reason: "測試撤銷", Source: identity.AdminRoleSourceCLI}
 }
 
@@ -58,7 +59,7 @@ func TestRevokingTheRoleEndsRunningDelegationsInTheSameTransaction(t *testing.T)
 		t.Fatal(err)
 	}
 	var status, reason string
-	var by *int64
+	var by *uuid.UUID
 	if err := f.db.Pool().QueryRow(ctx, `SELECT status, revoke_reason, revoked_by_admin_id FROM delegation.delegated_operation_sessions WHERE id = $1`, mine.Session.ID).
 		Scan(&status, &reason, &by); err != nil {
 		t.Fatal(err)

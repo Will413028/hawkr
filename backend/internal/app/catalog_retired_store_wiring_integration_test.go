@@ -37,7 +37,7 @@ func TestCreateProductUnderRetiredStoreIsRejectedByWiredModules(t *testing.T) {
 			break
 		}
 	}
-	_, err = f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
+	_, err = f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, catalog.ProductInput{
 		Title: "退場後", CategoryID: leaf, Gallery: []catalog.Image{{Token: "retired-img"}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 1}},
 	}, nil)
 	if apperr.KindOf(err) != apperr.KindNotFound {

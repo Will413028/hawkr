@@ -36,7 +36,7 @@ func (h *Public) viewerBuyerID(ctx context.Context) (int64, error) {
 	if err != nil || !ok {
 		return 0, err
 	}
-	return h.app.caller.BuyerOf(ctx, p.ID)
+	return h.app.caller.BuyerOf(ctx, p.AccountID)
 }
 
 func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Request[pb.ListClaimableCampaignsRequest]) (*connect.Response[pb.ListClaimableCampaignsResponse], error) {

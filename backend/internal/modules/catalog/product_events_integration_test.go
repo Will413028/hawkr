@@ -49,7 +49,7 @@ func TestProductWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	got := f.listen(false)
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	p := f.create(storeID, acct, f.input("山藥"))
 	if _, err := f.m.UpdateProduct(f.ct, storeID, up, p.ID, p.Version, f.input("山藥二號"), nil); err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestDelegatedWritesCarryTheActorAndShareTheWriteTransaction(t *testing.T) {
 		}
 		return nil
 	})
-	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, f.input("代行建立"), actor); err != nil {
+	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{AccountID: acct}, f.input("代行建立"), actor); err != nil {
 		t.Fatal(err)
 	}
 	if len(seen) != 1 || seen[0] != actor {
@@ -131,7 +131,7 @@ func TestDelegatedWritesCarryTheActorAndShareTheWriteTransaction(t *testing.T) {
 	}
 	failNext = true
 	before := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID)
-	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{ID: acct}, f.input("會被回滾"), testActor()); err == nil {
+	if _, err := f.m.CreateProduct(f.ct, storeID, media.Uploader{AccountID: acct}, f.input("會被回滾"), testActor()); err == nil {
 		t.Fatal("a refusing audit handler must fail the write")
 	}
 	if after := f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1`, storeID); after != before {

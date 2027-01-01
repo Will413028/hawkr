@@ -39,7 +39,7 @@ var suspendedSince = time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
 type suspendedAuth struct{}
 
 func (suspendedAuth) Authenticate(_ context.Context, token string) (identity.Authenticated, error) {
-	a := identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 9}}
+	a := identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9}}
 	switch token {
 	case "suspended":
 		a.SuspendedAt = &suspendedSince

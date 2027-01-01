@@ -535,9 +535,9 @@ func matchReasons(in []model.MatchReason) []adminpb.ProspectMatchReason {
 	return out
 }
 
-func formatAdminID(id *int64) string {
+func formatAdminID(id *uuid.UUID) string {
 	if id == nil {
 		return ""
 	}
-	return rpc.FormatID(*id)
+	return (*id).String()
 }

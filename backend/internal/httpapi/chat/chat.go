@@ -152,12 +152,12 @@ func (h *App) partyOf(ctx context.Context, conversationID uuid.UUID) (im.Party, 
 	if err != nil {
 		return im.Party{}, err
 	}
-	buyerID, err := h.caller.BuyerOf(ctx, acct.ID)
+	buyerID, err := h.caller.BuyerOf(ctx, acct.AccountID)
 	if err != nil {
 		return im.Party{}, err
 	}
 	var store *seller.Store
-	st, ok, err := h.caller.OptionalStoreOf(ctx, acct.ID)
+	st, ok, err := h.caller.OptionalStoreOf(ctx, acct.AccountID)
 	if err != nil {
 		return im.Party{}, err
 	}
@@ -174,8 +174,8 @@ func (h *App) partyOf(ctx context.Context, conversationID uuid.UUID) (im.Party, 
 	party, err := rpc.ChatPartyOf(buyerID, store, parties)
 	switch {
 	case errors.Is(err, rpc.ErrBothChatParties):
-		h.log.ErrorContext(ctx, "chat.same_account_conversation", "account_id", acct.ID, "conversation_id", conversationID.String())
-		return im.Party{}, fmt.Errorf("對話 %s 的買家方與店家方都是帳號 %d（不變量被破壞）", conversationID, acct.ID)
+		h.log.ErrorContext(ctx, "chat.same_account_conversation", "account_id", acct.AccountID, "conversation_id", conversationID.String())
+		return im.Party{}, fmt.Errorf("對話 %s 的買家方與店家方都是帳號 %d（不變量被破壞）", conversationID, acct.AccountID)
 	case errors.Is(err, rpc.ErrNotChatParty):
 		return im.Party{}, conversationNotFound(uitext.LocaleFrom(ctx))
 	case err != nil:

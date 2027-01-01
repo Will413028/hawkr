@@ -22,7 +22,7 @@ func errEvidenceNotFound(ctx context.Context) error {
 }
 
 func (s *Service) ReadEvidence(ctx context.Context, in sanction.ReadEvidenceInput) (sanction.FileContent, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.FileContent{}, err
 	}
 	if in.Position < 0 || in.Position >= sanction.MaxEvidence || in.SubmissionSeq < 0 || in.SubmissionSeq > model.MaxSupplements {
@@ -94,7 +94,7 @@ func (s *Service) snapshotImageOwner(ctx context.Context, q *store.Queries, in s
 }
 
 func (s *Service) ReadSnapshotImage(ctx context.Context, in sanction.ReadSnapshotImageInput) (sanction.FileContent, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.FileContent{}, err
 	}
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {

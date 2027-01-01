@@ -77,7 +77,7 @@ func (h *App) owner(ctx context.Context, uploads bool) (scope, error) {
 		if err != nil {
 			return scope{}, err
 		}
-		uploader.ID = p.ID
+		uploader.AccountID = p.AccountID
 	}
 	st, err := h.caller.Store(ctx)
 	if err != nil {
@@ -87,7 +87,7 @@ func (h *App) owner(ctx context.Context, uploads bool) (scope, error) {
 }
 
 func delegatedScope(c moddelegation.DelegatedCaller, st seller.Store, actor *delegatedactor.Actor) scope {
-	return scope{storeID: st.StoreID, uploader: media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, actor: actor}
+	return scope{storeID: st.StoreID, uploader: media.Uploader{AdminID: c.Session.Actor.AdminID, Store: st.StoreID}, actor: actor}
 }
 
 func (h *App) read(ctx context.Context, resourceID string, fn func(ctx context.Context, s scope) error) error {

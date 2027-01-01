@@ -18,7 +18,7 @@ func (f *fixture) auditRows(t *testing.T) int64 {
 	return f.countRows(t, "SELECT count(*) FROM adminaudit.records")
 }
 
-func (f *fixture) assertOneAudit(t *testing.T, action string, measureID uuid.UUID, adminID, before int64) {
+func (f *fixture) assertOneAudit(t *testing.T, action string, measureID uuid.UUID, adminID uuid.UUID, before int64) {
 	t.Helper()
 	if got := f.auditRows(t) - before; got != 1 {
 		t.Fatalf("%s：新增 %d 列稽核，預期 1", action, got)

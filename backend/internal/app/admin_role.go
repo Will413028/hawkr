@@ -8,9 +8,9 @@ import (
 	"io"
 	"os/user"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -47,11 +47,9 @@ func parseAdminRole(args []string, osUser string) (adminRoleAction, identity.Adm
 	if flags.NArg() != 0 {
 		return "", in, fmt.Errorf("admin-role 不能有多餘參數（%s）", adminRoleUsage)
 	}
-	switch id, err := strconv.ParseInt(*admin, 10, 64); {
-	case err == nil && id > 0:
+	switch id, err := uuid.Parse(*admin); {
+	case err == nil && len(*admin) == 36 && id != uuid.Nil():
 		in.AdminID = id
-	case err == nil:
-		return "", in, errors.New("admin-role 的 -admin 的 ID 必須是正整數")
 	case strings.Contains(*admin, "@"):
 		in.Email = strings.TrimSpace(*admin)
 	default:
@@ -84,14 +82,14 @@ func applyAdminRole(ctx context.Context, api adminRoleAPI, action adminRoleActio
 		if err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(out, "已授予管理員 %d 角色 %s\n", res.AdminID, res.Role)
+		_, err = fmt.Fprintf(out, "已授予管理員 %s 角色 %s\n", res.AdminID, res.Role)
 		return err
 	}
 	res, err := api.RevokeAdminRole(ctx, in)
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(out, "已撤銷管理員 %d 的角色 %s；剩下的角色不再允許開始代行時，他進行中的代行已一併撤銷\n", res.AdminID, res.Role); err != nil {
+	if _, err := fmt.Fprintf(out, "已撤銷管理員 %s 的角色 %s；剩下的角色不再允許開始代行時，他進行中的代行已一併撤銷\n", res.AdminID, res.Role); err != nil {
 		return err
 	}
 	if !res.HolderRemains {
@@ -125,7 +123,7 @@ func runAdminRole(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	id := identity.New(identity.Deps{Preservation: assembly.NewPreservation(d, time.Now), DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: assembly.NewPreservation(d, time.Now), DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
 	subscribeRoleRevocation(d, bus, id, jc, log)
 	return applyAdminRole(ctx, id, action, in, out)
 }

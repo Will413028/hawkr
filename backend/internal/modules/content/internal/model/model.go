@@ -67,7 +67,7 @@ type BannerInput struct {
 }
 
 type UpdateBannerInput struct {
-	AdminID int64
+	AdminID uuid.UUID
 	ID      uuid.UUID
 	Version int64
 	Banner  BannerInput

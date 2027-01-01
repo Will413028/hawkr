@@ -79,7 +79,7 @@ const (
 )
 
 type ReadEvidenceInput struct {
-	AdminID       int64
+	AdminID       uuid.UUID
 	Kind          EvidenceKind
 	RefID         uuid.UUID
 	SubmissionSeq int
@@ -87,7 +87,7 @@ type ReadEvidenceInput struct {
 }
 
 type ReadSnapshotImageInput struct {
-	AdminID    int64
+	AdminID    uuid.UUID
 	SnapshotID uuid.UUID
 	AssetID    uuid.UUID
 }
@@ -101,7 +101,7 @@ type Violation struct {
 	EscalatedFrom               *Severity
 	Status                      ViolationStatus
 	OriginMeasureID             uuid.UUID
-	CreatedByAdminID            int64
+	CreatedByAdminID            uuid.UUID
 	CreatedAt, UpdatedAt        time.Time
 	RevokedReason               *RevokeReason
 	RevokedBy                   MeasureActor

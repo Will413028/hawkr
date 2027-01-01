@@ -153,13 +153,13 @@ func (f *fakeModule) OwnSku(_ context.Context, storeID int64, _ uuid.UUID) (cata
 
 func (f *fakeModule) CreateProduct(_ context.Context, storeID int64, up media.Uploader, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("CreateProduct")
-	f.stores, f.uploader = append(f.stores, storeID), append(f.uploader, up.ID)
+	f.stores, f.uploader = append(f.stores, storeID), append(f.uploader, up.AccountID)
 	return f.product, f.err
 }
 
 func (f *fakeModule) UpdateProduct(_ context.Context, storeID int64, up media.Uploader, _ uuid.UUID, version int64, _ catalog.ProductInput, _ *delegatedactor.Actor) (catalog.Product, error) {
 	f.rec("UpdateProduct")
-	f.stores, f.uploader, f.versions = append(f.stores, storeID), append(f.uploader, up.ID), append(f.versions, version)
+	f.stores, f.uploader, f.versions = append(f.stores, storeID), append(f.uploader, up.AccountID), append(f.versions, version)
 	return f.product, f.err
 }
 
@@ -301,11 +301,11 @@ func declared(ctx context.Context, method string) context.Context {
 }
 
 func signedIn() context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: callerAccount})
 }
 
 func adminCtx() context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 11})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(11)})
 }
 
 func codeOf(err error) connect.Code {

@@ -691,7 +691,7 @@ WITH advanced AS (
     RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement, ends_at, $6::bigint, $7::text, updated_at FROM advanced
+    SELECT id, current_revision, statement, ends_at, $6::uuid, $7::text, updated_at FROM advanced
 )
 SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM advanced
 `
@@ -702,7 +702,7 @@ type AdvanceMeasureRevisionParams struct {
 	Now             time.Time
 	ID              uuid.UUID
 	ExpectedVersion int64
-	AdminID         *int64
+	AdminID         *uuid.UUID
 	SystemCause     *string
 }
 
@@ -727,14 +727,14 @@ type AdvanceMeasureRevisionRow struct {
 	CurrentRevision             int32
 	RequestID                   *uuid.UUID
 	RequestHash                 []byte
-	CreatedByAdminID            *int64
+	CreatedByAdminID            *uuid.UUID
 	SystemCause                 *string
 	AutomatedDetection          bool
 	AutomatedDecision           string
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	RevokedReason               *string
-	RevokedByAdminID            *int64
+	RevokedByAdminID            *uuid.UUID
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
@@ -1017,7 +1017,7 @@ const cascadeRevokeMeasures = `-- name: CascadeRevokeMeasures :many
 UPDATE moderation.measures
 SET status = 'REVOKED',
     revoked_reason = $1::text,
-    revoked_by_admin_id = $2::bigint,
+    revoked_by_admin_id = $2::uuid,
     revoked_by_system_cause = $3::text,
     revoked_at = $4::timestamptz,
     updated_at = $4::timestamptz,
@@ -1029,7 +1029,7 @@ RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_fin
 
 type CascadeRevokeMeasuresParams struct {
 	Reason               string
-	AdminID              *int64
+	AdminID              *uuid.UUID
 	SystemCause          *string
 	Now                  time.Time
 	CascadeFromMeasureID uuid.UUID
@@ -1225,14 +1225,14 @@ const closeRequests = `-- name: CloseRequests :many
 UPDATE moderation.measure_requests
 SET state = 'CLOSED',
     close_cause = 'REVOKED',
-    decided_by_admin_id = $1::bigint,
+    decided_by_admin_id = $1::uuid,
     decided_at = $2::timestamptz
 WHERE measure_id = ANY($3::uuid[]) AND state = 'PENDING'
 RETURNING id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
 `
 
 type CloseRequestsParams struct {
-	AdminID    *int64
+	AdminID    *uuid.UUID
 	Now        time.Time
 	MeasureIds []uuid.UUID
 }
@@ -1363,7 +1363,7 @@ const decideRequest = `-- name: DecideRequest :one
 UPDATE moderation.measure_requests
 SET state = $1::text,
     decision_reason = $2::text,
-    decided_by_admin_id = $3::bigint,
+    decided_by_admin_id = $3::uuid,
     decided_at = $4::timestamptz
 WHERE id = $5 AND state = 'PENDING'
 RETURNING id, measure_id, buyer_id, request_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis, close_cause
@@ -1372,7 +1372,7 @@ RETURNING id, measure_id, buyer_id, request_id, kind, state, reason, revision, s
 type DecideRequestParams struct {
 	State   string
 	Reason  string
-	AdminID int64
+	AdminID uuid.UUID
 	Now     time.Time
 	ID      uuid.UUID
 }
@@ -1524,7 +1524,7 @@ type InsertGovernanceNoteParams struct {
 	NoteID       uuid.UUID
 	MeasureID    *uuid.UUID
 	CaseID       *uuid.UUID
-	AdminID      int64
+	AdminID      uuid.UUID
 	Body         string
 	SeverityFrom *string
 	SeverityTo   *string
@@ -1596,7 +1596,7 @@ type InsertMeasureParams struct {
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	AdminID                *int64
+	AdminID                *uuid.UUID
 	SystemCause            *string
 	AutomatedDetection     bool
 	AutomatedDecision      string
@@ -1625,14 +1625,14 @@ type InsertMeasureRow struct {
 	CurrentRevision             int32
 	RequestID                   *uuid.UUID
 	RequestHash                 []byte
-	CreatedByAdminID            *int64
+	CreatedByAdminID            *uuid.UUID
 	SystemCause                 *string
 	AutomatedDetection          bool
 	AutomatedDecision           string
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	RevokedReason               *string
-	RevokedByAdminID            *int64
+	RevokedByAdminID            *uuid.UUID
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
@@ -1842,7 +1842,7 @@ type InsertMeasureWithAdminRequestParams struct {
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	AdminID                *int64
+	AdminID                *uuid.UUID
 	SystemCause            *string
 	AutomatedDetection     bool
 	AutomatedDecision      string
@@ -1871,14 +1871,14 @@ type InsertMeasureWithAdminRequestRow struct {
 	CurrentRevision             int32
 	RequestID                   *uuid.UUID
 	RequestHash                 []byte
-	CreatedByAdminID            *int64
+	CreatedByAdminID            *uuid.UUID
 	SystemCause                 *string
 	AutomatedDetection          bool
 	AutomatedDecision           string
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	RevokedReason               *string
-	RevokedByAdminID            *int64
+	RevokedByAdminID            *uuid.UUID
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
@@ -1995,7 +1995,7 @@ type InsertMeasureWithSystemRequestParams struct {
 	SourceAuthorityOrderID *uuid.UUID
 	RequestID              *uuid.UUID
 	RequestHash            []byte
-	AdminID                *int64
+	AdminID                *uuid.UUID
 	SystemCause            *string
 	AutomatedDetection     bool
 	AutomatedDecision      string
@@ -2024,14 +2024,14 @@ type InsertMeasureWithSystemRequestRow struct {
 	CurrentRevision             int32
 	RequestID                   *uuid.UUID
 	RequestHash                 []byte
-	CreatedByAdminID            *int64
+	CreatedByAdminID            *uuid.UUID
 	SystemCause                 *string
 	AutomatedDetection          bool
 	AutomatedDecision           string
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	RevokedReason               *string
-	RevokedByAdminID            *int64
+	RevokedByAdminID            *uuid.UUID
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
@@ -2151,7 +2151,7 @@ type InsertViolationParams struct {
 	Severity        string
 	EscalatedFrom   *string
 	OriginMeasureID uuid.UUID
-	AdminID         int64
+	AdminID         uuid.UUID
 	Now             time.Time
 }
 
@@ -2404,7 +2404,7 @@ WHERE created_by_admin_id = $1
 `
 
 type MeasureByAdminRequestParams struct {
-	AdminID   *int64
+	AdminID   *uuid.UUID
 	RequestID *uuid.UUID
 }
 
@@ -3441,7 +3441,7 @@ const revokeMeasure = `-- name: RevokeMeasure :one
 UPDATE moderation.measures
 SET status = 'REVOKED',
     revoked_reason = $1::text,
-    revoked_by_admin_id = $2::bigint,
+    revoked_by_admin_id = $2::uuid,
     revoked_by_system_cause = $3::text,
     revoked_at = $4::timestamptz,
     updated_at = $4::timestamptz,
@@ -3452,7 +3452,7 @@ RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_fin
 
 type RevokeMeasureParams struct {
 	Reason          string
-	AdminID         *int64
+	AdminID         *uuid.UUID
 	SystemCause     *string
 	Now             time.Time
 	ID              uuid.UUID
@@ -3512,7 +3512,7 @@ const revokeViolations = `-- name: RevokeViolations :many
 UPDATE moderation.violations
 SET status = 'REVOKED',
     revoked_reason = $1::text,
-    revoked_by_admin_id = $2::bigint,
+    revoked_by_admin_id = $2::uuid,
     revoked_by_system_cause = $3::text,
     revoked_at = $4::timestamptz,
     updated_at = $4::timestamptz,
@@ -3523,7 +3523,7 @@ RETURNING id, store_id, buyer_id, account_id, case_id, category, severity, escal
 
 type RevokeViolationsParams struct {
 	Reason               string
-	AdminID              *int64
+	AdminID              *uuid.UUID
 	SystemCause          *string
 	Now                  time.Time
 	CascadeFromMeasureID *uuid.UUID

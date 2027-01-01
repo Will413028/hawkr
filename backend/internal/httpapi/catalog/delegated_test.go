@@ -57,7 +57,7 @@ type fakeSessions struct {
 
 func (f *fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ uuid.UUID) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
@@ -290,10 +290,10 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	return &delegatedRig{sessions: sessions, runner: runner, idem: idem, m: m, client: catalogv1alpha1connect.NewSellerCatalogAppServiceClient(srv.Client(), srv.URL)}
 }
 
-func asAdmin(next http.Handler, adminID int64) http.Handler {
+func asAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: adminID}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: adminID}))
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -447,7 +447,7 @@ func TestEveryDelegatedMethodUsesTheSessionStoreAndPassesTheActor(t *testing.T) 
 			t.Errorf("%s 傳給模組的代行者 = %+v，預期元件交來的那一個", name, r.m.actors[i])
 		}
 	}
-	want := media.Uploader{ID: sessionAdmin, Admin: true, Store: sessionStore}
+	want := media.Uploader{AdminID: sessionAdmin, Store: sessionStore}
 	for _, up := range r.m.uploaders {
 		if up != want {
 			t.Errorf("上傳者 = %+v，預期 %+v", up, want)
@@ -498,7 +498,7 @@ func TestAppMethodsOutsideTheDelegableSetRejectTheDelegationHeader(t *testing.T)
 	})
 	req := connect.NewRequest(&pb.ListMyProductsRequest{})
 	req.Header().Set(httpdelegation.DelegationSessionHeader, goodSessionRef)
-	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 31})
+	admin := rpc.WithPrincipal(t.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(31)})
 	_, err := rpc.NewInterceptor(logger).WrapUnary(inner)(admin, &specRequest{Request: req, procedure: catalogv1alpha1connect.SellerCatalogAppServiceListMyProductsProcedure})
 	if connect.CodeOf(err) != connect.CodePermissionDenied || called {
 		t.Fatalf("不在集合的 App 方法帶代行標頭：%v（called=%v），預期 permission_denied", err, called)

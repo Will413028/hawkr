@@ -225,7 +225,7 @@ type EndInput struct {
 
 	StoreID int64
 
-	AdminID int64
+	AdminID uuid.UUID
 	Reason  string
 
 	PlatformOnly bool
@@ -275,7 +275,7 @@ func (s *Service) End(ctx context.Context, in EndInput) (EndResult, error) {
 		}
 		voided := int32(min(res.Voided, math.MaxInt32)) //nolint:gosec // 夾在 int32 範圍內
 		log := store.InsertLogParams{CampaignID: in.CampaignID, Action: "END_CAMPAIGN", VoidedCount: &voided, Now: now}
-		if in.AdminID > 0 {
+		if in.AdminID != uuid.Nil() {
 			log.OperatorAdminID = &in.AdminID
 		}
 		if in.StoreID > 0 {

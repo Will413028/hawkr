@@ -138,7 +138,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	sellerfixture.FillStoreSubscribers(bus)
 	queue := &testQueue{}
 	log := slog.New(slog.DiscardHandler)
-	id := identity.New(identity.Deps{Preservation: sellerfixture.Preservation(d, time.Now), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: sellerfixture.Preservation(d, time.Now), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
 	b := buyer.New(buyer.Deps{NewID: uuid.NewV7, Preservation: sellerfixture.Preservation(d, time.Now), DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, b.OnAccountErasable)
@@ -607,7 +607,7 @@ func TestAdminAttemptAfterOwnerPendingIsRecorded(t *testing.T) {
 	got := map[string]int{}
 	for rows.Next() {
 		var requester, reason string
-		var operator *int64
+		var operator *uuid.UUID
 		if err := rows.Scan(&requester, &operator, &reason); err != nil {
 			t.Fatal(err)
 		}
@@ -647,9 +647,9 @@ func TestRequestConstraints(t *testing.T) {
 	}
 	for _, attempt := range []struct {
 		requester string
-		operator  *int64
+		operator  *uuid.UUID
 		reason    string
-	}{{"UNKNOWN", nil, ""}, {"ADMIN", nil, "原因"}, {"ADMIN", ptrInt(1), ""}, {"ACCOUNT_OWNER", ptrInt(1), ""}, {"ACCOUNT_OWNER", nil, strings.Repeat("a", 1001)}} {
+	}{{"UNKNOWN", nil, ""}, {"ADMIN", nil, "原因"}, {"ADMIN", new(idfixture.Admin(1)), ""}, {"ACCOUNT_OWNER", new(idfixture.Admin(1)), ""}, {"ACCOUNT_OWNER", nil, strings.Repeat("a", 1001)}} {
 		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO offboarding.request_attempts (id,request_id,requester,operator_admin_id,reason,attempted_at) VALUES ($1,$2,$3,$4,$5,now())", uuid.NewV7(), requestID, attempt.requester, attempt.operator, attempt.reason)
 		if err == nil {
 			t.Fatalf("attempt constraint accepted %+v", attempt)
@@ -657,7 +657,6 @@ func TestRequestConstraints(t *testing.T) {
 	}
 }
 func ptrTime(v time.Time) *time.Time { return &v }
-func ptrInt(v int64) *int64          { return &v }
 
 func (f *fixture) store(t *testing.T, accountID int64) seller.Store {
 	t.Helper()

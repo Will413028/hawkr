@@ -59,7 +59,7 @@ func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
 		t.Fatalf("GetMatchReview = %v", got.Msg.GetReview())
 	}
 
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})
 	resolved, err := h.ResolveMatchReview(ctx, connect.NewRequest(&adminpb.ResolveMatchReviewRequest{
 		Id: id.String(), Etag: rpc.Etag(8), Decision: adminpb.MatchReviewDecision_MATCH_REVIEW_DECISION_CONFIRM,
 		Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: modsharedpb.ViolationSeverity_VIOLATION_SEVERITY_HIGH,
@@ -170,12 +170,12 @@ func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
 	m := &governanceModule{measure: measure}
 	h := newTestAdmin(t, m)
 	got, err := h.CreateMeasureNote(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateMeasureNoteRequest{
-		MeasureId: measure.ID.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: "1"},
+		MeasureId: measure.ID.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: idfixture.Admin(1).String()},
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.note.MeasureID != measure.ID || m.note.AdminID != idfixture.Admin(42) || m.note.Body != "補充" || got.Msg.GetNote().GetCreatedByAdminId() != "42" || got.Msg.GetNote().GetBody() != "補充" {
+	if m.note.MeasureID != measure.ID || m.note.AdminID != idfixture.Admin(42) || m.note.Body != "補充" || got.Msg.GetNote().GetCreatedByAdminId() != idfixture.Admin(42).String() || got.Msg.GetNote().GetBody() != "補充" {
 		t.Fatalf("note=%+v got=%v", m.note, got.Msg)
 	}
 }
@@ -192,7 +192,7 @@ func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := got.Msg.GetNotes(); len(n) != 1 || n[0].GetBody() != "內部" || n[0].GetCreatedByAdminId() != "7" || m.noteList.MeasureID != measure.ID || m.noteList.PageSize != 1 {
+	if n := got.Msg.GetNotes(); len(n) != 1 || n[0].GetBody() != "內部" || n[0].GetCreatedByAdminId() != idfixture.Admin(7).String() || m.noteList.MeasureID != measure.ID || m.noteList.PageSize != 1 {
 		t.Fatalf("notes=%v in=%+v", got.Msg.GetNotes(), m.noteList)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
@@ -645,7 +645,7 @@ func TestGovernanceResponsesCarryEvidenceOnlyAsViewURIs(t *testing.T) {
 		t.Fatalf("measure=%v", pm)
 	}
 	if pm.GetCurrentRevision() != 2 || len(pm.GetRevisions()) != 2 || pm.GetRevisions()[0].GetStatement() != "原本的理由" ||
-		pm.GetRevisions()[0].GetEndTime() != nil || !pm.GetRevisions()[1].GetEndTime().AsTime().Equal(*measure.EndsAt) || pm.GetRevisions()[1].GetAuthor().GetAdminId() != "8" ||
+		pm.GetRevisions()[0].GetEndTime() != nil || !pm.GetRevisions()[1].GetEndTime().AsTime().Equal(*measure.EndsAt) || pm.GetRevisions()[1].GetAuthor().GetAdminId() != idfixture.Admin(8).String() ||
 		pm.GetRequests()[0].GetRevision() != 1 || pm.GetRequests()[0].GetKind() != modsharedpb.MeasureRequestKind_MEASURE_REQUEST_KIND_APPEAL || len(pm.GetFindings()) != 1 || pm.GetFindings()[0].GetOriginMeasureId() != measure.ID.String() {
 		t.Fatalf("revisions=%v", pm)
 	}

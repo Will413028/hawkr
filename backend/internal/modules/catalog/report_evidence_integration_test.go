@@ -57,7 +57,7 @@ func TestReportEvidenceStaysAsCapturedAfterTheSellerEditsTheProduct(t *testing.T
 		t.Fatal(err)
 	}
 
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, f.input("事後改掉的標題")); err != nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, f.input("事後改掉的標題")); err != nil {
 		t.Fatal(err)
 	}
 	if !f.media.IsDeleted(original) {
@@ -138,7 +138,7 @@ func TestReportEvidenceKeepsOneSnapshotUntilTheContentChanges(t *testing.T) {
 
 	in := f.input("新標題")
 	in.Gallery = []Image{{AssetID: p.Gallery[0].AssetID}}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, in); err != nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, in); err != nil {
 		t.Fatal(err)
 	}
 	changed, err := f.freezeReport(p.ID, caseID)

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 
@@ -19,7 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 )
 
-func (f *fixture) admin(t *testing.T, subject, email string) (int64, string) {
+func (f *fixture) admin(t *testing.T, subject, email string) (uuid.UUID, string) {
 	t.Helper()
 	f.admins.users[subject] = AdminIdentity{Email: email}
 	tok := token(adminIssuer, subject)
@@ -27,7 +28,7 @@ func (f *fixture) admin(t *testing.T, subject, email string) (int64, string) {
 	if err != nil || a.Principal.Kind != PrincipalAdmin {
 		t.Fatalf("建立管理員 = %+v, %v", a, err)
 	}
-	return a.Principal.ID, tok
+	return a.Principal.AdminID, tok
 }
 
 func (f *fixture) adminRoles(t *testing.T, tok string) []adminperm.Role {
@@ -39,11 +40,11 @@ func (f *fixture) adminRoles(t *testing.T, tok string) []adminperm.Role {
 	return a.Principal.AdminRoles
 }
 
-func (f *fixture) roleEvents(t *testing.T, adminID int64) int {
+func (f *fixture) roleEvents(t *testing.T, adminID uuid.UUID) int {
 	return f.count(t, `SELECT count(*) FROM identity.admin_role_events WHERE admin_id = $1`, adminID)
 }
 
-func change(adminID int64) AdminRoleChangeInput {
+func change(adminID uuid.UUID) AdminRoleChangeInput {
 	return AdminRoleChangeInput{AdminID: adminID, Role: adminperm.RoleOwner, Reason: "  上線前授予自己  ", Source: AdminRoleSourceCLI, OSUser: "will"}
 }
 
@@ -170,7 +171,6 @@ func TestAdminRoleChangeValidatesItsInputBeforeWriting(t *testing.T) {
 	for name, mutate := range map[string]func(*AdminRoleChangeInput){
 		"ID 與 email 都給了": func(in *AdminRoleChangeInput) { in.Email = "ops@example.com" },
 		"ID 與 email 都沒給": func(in *AdminRoleChangeInput) { in.AdminID = idfixture.Admin(0) },
-		"負的 ID":          func(in *AdminRoleChangeInput) { in.AdminID = -1 },
 		"不是角色":           func(in *AdminRoleChangeInput) { in.Role = "VIEWER" },
 		"沒有角色":           func(in *AdminRoleChangeInput) { in.Role = "" },
 		"沒有來源":           func(in *AdminRoleChangeInput) { in.Source = "" },
@@ -274,7 +274,7 @@ func TestAdminAllowsReadsRolesInsideTheCallersTransaction(t *testing.T) {
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
 		for _, tc := range []struct {
 			name  string
-			admin int64
+			admin uuid.UUID
 			perm  adminperm.Permission
 			want  bool
 		}{
@@ -316,7 +316,7 @@ func TestAdminAllowsNowDoesNotWaitForARoleRowLock(t *testing.T) {
 	defer cancel()
 	for _, tc := range []struct {
 		name  string
-		admin int64
+		admin uuid.UUID
 		want  bool
 	}{{"OWNER", owner, true}, {"零角色", zero, false}, {"不存在的管理員", idfixture.Admin(9999), false}} {
 		got, err := f.m.AdminAllowsNow(readCtx, tc.admin, adminperm.DelegationSessionsCreate)

@@ -70,7 +70,7 @@ func stageProductImage(t *testing.T, assets *media.Module, accountID int64) stri
 	if err := png.Encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
 	}
-	res, err := assets.PutPublic(context.Background(), media.Uploader{ID: accountID}, &b)
+	res, err := assets.PutPublic(context.Background(), media.Uploader{AccountID: accountID}, &b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName
 		t.Fatal(err)
 	}
 	tok := stageProductImage(t, f.assets, sellerAccount)
-	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: sellerAccount}, catalog.ProductInput{
 		Title:      productTitle,
 		CategoryID: f.leafCategory(t),
 		Gallery:    []catalog.Image{{Token: tok}},
@@ -744,7 +744,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 	}
 
 	leaf := f.leafCategory(t)
-	prodA, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
+	prodA, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: sellerAccount}, catalog.ProductInput{
 		Title: "常溫果乾", CategoryID: leaf, Gallery: []catalog.Image{{Token: stageProductImage(t, f.assets, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 500, StockQty: 5}},
 	}, nil)
 	if err != nil {
@@ -753,7 +753,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 	if _, err := f.catalog.SetProductStatus(ctx, storeID, prodA.ID, prodA.Version, catalog.StatusActive, nil); err != nil {
 		t.Fatal(err)
 	}
-	prodB, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
+	prodB, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: sellerAccount}, catalog.ProductInput{
 		Title: "冷藏鮮乳", CategoryID: leaf, ShippingProfileID: &profB.ID, Gallery: []catalog.Image{{Token: stageProductImage(t, f.assets, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 200, StockQty: 5}},
 	}, nil)
 	if err != nil {
@@ -859,7 +859,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 		t.Fatalf("expected 2 profile snapshots, got %d err=%v", count, err)
 	}
 
-	prodSmall, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
+	prodSmall, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: sellerAccount}, catalog.ProductInput{
 		Title: "小包果乾", CategoryID: leaf, Gallery: []catalog.Image{{Token: stageProductImage(t, f.assets, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 200, StockQty: 5}},
 	}, nil)
 	if err != nil {

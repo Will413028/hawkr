@@ -25,7 +25,7 @@ func toRevision(r moderation.MeasureRevision) *modpb.MeasureRevision {
 
 func ToMeasureActor(actor moderation.MeasureActor) *modpb.MeasureActor {
 	if actor.AdminID != nil {
-		return &modpb.MeasureActor{Actor: &modpb.MeasureActor_AdminId{AdminId: rpc.FormatID(*actor.AdminID)}}
+		return &modpb.MeasureActor{Actor: &modpb.MeasureActor_AdminId{AdminId: actor.AdminID.String()}}
 	}
 	if actor.SystemCause != nil {
 		return &modpb.MeasureActor{Actor: &modpb.MeasureActor_SystemCause{SystemCause: rpc.EnumToProto[modpb.MeasureSystemCause](*actor.SystemCause)}}

@@ -53,6 +53,10 @@ func AssetFor(token string) uuid.UUID {
 	return uuid.UUID(sum[:16])
 }
 
+func identified(u media.Uploader) bool {
+	return u.AccountID > 0 || u.AdminID != uuid.Nil()
+}
+
 func requireTx(ctx context.Context) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return media.ErrNoTransaction
@@ -70,7 +74,7 @@ func (f *Fake) Confirm(ctx context.Context, u media.Uploader, token string, want
 	if f.FailConfirm != nil {
 		return media.ConfirmedAsset{}, f.FailConfirm
 	}
-	if u.ID <= 0 || strings.TrimSpace(token) == "" || strings.HasPrefix(token, "bad") {
+	if !identified(u) || strings.TrimSpace(token) == "" || strings.HasPrefix(token, "bad") {
 		return media.ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadExpired(uitext.LocaleFrom(ctx)))
 	}
 	if vis, ok := f.Staged[token]; ok && vis != want {
@@ -100,7 +104,7 @@ func (f *Fake) CopyPublic(ctx context.Context, u media.Uploader, sourceID uuid.U
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "copy-public "+sourceID.String())
-	if f.deleted[sourceID] || u.ID <= 0 {
+	if f.deleted[sourceID] || !identified(u) {
 		return media.PutPublicResult{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
 	}
 	f.copies++
@@ -147,7 +151,7 @@ func (f *Fake) CopyToSecure(ctx context.Context, u media.Uploader, sourceID uuid
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "copy-to-secure "+sourceID.String())
 	src, known := f.confirmed[sourceID]
-	if f.deleted[sourceID] || u.ID <= 0 || (known && src.Visibility != media.VisibilityPublic) {
+	if f.deleted[sourceID] || !identified(u) || (known && src.Visibility != media.VisibilityPublic) {
 		return uuid.UUID{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
 	}
 	id := uuid.New()

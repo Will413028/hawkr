@@ -193,7 +193,7 @@ func (s *Service) ApproveReturnRequest(ctx context.Context, in ApproveReturnInpu
 		var assets []media.ConfirmedAsset
 		if in.Label != nil {
 			var err error
-			assets, err = media.ConfirmFields(ctx, s.d.Media, media.Uploader{ID: in.AccountID},
+			assets, err = media.ConfirmFields(ctx, s.d.Media, media.Uploader{AccountID: in.AccountID},
 				[]media.ConfirmItem{{Field: "return_label.staged_token", Token: in.Label.StagedToken}}, media.VisibilitySecure)
 			if err != nil {
 				return err

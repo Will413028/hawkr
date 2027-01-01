@@ -122,7 +122,7 @@ func (m *Module) Banner(ctx context.Context, id uuid.UUID) (Banner, error) {
 	return m.banner.Banner(ctx, id)
 }
 
-func (m *Module) CreateBanner(ctx context.Context, adminID int64, in BannerInput) (Banner, error) {
+func (m *Module) CreateBanner(ctx context.Context, adminID uuid.UUID, in BannerInput) (Banner, error) {
 	return m.banner.CreateBanner(ctx, adminID, in)
 }
 

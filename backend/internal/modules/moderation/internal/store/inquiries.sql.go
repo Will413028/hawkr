@@ -189,7 +189,7 @@ WHERE created_by_admin_id = $1 AND request_id = $2
 `
 
 type CaseInquiryByRequestParams struct {
-	AdminID   int64
+	AdminID   uuid.UUID
 	RequestID *uuid.UUID
 }
 
@@ -280,7 +280,7 @@ type InsertCaseInquiryParams struct {
 	Kind        string
 	Message     string
 	Now         time.Time
-	AdminID     int64
+	AdminID     uuid.UUID
 	DueAt       time.Time
 	RequestID   *uuid.UUID
 	RequestHash []byte
@@ -355,7 +355,7 @@ type InsertInquiryEvidenceAccessParams struct {
 	AccessID  uuid.UUID
 	InquiryID *uuid.UUID
 	Position  int32
-	AdminID   int64
+	AdminID   uuid.UUID
 	Now       time.Time
 }
 
@@ -441,7 +441,7 @@ SET reply_body = $1::text,
     reply_channel = $2::text,
     reply_received_at = $3::timestamptz,
     reply_recorded_at = $4::timestamptz,
-    reply_recorded_by_admin_id = $5::bigint
+    reply_recorded_by_admin_id = $5::uuid
 WHERE id = $6 AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at, request_id, request_hash, reply_body, reply_channel, reply_received_at, reply_recorded_at, reply_recorded_by_admin_id, replied_by_account_id, withdrawn_at, withdrawn_by_admin_id, withdraw_cause
 `
@@ -451,7 +451,7 @@ type RecordCaseInquiryReplyParams struct {
 	Channel    string
 	ReceivedAt time.Time
 	Now        time.Time
-	AdminID    int64
+	AdminID    uuid.UUID
 	ID         uuid.UUID
 }
 
@@ -542,7 +542,7 @@ func (q *Queries) ReplyCaseInquiryBySeller(ctx context.Context, arg ReplyCaseInq
 const withdrawCaseInquiry = `-- name: WithdrawCaseInquiry :one
 UPDATE moderation.case_inquiries
 SET withdrawn_at = $1::timestamptz,
-    withdrawn_by_admin_id = $2::bigint,
+    withdrawn_by_admin_id = $2::uuid,
     withdraw_cause = 'ADMIN'
 WHERE id = $3 AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id, due_at, request_id, request_hash, reply_body, reply_channel, reply_received_at, reply_recorded_at, reply_recorded_by_admin_id, replied_by_account_id, withdrawn_at, withdrawn_by_admin_id, withdraw_cause
@@ -550,7 +550,7 @@ RETURNING id, case_id, store_id, kind, message, created_at, created_by_admin_id,
 
 type WithdrawCaseInquiryParams struct {
 	Now     time.Time
-	AdminID int64
+	AdminID uuid.UUID
 	ID      uuid.UUID
 }
 
@@ -584,7 +584,7 @@ func (q *Queries) WithdrawCaseInquiry(ctx context.Context, arg WithdrawCaseInqui
 const withdrawOpenCaseInquiry = `-- name: WithdrawOpenCaseInquiry :many
 UPDATE moderation.case_inquiries
 SET withdrawn_at = $1::timestamptz,
-    withdrawn_by_admin_id = $2::bigint,
+    withdrawn_by_admin_id = $2::uuid,
     withdraw_cause = 'CASE_CLOSED'
 WHERE case_id = $3 AND reply_received_at IS NULL AND withdrawn_at IS NULL
 RETURNING id
@@ -592,7 +592,7 @@ RETURNING id
 
 type WithdrawOpenCaseInquiryParams struct {
 	Now     time.Time
-	AdminID int64
+	AdminID uuid.UUID
 	CaseID  uuid.UUID
 }
 

@@ -52,7 +52,7 @@ func (s *Service) Hide(ctx context.Context, buyerID int64) error {
 				},
 			}
 		}
-		return media.Withdraw(ctx, s.media, media.Uploader{ID: accounts[buyerID]}, published)
+		return media.Withdraw(ctx, s.media, media.Uploader{AccountID: accounts[buyerID]}, published)
 	})
 }
 

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -20,10 +20,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func (m *Service) Admin(ctx context.Context, id int64) (model.Admin, error) {
+func (m *Service) Admin(ctx context.Context, id uuid.UUID) (model.Admin, error) {
 	a, err := m.q(ctx).GetAdmin(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Admin{}, apperr.ForUser(apperr.KindNotFound, text.IdentityAdminNotFound(uitext.LocaleFrom(ctx), text.IdentityAdminNotFoundArgs{Id: strconv.FormatInt(id, 10)}))
+		return model.Admin{}, apperr.ForUser(apperr.KindNotFound, text.IdentityAdminNotFound(uitext.LocaleFrom(ctx), text.IdentityAdminNotFoundArgs{Id: id.String()}))
 	}
 	if err != nil {
 		return model.Admin{}, fmt.Errorf("identity：讀取管理員：%w", err)
@@ -61,8 +61,8 @@ func (m *Service) ListAdmins(ctx context.Context, in model.ListAdminsInput) (mod
 	return page, nil
 }
 
-func (m *Service) Admins(ctx context.Context, ids []int64) (map[int64]model.Admin, error) {
-	admins := make(map[int64]model.Admin, len(ids))
+func (m *Service) Admins(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]model.Admin, error) {
+	admins := make(map[uuid.UUID]model.Admin, len(ids))
 	if len(ids) == 0 {
 		return admins, nil
 	}
@@ -89,13 +89,13 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (m *Service) q(ctx context.Context) *store.Queries { return store.New(m.d.DB.Conn(ctx)) }
 
-func (m *Service) IDBySubject(ctx context.Context, subject string) (int64, bool, error) {
+func (m *Service) IDBySubject(ctx context.Context, subject string) (uuid.UUID, bool, error) {
 	row, err := m.q(ctx).ResolveAdmin(ctx, subject)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false, nil
+		return uuid.Nil(), false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("identity：讀取管理員：%w", err)
+		return uuid.Nil(), false, fmt.Errorf("identity：讀取管理員：%w", err)
 	}
 	return row.ID, true, nil
 }

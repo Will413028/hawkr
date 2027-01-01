@@ -55,7 +55,7 @@ func (m *monolith) delegatePostsWith(t *testing.T, key string, store int64, caps
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin := a.Principal.ID
+	admin := a.Principal.AdminID
 	if _, err := m.delegation.GrantDelegationAuthorization(ctx, delegation.DelegationAuthorizationChange{
 		AdminID: admin, StoreID: store, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-" + key,
 		Capabilities: caps, OperationReason: "合約簽署", RequestID: "grant-" + key,
@@ -77,7 +77,7 @@ func (m *monolith) delegatePostsWith(t *testing.T, key string, store int64, caps
 			return next(ctx, req)
 		}
 	})
-	return delegatedPostSession{id: id, by: media.Uploader{ID: admin, Admin: true, Store: store}, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
+	return delegatedPostSession{id: id, by: media.Uploader{AdminID: admin, Store: store}, client: socialv1alpha1connect.NewSocialAppServiceClient(m.srv.Client(), m.srv.URL, connect.WithInterceptors(header))}
 }
 
 func (m *monolith) count(t *testing.T, query string, args ...any) int {

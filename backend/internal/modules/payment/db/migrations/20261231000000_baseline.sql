@@ -227,11 +227,10 @@ CREATE TABLE payment.external_payouts (
     currency         TEXT        NOT NULL,
     transferred_on   DATE        NOT NULL,
     reference        TEXT        NOT NULL,
-    admin_id         BIGINT      NOT NULL,
+    admin_id         UUID        NOT NULL,
     created_at       TIMESTAMPTZ NOT NULL,
     CONSTRAINT external_payouts_amount_check CHECK (amount > 0),
     CONSTRAINT external_payouts_reference_check CHECK (char_length(reference) >= 1 AND char_length(reference) <= 255),
-    CONSTRAINT external_payouts_admin_check CHECK (admin_id > 0),
     CONSTRAINT external_payouts_order_fk FOREIGN KEY (payment_order_id, currency) REFERENCES payment.payment_orders (id, settlement_currency)
 );
 
@@ -337,7 +336,7 @@ CREATE TABLE payment.refund_closures (
     id             UUID        PRIMARY KEY,
     refund_id      UUID        NOT NULL REFERENCES payment.refunds (id),
     kind           TEXT        NOT NULL,
-    admin_id       BIGINT      NOT NULL,
+    admin_id       UUID        NOT NULL,
     reason         TEXT,
     reference      TEXT,
     dispute_id     UUID        REFERENCES payment.disputes (id),
@@ -374,7 +373,7 @@ CREATE TABLE payment.dispute_orders (
     payment_order_id  UUID   NOT NULL REFERENCES payment.payment_orders (id),
     weight            BIGINT NOT NULL,
     settlement_amount BIGINT,
-    assigned_by       BIGINT,
+    assigned_by       UUID,
     PRIMARY KEY (dispute_id, payment_order_id),
     CONSTRAINT dispute_orders_weight_check CHECK (weight >= 0),
     CONSTRAINT dispute_orders_settlement_check CHECK (settlement_amount IS NULL OR settlement_amount >= 0)

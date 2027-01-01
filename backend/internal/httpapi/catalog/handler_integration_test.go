@@ -139,7 +139,7 @@ func setup(t *testing.T) *env {
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get(accountHeader); v != "" {
 			id, _ := strconv.ParseInt(v, 10, 64)
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: id}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id}))
 		}
 		mux.ServeHTTP(rw, r)
 	}))

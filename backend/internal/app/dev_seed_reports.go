@@ -90,7 +90,7 @@ func seedDevReport(ctx context.Context, shared *assembly.Modules, reports *moder
 	if err != nil {
 		return err
 	}
-	staged, err := shared.Media.PutSecure(ctx, media.Uploader{ID: account}, bytes.NewReader(body), int64(len(body)))
+	staged, err := shared.Media.PutSecure(ctx, media.Uploader{AccountID: account}, bytes.NewReader(body), int64(len(body)))
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func seedDevStoreLogos(ctx context.Context, shared *assembly.Modules) error {
 		if err != nil {
 			return err
 		}
-		staged, err := shared.Media.PutPublic(ctx, media.Uploader{ID: st.AccountID}, bytes.NewReader(body))
+		staged, err := shared.Media.PutPublic(ctx, media.Uploader{AccountID: st.AccountID}, bytes.NewReader(body))
 		if err != nil {
 			return err
 		}
@@ -149,11 +149,11 @@ func seedDevProduct(ctx context.Context, shared *assembly.Modules) (uuid.UUID, e
 	if err != nil {
 		return uuid.Nil(), err
 	}
-	staged, err := shared.Media.PutPublic(ctx, media.Uploader{ID: owner}, bytes.NewReader(body))
+	staged, err := shared.Media.PutPublic(ctx, media.Uploader{AccountID: owner}, bytes.NewReader(body))
 	if err != nil {
 		return uuid.Nil(), err
 	}
-	product, err := shared.Catalog.CreateProduct(ctx, devSeedStoreA, media.Uploader{ID: owner}, catalog.ProductInput{
+	product, err := shared.Catalog.CreateProduct(ctx, devSeedStoreA, media.Uploader{AccountID: owner}, catalog.ProductInput{
 		Title: devSeedProductTitle, CategoryID: devSeedCategoryID,
 		Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: staged.Token}},
 	}, nil)

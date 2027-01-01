@@ -30,12 +30,12 @@ func (h *App) ListMyMeasures(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, msg.GetState().String())
-	scope = rpc.PageScope(scope, p.ID)
+	scope = rpc.PageScope(scope, p.AccountID)
 	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	in := moderation.AccountMeasureListInput{AccountID: p.ID, PageSize: msg.GetPageSize(), After: after}
+	in := moderation.AccountMeasureListInput{AccountID: p.AccountID, PageSize: msg.GetPageSize(), After: after}
 	if state := rpc.EnumFromProto[moderation.MeasureState](msg.GetState()); state != "" {
 		in.State = &state
 	}
@@ -63,7 +63,7 @@ func (h *App) GetMyMeasure(ctx context.Context, req *connect.Request[pb.GetMyMea
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.sanctions.AccountMeasure(ctx, p.ID, id)
+	m, err := h.sanctions.AccountMeasure(ctx, p.AccountID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func (h *App) SubmitAppeal(ctx context.Context, req *connect.Request[pb.SubmitAp
 		return nil, err
 	}
 	m, err := h.sanctions.SubmitAppeal(ctx, moderation.SubmitAppealInput{
-		AccountID: p.ID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
+		AccountID: p.AccountID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, appealPaths)
@@ -114,7 +114,7 @@ func (h *App) RequestRemediation(ctx context.Context, req *connect.Request[pb.Re
 		return nil, err
 	}
 	m, err := h.sanctions.RequestRemediation(ctx, moderation.RequestRemediationInput{
-		AccountID: p.ID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
+		AccountID: p.AccountID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, appealPaths)

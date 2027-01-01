@@ -329,7 +329,7 @@ func (h *App) SubmitAnswer(ctx context.Context, req *connect.Request[pb.SubmitAn
 	raw, err := h.m.SubmitAnswer(ctx, procurement.SubmitAnswerInput{
 		BuyerID: buyerID, RequestID: requestID, Slot: slot, OptionID: msg.GetOptionId(), FreeText: msg.GetFreeText(),
 		UnitOptionID: msg.GetUnitOptionId(), Skip: msg.GetSkip(), DeliveryArea: area, ExpectedRevisionID: expected, ClientRequestID: cid, Locale: uitext.LocaleFrom(ctx),
-		ReferenceImages: images, UploaderID: account.ID,
+		ReferenceImages: images, UploaderID: account.AccountID,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, answerPaths)

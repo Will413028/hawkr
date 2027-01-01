@@ -275,7 +275,7 @@ func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported m
 		if secureID, ok := secureByOriginal[originalID]; ok {
 			return Image{OriginalAssetID: originalID, SecureAssetID: secureID}, nil
 		}
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: in.AccountID}, originalID)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: in.AccountID}, originalID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return Image{}, &EvidenceImageUnavailableError{ContentID: contentID}
@@ -397,7 +397,7 @@ func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snaps
 	rowID := s.newID()
 	copyIDs := make([]uuid.UUID, 0, 1)
 	if m.ImageAssetID != nil {
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: in.AccountID}, *m.ImageAssetID)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: in.AccountID}, *m.ImageAssetID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return Snapshot{}, false, &EvidenceImageUnavailableError{ContentID: ref.ID}

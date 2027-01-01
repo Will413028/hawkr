@@ -35,10 +35,10 @@ type ContentmatchImageClearance struct {
 	ID                 uuid.UUID
 	PdqHash            []byte
 	AccountIds         []int64
-	AdminID            int64
+	AdminID            uuid.UUID
 	CreatedAt          time.Time
 	WithdrawnAt        *time.Time
-	WithdrawnByAdminID *int64
+	WithdrawnByAdminID *uuid.UUID
 }
 
 type ContentmatchMatchEvent struct {

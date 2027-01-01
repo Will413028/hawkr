@@ -35,7 +35,7 @@ func TestProductAndSkuStoreTheStoreCurrencyCopy(t *testing.T) {
 func TestWriteRejectsAMoneyCurrencyThatIsNotTheStoreCurrency(t *testing.T) {
 	f := newProductFixture(t)
 	storeID, acct := f.store()
-	up := media.Uploader{ID: acct}
+	up := media.Uploader{AccountID: acct}
 	assertMismatch := func(name string, err error) {
 		t.Helper()
 		var bad *InvalidInputError

@@ -9,7 +9,7 @@ import (
 
 type AuditLogFilter struct {
 	SessionID    *uuid.UUID
-	AdminID      *int64
+	AdminID      *uuid.UUID
 	StoreID      *int64
 	Action       AuditAction
 	ResourceType AuditResourceType
@@ -53,7 +53,7 @@ type DelegationSummary struct {
 }
 
 type DelegationSessionFilter struct {
-	AdminID     *int64
+	AdminID     *uuid.UUID
 	StoreID     *int64
 	DisplayCode string
 

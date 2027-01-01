@@ -168,7 +168,7 @@ func blockAuthorCase(t *testing.T, w *world) probe {
 
 func updateAvatarCase(t *testing.T, w *world) probe {
 	a, b := w.customer(t), w.merchant(t)
-	token := w.uploads.Public(t, media.Uploader{ID: a.account}, "avatar-"+nonce()).Token
+	token := w.uploads.Public(t, media.Uploader{AccountID: a.account}, "avatar-"+nonce()).Token
 	update := func(who actor, staged string) (proto.Message, error) {
 		current, err := w.buyer.GetProfile(context.Background(), as(who, &pb.GetProfileRequest{}))
 		if err != nil {

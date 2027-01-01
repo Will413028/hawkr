@@ -130,7 +130,7 @@ func (q *Queries) GetSecureChunk(ctx context.Context, arg GetSecureChunkParams) 
 }
 
 const getUpload = `-- name: GetUpload :one
-SELECT id, token_hash, uploader_id, uploader_admin, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5, state, reject_reason, tmp_key, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at FROM media.staged_uploads WHERE id = $1
+SELECT id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5, state, reject_reason, tmp_key, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at FROM media.staged_uploads WHERE id = $1
 `
 
 func (q *Queries) GetUpload(ctx context.Context, id uuid.UUID) (MediaStagedUpload, error) {
@@ -139,8 +139,8 @@ func (q *Queries) GetUpload(ctx context.Context, id uuid.UUID) (MediaStagedUploa
 	err := row.Scan(
 		&i.ID,
 		&i.TokenHash,
-		&i.UploaderID,
-		&i.UploaderAdmin,
+		&i.UploaderAccountID,
+		&i.UploaderAdminID,
 		&i.DelegatedStoreID,
 		&i.Visibility,
 		&i.DeclaredSize,
@@ -164,7 +164,7 @@ func (q *Queries) GetUpload(ctx context.Context, id uuid.UUID) (MediaStagedUploa
 }
 
 const getUploadByTokenHash = `-- name: GetUploadByTokenHash :one
-SELECT id, token_hash, uploader_id, uploader_admin, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5, state, reject_reason, tmp_key, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at FROM media.staged_uploads WHERE token_hash = $1
+SELECT id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5, state, reject_reason, tmp_key, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at FROM media.staged_uploads WHERE token_hash = $1
 `
 
 func (q *Queries) GetUploadByTokenHash(ctx context.Context, tokenHash []byte) (MediaStagedUpload, error) {
@@ -173,8 +173,8 @@ func (q *Queries) GetUploadByTokenHash(ctx context.Context, tokenHash []byte) (M
 	err := row.Scan(
 		&i.ID,
 		&i.TokenHash,
-		&i.UploaderID,
-		&i.UploaderAdmin,
+		&i.UploaderAccountID,
+		&i.UploaderAdminID,
 		&i.DelegatedStoreID,
 		&i.Visibility,
 		&i.DeclaredSize,
@@ -198,7 +198,7 @@ func (q *Queries) GetUploadByTokenHash(ctx context.Context, tokenHash []byte) (M
 }
 
 const getUploadView = `-- name: GetUploadView :one
-SELECT u.id, u.token_hash, u.uploader_id, u.uploader_admin, u.delegated_store_id, u.visibility, u.declared_size, u.declared_content_type, u.declared_md5, u.state, u.reject_reason, u.tmp_key, u.final_key, u.asset_id, u.planned_asset_id, u.chunk_count, u.next_index, u.kek_id, u.wrapped_dek, u.expires_at, u.created_at, u.updated_at, EXISTS (
+SELECT u.id, u.token_hash, u.uploader_account_id, u.uploader_admin_id, u.delegated_store_id, u.visibility, u.declared_size, u.declared_content_type, u.declared_md5, u.state, u.reject_reason, u.tmp_key, u.final_key, u.asset_id, u.planned_asset_id, u.chunk_count, u.next_index, u.kek_id, u.wrapped_dek, u.expires_at, u.created_at, u.updated_at, EXISTS (
     SELECT 1 FROM media.upload_claims AS c WHERE c.upload_id = u.id AND c.kind = 'CONFIRMED') AS confirmed
 FROM media.staged_uploads AS u WHERE u.id = $1
 `
@@ -206,8 +206,8 @@ FROM media.staged_uploads AS u WHERE u.id = $1
 type GetUploadViewRow struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderID          int64
-	UploaderAdmin       bool
+	UploaderAccountID   *int64
+	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *int64
 	Visibility          string
 	DeclaredSize        int64
@@ -235,8 +235,8 @@ func (q *Queries) GetUploadView(ctx context.Context, id uuid.UUID) (GetUploadVie
 	err := row.Scan(
 		&i.ID,
 		&i.TokenHash,
-		&i.UploaderID,
-		&i.UploaderAdmin,
+		&i.UploaderAccountID,
+		&i.UploaderAdminID,
 		&i.DelegatedStoreID,
 		&i.Visibility,
 		&i.DeclaredSize,
@@ -278,7 +278,7 @@ func (q *Queries) InsertConfirmedClaim(ctx context.Context, arg InsertConfirmedC
 
 const insertCopyUpload = `-- name: InsertCopyUpload :exec
 INSERT INTO media.staged_uploads (
-    id, token_hash, uploader_id, uploader_admin, delegated_store_id, visibility, declared_size, declared_content_type,
+    id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type,
     state, final_key, asset_id, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5::bigint, 'SECURE',
@@ -289,8 +289,8 @@ VALUES (
 type InsertCopyUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderID          int64
-	UploaderAdmin       bool
+	UploaderAccountID   *int64
+	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *int64
 	DeclaredSize        int64
 	DeclaredContentType string
@@ -307,8 +307,8 @@ func (q *Queries) InsertCopyUpload(ctx context.Context, arg InsertCopyUploadPara
 	_, err := q.db.Exec(ctx, insertCopyUpload,
 		arg.ID,
 		arg.TokenHash,
-		arg.UploaderID,
-		arg.UploaderAdmin,
+		arg.UploaderAccountID,
+		arg.UploaderAdminID,
 		arg.DelegatedStoreID,
 		arg.DeclaredSize,
 		arg.DeclaredContentType,
@@ -357,7 +357,7 @@ func (q *Queries) InsertSecureChunk(ctx context.Context, arg InsertSecureChunkPa
 
 const insertSecureUpload = `-- name: InsertSecureUpload :exec
 INSERT INTO media.staged_uploads (
-    id, token_hash, uploader_id, uploader_admin, delegated_store_id, visibility, declared_size,
+    id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size,
     state, planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5::bigint, 'SECURE', $6,
@@ -366,26 +366,26 @@ VALUES (
 `
 
 type InsertSecureUploadParams struct {
-	ID               uuid.UUID
-	TokenHash        []byte
-	UploaderID       int64
-	UploaderAdmin    bool
-	DelegatedStoreID *int64
-	DeclaredSize     int64
-	PlannedAssetID   uuid.UUID
-	ChunkCount       int32
-	KekID            string
-	WrappedDek       []byte
-	ExpiresAt        time.Time
-	Now              time.Time
+	ID                uuid.UUID
+	TokenHash         []byte
+	UploaderAccountID *int64
+	UploaderAdminID   *uuid.UUID
+	DelegatedStoreID  *int64
+	DeclaredSize      int64
+	PlannedAssetID    uuid.UUID
+	ChunkCount        int32
+	KekID             string
+	WrappedDek        []byte
+	ExpiresAt         time.Time
+	Now               time.Time
 }
 
 func (q *Queries) InsertSecureUpload(ctx context.Context, arg InsertSecureUploadParams) error {
 	_, err := q.db.Exec(ctx, insertSecureUpload,
 		arg.ID,
 		arg.TokenHash,
-		arg.UploaderID,
-		arg.UploaderAdmin,
+		arg.UploaderAccountID,
+		arg.UploaderAdminID,
 		arg.DelegatedStoreID,
 		arg.DeclaredSize,
 		arg.PlannedAssetID,
@@ -400,7 +400,7 @@ func (q *Queries) InsertSecureUpload(ctx context.Context, arg InsertSecureUpload
 
 const insertUpload = `-- name: InsertUpload :exec
 INSERT INTO media.staged_uploads (
-    id, token_hash, uploader_id, uploader_admin, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5,
+    id, token_hash, uploader_account_id, uploader_admin_id, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5,
     state, tmp_key, expires_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5::bigint, $6,
@@ -411,8 +411,8 @@ VALUES (
 type InsertUploadParams struct {
 	ID                  uuid.UUID
 	TokenHash           []byte
-	UploaderID          int64
-	UploaderAdmin       bool
+	UploaderAccountID   *int64
+	UploaderAdminID     *uuid.UUID
 	DelegatedStoreID    *int64
 	Visibility          string
 	DeclaredSize        int64
@@ -427,8 +427,8 @@ func (q *Queries) InsertUpload(ctx context.Context, arg InsertUploadParams) erro
 	_, err := q.db.Exec(ctx, insertUpload,
 		arg.ID,
 		arg.TokenHash,
-		arg.UploaderID,
-		arg.UploaderAdmin,
+		arg.UploaderAccountID,
+		arg.UploaderAdminID,
 		arg.DelegatedStoreID,
 		arg.Visibility,
 		arg.DeclaredSize,

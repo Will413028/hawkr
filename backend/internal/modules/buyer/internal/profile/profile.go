@@ -368,7 +368,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 		}
 
 		if hasAvatar {
-			asset, err := media.ConfirmField(ctx, service.deps.Media, media.Uploader{ID: current.AccountID}, "AvatarStagedToken", avatarToken, media.VisibilityPublic)
+			asset, err := media.ConfirmField(ctx, service.deps.Media, media.Uploader{AccountID: current.AccountID}, "AvatarStagedToken", avatarToken, media.VisibilityPublic)
 			if err != nil {
 				return err
 			}

@@ -51,7 +51,7 @@ var delegatedSessID = uuid.MustParse(goodSession)
 type fakeSessions struct {
 	sessions map[string]moddelegation.DelegationSession
 	resolved []string
-	admins   []int64
+	admins   []uuid.UUID
 	denied   []string
 	touched  []uuid.UUID
 }
@@ -61,7 +61,7 @@ func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID int64) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error) {
 	f.resolved = append(f.resolved, id.String())
 	f.admins = append(f.admins, adminID)
 	v, ok := f.sessions[id.String()]
@@ -338,9 +338,9 @@ func withTestPrincipal(next http.Handler) http.Handler {
 			switch r.Header.Get("X-Test-Principal") {
 			case "none":
 			case "account":
-				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5}))
+				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5}))
 			default:
-				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: delegatedAdmin}))
+				r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: delegatedAdmin}))
 			}
 		}
 		next.ServeHTTP(w, r)
@@ -440,7 +440,7 @@ func TestEveryDelegatedMethodReachesTheComponentWithAGoodSession(t *testing.T) {
 			t.Errorf("代行的 %s 傳給 social 的代行者 = %+v，預期元件交來的那一個", m, a)
 		}
 	}
-	if len(e.sessions.resolved) != len(all) || slices.ContainsFunc(e.sessions.admins, func(id int64) bool { return id != delegatedAdmin }) {
+	if len(e.sessions.resolved) != len(all) || slices.ContainsFunc(e.sessions.admins, func(id uuid.UUID) bool { return id != delegatedAdmin }) {
 		t.Fatalf("解析 %v（管理員 %v），預期每個請求以登入的管理員解析 1 次", e.sessions.resolved, e.sessions.admins)
 	}
 	if len(e.sessions.touched) != len(all) {

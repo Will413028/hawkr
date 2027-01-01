@@ -78,7 +78,7 @@ im,im.evidence_snapshots,store_id,bigint,,store,10
 im,im.evidence_snapshots,author_id,bigint,,store|buyer,10
 imageai,imageai.quotas,store_id,bigint,,store,10
 imageai,imageai.usage,store_id,bigint,,store,10
-media,media.staged_uploads,uploader_id,bigint,,account,9
+media,media.staged_uploads,uploader_account_id,bigint,,account,9
 media,media.staged_uploads,delegated_store_id,bigint,,store,10
 moderation,moderation.cases,subject_buyer_id,bigint,,buyer,10
 moderation,moderation.cases,subject_store_id,bigint,,store,10

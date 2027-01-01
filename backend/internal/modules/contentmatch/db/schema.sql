@@ -80,13 +80,12 @@ CREATE TABLE contentmatch.image_clearances (
     id                     UUID PRIMARY KEY,
     pdq_hash               BYTEA NOT NULL,
     account_ids            BIGINT[] NOT NULL,
-    admin_id               BIGINT NOT NULL,
+    admin_id               UUID   NOT NULL,
     created_at             TIMESTAMPTZ NOT NULL,
     withdrawn_at           TIMESTAMPTZ,
-    withdrawn_by_admin_id  BIGINT,
+    withdrawn_by_admin_id  UUID,
     CONSTRAINT image_clearances_pdq_hash_check CHECK (octet_length(pdq_hash) = 32),
     CONSTRAINT image_clearances_accounts_check CHECK (cardinality(account_ids) > 0 AND array_position(account_ids, NULL) IS NULL),
-    CONSTRAINT image_clearances_admin_check CHECK (admin_id > 0),
     CONSTRAINT image_clearances_withdrawal_check CHECK ((withdrawn_at IS NULL) = (withdrawn_by_admin_id IS NULL))
 );
 CREATE INDEX image_clearances_accounts ON contentmatch.image_clearances USING GIN (account_ids) WHERE withdrawn_at IS NULL;

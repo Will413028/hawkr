@@ -131,7 +131,7 @@ func (w *holdWorld) retitle(id uuid.UUID, title string) {
 		for _, g := range cur.Gallery {
 			in.Gallery = append(in.Gallery, catalog.Image{AssetID: g.AssetID, Alt: g.Alt})
 		}
-		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{ID: w.accountID}, id, cur.Version, in, nil)
+		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{AccountID: w.accountID}, id, cur.Version, in, nil)
 		w.must(err)
 		return
 	}
@@ -151,7 +151,7 @@ func (w *holdWorld) replaceImage(id uuid.UUID) {
 			Title: cur.Title, CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}},
 			Gallery: []catalog.Image{{Token: token}},
 		}
-		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{ID: w.accountID}, id, cur.Version, in, nil)
+		_, err := w.m.Catalog.UpdateProduct(ctx, w.storeID, media.Uploader{AccountID: w.accountID}, id, cur.Version, in, nil)
 		w.must(err)
 		return
 	}

@@ -4,7 +4,7 @@ VALUES (sqlc.arg(id), sqlc.arg(pdq_hash), sqlc.arg(account_ids), sqlc.arg(admin_
 
 -- name: WithdrawImageClearance :execrows
 UPDATE contentmatch.image_clearances
-SET withdrawn_at = sqlc.arg(at)::timestamptz, withdrawn_by_admin_id = sqlc.arg(admin_id)::bigint
+SET withdrawn_at = sqlc.arg(at)::timestamptz, withdrawn_by_admin_id = sqlc.arg(admin_id)::uuid
 WHERE id = sqlc.arg(id) AND withdrawn_at IS NULL;
 
 -- name: ImageClearancesOfAccount :many

@@ -26,8 +26,8 @@ import (
 )
 
 func TestAdminSessionCarriesThePlatformAcceptedCurrencies(t *testing.T) {
-	res := adminSession(identity.Admin{ID: 7, Email: "ops@example.test"})
-	if res.GetAdmin().GetId() != "7" || res.GetAdmin().GetEmail() != "ops@example.test" {
+	res := adminSession(identity.Admin{ID: idfixture.Admin(7), Email: "ops@example.test"})
+	if res.GetAdmin().GetId() != idfixture.Admin(7).String() || res.GetAdmin().GetEmail() != "ops@example.test" {
 		t.Fatalf("admin = %v", res.GetAdmin())
 	}
 	got, want := res.GetAvailableCurrencyCodes(), money.Codes()
@@ -76,8 +76,8 @@ func (f *fakeAdmins) ListAdmins(_ context.Context, in identity.ListAdminsInput) 
 func TestListAdminsPagesWithAnOpaqueToken(t *testing.T) {
 	created := time.Date(2026, 12, 1, 8, 30, 0, 123000, time.UTC)
 	fake := &fakeAdmins{page: identity.AdminPage{
-		Admins: []identity.Admin{{ID: 12, Email: "ops@example.test"}},
-		Next:   &identity.AdminCursor{CreatedAt: created, ID: 12},
+		Admins: []identity.Admin{{ID: idfixture.Admin(12), Email: "ops@example.test"}},
+		Next:   &identity.AdminCursor{CreatedAt: created, ID: idfixture.Admin(12)},
 	}}
 	h := NewAdmin(fake, nil, nil, fakeAccountBuyers{}, fakeBuyerKinds{})
 	first, err := h.ListAdmins(adminContext(), connect.NewRequest(&adminpb.ListAdminsRequest{PageSize: 1}))
@@ -85,7 +85,7 @@ func TestListAdminsPagesWithAnOpaqueToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := first.Msg.GetAdmins()
-	if len(a) != 1 || a[0].GetId() != "12" || a[0].GetEmail() != "ops@example.test" || first.Msg.GetNextPageToken() == "" {
+	if len(a) != 1 || a[0].GetId() != idfixture.Admin(12).String() || a[0].GetEmail() != "ops@example.test" || first.Msg.GetNextPageToken() == "" {
 		t.Fatalf("first page = %v", first.Msg)
 	}
 	fake.page.Next = nil
@@ -93,7 +93,7 @@ func TestListAdminsPagesWithAnOpaqueToken(t *testing.T) {
 	if err != nil || last.Msg.GetNextPageToken() != "" {
 		t.Fatalf("last page = %v, %v", last, err)
 	}
-	if got := fake.inputs[1].After; got == nil || !got.CreatedAt.Equal(created) || got.ID != 12 || fake.inputs[1].Size != 1 {
+	if got := fake.inputs[1].After; got == nil || !got.CreatedAt.Equal(created) || got.ID != idfixture.Admin(12) || fake.inputs[1].Size != 1 {
 		t.Fatalf("second input = %+v", fake.inputs[1])
 	}
 	_, err = h.ListAdmins(adminContext(), connect.NewRequest(&adminpb.ListAdminsRequest{PageToken: "not-a-token"}))
@@ -137,7 +137,7 @@ func (f fakeBuyerKinds) CreatableBuyerMeasureKinds(context.Context, int64) ([]mo
 }
 
 func adminContext() context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(9)})
 }
 
 func TestAccountReadsMaskTheEmail(t *testing.T) {

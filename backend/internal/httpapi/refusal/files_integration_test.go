@@ -14,15 +14,15 @@ import (
 
 func (w *world) secureUpload(t *testing.T, a actor, size int64) (token, id string) {
 	t.Helper()
-	begun, err := w.stack.Media.BeginSecureUpload(context.Background(), media.Uploader{ID: a.account}, size)
+	begun, err := w.stack.Media.BeginSecureUpload(context.Background(), media.Uploader{AccountID: a.account}, size)
 	begun = must(t, begun, err)
-	return begun.Token, w.text(t, "SELECT id::text FROM media.staged_uploads WHERE uploader_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1", a.account)
+	return begun.Token, w.text(t, "SELECT id::text FROM media.staged_uploads WHERE uploader_account_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1", a.account)
 }
 
 func (w *world) uploadsOf(a actor) func(*testing.T) string {
 	return w.snapshot(
-		from("media.staged_uploads WHERE uploader_id = $1", a.account),
-		from("media.secure_chunks WHERE asset_id IN (SELECT planned_asset_id FROM media.staged_uploads WHERE uploader_id = $1)", a.account),
+		from("media.staged_uploads WHERE uploader_account_id = $1", a.account),
+		from("media.secure_chunks WHERE asset_id IN (SELECT planned_asset_id FROM media.staged_uploads WHERE uploader_account_id = $1)", a.account),
 	)
 }
 
@@ -35,7 +35,7 @@ func (w *world) putChunk(who actor, token, index string) (proto.Message, error) 
 func previewCase(t *testing.T, w *world) probe {
 	a, b := w.customer(t), w.merchant(t)
 	content := "機敏" + nonce()
-	token := w.uploads.Secure(t, media.Uploader{ID: a.account}, "secure-"+nonce(), []byte("%PDF-1.4 "+content)).Token
+	token := w.uploads.Secure(t, media.Uploader{AccountID: a.account}, "secure-"+nonce(), []byte("%PDF-1.4 "+content)).Token
 	get := func(who actor, sent string) (proto.Message, error) {
 		return w.fileRequest(who, http.MethodGet, "/api/files/secure_uploads/"+sent, "")
 	}

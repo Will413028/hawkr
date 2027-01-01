@@ -3,6 +3,7 @@ package adminauth
 import (
 	"bytes"
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -35,8 +36,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func principal(kind identity.PrincipalKind, id int64, roles ...adminperm.Role) identity.Principal {
-	return identity.Principal{Kind: kind, ID: id, AdminRoles: roles}
+func principal(kind identity.PrincipalKind, n int64, roles ...adminperm.Role) identity.Principal {
+	p := identity.Principal{Kind: kind, AdminRoles: roles}
+	if kind == identity.PrincipalAdmin {
+		p.AdminID = idfixture.Admin(n)
+	} else {
+		p.AccountID = idfixture.Account(n)
+	}
+	return p
 }
 
 func declaredServices(t *testing.T) []protoreflect.ServiceDescriptor {
@@ -189,7 +196,7 @@ func TestInterceptorDecisions(t *testing.T) {
 	if err := i.enter(rpc.WithPrincipal(context.Background(), owner), undeclared); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("沒有宣告的 procedure = %v", err)
 	}
-	if !strings.Contains(logs.String(), "admin_id=3") || !strings.Contains(logs.String(), undeclared) {
+	if !strings.Contains(logs.String(), "admin_id="+idfixture.Admin(3).String()) || !strings.Contains(logs.String(), undeclared) {
 		t.Errorf("拒絕沒有記下管理員與 procedure：%s", logs.String())
 	}
 

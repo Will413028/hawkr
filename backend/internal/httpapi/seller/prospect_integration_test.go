@@ -106,7 +106,7 @@ func TestProspectCreatePreviewMatchAndConfirmThroughTheWire(t *testing.T) {
 		Contacts: []*adminsellerpb.ProspectContact{email("hello@wang.example", true)}, CategoryIds: []string{"veg"},
 	})
 	if a.GetStatus() != adminsellerpb.ProspectStatus_PROSPECT_STATUS_ACTIVE || a.GetOutreachStatus() != adminsellerpb.OutreachStatus_OUTREACH_STATUS_NOT_CONTACTED ||
-		a.GetEtag() == "" || a.GetCreatedByAdminId() != sid(f.adminID) || a.GetUpdatedByAdminId() != sid(f.adminID) || a.GetTaxId() != "22223223" ||
+		a.GetEtag() == "" || a.GetCreatedByAdminId() != f.adminID.String() || a.GetUpdatedByAdminId() != f.adminID.String() || a.GetTaxId() != "22223223" ||
 		len(a.GetContacts()) != 1 || !a.GetContacts()[0].GetPrimary() || a.GetCategoryIds()[0] != "veg" || a.GetLogoImage() != nil {
 		t.Fatalf("a=%v", a)
 	}
@@ -166,7 +166,7 @@ func (f *adminFixture) dbCountProspects(t *testing.T) int64 {
 
 func (f *adminFixture) prospectImage(t *testing.T, name string) httpapitest.Upload {
 	t.Helper()
-	return f.uploads.Public(t, media.Uploader{ID: f.adminID, Admin: true}, name)
+	return f.uploads.Public(t, media.Uploader{AdminID: f.adminID}, name)
 }
 
 func TestUpdateProspectThroughTheWireWithImageUploads(t *testing.T) {
@@ -599,10 +599,10 @@ func TestMarkProspectsDistinctRemovesTheNameOnlyPairFromTheDuplicatesList(t *tes
 	}
 	var n int64
 	f.scan(t, &n, `SELECT count(*) FROM prospect.prospect_distinct_pairs`)
-	var admin int64
+	var admin uuid.UUID
 	f.scan(t, &admin, `SELECT confirmed_by_admin_id FROM prospect.prospect_distinct_pairs`)
 	if n != 1 || admin != f.adminID {
-		t.Fatalf("pairs=%d admin=%d", n, admin)
+		t.Fatalf("pairs=%d admin=%s", n, admin)
 	}
 	if got := f.getProspect(t, a.GetId()); got.GetEtag() != a.GetEtag() {
 		t.Fatalf("標記不能改業者的版本：%s → %s", a.GetEtag(), got.GetEtag())

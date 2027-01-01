@@ -170,7 +170,7 @@ func (s *Service) ReplyToInquiry(ctx context.Context, in sanction.ReplyToInquiry
 		if _, err := q.ReplyCaseInquiryBySeller(ctx, store.ReplyCaseInquiryBySellerParams{Body: body, Now: now, AccountID: in.AccountID, ID: inquiry.ID}); err != nil {
 			return err
 		}
-		evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: in.AccountID}, in.EvidenceTokens)
+		evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{AccountID: in.AccountID}, in.EvidenceTokens)
 		if err != nil {
 			return err
 		}

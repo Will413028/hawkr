@@ -55,7 +55,7 @@ func (f *fixture) remediationInput(t *testing.T, accountID int64, id uuid.UUID, 
 	t.Helper()
 	return RequestRemediationInput{
 		AccountID: accountID, MeasureID: id, ExpectedVersion: f.sellerView(t, accountID, id).SellerVersion(), Reason: reason,
-		EvidenceTokens: f.evidence(t, media.Uploader{ID: accountID}, names...),
+		EvidenceTokens: f.evidence(t, media.Uploader{AccountID: accountID}, names...),
 	}
 }
 
@@ -66,7 +66,7 @@ func (f *fixture) remediate(t *testing.T, accountID int64, id uuid.UUID, reason 
 	return f.measureOf(t, id)
 }
 
-func (f *fixture) decideRemediation(id uuid.UUID, adminID int64, outcome RequestState, reason string) (Measure, error) {
+func (f *fixture) decideRemediation(id uuid.UUID, adminID uuid.UUID, outcome RequestState, reason string) (Measure, error) {
 	current, err := f.module.Measure(context.Background(), id)
 	if err != nil {
 		return Measure{}, err

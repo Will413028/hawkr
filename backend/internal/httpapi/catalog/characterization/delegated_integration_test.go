@@ -40,7 +40,7 @@ func subscribeProductAudit(bus *events.Bus, m *delegation.Module) {
 
 type delegatedSession struct {
 	id      uuid.UUID
-	adminID int64
+	adminID uuid.UUID
 	storeID int64
 	client  catalogv1alpha1connect.SellerCatalogAppServiceClient
 }
@@ -56,7 +56,7 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin := a.Principal.ID
+	admin := a.Principal.AdminID
 	if _, err := m.delegation.GrantDelegationAuthorization(ctx, delegation.DelegationAuthorizationChange{
 		AdminID: admin, StoreID: store, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-" + key,
 		Capabilities: caps, OperationReason: "合約簽署", RequestID: "grant-" + key,
@@ -79,7 +79,7 @@ func (m *monolith) delegate(t *testing.T, key string, storeID string, caps ...de
 
 func (m *monolith) delegateImage(t *testing.T, s delegatedSession) string {
 	t.Helper()
-	return m.uploads.Public(t, media.Uploader{ID: s.adminID, Admin: true, Store: s.storeID}, newImageName()).Token
+	return m.uploads.Public(t, media.Uploader{AdminID: s.adminID, Store: s.storeID}, newImageName()).Token
 }
 
 func (m *monolith) asDelegate(sessionID uuid.UUID) connect.UnaryInterceptorFunc {

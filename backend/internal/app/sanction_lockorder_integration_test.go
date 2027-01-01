@@ -73,8 +73,8 @@ ON CONFLICT (day) DO NOTHING`, clock()); err != nil {
 	}
 	w.storeID = store.StoreID
 
-	var admin int64
-	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ('delegate', 'delegate@example.com') RETURNING id`).Scan(&admin); err != nil {
+	var admin uuid.UUID
+	if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), 'delegate', 'delegate@example.com') RETURNING id`).Scan(&admin); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Identity.GrantAdminRole(ctx, identity.AdminRoleChangeInput{AdminID: admin, Role: adminperm.RoleOwner, Reason: "test", Source: identity.AdminRoleSourceCLI}); err != nil {

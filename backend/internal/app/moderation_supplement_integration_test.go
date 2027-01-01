@@ -78,7 +78,7 @@ func TestStoreReportWithAttachmentsKeepsTheLockOrder(t *testing.T) {
 	reporter, accountID := f.newBuyer(t)
 	for range 2 {
 		data := sellerfixture.EvidencePDF("附件" + uuid.New().String())
-		staged, err := f.media.PutSecure(ctx, media.Uploader{ID: accountID}, bytes.NewReader(data), int64(len(data)))
+		staged, err := f.media.PutSecure(ctx, media.Uploader{AccountID: accountID}, bytes.NewReader(data), int64(len(data)))
 		if err != nil {
 			t.Fatal(err)
 		}

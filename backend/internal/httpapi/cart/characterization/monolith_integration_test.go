@@ -137,7 +137,7 @@ func TestMonolith(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return m.uploads.Public(t, media.Uploader{ID: a.Principal.ID}, "characterize-"+ch.Nonce()+ch.Nonce()).Token
+			return m.uploads.Public(t, media.Uploader{AccountID: a.Principal.AccountID}, "characterize-"+ch.Nonce()+ch.Nonce()).Token
 		}
 		ch.Run[*connectDriver](t, d, []ch.Scenario[*connectDriver]{sc})
 	}

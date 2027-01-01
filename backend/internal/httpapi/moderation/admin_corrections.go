@@ -68,14 +68,14 @@ func clampCount(n int64) int32 {
 func correctionPB(c moderation.SampleCorrection) *adminpb.SampleCorrection {
 	out := &adminpb.SampleCorrection{
 		Id: c.ID.String(), Entry: rpc.EnumToProto[adminpb.CorrectionEntry](c.Entry), Reason: rpc.EnumToProto[adminpb.LiftReason](c.Reason),
-		DisabledSampleCount: clampCount(int64(len(c.DisabledSampleIDs))), CreatedByAdminId: rpc.FormatID(c.AdminID), CreateTime: timestamppb.New(c.CreatedAt),
+		DisabledSampleCount: clampCount(int64(len(c.DisabledSampleIDs))), CreatedByAdminId: c.AdminID.String(), CreateTime: timestamppb.New(c.CreatedAt),
 		CanReactivate: c.CanReactivate(), ReactivatableSampleCount: clampCount(int64(c.ReactivatableSamples)),
 	}
 	if c.ReactivatedAt != nil {
 		out.ReactivateTime = timestamppb.New(*c.ReactivatedAt)
 	}
 	if c.ReactivatedByAdminID != nil {
-		out.ReactivatedByAdminId = rpc.FormatID(*c.ReactivatedByAdminID)
+		out.ReactivatedByAdminId = c.ReactivatedByAdminID.String()
 	}
 	return out
 }

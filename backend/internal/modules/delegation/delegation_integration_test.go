@@ -99,7 +99,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 	d := pg.NewDB(t, steps...)
 	f.db = d
 	f.bus = events.NewBus()
-	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler)})
+	f.identity = identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler)})
 	if withSocial {
 		log := slog.New(slog.DiscardHandler)
 		clock := func() time.Time { return f.now }
@@ -162,17 +162,17 @@ func (f *fixture) deps() ports {
 
 func (f *fixture) newDelegation() *Module { return newModule(f.deps()) }
 
-func (f *fixture) admin(t *testing.T, email string) int64 {
+func (f *fixture) admin(t *testing.T, email string) uuid.UUID {
 	t.Helper()
-	var id int64
-	err := f.db.Pool().QueryRow(context.Background(), `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), email).Scan(&id)
+	var id uuid.UUID
+	err := f.db.Pool().QueryRow(context.Background(), `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), $1, $2) RETURNING id`, uuid.NewV7().String(), email).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return id
 }
 
-func (f *fixture) grantOwner(t *testing.T, id int64) {
+func (f *fixture) grantOwner(t *testing.T, id uuid.UUID) {
 	t.Helper()
 	_, err := f.identity.GrantAdminRole(context.Background(), identity.AdminRoleChangeInput{
 		AdminID: id, Role: adminperm.RoleOwner, Reason: "測試的管理員", Source: identity.AdminRoleSourceCLI,
@@ -182,7 +182,7 @@ func (f *fixture) grantOwner(t *testing.T, id int64) {
 	}
 }
 
-func (f *fixture) deleteAdmin(t *testing.T, id int64) {
+func (f *fixture) deleteAdmin(t *testing.T, id uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	for _, q := range []string{
@@ -277,5 +277,5 @@ func (f *fixture) postToken(t *testing.T, storeID int64) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return f.stage(t, sellerfixture.Uploader{ID: st.AccountID})
+	return f.stage(t, sellerfixture.Uploader{AccountID: st.AccountID})
 }

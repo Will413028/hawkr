@@ -77,7 +77,7 @@ func (h *App) ownedStore(ctx context.Context, rawStoreID string) (model.Store, e
 	if err != nil {
 		return model.Store{}, err
 	}
-	if s.AccountID != p.ID {
+	if s.AccountID != p.AccountID {
 		return model.Store{}, errStoreNotFound(ctx)
 	}
 	return s, nil

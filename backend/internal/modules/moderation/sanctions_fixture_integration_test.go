@@ -179,7 +179,7 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	must(t, err)
 	river := mustV[*jobs.Client](t)(jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler)))
 	f.paymentFake = paymenttest.NewFake()
-	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: log})
+	f.identity = identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: log})
 	f.payments = payment.New(payment.Deps{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}),
 		DB:           d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: river, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: river, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.paymentFake),

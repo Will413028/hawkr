@@ -67,6 +67,7 @@ func monolith(t *testing.T) *connectDriver {
 	log := slog.New(slog.DiscardHandler)
 	auth := ch.DevAuth(t)
 	id := identity.New(identity.Deps{
+		NewID:        uuid.NewV7,
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}),
 		Jobs:         jobs.NewDiscard(),
 		DB:           d, Events: events.NewBus(), Providers: auth.Providers,

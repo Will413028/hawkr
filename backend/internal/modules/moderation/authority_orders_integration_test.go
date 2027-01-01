@@ -22,9 +22,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-const (
-	authorityRegistrar = 31
-	authorityCompleter = 32
+var (
+	authorityRegistrar = idfixture.Admin(31)
+	authorityCompleter = idfixture.Admin(32)
 )
 
 func (f *fixture) orderIn(kind AuthorityOrderKind, targets ...AuthorityTargetInput) CreateAuthorityOrderInput {
@@ -198,7 +198,7 @@ func TestCreateAuthorityOrderRequestIDIsScopedToTheAdmin(t *testing.T) {
 	_, err = f.module.CreateAuthorityOrder(ctx, changed)
 	wantInvalid(t, err, "RequestID", "這次送出的內容和同一個請求先前送出的不同")
 	otherAdmin := in
-	otherAdmin.AdminID = authorityRegistrar + 1
+	otherAdmin.AdminID = idfixture.Admin(32)
 	second, err := f.module.CreateAuthorityOrder(ctx, otherAdmin)
 	must(t, err)
 	if second.Replayed || second.Order.ID == first.Order.ID {
@@ -466,7 +466,7 @@ func TestWithheldNoticeCanBeReplacedAndKeepsHistory(t *testing.T) {
 	if n := f.countRows(t, "SELECT count(*) FROM moderation.authority_target_notice_history WHERE order_id=$1 AND position=0 AND notice='WITHHELD'", o.ID); n != 2 {
 		t.Fatalf("兩次取代各留一列歷史：%d", n)
 	}
-	if f.countRows(t, "SELECT count(*) FROM moderation.authority_target_notice_history WHERE order_id=$1 AND seq=2 AND recheck_on=$2 AND replaced_by_admin_id=33", o.ID, next) != 1 {
+	if f.countRows(t, "SELECT count(*) FROM moderation.authority_target_notice_history WHERE order_id=$1 AND seq=2 AND recheck_on=$2 AND replaced_by_admin_id='00000000-0000-7000-8000-000000000021'", o.ID, next) != 1 {
 		t.Fatal("第二列歷史是被取代的新確認日期")
 	}
 	_, err = record(notified, 0, AuthorityNoticeInput{Kind: AuthorityNoticeWithheld, RecheckOn: &next})
@@ -828,11 +828,10 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 		{"期限不晚於收文", "authority_orders_times_check", order("due_at=now() - interval '2 hours'")},
 		{"登記早於收文", "authority_orders_times_check", order("registered_at=now() - interval '2 hours'")},
 		{"完成只有時間", "authority_orders_complete_check", order("completed_at=now()")},
-		{"完成的處理摘要是空的", "authority_orders_complete_check", order("completed_at=now();completed_by_admin_id=1;resolution_summary=''")},
-		{"完成早於登記", "authority_orders_complete_check", order("completed_at=now() - interval '1 day';completed_by_admin_id=1;resolution_summary='x'")},
+		{"完成的處理摘要是空的", "authority_orders_complete_check", order("completed_at=now();completed_by_admin_id='00000000-0000-7000-8000-000000000001';resolution_summary=''")},
+		{"完成早於登記", "authority_orders_complete_check", order("completed_at=now() - interval '1 day';completed_by_admin_id='00000000-0000-7000-8000-000000000001';resolution_summary='x'")},
 		{"只有 request_id", "authority_orders_request_check", order("request_id=uuidv7()")},
 		{"只有 request_hash", "authority_orders_request_check", order("request_hash='\\x01'")},
-		{"管理員是 0", "authority_orders_admin_check", order("registered_by_admin_id=0")},
 		{"版本是 0", "authority_orders_version_check", order("version=0")},
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
@@ -847,12 +846,11 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 		{"帳號是 0", "authority_order_targets_account_check", target(1, idfixture.Account(0), "NULL", "", "")},
 		{"同一個帳號整個列兩次", "authority_order_targets_unique", target(1, accountID, "NULL", "", "")},
 		{"告知只有說明", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", ", notice_note", ", 'x'")},
-		{"已告知沒有時間", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'NOTIFIED', NULL, NULL, NULL, now(), 1")},
-		{"暫不告知沒有確認日期", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'WITHHELD', NULL, NULL, NULL, now(), 1")},
-		{"由措施告知帶了確認日期", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'MEASURE_IS_NOTICE', NULL, NULL, current_date, now(), 1")},
-		{"告知方式不認得", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'OTHER', NULL, NULL, NULL, now(), 1")},
-		{"告知的管理員是 0", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'MEASURE_IS_NOTICE', NULL, NULL, NULL, now(), 0")},
-		{"告知說明超過 2000 字", "authority_order_targets_note_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'NOTIFIED', now(), repeat('字', 2001), NULL, now(), 1")},
+		{"已告知沒有時間", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'NOTIFIED', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"暫不告知沒有確認日期", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'WITHHELD', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"由措施告知帶了確認日期", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'MEASURE_IS_NOTICE', NULL, NULL, current_date, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知方式不認得", "authority_order_targets_notice_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'OTHER', NULL, NULL, NULL, now(), '00000000-0000-7000-8000-000000000001'")},
+		{"告知說明超過 2000 字", "authority_order_targets_note_check", target(1, accountID+idfixture.Account(1), "NULL", noticeColumns, ", 'NOTIFIED', now(), repeat('字', 2001), NULL, now(), '00000000-0000-7000-8000-000000000001'")},
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
@@ -863,10 +861,9 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 		return fmt.Sprintf("INSERT INTO moderation.authority_target_notice_history (order_id, position, seq, notice, recheck_on, recorded_at, recorded_by_admin_id, replaced_at, replaced_by_admin_id) VALUES ('%s', 0, 1, %s)", o.ID, extra)
 	}
 	for _, v := range []struct{ name, constraint, sql string }{
-		{"被取代的不是暫不告知", "authority_target_notice_history_notice_check", history("'NOTIFIED', current_date, now() - interval '1 hour', 1, now(), 1")},
-		{"取代早於記下", "authority_target_notice_history_notice_check", history("'WITHHELD', current_date, now(), 1, now() - interval '1 hour', 1")},
-		{"管理員是 0", "authority_target_notice_history_admin_check", history("'WITHHELD', current_date, now() - interval '1 hour', 0, now(), 1")},
-		{"對象不存在", "authority_target_notice_history_target_fkey", strings.Replace(history("'WITHHELD', current_date, now() - interval '1 hour', 1, now(), 1"), "0, 1,", "9, 1,", 1)},
+		{"被取代的不是暫不告知", "authority_target_notice_history_notice_check", history("'NOTIFIED', current_date, now() - interval '1 hour', '00000000-0000-7000-8000-000000000001', now(), '00000000-0000-7000-8000-000000000001'")},
+		{"取代早於記下", "authority_target_notice_history_notice_check", history("'WITHHELD', current_date, now(), '00000000-0000-7000-8000-000000000001', now() - interval '1 hour', '00000000-0000-7000-8000-000000000001'")},
+		{"對象不存在", "authority_target_notice_history_target_fkey", strings.Replace(history("'WITHHELD', current_date, now() - interval '1 hour', '00000000-0000-7000-8000-000000000001', now(), '00000000-0000-7000-8000-000000000001'"), "0, 1,", "9, 1,", 1)},
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
@@ -874,11 +871,10 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 		return fmt.Sprintf("INSERT INTO moderation.authority_order_hold_extensions (order_id, seq, from_until, to_until, cause, reason, admin_id, created_at) VALUES ('%s', 1, %s)", o.ID, extra)
 	}
 	for _, v := range []struct{ name, constraint, sql string }{
-		{"新值不晚於前值", "authority_order_hold_extensions_order_check", extension("now() + interval '2 days', now() + interval '1 day', 'ADMIN', 'x', 1, now()")},
-		{"管理員延長沒有原因", "authority_order_hold_extensions_cause_check", extension("now(), now() + interval '1 day', 'ADMIN', NULL, 1, now()")},
-		{"提供資料之後帶了原因", "authority_order_hold_extensions_cause_check", extension("now(), now() + interval '1 day', 'DATA_PROVIDED', 'x', 1, now()")},
-		{"原因超過 2000 字", "authority_order_hold_extensions_cause_check", extension("now(), now() + interval '1 day', 'ADMIN', repeat('字', 2001), 1, now()")},
-		{"延長的管理員是 0", "authority_order_hold_extensions_admin_check", extension("now(), now() + interval '1 day', 'ADMIN', 'x', 0, now()")},
+		{"新值不晚於前值", "authority_order_hold_extensions_order_check", extension("now() + interval '2 days', now() + interval '1 day', 'ADMIN', 'x', '00000000-0000-7000-8000-000000000001', now()")},
+		{"管理員延長沒有原因", "authority_order_hold_extensions_cause_check", extension("now(), now() + interval '1 day', 'ADMIN', NULL, '00000000-0000-7000-8000-000000000001', now()")},
+		{"提供資料之後帶了原因", "authority_order_hold_extensions_cause_check", extension("now(), now() + interval '1 day', 'DATA_PROVIDED', 'x', '00000000-0000-7000-8000-000000000001', now()")},
+		{"原因超過 2000 字", "authority_order_hold_extensions_cause_check", extension("now(), now() + interval '1 day', 'ADMIN', repeat('字', 2001), '00000000-0000-7000-8000-000000000001', now()")},
 	} {
 		f.wantViolates(t, v.name, v.constraint, v.sql)
 	}
@@ -893,7 +889,7 @@ func TestRevokeAuthorityOrderReleasesTheHoldAndKeepsTheRecord(t *testing.T) {
 	if len(o.Availability.Revoke) != 0 || !o.HoldActive {
 		t.Fatalf("新來函可以撤銷：%+v", o.Availability)
 	}
-	revoke := func(adminID int64, version int64, reason string) (RevokeAuthorityOrderResult, error) {
+	revoke := func(adminID uuid.UUID, version int64, reason string) (RevokeAuthorityOrderResult, error) {
 		return f.module.RevokeAuthorityOrder(ctx, RevokeAuthorityOrderInput{ID: o.ID, AdminID: adminID, Action: "/test/RevokeAuthorityOrder", ExpectedVersion: version, Reason: reason})
 	}
 	_, err := revoke(authorityRegistrar, o.Version, "  ")
@@ -1027,7 +1023,7 @@ func TestTwoAdminsRevokingConcurrentlyGetOneSuccessAndOneFailedPrecondition(t *t
 	ctx := context.Background()
 	accountID, _ := f.open(t)
 	o := f.holdOrder(t, accountID)
-	admins := []int64{authorityRegistrar, authorityCompleter}
+	admins := []uuid.UUID{authorityRegistrar, authorityCompleter}
 	errs := make([]error, len(admins))
 	var wg sync.WaitGroup
 	for i, admin := range admins {

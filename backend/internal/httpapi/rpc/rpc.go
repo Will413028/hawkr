@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"go.opentelemetry.io/otel/trace"
@@ -131,15 +132,15 @@ func RequireAccount(ctx context.Context) (identity.Principal, error) {
 	return p, nil
 }
 
-func RequireAdmin(ctx context.Context) (int64, error) {
+func RequireAdmin(ctx context.Context) (uuid.UUID, error) {
 	p, ok := PrincipalFrom(ctx)
 	if !ok {
-		return 0, ErrNoPrincipal
+		return uuid.Nil(), ErrNoPrincipal
 	}
 	if p.Kind != identity.PrincipalAdmin {
-		return 0, DeveloperError(connect.CodePermissionDenied, "an administrator is required")
+		return uuid.Nil(), DeveloperError(connect.CodePermissionDenied, "an administrator is required")
 	}
-	return p.ID, nil
+	return p.AdminID, nil
 }
 
 func BackOffice(ctx context.Context) bool {

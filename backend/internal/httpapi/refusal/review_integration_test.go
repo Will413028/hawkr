@@ -104,7 +104,7 @@ func createReviewItemCase(t *testing.T, w *world) probe {
 func createReviewImageCase(t *testing.T, w *world) probe {
 	a, b, seller := w.customer(t), w.customer(t), w.merchant(t)
 	mine, theirs := w.bought(t, a, seller), w.bought(t, b, seller)
-	token := w.uploads.Public(t, media.Uploader{ID: a.account}, "review-"+nonce()).Token
+	token := w.uploads.Public(t, media.Uploader{AccountID: a.account}, "review-"+nonce()).Token
 	create := func(who actor, o bought, sent string) (proto.Message, error) {
 		return reply(w.createReview(who, o.orderNo, o.item, "很好", sent))
 	}

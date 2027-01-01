@@ -73,7 +73,7 @@ func (s *Service) confirmEvidence(ctx context.Context, accountID int64, tokens [
 	for i, token := range tokens {
 		items[i] = media.ConfirmItem{Field: apperr.IndexedField("evidence_staged_tokens", i), Token: token}
 	}
-	return media.ConfirmFields(ctx, s.d.Media, media.Uploader{ID: accountID}, items, media.VisibilitySecure)
+	return media.ConfirmFields(ctx, s.d.Media, media.Uploader{AccountID: accountID}, items, media.VisibilitySecure)
 }
 
 func (s *Service) insertEvidence(ctx context.Context, returnID uuid.UUID, role model.EvidenceRole, assets []media.ConfirmedAsset) error {

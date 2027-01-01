@@ -162,7 +162,7 @@ WHERE registered_by_admin_id = $1 AND request_id = $2
 `
 
 type AuthorityOrderByRequestParams struct {
-	AdminID   int64
+	AdminID   uuid.UUID
 	RequestID *uuid.UUID
 }
 
@@ -275,7 +275,7 @@ type AuthorityOrderTargetsRow struct {
 	NoticeNote              *string
 	RecheckOn               *time.Time
 	NoticeRecordedAt        *time.Time
-	NoticeRecordedByAdminID *int64
+	NoticeRecordedByAdminID *uuid.UUID
 	PrevPosition            *int16
 	ClearingStarted         bool
 }
@@ -445,7 +445,7 @@ func (q *Queries) BumpAuthorityOrder(ctx context.Context, arg BumpAuthorityOrder
 
 const completeAuthorityOrder = `-- name: CompleteAuthorityOrder :one
 UPDATE moderation.authority_orders
-SET completed_at = $1::timestamptz, completed_by_admin_id = $2::bigint, resolution_summary = $3::text,
+SET completed_at = $1::timestamptz, completed_by_admin_id = $2::uuid, resolution_summary = $3::text,
     hold_until = $4::timestamptz, version = version + 1
 WHERE id = $5 AND completed_at IS NULL AND revoked_at IS NULL AND version = $6 AND hold_until <= $4::timestamptz
 RETURNING id, agency, document_no, received_at, kind, summary, due_at, hold_until, registered_at, registered_by_admin_id, completed_at, completed_by_admin_id, resolution_summary, version, request_id, request_hash, revoked_at, revoked_by_admin_id, revoke_reason
@@ -453,7 +453,7 @@ RETURNING id, agency, document_no, received_at, kind, summary, due_at, hold_unti
 
 type CompleteAuthorityOrderParams struct {
 	Now               time.Time
-	AdminID           int64
+	AdminID           uuid.UUID
 	ResolutionSummary string
 	HoldUntil         time.Time
 	ID                uuid.UUID
@@ -537,7 +537,7 @@ func (q *Queries) ExtendAuthorityOrderHold(ctx context.Context, arg ExtendAuthor
 const insertAuthorityHoldExtension = `-- name: InsertAuthorityHoldExtension :exec
 INSERT INTO moderation.authority_order_hold_extensions (order_id, seq, from_until, to_until, cause, reason, admin_id, created_at)
 SELECT $1::uuid, COALESCE(max(e.seq), 0) + 1, $2::timestamptz, $3::timestamptz,
-       $4::text, $5::text, $6::bigint, $7::timestamptz
+       $4::text, $5::text, $6::uuid, $7::timestamptz
 FROM moderation.authority_order_hold_extensions e
 WHERE e.order_id = $1::uuid
 `
@@ -548,7 +548,7 @@ type InsertAuthorityHoldExtensionParams struct {
 	ToUntil   time.Time
 	Cause     string
 	Reason    *string
-	AdminID   int64
+	AdminID   uuid.UUID
 	Now       time.Time
 }
 
@@ -585,7 +585,7 @@ type InsertAuthorityOrderParams struct {
 	DueAt       time.Time
 	HoldUntil   time.Time
 	Now         time.Time
-	AdminID     int64
+	AdminID     uuid.UUID
 	RequestID   *uuid.UUID
 	RequestHash []byte
 }
@@ -704,14 +704,14 @@ INSERT INTO moderation.authority_target_notice_history (
     order_id, position, seq, notice, notice_note, recheck_on, recorded_at, recorded_by_admin_id, replaced_at, replaced_by_admin_id)
 SELECT t.order_id, t.position,
        (SELECT COALESCE(max(h.seq), 0) + 1 FROM moderation.authority_target_notice_history h WHERE h.order_id = t.order_id AND h.position = t.position),
-       t.notice, t.notice_note, t.recheck_on, t.notice_recorded_at, t.notice_recorded_by_admin_id, $1::timestamptz, $2::bigint
+       t.notice, t.notice_note, t.recheck_on, t.notice_recorded_at, t.notice_recorded_by_admin_id, $1::timestamptz, $2::uuid
 FROM moderation.authority_order_targets t
 WHERE t.order_id = $3 AND t.position = $4 AND t.notice = 'WITHHELD'
 `
 
 type InsertAuthorityTargetNoticeHistoryParams struct {
 	Now      time.Time
-	AdminID  int64
+	AdminID  uuid.UUID
 	OrderID  uuid.UUID
 	Position int16
 }
@@ -829,7 +829,7 @@ type ReplaceWithheldAuthorityTargetNoticeParams struct {
 	NoticeNote *string
 	RecheckOn  *time.Time
 	Now        *time.Time
-	AdminID    *int64
+	AdminID    *uuid.UUID
 	OrderID    uuid.UUID
 	Position   int16
 }
@@ -890,14 +890,14 @@ func (q *Queries) ReviewAuthorityOrderByIDs(ctx context.Context, arg ReviewAutho
 
 const revokeAuthorityOrder = `-- name: RevokeAuthorityOrder :one
 UPDATE moderation.authority_orders
-SET revoked_at = $1::timestamptz, revoked_by_admin_id = $2::bigint, revoke_reason = $3::text, version = version + 1
+SET revoked_at = $1::timestamptz, revoked_by_admin_id = $2::uuid, revoke_reason = $3::text, version = version + 1
 WHERE id = $4 AND completed_at IS NULL AND revoked_at IS NULL AND version = $5
 RETURNING id, agency, document_no, received_at, kind, summary, due_at, hold_until, registered_at, registered_by_admin_id, completed_at, completed_by_admin_id, resolution_summary, version, request_id, request_hash, revoked_at, revoked_by_admin_id, revoke_reason
 `
 
 type RevokeAuthorityOrderParams struct {
 	Now             time.Time
-	AdminID         int64
+	AdminID         uuid.UUID
 	Reason          string
 	ID              uuid.UUID
 	ExpectedVersion int64
@@ -949,7 +949,7 @@ type SetAuthorityTargetNoticeParams struct {
 	NoticeNote *string
 	RecheckOn  *time.Time
 	Now        *time.Time
-	AdminID    *int64
+	AdminID    *uuid.UUID
 	OrderID    uuid.UUID
 	Position   int16
 }

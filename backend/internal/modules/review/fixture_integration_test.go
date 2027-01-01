@@ -328,7 +328,7 @@ func (f *fixture) stage(t *testing.T, b buyer.Profile, n int) ([]string, []uuid.
 	}
 	tokens, assets := make([]string, n), make([]uuid.UUID, n)
 	for i := range n {
-		put, err := f.media.PutPublic(context.Background(), media.Uploader{ID: b.AccountID}, bytes.NewReader(body.Bytes()))
+		put, err := f.media.PutPublic(context.Background(), media.Uploader{AccountID: b.AccountID}, bytes.NewReader(body.Bytes()))
 		if err != nil {
 			t.Fatal(err)
 		}

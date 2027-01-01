@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -17,19 +18,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func Require(w http.ResponseWriter, r *http.Request) (int64, bool) {
+func Require(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	p, ok := rpc.PrincipalFrom(r.Context())
 	switch {
 	case !ok:
 		http.Error(w, "unauthenticated", http.StatusUnauthorized)
-		return 0, false
+		return uuid.Nil(), false
 	case p.Kind != identity.PrincipalAdmin:
 		http.Error(w, "forbidden", http.StatusForbidden)
-		return 0, false
+		return uuid.Nil(), false
 	}
-	return p.ID, true
+	return p.AdminID, true
 }
 
 type Content struct {

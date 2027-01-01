@@ -7,7 +7,6 @@ package store
 import (
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -45,7 +44,7 @@ type CouponCouponCampaign struct {
 	TargetType        string
 	StoreID           *int64
 	IssuerType        string
-	IssuerAdminID     *int64
+	IssuerAdminID     *uuid.UUID
 	IssuerStoreID     *int64
 	StartAt           time.Time
 	EndAt             time.Time
@@ -60,11 +59,11 @@ type CouponCouponCampaign struct {
 type CouponCouponRedemptionLog struct {
 	ID              uuid.UUID
 	CampaignID      uuid.UUID
-	VoucherID       pgtype.UUID
+	VoucherID       *uuid.UUID
 	BuyerID         *int64
 	Action          string
 	OrderNo         *string
-	OperatorAdminID *int64
+	OperatorAdminID *uuid.UUID
 	OperatorStoreID *int64
 	Reason          *string
 	VoidedCount     *int32

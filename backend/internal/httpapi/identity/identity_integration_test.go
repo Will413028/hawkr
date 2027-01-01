@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
@@ -358,7 +359,7 @@ func TestAdminSessionAccountListAndSignOut(t *testing.T) {
 	if got := next.Msg.GetAccounts()[0].GetEmail(); got != "d***@dev.localhost" {
 		t.Fatalf("最舊的帳號的 email = %q", got)
 	}
-	adminID, err := strconv.ParseInt(s.Msg.GetAdmin().GetId(), 10, 64)
+	adminID, err := uuid.Parse(s.Msg.GetAdmin().GetId())
 	if err != nil {
 		t.Fatal(err)
 	}

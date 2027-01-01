@@ -11,7 +11,7 @@ import (
 const rulingReasonMaxRunes = 2000
 
 func ValidateDecideAppeal(in DecideAppealInput) (DecideAppealInput, error) {
-	if err := Positive(in.AdminID); err != nil {
+	if err := NonNil(in.AdminID); err != nil {
 		return in, err
 	}
 	if in.RequestID == (uuid.UUID{}) {

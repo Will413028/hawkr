@@ -163,7 +163,7 @@ func TestDecideWritesTheAdminAuditRecordInTheSameTransaction(t *testing.T) {
 	f := setup(t)
 	w := f.world(t)
 	c := f.openCase(t, commentTarget(w.comment))
-	const audit = "SELECT count(*) FROM adminaudit.records WHERE action = '/test/Decide' AND target_type = 'moderation_case' AND target_id = $1 AND admin_id = 9"
+	const audit = "SELECT count(*) FROM adminaudit.records WHERE action = '/test/Decide' AND target_type = 'moderation_case' AND target_id = $1 AND admin_id = '00000000-0000-7000-8000-000000000009'"
 
 	f.bumpVersion(t, c.ID)
 	if _, err := f.decide(t, c, ActionBuyerTakedown, policy.Spam); kindOf(err) != apperr.KindVersionConflict {

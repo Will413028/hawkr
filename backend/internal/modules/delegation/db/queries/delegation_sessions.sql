@@ -81,7 +81,7 @@ ORDER BY id;
 -- name: ListDelegationSessions :many
 SELECT s.*
 FROM delegation.delegated_operation_sessions s
-WHERE (sqlc.narg(actor_admin_id)::bigint IS NULL OR s.actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
+WHERE (sqlc.narg(actor_admin_id)::uuid IS NULL OR s.actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR s.target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(display_code)::text = '' OR s.display_code = sqlc.arg(display_code)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR s.issued_at >= sqlc.narg(date_from)::timestamptz)
@@ -93,7 +93,7 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: CountDelegationSessions :one
 SELECT count(*) FROM delegation.delegated_operation_sessions s
-WHERE (sqlc.narg(actor_admin_id)::bigint IS NULL OR s.actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
+WHERE (sqlc.narg(actor_admin_id)::uuid IS NULL OR s.actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR s.target_store_id = sqlc.narg(target_store_id)::bigint)
   AND (sqlc.arg(display_code)::text = '' OR s.display_code = sqlc.arg(display_code)::text)
   AND (sqlc.narg(date_from)::timestamptz IS NULL OR s.issued_at >= sqlc.narg(date_from)::timestamptz)
@@ -115,13 +115,13 @@ SET ended_at = CASE
     END,
     status = CASE WHEN sqlc.arg(revoke)::boolean THEN 'REVOKED' ELSE status END,
     revoked_at = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.arg(now)::timestamptz ELSE revoked_at END,
-    revoked_by_admin_id = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.narg(revoked_by_admin_id)::bigint ELSE revoked_by_admin_id END,
+    revoked_by_admin_id = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.narg(revoked_by_admin_id)::uuid ELSE revoked_by_admin_id END,
     revoke_reason = CASE WHEN sqlc.arg(revoke)::boolean THEN sqlc.narg(revoke_reason)::text ELSE revoke_reason END,
     revision = revision + 1,
     updated_at = sqlc.arg(now)::timestamptz
 WHERE status = 'ACTIVE' AND ended_at IS NULL
   AND (sqlc.narg(id)::uuid IS NULL OR id = sqlc.narg(id)::uuid)
-  AND (sqlc.narg(actor_admin_id)::bigint IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::bigint)
+  AND (sqlc.narg(actor_admin_id)::uuid IS NULL OR actor_admin_id = sqlc.narg(actor_admin_id)::uuid)
   AND (sqlc.narg(target_store_id)::bigint IS NULL OR target_store_id = sqlc.narg(target_store_id)::bigint)
   AND CASE sqlc.arg(scope)::text
         WHEN 'LIVE' THEN sqlc.arg(now)::timestamptz < expires_at AND last_active_at > sqlc.arg(idle_since)::timestamptz
@@ -135,7 +135,7 @@ UPDATE delegation.delegated_operation_sessions
 SET status = 'REVOKED',
     revoked_at = sqlc.arg(now)::timestamptz,
     revoke_reason = sqlc.arg(revoke_reason)::text,
-    revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::bigint,
+    revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::uuid,
     revision = revision + 1,
     updated_at = sqlc.arg(now)::timestamptz
 WHERE id = sqlc.arg(id) AND revoked_at IS NULL AND ended_at IS NOT NULL

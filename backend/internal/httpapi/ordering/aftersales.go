@@ -484,7 +484,7 @@ func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.
 			return rpc.UserFieldError("return_address.address", text.OrderingReturnAddressRequired(uitext.LocaleFrom(ctx)))
 		}
 		return h.m.ApproveReturnRequest(ctx, modordering.ApproveReturnRequestInput{
-			StoreID: st.StoreID, AccountID: p.ID, ReturnID: id, Label: fromReturnLabel(msg.GetReturnLabel()),
+			StoreID: st.StoreID, AccountID: p.AccountID, ReturnID: id, Label: fromReturnLabel(msg.GetReturnLabel()),
 			Payer: rpc.EnumFromProto[modordering.ReturnShippingPayer](msg.GetShippingPayer()),
 			Address: modordering.ShippingRecipient{
 				ReceiverName: address.GetReceiverName(), ReceiverPhone: address.GetReceiverPhone(), Destination: postal.FromProto(address.GetAddress()),
@@ -529,7 +529,7 @@ func (h *App) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[pb.
 			return err
 		}
 		return h.m.ConfirmReturnReceipt(ctx, modordering.ConfirmReturnReceiptInput{
-			StoreID: st.StoreID, AccountID: p.ID, ReturnID: id, Currency: currency, Amount: amount,
+			StoreID: st.StoreID, AccountID: p.AccountID, ReturnID: id, Currency: currency, Amount: amount,
 			Reason: msg.GetShortRefundReason(), EvidenceTokens: msg.GetEvidenceStagedTokens(),
 		})
 	})
@@ -595,7 +595,7 @@ func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.Ref
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.caller.StoreOf(ctx, p.ID)
+	st, err := h.caller.StoreOf(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}

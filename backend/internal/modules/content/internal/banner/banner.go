@@ -255,7 +255,7 @@ func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error
 	return toBanner(row), nil
 }
 
-func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.BannerInput) (model.Banner, error) {
+func (m *Service) CreateBanner(ctx context.Context, adminID uuid.UUID, in model.BannerInput) (model.Banner, error) {
 	if in.PreviewImageToken == "" || in.PopupImageToken == "" {
 		var fields []string
 		if in.PreviewImageToken == "" {

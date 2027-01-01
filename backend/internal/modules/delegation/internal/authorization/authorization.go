@@ -23,7 +23,7 @@ func authorizationEffective(a store.DelegationSellerDelegationAuthorization, now
 	return model.IsAuthorizationEffective(a.RevokedAt, a.EffectiveFrom, a.EffectiveUntil, now)
 }
 
-func toDelegationAuthorization(a store.DelegationSellerDelegationAuthorization, admins map[int64]identity.Admin, now time.Time) model.DelegationAuthorization {
+func toDelegationAuthorization(a store.DelegationSellerDelegationAuthorization, admins map[uuid.UUID]identity.Admin, now time.Time) model.DelegationAuthorization {
 	out := model.DelegationAuthorization{
 		ID:                    a.ID,
 		StoreID:               a.TargetStoreID,
@@ -77,19 +77,19 @@ func toAuthorizationAuditEntry(e store.DelegationDelegationAuthorizationAuditLog
 	return out
 }
 
-func (m *Module) governingAdmin(ctx context.Context, adminID int64) (identity.Admin, error) {
-	if adminID <= 0 {
+func (m *Module) governingAdmin(ctx context.Context, adminID uuid.UUID) (identity.Admin, error) {
+	if adminID == uuid.Nil() {
 		return identity.Admin{}, model.DenyDeveloper(model.DenialAdminRequired, "admin identity is missing")
 	}
 	a, err := m.d.Identity.Admin(ctx, adminID)
 	if err != nil {
-		return a, fmt.Errorf("delegation：讀取管理員 %d：%w", adminID, err)
+		return a, fmt.Errorf("delegation：讀取管理員 %s：%w", adminID, err)
 	}
 	return a, nil
 }
 
-func (m *Module) authorizationAdmins(ctx context.Context, rows []store.DelegationSellerDelegationAuthorization) (map[int64]identity.Admin, error) {
-	ids := make([]int64, 0, len(rows)*2)
+func (m *Module) authorizationAdmins(ctx context.Context, rows []store.DelegationSellerDelegationAuthorization) (map[uuid.UUID]identity.Admin, error) {
+	ids := make([]uuid.UUID, 0, len(rows)*2)
 	for _, row := range rows {
 		ids = append(ids, row.ApprovedByAdminID)
 		if row.RevokedByAdminID != nil {
@@ -149,7 +149,7 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	return page, nil
 }
 
-func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID, storeID int64) (model.DelegationAuthorizationPanel, error) {
+func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID int64) (model.DelegationAuthorizationPanel, error) {
 	q := m.q(ctx)
 	if _, err := m.governingAdmin(ctx, adminID); err != nil {
 		return model.DelegationAuthorizationPanel{}, err

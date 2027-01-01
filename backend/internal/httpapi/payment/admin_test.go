@@ -126,7 +126,7 @@ func TestAdminPaymentAccountHandlersMapTheAccountAndPassTheStore(t *testing.T) {
 	m.refreshedAccount = m.account
 	m.refreshedAccount.Status = payment.StatusEnabled
 	h := NewAdmin(m)
-	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})
 	got, err := h.GetPaymentAccount(context.Background(), connect.NewRequest(&adminpb.GetPaymentAccountRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestAdminPurgeHandlersPassTheStoreAndTheCallingAdmin(t *testing.T) {
 	reason := "provider_refused：no"
 	m := &paymentAdminModule{account: payment.Account{StoreID: idfixture.Store(11), Provider: "stripe", PurgePendingAt: &blocked, PurgeBlockedAt: &blocked, PurgeBlockedReason: &reason, CreateUnresolved: true, CreatedAt: blocked, UpdatedAt: blocked}}
 	h := NewAdmin(m)
-	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})
 	got, err := h.RetryPaymentAccountPurge(adminCtx, connect.NewRequest(&adminpb.RetryPaymentAccountPurgeRequest{StoreId: "11"}))
 	if err != nil || m.purgeRetried != 11 || got.Msg.GetAccount().GetPurgeBlockedReason() != reason || got.Msg.GetAccount().GetPurgeBlockedTime() == nil || !got.Msg.GetAccount().GetPurgePendingTime().AsTime().Equal(blocked) || !got.Msg.GetAccount().GetCreateUnresolved() {
 		t.Fatalf("retry purge: %v %d %v", err, m.purgeRetried, got)
@@ -196,7 +196,7 @@ func TestWriteHandlersPassTheAdminAndTheProcedureNameAsTheAuditAction(t *testing
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})))
+		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -272,8 +272,8 @@ func (m *paymentAdminModule) ResolveAnomaly(_ context.Context, actor payment.Adm
 	return m.err
 }
 
-func adminCtx(id int64) context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})
+func adminCtx(id uuid.UUID) context.Context {
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: id})
 }
 
 func TestListPaymentsMapsEveryFieldAndPaginatesWithAFilterBoundToken(t *testing.T) {
@@ -460,7 +460,7 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	mux := http.NewServeMux()
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})))
+		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -741,7 +741,7 @@ func TestRefundActionsRefuseAnAdminWithoutARole(t *testing.T) {
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(nil), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), adminauth.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 78})))
+		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(78)})))
 	}))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

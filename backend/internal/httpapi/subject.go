@@ -50,11 +50,10 @@ func withSubject(keys OriginAuth, clientIP ClientIP, now func() time.Time, next 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		connectionIP, visitorIP, subject := resolveVisitor(keys, clientIP, r, now())
 		if p, ok := rpc.PrincipalFrom(r.Context()); ok {
-			prefix := "a:"
+			subject = "a:" + strconv.FormatInt(p.AccountID, 10)
 			if p.Kind == identity.PrincipalAdmin {
-				prefix = "m:"
+				subject = "m:" + p.AdminID.String()
 			}
-			subject = prefix + strconv.FormatInt(p.ID, 10)
 		}
 		ctx := rpc.WithConnectionIP(rpc.WithSubject(r.Context(), subject), connectionIP)
 		next.ServeHTTP(w, r.WithContext(rpc.WithClientIP(ctx, visitorIP)))

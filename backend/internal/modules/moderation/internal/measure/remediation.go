@@ -36,7 +36,7 @@ func (s *Service) RequestRemediation(ctx context.Context, in sanction.RequestRem
 }
 
 func (s *Service) DecideRemediation(ctx context.Context, in sanction.DecideRemediationInput) (sanction.Measure, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.Measure{}, err
 	}
 	if in.Outcome != sanction.RequestAccepted && in.Outcome != sanction.RequestRejected {

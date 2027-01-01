@@ -15,7 +15,7 @@ import (
 const countDelegationAuditLogs = `-- name: CountDelegationAuditLogs :one
 SELECT count(*) FROM delegation.admin_operation_audit_logs
 WHERE ($1::uuid IS NULL OR session_id = $1::uuid)
-  AND ($2::bigint IS NULL OR actor_admin_id = $2::bigint)
+  AND ($2::uuid IS NULL OR actor_admin_id = $2::uuid)
   AND ($3::bigint IS NULL OR target_store_id = $3::bigint)
   AND ($4::text = '' OR action = $4::text)
   AND ($4::text <> '' OR NOT (result = 'SUCCEEDED' AND action = ANY($5::text[])))
@@ -27,7 +27,7 @@ WHERE ($1::uuid IS NULL OR session_id = $1::uuid)
 
 type CountDelegationAuditLogsParams struct {
 	SessionID     *uuid.UUID
-	ActorAdminID  *int64
+	ActorAdminID  *uuid.UUID
 	TargetStoreID *int64
 	Action        string
 	ReadActions   []string
@@ -227,7 +227,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 type InsertFailedAuditLogParams struct {
 	ID                    uuid.UUID
 	SessionID             uuid.UUID
-	ActorAdminID          int64
+	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
 	TargetSellerAccountID int64
@@ -294,7 +294,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 type InsertOperationAuditLogParams struct {
 	ID                    uuid.UUID
 	SessionID             uuid.UUID
-	ActorAdminID          int64
+	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
 	TargetSellerAccountID int64
@@ -363,7 +363,7 @@ INSERT INTO delegation.admin_operation_audit_logs (
 type InsertScheduledPublishAuditLogParams struct {
 	ID                    uuid.UUID
 	SessionID             uuid.UUID
-	ActorAdminID          int64
+	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
 	TargetSellerAccountID int64
@@ -432,7 +432,7 @@ SELECT a.id, a.session_id, a.actor_admin_id, a.actor_display_name, a.target_stor
 FROM delegation.admin_operation_audit_logs AS a
 JOIN delegation.delegated_operation_sessions AS s ON s.id = a.session_id
 WHERE ($1::uuid IS NULL OR a.session_id = $1::uuid)
-  AND ($2::bigint IS NULL OR a.actor_admin_id = $2::bigint)
+  AND ($2::uuid IS NULL OR a.actor_admin_id = $2::uuid)
   AND ($3::bigint IS NULL OR a.target_store_id = $3::bigint)
   AND ($4::text = '' OR a.action = $4::text)
   AND ($4::text <> '' OR NOT (a.result = 'SUCCEEDED' AND a.action = ANY($5::text[])))
@@ -448,7 +448,7 @@ LIMIT $12
 
 type ListDelegationAuditLogsParams struct {
 	SessionID      *uuid.UUID
-	ActorAdminID   *int64
+	ActorAdminID   *uuid.UUID
 	TargetStoreID  *int64
 	Action         string
 	ReadActions    []string

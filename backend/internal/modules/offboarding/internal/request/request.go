@@ -83,8 +83,8 @@ func normalize(in model.RequestInput) (model.RequestInput, error) {
 	}
 	switch in.Requester {
 	case model.Admin:
-		if in.OperatorAdminID == nil || *in.OperatorAdminID <= 0 {
-			return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "operator admin ID must be positive").On("OperatorAdminID")
+		if in.OperatorAdminID == nil || *in.OperatorAdminID == uuid.Nil() {
+			return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "operator admin ID is required").On("OperatorAdminID")
 		}
 		reason, err := auditreason.Required(in.Reason, "Reason")
 		if err != nil {

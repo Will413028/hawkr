@@ -110,7 +110,7 @@ func newAdminEnv(t *testing.T, f *fakeCases, ownerSets ...EvidenceOwners) modera
 	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(&Admin{cases: f, owners: owners}, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-		req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 42}))
+		req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)}))
 		handler.ServeHTTP(rw, req)
 	}))
 	srv := httptest.NewServer(mux)
@@ -153,7 +153,7 @@ func TestListCasesPassesFiltersAndMapsTheCasesAndTheNextToken(t *testing.T) {
 	}
 	if got[1].GetState() != adminpb.CaseState_CASE_STATE_CLOSED || got[1].GetDecision() != adminpb.CaseDecision_CASE_DECISION_VIOLATION ||
 		got[1].GetDecisionNote() != "已處理" ||
-		got[1].GetDecidedBy() != "9" || !got[1].GetResolveTime().AsTime().Equal(closed) ||
+		got[1].GetDecidedBy() != idfixture.Admin(9).String() || !got[1].GetResolveTime().AsTime().Equal(closed) ||
 		got[1].GetReportCount() != 2 || got[1].GetStoreId() != "12" {
 		t.Fatalf("已結案的案件：%+v", got[1])
 	}
@@ -401,7 +401,7 @@ func newGuardedEnv(t *testing.T, f *fakeCases) moderationv1alpha1connect.Moderat
 	path, handler := moderationv1alpha1connect.NewModerationAdminServiceHandler(&Admin{cases: f}, connect.WithInterceptors(rpc.NewInterceptor(log), adminauth.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-		p := identity.Principal{Kind: identity.PrincipalAdmin, ID: 42}
+		p := identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)}
 		if req.Header.Get("X-Test-Role") != "" {
 			p.AdminRoles = []adminperm.Role{adminperm.Role(req.Header.Get("X-Test-Role"))}
 		}
@@ -681,7 +681,7 @@ func TestReportsPBCarriesEverySubmissionWithItsAttachments(t *testing.T) {
 	if s[1].GetClearedEvidenceCount() != 1 || len(s[1].GetEvidence()) != 1 || s[1].GetEvidence()[0].GetViewUri() != want {
 		t.Fatalf("附件：%+v", s[1])
 	}
-	if r.GetMark() != adminpb.ReportMark_REPORT_MARK_DUPLICATE || r.GetMarkedByAdminId() != "3" || !r.GetMarkTime().AsTime().Equal(at) || r.GetCanMark() {
+	if r.GetMark() != adminpb.ReportMark_REPORT_MARK_DUPLICATE || r.GetMarkedByAdminId() != idfixture.Admin(3).String() || !r.GetMarkTime().AsTime().Equal(at) || r.GetCanMark() {
 		t.Fatalf("標記：%+v", r)
 	}
 }

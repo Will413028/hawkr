@@ -19,8 +19,8 @@ func (s *Service) CopyPublic(ctx context.Context, uploader model.Uploader, sourc
 	if err := model.RequireNoTx(ctx); err != nil {
 		return PublicPutResult{}, err
 	}
-	if uploader.ID <= 0 {
-		return PublicPutResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
+	if err := checkUploader(ctx, uploader); err != nil {
+		return PublicPutResult{}, err
 	}
 	src, err := s.q(ctx).GetAssetView(ctx, sourceID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

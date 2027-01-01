@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
@@ -19,7 +20,7 @@ func parseAdminAudit(args []string) (adminaudit.Filter, error) {
 	var f adminaudit.Filter
 	flags := flag.NewFlagSet("admin-audit", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	admin := flags.Int64("admin", 0, "管理員 ID")
+	admin := flags.String("admin", "", "管理員 ID")
 	action := flags.String("action", "", "動作（後台 RPC 的 procedure 名稱）")
 	targetType := flags.String("target-type", "", "對象種類，例如 payment_account")
 	targetID := flags.String("target-id", "", "對象 ID（要搭配 -target-type）")
@@ -32,8 +33,16 @@ func parseAdminAudit(args []string) (adminaudit.Filter, error) {
 	if flags.NArg() != 0 {
 		return f, fmt.Errorf("admin-audit 不能有多餘參數（%s）", adminAuditUsage)
 	}
-	if *admin < 0 || *limit < 0 {
-		return f, errors.New("admin-audit 的 -admin 與 -limit 不得為負")
+	if *limit < 0 {
+		return f, errors.New("admin-audit 的 -limit 不得為負")
+	}
+	var adminID uuid.UUID
+	if *admin != "" {
+		id, err := uuid.Parse(*admin)
+		if err != nil || len(*admin) != 36 || id == uuid.Nil() {
+			return f, fmt.Errorf("admin-audit 的 -admin %q 不是管理員 ID（%s）", *admin, adminAuditUsage)
+		}
+		adminID = id
 	}
 	if *targetID != "" && *targetType == "" {
 		return f, errors.New("admin-audit 的 -target-id 要搭配 -target-type")
@@ -48,7 +57,7 @@ func parseAdminAudit(args []string) (adminaudit.Filter, error) {
 	if !f.Since.IsZero() && !f.Until.IsZero() && !f.Until.After(f.Since) {
 		return f, errors.New("admin-audit 的 -until 要晚於 -since")
 	}
-	f.AdminID, f.Action, f.TargetType, f.TargetID, f.Limit = *admin, *action, *targetType, *targetID, *limit
+	f.AdminID, f.Action, f.TargetType, f.TargetID, f.Limit = adminID, *action, *targetType, *targetID, *limit
 	return f, nil
 }
 
@@ -74,7 +83,7 @@ func printAdminAudit(ctx context.Context, l auditLister, f adminaudit.Filter, ou
 		return err
 	}
 	for _, r := range recs {
-		if _, err := fmt.Fprintf(out, "%s\t%s\tadmin=%d\t%s\t%s/%s\t%s\n", r.ID, r.OccurredAt.UTC().Format(time.RFC3339), r.AdminID, r.Action, r.TargetType, r.TargetID, r.Detail); err != nil {
+		if _, err := fmt.Fprintf(out, "%s\t%s\tadmin=%s\t%s\t%s/%s\t%s\n", r.ID, r.OccurredAt.UTC().Format(time.RFC3339), r.AdminID, r.Action, r.TargetType, r.TargetID, r.Detail); err != nil {
 			return err
 		}
 	}

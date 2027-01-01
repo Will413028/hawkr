@@ -82,7 +82,7 @@ func (f *moderationDecideFixture) post(t *testing.T, storeID int64, body string)
 	if err := png.Encode(&tiny, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
 	}
-	staged, err := f.media.PutPublic(ctx, media.Uploader{ID: st.AccountID}, bytes.NewReader(tiny.Bytes()))
+	staged, err := f.media.PutPublic(ctx, media.Uploader{AccountID: st.AccountID}, bytes.NewReader(tiny.Bytes()))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -79,7 +79,7 @@ func (p *presenter) viewer(ctx context.Context) (int64, error) {
 	if err != nil || !ok {
 		return 0, err
 	}
-	return p.caller.BuyerOf(ctx, pr.ID)
+	return p.caller.BuyerOf(ctx, pr.AccountID)
 }
 
 type cursor struct {

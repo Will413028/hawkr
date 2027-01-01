@@ -108,7 +108,7 @@ type GrantDelegationAuthorizationParams struct {
 	GrantedCapabilities []string
 	Now                 time.Time
 	EffectiveUntil      *time.Time
-	ApprovedByAdminID   int64
+	ApprovedByAdminID   uuid.UUID
 }
 
 func (q *Queries) GrantDelegationAuthorization(ctx context.Context, arg GrantDelegationAuthorizationParams) (DelegationSellerDelegationAuthorization, error) {
@@ -163,7 +163,7 @@ type InsertDelegationAuthorizationAuditLogParams struct {
 	AuthorizationID      uuid.UUID
 	TargetStoreID        int64
 	Action               string
-	ActorAdminID         int64
+	ActorAdminID         uuid.UUID
 	ActorDisplayName     string
 	OperationReason      string
 	Source               *string
@@ -373,7 +373,7 @@ func (q *Queries) LockDelegationAuthorizationOfStore(ctx context.Context, target
 const revokeDelegationAuthorization = `-- name: RevokeDelegationAuthorization :one
 UPDATE delegation.seller_delegation_authorizations
 SET revoked_at = $1::timestamptz,
-    revoked_by_admin_id = $2::bigint,
+    revoked_by_admin_id = $2::uuid,
     revoke_reason = $3::text,
     updated_at = $1::timestamptz
 WHERE target_store_id = $4::bigint AND revoked_at IS NULL
@@ -382,7 +382,7 @@ RETURNING id, target_store_id, source, source_reference, granted_capabilities, e
 
 type RevokeDelegationAuthorizationParams struct {
 	Now              time.Time
-	RevokedByAdminID int64
+	RevokedByAdminID uuid.UUID
 	RevokeReason     string
 	TargetStoreID    int64
 }

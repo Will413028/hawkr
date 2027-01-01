@@ -16,7 +16,7 @@ func TestFakeImageFingerprintsCopiesSourceFingerprint(t *testing.T) {
 	hash[0] = 37
 	want := media.ImageFingerprint{Hash: hash, Quality: 82}
 	fake.Fingerprints[source] = want
-	copyResult, err := fake.CopyPublic(t.Context(), media.Uploader{ID: 1}, source)
+	copyResult, err := fake.CopyPublic(t.Context(), media.Uploader{AccountID: 1}, source)
 	if err != nil {
 		t.Fatal(err)
 	}

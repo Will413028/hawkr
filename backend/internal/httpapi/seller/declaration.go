@@ -213,16 +213,16 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 		if d.limit != nil && !ok {
 			return ctx, errNoPrincipal
 		}
-		return ctx, i.count(ctx, p.ID, procedure, d)
+		return ctx, i.count(ctx, p.AccountID, procedure, d)
 	}
 	if !ok {
 		return ctx, errNoPrincipal
 	}
-	s, err := i.acting.ActingStore(ctx, p.ID, d.Capability)
+	s, err := i.acting.ActingStore(ctx, p.AccountID, d.Capability)
 	if err != nil {
 		return ctx, err
 	}
-	if err := i.count(ctx, p.ID, procedure, d); err != nil {
+	if err := i.count(ctx, p.AccountID, procedure, d); err != nil {
 		return ctx, err
 	}
 	return context.WithValue(ctx, storeKey{}, s), nil

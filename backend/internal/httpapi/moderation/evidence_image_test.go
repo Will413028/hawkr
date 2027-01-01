@@ -11,9 +11,10 @@ import (
 	"time"
 	"uuid"
 
-	"connectrpc.com/connect"
 	"net/http"
 	"net/http/httptest"
+
+	"connectrpc.com/connect"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/measurepb"
@@ -53,7 +54,7 @@ func serveImage(m *imageModule, ctx context.Context, path string) *httptest.Resp
 func TestEvidenceImageEndpointAuthorizesAdminsAndMapsErrors(t *testing.T) {
 	snapshot, asset := uuid.NewV7(), uuid.NewV7()
 	path := "/api/files/admin/moderation/evidence_snapshots/" + snapshot.String() + "/images/" + asset.String()
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
 	for name, c := range map[string]struct {
 		ctx  context.Context
 		want int
@@ -198,7 +199,7 @@ func TestResolveMatchReviewDoesNotReadSnapshotsAfterCommitting(t *testing.T) {
 		sanctions: &governanceModule{resolveMatchResult: moderation.ResolveMatchReviewResult{Review: moderation.MatchReview{ID: uuid.NewV7(), EvidenceRef: &ref, EntryEvidenceRef: &ref}}},
 		links:     snapshotLinks{asked: &asked},
 	}
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})
 	_, err := h.ResolveMatchReview(ctx, connect.NewRequest(&adminpb.ResolveMatchReviewRequest{Id: uuid.NewV7().String(), Etag: rpc.Etag(1)}))
 	if err != nil || len(asked) != 0 {
 		t.Fatalf("snapshots asked after commit = %v err=%v", asked, err)

@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"time"
+	"uuid"
 )
 
 var ErrNotSecure = errors.New("media：不是機敏資產")
@@ -10,8 +11,8 @@ var ErrNotSecure = errors.New("media：不是機敏資產")
 var ErrNoKeyring = errors.New("media：沒有設定 KEK，不能處理機敏資產")
 
 type Uploader struct {
-	ID    int64
-	Admin bool
+	AccountID int64
+	AdminID   uuid.UUID
 
 	Store int64
 }

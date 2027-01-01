@@ -23,7 +23,7 @@ type InsertEvidenceAccessParams struct {
 	SubmissionSeq *int16
 	RequestID     *uuid.UUID
 	Position      int32
-	AdminID       int64
+	AdminID       uuid.UUID
 	Now           time.Time
 }
 
@@ -50,7 +50,7 @@ type InsertSnapshotImageAccessParams struct {
 	SnapshotOwnerKind string
 	SnapshotID        uuid.UUID
 	AssetID           uuid.UUID
-	AdminID           int64
+	AdminID           uuid.UUID
 	Now               time.Time
 }
 

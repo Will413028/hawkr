@@ -136,7 +136,7 @@ func pngBytes(t *testing.T) []byte {
 
 func stageAvatar(t *testing.T, fixture *fixture, accountID int64) (string, uuid.UUID) {
 	t.Helper()
-	put, err := fixture.media.PutPublic(context.Background(), media.Uploader{ID: accountID}, bytes.NewReader(pngBytes(t)))
+	put, err := fixture.media.PutPublic(context.Background(), media.Uploader{AccountID: accountID}, bytes.NewReader(pngBytes(t)))
 	must(t, err)
 	var assetID uuid.UUID
 	must(t, fixture.database.Conn(context.Background()).QueryRow(context.Background(),

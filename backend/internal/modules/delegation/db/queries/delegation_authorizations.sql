@@ -70,7 +70,7 @@ RETURNING *;
 -- name: RevokeDelegationAuthorization :one
 UPDATE delegation.seller_delegation_authorizations
 SET revoked_at = sqlc.arg(now)::timestamptz,
-    revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::bigint,
+    revoked_by_admin_id = sqlc.arg(revoked_by_admin_id)::uuid,
     revoke_reason = sqlc.arg(revoke_reason)::text,
     updated_at = sqlc.arg(now)::timestamptz
 WHERE target_store_id = sqlc.arg(target_store_id)::bigint AND revoked_at IS NULL

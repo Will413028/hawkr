@@ -67,7 +67,7 @@ func stagedImage(t *testing.T, med *media.Module, accountID int64) string {
 	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
 	}
-	staged, err := med.PutPublic(context.Background(), media.Uploader{ID: accountID}, &b)
+	staged, err := med.PutPublic(context.Background(), media.Uploader{AccountID: accountID}, &b)
 	if err != nil {
 		t.Fatal(err)
 	}

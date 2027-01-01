@@ -49,7 +49,7 @@ func (f *fixture) confirmedPublicImage(t *testing.T, accountID int64) uuid.UUID 
 	var id uuid.UUID
 	token := f.stageAs(t, accountID)
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
-		asset, err := f.media.Confirm(ctx, sellerfixture.Uploader{ID: accountID}, token, sellerfixture.VisibilityPublic)
+		asset, err := f.media.Confirm(ctx, sellerfixture.Uploader{AccountID: accountID}, token, sellerfixture.VisibilityPublic)
 		id = asset.ID
 		return err
 	}))
@@ -118,7 +118,7 @@ func (f *fixture) submitChat(t *testing.T, messageID uuid.UUID, reporterStoreID 
 	return mustV[SubmitResult](t)(f.module.SubmitReport(context.Background(), SubmitInput{RequestID: new(uuid.New()), ReporterStoreID: reporterStoreID, Target: Target{Kind: TargetChatMessage, ContentID: messageID}, Category: policy.Harassment}))
 }
 
-func (f *fixture) readImage(admin int64, snapshot, asset uuid.UUID) ([]byte, error) {
+func (f *fixture) readImage(admin uuid.UUID, snapshot, asset uuid.UUID) ([]byte, error) {
 	content, err := f.module.ReadSnapshotImage(context.Background(), ReadSnapshotImageInput{AdminID: admin, SnapshotID: snapshot, AssetID: asset})
 	if err != nil {
 		return nil, err
@@ -159,7 +159,7 @@ func TestEveryOwnersSnapshotImageIsReadableAndEveryReadIsRecorded(t *testing.T) 
 			}
 			want++
 		}
-		if n := f.count(t, `SELECT count(*) FROM moderation.snapshot_image_accesses WHERE snapshot_owner_kind = $1 AND snapshot_id = $2 AND asset_id = $3 AND admin_id = 11 AND accessed_at = $4`, s.owner, s.id, s.images[0], f.clock()); n != 3 {
+		if n := f.count(t, `SELECT count(*) FROM moderation.snapshot_image_accesses WHERE snapshot_owner_kind = $1 AND snapshot_id = $2 AND asset_id = $3 AND admin_id = '00000000-0000-7000-8000-00000000000b' AND accessed_at = $4`, s.owner, s.id, s.images[0], f.clock()); n != 3 {
 			t.Fatalf("%s accesses = %d", s.owner, n)
 		}
 	}
@@ -281,8 +281,8 @@ func TestSnapshotImageAccessesRejectBadRows(t *testing.T) {
 	f := setup(t)
 	for name, row := range map[string]struct {
 		owner string
-		admin int64
-	}{"unknown owner kind": {"ORDER", idfixture.Admin(9)}, "no admin": {"SOCIAL", idfixture.Admin(0)}} {
+		admin *uuid.UUID
+	}{"unknown owner kind": {"ORDER", new(idfixture.Admin(9))}, "no admin": {"SOCIAL", nil}} {
 		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO moderation.snapshot_image_accesses (access_id, snapshot_owner_kind, snapshot_id, asset_id, admin_id, accessed_at)
 			VALUES ($1, $2, $3, $4, $5, $6)`, uuid.NewV7(), row.owner, uuid.NewV7(), uuid.NewV7(), row.admin, f.clock())
 		if err == nil {

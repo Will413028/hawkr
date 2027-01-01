@@ -212,7 +212,7 @@ var capabilityPermissions = map[model.Capability]adminperm.Permission{
 	model.CapabilityOrdersRefund:  adminperm.DelegationOrdersRefund,
 }
 
-func (m *Module) roleAllowed(ctx context.Context, adminID int64, granted []model.Capability) ([]model.Capability, error) {
+func (m *Module) roleAllowed(ctx context.Context, adminID uuid.UUID, granted []model.Capability) ([]model.Capability, error) {
 	out := make([]model.Capability, 0, len(granted))
 	for _, c := range granted {
 		if perm, gated := capabilityPermissions[c]; gated {
@@ -229,7 +229,7 @@ func (m *Module) roleAllowed(ctx context.Context, adminID int64, granted []model
 	return out, nil
 }
 
-func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
+func (m *Module) effectiveCapabilities(ctx context.Context, q *store.Queries, adminID uuid.UUID, storeID int64, held []model.Capability, now time.Time) ([]model.Capability, error) {
 	auth, err := q.GetDelegationAuthorizationOfStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []model.Capability{}, nil
@@ -296,7 +296,7 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 	return out, err
 }
 
-func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error {
+func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID uuid.UUID) error {
 	rows, err := m.finish(ctx, finishInput{Scope: scopeLive, Reason: model.OperatorSignedOut, ActorAdminID: &adminID})
 	if err != nil {
 		return fmt.Errorf("delegation：結束管理員進行中的代行：%w", err)
@@ -329,7 +329,7 @@ func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRev
 	return m.revokeDelegationsOfAdmin(ctx, e.AdminID)
 }
 
-func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID int64) error {
+func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID uuid.UUID) error {
 	if err := m.cancelSchedulesOfAdmin(ctx, adminID); err != nil {
 		return err
 	}
@@ -346,7 +346,7 @@ func (m *Module) revokeDelegationsOfAdmin(ctx context.Context, adminID int64) er
 	return nil
 }
 
-func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID int64) error {
+func (m *Module) cancelSchedulesOfAdmin(ctx context.Context, adminID uuid.UUID) error {
 	pending, err := m.d.PendingScheduleSessionIDs(ctx)
 	if err != nil {
 		return err

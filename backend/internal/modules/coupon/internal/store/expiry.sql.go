@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -33,7 +32,7 @@ type ClaimExpiringVouchersParams struct {
 	Now         time.Time
 	LeadSeconds float64
 	AfterID     uuid.UUID
-	OnlyID      pgtype.UUID
+	OnlyID      *uuid.UUID
 	BatchSize   int32
 }
 

@@ -58,7 +58,7 @@ func (h *App) replyStore(ctx context.Context, reviewID uuid.UUID) (seller.Store,
 	if err != nil {
 		return seller.Store{}, err
 	}
-	if st.AccountID != p.ID {
+	if st.AccountID != p.AccountID {
 		if !ref.Public {
 			return seller.Store{}, review.NotFound(ctx)
 		}

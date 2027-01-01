@@ -35,14 +35,14 @@ func measureFixture() moderation.Measure {
 	ground := model.RiskFraud
 	return moderation.Measure{
 		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: idfixture.Account(7), StoreID: idfixture.Store(11), Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk,
-		RiskGround: &ground, ReviewBy: &end, Status: moderation.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: int64Ptr(7771)}, CreatedAt: at, StartsAt: at,
+		RiskGround: &ground, ReviewBy: &end, Status: moderation.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7771))}, CreatedAt: at, StartsAt: at,
 		Statement: "商品說明不實", EndsAt: &end, State: moderation.StateActive,
 		Findings: []moderation.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: moderation.SeverityMedium, CreatedByAdminID: idfixture.Admin(7772), CreatedAt: at}},
 		Requests: []moderation.MeasureRequest{{
 			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "我沒有",
-			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: int64Ptr(7773)},
+			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7773))},
 		}},
-		Revisions: []moderation.MeasureRevision{{Revision: 1, Statement: "舊的理由不可外流", Author: moderation.MeasureActor{AdminID: int64Ptr(7774)}, CreatedAt: at}},
+		Revisions: []moderation.MeasureRevision{{Revision: 1, Statement: "舊的理由不可外流", Author: moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7774))}, CreatedAt: at}},
 	}
 }
 
@@ -150,7 +150,7 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	read := v.CreatedAt.Add(time.Hour)
 	rejected := func(n int, at time.Time, kind moderation.RequestKind) moderation.MeasureRequest {
 		reason := "不足"
-		return moderation.MeasureRequest{ID: measureTestID(n), Kind: kind, State: moderation.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: int64Ptr(7775)}}
+		return moderation.MeasureRequest{ID: measureTestID(n), Kind: kind, State: moderation.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: adminIDOf(idfixture.Admin(7775))}}
 	}
 	closeCause := moderation.CloseCauseEnded
 	v.ReadAt = read
@@ -251,8 +251,6 @@ func TestMeasureMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 		}
 	}
 }
-
-func int64Ptr(v int64) *int64 { return &v }
 
 func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 	m := terminationFixture(model.GroundNotice, moderation.BasisContract)

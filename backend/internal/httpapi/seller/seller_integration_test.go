@@ -104,12 +104,12 @@ type fixture struct {
 
 func (f *fixture) stagedPublic(t *testing.T, name string) httpapitest.Upload {
 	t.Helper()
-	return f.uploads.Public(t, media.Uploader{ID: f.accountID}, name)
+	return f.uploads.Public(t, media.Uploader{AccountID: f.accountID}, name)
 }
 
 func (f *fixture) document(t *testing.T, accountID int64, name string) httpapitest.Upload {
 	t.Helper()
-	return f.uploads.Secure(t, media.Uploader{ID: accountID}, name, []byte("%PDF-1.4 "+name))
+	return f.uploads.Secure(t, media.Uploader{AccountID: accountID}, name, []byte("%PDF-1.4 "+name))
 }
 
 func clientOptions(token string) []connect.ClientOption {
@@ -186,8 +186,8 @@ func setup(t *testing.T) *fixture {
 		other:      sellerconnect.NewSellerAppServiceClient(server.Client(), server.URL, clientOptions(otherToken)...),
 		public:     sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, connect.WithHTTPGet()),
 		signedIn:   sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, append(clientOptions(sellerToken), connect.WithHTTPGet())...),
-		http:       server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, db: d, adminTok: adminToken,
-		registry: registry, otherID: otherAuthenticated.Principal.ID, delegation: delegations, uploads: httpapitest.NewUploads(d, stack.Media),
+		http:       server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.AccountID, db: d, adminTok: adminToken,
+		registry: registry, otherID: otherAuthenticated.Principal.AccountID, delegation: delegations, uploads: httpapitest.NewUploads(d, stack.Media),
 		inTx: d.InTx,
 		dbText: func(t *testing.T, query string) string {
 			t.Helper()

@@ -93,7 +93,7 @@ func stageLogo(ctx context.Context, d *db.DB, accountID int64, now func() time.T
 	if err := png.Encode(&logo, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
 		return "", err
 	}
-	staged, err := assets.PutPublic(ctx, Uploader{ID: accountID}, &logo)
+	staged, err := assets.PutPublic(ctx, Uploader{AccountID: accountID}, &logo)
 	if err != nil {
 		return "", err
 	}
@@ -120,7 +120,7 @@ func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Tim
 func NewAccount(ctx context.Context, d *db.DB, now time.Time) (int64, error) {
 	bus := events.NewBus()
 	events.Subscribe(bus, enrollment(d, func() time.Time { return now }).OnAccountCreated)
-	module := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
+	module := identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return now }}), Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
 	subject := uuid.NewV7().String()
 	login, err := module.Login(ctx, identity.LoginInput{
 		Identity: identity.ProviderIdentity{Provider: identity.ProviderGoogle, Subject: subject, Name: subject},
@@ -138,7 +138,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	if err != nil {
 		return 0, err
 	}
-	identityModule := identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: clock, Logger: discardLogger()})
+	identityModule := identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: clock}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: clock, Logger: discardLogger()})
 	_, ok, err := identityModule.ContactEmail(ctx, accountID)
 	if err != nil {
 		return 0, err

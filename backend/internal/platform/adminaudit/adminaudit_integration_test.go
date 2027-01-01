@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -46,7 +47,7 @@ func (f *fixture) record(t *testing.T, e adminaudit.Entry) {
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.log.Record(ctx, e) }))
 }
 
-func entry(admin int64, action, targetID string) adminaudit.Entry {
+func entry(admin uuid.UUID, action, targetID string) adminaudit.Entry {
 	return adminaudit.Entry{Actor: adminaudit.Actor{AdminID: admin, Action: action}, TargetType: "payment_account", TargetID: targetID, Detail: map[string]any{"requested": true}}
 }
 
@@ -89,12 +90,12 @@ func TestRecordRejectsInvalidEntriesAndTheSchemaChecksBackThemUp(t *testing.T) {
 	f := setup(t)
 	big := map[string]any{"x": strings.Repeat("a", adminaudit.MaxDetailBytes)}
 	for name, e := range map[string]adminaudit.Entry{
-		"管理員 ID 不是正數": entry(idfixture.Admin(0), "/x/Y", "5"),
-		"沒有動作":        entry(idfixture.Admin(1), "", "5"),
-		"動作太長":        entry(idfixture.Admin(1), strings.Repeat("a", 201), "5"),
-		"沒有對象 ID":     entry(idfixture.Admin(1), "/x/Y", ""),
-		"對象種類不合":      {Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/x/Y"}, TargetType: "Payment-Account", TargetID: "5"},
-		"detail 太大":   {Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/x/Y"}, TargetType: "payment_account", TargetID: "5", Detail: big},
+		"沒有管理員 ID":  entry(idfixture.Admin(0), "/x/Y", "5"),
+		"沒有動作":      entry(idfixture.Admin(1), "", "5"),
+		"動作太長":      entry(idfixture.Admin(1), strings.Repeat("a", 201), "5"),
+		"沒有對象 ID":   entry(idfixture.Admin(1), "/x/Y", ""),
+		"對象種類不合":    {Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/x/Y"}, TargetType: "Payment-Account", TargetID: "5"},
+		"detail 太大": {Actor: adminaudit.Actor{AdminID: idfixture.Admin(1), Action: "/x/Y"}, TargetType: "payment_account", TargetID: "5", Detail: big},
 	} {
 		err := f.db.InTx(context.Background(), func(ctx context.Context) error { return f.log.Record(ctx, e) })
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -103,9 +104,8 @@ func TestRecordRejectsInvalidEntriesAndTheSchemaChecksBackThemUp(t *testing.T) {
 	}
 	ctx := context.Background()
 	for name, sql := range map[string]string{
-		"admin_id":    `INSERT INTO adminaudit.records (occurred_at, admin_id, action, target_type, target_id) VALUES (now(), 0, 'a', 'b', 'c')`,
-		"detail 不是物件": `INSERT INTO adminaudit.records (occurred_at, admin_id, action, target_type, target_id, detail) VALUES (now(), 1, 'a', 'b', 'c', '[]')`,
-		"target_type": `INSERT INTO adminaudit.records (occurred_at, admin_id, action, target_type, target_id) VALUES (now(), 1, 'a', 'B', 'c')`,
+		"detail 不是物件": `INSERT INTO adminaudit.records (occurred_at, admin_id, action, target_type, target_id, detail) VALUES (now(), uuidv7(), 'a', 'b', 'c', '[]')`,
+		"target_type": `INSERT INTO adminaudit.records (occurred_at, admin_id, action, target_type, target_id) VALUES (now(), uuidv7(), 'a', 'B', 'c')`,
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql); err == nil {
 			t.Errorf("%s：schema 沒有擋下", name)

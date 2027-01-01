@@ -323,9 +323,9 @@ func TestChangeCaseSeverityWritesANoteAndOnlyWhileOpen(t *testing.T) {
 		t.Fatalf("已結案的案件也可以寫註記：%v", err)
 	}
 	for _, sql := range []string{
-		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), $1, 1, 'x', 'LOW', 'LOW', now())",
-		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, created_at) VALUES (uuidv7(), $1, 1, 'x', 'LOW', now())",
-		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), $1, 1, 'x', 'LOW', 'EXTREME', now())",
+		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), $1, '00000000-0000-7000-8000-000000000001', 'x', 'LOW', 'LOW', now())",
+		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, created_at) VALUES (uuidv7(), $1, '00000000-0000-7000-8000-000000000001', 'x', 'LOW', now())",
+		"INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), $1, '00000000-0000-7000-8000-000000000001', 'x', 'LOW', 'EXTREME', now())",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, c.ID); err == nil {
 			t.Fatalf("DB accepted: %s", sql)
@@ -341,7 +341,7 @@ func TestCaseNotesAreAppendOnlyAndDoNotBumpTheCase(t *testing.T) {
 	var want []uuid.UUID
 	for i := range 5 {
 		f.advance(time.Minute)
-		n, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: int64(20 + i), Action: "/test/Note", Body: "  第幾則  "})
+		n, err := f.module.CreateCaseNote(ctx, CreateCaseNoteInput{CaseID: c.ID, AdminID: idfixture.Admin(int64(20 + i)), Action: "/test/Note", Body: "  第幾則  "})
 		must(t, err)
 		if n.Body != "第幾則" {
 			t.Fatalf("body=%q", n.Body)
@@ -433,14 +433,14 @@ func TestReadingAReportAttachmentLeavesARecordAndClearedOnesAreNotFound(t *testi
 	reporter, account := f.newBuyer(t)
 	r := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{
 		RequestID: new(uuid.New()), ReporterBuyerID: reporter, Target: storeTarget(storeID), Category: policy.Fraud, Description: "附圖",
-		EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{ID: account}, "a0"),
+		EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{AccountID: account}, "a0"),
 	}))
 	read, err := f.module.ReadEvidence(ctx, ReadEvidenceInput{AdminID: idfixture.Admin(9), Kind: EvidenceReport, RefID: r.Report.ID, SubmissionSeq: 0, Position: 0})
 	must(t, err)
 	if read.ContentType != "application/pdf" {
 		t.Fatalf("read=%s", read.ContentType)
 	}
-	if n := f.count(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE report_id = $1 AND submission_seq = 0 AND position = 0 AND admin_id = 9", r.Report.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE report_id = $1 AND submission_seq = 0 AND position = 0 AND admin_id = '00000000-0000-7000-8000-000000000009'", r.Report.ID); n != 1 {
 		t.Fatalf("讀取紀錄=%d", n)
 	}
 	for name, in := range map[string]ReadEvidenceInput{

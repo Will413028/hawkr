@@ -49,7 +49,7 @@ func compareEnds(current, next *time.Time) endsChange {
 
 func (s *Service) Update(ctx context.Context, in sanction.UpdateMeasureInput) (sanction.Measure, error) {
 	in.EndsAt = atMicrosecond(in.EndsAt)
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.Measure{}, err
 	}
 	if in.ExpectedVersion <= 0 {
@@ -184,7 +184,7 @@ func errActionUnavailable(m sanction.Measure, action sanction.MeasureAction) err
 }
 
 func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanction.Measure, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.Measure{}, err
 	}
 	if in.ExpectedVersion <= 0 {
@@ -220,7 +220,7 @@ func (s *Service) End(ctx context.Context, in sanction.EndMeasureInput) (sanctio
 	return result, err
 }
 
-func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time, rows ownRows) (store.ModerationMeasure, error) {
+func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.StoreStanding, row store.ModerationMeasure, statement string, adminID uuid.UUID, requestID uuid.UUID, now time.Time, rows ownRows) (store.ModerationMeasure, error) {
 	if _, err := s.d.ContentMatch.EndMeasure(ctx, row.ID, now); err != nil {
 		return store.ModerationMeasure{}, err
 	}
@@ -267,7 +267,7 @@ func (s *Service) endNow(ctx context.Context, q *store.Queries, locked seller.St
 }
 
 func (s *Service) ScheduleReview(ctx context.Context, in sanction.ScheduleReviewInput) (sanction.Measure, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.Measure{}, err
 	}
 	if in.ExpectedVersion <= 0 {

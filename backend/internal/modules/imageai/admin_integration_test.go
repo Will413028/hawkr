@@ -70,7 +70,7 @@ func (f *adminFixture) count(t *testing.T, sql string, args ...any) int {
 }
 
 func (f *adminFixture) auditRows(t *testing.T, targetType, targetID string) int {
-	return f.count(t, `SELECT count(*) FROM adminaudit.records WHERE admin_id = 9 AND action = '/test/Admin' AND target_type = $1 AND target_id = $2`, targetType, targetID)
+	return f.count(t, `SELECT count(*) FROM adminaudit.records WHERE admin_id = '00000000-0000-7000-8000-000000000009' AND action = '/test/Admin' AND target_type = $1 AND target_id = $2`, targetType, targetID)
 }
 
 func (f *adminFixture) thumbnailAsset(t *testing.T, id uuid.UUID) *uuid.UUID {

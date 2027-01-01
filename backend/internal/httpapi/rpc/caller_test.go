@@ -42,7 +42,7 @@ func (s *callerStores) ActingStore(_ context.Context, accountID int64, c seller.
 }
 
 func declaredCtx(access Access) context.Context {
-	ctx := WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 9})
+	ctx := WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9})
 	ctx = WithSession(ctx, Session{})
 	return WithAccess(ctx, "/x.XAppService/Do", access)
 }
@@ -77,7 +77,7 @@ func TestCallerRefusesAnIdentityThatWasNotDeclared(t *testing.T) {
 
 func TestCallerRefusesAContextWithoutADeclaration(t *testing.T) {
 	c := NewCaller(&callerBuyers{}, &callerStores{})
-	ctx := WithSession(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 9}), Session{})
+	ctx := WithSession(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9}), Session{})
 	asks := callerAsks(c)
 	asks[0] = func(ctx context.Context) error { _, _, err := c.Viewer(ctx); return err }
 	for wanted, ask := range asks {
@@ -90,7 +90,7 @@ func TestCallerRefusesAContextWithoutADeclaration(t *testing.T) {
 func TestCallerRefusesAStoreLookupWithoutASellerDeclaration(t *testing.T) {
 	stores := &callerStores{}
 	c := NewCaller(&callerBuyers{}, stores)
-	ctx := WithPrincipal(declaredCtx(Access{Identities: CallerStore | CallerStoreOptional}), identity.Principal{Kind: identity.PrincipalAccount, ID: 9})
+	ctx := WithPrincipal(declaredCtx(Access{Identities: CallerStore | CallerStoreOptional}), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 9})
 	asks := callerAsks(c)
 	for _, wanted := range []CallerIdentity{CallerStore, CallerStoreOptional} {
 		if err := asks[wanted](ctx); err == nil || apperr.KindOf(err) != apperr.KindInternal || !strings.Contains(err.Error(), "沒有賣家能力宣告或豁免") {
@@ -163,7 +163,7 @@ func TestViewerIsOnlyAnAccount(t *testing.T) {
 		want bool
 	}{
 		"訪客":  {WithAccess(context.Background(), "p", readable), false},
-		"管理員": {WithAccess(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}), "p", readable), false},
+		"管理員": {WithAccess(WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)}), "p", readable), false},
 		"帳號":  {declaredCtx(readable), true},
 	} {
 		if _, ok, err := c.Viewer(tc.ctx); err != nil || ok != tc.want {

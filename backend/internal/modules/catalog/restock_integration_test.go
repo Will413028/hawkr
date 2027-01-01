@@ -660,7 +660,7 @@ func TestRestockNotifiesWithTheLatestSnapshotOfTheSkuThatChanged(t *testing.T) {
 	in2 := in
 	in2.Title = "新名"
 	in2.Gallery = []Image{{Token: "restock-new-cover"}}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, in2); err != nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, p.ID, in2); err != nil {
 		t.Fatal(err)
 	}
 	f.advance(restock.Delay)

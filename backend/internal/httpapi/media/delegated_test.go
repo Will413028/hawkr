@@ -45,7 +45,7 @@ func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
+func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ uuid.UUID) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
 		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
@@ -149,10 +149,10 @@ func newDelegatedEnv(t *testing.T, caps ...moddelegation.Capability) *delegatedE
 	return &delegatedEnv{sessions: s, runner: r, begin: b, client: mediav1alpha1connect.NewMediaAppServiceClient(srv.Client(), srv.URL)}
 }
 
-func withAdmin(next http.Handler, adminID int64) http.Handler {
+func withAdmin(next http.Handler, adminID uuid.UUID) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: adminID}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: adminID}))
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -177,7 +177,7 @@ func withCred[T any](m *T, c *connect.Request[T]) *connect.Request[T] {
 
 func TestDelegatedPublicUploadUploaderIsTheAdminOnTheStore(t *testing.T) {
 	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
-	want := media.Uploader{ID: delegatedAdminID, Admin: true, Store: delegatedStoreID}
+	want := media.Uploader{AdminID: delegatedAdminID, Store: delegatedStoreID}
 	ctx := context.Background()
 
 	bres, err := e.client.BeginUpload(ctx, withCred(nil, connect.NewRequest(&pb.BeginUploadRequest{Size: 10, ContentType: "image/png", Md5: "AAAAAAAAAAAAAAAAAAAAAA=="})))

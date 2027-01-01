@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "admin-role-change-allows-id-and-email",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/identity/internal/admin/roles.go",
+      "old": "case (in.AdminID != uuid.Nil()) == (in.Email != \"\"):",
+      "new": "case in.AdminID == uuid.Nil() && in.Email == \"\":",
+      "test": "internal/modules/identity ^TestAdminRoleChangeValidatesItsInputBeforeWriting$",
+      "why": "拿掉管理員角色變更「ID 與 email 恰好一個」的檢查"
+    },
+    {
+      "id": "coupon-issuer-looks-only-at-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/model/model.go",
+      "old": "return (i.AdminID != uuid.Nil()) != (i.StoreID > 0) && i.StoreID >= 0",
+      "new": "return i.StoreID >= 0",
+      "test": "internal/modules/coupon ^TestCreateCampaignValidatesTheSpec$",
+      "why": "發行者「恰好一個」的檢查改成只看店家"
+    },
+    {
+      "id": "system-revoke-may-carry-admin",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
+      "old": "} else if in.AdminID != uuid.Nil() {",
+      "new": "} else if false {",
+      "test": "internal/modules/moderation ^TestRevokerChecksRequireExactlyOneActor$",
+      "why": "拿掉系統撤銷不得帶管理員的檢查"
+    },
+    {
+      "id": "staged-upload-owner-ignores-account",
+      "stack": "go",
+      "file": "backend/internal/modules/media/internal/upload/upload.go",
+      "old": "return accountOf(row) == u.AccountID && adminOf(row) == u.AdminID && storeOf(row) == u.Store",
+      "new": "return adminOf(row) == u.AdminID && storeOf(row) == u.Store",
+      "test": "internal/modules/media/internal/upload ^TestOwnedBy_BindsDelegatedStore$",
+      "why": "暫存擁有者比對拿掉帳號欄，別的帳號可取用"
+    },
+    {
+      "id": "staged-upload-owner-ignores-admin",
+      "stack": "go",
+      "file": "backend/internal/modules/media/internal/upload/upload.go",
+      "old": "return accountOf(row) == u.AccountID && adminOf(row) == u.AdminID && storeOf(row) == u.Store",
+      "new": "return accountOf(row) == u.AccountID && storeOf(row) == u.Store",
+      "test": "internal/modules/media/internal/upload ^TestOwnedBy_BindsDelegatedStore$",
+      "why": "暫存擁有者比對拿掉管理員欄，別的管理員可取用"
+    },
+    {
+      "id": "audit-record-accepts-no-admin",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/adminaudit/adminaudit.go",
+      "old": "case e.Actor.AdminID == uuid.Nil():",
+      "new": "case false:",
+      "test": "internal/platform/adminaudit ^TestRecordRejectsInvalidEntriesAndTheSchemaChecksBackThemUp$",
+      "why": "稽核寫入拿掉「管理員 ID 不得是空的」"
+    }
+  ]
+}

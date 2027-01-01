@@ -76,7 +76,7 @@ func (f *adminFake) ReplaceHomeLayout(_ context.Context, actor adminaudit.Actor,
 }
 
 func homeAdminContext() context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 19})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(19)})
 }
 
 func TestReplaceHomeLayoutPassesEtagAndOptionalCollectionID(t *testing.T) {

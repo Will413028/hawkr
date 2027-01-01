@@ -157,9 +157,9 @@ func newEnvIdentities(t *testing.T, reports Reports, stores rpc.CallerStores, id
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		switch {
 		case req.Header.Get("X-Test-Account") != "":
-			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 7}))
+			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}))
 		case req.Header.Get("X-Test-Admin") != "":
-			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 7}))
+			req = req.WithContext(rpc.WithPrincipal(req.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}))
 		}
 		handler.ServeHTTP(rw, req)
 	}))

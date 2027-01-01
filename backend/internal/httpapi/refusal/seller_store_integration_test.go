@@ -99,7 +99,7 @@ func storeImageCase(field string) caseSetup {
 	return func(t *testing.T, w *world) probe {
 		a, b := w.merchant(t), w.merchant(t)
 		ctx := context.Background()
-		offered := w.uploads.Public(t, media.Uploader{ID: a.account}, "store-"+nonce()).Token
+		offered := w.uploads.Public(t, media.Uploader{AccountID: a.account}, "store-"+nonce()).Token
 		update := func(who actor, token string) (proto.Message, error) {
 			current, err := w.sellerApp().GetMyStore(ctx, as(who, &pb.GetMyStoreRequest{}))
 			if err != nil {
@@ -124,7 +124,7 @@ func storeImageCase(field string) caseSetup {
 			},
 			snapshot: w.snapshot(
 				from("seller.stores WHERE store_id = $1", a.store),
-				from("media.staged_uploads WHERE uploader_id = $1", a.account),
+				from("media.staged_uploads WHERE uploader_account_id = $1", a.account),
 			),
 			secrets: []string{w.storeCode(t, a)},
 		}

@@ -113,7 +113,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		if err != nil {
 			return model.Review{}, err
 		}
-		uploader = media.Uploader{ID: accountID}
+		uploader = media.Uploader{AccountID: accountID}
 	}
 
 	var out model.Review

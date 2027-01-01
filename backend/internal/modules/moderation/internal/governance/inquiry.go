@@ -101,8 +101,8 @@ func readInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (sanction.
 
 func requireActor(actor adminaudit.Actor) error {
 	switch {
-	case actor.AdminID <= 0:
-		return errors.New("moderation：Actor.AdminID 不是正數，handler 沒有帶管理員")
+	case actor.AdminID == uuid.Nil():
+		return errors.New("moderation：Actor.AdminID 是空的，handler 沒有帶管理員")
 	case actor.Action == "":
 		return errors.New("moderation：Actor.Action 空白，handler 沒有帶 procedure 名稱")
 	}
@@ -323,7 +323,7 @@ func (s *Service) RecordInquiryReply(ctx context.Context, in sanction.RecordCase
 		}); err != nil {
 			return err
 		}
-		evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: in.AdminID, Admin: true}, in.EvidenceTokens)
+		evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{AdminID: in.AdminID}, in.EvidenceTokens)
 		if err != nil {
 			return err
 		}

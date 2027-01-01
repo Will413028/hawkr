@@ -90,7 +90,7 @@ func (f *fixture) exposable(t *testing.T) (int64, seller.Store) {
 	f.setPayment(t, s.StoreID, enabledSnapshot)
 	cur, err := f.seller.Store(context.Background(), s.StoreID)
 	must(t, err)
-	logo, _ := f.stagePublic(t, media.Uploader{ID: accountID})
+	logo, _ := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	s, err = f.seller.UpdateProfile(context.Background(), seller.UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: cur.Version, LogoToken: logo, UploaderID: accountID}, nil)
 	must(t, err)
 	return accountID, s

@@ -24,7 +24,7 @@ import (
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
-func adminIDOf(id int64) *int64 { return &id }
+func adminIDOf(id uuid.UUID) *uuid.UUID { return &id }
 
 func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)
@@ -185,7 +185,7 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 		t.Fatalf("pending=%v", got[0])
 	}
 	if got[1].GetCloseCause() != modsharedpb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED || got[1].GetDecider().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_MEASURE_ENDED ||
-		got[2].GetCloseCause() != modsharedpb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_REVOKED || got[2].GetDecider().GetAdminId() != "9" ||
+		got[2].GetCloseCause() != modsharedpb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_REVOKED || got[2].GetDecider().GetAdminId() != idfixture.Admin(9).String() ||
 		got[3].GetCloseCause() != modsharedpb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_UNSPECIFIED || got[3].GetDecisionReason() != "佐證不足" {
 		t.Fatalf("close causes=%v", got)
 	}
@@ -234,7 +234,7 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 	if l.GetAccountId() != "5" || l.GetStoreId() != "21" || l.GetStoreCode() != "2600000021" || l.GetMatchedIdentity() != modpb.LinkedIdentity_LINKED_IDENTITY_UBN || l.GetLinkedMeasureId() != linked.String() {
 		t.Fatalf("linked=%v", l)
 	}
-	if r := out.GetRevisions(); r[0].GetAuthor().GetAdminId() != "7" || r[0].GetAuthor().GetActor() == nil ||
+	if r := out.GetRevisions(); r[0].GetAuthor().GetAdminId() != idfixture.Admin(7).String() || r[0].GetAuthor().GetActor() == nil ||
 		r[1].GetAuthor().GetAdminId() != "" || r[1].GetAuthor().GetSystemCause() != modpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_STORE_CLOSED {
 		t.Fatalf("revisions=%v", r)
 	}

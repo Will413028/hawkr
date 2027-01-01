@@ -222,7 +222,7 @@ type InsertKYCRegistrationCheckParams struct {
 	CheckID            uuid.UUID
 	ApplicationID      uuid.UUID
 	RequestKind        string
-	RequestedByAdminID *int64
+	RequestedByAdminID *uuid.UUID
 	Now                time.Time
 	DeadlineAt         time.Time
 }

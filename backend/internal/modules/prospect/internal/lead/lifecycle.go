@@ -15,7 +15,7 @@ import (
 )
 
 func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (model.Prospect, error) {
-	if err := cmp.Or(model.NonNil(in.ProspectID), model.Positive(in.AdminID)); err != nil {
+	if err := cmp.Or(model.NonNil(in.ProspectID), model.NonNil(in.AdminID)); err != nil {
 		return model.Prospect{}, err
 	}
 	if in.ExpectedVersion <= 0 {
@@ -53,7 +53,7 @@ func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (m
 }
 
 func (s *Service) Restore(ctx context.Context, in model.RestoreProspectInput) (model.Prospect, error) {
-	if err := cmp.Or(model.NonNil(in.ProspectID), model.Positive(in.AdminID)); err != nil {
+	if err := cmp.Or(model.NonNil(in.ProspectID), model.NonNil(in.AdminID)); err != nil {
 		return model.Prospect{}, err
 	}
 	if err := model.NonNil(in.ConfirmedDistinct...); err != nil {
@@ -105,7 +105,7 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreProspectInput) (m
 }
 
 func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistinctInput) error {
-	if err := cmp.Or(model.NonNil(in.FirstID, in.SecondID), model.Positive(in.AdminID)); err != nil {
+	if err := cmp.Or(model.NonNil(in.FirstID, in.SecondID), model.NonNil(in.AdminID)); err != nil {
 		return err
 	}
 	if in.FirstID == in.SecondID {
@@ -130,7 +130,7 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 }
 
 func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (model.Prospect, error) {
-	if err := cmp.Or(model.NonNil(in.WinnerID, in.LoserID), model.Positive(in.AdminID)); err != nil {
+	if err := cmp.Or(model.NonNil(in.WinnerID, in.LoserID), model.NonNil(in.AdminID)); err != nil {
 		return model.Prospect{}, err
 	}
 	if in.WinnerID == in.LoserID {
@@ -216,7 +216,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 }
 
 func (s *Service) Convert(ctx context.Context, in model.ConvertProspectInput) (model.Prospect, error) {
-	if err := cmp.Or(model.NonNil(in.ProspectID), model.Positive(in.StoreID, in.AdminID)); err != nil {
+	if err := cmp.Or(model.NonNil(in.ProspectID, in.AdminID), model.Positive(in.StoreID)); err != nil {
 		return model.Prospect{}, err
 	}
 	if in.ExpectedVersion <= 0 {

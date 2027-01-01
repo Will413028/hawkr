@@ -84,7 +84,7 @@ func TestPutPublic_OtherUploaderCannotConfirm(t *testing.T) {
 }
 
 func TestPublicUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
-	admin := media.Uploader{ID: 41, Admin: true, Store: idfixture.Store(5)}
+	admin := media.Uploader{AdminID: idfixture.Admin(41), Store: idfixture.Store(5)}
 	for name, stage := range map[string]func(t *testing.T, f *fixture) string{
 		"直接上傳": func(t *testing.T, f *fixture) string {
 			t.Helper()
@@ -102,7 +102,7 @@ func TestPublicUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t)
 			token := stage(t, f)
-			for _, who := range []media.Uploader{{ID: 41, Admin: true, Store: idfixture.Store(6)}, {ID: 41, Admin: true}} {
+			for _, who := range []media.Uploader{{AdminID: idfixture.Admin(41), Store: idfixture.Store(6)}, {AdminID: idfixture.Admin(41)}} {
 				_, err := confirmInTx(f, who, token)
 				wantKind(t, err, apperr.KindNotFound)
 			}

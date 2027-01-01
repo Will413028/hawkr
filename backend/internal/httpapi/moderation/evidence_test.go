@@ -46,7 +46,7 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	report, request := uuid.NewV7(), uuid.NewV7()
 	reportPath := "/api/files/admin/moderation/reports/" + report.String() + "/submissions/2/evidence/1"
 	appealPath := "/api/files/admin/moderation/measure_requests/" + request.String() + "/evidence/0"
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
 	for name, c := range map[string]struct {
 		ctx  context.Context
 		want int

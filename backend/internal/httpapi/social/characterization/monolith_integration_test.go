@@ -154,7 +154,7 @@ func (m *monolith) image(t *testing.T, token, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return m.uploads.Public(t, media.Uploader{ID: a.Principal.ID}, name).Token
+	return m.uploads.Public(t, media.Uploader{AccountID: a.Principal.AccountID}, name).Token
 }
 
 func newConnectDriver(httpClient *http.Client, base string, tokens map[ch.Caller]string) *connectDriver {

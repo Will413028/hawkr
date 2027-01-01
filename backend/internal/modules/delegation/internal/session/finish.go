@@ -20,7 +20,7 @@ const (
 )
 
 type revocation struct {
-	ByAdminID *int64
+	ByAdminID *uuid.UUID
 	Reason    string
 }
 
@@ -28,7 +28,7 @@ type finishInput struct {
 	Scope        finishScope
 	Reason       model.EndReason
 	ID           *uuid.UUID
-	ActorAdminID *int64
+	ActorAdminID *uuid.UUID
 	StoreID      *int64
 	Revoke       *revocation
 }

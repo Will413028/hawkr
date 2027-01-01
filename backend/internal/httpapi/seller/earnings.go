@@ -33,7 +33,7 @@ func (h *App) GetMyPayoutStores(ctx context.Context, _ *connect.Request[pb.GetMy
 	if err != nil {
 		return nil, err
 	}
-	stores, err := h.m.AccountStores(ctx, p.ID)
+	stores, err := h.m.AccountStores(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}

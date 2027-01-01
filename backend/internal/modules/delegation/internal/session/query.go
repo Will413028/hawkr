@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func revokerDisplayName(admins map[int64]identity.Admin, id *int64) *string {
+func revokerDisplayName(admins map[uuid.UUID]identity.Admin, id *uuid.UUID) *string {
 	if id == nil {
 		return nil
 	}
@@ -99,7 +99,7 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (mo
 	duration := max(end.Sub(s.IssuedAt).Truncate(time.Second), 0)
 	session := toDelegationSession(s, now)
 	if s.RevokedByAdminID != nil {
-		admins, err := m.d.Identity.Admins(ctx, []int64{*s.RevokedByAdminID})
+		admins, err := m.d.Identity.Admins(ctx, []uuid.UUID{*s.RevokedByAdminID})
 		if err != nil {
 			return model.DelegationSummary{}, fmt.Errorf("delegation：讀取撤銷的管理員：%w", err)
 		}
@@ -119,7 +119,7 @@ func (m *Module) DelegationSessionSummary(ctx context.Context, id uuid.UUID) (mo
 
 func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessionFilter, p model.DelegationPaging) (model.DelegationSessionPage, error) {
 	switch {
-	case f.AdminID != nil && *f.AdminID <= 0:
+	case f.AdminID != nil && *f.AdminID == uuid.Nil():
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
 	case f.StoreID != nil && *f.StoreID <= 0:
 		return model.DelegationSessionPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())
@@ -153,7 +153,7 @@ func (m *Module) DelegationSessions(ctx context.Context, f model.DelegationSessi
 	}
 	now := m.d.Now()
 	page := model.DelegationSessionPage{Total: total, Paging: p, Next: next, Sessions: []model.DelegationSession{}}
-	ids := make([]int64, 0, len(rows))
+	ids := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
 		if r.RevokedByAdminID != nil {
 			ids = append(ids, *r.RevokedByAdminID)

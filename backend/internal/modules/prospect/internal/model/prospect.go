@@ -191,8 +191,8 @@ type Prospect struct {
 	LogoSourceURL    *string
 	CoverKey         *string
 	CoverSourceURL   *string
-	CreatedByAdminID *int64
-	UpdatedByAdminID *int64
+	CreatedByAdminID *uuid.UUID
+	UpdatedByAdminID *uuid.UUID
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 
@@ -215,7 +215,7 @@ type ProspectFields struct {
 }
 
 type CreateProspectInput struct {
-	AdminID           int64
+	AdminID           uuid.UUID
 	Fields            ProspectFields
 	Contacts          []ContactPoint
 	CategoryIDs       []string
@@ -230,7 +230,7 @@ type ProspectImageUpload struct {
 type UpdateProspectInput struct {
 	ProspectID        uuid.UUID
 	ExpectedVersion   int64
-	AdminID           int64
+	AdminID           uuid.UUID
 	DisplayName       *string
 	VendorType        *VendorType
 	OutreachStatus    *OutreachStatus
@@ -350,29 +350,32 @@ type TaxIDMatchPage struct {
 }
 
 type ArchiveProspectInput struct {
-	ProspectID               uuid.UUID
-	AdminID, ExpectedVersion int64
+	ProspectID      uuid.UUID
+	AdminID         uuid.UUID
+	ExpectedVersion int64
 }
 
 type RestoreProspectInput struct {
 	ProspectID        uuid.UUID
-	AdminID           int64
+	AdminID           uuid.UUID
 	ConfirmedDistinct []uuid.UUID
 }
 
 type MarkProspectsDistinctInput struct {
 	FirstID, SecondID uuid.UUID
-	AdminID           int64
+	AdminID           uuid.UUID
 }
 
 type MergeProspectsInput struct {
-	WinnerID, LoserID                    uuid.UUID
-	AdminID, WinnerVersion, LoserVersion int64
+	WinnerID, LoserID           uuid.UUID
+	AdminID                     uuid.UUID
+	WinnerVersion, LoserVersion int64
 }
 
 type ConvertProspectInput struct {
-	ProspectID                        uuid.UUID
-	StoreID, AdminID, ExpectedVersion int64
+	ProspectID               uuid.UUID
+	StoreID, ExpectedVersion int64
+	AdminID                  uuid.UUID
 }
 
 const ProspectIDsMetadataKey = "prospectIds"

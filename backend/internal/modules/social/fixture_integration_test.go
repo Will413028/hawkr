@@ -60,7 +60,7 @@ type autoMedia struct {
 }
 
 func (m *autoMedia) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
-	key := fmt.Sprintf("%d/%s", u.ID, token)
+	key := fmt.Sprintf("%d/%s/%s", u.AccountID, u.AdminID, token)
 	m.mu.Lock()
 	real, ok := m.tokens[key]
 	if !ok {

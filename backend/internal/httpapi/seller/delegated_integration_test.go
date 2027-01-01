@@ -24,7 +24,7 @@ import (
 type delegatedStorefront struct {
 	f       *fixture
 	storeID int64
-	adminID int64
+	adminID uuid.UUID
 	session uuid.UUID
 	client  sellerv1alpha1connect.SellerAppServiceClient
 }
@@ -42,13 +42,13 @@ func (f *fixture) delegateStorefront(t *testing.T, store *pb.Store, caps ...dele
 		t.Fatal(err)
 	}
 	if _, err := f.delegation.GrantDelegationAuthorization(ctx, delegation.DelegationAuthorizationChange{
-		AdminID: a.Principal.ID, StoreID: storeID, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-1",
+		AdminID: a.Principal.AdminID, StoreID: storeID, Source: delegation.AuthorizationContract, SourceReference: "CT-2026-1",
 		Capabilities: caps, OperationReason: "合約簽署", RequestID: "grant-storefront",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	started, err := f.delegation.StartDelegation(ctx, delegation.StartDelegationInput{
-		AdminID: a.Principal.ID, StoreID: storeID, Reason: delegation.ReasonSellerRequest, CaseReference: "HK-2026-1",
+		AdminID: a.Principal.AdminID, StoreID: storeID, Reason: delegation.ReasonSellerRequest, CaseReference: "HK-2026-1",
 		Capabilities: caps, TTLSeconds: 1800, RequestID: "start-storefront", CorrelationID: "corr", UserAgent: "integration-test",
 	})
 	if err != nil {
@@ -63,7 +63,7 @@ func (f *fixture) delegateStorefront(t *testing.T, store *pb.Store, caps ...dele
 		}
 	})
 	return delegatedStorefront{
-		f: f, storeID: storeID, adminID: a.Principal.ID, session: session,
+		f: f, storeID: storeID, adminID: a.Principal.AdminID, session: session,
 		client: sellerv1alpha1connect.NewSellerAppServiceClient(f.http, f.base, connect.WithInterceptors(as)),
 	}
 }
@@ -144,7 +144,7 @@ func TestDelegatedStorefrontUpdatesAreAuditedByFieldName(t *testing.T) {
 		t.Fatalf("replay: etag %s/%s succeeded=%d replayed=%d", replayed.Msg.GetStore().GetEtag(), first.Msg.GetStore().GetEtag(), d.rows(t, "SUCCEEDED"), d.rows(t, "REPLAYED"))
 	}
 
-	want := media.Uploader{ID: d.adminID, Admin: true, Store: d.storeID}
+	want := media.Uploader{AdminID: d.adminID, Store: d.storeID}
 	logoUpload := f.uploads.Public(t, want, "logo-token")
 	logoID := uuid.New().String()
 	logo, err := d.client.UpdateMyStore(ctx, storefrontUpdate(logoID, first.Msg.GetStore().GetEtag(), &pb.Store{LogoStagedToken: logoUpload.Token}, "logo_staged_token"))
@@ -156,7 +156,7 @@ func TestDelegatedStorefrontUpdatesAreAuditedByFieldName(t *testing.T) {
 	}
 	claims := f.dbCount(t, `SELECT count(*) FROM media.upload_claims WHERE kind = 'CONFIRMED'`)
 	byDelegate := f.dbCount(t, `SELECT count(*) FROM media.upload_claims c JOIN media.staged_uploads s ON s.id = c.upload_id
-		WHERE c.kind = 'CONFIRMED' AND s.uploader_admin AND s.uploader_id = `+sid(d.adminID)+` AND s.delegated_store_id = `+sid(d.storeID))
+		WHERE c.kind = 'CONFIRMED' AND s.uploader_admin_id = '`+d.adminID.String()+`' AND s.delegated_store_id = `+sid(d.storeID))
 	if claims != 1 || byDelegate != 1 {
 		t.Fatalf("confirmed uploads = %d, by %+v = %d", claims, want, byDelegate)
 	}

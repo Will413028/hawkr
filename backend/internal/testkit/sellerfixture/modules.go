@@ -5,6 +5,7 @@ package sellerfixture
 import (
 	"log/slog"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -44,7 +45,7 @@ func PaymentMigration() migrate.Module {
 }
 
 func NewIdentity(d *db.DB, bus *events.Bus, queue *jobs.Client, now func() time.Time, logger *slog.Logger) *Identity {
-	return identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Jobs: queue, Now: now, Logger: logger})
+	return identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: now}), DB: d, Events: bus, Jobs: queue, Now: now, Logger: logger})
 }
 
 func NewPayment(d *db.DB, bus *events.Bus, queue *jobs.Client, now func() time.Time, logger *slog.Logger) *payment.Module {

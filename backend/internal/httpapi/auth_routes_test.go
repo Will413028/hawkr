@@ -86,7 +86,7 @@ type suspendedAccountAuth struct{}
 
 func (suspendedAccountAuth) Authenticate(context.Context, string) (identity.Authenticated, error) {
 	at := entryNow.Add(-time.Hour)
-	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, ID: 7}, SuspendedAt: &at}, nil
+	return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}, SuspendedAt: &at}, nil
 }
 
 func TestAuthRoutesAreGetOnlyAndOutsideTheProcedureTable(t *testing.T) {

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -238,8 +240,8 @@ func TestTheSummaryNamesWhoCalledAndFromWhere(t *testing.T) {
 		delegated           bool
 	}{
 		{"account", "good", session, map[string]any{"principal": "account:7", "client_ip": "203.0.113.9"}, false},
-		{"admin delegating", "admin", session, map[string]any{"principal": "admin:3", "delegation_session_id": session}, true},
-		{"admin with a header that is not an id", "admin", "secret-leak", map[string]any{"principal": "admin:3"}, false},
+		{"admin delegating", "admin", session, map[string]any{"principal": "admin:" + idfixture.Admin(3).String(), "delegation_session_id": session}, true},
+		{"admin with a header that is not an id", "admin", "secret-leak", map[string]any{"principal": "admin:" + idfixture.Admin(3).String()}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			out := &logLines{}

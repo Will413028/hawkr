@@ -448,10 +448,10 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 	if got := f.distinctPairs(t); !slices.Equal(got, [][2]uuid.UUID{{holder.ID, second.ID}}) {
 		t.Fatalf("pairs=%v", got)
 	}
-	var admin int64
+	var admin uuid.UUID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id FROM prospect.prospect_distinct_pairs").Scan(&admin))
 	if admin != prospectAdmin {
-		t.Fatalf("confirmed by %d", admin)
+		t.Fatalf("confirmed by %s", admin)
 	}
 	if pairs := f.duplicatePairs(t); len(pairs) != 0 {
 		t.Fatalf("a confirmed pair is still listed: %v", pairs)
@@ -531,9 +531,9 @@ func TestUpdateProspectReplacesTheContactListAndKeepsOmittedFields(t *testing.T)
 		withContact("old@example.com", "02-1111-2222", "", "")(in)
 		in.Fields.Category, in.Fields.ProductSummary = text("水果"), text("芒果")
 	})
-	same, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + idfixture.Admin(1), Region: ptr("台南")})
+	same, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: idfixture.Admin(9002), Region: ptr("台南")})
 	must(t, err)
-	if got := contactsOf(same); !slices.Equal(got, []string{"EMAIL:old@example.com*", "PHONE:02-1111-2222*"}) || *same.Category != "水果" || *same.Region != "台南" || *same.UpdatedByAdminID != prospectAdmin+idfixture.Admin(1) || *same.CreatedByAdminID != prospectAdmin {
+	if got := contactsOf(same); !slices.Equal(got, []string{"EMAIL:old@example.com*", "PHONE:02-1111-2222*"}) || *same.Category != "水果" || *same.Region != "台南" || *same.UpdatedByAdminID != idfixture.Admin(9002) || *same.CreatedByAdminID != prospectAdmin {
 		t.Fatalf("same=%+v", same)
 	}
 	updated, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: same.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{
@@ -885,7 +885,7 @@ func TestMergeTaxIDAndPathCompression(t *testing.T) {
 
 func (f *fixture) stageProspectImage(t *testing.T) (string, uuid.UUID) {
 	t.Helper()
-	return f.stagePublic(t, media.Uploader{ID: prospectAdmin, Admin: true})
+	return f.stagePublic(t, media.Uploader{AdminID: prospectAdmin})
 }
 
 func TestProspectImagesAreConfirmedWithTheProspectAndUseVersion(t *testing.T) {
@@ -951,7 +951,7 @@ func TestProspectImagesMustBePublicAssets(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	p := f.newProspect(t, "甲", nil)
-	token, asset := f.stageSecure(t, media.Uploader{ID: prospectAdmin, Admin: true}, evidencePDF("logo"))
+	token, asset := f.stageSecure(t, media.Uploader{AdminID: prospectAdmin}, evidencePDF("logo"))
 	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: token}})
 	wantKind(t, err, apperr.KindInvalidInput)
 	f.wantAsset(t, asset, "STAGED")
@@ -1007,7 +1007,7 @@ func TestProspectImageWriteLosesToAConcurrentEdit(t *testing.T) {
 	ctx := context.Background()
 	p := f.newProspect(t, "甲", nil)
 	token, asset := f.stageProspectImage(t)
-	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin + idfixture.Admin(1), Region: ptr("宜蘭")})
+	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: idfixture.Admin(9002), Region: ptr("宜蘭")})
 	must(t, err)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, ProductSummary: ptr("摘要"), Logo: &ProspectImageUpload{StagedToken: token}})
 	wantKind(t, err, apperr.KindVersionConflict)
@@ -1585,7 +1585,7 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	if got, want := f.duplicatePairs(t), [][2]uuid.UUID{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	mark := func(admin int64, x, y uuid.UUID) error {
+	mark := func(admin uuid.UUID, x, y uuid.UUID) error {
 		return f.module.MarkProspectsDistinct(ctx, MarkProspectsDistinctInput{FirstID: x, SecondID: y, AdminID: admin})
 	}
 	must(t, mark(prospectAdmin, b.ID, a.ID))
@@ -1596,17 +1596,17 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	if got, want := f.distinctPairs(t), [][2]uuid.UUID{{a.ID, b.ID}, {e.ID, g.ID}}; !slices.Equal(got, want) {
 		t.Fatalf("pairs=%v, want %v", got, want)
 	}
-	var firstAdmin int64
+	var firstAdmin uuid.UUID
 	var firstAt time.Time
 	row := f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
 	must(t, row.Scan(&firstAdmin, &firstAt))
-	must(t, mark(prospectAdmin+idfixture.Admin(1), a.ID, b.ID))
-	var admin2 int64
+	must(t, mark(idfixture.Admin(9002), a.ID, b.ID))
+	var admin2 uuid.UUID
 	var at2 time.Time
 	row = f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
 	must(t, row.Scan(&admin2, &at2))
 	if firstAdmin != prospectAdmin || admin2 != firstAdmin || !at2.Equal(firstAt) || len(f.distinctPairs(t)) != 2 {
-		t.Fatalf("重送改寫了第一次的紀錄：%d %v → %d %v", firstAdmin, firstAt, admin2, at2)
+		t.Fatalf("重送改寫了第一次的紀錄：%s %v → %s %v", firstAdmin, firstAt, admin2, at2)
 	}
 	if _, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: e.ID, ExpectedVersion: e.Version, AdminID: prospectAdmin,
 		Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "shared@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}}); err != nil {

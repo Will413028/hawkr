@@ -8,6 +8,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -19,13 +21,13 @@ type noSuchSession struct {
 	asked []uuid.UUID
 }
 
-func (s *noSuchSession) OwnDelegationSession(ctx context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
+func (s *noSuchSession) OwnDelegationSession(ctx context.Context, id uuid.UUID, _ uuid.UUID) (moddelegation.DelegationSession, error) {
 	s.asked = append(s.asked, id)
 	return moddelegation.DelegationSession{}, moddelegation.DenySessionNotFound(ctx)
 }
 
 func TestAMalformedSessionHeaderIsTheSameDenialAsAMissingSession(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 41})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(41)})
 	sessions := &noSuchSession{}
 	deny := func(raw string) error {
 		header := http.Header{}

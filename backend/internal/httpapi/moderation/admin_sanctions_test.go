@@ -45,8 +45,8 @@ func (f fakeLinks) MeasureEvidence(context.Context, []moderation.Measure, bool) 
 	return f.evidence, nil
 }
 
-func adminCtx(id int64) context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})
+func adminCtx(id uuid.UUID) context.Context {
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: id})
 }
 
 var secretAssets = [...]uuid.UUID{
@@ -95,7 +95,7 @@ type governanceModule struct {
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
-func adminIDOf(id int64) *int64 { return &id }
+func adminIDOf(id uuid.UUID) *uuid.UUID { return &id }
 
 func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)

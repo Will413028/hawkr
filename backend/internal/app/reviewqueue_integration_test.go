@@ -521,7 +521,7 @@ func reviewQueueSeedCase(t *testing.T, d *db.DB, c reviewQueueCase, contentID *u
 		reviewQueueMust(t, err)
 	case "VIOLATION", "NO_VIOLATION":
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.cases (id, target_kind, content_id, subject_buyer_id, subject_store_id, severity, due_at, opened_at, decision, decided_by_admin_id, closed_at)
-			VALUES ($1, $2, $3, $4, $5, 'MEDIUM', $6, $7::timestamptz, $8, 1, $7::timestamptz + interval '1 hour')`,
+			VALUES ($1, $2, $3, $4, $5, 'MEDIUM', $6, $7::timestamptz, $8, '00000000-0000-7000-8000-000000000001', $7::timestamptz + interval '1 hour')`,
 			c.id, c.target, contentID, buyerID, subjectStore, due, c.opened, c.decision)
 		reviewQueueMust(t, err)
 	default:

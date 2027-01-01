@@ -145,7 +145,7 @@ func (w *WebLogin) start(rw http.ResponseWriter, r *http.Request, p WebProvider)
 			redirectToLogin(rw, r, ErrorLoginRequired)
 			return
 		}
-		input.LinkAccountID = &caller.ID
+		input.LinkAccountID = &caller.AccountID
 	}
 	flow, err := w.d.Module.BeginLoginFlow(r.Context(), input)
 	if err != nil {
@@ -199,7 +199,7 @@ func (w *WebLogin) callback(rw http.ResponseWriter, r *http.Request, p WebProvid
 		return
 	}
 	if flow.LinkAccountID != nil {
-		if caller, ok := rpc.PrincipalFrom(ctx); !ok || caller.Kind != identity.PrincipalAccount || caller.ID != *flow.LinkAccountID {
+		if caller, ok := rpc.PrincipalFrom(ctx); !ok || caller.Kind != identity.PrincipalAccount || caller.AccountID != *flow.LinkAccountID {
 			log.InfoContext(ctx, "identity.link_account_mismatch")
 			fail(ErrorInvalidFlow)
 			return

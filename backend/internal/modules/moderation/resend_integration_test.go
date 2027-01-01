@@ -208,7 +208,7 @@ func TestSupplementByReportIDAddsToThatReportOnlyWhileItsCaseIsOpen(t *testing.T
 	}
 	_, err := f.module.MyReport(context.Background(), stranger, first.Report.ID)
 	wantKind(t, err, apperr.KindNotFound)
-	f.exec(t, "UPDATE moderation.cases SET decision = 'NO_VIOLATION', decided_by_admin_id = 9, closed_at = opened_at + interval '1 second' WHERE id = $1", first.Case.ID)
+	f.exec(t, "UPDATE moderation.cases SET decision = 'NO_VIOLATION', decided_by_admin_id = '00000000-0000-7000-8000-000000000009', closed_at = opened_at + interval '1 second' WHERE id = $1", first.Case.ID)
 	if r := f.send(t, in); r.Report.ID != first.Report.ID {
 		t.Fatalf("結案後的重送回第一次的結果：%+v", r)
 	}

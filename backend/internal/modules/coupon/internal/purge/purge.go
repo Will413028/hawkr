@@ -6,7 +6,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
@@ -55,7 +54,7 @@ func (s *Service) VoidBuyerVouchers(ctx context.Context, buyerID int64) error {
 	reason := logReason
 	for _, v := range voided {
 		b := buyerID
-		if err := q.InsertLog(ctx, store.InsertLogParams{CampaignID: v.CampaignID, VoucherID: pgtype.UUID{Bytes: v.ID, Valid: true}, BuyerID: &b, Action: "VOID", Reason: &reason, Now: now}); err != nil {
+		if err := q.InsertLog(ctx, store.InsertLogParams{CampaignID: v.CampaignID, VoucherID: new(v.ID), BuyerID: &b, Action: "VOID", Reason: &reason, Now: now}); err != nil {
 			return err
 		}
 	}

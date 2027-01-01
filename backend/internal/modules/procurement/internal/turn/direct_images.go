@@ -53,7 +53,7 @@ func (d Direct) attach(ctx context.Context, q *store.Queries, in AnswerSlotInput
 	if len(uploads) == 0 {
 		return ids, nil
 	}
-	assets, err := media.ConfirmFields(ctx, d.Media, media.Uploader{ID: in.UploaderID}, uploads, media.VisibilityPublic)
+	assets, err := media.ConfirmFields(ctx, d.Media, media.Uploader{AccountID: in.UploaderID}, uploads, media.VisibilityPublic)
 	if err != nil {
 		return nil, err
 	}

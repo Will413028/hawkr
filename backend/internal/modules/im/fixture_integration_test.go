@@ -318,7 +318,7 @@ func (f *fixture) stage(t *testing.T, accountID int64) (string, uuid.UUID) {
 	if err := png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
 	}
-	put, err := f.media.PutPublic(context.Background(), media.Uploader{ID: accountID}, &body)
+	put, err := f.media.PutPublic(context.Background(), media.Uploader{AccountID: accountID}, &body)
 	if err != nil {
 		t.Fatal(err)
 	}

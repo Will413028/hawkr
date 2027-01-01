@@ -12,7 +12,7 @@ import (
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
-func adminIDOf(id int64) *int64 { return &id }
+func adminIDOf(id uuid.UUID) *uuid.UUID { return &id }
 
 func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)

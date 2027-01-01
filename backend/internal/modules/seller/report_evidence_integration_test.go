@@ -34,7 +34,7 @@ func (f *fixture) freezeReport(storeID, reporter int64, caseID uuid.UUID) (Evide
 func (f *fixture) describedStore(t *testing.T) (int64, Store) {
 	t.Helper()
 	accountID, s := f.exposable(t)
-	coverToken, _ := f.stagePublic(t, media.Uploader{ID: accountID})
+	coverToken, _ := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	cur := f.storeRow(t, s.StoreID)
 	s, err := f.module.UpdateProfile(context.Background(), UpdateProfileInput{
 		StoreID: s.StoreID, ExpectedVersion: cur.Version, Description: ptr("自家種的蔬果"), ContactPhone: ptr("0229010572"),

@@ -126,7 +126,7 @@ func (w *world) revised(t *testing.T, buyer actor) *stage {
 
 func (w *world) stagedImage(t *testing.T, a actor) string {
 	t.Helper()
-	return w.uploads.Public(t, media.Uploader{ID: a.account}, "reference-"+nonce()).Token
+	return w.uploads.Public(t, media.Uploader{AccountID: a.account}, "reference-"+nonce()).Token
 }
 
 func (w *world) illustrated(t *testing.T, buyer actor) *stage {

@@ -172,7 +172,7 @@ func (m *Module) RecordClearance(ctx context.Context, in Clearance) error {
 	return m.bank.RecordClearance(ctx, in)
 }
 
-func (m *Module) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID int64) error {
+func (m *Module) WithdrawClearance(ctx context.Context, id uuid.UUID, adminID uuid.UUID) error {
 	return m.bank.WithdrawClearance(ctx, id, adminID)
 }
 

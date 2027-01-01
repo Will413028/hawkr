@@ -89,7 +89,7 @@ func TestLoginCreatesAnAccountForEachProvider(t *testing.T) {
 		t.Fatalf("Google 第一次登入 = %+v", g)
 	}
 	a := f.authenticated(t, g.Token)
-	if a.Principal.Kind != PrincipalAccount || a.Principal.ID != g.AccountID || len(a.Principal.Roles) != 0 || a.SuspendedAt != nil {
+	if a.Principal.Kind != PrincipalAccount || a.Principal.AccountID != g.AccountID || len(a.Principal.Roles) != 0 || a.SuspendedAt != nil {
 		t.Fatalf("session 解析 = %+v", a)
 	}
 	if got := f.accountEmail(t, g.AccountID); got != "alice@gmail.com" {
@@ -106,7 +106,7 @@ func TestLoginCreatesAnAccountForEachProvider(t *testing.T) {
 	if got := f.accountEmail(t, l.AccountID); got != "" {
 		t.Fatalf("LINE 帳號的寄件地址 = %q，沒有 email", got)
 	}
-	if f.authenticated(t, l.Token).Principal.ID != l.AccountID {
+	if f.authenticated(t, l.Token).Principal.AccountID != l.AccountID {
 		t.Fatal("LINE 的 session 解析到別的帳號")
 	}
 
@@ -560,7 +560,7 @@ func TestSuspensionEndsSessionsAndTheNextLoginSeesTheSuspension(t *testing.T) {
 	}
 	f.authenticated(t, other.Token)
 	again := f.loginAs(t, googleAlice, ClientWeb)
-	if a := f.authenticated(t, again.Token); a.SuspendedAt == nil || !a.SuspendedAt.Equal(f.now) || a.Principal.ID != res.AccountID {
+	if a := f.authenticated(t, again.Token); a.SuspendedAt == nil || !a.SuspendedAt.Equal(f.now) || a.Principal.AccountID != res.AccountID {
 		t.Fatalf("停權後重新登入 = %+v", a)
 	}
 	if err := f.m.SuspendAccount(ctx, in); err != nil {

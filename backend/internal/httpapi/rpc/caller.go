@@ -115,7 +115,7 @@ func (c Caller) Buyer(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return c.BuyerOf(ctx, p.ID)
+	return c.BuyerOf(ctx, p.AccountID)
 }
 
 func (c Caller) BuyerOf(ctx context.Context, accountID int64) (int64, error) {
@@ -137,7 +137,7 @@ func (c Caller) Store(ctx context.Context) (seller.Store, error) {
 	if err != nil {
 		return seller.Store{}, err
 	}
-	return c.StoreOf(ctx, p.ID)
+	return c.StoreOf(ctx, p.AccountID)
 }
 
 func (c Caller) StoreOf(ctx context.Context, accountID int64) (seller.Store, error) {
@@ -156,7 +156,7 @@ func (c Caller) OptionalStore(ctx context.Context) (seller.Store, bool, error) {
 	if err != nil {
 		return seller.Store{}, false, err
 	}
-	return c.OptionalStoreOf(ctx, p.ID)
+	return c.OptionalStoreOf(ctx, p.AccountID)
 }
 
 func (c Caller) OptionalStoreOf(ctx context.Context, accountID int64) (seller.Store, bool, error) {

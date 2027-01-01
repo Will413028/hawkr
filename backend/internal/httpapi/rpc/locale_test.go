@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"connectrpc.com/connect"
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/content/v1alpha1"
@@ -47,7 +49,7 @@ func localeServer(t *testing.T, p *localeProbe) *httptest.Server {
 	mux.Handle(publicconnect.NewContentPublicServiceHandler(p, opt))
 	mux.Handle(contentv1alpha1connect.NewContentAdminServiceHandler(p, opt))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+		ctx := WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(srv.Close)

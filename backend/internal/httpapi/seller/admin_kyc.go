@@ -156,7 +156,7 @@ func (h *Admin) ListKYCDocumentAccesses(ctx context.Context, req *connect.Reques
 	out := &adminpb.ListKYCDocumentAccessesResponse{DocumentAccesses: make([]*adminpb.KYCDocumentAccess, len(page.Items))}
 	for i, acc := range page.Items {
 		out.DocumentAccesses[i] = &adminpb.KYCDocumentAccess{
-			Id: acc.ID.String(), AdminId: rpc.FormatID(acc.AdminID), AssetId: acc.AssetID,
+			Id: acc.ID.String(), AdminId: acc.AdminID.String(), AssetId: acc.AssetID,
 			Field: kycFieldPB(model.CompanyDocumentsField), Position: int32(acc.Position), AccessTime: timestamppb.New(acc.AccessedAt), //nolint:gosec // position < 10
 		}
 	}
@@ -249,7 +249,7 @@ func toAdminKYC(a model.KYCAdminApplication) *adminpb.KYCApplication {
 			DecideTime: timestamppb.New(r.DecidedAt), Issues: toKYCIssues(r.Issues), InternalNote: deref(r.InternalNote),
 		}
 		if r.ReviewerAdminID != nil {
-			review.ReviewerAdminId = rpc.FormatID(*r.ReviewerAdminID)
+			review.ReviewerAdminId = r.ReviewerAdminID.String()
 		}
 		if r.RegistrationCheckSeq > 0 {
 			review.RegistrationCheckSeq = r.RegistrationCheckSeq

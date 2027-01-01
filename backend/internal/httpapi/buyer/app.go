@@ -162,9 +162,9 @@ func (h *App) GetProfile(ctx context.Context, _ *connect.Request[pb.GetProfileRe
 	if err != nil {
 		return nil, err
 	}
-	profile, err := h.m.Profile(ctx, p.ID)
+	profile, err := h.m.Profile(ctx, p.AccountID)
 	if err != nil {
-		return nil, rpc.BuyerInvariant(p.ID, err)
+		return nil, rpc.BuyerInvariant(p.AccountID, err)
 	}
 	return connect.NewResponse(&pb.GetProfileResponse{Profile: h.toProfile(profile)}), nil
 }

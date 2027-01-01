@@ -285,7 +285,7 @@ func TestAppExchangeRefusesADeletedAccountsIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.m.DeleteAccount(t.Context(), id.Principal.ID); err != nil {
+	if err := f.m.DeleteAccount(t.Context(), id.Principal.AccountID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.exchange(t, ip, identity.ProviderLine, nil)
@@ -406,7 +406,7 @@ func TestSuspendedAccountsCanStillManageTheirSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.Pool().Exec(t.Context(), `INSERT INTO identity.account_suspensions (measure_id, account_id, suspended_at) VALUES (gen_random_uuid(), $1, $2)`, a.Principal.ID, f.clock.Now()); err != nil {
+	if _, err := f.db.Pool().Exec(t.Context(), `INSERT INTO identity.account_suspensions (measure_id, account_id, suspended_at) VALUES (gen_random_uuid(), $1, $2)`, a.Principal.AccountID, f.clock.Now()); err != nil {
 		t.Fatal(err)
 	}
 	second := f.mustExchange(t, ip, identity.ProviderGoogle, bearer(first))
@@ -482,7 +482,7 @@ func TestLinkIdentityConflictsOverApp(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tombstone {
-				if err := f.m.DeleteAccount(t.Context(), bobAccount.Principal.ID); err != nil {
+				if err := f.m.DeleteAccount(t.Context(), bobAccount.Principal.AccountID); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -493,8 +493,8 @@ func TestLinkIdentityConflictsOverApp(t *testing.T) {
 				t.Fatalf("reason = %q", got)
 			}
 			var owner int64
-			if err := f.db.Pool().QueryRow(t.Context(), `SELECT account_id FROM identity.account_identities WHERE provider = 'LINE'`).Scan(&owner); err != nil || owner != bobAccount.Principal.ID {
-				t.Fatalf("LINE 身分的擁有者 = %d, %v，預期仍是 %d", owner, err, bobAccount.Principal.ID)
+			if err := f.db.Pool().QueryRow(t.Context(), `SELECT account_id FROM identity.account_identities WHERE provider = 'LINE'`).Scan(&owner); err != nil || owner != bobAccount.Principal.AccountID {
+				t.Fatalf("LINE 身分的擁有者 = %d, %v，預期仍是 %d", owner, err, bobAccount.Principal.AccountID)
 			}
 		})
 	}

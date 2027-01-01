@@ -84,7 +84,7 @@ func devSeedEnv(t *testing.T) *db.DB {
 			t.Fatal(err)
 		}
 	}
-	identityModule := identity.New(identity.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
+	identityModule := identity.New(identity.Deps{NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: d, Now: time.Now}), Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
@@ -138,7 +138,7 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	bus := events.NewBus()
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	r := newRealModules(t, d, bus)
-	product, err := r.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{
+	product, err := r.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: 9}, catalog.ProductInput{
 		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: stagedImage(t, r.media, idfixture.Account(9))}},
 	}, nil)
 	if err != nil {
@@ -605,7 +605,7 @@ func insertTermination(t *testing.T, d *db.DB, storeID int64) {
 func stagedEvidence(t *testing.T, d *db.DB, accountID int64) string {
 	t.Helper()
 	evidence := "%PDF-1.4\ndev seed evidence"
-	staged, err := assembly.New(testResources(t, d, events.NewBus())).Media.PutSecure(t.Context(), media.Uploader{ID: accountID}, strings.NewReader(evidence), int64(len(evidence)))
+	staged, err := assembly.New(testResources(t, d, events.NewBus())).Media.PutSecure(t.Context(), media.Uploader{AccountID: accountID}, strings.NewReader(evidence), int64(len(evidence)))
 	if err != nil {
 		t.Fatal(err)
 	}

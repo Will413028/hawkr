@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -110,7 +112,7 @@ func declared(ctx context.Context, method string) context.Context {
 }
 
 func signedIn() context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: callerAccount})
 }
 
 func newTestApp(t *testing.T, own bool) (*App, *fakeModule) {
@@ -306,7 +308,7 @@ func TestNoStoreOrAdminNeverReachesTheModule(t *testing.T) {
 	if _, err := app.DeclineRfqPublication(declared(signedIn(), "DeclineRfqPublication"), connect.NewRequest(&pb.DeclineRfqPublicationRequest{PublicationId: pub})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("沒有店要回 NOT_FOUND：%v", err)
 	}
-	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(9)})
 	if _, err := app.ListSellerPublications(declared(admin, "ListSellerPublications"), connect.NewRequest(&pb.ListSellerPublicationsRequest{})); err == nil {
 		t.Fatal("管理員不能呼叫")
 	}

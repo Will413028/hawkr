@@ -373,6 +373,15 @@ type StoreAccount struct{ StoreID, AccountID int64 }
 
 const MaxLiveStoresPage = 1000
 
+func NonNil(ids ...uuid.UUID) error {
+	for _, id := range ids {
+		if id == uuid.Nil() {
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID is required")
+		}
+	}
+	return nil
+}
+
 func Positive(ids ...int64) error {
 	for _, id := range ids {
 		if id <= 0 {

@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -68,7 +67,7 @@ func TestAnotherAdminsSessionIsIndistinguishableFromAMissingOne(t *testing.T) {
 	if len(lines) != 4 {
 		t.Fatalf("安全 log = %d 筆：%s", len(lines), logs.String())
 	}
-	ownID, adminID := "session_id="+s.Session.ID.String()+" ", "admin_id="+strconv.FormatInt(other, 10)+" "
+	ownID, adminID := "session_id="+s.Session.ID.String()+" ", "admin_id="+other.String()+" "
 	belongs := 0
 	for _, line := range lines {
 		if !strings.Contains(line, adminID) || strings.Contains(line, "@") {

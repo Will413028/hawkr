@@ -120,7 +120,7 @@ func (f *fixture) publishDue(t *testing.T, s social.Schedule) {
 
 type scheduler struct {
 	storeID int64
-	admin   int64
+	admin   uuid.UUID
 	session issuedSession
 }
 
@@ -248,21 +248,21 @@ func TestScheduleOfAnotherStoreThanTheSessionIsDenied(t *testing.T) {
 func TestTriggersCancelSchedulesIncludingEndedSessions(t *testing.T) {
 	triggers := []struct {
 		name string
-		fire func(t *testing.T, f *fixture, sc scheduler, governor int64)
+		fire func(t *testing.T, f *fixture, sc scheduler, governor uuid.UUID)
 	}{
-		{"撤回店家授權", func(t *testing.T, f *fixture, sc scheduler, governor int64) {
+		{"撤回店家授權", func(t *testing.T, f *fixture, sc scheduler, governor uuid.UUID) {
 			if _, err := f.m.RevokeDelegationAuthorization(context.Background(), DelegationAuthorizationRevocation{AdminID: governor, StoreID: sc.storeID, Reason: "賣家終止合作"}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"撤銷管理員角色", func(t *testing.T, f *fixture, sc scheduler, governor int64) {
+		{"撤銷管理員角色", func(t *testing.T, f *fixture, sc scheduler, governor uuid.UUID) {
 			if _, err := f.identity.RevokeAdminRole(context.Background(), identity.AdminRoleChangeInput{
 				AdminID: sc.admin, Role: adminperm.RoleOwner, Reason: "測試撤銷", Source: identity.AdminRoleSourceCLI,
 			}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"治理撤銷 session", func(t *testing.T, f *fixture, sc scheduler, governor int64) {
+		{"治理撤銷 session", func(t *testing.T, f *fixture, sc scheduler, governor uuid.UUID) {
 			if _, err := f.m.RevokeDelegation(context.Background(), RevokeDelegationInput{SessionID: sc.session.Session.ID, AdminID: governor, Reason: "治理撤銷"}); err != nil {
 				t.Fatal(err)
 			}
@@ -331,13 +331,13 @@ func TestSignOutEndsTheSessionAndTheScheduleStillPublishes(t *testing.T) {
 func TestRevokeAndScheduledJobDoNotDeadlock(t *testing.T) {
 	revokers := []struct {
 		name   string
-		revoke func(f *fixture, sc scheduler, governor int64) error
+		revoke func(f *fixture, sc scheduler, governor uuid.UUID) error
 	}{
-		{"撤回店家授權", func(f *fixture, sc scheduler, governor int64) error {
+		{"撤回店家授權", func(f *fixture, sc scheduler, governor uuid.UUID) error {
 			_, err := f.m.RevokeDelegationAuthorization(context.Background(), DelegationAuthorizationRevocation{AdminID: governor, StoreID: sc.storeID, Reason: "賣家終止合作"})
 			return err
 		}},
-		{"撤銷管理員角色", func(f *fixture, sc scheduler, governor int64) error {
+		{"撤銷管理員角色", func(f *fixture, sc scheduler, governor uuid.UUID) error {
 			_, err := f.identity.RevokeAdminRole(context.Background(), identity.AdminRoleChangeInput{
 				AdminID: sc.admin, Role: adminperm.RoleOwner, Reason: "測試撤銷", Source: identity.AdminRoleSourceCLI,
 			})

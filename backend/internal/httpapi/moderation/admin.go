@@ -426,7 +426,7 @@ func casePB(c moderation.Case) *adminpb.Case {
 		out.DecisionNote = &c.DecisionNote
 	}
 	if c.DecidedByAdmin != nil {
-		out.DecidedBy = rpc.FormatID(*c.DecidedByAdmin)
+		out.DecidedBy = c.DecidedByAdmin.String()
 	}
 	if c.ClosedAt != nil {
 		out.State = adminpb.CaseState_CASE_STATE_CLOSED
@@ -487,7 +487,7 @@ func reportsPB(c moderation.Case, reports []moderation.Report) []*adminpb.CaseRe
 		if r.Mark != "" {
 			mark := rpc.EnumToProto[adminpb.ReportMark](r.Mark)
 			out[i].Mark = &mark
-			out[i].MarkedByAdminId = rpc.FormatID(r.MarkedByAdmin)
+			out[i].MarkedByAdminId = r.MarkedByAdmin.String()
 		}
 		if r.MarkedAt != nil {
 			out[i].MarkTime = timestamppb.New(*r.MarkedAt)

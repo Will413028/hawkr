@@ -8,7 +8,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
@@ -82,15 +81,11 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 }
 
 func (s *Service) process(ctx context.Context, now time.Time, after uuid.UUID, only *uuid.UUID, limit int32) (ids []uuid.UUID, emitted int, err error) {
-	onlyID := pgtype.UUID{}
-	if only != nil {
-		onlyID = pgtype.UUID{Bytes: *only, Valid: true}
-	}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		ids = ids[:0]
 		q := store.New(s.d.DB.Conn(ctx))
 		list, err := q.ClaimExpiringVouchers(ctx, store.ClaimExpiringVouchersParams{
-			Now: now, LeadSeconds: LeadTime.Seconds(), AfterID: after, OnlyID: onlyID, BatchSize: limit,
+			Now: now, LeadSeconds: LeadTime.Seconds(), AfterID: after, OnlyID: only, BatchSize: limit,
 		})
 		if err != nil {
 			return err

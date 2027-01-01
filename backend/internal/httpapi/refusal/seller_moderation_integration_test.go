@@ -63,7 +63,7 @@ func (w *world) moderationOf(a actor) func(*testing.T) string {
 func (w *world) evidence(t *testing.T, a actor) []string {
 	t.Helper()
 	name := "evidence-" + nonce()
-	return []string{w.uploads.Secure(t, media.Uploader{ID: a.account}, name, sellerfixture.EvidencePDF(name)).Token}
+	return []string{w.uploads.Secure(t, media.Uploader{AccountID: a.account}, name, sellerfixture.EvidencePDF(name)).Token}
 }
 
 type governed func(w *world, t *testing.T, a actor) (uuid.UUID, string)

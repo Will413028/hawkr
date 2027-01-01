@@ -8,7 +8,6 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
@@ -41,11 +40,11 @@ type Cursor struct {
 	ID uuid.UUID
 }
 
-func (c *Cursor) args() (*time.Time, pgtype.UUID) {
+func (c *Cursor) args() (*time.Time, *uuid.UUID) {
 	if c == nil {
-		return nil, pgtype.UUID{}
+		return nil, nil
 	}
-	return &c.At, pgtype.UUID{Bytes: c.ID, Valid: true}
+	return &c.At, &c.ID
 }
 
 func size(n int32) int {

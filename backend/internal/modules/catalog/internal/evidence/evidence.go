@@ -226,7 +226,7 @@ func (s *Service) freezeCurrent(ctx context.Context, p model.Product, holder pre
 	rowID := s.newID()
 	copies := make(map[uuid.UUID]uuid.UUID)
 	for _, originalID := range model.ImageAssetIDs(p) {
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, originalID)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: accountID}, originalID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return uuid.Nil(), &EvidenceImageUnavailableError{ContentID: p.ID}
@@ -376,7 +376,7 @@ func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints ma
 	}
 	copies := make(map[uuid.UUID]uuid.UUID)
 	for _, originalID := range model.ImageAssetIDs(p) {
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, originalID)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: accountID}, originalID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return contentkind.EvidenceSnapshotRef{}, &EvidenceImageUnavailableError{ContentID: p.ID}

@@ -67,7 +67,7 @@ func newAdminHandlerEnv(t *testing.T, posts *fakeAdminPosts, counts *fakeCounts,
 	path, handler := socialv1alpha1connect.NewSocialAdminServiceHandler(h, connect.WithInterceptors(interceptors...))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-		p := identity.Principal{Kind: identity.PrincipalAdmin, ID: 42}
+		p := identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(42)}
 		if role := req.Header.Get("X-Test-Role"); role != "" {
 			p.AdminRoles = []adminperm.Role{adminperm.Role(role)}
 		}

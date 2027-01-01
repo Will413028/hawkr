@@ -123,9 +123,9 @@ func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, store
 
 func uploaderFor(st seller.Store, actor *delegatedactor.Actor) media.Uploader {
 	if actor != nil {
-		return media.Uploader{ID: actor.AdminID, Admin: true, Store: st.StoreID}
+		return media.Uploader{AdminID: actor.AdminID, Store: st.StoreID}
 	}
-	return media.Uploader{ID: st.AccountID}
+	return media.Uploader{AccountID: st.AccountID}
 }
 
 func (s *Service) confirmImage(ctx context.Context, st seller.Store, token string, actor *delegatedactor.Actor) (*media.ConfirmedAsset, error) {

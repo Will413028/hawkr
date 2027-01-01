@@ -17,7 +17,7 @@ CREATE TABLE moderation.cases (
     opened_at           TIMESTAMPTZ NOT NULL,
     decision            TEXT,
     decision_note       TEXT,
-    decided_by_admin_id BIGINT,
+    decided_by_admin_id UUID,
     closed_at           TIMESTAMPTZ,
     CONSTRAINT cases_id_subject_store_key UNIQUE (id, subject_store_id),
     CONSTRAINT cases_target_kind_check CHECK (target_kind IN ('POST', 'COMMENT', 'FORUM_ENTRY', 'BUYER', 'REVIEW', 'CHAT_MESSAGE', 'REVIEW_REPLY', 'PRODUCT', 'STORE')),
@@ -36,7 +36,6 @@ CREATE TABLE moderation.cases (
     CONSTRAINT cases_paused_check CHECK (paused_at IS NULL OR (closed_at IS NULL AND subject_store_id IS NOT NULL)),
     CONSTRAINT cases_version_check CHECK (version >= 1),
     CONSTRAINT cases_decision_check CHECK (decision IN ('VIOLATION', 'NO_VIOLATION')),
-    CONSTRAINT cases_decided_by_check CHECK (decided_by_admin_id > 0),
     CONSTRAINT cases_closed_together_check CHECK (
         (decision IS NULL AND decided_by_admin_id IS NULL AND closed_at IS NULL)
         OR (decision IS NOT NULL AND decided_by_admin_id IS NOT NULL AND closed_at IS NOT NULL AND closed_at >= opened_at)
@@ -60,12 +59,11 @@ CREATE TABLE moderation.reports (
     created_at        TIMESTAMPTZ NOT NULL,
     mark               TEXT,
     marked_at          TIMESTAMPTZ,
-    marked_by_admin_id BIGINT,
+    marked_by_admin_id UUID,
     product_name       TEXT,
     store_name         TEXT,
     CONSTRAINT reports_mark_check CHECK (mark IN ('DUPLICATE', 'INSUFFICIENT', 'ABUSIVE')),
     CONSTRAINT reports_marked_together_check CHECK (num_nonnulls(mark, marked_at, marked_by_admin_id) IN (0, 3)),
-    CONSTRAINT reports_marked_by_check CHECK (marked_by_admin_id > 0),
     CONSTRAINT reports_case_reporter_key UNIQUE (case_id, reporter_buyer_id),
     CONSTRAINT reports_case_store_reporter_key UNIQUE (case_id, reporter_store_id),
     CONSTRAINT reports_reporter_check CHECK (reporter_buyer_id > 0),
@@ -156,7 +154,7 @@ CREATE TABLE moderation.case_inquiries (
     kind                       TEXT NOT NULL,
     message                    TEXT NOT NULL,
     created_at                 TIMESTAMPTZ NOT NULL,
-    created_by_admin_id        BIGINT NOT NULL,
+    created_by_admin_id        UUID   NOT NULL,
     due_at                     TIMESTAMPTZ NOT NULL,
     request_id                 UUID,
     request_hash               BYTEA,
@@ -164,10 +162,10 @@ CREATE TABLE moderation.case_inquiries (
     reply_channel              TEXT,
     reply_received_at          TIMESTAMPTZ,
     reply_recorded_at          TIMESTAMPTZ,
-    reply_recorded_by_admin_id BIGINT,
+    reply_recorded_by_admin_id UUID,
     replied_by_account_id      BIGINT,
     withdrawn_at               TIMESTAMPTZ,
-    withdrawn_by_admin_id      BIGINT,
+    withdrawn_by_admin_id      UUID,
     withdraw_cause             TEXT,
     CONSTRAINT case_inquiries_case_fkey FOREIGN KEY (case_id, store_id) REFERENCES moderation.cases (id, subject_store_id),
     CONSTRAINT case_inquiries_kind_check CHECK (kind IN ('RECORDS', 'EXPLANATION')),
@@ -180,16 +178,15 @@ CREATE TABLE moderation.case_inquiries (
          AND reply_recorded_by_admin_id IS NULL AND replied_by_account_id IS NULL) OR
         (char_length(reply_body) >= 1 AND char_length(reply_body) <= 4000
          AND reply_received_at >= created_at AND reply_recorded_at >= reply_received_at AND (
-            (reply_channel IN ('PHONE', 'EMAIL', 'MESSAGING', 'OTHER') AND reply_recorded_by_admin_id > 0 AND replied_by_account_id IS NULL) OR
+            (reply_channel IN ('PHONE', 'EMAIL', 'MESSAGING', 'OTHER') AND reply_recorded_by_admin_id IS NOT NULL AND replied_by_account_id IS NULL) OR
             (reply_channel = 'SELLER_CENTER' AND replied_by_account_id > 0 AND reply_recorded_by_admin_id IS NULL)
          ))
     ) IS TRUE),
     CONSTRAINT case_inquiries_withdraw_check CHECK ((
         (withdrawn_at IS NULL AND withdrawn_by_admin_id IS NULL AND withdraw_cause IS NULL) OR
-        (withdrawn_at >= created_at AND withdrawn_by_admin_id > 0 AND withdraw_cause IN ('ADMIN', 'CASE_CLOSED'))
+        (withdrawn_at >= created_at AND withdrawn_by_admin_id IS NOT NULL AND withdraw_cause IN ('ADMIN', 'CASE_CLOSED'))
     ) IS TRUE),
-    CONSTRAINT case_inquiries_terminal_check CHECK (reply_received_at IS NULL OR withdrawn_at IS NULL),
-    CONSTRAINT case_inquiries_admin_check CHECK (created_by_admin_id > 0)
+    CONSTRAINT case_inquiries_terminal_check CHECK (reply_received_at IS NULL OR withdrawn_at IS NULL)
 );
 CREATE UNIQUE INDEX case_inquiries_one_open ON moderation.case_inquiries (case_id) WHERE reply_received_at IS NULL AND withdrawn_at IS NULL;
 CREATE INDEX case_inquiries_case ON moderation.case_inquiries (case_id, created_at, id);
@@ -216,11 +213,11 @@ CREATE TABLE moderation.violations (
     escalated_from      TEXT,
     status              TEXT NOT NULL DEFAULT 'ENFORCED',
     origin_measure_id   UUID NOT NULL,
-    created_by_admin_id BIGINT NOT NULL,
+    created_by_admin_id UUID   NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
     revoked_reason      TEXT,
-    revoked_by_admin_id BIGINT,
+    revoked_by_admin_id UUID,
     revoked_by_system_cause TEXT,
     revoked_at          TIMESTAMPTZ,
     revoked_cascade_from_measure_id UUID,
@@ -244,7 +241,6 @@ CREATE TABLE moderation.violations (
         (revoked_at IS NULL OR revoked_at >= created_at)
     ),
     CONSTRAINT violations_admin_check CHECK (
-        created_by_admin_id > 0 AND (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0) AND
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     )
 );
@@ -265,15 +261,15 @@ CREATE TABLE moderation.authority_orders (
     due_at                 TIMESTAMPTZ NOT NULL,
     hold_until             TIMESTAMPTZ NOT NULL,
     registered_at          TIMESTAMPTZ NOT NULL,
-    registered_by_admin_id BIGINT NOT NULL,
+    registered_by_admin_id UUID   NOT NULL,
     completed_at           TIMESTAMPTZ,
-    completed_by_admin_id  BIGINT,
+    completed_by_admin_id  UUID,
     resolution_summary     TEXT,
     version                BIGINT NOT NULL DEFAULT 1,
     request_id             UUID,
     request_hash           BYTEA,
     revoked_at             TIMESTAMPTZ,
-    revoked_by_admin_id    BIGINT,
+    revoked_by_admin_id    UUID,
     revoke_reason          TEXT,
     CONSTRAINT authority_orders_kind_check CHECK (kind IN ('RESTRICT_PRODUCT', 'DATA_REQUEST', 'SUSPEND_ACCOUNT', 'OTHER')),
     CONSTRAINT authority_orders_text_check CHECK (
@@ -281,14 +277,13 @@ CREATE TABLE moderation.authority_orders (
     CONSTRAINT authority_orders_times_check CHECK (registered_at >= received_at AND due_at > received_at AND hold_until > received_at),
     CONSTRAINT authority_orders_complete_check CHECK ((
         (completed_at IS NULL AND completed_by_admin_id IS NULL AND resolution_summary IS NULL) OR
-        (completed_at >= registered_at AND completed_by_admin_id > 0 AND char_length(resolution_summary) BETWEEN 1 AND 4000)) IS TRUE),
+        (completed_at >= registered_at AND completed_by_admin_id IS NOT NULL AND char_length(resolution_summary) BETWEEN 1 AND 4000)) IS TRUE),
     CONSTRAINT authority_orders_request_check CHECK ((request_id IS NULL) = (request_hash IS NULL)),
     CONSTRAINT authority_orders_request_key UNIQUE (registered_by_admin_id, request_id),
-    CONSTRAINT authority_orders_admin_check CHECK (registered_by_admin_id > 0),
     CONSTRAINT authority_orders_version_check CHECK (version >= 1),
     CONSTRAINT authority_orders_revoke_check CHECK ((
         (revoked_at IS NULL AND revoked_by_admin_id IS NULL AND revoke_reason IS NULL) OR
-        (revoked_at >= registered_at AND revoked_by_admin_id > 0 AND char_length(revoke_reason) BETWEEN 1 AND 2000)) IS TRUE),
+        (revoked_at >= registered_at AND revoked_by_admin_id IS NOT NULL AND char_length(revoke_reason) BETWEEN 1 AND 2000)) IS TRUE),
     CONSTRAINT authority_orders_revoke_reason_text_check CHECK (revoke_reason !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT authority_orders_terminal_check CHECK (completed_at IS NULL OR revoked_at IS NULL)
 );
@@ -306,7 +301,7 @@ CREATE TABLE moderation.authority_order_targets (
     notice_note                 TEXT,
     recheck_on                  DATE,
     notice_recorded_at          TIMESTAMPTZ,
-    notice_recorded_by_admin_id BIGINT,
+    notice_recorded_by_admin_id UUID,
     prev_position               SMALLINT GENERATED ALWAYS AS (CASE WHEN position > 0 THEN position - 1 END) STORED,
     PRIMARY KEY (order_id, position),
     CONSTRAINT authority_order_targets_prev_fkey FOREIGN KEY (order_id, prev_position) REFERENCES moderation.authority_order_targets (order_id, position),
@@ -315,9 +310,9 @@ CREATE TABLE moderation.authority_order_targets (
     CONSTRAINT authority_order_targets_account_check CHECK (account_id > 0),
     CONSTRAINT authority_order_targets_notice_check CHECK ((
         (notice IS NULL AND notified_at IS NULL AND notice_note IS NULL AND recheck_on IS NULL AND notice_recorded_at IS NULL AND notice_recorded_by_admin_id IS NULL) OR
-        (notice = 'NOTIFIED' AND notified_at IS NOT NULL AND recheck_on IS NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id > 0) OR
-        (notice = 'WITHHELD' AND notified_at IS NULL AND recheck_on IS NOT NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id > 0) OR
-        (notice = 'MEASURE_IS_NOTICE' AND notified_at IS NULL AND recheck_on IS NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id > 0)) IS TRUE),
+        (notice = 'NOTIFIED' AND notified_at IS NOT NULL AND recheck_on IS NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id IS NOT NULL) OR
+        (notice = 'WITHHELD' AND notified_at IS NULL AND recheck_on IS NOT NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id IS NOT NULL) OR
+        (notice = 'MEASURE_IS_NOTICE' AND notified_at IS NULL AND recheck_on IS NULL AND notice_recorded_at IS NOT NULL AND notice_recorded_by_admin_id IS NOT NULL)) IS TRUE),
     CONSTRAINT authority_order_targets_note_check CHECK (notice_note IS NULL OR char_length(notice_note) BETWEEN 1 AND 2000)
 );
 CREATE UNIQUE INDEX authority_order_targets_unique ON moderation.authority_order_targets (order_id, account_id, store_id) NULLS NOT DISTINCT;
@@ -351,13 +346,12 @@ CREATE TABLE moderation.authority_target_notice_history (
     notice_note          TEXT,
     recheck_on           DATE NOT NULL,
     recorded_at          TIMESTAMPTZ NOT NULL,
-    recorded_by_admin_id BIGINT NOT NULL,
+    recorded_by_admin_id UUID   NOT NULL,
     replaced_at          TIMESTAMPTZ NOT NULL,
-    replaced_by_admin_id BIGINT NOT NULL,
+    replaced_by_admin_id UUID   NOT NULL,
     PRIMARY KEY (order_id, position, seq),
     CONSTRAINT authority_target_notice_history_target_fkey FOREIGN KEY (order_id, position) REFERENCES moderation.authority_order_targets (order_id, position),
-    CONSTRAINT authority_target_notice_history_notice_check CHECK (notice = 'WITHHELD' AND seq >= 1 AND replaced_at >= recorded_at),
-    CONSTRAINT authority_target_notice_history_admin_check CHECK (recorded_by_admin_id > 0 AND replaced_by_admin_id > 0)
+    CONSTRAINT authority_target_notice_history_notice_check CHECK (notice = 'WITHHELD' AND seq >= 1 AND replaced_at >= recorded_at)
 );
 
 CREATE TABLE moderation.authority_order_hold_extensions (
@@ -367,13 +361,12 @@ CREATE TABLE moderation.authority_order_hold_extensions (
     to_until   TIMESTAMPTZ NOT NULL,
     cause      TEXT NOT NULL,
     reason     TEXT,
-    admin_id   BIGINT NOT NULL,
+    admin_id   UUID   NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (order_id, seq),
     CONSTRAINT authority_order_hold_extensions_order_check CHECK (to_until > from_until AND seq >= 1),
     CONSTRAINT authority_order_hold_extensions_cause_check CHECK ((
-        (cause = 'ADMIN' AND char_length(reason) BETWEEN 1 AND 2000) OR (cause = 'DATA_PROVIDED' AND reason IS NULL)) IS TRUE),
-    CONSTRAINT authority_order_hold_extensions_admin_check CHECK (admin_id > 0)
+        (cause = 'ADMIN' AND char_length(reason) BETWEEN 1 AND 2000) OR (cause = 'DATA_PROVIDED' AND reason IS NULL)) IS TRUE)
 );
 
 CREATE TABLE moderation.finding_authority_orders (
@@ -404,14 +397,14 @@ CREATE TABLE moderation.measures (
     current_revision    INTEGER NOT NULL,
     request_id          UUID,
     request_hash        BYTEA,
-    created_by_admin_id BIGINT,
+    created_by_admin_id UUID,
     system_cause        TEXT,
     automated_detection BOOLEAN NOT NULL DEFAULT FALSE,
     automated_decision  TEXT NOT NULL DEFAULT 'NOT',
     created_at          TIMESTAMPTZ NOT NULL,
     updated_at          TIMESTAMPTZ NOT NULL,
     revoked_reason      TEXT,
-    revoked_by_admin_id BIGINT,
+    revoked_by_admin_id UUID,
     revoked_by_system_cause TEXT,
     revoked_at          TIMESTAMPTZ,
     revoked_cascade_from_measure_id UUID REFERENCES moderation.measures (id),
@@ -494,8 +487,6 @@ CREATE TABLE moderation.measures (
     ),
     CONSTRAINT measures_admin_check CHECK (
         num_nonnulls(created_by_admin_id, system_cause) = 1 AND
-        (created_by_admin_id IS NULL OR created_by_admin_id > 0) AND
-        (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0) AND
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     ),
     CONSTRAINT measures_id_basis_key UNIQUE (id, basis),
@@ -508,11 +499,10 @@ CREATE TABLE moderation.case_measures (
     case_id            UUID        NOT NULL REFERENCES moderation.cases (id),
     measure_id         UUID        NOT NULL REFERENCES moderation.measures (id),
     relation           TEXT        NOT NULL,
-    linked_by_admin_id BIGINT      NOT NULL,
+    linked_by_admin_id UUID        NOT NULL,
     linked_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (case_id, measure_id),
-    CONSTRAINT case_measures_relation_check CHECK (relation IN ('CREATED', 'REUSED', 'LINKED')),
-    CONSTRAINT case_measures_admin_check CHECK (linked_by_admin_id > 0)
+    CONSTRAINT case_measures_relation_check CHECK (relation IN ('CREATED', 'REUSED', 'LINKED'))
 );
 CREATE UNIQUE INDEX case_measures_one_creator ON moderation.case_measures (measure_id) WHERE relation = 'CREATED';
 CREATE INDEX case_measures_measure ON moderation.case_measures (measure_id);
@@ -570,13 +560,12 @@ CREATE TABLE moderation.measure_revisions (
     revision            INTEGER NOT NULL,
     statement TEXT NOT NULL,
     ends_at             TIMESTAMPTZ,
-    admin_id            BIGINT,
+    admin_id            UUID,
     system_cause        TEXT,
     created_at          TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (measure_id, revision),
     CONSTRAINT measure_revisions_revision_check CHECK (revision >= 1),
     CONSTRAINT measure_revisions_statement_check CHECK (char_length(statement) >= 1 AND char_length(statement) <= 2000 AND statement !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT measure_revisions_admin_check CHECK (admin_id > 0),
     CONSTRAINT measure_revisions_system_cause_check CHECK (system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'ACCOUNT_DELETED')),
     CONSTRAINT measure_revisions_author_check CHECK ((system_cause IS NULL) = (admin_id IS NOT NULL))
 );
@@ -596,13 +585,12 @@ CREATE TABLE moderation.governance_notes (
     note_id       UUID PRIMARY KEY,
     measure_id    UUID REFERENCES moderation.measures (id),
     case_id       UUID REFERENCES moderation.cases (id),
-    admin_id      BIGINT NOT NULL,
+    admin_id      UUID   NOT NULL,
     body          TEXT NOT NULL,
     severity_from TEXT,
     severity_to   TEXT,
     created_at    TIMESTAMPTZ NOT NULL,
     CONSTRAINT governance_notes_body_check CHECK (char_length(body) BETWEEN 1 AND 2000),
-    CONSTRAINT governance_notes_admin_check CHECK (admin_id > 0),
     CONSTRAINT governance_notes_owner_check CHECK (num_nonnulls(case_id, measure_id) = 1),
     CONSTRAINT governance_notes_severity_check CHECK (
         (severity_from IS NULL) = (severity_to IS NULL) AND
@@ -626,7 +614,7 @@ CREATE TABLE moderation.measure_requests (
     revision            INTEGER NOT NULL,
     submitted_at        TIMESTAMPTZ NOT NULL,
     decision_reason     TEXT,
-    decided_by_admin_id BIGINT,
+    decided_by_admin_id UUID,
     decided_at          TIMESTAMPTZ,
     basis               TEXT NOT NULL,
     close_cause         TEXT,
@@ -643,10 +631,9 @@ CREATE TABLE moderation.measure_requests (
     CONSTRAINT measure_requests_decision_check CHECK (
         (state = 'PENDING' AND decision_reason IS NULL AND decided_by_admin_id IS NULL AND decided_at IS NULL AND close_cause IS NULL) OR
         (state IN ('ACCEPTED', 'REJECTED') AND decision_reason IS NOT NULL AND char_length(decision_reason) BETWEEN 1 AND 2000 AND
-         decided_by_admin_id IS NOT NULL AND decided_by_admin_id > 0 AND decided_at IS NOT NULL AND decided_at >= submitted_at AND
+         decided_by_admin_id IS NOT NULL AND decided_at IS NOT NULL AND decided_at >= submitted_at AND
          close_cause IS NULL) OR
-        (state = 'CLOSED' AND decision_reason IS NULL AND close_cause IS NOT NULL AND (decided_by_admin_id IS NULL OR decided_by_admin_id > 0) AND
-         decided_at IS NOT NULL AND decided_at >= submitted_at)
+        (state = 'CLOSED' AND decision_reason IS NULL AND close_cause IS NOT NULL AND decided_at IS NOT NULL AND decided_at >= submitted_at)
     )
 );
 CREATE UNIQUE INDEX measure_requests_one_appeal ON moderation.measure_requests (measure_id) WHERE kind = 'APPEAL';
@@ -672,7 +659,7 @@ CREATE TABLE moderation.match_reviews (
     created_at             TIMESTAMPTZ NOT NULL,
     updated_at             TIMESTAMPTZ NOT NULL,
     closed_at              TIMESTAMPTZ,
-    closed_by_admin_id     BIGINT,
+    closed_by_admin_id     UUID,
     closed_by_system_cause TEXT,
     CONSTRAINT match_reviews_kind_check CHECK (content_kind IN ('PRODUCT', 'POST')),
     CONSTRAINT match_reviews_evidence_ref_check CHECK (
@@ -693,7 +680,6 @@ CREATE TABLE moderation.match_reviews (
         (status = 'VOIDED' AND num_nonnulls(closed_by_admin_id, closed_by_system_cause) = 1)
     ),
     CONSTRAINT match_reviews_admin_check CHECK (
-        (closed_by_admin_id IS NULL OR closed_by_admin_id > 0) AND
         closed_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     ),
     CONSTRAINT match_reviews_confirmed_measure_check CHECK (status <> 'CONFIRMED' OR measure_id IS NOT NULL)
@@ -721,14 +707,13 @@ CREATE TABLE moderation.evidence_accesses (
     request_id     UUID,
     inquiry_id     UUID,
     position       INTEGER NOT NULL,
-    admin_id       BIGINT NOT NULL,
+    admin_id       UUID   NOT NULL,
     accessed_at    TIMESTAMPTZ NOT NULL,
     CONSTRAINT evidence_accesses_report_fkey FOREIGN KEY (report_id, submission_seq, position) REFERENCES moderation.submission_evidence (report_id, submission_seq, position),
     CONSTRAINT evidence_accesses_seq_check CHECK ((report_id IS NULL) = (submission_seq IS NULL)),
     CONSTRAINT evidence_accesses_request_fkey FOREIGN KEY (request_id, position) REFERENCES moderation.measure_request_evidence (request_id, position),
     CONSTRAINT evidence_accesses_inquiry_fkey FOREIGN KEY (inquiry_id, position) REFERENCES moderation.case_inquiry_reply_evidence (inquiry_id, position),
-    CONSTRAINT evidence_accesses_owner_check CHECK (num_nonnulls(report_id, request_id, inquiry_id) = 1),
-    CONSTRAINT evidence_accesses_admin_check CHECK (admin_id > 0)
+    CONSTRAINT evidence_accesses_owner_check CHECK (num_nonnulls(report_id, request_id, inquiry_id) = 1)
 );
 CREATE INDEX evidence_accesses_report ON moderation.evidence_accesses (report_id, accessed_at DESC) WHERE report_id IS NOT NULL;
 CREATE INDEX evidence_accesses_request ON moderation.evidence_accesses (request_id, accessed_at DESC) WHERE request_id IS NOT NULL;
@@ -739,19 +724,17 @@ CREATE TABLE moderation.snapshot_image_accesses (
     snapshot_owner_kind TEXT NOT NULL,
     snapshot_id         UUID NOT NULL,
     asset_id            UUID NOT NULL,
-    admin_id            BIGINT NOT NULL,
+    admin_id            UUID   NOT NULL,
     accessed_at         TIMESTAMPTZ NOT NULL,
-    CONSTRAINT snapshot_image_accesses_owner_kind_check CHECK (snapshot_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER', 'CATALOG', 'SELLER')),
-    CONSTRAINT snapshot_image_accesses_admin_check CHECK (admin_id > 0)
+    CONSTRAINT snapshot_image_accesses_owner_kind_check CHECK (snapshot_owner_kind IN ('SOCIAL', 'IM', 'REVIEW', 'BUYER', 'CATALOG', 'SELLER'))
 );
 
 CREATE TABLE moderation.measure_linked_reviews (
     measure_id           UUID NOT NULL REFERENCES moderation.measures (id),
     account_id           BIGINT NOT NULL,
     reviewed_at          TIMESTAMPTZ NOT NULL,
-    reviewed_by_admin_id BIGINT NOT NULL,
-    PRIMARY KEY (measure_id, account_id),
-    CONSTRAINT measure_linked_reviews_admin_check CHECK (reviewed_by_admin_id > 0)
+    reviewed_by_admin_id UUID   NOT NULL,
+    PRIMARY KEY (measure_id, account_id)
 );
 
 CREATE TABLE moderation.match_corrections (
@@ -763,14 +746,13 @@ CREATE TABLE moderation.match_corrections (
     match_review_id     UUID REFERENCES moderation.match_reviews (id),
     disabled_sample_ids UUID[] NOT NULL,
     clearance_id        UUID,
-    admin_id            BIGINT NOT NULL,
+    admin_id            UUID   NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL,
     CONSTRAINT match_corrections_entry_check CHECK (entry IN ('REVIEW_RELEASE', 'APPEAL_ACCEPTED', 'REVOKE')),
     CONSTRAINT match_corrections_reason_check CHECK (reason IN ('NO_VIOLATION', 'WRONG_SAMPLE')),
     CONSTRAINT match_corrections_subject_check CHECK (num_nonnulls(measure_id, match_review_id) > 0),
     CONSTRAINT match_corrections_clearance_check CHECK ((reason = 'WRONG_SAMPLE') = (clearance_id IS NOT NULL)),
-    CONSTRAINT match_corrections_disabled_check CHECK (reason = 'WRONG_SAMPLE' OR cardinality(disabled_sample_ids) = 0),
-    CONSTRAINT match_corrections_admin_check CHECK (admin_id > 0)
+    CONSTRAINT match_corrections_disabled_check CHECK (reason = 'WRONG_SAMPLE' OR cardinality(disabled_sample_ids) = 0)
 );
 CREATE INDEX match_corrections_measure ON moderation.match_corrections (measure_id) WHERE measure_id IS NOT NULL;
 CREATE INDEX match_corrections_review ON moderation.match_corrections (match_review_id) WHERE match_review_id IS NOT NULL;
@@ -778,9 +760,8 @@ CREATE INDEX match_corrections_created ON moderation.match_corrections (created_
 
 CREATE TABLE moderation.match_correction_reactivations (
     correction_id UUID PRIMARY KEY REFERENCES moderation.match_corrections (id),
-    admin_id      BIGINT NOT NULL,
-    created_at    TIMESTAMPTZ NOT NULL,
-    CONSTRAINT match_correction_reactivations_admin_check CHECK (admin_id > 0)
+    admin_id      UUID   NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL
 );
 
 CREATE TYPE moderation.pub_review_item AS (

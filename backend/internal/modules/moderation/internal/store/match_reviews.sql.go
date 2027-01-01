@@ -17,7 +17,7 @@ UPDATE moderation.match_reviews
 SET status = $1::text,
     measure_id = COALESCE($2::uuid, measure_id),
     closed_at = $3,
-    closed_by_admin_id = $4::bigint,
+    closed_by_admin_id = $4::uuid,
     closed_by_system_cause = $5::text,
     version = version + 1,
     updated_at = $3
@@ -29,7 +29,7 @@ type CloseMatchReviewParams struct {
 	Status      string
 	MeasureID   *uuid.UUID
 	Now         *time.Time
-	AdminID     *int64
+	AdminID     *uuid.UUID
 	SystemCause *string
 	ID          uuid.UUID
 }
@@ -82,7 +82,7 @@ WITH advanced AS (
     RETURNING id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement, ends_at, $6::bigint, NULL, updated_at FROM advanced
+    SELECT id, current_revision, statement, ends_at, $6::uuid, NULL, updated_at FROM advanced
 )
 SELECT id, account_id, store_id, buyer_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, starts_at, ends_at, termination_ground, derived_from_measure_id, derivation, status, version, current_revision, request_id, request_hash, created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, revoked_reason, revoked_by_admin_id, revoked_by_system_cause, revoked_at, revoked_cascade_from_measure_id, source_authority_order_id, cancel_unshipped_orders, end_notified_at FROM advanced
 `
@@ -93,7 +93,7 @@ type ConfirmContentMatchMeasureParams struct {
 	Now             time.Time
 	ID              uuid.UUID
 	ExpectedVersion int64
-	AdminID         int64
+	AdminID         uuid.UUID
 }
 
 type ConfirmContentMatchMeasureRow struct {
@@ -117,14 +117,14 @@ type ConfirmContentMatchMeasureRow struct {
 	CurrentRevision             int32
 	RequestID                   *uuid.UUID
 	RequestHash                 []byte
-	CreatedByAdminID            *int64
+	CreatedByAdminID            *uuid.UUID
 	SystemCause                 *string
 	AutomatedDetection          bool
 	AutomatedDecision           string
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	RevokedReason               *string
-	RevokedByAdminID            *int64
+	RevokedByAdminID            *uuid.UUID
 	RevokedBySystemCause        *string
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
@@ -653,7 +653,7 @@ const voidOpenMatchReviews = `-- name: VoidOpenMatchReviews :many
 UPDATE moderation.match_reviews
 SET status = 'VOIDED',
     closed_at = $1,
-    closed_by_admin_id = $2::bigint,
+    closed_by_admin_id = $2::uuid,
     closed_by_system_cause = $3::text,
     version = version + 1,
     updated_at = $1
@@ -665,7 +665,7 @@ RETURNING id, match_event_id, store_id, account_id, source_measure_id, content_k
 
 type VoidOpenMatchReviewsParams struct {
 	Now         *time.Time
-	AdminID     *int64
+	AdminID     *uuid.UUID
 	SystemCause *string
 	AffectedIds []uuid.UUID
 	SkipID      *uuid.UUID

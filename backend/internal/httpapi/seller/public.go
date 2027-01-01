@@ -192,8 +192,8 @@ func (h *Public) RecordProductView(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	if signedIn {
-		v.AccountID = p.ID
-		current, found, err := h.caller.OptionalStoreOf(ctx, p.ID)
+		v.AccountID = p.AccountID
+		current, found, err := h.caller.OptionalStoreOf(ctx, p.AccountID)
 		if err != nil {
 			return nil, err
 		}

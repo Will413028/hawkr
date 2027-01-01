@@ -103,7 +103,7 @@ func setupStream(t *testing.T, fs *fakeStreams, lifetime time.Duration) notifica
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
 			a, _ := strconv.ParseInt(v, 10, 64)
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: a}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: a}))
 		}
 		h.ServeHTTP(w, r)
 	}))
@@ -248,7 +248,7 @@ func TestWatchRejectsNonAccountPrincipals(t *testing.T) {
 	path, h := notificationv1alpha1connect.NewNotificationAppServiceHandler(app, connect.WithInterceptors(rpc.NewAccessInterceptor(testAccess), rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}))
+		r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)}))
 		h.ServeHTTP(w, r)
 	}))
 	srv := httptest.NewServer(mux)

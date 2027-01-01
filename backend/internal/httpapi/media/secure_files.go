@@ -79,7 +79,7 @@ func (h *SecureUploads) uploader(w http.ResponseWriter, r *http.Request) (media.
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return media.Uploader{}, false
 	}
-	return media.Uploader{ID: p.ID}, true
+	return media.Uploader{AccountID: p.AccountID}, true
 }
 
 func (h *SecureUploads) chunk(w http.ResponseWriter, r *http.Request) {

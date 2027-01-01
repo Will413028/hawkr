@@ -132,7 +132,7 @@ func (m *monolith) image(t *testing.T, token string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return m.uploads.Public(t, media.Uploader{ID: a.Principal.ID}, newImageName()).Token
+	return m.uploads.Public(t, media.Uploader{AccountID: a.Principal.AccountID}, newImageName()).Token
 }
 
 func TestMonolith(t *testing.T) {

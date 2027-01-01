@@ -206,11 +206,10 @@ func (l requestLogger) write(r *http.Request, o rpc.Outcome, route, clientIP str
 }
 
 func principalLabel(p identity.Principal) string {
-	kind := "account:"
 	if p.Kind == identity.PrincipalAdmin {
-		kind = "admin:"
+		return "admin:" + p.AdminID.String()
 	}
-	return kind + rpc.FormatID(p.ID)
+	return "account:" + rpc.FormatID(p.AccountID)
 }
 
 func truncateRunes(s string, limit int) string {

@@ -57,7 +57,7 @@ type CaseLink struct {
 	CaseID    uuid.UUID
 	MeasureID uuid.UUID
 	Relation  model.CaseRelation
-	AdminID   int64
+	AdminID   uuid.UUID
 	At        time.Time
 }
 

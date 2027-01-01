@@ -24,7 +24,7 @@ import (
 
 func requireActor(actor adminaudit.Actor) error {
 	switch {
-	case actor.AdminID <= 0:
+	case actor.AdminID == uuid.Nil():
 		return errors.New("moderation：Actor.AdminID 不是正數，handler 沒有帶管理員")
 	case actor.Action == "":
 		return errors.New("moderation：Actor.Action 空白，handler 沒有帶 procedure 名稱")

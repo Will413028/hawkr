@@ -100,7 +100,7 @@ func TestRuleCollectionListsOnlyMatchingVisibleProducts(t *testing.T) {
 		t.Fatalf("matching visible products in the rule's order, page by page: %v (hidden %v)", got, hidden.ID)
 	}
 	var audits int
-	f.must(f.d.Pool().QueryRow(f.ct, `SELECT count(*) FROM adminaudit.records WHERE target_type = 'catalog_collection' AND target_id = $1 AND admin_id = 7`, c.ID.String()).Scan(&audits))
+	f.must(f.d.Pool().QueryRow(f.ct, `SELECT count(*) FROM adminaudit.records WHERE target_type = 'catalog_collection' AND target_id = $1 AND admin_id = '00000000-0000-7000-8000-000000000007'`, c.ID.String()).Scan(&audits))
 	if audits != 1 {
 		t.Fatalf("one audit row for the create: %d", audits)
 	}

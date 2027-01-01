@@ -119,7 +119,7 @@ func setupAdmin(t *testing.T, m AdminModule) imageaiv1alpha1connect.ImageAiAdmin
 		connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 99}))
+		r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(99)}))
 		h.ServeHTTP(w, r)
 	}))
 	srv := httptest.NewServer(mux)

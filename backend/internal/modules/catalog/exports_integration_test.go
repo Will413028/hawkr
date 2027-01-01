@@ -200,7 +200,7 @@ func TestCheckoutSnapshotReportsArchivedAndDeletedSkuAsInactive(t *testing.T) {
 	for _, g := range two.Gallery {
 		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})
 	}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, two.ID, shrunk); err != nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, two.ID, shrunk); err != nil {
 		t.Fatal(err)
 	}
 
@@ -397,7 +397,7 @@ func TestPurchasabilityJudgesEachSkuAgainstTheRequestedQuantity(t *testing.T) {
 	for _, g := range two.Gallery {
 		shrunk.Gallery = append(shrunk.Gallery, Image{AssetID: g.AssetID, Alt: g.Alt})
 	}
-	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{ID: acct}, two.ID, shrunk); err != nil {
+	if _, err := updateP(f.m, f.ct, storeID, media.Uploader{AccountID: acct}, two.ID, shrunk); err != nil {
 		t.Fatal(err)
 	}
 	unknown := uuid.NewV7()

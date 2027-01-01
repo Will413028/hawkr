@@ -61,7 +61,7 @@ func (f *fixture) attachments(t *testing.T, accountID int64, n int) ([]string, [
 	tokens, assets := make([]string, n), make([]uuid.UUID, n)
 	for i := range n {
 		data := sellerfixture.EvidencePDF(fmt.Sprintf("附件%d-%s", i, uuid.New()))
-		put, err := f.media.PutSecure(context.Background(), sellerfixture.Uploader{ID: accountID}, bytes.NewReader(data), int64(len(data)))
+		put, err := f.media.PutSecure(context.Background(), sellerfixture.Uploader{AccountID: accountID}, bytes.NewReader(data), int64(len(data)))
 		must(t, err)
 		tokens[i], assets[i] = put.Token, sellerfixture.AssetIDOfToken(t, f.db, put.Token)
 	}
@@ -437,7 +437,7 @@ func TestADirectStoreMeasureLinksOnlyTheStoreCase(t *testing.T) {
 	onStore := f.send(t, storeReport(reporter, storeTarget(s.storeID), policy.Fraud)).Case
 	onProduct := f.send(t, storeReport(reporter, productTarget(s.product), policy.Fraud)).Case
 	m := f.violate(t, s.storeID, SeverityLow, MeasureWarning, nil)
-	if n := f.count(t, "SELECT count(*) FROM moderation.case_measures WHERE case_id = $1 AND measure_id = $2 AND relation = 'LINKED' AND linked_by_admin_id = 7", onStore.ID, m.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.case_measures WHERE case_id = $1 AND measure_id = $2 AND relation = 'LINKED' AND linked_by_admin_id = '00000000-0000-7000-8000-000000000007'", onStore.ID, m.ID); n != 1 {
 		t.Fatalf("直接處分店家要連上店家案件：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.case_measures WHERE case_id = $1", onProduct.ID); n != 0 {

@@ -82,7 +82,7 @@ func (m profileModule) CurrentBuyerID(context.Context, int64) (int64, error) {
 }
 
 func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	calls := 0
 	h := mustApp(t, profileModule{calls: &calls}, rpc.Images{}, Ports{})
 	resp, err := h.GetProfile(declared(ctx, "GetProfile"), connect.NewRequest(&pb.GetProfileRequest{}))
@@ -99,9 +99,9 @@ func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 
 func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 	account := func(roles ...identity.Role) context.Context {
-		return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1, Roles: roles})
+		return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1, Roles: roles})
 	}
-	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 	for _, tc := range []struct {
 		name      string
 		ctx       context.Context
@@ -253,7 +253,7 @@ func TestEnumMappings(t *testing.T) {
 }
 
 func TestBuyerServiceRequiredRequests(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1), Version: 1}}, rpc.Images{}, Ports{})
 	for _, call := range []func() error{
 		func() error {
@@ -291,7 +291,7 @@ func TestBuyerServiceRequiredRequests(t *testing.T) {
 }
 
 func TestUpdateProfileAvatarTokenInMaskValidation(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1), Version: 1}}, rpc.Images{}, Ports{})
 	_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{
 		Profile: &pb.Profile{
@@ -325,7 +325,7 @@ func (m *updateRecorderModule) UpdateProfile(_ context.Context, in model.UpdateP
 }
 
 func TestUpdateProfileWildcardMaskWithoutAvatarToken(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	m := &updateRecorderModule{fakeModule: fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1), Version: 1}}}
 	h := mustApp(t, m, rpc.Images{}, Ports{})
 	_, err := h.UpdateProfile(declared(ctx, "UpdateProfile"), connect.NewRequest(&pb.UpdateProfileRequest{
@@ -359,7 +359,7 @@ func TestToProfileGenderIsSetOnlyWhenStored(t *testing.T) {
 }
 
 func TestUpdateProfileGender(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	other := pb.Gender_GENDER_OTHER
 	unspecified := pb.Gender_GENDER_UNSPECIFIED
 	run := func(msg *pb.Profile, paths []string) (*updateRecorderModule, error) {
@@ -432,7 +432,7 @@ func (f forbiddenProducts) Cards(context.Context, []uuid.UUID, bool) (map[uuid.U
 }
 
 func TestRecordVisitDoesNotTouchTheProductPort(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	var calls []visitCall
 	h := mustApp(t, visitModule{calls: &calls, visitID: 5007}, rpc.Images{}, Ports{Products: forbiddenProducts{t}})
 	if _, err := h.RecordVisit(declared(ctx, "RecordVisit"), connect.NewRequest(&pb.RecordVisitRequest{ProductId: product9.String()})); err != nil {
@@ -460,7 +460,7 @@ func (addressPageModule) PageAddresses(context.Context, model.AddressListInput) 
 }
 
 func TestListAddressesReturnsTheEnabledRegions(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	h := mustApp(t, addressPageModule{fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(5007)}}}, rpc.Images{}, Ports{})
 	resp, err := h.ListAddresses(declared(ctx, "ListAddresses"), connect.NewRequest(&pb.ListAddressesRequest{}))
 	if err != nil || !slices.Equal(resp.Msg.GetEnabledRegionCodes(), []string{"TW"}) {

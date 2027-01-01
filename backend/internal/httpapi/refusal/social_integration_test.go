@@ -79,7 +79,7 @@ type post struct{ id, etag, body string }
 
 func (w *world) imageToken(t *testing.T, a actor) string {
 	t.Helper()
-	return w.uploads.Public(t, media.Uploader{ID: a.account}, "post-"+nonce()).Token
+	return w.uploads.Public(t, media.Uploader{AccountID: a.account}, "post-"+nonce()).Token
 }
 
 func (w *world) createPost(who actor, req *pb.CreatePostRequest) (*connect.Response[pb.CreatePostResponse], error) {

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -42,7 +41,7 @@ func GuardFile(pattern string, perm adminperm.Permission, next http.Handler, log
 		case p.Kind != identity.PrincipalAdmin:
 			deny(w, http.StatusForbidden, "forbidden")
 		case !p.AdminAllows(perm):
-			log.InfoContext(r.Context(), "adminauth.denied", "admin_id", strconv.FormatInt(p.ID, 10), "route", pattern, "need", string(perm))
+			log.InfoContext(r.Context(), "adminauth.denied", "admin_id", p.AdminID.String(), "route", pattern, "need", string(perm))
 			deny(w, http.StatusForbidden, "forbidden")
 		default:
 			next.ServeHTTP(w, r)

@@ -75,7 +75,7 @@ func sharedHolders(ctx context.Context, q *store.Queries, self uuid.UUID, keys [
 	return q.SharedKeyHolders(ctx, store.SharedKeyHoldersParams{SelfID: self, Keys: keys})
 }
 
-func confirmDistinct(ctx context.Context, q *store.Queries, prospectID uuid.UUID, adminID int64, now time.Time, others []uuid.UUID) error {
+func confirmDistinct(ctx context.Context, q *store.Queries, prospectID uuid.UUID, adminID uuid.UUID, now time.Time, others []uuid.UUID) error {
 	if len(others) == 0 {
 		return nil
 	}

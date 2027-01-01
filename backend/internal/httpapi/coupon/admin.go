@@ -410,7 +410,7 @@ func toAdminCampaign(c coupon.Campaign, expired bool, cards map[int64]*commonpb.
 	out := &adminpb.AdminCampaign{Campaign: campaign}
 	switch {
 	case c.IssuerAdminID != nil:
-		out.Issuer = &adminpb.AdminCampaign_IssuerAdminId{IssuerAdminId: rpc.FormatID(*c.IssuerAdminID)}
+		out.Issuer = &adminpb.AdminCampaign_IssuerAdminId{IssuerAdminId: c.IssuerAdminID.String()}
 	case c.IssuerStoreID != nil:
 		out.Issuer = &adminpb.AdminCampaign_IssuerStoreId{IssuerStoreId: rpc.FormatID(*c.IssuerStoreID)}
 	}

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
@@ -12,13 +13,13 @@ import (
 )
 
 func TestAuthorizationDisplayNamesMissingAdmins(t *testing.T) {
-	approverID, revokerID := int64(7), int64(8)
+	approverID, revokerID := idfixture.Admin(7), idfixture.Admin(8)
 	row := store.DelegationSellerDelegationAuthorization{ApprovedByAdminID: approverID, RevokedByAdminID: &revokerID}
 	got := toDelegationAuthorization(row, nil, time.Time{})
 	if got.ApprovedByDisplayName != "" || got.RevokedByDisplayName != nil {
 		t.Fatalf("缺少管理員時 = %+v", got)
 	}
-	admins := map[int64]identity.Admin{
+	admins := map[uuid.UUID]identity.Admin{
 		approverID: {Email: "approver@example.test"},
 		revokerID:  {Email: "revoker@example.test"},
 	}

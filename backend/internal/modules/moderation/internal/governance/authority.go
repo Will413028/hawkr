@@ -269,7 +269,7 @@ func distinctAccounts(targets []sanction.AuthorityTargetInput) []int64 {
 }
 
 func (s *Service) CreateAuthorityOrder(ctx context.Context, in sanction.CreateAuthorityOrderInput) (sanction.CreateAuthorityOrderResult, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.CreateAuthorityOrderResult{}, err
 	}
 	agency := strings.TrimSpace(in.Agency)
@@ -431,7 +431,7 @@ func uuidIDs(ids []string) ([]uuid.UUID, error) {
 	return out, nil
 }
 
-func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, adminID int64, requestID *uuid.UUID, hash []byte) (sanction.CreateAuthorityOrderResult, bool, error) {
+func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, adminID uuid.UUID, requestID *uuid.UUID, hash []byte) (sanction.CreateAuthorityOrderResult, bool, error) {
 	if requestID == nil {
 		return sanction.CreateAuthorityOrderResult{}, false, nil
 	}
@@ -569,7 +569,7 @@ func validateNotice(order sanction.AuthorityOrder, target sanction.AuthorityOrde
 }
 
 func (s *Service) CompleteAuthorityOrder(ctx context.Context, in sanction.CompleteAuthorityOrderInput) (sanction.AdminAuthorityOrder, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.AdminAuthorityOrder{}, err
 	}
 	summary := strings.TrimSpace(in.ResolutionSummary)
@@ -677,7 +677,7 @@ func (s *Service) targetNotices(ctx context.Context, q *store.Queries, order san
 }
 
 func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in sanction.ExtendAuthorityOrderHoldInput) (sanction.AdminAuthorityOrder, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.AdminAuthorityOrder{}, err
 	}
 	reason := trimtext.Trim(in.Reason)
@@ -722,7 +722,7 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in sanction.Exte
 }
 
 func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in sanction.RecordAuthorityTargetNoticeInput) (sanction.AdminAuthorityOrder, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.AdminAuthorityOrder{}, err
 	}
 	var result sanction.AdminAuthorityOrder
@@ -775,7 +775,7 @@ func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in sanction.R
 }
 
 func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAuthorityOrderInput) (sanction.RevokeAuthorityOrderResult, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.RevokeAuthorityOrderResult{}, err
 	}
 	reason := trimtext.Trim(in.Reason)
@@ -830,7 +830,7 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in sanction.RevokeAu
 	return result, err
 }
 
-func (s *Service) auditOrder(ctx context.Context, adminID int64, action string, orderID uuid.UUID, detail map[string]any) error {
+func (s *Service) auditOrder(ctx context.Context, adminID uuid.UUID, action string, orderID uuid.UUID, detail map[string]any) error {
 	return s.d.Audit.Record(ctx, adminaudit.Entry{
 		Actor: adminaudit.Actor{AdminID: adminID, Action: action}, TargetType: "authority_order", TargetID: orderID.String(), Detail: detail,
 	})

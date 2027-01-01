@@ -31,7 +31,7 @@ func TestCreateProductIsRejectedForARetiredStore(t *testing.T) {
 	f.closeStore(accountID)
 	f.exec(`UPDATE seller.stores SET description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, f.clock())
 
-	_, err := createP(f.m, f.ct, storeID, media.Uploader{ID: accountID}, f.input("退場後"))
+	_, err := createP(f.m, f.ct, storeID, media.Uploader{AccountID: accountID}, f.input("退場後"))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("create under a retired store: %v, want NotFound", err)
 	}
@@ -62,7 +62,7 @@ func TestAProductCreatedAsItsStoreRetiresIsSweptAway(t *testing.T) {
 	}
 	m := newModule(deps)
 
-	if _, err := createP(m, f.ct, storeID, media.Uploader{ID: accountID}, f.input("競爭")); err != nil {
+	if _, err := createP(m, f.ct, storeID, media.Uploader{AccountID: accountID}, f.input("競爭")); err != nil {
 		t.Fatalf("檢查通過後才退場，建立要照常提交：%v", err)
 	}
 	live := `SELECT count(*) FROM catalog.products WHERE store_id = $1 AND deleted_at IS NULL`

@@ -13,7 +13,7 @@ import (
 type DelegationAdminOperationAuditLog struct {
 	ID                    uuid.UUID
 	SessionID             uuid.UUID
-	ActorAdminID          int64
+	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
 	TargetSellerAccountID int64
@@ -47,7 +47,7 @@ type DelegationAdminOperationAuditLogItem struct {
 type DelegationDelegatedOperationSession struct {
 	ID                    uuid.UUID
 	DisplayCode           string
-	ActorAdminID          int64
+	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
 	TargetSellerAccountID int64
@@ -61,7 +61,7 @@ type DelegationDelegatedOperationSession struct {
 	EndedAt               *time.Time
 	EndReason             *string
 	RevokedAt             *time.Time
-	RevokedByAdminID      *int64
+	RevokedByAdminID      *uuid.UUID
 	RevokeReason          *string
 	Status                string
 	Revision              int32
@@ -77,7 +77,7 @@ type DelegationDelegationAuthorizationAuditLog struct {
 	AuthorizationID      uuid.UUID
 	TargetStoreID        int64
 	Action               string
-	ActorAdminID         int64
+	ActorAdminID         uuid.UUID
 	ActorDisplayName     string
 	OperationReason      string
 	Source               *string
@@ -99,10 +99,10 @@ type DelegationSellerDelegationAuthorization struct {
 	GrantedCapabilities []string
 	EffectiveFrom       time.Time
 	EffectiveUntil      *time.Time
-	ApprovedByAdminID   int64
+	ApprovedByAdminID   uuid.UUID
 	ApprovedAt          time.Time
 	RevokedAt           *time.Time
-	RevokedByAdminID    *int64
+	RevokedByAdminID    *uuid.UUID
 	RevokeReason        *string
 	CreatedAt           time.Time
 	UpdatedAt           time.Time

@@ -68,7 +68,7 @@ func setupReal(t *testing.T) *realFixture {
 
 func (f *realFixture) stage(t *testing.T) (string, uuid.UUID) {
 	t.Helper()
-	put, err := f.media.PutPublic(context.Background(), media.Uploader{ID: adminID, Admin: true}, bytes.NewReader(pngOf(t)))
+	put, err := f.media.PutPublic(context.Background(), media.Uploader{AdminID: adminID}, bytes.NewReader(pngOf(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestDeletingABannerMarksBothImagesDeleted(t *testing.T) {
 func TestBannerRefusesATokenStagedByAnotherUploader(t *testing.T) {
 	t.Parallel()
 	f := setupReal(t)
-	put, err := f.media.PutPublic(context.Background(), media.Uploader{ID: adminID + idfixture.Admin(1), Admin: true}, bytes.NewReader(pngOf(t)))
+	put, err := f.media.PutPublic(context.Background(), media.Uploader{AdminID: idfixture.Admin(9999)}, bytes.NewReader(pngOf(t)))
 	if err != nil {
 		t.Fatal(err)
 	}

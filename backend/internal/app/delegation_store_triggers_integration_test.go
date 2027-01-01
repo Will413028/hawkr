@@ -40,14 +40,14 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(d.Close)
-			var adminA, adminB int64
-			for i, dst := range []*int64{&adminA, &adminB} {
-				if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`,
+			var adminA, adminB uuid.UUID
+			for i, dst := range []*uuid.UUID{&adminA, &adminB} {
+				if err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), $1, $2) RETURNING id`,
 					[]string{"sub-a", "sub-b"}[i], []string{"a@example.com", "b@example.com"}[i]).Scan(dst); err != nil {
 					t.Fatal(err)
 				}
 			}
-			session := func(admin, storeID int64, code string) uuid.UUID {
+			session := func(admin uuid.UUID, storeID int64, code string) uuid.UUID {
 				var id uuid.UUID
 				if err := d.Pool().QueryRow(ctx, `INSERT INTO delegation.delegated_operation_sessions (
 					id, display_code, actor_admin_id, actor_display_name, target_store_id,

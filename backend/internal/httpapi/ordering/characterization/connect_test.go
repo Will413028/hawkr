@@ -68,10 +68,10 @@ func (d *connectDriver) NewProduct(ctx context.Context, t ch.T, seller ch.Caller
 		}
 	}
 	n := productSeq.Add(1)
-	p := ch.Must(t, ch.Ret(d.m.catalog.CreateProduct(ctx, w.Store, media.Uploader{ID: w.Account}, catalog.ProductInput{
+	p := ch.Must(t, ch.Ret(d.m.catalog.CreateProduct(ctx, w.Store, media.Uploader{AccountID: w.Account}, catalog.ProductInput{
 		Title:      "特性測試商品" + strconv.FormatInt(n, 10),
 		CategoryID: leaf,
-		Gallery:    []catalog.Image{{Token: d.m.uploads.Public(t, media.Uploader{ID: w.Account}, "tok-characterize-"+strconv.FormatInt(n, 10)).Token}},
+		Gallery:    []catalog.Image{{Token: d.m.uploads.Public(t, media.Uploader{AccountID: w.Account}, "tok-characterize-"+strconv.FormatInt(n, 10)).Token}},
 		Skus:       []catalog.SkuInput{{Currency: "TWD", Price: price, StockQty: stock}},
 	}, nil)))
 	p = ch.Must(t, ch.Ret(d.m.catalog.SetProductStatus(ctx, w.Store, p.ID, p.Version, catalog.StatusActive, nil)))

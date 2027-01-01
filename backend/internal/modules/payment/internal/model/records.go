@@ -174,7 +174,7 @@ type DisputeOrder struct {
 	Allocated      bool
 	Weight         *int64
 	Debited        *int64
-	AssignedBy     *int64
+	AssignedBy     *uuid.UUID
 	Deduction      int64
 }
 

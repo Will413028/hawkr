@@ -78,7 +78,7 @@ func TestAdminWritesRecordOneAuditRowEach(t *testing.T) {
 			t.Errorf("動作 %s 的後台紀錄 = %d 筆，預期 1", action, n)
 		}
 		if n := f.scalar("SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_id = $2 AND admin_id = $3", action, target, adminID); n != 1 {
-			t.Errorf("動作 %s 的紀錄對象或管理員不對（預期對象 %s、管理員 %d）", action, target, adminID)
+			t.Errorf("動作 %s 的紀錄對象或管理員不對（預期對象 %s、管理員 %s）", action, target, adminID)
 		}
 	}
 }

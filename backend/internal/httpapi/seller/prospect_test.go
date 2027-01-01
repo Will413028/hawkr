@@ -115,7 +115,7 @@ var prospectNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 func str(s string) *string { return &s }
 
 func fullProspect() model.Prospect {
-	store, merged, creator, updater := idfixture.Store(77), id5, int64(11), int64(12)
+	store, merged, creator, updater := idfixture.Store(77), id5, idfixture.Admin(11), idfixture.Admin(12)
 	converted := prospectNow.Add(time.Hour)
 	return model.Prospect{
 		ID: id9, Version: 4, DisplayName: "王記農場", VendorType: model.VendorBusiness, Status: model.ProspectStatusConverted,
@@ -159,7 +159,7 @@ func TestProspectMapperFillsEveryResponseField(t *testing.T) {
 		}
 	}
 	if got.GetId() != id9.String() || got.GetEtag() != "4" || got.GetTaxId() != "22223223" || got.GetConvertedStoreId() != "77" || got.GetMergedIntoId() != id5.String() ||
-		got.GetCreatedByAdminId() != "11" || got.GetUpdatedByAdminId() != "12" || got.GetPriorityStars() != 3 ||
+		got.GetCreatedByAdminId() != idfixture.Admin(11).String() || got.GetUpdatedByAdminId() != idfixture.Admin(12).String() || got.GetPriorityStars() != 3 ||
 		got.GetStatus() != adminpb.ProspectStatus_PROSPECT_STATUS_CONVERTED || got.GetOutreachStatus() != adminpb.OutreachStatus_OUTREACH_STATUS_CONVERTED ||
 		got.GetVendorType() != adminpb.VendorType_VENDOR_TYPE_BUSINESS || len(got.GetContacts()) != 2 ||
 		got.GetContacts()[0].GetKind() != adminpb.ContactKind_CONTACT_KIND_EMAIL || !got.GetContacts()[0].GetPrimary() ||

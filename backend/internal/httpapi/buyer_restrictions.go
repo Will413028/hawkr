@@ -39,7 +39,7 @@ func (i buyerRestrictionInterceptor) check(ctx context.Context, procedure string
 	if !ok || p.Kind != identity.PrincipalAccount {
 		return nil
 	}
-	return i.buyers.RequireAccountUnrestricted(ctx, p.ID)
+	return i.buyers.RequireAccountUnrestricted(ctx, p.AccountID)
 }
 
 func (i buyerRestrictionInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {

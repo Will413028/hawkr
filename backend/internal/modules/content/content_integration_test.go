@@ -184,7 +184,7 @@ func TestCreateBannerConfirmsBothImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	admin := media.Uploader{ID: adminID, Admin: true}
+	admin := media.Uploader{AdminID: adminID}
 	want := []confirmCall{{admin, "p1"}, {admin, "q1"}}
 	if !slices.Equal(f.media.confirmed, want) {
 		t.Fatalf("確認 = %+v", f.media.confirmed)

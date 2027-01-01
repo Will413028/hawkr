@@ -194,7 +194,7 @@ func TestRepostFromARevokedSourceLeavesNoSnapshotAndNoReview(t *testing.T) {
 	t.Parallel()
 	r := newRepostPosts(t)
 	p := r.repost(24)
-	if _, err := r.d.Pool().Exec(context.Background(), `UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE id = $1`, r.measure.ID); err != nil {
+	if _, err := r.d.Pool().Exec(context.Background(), `UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = '00000000-0000-7000-8000-000000000007' WHERE id = $1`, r.measure.ID); err != nil {
 		t.Fatal(err)
 	}
 	secure := r.count(`SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`)

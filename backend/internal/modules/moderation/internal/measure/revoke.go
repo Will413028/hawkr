@@ -29,14 +29,14 @@ func (s *Service) Revoke(ctx context.Context, in sanction.RevokeMeasureInput) (s
 	if actor.AdminID == nil && actor.SystemCause == nil {
 		adminID := in.AdminID
 		actor.AdminID = &adminID
-	} else if in.AdminID != 0 {
+	} else if in.AdminID != uuid.Nil() {
 		return sanction.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "only one revoker can be set").On("Revoker")
 	}
 	if (actor.AdminID == nil) == (actor.SystemCause == nil) {
 		return sanction.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "a revoker is required").On("Revoker")
 	}
 	if actor.AdminID != nil {
-		if err := sanction.Positive(*actor.AdminID); err != nil {
+		if err := sanction.NonNil(*actor.AdminID); err != nil {
 			return sanction.Measure{}, err
 		}
 	} else if !slices.Contains(sanction.MeasureSystemCauseValues(), *actor.SystemCause) {
@@ -730,7 +730,7 @@ func (s *Service) reopenReviews(ctx context.Context, q *store.Queries, ids []uui
 	return q.ReopenMatchReviewsByIDs(ctx, store.ReopenMatchReviewsByIDsParams{Ids: locked, OpenedAt: now, DueAt: dueAt})
 }
 
-func revokerArgs(actor sanction.MeasureActor) (*int64, *string) {
+func revokerArgs(actor sanction.MeasureActor) (*uuid.UUID, *string) {
 	if actor.AdminID != nil {
 		return actor.AdminID, nil
 	}
@@ -741,7 +741,7 @@ func revokerArgs(actor sanction.MeasureActor) (*int64, *string) {
 	return nil, nil
 }
 
-func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.ModerationMeasure, adminID *int64, now time.Time) error {
+func (s *Service) closePendingOfRevoked(ctx context.Context, q *store.Queries, measures []store.ModerationMeasure, adminID *uuid.UUID, now time.Time) error {
 	closed, err := q.CloseRequests(ctx, store.CloseRequestsParams{MeasureIds: measureIDs(measures), AdminID: adminID, Now: now})
 	if err != nil {
 		return err

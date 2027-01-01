@@ -48,7 +48,7 @@ type IdentityAccountSuspension struct {
 }
 
 type IdentityAdmin struct {
-	ID            int64
+	ID            uuid.UUID
 	AccessSubject string
 	Email         string
 	CreatedAt     time.Time
@@ -56,14 +56,14 @@ type IdentityAdmin struct {
 }
 
 type IdentityAdminRole struct {
-	AdminID   int64
+	AdminID   uuid.UUID
 	Role      string
 	GrantedAt time.Time
 }
 
 type IdentityAdminRoleEvent struct {
 	ID         uuid.UUID
-	AdminID    int64
+	AdminID    uuid.UUID
 	Role       string
 	Action     string
 	Reason     string

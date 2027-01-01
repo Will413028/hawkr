@@ -148,7 +148,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 		if s.media == nil {
 			return Snapshot{}, errors.New("buyer: evidence media is unavailable")
 		}
-		secureID, err = s.media.CopyToSecure(ctx, media.Uploader{ID: current.accountID}, *current.avatarAssetID)
+		secureID, err = s.media.CopyToSecure(ctx, media.Uploader{AccountID: current.accountID}, *current.avatarAssetID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return Snapshot{}, &ImageUnavailableError{Err: err}

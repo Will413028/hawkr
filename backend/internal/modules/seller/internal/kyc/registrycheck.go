@@ -53,7 +53,7 @@ func (s *Service) enqueueRegistryCheck(ctx context.Context, checkID uuid.UUID) (
 	return s.d.Jobs.EnqueueReport(ctx, args, &opts)
 }
 
-func (s *Service) requestRegistryCheck(ctx context.Context, q *store.Queries, applicationID uuid.UUID, kind model.RegistrationRequestKind, adminID *int64, now time.Time) (store.SellerKycRegistrationCheck, error) {
+func (s *Service) requestRegistryCheck(ctx context.Context, q *store.Queries, applicationID uuid.UUID, kind model.RegistrationRequestKind, adminID *uuid.UUID, now time.Time) (store.SellerKycRegistrationCheck, error) {
 	row, err := q.InsertKYCRegistrationCheck(ctx, store.InsertKYCRegistrationCheckParams{
 		CheckID: uuid.NewV7(), ApplicationID: applicationID, RequestKind: string(kind), RequestedByAdminID: adminID, Now: now,
 		DeadlineAt: registryCheckDeadline(now),
@@ -66,7 +66,7 @@ func (s *Service) requestRegistryCheck(ctx context.Context, q *store.Queries, ap
 }
 
 func (s *Service) RequeryRegistration(ctx context.Context, in model.RequeryKYCRegistrationInput) (model.RegistrationCheck, error) {
-	if err := model.Positive(in.AdminID); err != nil {
+	if err := model.NonNil(in.AdminID); err != nil {
 		return model.RegistrationCheck{}, err
 	}
 	var out model.RegistrationCheck

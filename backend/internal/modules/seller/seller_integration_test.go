@@ -125,7 +125,7 @@ func setup(t *testing.T) *fixture {
 	log := slog.New(slog.DiscardHandler)
 	clock := func() time.Time { return f.now }
 	f.audit = adminaudit.New(d, clock)
-	f.identity = identity.New(identity.Deps{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
+	f.identity = identity.New(identity.Deps{NewID: uuid.NewV7, Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}), Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	river, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	must(t, err)
 	f.payments = payment.New(payment.Deps{
@@ -442,7 +442,7 @@ func TestRejectedProfileUpdateDoesNotConsumeTheStagedToken(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	token, asset := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	_, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, ContactPhone: ptr("not-a-phone"), LogoToken: token, UploaderID: accountID}, nil)
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)
@@ -461,7 +461,7 @@ func TestStaleVersionAndSuspensionRejectBeforeConfirm(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	token, asset := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version + 5, LogoToken: token, UploaderID: accountID}, nil); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
@@ -526,8 +526,8 @@ func TestImagesAreConfirmedWithTheStoreRowAndUseVersion(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	logoToken, logo := f.stagePublic(t, media.Uploader{ID: accountID})
-	coverToken, cover := f.stagePublic(t, media.Uploader{ID: accountID})
+	logoToken, logo := f.stagePublic(t, media.Uploader{AccountID: accountID})
+	coverToken, cover := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID}, nil)
 	must(t, err)
 	if withLogo.LogoKey == nil || *withLogo.LogoKey != f.objectKey(t, logo) || withLogo.Version != s.Version+1 {
@@ -556,7 +556,7 @@ func TestProfileAndImagesAreWrittenInOneVersionedTransaction(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	up := media.Uploader{ID: accountID}
+	up := media.Uploader{AccountID: accountID}
 	logo1Token, logo1 := f.stagePublic(t, up)
 	coverToken, cover := f.stagePublic(t, up)
 	updated, err := f.module.UpdateProfile(ctx, UpdateProfileInput{
@@ -617,7 +617,7 @@ func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	up := media.Uploader{ID: accountID}
+	up := media.Uploader{AccountID: accountID}
 	logoToken, logo := f.stagePublic(t, up)
 	coverToken, cover := f.stagePublic(t, up)
 	withLogo, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: logoToken, UploaderID: accountID}, nil)
@@ -883,7 +883,7 @@ func TestCapabilitiesGateStoreWrites(t *testing.T) {
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("suspended profile write: %v", err)
 	}
-	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	token, asset := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}, nil); apperr.KindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("suspended logo write: %v", err)
 	}
@@ -943,7 +943,7 @@ func TestStoreImagesMustBePublicAssets(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	accountID, s := f.open(t)
-	token, asset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("logo"))
+	token, asset := f.stageSecure(t, media.Uploader{AccountID: accountID}, evidencePDF("logo"))
 	_, err := f.module.UpdateProfile(context.Background(), UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}, nil)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "LogoToken" {
@@ -960,7 +960,7 @@ func TestImageFailureAfterConfirmRollsBackTheConfirm(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, s := f.open(t)
-	token, asset := f.stagePublic(t, media.Uploader{ID: accountID})
+	token, asset := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil); err != nil {
 		t.Fatal(err)
 	}

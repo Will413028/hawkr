@@ -198,7 +198,7 @@ func TestTerminationSchemaConstraints(t *testing.T) {
 		defer func() { _ = tx.Rollback(ctx) }()
 		if _, err = tx.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, termination_ground, derived_from_measure_id, derivation, statement, ends_at,
 				current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, CASE WHEN NULLIF($8, '') = 'LINKED_ACCOUNT' THEN 'LINKED_ACCOUNT' END, 'x', $10, 1, 1, $11::timestamptz, $11::timestamptz, $11::timestamptz + $12::interval)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, CASE WHEN NULLIF($8, '') = 'LINKED_ACCOUNT' THEN 'LINKED_ACCOUNT' END, 'x', $10, 1, '00000000-0000-7000-8000-000000000001', $11::timestamptz, $11::timestamptz, $11::timestamptz + $12::interval)`,
 			id, accountID, s.StoreID, kind, basis, riskGround, review, ground, source, ends, f.now, fmt.Sprintf("%d hours", int(startsOffset.Hours()))); err != nil {
 			return err
 		}

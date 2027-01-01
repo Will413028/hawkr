@@ -145,7 +145,7 @@ func TestCompanySubmitCreatesAPendingCheckAndEnqueuesTheJob(t *testing.T) {
 	}
 	var outcome, kind string
 	var seq int64
-	var admin *int64
+	var admin *uuid.UUID
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
 		"SELECT outcome, request_kind, seq, requested_by_admin_id FROM seller.kyc_registration_checks WHERE check_id=$1", ids[0]).Scan(&outcome, &kind, &seq, &admin))
 	if outcome != "PENDING" || kind != "SUBMIT" || seq != 1 || admin != nil {
@@ -531,10 +531,10 @@ func TestRequeryRegistrationRules(t *testing.T) {
 		t.Fatalf("checks=%v jobs=%d", got, f.jobs.count("seller.kyc_registry_check"))
 	}
 	var kind string
-	var admin int64
+	var admin uuid.UUID
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT request_kind, requested_by_admin_id FROM seller.kyc_registration_checks WHERE seq=2 AND application_id=$1", sub.ID).Scan(&kind, &admin))
 	if kind != "ADMIN_REQUERY" || admin != idfixture.Admin(7) {
-		t.Fatalf("kind=%s admin=%d", kind, admin)
+		t.Fatalf("kind=%s admin=%s", kind, admin)
 	}
 	must(t, requery(sub.ID))
 	got := f.checkIDs(t, sub.ID)
@@ -744,7 +744,7 @@ func TestRegistryCheckSchemaConstraints(t *testing.T) {
 		"second line without a first":                  "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', region_code='TW', postal_code='100', administrative_area='63000', locality='63000050', address_line2='二樓'",
 		"suspension ending before it began":            "UPDATE seller.kyc_registration_checks SET outcome='FOUND', queried_at=now(), tax_id='33330333', name='x', address_text='x', status='ACTIVE', status_text='', suspended_from='2020-02-01', suspended_until='2020-01-01'",
 		"admin kind without an admin":                  "UPDATE seller.kyc_registration_checks SET request_kind='ADMIN_REQUERY'",
-		"submit kind with an admin":                    "UPDATE seller.kyc_registration_checks SET requested_by_admin_id=1",
+		"submit kind with an admin":                    "UPDATE seller.kyc_registration_checks SET requested_by_admin_id='00000000-0000-7000-8000-000000000001'",
 		"duplicate seq":                                "INSERT INTO seller.kyc_registration_checks (check_id, application_id, seq, request_kind, requested_at, deadline_at, submission_seq) SELECT gen_random_uuid(), application_id, 1, 'SUBMIT', now(), now() + interval '15 minutes', submission_seq FROM seller.kyc_registration_checks",
 		"a deadline not after the request":             "UPDATE seller.kyc_registration_checks SET deadline_at = requested_at",
 		"a check without a deadline":                   "UPDATE seller.kyc_registration_checks SET deadline_at = NULL",

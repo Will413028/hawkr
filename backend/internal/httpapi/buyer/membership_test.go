@@ -61,7 +61,7 @@ func (fakeCRM) VIPStatuses(context.Context, int64, []int64) (map[int64]bool, err
 }
 
 func membershipFixture(t *testing.T, orders *fakeOrders, stores []seller.StoreCard) (*App, context.Context) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	return mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, rpc.Images{}, Ports{Orders: orders, Stores: fakeStores{cards: stores}, CRM: fakeCRM{}}, testStats(&countedRatings{})), ctx
 }
 
@@ -152,7 +152,7 @@ func TestSpendingRecordsRejectsACursorThatReturnsNothing(t *testing.T) {
 }
 
 func TestMembershipFailsWhenTheStoreCurrencyCannotBeRead(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	orders := &fakeOrders{
 		summaries: []MerchantSummary{{StoreID: idfixture.Store(1), Spent: 30}},
 		records:   map[int64][]SpendingRecord{3: {{OrderNo: "O1", OrderTime: time.Now(), Amount: 1}}},
@@ -168,7 +168,7 @@ func TestMembershipFailsWhenTheStoreCurrencyCannotBeRead(t *testing.T) {
 }
 
 func TestSpendingRecordsOfAMissingStoreLookLikeAStoreNeverBoughtFrom(t *testing.T) {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	answer := func(stores fakeStores) (*pb.ListSpendingRecordsResponse, error) {
 		h := mustApp(t, fakeModule{profile: model.Profile{BuyerID: idfixture.Buyer(7), AccountID: idfixture.Account(1)}}, rpc.Images{}, Ports{Orders: &fakeOrders{}, Stores: stores, CRM: fakeCRM{}}, testStats(&countedRatings{}))
 		resp, err := h.ListSpendingRecords(declared(ctx, "ListSpendingRecords"), connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 
@@ -39,8 +40,8 @@ func (f *fakeAdminModule) StoresByIDs(_ context.Context, ids []int64) ([]model.S
 	return f.byIDs, nil
 }
 
-func adminCtx(id int64) context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})
+func adminCtx(id uuid.UUID) context.Context {
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: id})
 }
 
 func newTestAdmin(m AdminModule) *Admin {

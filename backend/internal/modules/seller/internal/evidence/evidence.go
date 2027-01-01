@@ -160,7 +160,7 @@ func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.
 		if image.source == nil {
 			continue
 		}
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: current.accountID}, *image.source)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: current.accountID}, *image.source)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return Snapshot{}, &ImageUnavailableError{Err: err}

@@ -101,7 +101,7 @@ func TestOwnerPassesEveryCheckAndRevocationTakesEffectOnTheNextRequest(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	change := identity.AdminRoleChangeInput{AdminID: a.Principal.ID, Role: adminperm.RoleOwner, Reason: "測試", Source: identity.AdminRoleSourceCLI}
+	change := identity.AdminRoleChangeInput{AdminID: a.Principal.AdminID, Role: adminperm.RoleOwner, Reason: "測試", Source: identity.AdminRoleSourceCLI}
 	if _, err := f.m.GrantAdminRole(ctx, change); err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -219,7 +218,7 @@ type InsertCampaignParams struct {
 	TargetType        string
 	StoreID           *int64
 	IssuerType        string
-	IssuerAdminID     *int64
+	IssuerAdminID     *uuid.UUID
 	IssuerStoreID     *int64
 	StartAt           time.Time
 	EndAt             time.Time
@@ -302,7 +301,7 @@ type ListAdminCampaignsParams struct {
 	IssuerType     *string
 	IssuerStoreID  *int64
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	MaxRows        int32
 }
 
@@ -419,7 +418,7 @@ type ListClaimCandidatesParams struct {
 	StoreID        *int64
 	BuyerID        int64
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	MaxRows        int32
 }
 
@@ -485,7 +484,7 @@ type ListSellerCampaignsParams struct {
 	StoreID        *int64
 	Status         *string
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	MaxRows        int32
 }
 

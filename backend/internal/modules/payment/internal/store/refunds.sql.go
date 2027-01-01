@@ -281,7 +281,7 @@ type InsertRefundClosureParams struct {
 	ID            uuid.UUID
 	RefundID      uuid.UUID
 	Kind          string
-	AdminID       int64
+	AdminID       uuid.UUID
 	Reason        *string
 	Reference     *string
 	DisputeID     *uuid.UUID

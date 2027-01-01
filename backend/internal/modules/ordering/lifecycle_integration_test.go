@@ -230,7 +230,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 		}
 	}
 	tok := stageProductImage(t, f.assets, owner.AccountID)
-	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: owner.AccountID}, catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: owner.AccountID}, catalog.ProductInput{
 		Title:      title,
 		CategoryID: catID,
 		Gallery:    []catalog.Image{{Token: tok}},

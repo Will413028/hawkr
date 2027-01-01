@@ -83,9 +83,9 @@ func setup(t *testing.T) *stack {
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch kind, id, _ := cutPrincipal(r.Header.Get("X-Test-Principal")); kind {
 		case "account":
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: id}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id}))
 		case "admin":
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(id)}))
 		}
 		h.ServeHTTP(w, r)
 	}))
@@ -141,7 +141,7 @@ func (s *stack) item(t *testing.T, account int64, audience string, storeID int64
 	if audience == "STORE" {
 		aid := uuid.NewV7()
 		s.exec(t, `INSERT INTO notification.announcements (id, audiences, title, body, admin_id, created_at)
-			VALUES ($1, ARRAY['STORE'], 'Store notice', 'Store body', 1, $2)`, aid, at)
+			VALUES ($1, ARRAY['STORE'], 'Store notice', 'Store body', '00000000-0000-7000-8000-000000000001', $2)`, aid, at)
 		typ, params, announcementID = "announcement", `{"announcement_id":"`+aid.String()+`"}`, &aid
 	}
 	s.exec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, occurred_at, read_at, created_at, updated_at, announcement_id)

@@ -481,9 +481,9 @@ func checkRequiredNotCleared(ctx context.Context, q *store.Queries, before model
 
 func uploaderFor(in model.UpdateProfileInput, actor *delegatedactor.Actor) media.Uploader {
 	if actor != nil {
-		return media.Uploader{ID: actor.AdminID, Admin: true, Store: in.StoreID}
+		return media.Uploader{AdminID: actor.AdminID, Store: in.StoreID}
 	}
-	return media.Uploader{ID: in.UploaderID}
+	return media.Uploader{AccountID: in.UploaderID}
 }
 
 func (s *Service) publishProfileWritten(ctx context.Context, st model.Store, fields []string, now time.Time, actor *delegatedactor.Actor) error {

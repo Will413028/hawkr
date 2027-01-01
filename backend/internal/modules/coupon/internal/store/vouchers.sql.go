@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -177,11 +176,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 
 type InsertLogParams struct {
 	CampaignID      uuid.UUID
-	VoucherID       pgtype.UUID
+	VoucherID       *uuid.UUID
 	BuyerID         *int64
 	Action          string
 	OrderNo         *string
-	OperatorAdminID *int64
+	OperatorAdminID *uuid.UUID
 	OperatorStoreID *int64
 	Reason          *string
 	VoidedCount     *int32
@@ -269,7 +268,7 @@ type ListBuyerVouchersParams struct {
 	BuyerID        int64
 	Statuses       []string
 	AfterCreatedAt *time.Time
-	AfterID        pgtype.UUID
+	AfterID        *uuid.UUID
 	MaxRows        int32
 }
 

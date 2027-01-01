@@ -154,7 +154,7 @@ func (f *catalogBuyerFixture) newBuyer(ctx context.Context) int64 {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	profile, err := f.buyers.Profile(ctx, authenticated.Principal.ID)
+	profile, err := f.buyers.Profile(ctx, authenticated.Principal.AccountID)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func (f *catalogBuyerFixture) product(ctx context.Context, stocks ...int32) cata
 			skus[i].Option1 = values[i]
 		}
 	}
-	p, err := f.catalog.CreateProduct(ctx, f.storeID, media.Uploader{ID: f.accountID}, input, nil)
+	p, err := f.catalog.CreateProduct(ctx, f.storeID, media.Uploader{AccountID: f.accountID}, input, nil)
 	if err != nil {
 		f.t.Fatal(err)
 	}

@@ -406,7 +406,7 @@ func TestSecureUpload_ChunkOfAnotherUploaderOrUnknownTokenIsNotFound(t *testing.
 		token string
 	}{
 		"other-user":   {other, b.Token},
-		"admin-twin":   {media.Uploader{ID: owner.ID, Admin: true}, b.Token},
+		"admin-twin":   {media.Uploader{AdminID: idfixture.Admin(owner.AccountID)}, b.Token},
 		"bad-token":    {owner, "not-a-token"},
 		"unknown-form": {owner, strings.Repeat("A", 43)},
 	} {
@@ -777,9 +777,9 @@ func insertCraftedSecure(t *testing.T, f *fixture, state string) (uploadID, asse
 	t.Helper()
 	uploadID, assetID = uuid.New(), uuid.New()
 	now := f.clock.Now()
-	if _, err := f.d.Pool().Exec(t.Context(), `INSERT INTO media.staged_uploads (id, token_hash, uploader_id, uploader_admin, visibility, declared_size, declared_content_type, state, final_key,
+	if _, err := f.d.Pool().Exec(t.Context(), `INSERT INTO media.staged_uploads (id, token_hash, uploader_account_id, visibility, declared_size, declared_content_type, state, final_key,
 			planned_asset_id, chunk_count, next_index, kek_id, wrapped_dek, expires_at, created_at, updated_at)
-		VALUES ($1, $2, 1001, false, 'SECURE', 10, 'application/pdf', $3, $4, $5, 1, 0, 'k1', $6, $7, $8, $8)`,
+		VALUES ($1, $2, 1001, 'SECURE', 10, 'application/pdf', $3, $4, $5, 1, 0, 'k1', $6, $7, $8, $8)`,
 		uploadID, bytes.Repeat([]byte{7}, 32), state, "secure/"+assetID.String()+"/", assetID, []byte("wrapped"), now.Add(media.UploadTTL), now); err != nil {
 		t.Fatal(err)
 	}
@@ -1041,7 +1041,7 @@ func TestReadStagedSecure_OnlyTheUploaderCanPreviewBeforeConfirm(t *testing.T) {
 	}
 	_, err = f.m.ReadStagedSecure(t.Context(), other, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{ID: owner.ID, Admin: true}, res.Token)
+	_, err = f.m.ReadStagedSecure(t.Context(), media.Uploader{AdminID: idfixture.Admin(owner.AccountID)}, res.Token)
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.m.ReadStagedSecure(t.Context(), owner, "not-a-token")
 	wantKind(t, err, apperr.KindNotFound)
@@ -1273,12 +1273,12 @@ func TestCollectGarbage_RemovesTheSecureChunkRowsOfAnExpiredSession(t *testing.T
 
 func TestSecureUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
 	f := setup(t)
-	admin := media.Uploader{ID: 41, Admin: true, Store: idfixture.Store(5)}
+	admin := media.Uploader{AdminID: idfixture.Admin(41), Store: idfixture.Store(5)}
 	data := pdfOf(100)[:100]
 	b := beginSecure(t, f, admin, len(data))
 	for name, who := range map[string]media.Uploader{
-		"other-store": {ID: 41, Admin: true, Store: idfixture.Store(6)},
-		"no-store":    {ID: 41, Admin: true},
+		"other-store": {AdminID: idfixture.Admin(41), Store: idfixture.Store(6)},
+		"no-store":    {AdminID: idfixture.Admin(41)},
 	} {
 		if _, err := putChunk(f, who, b.Token, 0, data); apperr.KindOf(err) != apperr.KindNotFound {
 			t.Errorf("%s 續傳：err = %v，預期 NotFound", name, err)
@@ -1288,8 +1288,8 @@ func TestSecureUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
 		t.Fatalf("同一家店續傳：%v", err)
 	}
 	for name, who := range map[string]media.Uploader{
-		"other-store": {ID: 41, Admin: true, Store: idfixture.Store(6)},
-		"no-store":    {ID: 41, Admin: true},
+		"other-store": {AdminID: idfixture.Admin(41), Store: idfixture.Store(6)},
+		"no-store":    {AdminID: idfixture.Admin(41)},
 	} {
 		if _, err := confirmInTxAs(f, who, b.Token, media.VisibilitySecure); err == nil {
 			t.Errorf("%s 轉正：預期被拒絕", name)
@@ -1297,7 +1297,7 @@ func TestSecureUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
 	}
 	confirmSecure(t, f, admin, b.Token)
 
-	plain := beginSecure(t, f, media.Uploader{ID: 41, Admin: true}, len(data))
+	plain := beginSecure(t, f, media.Uploader{AdminID: idfixture.Admin(41)}, len(data))
 	if _, err := putChunk(f, admin, plain.Token, 0, data); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("非代行的 token 帶店家續傳：err = %v，預期 NotFound", err)
 	}

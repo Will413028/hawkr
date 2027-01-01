@@ -113,7 +113,7 @@ func load(ctx context.Context, q *store.Queries, row store.ProspectProspect) (mo
 }
 
 func (s *Service) Create(ctx context.Context, in model.CreateProspectInput) (model.Prospect, error) {
-	if err := model.Positive(in.AdminID); err != nil {
+	if err := model.NonNil(in.AdminID); err != nil {
 		return model.Prospect{}, err
 	}
 	if err := model.NonNil(in.ConfirmedDistinct...); err != nil {
@@ -366,7 +366,7 @@ func planUpdate(ctx context.Context, q *store.Queries, row store.ProspectProspec
 }
 
 func (s *Service) Update(ctx context.Context, in model.UpdateProspectInput) (model.Prospect, error) {
-	if err := cmp.Or(model.NonNil(in.ProspectID), model.Positive(in.AdminID)); err != nil {
+	if err := cmp.Or(model.NonNil(in.ProspectID), model.NonNil(in.AdminID)); err != nil {
 		return model.Prospect{}, err
 	}
 	if err := model.NonNil(in.ConfirmedDistinct...); err != nil {

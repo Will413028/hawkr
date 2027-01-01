@@ -102,7 +102,7 @@ func TestListFollowedStoreProductsReturnsOnlyFollowedStoresProducts(t *testing.T
 		t.Fatal(err)
 	}
 	signed := rpc.WithAccess(
-		rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: account}),
+		rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: account}),
 		buyerv1alpha1connect.BuyerAppServiceListFollowedStoreProductsProcedure,
 		rpc.Access{Identities: rpc.CallerBuyer},
 	)

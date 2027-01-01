@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Service) CreateNote(ctx context.Context, in sanction.CreateMeasureNoteInput) (sanction.GovernanceNote, error) {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return sanction.GovernanceNote{}, err
 	}
 	body, err := sanction.NoteBody(in.Body, "Body")

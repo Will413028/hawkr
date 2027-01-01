@@ -275,7 +275,7 @@ CREATE TABLE seller.kyc_registration_checks (
     application_id         UUID NOT NULL REFERENCES seller.kyc_applications (application_id),
     seq                    BIGINT NOT NULL,
     request_kind           TEXT NOT NULL,
-    requested_by_admin_id  BIGINT,
+    requested_by_admin_id  UUID,
     requested_at           TIMESTAMPTZ NOT NULL,
     deadline_at            TIMESTAMPTZ NOT NULL,
     submission_seq         BIGINT NOT NULL,
@@ -304,7 +304,7 @@ CREATE TABLE seller.kyc_registration_checks (
     CONSTRAINT kyc_registration_checks_submission_seq_check CHECK (submission_seq >= 1),
     CONSTRAINT kyc_registration_checks_kind_check CHECK (
         (request_kind = 'SUBMIT' AND requested_by_admin_id IS NULL) OR
-        (request_kind = 'ADMIN_REQUERY' AND requested_by_admin_id IS NOT NULL AND requested_by_admin_id > 0)
+        (request_kind = 'ADMIN_REQUERY' AND requested_by_admin_id IS NOT NULL)
     ),
     CONSTRAINT kyc_registration_checks_outcome_check CHECK (outcome IN ('PENDING', 'FOUND', 'NOT_FOUND', 'UNAVAILABLE', 'CANCELLED')),
     CONSTRAINT kyc_registration_checks_queried_check CHECK ((outcome = 'PENDING') = (queried_at IS NULL)),
@@ -341,14 +341,14 @@ CREATE TABLE seller.kyc_reviews (
     review_id          UUID PRIMARY KEY,
     application_id     UUID NOT NULL REFERENCES seller.kyc_applications (application_id),
     action             TEXT NOT NULL,
-    reviewer_admin_id  BIGINT,
+    reviewer_admin_id  UUID,
     reason             TEXT,
     internal_note      TEXT,
     decided_at         TIMESTAMPTZ NOT NULL,
     registration_check_id UUID REFERENCES seller.kyc_registration_checks (check_id) ON DELETE SET NULL,
     CONSTRAINT kyc_reviews_action_check CHECK (action IN ('SUBMIT', 'APPROVE', 'REJECT', 'CANCEL')),
     CONSTRAINT kyc_reviews_reviewer_check CHECK (
-        (action IN ('APPROVE', 'REJECT') AND reviewer_admin_id IS NOT NULL AND reviewer_admin_id > 0) OR
+        (action IN ('APPROVE', 'REJECT') AND reviewer_admin_id IS NOT NULL) OR
         (action IN ('SUBMIT', 'CANCEL') AND reviewer_admin_id IS NULL)
     ),
     CONSTRAINT kyc_reviews_reason_check CHECK (char_length(reason) BETWEEN 1 AND 1000),
@@ -393,10 +393,9 @@ CREATE TABLE seller.kyc_document_accesses (
     application_id UUID NOT NULL REFERENCES seller.kyc_applications (application_id),
     position       INTEGER NOT NULL,
     asset_id       UUID NOT NULL,
-    admin_id       BIGINT NOT NULL,
+    admin_id       UUID   NOT NULL,
     accessed_at    TIMESTAMPTZ NOT NULL,
-        CONSTRAINT kyc_document_accesses_position_check CHECK (position >= 0 AND position < 10),
-    CONSTRAINT kyc_document_accesses_admin_check CHECK (admin_id > 0)
+        CONSTRAINT kyc_document_accesses_position_check CHECK (position >= 0 AND position < 10)
 );
 CREATE INDEX kyc_document_accesses_application ON seller.kyc_document_accesses (application_id, accessed_at DESC, access_id DESC);
 

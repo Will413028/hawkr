@@ -20,7 +20,7 @@ func (m *Module) DelegationAuditLogs(ctx context.Context, f model.AuditLogFilter
 		}
 	}
 	switch {
-	case f.AdminID != nil && *f.AdminID <= 0:
+	case f.AdminID != nil && *f.AdminID == uuid.Nil():
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminActorIdInvalid())
 	case f.StoreID != nil && *f.StoreID <= 0:
 		return model.AuditLogPage{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminStoreIdInvalid())

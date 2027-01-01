@@ -83,7 +83,7 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCaseRequired()).On("CaseID")
 	case in.Version < 1:
 		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideVersionRequired()).On("Version")
-	case in.Actor.AdminID <= 0:
+	case in.Actor.AdminID == uuid.Nil():
 		return in, errors.New("moderation：處理案件的 Actor.AdminID 不是正數，handler 沒有帶管理員")
 	case in.Actor.Action == "":
 		return in, errors.New("moderation：處理案件的 Actor.Action 空白，handler 沒有帶 procedure 名稱")

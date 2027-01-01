@@ -390,7 +390,7 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, in model.Sub
 	return s.result(ctx, q, report, false, true)
 }
 
-func clearedMark(r store.ModerationReport) (*string, *time.Time, *int64) {
+func clearedMark(r store.ModerationReport) (*string, *time.Time, *uuid.UUID) {
 	if r.Mark != nil && model.ReportMark(*r.Mark) == model.MarkInsufficient {
 		return nil, nil, nil
 	}
@@ -475,7 +475,7 @@ func (s *Service) confirmAttachments(ctx context.Context, q *store.Queries, in m
 	if err != nil {
 		return nil, err
 	}
-	attachments, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: accountID}, in.EvidenceTokens)
+	attachments, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{AccountID: accountID}, in.EvidenceTokens)
 	if err != nil {
 		if replay := s.replayFirst(ctx, q, in); replay != nil {
 			return nil, replay

@@ -98,13 +98,13 @@ func (w *CatalogWorld) Input(accountID int64, title string, stock int32) catalog
 	w.seq++
 	name := fmt.Sprintf("handler-image-%d", w.seq)
 	w.mu.Unlock()
-	token := w.Uploads.Public(w.T, media.Uploader{ID: accountID}, name).Token
+	token := w.Uploads.Public(w.T, media.Uploader{AccountID: accountID}, name).Token
 	return catalog.ProductInput{Title: title, CategoryID: w.Leaf(), Skus: []catalog.SkuInput{{Price: 100, Currency: "TWD", StockQty: stock}}, Gallery: []catalog.Image{{Token: token}}}
 }
 
 func (w *CatalogWorld) Create(storeID, accountID int64, in catalog.ProductInput) catalog.Product {
 	w.T.Helper()
-	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, in, nil)
+	p, err := w.Module.CreateProduct(context.Background(), storeID, media.Uploader{AccountID: accountID}, in, nil)
 	if err != nil {
 		w.T.Fatal(err)
 	}

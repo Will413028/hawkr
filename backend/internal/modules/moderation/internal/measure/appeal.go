@@ -100,7 +100,7 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sancti
 					return apperr.ForUser(apperr.KindFailedPrecondition, text.AppealUnavailableWindowEnded(uitext.LocaleFrom(ctx)))
 				}
 			}
-			evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: in.AccountID}, in.EvidenceTokens)
+			evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{AccountID: in.AccountID}, in.EvidenceTokens)
 			if err != nil {
 				return err
 			}

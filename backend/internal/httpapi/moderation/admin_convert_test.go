@@ -55,14 +55,14 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	open := toCaseInquiry(inquiryFixture(moderation.InquiryStateOpen))
 	if open.GetState() != modpb.CaseInquiryState_CASE_INQUIRY_STATE_OPEN ||
 		!open.GetReplyDeadline().GetStartTime().AsTime().Equal(governanceNow) || !open.GetReplyDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(moderation.InquiryDefaultDue)) || !open.GetCanRecordReply() || !open.GetCanWithdraw() || open.GetReply() != nil ||
-		open.GetKind() != modpb.CaseInquiryKind_CASE_INQUIRY_KIND_RECORDS || open.GetStoreId() != "12" || open.GetCreatedByAdminId() != "7" || open.GetMessage() != "請提供批次" {
+		open.GetKind() != modpb.CaseInquiryKind_CASE_INQUIRY_KIND_RECORDS || open.GetStoreId() != "12" || open.GetCreatedByAdminId() != idfixture.Admin(7).String() || open.GetMessage() != "請提供批次" {
 		t.Fatalf("open=%v", open)
 	}
 	repliedFixture := inquiryFixture(moderation.InquiryStateReplied)
 	replied := toCaseInquiry(repliedFixture)
 	if replied.GetState() != modpb.CaseInquiryState_CASE_INQUIRY_STATE_REPLIED || replied.GetReplyDeadline() != nil || replied.GetCanRecordReply() || replied.GetCanWithdraw() ||
 		replied.GetReply().GetChannel() != modpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_MESSAGING || replied.GetReply().GetBody() != "已附上" ||
-		replied.GetReply().GetRecordedByAdminId() != "8" || len(replied.GetReply().GetEvidence()) != 2 {
+		replied.GetReply().GetRecordedByAdminId() != idfixture.Admin(8).String() || len(replied.GetReply().GetEvidence()) != 2 {
 		t.Fatalf("replied=%v", replied)
 	}
 	for n, e := range replied.GetReply().GetEvidence() {
@@ -75,7 +75,7 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	}
 	withdrawn := toCaseInquiry(inquiryFixture(moderation.InquiryStateWithdrawn))
 	if withdrawn.GetState() != modpb.CaseInquiryState_CASE_INQUIRY_STATE_WITHDRAWN || withdrawn.GetReplyDeadline() != nil || withdrawn.GetCanRecordReply() || withdrawn.GetCanWithdraw() ||
-		withdrawn.GetWithdrawCause() != modpb.CaseInquiryWithdrawCause_CASE_INQUIRY_WITHDRAW_CAUSE_CASE_CLOSED || withdrawn.GetWithdrawnByAdminId() != "9" || withdrawn.GetWithdrawTime() == nil {
+		withdrawn.GetWithdrawCause() != modpb.CaseInquiryWithdrawCause_CASE_INQUIRY_WITHDRAW_CAUSE_CASE_CLOSED || withdrawn.GetWithdrawnByAdminId() != idfixture.Admin(9).String() || withdrawn.GetWithdrawTime() == nil {
 		t.Fatalf("withdrawn=%v", withdrawn)
 	}
 	raw := protojson.Format(withdrawn) + protojson.Format(replied)
@@ -116,7 +116,7 @@ func TestAdminInquiryShowsWhoReplied(t *testing.T) {
 	admin := moderation.AdminInquiry{CaseInquiry: inquiryFixture(moderation.InquiryStateOpen).CaseInquiry}
 	admin.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: idfixture.Admin(8)}
 	got = toCaseInquiry(admin).GetReply()
-	if got.GetRecordedByAdminId() != "8" || got.GetRepliedByAccountId() != "" {
+	if got.GetRecordedByAdminId() != idfixture.Admin(8).String() || got.GetRepliedByAccountId() != "" {
 		t.Fatalf("reply=%v", got)
 	}
 }

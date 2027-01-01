@@ -101,10 +101,13 @@ func TestSecureChunkCountAndLength(t *testing.T) {
 }
 
 func TestOwnedBy_BindsDelegatedStore(t *testing.T) {
-	admin := model.Uploader{ID: 7, Admin: true}
-	delegated := func(store int64) model.Uploader { return model.Uploader{ID: 7, Admin: true, Store: store} }
+	admin := model.Uploader{AdminID: idfixture.Admin(7)}
+	account := model.Uploader{AccountID: idfixture.Account(7)}
+	delegated := func(store int64) model.Uploader {
+		return model.Uploader{AdminID: idfixture.Admin(7), Store: store}
+	}
 	row := func(u model.Uploader) store.MediaStagedUpload {
-		return store.MediaStagedUpload{UploaderID: u.ID, UploaderAdmin: u.Admin, DelegatedStoreID: delegatedStore(u)}
+		return store.MediaStagedUpload{UploaderAccountID: uploaderAccount(u), UploaderAdminID: uploaderAdmin(u), DelegatedStoreID: delegatedStore(u)}
 	}
 	cases := []struct {
 		name string
@@ -117,8 +120,11 @@ func TestOwnedBy_BindsDelegatedStore(t *testing.T) {
 		{"delegated row, no store", row(delegated(idfixture.Store(5))), admin, false},
 		{"plain row, with store", row(admin), delegated(idfixture.Store(5)), false},
 		{"plain row, plain admin", row(admin), admin, true},
-		{"other admin", row(delegated(idfixture.Store(5))), model.Uploader{ID: 8, Admin: true, Store: idfixture.Store(5)}, false},
-		{"account with same id", row(delegated(idfixture.Store(5))), model.Uploader{ID: 7, Store: idfixture.Store(5)}, false},
+		{"other admin", row(admin), model.Uploader{AdminID: idfixture.Admin(8)}, false},
+		{"plain row, plain account", row(account), account, true},
+		{"other account", row(account), model.Uploader{AccountID: idfixture.Account(8)}, false},
+		{"account reading an admin upload", row(admin), account, false},
+		{"admin reading an account upload", row(account), admin, false},
 	}
 	for _, c := range cases {
 		if got := ownedBy(c.row, c.who); got != c.want {
@@ -127,16 +133,18 @@ func TestOwnedBy_BindsDelegatedStore(t *testing.T) {
 	}
 }
 
-func TestCheckUploader_RejectsStoreWithoutAdmin(t *testing.T) {
+func TestCheckUploader_RequiresExactlyOneIdentityAndAdminForStore(t *testing.T) {
 	for name, tc := range map[string]struct {
 		u  model.Uploader
 		ok bool
 	}{
-		"account":             {model.Uploader{ID: 7}, true},
-		"admin":               {model.Uploader{ID: 7, Admin: true}, true},
-		"delegated admin":     {model.Uploader{ID: 7, Admin: true, Store: idfixture.Store(5)}, true},
-		"store without admin": {model.Uploader{ID: 7, Store: idfixture.Store(5)}, false},
-		"non-positive id":     {model.Uploader{ID: 0}, false},
+		"account":             {model.Uploader{AccountID: idfixture.Account(7)}, true},
+		"admin":               {model.Uploader{AdminID: idfixture.Admin(7)}, true},
+		"delegated admin":     {model.Uploader{AdminID: idfixture.Admin(7), Store: idfixture.Store(5)}, true},
+		"store without admin": {model.Uploader{AccountID: idfixture.Account(7), Store: idfixture.Store(5)}, false},
+		"both identities":     {model.Uploader{AccountID: idfixture.Account(7), AdminID: idfixture.Admin(7)}, false},
+		"no identity":         {model.Uploader{}, false},
+		"negative account":    {model.Uploader{AccountID: -1}, false},
 	} {
 		err := checkUploader(t.Context(), tc.u)
 		if (err == nil) != tc.ok {
@@ -155,8 +163,8 @@ func TestReadStagedSecure_RejectsMalformedUploaderBeforeAnyLookup(t *testing.T) 
 	}
 	s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Keyring: ring}}
 	for name, u := range map[string]model.Uploader{
-		"store without admin": {ID: 7, Store: idfixture.Store(5)},
-		"non-positive id":     {ID: 0},
+		"store without admin": {AccountID: idfixture.Account(7), Store: idfixture.Store(5)},
+		"non-positive id":     {AccountID: idfixture.Account(0)},
 	} {
 		_, err := s.ReadStagedSecure(t.Context(), u, "tok")
 		if apperr.KindOf(err) != apperr.KindInvalidInput {

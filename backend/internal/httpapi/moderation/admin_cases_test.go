@@ -152,8 +152,8 @@ func TestChangeCaseSeverityAndNotesUseTheCallingAdmin(t *testing.T) {
 	if f.calls != calls {
 		t.Fatal("沒有 etag 不能呼叫模組")
 	}
-	created, err := h.CreateCaseNote(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateCaseNoteRequest{CaseId: id.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: "1"}}))
-	if err != nil || f.note.CaseID != id || f.note.AdminID != idfixture.Admin(42) || f.note.Body != "補充" || created.Msg.GetNote().GetCreatedByAdminId() != "42" {
+	created, err := h.CreateCaseNote(adminCtx(idfixture.Admin(42)), connect.NewRequest(&adminpb.CreateCaseNoteRequest{CaseId: id.String(), Note: &adminpb.GovernanceNote{Body: "補充", CreatedByAdminId: idfixture.Admin(1).String()}}))
+	if err != nil || f.note.CaseID != id || f.note.AdminID != idfixture.Admin(42) || f.note.Body != "補充" || created.Msg.GetNote().GetCreatedByAdminId() != idfixture.Admin(42).String() {
 		t.Fatalf("note=%+v err=%v", f.note, err)
 	}
 	req := &adminpb.ListCaseNotesRequest{CaseId: id.String(), PageSize: 2}

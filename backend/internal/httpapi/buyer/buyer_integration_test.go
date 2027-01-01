@@ -214,7 +214,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	profile, err := m.Profile(ctx, authenticated.Principal.ID)
+	profile, err := m.Profile(ctx, authenticated.Principal.AccountID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func setup(t *testing.T) *fixture {
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
 	stores.current = storeSource{s}
-	f := &fixture{moderation: stack.Moderation, stores: stores, seller: sellerModule, base: server.URL, http: server.Client(), buyerToken: buyerToken, adminToken: adminToken, db: d, module: m, id: id, dev: dev, accountID: authenticated.Principal.ID, buyerID: profile.BuyerID, source: s}
+	f := &fixture{moderation: stack.Moderation, stores: stores, seller: sellerModule, base: server.URL, http: server.Client(), buyerToken: buyerToken, adminToken: adminToken, db: d, module: m, id: id, dev: dev, accountID: authenticated.Principal.AccountID, buyerID: profile.BuyerID, source: s}
 	f.app = buyerconnect.NewBuyerAppServiceClient(f.http, f.base, clientOptions(buyerToken)...)
 	f.admin = adminconnect.NewBuyerAdminServiceClient(f.http, f.base, clientOptions(adminToken)...)
 	f.identity = identityconnect.NewIdentityAppServiceClient(f.http, f.base, clientOptions(buyerToken)...)
@@ -303,7 +303,7 @@ func TestConnectAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noBuyerID, err := f.module.CurrentBuyerID(ctx, auth.Principal.ID)
+	noBuyerID, err := f.module.CurrentBuyerID(ctx, auth.Principal.AccountID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,7 +436,7 @@ func TestConnectAddressOwnershipAndPaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.module.CurrentBuyerID(ctx, auth.Principal.ID); err != nil {
+	if _, err := f.module.CurrentBuyerID(ctx, auth.Principal.AccountID); err != nil {
 		t.Fatalf("another account has no buyer: %v", err)
 	}
 	other := buyerconnect.NewBuyerAppServiceClient(f.http, f.base, clientOptions(otherToken)...)
@@ -793,7 +793,7 @@ func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opened, err := f.seller.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: owner.Principal.ID, StoreName: "還沒通過認證", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}})
+	opened, err := f.seller.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: owner.Principal.AccountID, StoreName: "還沒通過認證", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

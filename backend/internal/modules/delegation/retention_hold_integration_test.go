@@ -25,7 +25,7 @@ func TestAuditRetentionKeepsRowsOfAHeldStoreOrSellerUntilReleased(t *testing.T) 
 		if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.admin_operation_audit_logs
 			(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
 			 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, created_at)
-			VALUES (gen_random_uuid(), $1::uuid, 1, 'x', $2, $3, 'x', 'INTERACTIVE', 'PRODUCTS_WRITE', 'PRODUCT_BATCH_UNPUBLISH', 'PRODUCT',
+			VALUES (gen_random_uuid(), $1::uuid, '00000000-0000-7000-8000-000000000001', 'x', $2, $3, 'x', 'INTERACTIVE', 'PRODUCTS_WRITE', 'PRODUCT_BATCH_UNPUBLISH', 'PRODUCT',
 			       'SUCCEEDED', $4, 'c', 'LOW', $5)`, s.Session.ID, testStore, seller, request, old); err != nil {
 			t.Fatal(err)
 		}

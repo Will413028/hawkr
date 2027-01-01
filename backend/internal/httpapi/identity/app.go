@@ -86,7 +86,7 @@ func (h *App) DeleteAccount(ctx context.Context, _ *connect.Request[pb.DeleteAcc
 	if err != nil {
 		return nil, err
 	}
-	state, err := h.deletion.Request(ctx, offboarding.RequestInput{AccountID: p.ID, Requester: offboarding.AccountOwner})
+	state, err := h.deletion.Request(ctx, offboarding.RequestInput{AccountID: p.AccountID, Requester: offboarding.AccountOwner})
 	if err != nil {
 		return nil, err
 	}
@@ -102,18 +102,18 @@ func (h *App) GetSession(ctx context.Context, _ *connect.Request[pb.GetSessionRe
 	if err != nil {
 		return nil, err
 	}
-	a, err := h.m.Account(ctx, p.ID)
+	a, err := h.m.Account(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
 	resp := &pb.GetSessionResponse{Account: account(a)}
 	if at, suspended := rpc.SuspensionFrom(ctx); suspended {
-		resp.Suspension = h.suspension(ctx, p.ID, at)
+		resp.Suspension = h.suspension(ctx, p.AccountID, at)
 	}
-	resp.Restriction = h.restriction(ctx, p.ID)
-	if profile, err := h.profiles.Profile(ctx, p.ID); err != nil {
+	resp.Restriction = h.restriction(ctx, p.AccountID)
+	if profile, err := h.profiles.Profile(ctx, p.AccountID); err != nil {
 		if apperr.KindOf(err) != apperr.KindNotFound {
-			h.log.WarnContext(ctx, "identity.session_profile_unavailable", "account_id", p.ID, "error", err)
+			h.log.WarnContext(ctx, "identity.session_profile_unavailable", "account_id", p.AccountID, "error", err)
 		}
 	} else {
 		resp.DisplayName = profile.DisplayName
@@ -181,7 +181,7 @@ func (h *App) SignOut(ctx context.Context, _ *connect.Request[pb.SignOutRequest]
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.RevokeSession(ctx, p.ID, s.ID); err != nil && apperr.KindOf(err) != apperr.KindNotFound {
+	if err := h.m.RevokeSession(ctx, p.AccountID, s.ID); err != nil && apperr.KindOf(err) != apperr.KindNotFound {
 		return nil, err
 	}
 	resp := connect.NewResponse(&pb.SignOutResponse{})
@@ -200,7 +200,7 @@ func (h *App) LinkIdentity(ctx context.Context, req *connect.Request[pb.LinkIden
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.LinkIdentity(ctx, p.ID, id); err != nil {
+	if err := h.m.LinkIdentity(ctx, p.AccountID, id); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.LinkIdentityResponse{}), nil
@@ -226,12 +226,12 @@ func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSess
 	if err != nil {
 		return nil, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
-	scope := rpc.PageScope(identityv1alpha1connect.IdentityAppServiceListSessionsProcedure, p.ID)
+	scope := rpc.PageScope(identityv1alpha1connect.IdentityAppServiceListSessionsProcedure, p.AccountID)
 	after, err := rpc.ValidCursor[sessionCursor](scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	all, err := h.m.ListSessions(ctx, p.ID)
+	all, err := h.m.ListSessions(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (h *App) ListLinkedIdentities(ctx context.Context, _ *connect.Request[pb.Li
 	if err != nil {
 		return nil, err
 	}
-	all, err := h.m.ListLinkedIdentities(ctx, p.ID)
+	all, err := h.m.ListLinkedIdentities(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +268,7 @@ func (h *App) ListLinkedIdentities(ctx context.Context, _ *connect.Request[pb.Li
 	for _, li := range all {
 		provider := rpc.EnumToProto[pb.LoginProvider](li.Provider)
 		if provider == pb.LoginProvider_LOGIN_PROVIDER_UNSPECIFIED {
-			return nil, fmt.Errorf("httpapi/identity：帳號 %d 有不認得的登入方式 %q", p.ID, li.Provider)
+			return nil, fmt.Errorf("httpapi/identity：帳號 %d 有不認得的登入方式 %q", p.AccountID, li.Provider)
 		}
 		out.Identities = append(out.Identities, &pb.LinkedIdentity{Provider: provider, LinkTime: timestamppb.New(li.LinkedAt)})
 	}
@@ -284,7 +284,7 @@ func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeS
 	if err != nil {
 		return nil, err
 	}
-	all, err := h.m.ListSessions(ctx, p.ID)
+	all, err := h.m.ListSessions(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +295,7 @@ func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeS
 	if err := requireRecentAuthentication(all[i].AuthTime, h.now()); err != nil {
 		return nil, err
 	}
-	if err := h.m.RevokeSession(ctx, p.ID, target); err != nil {
+	if err := h.m.RevokeSession(ctx, p.AccountID, target); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.RevokeSessionResponse{}), nil
@@ -306,7 +306,7 @@ func (h *App) GetContactEmail(ctx context.Context, _ *connect.Request[pb.GetCont
 	if err != nil {
 		return nil, err
 	}
-	c, ok, err := h.m.ContactEmail(ctx, p.ID)
+	c, ok, err := h.m.ContactEmail(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -326,7 +326,7 @@ func (h *App) SetContactEmail(ctx context.Context, req *connect.Request[pb.SetCo
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.SetSelfEnteredEmail(ctx, p.ID, req.Msg.GetEmail())
+	c, err := h.m.SetSelfEnteredEmail(ctx, p.AccountID, req.Msg.GetEmail())
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, setContactEmailPaths)
 	}

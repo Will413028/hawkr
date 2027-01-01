@@ -229,7 +229,7 @@ func TestContentTakedownSchemaConstraints(t *testing.T) {
 		defer func() { _ = tx.Rollback(ctx) }()
 		_, err = tx.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, lead_finding_id, statement, ends_at, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
 			VALUES ($1, $2, $3, 'CONTENT_TAKEDOWN', $4, CASE WHEN $4 = 'RISK' THEN 'FRAUD' END, CASE WHEN $4 = 'RISK' THEN now() + interval '1 day' END,
-			        CASE WHEN $4 = 'VIOLATION' THEN $5::uuid END, 'x', $6, 1, 1, now(), now(), COALESCE($7, now()))`,
+			        CASE WHEN $4 = 'VIOLATION' THEN $5::uuid END, 'x', $6, 1, '00000000-0000-7000-8000-000000000001', now(), now(), COALESCE($7, now()))`,
 			uuid.NewV7(), accountID, s.StoreID, basis, uuid.NewV7(), endsAt, startsAt)
 		return err
 	}

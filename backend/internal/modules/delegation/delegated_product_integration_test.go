@@ -9,6 +9,8 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -36,7 +38,7 @@ func (f *fixture) productInput(t *testing.T, storeID int64, title string) catalo
 }
 
 func (f *fixture) uploader(storeID int64) sellerfixture.Uploader {
-	return sellerfixture.Uploader{ID: 1, Admin: true, Store: storeID}
+	return sellerfixture.Uploader{AdminID: idfixture.Admin(1), Store: storeID}
 }
 
 func handlerErr(err error) error {
@@ -352,9 +354,6 @@ func TestDelegatedWriteActorStoreIsTheSessionTargetStoreNotTheAdminID(t *testing
 	f.exposableStore(t)
 	f.exposableStore(t)
 	o := f.newOperator(t, "actor-store", productCaps...)
-	if o.storeID == o.admin {
-		t.Fatalf("店家 ID 與管理員 ID 同為 %d，測不出代行者店家的來源", o.storeID)
-	}
 	p := f.activeProduct(t, o, "甲")
 	sid := o.session.Session.ID
 	if f.resultRows(t, sid, "SUCCEEDED") != 2 || f.resultRows(t, sid, "FAILED") != 0 {

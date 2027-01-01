@@ -70,5 +70,5 @@ func (h *OwnDocuments) accountFile(w http.ResponseWriter, r *http.Request) (int6
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return 0, false
 	}
-	return p.ID, true
+	return p.AccountID, true
 }

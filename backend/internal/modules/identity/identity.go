@@ -45,6 +45,7 @@ type Deps struct {
 	Providers Providers
 
 	Now    func() time.Time
+	NewID  func() uuid.UUID
 	Logger *slog.Logger
 
 	Audit        *adminaudit.Log
@@ -183,7 +184,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	required.Deps("identity.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
+	required.Deps("identity.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil, "Preservation": d.Preservation == nil})
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
@@ -200,7 +201,7 @@ func New(d Deps) *Module {
 		admin:   admin.New(admin.Deps{DB: d.DB, Events: d.Events, Now: d.Now, Logger: d.Logger}),
 		auth: auth.New(auth.Deps{
 			DB: d.DB, Sessions: sess, Admin: adminOf(d.Providers.Admin),
-			Now: d.Now, Logger: d.Logger,
+			Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
 	}
 }
@@ -277,7 +278,7 @@ func (m *Module) ListAccounts(ctx context.Context, in ListAccountsInput) (Accoun
 	return m.account.ListAccounts(ctx, in)
 }
 
-func (m *Module) Admin(ctx context.Context, id int64) (Admin, error) {
+func (m *Module) Admin(ctx context.Context, id uuid.UUID) (Admin, error) {
 	return m.admin.Admin(ctx, id)
 }
 
@@ -285,11 +286,11 @@ func (m *Module) ListAdmins(ctx context.Context, in ListAdminsInput) (AdminPage,
 	return m.admin.ListAdmins(ctx, in)
 }
 
-func (m *Module) AdminIDOfSubject(ctx context.Context, subject string) (int64, bool, error) {
+func (m *Module) AdminIDOfSubject(ctx context.Context, subject string) (uuid.UUID, bool, error) {
 	return m.admin.IDBySubject(ctx, subject)
 }
 
-func (m *Module) Admins(ctx context.Context, ids []int64) (map[int64]Admin, error) {
+func (m *Module) Admins(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Admin, error) {
 	return m.admin.Admins(ctx, ids)
 }
 
@@ -301,11 +302,11 @@ func (m *Module) RevokeAdminRole(ctx context.Context, in AdminRoleChangeInput) (
 	return m.admin.RevokeRole(ctx, in)
 }
 
-func (m *Module) AdminAllows(ctx context.Context, adminID int64, perm adminperm.Permission) (bool, error) {
+func (m *Module) AdminAllows(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error) {
 	return m.admin.AdminAllows(ctx, adminID, perm)
 }
 
-func (m *Module) AdminAllowsNow(ctx context.Context, adminID int64, perm adminperm.Permission) (bool, error) {
+func (m *Module) AdminAllowsNow(ctx context.Context, adminID uuid.UUID, perm adminperm.Permission) (bool, error) {
 	return m.admin.AdminAllowsNow(ctx, adminID, perm)
 }
 

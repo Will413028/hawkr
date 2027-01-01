@@ -227,7 +227,7 @@ func (service *Service) withdrawAvatar(ctx context.Context, queries *store.Queri
 	if current.AvatarAssetID == nil {
 		return nil
 	}
-	return media.Withdraw(ctx, service.deps.Media, media.Uploader{ID: current.AccountID}, []media.Published{{
+	return media.Withdraw(ctx, service.deps.Media, media.Uploader{AccountID: current.AccountID}, []media.Published{{
 		AssetID: *current.AvatarAssetID,
 		Repoint: func(ctx context.Context, kept uuid.UUID) error {
 			return queries.KeepAvatarPrivately(ctx, store.KeepAvatarPrivatelyParams{BuyerID: current.BuyerID, AvatarAssetID: kept})

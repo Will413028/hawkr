@@ -83,7 +83,7 @@ func (f *visibilityFixture) confirmedImage(accountID int64) uuid.UUID {
 	var asset media.ConfirmedAsset
 	if err := f.d.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		asset, err = f.media.Confirm(ctx, media.Uploader{ID: accountID}, token, media.VisibilityPublic)
+		asset, err = f.media.Confirm(ctx, media.Uploader{AccountID: accountID}, token, media.VisibilityPublic)
 		return err
 	}); err != nil {
 		f.t.Fatal(err)
@@ -199,7 +199,7 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 			break
 		}
 	}
-	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, catalog.ProductInput{
 		Title: "大件商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: stagedImage(f.t, f.media, accountID)}}, ShippingProfileID: &extra.ID,
 		Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 1}},
 	}, nil)
@@ -441,7 +441,7 @@ func (f *visibilityFixture) product(storeID, accountID int64, status catalog.Pro
 			break
 		}
 	}
-	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, catalog.ProductInput{
 		Title: fmt.Sprintf("商品 %d", f.seq), CategoryID: leaf, Gallery: []catalog.Image{{Token: stagedImage(f.t, f.media, accountID)}},
 		Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: stock}},
 	}, nil)
@@ -475,7 +475,7 @@ func (f *visibilityFixture) productWithoutImages(storeID, accountID int64) catal
 		}
 	}
 	f.seq++
-	p, err := f.catalog.CreateProduct(context.Background(), storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
+	p, err := f.catalog.CreateProduct(context.Background(), storeID, media.Uploader{AccountID: accountID}, catalog.ProductInput{
 		Title: fmt.Sprintf("無圖片商品 %d", f.seq), CategoryID: leaf, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}},
 	}, nil)
 	if err != nil {
@@ -730,7 +730,7 @@ func TestMeasureCreatedHidesProductAndSellerCannotReactivate(t *testing.T) {
 		t.Fatalf("措施期間切回 ACTIVE 應拒絕：%v", err)
 	}
 	in := catalog.ProductInput{Title: "措施期間仍可編輯", CategoryID: p.CategoryID, Gallery: p.Gallery, Skus: []catalog.SkuInput{{Currency: "TWD", Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
-	updated, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil)
+	updated, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, p.ID, p.Version, in, nil)
 	if err != nil || updated.Status != catalog.StatusArchived || updated.Title != in.Title {
 		t.Fatalf("措施期間仍可編輯且狀態不變：product=%+v err=%v", updated, err)
 	}
@@ -885,7 +885,7 @@ func TestSnapshotEqualsContentAtCreationAndSurvivesEdits(t *testing.T) {
 		Description: []catalog.Block{{Kind: catalog.BlockParagraph, Text: "編輯後描述"}},
 		Skus:        []catalog.SkuInput{{Currency: "TWD", Price: p.Skus[0].Price + 10, StockQty: p.Skus[0].StockQty}}, Hashtags: []string{"edited"},
 	}
-	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil); err != nil {
+	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, p.ID, p.Version, in, nil); err != nil {
 		t.Fatal(err)
 	}
 	after, err := f.catalog.GetEvidenceSnapshot(ctx, snapshotID)
@@ -921,7 +921,7 @@ func TestOriginalImageDeletedAfterEditButSecureCopyKept(t *testing.T) {
 	secureID := snapshot.Content.Gallery[0].SecureAssetID
 	f.seq++
 	in := catalog.ProductInput{Title: p.Title, CategoryID: p.CategoryID, Gallery: []catalog.Image{{Token: stagedImage(f.t, f.media, accountID)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: p.Skus[0].Price, StockQty: p.Skus[0].StockQty}}}
-	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{ID: accountID}, p.ID, p.Version, in, nil); err != nil {
+	if _, err := f.catalog.UpdateProduct(ctx, storeID, media.Uploader{AccountID: accountID}, p.ID, p.Version, in, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !f.deleted(originalID) || f.assetState(secureID) != media.AssetActive {
@@ -1039,17 +1039,17 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	if err := png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
 		t.Fatal(err)
 	}
-	staged, err := f.media.PutPublic(ctx, media.Uploader{ID: accountID}, bytes.NewReader(pngData.Bytes()))
+	staged, err := f.media.PutPublic(ctx, media.Uploader{AccountID: accountID}, bytes.NewReader(pngData.Bytes()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		source, err = f.media.Confirm(ctx, media.Uploader{ID: accountID}, staged.Token, media.VisibilityPublic)
+		source, err = f.media.Confirm(ctx, media.Uploader{AccountID: accountID}, staged.Token, media.VisibilityPublic)
 		if err != nil {
 			return err
 		}
-		copyID, err = f.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, source.ID)
+		copyID, err = f.media.CopyToSecure(ctx, media.Uploader{AccountID: accountID}, source.ID)
 		return err
 	}); err != nil {
 		t.Fatal(err)

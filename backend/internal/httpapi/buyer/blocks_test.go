@@ -137,7 +137,7 @@ func newBlockEnv(t *testing.T, cards ...seller.StoreCard) *blockEnv {
 		t.Fatal(err)
 	}
 	h := mustAppWith(t, m, images, Ports{Stores: fakeStores{cards: cards}}, src)
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	return &blockEnv{h: h, m: m, authors: authors, reviews: reviews, msgs: msgs, ctx: ctx}
 }
 

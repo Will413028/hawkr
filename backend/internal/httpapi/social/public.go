@@ -115,11 +115,11 @@ func (h *presenter) caller(ctx context.Context) (social.Caller, error) {
 	if err != nil || !ok {
 		return social.Caller{}, err
 	}
-	buyerID, err := h.resolve.BuyerOf(ctx, p.ID)
+	buyerID, err := h.resolve.BuyerOf(ctx, p.AccountID)
 	if err != nil {
 		return social.Caller{}, err
 	}
-	store, ok, err := h.resolve.OptionalStoreOf(ctx, p.ID)
+	store, ok, err := h.resolve.OptionalStoreOf(ctx, p.AccountID)
 	if err != nil {
 		return social.Caller{}, err
 	}
@@ -169,7 +169,7 @@ func (h *Public) RecordPostView(ctx context.Context, req *connect.Request[pb.Rec
 		return nil, err
 	}
 	if ok {
-		v.AccountID = viewer.ID
+		v.AccountID = viewer.AccountID
 	}
 	if _, err := h.views.RecordView(ctx, c, id, v); err != nil {
 		return nil, err

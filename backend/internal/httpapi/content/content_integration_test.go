@@ -111,7 +111,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	image := func(name string) httpapitest.Upload {
-		return world.Uploads.Public(t, media.Uploader{ID: operator.Principal.ID, Admin: true}, name)
+		return world.Uploads.Public(t, media.Uploader{AdminID: operator.Principal.AdminID}, name)
 	}
 	storeID, accountID := world.Store()
 	product := world.Active(storeID, accountID, world.Input(accountID, "橫幅商品", 1))

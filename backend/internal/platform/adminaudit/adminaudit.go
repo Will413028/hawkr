@@ -40,7 +40,7 @@ var ErrNoTransaction = errors.New("adminaudit: Record must run inside a transact
 var targetTypePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 
 type Actor struct {
-	AdminID int64
+	AdminID uuid.UUID
 	Action  string
 }
 
@@ -54,7 +54,7 @@ type Entry struct {
 type Record struct {
 	ID         uuid.UUID
 	OccurredAt time.Time
-	AdminID    int64
+	AdminID    uuid.UUID
 	Action     string
 	TargetType string
 	TargetID   string
@@ -100,7 +100,7 @@ func (l *Log) Record(ctx context.Context, e Entry) error {
 
 func (e Entry) validate() error {
 	switch {
-	case e.Actor.AdminID <= 0:
+	case e.Actor.AdminID == uuid.Nil():
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "admin audit entry needs an admin ID")
 	case e.Actor.Action == "" || len(e.Actor.Action) > 200:
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "admin audit entry needs an action of 1 to 200 bytes")
@@ -113,7 +113,7 @@ func (e Entry) validate() error {
 }
 
 type Filter struct {
-	AdminID    int64
+	AdminID    uuid.UUID
 	Action     string
 	TargetType string
 	TargetID   string
@@ -130,7 +130,7 @@ const (
 
 const listSQL = `SELECT id, occurred_at, admin_id, action, target_type, target_id, detail
 FROM adminaudit.records
-WHERE ($1::bigint = 0 OR admin_id = $1)
+WHERE ($1::uuid IS NULL OR admin_id = $1)
   AND ($2::text = '' OR action = $2)
   AND ($3::text = '' OR target_type = $3)
   AND ($4::text = '' OR target_id = $4)
@@ -149,7 +149,7 @@ func (l *Log) List(ctx context.Context, f Filter) ([]Record, error) {
 	case limit > maxLimit:
 		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("limit must not exceed %d", maxLimit))
 	}
-	rows, err := l.db.Conn(ctx).Query(ctx, listSQL, f.AdminID, f.Action, f.TargetType, f.TargetID, nullTime(f.Since), nullTime(f.Until), limit)
+	rows, err := l.db.Conn(ctx).Query(ctx, listSQL, nullID(f.AdminID), f.Action, f.TargetType, f.TargetID, nullTime(f.Since), nullTime(f.Until), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +162,13 @@ func (l *Log) List(ctx context.Context, f Filter) ([]Record, error) {
 		return nil, fmt.Errorf("adminaudit: list: %w", err)
 	}
 	return out, nil
+}
+
+func nullID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil() {
+		return nil
+	}
+	return &id
 }
 
 func nullTime(t time.Time) *time.Time {

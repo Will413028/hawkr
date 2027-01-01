@@ -252,6 +252,6 @@ func (s *Service) DeleteStyle(ctx context.Context, actor model.Actor, id uuid.UU
 	})
 }
 
-func confirmThumbnail(ctx context.Context, m model.Media, adminID int64, token string) (media.ConfirmedAsset, error) {
-	return media.ConfirmField(ctx, m, media.Uploader{ID: adminID, Admin: true}, "ThumbnailToken", token, media.VisibilityPublic)
+func confirmThumbnail(ctx context.Context, m model.Media, adminID uuid.UUID, token string) (media.ConfirmedAsset, error) {
+	return media.ConfirmField(ctx, m, media.Uploader{AdminID: adminID}, "ThumbnailToken", token, media.VisibilityPublic)
 }

@@ -64,14 +64,14 @@ func (w *world) companyDocument(t *testing.T, a *applicant) string {
 	t.Helper()
 	content := "證件" + nonce()
 	a.content = append(a.content, content)
-	return w.uploads.Secure(t, media.Uploader{ID: a.account}, "kyc-"+nonce(), []byte("%PDF-1.4 "+content)).Token
+	return w.uploads.Secure(t, media.Uploader{AccountID: a.account}, "kyc-"+nonce(), []byte("%PDF-1.4 "+content)).Token
 }
 
 func (w *world) applicationOf(a applicant) func(*testing.T) string {
 	return w.snapshot(
 		from("seller.kyc_applications WHERE store_id = $1", a.store),
 		from("seller.kyc_documents WHERE application_id IN (SELECT application_id FROM seller.kyc_applications WHERE store_id = $1)", a.store),
-		from("media.staged_uploads WHERE uploader_id = $1", a.account),
+		from("media.staged_uploads WHERE uploader_account_id = $1", a.account),
 	)
 }
 

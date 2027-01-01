@@ -53,7 +53,7 @@ type InsertImageClearanceParams struct {
 	ID         uuid.UUID
 	PdqHash    []byte
 	AccountIds []int64
-	AdminID    int64
+	AdminID    uuid.UUID
 	CreatedAt  time.Time
 }
 
@@ -70,13 +70,13 @@ func (q *Queries) InsertImageClearance(ctx context.Context, arg InsertImageClear
 
 const withdrawImageClearance = `-- name: WithdrawImageClearance :execrows
 UPDATE contentmatch.image_clearances
-SET withdrawn_at = $1::timestamptz, withdrawn_by_admin_id = $2::bigint
+SET withdrawn_at = $1::timestamptz, withdrawn_by_admin_id = $2::uuid
 WHERE id = $3 AND withdrawn_at IS NULL
 `
 
 type WithdrawImageClearanceParams struct {
 	At      time.Time
-	AdminID int64
+	AdminID uuid.UUID
 	ID      uuid.UUID
 }
 

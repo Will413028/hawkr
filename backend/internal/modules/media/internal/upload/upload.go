@@ -162,7 +162,7 @@ func (s *Service) referenced(ctx context.Context, uploader model.Uploader, token
 }
 
 func checkUploader(ctx context.Context, u model.Uploader) error {
-	if u.ID <= 0 || u.Store != 0 && !u.Admin {
+	if (u.AccountID != 0) == (u.AdminID != uuid.Nil()) || u.AccountID < 0 || u.Store != 0 && u.AdminID == uuid.Nil() {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
 	}
 	return nil
@@ -175,6 +175,34 @@ func delegatedStore(u model.Uploader) *int64 {
 	return &u.Store
 }
 
+func uploaderAccount(u model.Uploader) *int64 {
+	if u.AccountID == 0 {
+		return nil
+	}
+	return &u.AccountID
+}
+
+func uploaderAdmin(u model.Uploader) *uuid.UUID {
+	if u.AdminID == uuid.Nil() {
+		return nil
+	}
+	return &u.AdminID
+}
+
+func accountOf(row store.MediaStagedUpload) int64 {
+	if row.UploaderAccountID == nil {
+		return 0
+	}
+	return *row.UploaderAccountID
+}
+
+func adminOf(row store.MediaStagedUpload) uuid.UUID {
+	if row.UploaderAdminID == nil {
+		return uuid.Nil()
+	}
+	return *row.UploaderAdminID
+}
+
 func storeOf(row store.MediaStagedUpload) int64 {
 	if row.DelegatedStoreID == nil {
 		return 0
@@ -183,7 +211,7 @@ func storeOf(row store.MediaStagedUpload) int64 {
 }
 
 func ownedBy(row store.MediaStagedUpload, u model.Uploader) bool {
-	return row.UploaderID == u.ID && row.UploaderAdmin == u.Admin && storeOf(row) == u.Store
+	return accountOf(row) == u.AccountID && adminOf(row) == u.AdminID && storeOf(row) == u.Store
 }
 
 func (s *Service) own(ctx context.Context, uploader model.Uploader, token string) (store.MediaStagedUpload, error) {
@@ -207,8 +235,8 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 	if err := model.RequireNoTx(ctx); err != nil {
 		return BeginResult{}, err
 	}
-	if uploader.ID <= 0 {
-		return BeginResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploaderInvalid(loc(ctx))).On("uploader")
+	if err := checkUploader(ctx, uploader); err != nil {
+		return BeginResult{}, err
 	}
 	in, err := validate(ctx, in)
 	if err != nil {
@@ -224,7 +252,7 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 	}
 	expiresAt := now.Add(model.UploadTTL)
 	err = s.q(ctx).InsertUpload(ctx, store.InsertUploadParams{
-		ID: id, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin, DelegatedStoreID: delegatedStore(uploader),
+		ID: id, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader), DelegatedStoreID: delegatedStore(uploader),
 		Visibility: string(model.VisibilityPublic), DeclaredSize: in.Size, DeclaredContentType: in.ContentType, DeclaredMd5: &in.MD5,
 		TmpKey: &tmpKey, ExpiresAt: expiresAt, Now: now,
 	})

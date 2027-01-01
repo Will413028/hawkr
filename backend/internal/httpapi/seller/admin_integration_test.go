@@ -96,7 +96,7 @@ type adminFixture struct {
 	db                 *db.DB
 	bus                *events.Bus
 	dev                *identity.DevAuth
-	adminID            int64
+	adminID            uuid.UUID
 	customerID         int64
 	users              int
 	server             *httptest.Server
@@ -183,7 +183,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	f.identityAnon = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL)
 	f.moderation = stack.Moderation
 	f.module, f.matcher, f.social, f.id, f.deletion, f.db, f.bus, f.dev = m, matcher, socialModule, id, deletion, d, bus, dev
-	f.adminID, f.customerID = authenticatedAdmin.Principal.ID, authenticatedCustomer.Principal.ID
+	f.adminID, f.customerID = authenticatedAdmin.Principal.AdminID, authenticatedCustomer.Principal.AccountID
 	return f
 }
 
@@ -198,10 +198,10 @@ func (f *adminFixture) newSeller(t *testing.T, name string) (int64, seller.Store
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.id.SetSelfEnteredEmail(context.Background(), authenticated.Principal.ID, "seller@example.com"); err != nil {
+	if _, err := f.id.SetSelfEnteredEmail(context.Background(), authenticated.Principal.AccountID, "seller@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	s, err := f.module.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: authenticated.Principal.ID, StoreName: name, Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}})
+	s, err := f.module.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: authenticated.Principal.AccountID, StoreName: name, Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func (f *adminFixture) newSeller(t *testing.T, name string) (int64, seller.Store
 	if err != nil {
 		t.Fatal(err)
 	}
-	return authenticated.Principal.ID, s
+	return authenticated.Principal.AccountID, s
 }
 
 func (f *adminFixture) scan(t *testing.T, dest any, query string, args ...any) {
@@ -536,12 +536,12 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 		t.Fatalf("state=%+v", got)
 	}
 	var requester, reason string
-	var operator int64
+	var operator uuid.UUID
 	f.scan(t, &requester, "SELECT requester FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
 	f.scan(t, &operator, "SELECT operator_admin_id FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
 	f.scan(t, &reason, "SELECT reason FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
 	if requester != "ADMIN" || operator != f.adminID || reason != "使用者要求" {
-		t.Fatalf("attempt: requester=%s operator=%d reason=%q", requester, operator, reason)
+		t.Fatalf("attempt: requester=%s operator=%s reason=%q", requester, operator, reason)
 	}
 	closed, err := f.module.Store(ctx, s.StoreID)
 	if err != nil || closed.Closure == nil || !slices.Contains(closed.Closure.Reasons, seller.ClosedByDeletion) {

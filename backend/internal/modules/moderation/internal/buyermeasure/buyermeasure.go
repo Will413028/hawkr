@@ -91,7 +91,7 @@ func atMicrosecond(t *time.Time) *time.Time {
 }
 
 func checkActor(a adminaudit.Actor) error {
-	if a.AdminID <= 0 || a.Action == "" {
+	if a.AdminID == uuid.Nil() || a.Action == "" {
 		return errors.New("moderation：買家措施的 Actor 沒有管理員或 procedure 名稱")
 	}
 	return nil
@@ -557,7 +557,7 @@ func (s *Service) Revoke(ctx context.Context, in RevokeInput) (Measure, error) {
 	return out, err
 }
 
-func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.RevokeReason, adminID int64, decide func(context.Context) error) error {
+func (s *Service) revokeLocked(ctx context.Context, l locked, reason sanction.RevokeReason, adminID uuid.UUID, decide func(context.Context) error) error {
 	row := l.row
 	kind, buyerID := Kind(row.Kind), *row.BuyerID
 	if reasons := viewOf(row, s.now()).RevokeUnavailableReasons(); len(reasons) > 0 {

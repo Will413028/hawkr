@@ -38,7 +38,7 @@ type unusedProducts struct{ productCards }
 type delegatedShipping struct {
 	*quoteWorld
 	delegation *delegation.Module
-	admin      int64
+	admin      uuid.UUID
 	owner      int64
 	client     orderingv1alpha1connect.OrderingAppServiceClient
 }
@@ -52,7 +52,7 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	st, err := w.sellers.Store(w.ctx, w.storeID)
 	w.must(err)
 	s := &delegatedShipping{quoteWorld: w, delegation: m, owner: st.AccountID}
-	w.must(w.d.Pool().QueryRow(w.ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ('shipper', 'shipper@example.com') RETURNING id`).Scan(&s.admin))
+	w.must(w.d.Pool().QueryRow(w.ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), 'shipper', 'shipper@example.com') RETURNING id`).Scan(&s.admin))
 	_, err = w.modules.accounts.GrantAdminRole(w.ctx, identity.AdminRoleChangeInput{AdminID: s.admin, Role: adminperm.RoleOwner, Reason: "test", Source: identity.AdminRoleSourceCLI})
 	w.must(err)
 
@@ -72,9 +72,9 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		p := identity.Principal{Kind: identity.PrincipalAccount, ID: s.owner}
+		p := identity.Principal{Kind: identity.PrincipalAccount, AccountID: s.owner}
 		if r.Header.Get(adminPrincipalHeader) != "" {
-			p = identity.Principal{Kind: identity.PrincipalAdmin, ID: s.admin}
+			p = identity.Principal{Kind: identity.PrincipalAdmin, AdminID: s.admin}
 		}
 		mux.ServeHTTP(rw, r.WithContext(rpc.WithPrincipal(r.Context(), p)))
 	}))

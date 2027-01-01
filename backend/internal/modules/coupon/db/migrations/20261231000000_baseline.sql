@@ -15,7 +15,7 @@ CREATE TABLE coupon.coupon_campaigns (
     target_type         TEXT        NOT NULL,
     store_id            BIGINT,
     issuer_type         TEXT        NOT NULL,
-    issuer_admin_id     BIGINT,
+    issuer_admin_id     UUID,
     issuer_store_id     BIGINT,
     start_at            TIMESTAMPTZ NOT NULL,
     end_at              TIMESTAMPTZ NOT NULL,
@@ -38,7 +38,7 @@ CREATE TABLE coupon.coupon_campaigns (
     CONSTRAINT campaigns_store_check CHECK (store_id > 0),
     CONSTRAINT campaigns_store_scope_check CHECK (target_type <> 'MEMBER' OR store_id IS NOT NULL),
     CONSTRAINT campaigns_issuer_check CHECK (
-        (issuer_type = 'ADMIN' AND issuer_admin_id IS NOT NULL AND issuer_admin_id > 0 AND issuer_store_id IS NULL) OR
+        (issuer_type = 'ADMIN' AND issuer_admin_id IS NOT NULL AND issuer_store_id IS NULL) OR
         (issuer_type = 'SELLER' AND issuer_store_id IS NOT NULL AND issuer_store_id > 0 AND issuer_admin_id IS NULL)
     ),
     CONSTRAINT campaigns_seller_scope_check CHECK (issuer_type <> 'SELLER' OR store_id IS NOT DISTINCT FROM issuer_store_id),
@@ -120,7 +120,7 @@ CREATE TABLE coupon.coupon_redemption_logs (
     buyer_id          BIGINT,
     action            TEXT        NOT NULL,
     order_no          TEXT,
-    operator_admin_id BIGINT,
+    operator_admin_id UUID,
     operator_store_id BIGINT,
     reason            TEXT,
     voided_count      INT,

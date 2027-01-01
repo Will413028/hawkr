@@ -214,17 +214,17 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	f.appeal(t, accountID, m, "誤判")
 	request := f.measureOf(t, m.ID).Appeal().ID
 	for name, sql := range map[string]string{
-		"接受不附理由":      "UPDATE moderation.measure_requests SET state = 'ACCEPTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"駁回不附理由":      "UPDATE moderation.measure_requests SET state = 'REJECTED', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"接受附空白理由":     "UPDATE moderation.measure_requests SET state = 'ACCEPTED', decision_reason = '', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"結案帶理由":       "UPDATE moderation.measure_requests SET state = 'CLOSED', close_cause = 'REVOKED', decision_reason = 'x', decided_by_admin_id = 1, decided_at = now() WHERE id = $1",
-		"待處理卻已有裁定者":   "UPDATE moderation.measure_requests SET decided_by_admin_id = 1 WHERE id = $1",
+		"接受不附理由":      "UPDATE moderation.measure_requests SET state = 'ACCEPTED', decided_by_admin_id = '00000000-0000-7000-8000-000000000001', decided_at = now() WHERE id = $1",
+		"駁回不附理由":      "UPDATE moderation.measure_requests SET state = 'REJECTED', decided_by_admin_id = '00000000-0000-7000-8000-000000000001', decided_at = now() WHERE id = $1",
+		"接受附空白理由":     "UPDATE moderation.measure_requests SET state = 'ACCEPTED', decision_reason = '', decided_by_admin_id = '00000000-0000-7000-8000-000000000001', decided_at = now() WHERE id = $1",
+		"結案帶理由":       "UPDATE moderation.measure_requests SET state = 'CLOSED', close_cause = 'REVOKED', decision_reason = 'x', decided_by_admin_id = '00000000-0000-7000-8000-000000000001', decided_at = now() WHERE id = $1",
+		"待處理卻已有裁定者":   "UPDATE moderation.measure_requests SET decided_by_admin_id = '00000000-0000-7000-8000-000000000001' WHERE id = $1",
 		"不認得的狀態":      "UPDATE moderation.measure_requests SET state = 'WITHDRAWN' WHERE id = $1",
 		"第二筆待處理的請求":   "INSERT INTO moderation.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis) SELECT uuidv7(), measure_id, kind, 'PENDING', 'x', revision, submitted_at, basis FROM moderation.measure_requests WHERE id = $1",
-		"第二次申訴":       "INSERT INTO moderation.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis) SELECT uuidv7(), measure_id, kind, 'REJECTED', 'x', revision, submitted_at, 'x', 1, submitted_at, basis FROM moderation.measure_requests WHERE id = $1",
+		"第二次申訴":       "INSERT INTO moderation.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis) SELECT uuidv7(), measure_id, kind, 'REJECTED', 'x', revision, submitted_at, 'x', '00000000-0000-7000-8000-000000000001', submitted_at, basis FROM moderation.measure_requests WHERE id = $1",
 		"RISK 沒有複審期限": "UPDATE moderation.measures SET basis = 'RISK', risk_ground = 'FRAUD', lead_finding_id = NULL, review_by = NULL WHERE id = $1",
 		"撤銷沒有原因":      "UPDATE moderation.measures SET status = 'REVOKED' WHERE id = $1",
-		"不認得的撤銷原因":    "UPDATE moderation.measures SET status = 'REVOKED', revoked_reason = 'WHATEVER', revoked_by_admin_id = 1, revoked_at = now() WHERE id = $1",
+		"不認得的撤銷原因":    "UPDATE moderation.measures SET status = 'REVOKED', revoked_reason = 'WHATEVER', revoked_by_admin_id = '00000000-0000-7000-8000-000000000001', revoked_at = now() WHERE id = $1",
 	} {
 		id := any(request)
 		if name == "RISK 沒有複審期限" || name == "撤銷沒有原因" || name == "不認得的撤銷原因" {
@@ -240,15 +240,15 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	must(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
 	_, err = tx.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-		VALUES ($1, $4, $2, 'WARNING', 'VIOLATION', $3, 'x', 1, 1, now(), now(), now())`, id, s.StoreID, m.Findings[0].ID, accountID)
+		VALUES ($1, $4, $2, 'WARNING', 'VIOLATION', $3, 'x', 1, '00000000-0000-7000-8000-000000000001', now(), now(), now())`, id, s.StoreID, m.Findings[0].ID, accountID)
 	must(t, err)
-	_, err = tx.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', 1, now())`, id)
+	_, err = tx.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', '00000000-0000-7000-8000-000000000001', now())`, id)
 	must(t, err)
 	if err := tx.Commit(ctx); err == nil {
 		t.Fatal("沒有 measure_findings 的 VIOLATION 措施必須在 commit 時失敗")
 	}
 	if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-		VALUES ($1, $3, $2, 'WARNING', 'RISK', 'FRAUD', now() + interval '1 day', 'x', 1, 1, now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID); err == nil {
+		VALUES ($1, $3, $2, 'WARNING', 'RISK', 'FRAUD', now() + interval '1 day', 'x', 1, '00000000-0000-7000-8000-000000000001', now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID); err == nil {
 		t.Fatal("警告不能依據風險類型")
 	}
 	endsInFuture := time.Now().Add(24 * time.Hour)
@@ -260,7 +260,7 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 		"依據認定的停權沒有結束時間": {"SUSPENSION", nil},
 	} {
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, ends_at, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-			VALUES ($1, $3, $2, $4, 'VIOLATION', $5, 'x', $6, 1, 1, now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID, c.kind, uuid.NewV7(), c.ends)
+			VALUES ($1, $3, $2, $4, 'VIOLATION', $5, 'x', $6, 1, '00000000-0000-7000-8000-000000000001', now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID, c.kind, uuid.NewV7(), c.ends)
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.ConstraintName != "measures_period_check" {
 			t.Errorf("%s：要被 measures_period_check 擋下：%v", name, err)
@@ -268,7 +268,7 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	}
 	for name, statement := range map[string]string{"理由是空字串": "", "理由超過 2000 字": strings.Repeat("字", 2001)} {
 		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, lead_finding_id, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-			VALUES ($1, $3, $2, 'WARNING', 'VIOLATION', $4, $5, 1, 1, now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID, uuid.NewV7(), statement)
+			VALUES ($1, $3, $2, 'WARNING', 'VIOLATION', $4, $5, 1, '00000000-0000-7000-8000-000000000001', now(), now(), now())`, uuid.NewV7(), s.StoreID, accountID, uuid.NewV7(), statement)
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.ConstraintName != "measures_statement_check" {
 			t.Errorf("%s：要被 measures_statement_check 擋下：%v", name, err)
@@ -278,7 +278,7 @@ func TestMeasureSchemaConstraints(t *testing.T) {
 	must(t, err)
 	defer func() { _ = tx.Rollback(ctx) }()
 	_, err = tx.Exec(ctx, `INSERT INTO moderation.violations (id, store_id, account_id, category, severity, origin_measure_id, created_by_admin_id, created_at, updated_at)
-		VALUES (uuidv7(), $1, $2, 'FRAUD', 'LOW', uuidv7(), 1, now(), now())`, s.StoreID, accountID)
+		VALUES (uuidv7(), $1, $2, 'FRAUD', 'LOW', uuidv7(), '00000000-0000-7000-8000-000000000001', now(), now())`, s.StoreID, accountID)
 	must(t, err)
 	if err := tx.Commit(ctx); err == nil {
 		t.Fatal("沒有建立它的措施的認定必須在 commit 時失敗")
@@ -337,6 +337,10 @@ func TestRevokerChecksRequireExactlyOneActor(t *testing.T) {
 	f := setupSanctions(t)
 	_, s := f.open(t)
 	measure := f.violate(t, s.StoreID, SeverityLow, MeasureWarning, nil)
+	_, err := f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{Action: "test",
+		MeasureID: measure.ID, AdminID: idfixture.Admin(7), Revoker: MeasureActor{SystemCause: ptr(MeasureSystemCauseContentMatch)}, ExpectedVersion: measure.Version, Reason: RevokeOther,
+	})
+	wantKind(t, err, apperr.KindInvalidInput)
 	f.wantViolates(t, "措施撤銷必須有一個撤銷者", "measures_revoked_check", "UPDATE moderation.measures SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_at = created_at, revoked_by_admin_id = NULL, revoked_by_system_cause = NULL WHERE id = $1", measure.ID)
 	f.wantViolates(t, "認定撤銷必須有一個撤銷者", "violations_revoked_check", "UPDATE moderation.violations SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_at = created_at, revoked_by_admin_id = NULL, revoked_by_system_cause = NULL WHERE id = $1", measure.Findings[0].ID)
 }
@@ -1022,7 +1026,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 			accountID, m := inner()
 			for i, kind := range []string{"REMEDIATION", "APPEAL", "REMEDIATION"} {
 				_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO moderation.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, decision_reason, decided_by_admin_id, decided_at, basis)
-					VALUES (uuidv7(), $1, $2, 'REJECTED', 'x', 1, $3, 'x', 7, $3, 'RISK')`, m.ID, kind, base.Add(-time.Duration(3-i)*time.Hour))
+					VALUES (uuidv7(), $1, $2, 'REJECTED', 'x', 1, $3, 'x', '00000000-0000-7000-8000-000000000007', $3, 'RISK')`, m.ID, kind, base.Add(-time.Duration(3-i)*time.Hour))
 				must(t, err)
 			}
 			return accountID, f.measureOf(t, m.ID)
@@ -2206,8 +2210,8 @@ func TestReportSchemaConstraints(t *testing.T) {
 	for _, v := range []struct{ name, constraint, sql string }{
 		{"同一家店第二個進行中的店家案件", "cases_one_open_store", "INSERT INTO moderation.cases (id, target_kind, subject_store_id, severity, due_at, opened_at) VALUES (uuidv7(), 'STORE', $1, 'LOW', now(), now())"},
 		{"案件版本是 0", "cases_version_check", "UPDATE moderation.cases SET version = 0 WHERE id = '" + cid + "'"},
-		{"結案沒有決定", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at, decided_by_admin_id = 1 WHERE id = '" + cid + "'"},
-		{"結案時間早於開案", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at - interval '1 day', decided_by_admin_id = 1, decision = 'NO_VIOLATION' WHERE id = '" + cid + "'"},
+		{"結案沒有決定", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at, decided_by_admin_id = '00000000-0000-7000-8000-000000000001' WHERE id = '" + cid + "'"},
+		{"結案時間早於開案", "cases_closed_together_check", "UPDATE moderation.cases SET closed_at = opened_at - interval '1 day', decided_by_admin_id = '00000000-0000-7000-8000-000000000001', decision = 'NO_VIOLATION' WHERE id = '" + cid + "'"},
 		{"檢舉人不是正數", "reports_reporter_check", insertReport + "0, NULL)"},
 		{"沒有檢舉人", "reports_reporter_kind_check", insertReport + "NULL, NULL)"},
 		{"兩種檢舉人", "reports_reporter_kind_check", insertReport + "6, $1)"},
@@ -2218,11 +2222,11 @@ func TestReportSchemaConstraints(t *testing.T) {
 		{"第一次送出沒有快照", "report_submissions_first_evidence_check", "INSERT INTO moderation.report_submissions (report_id, seq, category, created_at) VALUES ('" + rid + "', 0, 'FRAUD', now())"},
 		{"佐證的位置是負的", "submission_evidence_position_check", fmt.Sprintf(insertEvidence, -1)},
 		{"一次送出的佐證超過 5 張", "submission_evidence_position_check", fmt.Sprintf(insertEvidence, MaxEvidence)},
-		{"註記兩個都不掛", "governance_notes_owner_check", "INSERT INTO moderation.governance_notes (note_id, admin_id, body, created_at) VALUES (uuidv7(), 1, 'x', now())"},
-		{"註記兩個都掛", "governance_notes_owner_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, case_id, admin_id, body, created_at) VALUES (uuidv7(), '" + mid + "', '" + cid + "', 1, 'x', now())"},
-		{"措施的註記帶嚴重度", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + mid + "', 1, 'x', 'LOW', 'HIGH', now())"},
-		{"案件的註記改前改後相同", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + cid + "', 1, 'x', 'LOW', 'LOW', now())"},
-		{"案件的註記只有改前", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, created_at) VALUES (uuidv7(), '" + cid + "', 1, 'x', 'LOW', now())"},
+		{"註記兩個都不掛", "governance_notes_owner_check", "INSERT INTO moderation.governance_notes (note_id, admin_id, body, created_at) VALUES (uuidv7(), '00000000-0000-7000-8000-000000000001', 'x', now())"},
+		{"註記兩個都掛", "governance_notes_owner_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, case_id, admin_id, body, created_at) VALUES (uuidv7(), '" + mid + "', '" + cid + "', '00000000-0000-7000-8000-000000000001', 'x', now())"},
+		{"措施的註記帶嚴重度", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, measure_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + mid + "', '00000000-0000-7000-8000-000000000001', 'x', 'LOW', 'HIGH', now())"},
+		{"案件的註記改前改後相同", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, severity_to, created_at) VALUES (uuidv7(), '" + cid + "', '00000000-0000-7000-8000-000000000001', 'x', 'LOW', 'LOW', now())"},
+		{"案件的註記只有改前", "governance_notes_severity_check", "INSERT INTO moderation.governance_notes (note_id, case_id, admin_id, body, severity_from, created_at) VALUES (uuidv7(), '" + cid + "', '00000000-0000-7000-8000-000000000001', 'x', 'LOW', now())"},
 		{"認定被撤銷卻沒有撤銷的紀錄", "violations_revoked_check", "UPDATE moderation.violations SET status = 'REVOKED' WHERE id = '" + violationID + "'"},
 		{"認定帶升級前的嚴重度卻沒有升級", "violations_escalation_check", "UPDATE moderation.violations SET escalated_from = 'MEDIUM' WHERE id = '" + violationID + "'"},
 		{"認定的嚴重度不認得", "violations_severity_check", "UPDATE moderation.violations SET severity = 'WHATEVER' WHERE id = '" + violationID + "'"},
@@ -2249,10 +2253,10 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		conn := f.db.Conn(ctx)
 		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-			VALUES ($1, $2, $3, 'SUSPENSION', 'RISK', 'FRAUD', $4, 'x', 1, 1, $5, $5, $5)`, measureID, accountID, s.StoreID, f.now.Add(7*24*time.Hour), f.now); err != nil {
+			VALUES ($1, $2, $3, 'SUSPENSION', 'RISK', 'FRAUD', $4, 'x', 1, '00000000-0000-7000-8000-000000000001', $5, $5, $5)`, measureID, accountID, s.StoreID, f.now.Add(7*24*time.Hour), f.now); err != nil {
 			return err
 		}
-		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', 1, $2)`, measureID, f.now); err != nil {
+		if _, err := conn.Exec(ctx, `INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', '00000000-0000-7000-8000-000000000001', $2)`, measureID, f.now); err != nil {
 			return err
 		}
 		return f.writeRestriction(ctx, measureID)
@@ -2267,7 +2271,7 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 			}
 			close(held)
 			<-release
-			if _, err := conn.Exec(ctx, "UPDATE moderation.measures SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_by_admin_id = 1, revoked_at = $2 WHERE id = $1", measureID, f.now); err != nil {
+			if _, err := conn.Exec(ctx, "UPDATE moderation.measures SET status = 'REVOKED', revoked_reason = 'OTHER', revoked_by_admin_id = '00000000-0000-7000-8000-000000000001', revoked_at = $2 WHERE id = $1", measureID, f.now); err != nil {
 				return err
 			}
 			return f.writeRestriction(ctx, measureID)
@@ -2426,7 +2430,7 @@ func TestStaleSellerEtagDoesNotConfirmOrWrite(t *testing.T) {
 	statement := "管理員改過的理由"
 	_, err := f.module.UpdateMeasure(ctx, UpdateMeasureInput{Action: "test", MeasureID: m.ID, AdminID: idfixture.Admin(7), ExpectedVersion: m.Version, Statement: &statement})
 	must(t, err)
-	newToken, newAsset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("new1"))
+	newToken, newAsset := f.stageSecure(t, media.Uploader{AccountID: accountID}, evidencePDF("new1"))
 	for _, in := range []SubmitAppealInput{
 		{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "誤判", EvidenceTokens: []string{newToken}},
 		{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "別的理由"},
@@ -2509,11 +2513,11 @@ func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 		return tokens
 	}
 	submitReport := func(names ...string) error {
-		_, err := f.module.SubmitReport(ctx, storeReportWith(reporter, s.StoreID, stage(media.Uploader{ID: reporterAccount}, names)...))
+		_, err := f.module.SubmitReport(ctx, storeReportWith(reporter, s.StoreID, stage(media.Uploader{AccountID: reporterAccount}, names)...))
 		return err
 	}
 	submitAppeal := func(names ...string) error {
-		_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: stage(media.Uploader{ID: accountID}, names)})
+		_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: stage(media.Uploader{AccountID: accountID}, names)})
 		return err
 	}
 	fields := func(err error) []string {
@@ -2545,9 +2549,9 @@ func TestEvidenceFailuresPointAtTheFailingToken(t *testing.T) {
 			t.Errorf("%s：media 的內部錯誤不能變成欄位錯誤：%v", name, err)
 		}
 		var publicTokens []string
-		uploader := media.Uploader{ID: reporterAccount}
+		uploader := media.Uploader{AccountID: reporterAccount}
 		if name == "申訴" {
-			uploader = media.Uploader{ID: accountID}
+			uploader = media.Uploader{AccountID: accountID}
 		}
 		for range 2 {
 			token, _ := f.stagePublic(t, uploader)
@@ -2649,7 +2653,7 @@ func TestAppealEvidenceIsConfirmedInTheSubmittingTransaction(t *testing.T) {
 	t.Parallel()
 	f := setupSanctions(t)
 	accountID, _, m := f.appealable(t)
-	token, asset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("x1"))
+	token, asset := f.stageSecure(t, media.Uploader{AccountID: accountID}, evidencePDF("x1"))
 	_, err := f.module.SubmitAppeal(context.Background(), SubmitAppealInput{
 		AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{token},
 	})

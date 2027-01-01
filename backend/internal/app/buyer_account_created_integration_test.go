@@ -39,7 +39,7 @@ func TestAccountCreationProvisionsBuyerInSameTransaction(t *testing.T) {
 	if len(authenticated.Principal.Roles) != 0 {
 		t.Fatalf("created roles=%v", authenticated.Principal.Roles)
 	}
-	profile, err := buyers.Profile(ctx, authenticated.Principal.ID)
+	profile, err := buyers.Profile(ctx, authenticated.Principal.AccountID)
 	if err != nil {
 		t.Fatal(err)
 	}

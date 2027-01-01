@@ -35,8 +35,8 @@ type ProspectProspect struct {
 	CoverKey         *string
 	CoverAssetID     *uuid.UUID
 	CoverSourceUrl   *string
-	CreatedByAdminID *int64
-	UpdatedByAdminID *int64
+	CreatedByAdminID *uuid.UUID
+	UpdatedByAdminID *uuid.UUID
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
@@ -59,6 +59,6 @@ type ProspectProspectContact struct {
 type ProspectProspectDistinctPair struct {
 	LowProspectID      uuid.UUID
 	HighProspectID     uuid.UUID
-	ConfirmedByAdminID int64
+	ConfirmedByAdminID uuid.UUID
 	ConfirmedAt        time.Time
 }

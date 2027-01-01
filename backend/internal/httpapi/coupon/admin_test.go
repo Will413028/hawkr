@@ -167,7 +167,7 @@ func newAdminRig(t *testing.T, p identity.Principal) *adminRig {
 }
 
 func adminPrincipal() identity.Principal {
-	return identity.Principal{Kind: identity.PrincipalAdmin, ID: callerAdmin}
+	return identity.Principal{Kind: identity.PrincipalAdmin, AdminID: callerAdmin}
 }
 
 func adminCashInput() *adminpb.AdminCampaignInput {
@@ -188,7 +188,7 @@ func platformCampaign() coupon.Campaign {
 func campaignIDString() string { return campID.String() }
 
 func TestAdminMethodsRejectNonAdminCallersBeforeAnyModuleCall(t *testing.T) {
-	r := newAdminRig(t, identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})
+	r := newAdminRig(t, identity.Principal{Kind: identity.PrincipalAccount, AccountID: callerAccount})
 	ctx := context.Background()
 	id, voucher := campaignIDString(), voucherA.String()
 	calls := map[string]func() error{
@@ -507,7 +507,7 @@ func TestAdminListCampaignsFiltersAndBindsThePageTokenToThem(t *testing.T) {
 		t.Fatalf("交給模組的篩選 = %+v", got)
 	}
 	cs := res.Msg.GetCampaigns()
-	if len(cs) != 2 || cs[0].GetIssuerAdminId() != "77" || !cs[0].GetCampaign().GetExpired() || cs[1].GetIssuerStoreId() != "11" || cs[1].GetIssuerAdminId() != "" {
+	if len(cs) != 2 || cs[0].GetIssuerAdminId() != idfixture.Admin(77).String() || !cs[0].GetCampaign().GetExpired() || cs[1].GetIssuerStoreId() != "11" || cs[1].GetIssuerAdminId() != "" {
 		t.Fatalf("回應的活動 = %+v，預期第一個是管理員 77 發行且 expired、第二個是店家 11", cs)
 	}
 	if cs[1].GetCampaign().GetCampaign().GetStore().GetName() != "店家" || len(r.stores.asked) != 1 || !slices.Equal(r.stores.asked[0], []int64{callerStoreID}) {

@@ -15,7 +15,7 @@ import (
 )
 
 func (s *Service) MarkLinkedAccountReviewed(ctx context.Context, in sanction.MarkLinkedAccountReviewedInput) error {
-	if err := sanction.Positive(in.AdminID); err != nil {
+	if err := sanction.NonNil(in.AdminID); err != nil {
 		return err
 	}
 	if err := sanction.Positive(in.AccountID); err != nil {

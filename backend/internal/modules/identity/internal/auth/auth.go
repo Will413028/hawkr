@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
@@ -68,7 +69,7 @@ func (m *Service) authenticateAdmin(ctx context.Context, a model.AdminIdentity) 
 		return model.Authenticated{}, fmt.Errorf("identity：讀取管理員：%w", err)
 	}
 	id, err := m.q(ctx).InsertAdmin(ctx, store.InsertAdminParams{
-		AccessSubject: a.Subject, Email: a.Email, Now: m.d.Now(),
+		ID: m.d.NewID(), AccessSubject: a.Subject, Email: a.Email, Now: m.d.Now(),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		if row, err = m.q(ctx).ResolveAdmin(ctx, a.Subject); err != nil {
@@ -83,12 +84,12 @@ func (m *Service) authenticateAdmin(ctx context.Context, a model.AdminIdentity) 
 	return adminAuthenticated(id, nil), nil
 }
 
-func adminAuthenticated(id int64, roles []string) model.Authenticated {
+func adminAuthenticated(id uuid.UUID, roles []string) model.Authenticated {
 	adminRoles := make([]adminperm.Role, len(roles))
 	for i, r := range roles {
 		adminRoles[i] = adminperm.Role(r)
 	}
-	return model.Authenticated{Principal: model.Principal{Kind: model.PrincipalAdmin, ID: id, AdminRoles: adminRoles}}
+	return model.Authenticated{Principal: model.Principal{Kind: model.PrincipalAdmin, AdminID: id, AdminRoles: adminRoles}}
 }
 
 type Deps struct {
@@ -96,6 +97,7 @@ type Deps struct {
 	Sessions *session.Service
 	Admin    model.AdminVerifier
 	Now      func() time.Time
+	NewID    func() uuid.UUID
 	Logger   *slog.Logger
 }
 

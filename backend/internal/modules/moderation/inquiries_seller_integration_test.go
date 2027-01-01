@@ -20,7 +20,7 @@ import (
 func (f *fixture) sellerReply(t *testing.T, accountID int64, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
 	t.Helper()
 	return f.module.ReplyToInquiry(context.Background(), ReplyToInquiryInput{
-		AccountID: accountID, InquiryID: inquiryID, Body: body, EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{ID: accountID}, names...),
+		AccountID: accountID, InquiryID: inquiryID, Body: body, EvidenceTokens: f.secureFiles(t, sellerfixture.Uploader{AccountID: accountID}, names...),
 	})
 }
 
@@ -53,7 +53,7 @@ func TestSellerCannotReadOrReplyToAnotherStoresInquiry(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 	_, err = f.module.AccountInquiry(ctx, owner, uuid.NewV7())
 	wantKind(t, err, apperr.KindNotFound)
-	strangerToken := f.secureFiles(t, sellerfixture.Uploader{ID: stranger}, "doc")[0]
+	strangerToken := f.secureFiles(t, sellerfixture.Uploader{AccountID: stranger}, "doc")[0]
 	strangerAsset := sellerfixture.AssetIDOfToken(t, f.db, strangerToken)
 	_, err = f.module.ReplyToInquiry(ctx, ReplyToInquiryInput{AccountID: stranger, InquiryID: i.ID, Body: "不是我的店", EvidenceTokens: []string{strangerToken}})
 	wantKind(t, err, apperr.KindNotFound)
@@ -157,7 +157,7 @@ func TestSellerSeesTheAdminRecordedReplyAndAdminCannotPickTheSellerCenterChannel
 	if fields := invalidFields(t, err); !slices.Equal(fields, []string{"Channel"}) {
 		t.Fatalf("fields=%v err=%v", fields, err)
 	}
-	_, err = f.reply(t, i.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{ID: inquiryRecorder, Admin: true}, "e0")...)
+	_, err = f.reply(t, i.ID, f.clock(), f.secureFiles(t, sellerfixture.Uploader{AdminID: inquiryRecorder}, "e0")...)
 	must(t, err)
 	got, err := f.module.AccountInquiry(ctx, owner, i.ID)
 	must(t, err)
@@ -177,7 +177,7 @@ func TestSellerCannotReplyToAWithdrawnInquiry(t *testing.T) {
 	i := f.mustInquire(t, c.ID).Inquiry
 	_, err := f.withdraw(t, i.ID)
 	must(t, err)
-	lateToken := f.secureFiles(t, sellerfixture.Uploader{ID: owner}, "doc")[0]
+	lateToken := f.secureFiles(t, sellerfixture.Uploader{AccountID: owner}, "doc")[0]
 	lateAsset := sellerfixture.AssetIDOfToken(t, f.db, lateToken)
 	_, err = f.module.ReplyToInquiry(ctx, ReplyToInquiryInput{AccountID: owner, InquiryID: i.ID, Body: "太晚了", EvidenceTokens: []string{lateToken}})
 	wantBlocked(t, err, "這筆詢問已撤回")

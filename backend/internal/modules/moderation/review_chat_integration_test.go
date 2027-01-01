@@ -146,7 +146,7 @@ func (f *fixture) cloneCase(t *testing.T, src Case) Case {
 
 func (f *fixture) revokedFindings(t *testing.T, caseID uuid.UUID) int {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1 AND status = 'REVOKED' AND revoked_reason = 'ADMIN_CORRECTION' AND revoked_by_admin_id = 9", caseID)
+	return f.count(t, "SELECT count(*) FROM moderation.violations WHERE case_id = $1 AND status = 'REVOKED' AND revoked_reason = 'ADMIN_CORRECTION' AND revoked_by_admin_id = '00000000-0000-7000-8000-000000000009'", caseID)
 }
 
 func (f *fixture) hidden(t *testing.T, party im.Party, conv uuid.UUID, seq int64) (hidden bool, text *string) {
@@ -224,7 +224,7 @@ func TestReviewReportTakedownAndRevoke(t *testing.T) {
 	if n := f.revokedFindings(t, res.Case.ID); n != 1 {
 		t.Fatalf("隱藏的認定要撤銷：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_type = 'measure' AND target_id = $2 AND admin_id = 9", liftAction, measureID.String()); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM adminaudit.records WHERE action = $1 AND target_type = 'measure' AND target_id = $2 AND admin_id = '00000000-0000-7000-8000-000000000009'", liftAction, measureID.String()); n != 1 {
 		t.Fatalf("稽核紀錄 = %d", n)
 	}
 

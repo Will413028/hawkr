@@ -169,14 +169,14 @@ func (s *Service) ReviewCorrections(ctx context.Context, reviewID uuid.UUID) ([]
 	return out, nil
 }
 
-func (s *Service) correctionView(ctx context.Context, row store.ModerationMatchCorrection, reactivatedBy *int64, reactivatedAt *time.Time) (sanction.SampleCorrection, error) {
+func (s *Service) correctionView(ctx context.Context, row store.ModerationMatchCorrection, reactivatedBy *uuid.UUID, reactivatedAt *time.Time) (sanction.SampleCorrection, error) {
 	out := toCorrection(row, reactivatedBy, reactivatedAt)
 	samples, err := s.d.ContentMatch.SamplesDisabledBy(ctx, row.ID)
 	out.ReactivatableSamples = len(samples)
 	return out, err
 }
 
-func toCorrection(row store.ModerationMatchCorrection, reactivatedBy *int64, reactivatedAt *time.Time) sanction.SampleCorrection {
+func toCorrection(row store.ModerationMatchCorrection, reactivatedBy *uuid.UUID, reactivatedAt *time.Time) sanction.SampleCorrection {
 	return sanction.SampleCorrection{
 		ID: row.ID, Entry: sanction.CorrectionEntry(row.Entry), Reason: sanction.CorrectionReason(row.Reason), DisabledSampleIDs: row.DisabledSampleIds,
 		AdminID: row.AdminID, CreatedAt: row.CreatedAt, ReactivatedByAdminID: reactivatedBy, ReactivatedAt: reactivatedAt,
@@ -193,7 +193,7 @@ func (s *Service) DisabledSamples(ctx context.Context, correctionID uuid.UUID) (
 
 func (s *Service) ReactivateSamples(ctx context.Context, in sanction.ReactivateSamplesInput) (sanction.SampleCorrection, error) {
 	var out sanction.SampleCorrection
-	if in.AdminID <= 0 || in.Action == "" {
+	if in.AdminID == uuid.Nil() || in.Action == "" {
 		return out, apperr.DeveloperOnly(apperr.KindInvalidInput, "admin and action are required").On("AdminID")
 	}
 	err := s.retryScope(ctx, func() error {

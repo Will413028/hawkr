@@ -279,7 +279,7 @@ func (s *Service) freezeReview(ctx context.Context, in FreezeInput, ref Ref) (Sn
 		if s.media == nil {
 			return Snapshot{}, false, errors.New("review: evidence media is unavailable")
 		}
-		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: in.AccountID}, originalID)
+		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{AccountID: in.AccountID}, originalID)
 		if err != nil {
 			return Snapshot{}, false, err
 		}

@@ -271,7 +271,7 @@ func declaredPublic(ctx context.Context) context.Context {
 }
 
 func signedIn() context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: callerAccount})
 }
 
 func codeOf(err error) connect.Code {
@@ -891,12 +891,12 @@ func (m *localizedModule) Claim(ctx context.Context, _ uuid.UUID, _ int64, _ cou
 
 func withAccount(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: callerAccount})))
+		next.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: callerAccount})))
 	})
 }
 
 func TestGuestsAndAdminsListClaimableAsNobody(t *testing.T) {
-	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 	for name, ctx := range map[string]context.Context{"未登入": context.Background(), "管理員": admin} {
 		r := newRig(t)
 		if _, err := r.public.ListClaimableCampaigns(declaredPublic(ctx), connect.NewRequest(&pb.ListClaimableCampaignsRequest{})); err != nil {

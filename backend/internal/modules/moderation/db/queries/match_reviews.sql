@@ -12,7 +12,7 @@ WITH advanced AS (
     RETURNING *
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement, ends_at, sqlc.arg(admin_id)::bigint, NULL, updated_at FROM advanced
+    SELECT id, current_revision, statement, ends_at, sqlc.arg(admin_id)::uuid, NULL, updated_at FROM advanced
 )
 SELECT * FROM advanced;
 
@@ -53,7 +53,7 @@ UPDATE moderation.match_reviews
 SET status = sqlc.arg(status)::text,
     measure_id = COALESCE(sqlc.narg(measure_id)::uuid, measure_id),
     closed_at = sqlc.arg(now),
-    closed_by_admin_id = sqlc.narg(admin_id)::bigint,
+    closed_by_admin_id = sqlc.narg(admin_id)::uuid,
     closed_by_system_cause = sqlc.narg(system_cause)::text,
     version = version + 1,
     updated_at = sqlc.arg(now)
@@ -64,7 +64,7 @@ RETURNING *;
 UPDATE moderation.match_reviews
 SET status = 'VOIDED',
     closed_at = sqlc.arg(now),
-    closed_by_admin_id = sqlc.narg(admin_id)::bigint,
+    closed_by_admin_id = sqlc.narg(admin_id)::uuid,
     closed_by_system_cause = sqlc.narg(system_cause)::text,
     version = version + 1,
     updated_at = sqlc.arg(now)

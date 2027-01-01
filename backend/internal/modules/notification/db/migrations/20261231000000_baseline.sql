@@ -26,7 +26,7 @@ CREATE TABLE notification.announcements (
     audiences     TEXT[]      NOT NULL,
     title         TEXT        NOT NULL,
     body          TEXT        NOT NULL,
-    admin_id      BIGINT      NOT NULL,
+    admin_id      UUID        NOT NULL,
     request_id    UUID,
     inbox_count   INTEGER     NOT NULL DEFAULT 0,
     inbox_done_at TIMESTAMPTZ,
@@ -36,7 +36,6 @@ CREATE TABLE notification.announcements (
     CONSTRAINT announcements_audiences_check CHECK (audiences IN (ARRAY['BUYER'], ARRAY['STORE'], ARRAY['BUYER', 'STORE'])),
     CONSTRAINT announcements_title_check CHECK (char_length(title) BETWEEN 1 AND 100 AND title !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
     CONSTRAINT announcements_body_check CHECK (char_length(body) BETWEEN 1 AND 2000 AND body !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$'),
-    CONSTRAINT announcements_admin_check CHECK (admin_id > 0),
     CONSTRAINT announcements_inbox_count_check CHECK (inbox_count >= 0)
 );
 CREATE INDEX announcements_listing ON notification.announcements (created_at DESC, id DESC);

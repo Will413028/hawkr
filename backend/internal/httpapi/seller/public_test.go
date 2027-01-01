@@ -282,12 +282,12 @@ func viewCtx(signedIn bool) context.Context {
 	if !signedIn {
 		return context.Background()
 	}
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 }
 
 func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing.T) {
 	const product = "0190a000-0000-7000-8000-00000000002a"
-	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 	for name, c := range map[string]struct {
 		ctx     context.Context
 		current int64

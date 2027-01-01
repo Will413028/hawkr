@@ -11,10 +11,10 @@ import (
 
 func TestStorefrontImagesAreConfirmedUnderWhoeverUploadedThem(t *testing.T) {
 	in := model.UpdateProfileInput{StoreID: idfixture.Store(5), UploaderID: 7}
-	if got := uploaderFor(in, nil); got != (media.Uploader{ID: 7}) {
+	if got := uploaderFor(in, nil); got != (media.Uploader{AccountID: 7}) {
 		t.Fatalf("owner uploader = %+v", got)
 	}
-	if got := uploaderFor(in, &delegatedactor.Actor{AdminID: idfixture.Admin(31), StoreID: idfixture.Store(5)}); got != (media.Uploader{ID: 31, Admin: true, Store: idfixture.Store(5)}) {
+	if got := uploaderFor(in, &delegatedactor.Actor{AdminID: idfixture.Admin(31), StoreID: idfixture.Store(5)}); got != (media.Uploader{AdminID: idfixture.Admin(31), Store: idfixture.Store(5)}) {
 		t.Fatalf("delegate uploader = %+v", got)
 	}
 }

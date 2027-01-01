@@ -139,7 +139,7 @@ func (s *Service) Resolve(ctx context.Context, token string) (model.Authenticate
 		roles[i] = model.Role(r)
 	}
 	return model.Authenticated{
-		Principal:   model.Principal{Kind: model.PrincipalAccount, ID: row.AccountID, Roles: roles},
+		Principal:   model.Principal{Kind: model.PrincipalAccount, AccountID: row.AccountID, Roles: roles},
 		SuspendedAt: row.SuspendedAt,
 		Session:     &model.SessionRef{ID: row.ID, Client: model.ClientKind(row.Client)},
 	}, nil

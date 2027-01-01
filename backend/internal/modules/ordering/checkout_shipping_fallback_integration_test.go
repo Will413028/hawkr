@@ -35,7 +35,7 @@ func TestCartPreviewAndCheckoutQuoteAStaleProfileReferenceWithTheDefault(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	product, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
+	product, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{AccountID: sellerAccount}, catalog.ProductInput{
 		Title: "大件商品", CategoryID: f.leafCategory(t), ShippingProfileID: &extra.ID,
 		Gallery: []catalog.Image{{Token: stageProductImage(t, f.assets, sellerAccount)}},
 		Skus:    []catalog.SkuInput{{Currency: "TWD", Price: 100, StockQty: 5}},

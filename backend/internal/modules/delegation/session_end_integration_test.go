@@ -40,48 +40,48 @@ func TestEverySessionEndPathSendsExactlyOneSummary(t *testing.T) {
 	paths := []struct {
 		name    string
 		want    EndReason
-		trigger func(t *testing.T, f *fixture, s issuedSession, admin, governor int64)
+		trigger func(t *testing.T, f *fixture, s issuedSession, admin, governor uuid.UUID)
 	}{
-		{"operator ends", EndedByOperator, func(t *testing.T, f *fixture, s issuedSession, _, _ int64) {
+		{"operator ends", EndedByOperator, func(t *testing.T, f *fixture, s issuedSession, _, _ uuid.UUID) {
 			if err := f.end(ctx, s); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"governance revoke", EndRevoked, func(t *testing.T, f *fixture, s issuedSession, _, governor int64) {
+		{"governance revoke", EndRevoked, func(t *testing.T, f *fixture, s issuedSession, _, governor uuid.UUID) {
 			if _, err := f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: s.Session.ID, AdminID: governor, Reason: "治理撤銷"}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"hard expiry", EndExpired, func(t *testing.T, f *fixture, _ issuedSession, _, _ int64) {
+		{"hard expiry", EndExpired, func(t *testing.T, f *fixture, _ issuedSession, _, _ uuid.UUID) {
 			f.now = f.now.Add(model.DelegationTTL + time.Minute)
 			if n, err := f.m.SweepExpiredDelegations(ctx); err != nil || n != 1 {
 				t.Fatalf("sweep = %d, %v", n, err)
 			}
 		}},
-		{"idle expiry", EndIdleExpired, func(t *testing.T, f *fixture, _ issuedSession, _, _ int64) {
+		{"idle expiry", EndIdleExpired, func(t *testing.T, f *fixture, _ issuedSession, _, _ uuid.UUID) {
 			f.now = f.now.Add(model.DelegationIdleTimeout + time.Minute)
 			if n, err := f.m.SweepExpiredDelegations(ctx); err != nil || n != 1 {
 				t.Fatalf("sweep = %d, %v", n, err)
 			}
 		}},
-		{"operator signs out", OperatorSignedOut, func(t *testing.T, f *fixture, _ issuedSession, admin, _ int64) {
+		{"operator signs out", OperatorSignedOut, func(t *testing.T, f *fixture, _ issuedSession, admin, _ uuid.UUID) {
 			if err := f.m.EndDelegationsOfAdmin(ctx, admin); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"store unavailable", StoreUnavailable, func(t *testing.T, f *fixture, _ issuedSession, _, _ int64) {
+		{"store unavailable", StoreUnavailable, func(t *testing.T, f *fixture, _ issuedSession, _, _ uuid.UUID) {
 			if err := f.db.InTx(ctx, func(ctx context.Context) error {
 				return events.Publish(ctx, f.bus, seller.StoreClosed{StoreID: testStore, StoreCode: 7, AccountID: idfixture.Account(8)})
 			}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"authorization revoked", StoreAuthorizationRevoke, func(t *testing.T, f *fixture, _ issuedSession, _, governor int64) {
+		{"authorization revoked", StoreAuthorizationRevoke, func(t *testing.T, f *fixture, _ issuedSession, _, governor uuid.UUID) {
 			if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: governor, StoreID: testStore, Reason: "賣家終止合作"}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"operator loses the role", OperatorDeauthorized, func(t *testing.T, f *fixture, _ issuedSession, admin, _ int64) {
+		{"operator loses the role", OperatorDeauthorized, func(t *testing.T, f *fixture, _ issuedSession, admin, _ uuid.UUID) {
 			if _, err := f.identity.RevokeAdminRole(ctx, roleChange(admin)); err != nil {
 				t.Fatal(err)
 			}

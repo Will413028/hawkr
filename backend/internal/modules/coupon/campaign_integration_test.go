@@ -124,7 +124,7 @@ func TestCreateCampaignRejectsDiscountAboveThreshold(t *testing.T) {
 	if _, err := f.m.CreateCampaign(context.Background(), in); err != nil {
 		t.Fatalf("門檻 0 是無門檻，不套用：%v", err)
 	}
-	err := f.exec(insertCampaignSQL, "00000000-0000-7000-8000-000000000001", 500, 300, "ADMIN", 1, nil, nil)
+	err := f.exec(insertCampaignSQL, "00000000-0000-7000-8000-000000000001", 500, 300, "ADMIN", idfixture.Admin(1), nil, nil)
 	wantConstraint(t, err, "campaigns_discount_within_threshold_check")
 }
 

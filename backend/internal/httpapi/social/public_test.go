@@ -291,7 +291,7 @@ func newPublicWithProducts(t *testing.T, r *fakeReads, v *fakeViews, b fakeBuyer
 var trendNow = time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)
 
 func asBuyer(ctx context.Context) context.Context {
-	return rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
+	return rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7})
 }
 
 func post(storeID int64) social.Post {
@@ -917,7 +917,7 @@ func TestRecordPostViewBuildsTheViewer(t *testing.T) {
 	t.Run("管理員代行的讀取不記錄", func(t *testing.T) {
 		views := &fakeViews{}
 		h := newPublicWithViews(t, &fakeReads{post: p}, views, fakeBuyers{}, &fakeStores{})
-		ctx := rpc.WithPrincipal(rpc.WithClientIP(t.Context(), "203.0.113.9"), identity.Principal{Kind: identity.PrincipalAdmin, ID: 3})
+		ctx := rpc.WithPrincipal(rpc.WithClientIP(t.Context(), "203.0.113.9"), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(3)})
 		if _, err := h.RecordPostView(accessCtx("RecordPostView", ctx), connect.NewRequest(&pb.RecordPostViewRequest{PostId: p.ID.String()})); err != nil {
 			t.Fatal(err)
 		}

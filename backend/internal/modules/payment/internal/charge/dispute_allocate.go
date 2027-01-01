@@ -13,7 +13,7 @@ import (
 type disputeShare struct {
 	orderID    uuid.UUID
 	weight     int64
-	assignedBy *int64
+	assignedBy *uuid.UUID
 }
 
 func (s *Service) allocateDispute(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) error {

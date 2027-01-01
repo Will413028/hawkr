@@ -58,7 +58,7 @@ func declaredActivity(ctx context.Context, method string) context.Context {
 func TestActivityIsScopedToTheCallersOwnStore(t *testing.T) {
 	m := &fakeActivity{}
 	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77, 6: 88}))
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
 	if _, err := h.ListMyDelegationSessions(declaredActivity(ctx, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); err != nil {
 		t.Fatal(err)
 	}
@@ -76,8 +76,8 @@ func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 		Next:     &moddelegation.PageKey{CreatedAt: time.Unix(1_800_000_000, 0).UTC(), ID: "0196a2b0-0000-7000-8000-000000000009"},
 	}}
 	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77, 6: 88}))
-	mine := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
-	theirs := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 6})
+	mine := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
+	theirs := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 6})
 	first, err := h.ListMyDelegationSessions(declaredActivity(mine, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
 	if err != nil || first.Msg.GetNextPageToken() == "" {
 		t.Fatalf("= %+v, %v", first, err)
@@ -90,7 +90,7 @@ func TestActivityTokenOfAnotherStoreIsRefused(t *testing.T) {
 func TestActivityRefusesAdminsAndAnonymousCallers(t *testing.T) {
 	m := &fakeActivity{}
 	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77}))
-	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 5})
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(5)})
 	if _, err := h.ListMyDelegationSessions(declaredActivity(admin, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{})); connect.CodeOf(rpc.ConnectError(admin, err)) != connect.CodePermissionDenied {
 		t.Fatalf("管理員（含代行的操作者）不能讀：%v", err)
 	}
@@ -156,7 +156,7 @@ func TestSellerSessionsCarryTheRetentionFlagAndDays(t *testing.T) {
 		AuditRetentionDays: 730,
 	}}
 	h := NewApp(m, rpc.NewCaller(nil, fakeStores{5: 77}))
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
 	res, err := h.ListMyDelegationSessions(declaredActivity(ctx, "ListMyDelegationSessions"), connect.NewRequest(&dpb.ListMyDelegationSessionsRequest{}))
 	if err != nil {
 		t.Fatal(err)

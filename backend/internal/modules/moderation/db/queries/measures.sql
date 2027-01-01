@@ -36,7 +36,7 @@ ORDER BY created_at, id;
 UPDATE moderation.violations
 SET status = 'REVOKED',
     revoked_reason = sqlc.arg(reason)::text,
-    revoked_by_admin_id = sqlc.narg(admin_id)::bigint,
+    revoked_by_admin_id = sqlc.narg(admin_id)::uuid,
     revoked_by_system_cause = sqlc.narg(system_cause)::text,
     revoked_at = sqlc.arg(now)::timestamptz,
     updated_at = sqlc.arg(now)::timestamptz,
@@ -245,7 +245,7 @@ WITH advanced AS (
     RETURNING *
 ), history AS (
     INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, system_cause, created_at)
-    SELECT id, current_revision, statement, ends_at, sqlc.narg(admin_id)::bigint, sqlc.narg(system_cause)::text, updated_at FROM advanced
+    SELECT id, current_revision, statement, ends_at, sqlc.narg(admin_id)::uuid, sqlc.narg(system_cause)::text, updated_at FROM advanced
 )
 SELECT * FROM advanced;
 
@@ -268,7 +268,7 @@ RETURNING *;
 UPDATE moderation.measures
 SET status = 'REVOKED',
     revoked_reason = sqlc.arg(reason)::text,
-    revoked_by_admin_id = sqlc.narg(admin_id)::bigint,
+    revoked_by_admin_id = sqlc.narg(admin_id)::uuid,
     revoked_by_system_cause = sqlc.narg(system_cause)::text,
     revoked_at = sqlc.arg(now)::timestamptz,
     updated_at = sqlc.arg(now)::timestamptz,
@@ -280,7 +280,7 @@ RETURNING *;
 UPDATE moderation.measures
 SET status = 'REVOKED',
     revoked_reason = sqlc.arg(reason)::text,
-    revoked_by_admin_id = sqlc.narg(admin_id)::bigint,
+    revoked_by_admin_id = sqlc.narg(admin_id)::uuid,
     revoked_by_system_cause = sqlc.narg(system_cause)::text,
     revoked_at = sqlc.arg(now)::timestamptz,
     updated_at = sqlc.arg(now)::timestamptz,
@@ -353,7 +353,7 @@ ORDER BY measure_id, submitted_at DESC, id DESC;
 UPDATE moderation.measure_requests
 SET state = sqlc.arg(state)::text,
     decision_reason = sqlc.arg(reason)::text,
-    decided_by_admin_id = sqlc.arg(admin_id)::bigint,
+    decided_by_admin_id = sqlc.arg(admin_id)::uuid,
     decided_at = sqlc.arg(now)::timestamptz
 WHERE id = sqlc.arg(id) AND state = 'PENDING'
 RETURNING *;
@@ -362,7 +362,7 @@ RETURNING *;
 UPDATE moderation.measure_requests
 SET state = 'CLOSED',
     close_cause = 'REVOKED',
-    decided_by_admin_id = sqlc.narg(admin_id)::bigint,
+    decided_by_admin_id = sqlc.narg(admin_id)::uuid,
     decided_at = sqlc.arg(now)::timestamptz
 WHERE measure_id = ANY(sqlc.arg(measure_ids)::uuid[]) AND state = 'PENDING'
 RETURNING *;

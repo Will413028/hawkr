@@ -79,7 +79,7 @@ type PaymentDisputeOrder struct {
 	PaymentOrderID   uuid.UUID
 	Weight           int64
 	SettlementAmount *int64
-	AssignedBy       *int64
+	AssignedBy       *uuid.UUID
 }
 
 type PaymentDisputeState struct {
@@ -121,7 +121,7 @@ type PaymentExternalPayout struct {
 	Currency       string
 	TransferredOn  time.Time
 	Reference      string
-	AdminID        int64
+	AdminID        uuid.UUID
 	CreatedAt      time.Time
 }
 
@@ -240,7 +240,7 @@ type PaymentRefundClosure struct {
 	ID            uuid.UUID
 	RefundID      uuid.UUID
 	Kind          string
-	AdminID       int64
+	AdminID       uuid.UUID
 	Reason        *string
 	Reference     *string
 	DisputeID     *uuid.UUID

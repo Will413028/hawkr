@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/idfixture"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -55,8 +57,8 @@ func TestAuthorizeChecksTheCallerAgainstTheAudience(t *testing.T) {
 		app    = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
 		admin  = "/hawkr.admin.content.v1alpha1.ContentAdminService/GetBanner"
 	)
-	buyer := &identity.Principal{Kind: identity.PrincipalAccount, ID: 7}
-	staff := &identity.Principal{Kind: identity.PrincipalAdmin, ID: 7}
+	buyer := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}
+	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}
 	cases := []struct {
 		name      string
 		procedure string
@@ -95,8 +97,8 @@ func TestADelegationHeaderIsAcceptedOnlyFromAnAdminOnADelegableMethod(t *testing
 		delegable = "/hawkr.ordering.v1alpha1.OrderingAppService/GetSellerOrder"
 		other     = "/hawkr.ordering.v1alpha1.OrderingAppService/GetOrder"
 	)
-	owner := &identity.Principal{Kind: identity.PrincipalAccount, ID: 7}
-	staff := &identity.Principal{Kind: identity.PrincipalAdmin, ID: 7}
+	owner := &identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7}
+	staff := &identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(7)}
 	i := &interceptor{log: slog.New(slog.DiscardHandler), delegable: NewDelegable(delegable)}
 	header := http.Header{}
 	header.Set(DelegationSessionHeader, "1")
@@ -584,13 +586,13 @@ func TestRequireAccount(t *testing.T) {
 	if _, err := RequireAccount(ctx); !errors.Is(err, ErrNoPrincipal) || !toConnect(ctx, err).internal {
 		t.Errorf("沒有呼叫者：err = %v，預期沒有分類的 ErrNoPrincipal（internal）", err)
 	}
-	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 	_, err := RequireAccount(admin)
 	if connect.CodeOf(toConnect(admin, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "a customer account is required") {
 		t.Errorf("管理員：err = %v，預期 PermissionDenied「需要顧客帳號」", err)
 	}
-	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
-	if p, err := RequireAccount(acct); err != nil || p.ID != 7 {
+	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7})
+	if p, err := RequireAccount(acct); err != nil || p.AccountID != 7 {
 		t.Errorf("顧客帳號：%+v, %v", p, err)
 	}
 }
@@ -600,14 +602,14 @@ func TestRequireAdmin(t *testing.T) {
 	if _, err := RequireAdmin(ctx); !errors.Is(err, ErrNoPrincipal) || !toConnect(ctx, err).internal {
 		t.Errorf("沒有呼叫者：err = %v，預期沒有分類的 ErrNoPrincipal（internal）", err)
 	}
-	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
+	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, AccountID: 7})
 	_, err := RequireAdmin(acct)
 	if connect.CodeOf(toConnect(acct, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "an administrator is required") {
 		t.Errorf("顧客帳號：err = %v，預期 PermissionDenied「需要管理員」", err)
 	}
-	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
-	if id, err := RequireAdmin(admin); err != nil || id != 1 {
-		t.Errorf("管理員：%d, %v", id, err)
+	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
+	if id, err := RequireAdmin(admin); err != nil || id != idfixture.Admin(1) {
+		t.Errorf("管理員：%s, %v", id, err)
 	}
 }
 

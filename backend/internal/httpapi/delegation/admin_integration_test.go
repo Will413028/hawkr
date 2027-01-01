@@ -40,7 +40,7 @@ type env struct {
 	m       *moddelegation.Module
 	h       *Admin
 	audit   *adminaudit.Log
-	adminID int64
+	adminID uuid.UUID
 	store   int64
 	ctx     context.Context
 	now     time.Time
@@ -66,14 +66,14 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	err = d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "ops@hawkr.example").Scan(&e.adminID)
+	err = d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), $1, $2) RETURNING id`, uuid.NewV7().String(), "ops@hawkr.example").Scan(&e.adminID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := id.GrantAdminRole(ctx, identity.AdminRoleChangeInput{AdminID: e.adminID, Role: adminperm.RoleOwner, Reason: "test admin", Source: identity.AdminRoleSourceCLI}); err != nil {
 		t.Fatal(err)
 	}
-	e.ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: e.adminID})
+	e.ctx = rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, AdminID: e.adminID})
 	return e
 }
 
@@ -231,11 +231,11 @@ func TestCheckStoredCodesAgainstTheRealConstraintsAndAfterTheyDrift(t *testing.T
 
 func (e *env) otherAdmin(t *testing.T) context.Context {
 	t.Helper()
-	var id int64
-	if err := e.d.Pool().QueryRow(context.Background(), `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "other@hawkr.example").Scan(&id); err != nil {
+	var id uuid.UUID
+	if err := e.d.Pool().QueryRow(context.Background(), `INSERT INTO identity.admins (id, access_subject, email) VALUES (uuidv7(), $1, $2) RETURNING id`, uuid.NewV7().String(), "other@hawkr.example").Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: id})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: id})
 }
 
 func TestStartDelegationReplaysTheSessionByRequestIDAndCarriesNoSecret(t *testing.T) {
@@ -297,7 +297,7 @@ func TestADelegatedCallIsServedOnlyToTheOwnerOfALiveSession(t *testing.T) {
 		}
 		return connect.CodeOf(rpc.ConnectError(ctx, err))
 	}
-	account := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	account := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
 	for name, c := range map[string]struct {
 		ctx     context.Context
 		session string

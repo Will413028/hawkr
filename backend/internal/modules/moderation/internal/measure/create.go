@@ -2,6 +2,7 @@ package measure
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -61,7 +62,7 @@ func validateCreate(in *sanction.CreateMeasureInput, requireAdmin bool) error {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "automated decision fields cannot be set on an admin measure").On("AutomatedDetection")
 	}
 	if requireAdmin {
-		if err := sanction.Positive(in.StoreID, in.AdminID); err != nil {
+		if err := cmp.Or(sanction.Positive(in.StoreID), sanction.NonNil(in.AdminID)); err != nil {
 			return err
 		}
 	} else if err := sanction.Positive(in.StoreID); err != nil {
@@ -497,7 +498,7 @@ func (s *Service) prepareContentMatch(ctx context.Context, input sanction.Create
 	return contentMatchMeasure{in: in, target: target}, nil
 }
 
-func actorRequest(in sanction.MeasureActor) (adminID *int64, systemCause *string) {
+func actorRequest(in sanction.MeasureActor) (adminID *uuid.UUID, systemCause *string) {
 	if in.AdminID != nil {
 		adminID = in.AdminID
 	}

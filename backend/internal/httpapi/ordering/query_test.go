@@ -212,7 +212,7 @@ func (f *fakeDelegated) RecordDelegatedReplay(_ context.Context, _ moddelegation
 
 type fakeSessions struct{}
 
-func (fakeSessions) OwnDelegationSession(context.Context, uuid.UUID, int64) (moddelegation.DelegationSession, error) {
+func (fakeSessions) OwnDelegationSession(context.Context, uuid.UUID, uuid.UUID) (moddelegation.DelegationSession, error) {
 	return moddelegation.DelegationSession{ID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009")}, nil
 }
 func (fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { return nil }
@@ -274,9 +274,9 @@ func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppS
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := identity.Principal{Kind: identity.PrincipalAccount, ID: 5}
+		p := identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5}
 		if r.Header.Get(httpdelegation.DelegationSessionHeader) != "" {
-			p = identity.Principal{Kind: identity.PrincipalAdmin, ID: 1}
+			p = identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)}
 		}
 		mux.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), p)))
 	}))
@@ -576,7 +576,7 @@ func newAdminFixture(t *testing.T, reads *fakeReads, payments *fakeAdminPayments
 }
 
 func adminCtx() context.Context {
-	return rpc.WithPrincipal(accountCtx(idfixture.Account(5)), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	return rpc.WithPrincipal(accountCtx(idfixture.Account(5)), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 }
 
 func TestAdminRevealRecipientContactNamesTheAdminAndWithholdsOnFailure(t *testing.T) {
@@ -751,7 +751,7 @@ func TestAdminOrderReadsIncludeAfterSalesAndPaymentRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := rpc.WithPrincipal(accountCtx(idfixture.Account(5)), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
+	ctx := rpc.WithPrincipal(accountCtx(idfixture.Account(5)), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(1)})
 	res, err := h.GetOrder(accessCtx("GetOrder", ctx), connect.NewRequest(&adminpb.GetOrderRequest{OrderNo: "O1"}))
 	if err != nil {
 		t.Fatal(err)
@@ -782,7 +782,7 @@ func TestWaiveOrderRefundPassesTheRefundReasonAndCallingAdmin(t *testing.T) {
 	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
 	m := &fakeReads{}
 	h := &Admin{m: m}
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 77})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(77)})
 	if _, err := h.WaiveOrderRefund(ctx, connect.NewRequest(&adminpb.WaiveOrderRefundRequest{RefundId: id.String(), Reason: "退貨原因不成立"})); err != nil {
 		t.Fatal(err)
 	}

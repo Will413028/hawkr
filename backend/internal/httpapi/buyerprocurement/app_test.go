@@ -209,7 +209,7 @@ func setup(t *testing.T, m Module) procurementv1alpha1connect.BuyerProcurementAp
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if v := r.Header.Get("X-Test-Account"); v != "" {
 			acct, _ := strconv.ParseInt(v, 10, 64)
-			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: acct}))
+			r = r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: acct}))
 		}
 		h.ServeHTTP(w, r)
 	}))

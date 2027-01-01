@@ -74,7 +74,7 @@ func NewCore(r CoreResources) Core {
 	c.Audit = adminaudit.New(d, now)
 	c.Calendar = bizcalendar.New(d, c.Audit)
 	c.ContentMatch = contentmatch.New(contentmatch.Deps{DB: d, Now: now, NewID: uuid.NewV7})
-	c.Identity = identity.New(identity.Deps{DB: d, Events: bus, Jobs: queue, Providers: r.Providers, Now: r.IdentityNow, Logger: log, Preservation: NewPreservation(d, r.IdentityNow)})
+	c.Identity = identity.New(identity.Deps{NewID: uuid.NewV7, DB: d, Events: bus, Jobs: queue, Providers: r.Providers, Now: r.IdentityNow, Logger: log, Preservation: NewPreservation(d, r.IdentityNow)})
 	c.Buyer = buyer.New(buyer.Deps{Preservation: c.Preservation, DB: d, Events: bus, Media: c.Media, Jobs: queue, NewID: uuid.NewV7, Now: now, Logger: log})
 	c.Inbox = inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: now, Logger: log})
 	c.Payment = payment.New(payment.Deps{Preservation: c.Preservation, DB: d, Events: bus, Jobs: queue, Inbox: c.Inbox, Audit: c.Audit, Provider: r.Payment, Charge: r.Charge, Identity: c.Identity, Now: now, Logger: log})

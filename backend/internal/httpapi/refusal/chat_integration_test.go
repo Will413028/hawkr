@@ -125,7 +125,7 @@ func imageContent(token string) *pb.MessageContent {
 
 func (w *world) chatImage(t *testing.T, a actor) string {
 	t.Helper()
-	return w.uploads.Public(t, media.Uploader{ID: a.account}, "chat-"+nonce()).Token
+	return w.uploads.Public(t, media.Uploader{AccountID: a.account}, "chat-"+nonce()).Token
 }
 
 func tokenProbe(token string, snapshot func(t *testing.T) string, mine, theirs func(sent string) (proto.Message, error)) probe {

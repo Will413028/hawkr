@@ -110,7 +110,7 @@ CREATE TABLE identity.account_roles (
 );
 
 CREATE TABLE identity.admins (
-    id                 BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id                 UUID         PRIMARY KEY,
     access_subject     TEXT         NOT NULL,
     email              TEXT         NOT NULL,
     created_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
@@ -120,7 +120,7 @@ CREATE TABLE identity.admins (
 CREATE UNIQUE INDEX uidx_admins_access_subject ON identity.admins (access_subject);
 
 CREATE TABLE identity.admin_roles (
-    admin_id   BIGINT       NOT NULL REFERENCES identity.admins (id),
+    admin_id   UUID         NOT NULL REFERENCES identity.admins (id),
     role       TEXT         NOT NULL,
     granted_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     PRIMARY KEY (admin_id, role),
@@ -129,7 +129,7 @@ CREATE TABLE identity.admin_roles (
 
 CREATE TABLE identity.admin_role_events (
     id          UUID         PRIMARY KEY DEFAULT uuidv7(),
-    admin_id    BIGINT       NOT NULL REFERENCES identity.admins (id),
+    admin_id    UUID         NOT NULL REFERENCES identity.admins (id),
     role        TEXT         NOT NULL,
     action      TEXT         NOT NULL,
     reason      TEXT         NOT NULL,

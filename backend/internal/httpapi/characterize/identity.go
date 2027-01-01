@@ -37,7 +37,7 @@ func GrantAdminOwner(t *testing.T, m *identity.Module, adminToken string) {
 		t.Fatalf("認證管理員：%v", err)
 	}
 	_, err = m.GrantAdminRole(ctx, identity.AdminRoleChangeInput{
-		AdminID: a.Principal.ID, Role: adminperm.RoleOwner, Reason: "測試的管理員", Source: identity.AdminRoleSourceCLI,
+		AdminID: a.Principal.AdminID, Role: adminperm.RoleOwner, Reason: "測試的管理員", Source: identity.AdminRoleSourceCLI,
 	})
 	if err != nil {
 		t.Fatalf("授予 OWNER：%v", err)

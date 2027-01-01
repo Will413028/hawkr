@@ -375,7 +375,7 @@ func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowSto
 	if err != nil {
 		return nil, err
 	}
-	if public[0].AccountID == account.ID {
+	if public[0].AccountID == account.AccountID {
 		return nil, apperr.ForUser(apperr.KindInvalidInput, text.BuyerFollowOwnStore(uitext.LocaleFrom(ctx)))
 	}
 	if err := h.lists().Follow(ctx, buyerID, id); err != nil {

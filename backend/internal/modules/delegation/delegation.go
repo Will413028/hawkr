@@ -364,7 +364,7 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in ListDelegation
 	return m.authorization.DelegationAuthorizations(ctx, in)
 }
 
-func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID, storeID int64) (DelegationAuthorizationPanel, error) {
+func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID int64) (DelegationAuthorizationPanel, error) {
 	return m.authorization.DelegationAuthorizationOfStore(ctx, adminID, storeID)
 }
 
@@ -400,11 +400,11 @@ func (m *Module) StartDelegation(ctx context.Context, in StartDelegationInput) (
 	return m.session.StartDelegation(ctx, in)
 }
 
-func (m *Module) OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (DelegationSession, error) {
+func (m *Module) OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID uuid.UUID) (DelegationSession, error) {
 	return m.session.OwnSession(ctx, sessionID, adminID)
 }
 
-func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (DelegationSession, error) {
+func (m *Module) EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID uuid.UUID) (DelegationSession, error) {
 	return m.session.EndOwnSession(ctx, sessionID, adminID)
 }
 
@@ -424,7 +424,7 @@ func (m *Module) OnAdminRoleRevoked(ctx context.Context, e identity.AdminRoleRev
 	return m.session.OnAdminRoleRevoked(ctx, e)
 }
 
-func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID int64) error {
+func (m *Module) EndDelegationsOfAdmin(ctx context.Context, adminID uuid.UUID) error {
 	return m.session.EndDelegationsOfAdmin(ctx, adminID)
 }
 
@@ -482,7 +482,7 @@ type AuthorizationAuditDetail struct {
 }
 
 type AdminAction struct {
-	AdminID       int64
+	AdminID       uuid.UUID
 	Action        string
 	TargetType    string
 	TargetID      string

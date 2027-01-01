@@ -123,7 +123,7 @@ func TestGetKYCApplicationReturnsDocumentViewURIsAndAssetIDs(t *testing.T) {
 		a.GetEtag() != "3.0" || a.GetStoreId() != "11" || a.GetAccountId() != "7" {
 		t.Fatalf("application=%+v", a)
 	}
-	if len(a.GetReviews()) != 2 || a.GetReviews()[0].GetReviewerAdminId() != "9" || a.GetReviews()[0].GetAction() != adminpb.KYCReviewAction_KYC_REVIEW_ACTION_APPROVE || a.GetReviews()[1].GetReviewerAdminId() != "" {
+	if len(a.GetReviews()) != 2 || a.GetReviews()[0].GetReviewerAdminId() != idfixture.Admin(9).String() || a.GetReviews()[0].GetAction() != adminpb.KYCReviewAction_KYC_REVIEW_ACTION_APPROVE || a.GetReviews()[1].GetReviewerAdminId() != "" {
 		t.Fatalf("reviews=%+v", a.GetReviews())
 	}
 	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, wantSecond, nil)
@@ -172,7 +172,7 @@ func TestApproveKYCUsesTheCallingAdminTheETagAndTheComment(t *testing.T) {
 	if _, err := h.ApproveKYC(context.Background(), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0"})); !errors.Is(err, rpc.ErrNoPrincipal) {
 		t.Fatalf("no principal: %v", err)
 	}
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 1})
 	if _, err := h.ApproveKYC(customer, connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0"})); err == nil || !strings.Contains(err.Error(), "an administrator is required") {
 		t.Fatalf("customer: %v", err)
 	}
@@ -373,7 +373,7 @@ func serveDocument(t *testing.T, m *docModule, ctx context.Context, path string)
 func TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking(t *testing.T) {
 	app := uuid.NewV7().String()
 	path := "/api/files/admin/seller/kyc_applications/" + app + "/documents/0"
-	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 5})
+	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: 5})
 	for name, c := range map[string]struct {
 		ctx  context.Context
 		want int
@@ -444,7 +444,7 @@ func TestDocumentAccessListPagesWithAToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a := accesses.Msg.GetDocumentAccesses()[0]; a.GetField() != pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS || a.GetAdminId() != "9" || a.GetPosition() != 1 || a.GetAssetId() != "asset-2" ||
+	if a := accesses.Msg.GetDocumentAccesses()[0]; a.GetField() != pb.KYCField_KYC_FIELD_BUSINESS_COMPANY_DOCUMENTS || a.GetAdminId() != idfixture.Admin(9).String() || a.GetPosition() != 1 || a.GetAssetId() != "asset-2" ||
 		m.auditIn.ApplicationID != app || m.auditIn.PageSize != 1 {
 		t.Fatalf("access=%+v in=%+v", a, m.auditIn)
 	}

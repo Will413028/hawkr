@@ -240,7 +240,7 @@ func mustV[T any](t *testing.T) func(T, error) T {
 
 func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
-var stagedUploader = sellerfixture.Uploader{ID: 1}
+var stagedUploader = sellerfixture.Uploader{AccountID: 1}
 
 func tinyPNG(t *testing.T) []byte {
 	t.Helper()
@@ -253,12 +253,12 @@ func tinyPNG(t *testing.T) []byte {
 
 func (f *fixture) stage(t *testing.T) string {
 	t.Helper()
-	return f.stageAs(t, stagedUploader.ID)
+	return f.stageAs(t, stagedUploader.AccountID)
 }
 
 func (f *fixture) stageAs(t *testing.T, accountID int64) string {
 	t.Helper()
-	res, err := f.media.PutPublic(context.Background(), sellerfixture.Uploader{ID: accountID}, bytes.NewReader(tinyPNG(t)))
+	res, err := f.media.PutPublic(context.Background(), sellerfixture.Uploader{AccountID: accountID}, bytes.NewReader(tinyPNG(t)))
 	if err != nil {
 		t.Fatal(err)
 	}

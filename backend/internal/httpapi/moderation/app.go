@@ -129,7 +129,7 @@ func (h *App) SubmitReport(ctx context.Context, req *connect.Request[pb.SubmitRe
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.submit(ctx, acct.ID, reporter)
+	res, err := h.submit(ctx, acct.AccountID, reporter)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (h *App) AddReportSupplement(ctx context.Context, req *connect.Request[pb.A
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := h.caller.BuyerOf(ctx, acct.ID)
+	buyerID, err := h.caller.BuyerOf(ctx, acct.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +208,7 @@ func (h *App) AddReportSupplement(ctx context.Context, req *connect.Request[pb.A
 	if err != nil {
 		return nil, err
 	}
-	if _, err := h.submit(ctx, acct.ID, moderation.SubmitInput{
+	if _, err := h.submit(ctx, acct.AccountID, moderation.SubmitInput{
 		ReporterBuyerID: buyerID, Target: mine.Item.Target, ReportID: &id, RequestID: requestID,
 		Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()), Description: req.Msg.GetDescription(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	}); err != nil {
@@ -239,12 +239,12 @@ func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation
 	if err != nil {
 		return moderation.SubmitInput{}, err
 	}
-	buyerID, err := h.caller.BuyerOf(ctx, acct.ID)
+	buyerID, err := h.caller.BuyerOf(ctx, acct.AccountID)
 	if err != nil {
 		return moderation.SubmitInput{}, err
 	}
 	var store *sellermod.Store
-	st, ok, err := h.caller.OptionalStoreOf(ctx, acct.ID)
+	st, ok, err := h.caller.OptionalStoreOf(ctx, acct.AccountID)
 	if err != nil {
 		return moderation.SubmitInput{}, err
 	}
@@ -261,8 +261,8 @@ func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation
 	party, err := rpc.ChatPartyOf(buyerID, store, parties)
 	switch {
 	case errors.Is(err, rpc.ErrBothChatParties):
-		h.log.ErrorContext(ctx, "chat.same_account_conversation", "account_id", acct.ID, "message_id", messageID.String())
-		return moderation.SubmitInput{}, fmt.Errorf("訊息 %s 所屬對話的買家方與店家方都是帳號 %d（不變量被破壞）", messageID, acct.ID)
+		h.log.ErrorContext(ctx, "chat.same_account_conversation", "account_id", acct.AccountID, "message_id", messageID.String())
+		return moderation.SubmitInput{}, fmt.Errorf("訊息 %s 所屬對話的買家方與店家方都是帳號 %d（不變量被破壞）", messageID, acct.AccountID)
 	case errors.Is(err, rpc.ErrNotChatParty):
 		return moderation.SubmitInput{}, chatMessageNotFound(ctx)
 	case err != nil:

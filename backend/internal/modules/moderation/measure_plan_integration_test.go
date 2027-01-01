@@ -123,22 +123,22 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 				JOIN (SELECT store_id, account_id, row_number() OVER (ORDER BY store_id) AS rn FROM seller.stores WHERE store_code > 2900000000) st
 				  ON st.rn = (g % $1::int) + 1`, []any{accounts, open, expiredRisk, timed, historical, f.now, revokedRisk}},
 			{`INSERT INTO moderation.violations (id, store_id, account_id, category, severity, status, origin_measure_id, created_by_admin_id, created_at, updated_at)
-				SELECT id, store_id, account_id, 'FRAUD', 'LOW', 'ENFORCED', id, 1, created_at, $1 FROM seed WHERE shape IN ('TIMED', 'HISTORY')`, []any{f.now}},
+				SELECT id, store_id, account_id, 'FRAUD', 'LOW', 'ENFORCED', id, '00000000-0000-7000-8000-000000000001', created_at, $1 FROM seed WHERE shape IN ('TIMED', 'HISTORY')`, []any{f.now}},
 			{`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, ends_at, status, version, current_revision,
 					created_by_admin_id, created_at, updated_at, starts_at, revoked_reason, revoked_by_admin_id, revoked_at)
 				SELECT id, account_id, store_id, 'SUSPENSION', CASE WHEN shape LIKE 'RISK%' THEN 'RISK' ELSE 'VIOLATION' END,
 				       CASE WHEN shape LIKE 'RISK%' THEN 'FRAUD' END, CASE WHEN shape LIKE 'RISK%' THEN NULL ELSE id END,
 				       CASE WHEN shape LIKE 'RISK%' THEN $1::timestamptz - interval '60 days' END, 'x',
 				       CASE shape WHEN 'RISK_OPEN' THEN NULL WHEN 'RISK_REVOKED' THEN NULL WHEN 'TIMED' THEN $1::timestamptz + interval '10 days' ELSE $1::timestamptz - interval '50 days' END,
-				       CASE WHEN shape = 'RISK_REVOKED' THEN 'REVOKED' ELSE 'ENFORCED' END, 1, 1, 1, created_at, $1, created_at,
-				       CASE WHEN shape = 'RISK_REVOKED' THEN 'OTHER' END, CASE WHEN shape = 'RISK_REVOKED' THEN 1::bigint END,
+				       CASE WHEN shape = 'RISK_REVOKED' THEN 'REVOKED' ELSE 'ENFORCED' END, 1, 1, '00000000-0000-7000-8000-000000000001', created_at, $1, created_at,
+				       CASE WHEN shape = 'RISK_REVOKED' THEN 'OTHER' END, CASE WHEN shape = 'RISK_REVOKED' THEN '00000000-0000-7000-8000-000000000001'::uuid END,
 				       CASE WHEN shape = 'RISK_REVOKED' THEN $1::timestamptz - interval '1 day' END
 				FROM seed`, []any{f.now}},
 			{`INSERT INTO moderation.measure_findings (measure_id, violation_id) SELECT id, id FROM seed WHERE shape IN ('TIMED', 'HISTORY')`, nil},
 			{`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at)
 				SELECT id, 1, 'x',
 				       CASE shape WHEN 'RISK_OPEN' THEN NULL WHEN 'RISK_REVOKED' THEN NULL WHEN 'TIMED' THEN $1::timestamptz + interval '10 days' ELSE $1::timestamptz - interval '50 days' END,
-				       1, created_at FROM seed`, []any{f.now}},
+				       '00000000-0000-7000-8000-000000000001', created_at FROM seed`, []any{f.now}},
 		} {
 			if _, err := c.Exec(ctx, stmt.sql, stmt.args...); err != nil {
 				return err
@@ -252,13 +252,13 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 			}
 			if m.basis == vio {
 				if err := exec(`INSERT INTO moderation.violations (id, store_id, account_id, category, severity, status, origin_measure_id, created_by_admin_id, created_at, updated_at)
-					VALUES ($1, $2, $3, 'FRAUD', 'LOW', 'ENFORCED', $1, 1, $4, $4)`, ids[i], storeID, 100000+m.account, m.createdAt); err != nil {
+					VALUES ($1, $2, $3, 'FRAUD', 'LOW', 'ENFORCED', $1, '00000000-0000-7000-8000-000000000001', $4, $4)`, ids[i], storeID, 100000+m.account, m.createdAt); err != nil {
 					return err
 				}
 			}
 			if err := exec(`INSERT INTO moderation.measures (id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement, ends_at, status, version,
 					current_revision, created_by_admin_id, created_at, updated_at, starts_at, revoked_reason, revoked_by_admin_id, revoked_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'x', $15, $9, 1, $10, 1, $11, $11, $16, $12, $13, $14)`,
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'x', $15, $9, 1, $10, '00000000-0000-7000-8000-000000000001', $11, $11, $16, $12, $13, $14)`,
 				ids[i], 100000+m.account, storeID, string(m.kind), string(m.basis), ground, finding, reviewBy, status, len(m.revisions), m.createdAt,
 				revokedReason, revokedBy, revokedAt, m.revisions[len(m.revisions)-1], m.createdAt); err != nil {
 				return err
@@ -269,7 +269,7 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 				}
 			}
 			for r, ends := range m.revisions {
-				if err := exec(`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ($1, $2, 'x', $3, 1, $4)`,
+				if err := exec(`INSERT INTO moderation.measure_revisions (measure_id, revision, statement, ends_at, admin_id, created_at) VALUES ($1, $2, 'x', $3, '00000000-0000-7000-8000-000000000001', $4)`,
 					ids[i], r+1, ends, m.createdAt); err != nil {
 					return err
 				}

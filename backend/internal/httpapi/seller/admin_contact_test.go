@@ -140,5 +140,5 @@ func TestContactRevealReasonsMatchTheContract(t *testing.T) {
 }
 
 func accountCtx(id int64) context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 }

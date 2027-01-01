@@ -413,7 +413,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 	if s.d.ContentMatch == nil {
 		return sanction.ResolveMatchReviewResult{}, errors.New("seller: ResolveMatchReview requires ContentMatch")
 	}
-	if in.Actor.AdminID <= 0 || in.Actor.Action == "" {
+	if in.Actor.AdminID == uuid.Nil() || in.Actor.Action == "" {
 		return sanction.ResolveMatchReviewResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "admin and action are required").On("Actor")
 	}
 	if in.ExpectedVersion <= 0 {
@@ -636,7 +636,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 	return result, err
 }
 
-func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, review store.ModerationMatchReview, source store.ModerationMeasure, in sanction.ResolveMatchReviewInput, statement, note *string, adminID int64, now time.Time, closeContent func(context.Context) error) (*sanction.Measure, error) {
+func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, review store.ModerationMatchReview, source store.ModerationMeasure, in sanction.ResolveMatchReviewInput, statement, note *string, adminID uuid.UUID, now time.Time, closeContent func(context.Context) error) (*sanction.Measure, error) {
 	if source.LeadFindingID == nil {
 		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureTakedownNoPrimaryFinding())
 	}

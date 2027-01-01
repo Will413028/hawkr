@@ -8,21 +8,23 @@ package store
 import (
 	"context"
 	"time"
+
+	"uuid"
 )
 
 const adminIDsByEmail = `-- name: AdminIDsByEmail :many
 SELECT id FROM identity.admins WHERE lower(email) = lower($1) ORDER BY id
 `
 
-func (q *Queries) AdminIDsByEmail(ctx context.Context, lower string) ([]int64, error) {
+func (q *Queries) AdminIDsByEmail(ctx context.Context, lower string) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, adminIDsByEmail, lower)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var id int64
+		var id uuid.UUID
 		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
@@ -50,7 +52,7 @@ DELETE FROM identity.admin_roles WHERE admin_id = $1 AND role = $2
 `
 
 type DeleteAdminRoleParams struct {
-	AdminID int64
+	AdminID uuid.UUID
 	Role    string
 }
 
@@ -69,7 +71,7 @@ ON CONFLICT (admin_id, role) DO NOTHING
 `
 
 type InsertAdminRoleParams struct {
-	AdminID int64
+	AdminID uuid.UUID
 	Role    string
 	Now     time.Time
 }
@@ -88,7 +90,7 @@ VALUES ($1, $2, $3, $4, $5, session_user, $6, $7)
 `
 
 type InsertAdminRoleEventParams struct {
-	AdminID int64
+	AdminID uuid.UUID
 	Role    string
 	Action  string
 	Reason  string
@@ -114,7 +116,7 @@ const listAdminRoles = `-- name: ListAdminRoles :many
 SELECT role FROM identity.admin_roles WHERE admin_id = $1 ORDER BY role
 `
 
-func (q *Queries) ListAdminRoles(ctx context.Context, adminID int64) ([]string, error) {
+func (q *Queries) ListAdminRoles(ctx context.Context, adminID uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, listAdminRoles, adminID)
 	if err != nil {
 		return nil, err
@@ -138,7 +140,7 @@ const listAdminRolesForShare = `-- name: ListAdminRolesForShare :many
 SELECT role FROM identity.admin_roles WHERE admin_id = $1 ORDER BY role FOR SHARE
 `
 
-func (q *Queries) ListAdminRolesForShare(ctx context.Context, adminID int64) ([]string, error) {
+func (q *Queries) ListAdminRolesForShare(ctx context.Context, adminID uuid.UUID) ([]string, error) {
 	rows, err := q.db.Query(ctx, listAdminRolesForShare, adminID)
 	if err != nil {
 		return nil, err

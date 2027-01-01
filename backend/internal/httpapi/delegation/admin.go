@@ -2,7 +2,6 @@ package delegation
 
 import (
 	"context"
-	"strconv"
 	"time"
 	"uuid"
 
@@ -25,12 +24,12 @@ type Governance interface {
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
 	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
 	RevokeDelegation(ctx context.Context, in moddelegation.RevokeDelegationInput) (moddelegation.DelegationSession, error)
-	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (moddelegation.DelegationSession, error)
-	EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID int64) (moddelegation.DelegationSession, error)
+	OwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error)
+	EndOwnDelegationSession(ctx context.Context, sessionID uuid.UUID, adminID uuid.UUID) (moddelegation.DelegationSession, error)
 	DelegationSessionSummary(ctx context.Context, id uuid.UUID) (moddelegation.DelegationSummary, error)
 	DelegationAuditLogs(ctx context.Context, f moddelegation.AuditLogFilter, p moddelegation.DelegationPaging) (moddelegation.AuditLogPage, error)
 	DelegationAuthorizations(ctx context.Context, in moddelegation.ListDelegationAuthorizationsInput) (moddelegation.DelegationAuthorizationPage, error)
-	DelegationAuthorizationOfStore(ctx context.Context, adminID, storeID int64) (moddelegation.DelegationAuthorizationPanel, error)
+	DelegationAuthorizationOfStore(ctx context.Context, adminID uuid.UUID, storeID int64) (moddelegation.DelegationAuthorizationPanel, error)
 	GrantDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.GrantedAuthorization, error)
 	UpdateDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationChange) (moddelegation.DelegationAuthorization, error)
 	RevokeDelegationAuthorization(ctx context.Context, in moddelegation.DelegationAuthorizationRevocation) (moddelegation.RevokedAuthorization, error)
@@ -49,7 +48,7 @@ func NewAdmin(m Governance, d *db.DB, idem rpc.IdempotencyStore) *Admin {
 	return &Admin{m: m, db: d, idem: idem}
 }
 
-func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID, storeID int64, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
+func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID uuid.UUID, storeID int64, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
 	var zero Resp
 	hash, err := rpc.RequestHash(msg)
 	if err != nil {
@@ -59,8 +58,8 @@ func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedur
 	return out, err
 }
 
-func actorScoped(procedure string, adminID int64) string {
-	return procedure + "#admin=" + strconv.FormatInt(adminID, 10)
+func actorScoped(procedure string, adminID uuid.UUID) string {
+	return procedure + "#admin=" + adminID.String()
 }
 
 func (h *Admin) audited(ctx context.Context, action moddelegation.AdminAction, fn func(ctx context.Context) error) error {
@@ -157,11 +156,11 @@ func timePB(t *time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(*t)
 }
 
-func idPB(id *int64) *string {
+func idPB(id *uuid.UUID) *string {
 	if id == nil {
 		return nil
 	}
-	v := rpc.FormatID(*id)
+	v := id.String()
 	return &v
 }
 
@@ -170,7 +169,7 @@ func targetPB(t moddelegation.DelegationTarget) *adminpb.Target {
 }
 
 func actorPB(a moddelegation.DelegationActor) *adminpb.Actor {
-	return &adminpb.Actor{AdminId: rpc.FormatID(a.AdminID), DisplayName: a.DisplayName}
+	return &adminpb.Actor{AdminId: a.AdminID.String(), DisplayName: a.DisplayName}
 }
 
 func sessionPB(s moddelegation.DelegationSession) *adminpb.Session {
@@ -203,7 +202,7 @@ func authorizationPB(a moddelegation.DelegationAuthorization) *adminpb.Authoriza
 		Capabilities:          capabilitiesToProto(a.Capabilities),
 		EffectiveFrom:         timestamppb.New(a.EffectiveFrom),
 		EffectiveUntil:        timePB(a.EffectiveUntil),
-		ApprovedByAdminId:     rpc.FormatID(a.ApprovedByAdminID),
+		ApprovedByAdminId:     a.ApprovedByAdminID.String(),
 		ApprovedByDisplayName: a.ApprovedByDisplayName,
 		ApproveTime:           timestamppb.New(a.ApprovedAt),
 		RevokeTime:            timePB(a.RevokedAt),
@@ -307,7 +306,7 @@ func (h *Admin) ListSessions(ctx context.Context, req *connect.Request[adminpb.L
 		return nil, err
 	}
 	msg := req.Msg
-	adminFilter, err := optionalID("admin_id", msg.GetAdminId())
+	adminFilter, err := optionalUUID("admin_id", msg.GetAdminId())
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +438,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 	if err != nil {
 		return nil, err
 	}
-	adminFilter, err := optionalID("admin_id", msg.GetAdminId())
+	adminFilter, err := optionalUUID("admin_id", msg.GetAdminId())
 	if err != nil {
 		return nil, err
 	}
@@ -591,7 +590,7 @@ func (h *Admin) GetAuthorization(ctx context.Context, req *connect.Request[admin
 	return connect.NewResponse(out), nil
 }
 
-func authorizationChange(ctx context.Context, adminID int64, id *uuid.UUID, storeID string, source adminpb.AuthorizationSource, ref string, caps []dpb.Capability, until *timestamppb.Timestamp, reason string) (moddelegation.DelegationAuthorizationChange, error) {
+func authorizationChange(ctx context.Context, adminID uuid.UUID, id *uuid.UUID, storeID string, source adminpb.AuthorizationSource, ref string, caps []dpb.Capability, until *timestamppb.Timestamp, reason string) (moddelegation.DelegationAuthorizationChange, error) {
 	store, err := rpc.ParseID("store_id", storeID)
 	if err != nil {
 		return moddelegation.DelegationAuthorizationChange{}, err
@@ -749,7 +748,7 @@ func (h *Admin) ListAuthorizationHistory(ctx context.Context, req *connect.Reque
 			AuthorizationId:      e.AuthorizationID.String(),
 			StoreId:              rpc.FormatID(e.StoreID),
 			Action:               rpc.EnumToProto[adminpb.AuthorizationAction](e.Action),
-			ActorAdminId:         rpc.FormatID(e.ActorAdminID),
+			ActorAdminId:         e.ActorAdminID.String(),
 			ActorDisplayName:     e.ActorDisplayName,
 			OperationReason:      e.OperationReason,
 			SourceReference:      e.SourceReference,

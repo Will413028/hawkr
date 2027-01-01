@@ -79,7 +79,7 @@ type InsertMatchCorrectionParams struct {
 	MatchReviewID     *uuid.UUID
 	DisabledSampleIds []uuid.UUID
 	ClearanceID       *uuid.UUID
-	AdminID           int64
+	AdminID           uuid.UUID
 	CreatedAt         time.Time
 }
 
@@ -107,7 +107,7 @@ ON CONFLICT (correction_id) DO NOTHING
 
 type InsertMatchCorrectionReactivationParams struct {
 	CorrectionID uuid.UUID
-	AdminID      int64
+	AdminID      uuid.UUID
 	CreatedAt    time.Time
 }
 
@@ -128,7 +128,7 @@ WHERE c.id = $1
 
 type MatchCorrectionByIDRow struct {
 	ModerationMatchCorrection ModerationMatchCorrection
-	ReactivatedByAdminID      *int64
+	ReactivatedByAdminID      *uuid.UUID
 	ReactivatedAt             *time.Time
 }
 
@@ -162,7 +162,7 @@ ORDER BY c.created_at, c.id
 
 type MatchCorrectionsOfMeasureRow struct {
 	ModerationMatchCorrection ModerationMatchCorrection
-	ReactivatedByAdminID      *int64
+	ReactivatedByAdminID      *uuid.UUID
 	ReactivatedAt             *time.Time
 }
 
@@ -209,7 +209,7 @@ ORDER BY c.created_at, c.id
 
 type MatchCorrectionsOfReviewRow struct {
 	ModerationMatchCorrection ModerationMatchCorrection
-	ReactivatedByAdminID      *int64
+	ReactivatedByAdminID      *uuid.UUID
 	ReactivatedAt             *time.Time
 }
 

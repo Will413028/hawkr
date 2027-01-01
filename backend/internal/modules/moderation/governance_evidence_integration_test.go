@@ -28,7 +28,7 @@ func (f *fixture) appealable(t *testing.T) (int64, seller.Store, Measure) {
 func (f *fixture) appeal(t *testing.T, accountID int64, m Measure, reason string, names ...string) Measure {
 	t.Helper()
 	got, err := f.module.SubmitAppeal(context.Background(), SubmitAppealInput{
-		AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: reason, EvidenceTokens: f.evidence(t, media.Uploader{ID: accountID}, names...),
+		AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: reason, EvidenceTokens: f.evidence(t, media.Uploader{AccountID: accountID}, names...),
 	})
 	must(t, err)
 	return got
@@ -41,8 +41,8 @@ func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	accountID, s, m := f.appealable(t)
 	f.everExposed(t, s.StoreID)
 	reporter, reporterAccount := f.newBuyer(t)
-	reportToken, reportAsset := f.stagePublic(t, media.Uploader{ID: reporterAccount})
-	appealToken, appealAsset := f.stagePublic(t, media.Uploader{ID: accountID})
+	reportToken, reportAsset := f.stagePublic(t, media.Uploader{AccountID: reporterAccount})
+	appealToken, appealAsset := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	_, err := f.module.SubmitReport(ctx, storeReportWith(reporter, s.StoreID, reportToken))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) == 0 || ae.FieldViolations()[0].Field != "EvidenceTokens[0]" {
@@ -59,7 +59,7 @@ func TestEvidenceMustBeSecureAssets(t *testing.T) {
 	}
 	f.wantAsset(t, reportAsset, "STAGED")
 	f.wantAsset(t, appealAsset, "STAGED")
-	secure, secureAsset := f.stageSecure(t, media.Uploader{ID: accountID}, evidencePDF("p2"))
+	secure, secureAsset := f.stageSecure(t, media.Uploader{AccountID: accountID}, evidencePDF("p2"))
 	if _, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: m.SellerVersion(), Reason: "已改善", EvidenceTokens: []string{secure}}); err != nil {
 		t.Fatalf("機敏的佐證可以送：%v", err)
 	}
@@ -97,7 +97,7 @@ func TestEvidenceReadIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	if !bytes.Equal(fileData(t, got), evidencePDF("a1")) || got.ContentType != "application/pdf" {
 		t.Fatalf("appeal evidence type=%s", got.ContentType)
 	}
-	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE request_id = $1 AND report_id IS NULL AND position = 1 AND admin_id = 11 AND accessed_at = $2", request, f.now); n != 1 {
+	if n := f.countRows(t, "SELECT count(*) FROM moderation.evidence_accesses WHERE request_id = $1 AND report_id IS NULL AND position = 1 AND admin_id = '00000000-0000-7000-8000-00000000000b' AND accessed_at = $2", request, f.now); n != 1 {
 		t.Fatalf("appeal access rows=%d", n)
 	}
 
@@ -162,7 +162,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	if v.CurrentRevision != 1 {
 		t.Fatalf("current revision=%d", v.CurrentRevision)
 	}
-	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 1 AND admin_id = 7 AND created_at = $2
+	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 1 AND admin_id = '00000000-0000-7000-8000-000000000007' AND created_at = $2
 		AND statement = $3 AND ends_at = $4`, v.ID, f.now, v.Statement, ends); n != 1 {
 		t.Fatalf("第 1 版：%d", n)
 	}
@@ -179,7 +179,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	if updated.Version != v.Version+1 || updated.CurrentRevision != 2 {
 		t.Fatalf("updated version=%d revision=%d", updated.Version, updated.CurrentRevision)
 	}
-	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 2 AND admin_id = 8 AND created_at = $2
+	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 2 AND admin_id = '00000000-0000-7000-8000-000000000008' AND created_at = $2
 		AND statement = $3 AND ends_at = $4`, v.ID, f.now, v.Statement, longer); n != 1 {
 		t.Fatalf("結束時間的版本：%d", n)
 	}
@@ -190,7 +190,7 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	if again.CurrentRevision != 3 {
 		t.Fatalf("revision=%d", again.CurrentRevision)
 	}
-	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 3 AND admin_id = 9
+	if n := f.countRows(t, `SELECT count(*) FROM moderation.measure_revisions WHERE measure_id = $1 AND revision = 3 AND admin_id = '00000000-0000-7000-8000-000000000009'
 		AND statement = $2 AND ends_at = $3`, v.ID, statement, longer); n != 1 {
 		t.Fatalf("理由的版本（結束時間沿用目前的）：%d", n)
 	}
@@ -216,9 +216,9 @@ func TestMeasureRevisionsRecordEachSellerVisibleVersion(t *testing.T) {
 	}
 	f.assertCurrentValuesMatchHistory(t)
 	for name, sql := range map[string]string{
-		"第 0 版":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 0, 'x', 1, now())",
-		"空的理由":     "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 9, '', 1, now())",
-		"重複的版本":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', 1, now())",
+		"第 0 版":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 0, 'x', '00000000-0000-7000-8000-000000000001', now())",
+		"空的理由":     "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 9, '', '00000000-0000-7000-8000-000000000001', now())",
+		"重複的版本":    "INSERT INTO moderation.measure_revisions (measure_id, revision, statement, admin_id, created_at) VALUES ($1, 1, 'x', '00000000-0000-7000-8000-000000000001', now())",
 		"目前的版本不存在": "UPDATE moderation.measures SET current_revision = 9 WHERE id = $1",
 	} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, sql, v.ID); err == nil {
@@ -343,10 +343,10 @@ func TestEvidenceAccessesRequireAnOwnerAndExistingEvidence(t *testing.T) {
 	accountID, _, v := f.appealable(t)
 	f.appeal(t, accountID, v, "誤判")
 	request := f.measureOf(t, v.ID).Appeal().ID
-	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.evidence_accesses (access_id, report_id, request_id, position, admin_id, accessed_at) VALUES (uuidv7(), NULL, NULL, 0, 1, now())"); err == nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.evidence_accesses (access_id, report_id, request_id, position, admin_id, accessed_at) VALUES (uuidv7(), NULL, NULL, 0, '00000000-0000-7000-8000-000000000001', now())"); err == nil {
 		t.Fatal("讀取紀錄必須屬於一筆通報或一筆請求")
 	}
-	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.evidence_accesses (access_id, request_id, position, admin_id, accessed_at) VALUES (uuidv7(), $1, 0, 1, now())", request); err == nil {
+	if _, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO moderation.evidence_accesses (access_id, request_id, position, admin_id, accessed_at) VALUES (uuidv7(), $1, 0, '00000000-0000-7000-8000-000000000001', now())", request); err == nil {
 		t.Fatal("讀取紀錄必須指向存在的佐證")
 	}
 }
@@ -385,4 +385,4 @@ func TestMeasureCreateAndNoteResponsesEqualTheStoredRows(t *testing.T) {
 	}
 }
 
-func sameAdmin(a, b *int64) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+func sameAdmin(a, b *uuid.UUID) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }

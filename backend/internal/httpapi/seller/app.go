@@ -226,7 +226,7 @@ func (h *App) ApplyStore(ctx context.Context, req *connect.Request[pb.ApplyStore
 		address = &a
 	}
 	created, err := h.m.Apply(ctx, model.ApplyInput{
-		AccountID: p.ID, StoreName: msg.GetStoreName(), Description: msg.GetDescription(), ContactPhone: msg.GetContactPhone(),
+		AccountID: p.AccountID, StoreName: msg.GetStoreName(), Description: msg.GetDescription(), ContactPhone: msg.GetContactPhone(),
 		Prize: msg.GetPrize(), Address: address,
 		AcceptedAgreements: acceptances(msg.GetAcceptedAgreements()),
 		ClientIP:           rpc.ClientIPFrom(ctx), UserAgent: req.Header().Get("User-Agent"),
@@ -242,7 +242,7 @@ func (h *App) GetMyStoreOpening(ctx context.Context, _ *connect.Request[pb.GetMy
 	if err != nil {
 		return nil, err
 	}
-	opening, err := h.m.StoreOpening(ctx, p.ID)
+	opening, err := h.m.StoreOpening(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}

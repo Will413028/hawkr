@@ -45,12 +45,12 @@ func (h *App) ListMyInquiries(ctx context.Context, req *connect.Request[pb.ListM
 	}
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure, msg.GetState().String())
-	scope = rpc.PageScope(scope, p.ID)
+	scope = rpc.PageScope(scope, p.AccountID)
 	after, err := rpc.ValidCursor[moderation.InquiryCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	in := moderation.AccountInquiryListInput{AccountID: p.ID, PageSize: msg.GetPageSize(), After: after}
+	in := moderation.AccountInquiryListInput{AccountID: p.AccountID, PageSize: msg.GetPageSize(), After: after}
 	if state := rpc.EnumFromProto[moderation.InquiryState](msg.GetState()); state != "" {
 		in.State = &state
 	}
@@ -77,7 +77,7 @@ func (h *App) GetMyInquiry(ctx context.Context, req *connect.Request[pb.GetMyInq
 	if err != nil {
 		return nil, err
 	}
-	i, err := h.sanctions.AccountInquiry(ctx, p.ID, id)
+	i, err := h.sanctions.AccountInquiry(ctx, p.AccountID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (h *App) ReplyToInquiry(ctx context.Context, req *connect.Request[pb.ReplyT
 		return nil, err
 	}
 	i, err := h.sanctions.ReplyToInquiry(ctx, moderation.ReplyToInquiryInput{
-		AccountID: p.ID, InquiryID: id, Body: req.Msg.GetBody(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
+		AccountID: p.AccountID, InquiryID: id, Body: req.Msg.GetBody(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, inquiryReplyPaths)

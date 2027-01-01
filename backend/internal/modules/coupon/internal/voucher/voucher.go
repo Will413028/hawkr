@@ -9,7 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
@@ -67,8 +66,6 @@ func (s *Service) requireVisibleCampaign(ctx context.Context, c model.Campaign, 
 	}
 	return err
 }
-
-func uid(id uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
 
 func (s *Service) logOp(ctx context.Context, q *store.Queries, p store.InsertLogParams) error {
 	p.Now = s.d.Now()
@@ -162,7 +159,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		if err != nil {
 			return err
 		}
-		if err := s.logOp(ctx, q, store.InsertLogParams{CampaignID: c.ID, VoucherID: uid(v.ID), BuyerID: &buyerID, Action: "CLAIM"}); err != nil {
+		if err := s.logOp(ctx, q, store.InsertLogParams{CampaignID: c.ID, VoucherID: new(v.ID), BuyerID: &buyerID, Action: "CLAIM"}); err != nil {
 			return err
 		}
 		res.Voucher, res.Created = v, true
@@ -198,7 +195,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, campaignID uuid.
 type IssueInput struct {
 	CampaignID uuid.UUID
 	BuyerIDs   []int64
-	AdminID    int64
+	AdminID    uuid.UUID
 }
 
 type IssueResult struct {
@@ -207,7 +204,7 @@ type IssueResult struct {
 }
 
 func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error) {
-	if in.AdminID <= 0 {
+	if in.AdminID == uuid.Nil() {
 		return IssueResult{}, model.Invalid(ctx, "AdminID", model.InvalidAdminIDInvalid)
 	}
 	if len(in.BuyerIDs) > model.MaxIssueRequestBuyers {
@@ -292,7 +289,7 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 			}
 			buyer := b
 			admin := in.AdminID
-			if err := s.logOp(ctx, q, store.InsertLogParams{CampaignID: c.ID, VoucherID: uid(id), BuyerID: &buyer, Action: "ISSUE", OperatorAdminID: &admin}); err != nil {
+			if err := s.logOp(ctx, q, store.InsertLogParams{CampaignID: c.ID, VoucherID: new(id), BuyerID: &buyer, Action: "ISSUE", OperatorAdminID: &admin}); err != nil {
 				return err
 			}
 		}
@@ -466,7 +463,7 @@ func (s *Service) lock(ctx context.Context, in LockInput) (LockResult, error) {
 				return err
 			}
 		}
-		return s.logOp(ctx, spq, store.InsertLogParams{CampaignID: locked.CampaignID, VoucherID: uid(locked.ID), BuyerID: &in.BuyerID, Action: "LOCK", OrderNo: &in.LockKey})
+		return s.logOp(ctx, spq, store.InsertLogParams{CampaignID: locked.CampaignID, VoucherID: new(locked.ID), BuyerID: &in.BuyerID, Action: "LOCK", OrderNo: &in.LockKey})
 	})
 	if lost {
 		return s.lostLock(ctx, q, vrow.ID, c, in)
@@ -578,7 +575,7 @@ func (s *Service) Redeem(ctx context.Context, orderNo string) (RedeemResult, err
 		}
 		res = RedeemResult{VoucherID: vrow.ID}
 		buyer := vrow.BuyerID
-		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: vrow.CampaignID, VoucherID: uid(vrow.ID), BuyerID: &buyer, Action: "REDEEM", OrderNo: &orderNo})
+		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: vrow.CampaignID, VoucherID: new(vrow.ID), BuyerID: &buyer, Action: "REDEEM", OrderNo: &orderNo})
 	})
 	return res, err
 }
@@ -626,7 +623,7 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 		buyer := cur.BuyerID
 		if remaining > 0 {
 			res = ReleaseResult{Released: false, Voided: false}
-			return s.logOp(ctx, q, store.InsertLogParams{CampaignID: cur.CampaignID, VoucherID: uid(cur.ID), BuyerID: &buyer, Action: "RELEASE", OrderNo: &orderNo})
+			return s.logOp(ctx, q, store.InsertLogParams{CampaignID: cur.CampaignID, VoucherID: new(cur.ID), BuyerID: &buyer, Action: "RELEASE", OrderNo: &orderNo})
 		}
 		crow, err := q.GetCampaignForShare(ctx, cur.CampaignID)
 		if err != nil {
@@ -649,19 +646,19 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 			return err
 		}
 		res = ReleaseResult{Released: true, Voided: p.ToStatus == string(model.VoucherVoided)}
-		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: uid(row.ID), BuyerID: &buyer, Action: "RELEASE", OrderNo: &orderNo})
+		return s.logOp(ctx, q, store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: new(row.ID), BuyerID: &buyer, Action: "RELEASE", OrderNo: &orderNo})
 	})
 	return res, err
 }
 
 type VoidInput struct {
 	VoucherID uuid.UUID
-	AdminID   int64
+	AdminID   uuid.UUID
 	Reason    string
 }
 
 func (s *Service) Void(ctx context.Context, in VoidInput) error {
-	if in.AdminID <= 0 {
+	if in.AdminID == uuid.Nil() {
 		return model.Invalid(ctx, "AdminID", model.InvalidAdminIDInvalid)
 	}
 	reason, err := model.NormalizeReason(ctx, in.Reason)
@@ -696,7 +693,7 @@ func (s *Service) Void(ctx context.Context, in VoidInput) error {
 			}
 		}
 		buyer, admin := row.BuyerID, in.AdminID
-		log := store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: uid(row.ID), BuyerID: &buyer, Action: "VOID", OperatorAdminID: &admin}
+		log := store.InsertLogParams{CampaignID: row.CampaignID, VoucherID: new(row.ID), BuyerID: &buyer, Action: "VOID", OperatorAdminID: &admin}
 		if reason != "" {
 			log.Reason = &reason
 		}

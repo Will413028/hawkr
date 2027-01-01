@@ -81,7 +81,7 @@ type CaseInquiry struct {
 	Kind             InquiryKind
 	Message          string
 	CreatedAt        time.Time
-	CreatedByAdminID int64
+	CreatedByAdminID uuid.UUID
 	DueAt            time.Time
 	Reply            *InquiryReply
 	Withdrawn        *InquiryWithdrawal
@@ -103,7 +103,7 @@ type InquiryReply struct {
 	Channel            InquiryReplyChannel
 	ReceivedAt         time.Time
 	RecordedAt         time.Time
-	RecordedByAdminID  int64
+	RecordedByAdminID  uuid.UUID
 	RepliedByAccountID int64
 
 	Evidence []Evidence
@@ -111,7 +111,7 @@ type InquiryReply struct {
 
 type InquiryWithdrawal struct {
 	At      time.Time
-	AdminID int64
+	AdminID uuid.UUID
 	Cause   InquiryWithdrawCause
 }
 
@@ -200,7 +200,7 @@ type AdminInquiry struct {
 
 type CreateCaseInquiryInput struct {
 	CaseID    uuid.UUID
-	AdminID   int64
+	AdminID   uuid.UUID
 	Action    string
 	Kind      InquiryKind
 	Message   string
@@ -210,7 +210,7 @@ type CreateCaseInquiryInput struct {
 
 type RecordCaseInquiryReplyInput struct {
 	InquiryID      uuid.UUID
-	AdminID        int64
+	AdminID        uuid.UUID
 	Action         string
 	Channel        InquiryReplyChannel
 	ReceivedAt     time.Time
@@ -220,7 +220,7 @@ type RecordCaseInquiryReplyInput struct {
 
 type WithdrawCaseInquiryInput struct {
 	InquiryID uuid.UUID
-	AdminID   int64
+	AdminID   uuid.UUID
 	Action    string
 }
 

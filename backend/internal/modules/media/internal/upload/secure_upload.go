@@ -124,7 +124,7 @@ func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader
 	expiresAt := now.Add(model.UploadTTL)
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		return s.q(ctx).InsertSecureUpload(ctx, store.InsertSecureUploadParams{
-			ID: uploadID, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin,
+			ID: uploadID, TokenHash: hashToken(token), UploaderAccountID: uploaderAccount(uploader), UploaderAdminID: uploaderAdmin(uploader),
 			DelegatedStoreID: delegatedStore(uploader),
 			DeclaredSize:     size, PlannedAssetID: assetID, ChunkCount: i32(count), KekID: kekID, WrappedDek: wrapped,
 			ExpiresAt: expiresAt, Now: now,

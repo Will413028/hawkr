@@ -103,7 +103,7 @@ func declared(ctx context.Context, method string) context.Context {
 }
 
 func accountCtx(id int64) context.Context {
-	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 	return uitext.WithLocale(ctx, uitext.ZhTW)
 }
 

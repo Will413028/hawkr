@@ -25,7 +25,7 @@ func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, uu
 
 func (f *fixture) logoToken(t *testing.T, accountID int64) string {
 	t.Helper()
-	token, _ := f.stagePublic(t, media.Uploader{ID: accountID})
+	token, _ := f.stagePublic(t, media.Uploader{AccountID: accountID})
 	return token
 }
 
@@ -71,7 +71,7 @@ func (f *fixture) stageDocs(t *testing.T, accountID int64, n int) ([]string, []u
 	t.Helper()
 	tokens, assets := make([]string, n), make([]uuid.UUID, n)
 	for i := range n {
-		tokens[i], assets[i] = f.stageSecure(t, media.Uploader{ID: accountID}, docBytes(i))
+		tokens[i], assets[i] = f.stageSecure(t, media.Uploader{AccountID: accountID}, docBytes(i))
 	}
 	return tokens, assets
 }

@@ -70,7 +70,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 
 type ArchiveMergedLoserParams struct {
 	WinnerID *uuid.UUID
-	AdminID  *int64
+	AdminID  *uuid.UUID
 	Now      time.Time
 	LoserID  uuid.UUID
 }
@@ -129,7 +129,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type ArchiveProspectParams struct {
-	AdminID    *int64
+	AdminID    *uuid.UUID
 	Now        time.Time
 	ProspectID uuid.UUID
 }
@@ -182,7 +182,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 
 type CarryProspectTaxIDParams struct {
 	TaxID    *string
-	AdminID  *int64
+	AdminID  *uuid.UUID
 	Now      time.Time
 	WinnerID uuid.UUID
 }
@@ -279,7 +279,7 @@ ON CONFLICT DO NOTHING
 
 type ConfirmDistinctProspectsParams struct {
 	ProspectID uuid.UUID
-	AdminID    int64
+	AdminID    uuid.UUID
 	Now        time.Time
 	Others     []uuid.UUID
 }
@@ -310,7 +310,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 type ConvertProspectParams struct {
 	StoreID    *int64
 	Now        *time.Time
-	AdminID    *int64
+	AdminID    *uuid.UUID
 	ProspectID uuid.UUID
 }
 
@@ -399,7 +399,7 @@ type CreateProspectParams struct {
 	ResearchSummary *string
 	PriorityLetter  *string
 	PriorityStars   int32
-	AdminID         *int64
+	AdminID         *uuid.UUID
 	Now             time.Time
 }
 
@@ -791,7 +791,7 @@ ON CONFLICT DO NOTHING
 type MarkDistinctPairParams struct {
 	FirstID  uuid.UUID
 	SecondID uuid.UUID
-	AdminID  int64
+	AdminID  uuid.UUID
 	Now      time.Time
 }
 
@@ -1129,7 +1129,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type RestoreProspectParams struct {
-	AdminID    *int64
+	AdminID    *uuid.UUID
 	Now        time.Time
 	ProspectID uuid.UUID
 }
@@ -1220,7 +1220,7 @@ RETURNING prospect_id, version, display_name, vendor_type, status, outreach_stat
 `
 
 type TouchProspectParams struct {
-	AdminID    *int64
+	AdminID    *uuid.UUID
 	Now        time.Time
 	ProspectID uuid.UUID
 }
@@ -1329,7 +1329,7 @@ type UpdateProspectParams struct {
 	CoverKey        *string
 	CoverAssetID    *uuid.UUID
 	CoverSourceUrl  *string
-	AdminID         *int64
+	AdminID         *uuid.UUID
 	Now             time.Time
 	ProspectID      uuid.UUID
 	ExpectedVersion int64

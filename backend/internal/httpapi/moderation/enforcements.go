@@ -105,7 +105,7 @@ func (h *App) SubmitEnforcementAppeal(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	buyerID, err := h.caller.BuyerOf(ctx, account.ID)
+	buyerID, err := h.caller.BuyerOf(ctx, account.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (h *App) SubmitEnforcementAppeal(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	in := moderation.SubmitEnforcementAppeal{AccountID: account.ID, BuyerID: buyerID, EnforcementID: id, Reason: req.Msg.GetReason()}
+	in := moderation.SubmitEnforcementAppeal{AccountID: account.AccountID, BuyerID: buyerID, EnforcementID: id, Reason: req.Msg.GetReason()}
 	if requestID != nil {
 		in.RequestID = *requestID
 	}

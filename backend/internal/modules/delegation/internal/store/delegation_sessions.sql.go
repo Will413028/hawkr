@@ -35,7 +35,7 @@ func (q *Queries) CountActiveDelegationSessionsOfStore(ctx context.Context, arg 
 
 const countDelegationSessions = `-- name: CountDelegationSessions :one
 SELECT count(*) FROM delegation.delegated_operation_sessions s
-WHERE ($1::bigint IS NULL OR s.actor_admin_id = $1::bigint)
+WHERE ($1::uuid IS NULL OR s.actor_admin_id = $1::uuid)
   AND ($2::bigint IS NULL OR s.target_store_id = $2::bigint)
   AND ($3::text = '' OR s.display_code = $3::text)
   AND ($4::timestamptz IS NULL OR s.issued_at >= $4::timestamptz)
@@ -43,7 +43,7 @@ WHERE ($1::bigint IS NULL OR s.actor_admin_id = $1::bigint)
 `
 
 type CountDelegationSessionsParams struct {
-	ActorAdminID  *int64
+	ActorAdminID  *uuid.UUID
 	TargetStoreID *int64
 	DisplayCode   string
 	DateFrom      *time.Time
@@ -70,7 +70,7 @@ SELECT EXISTS (
 ) AS taken
 `
 
-func (q *Queries) DelegationActorSlotTaken(ctx context.Context, actorAdminID int64) (bool, error) {
+func (q *Queries) DelegationActorSlotTaken(ctx context.Context, actorAdminID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, delegationActorSlotTaken, actorAdminID)
 	var taken bool
 	err := row.Scan(&taken)
@@ -86,7 +86,7 @@ SELECT EXISTS (
 
 type DelegationSessionOwnedByAnotherParams struct {
 	ID           uuid.UUID
-	ActorAdminID int64
+	ActorAdminID uuid.UUID
 }
 
 func (q *Queries) DelegationSessionOwnedByAnother(ctx context.Context, arg DelegationSessionOwnedByAnotherParams) (bool, error) {
@@ -126,13 +126,13 @@ SET ended_at = CASE
     END,
     status = CASE WHEN $3::boolean THEN 'REVOKED' ELSE status END,
     revoked_at = CASE WHEN $3::boolean THEN $4::timestamptz ELSE revoked_at END,
-    revoked_by_admin_id = CASE WHEN $3::boolean THEN $6::bigint ELSE revoked_by_admin_id END,
+    revoked_by_admin_id = CASE WHEN $3::boolean THEN $6::uuid ELSE revoked_by_admin_id END,
     revoke_reason = CASE WHEN $3::boolean THEN $7::text ELSE revoke_reason END,
     revision = revision + 1,
     updated_at = $4::timestamptz
 WHERE status = 'ACTIVE' AND ended_at IS NULL
   AND ($8::uuid IS NULL OR id = $8::uuid)
-  AND ($9::bigint IS NULL OR actor_admin_id = $9::bigint)
+  AND ($9::uuid IS NULL OR actor_admin_id = $9::uuid)
   AND ($10::bigint IS NULL OR target_store_id = $10::bigint)
   AND CASE $1::text
         WHEN 'LIVE' THEN $4::timestamptz < expires_at AND last_active_at > $11::timestamptz
@@ -148,10 +148,10 @@ type FinishDelegationSessionsParams struct {
 	Revoke           bool
 	Now              time.Time
 	EndReason        string
-	RevokedByAdminID *int64
+	RevokedByAdminID *uuid.UUID
 	RevokeReason     *string
 	ID               *uuid.UUID
-	ActorAdminID     *int64
+	ActorAdminID     *uuid.UUID
 	TargetStoreID    *int64
 	IdleSince        time.Time
 }
@@ -223,7 +223,7 @@ WHERE actor_admin_id = $1
 `
 
 type GetActiveDelegationSessionOfActorParams struct {
-	ActorAdminID int64
+	ActorAdminID uuid.UUID
 	Now          time.Time
 	IdleSince    time.Time
 }
@@ -352,7 +352,7 @@ WHERE id = $1 AND actor_admin_id = $2
 
 type GetOwnDelegationSessionParams struct {
 	ID           uuid.UUID
-	ActorAdminID int64
+	ActorAdminID uuid.UUID
 }
 
 func (q *Queries) GetOwnDelegationSession(ctx context.Context, arg GetOwnDelegationSessionParams) (DelegationDelegatedOperationSession, error) {
@@ -455,7 +455,7 @@ RETURNING id, display_code, actor_admin_id, actor_display_name, target_store_id,
 type InsertDelegationSessionParams struct {
 	ID                    uuid.UUID
 	DisplayCode           string
-	ActorAdminID          int64
+	ActorAdminID          uuid.UUID
 	ActorDisplayName      string
 	TargetStoreID         int64
 	TargetSellerAccountID int64
@@ -524,7 +524,7 @@ func (q *Queries) InsertDelegationSession(ctx context.Context, arg InsertDelegat
 const listDelegationSessions = `-- name: ListDelegationSessions :many
 SELECT s.id, s.display_code, s.actor_admin_id, s.actor_display_name, s.target_store_id, s.target_seller_account_id, s.target_store_name, s.reason_code, s.case_reference, s.capabilities, s.issued_at, s.expires_at, s.last_active_at, s.ended_at, s.end_reason, s.revoked_at, s.revoked_by_admin_id, s.revoke_reason, s.status, s.revision, s.create_request_id, s.create_correlation_id, s.create_user_agent, s.created_at, s.updated_at
 FROM delegation.delegated_operation_sessions s
-WHERE ($1::bigint IS NULL OR s.actor_admin_id = $1::bigint)
+WHERE ($1::uuid IS NULL OR s.actor_admin_id = $1::uuid)
   AND ($2::bigint IS NULL OR s.target_store_id = $2::bigint)
   AND ($3::text = '' OR s.display_code = $3::text)
   AND ($4::timestamptz IS NULL OR s.issued_at >= $4::timestamptz)
@@ -536,7 +536,7 @@ LIMIT $8
 `
 
 type ListDelegationSessionsParams struct {
-	ActorAdminID   *int64
+	ActorAdminID   *uuid.UUID
 	TargetStoreID  *int64
 	DisplayCode    string
 	DateFrom       *time.Time
@@ -675,7 +675,7 @@ ORDER BY id
 `
 
 type ListUnrevokedDelegationSessionIDsOfActorParams struct {
-	ActorAdminID int64
+	ActorAdminID uuid.UUID
 	Ids          []uuid.UUID
 }
 
@@ -704,7 +704,7 @@ UPDATE delegation.delegated_operation_sessions
 SET status = 'REVOKED',
     revoked_at = $1::timestamptz,
     revoke_reason = $2::text,
-    revoked_by_admin_id = $3::bigint,
+    revoked_by_admin_id = $3::uuid,
     revision = revision + 1,
     updated_at = $1::timestamptz
 WHERE id = $4 AND revoked_at IS NULL AND ended_at IS NOT NULL
@@ -714,7 +714,7 @@ RETURNING id, display_code, actor_admin_id, actor_display_name, target_store_id,
 type MarkEndedDelegationRevokedParams struct {
 	Now              time.Time
 	RevokeReason     string
-	RevokedByAdminID int64
+	RevokedByAdminID uuid.UUID
 	ID               uuid.UUID
 }
 

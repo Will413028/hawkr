@@ -121,11 +121,11 @@ func (h *App) owner(ctx context.Context) (modordering.Owner, error) {
 	if err != nil {
 		return modordering.Owner{}, err
 	}
-	id, err := h.caller.BuyerOf(ctx, p.ID)
+	id, err := h.caller.BuyerOf(ctx, p.AccountID)
 	if err != nil {
 		return modordering.Owner{}, err
 	}
-	return modordering.Owner{BuyerID: id, AccountID: p.ID}, nil
+	return modordering.Owner{BuyerID: id, AccountID: p.AccountID}, nil
 }
 
 func (h *App) PreviewCheckout(ctx context.Context, req *connect.Request[pb.PreviewCheckoutRequest]) (*connect.Response[pb.PreviewCheckoutResponse], error) {
@@ -204,7 +204,7 @@ func (h *App) ShipOrder(ctx context.Context, req *connect.Request[pb.ShipOrderRe
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.caller.StoreOf(ctx, p.ID)
+	st, err := h.caller.StoreOf(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +312,7 @@ func (h *App) CancelSellerOrder(ctx context.Context, req *connect.Request[pb.Can
 	if err != nil {
 		return nil, err
 	}
-	st, err := h.caller.StoreOf(ctx, p.ID)
+	st, err := h.caller.StoreOf(ctx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}

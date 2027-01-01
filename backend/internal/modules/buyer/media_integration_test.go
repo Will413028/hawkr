@@ -208,7 +208,7 @@ func TestSecureAssetCannotBeTheAvatar(t *testing.T) {
 	f := setup(t)
 	p := profile(t, f, 59)
 	data := pngBytes(t)
-	put, err := f.media.PutSecure(context.Background(), media.Uploader{ID: p.AccountID}, bytes.NewReader(data), int64(len(data)))
+	put, err := f.media.PutSecure(context.Background(), media.Uploader{AccountID: p.AccountID}, bytes.NewReader(data), int64(len(data)))
 	must(t, err)
 	_, err = setAvatar(t, f, p, put.Token)
 	if apperr.KindOf(err) != apperr.KindInvalidInput {

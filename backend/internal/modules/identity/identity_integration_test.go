@@ -262,7 +262,7 @@ func TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime(t *testin
 		}
 	}
 	a, err := f.authenticate(t, "user_1")
-	if err != nil || a.Principal.ID != id || a.Principal.Kind != PrincipalAccount || a.SuspendedAt == nil || !a.SuspendedAt.Equal(f.now) {
+	if err != nil || a.Principal.AccountID != id || a.Principal.Kind != PrincipalAccount || a.SuspendedAt == nil || !a.SuspendedAt.Equal(f.now) {
 		t.Fatalf("停權的帳號 = %+v, %v，預期認證成功並帶停權時間 %v", a, err, f.now)
 	}
 	if kinds := f.jobKinds(t); len(kinds) != 0 {
@@ -361,21 +361,18 @@ func TestAdminsAreCreatedForAccessSubjects(t *testing.T) {
 	if err != nil || a.Principal.Kind != PrincipalAdmin || len(f.created) != 0 {
 		t.Fatalf("= %+v, %v", a, err)
 	}
-	got, err := f.m.Admin(ctx, a.Principal.ID)
-	want := Admin{ID: a.Principal.ID, Email: "ops@gmail.com"}
+	got, err := f.m.Admin(ctx, a.Principal.AdminID)
+	want := Admin{ID: a.Principal.AdminID, Email: "ops@gmail.com"}
 	if err != nil || got != want {
 		t.Fatalf("管理員 = %+v, %v", got, err)
 	}
-	if again, err := f.m.Authenticate(ctx, token(adminIssuer, "user_ops")); err != nil || again.Principal.ID != a.Principal.ID {
+	if again, err := f.m.Authenticate(ctx, token(adminIssuer, "user_ops")); err != nil || again.Principal.AdminID != a.Principal.AdminID {
 		t.Fatalf("第二次 = %+v, %v", again, err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM identity.admins`); n != 1 {
 		t.Fatalf("管理員數 = %d", n)
 	}
-	id := f.account(t, "user_ops")
-	if id != a.Principal.ID {
-		t.Fatalf("前提：兩邊都是第一筆（帳號 %d、管理員 %d）", id, a.Principal.ID)
-	}
+	f.account(t, "user_ops")
 	if got, err := f.authenticate(t, "user_ops"); err != nil || got.Principal.Kind != PrincipalAccount {
 		t.Fatalf("顧客的 token = %+v, %v", got, err)
 	}
@@ -458,10 +455,10 @@ func TestListAdminsPagesNewestFirst(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	var ids []int64
+	var ids []uuid.UUID
 	for i := range 3 {
-		var id int64
-		if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email, created_at, updated_at) VALUES ($1, $2, $3, $3) RETURNING id`,
+		var id uuid.UUID
+		if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO identity.admins (id, access_subject, email, created_at, updated_at) VALUES (uuidv7(), $1, $2, $3, $3) RETURNING id`,
 			"admin_"+strconv.Itoa(i), "admin"+strconv.Itoa(i)+"@example.test", f.now.Add(time.Duration(i)*time.Minute)).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
@@ -666,7 +663,7 @@ func TestDevAuth(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, err := f.m.Authenticate(ctx, buyer)
-	if err != nil || a.Principal.Kind != PrincipalAccount || a.Principal.ID != id {
+	if err != nil || a.Principal.Kind != PrincipalAccount || a.Principal.AccountID != id {
 		t.Fatalf("dev 的帳號 = %+v, %v", a, err)
 	}
 	if again, err := f.m.DevSession(ctx, id); err != nil || again == buyer {
@@ -684,7 +681,7 @@ func TestDevAuth(t *testing.T) {
 	if adm, err := f.m.Authenticate(ctx, admin); err != nil || adm.Principal.Kind != PrincipalAdmin {
 		t.Fatalf("dev 的管理員 = %+v, %v", adm, err)
 	}
-	if err := f.m.DeleteAccount(ctx, a.Principal.ID); err != nil {
+	if err := f.m.DeleteAccount(ctx, a.Principal.AccountID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.m.DevSession(ctx, id)

@@ -303,7 +303,7 @@ func (s *Service) reviewReasons(ctx context.Context, q *store.Queries, locked st
 }
 
 func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.KYCAdminApplication, error) {
-	if err := model.Positive(in.AdminID); err != nil {
+	if err := model.NonNil(in.AdminID); err != nil {
 		return model.KYCAdminApplication{}, err
 	}
 	comment, err := auditreason.Optional(in.Comment, "Comment")
@@ -349,7 +349,7 @@ func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.
 }
 
 func (s *Service) Reject(ctx context.Context, in model.RejectKYCInput) (model.KYCAdminApplication, error) {
-	if err := model.Positive(in.AdminID); err != nil {
+	if err := model.NonNil(in.AdminID); err != nil {
 		return model.KYCAdminApplication{}, err
 	}
 	reason, err := auditreason.Required(in.Reason, "Reason")
@@ -404,7 +404,7 @@ func (s *Service) Reject(ctx context.Context, in model.RejectKYCInput) (model.KY
 }
 
 func (s *Service) ReadDocument(ctx context.Context, in model.ReadKYCDocumentInput) (model.FileContent, error) {
-	if err := model.Positive(in.AdminID); err != nil {
+	if err := model.NonNil(in.AdminID); err != nil {
 		return model.FileContent{}, err
 	}
 	if in.Position < 0 || in.Position >= model.MaxCompanyDocuments {

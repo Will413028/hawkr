@@ -60,7 +60,7 @@ func (b fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, e
 }
 
 func accountCtx(id int64) context.Context {
-	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: id})
+	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, AccountID: id})
 }
 
 func awaiting(provider, secret string) payment.Payment {
@@ -84,7 +84,7 @@ func TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest(t *testing.T) 
 func TestPaymentAppRejectsACallerThatIsNotACustomerAccount(t *testing.T) {
 	m := &fakeAppModule{payment: awaiting(payment.ChargeStripeName, "s")}
 	h := newApp(m, fakeBuyers{map[int64]int64{5: 50}}, "pk")
-	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 9})
+	adminCtx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, AdminID: idfixture.Admin(9)})
 	_, err := h.CreatePayment(declared(adminCtx, "CreatePayment"), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O1"}}))
 	if codeOf(err) != connect.CodePermissionDenied || len(m.orders) != 0 {
 		t.Fatalf("err=%v 模組呼叫=%v", err, m.orders)
