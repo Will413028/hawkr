@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -99,7 +98,7 @@ func setup(t *testing.T) *fixture {
 		admins: &fakeAdmin{issuer: adminIssuer, users: map[string]AdminIdentity{}},
 	}
 	bus := events.NewBus()
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +134,7 @@ func setup(t *testing.T) *fixture {
 			Admin: VerifierOf(f.admins),
 		},
 		Now:    func() time.Time { return f.now },
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger: slog.New(slog.DiscardHandler),
 	}
 	f.m = New(f.deps)
 	return f

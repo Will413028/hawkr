@@ -3,7 +3,6 @@ package catalog
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -259,7 +258,7 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	images := characterize.Images(t)
 	m, acting := &fakeModule{}, &fakeActing{}
-	app, err := NewApp(m, rpc.NewCaller(nil, acting), &fakeRunner{}, &fakeIdem{}, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	app, err := NewApp(m, rpc.NewCaller(nil, acting), &fakeRunner{}, &fakeIdem{}, images, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

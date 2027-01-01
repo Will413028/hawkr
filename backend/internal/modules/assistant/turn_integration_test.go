@@ -5,6 +5,7 @@ package assistant
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func (noOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error) 
 
 func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 	d := newDB(t)
-	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！")), Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
+	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！")), Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
 	const buyerID = int64(4242)
@@ -67,7 +68,7 @@ func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 
 func TestSubmitTurnRefusesAnOuterTransaction(t *testing.T) {
 	d := newDB(t)
-	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake().Reply("x")), Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
+	m := newModule(ports{Logger: slog.New(slog.DiscardHandler), DB: d, LLM: llm.NewFakeModel(llm.NewFake().Reply("x")), Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
 	err := d.InTx(context.Background(), func(ctx context.Context) error {

@@ -79,7 +79,7 @@ func TestACreateAnomalyHoldsTheOrderAndIsResolvedByAnAdmin(t *testing.T) {
 		f.fake.FailLookup(boom)
 		_ = f.module.CreatePaymentIntent(ctx, p.ID, false)
 	}
-	if f.statusOf(t, "C-12") != PaymentAnomaly || !strings.Contains(f.logs.String(), "付款進 ANOMALY") {
+	if f.statusOf(t, "C-12") != PaymentAnomaly || !strings.Contains(f.logs.String(), "payment.anomaly") {
 		t.Fatalf("狀態=%s，log %s", f.statusOf(t, "C-12"), f.logs.String())
 	}
 	key := f.keyOf(t, "C-12")
@@ -205,7 +205,7 @@ func TestARepeatedlyThrottledFirstCreateKeepsItsCallTimeAndKeyAndIsNeverLookedUp
 		if f.statusOf(t, "C-15") != PaymentCreating || f.keyOf(t, "C-15") != key || f.fake.LookupCalls() != 0 || f.text(t, calledSQL, p.ID) != called {
 			t.Fatalf("持續限流之後：%s，查回 %d 次，called_at=%q", f.statusOf(t, "C-15"), f.fake.LookupCalls(), f.text(t, calledSQL, p.ID))
 		}
-		if !strings.Contains(f.logs.String(), "provider 對建立 PaymentIntent 限流，沒有執行，同一把鍵稍後重送") {
+		if !strings.Contains(f.logs.String(), "payment.intent_throttled") {
 			t.Fatalf("限流沒有寫出限流 WARN log：%s", f.logs.String())
 		}
 	}

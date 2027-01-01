@@ -5,7 +5,6 @@ package seller_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http/httptest"
 	"slices"
@@ -120,7 +119,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	stack := httpapitest.New(t, d, bus, httpapitest.Options{Now: f.now, IdentityNow: time.Now, Logger: log, Providers: identity.Providers{Admin: dev.Admins()}, RegistryURL: f.registry.URL})
 	calendar, matcher := stack.Calendar, stack.ContentMatch

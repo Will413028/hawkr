@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"testing"
 	"uuid"
@@ -88,7 +89,7 @@ func denialOf(t *testing.T, err error) DelegationDenial {
 }
 
 func newTestModule(rec *recorder, s sellerStores) *Module {
-	return &Module{seller: s, audit: rec, newID: uuid.New}
+	return &Module{logger: slog.New(slog.DiscardHandler), seller: s, audit: rec, newID: uuid.New}
 }
 
 func TestAuthorizeDelegatedRecordsAFailedRowForEveryDenial(t *testing.T) {
@@ -207,7 +208,7 @@ func TestDelegatedWriteRechecksTheStoreBeforeTheWriteAndLeavesTheFailureAuditToT
 	w := DelegatedWrite{RequestID: uuid.New(), ResourceName: "預覽", ResourceID: "r-1"}
 	rec := &recorder{}
 	did := false
-	err := runDelegatedWrite(&Module{seller: fixedSeller{store: closedStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+	err := runDelegatedWrite(&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: closedStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { did = true; return nil })
 	if denialOf(t, err) != DenialStoreClosed || did || len(rec.got) != 0 {
 		t.Fatalf("err=%v do=%v FAILED=%d，預期 StoreClosed、do 不執行、稽核交給呼叫端", err, did, len(rec.got))
@@ -218,7 +219,7 @@ func TestDelegatedWriteRechecksSessionAndCapabilityBeforeTheWrite(t *testing.T) 
 	w := DelegatedWrite{RequestID: uuid.New()}
 	rec := &recorder{}
 	did := false
-	err := runDelegatedWrite(&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsRead), w,
+	err := runDelegatedWrite(&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsRead), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { did = true; return nil })
 	if denialOf(t, err) != DenialCapabilityDenied || did || len(rec.got) != 0 {
 		t.Fatalf("err=%v do=%v FAILED=%d，預期 CapabilityDenied、do 不執行", err, did, len(rec.got))
@@ -231,15 +232,15 @@ func TestCheckDelegatedChecksSessionCapabilityAndStore(t *testing.T) {
 		c      DelegatedCaller
 		denial DelegationDenial
 	}{
-		"已撤銷":  {&Module{seller: fixedSeller{store: openStore()}}, caller(DelegationRevoked, writeMethod, CapabilityPostsWrite), DenialSessionRevoked},
-		"缺能力":  {&Module{seller: fixedSeller{store: openStore()}}, caller(DelegationActive, writeMethod, CapabilityPostsRead), DenialCapabilityDenied},
-		"店家關閉": {&Module{seller: fixedSeller{store: closedStore()}}, caller(DelegationActive, writeMethod, CapabilityPostsWrite), DenialStoreClosed},
+		"已撤銷":  {&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}}, caller(DelegationRevoked, writeMethod, CapabilityPostsWrite), DenialSessionRevoked},
+		"缺能力":  {&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}}, caller(DelegationActive, writeMethod, CapabilityPostsRead), DenialCapabilityDenied},
+		"店家關閉": {&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: closedStore()}}, caller(DelegationActive, writeMethod, CapabilityPostsWrite), DenialStoreClosed},
 	} {
 		if err := tc.m.CheckDelegated(t.Context(), tc.c); denialOf(t, err) != tc.denial {
 			t.Errorf("%s：%v，預期 %v", name, err, tc.denial)
 		}
 	}
-	if err := (&Module{seller: fixedSeller{store: openStore()}}).CheckDelegated(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite)); err != nil {
+	if err := (&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}}).CheckDelegated(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite)); err != nil {
 		t.Fatalf("可代行：%v", err)
 	}
 }
@@ -251,7 +252,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 	rec := &recorder{}
 	id := uuid.New()
 	called := false
-	err := runDelegatedWrite(&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: func() uuid.UUID { return id }}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+	err := runDelegatedWrite(&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}, audit: rec, newID: func() uuid.UUID { return id }}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(_ context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			called = true
 			rec.ran = true
@@ -273,7 +274,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
 	w := DelegatedWrite{RequestID: uuid.New()}
 	rec := &recorder{noAuditRow: true}
-	err := runDelegatedWrite(&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+	err := runDelegatedWrite(&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { rec.ran = true; return nil })
 	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("err=%v，預期內部錯誤", err)
@@ -282,7 +283,7 @@ func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
 
 func TestRecordDelegatedFailureAndReplayEachWriteOneRow(t *testing.T) {
 	rec := &recorder{}
-	m := &Module{seller: fixedSeller{store: openStore()}, audit: rec}
+	m := &Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}, audit: rec}
 	op := uuid.New()
 	w := DelegatedWrite{RequestID: op, ResourceName: "預覽"}
 	c := caller(DelegationActive, writeMethod, CapabilityPostsWrite)
@@ -308,7 +309,7 @@ func TestDelegatedReadChecksTheSessionAndCapabilityItself(t *testing.T) {
 	} {
 		rec := &recorder{}
 		read := false
-		err := runDelegatedRead(&Module{seller: fixedSeller{store: openStore()}, audit: rec}, t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
+		err := runDelegatedRead(&Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}, audit: rec}, t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
 		if denialOf(t, err) != tc.denial || read || len(rec.got) != 1 {
 			t.Errorf("%s：err=%v 讀取=%v FAILED=%d", name, err, read, len(rec.got))
 		}
@@ -321,7 +322,7 @@ func TestFailureIsRecordedEvenWhenTheRequestContextIsCanceled(t *testing.T) {
 	var seen error
 	var hasDeadline bool
 	rec := &ctxRecorder{fn: func(c context.Context) { seen = c.Err(); _, hasDeadline = c.Deadline() }}
-	m := &Module{seller: fixedSeller{store: openStore()}, audit: rec}
+	m := &Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}, audit: rec}
 	m.recordFailure(ctx, caller(DelegationActive, writeMethod, CapabilityPostsWrite), DelegatedWrite{}, context.Canceled)
 	if !rec.called || seen != nil || !hasDeadline {
 		t.Fatalf("called=%v ctx.Err=%v deadline=%v，預期呼叫、未取消、有期限", rec.called, seen, hasDeadline)
@@ -350,7 +351,7 @@ func TestStoreTriggersCancelSchedulesBeforeTouchingSessions(t *testing.T) {
 		},
 	} {
 		var got int64
-		m := &Module{cancelStoreSchedules: func(_ context.Context, id int64) error { got = id; return boom }}
+		m := &Module{logger: slog.New(slog.DiscardHandler), cancelStoreSchedules: func(_ context.Context, id int64) error { got = id; return boom }}
 		if err := trigger(m); !errors.Is(err, boom) || got != 5 {
 			t.Errorf("%s：err=%v 取消的店家=%d，預期取消先執行並回傳它的錯誤", name, err, got)
 		}
@@ -401,7 +402,7 @@ func TestPostWriteSubscribersMapEachEventKindToItsAuditActionAndCapability(t *te
 	}
 	w := social.PostWritten{PostID: post, StoreID: 5, Preview: "  預覽  ", Version: 4, Actor: actor}
 	m := func(rec *recorder, st seller.Store) *Module {
-		return &Module{seller: fixedSeller{store: st}, audit: rec}
+		return &Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: st}, audit: rec}
 	}
 	type sub func(*Module, context.Context, social.PostWritten) error
 	cases := []struct {
@@ -529,7 +530,7 @@ func TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot(t *testing.T) {
 	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditOrderPIIReveal || rec.recorded[0].ResourceID != "O1" {
 		t.Fatalf("a reveal writes one audit row naming the order: %+v", rec.recorded)
 	}
-	m := &Module{seller: fixedSeller{store: openStore()}, audit: failingRecorder{&recorder{}}, newID: uuid.New}
+	m := &Module{logger: slog.New(slog.DiscardHandler), seller: fixedSeller{store: openStore()}, audit: failingRecorder{&recorder{}}, newID: uuid.New}
 	if err := runDelegatedRead(m, t.Context(), c, "O1", read); err == nil {
 		t.Fatal("a reveal that cannot be audited must fail")
 	}
@@ -537,7 +538,7 @@ func TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot(t *testing.T) {
 
 func TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession(t *testing.T) {
 	for _, ref := range []string{"7", "2701445588392001", "", "{" + testSessionID.String() + "}"} {
-		allowed, err := (&Module{}).mayPublish(t.Context(), ref, 5)
+		allowed, err := (&Module{logger: slog.New(slog.DiscardHandler)}).mayPublish(t.Context(), ref, 5)
 		if allowed || err != nil {
 			t.Errorf("%q：allowed=%v err=%v，預期排程授權失效", ref, allowed, err)
 		}

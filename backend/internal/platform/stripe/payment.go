@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"time"
 
 	sdk "github.com/stripe/stripe-go/v87"
@@ -471,3 +472,5 @@ func listPages[T any](ctx context.Context, c *Client, fetch func(ctx context.Con
 		}
 	}
 }
+
+func (PaymentIntent) LogValue() slog.Value { return slog.StringValue("***") }

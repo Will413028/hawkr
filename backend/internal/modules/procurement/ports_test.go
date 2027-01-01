@@ -1,7 +1,6 @@
 package procurement
 
 import (
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -20,7 +19,7 @@ import (
 
 func TestEachConstructorWiresItsOwnPorts(t *testing.T) {
 	t.Parallel()
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	serve := portsOf(Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Sellers: &seller.Module{}, Orders: &ordering.Module{}, Buyers: &buyer.Module{}, Media: &media.Module{}})
 	worker := workerPortsOf(WorkerDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Sellers: &seller.Module{}, Orders: &ordering.Module{}, Entitlements: &buyer.Module{}, Media: &media.Module{}, Catalog: &catalog.Module{}, LLM: llm.NewFakeModel(llm.NewFake())})
 	subscriber := subscriberPortsOf(SubscriberDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Now: time.Now, Logger: log, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Media: &media.Module{}})

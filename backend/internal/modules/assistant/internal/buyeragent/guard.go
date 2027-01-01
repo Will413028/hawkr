@@ -2,7 +2,6 @@ package buyeragent
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"runtime/debug"
 
@@ -60,6 +59,7 @@ type guardedTool struct {
 	inner callable
 	id    assistantmodel.Tool
 	out   func(ToolCall)
+	log   *slog.Logger
 }
 
 func (g *guardedTool) Name() string                            { return g.inner.Name() }
@@ -78,7 +78,7 @@ func (g *guardedTool) Run(ctx agent.Context, args any) (result map[string]any, e
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			slog.ErrorContext(ctx, "assistant：tool panic", "tool", call.Name, "panic", r, "stack", string(debug.Stack()))
+			g.log.ErrorContext(ctx, "assistant.tool_panicked", "tool", call.Name, "panic", r, "stack", string(debug.Stack()))
 			result, err = nil, toolFail(codeToolFailed, nil)
 		}
 		call.Failed = err != nil
@@ -92,7 +92,7 @@ func (g *guardedTool) Run(ctx agent.Context, args any) (result map[string]any, e
 		if !errors.As(err, &te) {
 			te = &toolError{code: codeToolFailed, cause: err}
 		}
-		slog.WarnContext(ctx, "assistant：tool 失敗", "tool", call.Name, "code", te.code, "error", errors.Unwrap(te), "detail", fmt.Sprint(err))
+		g.log.WarnContext(ctx, "assistant.tool_failed", "tool", call.Name, "code", te.code, "error", errors.Unwrap(te))
 		return nil, &toolError{code: te.code}
 	}
 	return result, nil
@@ -121,16 +121,16 @@ func cloneValue(v any) any {
 	}
 }
 
-func onToolError(known map[string]bool) func(agent.Context, tool.Tool, map[string]any, error) (map[string]any, error) {
+func onToolError(log *slog.Logger, known map[string]bool) func(agent.Context, tool.Tool, map[string]any, error) (map[string]any, error) {
 	return func(ctx agent.Context, t tool.Tool, _ map[string]any, err error) (map[string]any, error) {
 		if _, guarded := t.(*guardedTool); guarded {
 			return nil, err
 		}
 		if !known[t.Name()] {
-			slog.WarnContext(ctx, "assistant：模型呼叫了不存在的 tool", "tool", t.Name())
+			log.WarnContext(ctx, "assistant.unknown_tool_called", "tool", t.Name())
 			return map[string]any{"error": codeUnknownTool}, nil
 		}
-		slog.WarnContext(ctx, "assistant：委派 specialist 失敗", "tool", t.Name(), "error", err)
+		log.WarnContext(ctx, "assistant.specialist_failed", "tool", t.Name(), "error", err)
 		return map[string]any{"error": codeDelegateFailed}, nil
 	}
 }

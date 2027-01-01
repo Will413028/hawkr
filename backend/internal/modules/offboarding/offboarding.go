@@ -4,7 +4,6 @@ import (
 	"context"
 	"embed"
 	"io/fs"
-	"log/slog"
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -40,9 +39,7 @@ func newModule(d ports) *Module {
 	if d.NewID == nil {
 		d.NewID = uuid.NewV7
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("offboarding.newModule", map[string]bool{"Logger": d.Logger == nil})
 	return &Module{request: request.New(request.Deps{DB: d.DB, Identity: d.Identity, Buyer: d.Buyer, Seller: d.Seller, HasUnsettledOrders: d.Orders.HasUnsettledOrders, Ordering: d.Ordering, Events: d.Events, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger})}
 }
 

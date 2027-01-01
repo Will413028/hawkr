@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -130,7 +131,7 @@ func newEnv(t *testing.T, maxAge time.Duration, providers ...identity.Provider) 
 			configured = append(configured, e.line)
 		}
 	}
-	w, err := NewWebLogin(WebLoginDeps{Module: e.m, Providers: configured, SessionMaxAge: maxAge})
+	w, err := NewWebLogin(WebLoginDeps{Logger: slog.New(slog.DiscardHandler), Module: e.m, Providers: configured, SessionMaxAge: maxAge})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -529,13 +530,13 @@ func TestNewWebLoginRejectsDuplicateProviders(t *testing.T) {
 	t.Parallel()
 	m := newFakeModule()
 	g := &fakeProvider{p: identity.ProviderGoogle}
-	if _, err := NewWebLogin(WebLoginDeps{Module: m, Providers: []WebProvider{g, g}}); err == nil {
+	if _, err := NewWebLogin(WebLoginDeps{Logger: slog.New(slog.DiscardHandler), Module: m, Providers: []WebProvider{g, g}}); err == nil {
 		t.Fatal("同一家設定兩次也能建立")
 	}
-	if _, err := NewWebLogin(WebLoginDeps{Module: m, Providers: []WebProvider{&fakeProvider{p: "FACEBOOK"}}}); err == nil {
+	if _, err := NewWebLogin(WebLoginDeps{Logger: slog.New(slog.DiscardHandler), Module: m, Providers: []WebProvider{&fakeProvider{p: "FACEBOOK"}}}); err == nil {
 		t.Fatal("未知的 provider 也能建立")
 	}
-	if _, err := NewWebLogin(WebLoginDeps{}); err == nil {
+	if _, err := NewWebLogin(WebLoginDeps{Logger: slog.New(slog.DiscardHandler)}); err == nil {
 		t.Fatal("沒有模組也能建立")
 	}
 }

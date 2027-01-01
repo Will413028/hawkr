@@ -8,6 +8,7 @@ import (
 	stdimage "image"
 	"image/png"
 	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -136,7 +137,8 @@ func (c *waitSignalCtx) Done() <-chan struct{} {
 
 func TestPreparePublic_DecodesNoMoreThanTheSlotBound(t *testing.T) {
 	s := New(Deps{
-		DB: &db.DB{}, Jobs: struct{ jobs.Enqueuer }{}, Store: struct{ storage.Store }{},
+		Logger: slog.New(slog.DiscardHandler),
+		DB:     &db.DB{}, Jobs: struct{ jobs.Enqueuer }{}, Store: struct{ storage.Store }{},
 		Process: func(context.Context, ProcessInput) (ProcessResult, error) { return ProcessResult{}, nil },
 		NewID:   uuid.New, Now: time.Now,
 	})

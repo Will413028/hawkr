@@ -108,7 +108,7 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discoveryPublic, err := discovery.NewPublic(publicRanking{}, publicModule{}, emptyCatalogProducts{}, publicModule{}, publicFollowers{}, stats, rpc.Images{}, nil)
+	discoveryPublic, err := discovery.NewPublic(publicRanking{}, publicModule{}, emptyCatalogProducts{}, publicModule{}, publicFollowers{}, stats, rpc.Images{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestRecordPostViewHasItsOwnLowerQuota(t *testing.T) {
 }
 
 func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
-	deps := Deps{Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}}
+	deps := Deps{Logger: slog.New(slog.DiscardHandler), Delegation: delegation.New(delegation.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{}}
 	withRatings := deps
 	withRatings.Stats = characterize.Stats(t)
 	if _, err := NewHandler(withRatings); err == nil || !strings.Contains(err.Error(), "Discovery") {
@@ -227,7 +227,8 @@ func TestNewHandlerRequiresDiscoveryAndStats(t *testing.T) {
 
 func TestNewHandlerRequiresReviewQueue(t *testing.T) {
 	deps := Deps{
-		Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
+		Logger:     slog.New(slog.DiscardHandler),
+		Delegation: delegation.New(delegation.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
 		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{},
 	}
 	if _, err := NewHandler(deps); err == nil || !strings.Contains(err.Error(), "ReviewQueue") {
@@ -237,7 +238,8 @@ func TestNewHandlerRequiresReviewQueue(t *testing.T) {
 
 func TestNewHandlerRequiresBuyer(t *testing.T) {
 	deps := Deps{
-		Delegation: delegation.New(delegation.Deps{Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
+		Logger:     slog.New(slog.DiscardHandler),
+		Delegation: delegation.New(delegation.Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Idempotency: &idempotency.Store{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Shipping: &shipping.Module{},
 		Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: struct{ httpseller.DashboardOrders }{}, Discovery: &discoverymod.Module{},
 		ReviewQueue: &reviewqueue.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Social: &social.Module{},
 	}

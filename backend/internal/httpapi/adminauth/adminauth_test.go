@@ -222,7 +222,7 @@ func TestAccountWithAdminRolesIsStillNotAdmin(t *testing.T) {
 func TestInterceptorGuardsAConnectHandler(t *testing.T) {
 	const declared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/ListAccounts"
 	const undeclared = "/hawkr.admin.identity.v1alpha1.IdentityAdminService/NoSuchMethod"
-	guard := NewInterceptor(nil)
+	guard := NewInterceptor(slog.New(slog.DiscardHandler))
 	var called int
 	var current identity.Principal
 	mux := http.NewServeMux()

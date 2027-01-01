@@ -2,6 +2,7 @@ package buyeragent
 
 import (
 	"errors"
+	"log/slog"
 	"maps"
 	"regexp"
 	"slices"
@@ -37,7 +38,7 @@ func (f *fakeInner) Run(_ agent.Context, args any) (map[string]any, error) {
 }
 
 func guardOver(inner callable, out func(ToolCall)) *guardedTool {
-	return &guardedTool{inner: inner, id: model.ToolGetMyOrders, out: out}
+	return &guardedTool{inner: inner, id: model.ToolGetMyOrders, out: out, log: slog.New(slog.DiscardHandler)}
 }
 
 func TestGuardRecoversAPanicAndReportsAFailedCallWithAFixedCode(t *testing.T) {
@@ -96,7 +97,7 @@ func TestGuardGivesTheObserverACopyOfTheArgs(t *testing.T) {
 }
 
 func TestOnToolErrorMapsUnknownAndDelegateFailuresToCodes(t *testing.T) {
-	cb := onToolError(map[string]bool{"known_agent_tool": true})
+	cb := onToolError(slog.New(slog.DiscardHandler), map[string]bool{"known_agent_tool": true})
 	res, err := cb(nil, namedTool("hallucinated"), nil, errors.New("tool 'hallucinated' not found. Available tools: get_my_orders"))
 	if err != nil || res["error"] != codeUnknownTool || len(res) != 1 {
 		t.Fatalf("未知 tool = %v %v", res, err)

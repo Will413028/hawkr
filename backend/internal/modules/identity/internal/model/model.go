@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -332,3 +333,13 @@ type LoginFlow struct {
 	ReturnPath    string
 	LinkAccountID *int64
 }
+
+func (AdminIdentity) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (AccessConfig) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (ProviderIdentity) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (LoginInput) LogValue() slog.Value { return slog.StringValue("***") }
+
+func (LoginResult) LogValue() slog.Value { return slog.StringValue("***") }

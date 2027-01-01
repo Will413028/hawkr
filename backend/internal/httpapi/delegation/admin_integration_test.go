@@ -4,7 +4,6 @@ package delegation
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -53,7 +52,7 @@ func newEnv(t *testing.T) *env {
 	d := pg.NewDB(t, httpapitest.Migrations()...)
 	e.d = d
 	now := func() time.Time { return e.now }
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	stack := httpapitest.New(t, d, events.NewBus(), httpapitest.Options{Now: now, Logger: log})
 	id := stack.Identity
 	e.m = stack.Delegation

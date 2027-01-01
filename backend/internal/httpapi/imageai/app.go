@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 type Module interface {
@@ -29,9 +30,7 @@ type App struct {
 var _ imageaiv1alpha1connect.ImageAiAppServiceHandler = (*App)(nil)
 
 func NewApp(m Module, caller rpc.Caller, images rpc.Images, log *slog.Logger) *App {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("imageai.NewApp", map[string]bool{"Logger": log == nil})
 	return &App{m: m, caller: caller, images: images, log: log}
 }
 

@@ -26,7 +26,7 @@ import (
 func testResources(t *testing.T, d *db.DB, bus *events.Bus) assembly.Resources {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	queue, err := jobs.NewInsertOnly(d)
+	queue, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

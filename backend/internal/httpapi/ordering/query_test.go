@@ -3,7 +3,6 @@ package ordering
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -266,7 +265,7 @@ func newQueryFixture(t *testing.T) *queryFixture {
 
 func (f *queryFixture) client(t *testing.T) orderingv1alpha1connect.OrderingAppServiceClient {
 	t.Helper()
-	interceptor, err := httpdelegation.NewInterceptor(fakeSessions{}, slog.New(slog.NewTextHandler(io.Discard, nil)), DelegatedDeclaration)
+	interceptor, err := httpdelegation.NewInterceptor(fakeSessions{}, slog.New(slog.DiscardHandler), DelegatedDeclaration)
 	if err != nil {
 		t.Fatal(err)
 	}

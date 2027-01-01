@@ -14,6 +14,8 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/logging"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const Schema = "river"
@@ -40,8 +42,15 @@ var errDiscardClient = errors.New("jobs：這個 client 不排工作")
 
 func NewDiscard() *Client { return &Client{discard: true} }
 
-func NewInsertOnly(d *db.DB) (*Client, error) {
-	c, err := river.NewClient(riverpgxv5.New(d.Pool()), &river.Config{Schema: Schema})
+const libraryEvent = "river.message"
+
+func libraryLogger(log *slog.Logger) *slog.Logger {
+	return logging.Library(log, libraryEvent, slog.LevelWarn)
+}
+
+func NewInsertOnly(d *db.DB, log *slog.Logger) (*Client, error) {
+	required.Deps("jobs.NewInsertOnly", map[string]bool{"Logger": log == nil})
+	c, err := river.NewClient(riverpgxv5.New(d.Pool()), &river.Config{Schema: Schema, Logger: libraryLogger(log)})
 	if err != nil {
 		return nil, fmt.Errorf("jobs：建立 client：%w", err)
 	}
@@ -49,6 +58,7 @@ func NewInsertOnly(d *db.DB) (*Client, error) {
 }
 
 func NewWorker(d *db.DB, workers *river.Workers, queues map[string]int, periodic []*river.PeriodicJob, log *slog.Logger) (*Client, error) {
+	required.Deps("jobs.NewWorker", map[string]bool{"Logger": log == nil})
 	c, err := river.NewClient(riverpgxv5.New(d.Pool()), workerConfig(workers, queues, periodic, log))
 	if err != nil {
 		return nil, fmt.Errorf("jobs：建立 worker client：%w", err)
@@ -67,6 +77,8 @@ func workerConfig(workers *river.Workers, queues map[string]int, periodic []*riv
 		Workers:      workers,
 		PeriodicJobs: periodic,
 		ErrorHandler: discardHandler{log: log},
+		Middleware:   []rivertype.Middleware{&jobLogging{log: log}},
+		Logger:       libraryLogger(log),
 
 		RescueStuckJobsAfter: RescueStuckJobsAfter,
 	}

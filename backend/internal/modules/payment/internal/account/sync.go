@@ -64,7 +64,7 @@ func (s *Service) syncRow(ctx context.Context, row store.PaymentAccount) (again 
 		now := s.d.Now().UTC()
 		status, reasonCode, note := StatusOf(snap)
 		if note != NoteNone {
-			s.d.Logger.WarnContext(ctx, "payment：收款帳戶的快照不認得或不完整，視為審核中", "store_id", storeID, "external_account_id", external, "note", string(note), "transfers", string(snap.Transfers), "details", len(snap.Details))
+			s.d.Logger.WarnContext(ctx, "payment.account_snapshot_unrecognized", "store_id", storeID, "external_account_id", external, "note", string(note), "transfers", string(snap.Transfers), "detail_count", len(snap.Details))
 		}
 		raw := snap.Requirements
 		if len(raw) == 0 || !json.Valid(raw) {

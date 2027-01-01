@@ -355,7 +355,7 @@ func (s *Service) createFailed(ctx context.Context, storeID int64, callErr error
 			}
 			return err
 		}
-		s.d.Logger.WarnContext(ctx, "payment：建立收款帳戶失敗", "store_id", storeID, "permanent", permanent, "error", callErr)
+		s.d.Logger.WarnContext(ctx, "payment.account_create_failed", "store_id", storeID, "permanent", permanent, "error", callErr)
 		now := s.d.Now().UTC()
 		_, err := q.MarkPaymentAccountCreateFailed(ctx, store.MarkPaymentAccountCreateFailedParams{StoreID: storeID, Now: now, Refused: permanent})
 		return err
@@ -388,7 +388,7 @@ func (s *Service) Resolve(ctx context.Context, storeID int64, final bool) error 
 		case !final:
 			return err
 		}
-		s.d.Logger.WarnContext(ctx, "payment：取回建立結果不明的外部帳戶失敗，等下一次掃描重排", "store_id", storeID, "error", err)
+		s.d.Logger.WarnContext(ctx, "payment.account_resolve_failed", "store_id", storeID, "error", err)
 		return nil
 	}
 	wctx, cancelWrite := detachedWrite(ctx)
@@ -464,7 +464,7 @@ func (s *Service) replay(ctx context.Context, storeID int64, final bool) error {
 	id, err := p.AcquireAccount(callCtx, AcquireInput{StoreID: row.StoreID, IdempotencyKey: row.CreateIdempotencyKey.String()})
 	if err != nil {
 		if errors.Is(err, ErrPermanent) || final {
-			s.d.Logger.WarnContext(ctx, "payment：管理員重試以同一把鍵取回外部帳戶失敗，列留在建立失敗", "store_id", storeID, "error", err)
+			s.d.Logger.WarnContext(ctx, "payment.account_admin_retry_failed", "store_id", storeID, "error", err)
 			return nil
 		}
 		return err
@@ -507,7 +507,7 @@ func (s *Service) replay(ctx context.Context, storeID int64, final bool) error {
 }
 
 func (s *Service) closeOrphan(ctx context.Context, storeID int64, id string) error {
-	s.d.Logger.ErrorContext(ctx, "payment：重送取回外部帳戶時帳戶列已不存在，關閉該外部帳戶（系統動作，無管理員）", "store_id", storeID, "external_account_id", id)
+	s.d.Logger.ErrorContext(ctx, "payment.account_row_missing", "store_id", storeID, "external_account_id", id)
 	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 	defer cancel()
 	return s.d.Provider.CloseAccount(callCtx, id)
@@ -648,7 +648,7 @@ func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 		if expired {
 			return s.blockPurge(ctx, row, blockProviderUnreachable+"：金流商沒有設定或與列的 provider 不同")
 		}
-		s.d.Logger.WarnContext(ctx, "payment：收款帳戶的 provider 與目前設定不同或沒有設定，沒有關閉外部帳戶也沒有刪除，等設定回來再清理", "store_id", storeID, "row_provider", row.Provider, "configured_provider", provider)
+		s.d.Logger.WarnContext(ctx, "payment.account_cleanup_provider_mismatch", "store_id", storeID, "row_provider", row.Provider, "configured_provider", provider)
 		return nil
 	case purgeClose:
 		return s.closeThenDelete(ctx, row, *row.ExternalAccountID, final, expired)
@@ -710,7 +710,7 @@ func (s *Service) purgeFailed(ctx context.Context, row store.PaymentAccount, ext
 	case !final:
 		return err
 	}
-	s.d.Logger.WarnContext(ctx, "payment：取得或關閉外部帳戶失敗，本地列留著等週期掃描重排", "store_id", row.StoreID, "external_account_id", ext, "permanent", permanent, "error", err)
+	s.d.Logger.WarnContext(ctx, "payment.account_cleanup_failed", "store_id", row.StoreID, "external_account_id", ext, "permanent", permanent, "error", err)
 	return nil
 }
 
@@ -746,7 +746,7 @@ func (s *Service) blockPurge(ctx context.Context, row store.PaymentAccount, reas
 		return err
 	})
 	if err == nil {
-		s.d.Logger.WarnContext(ctx, "payment：收款帳戶的清理進入終局，等管理員處理", "store_id", storeID, "reason", reason)
+		s.d.Logger.WarnContext(ctx, "payment.account_cleanup_terminal", "store_id", storeID, "reason", reason)
 	}
 	return err
 }

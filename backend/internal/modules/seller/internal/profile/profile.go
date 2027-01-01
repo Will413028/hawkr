@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -43,7 +44,10 @@ type Deps struct {
 
 type Service struct{ d Deps }
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	required.Deps("profile.New", map[string]bool{"Logger": d.Logger == nil})
+	return &Service{d: d}
+}
 
 func errVersionConflict() error {
 	return apperr.DeveloperOnly(apperr.KindVersionConflict, "store profile was modified")

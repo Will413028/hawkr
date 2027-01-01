@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"strconv"
 	"time"
@@ -286,3 +287,5 @@ func ViolatesUniqueOn(err error, table string) bool {
 	var pg *pgconn.PgError
 	return errors.As(err, &pg) && pg.Code == "23505" && pg.TableName == table
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }

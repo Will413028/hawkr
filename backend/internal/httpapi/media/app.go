@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -62,9 +63,7 @@ func NewApp(m *media.Module, caller rpc.Caller, runner httpdelegation.ReadRunner
 }
 
 func newApp(uploads Uploads, caller rpc.Caller, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("media.newApp", map[string]bool{"Logger": log == nil})
 	return &App{uploads: uploads, caller: caller, runner: runner, log: log}
 }
 
@@ -141,7 +140,7 @@ func (h *App) BeginSecureUpload(ctx context.Context, req *connect.Request[pb.Beg
 		return err
 	})
 	if errors.Is(err, media.ErrNoKeyring) {
-		h.log.ErrorContext(ctx, "media：機敏上傳需要 KEK 但模組沒有設定", "error", err)
+		h.log.ErrorContext(ctx, "media.keyring_missing", "error", err)
 		return nil, apperr.ForUser(apperr.KindUnavailable, text.CommonServiceUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {

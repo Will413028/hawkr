@@ -3,7 +3,6 @@ package seller
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"math"
 	"slices"
@@ -103,7 +102,7 @@ func dashboardHandler(t *testing.T, src *dashSources, now time.Time) *App {
 	return mustApp(t, &fakeModule{}, nil, rpc.Images{}, Dashboard{
 		Orders: src, Views: src, Followers: src,
 		Now: func() time.Time { return now }, Budget: 50 * time.Millisecond,
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Log: slog.New(slog.DiscardHandler),
 	}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 }
 

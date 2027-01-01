@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -61,7 +62,10 @@ type Deps struct {
 
 type Service struct{ d Deps }
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	required.Deps("post.New", map[string]bool{"Logger": d.Logger == nil})
+	return &Service{d: d}
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 

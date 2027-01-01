@@ -177,7 +177,7 @@ func (s *Service) login(ctx context.Context, in model.LoginInput) (model.LoginRe
 	}
 	res.Token, res.SessionID, res.AbsoluteExpiresAt = issued.Token, issued.ID, issued.AbsoluteExpiresAt
 	if res.Created {
-		s.d.Logger.InfoContext(ctx, "identity：登入建立帳號", "account_id", res.AccountID, "provider", id.Provider)
+		s.d.Logger.InfoContext(ctx, "identity.account_created", "account_id", res.AccountID, "provider", id.Provider)
 	}
 	return res, nil
 }

@@ -636,7 +636,7 @@ func (s *Service) chosenImagesDisabled(ctx context.Context, q *store.Queries, me
 	}
 	prints, err := s.d.Content.SnapshotPrints(ctx, *snapshot, ref, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		s.d.Logger.WarnContext(ctx, "repost: the evidence of a takedown is gone, leaving it", "measure_id", measureID, "content_kind", ref.Kind, "content_id", ref.ID)
+		s.d.Logger.WarnContext(ctx, "moderation.takedown_evidence_missing", "measure_id", measureID, "content_kind", ref.Kind, "content_id", ref.ID)
 		return chosen, false, nil
 	}
 	if err != nil {

@@ -129,9 +129,7 @@ func newModule(d ports) *Module {
 	if d.DB == nil || d.Jobs == nil || d.Now == nil || d.NewID == nil || d.Buyers == nil || d.Stores == nil {
 		panic("crm：DB、Jobs、Now、NewID、Buyers 與 Stores 是必要的")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("crm.newModule", map[string]bool{"Logger": d.Logger == nil})
 	return &Module{
 		write: write.New(write.Deps{DB: d.DB, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now}),
 		read:  read.New(read.Deps{DB: d.DB, Stores: d.Stores}),

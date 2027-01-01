@@ -5,7 +5,6 @@ package procurement
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"sync"
@@ -56,7 +55,7 @@ func newErasureFixture(t *testing.T) *erasureFixture {
 	f := &erasureFixture{t: t, d: d, jobs: &recordedJobs{}, media: mediatest.NewFake(), now: epoch.Add(time.Hour)}
 	f.m = newModule(ports{
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}),
-		DB:           d, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Enqueuer: f.jobs,
+		DB:           d, Now: func() time.Time { return f.now }, Logger: slog.New(slog.DiscardHandler), Jobs: &fakeJobs{}, Enqueuer: f.jobs,
 		Events: events.NewBus(), Media: f.media, Parties: testParties(),
 	})
 	return f

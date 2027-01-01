@@ -9,9 +9,11 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/filebody"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 const (
@@ -35,9 +37,7 @@ type EvidenceFiles struct {
 }
 
 func NewEvidenceFiles(m EvidenceModule, caller rpc.Caller, log *slog.Logger) *EvidenceFiles {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("ordering.NewEvidenceFiles", map[string]bool{"Logger": log == nil})
 	return &EvidenceFiles{m: m, caller: caller, log: log}
 }
 
@@ -110,9 +110,7 @@ func (h *EvidenceFiles) serve(w http.ResponseWriter, r *http.Request, assetID uu
 	if !strings.HasPrefix(contentType, "image/") {
 		w.Header().Set("Content-Disposition", `attachment; filename="after-sale-document.pdf"`)
 	}
-	if _, err := io.Copy(w, body); err != nil {
-		h.log.WarnContext(r.Context(), "httpapi.after_sale_evidence_write_failed", "error", err)
-	}
+	filebody.Send(w, r, h.log, body)
 }
 
 func (h *EvidenceFiles) visibleAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, error) {
@@ -149,7 +147,7 @@ func (h *EvidenceFiles) fail(w http.ResponseWriter, r *http.Request, err error) 
 	case errors.Is(err, errEvidenceHidden), apperr.KindOf(err) == apperr.KindNotFound, apperr.KindOf(err) == apperr.KindPermissionDenied:
 		http.Error(w, "not found", http.StatusNotFound)
 	default:
-		h.log.ErrorContext(r.Context(), "httpapi.after_sale_evidence_read_failed", "error", err)
+		rpc.RecordFrom(r.Context()).Fail(err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 	}
 }

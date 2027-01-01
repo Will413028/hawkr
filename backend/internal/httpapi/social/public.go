@@ -678,7 +678,7 @@ func (h *presenter) productCards(ctx context.Context, ids []uuid.UUID) map[uuid.
 	defer cancel()
 	cards, err := h.products.Cards(ctx, ids, h.ownerView)
 	if err != nil {
-		h.log.WarnContext(ctx, "httpapi/social：商品顯示資料查詢失敗，貼文的 product 不設", "product_count", len(ids), "error", err)
+		h.log.WarnContext(ctx, "social.post_product_lookup_failed", "product_count", len(ids), "error", err)
 		return nil
 	}
 	return cards
@@ -690,7 +690,7 @@ func (h *presenter) attachProduct(ctx context.Context, post *pb.Post) {
 	}
 	id, err := uuid.Parse(post.GetProductId())
 	if err != nil {
-		h.log.WarnContext(ctx, "httpapi/social：貼文的 product_id 不合法，product 不設", "error", err)
+		h.log.WarnContext(ctx, "social.post_product_id_invalid", "error", err)
 		return
 	}
 	info, ok := h.productCards(ctx, []uuid.UUID{id})[id]
@@ -699,7 +699,7 @@ func (h *presenter) attachProduct(ctx context.Context, post *pb.Post) {
 	}
 	product, err := h.toPostProduct(info)
 	if err != nil {
-		h.log.WarnContext(ctx, "httpapi/social：商品顯示資料無法轉換，product 不設", "product_id", id, "error", err)
+		h.log.WarnContext(ctx, "social.post_product_unconvertible", "product_id", id, "error", err)
 		return
 	}
 	post.Product = product
@@ -713,7 +713,7 @@ func (h *presenter) toPostProduct(info ProductInfo) (*pb.PostProduct, error) {
 	}
 	if info.ImageKey != "" {
 		if err := rpc.ObjectKey(info.ImageKey); err != nil {
-			h.log.Warn("httpapi/social：商品的圖片 key 不合法，product.image 不設", "product_id", info.ID, "error", err)
+			h.log.Warn("social.post_product_image_invalid", "product_id", info.ID, "error", err)
 			return out, nil
 		}
 		out.Image = h.images.Image(info.ImageKey)

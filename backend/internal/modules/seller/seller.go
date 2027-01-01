@@ -128,9 +128,7 @@ func newModule(d ports) *Module {
 	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("seller.newModule", map[string]bool{"Logger": d.Logger == nil})
 	exposures := exposure.New()
 	suspensions := suspension.New(suspension.Deps{Preservation: d.Preservation, DB: d.DB, Events: d.Events, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now})
 	closings := closing.New(closing.Deps{
@@ -163,11 +161,11 @@ func newModule(d ports) *Module {
 
 type Reader struct{ profile *profile.Service }
 
-func NewReader(d *db.DB, now func() time.Time) *Reader {
-	if d == nil || now == nil {
+func NewReader(d *db.DB, now func() time.Time, log *slog.Logger) *Reader {
+	if d == nil || now == nil || log == nil {
 		panic("seller: NewReader missing dependency")
 	}
-	return &Reader{profile: profile.New(profile.Deps{DB: d, Now: now})}
+	return &Reader{profile: profile.New(profile.Deps{DB: d, Now: now, Logger: log})}
 }
 
 func (r *Reader) Store(ctx context.Context, storeID int64) (Store, error) {

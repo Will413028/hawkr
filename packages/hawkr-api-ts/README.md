@@ -9,6 +9,7 @@
 | `src/gen/` | `buf generate` 的輸出（protoc-gen-es，`target=ts`，含 `google/rpc/error_details`）。**不得手改** |
 | `src/connect/errors.ts` | 錯誤分類器 `classifyError`、轉接層 `factsFromError`、`userMessage`、一定有字的 `errorText`（取消當 internal，與 `submitError` 同一條規則；預設文字由呼叫端注入的 `DefaultErrorText`，型別只在本套件定義，文字在 `@hawkr/ui-text`）、`metadataList`（逗號連接的清單值）；`ErrorFacts.metadata` 與 reason 分支的 `ErrorDecision.metadata` 帶 `ErrorInfo.metadata`（ADR `docs/adr/2026-09-25-api-error-model.md` D7） |
 | `src/connect/submit.ts` | 寫入失敗的呈現分類 `submitError`（版本衝突、欄位錯誤、文字）與 `fieldMessage` |
+| `src/connect/client-identity.ts` | `X-Hawkr-Client` 的名稱與值的組法、設定它的 interceptor，與建置版本的解析 `resolveAppVersion`（正式建置缺值就丟錯） |
 | `src/connect/retry.ts` | `retryInterceptor`：瀏覽器預設退避重試最多兩次；`{ server: true }` 只立即重試一次、不 sleep |
 | `src/proto/date.ts` | `parseDate`（只收存在的 `YYYY-MM-DD`）、`formatDate` |
 | `src/proto/field-mask.ts` | `fieldMask(schema, paths)`：依訊息 descriptor 檢查 proto 路徑後建立 `update_mask` |

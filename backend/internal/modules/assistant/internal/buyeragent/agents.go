@@ -2,6 +2,7 @@ package buyeragent
 
 import (
 	"fmt"
+	"log/slog"
 	"time"
 
 	"google.golang.org/adk/v2/agent"
@@ -131,6 +132,8 @@ type Deps struct {
 	Locale uitext.Locale
 
 	OnTool func(ToolCall)
+
+	Log *slog.Logger
 }
 
 func toolNames(tools []adktool.Tool) map[string]bool {
@@ -168,7 +171,7 @@ func (d Deps) specialist(name, description, instruction string, tools ...*guarde
 		Description:           description,
 		Instruction:           instruction,
 		Tools:                 list,
-		OnToolErrorCallbacks:  []llmagent.OnToolErrorCallback{onToolError(toolNames(list))},
+		OnToolErrorCallbacks:  []llmagent.OnToolErrorCallback{onToolError(d.Log, toolNames(list))},
 		GenerateContentConfig: generateConfig(list),
 	})
 	if err != nil {
@@ -212,7 +215,7 @@ func (d Deps) Coordinator() (agent.Agent, error) {
 		Model:                 d.Model,
 		Instruction:           coordinatorInstruction(d.Locale),
 		Tools:                 delegates,
-		OnToolErrorCallbacks:  []llmagent.OnToolErrorCallback{onToolError(toolNames(delegates))},
+		OnToolErrorCallbacks:  []llmagent.OnToolErrorCallback{onToolError(d.Log, toolNames(delegates))},
 		GenerateContentConfig: generateConfig(delegates),
 	})
 	if err != nil {

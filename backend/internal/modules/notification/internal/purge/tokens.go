@@ -44,7 +44,7 @@ func (w *tokenSweepWorker) Work(ctx context.Context, _ *river.Job[TokenSweepArgs
 	if err != nil {
 		return err
 	}
-	w.svc.log().InfoContext(ctx, "過期裝置 token 清除完成", "tokens", n)
+	w.svc.d.Logger.InfoContext(ctx, "notification.expired_tokens_purged", "token_count", n)
 	return nil
 }
 

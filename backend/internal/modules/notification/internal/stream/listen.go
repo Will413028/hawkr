@@ -2,7 +2,6 @@ package stream
 
 import (
 	"context"
-	"log/slog"
 	"math/rand/v2"
 	"time"
 	"uuid"
@@ -77,7 +76,7 @@ func (h *Hub) Run(ctx context.Context, dial Dial) error {
 			if ctx.Err() != nil {
 				break
 			}
-			h.logger().Warn("notification：監聽連線失敗，稍後重連", "error", err, "retry_in", wait)
+			h.log.WarnContext(ctx, "notification.listener_connect_failed", "error", err, "retry_in_ms", wait.Milliseconds())
 		} else {
 			h.resync()
 			h.markListening()
@@ -90,7 +89,7 @@ func (h *Hub) Run(ctx context.Context, dial Dial) error {
 			if now().Sub(upSince) >= stableAfter {
 				wait = base
 			}
-			h.logger().Warn("notification：監聽連線中斷，稍後重連", "error", err, "retry_in", wait)
+			h.log.WarnContext(ctx, "notification.listener_interrupted", "error", err, "retry_in_ms", wait.Milliseconds())
 		}
 		sleep(ctx, time.Duration(float64(wait)*(0.5+0.5*jitter())))
 		wait = min(wait*2, maxWait)
@@ -135,17 +134,10 @@ func (h *Hub) markListening() {
 	h.listenOnce.Do(func() { close(h.listening) })
 }
 
-func (h *Hub) logger() *slog.Logger {
-	if h.log != nil {
-		return h.log
-	}
-	return slog.Default()
-}
-
 func (h *Hub) dispatch(raw string) {
 	p, err := decode(raw)
 	if err != nil {
-		h.logger().Warn("notification：丟棄不合法的通知", "error", err)
+		h.log.Warn("notification.stream_notification_invalid", "error", err)
 		return
 	}
 	switch p.Kind {

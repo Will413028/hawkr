@@ -2,7 +2,6 @@ package assistant
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -20,7 +19,7 @@ import (
 func TestNewRefusesEachMissingModuleAndProvider(t *testing.T) {
 	t.Parallel()
 	full := func() Deps {
-		return Deps{DB: &db.DB{}, LLM: llm.NewFakeModel(llm.NewFake()), Orders: &ordering.Module{}, Sellers: &seller.Module{}, Buyers: &buyer.Module{}}
+		return Deps{Logger: slog.New(slog.DiscardHandler), DB: &db.DB{}, LLM: llm.NewFakeModel(llm.NewFake()), Orders: &ordering.Module{}, Sellers: &seller.Module{}, Buyers: &buyer.Module{}}
 	}
 	if err := New(full()).Shutdown(context.Background()); err != nil {
 		t.Fatal(err)
@@ -47,7 +46,7 @@ func TestNewRefusesEachMissingModuleAndProvider(t *testing.T) {
 func TestNewRetentionRefusesEachMissingDependency(t *testing.T) {
 	t.Parallel()
 	full := func() RetentionDeps {
-		return RetentionDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		return RetentionDeps{Preservation: &preservation.Module{}, DB: &db.DB{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.New(slog.DiscardHandler)}
 	}
 	NewRetention(full())
 	for name, drop := range map[string]func(*RetentionDeps){

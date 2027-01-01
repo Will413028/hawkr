@@ -60,9 +60,7 @@ type RoleRevocation struct{ session *session.Module }
 
 func NewRoleRevocation(d RoleRevocationDeps) *RoleRevocation {
 	required.Deps("delegation.NewRoleRevocation", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Identity": d.Identity == nil, "Social": d.Social == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("delegation.NewRoleRevocation", map[string]bool{"Logger": d.Logger == nil})
 	return &RoleRevocation{session: session.New(session.Deps{
 		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
 		CancelSchedules:           cancelSessionSchedules(d.Social),

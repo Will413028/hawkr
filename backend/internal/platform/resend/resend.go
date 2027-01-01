@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -120,3 +121,5 @@ func classify(status int, name string) error {
 		return fmt.Errorf("%w：%s", ErrPermanent, detail)
 	}
 }
+
+func (Config) LogValue() slog.Value { return slog.StringValue("***") }

@@ -4,7 +4,6 @@ package discovery
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"strconv"
 	"testing"
@@ -35,7 +34,7 @@ func homeHTTPFixture(t *testing.T) (*httpapitest.CatalogWorld, *discoverymod.Mod
 	cards := &fakeCards{}
 	followers := fakeFollowers{counts: map[int64]int64{}}
 	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	stats, err := httpseller.NewStatsSource(followers, ratings, log)
 	if err != nil {
 		t.Fatal(err)
@@ -76,11 +75,11 @@ func TestListHomeBlocksCollectionProductsMatchCatalogCollectionFirstPage(t *test
 	}
 	followers := fakeFollowers{counts: map[int64]int64{}}
 	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
-	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	homePublic, err := NewPublic(homeModule, homeModule, catalogPublic, &fakeCards{}, followers, stats, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	homePublic, err := NewPublic(homeModule, homeModule, catalogPublic, &fakeCards{}, followers, stats, images, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,11 +134,11 @@ func TestListHomeBlocksPreservePositionAndOmitMissingOrEmptyCollections(t *testi
 	}
 	followers := fakeFollowers{counts: map[int64]int64{}}
 	ratings := &fakeRatings{stats: map[int64]httpseller.RatingStats{}}
-	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	stats, err := httpseller.NewStatsSource(followers, ratings, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	homePublic, err := NewPublic(homeModule, homeModule, catalogPublic, &fakeCards{}, followers, stats, images, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	homePublic, err := NewPublic(homeModule, homeModule, catalogPublic, &fakeCards{}, followers, stats, images, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

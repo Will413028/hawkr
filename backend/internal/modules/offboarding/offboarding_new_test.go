@@ -1,6 +1,7 @@
 package offboarding
 
 import (
+	"log/slog"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 
 func TestNewRefusesMissingDependencies(t *testing.T) {
 	t.Parallel()
-	full := Deps{DB: &db.DB{}, Identity: &identity.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Ordering: &ordering.Module{Reader: &ordering.Reader{}}, Events: &events.Bus{}, Jobs: jobs.NewDiscard(), Now: time.Now}
+	full := Deps{Logger: slog.New(slog.DiscardHandler), DB: &db.DB{}, Identity: &identity.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Ordering: &ordering.Module{Reader: &ordering.Reader{}}, Events: &events.Bus{}, Jobs: jobs.NewDiscard(), Now: time.Now}
 	for name, omit := range map[string]func(*Deps){
 		"Ordering": func(d *Deps) { d.Ordering = nil },
 		"Jobs":     func(d *Deps) { d.Jobs = nil },

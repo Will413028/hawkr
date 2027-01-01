@@ -5,7 +5,6 @@ package procurement
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -41,7 +40,7 @@ func (j *fakeJobs) CancelJob(context.Context, int64) (rivertype.JobState, bool, 
 func runtimeModule(t *testing.T) (*Module, *db.DB) {
 	t.Helper()
 	d := newDB(t)
-	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return epoch }}), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
+	m := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return epoch }}), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.DiscardHandler), Jobs: &fakeJobs{}, Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
 	return m, d
 }
 

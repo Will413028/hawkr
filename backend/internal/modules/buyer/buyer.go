@@ -91,9 +91,7 @@ func newModule(deps ports) *Module {
 	if deps.Now == nil {
 		panic("buyer: Now is required")
 	}
-	if deps.Logger == nil {
-		deps.Logger = slog.Default()
-	}
+	required.Deps("buyer.newModule", map[string]bool{"Logger": deps.Logger == nil})
 	profiles := profile.New(profile.Deps{
 		DB:             deps.DB,
 		Media:          deps.Media,

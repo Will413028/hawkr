@@ -5,6 +5,7 @@ package ordering
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -564,7 +565,7 @@ func TestStep5aSubmitTransferJobsAreUniqueByOrderNo(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
 	ctx := context.Background()
-	queue, err := jobs.NewInsertOnly(f.d)
+	queue, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,11 +611,12 @@ func (f *lifecycleFixture) fulfillmentServiceWith(t *testing.T, payments fulfill
 
 func (f *lifecycleFixture) fulfillmentDeps(t *testing.T, payments fulfillment.Payments) fulfillment.Deps {
 	t.Helper()
-	queue, err := jobs.NewInsertOnly(f.d)
+	queue, err := jobs.NewInsertOnly(f.d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return fulfillment.Deps{
+		Logger:   slog.New(slog.DiscardHandler),
 		DB:       f.d,
 		Calendar: f.calendar,
 		Events:   f.bus,

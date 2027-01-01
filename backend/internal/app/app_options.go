@@ -27,9 +27,9 @@ type appOptions struct {
 	listen         func(context.Context, string, string) (net.Listener, error)
 }
 
-func productionAppOptions(e *config.Env) appOptions {
+func productionAppOptions(e *config.Env, command string) appOptions {
 	return appOptions{
-		env: e, logger: newLogger(), bus: events.NewBus(),
+		env: e, logger: newLogger(command), bus: events.NewBus(),
 		openDB: db.Open, openMediaStore: media.OpenStore,
 		newImages: rpc.NewImages, newWebOrigin: rpc.NewWebOrigin,
 		newLLMModel: func(role llm.Role, cfg llm.Config, logger *slog.Logger) llm.Model {

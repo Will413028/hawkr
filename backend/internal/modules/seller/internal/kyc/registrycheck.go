@@ -105,7 +105,7 @@ func (s *Service) SweepRegistryChecks(ctx context.Context) (expired int64, resyn
 		return 0, 0, err
 	}
 	if expired > 0 {
-		s.d.Logger.WarnContext(ctx, "seller：登記資料查詢超過期限仍未查完，已收成終態", "count", expired)
+		s.d.Logger.WarnContext(ctx, "seller.registry_checks_expired", "count", expired)
 	}
 	ids, err := q.KYCRegistrationChecksToResync(ctx, store.KYCRegistrationChecksToResyncParams{IdleBefore: now.Add(-registryResyncIdle), BatchSize: registrySweepBatch})
 	if err != nil {
@@ -186,7 +186,7 @@ func (s *Service) RunRegistryCheck(ctx context.Context, checkID uuid.UUID, final
 		return err
 	}
 	if !s.d.Now().UTC().Before(claim.check.DeadlineAt) {
-		s.d.Logger.WarnContext(ctx, "seller：登記資料查詢已過期限，記為不可用、不再呼叫資料來源", "check_id", checkID, "deadline", claim.check.DeadlineAt)
+		s.d.Logger.WarnContext(ctx, "seller.registry_check_deadline_passed", "check_id", checkID, "deadline", claim.check.DeadlineAt)
 		return s.writeRegistryResult(ctx, claim, model.RegistrationUnavailable, model.Registration{})
 	}
 	taxID := *claim.check.TaxID
@@ -195,13 +195,13 @@ func (s *Service) RunRegistryCheck(ctx context.Context, checkID uuid.UUID, final
 	cancel()
 	switch {
 	case errors.Is(lookupErr, gcis.ErrInvalidTaxID):
-		s.d.Logger.ErrorContext(ctx, "seller：登記資料來源拒絕申請上的統編格式，查詢記為不可用", "check_id", checkID)
+		s.d.Logger.ErrorContext(ctx, "seller.registry_tax_id_refused", "check_id", checkID)
 		return s.writeRegistryResult(ctx, claim, model.RegistrationUnavailable, model.Registration{})
 	case lookupErr != nil:
 		if !final {
 			return fmt.Errorf("seller：登記資料來源這次沒有給出答案，稍後重試：%w", lookupErr)
 		}
-		s.d.Logger.WarnContext(ctx, "seller：登記資料查詢重試用盡，記為不可用", "check_id", checkID, "error", lookupErr)
+		s.d.Logger.WarnContext(ctx, "seller.registry_check_retries_exhausted", "check_id", checkID, "error", lookupErr)
 		return s.writeRegistryResult(ctx, claim, model.RegistrationUnavailable, model.Registration{})
 	case !found:
 		return s.writeRegistryResult(ctx, claim, model.RegistrationNotFound, model.Registration{})
@@ -226,7 +226,7 @@ func (s *Service) claimRegistryCheck(ctx context.Context, checkID uuid.UUID) (ou
 		current := row.ApplicationStatus == string(model.KYCStatusSubmitted) && row.ApplicationSubmissionSeq == row.CheckSubmissionSeq &&
 			!row.Superseded && row.SellerType == string(model.KYCCompany) && row.TaxID != nil
 		if !current {
-			s.d.Logger.InfoContext(ctx, "seller：登記資料查詢不屬於審核中的這一輪送件或已被更新的取代，放棄", "check_id", checkID, "application_status", row.ApplicationStatus)
+			s.d.Logger.InfoContext(ctx, "seller.registry_check_superseded", "check_id", checkID, "application_status", row.ApplicationStatus)
 			now := s.d.Now().UTC()
 			_, err := q.CompleteKYCRegistrationCheck(ctx, store.CompleteKYCRegistrationCheckParams{
 				CheckID: checkID, Outcome: string(model.RegistrationCancelled), QueriedAt: &now, MismatchedFields: []string{}, UnverifiableFields: []string{},

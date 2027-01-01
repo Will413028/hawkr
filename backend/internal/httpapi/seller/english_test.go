@@ -21,7 +21,7 @@ import (
 )
 
 func TestLookupBusinessRegistrationRejectsABadTaxIDInEnglish(t *testing.T) {
-	app := mustApp(t, &lookupModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	app := mustApp(t, &lookupModule{}, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	mux := http.NewServeMux()
 	mux.Handle(sellerv1alpha1connect.NewSellerAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

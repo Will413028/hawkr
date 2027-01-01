@@ -20,6 +20,7 @@ import (
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 )
 
@@ -59,9 +60,7 @@ type Admin struct {
 var _ sellerv1alpha1connect.SellerAdminServiceHandler = (*Admin)(nil)
 
 func NewAdmin(m AdminModule, sanctions AdminSanctions, shipping ShippingFees, images rpc.Images, payments PaymentReader, links measurepb.ContentSource, log *slog.Logger) *Admin {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("seller.NewAdmin", map[string]bool{"Logger": log == nil})
 	return &Admin{m: m, sanctions: sanctions, shipping: shipping, images: images, payments: payments, links: links, log: log}
 }
 

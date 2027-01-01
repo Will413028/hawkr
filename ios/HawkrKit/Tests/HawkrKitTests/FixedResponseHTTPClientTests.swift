@@ -8,7 +8,7 @@ private let path = "hawkr.catalog.v1alpha1.CatalogPublicService/ListCategories"
 @Suite struct FixedResponseHTTPClientTests {
   private func client(_ json: String) throws -> HawkrClient {
     HawkrClient(
-      baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW",
+      baseURL: URL(string: "http://hawkr.test")!, language: "zh-TW", appVersion: "1.2.0",
       httpClient: try FixedResponseHTTPClient(json: json), sleep: { _ in })
   }
 

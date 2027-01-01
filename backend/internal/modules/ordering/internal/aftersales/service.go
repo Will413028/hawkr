@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -83,9 +84,7 @@ func New(d Deps) *Service {
 	case d.Now == nil:
 		panic("ordering/aftersales: missing Now")
 	}
-	if d.Logger == nil {
-		d.Logger = slog.Default()
-	}
+	required.Deps("aftersales.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d}
 }
 

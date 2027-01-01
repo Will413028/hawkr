@@ -5,7 +5,6 @@ package run_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -53,7 +52,7 @@ func turnOnly(e run.Executor) map[string]run.Executor {
 	return map[string]run.Executor{run.RunTypeTurn: e}
 }
 
-func discard() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+func discard() *slog.Logger { return slog.New(slog.DiscardHandler) }
 
 func ledger(d *db.DB, at time.Time) run.Ledger {
 	return run.Ledger{DB: d, Now: func() time.Time { return at }}
@@ -225,7 +224,7 @@ func TestExecutorFailureFailsTheRunAndRefundsTheQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	args := run.RunArgs{RunID: id}
-	disp := run.Dispatcher{DB: d, Ledger: ledger(d, now), Executors: turnOnly(failingExecutor{})}
+	disp := run.Dispatcher{Logger: slog.New(slog.DiscardHandler), DB: d, Ledger: ledger(d, now), Executors: turnOnly(failingExecutor{})}
 	if err := disp.Run(ctx, args); err != nil {
 		t.Fatal(err)
 	}

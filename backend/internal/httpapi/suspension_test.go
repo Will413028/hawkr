@@ -63,7 +63,7 @@ func suspendedEntry() http.Handler {
 		at, suspended := rpc.SuspensionFrom(r.Context())
 		_ = json.NewEncoder(w).Encode(seen{Called: true, Principal: principal, Suspended: suspended, At: at})
 	})
-	return withSession(suspendedAuth{}, slog.New(slog.DiscardHandler), probe)
+	return withSession(suspendedAuth{}, probe)
 }
 
 func callAs(t *testing.T, h http.Handler, token, method, path string) (*httptest.ResponseRecorder, seen) {

@@ -10,6 +10,7 @@ import { KYCField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, StatusBadge } from "@/components/UI";
+import { adminClientHeaders } from "@/lib/app-version";
 import { documentSrc } from "@/lib/document-src";
 import { errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
@@ -238,7 +239,10 @@ export function KycDocumentsCard({
 		setErrors(({ [assetId]: _cleared, ...rest }) => rest);
 		let failure: ConnectError | undefined;
 		try {
-			const res = await fetch(src, { credentials: "same-origin" });
+			const res = await fetch(src, {
+				credentials: "same-origin",
+				headers: adminClientHeaders(),
+			});
 			if (res.ok) {
 				const blob = await res.blob();
 				if (!mounted.current) return;

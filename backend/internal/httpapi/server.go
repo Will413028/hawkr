@@ -115,6 +115,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 type Deps struct {
@@ -293,9 +294,7 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
-	if deps.Logger == nil {
-		deps.Logger = slog.New(slog.DiscardHandler)
-	}
+	required.Deps("httpapi.NewHandler", map[string]bool{"Logger": deps.Logger == nil})
 	opts, err := observedHandlerOptions(deps.Logger, deps.Meter)
 	if err != nil {
 		return nil, err
@@ -417,6 +416,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
+	required.Deps("httpapi.assemble", map[string]bool{"Logger": deps.Logger == nil})
 	csrf, err := newCSRF(deps.Origins)
 	if err != nil {
 		return nil, err
@@ -430,6 +430,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 		if err := deps.Ready(ctx); err != nil {
+			rpc.RecordFrom(r.Context()).Fail(err)
 			http.Error(w, "not ready", http.StatusServiceUnavailable)
 			return
 		}
@@ -437,7 +438,7 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	})
 
 	for _, svc := range services {
-		mount(mux, svc.path, withRateLimit(limiter, rpc.LogUnhandled(deps.Logger, svc.handler)))
+		mount(mux, svc.path, withRateLimit(limiter, svc.handler))
 	}
 	for _, f := range files {
 		if err := checkFileRoute(f.pattern, f.customer); err != nil {
@@ -460,13 +461,20 @@ func assemble(deps Deps, services []service, files ...fileRoute) (http.Handler, 
 	}
 	var h http.Handler = mux
 	h = withSubject(deps.OriginAuth, deps.ClientIP, deps.Now, h)
-	h = withSession(deps.Identity, deps.Logger, h)
+	h = withSession(deps.Identity, h)
 	h = withCookieCSRF(cookieCSRFOrigins(deps.WebOrigin, deps.Origins), h)
 	h = csrf.Handler(h)
-	h = withPaymentWebhook(deps.Payment, deps.Logger, h)
-	h = withChargeWebhook(deps.Payment, deps.Logger, h)
-	h = withResendWebhook(deps.Notification, deps.Logger, h)
-	return withTracing(deps.Tracer, h), nil
+	h = withPaymentWebhook(deps.Payment, h)
+	h = withChargeWebhook(deps.Payment, h)
+	h = withResendWebhook(deps.Notification, h)
+	logged := requestLogger{
+		log:      deps.Logger,
+		routes:   newRouteTable(mux, services, httppayment.WebhookRoute, httppayment.ChargeWebhookRoute, httpnotification.ResendWebhookRoute),
+		keys:     deps.OriginAuth,
+		clientIP: deps.ClientIP,
+		now:      deps.Now,
+	}
+	return withTracing(deps.Tracer, logged.wrap(h)), nil
 }
 
 func withFileAccess(pattern string, access rpc.Access, next http.Handler) http.Handler {
@@ -475,23 +483,23 @@ func withFileAccess(pattern string, access rpc.Access, next http.Handler) http.H
 	})
 }
 
-func withPaymentWebhook(events httppayment.Events, log *slog.Logger, next http.Handler) http.Handler {
+func withPaymentWebhook(events httppayment.Events, next http.Handler) http.Handler {
 	root := http.NewServeMux()
-	root.Handle(httppayment.WebhookRoute, httppayment.NewWebhook(events, log))
+	root.Handle(httppayment.WebhookRoute, httppayment.NewWebhook(events))
 	root.Handle("/", next)
 	return root
 }
 
-func withChargeWebhook(events httppayment.ChargeEvents, log *slog.Logger, next http.Handler) http.Handler {
+func withChargeWebhook(events httppayment.ChargeEvents, next http.Handler) http.Handler {
 	root := http.NewServeMux()
-	root.Handle(httppayment.ChargeWebhookRoute, httppayment.NewChargeWebhook(events, log))
+	root.Handle(httppayment.ChargeWebhookRoute, httppayment.NewChargeWebhook(events))
 	root.Handle("/", next)
 	return root
 }
 
-func withResendWebhook(events httpnotification.ResendEvents, log *slog.Logger, next http.Handler) http.Handler {
+func withResendWebhook(events httpnotification.ResendEvents, next http.Handler) http.Handler {
 	root := http.NewServeMux()
-	root.Handle(httpnotification.ResendWebhookRoute, httpnotification.NewResendWebhook(events, log))
+	root.Handle(httpnotification.ResendWebhookRoute, httpnotification.NewResendWebhook(events))
 	root.Handle("/", next)
 	return root
 }

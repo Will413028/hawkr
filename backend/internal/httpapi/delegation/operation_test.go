@@ -3,7 +3,6 @@ package delegation
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"testing"
@@ -159,7 +158,7 @@ func write(t *testing.T, r *stepRecorder, idem directIdem, actionErr error) erro
 		Procedure: "/p", Request: &adminpb.StartDelegationRequest{RequestId: uuid.New().String()}, Audit: moddelegation.DelegatedWrite{RequestID: uuid.New()},
 		New: func() *wrapperspb.StringValue { return &wrapperspb.StringValue{} },
 	}
-	out, err := IdempotentWrite(t.Context(), r, idem, slog.New(slog.NewTextHandler(io.Discard, nil)), Caller{}, w,
+	out, err := IdempotentWrite(t.Context(), r, idem, slog.New(slog.DiscardHandler), Caller{}, w,
 		func(_ context.Context, st seller.Store, actor *delegatedactor.Actor) (*wrapperspb.StringValue, error) {
 			if st.StoreID != 5 || actor == nil || actor.StoreID != 5 {
 				t.Errorf("store = %d, actor = %+v", st.StoreID, actor)

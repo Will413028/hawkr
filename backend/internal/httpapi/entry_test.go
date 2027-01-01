@@ -67,7 +67,7 @@ func TestSessionMiddlewarePutsTheSessionAndItsCredentialSourceInContext(t *testi
 	var got rpc.Session
 	var ok bool
 	probe := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got, ok = rpc.SessionFrom(r.Context()) })
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), probe)
+	h := withSession(fakeAuth{}, probe)
 	for name, tc := range map[string]struct {
 		credential func(*http.Request)
 		want       bool
@@ -120,7 +120,7 @@ func entryWithAuth(t *testing.T, probe http.Handler) http.Handler {
 	inner.Handle("/api/files/", probe)
 	inner.Handle("/hawkr.identity.v1alpha1.IdentityAppService/", probe)
 	inner.Handle("/hawkr.buyer.v1alpha1.BuyerAppService/", probe)
-	return withSession(fakeAuth{}, slog.New(slog.DiscardHandler), inner)
+	return withSession(fakeAuth{}, inner)
 }
 
 func do(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
@@ -496,7 +496,7 @@ func TestEntryStartsItsOwnTrace(t *testing.T) {
 
 func TestAuthenticatedRateSubjectOverridesOriginAndIP(t *testing.T) {
 	keys := OriginAuth{Main: []byte("main-secret")}
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
+	h := withSession(fakeAuth{}, withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, caller))
 	for _, tc := range []struct{ token, want string }{{"good", "a:7"}, {"admin", "m:3"}, {"dead", "v:192.0.2.1"}} {
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/files/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
@@ -534,7 +534,7 @@ func TestClientIPIsInTheContextForGuestsAndSignedInRequests(t *testing.T) {
 		"沒有設定 header 時不讀 header": {ClientIP{}, "198.51.100.4", "", "192.0.2.1", "v:192.0.2.1"},
 	} {
 		got = ""
-		h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(OriginAuth{}, c.clientIP, func() time.Time { return entryNow }, probe))
+		h := withSession(fakeAuth{}, withSubject(OriginAuth{}, c.clientIP, func() time.Time { return entryNow }, probe))
 		r := httptest.NewRequestWithContext(t.Context(), "GET", "/api/files/app/buyers/me", nil)
 		r.RemoteAddr = "192.0.2.1:1234"
 		if c.header != "" {
@@ -625,7 +625,7 @@ func (f *fileRouteStores) ActingStore(_ context.Context, _ int64, c seller.Capab
 }
 
 func TestEvidenceFileRouteAsksForTheStoreWithOrderFulfillment(t *testing.T) {
-	routes := fileRoutes(Deps{Ordering: &ordering.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}})
+	routes := fileRoutes(Deps{Logger: slog.New(slog.DiscardHandler), Ordering: &ordering.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}})
 	i := slices.IndexFunc(routes, func(f fileRoute) bool { return f.pattern == httpordering.EvidenceRoute })
 	if i < 0 {
 		t.Fatal("沒有訂單佐證的檔案路由")
@@ -672,7 +672,7 @@ func TestVisitorClientIPComesFromAValidOriginSignature(t *testing.T) {
 	probe := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		clientIP, connectionIP = rpc.ClientIPFrom(r.Context()), rpc.ConnectionIPFrom(r.Context())
 	})
-	h := withSession(fakeAuth{}, slog.New(slog.DiscardHandler), withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, probe))
+	h := withSession(fakeAuth{}, withSubject(keys, ClientIP{}, func() time.Time { return entryNow }, probe))
 	for name, c := range map[string]struct {
 		persona, ip, key, token, want string
 	}{

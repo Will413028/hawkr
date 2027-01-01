@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
@@ -66,7 +67,7 @@ func listenOnce(t *testing.T) listening {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return listening{ln, newServer(http.NewServeMux())}
+	return listening{ln, newServer(http.NewServeMux(), slog.New(slog.DiscardHandler))}
 }
 
 func TestServeWithRunStopsTheServersAndFailsWhenRunFails(t *testing.T) {

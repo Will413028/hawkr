@@ -348,7 +348,7 @@ func TestContactEmailAsksIdentityAndTreatsAMissingAccountAsNoEmail(t *testing.T)
 	} {
 		var asked int64
 		tc.identity.asked = &asked
-		s := &Service{d: Deps{Identity: tc.identity}}
+		s := &Service{d: Deps{Logger: slog.New(slog.DiscardHandler), Identity: tc.identity}}
 		email, ok, err := s.contactEmail(context.Background(), 42)
 		if asked != 42 || email != tc.email || ok != tc.ok || !errors.Is(err, tc.err) {
 			t.Errorf("%s: asked=%d email=%q ok=%v err=%v", name, asked, email, ok, err)

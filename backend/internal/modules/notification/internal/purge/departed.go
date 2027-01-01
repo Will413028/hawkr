@@ -100,7 +100,7 @@ type departedSweepWorker struct {
 }
 
 func (w *departedSweepWorker) Work(ctx context.Context, job *river.Job[DepartedSweepArgs]) error {
-	return jobs.WorkPages(ctx, w.svc.log(), job.JobRow, w.svc.SweepDepartedPage)
+	return jobs.WorkPages(ctx, w.svc.d.Logger, w.svc.SweepDepartedPage)
 }
 
 func (w *departedSweepWorker) Timeout(*river.Job[DepartedSweepArgs]) time.Duration {

@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 	"uuid"
@@ -41,7 +42,7 @@ func TestSocialProductsTranslatesCatalogLinkErrors(t *testing.T) {
 
 func TestSellersSupplyTheStoreBlocksAndTheStores(t *testing.T) {
 	sellers := &seller.Module{}
-	p := portsOf(Deps{Preservation: &preservation.Module{}, Sellers: sellers, NewID: uuid.NewV7, Now: time.Now})
+	p := portsOf(Deps{Logger: slog.New(slog.DiscardHandler), Preservation: &preservation.Module{}, Sellers: sellers, NewID: uuid.NewV7, Now: time.Now})
 	if p.StoreBlocks != sellers || p.Stores != sellers {
 		t.Fatalf("StoreBlocks=%v Stores=%v，要是 seller 模組", p.StoreBlocks, p.Stores)
 	}

@@ -2,6 +2,7 @@ package adminauth
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -37,7 +38,7 @@ func TestGuardFileValidatesTheDeclaration(t *testing.T) {
 		"後台路由宣告不在目錄的權限": {adminFile, "seller.no_such.get"},
 		"非後台路由宣告了權限":    {"GET /api/files/app/x/{id}", adminperm.SellerKYCDocumentsGet},
 	} {
-		if _, err := GuardFile(tc.pattern, tc.perm, counter(&n), nil); err == nil {
+		if _, err := GuardFile(tc.pattern, tc.perm, counter(&n), slog.New(slog.DiscardHandler)); err == nil {
 			t.Errorf("%s：應該失敗", name)
 		}
 	}
@@ -49,7 +50,7 @@ func TestGuardFileValidatesTheDeclaration(t *testing.T) {
 		{"/api/files/admin/test/{id}", adminperm.SellerKYCDocumentsGet},
 		{"GET /api/files/app/x/{id}", ""},
 	} {
-		if _, err := GuardFile(tc.pattern, tc.perm, counter(&n), nil); err != nil {
+		if _, err := GuardFile(tc.pattern, tc.perm, counter(&n), slog.New(slog.DiscardHandler)); err != nil {
 			t.Errorf("%s：%v", tc.pattern, err)
 		}
 	}
@@ -71,7 +72,7 @@ func TestIsAdminFileRoute(t *testing.T) {
 
 func TestGuardFileChecksTheRoleBeforeTheHandler(t *testing.T) {
 	var n int
-	h, err := GuardFile(adminFile, adminperm.SellerKYCDocumentsGet, counter(&n), nil)
+	h, err := GuardFile(adminFile, adminperm.SellerKYCDocumentsGet, counter(&n), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -261,7 +261,7 @@ func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation
 	party, err := rpc.ChatPartyOf(buyerID, store, parties)
 	switch {
 	case errors.Is(err, rpc.ErrBothChatParties):
-		h.log.Error("聊天對話的兩方是同一個帳號（不變量被破壞）", "accountID", acct.ID, "messageID", messageID.String())
+		h.log.ErrorContext(ctx, "chat.same_account_conversation", "account_id", acct.ID, "message_id", messageID.String())
 		return moderation.SubmitInput{}, fmt.Errorf("訊息 %s 所屬對話的買家方與店家方都是帳號 %d（不變量被破壞）", messageID, acct.ID)
 	case errors.Is(err, rpc.ErrNotChatParty):
 		return moderation.SubmitInput{}, chatMessageNotFound(ctx)

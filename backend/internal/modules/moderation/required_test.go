@@ -29,6 +29,7 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() Deps {
 		return Deps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Jobs:         &jobs.Client{},
@@ -89,6 +90,7 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() RetentionDeps {
 		return RetentionDeps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{},
 			Jobs:         &jobs.Client{},
@@ -153,6 +155,7 @@ func TestNewSanctionsNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() SanctionsDeps {
 		return SanctionsDeps{
+			Logger:       slog.New(slog.DiscardHandler),
 			Preservation: &preservation.Module{},
 			DB:           &db.DB{}, Jobs: &jobs.Client{}, Events: events.NewBus(), Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{},
 			Catalog: &catalog.Module{}, Identity: &identity.Module{}, Buyer: &buyer.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, Now: time.Now,

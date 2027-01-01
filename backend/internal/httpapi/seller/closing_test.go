@@ -3,6 +3,7 @@ package seller
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 	"uuid"
@@ -29,7 +30,7 @@ func (m *closingModule) CancelClosing(_ context.Context, accountID int64) (model
 
 func closingApp(t *testing.T, payments *paymentModule, orders *closingOrders) *App {
 	t.Helper()
-	h, err := NewApp(&closingModule{}, rpc.Caller{}, &closingModule{}, &fakeModule{}, noProfileProducts{}, payments, orders, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
+	h, err := NewApp(&closingModule{}, rpc.Caller{}, &closingModule{}, &fakeModule{}, noProfileProducts{}, payments, orders, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ func TestGetMyStoreFailsWhenTheOpenOrdersCannotBeCounted(t *testing.T) {
 
 func TestCancelMyStoreClosingWithdrawsForTheCallersAccount(t *testing.T) {
 	m := &closingModule{}
-	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	resp, err := h.CancelMyStoreClosing(ctxWithStore(currentStore()), connect.NewRequest(&pb.CancelMyStoreClosingRequest{}))
 	if err != nil {
 		t.Fatal(err)

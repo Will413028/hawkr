@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"reflect"
 	"strings"
 	"sync"
@@ -965,6 +966,7 @@ func (acceptedJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) e
 
 func (f *fixture) stopper() *retention.Service {
 	return retention.New(retention.Deps{
+		Logger:       slog.New(slog.DiscardHandler),
 		Preservation: preservation.New(preservation.Deps{DB: f.d, Now: func() time.Time { return f.now }}),
 		Parties:      partyfixture.DB(f.d), DB: f.d, Media: mediatest.NewFake(), Jobs: acceptedJobs{}, Canceller: run.Canceller{DB: f.d}, Now: func() time.Time { return f.now },
 	})

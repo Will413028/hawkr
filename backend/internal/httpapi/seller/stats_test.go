@@ -3,7 +3,6 @@ package seller
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"slices"
 	"testing"
@@ -58,7 +57,7 @@ func TestGetMyStoreCarriesStatsEvenWhenTheStoreIsNotPublic(t *testing.T) {
 	followers := fakeFollowerCounts{counts: map[int64]int64{11: 5}}
 	get := func(ratings Ratings) *pb.StoreStats {
 		t.Helper()
-		h := mustApp(t, notExposable, nil, rpc.Images{}, Dashboard{}, testStats(followers, ratings))
+		h := mustApp(t, notExposable, nil, rpc.Images{}, Dashboard{Log: slog.New(slog.DiscardHandler)}, testStats(followers, ratings))
 		resp, err := h.GetMyStore(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyStoreRequest{}))
 		if err != nil {
 			t.Fatal(err)
@@ -148,7 +147,7 @@ func TestRateCardsSplitsLargeBatches(t *testing.T) {
 }
 
 func TestNewStatsSourceRequiresEveryDependency(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.DiscardHandler)
 	for name, c := range map[string]struct {
 		followers FollowerCounts
 		ratings   Ratings

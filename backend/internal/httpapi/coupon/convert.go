@@ -143,7 +143,7 @@ func logStoreCardFailures(ctx context.Context, log *slog.Logger, ids []int64, fa
 			reasons = append(reasons, reason)
 		}
 	}
-	log.WarnContext(ctx, "coupon store card display data unavailable", "store_ids", failedIDs, "error", strings.Join(reasons, "; "))
+	log.WarnContext(ctx, "coupon.store_card_unavailable", "store_ids", failedIDs, "error", strings.Join(reasons, "; "))
 }
 
 func loadStoreCards(ctx context.Context, log *slog.Logger, stores storeCardSource, images rpc.Images, ids []int64) map[int64]*commonpb.StoreCard {

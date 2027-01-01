@@ -3,6 +3,7 @@ package ordering
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -224,8 +225,8 @@ func TestEvidenceFilesOtherThanImagesAreDownloadedInsteadOfOpened(t *testing.T) 
 			handler http.Handler
 			ctx     context.Context
 		}{
-			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{5: 50}, &fakeActing{}), nil), evidenceCtx(5)},
-			"admin": {NewAdminEvidenceFiles(typedEvidence{contentType: contentType}, nil), adminCtx()},
+			"party": {NewEvidenceFiles(typedEvidence{contentType: contentType}, rpc.NewCaller(fakeBuyers{5: 50}, &fakeActing{}), slog.New(slog.DiscardHandler)), evidenceCtx(5)},
+			"admin": {NewAdminEvidenceFiles(typedEvidence{contentType: contentType}, slog.New(slog.DiscardHandler)), adminCtx()},
 		} {
 			r := httptest.NewRequestWithContext(h.ctx, http.MethodGet, "/", nil)
 			r.SetPathValue("evidence", uuid.NewV7().String())
@@ -266,7 +267,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 		"store member":           {account: 6, store: 700, want: http.StatusOK},
 		"another buyer or store": {account: 6, store: 701, want: http.StatusNotFound},
 	} {
-		h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: tc.store}), nil)
+		h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: tc.store}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
@@ -276,7 +277,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 		}
 	}
 	w := httptest.NewRecorder()
-	NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{}, &fakeActing{}), nil).ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
+	NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{}, &fakeActing{}), slog.New(slog.DiscardHandler)).ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil))
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("anonymous status = %d", w.Code)
 	}
@@ -285,7 +286,7 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 func TestEvidenceIsNotServedToAStoreMemberWithoutTheFulfilCapability(t *testing.T) {
 	t.Parallel()
 	acting := &fakeActing{storeID: 700, err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no capability")}
-	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{6: 60}, acting), nil)
+	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(fakeBuyers{6: 60}, acting), slog.New(slog.DiscardHandler))
 	r := httptest.NewRequestWithContext(evidenceCtx(6), http.MethodGet, "/", nil)
 	r.SetPathValue("evidence", uuid.NewV7().String())
 	w := httptest.NewRecorder()
@@ -298,7 +299,7 @@ func TestEvidenceIsNotServedToAStoreMemberWithoutTheFulfilCapability(t *testing.
 func TestEvidenceForAnAccountWithoutABuyerIsAnInvariantFailure(t *testing.T) {
 	t.Parallel()
 	acting := &fakeActing{storeID: 700}
-	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(missingBuyer{}, acting), nil)
+	h := NewEvidenceFiles(fakeEvidence{}, rpc.NewCaller(missingBuyer{}, acting), slog.New(slog.DiscardHandler))
 	r := httptest.NewRequestWithContext(evidenceCtx(6), http.MethodGet, "/", nil)
 	r.SetPathValue("evidence", uuid.NewV7().String())
 	w := httptest.NewRecorder()
@@ -323,7 +324,7 @@ func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
 		"store member": {account: 6, want: http.StatusNotFound},
 		"order buyer":  {account: 5, want: http.StatusOK},
 	} {
-		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: 700}), nil)
+		h := NewEvidenceFiles(hiddenEvidence{}, rpc.NewCaller(fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: 700}), slog.New(slog.DiscardHandler))
 		r := httptest.NewRequestWithContext(evidenceCtx(tc.account), http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
@@ -368,7 +369,7 @@ func TestAdminEvidenceFileIsOnlyServedToAnAdmin(t *testing.T) {
 		r := httptest.NewRequestWithContext(tc.ctx, http.MethodGet, "/", nil)
 		r.SetPathValue("evidence", uuid.NewV7().String())
 		w := httptest.NewRecorder()
-		NewAdminEvidenceFiles(fakeEvidence{}, nil).ServeHTTP(w, r)
+		NewAdminEvidenceFiles(fakeEvidence{}, slog.New(slog.DiscardHandler)).ServeHTTP(w, r)
 		if w.Code != tc.status || w.Header().Get("Cache-Control") != "private, no-store" {
 			t.Errorf("%s: status = %d, headers = %v", name, w.Code, w.Header())
 		}

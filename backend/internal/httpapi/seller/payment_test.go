@@ -81,7 +81,7 @@ func (m *paymentModule) CreateOnboardingSession(_ context.Context, storeID int64
 
 func ownedApp(t *testing.T, payments Payments) *App {
 	t.Helper()
-	return &App{m: closedStores{stores: []model.Store{currentStore()}}, payments: payments, web: mustWebOrigin(t)}
+	return &App{log: slog.New(slog.DiscardHandler), m: closedStores{stores: []model.Store{currentStore()}}, payments: payments, web: mustWebOrigin(t)}
 }
 
 func TestPaymentEnumsMatchTheModule(t *testing.T) {
@@ -287,7 +287,7 @@ func TestCreatePaymentOnboardingSessionAnswersWithExactlyOneSessionShape(t *test
 type unknownSession struct{ payment.HostedSession }
 
 func TestGetMyOrderEarningsRequiresAStoreInTheContext(t *testing.T) {
-	app := &App{payments: &paymentModule{}}
+	app := &App{log: slog.New(slog.DiscardHandler), payments: &paymentModule{}}
 	if _, err := app.GetMyOrderEarnings(declared(context.Background(), "GetMyOrderEarnings"), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: "11", OrderNo: "A1"})); err == nil {
 		t.Fatal("沒有店家仍然讀了訂單的帳本")
 	}

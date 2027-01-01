@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -152,7 +153,7 @@ func TestSellerWorkspaceChangeReachesTheStoresStreamOnly(t *testing.T) {
 
 func TestInboxSignalCrossesTheProcessBoundaryThroughTheDatabase(t *testing.T) {
 	f := setupIntake(t)
-	serve := newModule(ports{Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
+	serve := newModule(ports{Logger: slog.New(slog.DiscardHandler), Preservation: preservation.New(preservation.Deps{DB: f.db, Now: time.Now}), StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
 	listen(t, serve)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)
@@ -317,7 +318,8 @@ func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 	})
 	t.Run("a rollback after the signal call delivers nothing", func(t *testing.T) {
 		failing := app.New(app.Deps{
-			DB: f.db, Accounts: f.identity, Registry: testRegistry{}, Now: time.Now,
+			Logger: slog.New(slog.DiscardHandler),
+			DB:     f.db, Accounts: f.identity, Registry: testRegistry{}, Now: time.Now,
 			Signals: failAfterNotify{dbSignals{f.db}},
 		})
 		if err := failing.BatchDelete(ctx, acct, []uuid.UUID{ids[2]}); !errors.Is(err, errAfterNotify) {

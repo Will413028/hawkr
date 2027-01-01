@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 (process.env as Record<string, string>).NODE_ENV = "production";
 process.env.NEXT_PUBLIC_MEDIA_BASE_URL = "https://media.example.org";
@@ -8,10 +9,10 @@ process.env.API_BASE_URL = "https://api.example.org";
 async function cspHeader(uploadOrigins: string | undefined): Promise<string> {
 	if (uploadOrigins === undefined) delete process.env.MEDIA_UPLOAD_ORIGINS;
 	else process.env.MEDIA_UPLOAD_ORIGINS = uploadOrigins;
-	const { default: nextConfig } = await import(
+	const { default: config } = await import(
 		`../next.config.ts?upload=${encodeURIComponent(uploadOrigins ?? "unset")}`
 	);
-	const groups = await nextConfig.headers?.();
+	const groups = await config(PHASE_PRODUCTION_BUILD).headers?.();
 	const header = groups
 		?.flatMap(
 			(group: { headers: { key: string; value: string }[] }) => group.headers,

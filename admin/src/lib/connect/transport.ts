@@ -4,8 +4,10 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
+import { clientIdentityInterceptor } from "@hawkr/api/connect/client-identity";
 import { classifyError, factsFromError } from "@hawkr/api/connect/errors";
 import { retryInterceptor } from "@hawkr/api/connect/retry";
+import { adminClientHeaders } from "@/lib/app-version";
 
 const TIMEOUT_MS = 10_000;
 
@@ -14,7 +16,10 @@ export interface AdminTransportOptions {
 }
 
 export function adminTransport(opts: AdminTransportOptions = {}): Transport {
-	const interceptors: Interceptor[] = [retryInterceptor()];
+	const interceptors: Interceptor[] = [
+		clientIdentityInterceptor(adminClientHeaders),
+		retryInterceptor(),
+	];
 	if (opts.onUnauthenticated) {
 		interceptors.unshift(sessionInterceptor(opts.onUnauthenticated));
 	}

@@ -4,6 +4,7 @@ package refusal_test
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -69,7 +70,7 @@ func payoutViewCase(t *testing.T, _ *world) probe {
 		_, _ = rw.Write([]byte(`{"object":"account_session","client_secret":"accs_refusal","expires_at":4102444800}`))
 	}))
 	t.Cleanup(srv.Close)
-	client, err := stripe.New(stripe.Config{BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: "whsec_x", AccountNamespace: "refusal"})
+	client, err := stripe.New(stripe.Config{Logger: slog.New(slog.DiscardHandler), BaseURL: srv.URL, SecretKey: "sk_test_x", WebhookSecret: "whsec_x", AccountNamespace: "refusal"})
 	client = must(t, client, err)
 	provider, err := payment.NewStripe(client, payment.RequirementCollectionValues()[0], "pk_test_refusal")
 	provider = must(t, provider, err)

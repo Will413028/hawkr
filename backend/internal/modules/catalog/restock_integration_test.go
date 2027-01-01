@@ -5,6 +5,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -685,7 +686,7 @@ func TestRestockNotifiesWithTheLatestSnapshotOfTheSkuThatChanged(t *testing.T) {
 func TestRestockRunJobIsUniqueWhileUnfinished(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs())
-	jc, err := jobs.NewInsertOnly(d)
+	jc, err := jobs.NewInsertOnly(d, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

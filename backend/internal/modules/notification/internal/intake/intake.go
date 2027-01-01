@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
@@ -69,6 +70,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
+	required.Deps("intake.New", map[string]bool{"Logger": d.Logger == nil})
 	return &Service{d: d, gate: retention.NewStoreGate(d.Preservation, d.StoreAccounts)}
 }
 
@@ -128,8 +130,7 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 	e, ok := s.d.Registry.Lookup(intent.Type)
 	if !ok {
 		err := fmt.Errorf("通知型別 %q 沒有註冊", intent.Type)
-		s.log().WarnContext(ctx, "通知意圖的型別沒有註冊，取消 job", "intent_id", intent.ID, "type", intent.Type)
-		return river.JobCancel(err)
+		return river.JobCancel(fmt.Errorf("intent %s：%w", intent.ID, err))
 	}
 	spec := e.Spec()
 	if spec.Broadcast {
@@ -137,19 +138,18 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 	}
 	x, ok, err := e.Expand(ctx, s.d.Resolver, intent.Params)
 	if errors.Is(err, registry.ErrBadParams) {
-		s.log().WarnContext(ctx, "通知意圖的參數快照無法解析，取消 job", "intent_id", intent.ID, "type", intent.Type, "error", err)
-		return river.JobCancel(err)
+		return river.JobCancel(fmt.Errorf("intent %s（%s）：%w", intent.ID, intent.Type, err))
 	}
 	if err != nil {
 		return fmt.Errorf("解析通知收件人：%w", err)
 	}
 	if !ok {
-		s.log().InfoContext(ctx, "沒有存活的收件人，略過通知", "intent_id", intent.ID, "type", intent.Type)
+		s.d.Logger.InfoContext(ctx, "notification.skipped_no_recipient", "intent_id", intent.ID, "type", intent.Type)
 		return s.skipDeparted(ctx, e, intent)
 	}
 	resolved := x.Resolved
 	if slices.Contains(resolved.ActorAccounts, resolved.Recipient.AccountID) {
-		s.log().InfoContext(ctx, "收件人就是 actor，略過通知", "intent_id", intent.ID, "type", intent.Type)
+		s.d.Logger.InfoContext(ctx, "notification.skipped_self", "intent_id", intent.ID, "type", intent.Type)
 		return s.d.DB.InTx(ctx, func(ctx context.Context) error { return s.scrubSkipped(ctx, intent.ID) })
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -169,7 +169,7 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 			return fmt.Errorf("檢查封鎖：%w", err)
 		}
 		if blocked {
-			s.log().InfoContext(ctx, "收件人與 actor 之間有封鎖，略過通知", "intent_id", intent.ID, "type", intent.Type)
+			s.d.Logger.InfoContext(ctx, "notification.skipped_blocked", "intent_id", intent.ID, "type", intent.Type)
 			return s.scrubSkipped(ctx, intent.ID)
 		}
 		wroteInbox, itemID, err := s.deliver(ctx, intent, spec, resolved)
@@ -254,23 +254,16 @@ func (s *Service) logGone(ctx context.Context, intent store.NotificationIntent, 
 	switch gone {
 	case GoneNone:
 	case GoneNoAccount:
-		s.log().WarnContext(ctx, "收件帳號不存在，略過通知", "intent_id", intent.ID, "type", intent.Type)
+		s.d.Logger.WarnContext(ctx, "notification.skipped_account_missing", "intent_id", intent.ID, "type", intent.Type)
 	case GoneAccountDeleted:
-		s.log().InfoContext(ctx, "收件帳號已刪除，略過通知", "intent_id", intent.ID, "type", intent.Type)
+		s.d.Logger.InfoContext(ctx, "notification.skipped_account_deleted", "intent_id", intent.ID, "type", intent.Type)
 	case GoneNoBuyer:
-		s.log().WarnContext(ctx, "收件帳號沒有買家列，略過通知", "intent_id", intent.ID, "type", intent.Type)
+		s.d.Logger.WarnContext(ctx, "notification.skipped_buyer_missing", "intent_id", intent.ID, "type", intent.Type)
 	case GoneBuyerClosed:
-		s.log().InfoContext(ctx, "收件買家已關閉，略過通知", "intent_id", intent.ID, "type", intent.Type)
+		s.d.Logger.InfoContext(ctx, "notification.skipped_buyer_closed", "intent_id", intent.ID, "type", intent.Type)
 	case GoneStoreRetired:
-		s.log().InfoContext(ctx, "收件店家已退場，略過通知", "intent_id", intent.ID, "type", intent.Type)
+		s.d.Logger.InfoContext(ctx, "notification.skipped_store_retired", "intent_id", intent.ID, "type", intent.Type)
 	}
-}
-
-func (s *Service) log() *slog.Logger {
-	if s.d.Logger != nil {
-		return s.d.Logger
-	}
-	return slog.Default()
 }
 
 func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved) (bool, uuid.UUID, error) {
