@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { unstable_getResponseFromNextConfig } from "next/dist/experimental/testing/server/config-testing-utils.js";
 import { __setEnvForTest, resolveHawkrAgentEnabled } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
@@ -107,7 +108,8 @@ test("the first production redirect blanks requestId before landing on messages"
 	__setEnvForTest(null);
 
 	try {
-		const { default: nextConfig } = await import("../next.config.ts");
+		const { default: config } = await import("../next.config.ts");
+		const nextConfig = config(PHASE_PRODUCTION_BUILD);
 		const response = await unstable_getResponseFromNextConfig({
 			url: "https://example.com/account/messages/assistant/procurement?requestId=req-secret-123&utm_source=internal",
 			nextConfig,

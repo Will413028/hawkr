@@ -1,6 +1,7 @@
 import { resolveAppVersion } from "@hawkr/api/connect/client-identity";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import "./src/services/backend";
 
 function originOf(value: string | undefined): string {
@@ -29,10 +30,7 @@ const CONTENT_SECURITY_POLICY = [
 
 const CSP_REPORT_ONLY = true;
 
-const APP_VERSION = resolveAppVersion(
-	process.env,
-	process.env.NEXT_PUBLIC_APP_ENV === "prod",
-);
+const APP_VERSION = resolveAppVersion(process.env, false);
 
 const nextConfig: NextConfig = {
 	env: { NEXT_PUBLIC_APP_VERSION: APP_VERSION },
@@ -110,7 +108,7 @@ const nextConfig: NextConfig = {
 	},
 };
 
-export default withSentryConfig(nextConfig, {
+const exportedConfig = withSentryConfig(nextConfig, {
 	org: process.env.SENTRY_ORG,
 	project: process.env.SENTRY_PROJECT,
 	silent: true,
@@ -119,3 +117,10 @@ export default withSentryConfig(nextConfig, {
 	release: { name: APP_VERSION },
 	tunnelRoute: "/hkx-relay",
 });
+
+export default function config(phase: string): NextConfig {
+	if (phase === PHASE_PRODUCTION_BUILD) {
+		resolveAppVersion(process.env, process.env.NEXT_PUBLIC_APP_ENV === "prod");
+	}
+	return exportedConfig;
+}

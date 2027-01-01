@@ -4,6 +4,7 @@ import { resolveAppVersion } from "@hawkr/api/connect/client-identity";
 import bundleAnalyzer from "@next/bundle-analyzer";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import createNextIntlPlugin from "next-intl/plugin";
 import { apiProxyRewrites } from "./lib/api/local-proxy";
 import { getEnv } from "./lib/config/env";
@@ -23,7 +24,7 @@ import { PRIVATE_PREFIXES } from "./lib/seo/indexability";
 
 assertWorkspaceConfigured(getEnv().flavor);
 
-const APP_VERSION = resolveAppVersion(process.env, getEnv().flavor === "prod");
+const APP_VERSION = resolveAppVersion(process.env, false);
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = resolve(projectRoot, "..");
@@ -295,7 +296,7 @@ const nextConfig: NextConfig = {
 
 const configWithPlugins = withNextIntl(withBundleAnalyzer(nextConfig));
 
-export default isAnalyzeBuild
+const exportedConfig = isAnalyzeBuild
 	? configWithPlugins
 	: withSentryConfig(configWithPlugins, {
 			org: process.env.SENTRY_ORG,
@@ -305,3 +306,10 @@ export default isAnalyzeBuild
 			widenClientFileUpload: true,
 			release: { name: APP_VERSION },
 		});
+
+export default function config(phase: string): NextConfig {
+	if (phase === PHASE_PRODUCTION_BUILD) {
+		resolveAppVersion(process.env, getEnv().flavor === "prod");
+	}
+	return exportedConfig;
+}
