@@ -84,4 +84,4 @@ UUIDv4 不列入：隨機插入破壞索引的 locality。
 決定：
 
 - 單體所有實體的 ID 都是 uuid，沒有過渡。整數 ID 只剩兩個例外：`assistant.events.seq` 是排序欄，`procurement.agent_runs.job_id` 是 River 的 job 編號。
-- `backend/internal/arch` 的 `TestEntityIDsAreNotIntegers` 擋住新的整數 ID：流水號、整數的 `*_id`、BIGINT 陣列一律不准；其他 BIGINT 欄的欄名要在金額、版本、序號、計數的名單裡。欄位、複合型別與函式參數都檢查。
+- `backend/internal/app` 的 `TestEntityIDsAreNotIntegers` 讀套完 migration 的資料庫目錄，擋住新的整數 ID：流水號、整數的 `*_id`、BIGINT 陣列一律不准；其他 BIGINT 的名稱要在金額、版本、序號、計數的名單裡。欄位、複合型別、view、函式的參數與回傳值都檢查。

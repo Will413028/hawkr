@@ -126,7 +126,7 @@
   - 驗收：integration、拒絕測試、鎖順序全過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；冪等鍵三處格式相同由測試守住；同一個多店結帳並發下單的既有測試通過；mutation：只改其中一處扣庫存鍵的格式要失敗、把 `im` 的鎖少帶一個 ID 要失敗。website e2e 全過。
   - 完成後的狀態：本機資料庫要重建。
 - [x] **11. 守住結果**（被擋於：步驟 10）
-  - 範圍：（新）`internal/arch` 檢查：`schema.sql` 與 `objects.sql` 的 `BIGINT`、`BIGINT[]` 欄預設不准，金額、版本、序號、計數以完整欄名的名單放行（搬自 `list-id-columns.py`，`objects.sql` 另補名單），陣列一律不放行；ID 的例外只有 `assistant.events.seq`（排序欄）與 `procurement.agent_runs.job_id`（River 的 job 編號）。（刪）ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡列：寫一份修訂，照 `docs/adr` 的規定。
+  - 範圍：（新）`internal/app` 的 integration 檢查（讀資料庫目錄，不解析 SQL 文字）：`BIGINT`、`BIGINT[]` 預設不准，金額、版本、序號、計數以完整欄名的名單放行（搬自 `list-id-columns.py`，`objects.sql` 另補名單），陣列一律不放行；ID 的例外只有 `assistant.events.seq`（排序欄）與 `procurement.agent_runs.job_id`（River 的 job 編號）。（刪）ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡列：寫一份修訂，照 `docs/adr` 的規定。
   - 消費端：無。
   - 驗收：在複本加一個 `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY` 、`foo_id BIGINT`、`merged_into BIGINT`、`foo_ids BIGINT[]`、`blocked_buyers BIGINT[]`，各要失敗；`list-id-columns.py` 只剩「不換」的列。
 - [ ] **12. 對外 API 改名為 `v1`**（被擋於：步驟 10；開工時沒有其他分支在改 `api/`）
@@ -171,6 +171,6 @@
 | 9b uuid 管理員 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #695） | 無 | `2d7624099` |
 | 9c uuid 帳號 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #696） | 無 | `43751bf82` |
 | 10 uuid 店家、買家 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #697） | 無 | `ad06992dc` |
-| 11 守門 | 待 CI | 檢查的案例測試（流水號、`foo_id`、`merged_into`、`foo_ids`、`blocked_buyers`）、本機 lint、單元測試；`list-id-columns.py` 只剩兩個「不換」的欄位 | CI | |
+| 11 守門 | 待 CI | 檢查的查詢對本機套完 migration 的資料庫跑過：11 種壞案例都抓到、現有欄位沒有誤報、名單沒有多餘；本機 lint、單元測試；`list-id-columns.py` 只剩兩個「不換」的欄位 | integration | |
 | 12 `v1` | 未開始 | | | |
 | 13 收尾 | 未開始 | | | |

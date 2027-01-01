@@ -39,7 +39,7 @@
 
 - 實體的 id 不設 DEFAULT：寫入前就要拿 ID 登記引用或事件，漏給 ID 必須當下失敗，不能讓 DB 靜默產生另一個。
 - ID 的順序只代表大約的建立時間。業務上的排序用明確的欄位（例如 `created_at`），ID 只當最後一個 tiebreaker。
-- 禁用 `bigserial`／`serial`：整數主鍵與整數的 ID 欄由 `internal/arch` 的 `TestEntityIDsAreNotIntegers` 擋下，例外先立 ADR。禁用 UUIDv4（`gen_random_uuid()`）當主鍵：隨機插入破壞索引的 locality。
+- 禁用 `bigserial`／`serial`：整數主鍵與整數的 ID 欄由 `internal/app` 的 `TestEntityIDsAreNotIntegers` 擋下，例外先立 ADR。禁用 UUIDv4（`gen_random_uuid()`）當主鍵：隨機插入破壞索引的 locality。
 - Go 的型別是標準庫的 `uuid.UUID`（Go 1.27），sqlc 以 `db_type: "uuid"` 的 override（`import: "uuid"`、`type: "UUID"`）對應，不用 `pgtype.UUID` 或第三方套件。
 - 對外 JSON 的 ID 是 uuid 格式的字串，前端當成不透明字串，不解析。
 
