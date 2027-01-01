@@ -1,0 +1,56 @@
+path,what,consumers,disposition,step
+backend/gateway/,舊 gateway：只剩清快取、健康檢查、docs、Apple Pay 驗證檔,internal/legacy/gatewayproxy;docker-compose-local.yml;dev.sh,刪除；Apple Pay 驗證檔由 website/app/api/apple-pay 自己回，不需要搬,1
+website-ci.yml、website-e2e.yml、backend-go-checks.yml 的 agui-frames 路徑,指向已不存在目錄的觸發條件,無,刪除路徑，不搬檔案,1
+backend/internal/legacy/gatewayproxy/,轉送還沒搬的路徑,internal/app/app.go;httpapi 的兩個測試,刪除,1
+backend/internal/httpapi/adminauth/files.go GuardLegacy,後台轉送 gateway 的權限,httpapi/server.go;adminperm.LegacyGatewayForward,連同權限一起刪除,1
+backend/internal/httpapi/origin.go 的 /payment/return、/store_map/return、/atm-refund/return,舊金流與超商回跳的豁免,無（單體沒有這些路由）,刪除,1
+backend/internal/httpapi/*/characterization 的 gateway driver,特性測試打舊 gateway 的一半,scripts/characterize.sh;cmd/new-module 模板;go vet -tags gateway,刪除 gateway 半邊，單體情境保留為 integration 測試,1
+backend/scripts/characterize.sh,起舊 gateway 做對照,backend/AGENTS.md,刪除,1
+backend/api/openapi/,舊 REST 清單,gateway 路由覆蓋測試;gateway-json-contract-check.py,刪除,1
+backend/scripts/gateway-json-contract-check.py 與 baseline,gateway JSON 契約檢查,backend-gateway-json-contract.yml,刪除,1
+backend/scripts/check-migration-inventory.py,搬遷清單檢查,backend-migration-inventory.yml,刪除,1
+.github/workflows/backend-gateway-json-contract.yml,上列檢查的 CI,無,刪除,1
+.github/workflows/backend-migration-inventory.yml,上列檢查的 CI,無,刪除,1
+backend/docker-compose-local.yml,只起 gateway,dev.sh,刪除,1
+backend/docker-compose.override.yml.example,舊服務的覆寫範例,無,刪除,1
+backend/dev.sh,起 gateway 與基礎設施,backend/README.md;local 開發,刪除；起環境改用 make infra-up、make serve、make worker,1
+backend/Dockerfile.go-base,舊 Go 服務的映像基底,gateway/Dockerfile,刪除,1
+backend/docker-compose-infra.yml 的 redis,gateway 限流與快取,gateway（單體不使用 Redis）,刪除服務與 volume,1
+website/app/api/v1/,把 /api/v1 轉給單體再轉 gateway,無 client 呼叫（只剩設定與測試）,刪除,1
+website/lib/config/env.ts、website/lib/api/local-proxy.ts 的 /api/v1,API base 帶 /api/v1,next.config.ts;vitest.config.ts;playwright.config.ts,API_BASE_URL 改成只有 origin,1
+backend/internal/legacy/（其餘）,給舊服務呼叫的 account、buyer、seller RPC,internal/app/app.go;internal/app/seller.go;internal/arch,刪除,2
+backend/api/proto/,內部 gRPC 契約,pkg/proto;gen-go-proto.sh,刪除,2
+backend/pkg/,舊服務共用程式與 protonumericlint,gateway;monitoring/discord-webhook-gateway,刪除,2
+backend/go.work、go.work.sum,多 module 工作區,Makefile 與 CI 的 GOWORK=off,刪除並拿掉 GOWORK=off,2
+backend/buf.gen.yaml、buf.gen.legacy.yaml、buf.work.yaml,內部 gRPC 的生成設定,Makefile proto-gen,刪除；buf.gen.connect.yaml 保留,2
+backend/scripts/gen-go-proto.sh、scripts/proto/,內部 gRPC 生成與檢查,backend-proto-generated-diff.yml;Makefile,刪除,2
+backend/infra/mq/、backend/shared/events/,RabbitMQ 拓撲與事件清單,無,刪除,2
+backend/docker-compose-infra.yml 的 rabbitmq,舊服務的訊息佇列,無,刪除服務與 volume,2
+.github/workflows/backend-proto-generated-diff.yml,內部 proto 生成比對,無,刪除,2
+.github/workflows/backend-integration-tests.yml,backend/pkg 的 integration,無,刪除,2
+.github/workflows/backend-go-checks.yml,單體以外 Go module 的檢查,無,刪除,3
+backend/scripts/check-test-skips.py、expected-skips.json,未登記 skip 的檢查,backend-go-checks.yml,改由 backend-monolith.yml 呼叫；單體已有同等檢查時刪除,3
+.github/workflows/backend-db-proto-checks.yml,Atlas 雜湊與內部 proto 數字檢查,無,刪 proto 半邊並改名 backend-db-checks.yml,2
+.github/dependabot.yml 的 gateway、monitoring,依賴更新,無,隨目錄刪除,1;3
+.gitleaks.toml、scripts/govulncheck-allowlist.json 的 gateway、pkg 路徑,掃描例外,supply-chain.yml,隨目錄刪除,1;2
+backend/monitoring/（garage、otel-collector 以外）,公司時期的監控與 Discord 轉送,docker-compose-infra.yml（只用 garage 與 otel-collector 設定）,刪除,3
+backend/monitoring/garage、otel-collector/otel-config-local.yaml,本機環境的設定,docker-compose-infra.yml,搬到 backend/deploy/local,3
+backend/scripts/check-alert-cadence.py,公司時期告警規則檢查,無,刪除,3
+backend/internal/platform/codemeta/,CodeMeta 的 Go 生成物,internal/arch/arch_test.go,刪除,4
+backend/docs/codemeta/,CodeMeta 來源與生成器,backend-monolith.yml,刪除,4
+website/lib/codemeta/、admin/src/lib/codemeta/,CodeMeta 的 TS 生成物,website 的貼文狀態與代購畫面,改用 api/ 的 proto enum 後刪除,4
+scripts/payuni-residue-baseline.json,PayUni 殘留基準,website/admin 的檢查,每一步刪到列在基準裡的檔就執行 check-payuni-residue.py --update；是否整個退場在收尾判斷,2;4;5;13
+backend/docs/dev-guidelines/ 的 gRPC、MQ、proto、swagger、java 規範,舊服務的規範,AGENTS.md 與文件連結,刪除,3
+backend/docs/detailed-design/、basic-design/、quick-reference/,公司時期設計書,模組規格與 ADR 的連結,逐份判定：現行行為不在模組規格的先併入再刪；36 號 MQ 事件總覽直接刪,3
+backend/scripts/init-databases.sh、local-testdb.sh,舊服務各自的資料庫,docker-compose-infra.yml;Makefile,刪除；單體的資料庫由 compose 的 POSTGRES_DB 建,2
+backend/workers/image-gateway/,圖片轉換 worker,website;admin;ios,保留（名稱相似，不是舊 gateway）,保留
+backend/infra/seed-data/、infra/seed-test-data.sh,單體現行的 dev seed,Makefile dev-seed;internal/app 的三個測試檔,保留；ID 在步驟 9、10 換成固定 uuid,保留
+backend/Makefile 的 GO_SERVICES 與 build-all、test-all、lint-all、lint-staged、deadcode,舊服務的批次目標,pre-commit;文件,刪除；有人用的名稱改指單體,1
+backend/go.work 的 ./gateway,工作區成員,沒帶 GOWORK=off 的 go 指令,刪除該行（整個檔在步驟 2 刪）,1
+.github/workflows/mutation.yml 的 /api/v1,mutation 環境的 API base,mutation job,改成 origin,1
+.claude/rules/website.md、backend-go.md;.agents/skills/website-e2e-verify、backend-e2e-verify,agent 規則裡的 gateway、RabbitMQ、/api/v1,agent,改成現況,1;2
+.claude/rules/codemeta.md,CodeMeta 的規則,agent,刪除,4
+backend-monolith.yml 的 --go-media 與 pkg/media,CodeMeta 生成比對會寫回 backend/pkg/media,backend/docs/codemeta/scripts/generate.sh,先拿掉 --go-media 與路徑，再刪 pkg,2
+backend/internal/modules/content/codemeta_test.go,直接讀 docs/codemeta/business-type-codes.md,無,改成對照模組自己的型別；沒有別的斷言就刪,4
+admin/tests/codemeta-no-second-copy.test.ts、website/biome.json、admin/biome.json、packages/hawkr-ui-text-ts/tools/check-enum-text.ts,CodeMeta 的守門與排除設定,website、admin CI,刪除 CodeMeta 的部分,4
+delegation、identity、notification 的六支 *_migration_integration_test.go,以檔名讀舊 migration,無,刪除（被測的 migration 不再存在）,5

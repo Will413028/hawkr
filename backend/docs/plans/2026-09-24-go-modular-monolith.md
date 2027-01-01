@@ -441,6 +441,8 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 
 ## 階段 C：收尾
 
+執行計畫：`backend/docs/plans/2027-01-01-legacy-removal.md`（步驟、決定與進度以它為準；下面的清單是原始範圍）。
+
 - [ ] 過渡期用 `bigint GENERATED ALWAYS AS IDENTITY` 當主鍵的模組（identity、buyer、seller 等），在最後一個 Java 消費者改寫後以一個 migration 換成 uuid（ADR `2026-09-25-row-identity-by-data-kind.md` D1）。必須在後端 CD（第 4 步）之前完成：上線前這個 migration 沒有資料成本，上線後連號 ID 就對外可列舉。
 - [ ] 刪除 `internal/legacy/`、`api/proto/`、`pkg/proto/`、`services/java/shared/java-proto`，以及內部 gRPC 的 buf 設定（`buf.gen.yaml`、`buf.gen.legacy.yaml`）與 gRPC 相關依賴。對外契約的 buf（根目錄 `api/`、`buf.gen.connect.yaml`、各消費端的 `buf.gen.yaml`）保留。
 - [ ] 前端：最後一個模組搬完時，刪除兩支 App 的 Dio 與手寫的 transport、web 的手寫 REST client；前端的 API base URL 與設定通過 D9 gate。
@@ -467,7 +469,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
 
 **驗收**
 
-- repo 裡不再有 `.proto`、`pom.xml` 和 RabbitMQ 設定。
+- repo 裡的 `.proto` 只在根目錄 `api/`（對外契約）；沒有 `pom.xml` 和 RabbitMQ 設定。
 - backend 的 D9 baseline 為 0。
 - 單體的實體表沒有 IDENTITY 主鍵。
 
