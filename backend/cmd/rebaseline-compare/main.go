@@ -42,7 +42,7 @@ func categories() []category {
 		{"column", true, `SELECT concat_ws(' | ', n.nspname || '.' || c.relname || '.' || a.attname, format_type(a.atttypid, a.atttypmod), 'notnull=' || a.attnotnull::text,
 			'identity=' || a.attidentity::text, 'generated=' || a.attgenerated::text, 'default=' || COALESCE(pg_get_expr(ad.adbin, ad.adrelid), ''),
 			'collation=' || COALESCE((SELECT collname FROM pg_collation WHERE oid = a.attcollation), ''), 'storage=' || a.attstorage::text,
-			'compression=' || a.attcompression::text, 'statistics=' || COALESCE(a.attstattarget::text, ''), 'options=' || COALESCE(a.attoptions::text, ''),
+			'compression=' || a.attcompression::text, 'statistics=' || COALESCE(a.attstattarget::text, ''), 'options=' || COALESCE((SELECT string_agg(o, ',' ORDER BY o) FROM unnest(a.attoptions) o WHERE o NOT LIKE 'pg\_attver=%'), ''),
 			'acl=' || COALESCE(a.attacl::text, ''), col_description(c.oid, a.attnum))
 			FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
 			LEFT JOIN pg_attrdef ad ON ad.adrelid = c.oid AND ad.adnum = a.attnum
