@@ -163,7 +163,7 @@ func TreeMissingDeps(root string) ([]string, error) {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(file, ".go") || entry.Name() == "required_test.go" {
 			return err
 		}
-		src, err := os.ReadFile(file)
+		src, err := os.ReadFile(file) //nolint:gosec // 路徑由 WalkDir 走訪 repo 內的目錄產生
 		if err != nil {
 			return err
 		}
