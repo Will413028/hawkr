@@ -2,7 +2,6 @@
 
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Button, CopyIconButton } from "@/components/UI";
-import { errorMessage } from "@/lib/error-text";
 import type { Choice, SearchSource } from "./types";
 import "./SearchSelect.css";
 
@@ -12,6 +11,9 @@ export interface SearchSelectProps {
 	source: SearchSource;
 	value: readonly Choice[];
 	onChange: (value: Choice[]) => void;
+	text: string;
+	onTextChange: (text: string) => void;
+	error?: string;
 	multiple?: boolean;
 	disabled?: boolean;
 }
@@ -22,17 +24,17 @@ export default function SearchSelect({
 	source,
 	value,
 	onChange,
+	text,
+	onTextChange,
+	error = "",
 	multiple = false,
 	disabled = false,
 }: SearchSelectProps) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const listRef = useRef<HTMLUListElement>(null);
-	const [text, setText] = useState("");
 	const [keyword, setKeyword] = useState<string | null>(null);
-	const [picking, setPicking] = useState(false);
-	const [pickError, setPickError] = useState("");
+	const open = keyword !== null && keyword === text.trim();
 	const results = source.useResults(keyword);
-	const pick = source.usePick();
 	const details = source.useDetails(
 		value.filter((item) => item.name === undefined).map((item) => item.id),
 	);
@@ -40,37 +42,26 @@ export default function SearchSelect({
 	const search = () => {
 		const next = text.trim();
 		if (next === "" && !source.searchOnEmpty) return;
-		setPickError("");
 		if (next === keyword && results.error) results.retry();
 		setKeyword(next);
 	};
-	const close = () => {
-		setKeyword(null);
-		setPickError("");
-	};
-	const choose = async (choice: Choice) => {
-		setPicking(true);
-		setPickError("");
-		try {
-			const picked = await pick(choice);
-			if (!multiple) onChange([picked]);
-			else if (!value.some((item) => item.id === picked.id))
-				onChange([...value, picked]);
-			setText("");
-			setKeyword(null);
-			inputRef.current?.focus();
-		} catch (error) {
-			setPickError(errorMessage(error));
-		} finally {
-			setPicking(false);
-		}
+	const close = () => setKeyword(null);
+	const choose = (choice: Choice) => {
+		if (!multiple) onChange([choice]);
+		else if (!value.some((item) => item.id === choice.id))
+			onChange([...value, choice]);
+		onTextChange("");
+		close();
+		inputRef.current?.focus();
 	};
 	const options = () => [
-		...(listRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []),
+		...(listRef.current?.querySelectorAll<HTMLButtonElement>(
+			"button:not(:disabled)",
+		) ?? []),
 	];
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (event.nativeEvent.isComposing) return;
-		if (event.key === "Escape" && keyword !== null) {
+		if (event.key === "Escape" && open) {
 			event.preventDefault();
 			event.stopPropagation();
 			close();
@@ -138,8 +129,10 @@ export default function SearchSelect({
 					placeholder={source.placeholder}
 					autoComplete="off"
 					disabled={disabled}
+					aria-invalid={error ? true : undefined}
+					aria-describedby={error ? `${id}-error` : undefined}
 					onChange={(event) => {
-						setText(event.target.value);
+						onTextChange(event.target.value);
 						close();
 					}}
 				/>
@@ -152,7 +145,12 @@ export default function SearchSelect({
 					搜尋
 				</Button>
 			</div>
-			{keyword !== null && (
+			{error && (
+				<p className="search-select__error" id={`${id}-error`} role="alert">
+					{error}
+				</p>
+			)}
+			{open && (
 				<div className="search-select__results" id={`${id}-results`}>
 					{results.loading ? (
 						<p role="status">搜尋中…</p>
@@ -169,16 +167,19 @@ export default function SearchSelect({
 						<>
 							<ul ref={listRef} aria-label={`${label}的搜尋結果`}>
 								{results.choices.map((choice) => (
-									<li key={choice.id}>
+									<li
+										key={`${choice.unavailable ? "unavailable" : "choice"}:${choice.id}`}
+									>
 										<button
 											type="button"
 											className="search-select__option"
-											disabled={disabled || picking}
-											onClick={() => void choose(choice)}
+											disabled={disabled || Boolean(choice.unavailable)}
+											onClick={() => choose(choice)}
 										>
 											<strong>{choice.name}</strong>
 											<span>{choice.detail}</span>
-											<span>ID {choice.id}</span>
+											{choice.match && <span>{choice.match}</span>}
+											<span>{choice.unavailable ?? `ID ${choice.id}`}</span>
 										</button>
 									</li>
 								))}
@@ -190,7 +191,6 @@ export default function SearchSelect({
 							)}
 						</>
 					)}
-					{pickError && <p role="alert">{pickError}</p>}
 				</div>
 			)}
 		</div>

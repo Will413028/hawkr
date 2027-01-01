@@ -186,8 +186,7 @@ function buyerTransport(
 		},
 		{
 			getAccount: () => ({
-				account: { id: "a-1", suspended: false },
-				buyerId: "b-1",
+				account: { id: "a-1", suspended: false, buyerId: "b-1" },
 				buyerRestricted: true,
 				creatableMeasureKinds: kinds,
 			}),

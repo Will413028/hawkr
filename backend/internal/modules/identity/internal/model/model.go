@@ -179,6 +179,8 @@ type AccountFilter struct {
 	Query string
 
 	Email string
+
+	Owner int64
 }
 
 type AdminCursor struct {

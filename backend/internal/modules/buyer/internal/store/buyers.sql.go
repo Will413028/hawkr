@@ -330,6 +330,37 @@ func (q *Queries) CurrentBuyerID(ctx context.Context, accountID int64) (int64, e
 	return buyer_id, err
 }
 
+const currentBuyerIDs = `-- name: CurrentBuyerIDs :many
+SELECT account_id, buyer_id
+FROM buyer.buyers
+WHERE account_id = ANY($1::bigint[]) AND status <> 'CLOSED'
+`
+
+type CurrentBuyerIDsRow struct {
+	AccountID int64
+	BuyerID   int64
+}
+
+func (q *Queries) CurrentBuyerIDs(ctx context.Context, accountIds []int64) ([]CurrentBuyerIDsRow, error) {
+	rows, err := q.db.Query(ctx, currentBuyerIDs, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CurrentBuyerIDsRow{}
+	for rows.Next() {
+		var i CurrentBuyerIDsRow
+		if err := rows.Scan(&i.AccountID, &i.BuyerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const keepAvatarPrivately = `-- name: KeepAvatarPrivately :exec
 UPDATE buyer.buyers
 SET avatar_asset_id = $1::uuid

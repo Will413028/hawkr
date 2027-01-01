@@ -57,29 +57,80 @@ async function accountsByEmail(client: IdentityClient, email: string) {
 	});
 }
 
-async function accountsById(client: IdentityClient, accountId: string) {
+async function accountById(client: IdentityClient, accountId: string) {
 	try {
 		const res = await client.getAccount({ accountId });
-		return res.account ? [res.account] : [];
+		return { account: res.account, missing: false };
 	} catch (error) {
 		const code = ConnectError.from(error).code;
-		if (code === Code.NotFound || code === Code.InvalidArgument) return [];
+		if (code === Code.NotFound) return { account: undefined, missing: true };
+		if (code === Code.InvalidArgument)
+			return { account: undefined, missing: false };
 		throw error;
 	}
 }
 
-function useAccountResults(keyword: string | null): SearchResults {
+async function accountByBuyerId(client: IdentityClient, buyerId: string) {
+	try {
+		const res = await client.listAccounts({ buyerId, pageSize: 1 });
+		return res.accounts[0];
+	} catch (error) {
+		if (ConnectError.from(error).code === Code.InvalidArgument)
+			return undefined;
+		throw error;
+	}
+}
+
+interface Hit {
+	account: Account;
+	match?: string;
+}
+
+interface Found {
+	hits: Hit[];
+	missingAccountId: boolean;
+}
+
+async function findById(client: IdentityClient, id: string): Promise<Found> {
+	const [own, buyer] = await Promise.all([
+		accountById(client, id),
+		accountByBuyerId(client, id),
+	]);
+	const buyerMatch = buyer?.buyerId
+		? "買家 ID 相符"
+		: "買家 ID 相符（買家已關閉）";
+	const hits: Hit[] = [];
+	if (own.account)
+		hits.push({
+			account: own.account,
+			match:
+				buyer?.id === own.account.id
+					? `帳號 ID、${buyerMatch}`
+					: "帳號 ID 相符",
+		});
+	if (buyer && buyer.id !== own.account?.id)
+		hits.push({ account: buyer, match: buyerMatch });
+	return { hits, missingAccountId: own.missing };
+}
+
+function useAccountSearch(keyword: string | null) {
 	const client = useIdentityClient();
 	const query = useQuery({
 		queryKey: ["search-select", "accounts", keyword],
 		enabled: Boolean(keyword),
-		queryFn: () =>
+		queryFn: async (): Promise<Found> =>
 			keyword?.includes("@")
-				? accountsByEmail(client, keyword)
-				: accountsById(client, keyword ?? ""),
+				? {
+						hits: (await accountsByEmail(client, keyword)).map((account) => ({
+							account,
+						})),
+						missingAccountId: false,
+					}
+				: findById(client, keyword ?? ""),
 	});
 	return {
-		choices: (query.data ?? []).map(accountChoice),
+		hits: query.data?.hits ?? [],
+		missingAccountId: query.data?.missingAccountId ?? false,
 		loading: query.isLoading,
 		error: query.error ? errorMessage(query.error) : "",
 		retry: () => void query.refetch(),
@@ -87,46 +138,75 @@ function useAccountResults(keyword: string | null): SearchResults {
 	};
 }
 
+function accountHit({ account, match }: Hit): Choice {
+	return { ...accountChoice(account), match };
+}
+
+function buyerHit({ account, match }: Hit): Choice {
+	const choice = accountChoice(account);
+	const detail = `帳號 ID ${account.id}・${choice.detail}`;
+	return account.buyerId
+		? { id: account.buyerId, name: choice.name, detail, match }
+		: {
+				id: account.id,
+				name: choice.name,
+				detail,
+				match,
+				unavailable: errorMessage(new AdminError("account.noBuyer")),
+			};
+}
+
 function useAccountDetails(ids: readonly string[]) {
 	const client = useIdentityClient();
 	const queries = useQueries({
 		queries: ids.map((id) => ({
 			queryKey: ["search-select", "account", id],
-			queryFn: () => accountsById(client, id),
+			queryFn: () => accountById(client, id),
 		})),
 	});
 	return new Map(
-		queries.flatMap((query) =>
-			(query.data ?? []).map(
-				(account) => [account.id, accountChoice(account)] as const,
-			),
-		),
+		queries.flatMap((query) => {
+			const account = query.data?.account;
+			return account ? [[account.id, accountChoice(account)] as const] : [];
+		}),
 	);
 }
 
 export const accountSource: SearchSource = {
-	placeholder: "完整 Email 或帳號 ID",
+	placeholder: "完整 Email、帳號 ID 或買家 ID",
 	searchOnEmpty: false,
-	useResults: useAccountResults,
+	useResults: function useAccountResults(keyword): SearchResults {
+		const found = useAccountSearch(keyword);
+		return { ...found, choices: found.hits.map(accountHit) };
+	},
 	useDetails: useAccountDetails,
-	usePick: () => async (choice) => choice,
+};
+
+export const authorityAccountSource: SearchSource = {
+	...accountSource,
+	useResults: function useAuthorityAccountResults(keyword): SearchResults {
+		const found = useAccountSearch(keyword);
+		const choices = found.hits.map(accountHit);
+		if (
+			keyword &&
+			found.missingAccountId &&
+			!choices.some((choice) => choice.id === keyword)
+		)
+			choices.push({
+				id: keyword,
+				name: `使用帳號 ID ${keyword}（查不到現存帳號，可能已刪除）`,
+			});
+		return { ...found, choices };
+	},
 };
 
 const noDetails: ReadonlyMap<string, Choice> = new Map();
 
 export const buyerSource: SearchSource = {
 	...accountSource,
-	useDetails: () => noDetails,
-	usePick: function usePickBuyer() {
-		const client = useIdentityClient();
-		return async (choice) => {
-			const res = await client.getAccount({ accountId: choice.id });
-			if (!res.buyerId) throw new AdminError("account.noBuyer");
-			return {
-				id: res.buyerId,
-				name: choice.name,
-				detail: `帳號 ID ${choice.id}・${choice.detail}`,
-			};
-		};
+	useResults: function useBuyerResults(keyword): SearchResults {
+		const found = useAccountSearch(keyword);
+		return { ...found, choices: found.hits.map(buyerHit) };
 	},
+	useDetails: () => noDetails,
 };

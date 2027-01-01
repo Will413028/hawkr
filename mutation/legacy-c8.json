@@ -10,8 +10,8 @@
    "test": "internal/modules/identity ^TestListAdminsPagesNewestFirst$",
    "why": "第二頁忽略游標，重複回第一頁"},
   {"id": "buyer-pick-sends-account-id", "stack": "admin", "file": "admin/src/components/search-select/account-source.ts",
-   "old": "id: res.buyerId,",
-   "new": "id: choice.id,",
+   "old": "? { id: account.buyerId, name: choice.name, detail, match }",
+   "new": "? { id: account.id, name: choice.name, detail, match }",
    "test": "tests/id-search-inputs.test.ts 持券查詢：同一個 Email",
    "why": "持券查詢把帳號 ID 當買家 ID 送出"},
   {"id": "authority-store-pick-drops-account", "stack": "admin", "file": "admin/src/app/admin/authority-orders/new/TargetRow.tsx",
@@ -23,5 +23,29 @@
    "old": "if (event.nativeEvent.isComposing) return;",
    "new": "if (false) return;",
    "test": "tests/id-search-inputs.test.ts 輸入法選字時按 Enter 不送出搜尋",
-   "why": "中文輸入法選字的 Enter 提早送出搜尋"}
+   "why": "中文輸入法選字的 Enter 提早送出搜尋"},
+  {
+    "id": "quota-shared-across-stores",
+    "stack": "admin",
+    "file": "admin/src/app/admin/ai-styles/page.tsx",
+    "old": "queryKey: [\"ai_quota\", quotaStoreId],",
+    "new": "queryKey: [\"ai_quota\"],",
+    "test": "tests/id-search-inputs.test.ts 修圖額度：重設期間不能換店",
+    "why": "晚到的另一家店額度顯示在目前店家名下，儲存寫錯店"},
+  {
+    "id": "deleted-account-option-everywhere",
+    "stack": "admin",
+    "file": "admin/src/components/search-select/account-source.ts",
+    "old": "choices: found.hits.map(buyerHit) };",
+    "new": "choices: [...found.hits.map(buyerHit), ...(found.missingAccountId ? [{ id: keyword ?? \"\" }] : [])] };",
+    "test": "tests/id-search-inputs.test.ts 其他畫面查不到帳號時",
+    "why": "發券畫面也能選查不到的帳號"},
+  {
+    "id": "authority-missing-account-not-offered",
+    "stack": "admin",
+    "file": "admin/src/components/search-select/account-source.ts",
+    "old": "found.missingAccountId &&",
+    "new": "false &&",
+    "test": "tests/id-search-inputs.test.ts 來函登記：查不到現存帳號",
+    "why": "已刪除且沒有店的帳號無法登記來函"}
 ]}

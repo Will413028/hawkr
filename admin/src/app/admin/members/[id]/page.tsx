@@ -180,7 +180,7 @@ export default function BuyerDetailPage() {
 		accountId: id,
 	});
 	const account = detail.data?.account;
-	const buyerId = detail.data?.buyerId ?? "";
+	const buyerId = detail.data?.account?.buyerId ?? "";
 	const enabled = buyerId !== "";
 	const M = ModerationAdminService.method;
 	const activeMeasures = useQuery(

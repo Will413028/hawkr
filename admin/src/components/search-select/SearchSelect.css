@@ -86,3 +86,9 @@
 .search-select__option:hover:not(:disabled) {
 	border-color: var(--admin-primary-strong);
 }
+
+.search-select__error {
+	margin: 0;
+	font-size: 13px;
+	color: var(--admin-danger);
+}

@@ -81,6 +81,7 @@ message ListAccountsRequest {
   // email 完全相符的帳號（不分大小寫，比對前去掉前後空白）；空字串不篩選。email 不是唯一的（不同帳號可以有相同的 email），
   // 可能符合多個帳號；後台以信箱找店家時搭配 role 與分頁走完所有符合的帳號。
   string email = 5;
+  string buyer_id = 6;
 }
 
 message ListAccountsResponse {
@@ -96,7 +97,6 @@ message GetAccountRequest {
 
 message GetAccountResponse {
   Account account = 1;
-  string buyer_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool buyer_restricted = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated hawkr.admin.moderation.v1alpha1.MeasureKind creatable_measure_kinds = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
@@ -110,6 +110,7 @@ message Account {
   repeated hawkr.identity.v1alpha1.Role roles = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   bool suspended = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string buyer_id = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message RevealAccountEmailRequest {

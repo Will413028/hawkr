@@ -127,6 +127,7 @@ function transportWith(
 			getAccount: (req: { accountId: string }) => ({
 				account: { id: req.accountId, email: "s***@example.com" },
 			}),
+			listAccounts: () => ({ accounts: [] }),
 		} as never);
 	});
 }

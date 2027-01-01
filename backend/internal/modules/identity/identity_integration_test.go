@@ -576,6 +576,28 @@ func TestListAccountsByID(t *testing.T) {
 	}
 }
 
+func TestListAccountsOfABuyerOwnerIncludesADeletedAccount(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	f.emails["user_1"] = "x@example.com"
+	f.emails["user_2"] = "y@example.com"
+	gone, other := f.account(t, "user_1"), f.account(t, "user_2")
+	if err := f.m.DeleteAccount(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []int64{gone, other} {
+		page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: owner}})
+		if err != nil || len(page.Accounts) != 1 || page.Accounts[0].ID != owner || page.Total != 1 {
+			t.Fatalf("owner %d = %+v, %v", owner, page, err)
+		}
+	}
+	page, err := f.m.ListAccounts(ctx, ListAccountsInput{Filter: AccountFilter{Owner: gone, Query: strconv.FormatInt(other, 10)}})
+	if err != nil || len(page.Accounts) != 0 || page.Total != 0 {
+		t.Fatalf("owner and query must both match = %+v, %v", page, err)
+	}
+}
+
 func TestAdminRevealEmailWritesOneRecordWithoutTheEmailOrReturnsNothing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -73,8 +73,10 @@
 
 - `IdentityAdminService.ListAdmins` 列出全部管理員（含沒有角色的，歷史紀錄的操作者要選得到），依建立時間新到舊、同時間依 ID；每筆只有 ID 與 email（不遮罩）。`page_size` 0 用預設值 20，上限 100，負數回 `invalid_argument`。權限與代行稽核紀錄的讀取相同（`delegation.audit_logs.list`，兩支共用同一個權限），只讀、不寫後台紀錄（`TestListAdminsRequiresTheAuditLogReadPermission`、`TestListAdminsPagesWithAnOpaqueToken`、`TestListAdminsPagesNewestFirst`）。
 - `IdentityAdminService.ListAccounts` 與 `GetAccount` 的 `email` 在伺服器遮罩（`platform/redact.Email`）：保留本地端第一個字元與完整網域，其餘固定三個星號（`w***@example.com`）；本地端只有一個字元時全遮；沒有 email 是空字串。管理員自己的 email（`GetSession`）不遮。
-- `GetAccount` 另回 `buyer_id`（沒有買家身分是空字串）、`buyer_restricted`（此刻是否受限）、`creatable_measure_kinds`（現在可對這位買家建立的處分種類，httpapi 向 moderation 問，規則見 `moderation.md` §10.1；沒有買家身分是空清單）（`TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds`、`TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts`）。
+- `ListAccounts` 與 `GetAccount` 回的 `Account.buyer_id` 是帳號目前的買家（狀態不是 CLOSED；刪除中仍算）；沒有建立買家身分或買家已關閉是空字串。清單對整頁一次查詢（`TestListAccountsFillsTheCurrentBuyerAndFiltersByBuyerID`、`TestAccountCreatedCreatesTheOnlyBuyer`）。
+- `GetAccount` 另回 `buyer_restricted`（此刻是否受限）、`creatable_measure_kinds`（現在可對這位買家建立的處分種類，httpapi 向 moderation 問，規則見 `moderation.md` §10.1；`buyer_id` 空時是空清單）（`TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds`、`TestGetAccountOffersTheMeasureKindsThatCreateMeasureAccepts`）。
 - `ListAccounts.query` 只比對帳號 ID（去掉前後空白後的正整數，完全相符）；其他文字回空清單。`email` 欄位是完整 email 相符（不分大小寫，比對前去掉前後空白），不做部分比對；email 不唯一，可能符合多個帳號。兩者空字串都不篩選。
+- `ListAccounts.buyer_id` 只列出擁有這個買家 ID 的帳號，已關閉的買家也查得到。買家只在刪除帳號時關閉，所以帶這個欄位時包含已刪除的帳號（其他查法一律不列）；該帳號的 `Account.buyer_id` 依上面的規則是空字串。查不到回空清單；格式不是 ID、或與 `email` 同時帶回 `invalid_argument`；與 `role`、`query` 同時帶要全部符合。權限與 `ListAccounts` 相同（`TestListAccountsOfABuyerOwnerIncludesADeletedAccount`）。
 - `RevealAccountEmail(account_id, reason, case_reference)` 回原值（沒有 email 是空字串），權限 `identity.account_emails.reveal`。不存在與已刪除的帳號回 `not_found`。後台的買家列表（逐列）與商家詳情頁都可以揭露；只有買家身分的帳號沒有詳情頁。讀取與後台紀錄在同一個 transaction（對象 `account`、帳號 ID；`detail` 只有理由代碼與案件編號），寫不進紀錄就不回原值。
 - 理由（`ContactRevealReason`，與店家聯絡資料共用；`UNSPECIFIED` 與不認得的值回 `invalid_argument`）：
   - `USER_SUPPORT`（客服聯繫）：使用者來詢問或回報問題，要聯絡他或確認是不是本人。

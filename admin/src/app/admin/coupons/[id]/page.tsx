@@ -28,6 +28,7 @@ import { DetailCardShell } from "@/app/admin/merchants/[id]/DetailCardShell";
 import { buyerSource } from "@/components/search-select/account-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import type { Choice } from "@/components/search-select/types";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import { Button, Dialog, useToast } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
@@ -150,10 +151,13 @@ export default function CouponCampaignDetailPage() {
 		}
 	};
 
+	const search = useSearchTexts();
+
 	const submitGrant = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const buyerIds = buyers.map((buyer) => buyer.id);
 		if (buyerIds.length === 0 || granting) return;
+		if (search.block("coupon-grant-buyers")) return;
 		setGranting(true);
 		setActionError("");
 		try {
@@ -345,6 +349,7 @@ export default function CouponCampaignDetailPage() {
 									onClick={() => {
 										setActionError("");
 										setGrantResult("");
+										search.reset();
 										setShowGrant(true);
 									}}
 								>
@@ -446,7 +451,7 @@ export default function CouponCampaignDetailPage() {
 					}
 				>
 					<SearchSelect
-						id="coupon-grant-buyers"
+						{...search.bind("coupon-grant-buyers")}
 						label="發放對象（買家）"
 						source={buyerSource}
 						value={buyers}

@@ -13,6 +13,7 @@ import { adminSource } from "@/components/search-select/admin-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { anyStoreSource } from "@/components/search-select/store-source";
 import type { Choice } from "@/components/search-select/types";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import { Button } from "@/components/UI";
 import { formatClockTime } from "@/features/delegated-operations/format";
 import {
@@ -88,8 +89,11 @@ export default function AllAuditLogConsole() {
 		),
 	);
 
+	const search = useSearchTexts();
+
 	function apply(event: FormEvent) {
 		event.preventDefault();
+		if (search.block("adm-all-audit-actor", "adm-all-audit-store")) return;
 		if (draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo) {
 			setFormError("起始時間不能晚於結束時間。");
 			return;
@@ -100,6 +104,7 @@ export default function AllAuditLogConsole() {
 	}
 
 	function reset() {
+		search.reset();
 		setDraft(EMPTY_FILTERS);
 		setApplied(EMPTY_FILTERS);
 		setFormError("");
@@ -130,14 +135,14 @@ export default function AllAuditLogConsole() {
 			<div className="adm-audit-main">
 				<form className="adm-audit-filters" onSubmit={apply}>
 					<SearchSelect
-						id="adm-all-audit-actor"
+						{...search.bind("adm-all-audit-actor")}
 						label="操作者管理員"
 						source={adminSource}
 						value={draft.actors}
 						onChange={(actors) => setDraft({ ...draft, actors })}
 					/>
 					<SearchSelect
-						id="adm-all-audit-store"
+						{...search.bind("adm-all-audit-store")}
 						label="店家"
 						source={anyStoreSource}
 						value={draft.stores}

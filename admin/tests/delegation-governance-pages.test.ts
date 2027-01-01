@@ -96,6 +96,7 @@ function searchServices({ service }: ConnectRouter) {
 		}),
 	});
 	service(SellerAdminService, {
+		batchGetStores: () => ({ stores: [] }),
 		listStores: (req) =>
 			req.status === StoreStatus.CLOSED
 				? { stores: [] }
@@ -156,6 +157,21 @@ test("跨工作階段稽核：篩選逐項進產生的請求，且套用篩選�
 	await view.render();
 	await click("下一頁");
 	await until(() => bodyText().includes("第二頁資源"), "第二頁");
+
+	const before = requests.length;
+	await React.act(async () => {
+		setValue(byId("adm-all-audit-actor"), "還沒選");
+	});
+	await click("套用");
+	assert.equal(
+		byId("adm-all-audit-actor-error").textContent,
+		"請先從搜尋結果選擇，或清空搜尋文字",
+	);
+	assert.equal(dom.window.document.activeElement, byId("adm-all-audit-actor"));
+	assert.equal(requests.length, before);
+	await React.act(async () => {
+		setValue(byId("adm-all-audit-actor"), "");
+	});
 
 	await searchAndPick("adm-all-audit-actor", "ops@", "ops@example.test");
 	await searchAndPick("adm-all-audit-store", "梨山", "梨山盛花園");
@@ -277,6 +293,21 @@ test("工作階段列表：查詢框的代號變成篩選、工作階段 ID 直�
 		"代號篩選",
 	);
 	assert.match(bodyText(), /沒有符合的代行工作階段|只顯示工作階段代號/);
+
+	const before = requests.length;
+	await React.act(async () => {
+		setValue(byId("adm-session-store"), "還沒選");
+	});
+	await click("套用篩選");
+	assert.equal(
+		byId("adm-session-store-error").textContent,
+		"請先從搜尋結果選擇，或清空搜尋文字",
+	);
+	assert.equal(dom.window.document.activeElement, byId("adm-session-store"));
+	assert.equal(requests.length, before);
+	await React.act(async () => {
+		setValue(byId("adm-session-store"), "");
+	});
 
 	await searchAndPick("adm-session-actor", "ops@", "ops@example.test");
 	await searchAndPick("adm-session-store", "梨山", "梨山盛花園");

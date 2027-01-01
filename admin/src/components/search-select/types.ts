@@ -3,6 +3,8 @@ export interface Choice {
 	name?: string;
 	detail?: string;
 	accountId?: string;
+	match?: string;
+	unavailable?: string;
 }
 
 export interface SearchResults {
@@ -18,5 +20,4 @@ export interface SearchSource {
 	searchOnEmpty: boolean;
 	useResults: (keyword: string | null) => SearchResults;
 	useDetails: (ids: readonly string[]) => ReadonlyMap<string, Choice>;
-	usePick: () => (choice: Choice) => Promise<Choice>;
 }

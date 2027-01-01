@@ -8,6 +8,11 @@ SELECT buyer_id
 FROM buyer.buyers
 WHERE account_id = $1 AND status <> 'CLOSED';
 
+-- name: CurrentBuyerIDs :many
+SELECT account_id, buyer_id
+FROM buyer.buyers
+WHERE account_id = ANY(sqlc.arg(account_ids)::bigint[]) AND status <> 'CLOSED';
+
 -- name: ByID :one
 SELECT *
 FROM buyer.buyers

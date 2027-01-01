@@ -289,6 +289,7 @@ type ListAccountsRequest struct {
 	// email 完全相符的帳號（不分大小寫，比對前去掉前後空白）；空字串不篩選。email 不是唯一的（不同帳號可以有相同的 email），
 	// 可能符合多個帳號；後台以信箱找店家時搭配 role 與分頁走完所有符合的帳號。
 	Email         string `protobuf:"bytes,5,opt,name=email,proto3" json:"email,omitempty"`
+	BuyerId       string `protobuf:"bytes,6,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -354,6 +355,13 @@ func (x *ListAccountsRequest) GetQuery() string {
 func (x *ListAccountsRequest) GetEmail() string {
 	if x != nil {
 		return x.Email
+	}
+	return ""
+}
+
+func (x *ListAccountsRequest) GetBuyerId() string {
+	if x != nil {
+		return x.BuyerId
 	}
 	return ""
 }
@@ -466,7 +474,6 @@ func (x *GetAccountRequest) GetAccountId() string {
 type GetAccountResponse struct {
 	state                 protoimpl.MessageState  `protogen:"open.v1"`
 	Account               *Account                `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
-	BuyerId               string                  `protobuf:"bytes,2,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
 	BuyerRestricted       bool                    `protobuf:"varint,3,opt,name=buyer_restricted,json=buyerRestricted,proto3" json:"buyer_restricted,omitempty"`
 	CreatableMeasureKinds []v1alpha11.MeasureKind `protobuf:"varint,4,rep,packed,name=creatable_measure_kinds,json=creatableMeasureKinds,proto3,enum=hawkr.admin.moderation.v1alpha1.MeasureKind" json:"creatable_measure_kinds,omitempty"`
 	unknownFields         protoimpl.UnknownFields
@@ -510,13 +517,6 @@ func (x *GetAccountResponse) GetAccount() *Account {
 	return nil
 }
 
-func (x *GetAccountResponse) GetBuyerId() string {
-	if x != nil {
-		return x.BuyerId
-	}
-	return ""
-}
-
 func (x *GetAccountResponse) GetBuyerRestricted() bool {
 	if x != nil {
 		return x.BuyerRestricted
@@ -541,6 +541,7 @@ type Account struct {
 	Roles         []v1alpha1.Role        `protobuf:"varint,3,rep,packed,name=roles,proto3,enum=hawkr.identity.v1alpha1.Role" json:"roles,omitempty"`
 	Suspended     bool                   `protobuf:"varint,4,opt,name=suspended,proto3" json:"suspended,omitempty"`
 	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	BuyerId       string                 `protobuf:"bytes,6,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -608,6 +609,13 @@ func (x *Account) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *Account) GetBuyerId() string {
+	if x != nil {
+		return x.BuyerId
+	}
+	return ""
 }
 
 type RevealAccountEmailRequest struct {
@@ -901,14 +909,15 @@ const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"z\n" +
 	"\x12ListAdminsResponse\x12<\n" +
 	"\x06admins\x18\x01 \x03(\v2$.hawkr.admin.identity.v1alpha1.AdminR\x06admins\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xb0\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xcb\x01\n" +
 	"\x13ListAccountsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\x121\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x1d.hawkr.identity.v1alpha1.RoleR\x04role\x12\x14\n" +
 	"\x05query\x18\x04 \x01(\tR\x05query\x12\x14\n" +
-	"\x05email\x18\x05 \x01(\tR\x05email\"\xa1\x01\n" +
+	"\x05email\x18\x05 \x01(\tR\x05email\x12\x19\n" +
+	"\bbuyer_id\x18\x06 \x01(\tR\abuyerId\"\xa1\x01\n" +
 	"\x14ListAccountsResponse\x12B\n" +
 	"\baccounts\x18\x01 \x03(\v2&.hawkr.admin.identity.v1alpha1.AccountR\baccounts\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1d\n" +
@@ -916,19 +925,19 @@ const file_hawkr_admin_identity_v1alpha1_identity_proto_rawDesc = "" +
 	"total_size\x18\x03 \x01(\x05R\ttotalSize\"7\n" +
 	"\x11GetAccountRequest\x12\"\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tB\x03\xe0A\x02R\taccountId\"\x91\x02\n" +
+	"account_id\x18\x01 \x01(\tB\x03\xe0A\x02R\taccountId\"\xf1\x01\n" +
 	"\x12GetAccountResponse\x12@\n" +
-	"\aaccount\x18\x01 \x01(\v2&.hawkr.admin.identity.v1alpha1.AccountR\aaccount\x12\x1e\n" +
-	"\bbuyer_id\x18\x02 \x01(\tB\x03\xe0A\x03R\abuyerId\x12.\n" +
+	"\aaccount\x18\x01 \x01(\v2&.hawkr.admin.identity.v1alpha1.AccountR\aaccount\x12.\n" +
 	"\x10buyer_restricted\x18\x03 \x01(\bB\x03\xe0A\x03R\x0fbuyerRestricted\x12i\n" +
-	"\x17creatable_measure_kinds\x18\x04 \x03(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x15creatableMeasureKinds\"\xd8\x01\n" +
+	"\x17creatable_measure_kinds\x18\x04 \x03(\x0e2,.hawkr.admin.moderation.v1alpha1.MeasureKindB\x03\xe0A\x03R\x15creatableMeasureKinds\"\xf8\x01\n" +
 	"\aAccount\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x19\n" +
 	"\x05email\x18\x02 \x01(\tB\x03\xe0A\x03R\x05email\x128\n" +
 	"\x05roles\x18\x03 \x03(\x0e2\x1d.hawkr.identity.v1alpha1.RoleB\x03\xe0A\x03R\x05roles\x12!\n" +
 	"\tsuspended\x18\x04 \x01(\bB\x03\xe0A\x03R\tsuspended\x12@\n" +
 	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
-	"createTime\"\xbe\x01\n" +
+	"createTime\x12\x1e\n" +
+	"\bbuyer_id\x18\x06 \x01(\tB\x03\xe0A\x03R\abuyerId\"\xbe\x01\n" +
 	"\x19RevealAccountEmailRequest\x12\"\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tB\x03\xe0A\x02R\taccountId\x12M\n" +

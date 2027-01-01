@@ -34,6 +34,10 @@ import {
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { currentStoreSource } from "@/components/search-select/store-source";
 import type { Choice } from "@/components/search-select/types";
+import {
+	type SearchTexts,
+	useSearchTexts,
+} from "@/components/search-select/use-search-texts";
 import { Button, Dialog, useToast } from "@/components/UI";
 import { chosenCurrency } from "@/lib/currency-choice";
 import { errorMessage } from "@/lib/error-text";
@@ -161,7 +165,9 @@ function RuleFields({
 	currencies,
 	update,
 	toggleCategory,
+	search,
 }: {
+	search: SearchTexts;
 	draft: Draft;
 	fieldErrors: Record<string, string>;
 	categories: Category[];
@@ -283,7 +289,7 @@ function RuleFields({
 				</label>
 				<div className="grid gap-1.5">
 					<SearchSelect
-						id="collection-stores"
+						{...search.bind("collection-stores")}
 						label="店家"
 						source={currentStoreSource}
 						value={draft.stores}
@@ -671,7 +677,10 @@ export default function CollectionEditor({
 			productIds: draft.kind === CollectionKind.MANUAL ? draft.productIds : [],
 		});
 
+	const search = useSearchTexts();
+
 	const save = async (overwrite = false) => {
+		if (search.block("collection-stores")) return;
 		setSaving(true);
 		setError("");
 		setFieldErrors({});
@@ -880,6 +889,7 @@ export default function CollectionEditor({
 					categories={categories}
 					currencies={currencies}
 					update={update}
+					search={search}
 					toggleCategory={toggleCategory}
 				/>
 			) : (

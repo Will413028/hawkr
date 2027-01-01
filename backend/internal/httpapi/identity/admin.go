@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -35,7 +36,8 @@ type AdminAccounts interface {
 }
 
 type AccountBuyers interface {
-	CurrentBuyerID(ctx context.Context, accountID int64) (int64, error)
+	CurrentBuyerIDsByAccounts(ctx context.Context, accountIDs []int64) (map[int64]int64, error)
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 	AccountRestricted(ctx context.Context, accountID int64) (bool, error)
 }
 
@@ -114,7 +116,11 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("role %s is not a known role", req.Msg.GetRole()))
 	}
 	f := identity.AccountFilter{Role: role, Query: req.Msg.GetQuery(), Email: req.Msg.GetEmail()}
-	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAdminServiceListAccountsProcedure, string(f.Role), f.Query, f.Email)
+	buyerFilter := req.Msg.GetBuyerId()
+	if buyerFilter != "" && strings.TrimSpace(f.Email) != "" {
+		return nil, rpc.DeveloperFieldError("buyer_id", "buyer_id cannot be combined with email")
+	}
+	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAdminServiceListAccountsProcedure, string(f.Role), f.Query, f.Email, buyerFilter)
 	key, err := rpc.DecodePageToken(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -125,19 +131,50 @@ func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.L
 			return nil, err
 		}
 	}
+	if buyerFilter != "" {
+		buyerID, err := rpc.ParseID("buyer_id", buyerFilter)
+		if err != nil {
+			return nil, err
+		}
+		f.Owner, err = h.buyers.AccountIDByBuyerID(ctx, buyerID)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return connect.NewResponse(&adminpb.ListAccountsResponse{}), nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	page, err := h.m.ListAccounts(ctx, identity.ListAccountsInput{Filter: f, After: after, Size: req.Msg.GetPageSize()})
 	if err != nil {
 		return nil, err
 	}
 	out := &adminpb.ListAccountsResponse{
-		Accounts:      make([]*adminpb.Account, len(page.Accounts)),
 		NextPageToken: rpc.EncodePageToken(scope, encodeAccountCursor(page.Next)),
 		TotalSize:     int32(min(page.Total, int64(^uint32(0)>>1))), //nolint:gosec // count is nonnegative and capped at MaxInt32
 	}
-	for i, a := range page.Accounts {
-		out.Accounts[i] = AccountPB(a)
+	if out.Accounts, _, err = h.accountPBs(ctx, page.Accounts); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) accountPBs(ctx context.Context, accounts []identity.Account) ([]*adminpb.Account, map[int64]int64, error) {
+	ids := make([]int64, len(accounts))
+	for i, a := range accounts {
+		ids[i] = a.ID
+	}
+	buyerIDs, err := h.buyers.CurrentBuyerIDsByAccounts(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]*adminpb.Account, len(accounts))
+	for i, a := range accounts {
+		out[i] = AccountPB(a)
+		if buyerID, ok := buyerIDs[a.ID]; ok {
+			out[i].BuyerId = rpc.FormatID(buyerID)
+		}
+	}
+	return out, buyerIDs, nil
 }
 
 func AccountPB(a identity.Account) *adminpb.Account {
@@ -163,18 +200,18 @@ func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.Get
 	if a.Deleted {
 		return nil, apperr.ForUser(apperr.KindNotFound, text.IdentityAccountNotFound(text.IdentityAccountNotFoundArgs{Id: int(id)}))
 	}
-	out := &adminpb.GetAccountResponse{Account: AccountPB(a)}
-	if out.BuyerRestricted, err = h.buyers.AccountRestricted(ctx, id); err != nil {
-		return nil, err
-	}
-	buyerID, err := h.buyers.CurrentBuyerID(ctx, id)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return connect.NewResponse(out), nil
-	}
+	accounts, buyerIDs, err := h.accountPBs(ctx, []identity.Account{a})
 	if err != nil {
 		return nil, err
 	}
-	out.BuyerId = rpc.FormatID(buyerID)
+	out := &adminpb.GetAccountResponse{Account: accounts[0]}
+	if out.BuyerRestricted, err = h.buyers.AccountRestricted(ctx, id); err != nil {
+		return nil, err
+	}
+	buyerID, ok := buyerIDs[id]
+	if !ok {
+		return connect.NewResponse(out), nil
+	}
 	kinds, err := h.measures.CreatableBuyerMeasureKinds(ctx, buyerID)
 	if err != nil {
 		return nil, err

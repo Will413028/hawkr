@@ -36,6 +36,7 @@ import { buyerSource } from "@/components/search-select/account-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { anyStoreSource } from "@/components/search-select/store-source";
 import type { Choice } from "@/components/search-select/types";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import {
 	Button,
 	Dialog,
@@ -227,9 +228,16 @@ export default function CouponsPage() {
 		setPageTokens(firstPage);
 	};
 
+	const search = useSearchTexts();
+
 	const submitCampaign = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (busy) return;
+		if (
+			isDesignatedTarget(form.targetType) &&
+			search.block("coupon-designated-buyers")
+		)
+			return;
 		const title = form.title.trim();
 		const amount =
 			form.discount.kind === "cash"
@@ -345,6 +353,7 @@ export default function CouponsPage() {
 							icon={<MaterialSymbol name="add" />}
 							onClick={() => {
 								setDialogError("");
+								search.bind("coupon-designated-buyers").onTextChange("");
 								setShowCreate(true);
 							}}
 						>
@@ -419,7 +428,7 @@ export default function CouponsPage() {
 						</label>
 						{issuerKind === "store" ? (
 							<SearchSelect
-								id="coupon-issuer-store"
+								{...search.bind("coupon-issuer-store")}
 								label="店家"
 								source={anyStoreSource}
 								value={issuerStore}
@@ -496,7 +505,7 @@ export default function CouponsPage() {
 				<>
 					<div className="coupon-buyer-search">
 						<SearchSelect
-							id="coupon-buyer"
+							{...search.bind("coupon-buyer")}
 							label="買家"
 							source={buyerSource}
 							value={buyer}
@@ -788,7 +797,7 @@ export default function CouponsPage() {
 						{isDesignatedTarget(form.targetType) ? (
 							<div className="coupon-full-row">
 								<SearchSelect
-									id="coupon-designated-buyers"
+									{...search.bind("coupon-designated-buyers")}
 									label="指定買家"
 									source={buyerSource}
 									value={form.designatedBuyers}

@@ -1,11 +1,12 @@
 "use client";
 
-import { createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import {
 	SellerAdminService,
 	type Store,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useQuery } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/error-text";
 import { mergeStoreLists } from "@/lib/store-search";
@@ -22,6 +23,24 @@ export function storeChoice(store: Store): Choice {
 		detail: `店家代碼 ${store.storeCode}`,
 		accountId: store.accountId,
 	};
+}
+
+function useStoreById(keyword: string | null) {
+	const transport = useTransport();
+	return useQuery({
+		queryKey: ["search-select", "store-by-id", keyword],
+		enabled: Boolean(keyword),
+		queryFn: async () => {
+			const client = createClient(SellerAdminService, transport);
+			try {
+				return (await client.batchGetStores({ ids: [keyword ?? ""] })).stores;
+			} catch (error) {
+				const code = ConnectError.from(error).code;
+				if (code === Code.NotFound || code === Code.InvalidArgument) return [];
+				throw error;
+			}
+		},
+	});
 }
 
 function useStoreResults(
@@ -43,15 +62,26 @@ function useStoreResults(
 		tab: "closed",
 		enabled: includeClosed && Boolean(keyword),
 	});
-	const error = current.error ?? closed.error;
+	const byId = useStoreById(keyword);
+	const matched = (byId.data ?? [])
+		.filter((item) => includeClosed || item.status !== StoreStatus.CLOSED)
+		.map((item) => ({ ...storeChoice(item), match: "ID 相符" }));
+	const listed = mergeStoreLists([current.items, closed.items]).flatMap(
+		(item) => (item.store ? [storeChoice(item.store)] : []),
+	);
+	const error = current.error ?? closed.error ?? byId.error;
 	return {
-		choices: mergeStoreLists([current.items, closed.items]).flatMap((item) =>
-			item.store ? [storeChoice(item.store)] : [],
-		),
-		loading: current.isLoading || closed.isLoading,
+		choices: [
+			...matched,
+			...listed.filter(
+				(choice) => !matched.some((found) => found.id === choice.id),
+			),
+		],
+		loading: current.isLoading || closed.isLoading || byId.isLoading,
 		error: error ? errorMessage(error) : "",
 		retry: () => {
 			current.refetch();
+			void byId.refetch();
 			if (includeClosed) closed.refetch();
 		},
 		truncated: current.nextPageToken !== "" || closed.nextPageToken !== "",
@@ -80,13 +110,10 @@ function useStoreDetails(ids: readonly string[]) {
 	);
 }
 
-const usePickStore = () => async (choice: Choice) => choice;
-
 const store = {
-	placeholder: "店家名稱或店家代碼",
+	placeholder: "店家名稱、店家代碼或店家 ID",
 	searchOnEmpty: false,
 	useDetails: useStoreDetails,
-	usePick: usePickStore,
 };
 
 export const currentStoreSource: SearchSource = {

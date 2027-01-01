@@ -69,9 +69,16 @@ const EMAIL = "same@example.com";
 
 const createTime = timestampFromDate(new Date("2026-12-01T02:00:00Z"));
 const accounts = [
-	{ id: ACCOUNT_A, email: "s***@example.com", roles: [], createTime },
+	{
+		id: ACCOUNT_A,
+		buyerId: BUYER_A,
+		email: "s***@example.com",
+		roles: [],
+		createTime,
+	},
 	{
 		id: ACCOUNT_B,
+		buyerId: BUYER_B,
 		email: "s***@example.com",
 		roles: [Role.SELLER],
 		createTime,
@@ -108,17 +115,16 @@ function transport(
 			getSession: on("getSession", () => ({
 				availableCurrencyCodes: ["TWD"],
 			})),
-			listAccounts: on("listAccounts", () => ({
-				accounts,
+			listAccounts: on("listAccounts", (req) => ({
+				accounts: accounts.filter(
+					(a) => !req.buyerId || a.buyerId === req.buyerId,
+				),
 				totalSize: 2,
 			})),
 			getAccount: on("getAccount", (req) => {
 				const account = accounts.find((a) => a.id === req.accountId);
 				if (!account) throw new ConnectError("missing", Code.NotFound);
-				return {
-					account,
-					buyerId: account.id === ACCOUNT_A ? BUYER_A : BUYER_B,
-				};
+				return { account };
 			}),
 		});
 		service(SellerAdminService, {
@@ -130,8 +136,10 @@ function transport(
 							? []
 							: [{ store: storeA }],
 			})),
-			batchGetStores: on("batchGetStores", () => ({
-				stores: [storeA, storeB],
+			batchGetStores: on("batchGetStores", (req) => ({
+				stores: [storeA, storeB].filter((s) =>
+					(req.ids as string[]).includes(s.id),
+				),
 			})),
 		});
 		service(CouponAdminService, {
@@ -187,6 +195,8 @@ function transport(
 			listAiStylesForAdmin: on("listAiStylesForAdmin", () => ({
 				aiStyles: [],
 			})),
+			updateAiQuota: on("updateAiQuota", () => ({})),
+			deleteAiQuota: on("deleteAiQuota", () => ({})),
 			getAiQuota: on("getAiQuota", (req) => ({
 				aiQuota: { storeId: req.storeId, weeklyLimit: 10 },
 			})),
@@ -219,6 +229,31 @@ const choose = async (id: string, value: string) =>
 	React.act(async () => {
 		setValue(byId(id), value);
 	});
+const assertPending = (id: string) => {
+	assert.equal(
+		byId(`${id}-error`).textContent,
+		"請先從搜尋結果選擇，或清空搜尋文字",
+	);
+	assert.equal(dom.window.document.activeElement, byId(id));
+};
+const optionTexts = (id: string) =>
+	optionsOf(id).map((o) => o.textContent ?? "");
+const deferred = () => {
+	let resolve = () => {};
+	const promise = new Promise<void>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+};
+const openQuotaTab = async () => {
+	const tab = [...dom.window.document.querySelectorAll("button")].find((b) =>
+		b.textContent?.includes("額度"),
+	);
+	assert.ok(tab);
+	await clickElement(tab);
+};
+const clearSelected = (id: string) =>
+	byId(`${id}-selected`).querySelector("li > button") as HTMLButtonElement;
 const selectByOption = async (value: string) => {
 	const select = [...dom.window.document.querySelectorAll("select")].find((s) =>
 		[...s.options].some((o) => o.value === value),
@@ -278,7 +313,7 @@ test("持券查詢：完整 ID 原樣送出查帳號，不要求是數字；查�
 	await searchFor("coupon-buyer", "not-an-account");
 	assert.equal(last(log, "getAccount").accountId, "not-an-account");
 	assert.match(byId("coupon-buyer-results").textContent ?? "", /查無結果/u);
-	assert.equal(log.listAccounts, undefined);
+	assert.equal(last(log, "listAccounts").buyerId, "not-an-account");
 	await searchAndPick("coupon-buyer", ACCOUNT_A);
 	await called(log, "listBuyerVouchers", (r) => r.buyerId === BUYER_A);
 });
@@ -365,9 +400,16 @@ test("建立指定名單活動：逐一搜尋加入買家，送出各自的買�
 		setValue(times[0], "2027-02-01T09:00");
 		setValue(times[1], "2027-02-28T09:00");
 	});
-	await React.act(async () => {
-		form.requestSubmit();
-	});
+	const submitForm = () =>
+		React.act(async () => {
+			form.requestSubmit();
+		});
+	await choose("coupon-designated-buyers", "漏選的人");
+	await submitForm();
+	assertPending("coupon-designated-buyers");
+	assert.equal(log.createCampaign, undefined);
+	await choose("coupon-designated-buyers", "");
+	await submitForm();
 	await called(log, "createCampaign", () => true);
 	const campaign = last(log, "createCampaign").campaign as {
 		designatedBuyerIds: string[];
@@ -380,12 +422,20 @@ test("指定發放：多位買家各自搜尋加入，可移除，送出買家 I
 	await open(CouponDetailPage, log, { params: { id: "c-1" } });
 	await click("指定發放");
 	await searchAndPick("coupon-grant-buyers", EMAIL, ACCOUNT_A);
-	await searchAndPick("coupon-grant-buyers", EMAIL, ACCOUNT_B);
+	await searchFor("coupon-grant-buyers", EMAIL);
+	await pickOption("coupon-grant-buyers", ACCOUNT_B);
 	await clickElement(
 		byId("coupon-grant-buyers-selected").querySelectorAll(
 			"li > button",
 		)[0] as Element,
 	);
+	assert.ok(!selectedText("coupon-grant-buyers").includes(BUYER_A));
+	assert.equal(log.getAccount, undefined);
+	await choose("coupon-grant-buyers", "還沒選");
+	await click("確認發放");
+	assertPending("coupon-grant-buyers");
+	assert.equal(log.grantVouchers, undefined);
+	await choose("coupon-grant-buyers", "");
 	await click("確認發放");
 	await called(log, "grantVouchers", () => true);
 	assert.deepEqual(last(log, "grantVouchers").buyerIds, [BUYER_B]);
@@ -411,6 +461,10 @@ test("集合規則：載入的店家 ID 還原成店名，逐一加入店家，�
 		false,
 	);
 	await click("儲存變更");
+	assertPending("collection-stores");
+	assert.equal(log.updateCollection, undefined);
+	await choose("collection-stores", "");
+	await click("儲存變更");
 	await called(log, "updateCollection", () => true);
 	const collection = last(log, "updateCollection").collection as {
 		ruleFilter: { storeIds: string[] };
@@ -430,6 +484,11 @@ test("來函登記：以店家指定（含已關閉）帶出帳號與店家，�
 		"帳號名稱",
 	);
 	assert.ok(selectedText("authority-target-0-account").includes(ACCOUNT_B));
+	await choose("authority-target-0-account", "另一個帳號");
+	await click("登記");
+	assertPending("authority-target-0-account");
+	assert.equal(log.createAuthorityOrder, undefined);
+	await choose("authority-target-0-account", "");
 	await click("登記");
 	await called(log, "createAuthorityOrder", () => true);
 	const [target] = last(log, "createAuthorityOrder").targets as Req[];
@@ -477,4 +536,166 @@ test("修圖額度：以店家代碼搜尋，選定後用店家 ID 讀額度", a
 	await pickOption("ai-quota-store", "甲店");
 	await called(log, "getAiQuota", (r) => r.storeId === STORE_A);
 	assert.equal(buttonByText("查詢"), undefined);
+});
+
+test("修圖額度：重設期間不能換店；晚到的回應不會蓋到另一家店，儲存用畫面上那份的店家與 etag", async () => {
+	const log: Log = {};
+	const slowA = deferred();
+	const slowDelete = deferred();
+	let holdA = false;
+	globalThis.confirm = () => true;
+	globalThis.alert = () => {};
+	await open(AiStylesPage, log, {
+		overrides: {
+			listStores: () => ({ stores: [{ store: storeA }, { store: storeB }] }),
+			getAiQuota: async (req) => {
+				if (holdA && req.storeId === STORE_A) await slowA.promise;
+				return {
+					aiQuota: {
+						storeId: req.storeId,
+						weeklyLimit: req.storeId === STORE_A ? 11 : 22,
+						custom: true,
+						etag: `etag-${req.storeId}`,
+					},
+				};
+			},
+			deleteAiQuota: async () => {
+				await slowDelete.promise;
+				return {};
+			},
+		},
+	});
+	await openQuotaTab();
+	await searchAndPick("ai-quota-store", "店", "甲店");
+	await until(() => maybeById("quota-weekly-limit") !== null, "甲店額度");
+
+	await click("恢復預設");
+	assert.equal(byId<HTMLInputElement>("ai-quota-store").disabled, true);
+	assert.equal(clearSelected("ai-quota-store").disabled, true);
+	assert.deepEqual(
+		[last(log, "deleteAiQuota").storeId, last(log, "deleteAiQuota").etag],
+		[STORE_A, `etag-${STORE_A}`],
+	);
+	await React.act(async () => {
+		slowDelete.resolve();
+	});
+	await until(
+		() => !byId<HTMLInputElement>("ai-quota-store").disabled,
+		"重設完成",
+	);
+
+	await clickElement(clearSelected("ai-quota-store"));
+	holdA = true;
+	await searchAndPick("ai-quota-store", "店", "甲店");
+	await clickElement(clearSelected("ai-quota-store"));
+	await searchAndPick("ai-quota-store", "店", "乙店");
+	await until(
+		() =>
+			(maybeById("quota-weekly-limit") as HTMLInputElement | null)?.value ===
+			"22",
+		"乙店額度",
+	);
+	await React.act(async () => {
+		slowA.resolve();
+	});
+	assert.equal(byId<HTMLInputElement>("quota-weekly-limit").value, "22");
+	await click("儲存");
+	await called(log, "updateAiQuota", () => true);
+	const quota = last(log, "updateAiQuota").aiQuota as Req;
+	assert.deepEqual(
+		[quota.storeId, quota.weeklyLimit, quota.etag],
+		[STORE_B, 22, `etag-${STORE_B}`],
+	);
+});
+
+test("貼上店家 ID：以 ID 精確查到並標明，用該 ID 查詢活動", async () => {
+	const log: Log = {};
+	await open(CouponsPage, log, {
+		overrides: { listStores: () => ({ stores: [] }) },
+	});
+	await selectByOption("store");
+	await searchFor("coupon-issuer-store", STORE_B);
+	assert.deepEqual(last(log, "batchGetStores").ids, [STORE_B]);
+	assert.equal(optionsOf("coupon-issuer-store").length, 1);
+	assert.match(optionTexts("coupon-issuer-store")[0], /乙店.*ID 相符/u);
+	await pickOption("coupon-issuer-store", "乙店");
+	await called(log, "listCampaigns", (r) => {
+		const issuer = (r.issuer as { issuer?: { value?: unknown } })?.issuer;
+		return issuer?.value === STORE_B;
+	});
+});
+
+test("貼上買家 ID：用 buyer_id 查帳號並標明，送出該買家 ID", async () => {
+	const log: Log = {};
+	await open(CouponsPage, log);
+	await click("買家持券查詢");
+	await searchFor("coupon-buyer", BUYER_B);
+	assert.equal(last(log, "listAccounts").buyerId, BUYER_B);
+	assert.equal(optionsOf("coupon-buyer").length, 1);
+	assert.match(optionTexts("coupon-buyer")[0], /買家 ID 相符/u);
+	assert.ok(!optionTexts("coupon-buyer")[0].includes("使用帳號 ID"));
+	await pickOption("coupon-buyer", BUYER_B);
+	await called(log, "listBuyerVouchers", (r) => r.buyerId === BUYER_B);
+});
+
+test("同一串字既是帳號 ID 也是另一人的買家 ID：兩筆都列、各標明，由人選", async () => {
+	const log: Log = {};
+	await open(CouponsPage, log, {
+		overrides: { listAccounts: () => ({ accounts: [accounts[1]] }) },
+	});
+	await click("買家持券查詢");
+	await searchFor("coupon-buyer", ACCOUNT_A);
+	const texts = optionTexts("coupon-buyer");
+	assert.equal(texts.length, 2);
+	assert.match(texts[0], /帳號 ID 相符/u);
+	assert.match(texts[1], /買家 ID 相符/u);
+	assert.equal(log.listBuyerVouchers, undefined);
+	await pickOption("coupon-buyer", BUYER_B);
+	await called(log, "listBuyerVouchers", (r) => r.buyerId === BUYER_B);
+});
+
+test("沒有買家身分的帳號不能選", async () => {
+	const log: Log = {};
+	const noBuyer = { ...accounts[0], buyerId: "" };
+	await open(CouponsPage, log, {
+		overrides: { listAccounts: () => ({ accounts: [noBuyer] }) },
+	});
+	await click("買家持券查詢");
+	await searchFor("coupon-buyer", EMAIL);
+	assert.equal(optionsOf("coupon-buyer")[0].disabled, true);
+});
+
+test("來函登記：查不到現存帳號的完整 ID 要明確選了才採用；含 @ 不提供", async () => {
+	const log: Log = {};
+	const gone = "0199aaaa-0000-7000-8000-00000000dead";
+	await open(NewAuthorityPage, log, {
+		overrides: {
+			listAccounts: () => ({ accounts: [] }),
+		},
+	});
+	await choose("authority-new-receive-time", "2027-01-01T09:00");
+	await searchFor("authority-target-0-account", "nobody@example.com");
+	assert.equal(optionsOf("authority-target-0-account").length, 0);
+	await searchFor("authority-target-0-account", gone);
+	assert.equal(maybeById("authority-target-0-account-selected"), null);
+	await click("登記");
+	assertPending("authority-target-0-account");
+	await searchFor("authority-target-0-account", gone);
+	await pickOption(
+		"authority-target-0-account",
+		`使用帳號 ID ${gone}（查不到現存帳號，可能已刪除）`,
+	);
+	await click("登記");
+	await called(log, "createAuthorityOrder", () => true);
+	const [target] = last(log, "createAuthorityOrder").targets as Req[];
+	assert.equal(target.accountId, gone);
+});
+
+test("其他畫面查不到帳號時沒有「使用帳號 ID」的選項", async () => {
+	const log: Log = {};
+	await open(CouponsPage, log);
+	await click("買家持券查詢");
+	await searchFor("coupon-buyer", "0199aaaa-0000-7000-8000-00000000dead");
+	assert.equal(optionsOf("coupon-buyer").length, 0);
+	assert.match(byId("coupon-buyer-results").textContent ?? "", /查無結果/u);
 });

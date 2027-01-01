@@ -8,10 +8,11 @@ import {
 import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { skipToken } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { accountSource } from "@/components/search-select/account-source";
+import { authorityAccountSource } from "@/components/search-select/account-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { anyStoreSource } from "@/components/search-select/store-source";
 import type { Choice } from "@/components/search-select/types";
+import type { SearchTexts } from "@/components/search-select/use-search-texts";
 import { Button } from "@/components/UI";
 import { connectErrorText } from "@/lib/error-text";
 import { REMOVE_TARGET_TEXT, type TargetRowForm } from "../authority-actions";
@@ -75,6 +76,7 @@ function useAccountStores(accountId: string) {
 interface TargetRowProps {
 	index: number;
 	row: TargetRowForm;
+	search: SearchTexts;
 	disabled: boolean;
 
 	removable: boolean;
@@ -85,6 +87,7 @@ interface TargetRowProps {
 export default function TargetRow({
 	index,
 	row,
+	search,
 	disabled,
 	removable,
 	onChange,
@@ -104,7 +107,7 @@ export default function TargetRow({
 			}}
 		>
 			<SearchSelect
-				id={`${id}-store-search`}
+				{...search.bind(`${row.key}-store-search`, `${id}-store-search`)}
 				label="以店家指定（含已關閉的店，會帶出帳號）"
 				source={anyStoreSource}
 				value={store}
@@ -119,9 +122,9 @@ export default function TargetRow({
 				}}
 			/>
 			<SearchSelect
-				id={`${id}-account`}
+				{...search.bind(`${row.key}-account`, `${id}-account`)}
 				label="賣家帳號（必填，沒有店的對象也可以直接搜尋）"
-				source={accountSource}
+				source={authorityAccountSource}
 				value={
 					row.accountId
 						? [

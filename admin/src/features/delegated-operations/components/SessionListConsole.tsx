@@ -11,6 +11,7 @@ import { adminSource } from "@/components/search-select/admin-source";
 import SearchSelect from "@/components/search-select/SearchSelect";
 import { anyStoreSource } from "@/components/search-select/store-source";
 import type { Choice } from "@/components/search-select/types";
+import { useSearchTexts } from "@/components/search-select/use-search-texts";
 import { Button } from "@/components/UI";
 import { formatClockTime } from "@/features/delegated-operations/format";
 import {
@@ -85,6 +86,8 @@ export default function SessionListConsole() {
 	const hasFilters = displayCode !== "" || !isBlank(applied);
 	const canReset = hasFilters || !isBlank(draft);
 
+	const search = useSearchTexts();
+
 	const handleLookup = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const intent = resolveDelegatedLookup(lookup);
@@ -105,6 +108,7 @@ export default function SessionListConsole() {
 
 	const applyFilters = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (search.block("adm-session-actor", "adm-session-store")) return;
 		if (draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo) {
 			setFilterError("起始時間不得晚於結束時間。");
 			return;
@@ -115,6 +119,7 @@ export default function SessionListConsole() {
 	};
 
 	const resetFilters = () => {
+		search.reset();
 		setDraft(EMPTY_FILTERS);
 		setApplied(EMPTY_FILTERS);
 		setDisplayCode("");
@@ -189,7 +194,7 @@ export default function SessionListConsole() {
 			<div className="adm-audit-main">
 				<form className="adm-audit-filters" onSubmit={applyFilters}>
 					<SearchSelect
-						id="adm-session-actor"
+						{...search.bind("adm-session-actor")}
 						label="操作者"
 						source={adminSource}
 						value={draft.actors}
@@ -198,7 +203,7 @@ export default function SessionListConsole() {
 						}
 					/>
 					<SearchSelect
-						id="adm-session-store"
+						{...search.bind("adm-session-store")}
 						label="店家"
 						source={anyStoreSource}
 						value={draft.stores}

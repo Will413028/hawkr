@@ -41,9 +41,11 @@ type fakeAccounts struct {
 	revealed []reveal.ContactGrounds
 	actors   []adminaudit.Actor
 	err      error
+	listed   []identity.ListAccountsInput
 }
 
-func (f *fakeAccounts) ListAccounts(context.Context, identity.ListAccountsInput) (identity.AccountPage, error) {
+func (f *fakeAccounts) ListAccounts(_ context.Context, in identity.ListAccountsInput) (identity.AccountPage, error) {
+	f.listed = append(f.listed, in)
 	return identity.AccountPage{Accounts: []identity.Account{f.account}, Total: 1}, nil
 }
 
@@ -105,7 +107,20 @@ type fakeAccountBuyers struct {
 	err        error
 }
 
-func (f fakeAccountBuyers) CurrentBuyerID(context.Context, int64) (int64, error) { return f.id, f.err }
+func (f fakeAccountBuyers) CurrentBuyerIDsByAccounts(_ context.Context, accountIDs []int64) (map[int64]int64, error) {
+	out := map[int64]int64{}
+	if f.id != 0 {
+		out[accountIDs[0]] = f.id
+	}
+	return out, f.err
+}
+
+func (f fakeAccountBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64, error) {
+	if buyerID != f.id {
+		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "none")
+	}
+	return 4, nil
+}
 
 func (f fakeAccountBuyers) AccountRestricted(context.Context, int64) (bool, error) {
 	return f.restricted, nil
@@ -145,6 +160,33 @@ func TestAccountReadsMaskTheEmail(t *testing.T) {
 	}
 }
 
+func TestListAccountsFillsTheCurrentBuyerAndFiltersByBuyerID(t *testing.T) {
+	f := &fakeAccounts{account: identity.Account{ID: 4}}
+	h := NewAdmin(f, nil, nil, fakeAccountBuyers{id: 7}, fakeBuyerKinds{})
+	list := func(req *adminpb.ListAccountsRequest) (*adminpb.ListAccountsResponse, error) {
+		res, err := h.ListAccounts(adminContext(), connect.NewRequest(req))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+	got, err := list(&adminpb.ListAccountsRequest{BuyerId: "7"})
+	if err != nil || len(got.GetAccounts()) != 1 || got.GetAccounts()[0].GetBuyerId() != "7" {
+		t.Fatalf("list = %v, %v", got, err)
+	}
+	if len(f.listed) != 1 || f.listed[0].Filter.Owner != 4 {
+		t.Fatalf("filter = %+v", f.listed)
+	}
+	got, err = list(&adminpb.ListAccountsRequest{BuyerId: "8"})
+	if err != nil || len(got.GetAccounts()) != 0 || got.GetTotalSize() != 0 || len(f.listed) != 1 {
+		t.Fatalf("unknown buyer = %v, %v, %d", got, err, len(f.listed))
+	}
+	_, err = list(&adminpb.ListAccountsRequest{BuyerId: "7", Email: "a@example.com"})
+	if rpc.ConnectError(context.Background(), err).Code() != connect.CodeInvalidArgument || len(f.listed) != 1 {
+		t.Fatalf("buyer_id with email = %v", err)
+	}
+}
+
 func revealEmailRequest(reason commonpb.ContactRevealReason) *connect.Request[adminpb.RevealAccountEmailRequest] {
 	return connect.NewRequest(&adminpb.RevealAccountEmailRequest{AccountId: "4", Reason: reason})
 }
@@ -179,7 +221,6 @@ func TestRevealAccountEmailNeedsAReason(t *testing.T) {
 
 func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.T) {
 	account := &fakeAccounts{account: identity.Account{ID: 4}}
-	missing := apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	warning := fakeBuyerKinds{kinds: []moderation.MeasureKind{moderation.MeasureWarning, moderation.MeasureBuyerRestriction}}
 	for name, tc := range map[string]struct {
 		buyers     fakeAccountBuyers
@@ -188,14 +229,14 @@ func TestGetAccountReportsTheBuyerTheRestrictionAndTheCreatableKinds(t *testing.
 		kinds      []moderationpb.MeasureKind
 	}{
 		"受限中":    {fakeAccountBuyers{id: 7, restricted: true}, "7", true, []moderationpb.MeasureKind{moderationpb.MeasureKind_MEASURE_KIND_WARNING, moderationpb.MeasureKind_MEASURE_KIND_BUYER_RESTRICTION}},
-		"沒有買家身分": {fakeAccountBuyers{err: missing}, "", false, nil},
+		"沒有買家身分": {fakeAccountBuyers{}, "", false, nil},
 	} {
 		h := NewAdmin(account, nil, nil, tc.buyers, warning)
 		got, err := h.GetAccount(adminContext(), connect.NewRequest(&adminpb.GetAccountRequest{AccountId: "4"}))
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
-		if got.Msg.GetBuyerId() != tc.buyerID || got.Msg.GetBuyerRestricted() != tc.restricted || !slices.Equal(got.Msg.GetCreatableMeasureKinds(), tc.kinds) {
+		if got.Msg.GetAccount().GetBuyerId() != tc.buyerID || got.Msg.GetBuyerRestricted() != tc.restricted || !slices.Equal(got.Msg.GetCreatableMeasureKinds(), tc.kinds) {
 			t.Errorf("%s = %v", name, got.Msg)
 		}
 	}

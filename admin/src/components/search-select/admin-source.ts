@@ -64,5 +64,4 @@ export const adminSource: SearchSource = {
 	searchOnEmpty: true,
 	useResults: useAdminResults,
 	useDetails: useAdminDetails,
-	usePick: () => async (choice) => choice,
 };
