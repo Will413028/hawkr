@@ -1,5 +1,5 @@
 {
-  "originHash" : "2e8467f9d21f82fa3039b4f1d98579d6680eb03e40bf2c3024ced503feb72afa",
+  "originHash" : "c12cde702fbdbed5b0738c048a05b65762aa59e4afe25a6e65dabf4ea34dea7f",
   "pins" : [
     {
       "identity" : "connect-swift",
@@ -78,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-system.git",
       "state" : {
-        "revision" : "640e5755b5826f4437eaeedd366fd776737db62c",
-        "version" : "1.9.0"
+        "revision" : "97add3185a407c9c2a8b5a09578c49bda2706dba",
+        "version" : "1.9.1"
       }
     }
   ],
