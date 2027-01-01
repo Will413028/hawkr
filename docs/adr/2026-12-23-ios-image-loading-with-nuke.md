@@ -48,3 +48,12 @@ Nuke 14 要求 Xcode 27 與 Swift 6.4，目前不能用。
 - 第一次送審前仍是 13.x：13.2.3 讀檔案存取時間，但套件沒有附隱私權清單（Nuke 14 有），要先升級或由 App 補上宣告。
 - 最低版本升到 iOS 27：重新評估 `AsyncImage`。
 - 13.x 停止修補，而仍不能升 14。
+
+## 修訂
+
+### 2026-12-31：CI 升到 Xcode 27，Nuke 升到 14.0.0（Will）
+
+- 「重新評估的條件」第一條成立：CI 改用 `xcode-27` runner 的 Xcode 27.2，D1 的版本由 13.2.3 改成 14.0.0。脈絡裡「CI 是 Xcode 26.6」與「Nuke 14 目前不能用」不再成立。
+- 其餘不變：只用 `Nuke` 與 `NukeUI`，型別不出 `HawkrKit`，畫面只用 `RemoteImage`。最低版本仍是 iOS 26。
+- 動圖仍只顯示第一格：`RemoteImage` 用自訂內容顯示 `state.image`，請求帶 `thumbnail`，Nuke 14 不會替這種請求附上動畫。
+- 代價：`xcode-27` 映像沒有 iOS 26 模擬器，CI 不再在最低版本上跑 UI 測試；這個 runner 也曾等不到機器。

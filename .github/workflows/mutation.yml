@@ -133,7 +133,7 @@ jobs:
     name: mutation (${{ matrix.stack }}${{ matrix.shard != '' && format(' {0}', matrix.shard) || '' }})
     needs: plan
     if: needs.plan.outputs.manifests != ''
-    runs-on: ${{ matrix.kind == 'swift' && 'macos-26' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.kind == 'swift' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -157,7 +157,7 @@ jobs:
 
       - name: 選 Xcode
         if: matrix.kind == 'swift'
-        run: echo 'DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer' >> "$GITHUB_ENV"
+        run: echo 'DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer' >> "$GITHUB_ENV"
 
       - name: 跑 mutation（${{ matrix.stack }}）
         env:
