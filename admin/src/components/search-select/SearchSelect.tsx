@@ -194,9 +194,9 @@ export default function SearchSelect({
 									</li>
 								))}
 							</ul>
-							{results.truncated && (
+							{results.moreHint && (
 								<p role="status">
-									只列出前 {results.choices.length} 筆，請輸入更精確的關鍵字。
+									只列出前 {results.choices.length} 筆，{results.moreHint}。
 								</p>
 							)}
 						</>

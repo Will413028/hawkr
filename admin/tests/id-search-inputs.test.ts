@@ -728,7 +728,7 @@ test("同一個 Email 對到的帳號超過一頁：只列第一頁並說明還�
 	assert.equal(optionsOf("coupon-buyer").length, accounts.length);
 	assert.match(
 		byId("coupon-buyer-results").textContent ?? "",
-		/只列出前 2 筆/u,
+		/只列出前 2 筆，較早建立的帳號請改用帳號 ID 或買家 ID 搜尋。/u,
 	);
 });
 

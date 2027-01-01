@@ -123,7 +123,9 @@ function useAccountSearch(keyword: string | null) {
 		loading: query.isLoading,
 		error: query.error ? errorMessage(query.error) : "",
 		retry: () => void query.refetch(),
-		truncated: query.data?.truncated ?? false,
+		moreHint: query.data?.truncated
+			? "較早建立的帳號請改用帳號 ID 或買家 ID 搜尋"
+			: undefined,
 	};
 }
 

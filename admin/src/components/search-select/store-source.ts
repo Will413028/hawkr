@@ -84,7 +84,10 @@ function useStoreResults(
 			void byId.refetch();
 			if (includeClosed) closed.refetch();
 		},
-		truncated: current.nextPageToken !== "" || closed.nextPageToken !== "",
+		moreHint:
+			current.nextPageToken !== "" || closed.nextPageToken !== ""
+				? "請輸入更精確的關鍵字"
+				: undefined,
 	};
 }
 
