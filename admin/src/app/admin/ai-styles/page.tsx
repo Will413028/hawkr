@@ -276,7 +276,10 @@ const AiStyleManagement: React.FC = () => {
 	const quota = useQuery({
 		queryKey: ["ai_quota", quotaStoreId],
 		enabled: quotaStoreId !== "",
+		staleTime: 0,
+		gcTime: 0,
 		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
 		queryFn: async () => {
 			const res = await client.getAiQuota({ storeId: quotaStoreId });
 			return res.aiQuota ? toQuotaData(res.aiQuota) : null;
@@ -768,32 +771,30 @@ const AiStyleManagement: React.FC = () => {
 				</div>
 			)}
 
-			{activeTab === "quotas" && (
-				<div>
-					<div style={{ marginBottom: "24px", maxWidth: "500px" }}>
-						<SearchSelect
-							{...search.bind("ai-quota-store")}
-							label="店家"
-							source={currentStoreSource}
-							value={quotaStore}
-							disabled={quotaBusy}
-							onChange={setQuotaStore}
-						/>
-						{quota.isFetching && <p role="status">查詢中...</p>}
-					</div>
-
-					{quotaData && (
-						<QuotaCard
-							key={`${quotaData.storeId}:${quotaData.etag}:${quotaData.weeklyLimit}:${quotaData.memo}`}
-							data={quotaData}
-							name={quotaStore[0]?.name ?? "店家"}
-							busy={quotaBusy}
-							onSave={handleSaveQuota}
-							onReset={handleResetQuota}
-						/>
-					)}
+			<div hidden={activeTab !== "quotas"}>
+				<div style={{ marginBottom: "24px", maxWidth: "500px" }}>
+					<SearchSelect
+						{...search.bind("ai-quota-store")}
+						label="店家"
+						source={currentStoreSource}
+						value={quotaStore}
+						disabled={quotaBusy}
+						onChange={setQuotaStore}
+					/>
+					{quota.isFetching && <p role="status">查詢中...</p>}
 				</div>
-			)}
+
+				{quotaData && (
+					<QuotaCard
+						key={`${quotaData.storeId}:${quotaData.etag}:${quotaData.weeklyLimit}:${quotaData.memo}`}
+						data={quotaData}
+						name={quotaStore[0]?.name ?? "店家"}
+						busy={quotaBusy}
+						onSave={handleSaveQuota}
+						onReset={handleResetQuota}
+					/>
+				)}
+			</div>
 
 			{showForm && (
 				<Dialog

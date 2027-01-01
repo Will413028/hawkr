@@ -8,7 +8,10 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import { BuyerAdminService } from "@hawkr/api/gen/hawkr/admin/buyer/v1alpha1/buyer_pb";
-import { CatalogAdminService } from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
+import {
+	CatalogAdminService,
+	CollectionKind,
+} from "@hawkr/api/gen/hawkr/admin/catalog/v1alpha1/catalog_pb";
 import { CouponAdminService } from "@hawkr/api/gen/hawkr/admin/coupon/v1alpha1/coupon_pb";
 import { IdentityAdminService } from "@hawkr/api/gen/hawkr/admin/identity/v1alpha1/identity_pb";
 import { ImageAiAdminService } from "@hawkr/api/gen/hawkr/admin/imageai/v1alpha1/imageai_pb";
@@ -178,6 +181,7 @@ function transport(
 				},
 			})),
 			updateCollection: on("updateCollection", () => ({})),
+			createCollection: on("createCollection", () => ({})),
 		});
 		service(CatalogPublicService, {
 			listCategories: on("listCategories", () => ({ categories: [] })),
@@ -234,7 +238,7 @@ const assertPending = (id: string) => {
 		byId(`${id}-error`).textContent,
 		"請先從搜尋結果選擇，或清空搜尋文字",
 	);
-	assert.equal(dom.window.document.activeElement, byId(id));
+	assert.ok(dom.window.document.activeElement === byId(id));
 };
 const optionTexts = (id: string) =>
 	optionsOf(id).map((o) => o.textContent ?? "");
@@ -286,7 +290,7 @@ test("優惠券活動篩選：以店家名稱搜尋，含已關閉的店，選�
 		),
 	);
 	await click("清除");
-	assert.equal(maybeById("coupon-issuer-store-selected"), null);
+	assert.ok(maybeById("coupon-issuer-store-selected") === null);
 });
 
 test("持券查詢：同一個 Email 對到兩個帳號，全部列出、由人選，送出所選帳號的買家 ID", async () => {
@@ -337,12 +341,12 @@ test("搜尋失敗顯示錯誤與重試；方向鍵移到選項、Escape 收起�
 	await until(() => optionsOf("coupon-buyer").length === 2, "重試後的結果");
 	byId<HTMLInputElement>("coupon-buyer").focus();
 	await pressKey("ArrowDown");
-	assert.equal(dom.window.document.activeElement, optionsOf("coupon-buyer")[0]);
+	assert.ok(dom.window.document.activeElement === optionsOf("coupon-buyer")[0]);
 	await pressKey("ArrowDown");
-	assert.equal(dom.window.document.activeElement, optionsOf("coupon-buyer")[1]);
+	assert.ok(dom.window.document.activeElement === optionsOf("coupon-buyer")[1]);
 	await pressKey("Escape");
-	assert.equal(maybeById("coupon-buyer-results"), null);
-	assert.equal(dom.window.document.activeElement, byId("coupon-buyer"));
+	assert.ok(maybeById("coupon-buyer-results") === null);
+	assert.ok(dom.window.document.activeElement === byId("coupon-buyer"));
 	await pressEnter("coupon-buyer");
 	await until(() => maybeById("coupon-buyer-results") !== null, "Enter 搜尋");
 });
@@ -365,7 +369,7 @@ test("輸入法選字時按 Enter 不送出搜尋，選完再按才送", async (
 			}),
 		);
 	});
-	assert.equal(maybeById("coupon-buyer-results"), null);
+	assert.ok(maybeById("coupon-buyer-results") === null);
 	assert.equal(log.listAccounts, undefined);
 	await pressEnter("coupon-buyer");
 	await until(() => maybeById("coupon-buyer-results") !== null, "Enter 搜尋");
@@ -608,6 +612,58 @@ test("修圖額度：重設期間不能換店；晚到的回應不會蓋到另�
 	);
 });
 
+test("修圖額度：切到風格分頁再回來，還沒存的輸入仍在", async () => {
+	const log: Log = {};
+	await open(AiStylesPage, log);
+	await openQuotaTab();
+	await searchAndPick("ai-quota-store", "1001", "甲店");
+	await until(() => maybeById("quota-weekly-limit") !== null, "甲店額度");
+	await choose("quota-weekly-limit", "50");
+	await click("風格 Prompt 管理");
+	await openQuotaTab();
+	assert.equal(byId<HTMLInputElement>("quota-weekly-limit").value, "50");
+});
+
+test("修圖額度：重新選同一家店會重讀，用新的 etag", async () => {
+	const log: Log = {};
+	let etag = "first";
+	await open(AiStylesPage, log, {
+		overrides: {
+			getAiQuota: (req) => ({
+				aiQuota: { storeId: req.storeId, weeklyLimit: 11, etag },
+			}),
+		},
+	});
+	globalThis.alert = () => {};
+	await openQuotaTab();
+	await searchAndPick("ai-quota-store", "1001", "甲店");
+	await until(() => maybeById("quota-weekly-limit") !== null, "甲店額度");
+	etag = "second";
+	await clickElement(clearSelected("ai-quota-store"));
+	await searchAndPick("ai-quota-store", "1001", "甲店");
+	await until(() => maybeById("quota-weekly-limit") !== null, "重讀額度");
+	await click("儲存");
+	await called(log, "updateAiQuota", () => true);
+	assert.equal((last(log, "updateAiQuota").aiQuota as Req).etag, "second");
+});
+
+test("集合：規則店家打了字沒選就改成手動集合，儲存不被看不見的欄位擋住", async () => {
+	const log: Log = {};
+	await open(CollectionEditor, log);
+	const name = [...dom.window.document.querySelectorAll("label")]
+		.find((l) => l.textContent?.startsWith("集合名稱"))
+		?.querySelector("input");
+	assert.ok(name);
+	await React.act(async () => {
+		setValue(name, "手動集合");
+	});
+	await choose("collection-stores", "梨山");
+	await selectByOption(String(CollectionKind.MANUAL));
+	assert.ok(maybeById("collection-stores") === null);
+	await click("建立集合");
+	await called(log, "createCollection", () => true);
+});
+
 test("貼上店家 ID：以 ID 精確查到並標明，用該 ID 查詢活動", async () => {
 	const log: Log = {};
 	await open(CouponsPage, log, {
@@ -677,7 +733,7 @@ test("來函登記：查不到現存帳號的完整 ID 要明確選了才採用�
 	await searchFor("authority-target-0-account", "nobody@example.com");
 	assert.equal(optionsOf("authority-target-0-account").length, 0);
 	await searchFor("authority-target-0-account", gone);
-	assert.equal(maybeById("authority-target-0-account-selected"), null);
+	assert.ok(maybeById("authority-target-0-account-selected") === null);
 	await click("登記");
 	assertPending("authority-target-0-account");
 	await searchFor("authority-target-0-account", gone);

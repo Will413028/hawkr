@@ -24,8 +24,10 @@ export function useSearchTexts() {
 				const { key, id } =
 					typeof field === "string" ? { key: field, id: field } : field;
 				if (!texts[key]?.trim()) continue;
+				const input = document.getElementById(id);
+				if (!input) continue;
 				setBlocked(key);
-				document.getElementById(id)?.focus();
+				input.focus();
 				return true;
 			}
 			return false;
