@@ -131,9 +131,9 @@ test("does nothing once the route has committed", () => {
 });
 
 test("does not hard-navigate when a redirect lands on a different URL", () => {
-	armNavigationWatchdog("/explore");
-	location.pathname = "/feed";
-	location.href = "https://shop.test/feed";
+	armNavigationWatchdog("/market");
+	location.pathname = "/market/products";
+	location.href = "https://shop.test/market/products";
 	scheduled?.();
 	assert.equal(assigned, null);
 	assert.equal(replaced, null);

@@ -16,7 +16,7 @@ import { useAuth } from "@/lib/auth/context";
 import { useAuthGate } from "@/lib/auth/useAuthGate";
 import { acquireBodyScrollLock } from "@/lib/browser/body-scroll-lock";
 import { usePostInteractions } from "@/lib/hooks/useSocial";
-import { buildImageUrl, isGifMedia, ossImageUrl } from "@/lib/media/cdn";
+import { buildImageUrl, isGifMedia } from "@/lib/media/cdn";
 import { FALLBACK_POST_IMAGE, sharePost } from "@/lib/posts/repo";
 import { sellerPath } from "@/lib/seo/urls";
 import { useAppUiStore } from "@/lib/state/app-ui-store";
@@ -288,7 +288,7 @@ function PostPage({
 	const mediaSrc = hasMedia
 		? isGifMedia(images[activeImage])
 			? buildImageUrl(images[activeImage], "original")
-			: ossImageUrl(images[activeImage], "productDetail")
+			: buildImageUrl(images[activeImage], "detail")
 		: "";
 
 	return (
@@ -326,7 +326,7 @@ function PostPage({
 							const img = e.currentTarget;
 							if (img.dataset.fallbackApplied === "true") return;
 							img.dataset.fallbackApplied = "true";
-							img.src = ossImageUrl(FALLBACK_POST_IMAGE, "productDetail");
+							img.src = buildImageUrl(FALLBACK_POST_IMAGE, "detail");
 						}}
 					/>
 					{images.length > 1 && (
@@ -457,7 +457,7 @@ function PostPage({
 										/* biome-ignore lint/performance/noImgElement: product thumbnails come from mixed CDN/API URLs. */
 										<img
 											className="post-viewer__product-thumb"
-											src={ossImageUrl(p.imageKey, "productThumb")}
+											src={buildImageUrl(p.imageKey, "thumb")}
 											alt={p.name}
 										/>
 									) : (

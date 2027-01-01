@@ -69,11 +69,7 @@ function getRouteLoadingVariant(
 	}
 	if (pathname === "/search") return "search";
 	if (/^\/sellers\/[^/]+/.test(pathname)) return "seller-storefront";
-	if (
-		pathname === "/feed" ||
-		pathname.startsWith("/daily-posts") ||
-		pathname.startsWith("/topics")
-	) {
+	if (pathname === "/feed") {
 		return "feed";
 	}
 	if (

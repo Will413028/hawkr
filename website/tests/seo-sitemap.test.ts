@@ -57,7 +57,7 @@ test("every sitemap URL is itself indexable (purity)", () => {
 });
 
 test("registry excludes redirect-only aliases (sitemap must be 200-only)", () => {
-	const aliases = ["/daily-posts", "/seasonal", "/topics", "/education"];
+	const aliases = ["/products", "/sellers", "/market"];
 	for (const alias of aliases) {
 		assert.ok(
 			!(INDEXABLE_STATIC_ROUTES as readonly string[]).includes(alias),

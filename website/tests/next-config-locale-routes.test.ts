@@ -38,7 +38,9 @@ async function loadConfig(
 }
 
 test("dev routes /en, so every page redirect exists under /en too, with the prefix kept on both sides", async () => {
-	const { redirects } = await loadConfig("dev", "dev-redirects");
+	const { redirects } = await loadConfig("dev", "dev-redirects", {
+		hawkrAgentEnabled: true,
+	});
 	const find = (source: string) => redirects.find((r) => r.source === source);
 
 	assert.deepEqual(find("/products"), {
@@ -51,12 +53,15 @@ test("dev routes /en, so every page redirect exists under /en too, with the pref
 		destination: "/en/market/products",
 		permanent: true,
 	});
-	assert.equal(find("/en/explore")?.destination, "/en/feed");
+	assert.equal(find("/en/market")?.destination, "/en/market/products");
 
 	const unprefixed = redirects.filter(
 		(r) => !r.source.startsWith("/en/") && !r.source.startsWith("/adm/"),
 	);
-	assert.ok(unprefixed.length >= 12, `${unprefixed.length} page redirects`);
+	assert.deepEqual(
+		unprefixed.map((r) => r.source),
+		["/products", "/sellers", "/market"],
+	);
 	for (const rule of unprefixed) {
 		const twin = find(`/en${rule.source}`);
 		assert.ok(twin, `${rule.source} has no /en twin`);

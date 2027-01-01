@@ -1,10 +1,7 @@
 import { splitLocale, stripLocale } from "@/lib/intl/paths";
 
 const ASSISTANT_ROUTE_ROOT = "/account/messages/assistant";
-const PUBLIC_ASSISTANT_PATHS = new Set([
-	`${ASSISTANT_ROUTE_ROOT}/new`,
-	`${ASSISTANT_ROUTE_ROOT}/procurement`,
-]);
+const PUBLIC_ASSISTANT_PATHS = new Set([`${ASSISTANT_ROUTE_ROOT}/procurement`]);
 
 const UTM_QUERY_KEYS = new Set([
 	"utm_campaign",

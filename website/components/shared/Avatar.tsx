@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ossImageUrl } from "@/lib/media/cdn";
+import { buildImageUrl } from "@/lib/media/cdn";
 import { placeholders } from "@/lib/media/public-assets";
 import { cn } from "@/lib/utils/cn";
 
@@ -34,7 +34,7 @@ function normalize(src: string | null | undefined): string {
 	if (!trimmed) return "";
 	const lower = trimmed.toLowerCase();
 	if (lower === "null" || lower === "undefined" || lower === "none") return "";
-	return ossImageUrl(trimmed, "avatar");
+	return buildImageUrl(trimmed, "avatar");
 }
 
 const PLACEHOLDER_LAYER: React.CSSProperties = {

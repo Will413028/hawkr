@@ -6,19 +6,17 @@ import {
 } from "./helpers/mock-gateway";
 import { gotoStreamed } from "./helpers/streamed-navigation";
 
-const LEGACY_LIVE_PATH = "/account/messages/assistant/new";
-const LEGACY_FIND_SELLERS_PATH = "/account/find-sellers";
 const PROCUREMENT_PATH = "/account/messages/assistant/procurement";
 const SEARCH_DRAFT =
 	"我要採購水果禮盒 50 箱，希望在三週後送到桃園市，每箱預算 800 元，幫我把條件整理成完整的採購需求。";
 
-test.describe("Hawkr Agent legacy 入口退場", { tag: ["@ui"] }, () => {
+test.describe("Hawkr Agent 新對話入口", { tag: ["@ui"] }, () => {
 	test.skip(
 		({ browserName }) => browserName !== "chromium",
 		"redirect 與 entry state 的契約在 desktop 與 mobile Chromium 執行",
 	);
 
-	test("legacy 入口 redirect 到唯一正式入口，搜尋草稿落在中央 composer 且不自動送出", async ({
+	test("唯一正式入口：搜尋草稿落在中央 composer 且不自動送出", async ({
 		page,
 		baseURL,
 		isMobile,
@@ -53,7 +51,7 @@ test.describe("Hawkr Agent legacy 入口退場", { tag: ["@ui"] }, () => {
 			[HAWKR_AGENT_HANDOFF_STORAGE_KEY, SEARCH_DRAFT] as const,
 		);
 
-		const response = await gotoStreamed(page, LEGACY_LIVE_PATH);
+		const response = await gotoStreamed(page, PROCUREMENT_PATH);
 		expect(response?.status()).toBeLessThan(400);
 		expect(new URL(page.url()).pathname).toBe(PROCUREMENT_PATH);
 		expect(new URL(page.url()).search).toBe("");
@@ -219,32 +217,6 @@ test.describe("Hawkr Agent legacy 入口退場", { tag: ["@ui"] }, () => {
 		await composer.fill(SEARCH_DRAFT);
 		await expect(composer).toHaveValue(SEARCH_DRAFT);
 		await expect(workspace).toHaveAttribute("data-assistant-view", "entry");
-		expect(new URL(page.url()).search).toBe("");
-	});
-
-	test("find-sellers 也直接 redirect 到 procurement，不繞經 legacy 路徑", async ({
-		page,
-		baseURL,
-	}) => {
-		const appBaseURL = baseURL ?? "http://localhost:3000";
-		await seedStoredActiveRole(page, "buyer");
-		await setupGatewayMocks(page, {
-			identity: {
-				accountId: "300",
-				roles: ["buyer"],
-			},
-			session: "identity",
-		});
-		await page
-			.context()
-			.addCookies([{ name: "hk_session", value: "opaque", url: appBaseURL }]);
-		await page.addInitScript(() => {
-			sessionStorage.setItem("hawkr:initial-loader-seen", "1");
-		});
-
-		const response = await gotoStreamed(page, LEGACY_FIND_SELLERS_PATH);
-		expect(response?.status()).toBeLessThan(400);
-		expect(new URL(page.url()).pathname).toBe(PROCUREMENT_PATH);
 		expect(new URL(page.url()).search).toBe("");
 	});
 });

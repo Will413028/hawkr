@@ -22,7 +22,7 @@ web
 
 ## Operating Context
 
-- Web 的唯一新對話入口位於既有訊息中心，採用 `/account/messages/assistant/procurement`；既有對話使用 `/account/messages/assistant/{conversationId}` 深連結。舊 `/assistant/new` 與 `/account/find-sellers` 只做相容導向，不再承載第二套 Agent runtime，也不把 Agent 偽裝成真人聊天對象。
+- Web 的唯一新對話入口位於既有訊息中心，採用 `/account/messages/assistant/procurement`；既有對話使用 `/account/messages/assistant/{conversationId}` 深連結。不承載第二套 Agent runtime，也不把 Agent 偽裝成真人聊天對象。
 - 買家先看到單題動態澄清、已回答摘要與 Request Snapshot；確認需求後才進入候選搜尋、分路選擇與詢價。
 - 平台與外部兩條 sourcing lane 共用同一需求版本，但各自保存候選、勾選、確認、送出、冪等與恢復狀態。
 - 交易時間模型為詢價回覆期限預設 30 天、報價有效期最長 90 天、接受報價後 2 小時一次付清全額；付款成功才成立唯一訂單，之後由賣家自行履約。

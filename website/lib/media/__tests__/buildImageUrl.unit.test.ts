@@ -3,7 +3,6 @@ import { __setEnvForTest, getEnv } from "@/lib/config/env";
 import {
 	buildImageUrl,
 	isMediaGatewayEnabled,
-	ossImageUrl,
 	resolveCdnUrl,
 	toObjectKey,
 } from "../cdn";
@@ -218,28 +217,6 @@ describe("compat wrappers preserve legacy behaviour", () => {
 		setGate(MEDIA_BASE);
 		expect(resolveCdnUrl("public/a.jpg")).toBe(
 			`${MEDIA_BASE}/i/original/public/a.jpg`,
-		);
-	});
-
-	it("ossImageUrl maps legacy preset names onto the §4.4 whitelist", () => {
-		setGate(MEDIA_BASE);
-		expect(ossImageUrl("public/a.jpg", "avatar")).toBe(
-			`${MEDIA_BASE}/i/avatar/public/a.jpg`,
-		);
-		expect(ossImageUrl("public/a.jpg", "productThumb")).toBe(
-			`${MEDIA_BASE}/i/thumb/public/a.jpg`,
-		);
-		expect(ossImageUrl("public/a.jpg", "feedCard")).toBe(
-			`${MEDIA_BASE}/i/card/public/a.jpg`,
-		);
-		expect(ossImageUrl("public/a.jpg", "cardThumb")).toBe(
-			`${MEDIA_BASE}/i/card/public/a.jpg`,
-		);
-		expect(ossImageUrl("public/a.jpg", "productDetail")).toBe(
-			`${MEDIA_BASE}/i/detail/public/a.jpg`,
-		);
-		expect(ossImageUrl("public/a.jpg", "sellerCover")).toBe(
-			`${MEDIA_BASE}/i/banner/public/a.jpg`,
 		);
 	});
 });

@@ -178,7 +178,7 @@ REVALIDATE_SECRET=
 - `turbopack.root`：明確指定專案根目錄。
 - `devIndicators: false`：隱藏左下角 dev-tools 指示器（dev-only）。
 - `rewrites()`：Apple Pay domain-association 檔轉到 `/api/apple-pay/...`。
-- `redirects()`：舊入口 301 導到 `/market` / `/feed` namespace。
+- `redirects()`：沒有自己頁面的上層路徑（`/products`、`/sellers`、`/market`）308 導到 `/market/products`；Hawkr Agent 關閉時 `/account/messages/assistant/*` 307 導到 `/account/messages`；`/adm/:sessionId` 導到該工作區的商品頁。
 
 新增 redirect 直接擴充 `redirects()`：
 

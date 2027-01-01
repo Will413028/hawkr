@@ -127,27 +127,3 @@ export function toObjectKey(value: string | null | undefined): string {
 export function resolveCdnUrl(value: string | null | undefined): string {
 	return buildImageUrl(value, "original");
 }
-
-export type LegacyOssPreset =
-	| "avatar"
-	| "productThumb"
-	| "feedCard"
-	| "cardThumb"
-	| "productDetail"
-	| "sellerCover";
-
-const LEGACY_PRESET_MAP: Record<LegacyOssPreset, ImagePreset> = {
-	avatar: "avatar",
-	productThumb: "thumb",
-	feedCard: "card",
-	cardThumb: "card",
-	productDetail: "detail",
-	sellerCover: "banner",
-};
-
-export function ossImageUrl(
-	value: string | null | undefined,
-	preset: LegacyOssPreset,
-): string {
-	return buildImageUrl(value, LEGACY_PRESET_MAP[preset]);
-}

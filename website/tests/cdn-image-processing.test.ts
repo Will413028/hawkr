@@ -18,5 +18,4 @@ test("cdn helper routes everything through the buildImageUrl entry point", () =>
 	assert.match(cdn, /export function buildImageUrl/);
 	assert.match(cdn, /\/i\/\$\{preset\}\//);
 	assert.match(cdn, /export function resolveCdnUrl/);
-	assert.match(cdn, /export function ossImageUrl/);
 });
