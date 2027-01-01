@@ -1,5 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveAppVersion } from "@hawkr/api/connect/client-identity";
 import bundleAnalyzer from "@next/bundle-analyzer";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
@@ -21,6 +22,8 @@ import {
 import { PRIVATE_PREFIXES } from "./lib/seo/indexability";
 
 assertWorkspaceConfigured(getEnv().flavor);
+
+const APP_VERSION = resolveAppVersion(process.env, getEnv().flavor === "prod");
 
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = resolve(projectRoot, "..");
@@ -155,6 +158,7 @@ const REQUEST_SHAPES_WITHOUT_A_DOCUMENT_RULE = [
 ];
 
 const nextConfig: NextConfig = {
+	env: { NEXT_PUBLIC_APP_VERSION: APP_VERSION },
 	transpilePackages: [
 		"@hawkr/api",
 		"@hawkr/icons",
@@ -299,4 +303,5 @@ export default isAnalyzeBuild
 			silent: true,
 			telemetry: false,
 			widenClientFileUpload: true,
+			release: { name: APP_VERSION },
 		});

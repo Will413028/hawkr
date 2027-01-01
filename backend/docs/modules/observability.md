@@ -20,15 +20,16 @@
 | 指標 | 型別、單位 | 屬性 | 誰送 |
 |---|---|---|---|
 | `process.uptime` | gauge、s | 無 | `serve`、`worker` |
-| `rpc.server.call.duration` | histogram、s（semconv 建議的 bucket） | `rpc.system.name=connectrpc`、`rpc.method`（`套件.Service/Method`）、`rpc.status_code`、`error.type`、`hawkr.rpc.streaming` | `serve` |
-| `hawkr.rpc.unary.requests` | counter、`{request}` | `outcome`（`ok`、`error`） | `serve` |
+| `rpc.server.call.duration` | histogram、s（semconv 建議的 bucket） | `rpc.system.name=connectrpc`、`rpc.method`（`套件.Service/Method`）、`rpc.status_code`、`error.type`、`hawkr.rpc.streaming`、`client` | `serve` |
+| `hawkr.rpc.unary.requests` | counter、`{request}` | `outcome`（`ok`、`error`）、`client` | `serve` |
 | `hawkr.jobs.discarded` | gauge、`{job}` | `kind` | `worker` |
 | `hawkr.jobs.retryable` | gauge、`{job}` | `kind` | `worker` |
 | `hawkr.jobs.oldest_available.age` | gauge、s | `queue` | `worker` |
 
 - `rpc.status_code` 是 Connect 結果碼（成功是 `ok`）。`error.type` 只在伺服器錯誤時出現，值同結果碼：`unknown`、`deadline_exceeded`、`unimplemented`、`internal`、`unavailable`、`data_loss`；其餘（例如 `not_found`、`permission_denied`）是正常拒絕。handler panic 記為 `internal`。
 - `hawkr.rpc.streaming=true` 只出現在 streaming 方法。屬性不含使用者、店家或請求內容。各方法的次數與錯誤由這個 histogram 推導。
-- `hawkr.rpc.unary.requests` 是可用性 SLO 的來源：只算 unary，`error` 的判定同 `error.type`；兩個 `outcome` 在啟動時就送 0，第一筆錯誤才算得出增量。streaming 不算，因為 `serve` 重啟時會以 `unavailable` 結束所有長連線。
+- `client` 是 `X-Hawkr-Client`（§5.2）的名稱；格式不符是 `invalid`，沒帶是 `none`。版本不進指標。
+- `hawkr.rpc.unary.requests` 是可用性 SLO 的來源：只算 unary，`error` 的判定同 `error.type`；每個 `client` 與 `outcome` 的組合在啟動時就送 0，第一筆錯誤才算得出增量。streaming 不算，因為 `serve` 重啟時會以 `unavailable` 結束所有長連線。
 - 只算進到 Connect interceptor 的請求。限流、CSRF、來源檢查等在它之前的拒絕，以及 unary 請求解碼失敗或超過大小上限，不在內；檔案路由與 webhook 也沒有 RPC 指標。
 - 佇列指標在每次送出前以一次唯讀查詢讀 `river.river_job`（5 秒逾時）。沒有任何 discarded 或 retryable 時回報一筆不帶 `kind` 的 0；每個 worker 佇列都有一筆年齡，沒有到期的可執行 job 就是 0。查詢失敗時那一次不送任何值。
 - River 會定期清掉結束的列，所以 discarded 是現況的列數，不是累計次數。
@@ -84,11 +85,26 @@ log 是寫到 stderr 的 JSON，一行一筆，由 `internal/platform/logging` �
 | `delegation_session_id` | 管理員帶代行工作階段時，只記可解析為 UUID 的 ID |
 | `client_ip` | 完整 IP；保留 30 天，由收集端執行 |
 | `user_agent` | 截到 256 字元 |
+| `client`、`client_version` | 由 `X-Hawkr-Client` 解析；沒帶就兩欄都省略，格式不符記 `client=invalid`、不記 `client_version` 也不記原值 |
 | `reason` | `ErrorReason` |
 | `error` | 伺服器端看得到的原因 |
 | `panic`、`stack` | 只有 panic |
 
-client 目前不送版本 header，所以沒有版本欄位。
+#### `X-Hawkr-Client`
+
+client 在每個 API 請求以 `X-Hawkr-Client: <名稱>/<版本>` 報上自己。
+
+| 名稱 | 誰送 | 版本 |
+|---|---|---|
+| `web` | website 在瀏覽器發的請求（含代行工作區；website 的代行轉送保留瀏覽器送的值） | git commit 前 9 碼 |
+| `web-server` | website 伺服器端自己發的請求 | 同上 |
+| `admin` | 營運後台在瀏覽器發的請求（BFF 轉送時保留） | git commit 前 9 碼 |
+| `ios` | iOS App | `CFBundleShortVersionString` |
+
+- 版本限 `[0-9A-Za-z.+-]{1,64}`。名稱不在表上、版本不合格式或同一請求帶多個值，都算格式不符。
+- website、admin 的版本在建置時取 `APP_VERSION`，沒有就取 `VERCEL_GIT_COMMIT_SHA`；正式環境的建置兩者都沒有就失敗，其他環境是 `dev`。同一個值是 Sentry 的 `release`，所以 `client_version` 可以和同一版的 Sentry 錯誤對起來。iOS 沒有 Sentry。
+- 瀏覽器導覽（登入導向、直接開檔案）不能帶自訂 header；預簽 PUT 直接到物件儲存，不帶。
+- 只用於記錄：client 可以任意填寫，不影響授權、限流與強制更新。
 
 ### 5.3 事件名與欄位名
 

@@ -4,6 +4,7 @@ import { __setEnvForTest, getEnv } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
 process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
+process.env.APP_VERSION = "0a1b2c3d4";
 
 type Redirect = {
 	source: string;

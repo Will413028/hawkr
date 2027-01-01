@@ -7,6 +7,7 @@ process.env.NEXT_PUBLIC_WEB_ORIGIN ??= "https://example.com";
 process.env.NEXT_PUBLIC_ADM_ORIGIN ??= "https://admin.example.com";
 process.env.WORKSPACE_ORIGIN ??= "https://workspace.example.com";
 process.env.API_BASE_URL ??= "http://127.0.0.1:9";
+process.env.APP_VERSION ??= "seo-build";
 
 export default defineConfig({
 	testDir: "./tests/seo",

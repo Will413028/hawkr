@@ -1,3 +1,4 @@
+import { resolveAppVersion } from "@hawkr/api/connect/client-identity";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import "./src/services/backend";
@@ -28,7 +29,13 @@ const CONTENT_SECURITY_POLICY = [
 
 const CSP_REPORT_ONLY = true;
 
+const APP_VERSION = resolveAppVersion(
+	process.env,
+	process.env.NEXT_PUBLIC_APP_ENV === "prod",
+);
+
 const nextConfig: NextConfig = {
+	env: { NEXT_PUBLIC_APP_VERSION: APP_VERSION },
 	transpilePackages: [
 		"@hawkr/api",
 		"@hawkr/icons",
@@ -109,5 +116,6 @@ export default withSentryConfig(nextConfig, {
 	silent: true,
 	telemetry: false,
 	widenClientFileUpload: false,
+	release: { name: APP_VERSION },
 	tunnelRoute: "/hkx-relay",
 });

@@ -26,10 +26,20 @@ enum AppConfiguration {
       }
     #endif
     let session = CurrentSession(store: KeychainSessionStore())
-    let client = HawkrClient(baseURL: baseURL(), language: language, token: session.bearer)
+    let client = HawkrClient(
+      baseURL: baseURL(), language: language, appVersion: appVersion(), token: session.bearer)
     let auth = AuthModel(
       client: client, session: session, providers: LoginProviders.make(settings))
     return AppServices(client: client, auth: auth, settings: settings)
+  }
+
+  private static func appVersion() -> String {
+    guard
+      let value = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    else {
+      fatalError("CFBundleShortVersionString is missing from the app bundle")
+    }
+    return value
   }
 
   private static func baseURL() -> URL {
@@ -51,6 +61,7 @@ enum AppConfiguration {
         return HawkrClient(
           baseURL: baseURL(),
           language: language,
+          appVersion: appVersion(),
           httpClient: try FixedResponseHTTPClient(json: json),
           token: token)
       } catch {

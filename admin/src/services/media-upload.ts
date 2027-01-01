@@ -8,6 +8,7 @@ import {
 } from "@hawkr/api/connect/upload";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import { mediaRejectReason } from "@hawkr/ui-text/keys";
+import { adminClientHeaders } from "@/lib/app-version";
 import { adminTransport } from "@/lib/connect/transport";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 
@@ -32,6 +33,7 @@ export async function uploadImageToMedia(
 	if (options.isSecure) {
 		const secure = await uploadSecureFile(client, file, {
 			chunkPath: "/api/bff/api/files/secure_uploads",
+			headers: adminClientHeaders(),
 		});
 		return secure.stagedToken;
 	}

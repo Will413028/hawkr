@@ -261,6 +261,55 @@ func TestTheSummaryNamesWhoCalledAndFromWhere(t *testing.T) {
 	}
 }
 
+func TestTheSummaryNamesTheClientAndItsVersion(t *testing.T) {
+	longest := strings.Repeat("a", 64)
+	for _, c := range []struct {
+		name    string
+		values  []string
+		client  any
+		version any
+	}{
+		{"web", []string{"web/0a1b2c3d4"}, "web", "0a1b2c3d4"},
+		{"web server", []string{"web-server/dev"}, "web-server", "dev"},
+		{"admin", []string{"admin/0a1b2c3d4"}, "admin", "0a1b2c3d4"},
+		{"ios", []string{"ios/1.2.0"}, "ios", "1.2.0"},
+		{"every allowed version character", []string{"ios/Az09.+-"}, "ios", "Az09.+-"},
+		{"longest version", []string{"web/" + longest}, "web", longest},
+		{"absent", nil, nil, nil},
+		{"empty", []string{""}, "invalid", nil},
+		{"too long", []string{"web/" + longest + "a"}, "invalid", nil},
+		{"unknown name", []string{"secret-leak/1.0.0"}, "invalid", nil},
+		{"name in another case", []string{"Web/secret-leak"}, "invalid", nil},
+		{"no version", []string{"web/"}, "invalid", nil},
+		{"no separator", []string{"web"}, "invalid", nil},
+		{"illegal character", []string{"web/secret-leak_1"}, "invalid", nil},
+		{"space", []string{"web/secret-leak 1"}, "invalid", nil},
+		{"second separator", []string{"web/secret-leak/1"}, "invalid", nil},
+		{"trailing newline", []string{"web/secret-leak\n"}, "invalid", nil},
+		{"sent twice", []string{"web/secret-leak", "web/secret-leak"}, "invalid", nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out := &logLines{}
+			logged := requestLogger{log: logging.New(out, "test"), routes: newRouteTable(http.NewServeMux(), nil), now: time.Now}
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil)
+			for _, v := range c.values {
+				r.Header.Add("X-Hawkr-Client", v)
+			}
+			do(logged.wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})), r)
+			line := expectOne(t, out, nil)
+			for key, want := range map[string]any{"client": c.client, "client_version": c.version} {
+				got, present := line[key]
+				if got != want || present != (want != nil) {
+					t.Errorf("%s = %v (present %v), want %v", key, got, present, want)
+				}
+			}
+			if strings.Contains(out.String(), "secret-leak") {
+				t.Errorf("output: %s", out.String())
+			}
+		})
+	}
+}
+
 func TestStreamsAreLoggedWhenTheyEnd(t *testing.T) {
 	for _, c := range []struct {
 		name string

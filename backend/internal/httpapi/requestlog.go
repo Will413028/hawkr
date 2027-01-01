@@ -175,6 +175,12 @@ func (l requestLogger) write(r *http.Request, o rpc.Outcome, route, clientIP str
 		slog.String("client_ip", clientIP),
 		slog.String("user_agent", truncateRunes(r.UserAgent(), maxUserAgentRunes)),
 	}
+	if client := rpc.ParseClient(r.Header); client.Name != "" {
+		attrs = append(attrs, slog.String("client", client.Name))
+		if client.Version != "" {
+			attrs = append(attrs, slog.String("client_version", client.Version))
+		}
+	}
 	if code != "" {
 		attrs = append(attrs, slog.String("code", code))
 	}

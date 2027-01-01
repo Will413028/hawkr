@@ -8,6 +8,7 @@ import { __setEnvForTest, resolveHawkrAgentEnabled } from "../lib/config/env";
 import { __setFlavorForTest } from "../lib/config/flavor";
 
 process.env.WORKSPACE_ORIGIN = "https://workspace.example.com";
+process.env.APP_VERSION = "0a1b2c3d4";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
