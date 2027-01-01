@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,6 +90,35 @@ func isDepsType(e ast.Expr) bool {
 	return ok && (strings.HasSuffix(name.Name, "Deps") || strings.HasSuffix(strings.ToLower(name.Name), "ports"))
 }
 
+func depsModule(e ast.Expr, imported map[string]string, local string) string {
+	switch t := e.(type) {
+	case *ast.Ident:
+		if t.Name == "Deps" {
+			return local
+		}
+	case *ast.SelectorExpr:
+		if x, ok := t.X.(*ast.Ident); ok && t.Sel.Name == "Deps" {
+			return imported[x.Name]
+		}
+	}
+	return ""
+}
+
+func setsField(lit *ast.CompositeLit, field string) bool {
+	return slices.ContainsFunc(lit.Elts, func(e ast.Expr) bool {
+		pair, ok := e.(*ast.KeyValueExpr)
+		if !ok {
+			return true
+		}
+		key, ok := pair.Key.(*ast.Ident)
+		return ok && key.Name == field
+	})
+}
+
+var partialDepsFiles = []string{"internal/modules/ordering/ports_test.go"}
+
+var templateAction = regexp.MustCompile(`\{\{[^}]*\}\}`)
+
 func FileMissingDeps(name string, src []byte, required map[constructor][]string) ([]string, error) {
 	fset := token.NewFileSet()
 	parsed, err := parser.ParseFile(fset, name, src, parser.SkipObjectResolution)
@@ -115,7 +145,22 @@ func FileMissingDeps(name string, src []byte, required map[constructor][]string)
 		}
 	}
 	var found []string
+	checked := map[*ast.CompositeLit]bool{}
+	check := func(lit *ast.CompositeLit, target constructor) {
+		checked[lit] = true
+		for _, field := range required[target] {
+			if !setsField(lit, field) {
+				found = append(found, fmt.Sprintf("%s:%d %s.%s lacks %s", name, fset.Position(lit.Pos()).Line, target.module, target.name, field))
+			}
+		}
+	}
 	ast.Inspect(parsed, func(n ast.Node) bool {
+		if lit, ok := n.(*ast.CompositeLit); ok && !checked[lit] {
+			if module := depsModule(lit.Type, imported, local); module != "" {
+				check(lit, constructor{module, "New"})
+			}
+			return true
+		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok || len(call.Args) == 0 {
 			return true
@@ -129,23 +174,9 @@ func FileMissingDeps(name string, src []byte, required map[constructor][]string)
 				target = constructor{imported[x.Name], fn.Sel.Name}
 			}
 		}
-		fields := required[target]
 		for _, arg := range call.Args {
-			lit, ok := arg.(*ast.CompositeLit)
-			if !ok || !isDepsType(lit.Type) {
-				continue
-			}
-			for _, field := range fields {
-				if !slices.ContainsFunc(lit.Elts, func(e ast.Expr) bool {
-					pair, ok := e.(*ast.KeyValueExpr)
-					if !ok {
-						return true
-					}
-					key, ok := pair.Key.(*ast.Ident)
-					return ok && key.Name == field
-				}) {
-					found = append(found, fmt.Sprintf("%s:%d %s.%s lacks %s", name, fset.Position(call.Pos()).Line, target.module, target.name, field))
-				}
+			if lit, ok := arg.(*ast.CompositeLit); ok && isDepsType(lit.Type) {
+				check(lit, target)
 			}
 		}
 		return true
@@ -159,21 +190,30 @@ func TreeMissingDeps(root string) ([]string, error) {
 		return nil, err
 	}
 	var found []string
-	err = filepath.WalkDir(filepath.Join(root, "internal"), func(file string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(file, ".go") || entry.Name() == "required_test.go" {
+	for _, dir := range []string{"internal", "cmd"} {
+		err = filepath.WalkDir(filepath.Join(root, dir), func(file string, entry fs.DirEntry, err error) error {
+			template := strings.HasSuffix(file, ".go.tmpl")
+			if err != nil || entry.IsDir() || !strings.HasSuffix(file, ".go") && !template || entry.Name() == "required_test.go" {
+				return err
+			}
+			src, err := os.ReadFile(file) //nolint:gosec // 路徑由 WalkDir 走訪 repo 內的目錄產生
+			if err != nil {
+				return err
+			}
+			if template {
+				src = templateAction.ReplaceAll(src, []byte("x"))
+			}
+			rel, err := filepath.Rel(root, file)
+			if err != nil || slices.Contains(partialDepsFiles, filepath.ToSlash(rel)) {
+				return err
+			}
+			missing, err := FileMissingDeps(filepath.ToSlash(rel), src, required)
+			found = append(found, missing...)
 			return err
-		}
-		src, err := os.ReadFile(file) //nolint:gosec // 路徑由 WalkDir 走訪 repo 內的目錄產生
+		})
 		if err != nil {
-			return err
+			return nil, err
 		}
-		rel, err := filepath.Rel(root, file)
-		if err != nil {
-			return err
-		}
-		missing, err := FileMissingDeps(filepath.ToSlash(rel), src, required)
-		found = append(found, missing...)
-		return err
-	})
-	return found, err
+	}
+	return found, nil
 }

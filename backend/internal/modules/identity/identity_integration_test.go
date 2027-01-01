@@ -127,6 +127,7 @@ func setup(t *testing.T) *fixture {
 		return nil
 	})
 	f.deps = Deps{
+		NewID:        uuid.NewV7,
 		Preservation: preservation.New(preservation.Deps{DB: d, Now: func() time.Time { return f.now }}),
 		DB:           d,
 		Events:       bus,

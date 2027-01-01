@@ -64,7 +64,7 @@ func TestTerminationShapesAgreeAcrossStateOfAndTheStateQueries(t *testing.T) {
 			}
 			status, reason, by, revokedAt := "ENFORCED", any(nil), any(nil), any(nil)
 			if sh.revoked {
-				status, reason, by, revokedAt = "REVOKED", "OTHER", int64(1), now.Add(-time.Minute)
+				status, reason, by, revokedAt = "REVOKED", "OTHER", idfixture.Admin(1), now.Add(-time.Minute)
 			}
 			basis, risk, review := "CONTRACT", any(nil), any(nil)
 			if sh.kind == "SUSPENSION" {

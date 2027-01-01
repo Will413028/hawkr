@@ -1,9 +1,8 @@
 package retention
 
 import (
-	"uuid"
-
 	"context"
+	"uuid"
 )
 
 type Holds interface {

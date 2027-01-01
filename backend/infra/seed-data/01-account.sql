@@ -99,7 +99,7 @@ SELECT id, email FROM seed_accounts
 ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, updated_at = now()
 WHERE identity.accounts.email IS DISTINCT FROM EXCLUDED.email;
 
-INSERT INTO identity.admins (access_subject, email) VALUES ('dev_ops', 'dev_ops@dev.localhost')
+INSERT INTO identity.admins (id, access_subject, email) VALUES ('00000000-0000-7000-8000-000000000001', 'dev_ops', 'dev_ops@dev.localhost')
 ON CONFLICT (access_subject) DO NOTHING;
 
 WITH granted AS (

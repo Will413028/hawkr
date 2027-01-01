@@ -168,8 +168,8 @@
 | 7 uuid 運送設定 | 完成 | 本機 lint、vet、單元測試、sqlc 與 baseline 無差異、website 與 admin 的 lint、測試、build；CI 的 integration、mutation、website e2e（PR #693） | 無 | `1c312ffac` |
 | 8 後台改用搜尋 | 完成 | 本機 lint、單元測試、admin 1,118 個測試與 build；CI 的 integration、mutation（PR #691） | 畫面未以瀏覽器看過 | `a41920540` |
 | 9a 拿掉 ID 當數字、當時間的用法 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #694） | 無 | `70228b202` |
-| 9b uuid 管理員 | 待 CI | 本機 lint、vet、integration 編譯、單元測試、生成無差異、website／admin 測試與 build | integration、mutation、website e2e | |
-| 9c uuid 帳號 | 未開始 | | | |
+| 9b uuid 管理員 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #695） | 無 | `2d7624099` |
+| 9c uuid 帳號 | 待 CI | 本機 lint、vet、integration 編譯、單元測試、生成無差異、website／admin 測試與 build | integration、mutation、website e2e | |
 | 10 uuid 店家、買家 | 未開始 | | | |
 | 11 守門 | 未開始 | | | |
 | 12 `v1` | 未開始 | | | |

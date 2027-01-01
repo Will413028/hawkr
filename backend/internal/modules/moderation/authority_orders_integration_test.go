@@ -790,7 +790,7 @@ func TestAuthorityOrderSchemaConstraints(t *testing.T) {
 	order := func(set string) string {
 		cols := map[string]string{
 			"agency": "'a'", "document_no": "'b'", "received_at": "now() - interval '1 hour'", "kind": "'OTHER'", "summary": "'s'",
-			"due_at": "now() + interval '1 day'", "hold_until": "now() + interval '184 days'", "registered_at": "now()", "registered_by_admin_id": "1",
+			"due_at": "now() + interval '1 day'", "hold_until": "now() + interval '184 days'", "registered_at": "now()", "registered_by_admin_id": "'" + idfixture.Admin(1).String() + "'",
 		}
 		extra := ""
 		for _, kv := range strings.Split(set, ";") {
