@@ -27,28 +27,6 @@ test("runtime production: rethrows", async () => {
 	);
 });
 
-test("runtime production: definitive 4xx (ApiClientError) still soft-fails", async () => {
-	delete process.env.NEXT_PHASE;
-	(process.env as Record<string, string>).NODE_ENV = "production";
-	const { prerenderSafe } = await import("../lib/api/prerender");
-	const { ApiClientError } = await import("../lib/api/client");
-	const result = prerenderSafe<null>(null)(
-		new ApiClientError("invalid seller id", 400),
-	);
-	assert.equal(result, null);
-});
-
-test("runtime production: a rate-limited read rethrows, it is not a null", async () => {
-	delete process.env.NEXT_PHASE;
-	(process.env as Record<string, string>).NODE_ENV = "production";
-	const { prerenderSafe } = await import("../lib/api/prerender");
-	const { ApiClientError } = await import("../lib/api/client");
-	assert.throws(
-		() => prerenderSafe<null>(null)(new ApiClientError("rate limited", 429)),
-		/rate limited/,
-	);
-});
-
 test("dev: swallows error, returns fallback", async () => {
 	delete process.env.NEXT_PHASE;
 	(process.env as Record<string, string>).NODE_ENV = "development";

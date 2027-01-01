@@ -1,68 +1,42 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ApiClientError } from "../lib/api/client";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { tagBackendTrace } from "../lib/sentry/trace-tag";
 
-test("tags backend_trace_id from an ApiClientError envelope", () => {
-	const err = new ApiClientError("boom", 500, 5000, {
-		code: 5000,
-		traceId: "abc123",
-	});
+const traced = () =>
+	new ConnectError("boom", Code.Internal, { "X-Trace-Id": "abc123" });
+
+test("tags backend_trace_id and the result code from a ConnectError", () => {
 	const event = tagBackendTrace({} as { tags?: Record<string, unknown> }, {
-		originalException: err,
+		originalException: traced(),
 	});
-	assert.equal(event.tags?.backend_trace_id, "abc123");
+	assert.deepEqual(event.tags, {
+		backend_trace_id: "abc123",
+		connect_code: "Internal",
+	});
 });
 
 test("preserves existing tags", () => {
-	const err = new ApiClientError("boom", 500, 5000, {
-		code: 5000,
-		traceId: "abc123",
-	});
 	const event = tagBackendTrace(
 		{ tags: { foo: "bar" } },
-		{ originalException: err },
+		{ originalException: traced() },
 	);
 	assert.equal(event.tags?.foo, "bar");
 	assert.equal(event.tags?.backend_trace_id, "abc123");
 });
 
-test("tags API request context from a captured ApiClientError", () => {
-	const err = new ApiClientError("down", 503, 503, {
-		code: 503,
-		traceId: "trace-503",
-	});
-	err.apiEndpoint = "/api/connect/shipments";
-	err.apiMethod = "POST";
-	err.apiMode = "authed";
-	err.apiRole = "2";
-	const event = tagBackendTrace({} as { tags?: Record<string, unknown> }, {
-		originalException: err,
-	});
-	assert.deepEqual(event.tags, {
-		backend_trace_id: "trace-503",
-		api_endpoint: "/api/connect/shipments",
-		api_method: "POST",
-		api_mode: "authed",
-		api_role: "2",
-		http_status: "503",
-	});
-});
-
-test("no tag when error is not an ApiClientError", () => {
+test("no tag when error is not a ConnectError", () => {
 	const event = tagBackendTrace({} as { tags?: Record<string, unknown> }, {
 		originalException: new Error("plain"),
 	});
 	assert.equal(event.tags, undefined);
 });
 
-test("no tag when envelope has no traceId", () => {
-	const err = new ApiClientError("boom", 500, 5000, { code: 5000 });
+test("only the result code when the response carried no trace id", () => {
 	const event = tagBackendTrace({} as { tags?: Record<string, unknown> }, {
-		originalException: err,
+		originalException: new ConnectError("down", Code.Unavailable),
 	});
-	assert.equal(event.tags?.backend_trace_id, undefined);
-	assert.equal(event.tags?.http_status, "500");
+	assert.deepEqual(event.tags, { connect_code: "Unavailable" });
 });
 
 test("no tag when hint is absent", () => {

@@ -115,13 +115,10 @@ export default function FavoriteButton({
 			if (switched) {
 				await queryClient?.invalidateQueries({ queryKey: ["buyer"] });
 			}
-		} catch (error) {
+		} catch {
 			setActive(previous);
 			setFavorited(productId, previous);
 			bumpCount(-delta);
-			if (error instanceof Error && error.name === "UnauthorizedError") {
-				openLoginRequired();
-			}
 		} finally {
 			inFlightRef.current = false;
 			setPendingAction(null);

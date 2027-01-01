@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import { Button, Dialog } from "@/components/UI";
-import {
-	GovernanceNoticeBanner,
-	governanceErrorText,
-} from "./GovernanceNotice";
+import { connectErrorText } from "@/lib/error-text";
+import { GovernanceNoticeBanner } from "./GovernanceNotice";
 
 interface PaymentMappingDeleteDialogProps {
 	storeId: string;
@@ -34,7 +32,7 @@ export default function PaymentMappingDeleteDialog({
 			await onConfirm();
 		} catch (caught) {
 			setError(
-				governanceErrorText(
+				connectErrorText(
 					caught,
 					"刪除對應失敗，帳戶沒有變動；請確認網路狀態後再試一次。",
 				),

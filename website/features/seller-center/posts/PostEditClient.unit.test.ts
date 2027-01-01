@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClientError } from "@/lib/api/client";
 import type { MyPostDetail } from "@/lib/api/openapi-types";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 
@@ -112,7 +112,7 @@ describe("PostEditClient", () => {
 
 	it("shows not-found for a post that is not the store's", async () => {
 		fetchSellerPostDetail.mockRejectedValue(
-			new ApiClientError("not found", 200, 404),
+			new ConnectError("not found", Code.NotFound),
 		);
 		mount("99");
 
@@ -141,7 +141,7 @@ describe("PostEditClient", () => {
 
 	it("shows a load failure for anything else", async () => {
 		fetchSellerPostDetail.mockRejectedValue(
-			new ApiClientError("HTTP 503", 503, 503),
+			new ConnectError("HTTP 503", Code.Unavailable),
 		);
 		mount("77");
 

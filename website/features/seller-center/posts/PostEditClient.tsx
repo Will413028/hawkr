@@ -6,17 +6,12 @@ import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
-import { ApiClientError } from "@/lib/api/client";
 import type { MyPostDetail } from "@/lib/api/openapi-types";
 import { usePostRepo, useSellerDataScope } from "@/lib/seller-data/scope";
 import PostComposeClient from "./PostComposeClient";
 
 function isNotFound(error: unknown): boolean {
-	if (error instanceof ConnectError) return error.code === Code.NotFound;
-	return (
-		error instanceof ApiClientError &&
-		(error.status === 404 || error.code === 404)
-	);
+	return error instanceof ConnectError && error.code === Code.NotFound;
 }
 
 export default function PostEditClient({ id }: { id: string }) {

@@ -1,4 +1,4 @@
-import { ApiClientError } from "@/services/api-error";
+import { Code, ConnectError } from "@connectrpc/connect";
 
 type TaggableEvent = { tags?: Record<string, unknown> };
 type SentryHint = { originalException?: unknown };
@@ -8,11 +8,13 @@ export function tagBackendTrace<T extends TaggableEvent>(
 	hint?: SentryHint,
 ): T & TaggableEvent {
 	const ex = hint?.originalException;
-	if (ex instanceof ApiClientError && ex.traceId) {
+	if (ex instanceof ConnectError) {
 		if (event.tags === undefined) {
 			event.tags = {};
 		}
-		event.tags.backend_trace_id = ex.traceId;
+		const traceId = ex.metadata.get("x-trace-id");
+		if (traceId) event.tags.backend_trace_id = traceId;
+		event.tags.connect_code = Code[ex.code];
 	}
 	return event;
 }

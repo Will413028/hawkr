@@ -1,5 +1,6 @@
 "use client";
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
@@ -70,22 +71,12 @@ export default function SellerSubscribeButton({
 				setFollowed(sellerId, result);
 			} catch (error) {
 				setFollowed(sellerId, active);
-				if (error instanceof Error && error.name === "UnauthorizedError") {
-					openLoginRequired();
-				} else {
+				if (ConnectError.from(error).code !== Code.Unauthenticated) {
 					setNotice(tError("unavailable"));
 				}
 			}
 		},
-		[
-			active,
-			followAsBuyer,
-			setFollowed,
-			openLoginRequired,
-			sellerId,
-			toggle,
-			tError,
-		],
+		[active, followAsBuyer, setFollowed, sellerId, toggle, tError],
 	);
 
 	const handleClick = () => {
