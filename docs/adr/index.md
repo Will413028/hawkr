@@ -9,7 +9,7 @@
 | 日期 | ADR | 備註 |
 |---|---|---|
 | 2027-01-02 | [開發用本機的 PostgreSQL 19，版本與正式環境、CI 相同](2027-01-02-local-postgres-server.md) |  |
-| 2027-01-02 | [各實體的 ID 是不同的 Go 型別](2027-01-02-entity-ids-are-distinct-go-types.md) |  |
+| 2027-01-02 | [各實體的 ID 是不同的 Go 型別](2027-01-02-entity-ids-are-distinct-go-types.md) | accepted（Will，2027-01-02）；取代 ADR… |
 | 2027-01-01 | [後端 log：每個請求一行只記中繼資料的總結，寫 stderr 由收集器收](2027-01-01-structured-logging.md) |  |
 | 2026-12-30 | [模組邊界、同交易規則、狀態檢查鎖與金流指令（整合版）](2026-12-30-module-boundaries-and-transaction-rules-consolidated.md) | accepted（整合並取代… |
 | 2026-12-30 | [清除資料與登記依法保留共用一把鎖](2026-12-30-hold-registry-lock.md) |  |
