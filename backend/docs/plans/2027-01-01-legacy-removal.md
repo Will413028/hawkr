@@ -114,19 +114,19 @@
   - 消費端：`rg -n 'ORDER BY[^\n]*(account|admin|store|buyer)_id' backend/internal -g '*.sql'`、`rg -n -i '(min|max)\((\w+\.)?(account|admin|store|buyer)_id' backend/internal`，以及不變量表的 TypeScript 搜尋；逐筆判定並記在 PR。
   - 不能動：多筆上鎖的 ID 排序；金額與撥款計算；對外契約的形狀。
   - 驗收：每個改過排序的查詢有一案讓建立時間與 ID 順序相反；integration、mutation、website e2e 全過；上面的搜尋剩下的每筆都有理由。
-- [ ] **9. 換 uuid：帳號與管理員**（被擋於：步驟 9a）
+- [x] **9. 換 uuid：帳號與管理員**（被擋於：步驟 9a）
   - 範圍：`id-columns.csv` 步驟 9 的 85 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。先做管理員（51 欄）再做帳號（34 欄），各自一個 PR，各自全綠才合併。`notification.proto` 的三個 `int64` 改成字串。dev token 與 dev seed 的固定 ID 換成固定的 uuid。
   - 消費端：`rg -n 'account_?id|admin_?id' -i backend/internal api website admin ios -g '!**/gen/**' -g '!**/store/**'`；TypeScript 把 ID 當數字的地方：不變量表的搜尋，逐筆判定，`admin/src/features/delegated-operations/governance.ts` 是其中一處
   - 不能動：session 與登入流程；`Uploader.Admin` 的意義；稽核的 `admin_id` 可以對回管理員。
   - 驗收：拒絕測試、登入、停權、帳號刪除的 integration 全過；鎖順序檢查（`platform/lockorder`）通過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；mutation：帳號與管理員的 ID 對調時授權測試要失敗。
-- [ ] **10. 換 uuid：店家與買家**（被擋於：步驟 9）
+- [x] **10. 換 uuid：店家與買家**（被擋於：步驟 9）
   - 範圍：`id-columns.csv` 步驟 10 的 123 個欄位。連同 `objects.sql`、`pub.sql` 的複合型別與函式參數。`website/features/sellers/card/SellerCardPage.tsx` 以數字格式檢查 `storeId`，改成不透明字串。店家與買家一起換：`social`、`im`、`review` 的 `actor_id`、`party_id`、`author_id` 同一欄存兩種 ID，分開換會有一段期間欄位型別對不上。7 個 `kind`＋ID 的欄位維持成對：它們在主鍵、唯一鍵與索引裡，跨 schema 沒有外鍵，拆成兩個可空欄位做不了主鍵。同一個分支依依賴方向逐模組 commit，整支合併；中間 commit 不要求編譯得過，合併點要求全綠。步驟 6 推估手寫檔的上界約 1,700，所以審查按類別分開派：SQL 的排序與鎖、HTTP 解析與授權、鎖名與冪等鍵、job 與通知的 JSON、client；純型別替換靠編譯器與 vet。
   - 消費端：`rg -n 'store_?id|buyer_?id' -i backend/internal api website admin ios -g '!**/gen/**' -g '!**/store/**'`
   - 不能動：`store_code`（公開店面網址）；冪等鍵與 advisory lock 的作用範圍；金額與撥款計算。
   - 驗收：integration、拒絕測試、鎖順序全過；`make sqlc`、`make jet` 無差異，`TestPubContractsMatchMigrations` 通過；冪等鍵三處格式相同由測試守住；同一個多店結帳並發下單的既有測試通過；mutation：只改其中一處扣庫存鍵的格式要失敗、把 `im` 的鎖少帶一個 ID 要失敗。website e2e 全過。
   - 完成後的狀態：本機資料庫要重建。
-- [ ] **11. 守住結果**（被擋於：步驟 10）
-  - 範圍：（新）`internal/arch` 檢查：`schema.sql` 與 `objects.sql` 的 `BIGINT`、`BIGINT[]` 欄預設不准，金額、版本、序號、計數以完整欄名的名單放行（搬自 `list-id-columns.py`，`objects.sql` 另補名單），陣列一律不放行；ID 的例外只有 `assistant.events.seq`（排序欄）與 `procurement.agent_runs.job_id`（River 的 job 編號）。（刪）ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡列：寫一份修訂，照 `docs/adr` 的規定。
+- [x] **11. 守住結果**（被擋於：步驟 10）
+  - 範圍：（新）`internal/app` 的 integration 檢查（讀資料庫目錄，不解析 SQL 文字）：`BIGINT`、`BIGINT[]` 預設不准，金額、版本、序號、計數以完整欄名的名單放行（搬自 `list-id-columns.py`，`objects.sql` 另補名單），陣列一律不放行；ID 的例外只有 `assistant.events.seq`（排序欄）與 `procurement.agent_runs.job_id`（River 的 job 編號）。（刪）ADR `2026-09-25-row-identity-by-data-kind.md` 的過渡列：寫一份修訂，照 `docs/adr` 的規定。
   - 消費端：無。
   - 驗收：在複本加一個 `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY` 、`foo_id BIGINT`、`merged_into BIGINT`、`foo_ids BIGINT[]`、`blocked_buyers BIGINT[]`，各要失敗；`list-id-columns.py` 只剩「不換」的列。
 - [ ] **12. 對外 API 改名為 `v1`**（被擋於：步驟 10；開工時沒有其他分支在改 `api/`）
@@ -170,7 +170,7 @@
 | 9a 拿掉 ID 當數字、當時間的用法 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #694） | 無 | `70228b202` |
 | 9b uuid 管理員 | 完成 | 本機 lint、vet、單元測試、生成無差異、website／admin 測試與 build；CI 的 integration、mutation、website e2e（PR #695） | 無 | `2d7624099` |
 | 9c uuid 帳號 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #696） | 無 | `43751bf82` |
-| 10 uuid 店家、買家 | 待 CI | 本機 lint、vet、integration 編譯、單元測試、生成無差異、website／admin 測試與 build、對真資料庫套 migration 並核對 SQL 的參數與結果型別 | integration、mutation、website e2e | |
-| 11 守門 | 未開始 | | | |
+| 10 uuid 店家、買家 | 完成 | 本機 lint、vet、單元測試、生成無差異、對真資料庫套 migration 並核對 SQL；CI 的 integration、mutation、website e2e（PR #697） | 無 | `ad06992dc` |
+| 11 守門 | 待 CI | 檢查的查詢對本機套完 migration 的資料庫跑過：11 種壞案例都抓到、現有欄位沒有誤報、名單沒有多餘；本機 lint、單元測試；`list-id-columns.py` 只剩兩個「不換」的欄位 | integration | |
 | 12 `v1` | 未開始 | | | |
 | 13 收尾 | 未開始 | | | |

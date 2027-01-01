@@ -76,3 +76,12 @@ UUIDv4 不列入：隨機插入破壞索引的 locality。
 
 - 量測顯示鍵寬是熱門路徑的瓶頸：該表改 identity，另立 ADR。
 - 需要只憑 ID 就路由到分片，或改用依 key range 分散的資料庫（Spanner、CockroachDB 的時間有序主鍵會集中寫入同一段）：重評 D1。
+
+## 修訂：過渡列結束，整數 ID 由檢查擋下（2027-01-02，Will 於 2027-01-01 同意執行清除計畫）
+
+脈絡：最後一個 Java 消費者已退場，identity、buyer、seller 等模組的 ID 都換成 uuid（PR #694 到 #697）。決策段 D1 表格的「過渡」列因此不再適用；原決策段保留歷史。
+
+決定：
+
+- 單體所有實體的 ID 都是 uuid，沒有過渡。整數 ID 只剩兩個例外：`assistant.events.seq` 是排序欄，`procurement.agent_runs.job_id` 是 River 的 job 編號。
+- `backend/internal/app` 的 `TestEntityIDsAreNotIntegers` 讀套完 migration 的資料庫目錄，擋住新的整數 ID：流水號、整數的 `*_id`、BIGINT 陣列一律不准；其他 BIGINT 的名稱要在金額、版本、序號、計數的名單裡。欄位、複合型別、view、函式的參數與回傳值都檢查。
