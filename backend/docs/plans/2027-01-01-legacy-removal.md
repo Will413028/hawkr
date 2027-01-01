@@ -157,7 +157,7 @@
 | 1 舊 gateway | 完成 | 本機 lint、vet、單元測試、build；CI 的 integration、mutation、e2e（PR #683） | 無 | `a59810372`、`a751d44c7` |
 | 2 內部 gRPC、`pkg/`、RabbitMQ | 完成 | 本機 lint、vet、單元測試、生成無差異；從空的 volume 跑 `make infra-up`、`migrate`、`dev-seed`、`serve` 成功，`ListCategories` 有資料；CI 的 integration（PR #686） | 無 | `ccc6070f2` |
 | 3 監控與文件 | 完成 | 文件路徑、註解檢查；PR #686 觸發到的 workflow 全過 | 無 | `ccc6070f2` |
-| 4 CodeMeta | 程式完成待驗收 | 本機 lint、vet、單元測試、build；消費端搜尋只剩歷史紀錄與現行 ADR 檔名 | integration、e2e：CI | |
+| 4 CodeMeta | 完成 | 本機 lint、vet、單元測試、build；消費端搜尋只剩歷史紀錄與現行 ADR 檔名；CI 的 integration、e2e（PR #689） | 無 | `d483148b0` |
 | 5 baseline | 未開始 | | | |
 | 6 uuid 試點 | 未開始 | | | |
 | 7 uuid 運送設定 | 未開始 | | | |
