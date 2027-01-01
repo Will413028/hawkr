@@ -1,11 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 
-module="${1:?用法：scripts/atlas-diff.sh <模組> <名稱>}"
-name="${2:?用法：scripts/atlas-diff.sh <模組> <名稱>}"
+module="${1:?用法：scripts/atlas-diff.sh <模組或平台套件> <名稱>}"
+name="${2:?用法：scripts/atlas-diff.sh <模組或平台套件> <名稱>}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-dir="$root/internal/modules/$module/db"
-[ -f "$dir/atlas.hcl" ] || { echo "error: $dir/atlas.hcl 不存在" >&2; exit 1; }
+dir=""
+for candidate in "$root/internal/modules/$module/db" "$root/internal/platform/$module/db"; do
+	if [ -f "$candidate/atlas.hcl" ]; then dir="$candidate"; fi
+done
+[ -n "$dir" ] || { echo "error: $module 沒有 db/atlas.hcl" >&2; exit 1; }
 
 container="atlasdev-$module-$$"
 cleanup() { docker rm -f "$container" >/dev/null 2>&1 || true; }

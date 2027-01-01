@@ -28,11 +28,11 @@ if garage status | grep -q 'NO ROLE ASSIGNED'; then
   garage layout apply --version 1
 fi
 
-if ! garage key info "$key_name" >/dev/null 2>&1; then
+if ! garage key info "$key_id" >/dev/null 2>&1; then
   garage key import --yes -n "$key_name" "$key_id" "$secret"
 fi
 
 if ! garage bucket info "$bucket" >/dev/null 2>&1; then
   garage bucket create "$bucket"
 fi
-garage bucket allow --read --write --owner "$bucket" --key "$key_name"
+garage bucket allow --read --write --owner "$bucket" --key "$key_id"
