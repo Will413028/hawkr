@@ -9,6 +9,7 @@ type Metric struct {
 	Name      string
 	Unit      string
 	Histogram bool
+	Counter   bool
 }
 
 const jobCountUnit = "{job}"
@@ -16,17 +17,21 @@ const jobCountUnit = "{job}"
 var (
 	ProcessUptime         = Metric{Name: processconv.UptimeObservable{}.Name(), Unit: processconv.UptimeObservable{}.Unit()}
 	RPCServerCallDuration = Metric{Name: rpcconv.ServerCallDuration{}.Name(), Unit: rpcconv.ServerCallDuration{}.Unit(), Histogram: true}
+	RPCUnaryRequests      = Metric{Name: "hawkr.rpc.unary.requests", Unit: "{request}", Counter: true}
 	JobsDiscarded         = Metric{Name: "hawkr.jobs.discarded", Unit: jobCountUnit}
 	JobsRetryable         = Metric{Name: "hawkr.jobs.retryable", Unit: jobCountUnit}
 	JobsOldestAge         = Metric{Name: "hawkr.jobs.oldest_available.age", Unit: "s"}
 )
 
 func Metrics() []Metric {
-	return []Metric{ProcessUptime, RPCServerCallDuration, JobsDiscarded, JobsRetryable, JobsOldestAge}
+	return []Metric{ProcessUptime, RPCServerCallDuration, RPCUnaryRequests, JobsDiscarded, JobsRetryable, JobsOldestAge}
 }
 
 const (
 	AttrRPCStreaming = "hawkr.rpc.streaming"
+	AttrRPCOutcome   = "outcome"
+	OutcomeOK        = "ok"
+	OutcomeError     = "error"
 	AttrJobKind      = "kind"
 	AttrJobQueue     = "queue"
 )

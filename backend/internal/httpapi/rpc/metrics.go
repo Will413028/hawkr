@@ -19,15 +19,33 @@ import (
 const codeOK = "ok"
 
 func NewMetricsInterceptor(mp metric.MeterProvider) (connect.Interceptor, error) {
-	duration, err := rpcconv.NewServerCallDuration(mp.Meter("github.com/Will413028/hawkr/backend/internal/httpapi/rpc"))
+	meter := mp.Meter("github.com/Will413028/hawkr/backend/internal/httpapi/rpc")
+	duration, err := rpcconv.NewServerCallDuration(meter)
 	if err != nil {
 		return nil, fmt.Errorf("rpc：建立指標 %s：%w", telemetry.RPCServerCallDuration.Name, err)
 	}
-	return &metricsInterceptor{duration: duration}, nil
+	requests, err := meter.Int64Counter(telemetry.RPCUnaryRequests.Name, metric.WithUnit(telemetry.RPCUnaryRequests.Unit))
+	if err != nil {
+		return nil, fmt.Errorf("rpc：建立指標 %s：%w", telemetry.RPCUnaryRequests.Name, err)
+	}
+	i := &metricsInterceptor{duration: duration, requests: requests}
+	for _, failed := range []bool{false, true} {
+		i.countUnary(context.Background(), failed, 0)
+	}
+	return i, nil
 }
 
 type metricsInterceptor struct {
 	duration rpcconv.ServerCallDuration
+	requests metric.Int64Counter
+}
+
+func (i *metricsInterceptor) countUnary(ctx context.Context, failed bool, n int64) {
+	outcome := telemetry.OutcomeOK
+	if failed {
+		outcome = telemetry.OutcomeError
+	}
+	i.requests.Add(ctx, n, metric.WithAttributes(attribute.String(telemetry.AttrRPCOutcome, outcome)))
 }
 
 func (i *metricsInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
@@ -35,7 +53,8 @@ func (i *metricsInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc
 		start := time.Now()
 		returned := false
 		defer func() {
-			i.record(ctx, req.Spec().Procedure, start, err, returned)
+			failed := i.record(ctx, req.Spec().Procedure, start, err, returned)
+			i.countUnary(ctx, failed, 1)
 		}()
 		resp, err = next(ctx, req)
 		returned = true
@@ -60,7 +79,7 @@ func (i *metricsInterceptor) WrapStreamingHandler(next connect.StreamingHandlerF
 	}
 }
 
-func (i *metricsInterceptor) record(ctx context.Context, procedure string, start time.Time, err error, returned bool, extra ...attribute.KeyValue) {
+func (i *metricsInterceptor) record(ctx context.Context, procedure string, start time.Time, err error, returned bool, extra ...attribute.KeyValue) bool {
 	code, failed := codeOK, false
 	switch {
 	case !returned:
@@ -77,6 +96,7 @@ func (i *metricsInterceptor) record(ctx context.Context, procedure string, start
 		attrs = append(attrs, semconv.ErrorTypeKey.String(code))
 	}
 	i.duration.Record(ctx, time.Since(start).Seconds(), rpcconv.SystemNameConnectrpc, attrs...)
+	return failed
 }
 
 var serverErrorCodes = []connect.Code{

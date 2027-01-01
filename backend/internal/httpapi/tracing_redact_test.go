@@ -47,6 +47,33 @@ func TestTracingRedactsSecureUploadToken(t *testing.T) {
 	}
 }
 
+func TestTracingLeavesTheQueryOut(t *testing.T) {
+	const secret = "SECRETCODE123"
+	rec := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
+	path := "/api/auth/google/callback?code=" + secret + "&state=" + secret
+	var seen string
+	h := withTracing(tp, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		seen = r.URL.RequestURI()
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+	if seen != path {
+		t.Errorf("內層看到 %q，預期 %q", seen, path)
+	}
+	spans := rec.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("span = %d，預期 1", len(spans))
+	}
+	if strings.Contains(spans[0].Name(), secret) {
+		t.Errorf("span 名稱含授權碼：%q", spans[0].Name())
+	}
+	for _, kv := range spans[0].Attributes() {
+		if strings.Contains(kv.Value.String(), secret) {
+			t.Errorf("屬性 %s 含授權碼：%s", kv.Key, kv.Value.String())
+		}
+	}
+}
+
 func TestRedactedTokenPathKeepsTheRoute(t *testing.T) {
 	for in, want := range map[string]string{
 		"/api/files/secure_uploads/T/chunks/0":       "/api/files/secure_uploads/{token}/chunks/0",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -83,6 +84,9 @@ func durationPoints(t *testing.T, reader *sdkmetric.ManualReader) map[string]met
 	out := map[string]metricdata.HistogramDataPoint[float64]{}
 	for _, scope := range rm.ScopeMetrics {
 		for _, m := range scope.Metrics {
+			if m.Name == telemetry.RPCUnaryRequests.Name {
+				continue
+			}
 			if m.Name != telemetry.RPCServerCallDuration.Name {
 				t.Errorf("多出指標 %s（%s）", m.Name, scope.Scope.Name)
 				continue
@@ -97,6 +101,44 @@ func durationPoints(t *testing.T, reader *sdkmetric.ManualReader) map[string]met
 		}
 	}
 	return out
+}
+
+func unaryRequests(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(t.Context(), &rm); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]int64{}
+	for _, scope := range rm.ScopeMetrics {
+		for _, m := range scope.Metrics {
+			if m.Name != telemetry.RPCUnaryRequests.Name {
+				continue
+			}
+			for _, p := range m.Data.(metricdata.Sum[int64]).DataPoints {
+				outcome, _ := p.Attributes.Value(telemetry.AttrRPCOutcome)
+				out[outcome.AsString()] = p.Value
+			}
+		}
+	}
+	return out
+}
+
+func TestUnaryRequestsStartAtZeroAndLeaveStreamsOut(t *testing.T) {
+	reader := sdkmetric.NewManualReader()
+	h := probeHandler(t, Deps{Meter: sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))})
+	if got, want := unaryRequests(t, reader), map[string]int64{"ok": 0, "error": 0}; !maps.Equal(got, want) {
+		t.Errorf("還沒有請求時 = %v，預期 %v", got, want)
+	}
+	for _, p := range []string{probePublic + "Get", probePublic + "Missing", probePublic + "Broken", probeApp + "Mine"} {
+		call(t, h, p)
+	}
+	stream := httptest.NewRequestWithContext(t.Context(), http.MethodPost, probePublic+"Watch", strings.NewReader("\x00\x00\x00\x00\x02{}"))
+	stream.Header.Set("Content-Type", "application/connect+json")
+	h.ServeHTTP(httptest.NewRecorder(), stream)
+	if got, want := unaryRequests(t, reader), map[string]int64{"ok": 3, "error": 1}; !maps.Equal(got, want) {
+		t.Errorf("請求數 = %v，預期 %v", got, want)
+	}
 }
 
 func attributes(set attribute.Set) map[string]string {

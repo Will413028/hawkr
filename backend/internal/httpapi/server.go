@@ -788,10 +788,14 @@ func withTracing(tp trace.TracerProvider, next http.Handler) http.Handler {
 		otelhttp.WithPropagators(propagation.NewCompositeTextMapPropagator()),
 		otelhttp.WithSpanNameFormatter(spanName))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if red, ok := redactedTokenPath(r.URL.Path); ok {
+		red, hasToken := redactedTokenPath(r.URL.Path)
+		if hasToken || r.URL.RawQuery != "" {
 			rc := r.Clone(context.WithValue(r.Context(), realURLKey{}, r.URL))
 			u := *r.URL
-			u.Path, u.RawPath = red, ""
+			u.RawQuery = ""
+			if hasToken {
+				u.Path, u.RawPath = red, ""
+			}
 			rc.URL = &u
 			rc.RequestURI = u.RequestURI()
 			r = rc

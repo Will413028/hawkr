@@ -63,6 +63,9 @@ func prometheusNames(m telemetry.Metric) []string {
 	if m.Unit == "s" {
 		name += "_seconds"
 	}
+	if m.Counter {
+		return []string{name + "_total"}
+	}
 	if m.Histogram {
 		return []string{name + "_bucket", name + "_count", name + "_sum"}
 	}

@@ -14,7 +14,7 @@
 
 ## 2. Trace
 
-每個 HTTP 請求各自一條 trace，不接受 client 的 `traceparent`。機敏上傳路徑的 token 不進 span。`worker` 目前不產生 span。
+每個 HTTP 請求各自一條 trace，不接受 client 的 `traceparent`。機敏上傳路徑的 token 與網址的 query（含登入的授權碼）不進 span。`worker` 目前不產生 span。
 
 ## 3. 指標
 
@@ -22,19 +22,21 @@
 |---|---|---|---|
 | `process.uptime` | gauge、s | 無 | `serve`、`worker` |
 | `rpc.server.call.duration` | histogram、s（semconv 建議的 bucket） | `rpc.system.name=connectrpc`、`rpc.method`（`套件.Service/Method`）、`rpc.status_code`、`error.type`、`hawkr.rpc.streaming` | `serve` |
+| `hawkr.rpc.unary.requests` | counter、`{request}` | `outcome`（`ok`、`error`） | `serve` |
 | `hawkr.jobs.discarded` | gauge、`{job}` | `kind` | `worker` |
 | `hawkr.jobs.retryable` | gauge、`{job}` | `kind` | `worker` |
 | `hawkr.jobs.oldest_available.age` | gauge、s | `queue` | `worker` |
 
 - `rpc.status_code` 是 Connect 結果碼（成功是 `ok`）。`error.type` 只在伺服器錯誤時出現，值同結果碼：`unknown`、`deadline_exceeded`、`unimplemented`、`internal`、`unavailable`、`data_loss`；其餘（例如 `not_found`、`permission_denied`）是正常拒絕。handler panic 記為 `internal`。
-- `hawkr.rpc.streaming=true` 只出現在 streaming 方法。屬性不含使用者、店家或請求內容。次數與錯誤由這個 histogram 推導。
+- `hawkr.rpc.streaming=true` 只出現在 streaming 方法。屬性不含使用者、店家或請求內容。各方法的次數與錯誤由這個 histogram 推導。
+- `hawkr.rpc.unary.requests` 是可用性 SLO 的來源：只算 unary，`error` 的判定同 `error.type`；兩個 `outcome` 在啟動時就送 0，第一筆錯誤才算得出增量。streaming 不算，因為 `serve` 重啟時會以 `unavailable` 結束所有長連線。
 - 只算進到 Connect interceptor 的請求。限流、CSRF、來源檢查等在它之前的拒絕，以及 unary 請求解碼失敗或超過大小上限，不在內；檔案路由、webhook 與轉給 gateway 的路徑也沒有 RPC 指標。
 - 佇列指標在每次送出前以一次唯讀查詢讀 `river.river_job`（5 秒逾時）。沒有任何 discarded 或 retryable 時回報一筆不帶 `kind` 的 0；每個 worker 佇列都有一筆年齡，沒有到期的可執行 job 就是 0。查詢失敗時那一次不送任何值。
 - River 會定期清掉結束的列，所以 discarded 是現況的列數，不是累計次數。
 
 ## 4. 告警
 
-`backend/deploy/grafana/hawkr-rules.yml`（Grafana alerting provisioning，資料源 uid `prometheus`）。SLO：可用性 30 天 99.5%；95% 的 unary RPC 在 500ms 內。
+`backend/deploy/grafana/hawkr-rules.yml`（Grafana alerting provisioning，資料源 uid `prometheus`）。SLO：unary RPC 可用性 30 天 99.5%；95% 的 unary RPC 在 500ms 內。
 
 | 規則 | 條件 | 嚴重度 |
 |---|---|---|

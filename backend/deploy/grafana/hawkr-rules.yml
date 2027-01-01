@@ -18,13 +18,13 @@ groups:
             model:
               expr: |-
                 (
-                  sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve",error_type!=""}[1h])) / sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[1h])) > 14.4 * (1 - 0.995)
+                  sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve",outcome="error"}[1h])) / sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[1h])) > 14.4 * (1 - 0.995)
                 )
                 and (
-                  sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve",error_type!=""}[5m])) / sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[5m])) > 14.4 * (1 - 0.995)
+                  sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve",outcome="error"}[5m])) / sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[5m])) > 14.4 * (1 - 0.995)
                 )
                 and (
-                  sum(increase(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[1h])) >= 100
+                  sum(increase(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[1h])) >= 100
                 )
               instant: true
               refId: A
@@ -53,13 +53,13 @@ groups:
             model:
               expr: |-
                 (
-                  sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve",error_type!=""}[6h])) / sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[6h])) > 6 * (1 - 0.995)
+                  sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve",outcome="error"}[6h])) / sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[6h])) > 6 * (1 - 0.995)
                 )
                 and (
-                  sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve",error_type!=""}[30m])) / sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[30m])) > 6 * (1 - 0.995)
+                  sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve",outcome="error"}[30m])) / sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[30m])) > 6 * (1 - 0.995)
                 )
                 and (
-                  sum(increase(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[6h])) >= 100
+                  sum(increase(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[6h])) >= 100
                 )
               instant: true
               refId: A
@@ -88,13 +88,13 @@ groups:
             model:
               expr: |-
                 (
-                  sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve",error_type!=""}[3d])) / sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[3d])) > 1 * (1 - 0.995)
+                  sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve",outcome="error"}[3d])) / sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[3d])) > 1 * (1 - 0.995)
                 )
                 and (
-                  sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve",error_type!=""}[6h])) / sum(rate(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[6h])) > 1 * (1 - 0.995)
+                  sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve",outcome="error"}[6h])) / sum(rate(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[6h])) > 1 * (1 - 0.995)
                 )
                 and (
-                  sum(increase(rpc_server_call_duration_seconds_count{job="hawkr/hawkr-serve"}[3d])) >= 500
+                  sum(increase(hawkr_rpc_unary_requests_total{job="hawkr/hawkr-serve"}[3d])) >= 500
                 )
               instant: true
               refId: A
