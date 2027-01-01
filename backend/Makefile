@@ -1,5 +1,5 @@
 .PHONY: lint-monolith atlas-validate-all \
-	infra-up infra-down migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext money new-module new-characterization
+	infra-up infra-down db-create migrate atlas-diff serve worker dev-key dev-token dev-seed dev-seed-check dev-seed-stores sqlc jet connect uitext money new-module new-characterization
 
 GOLANGCI_LINT_VERSION := $(shell cat .golangci-version)
 GOLANGCI_LINT_MONOLITH := GOTOOLCHAIN=go$(shell cat .go-version) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
@@ -17,7 +17,7 @@ atlas-validate-all:
 	@echo "=== All Atlas migration directories valid ==="
 
 INFRA_COMPOSE := docker compose -f docker-compose-infra.yml
-DATABASE_URL = postgres://dbadmin:Hawkr2024Admin@localhost:5432/hawkr?sslmode=disable
+DATABASE_URL = postgres://localhost:5432/hawkr?sslmode=disable
 MEDIA_STORAGE ?= s3compat
 MEDIA_S3_ENDPOINT ?= http://localhost:3900
 MEDIA_S3_REGION ?= garage
@@ -50,6 +50,10 @@ infra-up:
 
 infra-down:
 	$(INFRA_COMPOSE) down
+
+db-create:
+	@psql -h localhost -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'hawkr'" | grep -q 1 || \
+		createdb -h localhost -T template0 -E UTF8 --locale=C --locale-provider=builtin --builtin-locale=C.UTF-8 hawkr
 
 migrate:
 	$(MONOLITH_ENV) go run ./cmd/hawkr migrate

@@ -1,36 +1,6 @@
 
 services:
 
-  postgres:
-    image: postgres:18-alpine
-    container_name: hawkr-postgres
-    restart: unless-stopped
-    ports:
-      - "5432:5432"
-    environment:
-      POSTGRES_USER: dbadmin
-      POSTGRES_PASSWORD: Hawkr2024Admin
-      POSTGRES_DB: hawkr
-    command:
-      - "postgres"
-      - "-c"
-      - "max_connections=150"
-      - "-c"
-      - "shared_buffers=256MB"
-      - "-c"
-      - "effective_cache_size=768MB"
-      - "-c"
-      - "work_mem=4MB"
-    volumes:
-      - postgres18_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dbadmin"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - hawkr-network
-
   garage:
     image: dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
     container_name: hawkr-garage
@@ -65,5 +35,4 @@ networks:
     driver: bridge
 
 volumes:
-  postgres18_data:
   garage_data:
