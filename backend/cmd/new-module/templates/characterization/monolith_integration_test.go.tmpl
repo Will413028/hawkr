@@ -65,7 +65,7 @@ func monolith(t *testing.T) *connectDriver {
 	id := identity.New(identity.Deps{
 		Preservation: holds,
 		DB: d, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Providers: auth.Providers,
-		Now: time.Now, Logger: log,
+		Now: time.Now, NewID: uuid.NewV7, Logger: log,
 	})
 	del := delegation.New(delegation.Deps{Preservation: holds, DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now, log), Social: &social.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{

@@ -39,7 +39,9 @@ func TestFileMissingDepsReadsImportsAliasesAndTheOwnPackage(t *testing.T) {
 		{"dot import", "internal/app/a_test.go", `package app; import . "` + modulesPath + `shipping"; var _ = New(Deps{DB: d})`, 1},
 		{"another package's New", "internal/app/a_test.go", `package app; var _ = New(Deps{})`, 0},
 		{"deps before other arguments", "internal/modules/shipping/a_test.go", `package shipping; var _ = New(Deps{DB: d}, other{})`, 1},
-		{"deps in a variable", "internal/app/a_test.go", `package app; ` + imports + `var _ = shipping.New(deps)`, 0},
+		{"deps in a variable", "internal/app/a_test.go", `package app; ` + imports + `var deps = shipping.Deps{DB: d}; var _ = shipping.New(deps)`, 1},
+		{"deps in a field of the own package", "internal/modules/shipping/a_test.go", `package shipping; func f() { s.deps = Deps{DB: d} }`, 1},
+		{"deps of another constructor", "internal/app/a_test.go", `package app; ` + imports + `var _ = shipping.NewReader(shipping.Deps{DB: d})`, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
