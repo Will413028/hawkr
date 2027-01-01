@@ -715,6 +715,23 @@ test("貼上買家 ID：用 buyer_id 查帳號並標明，送出該買家 ID", a
 	await called(log, "listBuyerVouchers", (r) => r.buyerId === BUYER_B);
 });
 
+test("同一個 Email 對到的帳號超過一頁：只列第一頁並說明還有更多", async () => {
+	const log: Log = {};
+	await open(CouponsPage, log, {
+		overrides: {
+			listAccounts: () => ({ accounts, nextPageToken: "more" }),
+		},
+	});
+	await click("買家持券查詢");
+	await searchFor("coupon-buyer", EMAIL);
+	assert.equal(log.listAccounts?.length, 1);
+	assert.equal(optionsOf("coupon-buyer").length, accounts.length);
+	assert.match(
+		byId("coupon-buyer-results").textContent ?? "",
+		/只列出前 2 筆/u,
+	);
+});
+
 test("同一串字既是帳號 ID 也是另一人的買家 ID：兩筆都列、各標明，由人選", async () => {
 	const log: Log = {};
 	await open(CouponsPage, log, {
