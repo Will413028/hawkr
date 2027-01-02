@@ -38,7 +38,7 @@
   - `SkuID` 全庫換完（catalog、cart、ordering）。
   - 停止條件：`SkuID` 需要在兩個手寫函式之間轉回 `uuid.UUID`；或 store 邊界的轉換超過 `SkuID` 使用處的四分之一。
 - [x] **2. `BuyerID`**（被擋於：1）；同時處理 `retention`、`evidence`、`contentaction` 這些平台 helper 的買家參數，以及 `social` 的 go-jet 條件（ADR D3）。
-- [ ] **3. `AccountID`**（被擋於：2）
+- [x] **3. `AccountID`**（被擋於：2）
 - [ ] **4. `StoreID`**（被擋於：3）；含 `social` 的 go-jet 條件與 `cmd/new-module` 樣板的 `StatusCounts`。
 - [ ] **4b. 通知意圖自己記收件人**（被擋於：4；既有缺陷，步驟 3 審查發現）：收件人只能從收件匣連結反查，使用者刪掉收件匣項目後連結跟著消失，依法保留中的意圖滿 180 天仍會被清掉，違反 `backend/docs/modules/notification.md`。改成建立收件匣項目的同一個 transaction 就把收件人寫進意圖（`kept_account_id`、`kept_store_id` 改名為收件人欄位），保全判斷只讀這兩欄，`LockExpiredIntents` 不再需要第二支查詢。驗收：使用者刪除收件匣項目後，保全中的意圖不被清除、解除後會被清除；刪帳的清除路徑仍會清掉收件人欄位。
 - [ ] **5. `AdminID`、`AssetID`、`ProductID`、`OrderID`**（被擋於：4）：四種各自一個 commit；`AssetID` 連同 `internal/arch/deptypes.go` 的 `media.Published.Repoint` 例外。
@@ -57,7 +57,7 @@
 |---|---|---|---|---|
 | 1 型別、守門與試做 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、指標與切片形狀相同、守門與對照表的反例變紅；`SkuID` 的邊界轉換 13/440（3%，上限四分之一）；固定輸出一字未變；CI 含 integration 通過；`/code-review` 1 個發現（blocking 0），已修正 | 無 | PR #707 |
 | 2 買家 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 無差異、生成碼形狀相同、golden 未變、反例變紅；轉換 189/3685（5.1%）；多型的值改由 `Buyer()` 檢查種類後轉換，守門例外由 9 筆減為 3 筆；CI 含 integration 通過；`/code-review` 無發現 | 無 | PR #708 |
-| 3 帳號 | 程式完成待驗收 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、golden 未變、反例變紅；轉換 47/2565（1.8%）；`LockExpiredIntents` 拆成兩支查詢 | integration 與 `mutation/typed-ids-account.json`（等 CI） | 本列所在的 commit |
+| 3 帳號 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、golden 未變、反例變紅；轉換 47/2565（1.8%）；`LockExpiredIntents` 拆成兩支查詢；CI 含 integration 與 mutation（3 個 mutant）通過；`/code-review` 4 個次要或既有的發現：修正 1、記錄 1（步驟 4b）、駁回 2 | 無 | PR #709 |
 | 4 店家 | 進行中 | | | |
 | 5 管理員、媒體、商品、訂單 | 未開始 | | | |
 | 6 其他跨模組 | 未開始 | | | |
