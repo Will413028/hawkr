@@ -43,7 +43,7 @@
 - [x] **4b. 通知意圖自己記收件人**（被擋於：4；既有缺陷，步驟 3 審查發現）：收件人只能從收件匣連結反查，使用者刪掉收件匣項目後連結跟著消失，依法保留中的意圖滿 180 天仍會被清掉，違反 `backend/docs/modules/notification.md`。改成建立收件匣項目的同一個 transaction 就把收件人寫進意圖（欄位是 `recipient_account_id`、`recipient_store_id`），保全判斷只讀這兩欄，`LockExpiredIntents` 不再需要第二支查詢。一個意圖只有一位收件人，只由第一個寫下收件人的執行處理，其他執行直接結束，不再支援多收件人聯集；略過路徑只清還沒有收件人的意圖。驗收：使用者刪除收件匣項目後，保全中的意圖不被清除、解除後會被清除；刪帳的清除路徑仍會清掉收件人欄位。
 - [x] **5. `AdminID`、`AssetID`、`ProductID`、`OrderID`**（被擋於：4）：四種各自一個 commit；`AssetID` 連同 `internal/arch/deptypes.go` 的 `media.Published.Repoint` 例外。
   - `moderation` 的 `match_corrections.sql` 三支查詢以 LEFT JOIN 帶出 `reactivated_by_admin_id`（`r.admin_id`），照 ADR D4 拆成第二支查詢。
-- [ ] **6. 其他跨模組的 ID**（被擋於：5）：對照表中出現在兩個以上模組的，例如貼文、留言、處分；依種類逐一換，含 `social` 的 go-jet 條件。售後案件 ID 換型別時，把售後列表借用的 `ordering.OrderCursor` 拆成自己的游標（現在同一個型別有時放訂單 ID、有時放售後案件 ID）。
+- [x] **6. 其他跨模組的 ID**（被擋於：5）：對照表中出現在兩個以上模組的，例如貼文、留言、處分；依種類逐一換，含 `social` 的 go-jet 條件。售後案件 ID 換型別時，把售後列表借用的 `ordering.OrderCursor` 拆成自己的游標（現在同一個型別有時放訂單 ID、有時放售後案件 ID）。
 - [ ] **7. 只在一個模組出現的 ID**（被擋於：6）：依模組平行派工。
   - 證據快照分屬六個模組的六張表（`buyer`、`catalog`、`im`、`review`、`seller`、`social`），各模組一種型別；跨模組只用帶擁有者種類的 `EvidenceSnapshotRef`。
   - `coupon` 的 `read.Cursor` 同時放活動 ID 與優惠券 ID，換活動 ID 時拆成兩種游標。
@@ -63,6 +63,6 @@
 | 4 店家 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、生成碼形狀相同、golden 未變、三組反例變紅；轉換 186/5563（3%）；買家或店家的值一律帶種類（`Store()`、im 與 crm 的 party 型別）；CI 含 integration 通過；`/code-review` 2 個次要發現：記錄 1（併入 4b）、駁回 1 | 無 | PR #710 |
 | 4b 通知意圖記收件人 | 完成 | lint、vet、單元測試；CI 含 integration 與 8 個 mutant 通過；`/code-review` 兩輪 8 個發現全修正 | 無 | PR #711 |
 | 5 管理員、媒體、商品、訂單 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、生成碼形狀相同（除拆開的 `match_corrections`）、反例變紅；CI 含 integration 與 mutation 通過；`/code-review` 2 個次要發現，記錄 2（併入步驟 6） | 無 | PR #712 |
-| 6 其他跨模組 | 程式完成待驗收 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、守門與種類檢查的反例變紅；生成碼形狀相同（除 `home_blocks.collection_id` 改為指標）；查詢參數的轉換：審核類 141/733（19%）、交易類 7%；審核類的 CI 含 integration 通過 | 交易類的 integration、`/code-review` | PR #713 |
-| 7 單一模組 | 未開始 | | | |
+| 6 其他跨模組 | 完成 | lint、vet、單元測試、integration 編譯、`make sqlc` 兩次無差異、守門與種類檢查的反例變紅；生成碼形狀相同（除 `home_blocks.collection_id` 改為指標）；查詢參數的轉換：審核類 141/733（19%）、交易類 7%；CI 含 integration 通過；`/code-review` 1 個發現（blocking 0），已修正 | 無 | PR #713 |
+| 7 單一模組 | 進行中 | | | |
 | 8 收尾 | 未開始 | | | |
