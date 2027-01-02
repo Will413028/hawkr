@@ -270,7 +270,7 @@ func (s *Service) verifyRematch(ctx context.Context, q *store.Queries, r *rematc
 	if err != nil {
 		return err
 	}
-	if standing.Retired() || !found || !repostSourceEnforced(root, entry) || !containsAccounts(lockedAccounts, []ids.AccountID{r.account, root.AccountID, entry.AccountID}) {
+	if standing.Retired() || !found || !repostSourceEnforced(root, entry) || !containsIDs(lockedAccounts, []ids.AccountID{r.account, root.AccountID, entry.AccountID}) {
 		return errScopeChanged
 	}
 	active, err := s.d.ContentMatch.SampleActive(ctx, r.hit.Candidate.ID)
@@ -327,7 +327,7 @@ func (s *Service) applyLift(ctx context.Context, q *store.Queries, p *liftPlan, 
 	if err != nil {
 		return err
 	}
-	if !containsAccounts(lockedAccounts, same.AccountIDs) {
+	if !containsIDs(lockedAccounts, same.AccountIDs) {
 		return errScopeChanged
 	}
 	idList := sampleIDs(same.Samples)
@@ -473,7 +473,7 @@ func (s *Service) reassessPending(ctx context.Context, q *store.Queries, ref con
 				accounts = append(accounts, m.AccountID)
 			}
 		}
-		accounts = sortedUniqueAccounts(accounts)
+		accounts = sortedUniqueIDs(accounts)
 		if _, err := s.lockMeasureScope(ctx, q, accounts, false, sortedUniqueIDs(measureIDs(measures))); err != nil {
 			return err
 		}
@@ -583,7 +583,7 @@ func (s *Service) reopenIfOnlyDisabled(ctx context.Context, q *store.Queries, re
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		accounts := sortedUniqueAccounts(append(disabled.accounts(), review.AccountID, target.AccountID, source.AccountID))
+		accounts := sortedUniqueIDs(append(disabled.accounts(), review.AccountID, target.AccountID, source.AccountID))
 		locked, err := s.lockMeasureScope(ctx, q, accounts, false, sortedUniqueIDs([]ids.MeasureID{target.ID, source.ID}))
 		if err != nil {
 			return err

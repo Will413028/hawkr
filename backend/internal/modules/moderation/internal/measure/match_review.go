@@ -497,7 +497,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in sanction.ResolveMat
 					accounts = append(accounts, m.AccountID)
 					identity = identity || m.Kind == string(sanction.MeasureTermination)
 				}
-				lockedAccounts = sortedUniqueAccounts(accounts)
+				lockedAccounts = sortedUniqueIDs(accounts)
 				byID, err := s.lockMeasureScope(ctx, q, lockedAccounts, identity, sortedUniqueIDs(measureIDs(measures)))
 				if err != nil {
 					return err

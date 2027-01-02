@@ -191,7 +191,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	}
 	s.hooks.preRead()
 	if current.Kind == string(sanction.MeasureTermination) {
-		for _, id := range sortedUniqueAccounts(accounts) {
+		for _, id := range sortedUniqueIDs(accounts) {
 			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
 				return seller.StoreStanding{}, current, err
 			}

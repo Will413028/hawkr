@@ -148,26 +148,11 @@ func sortedUniqueIDs[I interface {
 	Compare(I) int
 }](idList []I) []I {
 	idList = slices.Clone(idList)
-	slices.SortFunc(idList, func(a, b I) int { return a.Compare(b) })
+	slices.SortFunc(idList, I.Compare)
 	return slices.Compact(idList)
 }
 
-func sortedUniqueAccounts(matched []ids.AccountID) []ids.AccountID {
-	matched = slices.Clone(matched)
-	slices.SortFunc(matched, ids.AccountID.Compare)
-	return slices.Compact(matched)
-}
-
 func containsIDs[I comparable](haystack, needles []I) bool {
-	for _, id := range needles {
-		if !slices.Contains(haystack, id) {
-			return false
-		}
-	}
-	return true
-}
-
-func containsAccounts(haystack, needles []ids.AccountID) bool {
 	for _, id := range needles {
 		if !slices.Contains(haystack, id) {
 			return false
@@ -230,7 +215,7 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 	}
 	targets.reviewIDs = sortedUniqueIDs(targets.reviewIDs)
 	targets.measureIDs = sortedUniqueIDs(targets.measureIDs)
-	targets.accountIDs = sortedUniqueAccounts(targets.accountIDs)
+	targets.accountIDs = sortedUniqueIDs(targets.accountIDs)
 	return targets, nil
 }
 
@@ -291,7 +276,7 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 			scope.identity = true
 		}
 	}
-	scope.accounts = sortedUniqueAccounts(scope.accounts)
+	scope.accounts = sortedUniqueIDs(scope.accounts)
 	initialPending, err := pendingReviewAccounts(ctx, q, candidates)
 	if err != nil {
 		return revokeScope{}, current, err
@@ -303,7 +288,7 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 			scope.identity = true
 		}
 	}
-	scope.lockedAccounts = sortedUniqueAccounts(lockedAccounts)
+	scope.lockedAccounts = sortedUniqueIDs(lockedAccounts)
 	lockIDs := sortedUniqueIDs(slices.Concat(measureIDs(candidates), initialReopen.measureIDs, measureIDs(also.measures)))
 	lockedByID, err := s.lockMeasureScope(ctx, q, scope.lockedAccounts, scope.identity, lockIDs)
 	if err != nil {
@@ -325,14 +310,14 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	if err != nil {
 		return revokeScope{}, current, err
 	}
-	if !containsIDs(lockIDs, refreshedReopen.measureIDs) || !containsAccounts(scope.lockedAccounts, refreshedReopen.accountIDs) {
+	if !containsIDs(lockIDs, refreshedReopen.measureIDs) || !containsIDs(scope.lockedAccounts, refreshedReopen.accountIDs) {
 		return revokeScope{}, current, errScopeChanged
 	}
 	refreshedPending, err := pendingReviewAccounts(ctx, q, refreshedCandidates)
 	if err != nil {
 		return revokeScope{}, current, err
 	}
-	if !containsAccounts(scope.lockedAccounts, refreshedPending) {
+	if !containsIDs(scope.lockedAccounts, refreshedPending) {
 		return revokeScope{}, current, errScopeChanged
 	}
 	for _, id := range refreshedReopen.measureIDs {
@@ -487,7 +472,7 @@ func pendingReviewAccounts(ctx context.Context, q *store.Queries, measures []sto
 	for i, row := range rows {
 		accounts[i] = row.AccountID
 	}
-	return sortedUniqueAccounts(accounts), nil
+	return sortedUniqueIDs(accounts), nil
 }
 
 type contentRelease struct {

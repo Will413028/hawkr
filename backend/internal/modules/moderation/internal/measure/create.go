@@ -229,12 +229,8 @@ func findingAppliesToContents(category policy.Category, contents []sanction.Take
 	return true
 }
 
-func sortedUUIDs(idList []uuid.UUID) []uuid.UUID {
-	return slices.SortedFunc(slices.Values(idList), uuid.UUID.Compare)
-}
-
-func sortedOrderIDs(idList []ids.AuthorityOrderID) []ids.AuthorityOrderID {
-	return slices.SortedFunc(slices.Values(idList), ids.AuthorityOrderID.Compare)
+func sortedIDs[I interface{ Compare(I) int }](idList []I) []I {
+	return slices.SortedFunc(slices.Values(idList), I.Compare)
 }
 
 func sortedContents(refs []sanction.TakedownContent) []sanction.TakedownContent {
@@ -266,7 +262,7 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 		put("VIOLATION")
 		if f := v.Finding; f != nil {
 			put("FINDING", string(f.Category), string(f.Severity))
-			if orders := sortedOrderIDs(f.SourceAuthorityOrderIDs); len(orders) > 0 {
+			if orders := sortedIDs(f.SourceAuthorityOrderIDs); len(orders) > 0 {
 				put("AUTHORITY_ORDERS", strconv.Itoa(len(orders)))
 				for _, id := range orders {
 					put(id.String())
@@ -275,7 +271,7 @@ func requestHash(in sanction.CreateMeasureInput) []byte {
 		} else {
 			put("NO_FINDING")
 		}
-		cited := sortedUUIDs(v.CitedFindingIDs)
+		cited := sortedIDs(v.CitedFindingIDs)
 		put(strconv.Itoa(len(cited)))
 		for _, id := range cited {
 			put(id.String())
@@ -1030,7 +1026,7 @@ func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked se
 		return nil
 	}
 	if len(f.SourceAuthorityOrderIDs) > 0 {
-		orders := sortedOrderIDs(f.SourceAuthorityOrderIDs)
+		orders := sortedIDs(f.SourceAuthorityOrderIDs)
 		if err := checkNamingOrders(ctx, q, orders, locked.AccountID, in.StoreID, func(i int) string {
 			return apperr.IndexedField(sourceAuthorityOrdersField(field), slices.Index(f.SourceAuthorityOrderIDs, orders[i]))
 		}); err != nil {

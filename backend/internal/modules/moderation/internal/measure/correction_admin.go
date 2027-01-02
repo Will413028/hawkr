@@ -248,7 +248,7 @@ func (s *Service) ReactivateSamples(ctx context.Context, in sanction.ReactivateS
 			for _, sample := range samples {
 				accounts = append(accounts, sample.OwnerAccountID)
 			}
-			if err := s.d.Stores.LockAccountStores(ctx, sortedUniqueAccounts(accounts)); err != nil {
+			if err := s.d.Stores.LockAccountStores(ctx, sortedUniqueIDs(accounts)); err != nil {
 				return err
 			}
 			now := s.now()
