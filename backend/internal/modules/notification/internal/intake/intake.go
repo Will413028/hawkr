@@ -128,9 +128,6 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("讀取通知意圖：%w", err)
 	}
-	if intent.RecipientAccountID != nil {
-		return nil
-	}
 	e, ok := s.d.Registry.Lookup(intent.Type)
 	if !ok {
 		err := fmt.Errorf("通知型別 %q 沒有註冊", intent.Type)
@@ -176,8 +173,13 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 			s.d.Logger.InfoContext(ctx, "notification.skipped_blocked", "intent_id", intent.ID, "type", intent.Type)
 			return s.scrubSkipped(ctx, intent.ID)
 		}
-		if err := s.recordRecipient(ctx, intent.ID, resolved.Recipient); err != nil {
+		claimed, err := s.claimRecipient(ctx, intent.ID, resolved.Recipient)
+		if err != nil {
 			return err
+		}
+		if !claimed {
+			s.d.Logger.InfoContext(ctx, "notification.skipped_already_processed", "intent_id", intent.ID, "type", intent.Type)
+			return nil
 		}
 		wroteInbox, itemID, err := s.deliver(ctx, intent, spec, resolved)
 		if err != nil {
@@ -221,22 +223,20 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 	if releasable {
 		return s.scrubSkipped(ctx, intentID)
 	}
-	return s.recordRecipient(ctx, intentID, to)
+	_, err = s.claimRecipient(ctx, intentID, to)
+	return err
 }
 
-func (s *Service) recordRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) error {
+func (s *Service) claimRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) (bool, error) {
 	var storeID *ids.StoreID
 	if !to.StoreID.IsZero() {
 		storeID = &to.StoreID
 	}
-	n, err := store.New(s.d.DB.Conn(ctx)).SetIntentRecipient(ctx, store.SetIntentRecipientParams{ID: intentID, AccountID: &to.AccountID, StoreID: storeID})
+	n, err := store.New(s.d.DB.Conn(ctx)).ClaimIntentRecipient(ctx, store.ClaimIntentRecipientParams{ID: intentID, AccountID: &to.AccountID, StoreID: storeID})
 	if err != nil {
-		return fmt.Errorf("記下通知收件人：%w", err)
+		return false, fmt.Errorf("記下通知收件人：%w", err)
 	}
-	if n == 0 {
-		return fmt.Errorf("通知意圖 %s 已記下另一位收件人", intentID)
-	}
-	return nil
+	return n == 1, nil
 }
 
 var skippedIntentHolds = retention.Policy[registry.Recipient]{
@@ -325,13 +325,6 @@ func (s *Service) deliver(ctx context.Context, intent store.NotificationIntent, 
 }
 
 func (s *Service) writeInbox(ctx context.Context, q *store.Queries, intent store.NotificationIntent, spec registry.Spec, r registry.Resolved, storeID *ids.StoreID, now time.Time) (uuid.UUID, error) {
-	linked, err := q.InboxItemIntentLinked(ctx, intent.ID)
-	if err != nil {
-		return uuid.Nil(), fmt.Errorf("檢查收件匣連結：%w", err)
-	}
-	if linked {
-		return uuid.Nil(), nil
-	}
 	var aggKey *string
 	if r.AggregationKey != "" {
 		aggKey = &r.AggregationKey

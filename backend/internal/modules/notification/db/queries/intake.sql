@@ -11,11 +11,6 @@ SELECT id, type, idempotency_key, params, occurred_at, created_at, recipient_acc
 SELECT channel, enabled FROM notification.preference_overrides
 WHERE account_id = sqlc.arg(account_id) AND audience = sqlc.arg(audience) AND category = sqlc.arg(category);
 
--- name: InboxItemIntentLinked :one
-SELECT EXISTS (
-    SELECT 1 FROM notification.inbox_item_intents WHERE intent_id = sqlc.arg(intent_id)
-) AS linked;
-
 -- name: UpsertInboxItem :one
 INSERT INTO notification.inbox_items (id, account_id, audience, store_id, type, params, aggregation_key, actor_account_ids, occurred_at, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(audience), sqlc.narg(store_id), sqlc.arg(type), sqlc.arg(params), sqlc.narg(aggregation_key),

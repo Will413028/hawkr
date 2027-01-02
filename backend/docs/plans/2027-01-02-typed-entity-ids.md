@@ -40,7 +40,7 @@
 - [x] **2. `BuyerID`**（被擋於：1）；同時處理 `retention`、`evidence`、`contentaction` 這些平台 helper 的買家參數，以及 `social` 的 go-jet 條件（ADR D3）。
 - [x] **3. `AccountID`**（被擋於：2）
 - [x] **4. `StoreID`**（被擋於：3）；含 `social` 的 go-jet 條件與 `cmd/new-module` 樣板的 `StatusCounts`。
-- [ ] **4b. 通知意圖自己記收件人**（被擋於：4；既有缺陷，步驟 3 審查發現）：收件人只能從收件匣連結反查，使用者刪掉收件匣項目後連結跟著消失，依法保留中的意圖滿 180 天仍會被清掉，違反 `backend/docs/modules/notification.md`。改成建立收件匣項目的同一個 transaction 就把收件人寫進意圖（欄位是 `recipient_account_id`、`recipient_store_id`），保全判斷只讀這兩欄，`LockExpiredIntents` 不再需要第二支查詢。一個意圖只有一位收件人由寫入端強制（欄位已是另一位就回錯誤），不再支援多收件人聯集；`Process` 讀到收件人已寫就直接結束，略過路徑只清還沒有收件人的意圖。驗收：使用者刪除收件匣項目後，保全中的意圖不被清除、解除後會被清除；刪帳的清除路徑仍會清掉收件人欄位。
+- [ ] **4b. 通知意圖自己記收件人**（被擋於：4；既有缺陷，步驟 3 審查發現）：收件人只能從收件匣連結反查，使用者刪掉收件匣項目後連結跟著消失，依法保留中的意圖滿 180 天仍會被清掉，違反 `backend/docs/modules/notification.md`。改成建立收件匣項目的同一個 transaction 就把收件人寫進意圖（欄位是 `recipient_account_id`、`recipient_store_id`），保全判斷只讀這兩欄，`LockExpiredIntents` 不再需要第二支查詢。一個意圖只有一位收件人，只由第一個寫下收件人的執行處理，其他執行直接結束，不再支援多收件人聯集；略過路徑只清還沒有收件人的意圖。驗收：使用者刪除收件匣項目後，保全中的意圖不被清除、解除後會被清除；刪帳的清除路徑仍會清掉收件人欄位。
 - [ ] **5. `AdminID`、`AssetID`、`ProductID`、`OrderID`**（被擋於：4）：四種各自一個 commit；`AssetID` 連同 `internal/arch/deptypes.go` 的 `media.Published.Repoint` 例外。
   - `moderation` 的 `match_corrections.sql` 三支查詢以 LEFT JOIN 帶出 `reactivated_by_admin_id`（`r.admin_id`），照 ADR D4 拆成第二支查詢。
 - [ ] **6. 其他跨模組的 ID**（被擋於：5）：對照表中出現在兩個以上模組的，例如貼文、留言、處分；依種類逐一換，含 `social` 的 go-jet 條件。

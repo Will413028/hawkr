@@ -576,7 +576,41 @@ func TestOverlappingRunsOfOneIntentWriteItOnce(t *testing.T) {
 	}
 }
 
-func TestProcessFailsWhenTheIntentAlreadyNamesAnotherRecipient(t *testing.T) {
+func TestOverlappingRunDoesNotRestoreADeletedInboxItem(t *testing.T) {
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "overlap-deleted"})
+	id := f.intentID(t, "test_push:overlap-deleted")
+	f.hook.arm("account", 0, func() {
+		f.process(t, id)
+		if n := f.inboxCount(t, acct); n != 1 {
+			t.Fatalf("先完成的執行寫了 %d 列收件匣，預期 1", n)
+		}
+		f.mustExec(t, `DELETE FROM notification.inbox_items WHERE account_id = $1`, acct)
+	})
+
+	f.process(t, id)
+
+	if n := f.inboxCount(t, acct); n != 0 {
+		t.Fatalf("重疊的執行重建了使用者刪掉的收件匣項目：%d", n)
+	}
+}
+
+func TestProcessDoesNothingWhenTheIntentExpiredMeanwhile(t *testing.T) {
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "expired"})
+	id := f.intentID(t, "test_push:expired")
+	f.hook.arm("account", 0, func() { f.mustExec(t, `DELETE FROM notification.intents WHERE id = $1`, id) })
+
+	f.process(t, id)
+
+	if n := f.inboxCount(t, acct); n != 0 {
+		t.Fatalf("意圖已刪除，收件匣 %d 列，預期 0", n)
+	}
+}
+
+func TestProcessLeavesAnIntentAnotherRunClaimed(t *testing.T) {
 	f := setupIntake(t)
 	acct, other := f.newAccount(t), f.newAccount(t)
 	f.accept(t, "test_push", pushParams{AccountID: acct, EventID: "other"})
@@ -585,11 +619,8 @@ func TestProcessFailsWhenTheIntentAlreadyNamesAnotherRecipient(t *testing.T) {
 		f.mustExec(t, `UPDATE notification.intents SET recipient_account_id = $2 WHERE id = $1`, id, other)
 	})
 
-	err := f.module.intake.Process(context.Background(), id)
+	f.process(t, id)
 
-	if err == nil || !strings.Contains(err.Error(), id.String()) {
-		t.Fatalf("Process = %v，預期帶意圖 ID 的錯誤", err)
-	}
 	if n := f.count(t, `SELECT count(*) FROM notification.intents WHERE id = $1 AND recipient_account_id = $2`, id, other); n != 1 {
 		t.Fatal("已記下的收件人被覆寫")
 	}

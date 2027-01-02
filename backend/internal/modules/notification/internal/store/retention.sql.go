@@ -23,6 +23,26 @@ func (q *Queries) BlankInboxItemsByID(ctx context.Context, argIds []uuid.UUID) e
 	return err
 }
 
+const claimIntentRecipient = `-- name: ClaimIntentRecipient :execrows
+UPDATE notification.intents
+SET recipient_account_id = $1, recipient_store_id = $2
+WHERE id = $3 AND recipient_account_id IS NULL
+`
+
+type ClaimIntentRecipientParams struct {
+	AccountID *ids.AccountID
+	StoreID   *ids.StoreID
+	ID        uuid.UUID
+}
+
+func (q *Queries) ClaimIntentRecipient(ctx context.Context, arg ClaimIntentRecipientParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimIntentRecipient, arg.AccountID, arg.StoreID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteAccountPreferenceOverrides = `-- name: DeleteAccountPreferenceOverrides :exec
 DELETE FROM notification.preference_overrides
 WHERE account_id = $1
@@ -596,26 +616,4 @@ WHERE id = ANY($1::uuid[])
 func (q *Queries) ScrubIntentsParams(ctx context.Context, argIds []uuid.UUID) error {
 	_, err := q.db.Exec(ctx, scrubIntentsParams, argIds)
 	return err
-}
-
-const setIntentRecipient = `-- name: SetIntentRecipient :execrows
-UPDATE notification.intents
-SET recipient_account_id = $1, recipient_store_id = $2
-WHERE id = $3
-  AND (recipient_account_id IS NULL
-    OR (recipient_account_id = $1 AND recipient_store_id IS NOT DISTINCT FROM $2))
-`
-
-type SetIntentRecipientParams struct {
-	AccountID *ids.AccountID
-	StoreID   *ids.StoreID
-	ID        uuid.UUID
-}
-
-func (q *Queries) SetIntentRecipient(ctx context.Context, arg SetIntentRecipientParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setIntentRecipient, arg.AccountID, arg.StoreID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
